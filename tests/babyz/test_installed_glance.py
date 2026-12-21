@@ -194,6 +194,60 @@ class InstalledGlanceTests(unittest.TestCase):
             self.same(goal, "6a0a")
             self.same(add, "ff5210")
 
+    def test_the_other_familiar_approach_looks_for_a_small_toy_and_carries_it_to_the_partner(self):
+        # EventBaby uses the partner as the second sprite and leaves the first empty.
+        self.same(0x5316cf, "8b4508" "83c018")
+        self.same(0x53170a, "8b15108c7c00" "52")
+        self.same(0x53171c, "8b45e0" "50" "6a02")
+        self.same(0x53176e, "ff5210")
+        self.calls(0x5433da, 0xa04)
+        self.same(BABY_VTABLE + 0xa04, struct.pack("<I", 0x596ec7).hex())
+        # FindSmallDesktopToy uses adjective 8, comparison 2, limits 40 then 80.
+        self.same(0x596f45, "c7856cffffff28000000" "c78570ffffff02000000" "c78574ffffff08000000")
+        self.same(0x5970dd, "c7854cffffff50000000" "c78550ffffff02000000" "c78554ffffff08000000")
+        self.same(0x5eddfe + 2 * 4, struct.pack("<I", 0x5edcf8).hex())
+        self.calls(0x5edd1c, 0x238)
+        self.same(0x5edd27, "3b01" "0f9ec2")
+        for address in (0x596fbe, 0x597149):
+            self.calls(address, 0x9e4)
+        self.calls(0x594964, 0x978)  # RemoveRootedSprites
+        self.same(0x594a46, "ff152c846c00" "c1f802" "99" "f77de0")
+        # Reject a toy inside a container and size 100. Pickup uses plan 23,
+        # delivery sets +0x15c and uses plan 2. Retry at most three failures.
+        self.calls(0x5434bc, 0x464)
+        self.same(0x54351f, "83f864" "750f")
+        self.calls(0x543548, 0x460)
+        self.same(0x5435eb, "c7424417000000")
+        self.same(0x543604, "c6815c01000001")
+        self.same(0x54360e, "c7424402000000")
+        self.calls(0x5436a7, 0x46c)
+        self.same(0x5436ce, "83b85801000003" "7e0c")
+
+    def test_the_recipient_can_talk_about_the_gift_and_play_with_it_in_place(self):
+        # The delivery and its speech loop are in test_installed_toys. Event 26
+        # is sent to the other baby, carrying the toy first and the sender second.
+        self.same(0x56932a, "8b4814")
+        self.same(0x569330, "8b55f8" "52" "8b45c4" "50" "6a1a")
+        self.calls(0x569342, 0x410)
+        self.same(0x5322ef + (26 - 19) * 4, struct.pack("<I", 0x531a5f).hex())
+        # Priority 100, byte +0x15f, sleep and crying block a reply before deleting any goals.
+        self.same(0x531a7c, "83783864" "0f8d66040000")
+        self.same(0x531aa5, "8a885f010000")
+        self.same(0x531aad, "0f8539040000")
+        self.calls(0x531ac1, 0x418)
+        self.same(0x531ace, "0f8518040000")
+        self.same(0x531ada, "83b990540000ff" "0f8505040000" "6a00" "6aff")
+        self.same(0x531b05, "ff5034")
+        self.calls(0x531b47, 0x240)
+        self.same(0x531b4f, "83f81e" "0f9fc1")
+        self.same(0x531bdc, "6a63" "6a23")  # TalkAboutSprite, priority 99
+        self.same(0x531d2d, "6a01")
+        self.same(0x531d7b, "6a62" "6a17")  # PlayWithSprite, priority 98
+        # A goal value of one skips relocation even after a draw below 30.
+        self.same(0x54b179, "8b5128" "89506c")
+        self.same(0x5723e9, "83fa1e" "0f9cc0")
+        self.same(0x5723ff, "83792c00" "0f8594000000")
+
     def test_face_to_face_approaches_then_plays_the_greeting_and_watches_the_reply(self):
         # The goal copies its action to plan 12. Step 0 approaches within 200 at tolerance 50.
         self.same(0x546108, "c740440c000000")

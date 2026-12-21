@@ -1245,6 +1245,107 @@ test("plan 41 throws at the hand at a percent of 50, at once for a baby turned t
   assert.deepEqual([failed.active().id, turning.words], [-1, []]);
 });
 
+function giftPage({missing = false, word = null} = {}) {
+  const view = holdPage({words: missing ? [] : [40]});
+  const peer = {}, goals = createGoalManager(view);
+  Object.assign(view, {
+    peer, goals,
+    meeting: pose => pose === peer && peer,
+    findGift: () => missing ? null : view.toy,
+    inHand: () => false,
+    giftWord: toy => toy === view.toy ? word : null,
+    goToSprite(other, options) {
+      view.calls.push(["goToSprite", other === peer, options]);
+      return true;
+    },
+    offerGift: (other, toy) => view.calls.push(["offer", other === peer, toy === view.toy]),
+    watch: other => view.calls.push(["watch", other === peer]),
+    reply: (token, sound) => view.calls.push(["name", token === word, sound]),
+    greet: (other, action) => view.calls.push(["greet", other === peer, action]),
+  });
+  goals.addGoal({id: 2, priority: 98, peer});
+  goals.update();
+  return view;
+}
+
+function carryingGift(word) {
+  const view = giftPage({word});
+  const {goals, toy} = view;
+  assert.deepEqual([goals.active().phase, goals.active().plan.id, goals.active().ends], [1, 23, false]);
+  assert.equal(goals.active().sprite, toy);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["pickUp", true]);
+  toy.held = true;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual([goals.active().phase, goals.active().plan.id, goals.active().ends], [2, 2, true]);
+  assert.deepEqual(view.calls.at(-1), ["goToSprite", true, {reach: 200, tolerance: 50}]);
+  assert.deepEqual(goals.free, {talk: false, look: 1});
+  view.calls.length = 0;
+  return view;
+}
+
+test("offering a named toy watches the recipient and repeats the word before dropping and gesturing", () => {
+  const {goals, words, toy, calls} = carryingGift({actions: [120, 126]});
+  words.push(4, 0, 79 * 4, 74 * 4, 75 * 4);
+  goals.update();  // One percent on the way.
+  goals.update();
+  assert.deepEqual(calls, [["name", true, 120]]);
+  calls.length = 0;
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls, [["offer", true, true], ["name", true, 120], ["watch", true],
+                          ["name", true, 120], ["watch", true], ["drop", false]]);
+  toy.held = false;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls.at(-1), ["greet", true, 667]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(words, []);
+});
+
+test("a gift without a word or at the 80 percent boundary still gets the drop and gesture", () => {
+  for (const word of [null, {actions: [27]}]) {
+    const {goals, words, toy, calls} = carryingGift(word);
+    if (word) words.push(80 * 4);
+    goals.setPlanStepStatus(3);
+    toy.held = false;
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(calls, [["drop", false], ["greet", true, 667]]);
+    assert.deepEqual(words, []);
+  }
+});
+
+test("a missing toy, another hand or a departing recipient ends the gift without a speech or gesture", () => {
+  assert.deepEqual(goalsOf(giftPage({missing: true}).goals), []);
+  const grabbed = giftPage();
+  grabbed.inHand = () => true;
+  grabbed.goals.update();
+  assert.deepEqual(goalsOf(grabbed.goals), []);
+  const before = giftPage();
+  before.meeting = () => null;
+  before.goals.update();
+  assert.deepEqual(goalsOf(before.goals), []);
+  const left = carryingGift({actions: [27]});
+  left.meeting = () => null;
+  left.goals.update();
+  assert.deepEqual(left.calls, [["letGo"], ["generate"]]);
+  assert.deepEqual(goalsOf(left.goals), []);
+});
+
+test("a recipient playing with the gift keeps the relocation draw but stays in place", () => {
+  const view = holdPage({words: [80, 200, 40, 0, 0]});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 23, priority: 98, sprite: view.toy, action: 1});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  view.toy.held = true;
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 53]]);
+  assert.deepEqual(view.words, []);
+});
+
 test("phase 4 brings the toy to the hand with plan 2, puts it down there and watches it", () => {
   // The goal draws the phase of a held toy, word 320, an 80, and word 360, a 90: phase 4, plan 2, which turns automatic
   // talking off, looks in mode 1 and goes to the cursor, whose point the page takes from the hand, with a reach of 200

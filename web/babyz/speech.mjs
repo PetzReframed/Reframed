@@ -130,15 +130,15 @@ function wordForConcept(phrase, vary, random) {
   return alternatives.reduce((a, b) => b.strength > a.strength ? b : a);
 }
 
-// BabyGoalTalkAboutSprite accepts even a weak word, but its personal strength
-// must be positive (0x54ebbc–0x54ecc1). It does not train the word.
-export function topicWord(words, concept) {
+// BabyGoalTalkAboutSprite's filter needs a positive strength (0x54ebbc–0x54ecc1).
+// A direct offer bypasses the filter and the plan itself only needs a pronunciation.
+export function topicWord(words, concept, minimum = 1) {
   const word = wordForConcept(words?.concepts.get(concept), false);
-  return word?.strength > 0 ? word : null;
+  return word?.strength >= minimum ? word : null;
 }
 
 // IsUnsureWordStrength (0x435764) checks speech skill before a word can be used.
-function knowsWord(stage, word) {
+export function knowsWord(stage, word) {
   return stage > 0 && word.strength >= (stage === 1 ? 40 : 75);
 }
 

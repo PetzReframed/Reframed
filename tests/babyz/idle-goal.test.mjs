@@ -500,7 +500,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       nodes[`${prefix}-${state}-3-0`] = frame({states: `${state},3`});
     }
     nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
-    for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall = "0,-55";
+    if (!play) for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall = "0,-55";
   }
   if (standing) {
     // State 51 with two frames per action. The fall's metascript goes through the transition to 470.
@@ -715,7 +715,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                ...(falling ? {dispatchEvent(event) {
                  if (event.type === "babyz-baby-frame") event.detail.head = [falling.head, 0, 0];
                }} : {})};
-  if (standing) state ??= createBabyState(doc, draws(words), () => binding);
+  if (standing || greetings) state ??= createBabyState(doc, draws(words), () => binding);
   const binding = bindBabyPicking(doc, room, () => {}, clock,
                                   () => events.push(["cue"]), group => events.push(["scuffle", group]),
                                   goal => events.push(["resume", goal]),
@@ -914,6 +914,76 @@ test("a partner who leaves before the familiar reply cannot start it", () => {
   right.update();
   assert.ok(!right.resumes().includes("faceToFace"));
   assert.equal(right.state.relations.get(left.state).lastInteraction, 142);
+});
+
+function giftPair({sizes, speech = false, busy = false, strength = 75}) {
+  let seconds = 142;
+  const toys = [];
+  const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
+                   greetings: true, play: true, hold: true, toys, now: () => seconds * 1000,
+                   voice: speech, dictionary: speech ? lesson : null};
+  const stored = value => ({development: "0,7,0,0", wordStrengths: JSON.stringify([[0, [0, 1], value], [1, [1], 0]])});
+  const left = idleBaby({...options, stored: stored(strength), words: Array(800).fill(0)});
+  const right = idleBaby({...options, stored: stored(75), words: Array(800).fill(0), shared: left});
+  for (const [baby, partner, y] of [[left, right, 650], [right, left, 715]]) {
+    unmindful(baby.state);
+    baby.state.emotions = null;
+    baby.state.attention.noticed.set(partner.room, Infinity);
+    baby.state.relations.set(partner.state, {value: 100, lastInteraction: seconds});
+    baby.moveTo(500, y);
+    baby.entered();
+    if (speech && !(busy && baby === right)) baby.updates(14);
+    baby.words.fill(76 * 4);
+  }
+  for (const size of sizes) {
+    const toy = movableToy(500, 690, size);
+    toy.id = "toy-" + size;
+    toy.dataset.toyKind = "pink-rag-doll";
+    for (const baby of [left, right]) {
+      baby.nodes[toy.id] = toy;
+      baby.state.attention.noticed.set(toy, Infinity);
+    }
+    toys.push(toy);
+  }
+  seconds += 46;
+  left.state.attention.noticed.delete(right.room);
+  // Glance length and wait, 3 percent to approach, 80 to bring a toy, first match.
+  left.words.unshift(0, 0, 3 * 4, 80 * 4, 0);
+  left.update();
+  return {left, right};
+}
+
+test("a familiar baby brings a small loose toy, drops it and gestures even without a word", () => {
+  for (const [sizes, size] of [[[80, 40], 40], [[81, 80], 80]]) {
+    const {left, right} = giftPair({sizes});
+    assert.equal(left.resumes().at(-1), "bringSpriteToSprite", left.resumes().join(", "));
+    const shown = left.updates(32).flat();
+    assert.deepEqual(left.sent("toy-baby-hold"), [{toy: "toy-" + size}], shown.join(", "));
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: "toy-" + size}]);
+    assert.ok(shown.includes("greet-46-0"), shown.join(", "));
+    assert.equal(left.state.relations.get(right.state).lastInteraction, 188);
+    assert.equal(right.state.relations.get(left.state).lastInteraction, 142);
+    right.update();
+    assert.ok(!right.resumes().includes("talkAboutSprite"));
+  }
+  const {left} = giftPair({sizes: [81]});
+  assert.ok(!left.resumes().includes("bringSpriteToSprite"));
+});
+
+test("a gift with a known word reaches the other baby's own goals unless it is busy entering", () => {
+  for (const [strength, busy, hears] of [[75, false, true], [74, false, false], [75, true, false]]) {
+    const {left, right} = giftPair({sizes: [40], speech: true, busy, strength});
+    assert.equal(left.resumes().at(-1), "bringSpriteToSprite", left.resumes().join(", "));
+    const shown = left.updates(36).flat();
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: "toy-40"}], shown.join(", "));
+    assert.ok(!right.resumes().includes("talkAboutSprite"));
+    right.update();
+    assert.equal(right.resumes().includes("talkAboutSprite"), hears, right.resumes().join(", "));
+    if (hears) {
+      right.updates(95);
+      assert.ok(right.resumes().includes("playWithSprite"), right.resumes().join(", "));
+    }
+  }
 });
 
 test("the update after the entry ends the entry's goal and draws the next, which goes on from the entry's state", () => {
