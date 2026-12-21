@@ -129,10 +129,14 @@ BLOCK_INSTRUCTIONS = (" Press the top of the block bucket to take a block out, a
 # The ground a seed sprouts on: the rectangles of the room's region row 2, which only the Back Yard fills (Back Yard
 # RVA 0x19e0, babyz/rooms.md#ledges-and-adjacency-regions, babyz/toys.md#the-seed-boxes-and-their-seeds).
 SEED_GROUND = {"Back Yard": ((0, 464, 1023, 767), (0, 273, 113, 463), (423, 326, 790, 463), (938, 329, 1023, 463))}
-# The walls a Cuckoo Clock hangs on: the rectangles of the room's region row 3. Of the rooms whose pages carry a clock,
-# the Family Room fills that row and the Attic does not (Family Room RVA 0x2360,
-# babyz/rooms.md#ledges-and-adjacency-regions, babyz/toys.md#the-cuckoo-clock).
-WALLS = {"Family Room": ((410, -100, 760, 102), (761, -100, 1023, 265), (857, 266, 1023, 366))}
+# SetAdjRegion row 3 holds both frames and clocks. The Nursery sets its own wall. The Attic
+# and Kitchen leave this row empty (babyz/rooms.md#ledges-and-adjacency-regions).
+WALLS = {
+    "Back Yard": ((355, 176, 533, 273), (534, 227, 834, 298), (927, 181, 1023, 302)),
+    "Clothes Closet": ((814, 0, 901, 327), (786, 0, 925, 154)),
+    "Family Room": ((410, -100, 760, 102), (761, -100, 1023, 265), (857, 266, 1023, 366)),
+    "Playroom": ((267, 0, 424, 313), (685, 0, 835, 308)),
+}
 # The clock hangs where the walls hold it, shows the computer's local time and sends its cuckoo out at each quarter of
 # an hour (babyz/toys.md#the-cuckoo-clock).
 CLOCK_INSTRUCTIONS = (" The cuckoo clock shows your computer's time, and while it hangs its cuckoo comes out every "
@@ -422,9 +426,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # Back Yard RealInitArea's tall ledge, with its sit point and turn (babyz/rooms.md).
     if slide:
         ground += ' data-slide="150,100,325,225,250,220,-26"'
-    # A room with a Cuckoo Clock names the walls it hangs on and the rectangles of the toys that the
-    # room's image holds, which block it as the carried toys do.
-    if clock and room in WALLS:
+    # A frame or clock can arrive in the chest. Toys drawn into the room image block
+    # hanging over them just as movable toys do.
+    if room in WALLS and (clock or house is not None):
         placed = {toy for toy, _ in first_fill_points(room, larger)}
         if placements is not None:
             placed.update(placements)

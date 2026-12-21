@@ -253,7 +253,8 @@ class HousePageTests(unittest.TestCase):
               patch.object(house_browser, "write_browser_preview", wraps=house_browser.write_browser_preview) as nursery,
               patch.object(house_browser, "write_room_page", wraps=house_browser.write_room_page) as others):
             self.write(output, live_feeding=True)
-            self.assertIn('data-corner="LL"', output.read_text(encoding="utf-8"))
+            large = output.read_text(encoding="utf-8")
+            self.assertIn('data-corner="LL"', large)
             output = self.root / "smaller.html"
             self.write(output, live_feeding=True, smaller_layout=True)
         self.assertTrue(kitchen.call_args.kwargs["smaller_layout"])
@@ -263,6 +264,16 @@ class HousePageTests(unittest.TestCase):
         html = output.read_text(encoding="utf-8")
         self.assertIn('data-corner="TL"', html)
         self.assertIn('id="house-bar-corners"', html)
+        # The chest can bring a frame or clock here even when neither is in the room's first fill.
+        # The Attic and Kitchen have no hanging region in either layout.
+        for layout in (large, html):
+            self.assertEqual({scene["data-room"]: scene["data-wall"] for _, scene in Page(layout).having("data-wall")}, {
+                "Nursery": "548,0,992,138",
+                "Family Room": "410,-100,760,102;761,-100,1023,265;857,266,1023,366",
+                "Playroom": "267,0,424,313;685,0,835,308",
+                "Back Yard": "355,176,533,273;534,227,834,298;927,181,1023,302",
+                "Clothes Closet": "814,0,901,327;786,0,925,154",
+            })
         # One picker serves both the Nursery's prepared pictures and the copies the first toy module restores.
         self.assertEqual(html.count('id="picture-tools"'), 1)
         self.assertEqual(html.count('document.addEventListener("babyz-picture-frame"'), 1)

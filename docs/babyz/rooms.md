@@ -211,7 +211,7 @@ A goal is the goal's index in the registry ([the registered goals](autonomous-pl
 
 The Clothes Closet's second row 11 rectangle (RVA `0x2a3a–0x2a6b`) has its top below its bottom, so a half-open containment test never matches it.
 
-A picture frame hangs only where row 3 covers it: `Sprite_Pict::RunClicksDropped` asks the room for that row (VA `0x6a30cf`). The Attic fills no row 3, so a frame let go there falls ([the Yellow, Red and Blue Picture Frame](toys.md#the-yellow-red-and-blue-picture-frame)). A Cuckoo Clock hangs by the same row, which the Family Room's page writes on its scene ([the Cuckoo Clock](toys.md#the-cuckoo-clock)).
+A picture frame hangs only where row 3 covers it: `Sprite_Pict::RunClicksDropped` asks the room for that row (VA `0x6a30cf`). The Attic fills no row 3, so a frame let go there falls ([the Yellow, Red and Blue Picture Frame](toys.md#the-yellow-red-and-blue-picture-frame)). The [Cuckoo Clock](toys.md#the-cuckoo-clock) uses the same row. Both releases add up the areas where the toy intersects the row's rectangles. The original accepts the drop when this sum reaches the tested area, even where rectangles overlap. A picture frame needs seven extra pixels below it.
 
 A seed sprouts only where row 2 covers its draw point: `Sprite_Seed::RunAlways` asks the room for that row (VA `0x6a8b7b`). Only the Back Yard fills row 2, so a seed grows in no other room ([the seed boxes and their seeds](toys.md#the-seed-boxes-and-their-seeds)).
 
@@ -467,7 +467,9 @@ Take a [Medicine Bottle](toys.md#the-medicine-bottle) from the Kitchen or Clothe
 
 Take [Flowers](toys.md#the-flowers-and-the-butterflies) from the Attic closet and use the chest to carry the bowl to the Back Yard. Set it down to give visiting butterflies a place to land. The bowl's constructor in `Flowers.toy` calls `Sprite_Bowl` at module RVA `0x2c5d`. That constructor sets the chest flag at `0x696390`. The first `AwayA` frame of `BOWL_F1_AWAY` gives the chest its 21 by 39 picture.
 
-The chest also carries the Towel from the Clothes Closet and the [Cuckoo Clock](toys.md#the-cuckoo-clock) from the Family Room. To hang the clock again, hold it still against a clear wall before letting go. A room with no prepared wall lets the clock fall. The house prepares walls in the Family Room when it includes the clock and in the Nursery when it includes a movable red picture frame. The clock stays quiet in the chest. Its tick and cuckoo use the recordings from its starting room after a move or a reload.
+The chest also carries the Towel from the Clothes Closet and the [Cuckoo Clock](toys.md#the-cuckoo-clock) from the Family Room. The clock stays quiet in the chest. Its tick and cuckoo use the recordings from its starting room after a move or a reload.
+
+To hang a clock or [picture frame](toys.md#the-yellow-red-and-blue-picture-frame), take it out of the chest and hold it still over a clear spot before letting go. Try either side of the Playroom, the right side of the Family Room or Nursery, or the upper right of the Clothes Closet. The Back Yard has three narrow [hanging regions](#ledges-and-adjacency-regions). A Blue Picture Frame just fits the leftmost one with its top at 176. The clock fits the rightmost one. The Kitchen and Attic have no hanging spots. These regions are the same in both layouts, even if the room starts without a frame or clock.
 
 [The house preparer](../../tools/babyz/house_browser.py) reads the [three stock modules](../../tools/babyz/chest.py) in `Resource/ToyChestz`. It starts with Frog when available and otherwise the first available name. The standalone room pages omit the chest. Browser storage keeps the choice across visits. The page does not import the original game's saved choice, position or toys.
 
@@ -526,6 +528,7 @@ Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to
 | [The Back Yard ran slowly](bugs/port/slow-back-yard.md) | The bunny moved slowly and had too few chances to visit. The same delay stretched the waits between outdoor sounds. |
 | [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | The couch and slide now use the same update interval as the crib. |
+| [Pictures and clocks fell off clear walls](bugs/port/missing-wall-regions.md) | A room now keeps its hanging spots when a frame or clock arrives in the Toy Chest. |
 | [A toy could return to the chest after a rejected slot](bugs/port/rejected-chest-slot.md) | A saved slot that no longer fit or was already taken could reclaim a toy on a later visit. |
 | [A closet button kept scrolling after a release outside its room](bugs/port/a-closet-button-kept-scrolling-after-a-release-outside-its-room.md) | A press on Up or Down that ended outside the room's scene left the button firing every eighth update until the closet reached its end. |
 | [Toys and the baby were drawn in a fixed order](bugs/port/toys-and-the-baby-were-drawn-in-a-fixed-order.md) | The baby covered every toy of the room, the one in the hand and those nearer to the player among them, and a toy from a closet covered the baby wherever it lay. |

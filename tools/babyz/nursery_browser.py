@@ -2195,7 +2195,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     storage_controls = storage_panel("Nursery", save, diaper_status=diaper_status) if play_nursery else ""
     mobile_script = (Path(__file__).resolve().parents[2] / "web/babyz/mobile.mjs").read_text(encoding="utf-8") if has_spin else ""
     # Area_Nursery::SetAdjRegion appends this rectangle to row 3 (Nursery.env RVA 0x1e00).
-    wall = ' data-wall="548,0,992,138"' if wall_frame else ""
+    wall = ' data-wall="548,0,992,138"' if wall_frame or house is not None else ""
     scene = f'<div class="scene" data-room="Nursery"{crib}{wall}>{content}</div>'
     energy = energy_output(save) if crib else ""
     data = f"""<script type="application/json" id="window-audio">{json.dumps(window_audio(room))}</script>
