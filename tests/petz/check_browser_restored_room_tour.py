@@ -471,15 +471,27 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 out = Path(screenshot_dir)
                 out.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=out / (destination + '.png'))
-                if destination in ('Snow Scene', 'South Seas Island'):
+                if destination in ('Snow Scene', 'South Seas Island', 'Back Yard'):
+                    mode = 'thunderstorm' if destination == 'Back Yard' else 'fog'
                     room = native(page, 'async R=>(await R.cheatOptions.snapshot()).room')
                     if room['weather']['enabled']:
                         try:
-                            native(page, WEATHER_MODE, [room['id'], 'fog'])
-                            poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", checked_tick()+12)
+                            native(page, WEATHER_MODE, [room['id'], mode])
+                            delay = 66 if mode == 'thunderstorm' else 12
+                            poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", checked_tick()+delay)
                             wait_for_wide_room(page, destination, healthy)
-                            assert native(page, 'async R=>(await R.cheatOptions.snapshot()).room.weather.active') == 'fog'
-                            page.screenshot(path=out / (destination + ' fog.png'))
+                            assert native(page, 'async R=>(await R.cheatOptions.snapshot()).room.weather.active') == mode
+                            if mode == 'thunderstorm':
+                                # The live pet may be asleep or busy. Observe its actual goal during the flash.
+                                response = native(page, """async R=>{
+                                  const {activeRoomPetz}=await import('/petz/native-active-room-pets.js');
+                                  return activeRoomPetz(R.owners.world).map(({execution:s})=>{
+                                    const g=s.field3d50.field14[0];
+                                    return {goal:g.field4,priority:g.field38,action:g.field68};
+                                  });
+                                }""")
+                                print('Lightning response', response, flush=True)
+                            page.screenshot(path=out / (destination + ' ' + mode + '.png'))
                         finally:
                             native(page, WEATHER_MODE, [room['id'], room['weather']['mode']])
             weather = native(page, ROOM_WEATHER)

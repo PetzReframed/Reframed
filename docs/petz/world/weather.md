@@ -10,10 +10,10 @@ In both room sets, the Adoption Center, Back Yard, Beach and South Seas Island c
 
 With Natural Weather selected, the [outdoor weather controller](../../../web/petz/native-rare-weather.js) makes one draw after every two minutes of clear play. Each available effect has a 5% chance. A thunderstorm lasts 30–50 seconds and fog lasts 45–65 seconds. Rain, snow, a manual choice or leaving the room restarts the wait. A manual effect lasts until the selection changes or weather is disabled.
 
-- Thunderstorms use the original rain maker. The sky darkens and briefly brightens, followed by a [low rumble](../../../web/petz/browser-weather-thunder.js) through the Ambience volume control. A change of room or weather stops the sound.
+- Thunderstorms use the original rain maker. The sky darkens and briefly brightens, followed by a [low rumble](../../../web/petz/browser-weather-thunder.js) through the Ambience volume control. A change of room or weather stops the sound. At the first light, [available pets](../../../web/petz/native-pet-discipline.js) with boldness below 50 startle. Bolder pets use their camera flash reaction. The reaction works with the sound off and leaves sleeping, held or busy pets alone.
 - Fog suspends precipitation. Mist drifts across the distance, with a cooler tint at night and a clearer floor near the player.
 
-The [lighting pass](../../../web/petz/native-rare-weather-drawing.js) shades restored background rectangles before pets, toys and controls. It also shades the two water frames used for interpolation in widescreen South Seas. The original room pictures stay unchanged. [Timing and rendering checks](../../../tests/petz/native-rare-weather.test.mjs) cover the draw interval, duration, thunder delay, clipping and water colors.
+The [lighting pass](../../../web/petz/native-rare-weather-drawing.js) shades restored background rectangles before pets, toys and controls. It covers the opaque parts of scenery sprites such as Snow Scene treetops and the two water frames used for interpolation in widescreen South Seas. The original room pictures stay unchanged. [Timing and rendering checks](../../../tests/petz/native-rare-weather.test.mjs) cover the draw interval, duration, thunder delay, clipping and water colors.
 
 ## Weather in the Petz 4 room set
 

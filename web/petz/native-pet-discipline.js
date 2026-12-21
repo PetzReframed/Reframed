@@ -49,7 +49,7 @@ export function createNativePetDiscipline(world){
   if(world.invokeNativePetDisciplineVirtual!==undefined)return call('invokeNativePetDisciplineVirtual',actor,table,slot,...args);
   if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(known(table)){
-   if(slot===0x2b8||slot===0x3a0)return createNativePetGoalPause(world).child(actor,table,slot,...args);
+   if(slot===0x2b8||slot===0x3a0||slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
    if(slot===0x410)return createNativeTraitMapping(actor,world).map(...args);
    if(slot===0x414||slot===0x72c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x418||slot===0x41c)return; //4b8d20 RET 0xC
@@ -118,6 +118,18 @@ export function createNativePetDiscipline(world){
  function* eventClothedTask(actor,event,_priority){
   if(event.field4===15)return yield* addGoalTask(actor,0x12,99,event.field8.fieldc,event.field18.fieldc,-1,-1,-1);
   if(event.field4===16)return yield* addGoalTask(actor,0x39,99,event.field8.fieldc,event.field18.fieldc,0x17f,1,-1);
+ }
+ // Lightning uses either a startle or the milder camera flash reaction.
+ // Goal 24 at 98 respects sleep and behavior settings, with no punishment,
+ // fear target or stack reset from the Watering Can event.
+ function* lightningTask(actor){
+  const s=actor.execution;
+  if(s.field3b64!==world.global66a820||s.flag1c8||!nil(s.field3c38)||!nil(s.field3ee4)||s.flag3e0c||s.flag3ea1)return;
+  if(!s.field3d50.flag20||(s.field4900&65535)!==65535||low(child(actor,0x47c)))return;
+  const current=yield* managerTask(actor,0xc);
+  if(current.field38>=98||current.field4===24||!current.flag139)return;
+  const timid=child(actor,0x414,actor,3)<50;
+  yield* addGoalTask(actor,24,98,empty(),empty(),timid?0xb6:0x202,0,timid?0:-1);
  }
  // EventCamera 501040..50120a (event 48, the photo's PushEventToAllPetz 0x30): a pet
  // that passes chance v+410(2, 75, 5), or whose trait 9 is above 50 and passes 80%,
@@ -320,5 +332,5 @@ export function createNativePetDiscipline(world){
   if(known(table)&&slot===0x7c8)return runNativeSynchronousTask(eventOverDisciplinedTask(actor,...args));
   return call('invokeUnknownNativePetDisciplineVirtual',actor,table,slot,...args);
  }
- return{eventCameraTask,eventClothedTask,eventDisciplineToyTask,eventFleaToyTask,eventScentToyTask,eventWateringCanTask,eventOverDisciplinedTask,handleDisciplined,handleOnLedge,invoke};
+ return{lightningTask,eventCameraTask,eventClothedTask,eventDisciplineToyTask,eventFleaToyTask,eventScentToyTask,eventWateringCanTask,eventOverDisciplinedTask,handleDisciplined,handleOnLedge,invoke};
 }

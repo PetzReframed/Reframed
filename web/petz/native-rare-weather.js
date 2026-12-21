@@ -79,5 +79,12 @@ export function createNativeRareWeather(world,{surface,thunder,random=null}){
   previous=mode;previousNight=night;previousLight=light;previousWind=wind;
   return mode?rareWeatherShader(surface,destination,mode,night,light,wind,bounds):null;
  }
- return {update,reset,beginDraw,activeFor:owner=>controller===owner?active:null};
+ // The room updates its pets before it advances the sky. They see this
+ // signal for the update that draws the first light, even with audio muted.
+ function lightningDue(){
+  if(active!=='thunderstorm'||elapsed!==nextStrike||world.nativeAssetTrial)return false;
+  const selection=world.nativeRoomWeatherMode?.(controller);
+  return (world.nativeSceneOptions?.weatherEnabled(room)??true)&&(forced?selection==='thunderstorm':selection==null);
+ }
+ return {update,reset,beginDraw,lightningDue,activeFor:owner=>controller===owner?active:null};
 }

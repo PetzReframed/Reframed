@@ -199,7 +199,7 @@ export function createNativeWorldFramePublication(world) {
         const tumbleweeds=world.nativeSandstorm?.beginDraw(state.fieldc);
         for (let i = 0; i < vector.field4; i++) {
           const actor = entry(vector, i);
-          if (actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending);}
+          if (actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending, shadeWeather);}
         }
         ants?.finish();tumbleweeds?.finish();
         // Port addition (Fast weather): the AfterDraw each parked weather particle missed here.
