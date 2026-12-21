@@ -926,6 +926,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (appearance !== selected) flushProgress();
         saveName(name, selected);
         adoptionName = nameInput.value = name;
+        playmates?.rename?.(name);
         refreshList();
         if (appearance !== selected) {
           // All seven rooms share one live model, including its collision and clothing geometry.

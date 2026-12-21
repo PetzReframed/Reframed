@@ -88,7 +88,7 @@ function join(doc, rooms, current, bind, id, index, count) {
   }
   let staying = null;
   return {
-    storage, stop: binding.stop,
+    id, storage, stop: binding.stop, present: () => !staying,
     leave(room) {
       if (staying) return;
       if (binding.staysBehind()) staying = room;
@@ -161,7 +161,36 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     reload();
   });
   if (!ids.length) return;
+  const audience = doc.getElementById("babyz-say-to");
+  const listeners = [];
   let guests, current, stopped = false;
+  function clearLesson() {
+    const lesson = doc.getElementById("babyz-lesson");
+    if (lesson) lesson.textContent = "";
+  }
+  function prepareListeners() {
+    if (!audience || !guests.length) return;
+    for (const {id} of [active, ...guests]) {
+      const option = doc.createElement("option");
+      option.value = id;
+      option.textContent = id === active.id ? active.name : eligible.get(id);
+      audience.append(option);
+      listeners.push(option);
+    }
+    doc.getElementById("babyz-say-one").hidden = true;
+    audience.hidden = false;
+    audience.addEventListener("change", clearLesson);
+  }
+  function updateListeners(here) {
+    if (!listeners.length) return;
+    listeners[0].disabled = !here;
+    guests.forEach((guest, index) => { listeners[index + 1].disabled = !guest.present(); });
+    const first = listeners.find(option => !option.disabled);
+    audience.disabled = !first;
+    audience.dataset.lead = first?.value ?? "";
+    if (listeners.some(option => option.disabled && option.value === audience.value)) audience.value = "";
+    clearLesson();
+  }
   function visit(event) {
     if (stopped) return;
     const room = event.detail?.room ?? doc.getElementById("room-entry-pose")?.closest(".scene").dataset.room;
@@ -174,15 +203,18 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
         rooms.set(original.closest(".scene").dataset.room, original);
       }
       guests = ids.map((id, i) => join(doc, rooms, room, bind, id, i + 1, ids.length + 1)).filter(Boolean);
+      prepareListeners();
       if (guests.length < ids.length) show("A playmate could not join. Check the saved babies and choose again.");
     }
     for (const guest of guests) guest.start(room, event.type !== "DOMContentLoaded");
+    updateListeners(event.type !== "babyz-house-visit" || event.detail.babyRoom === room);
   }
   // Wait for the primary actor to finish binding all seven rooms before adding places to the scene.
   doc.addEventListener("DOMContentLoaded", visit, {once: true});
   doc.addEventListener("babyz-room-enter", visit);
   doc.addEventListener("babyz-house-visit", visit);
   return {
+    rename(name) { if (listeners.length) listeners[0].textContent = name; },
     flushProgress() { for (const guest of guests ?? []) guest.storage.flushProgress(); },
     stop() {
       stopped = true;

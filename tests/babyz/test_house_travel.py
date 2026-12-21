@@ -819,6 +819,8 @@ class HousePageTests(unittest.TestCase):
                          [1, 1])
         for control in ("babyz-say", "babyz-say-yes", "babyz-say-no", "babyz-say-shh", "babyz-say-go", "babyz-teach"):
             self.assertIn("hidden", page.having("id", control)[0][1])
+        tag, target = page.having("id", "babyz-say-to")[0]
+        self.assertEqual((tag, target["aria-label"], "hidden" in target), ("select", "Say to", True))
         tag, selector = page.having("id", "babyz-say-word")[0]
         self.assertEqual((tag, selector["aria-label"], "hidden" in selector), ("select", "Word to say", True))
         self.assertNotIn("babyz-say", (self.root / "plain.html").read_text(encoding="utf-8"))

@@ -78,7 +78,8 @@ MIC_METER = {"TL": (23, 180), "LL": (179, 52), "TR": (52, 180), "LR": (61, 52)}
 # the others (VA 0x65729b and the eight cases of the table at VA 0x657fe1).
 METER_FRAMES = {"TL": "Horz", "LL": "Vert", "TR": "Horz", "LR": "Vert"}
 VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
-VOICE_LINE = ('<p id="babyz-say" hidden>Say to the baby '
+VOICE_LINE = ('<p id="babyz-say" hidden>Say to <span id="babyz-say-one">the baby</span>'
+              '<select id="babyz-say-to" aria-label="Say to" hidden><option value="">All babies</option></select> '
               '<button type="button" id="babyz-say-yes" hidden>Yes</button> '
               '<button type="button" id="babyz-say-no" hidden>No</button> '
               '<button type="button" id="babyz-say-shh" hidden>Shh</button> '

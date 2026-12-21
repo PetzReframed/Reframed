@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindHousePlaymates, playmateScope} from "../../web/babyz/house-playmates.mjs";
-import {playmatePoint, sendBabyEvent} from "../../web/babyz/entry-playback.mjs";
+import {createBabyState, playmatePoint, sendBabyEvent} from "../../web/babyz/entry-playback.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
@@ -40,6 +40,36 @@ test("an actor hears the room only when present and never reuses another baby's 
   hidden = true;
   main.dispatchEvent(new CustomEvent("babyz-event-to-all"));
   assert.equal(heard, 1);
+});
+
+test("a directed lesson or reward reaches only the chosen baby while all can hear a group word", async () => {
+  const storage = memoryStorage(), host = await adoption("kept", storage), guest = await adoption("other", storage);
+  const main = node(), pose = {getAttribute() {}, closest: () => false};
+  const audience = {value: guest.id, dataset: {lead: host.id}}, lesson = {textContent: ""};
+  const controls = {"babyz-say-to": audience, "babyz-lesson": lesson, "baby-voice": {dataset: {babble: "1,2"}},
+    "babyz-storage": {dataset: {adoptionId: host.id}}};
+  main.getElementById = id => controls[id];
+  main.createElement = node;
+  const actor = playmateScope(main, pose, "first-");
+  actor.getElementById("babyz-storage").dataset.adoptionId = guest.id;
+  const heard = [];
+  function listen(doc, id) {
+    createBabyState(doc, () => 0, () => ({hear(concept) { heard.push([id, concept]); return "teach"; }}));
+  }
+  listen(main, host.id);
+  listen(actor, guest.id);
+  const say = (concept, teach = false) => main.dispatchEvent(new CustomEvent("babyz-voice-word", {detail: {concept, teach}}));
+  say(88, true);
+  assert.match(lesson.textContent, /Yes or No/);
+  say(3);
+  assert.equal(lesson.textContent, "");
+  audience.value = host.id;
+  say(4);
+  assert.deepEqual(heard.splice(0), [[guest.id, 88], [guest.id, 3], [host.id, 4]]);
+  audience.value = "";
+  say(7);
+  assert.equal(heard.length, 2);
+  assert.deepEqual(new Map(heard), new Map([[host.id, 7], [guest.id, 7]]));
 });
 
 test("a guest shares utensils, portions and the Intercom while keeping meals private", () => {
@@ -86,7 +116,9 @@ async function adoption(role, storage, version = 0) {
 function panel(active, storage, session, flushProgress = () => {}, first = active.id, bind) {
   const doc = node(), form = node(), list = node(), section = {hidden: true}, messages = [];
   form.closest = () => section;
-  doc.getElementById = id => ({"babyz-playmates": form, "babyz-playmates-list": list})[id];
+  const audience = Object.assign(node(), {hidden: true, value: ""}), single = node();
+  doc.getElementById = id => ({"babyz-playmates": form, "babyz-playmates-list": list,
+    "babyz-say-to": audience, "babyz-say-one": single})[id];
   doc.createElement = node;
   const group = bindHousePlaymates(doc, {first, active, storage, getSession: () => session, flushProgress, bind,
     show: message => messages.push(message), reload: () => messages.push("reload")});
@@ -171,7 +203,7 @@ test("a baby in the crib stays while another follows the player across several r
       parentNode: scene, cloneNode: clone}});
     return [room, original];
   }));
-  const find = doc.getElementById;
+  const find = doc.getElementById, audience = find("babyz-say-to"), single = find("babyz-say-one");
   doc.getElementById = id => id === "room-entry-pose" ? rooms.get(here) : find(id);
   doc.querySelectorAll = () => rooms.values();
   doc.addEventListener("babyz-bind-live-playmate", ({detail}) => models.push(detail.doc));
@@ -185,15 +217,24 @@ test("a baby in the crib stays while another follows the player across several r
     };
   });
   doc.dispatchEvent(new Event("DOMContentLoaded"));
+  assert.equal(audience.hidden, false);
+  assert.equal(single.hidden, true);
+  assert.deepEqual(audience.children.map(item => [item.value, item.textContent]),
+    [active, ...guests].map(({id, name}) => [id, name]));
+  audience.value = guests[0].id;
   for (here of ["Family Room", "Family Room", "Attic", "Nursery"]) {
     doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room: here}}));
   }
   assert.deepEqual(visits, ["Playroom", "-Playroom", "Family Room", "-Family Room", "Attic", "-Attic",
     "Nursery"].flatMap(room => [room, room]));
+  assert.equal(audience.value, guests[0].id);
   visits.length = 0;
   // The selected baby and first guest stay in their cribs. Only the second guest follows the player.
   for (here of ["Back Yard", "Clothes Closet", "Kitchen", "Playroom", "Nursery"]) {
     doc.dispatchEvent(new CustomEvent("babyz-house-visit", {detail: {room: here, babyRoom: "Nursery"}}));
+    assert.equal(audience.value, "");
+    assert.deepEqual(audience.children.map(item => item.disabled), [here !== "Nursery", here !== "Nursery", false]);
+    assert.equal(audience.dataset.lead, here === "Nursery" ? active.id : guests[1].id);
   }
   assert.deepEqual(visits, ["-Nursery", "Back Yard", "-Back Yard", "Clothes Closet", "-Clothes Closet",
     "Kitchen", "-Kitchen", "Playroom", "-Playroom", "return Nursery", "Nursery"]);

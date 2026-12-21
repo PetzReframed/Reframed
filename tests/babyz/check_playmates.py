@@ -122,6 +122,10 @@ def check_playmates(browser, house, *, visit, name_baby):
         for prefix in ("", "playmate1-", "playmate2-"):
             lift(page, scene, prefix)
         page.clock.resume()
+        audience = page.locator("#babyz-say-to")
+        expect(audience).to_be_visible()
+        expect(audience.locator("option")).to_have_count(4)
+        audience.select_option(label=twin)
         visit(page, "Nursery")
         see_group(page, guests, "Nursery")
         expect(scene.locator('use[data-playmate][display="none"]')).to_have_count(2)
@@ -131,7 +135,10 @@ def check_playmates(browser, house, *, visit, name_baby):
             if room == "Kitchen":
                 expect(visited.locator("#second-chair")).to_be_visible()
                 expect(visited.locator("#second-chair [data-second-chair-frame]")).to_have_count(12)
+        expect(audience.locator("option:checked")).to_have_text(twin)
         apply_guests(page, guests, False)
+        expect(audience).to_be_hidden()
+        expect(page.locator("#babyz-say-one")).to_be_visible()
         expect(page.locator("#second-chair")).to_have_attribute("display", "none")
         expect(scene.locator("use[data-house-baby]")).to_have_count(1)
         expect(page.locator("#room-entry-pose")).to_be_visible()

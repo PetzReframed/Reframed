@@ -149,6 +149,12 @@ The original turns the microphone back on when the game starts with `VoiceRecMic
 
 **Say a word without the microphone.** With `--voice`, choose a word beside **Yes**, **No** and **Shh**, then press **Say**. Press it again to repeat the word. The list shows words the baby can try to say, those with a concept above 30 and a baby pronunciation in the same dictionary entry. The button works from disk and sends the same word and concept as the microphone. Both select the pronunciation by the recognized word’s place in the flat list, even if a custom list skips or reorders word numbers. The baby’s saved strengths still belong to the dictionary’s baby-talk IDs.
 
+### Speaking to one baby
+
+In [Play Together](storage.md#play-together), **Say to** starts at **All babies**. Choose a name to direct recognized words, **Yes**, **No**, **Shh**, **Say** and **Teach with toy** to that baby. After starting a lesson, listen for the reply and give feedback with the same baby selected. The choice follows the baby across rooms. If you leave that baby in a crib, its name becomes unavailable until you return and the choice resets to **All babies**.
+
+This is the house's on-screen equivalent of [addressing a baby](#what-a-heard-word-does). The microphone uses the same selection. It does not listen for names. Unrecognized background sounds still reach the group. On a group lesson, one baby reports the result below the controls.
+
 ### The baby's voice
 
 [Speech](../../web/babyz/speech.mjs) uses the saved speech stage for the first sound and for spontaneous vocalizations. At stage 1 the baby can try a syllable in place of a generic sound. The house with `--voice` carries the additional recordings for words. The original child scripts supply six actions per phoneme, one inside a word and five possible tones at its end. A sixth tone uses the babbling actions. Pages without the word list omit the extra recordings.
@@ -189,7 +195,7 @@ While the baby is free to respond, **No** adds goal 28 at priority 98 or the act
 Where the house page's pose view holds [the baby's voice](autonomous-play.md#the-babys-voice), [entry playback](../../web/babyz/entry-playback.mjs) listens for the event `babyz-voice-word`. For a baby on the floor it tests whether goal 28 may start, from the active goal, its priority and the baby's place against the room. Concept 3 soothes the baby once (`HandleRewarded`) and concept 7 three times. Concept 4 runs `HandleDisciplined`, whose draws may start a cry, most often from the third no on. Free to look around, the baby then glances at the player with an ear cocked and asks for a giggle at concept 3, and for action 112 at concept 4 when goal 28 may not start. The microphone sends `babyz-voice-sound` when its level reaches 3 without a word and when it drops below 3, and while it is 3 or more the page makes event 42 once every 28 updates. The next update that handles no word reacts as to concept −2: the soothing draw, which soothes the baby once when it passes, then the glance and action 111 or a curious sound by the urgency of drama variable 1. The page then clears byte `0x51de`, where the original's code was found to clear it only in `InitBabySprite`, which would make the baby react in every update after one sound. That reading was not confirmed in the running game, and its effect on a player is large, so the page gives one reaction to each event. Concepts 0 and 2 react the same way, but the page's microphone never gives them. The vocalization plays on the baby's layer in a later update. The other reactions need machinery the prepared pages do not have:
 
 - The search covers the prepared movable objects and the offered object. The original's additional search among contained sprites, longer-term effects of rewarding a toy and the duration of its field `0x75c4` remain open.
-- The addressed baby, and every reaction in the crib, the high chair or the hand.
+- Recognition of a baby's spoken name and reactions in the crib, the high chair or the hand.
 
 Events 44 to 46 are not sent: no routine that pushes them has been found.
 

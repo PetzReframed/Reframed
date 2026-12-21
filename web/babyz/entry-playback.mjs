@@ -2651,10 +2651,17 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     }
     voice.said = {actions: [babySound(random, development[1])]};
     doc.addEventListener("babyz-voice-word", event => {
+      // Use the household selector for the addressed baby. Both the on-screen
+      // controls and the microphone send the same dictionary words.
+      const house = doc.mainDocument ?? doc, audience = house.getElementById("babyz-say-to");
+      if (audience?.disabled || (audience?.value && audience.value !== stored?.adoptionId)) return;
       voice.handled = true;
       const {concept, word, teach} = event.detail;
       const result = shown()?.hear(concept, word, teach);
-      const lesson = doc.getElementById("babyz-lesson");
+      // Only one listener reports the result of a group lesson, even with the primary baby in a crib.
+      const reporter = audience?.value || audience?.dataset?.lead;
+      if (reporter && reporter !== stored?.adoptionId) return;
+      const lesson = house.getElementById("babyz-lesson");
       if (lesson) lesson.textContent = !teach ? "" : result === "teach" ? "Listen, then choose Yes or No." :
         result === "repeat" ? "Place a matching toy nearby. The baby can still repeat the word." :
         "Try again when the baby is playing on the floor.";
