@@ -111,8 +111,18 @@ export function createNativeRawBodyLegs(actor, world) {
   const difference = (frame, a, b) => [0, 1, 2].map(axis => short(read(frame, a, axis) - read(frame, b, axis)));
   const middle = (frame, a, b) => [0, 1, 2].map(axis => midpoint(read(frame, a, axis), read(frame, b, axis)));
   const translate = (frame, balls, delta) => {
+    // The body lists contain fixed ball numbers. Read a packed frame once
+    // for the whole list, including the repeated last ball in each foreleg.
+    const packed = nativeRawFrameStorageData(frame);
     for (const ball of balls) {
-      for (let axis = 0; axis < 3; axis++) write(frame, ball, axis, read(frame, ball, axis) + delta[axis]);
+      if (packed && ball < packed.ballCount) {
+        const data = packed.data;
+        for (let axis = 0, at = 14 + ball * 10; axis < 3; axis++, at += 2) {
+          data.setInt16(at, short(data.getInt16(at, true) + delta[axis]), true);
+        }
+      } else {
+        for (let axis = 0; axis < 3; axis++) write(frame, ball, axis, read(frame, ball, axis) + delta[axis]);
+      }
     }
   };
 
