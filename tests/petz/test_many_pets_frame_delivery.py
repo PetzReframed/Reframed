@@ -19,6 +19,34 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         previews = [args[1] for args, _ in game.native.call_args_list if args[0] == INSERT]
         self.assertEqual(previews, [[0, 5], [1, 6], [0, 6]])
 
+    def test_pointer_moves_wait_for_the_worker_to_sample_the_previous_position(self):
+        from tests.petz.check_browser_many_pets import measure_pointer_response
+
+        game = Mock()
+        starts, ends = [], []
+        game.page.evaluate_handle.return_value.evaluate.return_value = starts
+        game.native.side_effect = [None, ends]
+
+        def move(x, y):
+            if x != 180:  # exclude the initial position
+                self.assertEqual(len(starts), len(ends))
+                starts.append(len(starts) * 1000)
+
+        def after_ticks(ticks):
+            if starts and len(starts) != 10:
+                ends.append(starts[-1] + 150)
+
+        def sampled(page, source, count):
+            self.assertEqual(count, len(starts))
+            return len(ends) >= count
+
+        game.page.mouse.move.side_effect = move
+        game.wait.side_effect = after_ticks
+        game.page.wait_for_timeout.side_effect = lambda ms: ends.append(starts[-1] + 900) if ms == 50 else None
+        with patch('tests.petz.native_application_context.native', side_effect=sampled):
+            result = measure_pointer_response(game, 800)
+        self.assertEqual(result['samplesMs'], [150] * 9 + [900, 150, 150])
+
     def test_cpu_profile_stops_at_the_update_or_time_limit_and_rejects_stalls(self):
         from tests.petz.check_browser_many_pets import sample_cpu_ticks
 

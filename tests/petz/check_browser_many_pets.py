@@ -40,7 +40,7 @@ import argparse, json, os, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.shared.runtime_config import load_runtime_config
-from tests.petz.native_application_context import application_worker, native
+from tests.petz.native_application_context import application_worker, native, wait_native
 from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, SNAPSHOT, travel
 from tests.petz.check_browser_native_max_pets import STATE
@@ -532,6 +532,9 @@ def measure_pointer_response(game, interval_ms):
                 game.page.wait_for_timeout(interval_ms * ((5 * i) % 12 + .5) / 12)
                 game.page.mouse.move(220 + 40 * i, 150)
                 game.wait(2)
+                # The page can publish two ticks before the worker has read
+                # this position. A second move would overwrite the first.
+                wait_native(game.page, '(R,C,G,n)=>G.__roomPointer.samples.length>=n', i + 1)
         finally:
             starts = events.evaluate("finish=>finish()")
             events.dispose()
