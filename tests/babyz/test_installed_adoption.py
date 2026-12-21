@@ -1,4 +1,4 @@
-"""Compare adoption with rebuilt stock data or an installation. Only the code reader check needs Babyz.exe."""
+"""Compare adoption with rebuilt stock data or an installation. Only the instruction checks need Babyz.exe."""
 from base64 import b64encode
 from itertools import islice
 import json
@@ -77,8 +77,69 @@ EXE_CODE = (
 )
 
 
+SPRITE_CODE = (
+    # Only a fresh baby constructs the two chromosomes. Adjective 1 has value 3.
+    (0x582718, "6a036a01"), (0x58272a, "ff923c020000"), (0x58437b, "83bac0530900000f851a010000"),
+    (0x58441b, "e888c4fbff"), (0x5408bd, "ff9274050000"), (0x6cecb8, "37095400"),
+    (0x58444a, "8b89c0530900e8e2c10500"), (0x58445b, "8982b8530900"), (0x6cf0c4, "743e5900fd3f5900"),
+    # Rand2, percent chance, the level table and the independent 0..50 ranges in EZSetGeneSpriteTrait.
+    (0x4f9172, "85c07f088b4d08894df8"), (0x4f9187, "ff152c846c00c1f80299f7fe035508"),
+    (0x4113d7, "ff152c846c00c1f80299b964000000"),
+    (0x594164, "38405900414059005240590063405900744059007d40590086405900"), (0x594041, "6a146a00e81b51f6ff"),
+    (0x594052, "6a466a1ee80a51f6ff"), (0x594063, "6a646a50e8f950f6ff"), (0x59407d, "c745f064000000"),
+    (0x594086, "6a646a00e8d650f6ff"), (0x594095, "6a006a016a646a326a00e8c150f6ff"),
+    (0x5940f4, "6a006a016a646a326a00e86250f6ff"),
+    # Rows 11, 13 and 15..17, then distinct targets for 18 and 19. Row 20 takes zero either way.
+    (0x540efa, "6a056a0b"), (0x540f16, "6a056a0d"), (0x540f32, "6a32"), (0x540f4d, "f7d81bc024fb83c005506a0f"),
+    (0x540f71, "6a006a10"), (0x540f8d, "6a066a11"), (0x540fa9, "6a006a006a646a196a00e8ad81fbff"), (0x540fbc, "6a5a"),
+    (0x540fd7, "f7d81bc0249c83c06450"), (0x54103d, "6a006a006a646a196a00e81981fbff"), (0x541050, "6a5a"),
+    (0x54106b, "f7d81bc0249c83c06450"), (0x5410d2, "6a5a"), (0x54110b, "83e801f7d81bc040"),
+    (0x54113c, "6a196a00e82080fbff"), (0x5412e0, "6a646a4be87c7efbff"), (0x54114e, "6a006a016a646a196a00e80880fbff"),
+    (0x541438, "6a5a"), (0x5414a2, "c78518e6fcff00000000"), (0x541636, "c78500e6fcff00000000"),
+    # The fixed and conditional levels are installed in this order. Row 30 precedes 28.
+    (0x54177e, "6a056a17"), (0x5417c6, "f7d81bc083e00283c001506a18"), (0x5417eb, "6a056a19"), (0x541807, "6a056a1a"),
+    (0x54184f, "f7d81bc083e00283c001506a1b"), (0x541874, "6a006a1e"), (0x541890, "6a026a1c"), (0x5418ac, "6a006a1f"),
+    (0x5418f4, "f7d81bc083e00283c001506a20"), (0x541949, "83e04683c01450"), (0x54196d, "6a006a21"),
+    (0x54198b, "6a056a21"), (0x5419a7, "6a056a22"), (0x5419c3, "6a056a23"), (0x5419df, "6a32"),
+    (0x5419fa, "f7d81bc083e00283c001506a24"), (0x541a4f, "83e01483c04b50"), (0x541a73, "6a056a25"),
+    (0x541a91, "6a006a25"),
+    # Choose one state bit on row 6 and state zero on row 7. The remaining sprite and goal genes draw before combining.
+    (0x541ac2, "6a5f"), (0x541ae1, "6a036a026a056a04e8ee74fbff"), (0x541af9, "6a0b6a086a016a006a096a07e88575fbff"),
+    (0x541b33, "b806000000"), (0x541b7b, "6a008d4d8ce8fefd0900"), (0x541b96, "b807000000"),
+    (0x5e19a9, "8b4d08d3e28955fc"), (0x541bde, "6a0f"), (0x541bfd, "6a32"), (0x541cad, "6a32"),
+    (0x541de0, "6a4b6a19e87c73fbff"), (0x541e4b, "6a4b6a19e81173fbff"), (0x5421c7, "6a036a04"),
+    (0x542211, "1bc0f7d8506a05"), (0x542230, "6a026a06"), (0x54224c, "6a016a07"), (0x542268, "6a0f"),
+    (0x54228a, "6a08"), (0x5422a4, "6a026a09"),
+    # Combine in index order. Choose a target, interpolate or average. Average numeric ranges and draw a mode.
+    (0x5e06c4, "e8698afdff"), (0x5b919d, "e82e830200"), (0x5e14fd, "e85c060000"),
+    (0x5e1c10, "0b4db0894dd8e990010000"), (0x5e1cc3, "ff152c846c00c1f80299b964000000f7f933c083fa320f9cc0"),
+    (0x5e1cf8, "83fa320f9cc0"), (0x5e1d30, "83fa190f9cc0"), (0x5e1d4f, "e81174f1ff"), (0x5e1d6a, "e8f673f1ff"),
+    (0x5e1d7d, "8b45cc0345d0992bc2d1f88945d8"), (0x5e1d9a, "89558c8b459003458c992bc2d1f88945dc8b450c8b480c"),
+    (0x5e1dcb, "ff152c846c00c1f80299b964000000f7f933c083fa320f9cc0"), (0x5b926c, "837df0270f8da2010000837df008"),
+    (0x5b8fb8, "837de0000f8498000000"),
+)
+
+
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare adoption appearances.")
 class InstalledAdoptionTests(unittest.TestCase):
+    def test_sprite_preferences_for_new_babies(self):
+        exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+
+        def compare(va, expected):
+            with self.subTest(address=hex(va)):
+                start = exe.rva_offset(va - 0x400000, len(expected))
+                self.assertEqual(exe.data[start:start + len(expected)], expected)
+
+        for va, expected in SPRITE_CODE:
+            compare(va, bytes.fromhex(expected))
+        # These known numeric pairs still take their draws in Combine. A zero
+        # weight keeps them out of the toy comparison (0x5b8fb8).
+        for i, row in enumerate((8, 9, 10, 12, 14, 21, 22)):
+            start = 0x54095f + i * 0xcd
+            for offset, mov, target in ((0, 0xb8, 0x42), (0x66, 0xb9, 0xa9)):
+                compare(start + offset, bytes.fromhex("6a006a016a006a006a32"))
+                compare(start + target, struct.pack("<BI", mov, row))
+
     def test_code_reader_seed_and_override_instructions(self):
         exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
 
@@ -202,7 +263,7 @@ class RebuiltAdoptionTests(unittest.TestCase):
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {houseAppearance} from "./web/babyz/live-models.mjs";
+import {adoptionPortrait, houseAppearance} from "./web/babyz/live-models.mjs";
 const {source, expected, samples} = JSON.parse(readFileSync(0));
 function details(form) {
   // Compare the used bitmaps and palette mappings, independent of their pooled indices.
@@ -213,6 +274,8 @@ function details(form) {
           paint: form.paintBalls.map(material)};
 }
 for (const [name, {form}] of Object.entries(source.appearances.forms)) {
+  const portrait = adoptionPortrait(source, 0, {appearance: name, seed: 20, fatness: 50});
+  assert(portrait.data.some((channel, i) => i % 4 === 3 && channel), name + " portrait");
   const original = details(form);
   const view = houseAppearance(source, name, undefined, 1);
   assert.deepEqual(details(view), original, name + " seed 1");
@@ -244,7 +307,8 @@ for (const seed of [1, 2, 3, 1]) {
         poses = frame_poses(module, [0])
         stock = live_frames(module, colors, {0: poses[0]})
         appearances = house_appearances(module, colors, {"frames": [0], "poses": poses}, stock)
-        sections = adoption_appearance(module, AdoptionCode("BRB", 9, (), 50, False))
+        # The generated save carries a different variation from the adoption code's numeric prefix.
+        sections = adoption_appearance(module, AdoptionCode("BRB", 20, (), 50, False))
         rows = [list(map(int, numbers(row))) for row in sections["ballz info"]]
         rows[63][0] = 43
         rows[63][5] += 1
@@ -268,9 +332,12 @@ import {savedBabyCode} from "./web/babyz/save-copy.mjs";
 const [house, reference, encoded] = JSON.parse(readFileSync(0));
 const bytes = Buffer.from(encoded, "base64");
 const {appearance, seed} = savedBabyCode(bytes);
-const shown = houseAppearance(house, appearance, savedBabyLayout(bytes).materials, seed);
-assert.equal(shown.lids.upper, house.palette[41]);
-assert.equal(shown.lids.skin, house.palette[43]);
+const {variationSeed, materials} = savedBabyLayout(bytes);
+assert.notEqual(variationSeed, seed);
+assert.equal(variationSeed, 20);
+const shown = houseAppearance(house, appearance, materials, variationSeed);
+assert.equal(shown.lidColors.upper, house.palette[41]);
+assert.equal(shown.lidColors.skin, house.palette[43]);
 for (const ball of shown.balls.slice(37, 47)) {
   assert.deepEqual(shown.textures[ball.texture], reference.textures[reference.balls[37].texture]);
 }
@@ -316,7 +383,7 @@ for (const [name, [variants, stock, expected]] of Object.entries(JSON.parse(read
   for (const [seed, reference] of Object.entries(expected)) {
     const view = houseAppearance(source, name, undefined, Number(seed));
     const result = view.balls.map(b => [b.fill, b.outlineColor, b.diameter - 100]);
-    assert.deepEqual({lid: view.lids.upper, balls: result}, reference, name + " seed " + seed);
+    assert.deepEqual({lid: view.lidColors.upper, balls: result}, reference, name + " seed " + seed);
   }
 }
 """

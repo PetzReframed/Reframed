@@ -152,6 +152,48 @@ class RuntimeAssetsTests(unittest.TestCase):
         (folder / 'manifest.json').write_bytes(runtime.canonical(manifest))
         return manifest, row
 
+    def test_babyz_export_contains_only_the_stock_page_and_its_referenced_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.fixture(root / 'source')
+            house = root / 'house'
+            (house / 'assets').mkdir(parents=True)
+            module = b'export const room = "Nursery";'
+            asset = 'assets/' + hashlib.sha256(module).hexdigest() + '.mjs'
+            (house / asset).write_bytes(module)
+            page = f'<form id="babyz-stock-form"></form><script src="./{asset}"></script>'.encode()
+            (house / 'index.html').write_bytes(page)
+            (house / 'stock-house.sha256').write_text(hashlib.sha256(page).hexdigest())
+            (house / 'private.baby').write_bytes(b'private')
+            (house / 'assets' / ('0' * 64 + '.png')).write_bytes(b'unreferenced')
+            result = runtime.export_runtime_assets(root / 'source', root / 'runtime', babyz_house=house)
+            self.assertEqual(result.babyz_house_root, root / 'runtime/babyz')
+            self.assertEqual({p.relative_to(result.babyz_house_root).as_posix()
+                              for p in result.babyz_house_root.rglob('*') if p.is_file()},
+                             {'index.html', 'stock-house.sha256', asset})
+            (result.babyz_house_root / asset).write_bytes(b'damaged')
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                runtime.load_runtime_assets(root / 'runtime')
+            (house / asset).write_bytes(b'damaged')
+            with self.assertRaisesRegex(ValueError, 'integrity'):
+                runtime.export_runtime_assets(root / 'source', root / 'corrupt', babyz_house=house)
+
+    def test_babyz_export_rejects_personal_pages_changed_builds_and_unsafe_references(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.fixture(root / 'source')
+            house = root / 'house'
+            house.mkdir()
+            form = b'<form id="babyz-stock-form"></form>'
+            for index, page in enumerate((b'<main>private</main>', form + b'<div id="babyz-saved-baby"></div>',
+                                          form + b'<img src="./assets/../private.baby">', form)):
+                with self.subTest(index=index):
+                    (house / 'index.html').write_bytes(page)
+                    digest = hashlib.sha256(page).hexdigest() if page != form else '0' * 64
+                    (house / 'stock-house.sha256').write_text(digest)
+                    with self.assertRaises(ValueError):
+                        runtime.export_runtime_assets(root / 'source', root / str(index), babyz_house=house)
+
     def test_optional_oddballz_exports_only_authored_files_and_verifies_each_blob_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); source = root / 'input'; self.fixture(source)

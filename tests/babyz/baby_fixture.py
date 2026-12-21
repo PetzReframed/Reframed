@@ -112,6 +112,7 @@ def house_save(now, *, cache=None, worn=None, energy=99):
     data = bytearray(body(dependent=body(), appearance=appearance))
     struct.pack_into("<ii", data, 0x43f - 0x435, 6, 2)
     struct.pack_into("<i", data, 0x470 - 0x435, now - 3600)
-    struct.pack_into("<i", data, 0x480 - 0x435, now)
+    # Give the baby a saved variation different from the adoption code's prefix.
+    struct.pack_into("<iI", data, 0x480 - 0x435, now, 20)
     struct.pack_into("<i", data, 0xde8 - 0x435, energy)
     return framed(data, 2, code="9-jdbc-daem-dgd")

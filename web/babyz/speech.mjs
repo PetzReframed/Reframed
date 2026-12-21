@@ -110,14 +110,14 @@ export function practiceWord(phrase, stage, positive = true) {
 
 // AdjustVocalization (0x434bf6) uses the strength before training. A weak word can
 // become just its first phoneme, treated as final even in a longer word.
-function teachingAttempt({phonemes, strength}, tones, random) {
+export function adjustVocalization({phonemes, strength}, tones, random, initialTone = 0) {
   if (!strength) return {action: 117};
   if (strength < 50) {
     if (strength >= 30 && (random() >> 2) % 100 >= 50) return {syllables: phonemes, tone: 1};
     const tone = (random() >> 2) % 100 < 50 ? 1 : 0;
     return {action: phonemeAction(phonemes[0], true, tone, tones)};
   }
-  return {syllables: phonemes, tone: strength >= 75 && (random() >> 2) % 100 < 50 ? 4 : 0};
+  return {syllables: phonemes, tone: strength >= 75 && (random() >> 2) % 100 < 50 ? 4 : initialTone};
 }
 
 // GetBabyTalkWordForConcept requires every pronunciation in personal memory (0x44e7f7).
@@ -130,8 +130,15 @@ function wordForConcept(phrase, vary, random) {
   return alternatives.reduce((a, b) => b.strength > a.strength ? b : a);
 }
 
+// BabyGoalTalkAboutSprite's filter needs a positive strength (0x54ebbc–0x54ecc1).
+// A direct offer bypasses the filter and the plan itself only needs a pronunciation.
+export function topicWord(words, concept, minimum = 1) {
+  const word = wordForConcept(words?.concepts.get(concept), false);
+  return word?.strength >= minimum ? word : null;
+}
+
 // IsUnsureWordStrength (0x435764) checks speech skill before a word can be used.
-function knowsWord(stage, word) {
+export function knowsWord(stage, word) {
   return stage > 0 && word.strength >= (stage === 1 ? 40 : 75);
 }
 
@@ -160,13 +167,16 @@ export function feedingWord(voice, concept, favorite, disliked, stage, tired, ra
   return {lookAtUser, actions: token.actions};
 }
 
-// GetABabyVocalization takes the selected word directly in the current tone (0 at
-// 0x434a57). A missing word always uses a generic sound followed by the tiredness draw.
-export function wantedToken(words, concept, vary, stage, babble, tones, tired, random) {
+// GetABabyVocalization takes the selected word directly in the supplied tone or
+// the current tone (0 at 0x434a57). A missing word still gets the tiredness draw.
+export function wantedToken(words, concept, vary, stage, babble, tones, tired, random, tone = 0) {
   if (concept === 0) return {actions: [babySound(random, stage)]};
   const word = wordForConcept(words?.concepts.get(concept), vary, random);
   if (!word) return {actions: [babySound(random)]};
-  return talkToken(stage, word.phonemes, babble, random, 25, tones, 0, tired);
+  const token = talkToken(stage, word.phonemes, babble, random, 25, tones, tone, tired);
+  // A search can change the tone when it repeats a word. An attempt has lost the word.
+  if (token.word) token.syllables = word.phonemes;
+  return token;
 }
 
 // GetABabyVocalization for a sprite (0x434643) keeps the last sound on uncertainty, even
@@ -192,7 +202,7 @@ export function beginTeaching(phrase, tones, random) {
   const entry = entries.find(row => row.talk.some(([id]) => id === best.id));
   if (!entry.words.length) return null;
   const word = alternatives.find(item => item.id === entry.talk[0][0]);
-  const token = teachingAttempt({phonemes: word.phonemes, strength: best.strength}, tones, random);
+  const token = adjustVocalization({phonemes: word.phonemes, strength: best.strength}, tones, random);
   return {word, token, changes: []};
 }
 
@@ -202,7 +212,7 @@ export function teachWord(phrase, word, feedback, stage, tones, random) {
   const {concept, alternatives} = phrase;
   if (feedback.concept === 2) return null;
   if (feedback.concept === 3 || (feedback.concept === concept && feedback.entry?.talk.some(([id]) => id === word.id))) {
-    const token = teachingAttempt(word, tones, random);
+    const token = adjustVocalization(word, tones, random);
     const changes = practiceWord({id: word.id, alternatives}, stage);
     return {word, token, changes};
   }

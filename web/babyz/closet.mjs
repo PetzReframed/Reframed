@@ -212,6 +212,8 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     // after its synchronous drop test, so refresh once that handler has finished.
     doc.addEventListener("DOMContentLoaded", closet.refresh, {once: true});
     doc.addEventListener("babyz-closet-drop", () => queueMicrotask(closet.refresh));
+    // Room cleanup announces completion after all the loose copies have left the room.
+    doc.addEventListener("babyz-toys-cleaned", closet.refresh);
   }
   // A closet with its own drawing draws itself once it is bound.
   if (!options.refresh) closet.refresh();

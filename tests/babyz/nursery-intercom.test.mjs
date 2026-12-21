@@ -492,7 +492,8 @@ test("the powered Intercom follows its hand anchor, plays the drop group, and re
   const sounds = [];
   const page = {addEventListener(type, listener) { this[type] = listener; }};
   const toy = Object.assign(frame(), {
-    id: "intercom", ownerSVGElement: svg, ownerDocument: page, closest: () => scene, setPointerCapture(id) { this.pointer = id; },
+    id: "intercom", dataset: {}, ownerSVGElement: svg, ownerDocument: page,
+    closest: () => scene, setPointerCapture(id) { this.pointer = id; },
     querySelectorAll: selector => groups[selector.split('"')[1]],
     addEventListener(type, listener) { this[type] = listener; },
     dispatchEvent(event) { assert.equal(event.bubbles, true); sounds.push(event.type); },

@@ -17,9 +17,10 @@ from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import BAR, HOUSE, Page
 from tests.babyz.test_installed_rooms import immediate
 from tools.babyz.baby_book import BOOK_BITMAPS
+from tools.babyz.nursery_browser import toy_banner
 from tools.babyz.house_browser import (BAR_FILMSTRIP, CAMERA_BUTTON, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP,
-                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, house_layout,
-                                       write_house_page)
+                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, SHORTCUTS, banner_tips, house_layout,
+                                       adoption_certificate, write_house_page)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import sound_bank
 from tools.babyz.room_inventory import sound_paths
@@ -446,6 +447,13 @@ class InstalledTravelTests(unittest.TestCase):
             self.assertEqual(pe.get_data(rva, len(expected) // 2).hex(), expected, module)
             self.assertEqual({address: imports[address] for address in used}, used, module)
 
+    def test_the_adoption_dialog_loads_the_original_pledge(self):
+        self.assertEqual(self.code(0x51a055, 5), b"\x68" + struct.pack("<I", 7867))
+        panel = adoption_certificate(GAME)
+        self.assertIn('width="605" height="480"', panel)
+        self.assertIn('data-format="I, %s,', panel)
+        self.assertEqual(panel.count("%s"), 6)
+
     def test_house_buttons_come_from_the_executable(self):
         for index, (room, (x, y), (width, height), lit, pressed, label) in enumerate(HOUSE_BUTTONS):
             with self.subTest(room=room):
@@ -502,6 +510,51 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<dd", self.code(0x6caee8, 8) + self.code(0x6df708, 8)), (1.0, float(HOUSE_TILE)))
         self.assertEqual([self.text(address) for address in (0x66ba10, 0x66ba98, 0x66bb20, 0x66bbc0, 0x66bc68,
                                                                0x66bd42, 0x66bdec, 0x66bec6, 0x66bfb9)], list(TILES))
+
+    def test_bar_shortcuts_follow_the_button_handlers_and_their_four_orientations(self):
+        for name, slot, call, label, frame in (
+            ("adopt", 0x652d36, 0x6532c8, 0x65469d, 0x6565b7),
+            ("web", 0x652da1, 0x653693, 0x654ac9, 0x6567ad),
+            ("help", 0x652dd9, 0x654085, 0x6553cd, 0x656de9),
+        ):
+            self.assertEqual(self.exports[f"?on_{name}_button_pressed@Sprite_BBar_X1@@IAEXAB_N@Z"], slot)
+            self.assertEqual(self.called(call), slot)
+            self.assertEqual(self.text(frame), name.title() + "_%s_L")
+            labels = {"adopt": "Babyz Adoption Center", "web": "Babyz Website", "help": "Online Help"}
+            self.assertTrue(self.text(label).startswith(labels[name]))
+            # Each requests slot zero of the bar's sound bank at volume 100.
+            self.assertEqual(self.code(slot + 9, 10), bytes.fromhex("6a006a006a646a006a00"))
+        for corner, start in (("TL", 0x6511b7), ("TR", 0x6510cd), ("LL", 0x650ef9), ("LR", 0x650fe3)):
+            for name, index in (("adopt", 0), ("web", 1), ("help", 4)):
+                at = start + 26 * index
+                self.assertEqual((self.value(at), self.value(at + 13)), SHORTCUTS[name][1][corner])
+
+    def test_banner_cycle_checks_frequency_and_loads_the_selected_duration(self):
+        tips = banner_tips(PeFile(GAME / LIBRARY))
+        self.assertEqual(len(tips), 32)
+        self.assertEqual(sum("right mouse button" in t["text"] for t in tips), 1)
+        self.assertEqual({t["ticks"] for t in tips}, {200})
+        self.assertEqual({t["chance"] for t in tips}, {1, 3})
+        self.assertFalse(any("Screen Saver" in t["text"] or "www." in t["text"] for t in tips))
+        self.assertEqual(self.code(0x64b708, 6), bytes.fromhex("f7b930020000"))
+        self.assertEqual(self.called(0x64b733), 0x64b8b6)
+        self.assertEqual(self.code(0x64b8da, 12), bytes.fromhex("8b913c47000089904c470000"))
+        self.assertEqual(self.code(0x64b534, 9), bytes.fromhex("8b91fc0b000083ea01"))
+
+    def test_toy_grab_posts_the_first_event_and_the_banner_takes_its_duration(self):
+        self.assertEqual(self.exports["?RunClicksGrabbed@ToySprite@@UAEXPBD@Z"], 0x679cce)
+        self.assertEqual(self.code(0x679d85, 6), bytes.fromhex("8b88903d0000"))
+        self.assertEqual(self.code(0x679d94, 8), bytes.fromhex("33d269d23c020000"))
+        self.assertEqual(self.code(0x679dad, 12), bytes.fromhex("b98f000000bfc8987900f3a5"))
+        self.assertEqual(self.value(0x64b508), 0x7998c8)
+        self.assertEqual(self.called(0x64b516), 0x64b8b6)
+        for name, sprite, words in (("Medicine Bottle", "MEDBOTTLE_X1", "High Chair"),
+                                     ("Floor Piano", "PIANO_F1", "Floor Piano"),
+                                     ("Cracker Box", "CRACKER_X1", "Elephant")):
+            banner = toy_banner(PeFile(GAME / "Resource/Toyz" / (name + ".toy")), sprite)
+            self.assertIn(words, banner)
+            self.assertIn("&quot;ticks&quot;: 70", banner)
+        self.assertEqual(toy_banner(PeFile(GAME / "Resource/Toyz/Dogz Plush.toy")), "")
 
     def test_banner_caps_and_bar_labels(self):
         frames = frames_of(PeFile(GAME / LIBRARY), "FONTBAR")
@@ -568,7 +621,7 @@ class RebuiltTravelTests(unittest.TestCase):
                              {frame["name"]: bounds(frame) for frame in reference})
         drawn = {*TILES, *(name for _, _, _, lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed))}
         self.assertEqual(drawn - {frame["name"] for frame in house}, set())
-        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic")
+        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic", "Adopt", "Web", "Help")
                 for state in "LD"}
         self.assertLessEqual(used, {frame["name"] for frame in bar})
         # Of the buttons' frames only the Back Yard's pressed one is larger than its button, so the page cuts it.

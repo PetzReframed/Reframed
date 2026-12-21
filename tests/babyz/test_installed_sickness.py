@@ -92,6 +92,26 @@ class InstalledSicknessTests(unittest.TestCase):
             with self.subTest(slot=hex(slot)):
                 self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
 
+    def test_carried_and_dropped_states_share_the_baby_update_before_state_dispatch(self):
+        # SwitchToNewEnvironment sets an arrival countdown. RunUpdate's early exit is for that delay
+        # (+0x5214 from the baby, +0x16c4 from its subobject), before normal state processing resumes.
+        self.same([(0x58e934, "mov", "dword ptr [ecx + 0x5214], eax"), (0x587a91, "sub", "ecx, 0x3b50"),
+                   (0x587aaf, "cmp", "dword ptr [ecx + 0x16c4], 0"), (0x587ab6, "jle", "0x587dc9"),
+                   (0x587c47, "mov", "dword ptr [ecx + 0x16c4], eax"), (0x587c5a, "jg", "0x587dc4"),
+                   (0x587dc4, "jmp", "0x5885cc")])
+        # There is no state test skipping HandleBiorhythms between vocalization and state dispatch.
+        self.same([(0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x58814c, "call", "dword ptr [edx + 0x694]"),
+                   (0x5881cd, "add", "ecx, 0xa60"), (0x5881df, "call", "dword ptr [edx + 0x10]")])
+        start, end = 0x5880d4, 0x5881e2
+        steps = list(self.decoder.disasm(self.read(start, end - start), start))
+        self.assertEqual(steps[-1].address + steps[-1].size, end)
+        self.assertFalse(any(step.mnemonic.startswith(("j", "ret")) for step in steps))
+        # Every such call updates age and the diaper before the 140 skipped illness updates.
+        self.same([(0x55a2ae, "cmp", "dword ptr [eax + 0x46e0], 0x127500"), (0x55a2d9, "push", "6"),
+                   (0x55a4d2, "add", "ecx, 0x95458"), (0x55a4e6, "sub", "eax, 1"),
+                   (0x55a524, "cmp", "dword ptr [eax + 0x46e4], 0"), (0x55a52b, "jle", "0x55a54d"),
+                   (0x55a539, "sub", "edx, 1"), (0x55a548, "jmp", "0x55ae1c")])
+
     def test_the_biorhythms_block_calls_handle_sickness_first(self):
         self.same([(0x55a5a8, "mov", "dword ptr [eax + 0x46e4], 0x8c"), (0x55a5c0, "call", "dword ptr [edx + 0x9dc]")])
 

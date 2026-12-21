@@ -42,10 +42,11 @@ function archive(manifest, members = {}) {
 const unzip = async file => unzipSync(new Uint8Array(await file.arrayBuffer()));
 const parsed = bytes => JSON.parse(new TextDecoder().decode(bytes));
 
-test("the house windows and both Kitchen faucets make a settings-only round trip", async () => {
+test("the house windows, Kitchen faucets and food stains make a settings-only round trip", async () => {
   const settings = [
     ["babyz:Attic:window:ATTIC_WINDOW", "1"], ["babyz:Family Room:window:FAMILYROOM_WIND", "0"],
     ["babyz:Kitchen:faucet:LFaucet", "1"], ["babyz:Kitchen:faucet:RFaucet", "0"],
+    ["babyz:Kitchen:stains", JSON.stringify([{color: 184, floor: false, variant: 0, point: [145, 198]}])],
     ["babyz:Nursery:window:NURSERY_L_WIND:import:missing", "0"], ["babyz:Playroom:window:PLAYROOM_WIND", "1"],
   ];
   const {file} = await exportBabyzBackup({storage: memoryStorage(settings)});

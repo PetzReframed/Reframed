@@ -2,10 +2,13 @@
 // still owns its own copy, offsets and exact appearance (babyz/storage.md).
 import {bookNames, typedBookName} from "./book-plan.mjs";
 import {createWardrobe} from "./clothing.mjs";
-import {readCareFields} from "./care-fields.mjs";
+import {readCareFields, validAge, validDevelopment, validDiaperClock, validFoodChoice, validToyChoice,
+  validVisits} from "./care-fields.mjs";
 import {readBabySaveParts, renameBabySave, savedBabyAppearance} from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
-import {bookOwners, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, keptBabies} from "./storage.mjs";
+import {ADOPTION_PREFIX, babyzFamiliarKey, validFamiliarToys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey, babyzFavoriteFoodKey,
+  babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, bookOwners, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT,
+  keptBabies, readAdoption} from "./storage.mjs";
 
 // CreateBaby puts on the garments in list order. A jumper can displace socks
 // and prevent pants from going on. Use the same checks as a change by hand.
@@ -22,6 +25,91 @@ export function adoptionClothes({appearance, outfit}, outfits, garments) {
   }
   worn.need();
   return worn.state();
+}
+
+// A Reframed adoption carries one baby's progress. Never enumerate the house here.
+// The full backup also holds other babies, relationships, books and room settings.
+const FORMAT = "Babyz Reframed adoption";
+const LIMIT = 64 * 1024;
+const fields = {
+  familiar: babyzFamiliarKey, development: babyzDevelopmentKey, diaper: babyzDiaperKey, illness: babyzIllnessKey,
+  favoriteFood: babyzFavoriteFoodKey, favoriteToy: babyzFavoriteToyKey, clothes: babyzClothesKey, words: babyzWordsKey,
+};
+
+function checkAdoption(data, catalog, matches) {
+  const only = (object, keys) => object && typeof object === "object" && !Array.isArray(object) &&
+    Object.keys(object).every(key => keys.includes(key));
+  if (!only(data, ["format", "version", "id", "baby", ...Object.keys(fields)]) ||
+      data.format !== FORMAT || data.version !== 1 || typeof data.id !== "string" || data.baby?.house !== true ||
+      typedBookName(data.baby.name) !== data.baby.name) {
+    throw new Error("Choose a Babyz Reframed adoption file.");
+  }
+  const {id, baby, development, diaper, illness, favoriteFood, favoriteToy, clothes, words} = data;
+  readAdoption(ADOPTION_PREFIX + id, JSON.stringify(baby));
+  if (!only(development, ["stages", "minutes", "days", "age", "visits", "day", "diaperClock"]) ||
+      !validDevelopment(development) || !validAge(development.age) || !validVisits(development.visits) ||
+      !Number.isInteger(development.day) || development.day < 0 || development.day > 365 ||
+      (development.diaperClock !== undefined && (!only(development.diaperClock, ["countdown", "time"]) ||
+        !validDiaperClock(development.diaperClock))) ||
+      (data.familiar !== undefined && !validFamiliarToys(data.familiar)) ||
+      (diaper !== undefined && diaper !== 0 && diaper !== 1) ||
+      (illness !== undefined && (!only(illness, ["sick", "spots"]) || typeof illness.sick !== "boolean" ||
+        (illness.spots !== null && (typeof illness.spots !== "string" || !/^[01]{17}$/.test(illness.spots))))) ||
+      (favoriteFood !== undefined && !validFoodChoice(favoriteFood)) ||
+      (favoriteToy !== undefined && (!only(favoriteToy, ["concept", "time"]) || !validToyChoice(favoriteToy)))) {
+    throw new Error("This adoption has invalid care or development records.");
+  }
+  if (clothes !== undefined) {
+    const wardrobe = catalog && createWardrobe({garments: JSON.parse(catalog.textContent), worn: []}, 0);
+    if (!only(clothes, ["worn", "diaper", "socks"]) || !Array.isArray(clothes.worn) ||
+        !clothes.worn.every(name => typeof name === "string") || !wardrobe?.wear(clothes)) {
+      throw new Error("This house cannot use the baby's clothes.");
+    }
+    const dressed = wardrobe.state();
+    if (dressed.diaper !== clothes.diaper || dressed.socks !== clothes.socks ||
+        dressed.worn.length !== clothes.worn.length || dressed.worn.some((name, i) => name !== clothes.worn[i])) {
+      throw new Error("The clothes in this adoption cannot be worn together.");
+    }
+  }
+  if (words !== undefined) {
+    const ids = new Set();
+    if (!Array.isArray(words) || !words.every(word => Array.isArray(word) && word.length === 3 && matches?.(...word) &&
+        !ids.has(word[0]) && ids.add(word[0]))) {
+      throw new Error("The baby's learned words do not match this house.");
+    }
+  }
+}
+
+export function adoptionFile(storage, source, id, catalog, matches, day) {
+  const key = ADOPTION_PREFIX + source;
+  const baby = {...readAdoption(key, storage.getItem(key)), house: true};
+  const data = {format: FORMAT, version: 1, id, baby};
+  for (const [field, keyOf] of Object.entries(fields)) {
+    const value = storage.getItem(keyOf(source));
+    if (value !== null) data[field] = JSON.parse(value);
+  }
+  // File Manager can download a twin before the baby's first visit creates its progress record.
+  if (!Object.hasOwn(data, "development")) {
+    data.development = {stages: [0, 0, 0, 0], minutes: 0, days: 0, age: 0, visits: 0, day};
+  }
+  checkAdoption(data, catalog, matches);
+  const file = new File([JSON.stringify(data)], "Babyz-" + baby.name.slice(0, 80) + ".babyz.json",
+                        {type: "application/json"});
+  if (file.size > LIMIT) throw new Error("This adoption exceeds 64 KiB. Use Back Up to keep all progress.");
+  return file;
+}
+
+export async function readAdoptionFile(file, catalog, matches) {
+  if (!file.size || file.size > LIMIT) throw new Error("Choose a Babyz Reframed adoption file up to 64 KiB.");
+  const bytes = await file.arrayBuffer();
+  if (bytes.byteLength !== file.size) throw new Error("The whole adoption file could not be read.");
+  const data = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
+  checkAdoption(data, catalog, matches);
+  const {id, baby} = data, additions = [[ADOPTION_PREFIX + id, JSON.stringify(baby)]];
+  for (const [field, keyOf] of Object.entries(fields)) {
+    if (Object.hasOwn(data, field)) additions.push([keyOf(id), JSON.stringify(data[field])]);
+  }
+  return {id, name: baby.name, additions};
 }
 
 export async function importHouseBaby(file, storage, selected, confirm) {

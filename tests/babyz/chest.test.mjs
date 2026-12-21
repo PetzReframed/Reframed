@@ -58,7 +58,7 @@ function group(chestData, places, extra, sounds) {
   return {chest, items, shown};
 }
 
-function house(storage = memoryStorage(), multiple = false) {
+function house(storage = memoryStorage(), multiple = false, form = null) {
   const doc = new EventTarget(), scene = element({room: "Nursery"});
   const view = element({}, {viewBox: "0 0 1024 768"});
   const models = {};
@@ -90,7 +90,11 @@ function house(storage = memoryStorage(), multiple = false) {
   const selected = () => models[choice?.value ?? "Frog"].chest;
   view.id = "babyz-chest";
   view.getBoundingClientRect = () => ({left: 10, top: 20, width: 512, height: 384});
-  doc.getElementById = id => id === view.id ? view : id === "babyz-chest-choice" ? choice : null;
+  const field = element();
+  const paragraph = element();
+  if (form) choice.closest = selector => selector === "p" ? paragraph : null;
+  doc.getElementById = id => id === view.id ? view : id === "babyz-chest-choice" ? choice :
+    id === "house-options-form" ? form : id === "house-options-chest" ? field : null;
   doc.createElementNS = () => element();
   doc.querySelectorAll = selector => selector === "[data-chest-preview]" ? previews : [];
   scene.querySelector = () => null;
@@ -175,7 +179,9 @@ test("the Towel sits low in its slot and comes out in the room the Frog has reac
 });
 
 test("a full Frog keeps unavailable toys and frees a slot only after the room takes its toy", () => {
-  const {chest, scene, items, shown, key, restore, drop, press, sounds} = house();
+  const {doc, chest, scene, items, shown, key, restore, drop, press, sounds} = house();
+  let full = 0;
+  doc.addEventListener("babyz-chest-full", () => full++);
   const first = restore(0);
   assert.equal(first.accepted, true);
   for (const invalid of [0, -1, 0.5, 6]) assert.equal(restore(invalid).accepted, false);
@@ -185,6 +191,7 @@ test("a full Frog keeps unavailable toys and frees a slot only after the room ta
   assert.deepEqual(shown(), ["Open0", "OpenFront0"]);
   assert.equal(items.children.length, 6);
   assert.equal(drop().slot, null);
+  assert.equal(full, 1);
   const take = () => press("pointerdown", 711, 537, items.children[0]);
   take();
   assert.equal(items.children.length, 6);
@@ -239,6 +246,20 @@ function assertSelected(page, name) {
     assert.equal(model.chest.getAttribute("display") !== "none", kind === name);
   }
 }
+
+test("a ToyChest preview leaves the active chest alone until General Options is confirmed", () => {
+  const form = new EventTarget(), storage = memoryStorage(), page = house(storage, true, form);
+  form.dispatchEvent(new Event("babyz-options-open"));
+  page.choose("Hippo");
+  assert.equal(page.models.Hippo.chest.getAttribute("display"), "none");
+  assert.equal(page.previews.find(image => !image.hidden).dataset.chestPreview, "Hippo");
+  form.dispatchEvent(new Event("babyz-options-open"));
+  assertSelected(page, "Frog");
+  page.choose("Chest");
+  form.dispatchEvent(new Event("submit"));
+  assertSelected(page, "Chest");
+  assertSelected(house(storage, true), "Chest");
+});
 
 test("the red Chest needs an open lid, accepts four toys and uses its own pickup and drop sounds", () => {
   const page = house(memoryStorage(), true);

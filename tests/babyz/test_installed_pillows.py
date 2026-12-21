@@ -18,6 +18,7 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names, room_records
+from tests.babyz.test_room_toys import toy_attributes
 from tools.babyz.closet import CLOSETS, closet_toys
 from tools.babyz.entry_animation import entry_animation
 from tools.babyz.nursery_browser import filmstrip_group, saved_toy_placements
@@ -331,7 +332,9 @@ class RebuiltPillowTests(unittest.TestCase):
         self.assertLess(larger.index('id="attic-blue-pillow"'), start)
         self.assertLess(start, larger.index('id="attic-white-pillow"'))
         toy = larger[start:larger.index("</svg>", start)]
-        self.assertIn('data-room="Attic" transform="translate(663 517)"', toy)
+        _, man = toy_attributes(larger[larger.rindex("<svg", 0, start):larger.index(">", start) + 1])
+        self.assertEqual(man["data-room"], "Attic")
+        self.assertEqual(man["transform"], "translate(663 517)")
         self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', toy),
                          ["RestingA", "GrabbedA", *["DroppedA"] * 9, *["UsedA"] * 16])
         bank = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', larger)[1])["stuffedMan"]

@@ -66,6 +66,7 @@ tests/babyz/babyz-storage.test.mjs
 tests/babyz/sound-options.test.mjs
 tests/babyz/babyz-backup.test.mjs
 tests/babyz/house-travel.test.mjs
+tests/babyz/house-playmates.test.mjs
 tests/babyz/house-appearance.test.mjs
 tests/babyz/chest.test.mjs
 tests/babyz/nursery-crib.test.mjs

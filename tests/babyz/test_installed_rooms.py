@@ -496,9 +496,13 @@ class InstalledRoomTests(unittest.TestCase):
                 (0x5c79ba, "ff9014070000"), (0x5c79d3, "81ba20540000410200007512"),
                 # More than wait * 14 updates or fewer than 30 seconds since the last cry. A tickle gets 635.
                 # Start crying with 628 at 75 percent, go back to 577 at 20 percent, switching auto-talk off and on.
-                (0x5c7a3b, "6bc90e8b55c8398a647500007f29"), (0x5c7a6d, "83f81e7d0a"),
+                (0x5c7a3b, "6bc90e8b55c8398a647500007f29"),
+                # The same +0x51b0 as the crib, table, bath and high chair. Skip zero and negative
+                # frames and ask GetSecondsSinceFrame (+0x44c) only for a previous cry.
+                (0x5c7a4c, "83b8b0510000007e278b4dc88b91b0510000528b45c88b108b4dc8ff924c04000083f81e7d0a"),
                 (0x5c7a8c, "c782205400007b020000"), (0x5c7b19, "83fa4b"),
-                (0x5c7b2b, "c78120540000740200006a00"), (0x5c7b7e, "83fa14"),
+                (0x5c7b2b, "c78120540000740200006a00"),
+                (0x5c7b45, "8b4dc88b1558487c008b827c0600008981b0510000"), (0x5c7b7e, "83fa14"),
                 (0x5c7b90, "c78120540000410200006a01"), (0x5c7910, "ff9224050000"),
                 # Read the ledge's sit point, map universal ball 17 and reposition the draw rectangle.
                 (0x5c7ee0, "8b420c8b4a10"), (0x5c7eec, "6a11"), (0x5c7ef6, "ff9054010000"),

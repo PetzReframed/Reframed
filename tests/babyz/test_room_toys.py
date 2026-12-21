@@ -42,6 +42,15 @@ class Tags(HTMLParser):
         self.tags.append((tag, dict(attrs)))
 
 
+def toy_attributes(svg):
+    """Read a movable toy's two opening tags without decoding its frame images."""
+    end = svg.index(">", svg.index("<g ")) + 1
+    (outer, view), (inner, toy) = Tags(svg[:end]).tags
+    if outer != "svg" or inner != "g":
+        raise AssertionError("Expected a movable toy SVG and its group.")
+    return view, toy
+
+
 class RoomToyTests(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
@@ -123,10 +132,10 @@ class RoomToyTests(unittest.TestCase):
         for adjective, value in ((8, 67), (10, 62), (21, 29), (22, -2), (26, 84)):
             struct.pack_into("<i", beach, 0x220 + adjective * 4, value)
         star = saved(r"\RESOURCE\TOYZ\RUBBER STAR BALL.TOY", "Rubber Star Ball", -3, (43, 29, 49, 35))
-        other = bytearray(beach)
-        struct.pack_into("<4i", other, 0x210, 54, 25, 64, 35)
-        struct.pack_into("<i", other, 0x220 + 8 * 4, 45)
-        host.write_bytes(beach + star + other)
+        other_record = bytearray(beach)
+        struct.pack_into("<4i", other_record, 0x210, 54, 25, 64, 35)
+        struct.pack_into("<i", other_record, 0x220 + 8 * 4, 45)
+        host.write_bytes(beach + star + other_record)
         html, drawn = self.page(toy_placements=host)
         self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
         self.assertIn("The Playroom with its saved toys", html)
@@ -144,6 +153,11 @@ class RoomToyTests(unittest.TestCase):
                          ["translate(15 25)", "translate(43 29)", "translate(54 25)"])
         self.assertEqual((first["data-toy-size"], other["data-toy-size"]), ("67", "45"))
         self.assertEqual(first["data-placement"], "20,30,20,30,62,84,29,-2")
+        fields = tuple(map(int, model["data-toy-adjectives"].split(",")))
+        self.assertEqual((fields[2], fields[6], fields[7], fields[8], fields[21], fields[26]), (2, 0, 8, 100, 30, -1))
+        for group, record in ((first, beach), (other, other_record)):
+            self.assertEqual(tuple(map(int, group["data-toy-adjectives"].split(","))),
+                             struct.unpack_from("<39i", record, 0x220))
         self.assertEqual((first["data-gravity"], first["data-floor-offset"]), ("29", "-2"))
         self.assertEqual(html.count('toyScene.addEventListener("babyz-beach-ball-drop",'), 1)
 
@@ -293,9 +307,11 @@ class RoomToyTests(unittest.TestCase):
         bank = sounds["rattle"]
         self.assertEqual((bank["pickup"], bank["drop"], len(bank["clips"])), ([0, 1, 2, 3], [4, 5], 6))
         self.assertEqual((sounds["plastic"]["contact"], len(sounds["plastic"]["clips"])), ([0, 1, 2], 3))
-        drop = '{ playFoley(toySounds.rattle, "drop"); playFoley(toySounds.plastic, "contact"); }'
+        # A Rattle in the travelling chest can reach sandy ground. The ground sounds between these two recordings.
+        drop = 'playFoley(toySounds.rattle, "drop")'
         shake = '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }'
         for event, call in (("pickup", 'playFoley(toySounds.rattle, "pickup")'), ("drop", drop),
+                            ("plastic", 'playFoley(toySounds.plastic, "contact")'),
                             ("contact", 'playFoley(toySounds.plastic, "contact")'), ("shake", shake)):
             self.assertIn(f'toyScene.addEventListener("babyz-rattle-{event}", () => {call});', html)
         # A shake waits for the last shake's recording to finish.
@@ -313,6 +329,7 @@ class RoomToyTests(unittest.TestCase):
         piano["TXT", "SOUNDS_PIANO_F1"] = "\r\n".join(["Sounds root path=.", *keys]).encode()
         for n, row in enumerate(keys):
             piano["WAV", row.removesuffix(".wav").upper()] = pcm_clip(bytes([n, 8]))
+        piano[10, 1003] = catalogue(("Sprite_Piano_F1", 10044, 0x1083))
         (self.toys / "Floor Piano.toy").write_bytes(resource_pe(piano)[0])
         rows = (["Sounds root path=."] + ["unused.wav"] * 26 + ["pick1.wav", "pick2.wav", "unused.wav"]
                 + [f"plastic{n}.wav" for n in (1, 2, 3)] + ["unused.wav"] * 10 + [f"lift{n}.wav" for n in (1, 2, 3)])
@@ -330,6 +347,12 @@ class RoomToyTests(unittest.TestCase):
         tags = Tags(html).tags
         (name, point), = [(toy, point) for toy, point in ROOMS["Playroom"].larger if toy == "Floor Piano"]
         group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == "floor-piano"]
+        self.assertEqual(group["data-toy-class"], "10044")
+        adjectives = tuple(map(int, group["data-toy-adjectives"].split(",")))
+        self.assertEqual(len(adjectives), 39)
+        self.assertEqual({i: n for i, n in enumerate(adjectives) if n != -1},
+                         {0: 6, 2: 37, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 21: 50, 22: 0,
+                          23: 10, 24: 10, 26: 10, 34: 100, 38: 0})
         # SetDrawPoint centres RestingA on the first-fill point, and the offer test reads the size of 100.
         self.assertEqual((group["id"], group["data-room"], group["role"], group["aria-label"], group["data-toy-size"],
                           group["transform"]),
@@ -370,6 +393,7 @@ class RoomToyTests(unittest.TestCase):
                                      ("", (0, 0, 8, 6), 66, 5)))
         drum["TXT", "SOUNDS_DRUM_X1"] = b"Sounds root path=.\r\nbang.wav"
         drum["WAV", "BANG"] = pcm_clip(b"\x07\x08")
+        drum[10, 1003] = catalogue(("Sprite_Drum_X1", 10030, 0x1083))
         (self.toys / "Drum.toy").write_bytes(resource_pe(drum)[0])
         rows = (["Sounds root path=."] + ["unused.wav"] * 26 + ["pick1.wav", "pick2.wav", "unused.wav"]
                 + [f"plastic{n}.wav" for n in (1, 2, 3)] + ["unused.wav"] * 10 + [f"lift{n}.wav" for n in (1, 2, 3)])
@@ -387,6 +411,11 @@ class RoomToyTests(unittest.TestCase):
                 tags = Tags(html).tags
                 (name, point), = [(toy, point) for toy, point in toys if toy == "Drum"]
                 group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == "drum"]
+                self.assertEqual(group["data-toy-class"], "10030")
+                adjectives = tuple(map(int, group["data-toy-adjectives"].split(",")))
+                self.assertEqual(len(adjectives), 39)
+                self.assertEqual({i: n for i, n in enumerate(adjectives) if n != -1},
+                                 {0: 6, 2: 25, 6: 0, 7: 8, 8: 100, 21: 50, 22: 0, 34: 100, 38: 0})
                 # SetDrawPoint centres RestingA on the first-fill point, and the offer test reads the size of 100.
                 self.assertEqual((group["id"], group["data-room"], group["role"], group["aria-label"],
                                   group["data-toy-size"], group["transform"]),
@@ -976,6 +1005,9 @@ class RoomToyTests(unittest.TestCase):
                                      if tag[1].get("data-toy-kind") == kind)
             self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-toy-size"]),
                              (f"playroom-{kind}", name, "Playroom", "100"))
+            fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+            self.assertEqual((fields[2], fields[6], fields[7], fields[29]),
+                             (23, 9, 10, 50) if kind == "dogz-plush" else (13, 8, 10, 50))
             self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
             start = html.index(f'id="playroom-{kind}"')
             self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
@@ -1027,6 +1059,9 @@ class RoomToyTests(unittest.TestCase):
                                  if tag[1].get("data-toy-kind") == "toy-car")
         self.assertEqual((group["id"], group["aria-label"], group["data-room"], group.get("data-toy-size")),
                          ("playroom-toy-car", "Red Toy Car", "Playroom", None))
+        fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+        self.assertEqual((fields[2], fields[6], fields[7], fields[8], fields[25], fields[36], fields[37]),
+                         (1, 2, 8, -1, 60, 100, 60))
         self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
         # Each group of each heading, SW first as the car's constructor faces it, then the turns, with RestingSW alone
         # shown (babyz/toys.md#the-red-toy-car).
@@ -1247,6 +1282,8 @@ class RoomToyTests(unittest.TestCase):
             self.assertGreater(index, bucket)
             self.assertEqual((group["aria-label"], group["data-room"], group.get("data-toy-size")),
                              ("Block", "Playroom", None))
+            fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+            self.assertEqual((fields[2], fields[6], fields[7], fields[8]), (6, 0, 8, -1))
             self.assertEqual((tags[index - 1][0], tags[index - 1][1]["class"], tags[index - 1][1].get("display")),
                              ("svg", "movable-toy", "none"))
         # A model holds the frame a new block shows, the four ways a block is knocked off, the two rolls its bounce

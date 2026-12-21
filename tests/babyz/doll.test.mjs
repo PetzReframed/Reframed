@@ -59,7 +59,8 @@ function playroom(records = new Map(), large = false) {
     toy.ownerSVGElement = {
       viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
       createSVGPoint: () => ({matrixTransform() { return this; }}), querySelector: () => toy,
-      removeAttribute() {}, setAttribute() {}, cloneNode: () => makeToy().ownerSVGElement,
+      getAttribute(key) { return this[key] ?? null; }, setAttribute(key, value) { this[key] = value; },
+      removeAttribute(key) { delete this[key]; }, cloneNode: () => makeToy().ownerSVGElement,
       after(view) { toys.push(view.querySelector()); },
     };
     return toy;
@@ -81,6 +82,17 @@ function playroom(records = new Map(), large = false) {
           take() { return takeFromCloset(doc, {toy: kind, pointer: {...hand, target: toys[0]}}, clock); },
           baby(type, fields) { doc.dispatchEvent({type: "babyz-toy-baby-" + type, detail: {toy: toys[0].id, ...fields}}); }};
 }
+
+test("Clean Up Toyz returns the Panda Bear but leaves the room's only Big Teddy Bear", () => {
+  for (const large of [false, true]) {
+    const {toys: [toy], records} = playroom(new Map(), large);
+    const detail = {scene: toy.closest(".scene"), count: 0};
+    toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+    assert.equal(detail.count, large ? 0 : 1);
+    assert.equal(toy.ownerSVGElement.getAttribute("display"), large ? null : "none");
+    assert.equal(records.has("babyz:Playroom:toys"), !large);
+  }
+});
 
 test("a closet copy follows its own grip and keeps its resting action, turn and bounce on reload", () => {
   const room = playroom();
