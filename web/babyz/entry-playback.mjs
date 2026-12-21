@@ -3096,6 +3096,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   let heldTimer = null;
   let heldControls = [];
   let descentTimer = null;
+  let joining = null;
   // The Kitchen's high chair seat (Sprite_HighChair_X1::GetSitAlignPoint), and the baby's state while it sits there.
   // The Nursery's crib and sleep keep their state there too (babyz/sleep.md).
   const chairPoints = [scene.dataset?.chairSit, scene.dataset?.secondChairSit].map(at => at?.split(",").map(Number));
@@ -3196,6 +3197,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (shownRoll) roomPose.setAttribute("data-roll", String(shownRoll = 0));
   }
   function stopDescent(pickup = false) {
+    joining?.stop();
+    joining = null;
     baby.fromGrandma = false;
     seat?.unwatchCrib?.();
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
@@ -3362,7 +3365,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     playFrames("landing-", resumeAfterLanding, watchedToy);
     rotation.on = true;
   }
-  function entered() {
+  function entered(followUp = scripts?.followUp) {
     // The update after the entry action's last frame. Plan 10 plays the entry action and its follow-up in state 31,
     // whose pop finds the queue empty there and ends the step with status 3 (0x539b89-0x539b9f). The plan succeeds,
     // BabyGoalEmotional::Execute gives the goal status 5 (0x545a4b), and UpdateGoals deletes it and draws the next goal
@@ -3384,9 +3387,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         setWant(31, 50);
         goals.addGoal({id: 39, priority: 99});
         goals.update();
-      } else if (scripts?.followUp) {
-        const count = scripts.actions[scripts.followUp].length;
-        seat.queue.push(metascript(scripts.followUp, count > 1 ? (random() >> 2) % count : 0));
+      } else if (followUp) {
+        const count = scripts.actions[followUp].length;
+        seat.queue.push(metascript(followUp, count > 1 ? (random() >> 2) % count : 0));
         floor();
       } else goals.setPlanStepStatus(3);
       descentTimer = clock.setTimeout(seatUpdate, 30);
@@ -11261,6 +11264,30 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // giving the food a 30 percent chance to change (0x585c86-0x585cfb).
     if (first && now() - baby.favoriteToyTime >= 86400 && percentChance(30)) pickFavoriteFood(percentChance(50));
   }
+  function startCompanion(index) {
+    // InitBabySprite (0x58606c) chooses the entry and follow-up by adopted index. Each guest
+    // plays on its own clock so a pickup or a room change can stop just that baby's entry.
+    const followUp = index === 1 ? 696 : 697;
+    const group = scripts?.frames[index === 1 ? 1 : 3];
+    if (!group || !scripts.actions[followUp]) {
+      enter();
+      entered();
+      return;
+    }
+    enter(group);
+    let count = 1;
+    while (doc.getElementById(group + count)) count++;
+    joining = createEntryPlayback(count, frame => {
+      if (frame) showAndShift(group + frame);
+    }, clock);
+    joining.onUpdate = faceUpdate;
+    joining.onEnd = () => {
+      joining = null;
+      entered(followUp);
+    };
+    if (reduced()) joining.settle();
+    else joining.play();
+  }
   function restart(entry) {
     // Play entry shows the entry again, and the baby starts over from it with goal 8 as at the page's start, so that
     // the update after the entry draws its next goal (entered).
@@ -11302,7 +11329,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     suitAway(false);
   }
   loadIllness();
-  const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, restart, update: faceUpdate,
+  const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, startCompanion, restart, update: faceUpdate,
                    hear: hearWord, blink: blinked, pushed};
   return binding;
 }
@@ -11448,8 +11475,7 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
       }
       place(pose, count === 3 && index === 1 ? -150 : 150);
       pose.removeAttribute("display");
-      binding.enter();
-      binding.entered();
+      binding.startCompanion(index);
     },
     stop() {
       binding.stop();

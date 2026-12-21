@@ -762,10 +762,24 @@ class RebuiltCrawlTests(CrawlInputs):
     def test_play_together_prepares_both_greetings_and_their_transitions(self):
         entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
                                 include_crib=True, include_chair=True, include_table=True, include_reach=True,
-                                include_crawl=True, include_music=True, include_greetings=True, include_carry=True)
+                                include_crawl=True, include_music=True, include_greetings=True, include_carry=True,
+                                include_entry_choices=True)
         candidate = entry["candidates"][0]
         actions = candidate["scripts"]["actions"]
         variants = candidate["scripts"]["variants"]
+        frames = {name: pose[0] for name, pose in zip(candidate["heldIds"], candidate["heldFrames"], strict=True)}
+        for number, start, group, first, pickup, moves in (
+            ("696", 1, "idle-2-", 3834, "idle-lift-2-", (43, 375)),
+            ("697", 3, "idle-4-", 1602, "crib-lift-sit-", (46, 390)),
+        ):
+            self.assertEqual(candidate["scripts"]["frames"][str(start)], group)
+            self.assertEqual([frames[group + str(i)] for i in range(19)], list(range(first, first + 19)))
+            self.assertNotIn(group + "19", frames)
+            self.assertEqual(candidate["idleGroups"][group]["pickup"], pickup)
+            self.assertEqual(actions[number][0][1], ["playAction2", start, ["rand2", 0, 2]])
+            self.assertEqual([script[-2][1] for script in actions[number][1:]], list(moves))
+            for move in moves:
+                self.assertIn(str(move), variants)
         for number in ("664", "665", "667", "668"):
             self.assertEqual([script[:2] for script in actions[number]],
                              [[["cueCode1", 5], ["startBlockLoop1", ["rand2", 1, 3]]]] * 2)

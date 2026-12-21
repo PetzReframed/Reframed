@@ -372,7 +372,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false, bowl = null,
-                   suckle = false, blocks = false, offerPose = 0, foodPortion = null,
+                   suckle = false, blocks = false, offerPose = 0, foodPortion = null, reduced = false,
                    glance = false, seeking = false, sleep = false, dictionary = null, standing = false,
                    greetings = false, shared = null, carry = false, tickle = false, investigate = false} = {}) {
   const handlers = shared?.handlers ?? {};
@@ -425,7 +425,11 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const pickups = [552, 553, 554, 556, 557, 558], drops = [559, 560, 561, 563, 564, 565];
   const blockFrames = Object.fromEntries([268, 281, 551, 627, 643, ...pickups, ...drops].map(id => [id, `block-${id}-`]));
   const nodes = {"baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify({
-    actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
+    actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {
+                73: FOLLOW_UP_73,
+                696: [[["playVocalAction2", 66, 1], ["playAction2", 1, 1]]],
+                697: [[["playVocalAction2", 66, 1], ["playAction2", 3, 1]]],
+              } : {}),
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
               ...(hold === "raise" ? {52: [[["playAction2", 591, 1], ["playAction2", 262, 1]]]} : {}),
               ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {}),
@@ -761,7 +765,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   }
   const timers = [];
   const clock = {
-    matchMedia: () => ({matches: false}),
+    matchMedia: () => ({matches: reduced}),
     setTimeout(callback, delay) {
       assert.equal(delay, 30);
       timers.push(callback);
@@ -1336,6 +1340,38 @@ test("a gift with a known word reaches the other baby's own goals unless it is b
       assert.ok(right.resumes().includes("playWithSprite"), right.resumes().join(", "));
     }
   }
+});
+
+test("each playmate finishes its own entry before its follow-up and a pickup cancels only that entry", () => {
+  function guest(index, reduced = false) {
+    const baby = idleBaby({words: Array(80).fill(0), entry: "24,24", voice: true, followUps: true, reduced});
+    const prefix = index === 1 ? "idle-2-" : "idle-4-";
+    baby.nodes["entry-reference-0"].dataset.liveFrame = "0";
+    const frame = baby.nodes[prefix + "0"].dataset;
+    frame.liveFrame = "0";
+    baby.nodes[prefix + "1"] = {dataset: {...frame, liveFrame: "1"}};
+    baby.binding.startCompanion(index);
+    assert.equal(baby.href(), "#" + prefix + "0");
+    return baby;
+  }
+  const left = guest(1), right = guest(2);
+  assert.deepEqual(left.update(), ["idle-2-1"]);
+  assert.deepEqual(right.update(), ["idle-4-1"]);
+  left.press();
+  assert.equal(left.href(), "#held-reference-0");
+  assert.deepEqual(right.update(), ["idle-4-0"]);
+  assert.deepEqual(left.resumes(), []);
+  assert.equal(left.timers.length, 1);
+  const other = guest(1);
+  assert.deepEqual(other.updates(2), [["idle-2-1"], ["idle-2-0"]]);
+  const still = guest(2, true);
+  // The follow-up starts the voice layer right away. Its pose jumps to the last frame.
+  assert.deepEqual(still.update(), ["idle-4-1"]);
+  still.update();
+  assert.deepEqual(still.voices(), ["23a"]);
+  const leaving = guest(2);
+  leaving.binding.stop();
+  assert.equal(leaving.timers.length, 0);
 });
 
 test("the update after the entry ends the entry's goal and draws the next, which goes on from the entry's state", () => {

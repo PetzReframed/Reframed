@@ -1808,6 +1808,10 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             music_vocal = vocal_actions(sources, MUSIC_VOCAL) if music_scripts else {}
                                             if music_vocal:
                                                 scripts.update(music_scripts)
+                                                # Music supplies the second baby's moves. The first baby's
+                                                # follow-up supplies the third baby's moves (46 and 390).
+                                                if include_entry_choices:
+                                                    scripts.update(metascripts(sources, (696, 697)))
                                                 vocal.update(music_vocal)
                                                 variants.update(music_actions, **move_actions)
                                                 # A throw that hit another baby plays 679 (0x55f5c3). Its two
