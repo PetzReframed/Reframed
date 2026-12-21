@@ -530,6 +530,8 @@ A toy on a shelf or in a container is passed over (`0x57fba8`, `0x57fbdf`). Of s
 
 **The glance.** A baby in look mode 2 that is not glancing already turns to what it noticed (`0x580043`, `0x58011b`). `SetDivertedAttentionToSprite` (slot `+0x788`, VA `0x57ed8f`) draws how long, `rand2(28, 56)` updates, or `rand2(28, 70)` for another character (`0x57ee67–0x57ee7f`). It keeps the sprite that the baby followed until then and asks for `LookAtUser` or `LookAtSprite1`. Then it draws the next wait, 70 + `rand2(−1, 4)` × 14 updates (`0x57f0f0–0x57f10a`). When the time is over, a baby still in mode 2 looks at the sprite it followed before, or ahead (`0x57f20e–0x57f2b1`). The glance ends early once the baby follows another sprite (`HasDiversionBeenOverriden`, VA `0x57f3ca`). After a glance at a toy the baby goes on looking at the toy until something else turns its head ([the bug](bugs/original/a-glance-at-a-toy-does-not-end.md)).
 
+**Naming a toy.** Before drawing the next wait, a baby sure of a word for the toy has a 30 percent chance to say it (`0x57f02a–0x57f09d`). The strongest pronunciation plays in the normal tone. It leaves any waiting sound in place and gives no word practice. This can happen without the [separate talk goal](autonomous-play.md#talking-about-a-toy). [The play tests](../../tests/babyz/idle-goal.test.mjs) check the chance and speech thresholds and the order of draws against [the original calls](../../tests/babyz/test_installed_event_search.py).
+
 **A word.** A heard phrase also makes the glance. The baby turns to the player with an ear cocked before its giggle or its curious sound, and without after the first emotion that a no gives it (`0x59a0ef`, `0x59a38a`, `0x5cfa30`, [how the baby reacts](voice-recognition.md#how-the-baby-reacts)). The player is the sprite at field `0x53fc`, a `Sprite_Util` that `InitBabySprite` makes for the baby and for which `LookAtSprite1` asks for `LookAtUser`.
 
 **The look mode.** `SetFreeToAutoLook` (slot `+0x514`) sets one of three modes. In mode 0 a baby neither glances nor answers a word with a look and a sound. In mode 1 it answers a word and does not glance. In mode 2 it does both.
@@ -578,7 +580,6 @@ A frame that the page shows from a prepared picture keeps its head ahead, and it
 
 The pages leave these parts out:
 
-- **Parts of the glance.** A baby that is sure of a word for what it glances at can say it at a 30 percent chance (`0x57f02a–0x57f09d`). The direct glance leaves out that word. The original also pushes event 19 with the other baby as the second sprite (`0x57f920–0x57f938`). This can lead to a [first greeting](autonomous-play.md#greeting-a-playmate) and the partner's reply. The separate look at the player when another baby is tickled (`EventBaby`, `0x53227f–0x5322b2`) remains outside the page's glance.
 - **The arms and the torso**, which have fudgers of their own.
 
 ## A saved appearance

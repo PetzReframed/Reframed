@@ -3860,8 +3860,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function divert(target, earCock = false) {
     // SetDivertedAttentionToSprite (slot +0x788, VA 0x57ed8f): a glance at the player, a baby or a toy, or null
-    // for its end. The page leaves out the word that a baby may say about what it glances at at a percentChance(30),
-    // as the baby has to be sure of a word for it (VA 0x57f0e2-0x57f12c).
+    // for its end. A glance can name a familiar sprite without starting a talk goal.
     if (!drawsLids) return;
     const {attention} = baby;
     if (!target) {
@@ -3879,8 +3878,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     attention.to = target;
     attention.span = rand2(28, hands.has(target) ? 70 : 56, random);
     attention.noticed.set(target, attention.clock);
-    if (target !== "player") lookAt(target);
-    else if (earCock) lookAtUserEarCock();
+    if (target !== "player") {
+      lookAt(target);
+      const word = voice?.tones && topicWord(voice.words, wantConcept(target));
+      if (word && knowsWord(baby.development[1], word) && percentChance(30)) {
+        // GetABabyVocalization draws even at 100 percent, before the request checks
+        // for a waiting sound. Only an accepted word gets adjusted (0x57f037–0x57f09d).
+        random();
+        reply({syllables: word.phonemes, tone: 0}, undefined, -1);
+      }
+    } else if (earCock) lookAtUserEarCock();
     else look("user");
     attention.wait = 70 + rand2(-1, 4, random) * 14;
   }

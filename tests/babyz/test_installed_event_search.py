@@ -536,6 +536,43 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x57fe26, "call", "dword ptr [edx + 0x5e8]"), (0x57fe33, "jne", "0x57fe86"),
                    (0x57fe77, "call", "dword ptr [edx + 0x60c]"), (0x57fe84, "je", "0x57fe96")])
 
+    def test_a_glance_can_name_a_known_sprite_before_drawing_the_next_wait(self):
+        # HandleSocialAwareness runs after HandleVocalization. A cocked-ear look at the player jumps
+        # straight to the wait. Other glances check the word before the 30 percent draw.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x790, 0x788, 0x3d4, 0x394)],
+                         [0x57f421, 0x57ed8f, 0x43563b, 0x4113d0])
+        self.same([(0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x5880f2, "call", "dword ptr [edx + 0x790]"),
+                   (0x57efb7, "mov", "ecx, dword ptr [eax + 0x53fc]"), (0x57efc3, "cmp", "edx, dword ptr [ebp - 0x68]"),
+                   (0x57efc6, "jne", "0x57efed"), (0x57efd2, "je", "0x57efed"),
+                   (0x57efe2, "call", "dword ptr [edx + 0xf8]"), (0x57efe8, "jmp", "0x57f0f0"),
+                   (0x57f001, "call", "dword ptr [edx + 0x7f4]"), (0x57f00f, "call", "dword ptr [edx + 0x240]"),
+                   (0x57f024, "call", "dword ptr [edx + 0x3d4]"), (0x57f031, "jne", "0x57f0f0"),
+                   (0x57f037, "push", "0x1e"), (0x57f047, "call", "dword ptr [edx + 0x394]"),
+                   (0x57f054, "je", "0x57f0f0")])
+        # The sprite overload takes the current tone and chance 100. The request marks no drama variable.
+        self.same([(0x57f069, "push", "-1"), (0x57f06b, "push", "0x64"),
+                   (0x57f06d, "mov", "eax, dword ptr [ebp + 8]"), (0x57f083, "call", "dword ptr [eax + 0x5a4]"),
+                   (0x57f089, "push", "-1"), (0x57f09d, "call", "dword ptr [eax + 0x5a8]"),
+                   (0x57f0f0, "push", "4"), (0x57f0f2, "push", "-1"), (0x57f0f4, "call", "0x4f9165")])
+
+    def test_a_glance_prepares_the_word_even_with_a_waiting_sound_but_only_adjusts_it_on_acceptance(self):
+        # GetABabyVocalization draws even at 100 percent. The known word keeps the current tone, zero,
+        # and skips the training path. The vocalization still holds the original pronunciation.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x5a4, 0x5c4, 0x5a8, 0x5c0)],
+                         [0x434643, 0x434a50, 0x43530f, 0x434a5d])
+        self.same([(0x434661, "mov", "eax, dword ptr [ebp + 0x10]"), (0x43466d, "call", "dword ptr [edx + 0x394]"),
+                   (0x4346a1, "call", "dword ptr [edx + 0x240]"), (0x4346aa, "cmp", "dword ptr [ebp + 0x14], -1"),
+                   (0x4346b8, "call", "dword ptr [edx + 0x5c4]"), (0x434a57, "xor", "eax, eax"),
+                   (0x4346d9, "push", "0"), (0x4346ee, "call", "0x44e500"),
+                   (0x43470c, "call", "dword ptr [eax + 0x3d4]"), (0x434719, "jne", "0x4347d7"),
+                   (0x43474b, "call", "0x59969a"), (0x43475a, "call", "0x47500e"),
+                   (0x434765, "mov", "dword ptr [eax + 0x20], ecx"), (0x4347d5, "jmp", "0x434839")])
+        # RequestBabyVocalization returns on IsSet before copying the token, setting drama or adjusting it.
+        self.same([(0x435319, "add", "ecx, 0x7514"), (0x43531f, "call", "0x5993e8"),
+                   (0x43532b, "je", "0x43532f"), (0x43532d, "jmp", "0x435364"),
+                   (0x43533c, "call", "0x5992e4"), (0x435347, "mov", "dword ptr [ecx + 0x753c], edx"),
+                   (0x43535e, "call", "dword ptr [edx + 0x5c0]"), (0x435367, "ret", "8")])
+
     def test_goal_7_raises_priority_for_hunger_and_for_a_treat_already_targeted(self):
         # After the shared food and cursor checks, any event except 20 reaches the biorhythms. Fullness < 10
         # and energy > 10 give priority 99. Otherwise a cursor holding the food with fullness < 95 gives 98.

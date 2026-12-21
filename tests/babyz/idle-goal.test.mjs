@@ -5445,6 +5445,51 @@ const lesson = {concepts: [{concept: 93, entries: [
   {words: [[0, "ball"]], talk: [[0, [0, 1]]]}, {words: [[1, "bounce"]], talk: [[1, [1]]]},
 ]}]};
 
+function glanceAtDoll(strength) {
+  const state = unmindful(poopState(null, {development: "0,7,0,0"}, lesson));
+  const toy = movableToy(545, 650);
+  toy.dataset.toyKind = "pink-rag-doll";
+  const baby = idleBaby({state, voice: true, toys: [toy], crawl: true, live: true, glance: true, words: [80, 80]});
+  state.voice.words.concepts.get(93).alternatives[0].strength = strength;
+  baby.press();
+  baby.pointer("pointermove", 500, 590);
+  baby.pointer("pointerup", 500, 590);
+  state.voice.wait = 100;
+  return {baby, state, toy};
+}
+
+test("a glance can name a familiar toy at 29 percent without a talk goal or a lesson", () => {
+  for (const [strength, chance, speaks] of [[75, 29, true], [75, 30, false], [74, 29, false]]) {
+    const {baby, state, toy} = glanceAtDoll(strength);
+    // Draw the span, then the chance for a known word, and for a hit the token and tone, then the wait.
+    baby.words.push(0);
+    if (strength === 75) baby.words.push(chance * 4);
+    if (speaks) baby.words.push(80, 80);
+    baby.words.push(4);
+    baby.update();
+    assert.equal(state.attention.to, toy);
+    assert.equal(state.voice.token, speaks ? 27 : -1);
+    if (speaks) {
+      assert.deepEqual(state.voice.remaining, [126]);
+      assert.equal(state.voice.drama, -1);
+    }
+    assert.deepEqual([state.attention.wait, baby.words], [70, []]);
+    assert.deepEqual(baby.sent("word-strength"), []);
+    assert.ok(!baby.resumes().includes("talkAboutSprite"));
+  }
+});
+
+test("a glance leaves a waiting syllable alone and skips the tone draw", () => {
+  const {baby, state, toy} = glanceAtDoll(75);
+  Object.assign(state.voice, {token: 22, drama: 1, remaining: [25]});
+  // Script for 22, span, 29 percent, token, wait.
+  baby.words.push(0, 0, 116, 80, 4);
+  baby.update();
+  assert.equal(state.attention.to, toy);
+  assert.deepEqual([state.voice.token, state.voice.drama], [25, 1]);
+  assert.deepEqual([state.attention.wait, baby.words], [70, []]);
+});
+
 function dollGlance(stage, held) {
   const toys = [];
   const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180), toys, dictionary: lesson,
