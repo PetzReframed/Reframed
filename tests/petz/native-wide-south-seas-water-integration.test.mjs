@@ -131,10 +131,22 @@ test('wide South Seas paw prints and step sounds use the wave under the paw inst
   assert.equal(f.state.randomDraws,draws+1);
   return [print,sound];
  }
+ area.field9b8=heap.registerStaticStorage(new Uint8Array(14));
+ assert.deepEqual(step(12),['S1',110],'the wide shore starts dry while loading');
+ const rain=heap.bytes(area.field9b8);
+ rain[12]=1;world.updateRestoredWideRoomLighting(area);
+ assert.equal(f.wide.install('p4-southseasr',f.art,undefined,f.rain),true);
+ rain[12]=0;world.updateRestoredWideRoomLighting(area);
+ assert.equal(world.holdWideRoomFrame(),true);
+ assert.deepEqual(step(12),['S1',110],'dry sand while the rain clears');
  assert.equal(f.wide.install('p4-southseas',f.art),true);
  assert.deepEqual(step(12),['S1',110],'dry sand before the first wave');
  f.startWave();
  assert.deepEqual(step(11),['W1',120],'water over a sand cell');
+ rain[12]=1;world.updateRestoredWideRoomLighting(area);
+ assert.deepEqual(step(11),['W1',120],'water under the paw while rain lighting loads');
+ assert.deepEqual(step(12,0),['S1',110],'dry beside the same wave while lighting loads');
+ assert.equal(f.wide.install('p4-southseasr',f.art,undefined,f.rain),true);
  assert.deepEqual(step(12,735,650),['S1',110],'above the crest');
  assert.deepEqual(step(12,0),['S1',110],'beside the active wash');
  assert.deepEqual(step(1),['D1',10],'other materials are unchanged');

@@ -11,6 +11,10 @@
     {
       "type": "fix",
       "message": "In the wide South Seas Island room, paws leave sand prints on dry ground and splash only where the wave reaches them."
+    },
+    {
+      "type": "fix",
+      "message": "Changing weather or lighting in wide South Seas Island no longer causes a splash or water sound on dry sand."
     }
   ]
 }
