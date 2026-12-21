@@ -2539,7 +2539,9 @@ def approach_walret_jar(move, jar, until):
     def ready(data):
         nonlocal entered, walking_since
         tick = int(data['updates'])
-        walking = data['creature'] and data['states'] == '14,25' and data.get('cursor') == '1000'
+        # BeginLocomotion (24) and Locomotion (25) belong to the same walk.
+        # A skid or a navigation search interrupts it. Only pick up during 25.
+        walking = data['creature'] and data['states'] in ('14,24', '14,25') and data.get('cursor') == '1000'
         if not walking:
             walking_since = None
         if not walret_ready_for_grub(data):
@@ -2551,7 +2553,7 @@ def approach_walret_jar(move, jar, until):
             if walking:
                 if walking_since is None:
                     walking_since = tick
-                return tick - walking_since >= 160
+                return data['states'] == '14,25' and tick - walking_since >= 160
             return False
         if entered is None:
             move(*jar)

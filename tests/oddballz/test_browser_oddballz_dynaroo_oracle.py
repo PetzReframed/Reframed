@@ -433,6 +433,24 @@ class WalretGrubRewardTests(unittest.TestCase):
         self.assertEqual(result['updates'], '7')
         self.assertEqual(moves, [jar, (500, 360), jar])
 
+    def test_grub_offer_counts_the_start_of_the_walk_after_a_skid(self):
+        # The Jar wait samples 320 updates. The new walk starts at 370, but the
+        # first locomotion frame is too late to start another 160-update wait.
+        def until(predicate, description):
+            path = [(259, '14,24'), (289, '14,25'), (308, '14,27'), (369, '7,23'),
+                    (370, '14,24'), (469, '14,25'), (529, '14,25'), (530, '14,25')]
+            for tick, state in path:
+                data = dict(creature='1024,685,1134,803', states=state, cursor='1000', updates=str(tick))
+                if predicate(data):
+                    self.assertEqual(tick, 530)
+                    return data
+            self.fail(description)
+
+        def move(x, y):
+            self.fail('The hand must stay on the floor while Walret follows it.')
+
+        self.assertIsNone(checker.approach_walret_jar(move, (1184, 695), until))
+
     def test_sustained_walk_returns_walret_before_offering_a_grub(self):
         moves = []
 
