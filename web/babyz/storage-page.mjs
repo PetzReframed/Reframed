@@ -1090,7 +1090,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const name = uniqueName(false), selected = appearanceInput.value;
         if (appearance !== selected) flushProgress();
         saveName(name, selected);
-        adoptionName = nameInput.value = name;
+        adoptionName = section.dataset.adoptionName = nameInput.value = name;
         playmates?.rename?.(name);
         refreshList();
         if (appearance !== selected) {
@@ -1108,6 +1108,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     });
   }
+  if (baby && doc.getElementById("babyz-voice-words")) section.dataset.adoptionName = babyLabel();
   show([notice, said].filter(Boolean).join(" "));
   if (naming && kept) {
     const selected = active || houseBaby(storage, first);

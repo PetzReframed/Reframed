@@ -104,7 +104,7 @@ test("a heard word is the last of the recognition, and its concept is the one of
   assert.equal(heardWord(words, [7]), null);
 });
 
-test("the game side lists the words without names and announces a heard word, or a loud sound without one", () => {
+test("a page with no baby lists only the words and announces a heard word, or a loud sound without one", () => {
   const doc = new EventTarget(), heard = [], sounds = [];
   doc.addEventListener("babyz-voice-word", event => heard.push(event.detail));
   doc.addEventListener("babyz-voice-sound", event => sounds.push(event.detail.loud));

@@ -2907,10 +2907,13 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
       // Use the household selector for the addressed baby. Both the on-screen
       // controls and the microphone send the same dictionary words.
       const house = doc.mainDocument ?? doc, audience = house.getElementById("babyz-say-to");
-      if (audience?.disabled || (audience?.value && audience.value !== stored?.adoptionId)) return;
+      const {concept, word, teach, address} = event.detail;
+      // A baby can still hear its own name when another is addressed (0x599ef5).
+      // To another listener the name is a general sound, concept 2.
+      if (audience?.disabled || (audience?.value && audience.value !== stored?.adoptionId &&
+          address !== stored?.adoptionId)) return;
       voice.handled = true;
-      const {concept, word, teach} = event.detail;
-      const result = shown()?.hear(concept, word, teach);
+      const result = shown()?.hear(address && address !== stored?.adoptionId ? 2 : concept, word, teach);
       // Only one listener reports the result of a group lesson, even with the primary baby in a crib.
       const reporter = audience?.value || audience?.dataset?.lead;
       if (reporter && reporter !== stored?.adoptionId) return;

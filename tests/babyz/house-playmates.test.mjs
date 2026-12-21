@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {babyzVoiceGame} from "../../web/babyz/voice.mjs";
+import {createBrowserVoiceMatcher} from "../../web/shared/browser-voice-matcher.js";
 import {bindHousePlaymates, playmateScope} from "../../web/babyz/house-playmates.mjs";
 import {createBabyState, playmatePoint, sendBabyEvent} from "../../web/babyz/entry-playback.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
@@ -70,6 +72,52 @@ test("a directed lesson or reward reaches only the chosen baby while all can hea
   say(7);
   assert.equal(heard.length, 2);
   assert.deepEqual(new Map(heard), new Map([[host.id, 7], [guest.id, 7]]));
+});
+
+test("speaking a name selects that playmate for the next word, including within one utterance", async () => {
+  const storage = memoryStorage(), host = await adoption("kept", storage), guest = await adoption("other", storage);
+  const main = node(), audience = Object.assign(node(), {value: "", hidden: false});
+  audience.append({value: ""}, ...[host, guest].map(({id, name}) => ({value: id, textContent: name})));
+  const controls = {"babyz-say-to": audience, "baby-voice": {dataset: {babble: "1,2"}},
+    "babyz-storage": {dataset: {adoptionId: host.id, adoptionName: host.name}}};
+  main.getElementById = id => controls[id];
+  main.createElement = node;
+  const actor = playmateScope(main, {getAttribute() {}, closest: () => false}, "first-");
+  actor.getElementById("babyz-storage").dataset.adoptionId = guest.id;
+  const heard = [];
+  for (const [doc, baby] of [[main, host], [actor, guest]]) {
+    createBabyState(doc, () => 0, () => ({hear(concept) { heard.push([baby.id, concept]); }}));
+  }
+  const {voiceOptions} = babyzVoiceGame(main, [{id: 0, text: "yes", concept: 3}]);
+  const vocabulary = voiceOptions.snapshot();
+  assert.deepEqual(vocabulary.names, [{id: 1000, text: host.name}, {id: 1001, text: guest.name}]);
+  const matcher = createBrowserVoiceMatcher(vocabulary);
+  voiceOptions.words(matcher.match(guest.name));
+  assert.equal(audience.value, guest.id);
+  assert.equal(heard.length, 2);
+  assert.deepEqual(new Map(heard.splice(0)), new Map([[host.id, 2], [guest.id, 1]]));
+  voiceOptions.words(matcher.match("yes"));
+  assert.deepEqual(heard.splice(0), [[guest.id, 3]]);
+  voiceOptions.words(matcher.match(host.name + " yes"));
+  assert.equal(audience.value, host.id);
+  assert.deepEqual(heard.splice(0), [[host.id, 3]]);
+  // A worker still using the previous room's vocabulary cannot address a different baby.
+  audience.children[1].disabled = true;
+  audience.value = "";
+  assert.deepEqual(voiceOptions.snapshot().names, [{id: 1001, text: guest.name}]);
+  voiceOptions.words(matcher.match(host.name + " yes"));
+  assert.deepEqual(heard, []);
+  assert.equal(audience.value, "");
+});
+
+test("the microphone follows the saved name for a single baby without listing other adoptions", async () => {
+  const storage = memoryStorage(), host = await adoption("kept", storage), other = await adoption("other", storage);
+  const main = node(), section = {dataset: {adoptionName: host.name, adoptionId: host.id}};
+  main.getElementById = id => id === "babyz-storage" ? section : null;
+  const {voiceOptions} = babyzVoiceGame(main, []);
+  assert.deepEqual(voiceOptions.snapshot().names, [{id: 1000, text: host.name}]);
+  section.dataset.adoptionName = other.name;
+  assert.deepEqual(voiceOptions.snapshot().names, [{id: 1000, text: other.name}]);
 });
 
 test("a guest shares utensils, portions and the Intercom while keeping meals private", () => {
