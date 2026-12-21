@@ -5251,9 +5251,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [left, top, right] = tubRect, x = rand2(left, right, random);
     tub.drip = {started, at: [x, top + 55 - Math.trunc((x - Math.trunc((left + right) / 2)) ** 2 / 500)]};
   }
-  const ledgeList = (places, goal) => (places ?? "").split(";").filter(Boolean).map(ledge => {
+  const ledgeList = (places, goal) => (places ?? "").split(";").filter(Boolean).map((ledge, index) => {
     const [left, top, right, bottom, x, y, sitTurn] = ledge.split(",").map(Number);
-    return {rect: [left, top, right, bottom], point: [x, y], turn: sitTurn, goal};
+    return {rect: [left, top, right, bottom], point: [x, y], turn: sitTurn, goal, index};
   });
   const ledges = [...(doc.getElementById("crib-sit-0") ? ledgeList(scene.dataset?.cribLedges, 15) : []),
                   ...(tableActions ? ledgeList(scene.dataset?.changingTable, 3) : []),
@@ -5279,14 +5279,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else scene.append(overlay);
     untiedBefore = undefined;
   }
+  // GetTableCouchNearby skips each occupied ledge (0x592b52). State 14 claims it
+  // at the start of the glide (0x5c3479). Use the seat itself, so a pickup, exit or
+  // slide landing frees the place as soon as the baby returns to the hand or floor.
+  function occupied(matches) {
+    for (const [pose, other] of hands) {
+      if (pose !== roomPose && matches(other.seat())) return true;
+    }
+    return false;
+  }
   function ledgeAt(point) {
     // GetTableCouchNearby takes the first ledge of the table and couch list whose bounds hold ball 70, left and top
     // edges included, and lie inside the shell (VA 0x592abb-0x592c7c).
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
     const [sl, st, sr, sb] = [box.x, box.y, box.x + box.width, box.y + box.height];
-    return ledges.find(({rect: [left, top, right, bottom]}) => point[0] >= left && point[0] < right &&
+    return ledges.find(({rect: [left, top, right, bottom], goal, index}) => point[0] >= left && point[0] < right &&
       point[1] >= top && point[1] < bottom && [left, right].every(x => x >= sl && x <= sr) &&
-      [top, bottom].every(y => y >= st && y <= sb));
+      [top, bottom].every(y => y >= st && y <= sb) &&
+      !occupied(other => other?.ledge?.goal === goal && other.ledge.index === index));
   }
   function seatOnLedge(frameId) {
     // BabyStateHeld tests the table and couch ledges after the chair and enters state 14 (VA 0x53aad9-0x53abab).
@@ -5989,7 +5999,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // player, pushes action 435 and glides ball 70 to the tub's sit point in 18 updates (VA 0x5c3d6a-0x5c3fd4). Each of
     // its updates aims the baby at that turn and, in a tub, counts itself, the entry's own update first
     // (VA 0x5c3ee7-0x5c40d8).
-    if (!tubSeat || !doc.getElementById(bathActions[435][0] + "0") || !tubNearby(drawPoint(drawRect()), tubSeat)) {
+    if (!tubSeat || !doc.getElementById(bathActions[435][0] + "0") || !tubNearby(drawPoint(drawRect()), tubSeat) ||
+        occupied(other => other?.state === "tubdrop" || other?.state === "bath")) {
       return false;
     }
     const release = pairOf(frameId, "landingBall");

@@ -1546,6 +1546,44 @@ function layOnTable(baby) {
   return baby;
 }
 
+function shareSeat(data, options, x, y) {
+  const shared = Object.assign(new EventTarget(), {dataset: data, closest: () => null, querySelector: () => null,
+    querySelectorAll: () => [], setPointerCapture() {}});
+  return () => {
+    const baby = nursery({...options, shared, words: Array(100).fill(0)});
+    for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+      shared.dispatchEvent(Object.assign(new Event(type), {pointerId: 1, isPrimary: true, button: 0,
+        clientX: type === "pointerdown" ? 500 : x, clientY: type === "pointerdown" ? 300 : y}));
+    }
+    return baby;
+  };
+}
+
+test("the table, slide and tub each accept just one baby during the glide and reopen on leaving", () => {
+  for (const [options, data, x, y, first] of [
+    [{table: true}, {changingTable: TABLE, room: "Clothes Closet"}, 100, 150, "table-drop-0"],
+    [{slide: true}, {slide: "150,100,325,225,250,220,-26", room: "Back Yard"}, 200, 150, "landing-0"],
+    [{bath: true}, {bathtub: TUB, bathtubSlosh: SLOSH, room: "Clothes Closet"}, 500, 450, "bath-drop-0"],
+  ]) {
+    const place = shareSeat(data, options, x, y);
+    const seated = place();
+    assert.equal(seated.href(), first, data.room);
+    assert.notEqual(place().href(), first, data.room);
+    seated.binding.stop();
+    assert.equal(place().href(), first, data.room);
+  }
+});
+
+test("three babies dropped at the same point take different seats on the couch", () => {
+  const place = shareSeat({room: "Family Room",
+    couch: "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"},
+    {couch: true, live: true}, 110, 180);
+  const babies = [place(), place(), place()];
+  for (const baby of babies) baby.ticks(25);
+  assert.deepEqual(babies.map(baby => baby.transform()),
+    ["translate(195 270)", "translate(105 285)", "translate(50 320)"]);
+});
+
 test("a baby let go above the changing table glides to its sit point during action 431 and lies there", () => {
   // State 3's entry: word 80 (20) fails the 5 percent chance of action 582, word 0 passes the 75 percent chance of
   // action 356, and word 0 draws the wait. At the completed action word 320 (80) fails the emotion's chance.
