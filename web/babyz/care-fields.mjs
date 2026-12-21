@@ -4,7 +4,7 @@
 // XBrain values of four bytes each (XBrain::StreamOut, 0x493426). The offsets below follow from that field table.
 import {neutralToyMatrix, validFamiliarToys} from "./adoption-tail.mjs";
 import {babySaveHeaderSum, readBabySaveParts} from "./save-copy.mjs";
-import {savedToyMatrix} from "./save-layout.mjs";
+import {emptySpotLists, savedBabyLayout, savedToyMatrix} from "./save-layout.mjs";
 import {createWardrobe} from "./clothing.mjs";
 
 const BODY = 0x435;
@@ -154,6 +154,41 @@ function replaceRecord(bytes, start, end, record, limit) {
   copy.set(record, start);
   copy.set(bytes.subarray(end), start + record.length);
   return finishCopy(copy, checkedBody(bytes) + delta);
+}
+
+// SetChickenPoxLevel (0x597e0d–0x597e6e) keeps negative paint diameters
+// and their paint numbers in order. A positive size makes a spot visible.
+function newSpotLists(bytes, stock, spots) {
+  if (stock?.marks?.length !== 17 || typeof spots !== "string" || !/^[01]{17}$/.test(spots)) return null;
+  const at = emptySpotLists(bytes, stock.record);
+  if (at === null || readSavedCare(bytes, at)?.illness.spots !== null) return null;
+  const paints = (1 + 17) * 4;
+  const lists = new Uint8Array(2 * paints), view = new DataView(lists.buffer);
+  view.setInt32(0, 17, true);
+  view.setInt32(paints, 17, true);
+  for (const [i, [paint, size]] of stock.marks.entries()) {
+    if (!Number.isInteger(size) || size >= 0 || size <= -0x80000000) return null;
+    view.setInt32(4 + 4 * i, spots[i] === "1" ? -size : size, true);
+    view.setInt32(paints + 4 + 4 * i, paint, true);
+  }
+  return {at, lists};
+}
+
+export function transferNewSpots(bytes, stock, spots, limit) {
+  if (!Number.isSafeInteger(limit)) return null;
+  const added = newSpotLists(bytes, stock, spots);
+  return added && replaceRecord(bytes, added.at, added.at + 8, added.lists, limit);
+}
+
+// A new vocabulary may also have moved the lists. Read their position from
+// the copy, then reproduce every byte from the original appearance and signs.
+export function restoreNewSpots(original, copy, stock) {
+  if (!stock || copy.length < original.length + 2 * 17 * 4) return null;
+  const at = savedBabyLayout(copy)?.spotLists;
+  const spots = readSavedCare(copy, at)?.illness.spots;
+  const added = spots && newSpotLists(original, stock, spots);
+  if (!added || !added.lists.every((value, i) => value === copy[at + i])) return null;
+  return {copy: replaceRecord(copy, at, at + added.lists.length, new Uint8Array(8), copy.length), spots};
 }
 
 // The browser knows which classes the baby investigated, but not the exact times.

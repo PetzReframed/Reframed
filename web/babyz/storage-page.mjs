@@ -30,7 +30,7 @@ import {bindBabyzBook} from "./book.mjs";
 import {bookKey, storedBookKey, typedBookName} from "./book-plan.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
 import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWordMemory, readCareFields, readSavedCare,
-  restoreFamiliarToys, transferFamiliarToys, transferFirstWords,
+  restoreFamiliarToys, restoreNewSpots, transferFamiliarToys, transferFirstWords, transferNewSpots,
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
@@ -38,6 +38,7 @@ import {adoptionUuid, babyDownloadName, hasDependentPortrait, parseAdoptionCode,
         savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
+import {adoptionLinez} from "./adoption-cache.mjs";
 import {houseHeadshot} from "./live-models.mjs";
 import {adoptionClothes, adoptionData, adoptionFile, importHouseBaby, portraitNotice, readAdoptionFile} from "./house-import.mjs";
 import {bindHousePlaymates} from "./house-playmates.mjs";
@@ -681,6 +682,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   });
   // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.
   const live = doc.getElementById("baby-live"), catalog = doc.getElementById("babyz-wardrobe");
+  const cache = doc.getElementById("babyz-adoption-cache");
   const wardrobe = live && catalog && spotLists !== undefined && section.dataset.wardrobeAt ?
     nativeWardrobe(original, spotLists, section.dataset.wardrobeAt, JSON.parse(catalog.textContent)) : null;
   let clothes;
@@ -784,7 +786,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const downloadBaby = doc.getElementById("babyz-download-baby");
   const downloadAdoption = doc.getElementById("babyz-download-adoption");
   const exportBaby = doc.getElementById("babyz-export-baby");
-  const cache = doc.getElementById("babyz-adoption-cache");
   const canExport = transferable && cache && catalog && live;
   const nameInput = doc.getElementById("babyz-stock-name");
   const appearanceInput = doc.getElementById("babyz-stock-appearance");
@@ -1071,7 +1072,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent)) : null;
         return nativeFile(save, state, outfit, storage.getItem(babyzWordsKey(member.id)),
           readFamiliar(storage.getItem(babyzFamiliarKey(member.id))),
-          readIllness(storage, member.id)?.spots && !readSavedCare(save, layout?.spotLists)?.illness.spots);
+          !readSavedCare(save, layout?.spotLists)?.illness.spots && readIllness(storage, member.id)?.spots);
       },
     };
     const certificate = doc.getElementById("babyz-certificate");
@@ -1270,6 +1271,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     return [];
   }
+  function stockPaints(save) {
+    if (!cache || !(naming || companion)) return null;
+    const code = savedBabyCode(save);
+    if (!code?.seed) return null;
+    try {
+      return adoptionLinez(JSON.parse(cache.textContent), code.appearance, code.seed);
+    } catch {
+      // A missing or unsupported stock form leaves the original spot lists intact.
+      return null;
+    }
+  }
   function nativeFile(save, state, outfit, changes, familiar, browserSpots) {
     const {name} = readBabySaveParts(save);
     const {filename, nameWarning} = babyDownloadName(name);
@@ -1290,8 +1302,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       else note += " This copy keeps the original toy memories. Back Up keeps new introductions.";
     }
     if (browserSpots) {
-      note += " This copy cannot store the baby's spots.";
-      if (storage) note += " Back Up keeps the spots.";
+      const expanded = transferNewSpots(bytes, stockPaints(bytes), browserSpots, HOUSE_SAVE_BYTES);
+      if (expanded) bytes = expanded;
+      else {
+        note += " This copy cannot store the baby's spots.";
+        if (storage) note += " Back Up keeps the spots.";
+      }
     }
     const file = new File([bytes], filename, {type: "application/octet-stream"});
     const warning = portraitNotice(bytes);
@@ -1309,7 +1325,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (companion && (!kept || !sameProgress())) throw new Error(stale);
     if (adoptionId) return {file: copyAdoption(adoptionId)};
     return nativeFile(nativeVisit(), clothes, wardrobe, imported && section.dataset.wordStrengthChanges,
-      imported && [...section.familiarToys], illness?.spots && !savedCare?.illness.spots);
+      imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots);
   }
   downloadBaby?.addEventListener("click", () => {
     try {
@@ -1391,9 +1407,15 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
         const larger = imported && file.size > original.length && file.size <= HOUSE_SAVE_BYTES;
         if (file.size !== original.length && !larger) throw new Error("The file size does not match this page's baby.");
-        let copy = new Uint8Array(await file.arrayBuffer()), learned, familiar;
+        let copy = new Uint8Array(await file.arrayBuffer()), learned, familiar, spots;
         checkSelectedImport();
-        if (larger) ({copy, familiar} = restoreFamiliarToys(original, copy));
+        if (larger) {
+          ({copy, familiar} = restoreFamiliarToys(original, copy));
+          if (copy.length > original.length && savedCare?.illness.spots === null) {
+            const added = restoreNewSpots(original, copy, stockPaints(original));
+            if (added) ({copy, spots} = added);
+          }
+        }
         if (copy.length !== original.length) {
           if (!larger || memory?.length !== 0 || !speech) throw new Error("The file size does not match this page's baby.");
           const layout = savedBabyLayout(copy);
@@ -1404,6 +1426,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         // A house rename can change the header during this visit. Match the current name too.
         const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, wardrobe, memory);
+        if (spots) care.illness.spots = spots;
         // The illness flag is independent of chicken pox. With no writable sizes, only this
         // baby's browser record knows the pattern. Level 0 precedes the pox and 100 ends it.
         const pox = care?.illness.spots === null && illness?.spots ? readCareFields(copy).brains[6] : 0;

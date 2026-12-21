@@ -85,7 +85,20 @@ export function savedBabyRelations(bytes, layout) {
 }
 
 export function savedBabyLayout(bytes) {
-  return readLayout(bytes, false);
+  return readLayout(bytes);
+}
+
+// Compare both resolved Linez caches and the seed, stopping before the garment
+// slots and extra list. Only an empty pair of counts in a complete solo save can grow.
+export function emptySpotLists(bytes, record) {
+  return readLayout(bytes, ({dependent, records, spotLists}) => {
+    if (dependent || !records || bytes.subarray(spotLists, spotLists + 8).some(Boolean)) return null;
+    const stock = record.subarray(0, record.length - 21 * 196 - 4);
+    if (records.slots - records.first !== stock.length ||
+        !stock.every((value, i) => value === bytes[records.first + i]) ||
+        !bytes.subarray(0x484, 0x488).every((value, i) => value === bytes[records.slots - 4 + i])) return null;
+    return spotLists;
+  });
 }
 
 // Re-read the file being edited. The house's averaged preferences cannot identify the
@@ -93,7 +106,7 @@ export function savedBabyLayout(bytes) {
 export function savedToyMatrix(bytes) {
   let matrix;
   try {
-    matrix = readLayout(bytes, true);
+    matrix = readLayout(bytes, ({dependent, matrix}) => dependent ? null : matrix);
   } catch {
     return null;
   }
@@ -112,7 +125,7 @@ export function savedToyMatrix(bytes) {
   return {start, end: events, data, uuid, toys, stamps};
 }
 
-function readLayout(bytes, matrixOnly) {
+function readLayout(bytes, select) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const body = bytes.subarray(0, bodyEnd);
@@ -166,7 +179,7 @@ function readLayout(bytes, matrixOnly) {
       take(2);
       array(1);
     }
-    return paired ? {slots, cache: body.subarray(first, second - cacheEnd.length)} : null;
+    return paired ? {first, slots, cache: body.subarray(first, second - cacheEnd.length)} : null;
   }
   function genome() {
     for (let i = 0; i < 2; i++) {
@@ -298,7 +311,8 @@ function readLayout(bytes, matrixOnly) {
     for (let i = 0; i < 3; i++) array(24);
   }
   try {
-    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent} = pet();
+    const primary = pet();
+    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent} = primary;
     if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
     if (dependent) {
       if (pet().dependent) return null;
@@ -306,7 +320,7 @@ function readLayout(bytes, matrixOnly) {
     }
     tail();
     if (at !== bodyEnd) return null;
-    if (matrixOnly) return dependent ? null : matrix;
+    if (select) return select(primary);
 
     const layout = {spotLists, wordsAt, ...preferences};
     Object.defineProperty(layout, relationshipTable, {value: relationships});

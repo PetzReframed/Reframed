@@ -160,6 +160,12 @@ The two counts locate the start of the 33 scalar bytes. The first four hold the 
 
 The page changes signs only for seventeen nonzero signed sizes with corresponding paint numbers in ascending order. The smallest signed 32-bit integer cannot change sign in that width. If it occurs, the page leaves the whole list alone. Both checksums follow the new bytes. [Restore](storage.md#restore) checks the reconstructed copy byte for byte, including the unedited list lengths, paint numbers, dependent records and portraits.
 
+When a house import has two empty lists and a valid illness flag, the download can add the missing records. The [layout reader](../../web/babyz/save-layout.mjs) requires a complete solo save. Both Linez caches and their seed must match the [stock form](../../web/babyz/adoption-cache.mjs) rebuilt from the saved code. The variation seed at `0x484` must match too. A different preview choice has no effect.
+
+`SetChickenPoxLevel` walks the paints until a zero diameter and records the negative sizes and their paint indices in order (`0x597e0d–0x597e6e`). A positive size shows a spot (`0x598061`). The download requires exactly seventeen stock spots. It replaces the two zero counts with two lists of seventeen signed integers, adding 136 bytes within the 1 MiB limit. Existing lists, partial lists and the stored copy keep their original lengths.
+
+[Restore](storage.md#restore) locates the added lists in the download, where [new words](#word-memory) can have moved them. It uses the downloaded signs to reproduce both lists from the original stock appearance. Every byte must match. It removes the lists from a temporary copy before checking the rest of the file, then saves the restored signs in the browser's illness record.
+
 ## Current favorites
 
 The same 33 bytes hold the [favorite toy](autonomous-play.md#what-the-baby-wants), its choice time in seconds and the [favorite food](feeding.md#hunger-and-fatness-over-time) at offsets 9, 13 and 17 from the load count. `PetzInfo::StreamOut` writes these as three four-byte integers (`0x601509`, `0x60151d`, `0x601532`). The toy time matters even when the choice is empty. It governs a food preference draw on the next load.

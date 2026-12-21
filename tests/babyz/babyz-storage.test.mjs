@@ -3,7 +3,9 @@
 // The page in Chromium is tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
+import {checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare, transferNewSpots}
+  from "../../web/babyz/care-fields.mjs";
+import {adoptionLinez} from "../../web/babyz/adoption-cache.mjs";
 import {savedBabyLayout, savedToyMatrix} from "../../web/babyz/save-layout.mjs";
 import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, savedBabyCode}
   from "../../web/babyz/save-copy.mjs";
@@ -675,8 +677,9 @@ async function portableAdoption(kind = "code") {
   return {open, from, page, first, file: downloads[0], id};
 }
 
-function fileManagerHouse(first, storage, options = {}) {
+function fileManagerHouse(first, storage, {adoptionCache, ...options} = {}) {
   const page = withSpeech(stockHouse(first));
+  if (adoptionCache) page.nodes["babyz-adoption-cache"] = {textContent: JSON.stringify(adoptionCache)};
   page.doc.location = {protocol: "https:"};
   page.reloads = 0;
   return bound(page, storage, {getIndexedDB: () => ({}), bindFiles(doc, {house}) { page.files = house; },
@@ -3375,6 +3378,109 @@ test("malformed original word lists stay intact while the baby can still gain a 
     assert.equal(data.wordStrengthChanges, undefined);
     assert.deepEqual(readKeptBaby(storage, id).save, speechSave(invalid, {visits: 10, development: speechStage}));
   }
+});
+
+test("a stock import carries new chicken pox spots through Download, File Manager and Restore", async () => {
+  const first = await sha256(authoredBaby()), source = memoryStorage(), files = [];
+  const options = {confirm: () => true, download: file => files.push(file)};
+  const home = exportHouse(first, source, options);
+  home.appearance.value = "AB";
+  home.add(BABY_NAMES.source);
+  const birth = exportHouse(first, source, options);
+  const node = birth.nodes["babyz-adoption-cache"], cache = JSON.parse(node.textContent);
+  // An ordinary paint before the spots shifts every index. The zero ends the search.
+  const sizes = range(2, 17).map(n => -n);
+  const rows = [12, ...sizes, 0, -23].map(d => cache.rows.push("0 " + d + " 0 0 1 110 -1 0 -1 0 -1") - 1);
+  cache.master["paint ballz"] = [cache.runs.push(rows) - 1];
+  node.textContent = JSON.stringify(cache);
+  birth.exportBaby.click();
+  assert.equal(files.length, 1, birth.status());
+
+  const storage = memoryStorage();
+  const open = (target = storage, extra) => fileManagerHouse(first, target, {adoptionCache: cache, ...options, ...extra});
+  await open().importBaby(files[0]);
+  const page = open(), id = page.list.value, spots = "10" + "0".repeat(14) + "1";
+  page.feed({chickenPox: 12});
+  page.illness({sick: false, spots});
+  const stored = () => readKeptBaby(storage, id).save;
+  const before = stored(), at = savedBabyLayout(before).spotLists;
+  assert.deepEqual(before.slice(at, at + 8), new Uint8Array(8));
+  page.take.click();
+  const copy = async file => new Uint8Array(await file.arrayBuffer());
+  const expanded = await copy(files[1]);
+  assert.equal(expanded.length, before.length + 136, page.status());
+  assert.doesNotMatch(page.status(), /cannot store.*spots/);
+  assert.deepEqual(stored(), before);
+  const view = new DataView(expanded.buffer);
+  const expected = [17, ...sizes.map((n, i) => spots[i] === "1" ? -n : n), 17, ...range(1, 17)];
+  assert.deepEqual(expected.map((_, i) => view.getInt32(at + i * 4, true)), expected);
+  assert.deepEqual(expanded.slice(at + 144), before.slice(at + 8));
+  assert.equal(readSavedCare(expanded, at).illness.spots, spots);
+
+  function changedCopy(save, offset, value) {
+    const bytes = save.slice(), end = readBabySaveParts(save).bodyEnd;
+    bytes[at + offset] = value;
+    const view = new DataView(bytes.buffer);
+    view.setUint16(0x31e, bytes.subarray(0x435, end).reduce((a, b) => a + b, 0), true);
+    view.setUint16(0x31c, babySaveHeaderSum(bytes), true);
+    return bytes;
+  }
+  const stock = adoptionLinez(cache, "AB", savedBabyCode(before).seed);
+  assert.ok(!transferNewSpots(before, stock, spots, expanded.length - 1));
+  assert.ok(!transferNewSpots(expanded, stock, spots, HOUSE_SAVE_BYTES));
+  assert.ok(!transferNewSpots(changedCopy(before, 12, 2), stock, spots, HOUSE_SAVE_BYTES));
+  const allHidden = transferNewSpots(before, stock, hidden, expanded.length);
+  assert.equal(readSavedCare(allHidden, at).illness.spots, hidden);
+
+  page.learn(learned);
+  createBabyState(page.doc).rememberToy(-19);
+  page.switch(first);
+  const other = open();
+  const {file} = other.files.read(other.files.list().find(row => row.id === id));
+  const target = memoryStorage();
+  await open(target).importBaby(file);
+  const next = open(target);
+  assert.equal(next.nodes["baby-energy"].dataset.spots, spots);
+  assert.deepEqual(JSON.parse(next.nodes["babyz-storage"].dataset.wordStrengths), [...scores, [10, [5], 20]]);
+  assert.equal(createBabyState(next.doc).spriteAssociations.get(-19), 0);
+
+  other.switch(id);
+  const current = open(), chooser = current.nodes["babyz-restore-file"];
+  current.illness({sick: true, spots: hidden});
+  const unchanged = new Map(storage.values);
+  // Keep the lists plausible and the checksums valid while changing a size or an index.
+  for (const [offset, value] of [[4, 3], [76, 0]]) {
+    const bytes = changedCopy(expanded, offset, value);
+    chooser.files = [new File([bytes], files[1].name)];
+    await chooser.change();
+    assert.equal(current.reloads, 0, current.status());
+    assert.deepEqual(storage.values, unchanged);
+  }
+  const write = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === babyzBabyKey(id)) throw new Error("Storage full");
+    write(key, value);
+  };
+  chooser.files = [files[1]];
+  await chooser.change();
+  assert.match(current.status(), /Storage full/);
+  assert.equal(current.reloads, 0);
+  assert.deepEqual(storage.values, unchanged);
+  storage.setItem = write;
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(current.reloads, 1, current.status());
+  assert.equal(open().nodes["baby-energy"].dataset.spots, spots);
+  assert.deepEqual(stored().slice(at, at + 8), new Uint8Array(8));
+
+  // A different stock cache with the same number and sizes of spots cannot authorize an insertion.
+  const different = structuredClone(cache);
+  different.rows[rows[0]] = different.rows[rows[0]].replace("110", "111");
+  const unsupported = open(storage, {adoptionCache: different});
+  unsupported.take.click();
+  assert.match(unsupported.status(), /cannot store.*spots/);
+  const original = await copy(files.at(-1));
+  assert.equal(readSavedCare(original, savedBabyLayout(original).spotLists).illness.spots, null);
 });
 
 test("an imported solo baby takes new toy memories and first words through Download, File Manager and Restore", async () => {
