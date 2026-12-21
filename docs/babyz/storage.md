@@ -62,7 +62,7 @@ The status line beside the buttons then says `<name> is kept in this browser, in
 
 The shell stores `Time Last Launched` separately from the save. Each prepared baby has its own launch day in the browser. On first use the page keeps the file's minutes out. Opening it on a different local day of the year clears the minutes and keeps the stages and days out. On that day change [age](feeding.md#care-fields-in-the-save) increases by 3 through age 12 and by 6 beyond it, once even after several days away. Another 6 points accrue per 1,209,600 biorhythm updates in a single visit. Age stops at 100.
 
-Loading adds one visit. The browser establishes the launch day with the first visit. On another visit the same day, opening a second tab alone leaves the first tab free to save care. The next care or room save, **Download .baby** or **Back Up** includes the current visit. Travel between rooms on a house page still counts as one visit.
+Loading adds one visit. The browser establishes the launch day with the first visit. On another visit the same day, opening a second tab alone leaves the first tab free to save care. The next care or room save, **Download adoption**, **Download .baby** or **Back Up** includes the current visit. Travel between rooms on a house page still counts as one visit.
 
 ### The stock house baby
 
@@ -74,7 +74,7 @@ The house derives a stock baby's [toy preferences](poses-and-saves.md#a-new-baby
 
 **Adopt Another** can give a new baby [one disliked food](feeding.md#the-spoon-in-the-browser). The adoption stores its concept in the optional `dislikedFood` field. Switching babies, changing appearance, renaming and restoring a backup keep that choice. Earlier adoptions without this field keep their existing preferences. A backup with a dislike requires a build that reads this field.
 
-**Back Up** saves all the house babies, their appearances and the current selection with the room settings. A ZIP of room settings or a separately prepared code adoption keeps the baby you are playing with. A stock house ZIP can switch back to the first baby by including that baby's record without a selection. This works from a private page too. Open the stock house in another browser and choose **Restore** to continue from the ZIP. A baby created with **Adopt Another** has a browser care record but no native file to download.
+**Back Up** saves all the house babies, their appearances and the current selection with the room settings. A ZIP of room settings or a separately prepared code adoption keeps the baby you are playing with. A stock house ZIP can switch back to the first baby by including that baby's record without a selection. This works from a private page too. Open the stock house in another browser and choose **Restore** to continue from the ZIP. To move one baby, [download the adoption](#download-an-adoption) or [download the imported save](#download-the-current-baby).
 
 ### Play Together
 
@@ -92,9 +92,17 @@ Open **Grandma's House** and send the baby you are playing with for a visit. The
 
 A visit sets `babyz:grandma:<id>` to `1`. Only the list for play changes. The baby's name, care, clothes, file and Baby Book stay in this browser. **Back Up** includes visitors. **Restore** checks that each visitor has a record and that the active baby is at home. The stock house counts visiting adoptions with the rest of the family in its restore notice.
 
+### Download an adoption
+
+In the stock house, switch to the baby you want to take with you and choose **Download adoption**. In another stock house, choose **Import baby...**, select the `.babyz.json` file and confirm. The baby joins that household in its last room. The original household keeps its copy. This works with the first baby and babies adopted here, including one twin at a time.
+
+The Babyz Reframed file contains the baby's name, appearance, care, development, clothes, food and toy preferences and learned word scores. The name is visible in the filename and file. The file leaves the adoption code, pledge, other babies, relationships, Baby Books, photos, recordings and household settings behind. Use **Back Up** for the whole household. The original game cannot open this format.
+
+The [reader and writer](../../web/babyz/house-import.mjs) check the version 1 fields, garments and speech dictionary and limit the file to 64 KiB. A download keeps the appearance seed and the part of the identifier that determines toy preferences. Its remaining digits are new, so two first babies can live in one house. The house refuses a file already added, even after a rename. If the name belongs to another baby or book, choose a different name before transferring. Import checks all records before writing and rolls back new keys if a write fails.
+
 ### Import a baby into the house
 
-Choose **Import .baby...** in the stock house. The browser checks the file and asks before keeping a new copy. If the name is taken it offers the next free name. Cancel leaves both babies alone. Each import has its own random identifier. The backup format allows 16 saved files of up to 1 MiB each, subject to available browser storage.
+Choose **Import baby...** in the stock house and select an original `.baby` file. The browser checks the file and asks before keeping a new copy. If the name is taken it offers the next free name. Cancel leaves both babies alone. Each import has its own random identifier. The backup format allows 16 saved files of up to 1 MiB each, subject to available browser storage.
 
 The [importer](../../web/babyz/house-import.mjs) reads the adoption code in the checked header to select one of the 16 stock forms. If the code is missing or invalid, it offers the current appearance instead. On the appearance named by the code, the house prefers the [variation saved with the baby](bugs/port/saved-variation-seed.md) for details such as hair and head position. A zero saved seed or an unrecognized body layout leaves the code's variation in use. When both appearance caches agree, the [house renderer](../../web/babyz/live-models.mjs) applies the saved base colors, outlines, size differences and upper eyelid color to the matching form. Size changes in each animation frame and the fit of attached clothes are relative to that baby. The skin under the eyelids follows the head.
 
@@ -102,7 +110,7 @@ The house retains stock attachments, projections and animation. A texture number
 
 **Download .baby** saves a copy with the current name and care. The [layout reader](../../web/babyz/save-layout.mjs) checks the [complete body](save-layout.md) before enabling changes to variable records such as development, learned words and favorites. Unrecognized layouts keep those bytes intact and allow only basic care and name changes. A compatible wardrobe requires matching caches and recognized garments. The ZIP also carries browser-only changes, including the preview choice.
 
-To return to an earlier point with this import, choose **Restore** and select a matching `.baby` download. Confirm to replace the baby's care in place. The same baby stays selected with the same room, preview choice and Baby Book. An older name, different portraits or a change outside the supported fields prevents the restore. If another tab switches babies or saves new progress during the restore, reload before trying again. Use **Import .baby...** to keep a separate copy instead.
+To return to an earlier point with this import, choose **Restore** and select a matching `.baby` download. Confirm to replace the baby's care in place. The same baby stays selected with the same room, preview choice and Baby Book. An older name, different portraits or a change outside the supported fields prevents the restore. If another tab switches babies or saves new progress during the restore, reload before trying again. Use **Import baby...** to keep a separate copy instead.
 
 **Restore** also accepts ZIP backups on the stock page. Care updates made by the open page during a restore give way to the selected backup. A newer save from another tab stops the restore. Imported babies added since the backup keep their own settings and books. A selected import must have its own native save in the archive. A private save from a prepared page does not join the stock roster automatically. Restore stops before writing if a record would change the kind of save already using its identifier, if two babies would share a saved book, or if retaining later babies would exceed the backup limits. If the gallery fails while a second tab saves an import, the file and its roster entry stay together.
 

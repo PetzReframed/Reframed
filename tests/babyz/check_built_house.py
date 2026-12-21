@@ -627,6 +627,32 @@ def check_nursery_bottle(page):
     expect(care).to_have_attribute("data-last-meal-time", stamp)
 
 
+def download_twin(page):
+    """Take the fed twin alone and check that the same household refuses its occupied name."""
+    roster = page.locator("#babyz-stock-list")
+    name = baby_name("second twin")
+    source, count = roster.input_value(), roster.locator("option").count()
+    stamp = page.locator("#baby-care").get_attribute("data-last-meal-time")
+    with page.expect_download() as pending:
+        page.locator("#babyz-download-adoption").click()
+    file = pending.value
+    assert file.suggested_filename == "Babyz-" + name + ".babyz.json"
+    data = file.path().read_bytes()
+    assert 0 < len(data) <= 65536
+    for private in (source, baby_name("first twin"), TWIN_CODE):
+        assert private.encode() not in data
+    upload = {"name": file.suggested_filename, "mimeType": "application/json", "buffer": data}
+    # Stop the next tick from replacing the refusal with a routine message about saved care.
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
+    page.locator("#babyz-stock-file").set_input_files(upload)
+    expect(page.locator("#babyz-storage-status")).to_contain_text("separate Baby Book")
+    expect(roster).to_have_value(source)
+    expect(roster.locator("option")).to_have_count(count)
+    page.clock.resume()
+    return upload, source, stamp
+
+
 def lift_toy(page, toy):
     toy.scroll_into_view_if_needed()
     # The baby can cross a toy between hit testing and the press. Hold the pose while aiming
@@ -875,7 +901,7 @@ def check_records(page):
     expect(slots).to_have_count(15)
 
 
-def check_touch(browser, house):
+def check_touch(browser, house, adoption):
     """Pick up the house baby on a phone, drag to clear floor and watch play resume."""
     page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     errors = []
@@ -935,8 +961,32 @@ def check_touch(browser, house):
                 break
     assert len(frames) > 1 and not errors, (frames, frame, errors)
     check_teaching(page)
+    page.clock.resume()
+    import_twin(page, *adoption)
     assert not errors, errors
     page.close()
+
+
+def import_twin(page, file, source, stamp):
+    """Bring the one download into the independent phone household."""
+    roster = page.locator("#babyz-stock-list")
+    previous = roster.input_value()
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_file_chooser() as picker:
+        page.locator("#babyz-stock-import").tap()
+    with page.expect_navigation(timeout=60000):
+        picker.value.set_files(file)
+    expect(roster.locator("option")).to_have_count(2)
+    assert set(roster.locator("option").all_text_contents()) == {baby_name("touch"), baby_name("second twin")}
+    assert roster.input_value() not in (previous, source)
+    expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("second twin"))
+    expect(page.locator("#house-room")).to_have_text("Nursery")
+    expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
+    live = page.locator("#baby-live")
+    expect(live).to_have_attribute("data-appearance", "WGX")
+    expect(live).to_have_attribute("data-seed", TWIN_CODE.split("-")[0])
+    assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [
+        "Yellow TShirt", "Diamond Shorts", "Yellow Socks"]
 
 
 def check_teaching(page):
@@ -997,6 +1047,7 @@ def check(url):
                 check_import(page)
                 check_code_adoption(page)
                 check_nursery_bottle(page)
+                adoption = download_twin(page)
                 check_framed_photo(page)
                 move_ball(page, stow=True)
                 archive = back_up(page)
@@ -1010,7 +1061,7 @@ def check(url):
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
             page.close()
             check_gallery_restore(browser, house, archive)
-            check_touch(browser, house)
+            check_touch(browser, house, adoption)
             check_playmates(browser, house, visit=visit, name_baby=name_baby)
         finally:
             browser.close()

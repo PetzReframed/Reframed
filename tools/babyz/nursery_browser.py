@@ -191,7 +191,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
             choices = (name for name in APPEARANCES if name.endswith(suffixes))
             options.extend(f'<option value="{name}">{sex} {index} ({name})</option>'
                            for index, name in enumerate(choices, 1))
-        download = '<button type="button" id="babyz-download-baby" hidden disabled>Download .baby</button>'
+        download = ('<button type="button" id="babyz-download-baby" hidden disabled>Download .baby</button>'
+                    '<button type="button" id="babyz-download-adoption" hidden disabled '
+                    'title="Save this baby’s name, appearance, care, clothes and learning in a Babyz Reframed file. '
+                    'Books, photos and other babies stay here.">Download adoption</button>')
         naming = f"""<form id="babyz-stock-form"><label>Baby <select id="babyz-stock-list" disabled></select></label>
 <button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
 <label>Name
@@ -199,8 +202,8 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <label>Appearance <select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
 <button type="submit" disabled>Save</button>
 <button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
-<button type="button" id="babyz-stock-import" disabled>Import .baby...</button>
-<input type="file" hidden id="babyz-stock-file" accept=".baby"></form>
+<button type="button" id="babyz-stock-import" disabled title="Open an original .baby or a Babyz Reframed .babyz.json file">Import baby...</button>
+<input type="file" hidden id="babyz-stock-file" accept=".baby,.babyz.json"></form>
 <dialog id="house-adopt" class="house-panel" aria-labelledby="house-adopt-title">
 <h2 id="house-adopt-title">Babyz Adoption Center</h2>
 <form id="house-adopt-form">

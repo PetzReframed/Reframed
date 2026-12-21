@@ -35,7 +35,7 @@ import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
-import {adoptionClothes, importHouseBaby} from "./house-import.mjs";
+import {adoptionClothes, adoptionFile, importHouseBaby, readAdoptionFile} from "./house-import.mjs";
 import {bindHousePlaymates} from "./house-playmates.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
@@ -51,10 +51,10 @@ const UNUSABLE = "The baby this browser keeps for this page cannot be read, so t
 // InitBabyTalkWordMemory (0x44db2d–0x44dc05) matches the entire phoneme sequence, assigning the
 // last matching dictionary id. GetStrength and SetStrength stop at the first saved token for that id.
 // Keep the original ids on disk. Only an initially empty list takes the dictionary's default scores.
-function bindWordStrengths(doc, section, saved, prior, keep) {
+function speechDictionary(doc) {
   const data = doc.getElementById("babyz-voice-words");
   if (!data) return;
-  const dictionary = new Map(), bySound = new Map(), words = new Map();
+  const dictionary = new Map(), bySound = new Map();
   for (const row of JSON.parse(data.textContent).concepts) {
     for (const entry of row.entries) {
       for (const [id, phonemes] of entry.talk) {
@@ -68,6 +68,11 @@ function bindWordStrengths(doc, section, saved, prior, keep) {
     return sound && Array.isArray(phonemes) && sound.length === phonemes.length &&
       sound.every((p, i) => p === phonemes[i]) && validStrength(strength);
   }
+  return {dictionary, bySound, matches};
+}
+
+function bindWordStrengths(doc, section, {dictionary, bySound, matches}, saved, prior, keep) {
+  const words = new Map();
   if (saved.length) {
     for (const word of saved) {
       const id = bySound.get(word[1].join());
@@ -460,9 +465,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   }
   if (companion && !kept) return null;
-  if (baby && (adoptionId || memory)) {
+  const speech = baby && (adoptionId || memory || naming) && speechDictionary(doc);
+  if (speech && (adoptionId || memory)) {
     const key = babyzWordsKey(baby.id), saved = memory ? memory.read(baby.save) : [];
-    bindWordStrengths(doc, section, saved, previous.get(key), json => {
+    bindWordStrengths(doc, section, speech, saved, previous.get(key), json => {
       try {
         if (saved.length) {
           baby.save = memory.write(baby.save, saved);
@@ -689,6 +695,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
   const downloadBaby = doc.getElementById("babyz-download-baby");
+  const downloadAdoption = doc.getElementById("babyz-download-adoption");
   const nameInput = doc.getElementById("babyz-stock-name");
   const appearanceInput = doc.getElementById("babyz-stock-appearance");
   const list = doc.getElementById("babyz-stock-list");
@@ -709,6 +716,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     if (naming) {
       const disabled = value || !kept;
+      if (downloadAdoption) {
+        downloadAdoption.hidden = !adoptionId;
+        downloadAdoption.disabled = disabled || !adoptionId;
+      }
       nameInput.disabled = appearanceInput.disabled = naming.querySelector("button[type=submit]").disabled = disabled;
       add.disabled = disabled;
       if (adoptButton) adoptButton.disabled = disabled;
@@ -811,6 +822,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       busy(true);
       reload();
     }
+    function currentBaby() {
+      if (!kept || houseBaby(storage, first)?.id !== baby.id || !sameProgress()) throw new Error(stale);
+    }
+    downloadAdoption?.addEventListener("click", () => {
+      if (downloadAdoption.disabled || !adoptionId) return;
+      try {
+        currentBaby();
+        flushProgress();
+        currentBaby();
+        // Only the first eight digits seed toy preferences. Even a starter needs a unique id elsewhere.
+        const id = adoptionId.slice(0, 8) + newId().slice(8);
+        const file = adoptionFile(storage, adoptionId, id, catalog, speech?.matches);
+        download(file);
+        show("Downloading " + file.name + ". This adoption leaves books, photos and other babies here.");
+      } catch (error) {
+        show("Could not download this adoption. " + error.message);
+      }
+    });
     importButton?.addEventListener("click", () => importFile.click());
     importFile?.addEventListener("change", async () => {
       const file = importFile.files[0];
@@ -818,11 +847,29 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (!file || !kept || importButton.disabled) return;
       busy(true);
       try {
-        const source = await importHouseBaby(file, storage, appearanceInput.value, confirm);
-        if (source) {
-          const id = newId();
-          return playWith(id, [[babyzBabyKey(id), babyRecord({room, save: source.save})],
-            [IMPORT_PREFIX + id, source.appearance]]);
+        if (/\.babyz\.json$/i.test(file.name)) {
+          const {id, name, additions} = await readAdoptionFile(file, catalog, speech?.matches);
+          function available() {
+            currentBaby();
+            const keys = [ADOPTION_PREFIX + id, babyzBabyKey(id), ...babyzBabySettingsKeys(id)];
+            if (id === first || keys.some(key => storage.getItem(key) !== null)) {
+              throw new Error("This browser already has this adoption or its progress.");
+            }
+            uniqueName(true, name);
+          }
+          available();
+          if (confirm("Add " + name + " and switch to this baby? This Babyz Reframed adoption brings the baby's " +
+                      "appearance, care, development, clothes, favorite things and learned words.")) {
+            available();
+            return playWith(id, additions);
+          }
+        } else {
+          const source = await importHouseBaby(file, storage, appearanceInput.value, confirm);
+          if (source) {
+            const id = newId();
+            return playWith(id, [[babyzBabyKey(id), babyRecord({room, save: source.save})],
+              [IMPORT_PREFIX + id, source.appearance]]);
+          }
         }
         show("Import cancelled.");
       } catch (error) {
@@ -1096,7 +1143,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     try {
       let result;
       if (/\.baby$/i.test(file.name)) {
-        if (naming && !imported) throw new Error("Use Import .baby to add a saved copy to this house.");
+        if (naming && !imported) throw new Error("Use Import baby to add a saved copy to this house.");
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
         if (file.size !== original.length) throw new Error("The file size does not match this page's baby.");
         const copy = new Uint8Array(await file.arrayBuffer());
