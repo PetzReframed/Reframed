@@ -14,7 +14,7 @@ on:
       workload:
         description: Room workload (fixed replays and main-20-abba compare two releases)
         type: choice
-        options: [family, family-50, family-100, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba, worker-20-abba]
+        options: [family, family-50, family-100, family-sustained, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba, worker-20-abba]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   measure:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: ${{ inputs.workload == 'family-sustained' && 60 || 40 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,7 +66,7 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == family-50 || "$workload" == family-100 || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba || "$workload" == worker-20-abba ]]
+          [[ "$workload" == family || "$workload" == family-50 || "$workload" == family-100 || "$workload" == family-sustained || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba || "$workload" == worker-20-abba ]]
           replay=false
           if [[ "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 ]]; then replay=true; fi
           echo "replay=$replay" >> "$GITHUB_OUTPUT"
@@ -203,7 +203,7 @@ jobs:
           if [[ "$WORKLOAD" == restored-yard ]]; then
             max_pets=12
             lanes=(--runtime worker,main --measure 4,8,12 --fps 20 40 60 --motion-census --allocation-profile worker)
-          elif [[ "$WORKLOAD" == family-50 || "$WORKLOAD" == family-100 ]]; then
+          elif [[ "$WORKLOAD" == family-50 || "$WORKLOAD" == family-100 || "$WORKLOAD" == family-sustained ]]; then
             room=family
             max_pets=50
             counts=2,10,20,50
@@ -214,6 +214,11 @@ jobs:
               counts+=,80,100
               settle=8
               timing=(--updates 40 --seconds 240)
+            elif [[ "$WORKLOAD" == family-sustained ]]; then
+              max_pets=100
+              counts=2,50,100
+              settle=20
+              timing=(--updates 180 --seconds 360)
             fi
             lanes=(--runtime worker --measure "$counts" --fps 20)
             if [[ ! -d baseline-game/.git ]]; then lanes+=(--profile-worker); fi
@@ -250,7 +255,7 @@ jobs:
               > "$RUNNER_TEMP/petz-room-rates/revisions.txt"
           fi
       - name: Summarize crowded rooms
-        if: steps.pair.outputs.workload == 'family-50' || steps.pair.outputs.workload == 'family-100'
+        if: startsWith(steps.pair.outputs.workload, 'family-')
         shell: python
         run: |
           import json, os

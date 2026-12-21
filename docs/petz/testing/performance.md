@@ -53,6 +53,11 @@ The larger run continues to 80 and 100. Each count settles for 16 updates in the
 8 in the larger one. The measurement stops at 80 updates or 200 seconds in the first run and
 40 updates or 240 seconds in the larger one. Read the actual sample size in each row.
 
+Use `family-sustained` to spend more time with 50 and 100 pets active. This run measures
+2, 50 and 100 pets, giving each group 20 updates to settle. It samples up to 180 updates
+or 360 seconds per group, then profiles the largest group separately. These counts apply
+only to the generated test household.
+
 The worker CPU profile follows the largest measurement. After profiling, the browser moves
 the pointer 12 times at offsets spread across the measured median tick interval. Each `pointerResponse` sample runs from the browser event timestamp
 to the first update that reads the changed cursor position. This excludes the time it takes
