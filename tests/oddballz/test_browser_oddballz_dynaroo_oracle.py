@@ -465,6 +465,27 @@ class WalretGrubRewardTests(unittest.TestCase):
         self.assertIsNone(checker.approach_walret_jar(lambda *point: moves.append(point), (1184, 695), until))
         self.assertEqual(moves, [])
 
+    def test_only_a_walk_interrupting_a_funnel_drop_requires_another_pickup(self):
+        def replay(rows):
+            def until(predicate, description):
+                for tick, state, cursor in rows:
+                    out = state != '28,84'
+                    data = dict(updates=str(tick), states=state, cursor=cursor,
+                                egg='WA' if out else '', creature='1100,550,1160,620' if out else '')
+                    if predicate(data):
+                        return data
+                raise TimeoutError(description)
+
+            return checker.walret_return_interrupted(until)
+
+        drop = [(246, '1,35', '1161'), (248, '1,37', '1001'), (252, '1,37', '1000')]
+        walk = [(254, '14,24', '1000'), (352, '14,25', '1000')]
+        self.assertTrue(replay(drop + walk))
+        self.assertFalse(replay(drop + [(262, '28,84', '1000')]))
+        for missed in (walk, drop, drop + [(254, '14,24', '1004')], drop + [(253, '5,21', '1000')] + walk):
+            with self.assertRaises(TimeoutError):
+                replay(missed)
+
     def test_walret_can_switch_to_a_favorite_during_the_approach(self):
         def settled(state, cursor='1004'):
             paint = dict(updates='19', cursor=cursor, states=state, creature='120,30,200,70', frame='0')
