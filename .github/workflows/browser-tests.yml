@@ -355,6 +355,14 @@ jobs:
         run: python -m tests.petz.check_browser_native_worker_import
       - name: Verify Scene weather and lighting in the worker runtime
         run: timeout --kill-after=10s 4m python -u -m tests.petz.check_browser_room_cheats --out "$RUNNER_TEMP/scene-effects"
+      - name: Keep the outdoor weather previews
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: petz-outdoor-weather
+          path: ${{ runner.temp }}/scene-effects/worker/outdoor-*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Switch room sets live and visit restored rooms in the worker runtime
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:

@@ -5,10 +5,27 @@ from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
 
 
-MODE = """async (R,C,G,[roomId,mode])=>{
- await R.cheatOptions.apply({action:'set-room-weather',roomId,mode});
- return (await R.cheatOptions.snapshot()).room.weather;
-}"""
+def weather_room(page, room_id=None, mode=None):
+    """Read the room or change its weather once the game accepts the command."""
+    # An autosave can take the exclusive boundary while a screenshot is in flight.
+    # Only retry a refusal before admission. Apply already returns the new snapshot.
+    command = """async (R,C,G,[roomId,mode])=>{
+      try{
+        const options=R.cheatOptions;
+        const state=await (mode===null?options.snapshot():options.apply({action:'set-room-weather',roomId,mode}));
+        return state.room;
+      }catch(error){
+        if(error?.said?.message?.key==='cheats.refusal.busy')return null;
+        throw error;
+      }
+    }"""
+    for _ in range(50):
+        room = native(page, command, [room_id, mode])
+        if room is not None:
+            return room
+        page.wait_for_timeout(100)
+    raise AssertionError('The game stayed busy during the weather check.')
+
 
 # Stage three already-falling native actors once. Their next ticks, movement,
 # clipping, dirty regions, drawing, and presentation all run through the game.
@@ -80,7 +97,7 @@ VISIBLE = """samples=>{
 
 def check_wide_precipitation(page, healthy):
     """Call in the restored Adoption Center once its widescreen frame is visible."""
-    room = native(page, 'async R=>(await R.cheatOptions.snapshot()).room')
+    room = weather_room(page)
     weather = room['weather']
     assert {'rain', 'snow'} <= {choice['value'] for choice in weather['choices']}, room
 
@@ -94,7 +111,7 @@ def check_wide_precipitation(page, healthy):
         toggle_weather_effects()
     try:
         for mode in ('rain', 'snow'):
-            active = native(page, MODE, [room['id'], mode])
+            active = weather_room(page, room['id'], mode)['weather']
             assert active['active'] == mode and active['mode'] == mode, active
             deadline = time.monotonic() + 60
             try:
@@ -115,8 +132,8 @@ def check_wide_precipitation(page, healthy):
     finally:
         try:
             if weather['mode'] == 'natural':
-                native(page, MODE, [room['id'], weather['active']])
-            native(page, MODE, [room['id'], weather['mode']])
+                weather_room(page, room['id'], weather['active'])
+            weather_room(page, room['id'], weather['mode'])
         finally:
             if not weather['enabled']:
                 toggle_weather_effects()

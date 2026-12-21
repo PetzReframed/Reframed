@@ -46,8 +46,17 @@ def run(browser,origin,runtime,out):
   for mode in ('rain','snow','clear'):
    set_mode('weather',mode);value=wait_for(lambda v:v['rain']==int(mode=='rain') and v['snow']==int(mode=='snow') and (v['backdrop']>=2)==(mode!='clear'))
    poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+60);record('outdoor-'+mode,observe())
+  for mode in ('thunderstorm','fog'):
+   set_mode('weather',mode)
+   wait_for(lambda v:v['cheats']['room']['weather']['active']==mode)
+   # Allow the first glow and its delayed thunder to run in the worker.
+   poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+(85 if mode=='thunderstorm' else 20))
+   value=observe()
+   assert value['cheats']['room']['weather']['active']==mode and value['rain']==int(mode=='thunderstorm') and not value['snow'],value
+   record('outdoor-'+mode,value)
   set_mode('weather','natural');record('outdoor-natural',observe())
   set_mode('time','night');record('outdoor-night',wait_for(lambda v:v['night']==1 and v['backdrop']%2==1))
+  set_mode('weather','fog');record('outdoor-night-fog',wait_for(lambda v:v['cheats']['room']['weather']['active']=='fog' and v['night']==1))
   set_mode('weather','rain');go('Family Room');value=observe();assert value['cheats']['room']['weather']['mode']=='natural',value;assert value['cheats']['room']['time']['mode']=='default',value
   set_mode('time','day');set_mode('weather','snow');value=wait_for(lambda v:v['snow']==1 and v['backdrop']==2 and v['night']==0);assert value['snowMaker']['suppressed'],value;record('indoor-snow-day',value)
   go('Back Yard');value=wait_for(lambda v:v['night']==1 and v['rain']==1 and v['backdrop']==3);record('outdoor-return',value)

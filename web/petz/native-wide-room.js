@@ -283,6 +283,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   },
   forgetWideRoomLanding,
   sizingWideRoom:()=>sizing,
+  wideRoomNight:()=>Boolean(background&&key?.endsWith('n')),
   wideWeatherClassicSize(){
    if(!previous)return null;
    const {left,top,right,bottom}=previous.classicRect;
@@ -303,7 +304,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   },
   wideSouthSeasWaveGeometry:()=>currentWater()?southSeasWater.geometry(waterClock.phase(world.getShlGlobals().field368)):null,
   wideSouthSeasWaveModule:()=>currentWater()?southSeasResource.module:null,
-  updateWideRoomAnimation(dirty,destination){
+  updateWideRoomAnimation(dirty,destination,shadeWeather){
    if(!currentWater())return;
    const tick=world.getShlGlobals().field368,rect={field0:-wing,field4:560,field8:width-wing,fieldc:height};
    const available=destination?world.nativeFrameMotion?.background:null;
@@ -315,6 +316,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
     const from=heap.bytes(background.field94),stride=background.field1c,rowSize=width*3;
     const copy=new Uint8Array(rowSize*(height-rect.field4));
     for(let y=rect.field4;y<height;y++)copy.set(from.subarray((height-1-y)*stride,(height-1-y)*stride+rowSize),(y-rect.field4)*rowSize);
+    shadeWeather?.(rect,copy);
     return copy;
    };
    let before=null;
