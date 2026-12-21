@@ -245,13 +245,13 @@ function browserDatabases() {
 }
 
 // The house page's buttons and palette with File Manager bound, and the window once it is open.
-function housePage({books = true} = {}) {
+function housePage({books = true, house} = {}) {
   const {doc, add} = localFilesDocument();
   const beside = add("babyz-book-open", "button");
   beside.after = node => doc.body.append(node);
   add("babyz-photo-palette").dataset.palette = COLORS.join(",");
   const storage = memoryStorage(), indexedDB = browserDatabases(), downloads = [], said = [];
-  const bound = bindBabyzLocalFiles(doc, {storage, indexedDB, load, books, say: text => said.push(text),
+  const bound = bindBabyzLocalFiles(doc, {storage, indexedDB, load, books, house, say: text => said.push(text),
     download: file => downloads.push(file)});
   const layer = doc.body.children.find(node => node.id === "babyz-local-files");
   const view = localFilesWindowView(layer);
@@ -285,6 +285,45 @@ test("only a page with the palette and a book or gallery button has File Manager
     assert.deepEqual(photosOnly.view.all("[data-local-files-folder]").map(node => node.dataset.localFilesFolder),
       ["photos"]);
   });
+
+test("house folders offer a download and the action for the selected baby's location", async () => {
+  const bytes = authoredBaby({role: "source"}), name = readBabySaveParts(bytes).name;
+  const filename = name + ".baby";
+  const current = {id: "first", name: BABY, away: false, current: true};
+  const other = {id: "second", name, away: false, current: false, native: true};
+  const members = [current], plays = [];
+  const page = housePage({house: {
+    list: () => members,
+    async add(file) {
+      assert.equal(file.name, filename);
+      assert.deepEqual(new Uint8Array(await file.arrayBuffer()), bytes);
+      members.push(other);
+      return other;
+    },
+    read: member => ({file: new File([bytes], member.name + ".baby")}),
+    play(member) { plays.push(member.id); },
+  }});
+  const {view} = page;
+  await page.open();
+  view.folder("babies").click();
+  view.row(BABY).click();
+  assert.equal(view.button("Switch Baby").disabled, true);
+  view.upload([upload(filename, bytes)]);
+  await localFilesIdle(view);
+  view.row(name).click();
+  view.button("Download").click();
+  await localFilesIdle(view);
+  assert.deepEqual(await downloaded(page), bytes);
+  view.button("Switch Baby").click();
+  await localFilesIdle(view);
+  assert.deepEqual(plays, [other.id]);
+  other.away = true;
+  view.folder("grandma").click();
+  view.row(name).click();
+  view.button("Bring Home").click();
+  await localFilesIdle(view);
+  assert.deepEqual(plays, [other.id, other.id]);
+});
 
 test("Photos takes a bitmap in as it came, gives it back byte for byte, asks before replacing, and gives a camera " +
   "photo as the original's camera writes it", async () => {

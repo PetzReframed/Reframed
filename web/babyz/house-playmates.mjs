@@ -120,10 +120,9 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     // A blocked storage read should leave the current baby playable.
     return;
   }
-  if (!eligible.size) return;
   const ids = selected(getSession, active.id, eligible);
   const choices = [];
-  for (const [id, name] of eligible) {
+  function addChoice(id, name) {
     const label = doc.createElement("label"), box = doc.createElement("input");
     box.type = "checkbox";
     box.value = id;
@@ -131,15 +130,16 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     label.append(box, name);
     options.append(label);
     choices.push(box);
+    form.closest("details").hidden = false;
+    refresh();
   }
-  form.closest("details").hidden = false;
   const checked = () => choices.filter(box => box.checked).map(box => box.value);
   function refresh() {
     const full = checked().length >= 2;
     for (const box of choices) box.disabled = full && !box.checked;
   }
+  for (const [id, name] of eligible) addChoice(id, name);
   form.addEventListener("change", refresh);
-  refresh();
   form.addEventListener("submit", event => {
     event.preventDefault();
     const picked = checked();
@@ -160,7 +160,6 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     }
     reload();
   });
-  if (!ids.length) return;
   const audience = doc.getElementById("babyz-say-to");
   const listeners = [];
   let guests, current, stopped = false;
@@ -210,10 +209,13 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     updateListeners(event.type !== "babyz-house-visit" || event.detail.babyRoom === room);
   }
   // Wait for the primary actor to finish binding all seven rooms before adding places to the scene.
-  doc.addEventListener("DOMContentLoaded", visit, {once: true});
-  doc.addEventListener("babyz-room-enter", visit);
-  doc.addEventListener("babyz-house-visit", visit);
+  if (ids.length) {
+    doc.addEventListener("DOMContentLoaded", visit, {once: true});
+    doc.addEventListener("babyz-room-enter", visit);
+    doc.addEventListener("babyz-house-visit", visit);
+  }
   return {
+    addChoice,
     rename(name) { if (listeners.length) listeners[0].textContent = name; },
     flushProgress() { for (const guest of guests ?? []) guest.storage.flushProgress(); },
     stop() {

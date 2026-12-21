@@ -395,8 +395,19 @@ def check_progress(page):
     grandma.locator("summary").click()
     expect(page.locator("#babyz-grandma-send")).to_be_disabled()
     expect(page.locator("#babyz-grandma-list")).to_have_value(identity)
+    expect(page.locator("#babyz-grandma-bring")).to_be_enabled()
+    open_menu(page, "files")
+    page.locator("#babyz-local-files-open").click()
+    manager = page.get_by_role("dialog", name="File Manager")
+    manager.locator('[data-local-files-folder="grandma"]').click()
+    row = manager.locator('[data-local-files-row]').filter(has_text=new_name)
+    row.click()
+    with page.expect_download() as pending:
+        manager.get_by_role("button", name="Download", exact=True).click()
+    assert pending.value.suggested_filename == "Babyz-" + new_name + ".babyz.json"
+    expect(roster).to_have_value(other_id)
     with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-grandma-bring").click()
+        manager.get_by_role("button", name="Bring Home", exact=True).click()
     check_kept("Kitchen", new_name, stamp, selected)
     expect(roster.locator("option")).to_have_count(2)
 

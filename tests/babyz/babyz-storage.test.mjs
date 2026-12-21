@@ -401,6 +401,78 @@ async function portableAdoption(kind = "code") {
   return {open, from, page, first, file: downloads[0], id};
 }
 
+function fileManagerHouse(first, storage, options = {}) {
+  const page = withSpeech(stockHouse(first));
+  page.doc.location = {protocol: "https:"};
+  page.reloads = 0;
+  return bound(page, storage, {getIndexedDB: () => ({}), bindFiles(doc, {house}) { page.files = house; },
+    reload() { page.reloads++; }, confirm: () => true, ...options});
+}
+
+test("File Manager adds original babies and adoptions to the roster and leaves the current baby in play", async () => {
+  const {file, first} = await portableAdoption("first");
+  const choices = [], storage = memoryStorage();
+  const page = fileManagerHouse(first, storage, {bindPlaymates: () => ({
+    addChoice(id, name) { choices.push({id, name}); }, flushProgress() {}, stop() {},
+  })});
+  const bytes = fullBaby({role: "source"});
+  const fresh = await page.files.add(new File([bytes], readBabySaveParts(bytes).name + ".baby"));
+  const adoption = await page.files.add(file);
+  assert.deepEqual(choices, [fresh, adoption]);
+  assert.equal(page.list.options.length, 3);
+  assert.equal(page.list.value, first);
+  assert.equal(page.reloads, 0);
+  const rows = page.files.list();
+  const home = rows.find(row => row.current);
+  const saved = rows.find(row => row.id === fresh.id);
+  const added = rows.find(row => row.id === adoption.id);
+  assert.equal(home.id, first);
+  assert.equal(saved.native, true);
+  assert.equal(added.native, false);
+  const copied = page.files.read(saved).file;
+  assert.match(copied.name, /\.baby$/);
+  assert.deepEqual(new Uint8Array(await copied.arrayBuffer()), bytes);
+  const transfer = JSON.parse(await page.files.read(added).file.text());
+  assert.equal(transfer.baby.name, adoption.name);
+  assert.notEqual(transfer.id, added.id);
+  page.feed({fullness: 74});
+  assert.equal(JSON.parse(await page.files.read(home).file.text()).baby.care.fullness, 74);
+  await assert.rejects(page.files.add(file), /already has/);
+  assert.equal(page.reloads, 0);
+  page.files.play(saved);
+  assert.equal(page.reloads, 1);
+  const switched = fileManagerHouse(first, storage);
+  assert.equal(switched.list.value, fresh.id);
+  switched.feed({fullness: 63});
+  const download = switched.files.read(saved).file;
+  assert.equal(readCareFields(new Uint8Array(await download.arrayBuffer())).fullness, 63);
+  switched.send.click();
+  const visit = fileManagerHouse(first, storage);
+  const away = visit.files.list().find(row => row.away);
+  assert.equal(away.id, fresh.id);
+  assert.throws(() => visit.files.play(saved));
+  assert.equal(visit.reloads, 0);
+  assert.equal(readCareFields(new Uint8Array(await visit.files.read(away).file.arrayBuffer())).fullness, 63);
+  visit.files.play(away);
+  assert.equal(visit.reloads, 1);
+  const back = fileManagerHouse(first, storage);
+  assert.equal(back.list.value, fresh.id);
+  assert.equal(back.files.list().some(row => row.away), false);
+});
+
+test("a refused, incomplete or cancelled File Manager upload leaves the active household intact", async () => {
+  const {file, first} = await portableAdoption("first");
+  const storage = memoryStorage();
+  const page = fileManagerHouse(first, storage, {confirm: () => false});
+  const before = [...storage.values];
+  assert.equal(await page.files.add(file), null);
+  await assert.rejects(page.files.add(new File([authoredBaby().slice(0, 8)], BABY_NAMES.source + ".baby")));
+  assert.deepEqual([...storage.values], before);
+  assert.equal(page.list.value, first);
+  assert.equal(page.reloads, 0);
+  assert.equal(page.nodes["babyz-stock-import"].disabled, false);
+});
+
 test("a Babyz Reframed adoption carries just one baby into an occupied house", async () => {
   for (const kind of ["first", "another", "code"]) {
     const {open, from, page, first, file, id} = await portableAdoption(kind);
