@@ -179,14 +179,19 @@ function photoShot(doc, scene, size, {background, kind, last}) {
         place: ["x", "y", "width", "height"].map(name => run.image[name].baseVal.value),
         clips: clipsOf(doc, run.uses[0] ?? run.image, node)
           .map(clip => ({shapes: clip.shapes, matrix: toPhoto(clip.matrix)}))}));
-  return {subject: chosen.subject, count: babies.length, rect, steps};
+  // A different room or a new choice of playmates may follow this shot. Keep the
+  // pictured adoptions with the preview. A solo house can also be a prepared save.
+  const adoptions = chosen.babies.some(pose => pose.hasAttribute("data-playmate")) ?
+    chosen.babies.map(pose => pose.hasAttribute("data-playmate") ? pose.getAttribute("data-adoption-id") :
+      doc.getElementById("babyz-storage")?.dataset.adoptionId) : null;
+  return {subject: chosen.subject, count: babies.length, adoptions, rect, steps};
 }
 
 // A photo of the scene: null without a baby, otherwise the baby it is of, the number of babies in the room and the
 // photo's canvas, drawn from what the page shows at the call.
 export function capturePhoto(doc, scene, size, options) {
   const shot = photoShot(doc, scene, size, options);
-  return shot && {subject: shot.subject, count: shot.count, canvas: drawShot(doc, shot, size)};
+  return shot && {subject: shot.subject, count: shot.count, adoptions: shot.adoptions, canvas: drawShot(doc, shot, size)};
 }
 
 async function drawShot(doc, {rect, steps}, size) {
@@ -417,6 +422,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     const takes = {another: PHOTO_KINDS.another, other: PHOTO_KINDS.other, all: PHOTO_KINDS.all};
     for (const [name, kind] of Object.entries(takes)) {
       made[name].addEventListener("click", () => {
+        if (busy) return;
         // A take button becomes the default button and keeps its kind for the camera button (VA 0x504189).
         chosen = kind;
         kept = keptKind(kind);
@@ -450,26 +456,27 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     }
     made.save.addEventListener("click", () => keepPhoto(false));
     made.frame.addEventListener("click", () => keepPhoto(true));
-    // Put in Babybook keeps the photo in the gallery and puts it on a new last page of the baby's book; the dialog
-    // closes once the photo is kept.
-    made.book.addEventListener("click", () => book?.putPhoto(async () => {
-      if (!photo || busy) return null;
+    // Keep the preview in place while the player chooses books. Cancel in the
+    // chooser returns to the same snapshot. A camera press cannot replace it.
+    made.book.addEventListener("click", async () => {
+      if (!photo || busy || !book) return;
       busy = true;
       try {
-        const saved = await save();
-        if (!saved) say(saveFull(BABYZ_PHOTO_LIMIT));
-        else close();
-        return saved;
+        await book.putPhoto(async () => {
+          const saved = await save();
+          if (!saved) say(saveFull(BABYZ_PHOTO_LIMIT));
+          else close();
+          return saved;
+        }, photo.adoptions);
       } catch (error) {
         say("The photo could not be kept: " + error.message);
-        return null;
       } finally {
         busy = false;
       }
-    }));
-    made.cancel.addEventListener("click", close);
+    });
+    made.cancel.addEventListener("click", () => { if (!busy) close(); });
     made.dialog.addEventListener("keydown", event => {
-      if (event.key === "Escape") close();
+      if (!busy && event.key === "Escape") close();
     });
     return made;
   }
@@ -484,7 +491,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
       if (!shot) return say(NO_BABY);
       last = shot.subject;
       doc.dispatchEvent(new CustomEvent("babyz-camera-shutter"));
-      photo = {canvas: await shot.canvas, room: section.dataset.room};
+      photo = {canvas: await shot.canvas, room: section.dataset.room, adoptions: shot.adoptions};
       if (settings.autoSave) {
         // Auto Save keeps the photo under the next free name and opens no dialog; with every name taken it warns and
         // opens the dialog (VA 0x505de2).

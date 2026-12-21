@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyzBook} from "../../web/babyz/book.mjs";
-import {BOOK_MENU, BOOK_PAGES, BOOK_WINDOW, bookButtonAt, bookKey, buttonStates, CAPTION_LIMIT, COVER, DELETE_PAGE,
+import {appendBookPhoto, BOOK_MENU, BOOK_PAGES, BOOK_WINDOW, bookButtonAt, bookKey, buttonStates,
+  CAPTION_LIMIT, COVER, DELETE_PAGE, GROUP_PHOTO,
   deletePhoto, DRAG_STRIP, fullBook, fullMove, inDragStrip, keepBook, loadBook, NEW_CAPTION, openBookKey, openingPage,
   pageState, photoPlace, typedBookName} from "../../web/babyz/book-plan.mjs";
 import {createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
@@ -484,6 +485,134 @@ test("Put in Babybook adds a last page: a closed book opens at it, and an open b
   await settle(() => page.box("Add Page Failed"));
   assert.equal(page.part(page.box("Add Page Failed"), fullBook(BABY)).localName, "p");
   assert.equal(kept, 0);
+});
+
+async function picturedBaby(page, role) {
+  const save = authoredBaby({role}), id = await sha256(save);
+  const name = readBabySaveParts(save).name;
+  const care = {energy: 50, fullness: 50, fatness: 50, sickness: 0, medicine: 0, illness: 0,
+    chickenPox: 0, savedTime: 123, lastMealTime: 0};
+  const key = "babyz:adoption:" + id;
+  page.storage.setItem(key, JSON.stringify({version: 1, name, room: "Playroom", care, house: true}));
+  return {name, id, key};
+}
+
+test("a playmate portrait opens that baby's book and keeps an edit made during the gallery save", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const guest = await picturedBaby(page, "other");
+  await book.putPhoto(() => {
+    keepBook(page.storage, guest.name.toUpperCase(), pagesOf(1));
+    return gallery.save(PHOTO, {room: "Playroom"});
+  }, [guest.id]);
+  assert.equal(page.box(GROUP_PHOTO.caption), undefined);
+  assert.equal(page.shown().title, `Baby Book for ${guest.name}`);
+  assert.equal(page.shown().line, "Pg 2/2");
+  assert.deepEqual(loadBook(page.storage, BABY), []);
+  const pages = loadBook(page.storage, guest.name);
+  assert.deepEqual(pages.map(item => item.caption), ["1", NEW_CAPTION]);
+  assert.equal(pages[1].photo.own, true);
+});
+
+test("a Playroom group shot goes to the selected books with one caption and a shared gallery photo", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const guests = await Promise.all(["other", "source", "kept"].map(role => picturedBaby(page, role)));
+  const put = book.putPhoto(() => gallery.save(PHOTO, {room: "Playroom"}), guests.map(baby => baby.id));
+  const box = page.box(GROUP_PHOTO.caption), list = box.descendants().find(item => item.localName === "select");
+  const caption = box.descendants().find(item => item.localName === "textarea");
+  const add = page.part(box, "Add Photo");
+  assert.equal(list.multiple, true);
+  assert.equal(caption.maxLength, CAPTION_LIMIT);
+  assert.equal(caption.value, NEW_CAPTION);
+  const sorted = guests.map(baby => baby.name).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  assert.deepEqual(list.children.map(option => option.textContent), sorted);
+  assert.ok(list.children.every(option => option.selected));
+  for (const option of list.children) option.selected = false;
+  dispatch(page.doc, list, "change");
+  assert.equal(add.disabled, true);
+  dispatch(page.doc, list, "dblclick");
+  assert.equal(box.open, true);
+  dispatch(page.doc, page.part(box, "Add to all baby books"), "click");
+  assert.equal(add.disabled, false);
+  assert.equal(box.open, true);
+  assert.ok(list.children.every(option => option.selected));
+  list.children[1].selected = false;
+  dispatch(page.doc, list, "change");
+  caption.value = "In the Playroom\nTogether";
+  dispatch(page.doc, add, "click");
+  await put;
+  assert.equal(box.open, false);
+  assert.equal(page.shown().title, `Baby Book for ${sorted[2]}`);
+  const photos = await gallery.items();
+  assert.equal(photos.length, 1);
+  const entry = {photo: {key: photos[0].key, id: photos[0].id, own: false}, caption: caption.value};
+  assert.deepEqual(loadBook(page.storage, sorted[0]), [entry]);
+  assert.deepEqual(loadBook(page.storage, sorted[1]), []);
+  assert.deepEqual(loadBook(page.storage, sorted[2]), [entry]);
+  await page.choose("Delete this Page");
+  await settle(() => page.box("Confirm deletion of page"));
+  dispatch(page.doc, page.part(page.box("Confirm deletion of page"), "Yes"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, sorted[2]), []);
+  assert.deepEqual(loadBook(page.storage, sorted[0]), [entry]);
+  assert.equal((await gallery.items()).length, 1);
+});
+
+test("cancel or a renamed group member leaves the snapshot out of both books", async () => {
+  const page = housePage(), book = page.bind();
+  const first = await picturedBaby(page, "kept"), next = await picturedBaby(page, "other");
+  let saves = 0;
+  const put = () => book.putPhoto(() => { saves++; return null; }, [first.id, next.id]);
+  const answer = text => dispatch(page.doc, page.part(page.box(GROUP_PHOTO.caption), text), "click");
+  const cancelled = put();
+  answer("Cancel");
+  await cancelled;
+  assert.equal(saves, 0);
+  const changing = put();
+  const replacement = readBabySaveParts(authoredBaby({role: "source"})).name;
+  page.storage.setItem(next.key, JSON.stringify({...JSON.parse(page.storage.getItem(next.key)), name: replacement}));
+  answer("Add Photo");
+  await changing;
+  assert.equal(saves, 0);
+  assert.match(page.said.at(-1), /renamed/);
+  for (const name of [first.name, next.name, replacement]) assert.deepEqual(loadBook(page.storage, name), []);
+});
+
+test("a full book warns and the other selected baby still gets the group shot", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const first = await picturedBaby(page, "kept"), next = await picturedBaby(page, "other");
+  keepBook(page.storage, first.name, pagesOf(BOOK_PAGES));
+  const put = book.putPhoto(() => gallery.save(PHOTO, {room: "Playroom"}), [first.id, next.id]);
+  dispatch(page.doc, page.part(page.box(GROUP_PHOTO.caption), "Add Photo"), "click");
+  await settle(() => page.box("Add Page Failed"));
+  const warning = page.box("Add Page Failed");
+  assert.equal(page.part(warning, fullBook(first.name)).localName, "p");
+  dispatch(page.doc, page.part(warning, "OK"), "click");
+  await put;
+  assert.deepEqual(loadBook(page.storage, first.name), pagesOf(BOOK_PAGES));
+  assert.equal(loadBook(page.storage, next.name).length, 1);
+  assert.equal(page.shown().title, `Baby Book for ${next.name}`);
+});
+
+test("a failed second book write undoes only unchanged pages from this shot", async () => {
+  const page = housePage(), {storage} = page;
+  const next = await picturedBaby(page, "other"), shot = {key: "babyz0.jxl", id: await sha256(PHOTO)};
+  const write = storage.setItem;
+  keepBook(storage, BABY, pagesOf(1));
+  for (const edited of [false, true]) {
+    storage.setItem = (key, value) => {
+      if (key === bookKey(next.name)) {
+        if (edited) write(bookKey(BABY), JSON.stringify({version: 1, pages: pagesOf(3)}));
+        throw new Error("quota");
+      }
+      write(key, value);
+    };
+    assert.throws(() => appendBookPhoto(storage, [BABY, next.name], shot, NEW_CAPTION), /quota/);
+    assert.deepEqual(loadBook(storage, BABY), pagesOf(edited ? 3 : 1));
+    assert.deepEqual(loadBook(storage, next.name), []);
+  }
 });
 
 test("a baby the page knows by no name gets a book of the name the player types", async () => {

@@ -18,7 +18,7 @@ import * as nativePhotos from "../../web/shared/browser-native-photo-storage.js"
 import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.js";
 import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
 import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
-import {memoryStorage} from "./kept-baby-fixture.mjs";
+import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
 const {another: ANOTHER, other: OTHER, all: ALL} = PHOTO_KINDS;
@@ -97,14 +97,16 @@ function photoNode(name, attributes = {}, children = []) {
 
 test("portraits keep each baby's own toy and the group photo follows both live poses in drawing order", async () => {
   const box = (left, top, right, bottom) => () => ({left, top, right, bottom, width: right - left, height: bottom - top});
-  const ids = {};
+  const primaryId = await sha256(authoredBaby()), guestId = await sha256(authoredBaby({role: "other"}));
+  const ids = {"babyz-storage": {dataset: {adoptionId: primaryId}}};
   function actor(prefix, level, body, toy) {
     const id = prefix + "crawl-0", over = id + "-over-toy", held = prefix + "ball";
     ids[over] = photoNode("g", {id: over}, [photoNode("path")]);
     ids[id] = photoNode("g", {id}, [photoNode("path"), ids[over]]);
     const source = ids[held] = photoNode("g", {id: held}, [photoNode("circle")]);
     const original = photoNode("svg", {opacity: "0"}, [source]);
-    const pose = photoNode("use", {href: "#" + id, "data-house-baby": prefix});
+    const pose = photoNode("use", {href: "#" + id, "data-house-baby": prefix,
+      ...prefix && {"data-playmate": prefix, "data-adoption-id": guestId}});
     const grip = photoNode("use", {href: "#" + held, "data-baby-toy": ""});
     const hand = photoNode("use", {href: "#" + over, "data-baby-over-toy": ""});
     pose.getBoundingClientRect = hand.getBoundingClientRect = body;
@@ -140,15 +142,17 @@ test("portraits keep each baby's own toy and the group photo follows both live p
     const shot = capturePhoto(doc, scene, [100, 70], {kind, last, background});
     assert.equal(shot.count, 2);
     const {width, height, images} = await shot.canvas;
-    return {subject: shot.subject, size: [width, height], images};
+    return {subject: shot.subject, adoptions: shot.adoptions, size: [width, height], images};
   }
   const one = await take(ANOTHER);
   assert.equal(one.subject, first.pose);
+  assert.equal(one.adoptions, null);
   assert.deepEqual(one.size, [23, 28]);
   assert.equal(one.images.length, 1);
   assert.doesNotMatch(one.images[0], /playmate1-/);
   const other = await take(OTHER, one.subject);
   assert.equal(other.subject, next.pose);
+  assert.deepEqual(other.adoptions, [guestId]);
   assert.deepEqual(other.size, [27, 20]);
   assert.equal(other.images.length, 1);
   assert.match(other.images[0], /id="playmate1-crawl-0"/);
@@ -157,6 +161,7 @@ test("portraits keep each baby's own toy and the group photo follows both live p
   assert.equal(other.images[0].match(/id="playmate1-crawl-0-over-toy"/g).length, 1);
   const all = await take(ALL, other.subject);
   assert.deepEqual(all.size, [43, 28]);
+  assert.deepEqual(all.adoptions, [primaryId, guestId]);
   assert.deepEqual(all.images, [...other.images, ...one.images]);
   const room = await take(ANOTHER, one.subject, true);
   assert.deepEqual(room.size, one.size);
@@ -547,6 +552,31 @@ test("with the page's Baby Book, Put in Babybook keeps the photo for the book an
   assert.deepEqual(Object.keys(kept[0]).sort(), ["file", "id", "key", "name"]);
   assert.equal(kept[0].key, "babyz0.jxl");
   assert.equal(page.dialog().open, false);
+});
+
+test("a press during the book chooser leaves the pictured group and its preview in place", async () => {
+  const {indexedDB} = browserDatabases(), page = housePage();
+  const adoptions = [await sha256(authoredBaby()), await sha256(authoredBaby({role: "other"}))];
+  let cancel, chosen;
+  const book = {putPhoto(keep, ids) {
+    chosen = ids;
+    return new Promise(resolve => { cancel = resolve; });
+  }};
+  const capture = (...args) => ({...page.capture(...args), count: 2,
+    adoptions: args.at(-1).kind === ALL ? adoptions : null});
+  bindBabyzCamera(page.doc, {storage: memoryStorage(), indexedDB, say: page.say, load, capture, book});
+  await page.press();
+  await page.part("Take All Babyz Photos").fire("click");
+  const choosing = page.part("Put in Babybook").fire("click");
+  assert.deepEqual(chosen, adoptions);
+  await page.press();
+  await page.part("Take Other Babyz Photos").fire("click");
+  assert.deepEqual(page.captures.map(item => item.kind), [ANOTHER, ALL]);
+  cancel();
+  await choosing;
+  assert.equal(page.dialog().open, true);
+  await page.press();
+  assert.deepEqual(page.captures.map(item => item.kind), [ANOTHER, ALL, ALL]);
 });
 
 test("without a baby in the room the camera says so and plays no shutter", async () => {
