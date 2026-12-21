@@ -714,7 +714,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   }
   if (companion) {
-    return {flushProgress, stop() {
+    return {flushProgress, currentFile, stop() {
       kept = false;
       doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
     }};
@@ -1016,6 +1016,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         checkMember(member);
         if (!member.native) return {file: copyAdoption(member.id)};
         if (member.id === baby.id) return currentFile();
+        // A playmate can have a different outfit after loading, before the next change of clothes.
+        const playing = playmates?.currentFile?.(member.id);
+        if (playing) return playing;
         const {save} = readHouseRecord(storage, member.id);
         const layout = savedBabyLayout(save);
         const state = JSON.parse(storage.getItem(babyzClothesKey(member.id)));
@@ -1249,6 +1252,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       (state && !dressed ? " This copy keeps the original outfit. Back Up keeps browser clothes." : "")};
   }
   function currentFile() {
+    if (companion && (!kept || !sameProgress())) throw new Error(stale);
     // Include this visit even before the first care change, including on pages without storage.
     const bytes = spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, transferFields()) : baby.save;
     return nativeFile(bytes, clothes, wardrobe, imported && section.dataset.wordStrengthChanges,

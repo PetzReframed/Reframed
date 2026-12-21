@@ -240,7 +240,7 @@ test("a baby in the crib stays while another follows the player across several r
   const actors = [], visits = [], models = [], saves = [];
   const {doc, group} = panel(active, storage, session, undefined, active.id, (actor, id) => {
     actors.push(actor);
-    return {flushProgress() { saves.push(id); }, stop() {}};
+    return {flushProgress() { saves.push(id); }, currentFile: () => id, stop() {}};
   });
   let here = "Playroom";
   const rooms = new Map(["Playroom", "Family Room", "Attic", "Back Yard", "Clothes Closet", "Nursery", "Kitchen"].map(room => {
@@ -290,6 +290,8 @@ test("a baby in the crib stays while another follows the player across several r
   assert.deepEqual(models, actors);
   group.flushProgress();
   assert.deepEqual(saves, guests.map(guest => guest.id));
+  assert.equal(group.currentFile(active.id), undefined);
+  for (const {id} of guests) assert.equal(group.currentFile(id), id);
   for (const original of rooms.values()) {
     const layers = original.ownerSVGElement.parentNode.children;
     assert.equal(layers.length, 2);

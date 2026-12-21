@@ -217,6 +217,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   return {
     addChoice,
     rename(name) { if (listeners.length) listeners[0].textContent = name; },
+    currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
     flushProgress() { for (const guest of guests ?? []) guest.storage.flushProgress(); },
     stop() {
       stopped = true;

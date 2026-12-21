@@ -3,7 +3,7 @@
 // The page in Chromium is tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
+import {checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
 import {savedBabyLayout, savedToyMatrix} from "../../web/babyz/save-layout.mjs";
 import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, savedBabyCode}
   from "../../web/babyz/save-copy.mjs";
@@ -3521,6 +3521,35 @@ test("a backup keeps accessory order and a downloaded baby restores each accesso
   await input.change();
   assert.deepEqual(JSON.parse(restored.getItem(babyzClothesKey(id))),
                    {...outfit, worn: ["White Diaper", "Hat", "Bow", "Glasses", "Wings"]});
+});
+
+test("File Manager downloads the imported playmate's live outfit and leaves an unopened suit intact", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const source = fullBaby({role: "source"}), {spotLists, wardrobeAt} = savedBabyLayout(source);
+  const wardrobe = nativeWardrobe(source, spotLists, String(wardrobeAt), catalog);
+  const suit = {worn: bubblePants, diaper: "White Diaper", socks: ""};
+  const bytes = wardrobe.dress(source, suit);
+  const lobby = fileManagerHouse(first, storage);
+  const {id} = await lobby.files.add(new File([bytes], readBabySave(bytes) + ".baby"));
+  const member = lobby.files.list().find(row => row.id === id);
+  const copy = async page => new Uint8Array(await page.files.read(member).file.arrayBuffer());
+  assert.deepEqual(await copy(lobby), bytes);
+
+  const guest = roomPage("Playroom");
+  guest.nodes["baby-live"] = {dataset: {}};
+  guest.nodes["babyz-wardrobe"] = {textContent: JSON.stringify(catalog)};
+  const page = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) {
+    const actor = bind(guest.doc, id);
+    return {flushProgress: actor.flushProgress, currentFile: target => target === id && actor.currentFile()};
+  }});
+  const loaded = {...suit, worn: ["White Diaper"]};
+  assert.deepEqual(JSON.parse(guest.nodes["baby-live"].dataset.clothes), loaded);
+  assert.deepEqual(wardrobe.read(await copy(page)), loaded);
+  assert.deepEqual(wardrobe.read(readKeptBaby(storage, id).save), suit);
+  assert.equal(storage.getItem(babyzClothesKey(id)), null);
+  assert.equal(page.list.value, first);
+  guest.clothes(suit);
+  assert.deepEqual(wardrobe.read(await copy(page)), suit);
 });
 
 test("the wardrobe carries a complete bubble suit until the next load puts a diaper on the baby", async () => {

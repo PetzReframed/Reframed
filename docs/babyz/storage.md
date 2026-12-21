@@ -259,6 +259,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [File Manager downloaded a playmate's previous outfit](bugs/port/playmate-download-outfit.md)
+
 - [A downloaded baby could arrive with a different name](bugs/port/native-download-name.md)
 
 - [Importing a baby lost its food and toy preferences](bugs/port/imported-preferences.md)
