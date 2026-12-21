@@ -289,6 +289,14 @@ test("Clean Up Toyz asks for the current room and refreshes shelves only after t
     assert.equal(selector, ".movable-toy [role=button]");
     return toys.splice(0);
   };
+  let loose = 1;
+  nursery.dispatchEvent = ({type, detail}) => {
+    assert.equal(type, "babyz-clean-up-room");
+    assert.equal(detail.scene, nursery);
+    actions.push("room");
+    detail.count += loose;
+    loose = 0;
+  };
   doc.addEventListener("babyz-toys-cleaned", ({detail}) => actions.push(detail.count));
   playroom.dataset.heldToy = "train";
   button.fire("click");
@@ -309,8 +317,8 @@ test("Clean Up Toyz asks for the current room and refreshes shelves only after t
   assert.deepEqual(actions, []);
   confirm.fire("click");
   assert.equal(panel.open, false);
-  assert.deepEqual(actions, ["rattle", "book", 2]);
-  assert.equal(status.textContent, "Put away 2 toys.");
+  assert.deepEqual(actions, ["rattle", "book", "room", 3]);
+  assert.equal(status.textContent, "Put away 3 toys.");
   button.fire("click");
   confirm.fire("click");
   assert.equal(status.textContent, "No loose toys to put away.");

@@ -267,6 +267,16 @@ export function bindRecords(doc, clock = globalThis) {
     shown(record.node, false);
     refreshCabinet();
   }
+  // The player hosts its own record (MoveAlpoInside, 0x639a12). Only loose records belong to the room.
+  scene.addEventListener("babyz-clean-up-room", ({detail}) => {
+    for (const record of records) {
+      if (record.where !== "floor") continue;
+      record.motion?.stop();
+      record.motion = null;
+      putAway(record);
+      detail.count++;
+    }
+  });
   function clip([x, y]) {
     // ClipToPlaypen keeps the rectangle inside the room (VA 0x6428a6-0x642996).
     return [Math.max(-rest[0], Math.min(width - rest[2], x)), Math.max(-rest[1], Math.min(height - rest[3], y))];

@@ -879,6 +879,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // A food that the tray did not take falls from where the hand let it go.
       if (!seated) fall(point[0] - before[0], point[1] - before[1]);
     }
+    toy.addEventListener("babyz-clean-up-toy", () => {
+      motion?.stop();
+      motion = null;
+      putAway();
+    });
     toy.addEventListener("babyz-food-scoop", ({detail}) => scoop(toy, detail));
     toy.addEventListener("babyz-chair-tap", () => {
       // Sprite_Food_Container::SetUsed plays the current level's drop and rest when its filmstrip is free.
@@ -1005,6 +1010,19 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // Wait until a stored bottle has left the room's drawing to count the bottles still outside.
   if (bottle) scene.addEventListener("babyz-milk-bottle-placed", saveFoods);
   scene.addEventListener("babyz-spoon-placed", saveFoods);
+  // CleanUpPlaypen asks for the room's own sprites (0x6836a4–0x6836ba). A stored jar or bowl
+  // hides its room drawing. Stored utensils have only their cabinet or microwave drawing.
+  scene.addEventListener("babyz-clean-up-room", ({detail}) => {
+    const before = detail.count;
+    for (const toy of scene.querySelectorAll("[data-hold-magic], [data-nipple-ball], [data-mouth-ball]")) {
+      if (toy.getAttribute("display") === "none" || toy.dataset.chairSlot !== undefined ||
+          toy.dataset.babyHolder || toy.dataset.held) continue;
+      steam?.remove(toy);
+      toy.dispatchEvent(new Event("babyz-clean-up-toy"));
+      detail.count++;
+    }
+    if (detail.count !== before) saveFoods();
+  });
   if (tray) {
     // The Spoon and Milk Bottle live outside the ordinary movable toy list. Free the tray slot at
     // pickup, then let the same copy fall if the baby throws it or its nearest place is occupied.

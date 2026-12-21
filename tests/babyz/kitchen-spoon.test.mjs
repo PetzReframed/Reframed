@@ -1777,6 +1777,66 @@ test("the microwave keeps one jar by its own id, and opening it or leaving stops
   assert.equal(k.shelves.querySelector(`[data-food="${id}"]`).dataset.slot, "2");
 });
 
+function cleanKitchen(k) {
+  const detail = {scene: k.scene, count: 0};
+  k.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  return detail.count;
+}
+
+test("Clean Up Toyz keeps the Kitchen shelves, microwave and tray intact across a reload", () => {
+  const layout = [
+    {id: "milk-bottle", slots: [0], microwave: true, room: [{at: [30, 40]}, {tray: 0}, {at: [210, 200]}]},
+    {id: "spoon", room: [{at: [220, 200]}, {tray: 1}]},
+    {id: "banana-food-jar", slot: 1}, {id: "banana-food-jar-closet-1", tray: 2},
+    {id: "peas-food-jar-closet-1", rect: [390, 200, 410, 230]},
+  ];
+  const records = new Map([["babyz:Kitchen:foods", JSON.stringify(layout)]]);
+  let k = withMicrowave(records);
+  assert.equal(cleanKitchen(k), 4);
+  assert.deepEqual(k.record("milk-bottle"), {...layout[0], room: [{tray: 0}]});
+  assert.deepEqual(k.record("spoon"), {id: "spoon", room: [{tray: 1}]});
+  assert.deepEqual(k.record("banana-food-jar"), layout[2]);
+  assert.deepEqual(k.record("banana-food-jar-closet-1"), layout[3]);
+  assert.equal(k.record("peas-food-jar-closet-1"), undefined);
+  k = withMicrowave(records);
+  assert.equal(k.chamber.children.length, 1);
+  assert.equal(k.scene.querySelectorAll("[data-chair-slot]").length, 3);
+  assert.equal(k.scene.querySelectorAll("[data-nipple-ball]").length, 1);
+  assert.equal(k.scene.querySelectorAll("[data-mouth-ball]").length, 1);
+  assert.equal(k.doc.getElementById("peas-food-jar-closet-1"), null);
+  assert.equal(cleanKitchen(k), 0);
+});
+
+test("Clean Up Toyz stops falling foods and utensils, and the food closet can supply them again", () => {
+  const k = withMicrowave();
+  k.press([5, 5]);
+  k.press([50, 40]);
+  k.put([260, 170]);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.put([200, 180]);
+  k.press([470, 95]);
+  k.put([300, 200]);
+  const before = k.jar.getAttribute("transform");
+  assert.equal(cleanKitchen(k), 4);
+  k.settle();
+  assert.equal(k.jar.getAttribute("transform"), before);
+  assert.equal(k.jar.getAttribute("display"), "none");
+  assert.equal(k.scene.querySelector("[data-mouth-ball], [data-nipple-ball]"), null);
+  assert.deepEqual(k.record("milk-bottle"), {id: "milk-bottle", slots: [0], room: []});
+  assert.equal(k.record("spoon"), undefined);
+  assert.equal(k.record("banana-food-jar"), undefined);
+  k.press([425, 40]);
+  assert.equal(k.held().dataset.food, "");
+  k.put([160, 135]);
+  k.press([470, 95]);
+  k.put([200, 140]);
+  const bottle = k.scene.querySelector('[data-chair-slot="1"]');
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: bottle.id, actor: "guest"}}));
+  assert.equal(cleanKitchen(k), 0);
+  assert.equal(bottle.dataset.babyHolder, "guest");
+});
+
 test("a Milk Bottle in the microwave survives reload and a cancelled take without replacing another bottle", () => {
   const records = new Map();
   let k = withMicrowave(records);
