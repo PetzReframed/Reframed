@@ -369,7 +369,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    stored = null, music = false, instrument = false, book = false, toyLanding = false, bowl = null,
                    suckle = false, blocks = false, offerPose = 0, foodPortion = null,
                    glance = false, seeking = false, sleep = false, dictionary = null, standing = false,
-                   greetings = false, shared = null, carry = false, tickle = false} = {}) {
+                   greetings = false, shared = null, carry = false, tickle = false, investigate = false} = {}) {
   const handlers = shared?.handlers ?? {};
   const scene = shared?.scene ?? {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -433,6 +433,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                           675: [[["playAction2", 676, 1], ["playAction2", 504, 1]]],
                           676: [[["playLayeredVocalAction3", 23, 1, 0]]]} : {}),
               ...(seeking ? {347: [[["playAction2", 2, 1]]]} : {}),
+              ...(investigate ? {49: WATCH_TOY, 51: WATCH_TOY, 50: [[["setFudgerTarget2", 16, 44]]]} : {}),
               ...(suckle ? {346: [[["playAction2", 2, 1]]], 347: [[["playAction2", 2, 1]]],
                             352: [[["playAction2", 349, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry || book ? CRY_FRAMES : {}),
@@ -2254,6 +2255,78 @@ test("a plush's event 13 draws goal 23 from context 0 on the floor, and the Dist
   };
   assert.deepEqual(push({event: 13, toy: plush, sprite: {type: 23, kind: 6, toy: plush}}), [true, ["babble"]]);
   assert.deepEqual(push({event: 13, at: [0, 0], sprite: {kind: 5}}), [false, ["babble"]]);
+});
+
+const WATCH_TOY = [[["startBlockLoop1", ["rand2", 2, 4]], ["playAction2", 50, 1],
+                    ["setFudgerTarget2", 5, ["rand2", -20, 20]], ["playAction2", 3, 1],
+                    ["setFudgerTarget2", 5, ["rand2", -20, 20]], ["playAction2", 3, 1], ["endBlock0"]]];
+
+function unfamiliarToy({known, toyClass = "10023", edible = "-1", investigate = true, at = [500, 690]} = {}) {
+  const toy = movableToy(...at, 40), other = movableToy(560, 690, 40);
+  Object.assign(toy.dataset, {toyClass, edible});
+  other.id = "other-ball";
+  other.dataset.toyClass = "10024";
+  const state = poopState(null), learned = [];
+  if (known !== undefined) state.spriteAssociations.set(Number(toyClass), known);
+  state.rememberToy = id => learned.push([id, state.spriteAssociations.get(id)]);
+  const baby = idleBaby({investigate, voice: true, state, entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
+                         walk: true, play: true, toys: [toy, other], words: Array(400).fill(0)});
+  baby.moveTo(500, 650);
+  baby.entered();
+  // A gentle release leaves the entry at priority 99 and ordinary play at 25.
+  const release = item => baby.binding.pushed({event: 3, toy: item, fromHand: true});
+  release(toy);
+  return {baby, learned, release, toy, other};
+}
+
+test("an unfamiliar floor toy waits its turn and only one class is learned from a burst of releases", () => {
+  const {baby, learned, release, toy, other} = unfamiliarToy();
+  release(toy);
+  release(other);
+  baby.updates(2);
+  assert.deepEqual(baby.resumes(), []);
+  assert.deepEqual(learned, []);
+  // Word zero takes the short path to step 20. Event 21 must already see the known class.
+  baby.update();
+  assert.deepEqual(learned, [[Number(toy.dataset.toyClass), 0]]);
+  assert.deepEqual(baby.resumes().slice(0, 2), ["investigateSprite", "playWithSprite"]);
+  assert.ok(!baby.state.spriteAssociations.has(Number(other.dataset.toyClass)));
+  baby.update();
+  assert.equal(baby.resumes().filter(name => name === "investigateSprite").length, 1);
+});
+
+test("a baby can sit and watch the unfamiliar floor toy before learning its class", () => {
+  const {baby, learned, toy, release} = unfamiliarToy();
+  // Percent 30 takes the approach, passes over the short finish and selects action 49.
+  baby.words.fill(120);
+  const frames = [];
+  for (let i = 0; i < 60 && !learned.length; i++) {
+    frames.push(...baby.update());
+    if (baby.state.action === 49) release(toy);
+  }
+  assert.ok(frames.includes("idle-4-0"), frames.join(", "));
+  assert.deepEqual(learned, [[Number(toy.dataset.toyClass), 0]]);
+  assert.equal(baby.resumes().filter(name => name === "investigateSprite").length, 1);
+});
+
+test("a toy above the floor or outside the room cannot start an investigation", () => {
+  for (const at of [[500, 300], [500, 599], [-60, 650], [500, 810]]) {
+    const {baby, learned} = unfamiliarToy({at});
+    baby.updates(3);
+    assert.ok(!baby.resumes().includes("investigateSprite"), String(at));
+    assert.deepEqual(learned, []);
+  }
+});
+
+test("an association of zero still identifies another copy and a missing toy class is never guessed", () => {
+  for (const options of [{known: 0}, {known: -27}, {toyClass: ""}, {toyClass: "unlisted"},
+                         {edible: "100"}, {investigate: false}]) {
+    const {baby, learned, toy} = unfamiliarToy(options);
+    baby.updates(3);
+    assert.equal(baby.resumes()[0], "playWithSprite", JSON.stringify(options));
+    assert.deepEqual(learned, []);
+    assert.equal(baby.state.spriteAssociations.get(Number(toy.dataset.toyClass)), options.known);
+  }
 });
 
 test("a hand throw can interrupt babbling while a gentle release waits", () => {

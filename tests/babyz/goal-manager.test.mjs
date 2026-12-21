@@ -38,6 +38,74 @@ function page({asleep = false, fails = () => false, words = []} = {}) {
 const goalsOf = manager => manager.slots.filter(slot => slot.id !== -1)
   .map(({id, priority, status}) => [id, priority, status]);
 
+function investigating(words, size = 40) {
+  const view = page({words}), toy = {}, steps = [];
+  const room = {present: true, near: true};
+  Object.assign(view, {
+    canInvestigate: item => room.present && item === toy,
+    toySize: () => size,
+    locomoteToSprite(item, options) {
+      assert.equal(item, toy);
+      assert.deepEqual(options, {reach: 100, tolerance: 32, area: 1, sit: true});
+      steps.push("approach");
+      return true;
+    },
+    watch(item, action) { assert.equal(item, toy); steps.push(action); },
+    reached(item, options) {
+      assert.equal(item, toy);
+      assert.equal(options.tolerance, 32);
+      return room.near;
+    },
+    learnToy(item) { assert.equal(item, toy); steps.push("learn"); },
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 16, priority: 75, sprite: toy});
+  goals.update();
+  return {goals, steps, room, view};
+}
+
+test("investigation can finish immediately or after approaching a small toy", () => {
+  const quick = investigating([29 * 4]);
+  assert.deepEqual(quick.steps, ["learn"]);
+  assert.deepEqual(goalsOf(quick.goals), []);
+  const close = investigating([30 * 4, 24 * 4]);
+  assert.deepEqual(close.steps, ["approach"]);
+  close.goals.setPlanStepStatus(3);
+  assert.deepEqual(close.steps, ["approach", "learn"]);
+  assert.deepEqual(goalsOf(close.goals), []);
+  assert.deepEqual(close.view.words, []);
+});
+
+test("a baby watches with action 49 or 51 and learns the class when the watch ends", () => {
+  for (const [size, skip, pick, action] of [[99, 25, 49, 49], [100, 0, 50, 51]]) {
+    const {goals, steps, view} = investigating([30 * 4, skip * 4, pick * 4, 50 * 4], size);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(steps, ["approach", action]);
+    assert.equal(goals.active().plan.step, 5);
+    goals.update();
+    assert.deepEqual(steps, ["approach", action]);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(steps, ["approach", action, "learn"]);
+    assert.deepEqual(goalsOf(goals), []);
+    assert.deepEqual(view.words, []);
+  }
+});
+
+test("an investigation follows a toy that moves but never learns a toy put away mid-watch", () => {
+  const {goals, steps, room, view} = investigating([120, 100, 0, 100, 200]);
+  goals.setPlanStepStatus(3);
+  room.near = false;
+  goals.update();
+  assert.deepEqual(steps, ["approach", 49, "approach"]);
+  room.near = true;
+  goals.setPlanStepStatus(3);
+  room.present = false;
+  goals.update();
+  assert.deepEqual(steps, ["approach", 49, "approach", 51]);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(view.words, []);
+});
+
 test("a first greeting approaches the partner and can repeat for ten seconds before testing its end", () => {
   const view = page({words: [0, 0]});
   const other = {value: 100, together: true}, pose = {};

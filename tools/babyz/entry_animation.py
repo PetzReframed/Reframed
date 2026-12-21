@@ -310,6 +310,8 @@ FUSS_METASCRIPTS = (695, 630, 104)
 # action 347 the plan asks for sound type PickFrom4(6, 21, 1, 8) (VA 0x56a08a), the vocal actions 108, 112, 118 and
 # 109 (RequestBabyVocalization, VA 0x434d05), of which 112 is the baby's voice already.
 CRY_METASCRIPTS = (358, 347, 50, 348)
+# Investigation watches the toy through 49 or 51. Both reuse the cry's 50 and the idle pose's 3.
+INVESTIGATE_METASCRIPTS = (49, 51)
 CRY_GROUPS = ((691, 3, 71, ("cry-691-",)), (692, 71, 71, ("cry-692-",)), (391, 3, 3, ("cry-391-",)),
               (280, 3, 3, ("cry-280-0-", "cry-280-0-", "cry-280-2-", "cry-280-2-", "cry-280-4-")),
               (285, 3, 3, ("cry-285-",)))
@@ -1606,6 +1608,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     cry_vocal = vocal_actions(sources, CRY_REQUESTS) if cry_scripts else {}
                                     if cry_vocal:
                                         scripts.update(cry_scripts)
+                                        scripts.update(metascripts(sources, INVESTIGATE_METASCRIPTS))
                                         vocal.update(cry_vocal)
                                         sitting.update(cry_frames)
                                         variants.update(cry_variants)

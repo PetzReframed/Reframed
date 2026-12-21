@@ -644,6 +644,22 @@ The page differs in these ways:
 
 With `BABYZ_GAME_DIR` set, [`test_installed_tickling.py`](../../tests/babyz/test_installed_tickling.py) pins the bubble's slots, the bytes of its `SetUsed`, the store that marks a suit's bubble, the collision selector and the bubble's kind, and [`test_installed_event_search.py`](../../tests/babyz/test_installed_event_search.py) the bubble's adjectives, its event 19, the machine's event 5 and the filters' answers for a bubble.
 
+## Investigating an unfamiliar toy
+
+A baby on the floor can get curious about a toy it sees or hears. Try setting a new ball down gently or tapping the Drum. The baby can recognize the toy straight away, move closer or sit and watch it. Another copy of the same kind of toy is familiar to that baby. A playmate can still discover it independently.
+
+**What counts as familiar.** `GetSpriteRelationship` calls `Personality::DoIKnowOfSprite` (`0x57e62e`). For ordinary toys it looks for the signed class number returned by `GetClassID` in the first list of [association keys](save-layout.md#behavioral-attitudes) (`0x5b549e–0x5b55b2`). A score of zero still counts. [Entry playback](../../web/babyz/entry-playback.mjs) starts with the classes read for that baby. Learning adds a neutral association to the baby's own list, shared across rooms. It leaves existing scores alone.
+
+**The event.** With shell byte `+0x2b` clear and field `+0x30` set, `HandleEvents` checks a toy before the ordinary event search (`0x530a14–0x530a4e`, `0x530dc9–0x530ecf`). It skips trainable treats (adjective 12 at 100), the high chair (type 30) and a baby that cries or sleeps. `EventUnfamiliarSprite` adds goal 16 at priority 75. The same check ignores new investigations while one remains in the queue. Event 20, a glance at the hand, can bypass the check for an existing goal (`0x532798–0x5328af`). The house handles loose toys, so a toy still in the hand waits for release. Higher-priority requests such as playing the Drum can go first.
+
+**The investigation.** `BabyGoalInvestigateSprite` sends a loose toy to plan 18 (`0x5470c6–0x547254`). The plan starts at `0x56e777` with a step table at `0x56ef6b`.
+
+- A roll below 30 goes straight to step 20. Otherwise step 0 asks the baby to sit first and [approach](#locomotion) the toy with reach 100, angle tolerance 32 and screen area 1 (`0x56e89d–0x56e95a`).
+- Step 4 can finish early on a roll below 25 for a loose toy smaller than 100. Otherwise the baby watches with action 49 or 51 in equal shares (`0x56ea0e–0x56eb1b`). The [prepared scripts](../../tools/babyz/entry_animation.py) repeat two to four times. Each pass sets the face with action 50, turns the head and plays sitting action 3 twice.
+- Step 5 goes back to the approach if the toy moves beyond the doubled reach. After the watch both branches of the 50 percent draw at step 6 go to step 20. There the baby learns the class before sending event 21 about the toy (`0x56ed22–0x56eda6`). Putting the toy away interrupts the investigation without learning the class.
+
+**Limits.** The page needs a movable toy with a class number and a visible frame, plus live movement and the watch scripts. Its centre must be inside the room and at or below the floor's horizon. A shelf toy would make the baby walk to a point below it and then try to reach the toy itself again. The page skips objects in containers, rooted plants, loose food, bottles, the Medicine Dropper, flying visitors and the fixed Record Player. It leaves out the original mouse path, event 22 for reconsidering a known sprite and the reward after event 21. [Generated play](../../tests/babyz/idle-goal.test.mjs) checks repeated releases, a neutral score and the watch. [Plan checks](../../tests/babyz/goal-manager.test.mjs) cover moving and removing the toy. The [installation comparison](../../tests/babyz/test_installed_event_search.py) checks the instructions and both watch scripts.
+
 ## Reacting to music
 
 A song on the Record Player makes the baby dance, sing or listen through goal 27, `BabyGoalReactToMusic`, and its plan 7, `BabyPlanDanceSingOrListen` ([songs and the Record Player](songs.md#what-the-baby-hears)). The player pushes event 17 to every character as a song starts and event 13 at every 98th shell update while it plays, each with the player as the event's sprite and the empty sprite as its second (`0x639615–0x639627`, `0x639b3a–0x639b4e`).
@@ -702,7 +718,7 @@ A crying baby can take a bottle when it notices one in the hand. The Milk Bottle
 
 The page leaves these out:
 
-- `EventUnfamiliarSprite` and goal 16. The page knows no sprites, and goal 16 has no plan on the pages, so a baby never goes to look at the player after the song.
+- [Investigating](#investigating-an-unfamiliar-toy) the fixed Record Player. It has no movable toy with a class number on the page.
 - Goal 23's answer. It takes its share of the draw, its weight plus one of the total plus one values, but the page does not add it. The baby then draws its next goal from context 3 in the next update, where the original would play with the player.
 - Action 663, which the pose view does not hold, and the reward of step 20. No installed song's file name starts with `disco`.
 - The two container tests, which take the player as in none.
@@ -779,7 +795,7 @@ With no instrument of its own, the visitor starts and repeats metascript 549 (`0
 
 The page leaves these out:
 
-- `CheckForScrubbingOrTickling`, `GotPlayedWith` and `EventUnfamiliarSprite` with goal 16, as for the Record Player.
+- `CheckForScrubbingOrTickling` and `GotPlayedWith`. An unfamiliar instrument can prompt an [investigation](#investigating-an-unfamiliar-toy).
 - The held instrument of step 0. At size 100 the instruments are too large for ordinary pickup. The Drum attaches later in step 8.
 - The reward of step 16, as for the other plans.
 - The push and pop after `PickNextSoloMusicalScript` ended the step. The page ends the update there.
@@ -842,7 +858,7 @@ The Record Player, the Drum, the Floor Piano and the Medicine Dropper leave Comf
 
 The page leaves these out:
 
-- `EventUnfamiliarSprite` and goal 16 for the plush, butterfly and bunny, as for the instruments. Goal 23's share of a butterfly's draw adds no goal. The page picks up and swats only movable toys.
+- [Investigation](#investigating-an-unfamiliar-toy) of the butterfly and bunny. The baby can investigate a plush. Goal 23's share of a butterfly's draw adds no goal. The page picks up and swats only movable toys.
 - A cry about the plush itself and favorites learned through personality associations. The page keeps favorite toys and [a favorite food](feeding.md#hunger-and-fatness-over-time). The Milk Bottle and butterfly can each be the subject of a cry.
 - The shell's count of updates. The page counts the updates of the room's bubbles, hidden or not, from the room's first bubble, so the 42nd update of event 19 falls on another update than in the original.
 - A baby that is not on the floor, and a page that does not draw the walk live, search none of these events. Event 13 still turns the head of a baby free to look.

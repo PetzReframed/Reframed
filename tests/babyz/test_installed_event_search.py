@@ -11,6 +11,8 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
+from server.petz.scp import ScpFile, command_table
+from tools.babyz.entry_animation import INVESTIGATE_METASCRIPTS, metascripts
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -176,6 +178,67 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5d7d52, "jmp", "0x5d810d"), (0x55e989, "call", "dword ptr [edx + 0x9d0]"),
                    (0x55e9c6, "call", "dword ptr [edx + 0x5ec]"), (0x52fa63, "mov", "dword ptr [ecx + 0x5494], 4"),
                    (0x55ea16, "push", "0xf"), (0x55ea18, "push", "5")])
+
+    def test_unfamiliar_toys_use_their_class_and_queue_one_investigation(self):
+        # Normal shell, toy, no trainable treat, unknown, awake, quiet and outside the high chair type.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8a4), 0x531126)
+        self.assertEqual(self.slot(BABY_VTABLE, 0x76c), 0x57e5bb)
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8c0), 0x532750)
+        self.same([(0x530a14, "mov", "cl, byte ptr [eax + 0x2b]"), (0x530a3f, "jne", "0x530ed5"),
+                   (0x530a4a, "cmp", "dword ptr [eax + 0x30], 0"), (0x530a4e, "je", "0x530ed5"),
+                   (0x530dd9, "cmp", "eax, 6"), (0x530e15, "call", "dword ptr [edx + 0x8a4]"),
+                   (0x531137, "push", "0xc"), (0x531149, "cmp", "eax, 0x64"),
+                   (0x530e2d, "push", "1"), (0x530e45, "call", "dword ptr [eax + 0x76c]"),
+                   (0x530e56, "jne", "0x530e63"), (0x530e63, "cmp", "dword ptr [ebp - 0x2c], 0x16"),
+                   (0x530e77, "call", "dword ptr [edx + 0x418]"), (0x530e8c, "cmp", "dword ptr [eax + 0x5490], -1"),
+                   (0x530ea5, "cmp", "eax, 0x1e"), (0x530ea8, "je", "0x530ed5"),
+                   (0x530ecf, "call", "dword ptr [edx + 0x8c0]")])
+        # GetSpriteRelationship returns DoIKnowOfSprite at +4. An ordinary toy checks the signed
+        # class in the 36-byte key record, without reading the association score.
+        self.same([(0x57e62e, "call", "0x5b547e"), (0x57e636, "mov", "byte ptr [ecx + 4], al"),
+                   (0x5b549e, "call", "0x5b4c75"), (0x5b54bb, "mov", "ecx, dword ptr [eax + 0x10]"),
+                   (0x5b54c7, "jge", "0x5b55b2"), (0x5b556f, "imul", "eax, eax, 0x24"),
+                   (0x5b5578, "mov", "ax, word ptr [edx + eax + 0x20]"),
+                   (0x5b5590, "movsx", "esi, word ptr [ebp - 0x2c]"),
+                   (0x5b559c, "call", "dword ptr [edx + 0x234]"), (0x5b55a5, "cmp", "esi, eax"),
+                   (0x5b55a9, "mov", "al, 1"), (0x5b55b2, "xor", "al, al")])
+        # GetCurrentGoalOf(16, ..., 75) skips a second investigation except for event 20.
+        self.same([(0x532798, "mov", "dword ptr [ebp - 0x1c], 0x4b"), (0x5327b0, "push", "0x10"),
+                   (0x5327d0, "call", "dword ptr [eax + 8]"), (0x5327df, "je", "0x532808"),
+                   (0x5327e4, "cmp", "dword ptr [ecx + 4], 0x14"), (0x532803, "jmp", "0x532b0d"),
+                   (0x532861, "push", "0x10"), (0x5328af, "call", "dword ptr [edx + 0x10]")])
+
+    def test_investigation_approaches_watches_then_learns_before_event_21(self):
+        # Goal 16 ends for a loose toy put in a container. Phase 1 starts plan 18.
+        self.same([(0x547129, "call", "dword ptr [edx + 0x464]"), (0x547182, "call", "dword ptr [edx + 0x460]"),
+                   (0x5471c6, "mov", "dword ptr [ecx + 0x3c], 1"), (0x5471f3, "mov", "dword ptr [edx + 0x44], 0x12")])
+        self.assertEqual(list(self.read(0x56ef8b, 21)), [0, 1, 2, 7, 3, 4, 5] + [7] * 13 + [6])
+        self.assertEqual(struct.unpack("<8I", self.read(0x56ef6b, 32)),
+                         (0x56e906, 0x56e965, 0x56e9b9, 0x56e9fb, 0x56eb26, 0x56eb86, 0x56ec3d, 0x56ee0b))
+        self.same([(0x56e827, "call", "dword ptr [edx + 0x350]"), (0x56e855, "cmp", "eax, 0x32"),
+                   (0x56e885, "cmp", "eax, 0x23"), (0x56e89d, "cmp", "edx, 0x1e"), (0x56e8ac, "push", "0x14"),
+                   (0x56e90e, "call", "dword ptr [edx + 0x858]"), (0x56e917, "mov", "dword ptr [eax + 0x4614], 0x20"),
+                   (0x56e924, "mov", "byte ptr [ecx + 0x461c], 1"), (0x56e92e, "mov", "byte ptr [edx + 0x4629], 1"),
+                   (0x56e95a, "call", "dword ptr [edx + 0x7ec]"), (0x56ea0e, "cmp", "edx, 0x19"),
+                   (0x56ea36, "push", "8"), (0x56ea4c, "cmp", "eax, 0x64"), (0x56ea74, "call", "dword ptr [edx + 0x334]"),
+                   (0x56ea98, "call", "dword ptr [edx + 0x444]"), (0x56eaa2, "push", "0x14"),
+                   (0x56eac7, "mov", "dword ptr [eax + 0x4c], 0"), (0x56eafa, "cmp", "edx, 0x32"),
+                   (0x56eb09, "and", "al, 0xfe"), (0x56eb0b, "add", "eax, 0x33"),
+                   (0x56eb1b, "call", "dword ptr [eax + 0x840]"), (0x56eb3d, "call", "dword ptr [edx + 0x6b4]"),
+                   (0x56eb5f, "push", "0"), (0x56eb99, "cmp", "edx, 0x32"),
+                   (0x56ebf9, "push", "0x14"), (0x56ec1b, "push", "0x14"),
+                   (0x56ed22, "call", "0x5b55bb"), (0x5b5631, "call", "0x5b547e"),
+                   (0x5b56bb, "push", "0"), (0x5b56fd, "call", "0x5b6cff"),
+                   (0x56ed9c, "push", "0x15"), (0x56eda6, "call", "dword ptr [edx + 0x410]"),
+                   (0x56ede9, "call", "dword ptr [edx + 0x8dc]"), (0x56ee03, "call", "dword ptr [edx + 0x54]")])
+
+    def test_investigation_watches_reuse_the_cry_and_sitting_actions(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        sources = [(key, ScpFile(module.get("SCP", key), specs)) for key in ("BABY", "CU")]
+        turn = [["setFudgerTarget2", 5, ["rand2", -20, 20]], ["playAction2", 3, 1]]
+        watch = [[["startBlockLoop1", ["rand2", 2, 4]], ["playAction2", 50, 1], *turn, *turn, ["endBlock0"]]]
+        self.assertEqual(metascripts(sources, INVESTIGATE_METASCRIPTS), {"49": watch, "51": watch})
 
     def test_handle_events_takes_neither_the_distant_dog_nor_a_bubble_for_a_toy_a_mouse_or_a_baby(self):
         # A sprite of adjective 0 of 6 goes the way of an unfamiliar sprite, and any other only when IsThisAMouse, slot

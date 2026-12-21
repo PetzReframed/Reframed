@@ -724,12 +724,12 @@ export function drawGoal(todo, rand15) {
 // The goals the page plays by registry index, with the name its babyz-resume-after-held event gives, and the plan each
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
 const GOAL_IDS = {babble: 0, bathtub: 1, bringSpriteToSprite: 2, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, eat: 7,
-                  faceToFace: 10, foodFight: 11, highchair: 12, hoardSprites: 13, idle: 14, inCrib: 15,
+                  faceToFace: 10, foodFight: 11, highchair: 12, hoardSprites: 13, idle: 14, inCrib: 15, investigateSprite: 16,
                   lookAroundAtToys: 17, onPillow: 18, pictureBook: 20, playBlocks: 21, playMusic: 22,
                   playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, reactToNo: 28, reactToSound: 29, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
                   talkAboutSprite: 35, teach: 36, throwSpriteAtSprite: 37, tryToStandAndWalk: 38, wantAndSeekSprite: 39};
-const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 10: 12, 11: 13, 12: 15, 14: 21, 15: 17, 17: 19, 18: 22, 20: 24, 21: 25, 22: 26,
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 10: 12, 11: 13, 12: 15, 14: 21, 15: 17, 16: 18, 17: 19, 18: 22, 20: 24, 21: 25, 22: 26,
                  24: 28, 25: 30, 26: 29, 27: 7, 28: 31, 29: 32, 31: 34, 32: 35, 33: 36, 34: 37, 35: 39, 36: 40, 38: 42, 39: 43};
 
 function emptyGoal() {
@@ -796,6 +796,7 @@ function waitingForToy(plan, page, sprite, seconds) {
 // The walk of the suckle plan's step 0 (PLANS[37]): ResetLocomoteVariables0 leaves a reach of 100 and screen area 1
 // (VA 0x52d84a), and the plan sets the angle tolerance, field 0x4614, to 64 and the range of turns, fields 0x460c and
 // 0x4610, to -64 to 64 (0x57646a-0x576487).
+const INVESTIGATE_WALK = {reach: 100, tolerance: 32, area: 1, sit: true};
 const LESSON_WALK = {reach: 100, tolerance: 32, area: 1, sit: true, low: -128, high: 128};
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
@@ -1354,6 +1355,30 @@ const PLANS = {
     // out, and the plan succeeds.
     if (plan.step === 0) page.sleep(goal.sleepy);
     else if (plan.step === 4) goals.planSuccess();
+  },
+  // BabyPlanInvestigateSprite (0x56e777). A loose toy can be learned on sight, after the
+  // approach or after watching. Only step 20 learns the class and sends event 21.
+  18(goals, plan, page, {sprite}, start) {
+    if (!page.canInvestigate(sprite)) return goals.planFailure();
+    if (start && percent(page) < 30) return goals.setupGoToStep(plan, 20);
+    if (plan.step === 0) {
+      goals.free.look = 1;
+      if (!page.locomoteToSprite(sprite, INVESTIGATE_WALK)) goals.planFailure();
+    } else if (plan.step === 4) {
+      if (percent(page) < 25 && page.toySize(sprite) < 100) return goals.setupGoToStep(plan, 20);
+      plan.resume = 0;
+      goals.free.look = 1;
+      page.watch(sprite, percent(page) < 50 ? 49 : 51);
+    } else if (plan.step === 5 && !page.reached(sprite, INVESTIGATE_WALK)) {
+      goals.setupGoToStep(plan, 0);
+    } else if (plan.step === 6) {
+      // Both branches at 0x56eb99 go to step 20 (0x56ebf9, 0x56ec1b).
+      percent(page);
+      goals.setupGoToStep(plan, 20);
+    } else if (plan.step === 20) {
+      page.learnToy(sprite);
+      goals.planSuccess();
+    }
   },
   // BabyPlanLookAroundAtToys (0x56effe): the turn test of step 0 (faceUserFirst), then LookAroundAtToys1(2) in step 4
   // (0x56f114-0x56f11e), and step 8 succeeds (0x56f126-0x56f17d).
@@ -2070,9 +2095,9 @@ export function createGoalManager(page) {
     }
     if (goal.status === 3 || goal.status === 4) goal.status = 5;
     if (goal.status !== 0) return;
-    // The pillow, book and reaction to music leave the byte clear (0x54783f, 0x54810d, 0x54ca89).
+    // Investigation, the pillow, book and reaction to music leave the byte clear (0x5470c6, 0x54783f, 0x54810d, 0x54ca89).
     // The suckle sets byte 0x15d in its place (0x54e318).
-    goal.ends = goal.id === 38 ? percent(page) < 50 : ![18, 20, 27, 34].includes(goal.id);
+    goal.ends = goal.id === 38 ? percent(page) < 50 : ![16, 18, 20, 27, 34].includes(goal.id);
     goal.plan.id = PLAN_OF[goal.id];
     // A loose block starts the ordinary pickup with value 0, a held one starts phase 2 directly.
     // Phase 1 keeps its goal through the pickup and runs Execute again (0x549115-0x5491fb).
@@ -3356,7 +3381,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the toy is still shown in the room, its size adjective, whether its draw point lies less than `margin` pixels
     // below the horizon there (IsSpriteAboveHorizon1 with no margin, VA 0x5d68ce), and whether its location lies above
     // the baby's.
-    locomoteToSprite, toyThere,
+    locomoteToSprite, toyThere, canInvestigate,
+    learnToy(toy) {
+      // LearnAboutSprite creates a neutral association before the look event (0x56ed22–0x56eda6).
+      const id = Number(toy.dataset.toyClass);
+      if (!baby.spriteAssociations.has(id)) {
+        baby.spriteAssociations.set(id, 0);
+        baby.rememberToy?.(id);
+      }
+      seat.lookedAtToy = toy;
+    },
     // Step 1 of plan 11 (babyz/travel.md#arriving): a baby whose rectangle's left edge lies left of the room keeps the
     // turn the plan drew, and the way in ends once that edge lies more than the drawn inset inside the room. It
     // answers whether the baby is still on its way.
@@ -9509,7 +9543,33 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The play at an instrument (babyz/autonomous-play.md#playing-music), where the pose view holds metascript 536, which
   // a baby at development stage 0 plays at the Floor Piano, and the page draws the walk live.
   const playsMusic = walksLive && Boolean(scripts?.actions["536"]);
+  function canInvestigate(toy) {
+    if (seat?.state !== "floor" || toy === carried || scene.dataset?.heldToy === toy.id ||
+        toy.dataset.chairSlot !== undefined || toy.dataset.blockStructure || rootedToy(toy) ||
+        !toyThere(toy) || !measurable(toy)) return false;
+    // The walk clamps a high or offscreen destination, but the watch rechecks the real
+    // toy. Without the original high-target state the baby could keep restarting the walk.
+    const [x, y] = drawPoint(heldRect(toy)), [left, top, right, bottom] = shellRect();
+    return x >= left && x <= right && y >= top && y <= bottom && y >= floorAt(x);
+  }
+  function unfamiliarToy(event, sprite) {
+    // HandleEvents checks a toy's class before the context 0 search (0x530dc9–0x530ecf).
+    // DoIKnowOfSprite compares IDs, including classes whose association averages to zero.
+    const toy = sprite.toy ?? sprite;
+    const data = toy.dataset;
+    if (!walksLive || !actions[49] || !actions[51] || !data?.toyClass || voice?.cry || areWeAsleep()) return;
+    const id = Number(data.toyClass);
+    if (!Number.isInteger(id) || !id || id < -32768 || id > 32767 || baby.spriteAssociations.has(id)) return;
+    const values = data.toyAdjectives?.split(",");
+    const type = sprite.type ?? Number(values?.[2]);
+    if (Number(sprite.kind ?? values?.[0] ?? 6) !== 6 || type === 30 || type === 35 || type === 50 ||
+        Number(data.edible ?? values?.[12]) === 100 || !canInvestigate(toy)) return;
+    // One investigation at a time, except for event 20 (0x532798–0x532808).
+    if (event !== 20 && goals.slots.some(slot => slot.id === 16 && slot.priority >= 75)) return;
+    goals.addGoal({id: 16, priority: 75, sprite: toy});
+  }
   function eventGoalsHere(event, sprite, {afterLook = false, fromHand = false, noticed = false} = {}) {
+    unfamiliarToy(event, sprite);
     // The goals the page draws from in the search of context 0 that an event about `sprite` makes, as goalsHere.
     const todo = searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
                             cries ? () => cryFilter(0) : null, okToDoStuff,
