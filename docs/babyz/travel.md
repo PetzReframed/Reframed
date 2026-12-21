@@ -157,3 +157,4 @@ The stock house takes one selected baby around the house. The page binds that ba
 | --- | --- |
 | [A baby carried away mid-landing stopped playing](bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md) | A baby let go and carried to another room before its landing ended drew no goal there until the player lifted it again. |
 | [The baby kept a separate voice in each room](bugs/port/the-baby-kept-a-separate-voice-in-each-room.md) | Each room held its own copy of the baby's voice and update count, so a baby carried to another room lost its sound history there. |
+| [A press on a playmate reached the record behind it](bugs/port/playmate-press.md) | A room control could take a press before a guest drawn in front of it. |

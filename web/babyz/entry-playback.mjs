@@ -9433,7 +9433,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       ? hitClothesBall(hitBalls(frame), x, y, clothes().balls, 10) : -1;
   }
   // Read the current seat at release so another baby can skip an occupied ledge.
-  hands.set(roomPose, {seat: () => seat, peer: drawRect, feedingDistance, put: putGarment, hit(event) {
+  hands.set(roomPose, {seat: () => seat, peer: drawRect, feedingDistance, put: putGarment, press, hit(event) {
     if (roomPose.getAttribute("display") === "none") return false;
     const at = pointerIn(event, roomPose);
     if (!at) return false;
@@ -9452,15 +9452,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     return front;
   }
-  // A secondary pickup can get its menu on press or just after release.
-  // Remember that press until the menu or the next gesture, including a miss.
-  let rightPickup = false;
-  scene.addEventListener("contextmenu", event => {
-    if (rightPickup && event.button === 2) event.preventDefault();
-    rightPickup = false;
-  });
-  scene.addEventListener("pointerdown", event => {
-    rightPickup = false;
+  // Room controls such as the record player bind after the first baby, before guests arrive.
+  // Route their presses through the same listener so a guest in front gets the first chance too.
+  if (hands.size === 1) {
+    let rightPickup = false;
+    scene.addEventListener("contextmenu", event => {
+      if (rightPickup && event.button === 2) event.preventDefault();
+      rightPickup = false;
+    });
+    scene.addEventListener("pointerdown", event => {
+      rightPickup = false;
+      const front = hands.size > 1 && !scene.dataset?.heldToy && event.isPrimary && frontBaby(event);
+      if (front) rightPickup = hands.get(front).press(event) === true;
+      else for (const hand of hands.values()) {
+        if (hand.press(event) === true) rightPickup = true;
+      }
+    });
+  }
+  function press(event) {
     if (scene.dataset?.heldToy) trackHand(event);
     // A quick take and release between updates still transfers the utensil to the player's hand.
     if (utensil(carried) && scene.dataset.heldToy === carried.id) carry(null);
@@ -9469,10 +9478,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (heldPointer !== null || scene.dataset?.heldToy || !event.isPrimary || (event.button !== 0 && event.button !== 2) ||
         roomPose.getAttribute("display") === "none" || event.target.closest("input,button,.movable-toy,.diaper-genie")) {
       return;
-    }
-    if (hands.size > 1) {
-      const front = frontBaby(event);
-      if (front && front !== roomPose) return;
     }
     const local = pointerIn(event, roomPose);
     if (!local) return;
@@ -9520,7 +9525,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // RunClicks uses a 150-pixel square at the model's default scale.
     if (x < cx - 75 || x >= cx + 75 || y < cy - 75 || y >= cy + 75) return trackHand(event, true);
     if (hands.size > 1) event.stopImmediatePropagation();
-    rightPickup = event.button === 2;
     scene.setPointerCapture(event.pointerId);
     heldControls = Array.from(scene.querySelectorAll("#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled"));
     for (const control of heldControls) control.disabled = true;
@@ -9696,7 +9700,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       showHeld(pickup, 0);
     }
     moveHeld(event);
-  });
+    return event.button === 2;
+  }
   scene.addEventListener("pointermove", moveHeld);
   function release(event) {
     // Keep the last point for the movement test while the tickle winds down.
