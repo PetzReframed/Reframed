@@ -162,13 +162,14 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   const roomControls = [{disabled: false}, {disabled: false}, {disabled: false}, picture];
   const scene = {addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: selector => {
+                   if (selector === ".movable-toy:not([display]) [data-toy-kind]") return [];
                    assert.equal(selector, "#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled");
                    return roomControls.filter(control => !control.disabled);
                  },
                  setPointerCapture: id => assert.equal(id, 1)};
   const room = {
     dataset: {floorCell: "10", roomFloors: "100,100,100,100,100,200,200,315,315"},
-    closest: () => scene, getAttribute: () => "#" + frame,
+    closest: () => scene, getAttribute(name) { return name === "transform" ? this.translation : "#" + frame; },
     setAttribute(name, value) {
       if (name === "href") frame = value.slice(1);
       else { assert.equal(name, "transform"); this.translation = value; }

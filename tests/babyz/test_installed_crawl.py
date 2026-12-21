@@ -359,7 +359,7 @@ class InstalledCrawlTests(CrawlInputs):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in extra}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (4086, 3768))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (4104, 3786))
         self.compare_house_only(house, colors, {**options, "live": False}, extra)
 
     def compare_house_only(self, house, colors, options, extra):
@@ -800,7 +800,7 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_standing=True)
         candidate = entry["candidates"][0]
         self.assertEqual((len(candidate["frames"]) + len(candidate["heldIds"]), len(candidate_poses(candidate))),
-                         (4832, 4494))
+                         (4850, 4512))
         self.assertEqual(candidate["scripts"]["standing"], practice)
         self.assertNotIn("664", candidate["scripts"]["actions"])
         self.assertEqual(candidate["idleGroups"]["stand-510-0-"]["pickup"], "stand-502-0-")
@@ -832,7 +832,11 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_crawl=True, include_tickle=True, include_tray=True, include_grab=True)
         candidate = entry["candidates"][0]
         ids = candidate["heldIds"]
-        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4086, 3768))
+        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4104, 3786))
+        # Waiting for a toy held above the horizon adds the full run of action 283 to the house.
+        wait = candidate["scripts"]["frames"]["283"]
+        self.assertEqual({name: number for name, (number, _) in zip(ids, candidate["heldFrames"], strict=True)
+                          if name.startswith(wait)}, {f"{wait}{i}": 7046 + i for i in range(18)})
         # Even without blocks and instruments a floor offer has all three reaches and grabs.
         for action in ("268", "281", "366", "368"):
             self.assertEqual(ids.count(candidate["scripts"]["frames"][action] + "0"), 1)
