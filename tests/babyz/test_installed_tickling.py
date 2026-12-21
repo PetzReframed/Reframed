@@ -49,6 +49,57 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x58812e, "ff929c060000")
         self.same(0x58814c, "ff9294060000")
 
+    def test_tugging_a_toy_from_the_baby_takes_ten_updates_and_can_start_a_cry(self):
+        for offset, target in ((0x698, 0x55b0f9), (0x174, 0x42d760), (0x420, 0x5d5961), (0x430, 0x5d5d69),
+                               (0x4a8, 0x5d8114), (0x5b8, 0x434d05), (0x878, 0x52ec68)):
+            self.assertEqual(self.read(BABY_VTABLE + offset, 4), struct.pack("<I", target), hex(offset))
+        # RunUpdate calls HandleUserTugging before tickling. No control sprite clears the count.
+        self.same(0x588110, "ff9298060000")
+        self.same(0x55b12b, "ff9274010000")
+        self.same(0x55b15a, "c7805874000000000000")
+        self.same(0x55b16f, "8b91fc390000")
+        # Start on a new press. Continue on a held press if the count is positive.
+        self.same(0x55b193, "83b858740000007523")
+        self.same(0x55b1a4, "8a91f605000085d27411")
+        self.same(0x55b1b5, "8a88f705000085c97428")
+        self.same(0x55b1d9, "8a88f605000085c90f849e000000")
+        # GetSpriteLocation1(cursor) inside GetSpriteDrawRect1(toy), excluding the right and bottom edges.
+        self.same(0x55b200, "ff9220040000")
+        self.same(0x55b227, "ff9030040000")
+        self.same(0x55b247, "3b45dc7c24")
+        self.same(0x55b24f, "3b4de47d1c")
+        self.same(0x55b257, "3b55e07c14")
+        self.same(0x55b25f, "3b45e87d0c")
+        # Release resets the count. Before ten the cursor follows the toy's draw point.
+        self.same(0x55b28b, "c7825874000000000000")
+        self.same(0x55b2ab, "8b915874000083c201")
+        self.same(0x55b2ba, "899058740000")
+        self.same(0x55b2c6, "83b9587400000a7d30")
+        self.same(0x55b2db, "ff5240")
+        self.same(0x55b2f7, "ff5244e9d6020000")
+        # DetachSprites(-1,666), AttachedToGrabbing, then RequestBabyVocalization(8,1).
+        self.same(0x55b2ff, "689a0200006aff")
+        self.same(0x55b314, "ff92a8040000")
+        self.same(0x55b322, "ff92f80200006a016a08")
+        self.same(0x55b33a, "ff92b80500006a4b")
+        # At 75 percent start a cry about the toy. Otherwise add emotion 2 for a while.
+        self.same(0x55b350, "ff929403000025ff00000085c0742a")
+        self.same(0x55b367, "ff9240020000506a00")
+        self.same(0x55b37e, "ff9278080000")
+        self.same(0x55b389, "6a32")
+        self.same(0x55b3a8, "6a046a02e8b4ddf9ff")
+        self.same(0x55b3bc, "6a0a6a03e8a0ddf9ff")
+        self.same(0x55b3d8, "6bc00e506a196a4b")
+        self.same(0x55b41b, "8b55ec52e8ec2cedff")
+        self.same(0x55b42a, "6a02")
+        self.same(0x55b439, "e8b2700400")
+        # A positive count skips tickling. The eighth sound type maps to action 109.
+        self.same(0x55b5f5, "83b858740000007f12")
+        self.same(0x434d33, "83e901")
+        self.same(0x434d46, "ff2495e44e4300")
+        self.same(0x434f00, "df4d4300")
+        self.same(0x434de2, "c782187500006d000000")
+
     def test_the_empty_hand_touches_the_baby_and_renews_a_crying_touch(self):
         # WhichBallBeingPet accepts an empty hand, skipping the toy type checks, but requires the mouse button.
         self.same(0x5ce66f, "a174857c008945b48b4db4894dfcc645f801837dfc007458")

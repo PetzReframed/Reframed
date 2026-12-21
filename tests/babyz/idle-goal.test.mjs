@@ -2170,6 +2170,84 @@ test("a saved baby takes the offered toy on ball 119 and goes from action 374 to
   assert.deepEqual(baby.sent("toy-baby-drop"), []);
 });
 
+// Start an ordinary offer with enough frames of action 36 for a ten-update tug.
+function tuggingBaby() {
+  const state = unmindful(cryingState(null)), toy = movableToy(500, 670);
+  toy.dataset.toyKind = "star-ball";
+  state.development[3] = 7;
+  const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
+                         play: true, hold: true, entry: "24,24", toys: [toy], words: Array(1200).fill(0)});
+  for (const node of Object.values(baby.nodes)) {
+    if (node.dataset?.hitBalls) Object.assign(node.dataset, {headBall: "0,-10", handBall: "0,20"});
+  }
+  for (let n = 2; n < 16; n++) baby.nodes["hold-36-" + n] = baby.nodes["hold-36-1"];
+  baby.nodes[toy.id] = toy;
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.handTakes(toy.id);
+  baby.updates(20);
+  baby.words.fill(300);
+  for (let tick = 0; tick < 40 && !baby.heldBall(); tick++) baby.update();
+  assert.equal(baby.heldBall(), "119");
+  state.voice.wait = 100;
+  baby.words.fill(200);
+  Object.assign(toy.dataset, {held: "true", babyHolder: "main"});
+  let steps = 0, cancelled = false;
+  toy.dispatchEvent = ({type, detail}) => {
+    if (type !== "babyz-toy-tug") return;
+    assert.equal(detail.actor, "main");
+    if (detail.cancel) cancelled = true;
+    else if (++steps === 10) {
+      delete toy.dataset.held;
+      delete toy.dataset.babyHolder;
+      baby.handTakes(toy.id);
+      baby.handlers["babyz-toy-taken"]({detail: {toy, actor: "main"}});
+      detail.taken = true;
+    }
+  };
+  return {baby, toy, steps: () => steps, cancelled: () => cancelled};
+}
+
+test("taking a toy by tugging makes its baby cry for it below 75 percent and feel upset otherwise", () => {
+  for (const draw of [74, 75]) {
+    const {baby, toy, steps} = tuggingBaby();
+    baby.updates(9);
+    assert.equal(steps(), 9);
+    assert.equal(baby.heldBall(), "119");
+    assert.equal(baby.state.voice.cry, null);
+    baby.state.emotions = [];
+    baby.words.fill(draw * 4);
+    baby.voices();
+    baby.update();
+    assert.equal(steps(), 10);
+    assert.equal(baby.heldBall(), undefined);
+    assert.equal(baby.scene.dataset.heldToy, toy.id);
+    assert.deepEqual(baby.sent("toy-baby-drop"), []);
+    // The tug asks after this update's voice step. A new cry takes precedence over playing the request.
+    assert.equal(baby.state.voice.token, 109);
+    assert.equal(baby.state.voice.drama, 1);
+    if (draw === 74) assert.equal(baby.state.voice.cry?.concept, 88);
+    else {
+      assert.equal(baby.state.voice.cry, null);
+      assert.ok(baby.state.emotions.some(item => item.emotion === 2 && item.strength === 25 &&
+        item.priority === 75 && item.about === toy));
+      baby.update();
+      assert.ok(baby.voices().includes("109b")); // 75 modulo 2 picks the second script.
+    }
+  }
+});
+
+test("leaving the room during a tug releases the hand and drops the toy only once", () => {
+  const {baby, toy, steps, cancelled} = tuggingBaby();
+  baby.updates(3);
+  assert.equal(steps(), 3);
+  baby.binding.stop();
+  assert.equal(cancelled(), true);
+  assert.equal(baby.state.voice.cry, null);
+  assert.equal(baby.heldBall(), undefined);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
+});
+
 test("a crying baby reaches for a doll and settles only after a successful grab", () => {
   for (const stage of [0, 7]) {
     const state = unmindful(cryingState(null));

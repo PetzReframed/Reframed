@@ -7691,6 +7691,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     onFeeding?.("toy-baby-drop", base ? {toy: toy.id, base: base.id} : {toy: toy.id});
   }
   function carry(toy, ball = pick?.holdBall) {
+    if (toy !== carried && tugging()) {
+      carried.dispatchEvent(new CustomEvent("babyz-toy-tug", {detail: {actor, cancel: true}}));
+    }
     // The baby's drawing parts at the ball that holds the toy (data-held-ball, web/babyz/live-models.mjs), and the toy
     // shows between the parts (drawParts). Its own drawing then only takes the hand.
     carried?.ownerSVGElement?.removeAttribute("opacity");
@@ -8600,11 +8603,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [toyLeft, toyTop, toyRight, toyBottom] = heldRect(toy);
     return toyLeft < right && toyTop < bottom && toyRight > left && toyBottom > up;
   }
+  // The pressed toy stays attached until the baby's tenth tug update
+  // (HandleUserTugging, 0x55b2a5–0x55b33a). Only this baby's updates count.
+  const tugging = () => carried?.dataset?.held === "true" && carried.dataset.babyHolder === actor;
+  function tugToy() {
+    const toy = carried, detail = {actor};
+    toy.dispatchEvent(new CustomEvent("babyz-toy-tug", {detail}));
+    // A successful pickup emits babyz-toy-taken synchronously and clears carried.
+    if (!detail.taken) return;
+    if (pendingVoice.token === -1) {
+      requestSound(109); // sound type 8, drama variable 1
+      seat.seatSoundAt = baby.ticks; // HandleVocalization (0x5880d4) ran before the tug.
+    }
+    if (percentChance(75)) {
+      if (voice) setCryingStage(0, wantConcept(toy));
+    } else feel(2, 25, {seconds: aWhile(), about: toy});
+  }
   function tickling() {
     // HandleTickling (slot +0x69c, VA 0x55b5e3), in each update while goal processing is on. The page runs it on the
     // floor: the states of the crib, the high chair, the changing table and the tub ask CheckForScrubbingOrTickling
-    // instead (VA 0x5cb095, scrubbed). The tug count at 0x7458 and bytes
-    // 0x51e0 to 0x51e2 are taken as clear outside standing practice.
+    // instead (VA 0x5cb095, scrubbed). Bytes 0x51e0 to 0x51e2 are taken as clear outside standing practice.
     //
     // A baby that is not tickled, whose bytes 0x536c and 0x51e5 are clear, starts when a ball is being pet
     // (petBall), no goal has priority 100, and the toy allows it: the brush only while it brushes the top of the head,
@@ -9332,9 +9350,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const behind = fallingTears.filter(tear => tear.hidden && tear.next >= 0);
     fallTears(fallingTears.filter(tear => !tear.hidden));
     attend();
-    // HandleTickling comes after HandleMiscEnvironment and before HandleBiorhythms, and HandleEvents after it (calls at
-    // VA 0x588098, 0x58812e, 0x58814c, 0x58816a).
-    tickling();
+    // RunUpdate checks for a tug before tickling and biorhythms (0x588110–0x58814c).
+    // A positive tug count at +0x7458 skips tickling even on the transfer (0x55b5f5).
+    if (tugging()) tugToy();
+    else tickling();
     biorhythms();
     if (seat.lookedAtToy) lookEvent();
     glanceEvent();
@@ -9734,6 +9753,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     });
     scene.addEventListener("pointerdown", event => {
       rightPickup = false;
+      if (scene.querySelector?.('[data-held="true"]')?.dataset?.babyHolder) return;
       const front = hands.size > 1 && !scene.dataset?.heldToy && event.isPrimary && frontBaby(event);
       if (front) rightPickup = hands.get(front).press(event) === true;
       else for (const hand of hands.values()) {

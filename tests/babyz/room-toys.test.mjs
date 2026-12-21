@@ -236,6 +236,75 @@ test("Clean Up Toyz skips the chest and both hands, then puts a visiting ball aw
   assert.equal(next.view.parentElement, next.home);
 });
 
+function tugUpdate(toy, actor = "main") {
+  const detail = {actor};
+  toy.dispatchEvent(new CustomEvent("babyz-toy-tug", {detail}));
+  return detail.taken;
+}
+
+test("only ten updates tug a ball from the holding baby and reserve the hand until release", () => {
+  const {ball, doc, home} = travellingBall(new Map());
+  const hand = {...HAND, clientX: 60, clientY: 30}, taken = [];
+  ball.setAttribute("transform", "translate(50 20)");
+  home.dispatchEvent = event => {
+    if (event.type === "babyz-toy-taken") taken.push(event.detail.actor);
+  };
+  home.querySelector = s => s === '[data-held="true"]' && ball.dataset.held ? ball : null;
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: ball.id, actor: "guest"}}));
+  ball.pointerdown({...hand, clientX: 86}); // the right edge is outside
+  assert.equal(ball.dataset.held, undefined);
+  ball.pointerdown(hand);
+  assert.equal(ball.dataset.held, "true");
+  assert.equal(home.dataset.heldToy, undefined);
+  assert.equal(ball.dataset.babyHolder, "guest");
+  ball.keydown({key: "Enter", preventDefault() {}});
+  ball.pointerdown({...hand, pointerId: 2});
+  ball.pointerup({...hand, pointerId: 2});
+  tugUpdate(ball, "main");
+  for (let i = 0; i < 5; i++) tugUpdate(ball, "guest");
+  // Moving away pauses the original count. The baby's grip can also move between updates.
+  ball.pointermove({...hand, clientX: 100});
+  tugUpdate(ball, "guest");
+  ball.pointermove(hand);
+  tugUpdate(ball, "guest");
+  ball.setAttribute("transform", "translate(110 100)");
+  for (let i = 0; i < 3; i++) tugUpdate(ball, "guest");
+  assert.deepEqual(taken, []);
+  assert.equal(ball.getAttribute("transform"), "translate(110 100)");
+  assert.equal(tugUpdate(ball, "guest"), true);
+  assert.deepEqual(taken, ["guest"]);
+  assert.equal(home.dataset.heldToy, ball.id);
+  assert.equal(ball.dataset.held, undefined);
+  assert.equal(ball.dataset.babyHolder, undefined);
+  ball.pointerup(hand);
+  assert.equal(home.dataset.heldToy, undefined);
+});
+
+test("a short tug, lost capture, a drop and leaving the page each free the hand without taking the toy", () => {
+  const {ball, doc, home, pagehide} = travellingBall(new Map());
+  const hand = {...HAND, clientX: 60, clientY: 30};
+  ball.setAttribute("transform", "translate(50 20)");
+  const detail = {toy: ball.id, actor: "main"};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+  for (const cancel of [ball.pointerup, ball.pointercancel, ball.lostpointercapture, pagehide]) {
+    ball.pointerdown(hand);
+    for (let i = 0; i < 9; i++) tugUpdate(ball);
+    cancel(hand);
+    tugUpdate(ball);
+    assert.equal(home.dataset.heldToy, undefined);
+    assert.equal(ball.dataset.held, undefined);
+    assert.equal(ball.dataset.babyHolder, "main");
+  }
+  ball.pointerdown(hand);
+  tugUpdate(ball);
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+  assert.equal(ball.dataset.held, undefined);
+  assert.equal(ball.dataset.babyHolder, undefined);
+  assert.equal(home.dataset.heldToy, undefined);
+  ball.pointerdown(hand);
+  assert.equal(home.dataset.heldToy, ball.id);
+});
+
 test("only one baby gets the offered ball and a late drop cannot move it in another baby's hands", () => {
   const {ball, doc, home, advance} = travellingBall(new Map()), sounds = [];
   for (const type of ["babyz-star-ball-pickup", "babyz-star-ball-drop"]) {
@@ -260,12 +329,12 @@ test("only one baby gets the offered ball and a late drop cannot move it in anot
   advance();
   assert.equal(ball.transform, "translate(50 20)");
   assert.deepEqual(sounds, ["babyz-star-ball-pickup"]);
-  // The player can take the toy and hand it to another baby before the old holder's next update.
+  // The keyboard can still take the toy and hand it to another baby before the old holder's next update.
   const taken = [];
   home.dispatchEvent = event => {
     if (event.type === "babyz-toy-taken") taken.push([event.detail.toy === ball, event.detail.actor]);
   };
-  ball.pointerdown(hand);
+  ball.keydown({key: "Enter", preventDefault() {}});
   assert.deepEqual(taken, [[true, "guest"]]);
   assert.equal(ball.dataset.babyHolder, undefined);
   assert.equal(tell("baby-hold", "main", {offered: true}), true);

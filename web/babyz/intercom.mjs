@@ -1287,6 +1287,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A toy put back in a closet keeps no place.
   let away = false;
   const babyHolds = () => Boolean(toy.dataset?.babyHolder);
+  let tug = null;
   // The Rattle's roll and its fudger, its speed and whether it has bounced, the point the hand holds it by, its last
   // draw point, and its state before a grab that may be cancelled.
   const restRoll = turning ? Number(rest.getAttribute("data-roll")) : 0;
@@ -1367,6 +1368,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A page that closes runs the toy's motion to its end at once, so the room keeps the place where the toy comes to
   // rest, as the Kitchen keeps its toys', and not a place in the air.
   clock.addEventListener?.("pagehide", () => {
+    endTug();
     if (roomsRestored(toy.ownerDocument)) return;
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
       clock.clearTimeout(motion.id);
@@ -1587,6 +1589,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (at) sampleHand(event, at);
   }, {capture: true, passive: true});
   function move(event) {
+    if (tug && event.pointerId === tug.press.pointerId) {
+      tug.press = event;
+      tug.moved = true;
+      return;
+    }
     if (event.pointerId === keysPointer) keysAt = handPoint(event) ?? keysAt;
     if (event.pointerId !== pointer) return;
     const at = handPoint(event);
@@ -2615,8 +2622,45 @@ export function bindNurseryToy(toy, clock = globalThis) {
     putAway(true);
     detail.count++;
   });
+  // HandleUserTugging (0x55b0f9) follows the baby's toy with the cursor for the
+  // first nine updates. Keep the pointer captured and reserve the hand, but let
+  // the baby move the toy until its tenth update actually gives it to the hand.
+  function endTug(keepCapture = false) {
+    if (!tug) return;
+    const {pointerId} = tug.press;
+    tug = null;
+    delete toy.dataset.held;
+    if (!keepCapture && toy.hasPointerCapture?.(pointerId)) toy.releasePointerCapture(pointerId);
+  }
+  toy.addEventListener("babyz-toy-tug", ({detail}) => {
+    if (!tug || detail.actor !== toy.dataset.babyHolder) return;
+    if (detail.cancel || scene.closest?.("[hidden]") || away) return endTug();
+    // A browser cannot warp the pointer. Follow the grip until the player moves
+    // it. Outside the rectangle the count pauses while the button stays down.
+    if (tug.moved) {
+      const at = handPoint(tug.press);
+      if (!at || !within(at, drawRect())) return;
+      tug.moved = false;
+    }
+    if (++tug.count < 10) return;
+    const {press} = tug;
+    endTug(true);
+    if (!pick(press.pointerId)) return;
+    detail.taken = true;
+    handId = null;
+    move(press);
+  });
   toy.addEventListener("pointerdown", event => {
     if (!event.isPrimary || event.button !== 0) return;
+    if (babyHolds()) {
+      const at = handPoint(event);
+      if (tug || pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
+          scene.querySelector('[data-held="true"]') || !at || !within(at, drawRect())) return;
+      toy.setPointerCapture(event.pointerId);
+      toy.dataset.held = "true";
+      tug = {press: event, count: 0, moved: false};
+      return;
+    }
     let key = 0, beating = false;
     if (piano) {
       // Sprite_Piano::RunClicks answers a new press while the hand holds nothing. With no key playing it plays the key
@@ -2724,6 +2768,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   });
   toy.addEventListener("pointermove", move);
   toy.addEventListener("pointerup", event => {
+    if (tug?.press.pointerId === event.pointerId) endTug();
     releaseKeys(event.pointerId);
     if (pointer !== event.pointerId) return;
     const at = handPoint(event);
@@ -2844,6 +2889,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
     toy.addEventListener(type, event => {
+      if (tug?.press.pointerId === event.pointerId) endTug();
       releaseKeys(event.pointerId);
       release(event.pointerId, true);
     });
@@ -3012,6 +3058,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.ownerDocument.addEventListener("babyz-treat-eaten", event => {
       if (!named(event) || heldByAnother(event)) return;
       away = true;
+      endTug();
       delete toy.dataset.babyHolder;
       if (pointer !== null) release(pointer, false);
       putAway();
@@ -3119,6 +3166,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const accepted = !heldByAnother(event) && (!event.detail.actor || babyHolds());
     if (event.detail.actor) event.detail.accepted = accepted;
     if (!accepted) return;
+    endTug();
     delete toy.dataset.babyHolder;
     if (pointer !== null) return;
     if (tray && event.detail.tray) {
