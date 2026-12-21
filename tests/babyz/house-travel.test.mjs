@@ -275,6 +275,26 @@ test("timed tips skip unavailable controls, let focus speak first and fit the mi
   assert.deepEqual(delays, [30, 6000, 6000]);
 });
 
+test("a toy tip keeps its own duration under the button label and leaves the cycle running", () => {
+  const tips = [{text: "First", ticks: 200, chance: 1}, {text: "Second", ticks: 200, chance: 1}];
+  const {doc, timers, delays, tick, label, navButton, controls} = housePage([], {tips});
+  tick();
+  const first = label.textContent;
+  const show = text => doc.fire("babyz-banner", {detail: {text, ticks: 70}});
+  show("Hold the ball");
+  assert.equal(label.textContent, "Hold the ball");
+  assert.equal(delays.at(-1), 2100);
+  controls.fire("focusin", {target: navButton});
+  show("Read the book");
+  assert.equal(label.textContent, "House Navigation");
+  assert.equal(timers.length, 2);
+  timers.shift()(); // The next regular tip is due while the hand's message is up.
+  controls.fire("focusout", {target: navButton});
+  assert.equal(label.textContent, "Read the book");
+  timers.shift()();
+  assert.ok(tips.some(t => t.text === label.textContent && t.text !== first));
+});
+
 test("the banner follows the lit room, clears on travel and names the controls for keyboard focus", () => {
   const {navButton, controls, cameraButton, pointer, bar, banner, label, buttons, tick, house, rooms} =
     housePage([], {camera: true});

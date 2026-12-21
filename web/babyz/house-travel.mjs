@@ -148,9 +148,9 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
   }
   const tips = JSON.parse(banner?.dataset.tips ?? "[]");
-  let nextTip = 0, hint, controlLabel;
+  let nextTip = 0, hint, controlLabel, advice, adviceTimer;
   function drawBanner() {
-    const text = controlLabel || hint;
+    const text = controlLabel || advice || hint;
     banner.hidden = !text;
     if (!text || label.textContent === text) return;
     label.textContent = text;
@@ -161,6 +161,20 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       label.setAttribute("textLength", String(width - 114));
     }
   }
+  function clearAdvice() {
+    if (adviceTimer == null) return;
+    clock.clearTimeout(adviceTimer);
+    adviceTimer = null;
+    advice = null;
+    drawBanner();
+  }
+  // The captured toy can live in another room after a move, so receive its message at the document.
+  if (banner) doc.addEventListener("babyz-banner", ({detail}) => {
+    clearAdvice();
+    advice = detail.text;
+    adviceTimer = clock.setTimeout(clearAdvice, detail.ticks * 30);
+    drawBanner();
+  });
   function showLabel(button) {
     if (!banner) return;
     controlLabel = button && (button === cameraButton ? "Digital Camera" :
@@ -273,6 +287,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     if (room !== current) go(room);
   }
   function enter(room) {
+    clearAdvice();
     for (const [name, section] of sections) section.hidden = name !== room;
     current = room;
     const chest = doc.getElementById("babyz-chest");

@@ -2372,6 +2372,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     pointer = id;
     scene.dataset.heldToy = toy.id;
     toy.setAttribute("aria-pressed", "true");
+    // ToySprite::RunClicksGrabbed posts event zero only once the hand has taken the toy (0x679d82).
+    if (toy.dataset.banner) {
+      toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-banner", {detail: JSON.parse(toy.dataset.banner)}));
+    }
     // Revoke the claim before the hand moves the toy. Even a quick take and release between baby updates
     // must end the old holder's split drawing or its aimed throw.
     if (toy.dataset?.babyHolder) {

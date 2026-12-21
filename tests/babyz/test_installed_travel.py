@@ -17,6 +17,7 @@ from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import BAR, HOUSE, Page
 from tests.babyz.test_installed_rooms import immediate
 from tools.babyz.baby_book import BOOK_BITMAPS
+from tools.babyz.nursery_browser import toy_banner
 from tools.babyz.house_browser import (BAR_FILMSTRIP, CAMERA_BUTTON, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP,
                                        HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, SHORTCUTS, banner_tips, house_layout,
                                        write_house_page)
@@ -532,6 +533,21 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual(self.called(0x64b733), 0x64b8b6)
         self.assertEqual(self.code(0x64b8da, 12), bytes.fromhex("8b913c47000089904c470000"))
         self.assertEqual(self.code(0x64b534, 9), bytes.fromhex("8b91fc0b000083ea01"))
+
+    def test_toy_grab_posts_the_first_event_and_the_banner_takes_its_duration(self):
+        self.assertEqual(self.exports["?RunClicksGrabbed@ToySprite@@UAEXPBD@Z"], 0x679cce)
+        self.assertEqual(self.code(0x679d85, 6), bytes.fromhex("8b88903d0000"))
+        self.assertEqual(self.code(0x679d94, 8), bytes.fromhex("33d269d23c020000"))
+        self.assertEqual(self.code(0x679dad, 12), bytes.fromhex("b98f000000bfc8987900f3a5"))
+        self.assertEqual(self.value(0x64b508), 0x7998c8)
+        self.assertEqual(self.called(0x64b516), 0x64b8b6)
+        for name, sprite, words in (("Medicine Bottle", "MEDBOTTLE_X1", "High Chair"),
+                                     ("Floor Piano", "PIANO_F1", "Floor Piano"),
+                                     ("Cracker Box", "CRACKER_X1", "Elephant")):
+            banner = toy_banner(PeFile(GAME / "Resource/Toyz" / (name + ".toy")), sprite)
+            self.assertIn(words, banner)
+            self.assertIn("&quot;ticks&quot;: 70", banner)
+        self.assertEqual(toy_banner(PeFile(GAME / "Resource/Toyz/Dogz Plush.toy")), "")
 
     def test_banner_caps_and_bar_labels(self):
         frames = frames_of(PeFile(GAME / LIBRARY), "FONTBAR")

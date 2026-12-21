@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from server.petz.assets import AssetError
+from server.petz.assets import AssetError, PeFile
 from tests.babyz.baby_fixture import baby_name
 from tests.babyz.test_baby_book import book_executable
 from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip, module
@@ -24,7 +24,7 @@ from tools.babyz.baby_book import BOOK_BITMAPS, EXECUTABLE
 from tools.babyz.chest import chest_view
 from tools.babyz.house_browser import HOUSE_BUTTONS, house_baby, house_layout, placed, write_house_page
 from tools.babyz.kitchen_browser import write_kitchen_page
-from tools.babyz.nursery_browser import image_source, storage_panel
+from tools.babyz.nursery_browser import image_source, storage_panel, toy_banner
 from tools.babyz.page_modules import HOUSE_MODULES, module_sources
 from tools.babyz.room_preview import ROOMS, first_fill_points
 from tools.petz.assets.kinds._graphics import png
@@ -60,6 +60,20 @@ class Page(HTMLParser):
 
 
 class HouseLayoutTests(unittest.TestCase):
+    def test_toy_banner_uses_the_grabbed_sprite_within_a_shared_module(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "treats"
+            tail = b"\tX\t0\t0\t0\t0\t-1\t-1\t-1\t-1\t-1\t-1\t0\t1\t70\t0\r\n"
+            path.write_bytes(resource_pe({("TXT", "BEVENT_BOX"): b"Open it" + tail,
+                                          ("TXT", "BEVENT_TREAT"): b"Eat <one> & enjoy" + tail})[0])
+            module = PeFile(path)
+            self.assertEqual(toy_banner(module, "OTHER"), "")
+            attr = toy_banner(module, "TREAT")
+            self.assertNotIn("Open it", attr)
+            self.assertIn("Eat &lt;one&gt; &amp; enjoy", attr)
+            self.assertIn("&quot;ticks&quot;: 70", attr)
+            self.assertIn("Open it", toy_banner(module, "BOX"))
+
     def test_each_corner_has_its_own_grip_button_and_house(self):
         cases = {
             "TL": ((-16, -3, 82, 243), (18, -3, 82, 29), (33, 33, 68, 68), (107, 22, 267, 182)),

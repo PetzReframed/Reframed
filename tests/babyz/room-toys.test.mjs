@@ -244,7 +244,10 @@ function tugUpdate(toy, actor = "main") {
 
 test("only ten updates tug a ball from the holding baby and reserve the hand until release", () => {
   const {ball, doc, home} = travellingBall(new Map());
-  const hand = {...HAND, clientX: 60, clientY: 30}, taken = [];
+  const hand = {...HAND, clientX: 60, clientY: 30}, taken = [], tips = [];
+  const tip = {text: "Hold the ball", ticks: 70};
+  ball.dataset.banner = JSON.stringify(tip);
+  doc.addEventListener("babyz-banner", event => tips.push(event.detail));
   ball.setAttribute("transform", "translate(50 20)");
   home.dispatchEvent = event => {
     if (event.type === "babyz-toy-taken") taken.push(event.detail.actor);
@@ -271,7 +274,9 @@ test("only ten updates tug a ball from the holding baby and reserve the hand unt
   for (let i = 0; i < 3; i++) tugUpdate(ball, "guest");
   assert.deepEqual(taken, []);
   assert.equal(ball.getAttribute("transform"), "translate(110 100)");
+  assert.deepEqual(tips, []);
   assert.equal(tugUpdate(ball, "guest"), true);
+  assert.deepEqual(tips, [tip]);
   assert.deepEqual(taken, ["guest"]);
   assert.equal(home.dataset.heldToy, ball.id);
   assert.equal(ball.dataset.held, undefined);

@@ -669,6 +669,34 @@ FRESH_TOY_ADJECTIVES = {
 }
 
 
+def banner_row(line: str, source: str) -> dict:
+    parts = line.rstrip("\0").rsplit(None, 15)
+    if len(parts) != 16 or parts[1] != "X" or not all(v.isdecimal() for v in parts[-3:-1]):
+        raise AssetError(f"Invalid Babyz banner tip in {source}")
+    chance, ticks = map(int, parts[-3:-1])
+    if chance < 1 or not 1 <= ticks <= 10000:
+        raise AssetError(f"Invalid Babyz banner timing in {source}")
+    return {"text": parts[0], "chance": chance, "ticks": ticks}
+
+
+def toy_banner(module: PeFile, sprite: str = "") -> str:
+    """A successful grab uses event zero of this sprite, even in a shared toy module."""
+    keys = {r.name for r in module.resources if r.kind == "TXT" and r.name.startswith("BEVENT_")}
+    key = f"BEVENT_{sprite}"
+    if key not in keys:
+        if len(keys) != 1:
+            return ""
+        key, = keys
+    # The two plushes advertise retail stores and the yellow frame points to the Windows Help file.
+    if key in {"BEVENT_CHEW_C1", "BEVENT_CHEW_D1", "BEVENT_PICT_Y1"}:
+        return ""
+    lines = module.get("TXT", key).decode("cp1252").splitlines()
+    if not lines:
+        return ""
+    row = banner_row(lines[0], key)
+    return f' data-banner="{escape(json.dumps(row))}"'
+
+
 def toy_class_setting(module: PeFile) -> str:
     # Associations use the short LoadInfo ID (0x63ff6e, 0x640181), separate from the session and module index.
     records = catalogue(module)
@@ -714,7 +742,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
     if toy_name in DOLLS or toy_name in TURNING_TOYS:
         path = game_dir / "Resource/Toyz" / f"{toy_name}.toy"
         if path.is_file():
-            settings += toy_class_setting(PeFile(path))
+            module = PeFile(path)
+            settings += toy_class_setting(module) + toy_banner(module)
     if toy_name in DOLLS:
         # The page draws each pose about its centre, with ball 6 as the moving grip (web/babyz/doll.mjs).
         if placement is not None:
@@ -847,6 +876,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         # babyz/toys.md#the-cracker-box-and-the-cookie-jar).
         settings += ' data-edible="100" data-flavor="-1"'
     toy = clothes if garment else PeFile(game_dir / "Resource/Toyz" / f"{module}.toy")
+    settings += toy_banner(toy, name)
     # Treats and seeds come from other classes in their container's module.
     if not garment and toy_name not in TREATS and toy_name not in SEEDS:
         settings += toy_class_setting(toy)

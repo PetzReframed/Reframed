@@ -19,7 +19,7 @@ from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_feeding import FRESH_CARE
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.kitchen_preview import larger_layout
-from tools.babyz.nursery_browser import (image_source, movable_dolls, movable_toy_view, play_foley, room_page,
+from tools.babyz.nursery_browser import (banner_row, image_source, movable_dolls, movable_toy_view, play_foley, room_page,
                                          save_copy_panel, saved_baby_identity, saved_baby_portrait,
                                          saved_body_and_portraits, sound_bank, storage_panel, write_browser_preview)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
@@ -210,13 +210,8 @@ def banner_tips(library: PeFile) -> list[dict]:
     for row, line in enumerate(library.get("TXT", "BCYCLE_GLOBAL").decode("cp1252").splitlines(), 1):
         if row not in supported:
             continue
-        parts = line.rstrip("\0").rsplit(None, 15)
-        if len(parts) != 16 or parts[1] != "X" or not all(v.isdecimal() for v in parts[-3:-1]):
-            raise AssetError(f"Invalid Babyz banner tip in BCYCLE_GLOBAL row {row}")
-        chance, ticks = map(int, parts[-3:-1])
-        if chance < 1 or not 1 <= ticks <= 10000:
-            raise AssetError(f"Invalid Babyz banner timing in BCYCLE_GLOBAL row {row}")
-        tips.append({"text": parts[0], "chance": chance, "ticks": ticks, "needs": requires.get(row)})
+        tip = banner_row(line, f"BCYCLE_GLOBAL row {row}")
+        tips.append({**tip, "needs": requires.get(row)})
     return tips
 
 
