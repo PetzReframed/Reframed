@@ -1372,6 +1372,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           return;
         }
         checkSelectedImport();
+        // Restoring one baby stops the guests' pagehide saves too. Keep their progress before replacing any care.
+        playmates?.flushProgress();
         // An earlier browser setting must not mask the restored care. Roll back each completed write on failure.
         const savedRoom = readKeptBaby(storage, baby.id)?.room ?? room;
         const settings = [], replaced = [];

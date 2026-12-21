@@ -1473,6 +1473,43 @@ test("Back Up retries each playmate's care and keeps their own rooms and progres
   assert.deepEqual(JSON.parse(restored.getItem(babyzDevelopmentKey(second))).diaperClock, two.clock);
 });
 
+test("restoring one .baby saves the imported playmate's pending meal and latest countdown first", async () => {
+  const first = await sha256(authoredBaby()), main = fullBaby({role: "source"});
+  const companion = fullBaby({role: "other", dependent: true});
+  const file = bytes => new File([bytes], readBabySave(bytes) + ".baby");
+  for (const refused of [false, true]) {
+    const storage = memoryStorage(), lobby = fileManagerHouse(first, storage);
+    const {id} = await lobby.files.add(file(companion));
+    await lobby.importBaby(file(main));
+    const guest = withDiaperClock(roomPage("Playroom"));
+    const page = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) { return bind(guest.doc, id); }});
+    const active = page.list.value, chooser = page.nodes["babyz-restore-file"];
+    page.feed({fullness: 81});
+    const write = storage.setItem;
+    if (refused) storage.setItem = (key, value) => {
+      if (key === babyzBabyKey(id)) throw new Error("Storage full");
+      write(key, value);
+    };
+    guest.feed({fullness: 73});
+    guest.clock = {countdown: 123, time: 999_999_998};
+    const before = babyzEntries(storage);
+    chooser.files = [file(main)];
+    await chooser.change();
+    if (refused) {
+      assert.equal(page.reloads, 0);
+      assert.match(page.status(), /Storage full/);
+      assert.deepEqual(babyzEntries(storage), before);
+      storage.setItem = write;
+      await chooser.change();
+    }
+    assert.equal(page.reloads, 1, page.status());
+    assert.equal(readCareFields(readKeptBaby(storage, active).save).fullness, readCareFields(main).fullness);
+    const saved = readKeptBaby(storage, id).save;
+    assert.equal(readCareFields(saved).fullness, 73);
+    assert.deepEqual(readSavedCare(saved, savedBabyLayout(saved).spotLists).diaperClock, guest.clock);
+  }
+});
+
 test("Restore accounts for playmate saves during the read and stops later events and pagehide", async () => {
   const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const {storage, first, second, actors, play, record} = await playmateHouse();

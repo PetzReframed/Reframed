@@ -316,6 +316,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md) | The house reads the baby's appearance and clothes before it starts drawing. |
 | [A plain adoption stopped the renderer](bugs/port/empty-adoption-seed.md) | Choosing a look without an adoption code keeps the stock form's prepared positions. |
 | [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md) | Moving a baby between a seat, crib, bath and changing table keeps that baby's recent cry to get out. |
+| [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md) | A single-file restore now saves visiting babies before it replaces the selected baby. |
 | [File Manager downloaded a playmate's previous outfit](bugs/port/playmate-download-outfit.md) | A visiting baby's download now includes the clothes worn in the room. |
 | [A downloaded baby could arrive with a different name](bugs/port/native-download-name.md) | A native download keeps the original filename stem when it fits the game and Windows. |
 | [Importing a baby lost its food and toy preferences](bugs/port/imported-preferences.md) | The house reads each baby's lists of favorites and dislikes and its own starting weight. |
