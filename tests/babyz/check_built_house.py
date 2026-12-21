@@ -82,10 +82,10 @@ def floor_point(pose):
     }""")
 
 
-def pickup_point(page, pose):
+def pickup_point(page, pose, *, touch=False):
     for _ in range(60):
         page.clock.run_for(120)
-        point = pose.evaluate("""pose => {
+        point = pose.evaluate("""(pose, touch) => {
           if (pose.getAttribute("display") === "none") return null;
           const frame = document.getElementById(pose.getAttribute("href").slice(1)).dataset;
           if (!frame.grabCenter || !frame.hitBalls) return null;
@@ -95,12 +95,24 @@ def pickup_point(page, pose):
           for (const [, x, y, radius] of JSON.parse(frame.hitBalls).sort((a, b) => b[3] - a[3])) {
             if (radius < 4 || Math.abs(x - cx) > 70 || Math.abs(y - cy) > 70) continue;
             const p = new DOMPoint(x, y).matrixTransform(matrix);
-            const target = document.elementFromPoint(p.x, p.y);
-            if (target?.closest(".scene") === room &&
-                !target.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest")) return [p.x, p.y];
+            // On a fitted phone a fractional ball centre can round onto the toy beside it.
+            // Aim at a whole client pixel and keep the contact inside the same pickup ball.
+            const px = touch ? Math.round(p.x) : p.x, py = touch ? Math.round(p.y) : p.y;
+            function clear(dx, dy) {
+              const target = document.elementFromPoint(px + dx, py + dy);
+              if (target?.closest(".scene") !== room ||
+                  target.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest,#house-controls")) return false;
+              if (!touch) return true;
+              const local = new DOMPoint(px + dx, py + dy).matrixTransform(matrix.inverse());
+              const bx = Math.floor(local.x), by = Math.floor(local.y);
+              return Math.abs(bx - x) < radius && Math.abs(by - y) < radius &&
+                bx >= cx - 75 && bx < cx + 75 && by >= cy - 75 && by < cy + 75;
+            }
+            const offsets = touch ? [-2, 0, 2] : [0];
+            if (offsets.every(dx => offsets.every(dy => clear(dx, dy)))) return [px, py];
           }
           return null;
-        }""")
+        }""", touch)
         if point:
             break
     assert point, f"No reachable baby in the room at {pose.get_attribute('transform')}"
@@ -1192,9 +1204,14 @@ def check_touch(browser, house, adoption):
     page.clock.pause_at(now + timedelta(seconds=1))
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     expect(scene).to_have_css("touch-action", "none")
-    point = pickup_point(page, pose)
-    page.evaluate("""() => {
+    point = pickup_point(page, pose, touch=True)
+    pose.evaluate("""pose => {
       window.touches = [];
+      document.addEventListener("pointerdown", e => {
+        const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(pose.getScreenCTM().inverse());
+        window.pickup = {target: e.target.id || e.target.localName, toy: e.target.closest(".movable-toy")?.id,
+          client: [e.clientX, e.clientY], local: [p.x, p.y], frame: pose.getAttribute("href")};
+      }, {capture: true, once: true});
       for (const type of ["pointerdown", "pointerup", "pointercancel"]) {
         document.addEventListener(type, e => {
           if (e.isTrusted && e.pointerType === "touch") touches.push([type, e.pointerId]);
@@ -1204,7 +1221,10 @@ def check_touch(browser, house, adoption):
     top = page.evaluate("visualViewport.pageTop")
     cdp = page.context.new_cdp_session(page)
     cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": point[0], "y": point[1]}]})
-    expect(pose).to_have_attribute("data-held", "true")
+    try:
+        expect(pose).to_have_attribute("data-held", "true")
+    except AssertionError as error:
+        raise AssertionError(("Phone pickup", point, page.evaluate("window.pickup"), errors)) from error
     # Aim between the instruments so the baby lands on the floor.
     target = floor_point(pose)
     lifted = pose.get_attribute("transform")
