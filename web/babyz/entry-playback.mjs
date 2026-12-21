@@ -2688,6 +2688,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby that leaves the floor leaves the tickle's state, the play at an instrument and the suckle's state too
     // (leaveTickle, leaveMusic, leaveSuckleSprite).
     leaveTickle();
+    if (hand?.toy === null) hand = null;
     leaveMusic();
     leaveSuckleSprite();
     if (seat?.state === "suckle") endSuckle(seat.toy);
@@ -4652,6 +4653,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.emotion = null;
   }
   function seated() {
+    // State 25 asks for a touch on the top half and discards the answer before counting (0x5c577f–0x5c5798).
+    touchInSeat(true);
     // State 25 ends after its third update with the milk nipple or dropper tip closer than 20 to the mouth
     // (0x5c578f-0x5c582a, 0x5c5a3d-0x5c5aa1). Both the state and plan 15 require sickness and at most 50
     // medicine for the dropper (0x5c588f-0x5c58da, 0x56d90a-0x56d955).
@@ -6060,15 +6063,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${tubSeat[0] - bx} ${tubSeat[1] - by})`);
   }
+  function touchInSeat(upperHalf) {
+    // The empty hand in CheckForScrubbingOrTickling must pet a ball. The high chair also checks the cursor sprite
+    // against the top half of the baby's rectangle (0x5cb0c1–0x5cb104, 0x5cb202–0x5cb284). The browser has only
+    // the pointer's point, so it must itself lie above the midpoint.
+    if (hand?.toy !== null || petBall() === -1) return false;
+    if (upperHalf) {
+      const [, top, , bottom] = drawRect();
+      if (hand.point[1] >= Math.trunc((top + bottom) / 2)) return false;
+    }
+    // UpdateTicklingCursor at 0x5cb35f keeps the touch (0x5ceede), which can hurry a cry.
+    baby.touchedAt = baby.ticks;
+    return true;
+  }
   function scrubbed(action) {
     // CheckForScrubbingOrTickling(false) (slot +0x714, VA 0x5cb095), where the page holds the reaction. The hand
     // holds the Blue Brush, the Rag or the Towel, toy types 9, 44 and 56, and its draw rectangle overlaps the baby's,
     // edges apart, or it holds the Watering Can, type 58, which pours on the baby (its slot +0x3f0), or a ball is
     // being pet (petBall). UpdateTicklingCursor, which follows a pet ball (slot +0x74c), does nothing while the hand
-    // holds one of those toys. The original also answers for an empty hand that pets a ball, whose press lifts the
-    // baby on the page, and turns the cursor back to neutral for a hand that holds nothing.
+    // holds one of those toys.
     if (!actions[action]) return false;
-    const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
+    if (!scene.dataset?.heldToy) return touchInSeat(false);
+    const toy = doc.getElementById(scene.dataset.heldToy);
     const kind = toy?.dataset.toyKind;
     if (["blue-brush", "rag", "towel"].includes(kind)) {
       const [left, top, right, bottom] = drawRect(), [toyLeft, toyTop, toyRight, toyBottom] = heldRect(toy);
@@ -7918,20 +7934,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     endSuckle(suckle.toy);
   }
   // The tickle (babyz/autonomous-play.md#tickling), where the pose view holds the groups of its actions 686, 683 and
-  // 689 with the follow-up's action 46 and the poop's action 64: the baby's answer to the Rag, the Towel, the Blue
-  // Brush and the Watering Can in the hand over it.
+  // 689 with the follow-up's action 46 and the poop's action 64: the baby's answer to a bare hand or one holding
+  // the Rag, the Towel, the Blue Brush or the Watering Can.
   const tickles = scripts?.tickle;
   const ticklePlays = Boolean(tickles) && Boolean(scripts.variants?.["46"]) && Boolean(scripts.frames?.["64"]);
-  // The cursor's location while the hand holds a toy with its button down: the pointer's point in the room and the
-  // toy it holds, which the release clears, with the update the hand last held it in. The keyboard's hand has no
-  // point, so it does not tickle.
+  // A press on the room background that did not lift the baby can stroke it. Capture that pointer so a release
+  // outside the room ends the stroke too. A press on a control or a toy never starts a bare stroke.
   let hand = null;
-  function trackHand(event) {
-    if (!ticklePlays || !scene.dataset?.heldToy || !event.isPrimary || !(event.buttons & 1)) return;
+  function trackHand(event, barePress = false) {
+    if (!event.isPrimary || !(event.buttons & 1)) return;
+    const toy = scene.dataset?.heldToy ?? null;
+    if (toy === null) {
+      if (barePress) {
+        // A stand-alone room may have the seat reactions without the floor's tickle scripts.
+        const strokes = seat?.state === "floor" ? ticklePlays : ["table", "bath", "couch", "seated"].includes(seat?.state);
+        if (event.target !== scene || !strokes) return;
+        scene.setPointerCapture(event.pointerId);
+      } else if (hand?.toy !== null || hand.pointer !== event.pointerId) return;
+    } else if (!ticklePlays) return;
     const room = pointerIn(event, roomPose.ownerSVGElement);
-    if (room) hand = {point: [Math.floor(room.x), Math.floor(room.y)], toy: scene.dataset.heldToy, downAt: baby.ticks};
+    if (room) hand = {point: [Math.floor(room.x), Math.floor(room.y)], toy, pointer: event.pointerId, downAt: baby.ticks};
   }
-  const handDown = () => hand !== null && hand.toy !== null && hand.toy === scene.dataset?.heldToy;
+  const handDown = () => hand !== null && hand.pointer !== null && hand.toy === (scene.dataset?.heldToy ?? null);
   // Sprite_WCan::IsPouringOnTopOfHead (VA 0x6ab548): the can's field 0x4540 names the baby, which its update clears
   // and sets again for the baby under its water while it pours (Sprite_WCan::RunUpdate, VA 0x6aa9a8). The can's module
   // tells each update what lies under the water and when the pour starts and ends (babyz/toys.md#the-watering-can).
@@ -7953,18 +7977,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function petToy() {
     // IsUserHoldingBrush (slot +0x4ec, VA 0x5da0f3): the hand holds a sprite of type 9, 58, 44 or 56, the Blue Brush,
     // the Watering Can, the Rag or the Towel.
-    const toy = handDown() ? doc.getElementById(hand.toy) : null;
+    const toy = handDown() && hand.toy ? doc.getElementById(hand.toy) : null;
     return toy && ["blue-brush", "watering-can", "rag", "towel"].includes(toy.dataset.toyKind) ? toy : null;
   }
   function petBall() {
-    // WhichBallBeingPet (slot +0x720, VA 0x5ce666), with the button down and one of those toys in the hand: universal
-    // ball 1, ball 63, for a can that pours on the baby, and otherwise the ball XBallz::HitTest finds at the cursor's
-    // location, if it lies below ball 120 and is neither 118 nor 119. The original also answers for an empty hand,
-    // whose press lifts the baby on the page, so the page leaves that out. Its test of the sprite at 0x7c905c, which
-    // was not identified, is left out too.
+    // WhichBallBeingPet (slot +0x720, VA 0x5ce666) takes an empty hand or one of the four toys, button down.
+    // A can pouring on the baby gives ball 63. Otherwise use the shown frame's hit ball up through 117.
+    // On the floor HandleTickling refuses the bare hand in state 46 (0x55b7c7–0x55b7e2).
     const toy = petToy();
-    if (!toy) return -1;
-    if (toy.dataset.toyKind === "watering-can" && canOnBaby) return 63;
+    if (!toy && (!handDown() || hand.toy !== null || seat.suckle)) return -1;
+    if (toy?.dataset.toyKind === "watering-can" && canOnBaby) return 63;
     const [x, y] = translation();
     const ball = hitBabyBall(hitBalls(shownId()), hand.point[0] - x, hand.point[1] - y);
     return ball < 120 && ball !== 118 && ball !== 119 ? ball : -1;
@@ -8017,15 +8039,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!seat.tickle && !baby.cryTouch) return;
     // A tickled baby, or one touched while it cried: a goal at priority 100 ends the tickle (CleanUpAfterTickling).
     // Otherwise UpdateTicklingCursor (slot +0x74c, VA 0x5cee54) runs for an empty hand or one of the four toys, and
-    // does nothing while the hand holds one of them. For an empty hand, whose cursor the page takes as at rest and
-    // which pets no region on the page, it clears byte 0x536c, and when that byte is clear it keeps the frame of the
-    // touch. Its cursor animations are left out.
+    // does nothing while the hand holds one of them. An empty hand that leaves the baby clears a crying touch.
+    // Otherwise it keeps the frame of the touch (0x5ceea5–0x5ceede). The page omits the cursor animations.
     if (urgent() && !baby.cryTouch) {
       cleanUpAfterTickling();
       return;
     }
     if (scene.dataset?.heldToy) return;
-    if (baby.cryTouch) baby.cryTouch = false;
+    if (baby.cryTouch && petRegion(petBall()) === 0) baby.cryTouch = false;
     else baby.touchedAt = baby.ticks;
   }
   function leaveTickle(next = 0) {
@@ -8971,7 +8992,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                                          random))) goals.addGoal({id: 25, priority: 99});
   });
   scene.addEventListener("pointerdown", event => {
-    trackHand(event);
+    if (scene.dataset?.heldToy) trackHand(event);
     // A quick take and release between updates still transfers the utensil to the player's hand.
     if (utensil(carried) && scene.dataset.heldToy === carried.id) carry(null);
     // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
@@ -9014,10 +9035,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     status.textContent = ball < 0 ? "" : `Baby selected (ball ${ball}).`;
     if (ball < 0) delete roomPose.dataset.selectedBall;
     else roomPose.dataset.selectedBall = String(ball);
-    if (ball < 0 || !data.grabCenter) return;
+    if (ball < 0 || !data.grabCenter) return trackHand(event, true);
     const [cx, cy] = data.grabCenter.split(",").map(Number);
     // RunClicks uses a 150-pixel square at the model's default scale.
-    if (x < cx - 75 || x >= cx + 75 || y < cy - 75 || y >= cy + 75) return;
+    if (x < cx - 75 || x >= cx + 75 || y < cy - 75 || y >= cy + 75) return trackHand(event, true);
     scene.setPointerCapture(event.pointerId);
     heldControls = Array.from(scene.querySelectorAll("#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled"));
     for (const control of heldControls) control.disabled = true;
@@ -9186,8 +9207,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   });
   scene.addEventListener("pointermove", moveHeld);
   function release(event) {
-    // A pointer that ends no longer holds a toy over the baby (trackHand).
-    if (hand && event.isPrimary !== false) hand.toy = null;
+    // Keep the last point for the movement test while the tickle winds down.
+    if (hand && hand.pointer === event.pointerId) hand.pointer = null;
     if (event.pointerId !== heldPointer) return;
     if (heldTimer !== null) clock.clearTimeout(heldTimer);
     heldTimer = null;

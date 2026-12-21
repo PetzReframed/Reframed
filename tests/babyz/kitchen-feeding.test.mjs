@@ -134,7 +134,7 @@ const GROUPS = {
 function kitchenBaby({words = [], fullness, stored, state, chair = false, live = false, tray = false, reach = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
-                 querySelectorAll: () => [], setPointerCapture() {}};
+                 querySelectorAll: () => [], closest: () => null, setPointerCapture() {}};
   const nodes = {"baby-touch": {}};
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                                      landingBall: "0,5", frameHeight: "24", ...extra}});
@@ -283,17 +283,18 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
                     if (type === "suckle-sprite-dose") nodes[detail.toy].dataset.dose = "0";
                     baby.events.push([type, detail]);
                   }, state);
-  const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
-                                        target: {closest: () => null}});
-  baby.press = (x, y) => handlers.pointerdown(event(x, y));
-  baby.release = (x, y) => handlers.pointerup(event(x, y));
+  const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
+                                              buttons: type === "pointerup" ? 0 : 1, target: scene});
+  baby.press = (x, y) => handlers.pointerdown(event("pointerdown", x, y));
+  baby.move = (x, y) => handlers.pointermove(event("pointermove", x, y));
+  baby.release = (x, y) => handlers.pointerup(event("pointerup", x, y));
   // What the baby answers the room's draw order (web/babyz/draw-order.mjs).
   baby.drawn = () => {
     const detail = {};
     handlers["babyz-draw-order"]({detail});
     return detail;
   };
-  baby.carry = (x, y) => { baby.press(60, 90); handlers.pointermove(event(x, y)); baby.release(x, y); };
+  baby.carry = (x, y) => { baby.press(60, 90); baby.move(x, y); baby.release(x, y); };
   baby.tick = (time = elapsed) => {
     elapsed = time;
     assert.equal(timers.length, 1);
@@ -504,6 +505,29 @@ function seated(words = [], chair = false) {
   assert.equal(baby.room.href, "#chair-sit-1");
   return baby;
 }
+
+test("a bare stroke in the high chair counts as a touch on an upper-half ball and keeps state 25", () => {
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  const baby = kitchenBaby({words: [0], state});
+  baby.carry(150, 60);
+  for (let i = 0; i < 4; i++) baby.tick();
+  // Ball 81 sits at (150, 95) with a radius of 12. The top half ends before row 95.
+  baby.press(180, 95);
+  baby.move(150, 95);
+  baby.tick();
+  baby.move(162, 94);
+  baby.tick();
+  assert.equal(state.touchedAt, -Infinity);
+  baby.move(150, 94);
+  baby.tick();
+  assert.equal(state.touchedAt, state.ticks);
+  baby.release(150, 94);
+  baby.tick();
+  assert.equal(state.touchedAt, state.ticks - 1);
+  assert.equal(baby.room.href, "#chair-sit-1");
+  baby.press(150, 94);
+  assert.equal(baby.room.href, "#chair-lift-0");
+});
 
 test("an empty chair tray allows all three actions, their transitions, cues and pickup in state 43", () => {
   // Draws after shifting the random word. A random look takes two draws, a look at the user none.

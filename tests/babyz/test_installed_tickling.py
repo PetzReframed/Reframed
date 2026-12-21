@@ -49,6 +49,37 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x58812e, "ff929c060000")
         self.same(0x58814c, "ff9294060000")
 
+    def test_the_empty_hand_touches_the_baby_and_renews_a_crying_touch(self):
+        # WhichBallBeingPet accepts an empty hand, skipping the toy type checks, but requires the mouse button.
+        self.same(0x5ce66f, "a174857c008945b48b4db4894dfcc645f801837dfc007458")
+        self.same(0x5ce6df, "a158487c0033c98a88f605000085c90f8405020000")
+        # HandleTickling refuses the empty hand in state 46 (BabyStateSuckleSprite), accepts it in any other.
+        self.same(0x55b7c7, "837dd400751b8b459c83b8b44500002e7506c645d001eb04c645d000")
+        # UpdateTicklingCursor reads the region (slot +0x738). Region 0 with the crying touch byte set clears
+        # that byte and returns. Otherwise it keeps the current update at +0x7454.
+        self.same(0x5cee8e, "8b45fc8b108b4dfcff92380700008b4dfc898168530000")
+        self.same(0x5ceea5, "8b55fc83ba6853000000751e")
+        self.same(0x5ceeb1, "8b45fc33c98a886c53000085c9740f8b55fcc6826c53000000e997000000")
+        self.same(0x5ceecf, "8b45fc8b0d58487c008b917c060000899054740000")
+
+    def test_the_high_chair_limits_the_same_bare_touch_to_the_upper_half(self):
+        # The changing table, bath and couch pass false to CheckForScrubbingOrTickling and keep its answer.
+        self.same(0x5c4dec, "6a008b45c48b108b4dc4ff92140700008845d0")
+        self.same(0x5c949c, "6a008b4dc48b118b4dc4ff92140700008845d0")
+        self.same(0x5c79b0, "6a008b55c88b028b4dc8ff90140700008845d4")
+        # High chair state 25 passes true and reads its count next, discarding the answer.
+        self.same(0x5c577f, "6a018b4db88b118b4db8ff92140700008b45b88b8864750000")
+        # True replaces the bottom of the baby's rectangle with the midpoint between top and bottom.
+        self.same(0x5cb0c1, "8b450825ff00000085c0743a8b45f80345f0992bc2d1f88945d4")
+        self.same(0x5cb0ef, "8b55d48955e08b45dc8945e48b4de0894de88b55e88955f8")
+        # The empty hand branches to the cursor sprite rectangle test, which false skips.
+        self.same(0x5cb107, "a174857c008945d08b4dd0894dfc837dfc000f84e3000000")
+        self.same(0x5cb202, "8b4d0881e1ff00000085c974758b15a0717c008b028b0da0717c00ff50388945c8")
+        self.same(0x5cb223, "8b4dc88b113b55f47d2a8b45c88b48043b4df87d1f8b55c88b42083b45ec7e148b4dc88b510c3b55f07e09")
+        # Both paths need a hit ball. A hit calls UpdateTicklingCursor and returns true.
+        self.same(0x5cb284, "8b4dc08b118b4dc0ff92200700008bf06a008b45c08b108b4dc0ff92540100003bf00f84bd000000")
+        self.same(0x5cb35f, "ff924c070000b001")
+
     def test_the_regions_of_the_balls(self):
         # WhichRegionBeingPet reads a byte for ball + 1 and jumps through five cases, which give regions 0, 3, 7, 1
         # and 6 in the order of the byte's values.

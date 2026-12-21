@@ -196,7 +196,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       : slide ? {room: "Back Yard", slide: "150,100,325,225,250,220,-26"} : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: selector => pillow && selector === ".movable-toy:not([display]) [data-toy-kind]" ? [pillow] : [],
-    setPointerCapture() {},
+    closest: () => null, setPointerCapture() {},
     querySelector: selector => !closet && selector === "img[data-crib-front]" ? front
       : selector === ".toy-bubbles [data-bubble-layer]" ? bubbles ?? null
       : floating.find(toy => selector === `[data-tub-slot="${toy.dataset.tubSlot}"]`) ?? null,
@@ -370,7 +370,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
                               (type, detail) => events.push([type, detail]), state);
   }
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
-                                              target: {closest: () => null}});
+                                              buttons: type === "pointerup" ? 0 : 1, target: scene});
   const baby = {
     room, nodes, events, timers, words, binding, listeners, looks, state, clock, line: nodes["baby-energy"],
     layers: () => children.map(node => node.name),
@@ -581,6 +581,18 @@ test("the Family Room couch takes the first overlapping ledge and keeps ball 70 
     assert.equal(baby.transform(), `translate(${seat[0] - 2} ${seat[1] - 7})`);
     assert.equal(baby.binding.staysBehind(), false);
   }
+});
+
+test("a bare stroke on the couch plays action 635 until the hand leaves the baby", () => {
+  const baby = sitOnCouch(200, 200);
+  baby.ticks(27);
+  baby.press(230, 270);
+  baby.move(195, 270);
+  assert.deepEqual(baby.ticks(4), ["crib-24-3-0", "follow-3-13-0", "poop-64-0", "poop-64-1"]);
+  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  baby.move(230, 270);
+  assert.deepEqual(baby.ticks(2), ["follow-13-3-0", "planner-0"]);
+  assert.equal(baby.state.touchedAt, baby.state.ticks - 2);
 });
 
 test("an overlapping brush interrupts the couch sit and a lift puts the baby back under the floor planner", () => {
@@ -1672,6 +1684,20 @@ test("a diaper put on the baby on the changing table is clean, and one is put on
   assert.deepEqual([clothes.state().worn, baby.diaper()], [["White Diaper"], "0"]);
 });
 
+test("a bare stroke on the changing table starts action 634 and leaves the diaper in place", () => {
+  const baby = layOnTable(nursery({words: Array(100).fill(52), table: true, cry: true}));
+  baby.ticks(17);
+  baby.press(50, 182);
+  baby.move(80, 187);
+  assert.deepEqual(baby.ticks(3), ["table-27-41-0", "table-427-1-0", "table-427-1-0"]);
+  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  baby.release(80, 187);
+  assert.deepEqual(baby.ticks(2), ["table-41-27-0", "crib-stretch-tummy-0"]);
+  assert.equal(baby.diaper(), "1");
+  baby.press(80, 171);
+  assert.equal(baby.touch(), "Holding baby.");
+});
+
 test("a brush, Rag or Towel overlapping the baby on the changing table starts action 634", () => {
   for (const kind of ["blue-brush", "rag", "towel"]) {
     const baby = layOnTable(nursery({words: Array(100).fill(52), table: true, cry: true}));
@@ -2061,6 +2087,19 @@ test("the tub's update blows bubbles by the slosh's count, splashes in its fifth
   water.ticks(5);
   assert.deepEqual([water.kinds("bubble-tub"), water.kinds("bathtub-sound"), water.words],
                    [[], [{sound: "water", index: 3}], []]);
+});
+
+test("a bare stroke on the lower half of the baby in the tub starts action 501", () => {
+  const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 320, 320, 4, 320, 0, 0, 320, 320, 4],
+                                  bath: true, scrub: true}));
+  assert.equal(baby.ticks(22).at(-1), "bath-535-1-0");
+  // Ball 70 is below the middle of the rectangle. The bath passes false to CheckForScrubbingOrTickling.
+  baby.press(530, 610);
+  baby.move(500, 610);
+  assert.deepEqual(baby.ticks(3), ["follow-3-13-0", "poop-64-0", "poop-64-1"]);
+  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  baby.release(500, 610);
+  assert.equal(baby.tick(), "follow-13-3-0");
 });
 
 test("a Rag held over the baby in the tub scrubs it with metascript 501 until the hand takes it away", () => {
