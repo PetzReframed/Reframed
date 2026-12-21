@@ -13,13 +13,22 @@ function roomFixture(){
  f.m.field14[0].field4=3;
  return f;
 }
-test('forced cleanup on the room floor needs no holder vector for each pet',()=>{
- const {api,h,m}=roomFixture(),target={};
- const start=h.token({});
- for(let i=0;i<50;i++)api.removeGoals(m,target,1);
- assert.equal(h.token({}),start+1);
- assert.equal(m.field14[0].field4,3);
- assert.equal(h.stackDiagnostics().frames,0);
+test('forced cleanup keeps the same pointer sequence as the full holder query',()=>{
+ for(const count of [0,1,50]){
+  const {api,h,m,world,actor}=roomFixture(),scene=world.global66a820,target={};
+  scene.field114=count;
+  if(count){
+   scene.field110=world.allocateNativePetConstruction(count*4);
+   for(let i=0;i<count;i++)h.writePointer(scene.field110,4*i,actor);
+  }
+  const start=h.token({});
+  api.removeGoals(m,target,0);
+  const ordinary=h.token({});
+  api.removeGoals(m,target,1);
+  assert.equal(h.token({})-ordinary,ordinary-start);
+  assert.equal(m.field14[0].field4,3);
+  assert.equal(h.stackDiagnostics().frames,0);
+ }
 });
 test('a forced removal still unlinks matching goals, and a non-Area attachment still runs its cast',()=>{
  const {api,actor,world,m}=roomFixture(),target={field130:{field4:0}},head=constructNativeSpriteReference({});

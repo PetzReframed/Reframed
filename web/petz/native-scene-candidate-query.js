@@ -168,7 +168,7 @@ export function createNativeSceneCandidateQuery(world){
  //A walk of a direct heap-record scene reads +114 at each loop test and +110
  //(with its pointer slots) at each child read as the original does, but
  //only the first read after foreign changes goes through the accessors.
- function walk(scene,vector,filter,flags,skip,privateResult=false){
+ function walk(scene,vector,filter,flags,skip,privateResult=false,firstOnly=false){
   if(flags&16){flags^=16;vector.field4=0;}
   const before=signed(vector.field4),sceneCount=signed(scene.field114);
   if(sceneCount===0)return 0;
@@ -214,6 +214,8 @@ export function createNativeSceneCandidateQuery(world){
     }
     if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}
     append(vector,source,i);
+    // Only a forced, flat holder check discards the rest of the snapshot.
+    if(firstOnly)break;
    }
    if(recursive){let current=child;if(!direct||read!==foreign){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}current=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);}
     const nested=current.execution.field3430;if(nested.flag8)walk(nested,vector,filter,flags,skip);}
@@ -221,12 +223,12 @@ export function createNativeSceneCandidateQuery(world){
   }
   return (signed(vector.field4)-before)|0;
  }
- function query(scene,output,filter,flags=0,skip=null){
+ function query(scene,output,filter,flags=0,skip=null,firstOnly=false){
   const temporary={field0:allocate(0),field4:0,field8:0};flags=signed(flags);
   if(flags&16){flags^=16;output.field4=0;}const before=signed(output.field4);
   let result;
   try{
-   foreign++;callback=UNREAD;walk(scene,temporary,filter,flags,skip,true);
+   foreign++;callback=UNREAD;walk(scene,temporary,filter,flags,skip,true,firstOnly);
    if(temporary.field4!==0){const capacity=Math.max((output.field4*2)|0,(output.field4+temporary.field4)|0);if(capacity>output.field8)reserve(output,capacity);
     let first=0;
     if(temporary.field4>=RESULT_BATCH_SIZE&&before===0){

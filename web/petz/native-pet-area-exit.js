@@ -33,7 +33,7 @@ const areaTable=t=>t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||t==
 // scene's pets and reads their held sprites. A non-Area host needs a live
 // cast. Custom allocators and virtuals can observe the walk even when forced.
 const attachment=['field3b64'];
-export function canOmitPetRestriction(world,actor){
+export function canShortenHolderQuery(world,actor){
  if(!canBorrowNativeSnapshot(nativeRuntimeMemoryFor(actor),world)||
     'invokeNativePetTargetRemovalVirtual' in world||'getNativeSpriteHolderQueryStackBytes' in world||
     'invokeNativeGoalCandidateOwnerVirtual' in world||'invokeNativeSceneCandidateActorVirtual' in world||
@@ -78,8 +78,8 @@ export function createNativePetAreaExit(world){
   if(world.invokeNativePetAreaExitVirtual===undefined&&[0x10,0x260].includes(slot))return createNativeGoalTargetTypes(world).invoke(receiver,table,slot,...args);
   return call('invokeNativePetAreaExitVirtual',actor,receiver,table,slot,...args);
  }
- function holder(actor,target){
-  if(nativeRuntimeMemoryFor(target)){const services=new Proxy(world,{get(object,key){if(key==='getNativeSpriteHolderQueryStackBytes'&&object[key]===undefined)return n=>new Uint8Array(n);if(key==='invokeUnknownNativeSpriteHolderVirtual'&&object[key]===undefined&&typeof object.invokeNativePetAreaExitVirtual==='function')return (receiver,table,slot,...args)=>call('invokeNativePetAreaExitVirtual',receiver,receiver,table,slot,...args);return Reflect.get(object,key);}});return createNativeSpriteHolderQuery(services).find(target);}
+ function holder(actor,target,firstOnly=false){
+  if(nativeRuntimeMemoryFor(target)){const services=new Proxy(world,{get(object,key){if(key==='getNativeSpriteHolderQueryStackBytes'&&object[key]===undefined)return n=>new Uint8Array(n);if(key==='invokeUnknownNativeSpriteHolderVirtual'&&object[key]===undefined&&typeof object.invokeNativePetAreaExitVirtual==='function')return (receiver,table,slot,...args)=>call('invokeNativePetAreaExitVirtual',receiver,receiver,table,slot,...args);return Reflect.get(object,key);}});return createNativeSpriteHolderQuery(services).find(target,firstOnly);}
   const raw=call('allocateNativePetConstruction',1);if(nil(raw)){const error=call('getRawMemoryErrorState');error.parameter='0';error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Pet exit holder allocation failed.'),{nativeCode:error.code,parameter:error.parameter});}nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);
   const vector={field0:raw,field4:0,field8:0},frames=createNativeWorldFrameOutput(world);let filter=null,result=null;
   const free=()=>{if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);};

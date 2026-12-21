@@ -1,5 +1,5 @@
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
-import {canOmitPetRestriction,createNativePetAreaExit} from './native-pet-area-exit.js';
+import {canShortenHolderQuery,createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativePettingCleanup,createNativeGoalTokens} from './native-petting-cleanup.js';
 import {createNativePetEmotions} from './native-pet-emotions.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
@@ -16,9 +16,11 @@ export function createNativePetTargetRemoval(world){
   return call('invokeUnknownNativeTargetRemovalManagerVirtual',actor,m,t,s,...args);
  }
  function removeGoals(manager,target,force){if(nil(target))return;const empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');if(target===empty)return;const owner=manager.field10,table=owner.execution.field0;
-  if(force!==1||!known(table)||!canOmitPetRestriction(world,owner)){
-   if((Number(actorVirtual(owner,table,0x358,owner))&255)&&!(Number(force)&255))return;
-  }
+  if(force===1&&known(table)&&canShortenHolderQuery(world,owner)){
+   // An empty result and a nonempty one issue different pointer tokens.
+   // Keep the original frame and first match even when the answer is unused.
+   createNativePetAreaExit(world).holder(owner,owner,true);
+  }else if((Number(actorVirtual(owner,table,0x358,owner))&255)&&!(Number(force)&255))return;
   let deleted=0,index=0;
   if(manager.field18<=0)return;
   do{const row=manager.field14[index];if(row.field4===-1||deleted>10)return;if(row.field8.fieldc===target||row.field18.fieldc===target||row.field40.field8.fieldc===target||row.field40.field18.fieldc===target){managerVirtual(owner,manager,manager.field0,0x24,index,0);index=-1;deleted++;}index++;}while(index<manager.field18);
