@@ -2764,13 +2764,14 @@ test("walking can lower fatness only above the starting value and on a successfu
 });
 
 // The target lies to the right, so the distance at turn 0 counts twice.
-function standingBaby(stage, {energy = 50, offer = 50, effort = 30, side = 0, initialFall = 0, care = false} = {}) {
+function standingBaby(stage, {energy = 50, offer = 50, effort = 30, side = 0, initialFall = 0, care = false,
+                             shared = null} = {}) {
   // Goal 38 passes the chance and urgency draws. Weight 451 falls just after Babble, Idle and LookAround.
   // Execute draws its interruption flag. State 51 draws a side, then stage 5's possible easier attempt.
   const words = [offer * 4, 0, 451 * 4, 0, side * 4];
   if (stage === 5) words.push(effort * 4);
   if (stage === 4 || effort < 30) words.push(initialFall * 4);
-  const baby = idleBaby({words: [...words, ...Array(120).fill(204)], entry: "24,24", standing: true, crawl: true, live: true,
+  const baby = idleBaby({words: [...words, ...Array(120).fill(204)], entry: "24,24", standing: true, crawl: true, live: true, shared,
                          poop: care, sleep: care, stored: {development: stage + ",1,4,7", energy: String(energy), fullness: "50"}});
   if (care) baby.state.diaper = {status: 0, countdown: 5000, block: 140, time: 0};
   baby.entered();
@@ -2834,10 +2835,11 @@ test("a hand helps a baby rise from its knees but standing alone gives no moveme
   baby.words.unshift(49 * 4, 25 * 4);
   untilPractice(baby, "stand-468-0-1");
   assert.deepEqual(baby.sent("development"), []);
-  baby.words.unshift(0, 0);
+  baby.words.unshift(4, 0, 0);
   untilPractice(baby, "stand-510-0-1");
   touchStandingBaby(baby, "pointerup", 0);
-  baby.words.unshift(14 * 4);
+  // Help at the start of the update draws the look period even when the player has just let go.
+  baby.words.unshift(4, 14 * 4);
   baby.update();
   assert.deepEqual(baby.sent("development").map(change => change.stages), [[5, 1, 4, 7]]);
 });
@@ -2851,7 +2853,7 @@ test("the empty hand can support a standing baby until release and a right press
     assert.equal(baby.state.tickleLock, false);
     baby.update();
     if (release) touchStandingBaby(baby, "pointerup", 0);
-    baby.words.unshift(draw * 4);
+    baby.words.unshift(4, draw * 4);
     baby.update();
     assert.equal(baby.sent("development").length, Number(advanced));
     assert.equal(baby.state.tickleLock, true);
@@ -2876,6 +2878,89 @@ function uprightBaby(stage, effort = 30, care = false) {
   untilPractice(baby, "stand-473-0-1");
   return baby;
 }
+
+function captureSupport(baby) {
+  const captured = new Set();
+  Object.assign(baby.scene, {
+    style: {cursor: "grab"},
+    setPointerCapture: id => captured.add(id),
+    hasPointerCapture: id => captured.has(id),
+    releasePointerCapture: id => assert.ok(captured.delete(id)),
+  });
+  touchStandingBaby(baby, "pointerdown", 1);
+  assert.ok(baby.scene.hasPointerCapture(1));
+}
+
+test("standing help closes the hand and restores the cursor and capture on release, cancel or room change", () => {
+  const frames = [0, 1, 2, 3].map(i => ({src: `hands/${i}.png`, x: i < 2 ? 14 : 12, y: i < 2 ? 20 : 18}));
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture", "leave", "leaveBeforeUpdate"]) {
+    const baby = uprightBaby(7);
+    baby.nodes["babyz-support-hand"] = {textContent: JSON.stringify(frames)};
+    captureSupport(baby);
+    if (end !== "leaveBeforeUpdate") {
+      for (const {src, x, y} of [...frames, frames[3]]) {
+        baby.update();
+        assert.equal(baby.scene.style.cursor, `url("${src}") ${x} ${y}, grabbing`);
+      }
+    }
+    if (end.startsWith("leave")) baby.binding.stop();
+    else touchStandingBaby(baby, end, 0);
+    assert.equal(baby.scene.style.cursor, "grab");
+    assert.equal(baby.scene.hasPointerCapture(1), false);
+  }
+});
+
+test("standing help over two overlapping drawings goes only to the baby in front", () => {
+  const back = standingBaby(7), front = standingBaby(7, {shared: back});
+  for (const baby of [back, front]) {
+    untilPractice(baby, "stand-473-0-1");
+    baby.moveTo(500, 620);
+  }
+  front.room.ownerSVGElement.style = {zIndex: "20"};
+  front.scene.style = {cursor: "grab"};
+  // The hand is inside both drawing rectangles but just outside both bodies.
+  front.pointer("pointerdown", 516, 620, {buttons: 1, stopImmediatePropagation() {}});
+  back.update();
+  front.update();
+  assert.equal(back.state.tickleLock, false);
+  assert.equal(front.state.tickleLock, true);
+  assert.equal(front.scene.style.cursor, "grabbing");
+  touchStandingBaby(front, "pointerup", 0);
+  assert.equal(front.scene.style.cursor, "grab");
+});
+
+test("standing help tracks the hand plus ten pixels and lets go on a drag out of reach", () => {
+  const baby = uprightBaby(7);
+  for (const i of [0, 1]) baby.nodes["stand-473-0-" + i].dataset.paws = "-8,0 8,0 0,0 0,0";
+  captureSupport(baby);
+  baby.updates(2);
+  assert.equal(baby.scene.style.cursor, "grabbing");
+  const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).slice(1).map(Number);
+  // The real pointer is outside the drawing. From the hand at (-8, 10) the move ends inside at (12, 16).
+  baby.pointer("pointermove", x + 20, y + 6, {buttons: 1});
+  baby.update();
+  assert.equal(baby.scene.style.cursor, "grabbing");
+  // Each update puts the support back at that hand. Seven more pixels hit the excluded lower edge.
+  baby.pointer("pointermove", x + 20, y + 13, {buttons: 1});
+  baby.update();
+  assert.equal(baby.scene.style.cursor, "grab");
+  assert.ok(baby.scene.hasPointerCapture(1));
+  touchStandingBaby(baby, "pointerup", 0);
+  assert.equal(baby.scene.hasPointerCapture(1), false);
+});
+
+test("standing help draws a one or two second look period before the 90 percent look at the player", () => {
+  for (const [tick, period, glance, expected] of [[14, 2, 0, []], [14, 1, 89, [["user"]]], [28, 2, 90, [["forward"]]]]) {
+    const baby = uprightBaby(7);
+    touchStandingBaby(baby, "pointerdown", 1);
+    baby.update();
+    baby.looks();
+    baby.state.ticks = tick - 1;
+    baby.words.unshift((period - 1) * 4, glance * 4);
+    baby.update();
+    assert.deepEqual(baby.looks(), expected);
+  }
+});
 
 test("stage 6 balances without gaining a stage and can still be picked up", () => {
   const baby = uprightBaby(6);
@@ -2927,19 +3012,38 @@ test("a walking attempt uses the later stages for short steps and stops when the
   }
 });
 
+test("a standing retry opens the hand but still accepts help from the captured pointer", () => {
+  const baby = standingBaby(4);
+  untilPractice(baby, "stand-470-0-0");
+  captureSupport(baby);
+  baby.update();
+  assert.equal(baby.scene.style.cursor, "grabbing");
+  baby.update();
+  assert.equal(baby.scene.style.cursor, "grab");
+  assert.ok(baby.scene.hasPointerCapture(1));
+  baby.update();
+  assert.equal(baby.scene.style.cursor, "grabbing");
+  touchStandingBaby(baby, "pointerup", 0);
+  assert.equal(baby.scene.hasPointerCapture(1), false);
+});
+
 test("help reduces the fall chance and the gain after a walking attempt", () => {
   for (const [draw, gains] of [[29, 1], [30, 0]]) {
     const baby = uprightBaby(7);
-    touchStandingBaby(baby, "pointerdown", 1);
+    captureSupport(baby);
     // Help saves a would-be fall unless the second draw is below 10.
     baby.words.unshift(0, 10 * 4, 0);
     baby.updates(2);
     assert.equal(baby.href(), "#stand-473-0-1");
-    baby.words.unshift(0, 9 * 4, 4);
+    baby.words.unshift(4, 0, 9 * 4, 4);
     untilPractice(baby, "stand-503-0-1");
-    baby.words.unshift(draw * 4);
+    // Let the plan end at the 30-second limit instead of going straight into another attempt.
+    baby.state.ticks += 30 * 14;
+    baby.words.unshift(4, draw * 4, 50 * 4, 0, 0, 0);
     baby.update();
     assert.equal(baby.sent("development").length, gains);
+    assert.equal(baby.scene.style.cursor, "grab");
+    assert.equal(baby.scene.hasPointerCapture(1), false);
   }
   // A stage 8 baby trying the stage 7 routine cannot learn from that easier attempt.
   const baby = uprightBaby(8, 29);

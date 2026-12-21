@@ -106,7 +106,7 @@ The [source list](../../tools/babyz/assets/stock.json) pins the paths, sizes and
 
 [Extraction](../../tools/babyz/assets/tree.py) uses the [Petz converters](../formats/asset-layout.md). Bitmaps and filmstrip sheets use lossless JPEG XL. Each filmstrip's frame table tells the build how to split the sheet. Six unused case images lack a matching frame table and stay as raw frame bytes. Audio uses FLAC where it saves space and reconstructs the original WAV. Other recordings keep their WAV containers.
 
-[Build](../../tools/babyz/assets/build.py) checks the reconstructed resources, joins module sections and checks the complete module bytes. It reads the program's bitmap data and script descriptors separately. It never recreates or runs `Babyz.exe`. Generated files go under `build/resources/babyz`. The build renders records with the [project instruments](../../tools/babyz/record_instruments.mjs) in a temporary folder. Only the converted recordings are served. Use `--no-bundle` for just the reconstructed inputs, without rendering records. Keep saves outside the build directory.
+[Build](../../tools/babyz/assets/build.py) checks the reconstructed resources, joins module sections and checks the complete module bytes. It reads the program's bitmap data, hand cursors with their hotspots and script descriptors separately. It never recreates or runs `Babyz.exe`. Generated files go under `build/resources/babyz`. The build renders records with the [project instruments](../../tools/babyz/record_instruments.mjs) in a temporary folder. Only the converted recordings are served. Use `--no-bundle` for just the reconstructed inputs, without rendering records. Keep saves outside the build directory.
 
 ## Check or refresh the assets
 

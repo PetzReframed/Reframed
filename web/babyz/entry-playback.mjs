@@ -2897,6 +2897,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby that leaves the floor leaves the tickle's state, the play at an instrument and the suckle's state too
     // (leaveTickle, leaveMusic, leaveSuckleSprite).
     leaveTickle();
+    stopSupporting();
     if (hand?.toy === null) hand = null;
     leaveMusic();
     leaveSuckleSprite();
@@ -6934,14 +6935,61 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [left, top, right, bottom] = drawRect();
     return left <= x && x < right && top <= y && y < bottom;
   }
+  function supportHit(button, x, y) {
+    const practice = seat?.play?.practice;
+    if (button !== 0 || !practice || (practice.walking && practice.stage === 6)) return false;
+    const [left, top] = translation();
+    return overStandingBaby(left + x, top + y);
+  }
+  let support = null, supportFrames;
+  function startSupporting(pointer) {
+    support ??= {pointer, cursor: scene.style?.cursor, frame: 0};
+  }
+  function stopSupporting() {
+    if (!support) return;
+    const {pointer, cursor} = support;
+    support = null;
+    if (scene.style) scene.style.cursor = cursor;
+    if (hand?.pointer === pointer) hand = null;
+    if (scene.hasPointerCapture?.(pointer)) scene.releasePointerCapture(pointer);
+  }
+  function helpToStand(practice) {
+    // HandleBeingHelpedToStand tests the previous cursor position before moving it (0x59dd25).
+    // Keep the pointer's movement since the last update relative to that hand, without warping
+    // the system pointer. A drag outside the baby's drawing still ends the help.
+    let point = handDown() && hand.toy === null && hand.point;
+    if (point && support?.at) point = support.at.map((v, i) => v + point[i] - support.from[i]);
+    const helped = point && overStandingBaby(...point);
+    if (practice.helped) {
+      // The draw belongs to each update that starts with help, including the release update.
+      if (baby.ticks % (14 * rand2(1, 2, random)) === 0) look(percentChance(90) ? "user" : "forward");
+    }
+    if (helped) {
+      startSupporting(hand.pointer);
+      if (!supportFrames) {
+        const data = (doc.mainDocument ?? doc).getElementById("babyz-support-hand");
+        supportFrames = JSON.parse(data?.textContent ?? "[]").map(({src, x, y}) => `url("${src}") ${x} ${y}, grabbing`);
+      }
+      if (scene.style) scene.style.cursor = supportFrames[support.frame] ?? "grabbing";
+      support.frame = Math.min(3, support.frame + 1);
+      // Universal balls 6 and 7 map to 90 and 91, the first two paws (0x59de13-0x59de5d).
+      const paw = doc.getElementById(shownId()).dataset.paws?.split(" ")[turn <= -32 ? 1 : 0];
+      if (practice.helped && paw) {
+        const [x, y] = translation(), [px, py] = paw.split(",").map(Number);
+        support.at = [x + px, y + py + 10];
+        support.from = hand.point;
+      }
+      baby.tickleLock = true;  // The original keeps this even after release (0x59df37).
+    }
+    practice.helped = helped;
+    return helped;
+  }
   function standingUpdate() {
     const practice = seat.play.practice;
     const {side, stage} = practice;
-    // HandleBeingHelpedToStand (0x59dd25) follows the empty hand in this baby's draw rectangle.
     // The gain checks for help at the end of the fall, even if a hand helped the baby rise earlier.
     const done = popFloor();
-    const helped = handDown() && hand.toy === null && overStandingBaby(...hand.point);
-    if (helped) baby.tickleLock = true;  // The original keeps this even after release (0x59df37).
+    const helped = helpToStand(practice);
     if (!done) return;
     const level = baby.development[0];
     const standing = seat.script === 47;
@@ -8497,6 +8545,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         const strokes = seat?.state === "floor" ? ticklePlays : ["table", "bath", "couch", "seated"].includes(seat?.state);
         if (!seat?.play?.practice && (event.target !== scene || !strokes)) return;
         scene.setPointerCapture(event.pointerId);
+        if (seat?.play?.practice) startSupporting(event.pointerId);
       } else if (hand?.toy !== null || hand.pointer !== event.pointerId) return;
     } else if (!ticklePlays) return;
     const room = pointerIn(event, roomPose.ownerSVGElement);
@@ -9322,6 +9371,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (pop()) goals.resumeAfterHeld(true);
     } else if (seat.state === "floor") floor();
     else floorSleep();
+    if (support && !seat?.play?.practice) stopSupporting();
+    else if (support && support.frame && !seat.play.practice.helped) {
+      // Both states clear help on exit (0x59bfb9, 0x59d275). On an immediate retry or a drag away,
+      // keep tracking the pressed pointer so it can offer help again.
+      if (scene.style) scene.style.cursor = support.cursor;
+      support.frame = 0;
+      support.at = null;
+    }
     if (seat?.pillow && seat.glide && !glide()) seat.glide = null;
     // RunUpdate calls HandleDodging and HandleCollisions after the state (VA 0x5881fa, 0x588218). On the pages byte
     // 0x51ec, which both need, is set only on the floor, as every other seat follows a lift.
@@ -9652,7 +9709,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const at = pointerIn(event, roomPose);
     if (!at) return false;
     const x = Math.floor(at.x), y = Math.floor(at.y), frame = shownId();
-    return hitBabyBall(hitBalls(frame), x, y) >= 0 ||
+    // Help uses the whole drawing, including points between the baby's balls.
+    return hitBabyBall(hitBalls(frame), x, y) >= 0 || supportHit(event.button, x, y) ||
       (event.button === 0 && scene.dataset?.room === "Clothes Closet" && clothesAt(frame, x, y) >= 0);
   }});
   function frontBaby(event) {
@@ -9699,13 +9757,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const data = doc.getElementById(frame).dataset;
     const x = Math.floor(local.x), y = Math.floor(local.y);
     // In standing practice the empty hand supports this baby. Secondary pickup still works.
-    const practice = seat?.play?.practice;
-    if (practice && !(practice.walking && practice.stage === 6) && event.button === 0) {
-      const [left, top] = translation();
-      if (overStandingBaby(left + x, top + y)) {
-        if (hands.size > 1) event.stopImmediatePropagation();
-        return trackHand(event, true);
-      }
+    if (supportHit(event.button, x, y)) {
+      if (hands.size > 1) event.stopImmediatePropagation();
+      return trackHand(event, true);
     }
     // In the Clothes Closet a press in the draw rectangle of the baby is a take-off: XBallz::HitTestForClothes picks a
     // ball of its clothes within 10 pixels of the pointer, and Clothing::RemoveItemFromChrz takes the garment on that
@@ -9734,6 +9788,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     status.textContent = ball < 0 ? "" : `Baby selected (ball ${ball}).`;
     if (ball < 0) delete roomPose.dataset.selectedBall;
     else roomPose.dataset.selectedBall = String(ball);
+    // A background press reaches every baby. Only the one chosen above may capture it for help.
+    if (ball < 0 && hands.size > 1 && seat?.play?.practice) return;
     if (ball < 0 || !data.grabCenter) return trackHand(event, true);
     const [cx, cy] = data.grabCenter.split(",").map(Number);
     // RunClicks uses a 150-pixel square at the model's default scale.
@@ -9918,6 +9974,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   scene.addEventListener("pointermove", moveHeld);
   function release(event) {
+    if (support?.pointer === event.pointerId) stopSupporting();
     // Keep the last point for the movement test while the tickle winds down.
     if (hand && hand.pointer === event.pointerId) hand.pointer = null;
     if (event.pointerId !== heldPointer) return;

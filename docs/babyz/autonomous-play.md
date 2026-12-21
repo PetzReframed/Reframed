@@ -704,7 +704,7 @@ The page leaves these out:
 - `CheckForScrubbingOrTickling`, `GotPlayedWith`, `EventMusicalInstrument`, and `EventUnfamiliarSprite` with goal 16, as for the Record Player.
 - The held instrument of step 0. The page's baby never holds an instrument: both are of size 100, which the baby swats rather than picks up.
 - The reward of step 16, as for the other plans.
-- The six random values of a new Drum. A [saved toy](#how-the-baby-weighs-play) supplies them.
+- Four random values of a new Drum beyond its friction and bounce. A [saved toy](#how-the-baby-weighs-play) supplies them.
 - The push and pop after `PickNextSoloMusicalScript` ended the step. The page ends the update there.
 - A page without the walk or without metascript 536, the Playroom's own page among them, only turns the baby's head toward the instrument.
 
@@ -907,7 +907,11 @@ After 8 to 10 qualifying days, give the baby room on the floor. From stage 4 the
 
 **How the baby learns.** State 51 picks a side. A stage 5 baby has a 30% chance of trying the stage 4 sequence. At stage 4 there is a 50% chance of falling straight away. Otherwise the baby starts with action 398 or 389. After that, without help, the fall chance per choice is 80% at stage 4 and 30% at stage 5. A hand over the baby's rectangle lets the baby try the stage 6 rise, action 468 or 472 (`0x59bc46–0x59be7b`, `0x59c1a5–0x59c6f7`). Choices after the opening mark drama variable 7. This delays another goal for two minutes (`0x453b05–0x453b4e`). Within the same plan the baby retries for the first 15 seconds, then at a 50% chance after each fall (`0x579892–0x5798df`).
 
-When a standing attempt ends in a fall at stage 4 or 5, the baby has a 15% chance to gain one stage, or 10% if the hand is helping at that moment. A stage 5 baby trying the easier sequence cannot gain from it (`0x59c11f–0x59c187`, `0x59dd25`). The house keeps the new stage with [that baby's progress](storage.md#the-baby-on-a-page). It uses the pointer position for the original's hand and leaves out the special cursor.
+When a standing attempt ends in a fall at stage 4 or 5, the baby has a 15% chance to gain one stage, or 10% if the hand is helping at that moment. A stage 5 baby trying the easier sequence cannot gain from it (`0x59c11f–0x59c187`, `0x59dd25`). The house keeps the new stage with [that baby's progress](storage.md#the-baby-on-a-page).
+
+**Holding hands.** When two babies overlap, press over the one in front. In the house the hand cursor closes over four updates. Keep still to follow the baby's hand, or drag far enough to leave the baby's drawing to stop helping. Touch works the same way without a cursor. The page tracks the hand in room coordinates and adds the movement of the real pointer, which the browser cannot reposition. Pages without the hand frames use the browser's grabbing cursor.
+
+States 51 and 52 call `HandleBeingHelpedToStand` (`0x59c091`, `0x59d34d`). The original tests the old cursor position first. On each update that starts with help it puts the cursor 10 pixels below ball 90, or ball 91 for a turn of −32 or less. It then draws a period of 14 or 28 updates. When the shell frame count is divisible by that period the baby looks at the player 90% of the time and forward otherwise (`0x59dd25–0x59deba`). The page uses the baby's update count. The original closes the hand with cursor action 12, resources 1240 through 1243, and reverses them with action 13 (`0x59df1a`, `0x59dfb1`, table at `0x782900`). The page restores the previous cursor immediately when help ends. Both states clear help on exit (`0x59bfb9`, `0x59d275`). If the baby tries again at once, keep pressing to help again. Releasing, cancelling, leaving the room or finishing practice also ends pointer capture.
 
 **Balancing.** Once upright at stage 6, the baby looks at the player and can call out while balancing. The original [repeats the balance at stage 6](bugs/original/standing-practice-at-stage-six.md) without setting the flag for a fall. The house lets a primary press lift the baby during this loop. It also ends the loop after a balance if another goal is waiting or the plan has run for 30 seconds. Neither awards a stage.
 
@@ -1125,7 +1129,7 @@ The weight adds the average of the first two matches, one third of the third mat
 2. `BehaviorDescriptor::Similarity` (`0x5b8f60`) skips a zero weight or an unknown value on either side. Each remaining weight is multiplied by its match and divided by 100, dropping the fraction. For mode 2 the original weight less that result becomes the weight (`0x5e1e56`). The similarity is the weighted mean of the matches, dropping the fraction, or 50 without a positive total weight.
 3. The mean saved association for the toy's catalogue ID adjusts that similarity. It applies to all copies of that class even if no adjectives are available. The result stays between 0 and 100 (`0x5b5099–0x5b50a9`, `0x5b596d`). The final comparison uses a target of 100 with a range of 100 (`0x5b647e`). The neutral attitude of 50 therefore gives 51.
 
-A [saved placement](rooms.md#saved-room-records) supplies all 39 adjectives for each movable toy. A new [Floor Piano](toys.md#the-floor-piano) or [Drum](toys.md#the-drum) supplies its fixed values. Other new toys can use a class association alone when the page has their catalogue ID. A toy with neither kind of data gets the neutral match.
+A [saved placement](rooms.md#saved-room-records) supplies all 39 adjectives for each toy prepared by [`movable_toy_view`](../../tools/babyz/nursery_browser.py). For fresh toys the page knows fixed values for the instruments, balls, dolls, plushes, vehicles, Rattle, Intercom, Block Bucket and blocks, Rubber Ducky, Stuffed Man and pillows. Each copy uses its own size, friction and bounce when available. For example, a Beach Ball taken from a closet can have a different bounce from another Beach Ball. Other new toys can use a class association alone when the page has their catalogue ID. A toy with neither kind of data gets the neutral match.
 
 The [goal tests](../../tests/babyz/goal-manager.test.mjs) cover ranges, masks and rounding. The [room tests](../../tests/babyz/idle-goal.test.mjs) check which goal wins the draw and the [installation comparison](../../tests/babyz/test_installed_event_search.py) checks both filters and their comparisons.
 
@@ -1196,7 +1200,7 @@ These deviations remain:
 
 ## Not established
 
-- The missing adjectives of new toys outside the two instruments, how `FindPlayToy` combines its four adjective tests, and which sprites `GenericFindToyMatch` drops as unknown or rooted.
+- The remaining random adjectives of new toys, how `FindPlayToy` combines its four adjective tests, and which sprites `GenericFindToyMatch` drops as unknown or rooted.
 - Whether `Sprite_Util::InitUtil` changes the empty sprite's adjectives after the constructor sets them to −1.
 - What concept 31 is, what baby field `0x46c8` and PetzInfo field `0x9547c` count, and how drama variables 5 and 8 change during play.
 - How far the held state's aim at −64 or 64 and the dropped state's aim at `rand2(−10, 10)` have turned the baby when plans 0 and 19 test its turn after a landing ([turning back into the room](#turning-back-into-the-room)). The pickup and landing actions, 17 to 20, aim no fudger themselves.

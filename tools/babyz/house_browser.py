@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
+from server.petz.cursor import decode_cursor
 from server.petz.textures import indexed_bitmap
 from server.petz.ui_assets import sprite_png
 from tools.babyz.adoption import adoption_catalog, new_baby
@@ -25,6 +26,7 @@ from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, module_script
 from tools.babyz.pose_preview import holds_frames
+from tools.babyz.program import EXECUTABLE, SUPPORT_HAND, hand_path, hand_resource
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 from tools.babyz.voice_words import voice_words
@@ -216,6 +218,28 @@ def banner_tips(library: PeFile) -> list[dict]:
             raise AssetError(f"Invalid Babyz banner timing in BCYCLE_GLOBAL row {row}")
         tips.append({"text": parts[0], "chance": chance, "ticks": ticks, "needs": requires.get(row)})
     return tips
+
+
+def support_hand(game_dir: Path) -> str:
+    """Keep the original hotspot with each frame as the hand closes around a baby's hand."""
+    original = game_dir / EXECUTABLE
+    program = PeFile(original) if original.is_file() else None
+    if program:
+        if not any(r.kind == "12" and r.name == str(SUPPORT_HAND.start) for r in program.resources):
+            return ""
+    elif not (game_dir / hand_path(SUPPORT_HAND.start)).is_file():
+        return ""
+    frames = []
+    for number in SUPPORT_HAND:
+        if program:
+            member = hand_resource(program.get("12", str(number)))
+            raw = program.get("1", str(member))
+        else:
+            raw = (game_dir / hand_path(number)).read_bytes()
+        frame = decode_cursor(raw)
+        src = image_source(sprite_png(frame, ["000000", "ffffff"]))
+        frames.append({"src": src, "x": frame["hotspotX"], "y": frame["hotspotY"]})
+    return f'<script type="application/json" id="babyz-support-hand">{json.dumps(frames)}</script>'
 
 
 def house_banner(library: PeFile, colors: list[str], width: int, height: int, *, voice: bool) -> str:
@@ -498,7 +522,7 @@ You can get toys back from the supply closets.</p>
         words = json.dumps(voice_words(game_dir)).replace("<", "\\u003c")
         voice_data = f'<script type="application/json" id="babyz-voice-words">{words}</script>'
     tail = f"""{data}<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps(held_sounds)}</script>
-<script type="application/json" id="house-audio">{json.dumps(sounds)}</script>{voice_data}
+<script type="application/json" id="house-audio">{json.dumps(sounds)}</script>{voice_data}{support_hand(game_dir)}
 <script>
 {play_foley("Babyz")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);

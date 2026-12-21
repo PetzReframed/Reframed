@@ -309,6 +309,42 @@ class InstalledLocomotionTests(unittest.TestCase):
                           ("cmp", "edx, 0x19"), ("push", "7"), ("push", "2"), ("push", "0x1f"),
                           ("call", "dword ptr [edx + 0x5a0]")])
 
+    def test_help_tracks_a_hand_and_draws_the_look_period_on_each_supported_update(self):
+        # Both update routines call HandleBeingHelpedToStand before checking for the end of the action.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x61c, 4))[0], 0x59dd25)
+        self.assertEqual(self.at(0x59c091, 0x59d34d), [("call", "dword ptr [edx + 0x61c]")] * 2)
+        # The old help flag gates GetSpriteRotation1, MapFromUBall, GetBallPoint and the cursor move.
+        self.assertEqual(self.at(0x59ddee, 0x59ddf6, 0x59de08, 0x59de13, 0x59de17, 0x59de1a,
+                                 0x59de26, 0x59de39, 0x59de4d, 0x59de5d),
+                         [("mov", "cl, byte ptr [eax + 0x51e2]"), ("je", "0x59dec3"),
+                          ("call", "dword ptr [edx + 0x47c]"), ("cmp", "dword ptr [ebp - 0x14], -0x20"),
+                          ("setle", "al"), ("add", "eax, 6"), ("call", "dword ptr [edx + 0x154]"),
+                          ("call", "dword ptr [edx + 0x16c]"), ("add", "eax, 0xa"), ("call", "0x49952c")])
+        self.assertEqual(self.at(0x58b9d4), [("mov", "ecx, dword ptr [eax*4 + 0x794694]")])
+        self.assertEqual(struct.unpack("<2I", self.read(0x794694 + 6 * 4, 8)), (90, 91))
+        # Only a shell frame divisible by 14 * rand2(1, 2) draws 90% for LookAtUser, else LookForward.
+        self.assertEqual(self.at(0x59de62, 0x59de64, 0x59de66, 0x59de70, 0x59de79, 0x59de80,
+                                 0x59de84, 0x59de86, 0x59de90, 0x59de9d, 0x59dea7, 0x59deba),
+                         [("push", "2"), ("push", "1"), ("call", "0x4f9165"), ("imul", "ecx, ecx, 0xe"),
+                          ("mov", "eax, dword ptr [edx + 0x67c]"), ("idiv", "ecx"), ("jne", "0x59dec3"),
+                          ("push", "0x5a"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x59deb2"),
+                          ("call", "dword ptr [edx + 0xf4]"), ("call", "dword ptr [edx + 0xf0]")])
+
+    def test_help_closes_and_opens_the_hand_with_four_cursor_frames(self):
+        self.assertEqual(self.at(0x59df1a, 0x59df22, 0x59df37, 0x59dfb1, 0x59dfb9),
+                         [("push", "0xc"), ("call", "0x499157"), ("mov", "byte ptr [eax + 0x51e5], 1"),
+                          ("push", "0xd"), ("call", "0x499157")])
+        # Both states clear help on exit and include action 13 in the cursor reset.
+        self.assertEqual(self.at(0x59bfb9, 0x59c029, 0x59c031, 0x59d275, 0x59d2e5, 0x59d2ed),
+                         [("mov", "byte ptr [eax + 0x51e2], 0"), ("push", "0xd"), ("call", "0x499157"),
+                          ("mov", "byte ptr [edx + 0x51e2], 0"), ("push", "0xd"), ("call", "0x499157")])
+        # Each action row begins and ends with the cursor states. Resource IDs add 1000.
+        self.assertEqual(self.at(0x4991a6, 0x499247, 0x49924d, 0x499715),
+                         [("call", "0x4991e2"), ("imul", "edx, edx, 0x78"),
+                          ("mov", "ecx, dword ptr [edx + eax*4 + 0x782900]"), ("add", "eax, 0x3e8")])
+        for action, frames in ((12, (2, 240, 241, 242, 243, 3)), (13, (3, 243, 242, 241, 240, 2))):
+            self.assertEqual(struct.unpack("<6I", self.read(0x782900 + action * 0x78, 24)), frames)
+
     def test_stage_six_balances_but_skips_the_walking_fall_and_gain(self):
         # Stages 7 and 8 normally start with the rise to script state 47. At stage 6 the baby first
         # holds 389 or 398 or plays 388 or 397. Stage 9 always goes straight to 472 or 468.

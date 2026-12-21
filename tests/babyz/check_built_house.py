@@ -943,6 +943,9 @@ def check(url):
             with page.expect_navigation(url=house, timeout=60000):
                 tile.click()
             expect(page.locator("#house-room")).to_have_text("Playroom")
+            hands = page.locator("#babyz-support-hand").evaluate("el => JSON.parse(el.textContent)")
+            assert [(f["x"], f["y"]) for f in hands] == [(14, 20), (14, 20), (12, 18), (12, 18)]
+            assert len({f["src"] for f in hands if f["src"].startswith("./assets/")}) == 4
             try:
                 check_progress(page)
                 check_import(page)

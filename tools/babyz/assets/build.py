@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from tools.babyz.assets.source import read_stock, stock
 from tools.babyz.assets.tree import BUILD, FORMAT, TREE, descriptors
 from tools.babyz.baby_book import BOOK_BITMAPS
-from tools.babyz.program import BITMAPS, SCRIPT_COMMANDS
+from tools.babyz.program import BITMAPS, SCRIPT_COMMANDS, SUPPORT_HAND, hand_path, hand_resource
 from tools.petz.assets import pictures, sounds_flac, tables
 from tools.petz.assets.build import module_bytes, program_parts, tree_signature, write
 from tools.petz.assets.extract import read_module
@@ -22,7 +22,7 @@ def check_row(row: dict, expected: dict) -> None:
 
 
 def program_files(tree: Path, doc: dict, registered: list, original: bytes | None) -> dict:
-    """Read all the program resources, then keep only the tables and bitmaps used by the house."""
+    """Read all the program resources, then keep only the tables, bitmaps and cursors used by the house."""
     if doc["pe"] is not None:
         raise ValueError("Unexpected Babyz program sections")
     resources, decoded = program_parts(tree, doc, registered)
@@ -33,9 +33,14 @@ def program_files(tree: Path, doc: dict, registered: list, original: bytes | Non
                 commands != descriptors(original)[tables.SCRIPT_COMMANDS][1]):
             raise ValueError("Babyz program resources differ from the installation")
     files = {SCRIPT_COMMANDS: commands}
+    def resource(kind, number):
+        blob, = [data for (k, name, _), data in resources.items() if (k, name) == (kind, number)]
+        return blob
+
     for number in BOOK_BITMAPS:
-        bitmap, = [data for (kind, name, _), data in resources.items() if (kind, name) == (2, number)]
-        files[f"{BITMAPS}/{number}.dib"] = bitmap
+        files[f"{BITMAPS}/{number}.dib"] = resource(2, number)
+    for number in SUPPORT_HAND:
+        files[hand_path(number)] = resource(1, hand_resource(resource(12, number)))
     return files
 
 
@@ -95,7 +100,7 @@ def source_directory(tree: Path = TREE, out: Path = BUILD) -> Path:
     if record.get("format") == FORMAT and record.get("tree") == tree_signature(tree):
         saved = record["source"]
         actual = {p.relative_to(source).as_posix(): p for p in source.rglob("*") if p.is_file()}
-        if actual.keys() == saved.keys() and all(
+        if all(hand_path(n) in saved for n in SUPPORT_HAND) and actual.keys() == saved.keys() and all(
                 not p.is_symlink() and sha256(p.read_bytes()).hexdigest() == saved[name]
                 for name, p in actual.items()):
             return source
