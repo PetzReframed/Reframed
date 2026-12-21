@@ -44,7 +44,11 @@ export function playmateScope(mainDocument, pose, prefix, places = [pose]) {
   });
   for (const type of ["babyz-event-to-all", "babyz-voice-word", "babyz-voice-sound"]) {
     mainDocument.addEventListener(type, event => {
-      if (doc.visible()) doc.dispatchEvent(new CustomEvent(type, {detail: event.detail}));
+      // The microphone sends only changes in volume. A baby away in a crib or entering
+      // a room needs the current level on return, even if the microphone was turned off.
+      if (type === "babyz-voice-sound" || doc.visible()) {
+        doc.dispatchEvent(new CustomEvent(type, {detail: event.detail}));
+      }
     });
   }
   return doc;

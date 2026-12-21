@@ -307,6 +307,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [A playmate missed the microphone turning off](bugs/port/playmate-missed-mute.md) | A playmate in a crib or entering a room kept reacting to a loud sound after the microphone was muted. |
 | [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
 | [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md) | A baby left in the house keeps its visit count and current diaper countdown. |
 | [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md) | A baby in play keeps its current energy and illness when downloaded and immediately imported. |

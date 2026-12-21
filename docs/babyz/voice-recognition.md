@@ -235,6 +235,11 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 
 ## Bugs
 
+### Port
+
+| Bug | Summary |
+| --- | --- |
+| [A playmate missed the microphone turning off](bugs/port/playmate-missed-mute.md) | A baby who missed a change of volume could react to a sound after it stopped. |
 ### Original
 
 | Bug | Summary |
