@@ -157,6 +157,40 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("paired saves keep painted details and the order of dormant chicken pox spots", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.paintBalls = [{ball: 1, fill: 42}];
+  form.spots = Array.from({length: 17}, () => ({at: 0, ball: 0, fill: 225}));
+  source.appearances.textureNames = ["B_BLOND1"];
+  source.appearances.textures = ["hair"];
+  const before = structuredClone(source);
+  const positive = "0 60 -0.75 1 0 10 -1 4 -1 -1 0 0";
+  const spot = "1 -8 0 0 1 226 -1 0 -1 -1 -1";
+  const marks = Array(17).fill(spot);
+  function read(rows, matchingCaches = true) {
+    const cacheText = ["B_Blond1.bmp 0", "[Paint Ballz]", ...rows, ""].join("\n");
+    const {materials} = savedBabyLayout(fullBaby({cacheText, matchingCaches}));
+    return houseAppearance(source, "AB", materials);
+  }
+  const selected = read([positive, ...marks]);
+  assert.deepEqual(selected.paintBalls, [{ball: 0, size: 60, direction: [-0.6, 0.8, 0], fill: 10,
+    texture: 0, fuzz: 4, project: false}]);
+  assert.equal(selected.textures[0], "hair");
+  assert.equal(selected.spots.length, 17);
+  assert.deepEqual(selected.spots[16], {at: 1, ball: 1, size: 8, direction: [0, 0, 1],
+    fill: 226, texture: null, fuzz: 0, project: true});
+  assert.deepEqual(read([positive, ...marks], false).paintBalls, form.paintBalls);
+  for (const rows of [[positive, spot], [positive, ...marks, spot], [positive.replace("60", "NaN"), ...marks],
+    [positive.replace("0 60", "9 60"), ...marks], [positive.replace("-0.75 1", "0 0"), ...marks],
+    [positive.replace("4 -1", "99 -1"), ...marks], [positive.replace(/0 0$/, "1 0"), ...marks],
+    [...Array(100).fill(positive), ...marks]]) {
+    const other = read(rows);
+    assert.deepEqual(other.paintBalls, form.paintBalls);
+    assert.deepEqual(other.spots, form.spots);
+  }
+  assert.deepEqual(source, before);
+});
+
 test("named stock textures from a paired save override seeded brows without changing the stock form", () => {
   const source = house(), choice = source.appearances.forms.AB;
   const empty = {balls: [], attached: {}, groups: [], head: [], lines: []};

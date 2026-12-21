@@ -10,20 +10,26 @@ const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
 function savedMaterials(cache) {
-  const balls = [], lids = [], names = [];
+  const balls = [], lids = [], names = [], paint = [];
   let rows;
   for (const raw of new TextDecoder("windows-1252").decode(cache).split(/[\r\n]+/)) {
     const line = raw.split(/;|\/\//, 1)[0].trim();
     if (line.startsWith("[")) {
       const section = line.toLowerCase();
       rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
-        section === "[texture list]" ? names : null;
+        section === "[texture list]" ? names : section === "[paint ballz]" ? paint : null;
     } else if (line && rows === names) {
       if (names.length >= 256) continue;
       const [file, mode, width = "256", height = "256"] = line.split(/[,\s]+/, 5);
       const stem = file.split(/[\\/]/).pop().replace(/\.bmp$/i, "");
       names.push(/^0+$/.test(mode) && width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem)
         ? stem.toUpperCase() : null);
+    } else if (line && rows === paint) {
+      if (paint.length > 64) continue;
+      const fields = line.split(/[,\s]+/, 13);
+      paint.push(fields.every((text, i) => i >= 2 && i <= 4 ?
+        /^[+-]?(?:\d{1,8}(?:\.\d{0,12})?|\.\d{1,12})(?:e[+-]?\d{1,2})?$/i.test(text) :
+        /^[+-]?\d{1,6}$/.test(text)) ? fields.map(Number) : []);
     } else if (line && rows && rows.length <= (rows === balls ? 120 : 1)) {
       const values = line.split(/[,\s]+/, 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
@@ -34,12 +40,19 @@ function savedMaterials(cache) {
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
       row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&
       Math.abs(row[5]) <= 32 && row[7] >= -1)) result.balls = balls;
-  if (result.balls && names.length) result.textureNames = names;
+  // PaintBallInfo::Parse (0x4c32da) also accepts a final projection flag.
+  // Keep all seventeen dormant marks together so illness indices cannot shift.
+  if (paint.length <= 64 && paint.filter(row => row[1] < 0).length === 17 &&
+      paint.every(row => (row.length === 11 || row.length === 12) && row[0] >= 0 &&
+        row[1] !== 0 && Math.abs(row[1]) <= 100 && Math.hypot(row[2], row[3], row[4]) > 0 &&
+        row[5] >= 0 && row[5] <= 255 && row[7] >= 0 && row[7] <= 8 && row[8] === -1 &&
+        row[10] >= -1 && row[10] < 256)) result.paint = paint;
+  if ((result.balls || result.paint) && names.length) result.textureNames = names;
   if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
     const index = lids[0][0];
     result.lid = ({0: 244, 255: 245, 8: 248, 9: 7})[index] ?? index;
   }
-  if (result.balls || result.lid !== undefined) return result;
+  if (result.balls || result.paint || result.lid !== undefined) return result;
 }
 
 // Keep the validated range private. A copied set of offsets or a different save

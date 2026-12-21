@@ -431,9 +431,13 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         sections["texture list"].append(r"\art\autobuild\B_Blond1.bmp 0")
         sections["ballz info"] = [", ".join(map(str, row)) for row in rows]
         sections["256 eyelid color"] = ["41"]
+        # Include one custom marking before the stock spots so both direction and insertion order matter.
+        sections["paint ballz"].insert(0, "63 45 3 0 -4 35 -1 0 -1 -1 -1 0")
+        paint = [" ".join(f"{v:g}" for v in numbers(row)) for row in sections["paint ballz"]]
         reference = packed_form(live_frames(module, colors, {0: poses[0]}, sections))
         cache = ("[Texture List]\n" + "\n".join(sections["texture list"]) + "\n[Ballz Info]\n" +
-                 "\n".join(sections["ballz info"]) + "\n[256 Eyelid Color]\n41\n").encode("ascii")
+                 "\n".join(sections["ballz info"]) + "\n[256 Eyelid Color]\n41\n[Paint Ballz]\n" +
+                 "\n".join(paint) + "\n").encode("ascii")
         save = house_save(1_800_000_000, cache=cache)
         script = """
 import assert from "node:assert/strict";
@@ -450,6 +454,8 @@ assert.equal(variationSeed, 20);
 const shown = houseAppearance(house, appearance, materials, variationSeed);
 assert.equal(shown.lidColors.upper, house.palette[41]);
 assert.equal(shown.lidColors.skin, house.palette[43]);
+assert.deepEqual(shown.paintBalls[0], reference.paintBalls[0]);
+assert.deepEqual(shown.spots.map(spot => spot.at), reference.spots.map(spot => spot.at));
 for (const ball of shown.balls.slice(37, 47)) {
   assert.deepEqual(shown.textures[ball.texture], reference.textures[reference.balls[37].texture]);
 }
