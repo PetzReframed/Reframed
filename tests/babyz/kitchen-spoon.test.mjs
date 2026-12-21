@@ -1205,6 +1205,38 @@ test("the baby frees a tray place, returns a bottle or spoon to another place an
   }
 });
 
+test("a visiting baby claims a tray utensil until its own release or the player takes it", () => {
+  for (const id of ["spoon", "milk-bottle"]) {
+    const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{tray: 0}]}]);
+    const toy = k.scene.querySelector('[data-chair-slot="0"]');
+    const act = (action, actor) => {
+      const detail = {toy: toy.id, actor, tray: true};
+      k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-" + action, {detail}));
+      return detail.accepted;
+    };
+    assert.equal(act("hold", "playmate1-"), true);
+    assert.equal(act("hold", "playmate2-"), false);
+    assert.equal(act("drop", "main"), false);
+    assert.equal(toy.dataset.babyHolder, "playmate1-");
+    assert.equal(toy.dataset.chairSlot, undefined);
+    assert.equal(act("drop", "playmate1-"), true);
+    assert.equal(toy.dataset.chairSlot, "0");
+    assert.equal(act("hold", "playmate2-"), true);
+    const taken = [];
+    k.scene.addEventListener("babyz-toy-taken", event => taken.push(event.detail));
+    const hit = toy.querySelector("rect");
+    trayPointer(hit, "pointerdown", [160, 125]);
+    assert.deepEqual(taken, [{toy, actor: "playmate2-"}]);
+    assert.equal(toy.dataset.babyHolder, undefined);
+    assert.equal(k.held(), toy);
+    assert.equal(act("drop", "playmate2-"), false);
+    trayPointer(hit, "pointerup", [160, 125]);
+    assert.equal(toy.dataset.chairSlot, "0");
+    assert.equal(act("drop", "playmate2-"), false);
+    assert.equal(toy.dataset.chairSlot, "0");
+  }
+});
+
 test("a turned Milk Bottle draws at the projected grip, hides the nipple at the mouth and rests on release", () => {
   const model = spoonModel();
   model.frame = [[-4, 0, 0], [-8, 0, 0], [0, 0, 0], [12, 0, 16]].map(point => [...point, 0, 0, 0]);
@@ -2480,6 +2512,70 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   baby.tick();
   assert.deepEqual(baby.of("spoon-restore"), [{toy: baby.spoon.id}]);
   assert.equal(baby.of("spoon-mouth").length, 14);
+});
+
+// A playmate just through the entry and on the floor. Keep this pose still while the chair runs its updates.
+function floorGuest(baby, index, x) {
+  const prefix = "playmate" + index + "-";
+  const frame = {id: prefix + "entry-reference-0",
+    dataset: {states: "24,24", landingBall: "0,5", suckleBall: "0,-10", hitBalls: "[[81,0,0,12]]"}};
+  const doc = {prefix, addEventListener() {}, dispatchEvent() {}, getElementById(id) {
+    if (id === "reach-0" || id === "entry-reference-0") return frame;
+    return id === "baby-touch" ? {} : null;
+  }};
+  const pose = {dataset: {floorCell: "320", roomFloors: "100"}, closest: () => baby.scene,
+    ownerSVGElement: {viewBox: baby.room.ownerSVGElement.viewBox, style: {zIndex: String(index)}},
+    href: "#" + frame.id, transform: `translate(${x} 95)`,
+    getAttribute(name) { return this[name] ?? null; },
+    setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; }};
+  const clock = {Math: {random: () => 0}, setTimeout: () => 1, matchMedia: () => ({matches: false})};
+  const binding = bindBabyPicking(doc, pose, () => {}, clock);
+  binding.entered();
+  pose.transform = `translate(${x} 95)`;
+  return pose;
+}
+
+test("only the nearest mouth turns and bites a shared Spoon, with the attached mouth keeping it", () => {
+  const baby = seatedBaby({words: Array(30).fill(0), bowls: []});
+  baby.room.ownerSVGElement.style = {zIndex: "3"};
+  const first = floorGuest(baby, 1, 150);
+  floorGuest(baby, 2, 160);
+  baby.hold([150, 85], "banana-food-jar");
+  // A tie goes to the first in drawing order. The chair gets no turn or bite on update 7.
+  for (let i = 0; i < 3; i++) baby.tick();
+  assert.deepEqual(baby.of("spoon-turn"), []);
+  assert.deepEqual(baby.of("spoon-bite"), []);
+  first.display = "none";
+  for (let i = 0; i < 7; i++) baby.tick();
+  assert.equal(baby.of("spoon-bite").length, 1);
+  assert.deepEqual(baby.of("spoon-mouth"), [[150, 85]]);
+  // Moving the hand to the second guest during the bite still aims at the seated baby's next frame.
+  baby.hold([160, 85]);
+  baby.tick();
+  assert.deepEqual(baby.of("spoon-mouth").at(-1), [154, 82]);
+  assert.equal(baby.of("spoon-restore").length, 0);
+});
+
+test("a closer playmate keeps the bottle from a seated baby until the tip moves, then the nipple stays attached", () => {
+  const baby = seatedBaby({words: Array(10).fill(0)});
+  const bottle = {id: "milk-bottle", dataset: {nippleBall: "4,-6", holdBall: "0,0", flavor: "5", medicine: "-1",
+                                                hand: "156,91"}};
+  baby.nodes[bottle.id] = bottle;
+  baby.nodes["bottle-live"] = {};
+  baby.scene.dataset.heldToy = bottle.id;
+  floorGuest(baby, 1, 160);
+  floorGuest(baby, 2, 170);
+  // Every mouth is near the bottle's ball 3 at (160,85). Only the first guest has it right at the mouth.
+  for (let i = 0; i < 4; i++) baby.tick();
+  assert.deepEqual(baby.of("suckle-start"), []);
+  assert.deepEqual(baby.of("bottle-turn"), []);
+  bottle.dataset.hand = "146,91";
+  assert.equal(baby.tick(), "suckle-start-0");
+  assert.deepEqual(baby.of("suckle-mouth"), [[150, 85]]);
+  bottle.dataset.hand = "166,91";
+  baby.tick();
+  assert.equal(baby.of("suckle-mouth").length, 2);
+  assert.equal(baby.of("suckle-end").length, 0);
 });
 
 test("the Spoon aims at the first nearest bowl on a tie and turns toward the mouth once it is nearer", () => {

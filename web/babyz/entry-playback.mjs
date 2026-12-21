@@ -2781,7 +2781,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveSuckleSprite();
     if (seat?.state === "suckle") endSuckle(seat.toy);
     // Leaving state 23 restores the spoon (RestoreSpoon through slot +0x654 on exit, 0x59e5d3).
-    if ((seat?.state === "handfed" || seat?.floorFed) && seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
+    if (seat?.state === "handfed" || seat?.floorFed) restoreSpoon();
     // An open mouth shuts on exit. A bite already taken keeps its layer until the swallow asks for the rest mouth.
     if (seat?.state === "handfed" || seat?.floorFed) shutOpenMouth();
     if (!eating()) baby.layer = null;
@@ -3744,20 +3744,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.state === "handfed" && seat.spoon && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
     const held = doc.getElementById(scene.dataset.heldToy ?? "");
     alignBottle(held);
-    if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live")) turnSpoon(held);
+    if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live") && feedsHere(held)) turnSpoon(held);
     else seat.spoonAim = null;
   }
   function alignBottle(held) {
     // RunUpdateTugging follows ball 123 of the frame just shown, whether the baby sits in a chair or on the floor.
     const attached = Boolean((seat.state === "suckle" ? seat.toy : seat.suckle?.toy)?.dataset.nippleBall);
     if (attached) onFeeding?.("suckle-mouth", ballPoint("suckleBall"));
-    if (held?.dataset.hand && held.dataset.nippleBall && doc.getElementById("bottle-live")) turnBottle(held, attached);
+    if (held?.dataset.hand && held.dataset.nippleBall && doc.getElementById("bottle-live") && feedsHere(held)) {
+      turnBottle(held, attached);
+    }
     else seat.bottleAim = null;
   }
   function heldForSuckle() {
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
-    if (toy?.dataset.suckle !== undefined && Number(toy.dataset.medicine) > 0) return toy;
-    return toy?.dataset.nippleBall && toy.dataset.hand ? toy : null;
+    const medicine = toy?.dataset.suckle !== undefined && Number(toy.dataset.medicine) > 0;
+    return (medicine || toy?.dataset.nippleBall && toy.dataset.hand) && feedsHere(toy) ? toy : null;
   }
   function distances(toy) {
     // GetHandDistFromChrzMouth and GetToyDistFromChrzMouth measure from the hand and from the bottle's ball 3 to the
@@ -3925,6 +3927,30 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [bx, by] = spoon.dataset[key].split(",").map(Number);
     return [x + bx, y + by];
   }
+  // FindClosetSpriteToAimAt compares the truncated distance from the tip to each mouth. The first
+  // equal distance wins (Milk Bottle 0x67bf14, Spoon 0x63dd74, Dropper 0x62514e). While attached,
+  // RunUpdateTugging follows that same mouth (0x67b088). A hand-fed treat uses its draw point.
+  function feedingDistance(toy) {
+    if (!seat || roomPose.getAttribute("display") === "none") return Infinity;
+    if ((seat.state === "suckle" ? seat.toy : seat.suckle?.toy) === toy ||
+        (seat.inMouth && seat.spoon === toy)) return -1;
+    if (!(inChair() || seat.state === "floor") || !doc.getElementById(shownId()).dataset.suckleBall) return Infinity;
+    if (toy.dataset.mouthBall) return spoonDistances(toy).toy;
+    if (toy.dataset.nippleBall || toy.dataset.suckle !== undefined) return suckleDistances(toy).toy;
+    return feederDistance(toy);
+  }
+  function feedsHere(toy) {
+    if (hands.size < 2) return true;
+    let nearest = Infinity, target;
+    for (const [pose, baby] of hands) {
+      const distance = baby.feedingDistance(toy);
+      if (distance < nearest || (distance === nearest && target && drawLevel(pose) < drawLevel(target))) {
+        nearest = distance;
+        target = pose;
+      }
+    }
+    return target === roomPose;
+  }
   function offer() {
     // Every 7th update (0x556516-0x55652c) the sprite the hand holds becomes the offered sprite, baby field 0x5430,
     // while it lies near the baby. An empty hand clears it (0x5570cc). On the floor, test a movable toy from
@@ -3932,6 +3958,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // priority 100 and tests the offer in state 25 instead.
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
     const edible = toy?.dataset.edible !== undefined;
+    if ((toy?.dataset.mouthBall || edible) && !feedsHere(toy)) {
+      seat.offered = null;
+      return;
+    }
     const chairToy = seat.state === "seated" && variants[460] && pick && !toy?.dataset.nippleBall &&
       Number(toy?.dataset.toySize) < 100;
     const movable = (seat.state === "floor" || chairToy) && Boolean(toy?.dataset.toyKind) && !edible;
@@ -4676,7 +4706,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (!contact || carried || toy.dataset.chairSlot !== seat.slot || !canScoop(toy)) return;
       const hand = pivotAt(shownId(), pick.holdBall), [x, y] = drawPoint(heldRect(toy));
       if (!hand || Math.round(Math.hypot(x - hand[0], y - hand[1])) > 50) return;
-      const detail = {portion: null};
+      const detail = {portion: null, actor};
       toy.dispatchEvent(new CustomEvent("babyz-food-scoop", {detail}));
       if (detail.portion) holdPickedToy(detail.portion, toy);
       return;
@@ -4849,7 +4879,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       (baby.favoriteFood !== -1 && baby.favoriteFood !== concept));
   }
   function feedOnFloor(toy) {
-    if (seat?.state !== "floor" || !eatsOffered || handFood(toy) === undefined) return false;
+    if (seat?.state !== "floor" || !eatsOffered || handFood(toy) === undefined || !feedsHere(toy)) return false;
     interactorToy = toy;
     Object.assign(seat, {reach: null, look: null, offered: toy, floorFed: true, refusedFood: false});
     endLocomotion();
@@ -4897,8 +4927,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (asksForLayer(baby.face, 18)) setAnimLayer(baby.face, 11);
     askEyes("normal");
   }
+  function restoreSpoon() {
+    // A previous feeding can finish after the hand has already brought the spoon to another mouth.
+    if (seat.spoon && feedsHere(seat.spoon)) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
+  }
   function finishFeeding() {
-    if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
+    restoreSpoon();
     shutOpenMouth();
     leavePlace();
     Object.assign(goals.free, {look: 2, talk: true});
@@ -5093,7 +5127,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function handFed() {
     // State 23's update (0x59e5d3): without chews left it counts its updates and ends with status 4 after more than 140
     // in a chair or 280 on the floor (0x59f223-0x59f24e). Otherwise the mouth, voice, bite and spoon routines run before the pop.
-    if (seat.floorFed && seat.feeder && scene.dataset.heldToy !== seat.feeder.id) {
+    if (seat.feeder && ((seat.floorFed && scene.dataset.heldToy !== seat.feeder.id) || !feedsHere(seat.feeder))) {
       leaveHandFed(4);
       return;
     }
@@ -8130,7 +8164,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x58af9e), as in the high chair (seated). Its first update runs in the same call (suckleSpriteUpdate). The page
     // turns the Milk Bottle and hides ball 3 as in the chair (0x58adf2-0x58ae1c). It leaves out the torso's turn
     // toward the cursor (SetTorsoTracking(1, cursor, 400), 0x58aeba) and draws the dropper unturned in the hand.
-    if (seat?.state !== "floor" || !sucklesHeld) return false;
+    if (seat?.state !== "floor" || !sucklesHeld || !feedsHere(toy)) return false;
     interactorToy = toy;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
@@ -8995,10 +9029,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       dodge();
       collide();
       if (sucklesHeld) alignBottle(heldForSuckle());
-      if (seat.floorFed && seat.spoon?.dataset.hand) {
-        if (seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
-        if (doc.getElementById("spoon-live")) turnSpoon(seat.spoon);
-      }
+      if (seat.floorFed && seat.spoon?.dataset.hand && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
+      const spoon = hands.size > 1 ? doc.getElementById(scene.dataset?.heldToy ?? "") : seat.floorFed && seat.spoon;
+      if (spoon?.dataset?.hand && spoon.dataset.mouthBall && doc.getElementById("spoon-live") && feedsHere(spoon)) {
+        turnSpoon(spoon);
+      } else seat.spoonAim = null;
     }
     // The toy the baby holds follows the frame shown (carryToy).
     carryToy();
@@ -9303,7 +9338,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       ? hitClothesBall(hitBalls(frame), x, y, clothes().balls, 10) : -1;
   }
   // Read the current seat at release so another baby can skip an occupied ledge.
-  hands.set(roomPose, {seat: () => seat, put: putGarment, hit(event) {
+  hands.set(roomPose, {seat: () => seat, peer: drawRect, feedingDistance, put: putGarment, hit(event) {
     if (roomPose.getAttribute("display") === "none") return false;
     const at = pointerIn(event, roomPose);
     if (!at) return false;
@@ -9835,7 +9870,20 @@ export function bindGazeControl(control, irises) {
   if (control.checked) apply();
 }
 
-// Toys and sounds are shared by a room. Only the actor that changes its care, voice or clothes saves it.
+// A toy or portion belongs to the room. Its holder, meals and care belong to one baby.
+// Keep the same detail object so the room can hand back the portion it created.
+export function sendBabyEvent(doc, type, detail) {
+  const main = doc.mainDocument ?? doc;
+  const shared = type === "closet-take" || type === "garment-toss" || type === "bubble-tub" || type === "bathtub-sound";
+  const portion = type === "food-hand" || type === "food-fling" || type === "treat-eaten";
+  const sound = type === "baby-voice" || type === "script-sound" || type === "crib-sound" || type === "crib-intercom";
+  const utensil = type === "chair-tray" || type === "bottle-turn" || type.startsWith("spoon-") || type.startsWith("suckle-");
+  const tagged = type.startsWith("toy-") || portion || (doc.prefix && shared);
+  if (tagged) detail.actor = doc.prefix || "main";
+  const target = tagged || sound || utensil ? main : doc;
+  target.dispatchEvent(new CustomEvent("babyz-" + type, {detail}));
+}
+
 function bindActor(doc, pose, stop, clock, state) {
   const main = doc.mainDocument ?? doc;
   const announce = (type, detail, target = main) => target.dispatchEvent(new CustomEvent("babyz-" + type, {detail}));
@@ -9845,18 +9893,7 @@ function bindActor(doc, pose, stop, clock, state) {
       (group, slot) => announce("held-cue-24", {group, slot})),
     detail => announce("held-scuffle", detail),
     goal => announce("resume-after-held", {goal}, doc),
-    (type, detail) => {
-      // The shared closet supplies a sprite for a garment removed from any baby.
-      // The corresponding wardrobe and diaper changes still belong to that baby's document.
-      const shared = type === "closet-take" || type === "garment-toss" || type === "bubble-tub" || type === "bathtub-sound";
-      if (type.startsWith("toy-") || type === "treat-eaten" || (doc.prefix && shared)) {
-        detail.actor = doc.prefix || "main";
-        announce(type, detail);
-      } else {
-        const sound = type === "baby-voice" || type === "script-sound" || type === "crib-sound" || type === "crib-intercom";
-        announce(type, detail, sound ? main : doc);
-      }
-    }, state);
+    (type, detail) => sendBabyEvent(doc, type, detail), state);
 }
 
 export function playmatePoint(pose, offset, random) {

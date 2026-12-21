@@ -453,9 +453,9 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     contents[slot] = stored;
     shown(stored, true);
   }
-  // State 34 takes a single serving, never the container. Only one portion can be in the baby's hand.
-  // A thrown portion keeps its own drawing until the Kitchen floor motion finishes.
-  let heldPortion = null;
+  // State 34 takes a single serving, never the container. Each baby can hold one portion, including
+  // a bite taken back out of its mouth. A thrown portion keeps its drawing until it hits the floor.
+  const heldPortions = new Map();
   function makePortion(food, flavor) {
     const kind = food === "cookie" || food === "cracker" ? "treat" : food;
     const model = Array.from(scene.querySelectorAll("[data-food-portion]"))
@@ -471,31 +471,37 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     scene.append(view);
     return portion;
   }
+  function serve(detail, food, flavor) {
+    const actor = detail.actor || "main";
+    if (heldPortions.has(actor)) return;
+    const portion = makePortion(food, flavor);
+    if (!portion) return;
+    portion.dataset.babyHolder = actor;
+    heldPortions.set(actor, portion);
+    detail.portion = portion;
+    return portion;
+  }
   function scoop(container, detail) {
     const {foodKind, taken, capacity, flavor} = container.dataset;
-    if (heldPortion || !(Number(taken) < Number(capacity))) return;
-    const portion = makePortion(foodKind, flavor);
-    if (!portion) return;
-    heldPortion = detail.portion = portion;
+    if (!(Number(taken) < Number(capacity)) || !serve(detail, foodKind, flavor)) return;
     // SetUsed requests the container's drop foley before on_grab_food advances its filmstrip.
     container.dispatchEvent(new Event("babyz-chair-tap"));
     container.dataset.taken = String(Number(taken) + 1);
     container.dispatchEvent(new CustomEvent("babyz-food-dip", {detail: {portion: true}}));
   }
-  doc.addEventListener("babyz-treat-eaten", ({detail}) => {
-    if (!heldPortion || heldPortion.id !== detail.toy) return;
-    heldPortion.ownerSVGElement.remove();
-    heldPortion = null;
-  });
+  function releasePortion({actor = "main", toy}) {
+    const portion = heldPortions.get(actor);
+    if (!portion || portion.id !== toy) return;
+    heldPortions.delete(actor);
+    delete portion.dataset.babyHolder;
+    return portion;
+  }
+  doc.addEventListener("babyz-treat-eaten", ({detail}) => releasePortion(detail)?.ownerSVGElement.remove());
   doc.addEventListener("babyz-toy-baby-drop", ({detail}) => {
-    if (!heldPortion || heldPortion.id !== detail.toy) return;
-    const toy = heldPortion;
-    heldPortion = null;
-    throwPortion(toy, detail);
+    const portion = releasePortion(detail);
+    if (portion) throwPortion(portion, detail);
   });
-  doc.addEventListener("babyz-food-hand", ({detail}) => {
-    if (!heldPortion) heldPortion = detail.portion = makePortion(detail.food, detail.flavor);
-  });
+  doc.addEventListener("babyz-food-hand", ({detail}) => serve(detail, detail.food, detail.flavor));
   doc.addEventListener("babyz-food-fling", event => {
     const {food, flavor, point} = event.detail;
     const portion = makePortion(food, flavor);
@@ -860,14 +866,22 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     };
     doc.addEventListener("babyz-toy-baby-hold", ({detail}) => {
       const toy = utensil(detail.toy);
-      if (!toy || toy.dataset.chairSlot === undefined) return;
+      if (!toy) return;
+      const accepted = !toy.dataset.held && !toy.dataset.babyHolder && toy.dataset.chairSlot !== undefined;
+      if (detail.actor) detail.accepted = accepted;
+      if (!accepted) return;
+      toy.dataset.babyHolder = detail.actor || "main";
       delete toy.dataset.chairSlot;
       toy.style.translate = "";
       saveFoods();
     });
     doc.addEventListener("babyz-toy-baby-drop", ({detail}) => {
       const toy = utensil(detail.toy);
-      if (!toy || toy.dataset.held) return;
+      if (!toy) return;
+      const accepted = !toy.dataset.held && toy.dataset.babyHolder === (detail.actor || "main");
+      if (detail.actor) detail.accepted = accepted;
+      if (!accepted) return;
+      delete toy.dataset.babyHolder;
       if (detail.tray) {
         const rect = toy.dataset.drawRect.split(",").map(Number);
         const [x, y] = roomPlace(toy).at;

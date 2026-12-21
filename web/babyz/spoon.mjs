@@ -302,6 +302,11 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   }
   spoon.addEventListener("babyz-chair-tap", () => sound("drop"));
   function grab(event, point) {
+    if (spoon.dataset.babyHolder) {
+      const actor = spoon.dataset.babyHolder;
+      delete spoon.dataset.babyHolder;
+      scene.dispatchEvent(new CustomEvent("babyz-toy-taken", {detail: {toy: spoon, actor}}));
+    }
     // The hand stops a Spoon that moves.
     motion?.stop();
     endTurn();

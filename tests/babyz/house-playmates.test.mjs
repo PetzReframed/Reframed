@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindHousePlaymates, playmateScope} from "../../web/babyz/house-playmates.mjs";
-import {playmatePoint} from "../../web/babyz/entry-playback.mjs";
+import {playmatePoint, sendBabyEvent} from "../../web/babyz/entry-playback.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
@@ -40,6 +40,38 @@ test("an actor hears the room only when present and never reuses another baby's 
   hidden = true;
   main.dispatchEvent(new CustomEvent("babyz-event-to-all"));
   assert.equal(heard, 1);
+});
+
+test("a guest shares utensils, portions and the Intercom while keeping meals private", () => {
+  const main = node(), guest = Object.assign(node(), {mainDocument: main, prefix: "playmate1-"});
+  const serving = {}, portion = node(), mouth = [27, 95];
+  const received = [];
+  main.addEventListener("babyz-food-hand", ({detail}) => { detail.portion = portion; });
+  for (const type of ["food-hand", "food-fling", "chair-tray", "spoon-mouth", "suckle-start", "suckle-mouth",
+    "crib-sound", "crib-intercom", "meal", "care-fields"]) {
+    for (const target of [main, guest]) target.addEventListener("babyz-" + type, ({detail}) => {
+      received.push([target === main ? "house" : "guest", type, detail]);
+    });
+  }
+  sendBabyEvent(guest, "food-hand", serving);
+  assert.equal(serving.portion, portion);
+  assert.equal(serving.actor, guest.prefix);
+  sendBabyEvent(guest, "food-fling", {});
+  sendBabyEvent(guest, "chair-tray");
+  sendBabyEvent(guest, "spoon-mouth", mouth);
+  sendBabyEvent(guest, "suckle-start");
+  sendBabyEvent(guest, "suckle-mouth", mouth);
+  sendBabyEvent(guest, "crib-sound", 3);
+  sendBabyEvent(guest, "crib-intercom", {sound: "awake"});
+  sendBabyEvent(guest, "meal", {flavor: 7});
+  sendBabyEvent(guest, "care-fields", {fullness: 10});
+  assert.deepEqual(received, [
+    ["house", "food-hand", serving], ["house", "food-fling", {actor: guest.prefix}],
+    ["house", "chair-tray", null], ["house", "spoon-mouth", [27, 95]],
+    ["house", "suckle-start", null], ["house", "suckle-mouth", [27, 95]],
+    ["house", "crib-sound", 3], ["house", "crib-intercom", {sound: "awake"}],
+    ["guest", "meal", {flavor: 7}], ["guest", "care-fields", {fullness: 10}],
+  ]);
 });
 
 async function adoption(role, storage, version = 0) {

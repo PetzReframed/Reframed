@@ -50,7 +50,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
   const drawing = live && JSON.parse(live.dataset.model);
   live?.remove();
   let frame = null, mouth = null;
-  // Every bottle has the same geometry. The page has one hand and one baby.
+  // Every bottle has the same geometry. The hand holds one bottle and only one baby can drink from it.
   let pointer = null, toy = null, inMouth = false;
   let previous = null, from = null;
   let handTick, lastHand, prior;
@@ -271,6 +271,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
   }
   function grab(bottle, event, fresh, slot = null) {
     toy = bottle;
+    if (toy.dataset.babyHolder) {
+      const actor = toy.dataset.babyHolder;
+      delete toy.dataset.babyHolder;
+      bodies.get(toy).scene.dispatchEvent(new CustomEvent("babyz-toy-taken", {detail: {toy, actor}}));
+    }
     // The hand stops a bottle that moves.
     bodies.get(toy).motion?.stop();
     endTurn(toy);

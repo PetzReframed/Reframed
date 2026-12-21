@@ -187,6 +187,44 @@ test("a spoon can fling food while the baby holds a different serving", () => {
   assert.equal(doc.getElementById(hand.portion.id), null);
 });
 
+test("three babies can keep separate servings and only the holder can eat or throw one", () => {
+  const {jar, scene, doc, tick, timers} = kitchen();
+  Object.assign(jar.dataset, {capacity: "10", taken: "8"});
+  scene.append(portionTemplate(scene, "treat"));
+  scene.append(portionTemplate(scene, jar.dataset.foodKind));
+  const hand = actor => {
+    const detail = {actor, food: "cookie", flavor: 2};
+    doc.dispatchEvent({type: "babyz-food-hand", detail});
+    return detail.portion;
+  };
+  const scoop = actor => {
+    const detail = {actor, portion: null};
+    jar.dispatchEvent({type: "babyz-food-scoop", detail});
+    return detail.portion;
+  };
+  const home = hand("main"), first = scoop("playmate1-"), second = hand("playmate2-");
+  assert.equal(new Set([home.id, first.id, second.id]).size, 3);
+  assert.equal(first.dataset.babyHolder, "playmate1-");
+  assert.equal(scoop("playmate2-"), null);
+  assert.equal(jar.dataset.taken, "9");
+  const release = (type, actor, portion) => doc.dispatchEvent({type: "babyz-" + type, detail: {actor, toy: portion.id}});
+  release("treat-eaten", "main", first);
+  release("toy-baby-drop", "playmate1-", second);
+  assert.equal(doc.getElementById(first.id), first);
+  assert.equal(second.dataset.babyHolder, "playmate2-");
+  release("treat-eaten", "playmate1-", first);
+  assert.equal(doc.getElementById(first.id), null);
+  release("toy-baby-drop", "playmate2-", second);
+  assert.equal(second.dataset.babyHolder, undefined);
+  const last = scoop("playmate2-");
+  assert.equal(jar.dataset.taken, "10");
+  assert.notEqual(last.id, second.id);
+  for (let i = 0; timers.length && i < 100; i++) tick();
+  assert.equal(doc.getElementById(second.id), null);
+  assert.equal(doc.getElementById(last.id), last);
+  assert.equal(doc.getElementById(home.id), home);
+});
+
 test("a jar gives its flavor to a serving that can be eaten or thrown without moving the jar", () => {
   const {jar, scene, doc, events, tick, timers} = kitchen();
   Object.assign(jar.dataset, {capacity: "10", taken: "8"});

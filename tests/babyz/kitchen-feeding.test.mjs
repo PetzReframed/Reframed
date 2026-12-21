@@ -39,6 +39,32 @@ test("each meal updates the page's care fields and hands them to the storage as 
   assert.deepEqual(words, []);
 });
 
+test("meals change only the care and save event of the baby eating, including both playmates", () => {
+  function baby(fullness) {
+    const doc = new EventTarget(), changes = [];
+    const care = {dataset: {fullness: String(fullness), fatness: "50", lastMealTime: "0"}};
+    doc.getElementById = id => id === "baby-care" ? care : null;
+    doc.addEventListener("babyz-care-fields", event => changes.push(event.detail));
+    const eat = flavor => doc.dispatchEvent(new CustomEvent("babyz-meal", {detail: {flavor}}));
+    return {doc, care, changes, eat};
+  }
+  const home = baby(10), first = baby(20), second = baby(30);
+  bindMeals(home.doc, {Math: {random: () => 0}, Date: {now: () => 42000}});
+  for (const guest of [first, second]) {
+    guest.doc.mainDocument = home.doc;
+    home.doc.dispatchEvent(new CustomEvent("babyz-bind-playmate", {detail: {doc: guest.doc}}));
+  }
+  second.eat(13);
+  first.eat(5);
+  second.eat(-1);
+  assert.deepEqual(home.changes, []);
+  assert.deepEqual(first.changes, [{fullness: 24, fatness: 51, lastMealTime: 42}]);
+  assert.deepEqual(second.changes, [{fullness: 34, fatness: 53, lastMealTime: 42},
+                                    {fullness: 38, fatness: 56, lastMealTime: 42}]);
+  home.eat(13);
+  assert.deepEqual([home, first, second].map(actor => actor.care.dataset.fullness), ["14", "24", "38"]);
+});
+
 test("a chair is near when the baby's draw point lies inside the seat's region, edges as in GetChairNearby", () => {
   const seat = [150, 100];
   for (const [point, near] of [[[50, -100], true], [[249, 109], true], [[49, 0], false], [[250, 0], false],
