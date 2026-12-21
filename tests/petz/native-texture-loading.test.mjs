@@ -8,7 +8,7 @@ import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-s
 import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 const nativeError = code => Object.assign(new Error("native"), { nativeCode: code });
-function fixture(width = 4, height = 4, tileWidth = 2, tileHeight = 2) {
+function fixture(width = 4, height = 4, tileWidth = 2, tileHeight = 2, tilePixels = Uint8Array.of(10, 19, 20, 29)) {
   const events = [], state = { code: 0, parameter: "", previousCode: 0 };
   const cache = { field0: null, field4: 0, field8: 0 }, module = {};
   const file = Uint8Array.of(0x42, 0x4d, 1, 2, 3);
@@ -54,7 +54,7 @@ function fixture(width = 4, height = 4, tileWidth = 2, tileHeight = 2) {
       memory.unlock(input);
       bitmap.field11c.field0 = tileHeight; bitmap.field11c.field4 = tileWidth;
       bitmap.field11c.field8 = 8; bitmap.field11c.field20 = 1;
-      bitmap.field11c.fieldc = Uint8Array.of(10, 19, 20, 29);
+      bitmap.field11c.fieldc = tilePixels;
       events.push(["decode", bitmap, input]);
     },
     drawNativeBitmap(bitmap, frame, owner, area, clip, color) {
@@ -305,6 +305,23 @@ test("default indexed tile drawing writes native bottom-up pixels and retains th
   f.owners.destroy(f.texture);
   assert.equal(f.data.field134.field18, null);
   assert.equal(f.data.field154[0], null);
+  assert.equal(f.cache.field0[0].fieldc, null);
+});
+
+test("a 24-pixel garment pattern fills the partial right and bottom tiles of a 256-pixel texture", () => {
+  const tile = Uint8Array.from({ length: 24 * 24 }, (_, i) => i % 251);
+  const f = fixture(256, 256, 24, 24, tile);
+  delete f.world.drawNativeBitmap;
+  const pixels = f.owners.lockPixels(f.texture);
+  for (let y = 0; y < 256; y++) {
+    const start = (255 - y) * 256;
+    const expected = Uint8Array.from({ length: 256 }, (_, x) => tile[(y % 24) * 24 + x % 24]);
+    assert.deepEqual(pixels.subarray(start, start + 256), expected);
+  }
+  assert.deepEqual([f.data.field17c, f.data.field180], [128, 128]);
+  f.owners.unlockPixels(f.texture);
+  f.owners.destroy(f.texture);
+  assert.equal(f.data.field134.field18, null);
   assert.equal(f.cache.field0[0].fieldc, null);
 });
 

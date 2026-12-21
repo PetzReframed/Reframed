@@ -158,7 +158,7 @@ export function createNativeTextureDrawing(world) {
     };
   }
   const sprites = createNativeTextureSprite(world, { held });
-  function blitIndexedIn(memo, dib, surface, area, sourcePoint) {
+  function blitIndexedIn(memo, dib, surface, area, sourcePoint, clipTextureRow = false) {
     record(dib);
     if (byte(dib.field20) === 0 || signed(dib.field8) !== 8) return false;
     const offset = originIn(memo, surface, {});
@@ -170,8 +170,12 @@ export function createNativeTextureDrawing(world) {
       x = sub(x, record(sourcePoint).field0);
       y = add(y, sourcePoint.field4);
     }
-    const copiedWidth = signed(dib.field4) >>> 0, source = pointer(dib.fieldc);
+    const sourceWidth = signed(dib.field4) >>> 0, source = pointer(dib.fieldc);
     const destination = lockIn(memo, surface), destinationStride = strideIn(memo, surface);
+    // The last tile can straddle the right edge. Keep the row padding and
+    // advance by the full source width even when only part of the tile fits.
+    const copiedWidth = clipTextureRow && x >= 0 && x < destinationStride
+      ? Math.min(sourceWidth, destinationStride - x) : sourceWidth;
     let destinationOffset = add(Math.imul(destinationStride, y), x), sourceOffset = 0;
     const rows = Math.min(signed(dib.field0) >>> 0, sub(area.fieldc, area.field4) >>> 0);
     for (let row = 0; row < rows; row++) {
@@ -247,8 +251,9 @@ export function createNativeTextureDrawing(world) {
     const kind = signed(bitmap.fieldc);
     if (kind !== initialKind && kind !== 1) cancelStackedPortrait(surface);
     if (kind === 2) {
-      if (signed(bitmap.field11c.field8) === 8) blitIndexedIn(memo, bitmap.field11c, surface, area, sourcePoint);
-      else if (world?.blitNativeBitmapDib !== undefined) call("blitNativeBitmapDib", bitmap.field11c, surface, area, sourcePoint);
+      if (signed(bitmap.field11c.field8) === 8) {
+        blitIndexedIn(memo, bitmap.field11c, surface, area, sourcePoint, surface.field0 === NATIVE_TEXTURE_VTABLE);
+      } else if (world?.blitNativeBitmapDib !== undefined) call("blitNativeBitmapDib", bitmap.field11c, surface, area, sourcePoint);
       else blitDib(bitmap.field11c, surface, area, sourcePoint);
     } else if (kind === 1) {
       if (world?.drawNativeBitmapSpriteClipped !== undefined) {
