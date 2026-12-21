@@ -312,6 +312,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A record could keep playing outside the Family Room](bugs/port/record-on-exit.md) | Leaving the Family Room stops the record and rests the needle. |
 | [A failed restore could leave photos in the gallery](bugs/port/partial-photo-restore.md) | A storage error during Restore cancels photo additions and restores the earlier records. |
 | [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md) | A clean diaper keeps its countdown until the baby has been away for 181 whole minutes. |
+| [Carrying a baby paused care](bugs/port/carrying-paused-care.md) | Illness, spots, age and the diaper countdown keep advancing in the hand and during the fall and landing. |
 | [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md) | A room checks for care changes made in another tab before saving. |
 | [The record player accepted text as a needle frame](bugs/port/record-player-needle-frame.md) | Only numeric frame indices can select the needle image. |
 | [The baby was drawn back to front](bugs/port/the-baby-was-drawn-back-to-front.md) | The room pose drew the deepest balls last, so the back of the head covered the face. |

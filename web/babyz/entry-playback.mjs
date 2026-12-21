@@ -2705,7 +2705,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const development = stored?.development?.split(",").map(Number) ?? [0, 0, 0, 0];
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
-                          dramaZero: [], carriedTicks: 0,
+                          dramaZero: [],
                           dramaOne: [], dramaTwo: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
                           cry: null, soothed: 0, soothedAt: -Infinity, disciplined: 0, wanted: -1,
                           tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: [],
@@ -2777,7 +2777,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     {value, drift: reducedDrift(drift, rate, elapsed), rate, deadline: 0};
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
   const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
-  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
+  return {ticks: 0, carriedTicks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           traitZero, goalTraits, spriteTraits, spriteAssociations,
@@ -3416,13 +3416,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const at = cursor && pointerIn(cursor, roomPose.ownerSVGElement);
     return at ? [Math.floor(at.x), Math.floor(at.y)] : null;
   }
+  // Care and the held voice request count active updates across pickups. The planner's clock
+  // stops in the hand, and neither clock runs during the delay before a room reveals the baby.
+  const activeTicks = () => baby.ticks + baby.carriedTicks;
   function carriedUpdate() {
     // An update of the baby in the hand, in its fall or in its landing. A baby let go asleep keeps its eyes closed, as
     // each update of state 7 asks (VA 0x53c8b9-0x53c8d6). A toy it threw flies on (fly).
-    // The held request counts these updates too. Only seatUpdate advances the planner's baby.ticks.
-    if (voice) voice.carriedTicks++;
+    baby.carriedTicks++;
     faceUpdate();
     attend();
+    biorhythms();
     fallTears();
     fly();
     if (droppedAsleep) askEyes("closed");
@@ -4342,7 +4345,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       pendingVoice.token = pendingVoice.remaining.shift();
       return;
     }
-    if (voice?.drama === 0) setJustOccurred(voice.dramaZero, baby.ticks + voice.carriedTicks, DRAMA_ZERO.period);
+    if (voice?.drama === 0) setJustOccurred(voice.dramaZero, activeTicks(), DRAMA_ZERO.period);
     if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
     pendingVoice.token = -1;
     pendingVoice.drama = -1;
@@ -9160,7 +9163,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     driftCare();
     // Field 0x46e0 counts these updates across rooms. At 1,209,600 the count starts over and
     // XBrain::Increment raises brain 8 by six (0x55a28d-0x55a302).
-    if (baby.ticks % 1209600 === 0) onFeeding?.("age");
+    if (activeTicks() % 1209600 === 0) onFeeding?.("age");
     // HandleBiorhythms (slot +0x694, 0x55a218), which RunUpdate calls before UpdateGoals (0x58814c, 0x5881a7). Each
     // update counts the poop countdown down to 0 (0x55a4d2-0x55a514). Its block runs when the count at field 0x46e4 is
     // below 1, which it then sets to 140, and otherwise the count drops by 1 (0x55a524-0x55a5a8). The block's test of
@@ -9169,7 +9172,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!poops) {
       // A standalone Kitchen has the saved illness values without the poop scripts. Run the same first
       // update and every 141st thereafter on the baby's clock, even across a change of chair action.
-      if (rest?.brain5 !== undefined && (baby.ticks - 1) % 141 === 0) handleSickness();
+      if (rest?.brain5 !== undefined && (activeTicks() - 1) % 141 === 0) handleSickness();
       return;
     }
     if (!baby.diaper) loadDiaper();
@@ -9181,6 +9184,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     diaper.block = 140;
     handleSickness();
+    // RunUpdate calls the block before state dispatch, even in the hand or during a fall
+    // (0x58814c–0x5881df). Leave the page's goal searches and wants to the seated and floor states.
+    if (!seat) return;
     hunger();
     // The block's diaper and search run on the floor, where the page plays cries and plans' scripts.
     if (seat.state === "floor") dirtyDiaper(diaper);
@@ -9968,7 +9974,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       function showHeld(sequence, index) {
         // The first pickup frame is shown in the press itself. Only the following frames run on updates.
         if (heldTimer !== null) {
-          driftCare();
           carriedUpdate();
           // RunUpdate handles the waiting sound before the held state makes its next request (0x5880d4).
           if (pendingVoice.token !== -1 && (!voice?.cry || voice.cry.speaking) && !eating()) playRequestedSound();
@@ -9982,7 +9987,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           // BabyStateHeld only asks for the player on completing its first action (0x53b484–0x53b58b).
           if (firstAction && voice) {
             const {period, low, high} = DRAMA_ZERO;
-            const urgency = urgencyOfOccurring(voice.dramaZero, baby.ticks + voice.carriedTicks, period, low, high, random);
+            const urgency = urgencyOfOccurring(voice.dramaZero, activeTicks(), period, low, high, random);
             if (percentChance(urgency)) {
               const token = askToken(31);
               reply({syllables: token.syllables, tone: 0}, token.actions[0], 0);

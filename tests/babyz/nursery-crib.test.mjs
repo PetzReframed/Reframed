@@ -330,7 +330,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   };
   const events = [], {hear: hearLook, looks} = lookList();
   let drawnAt = "0";
-  const doc = {getElementById: id => nodes[id] ?? null, createElementNS: (namespace, name) => {
+  const doc = {addEventListener(type, handler) { listeners[type] = handler; },
+    getElementById: id => nodes[id] ?? null, createElementNS: (namespace, name) => {
     const attributes = new Map();
     return {name, getAttribute: key => attributes.get(key) ?? null, removeAttribute: key => attributes.delete(key),
             setAttribute: (key, value) => attributes.set(key, String(value))};
@@ -369,7 +370,6 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     const poses = [{dataset: {frame: "0"}, setAttribute() {}, removeAttribute() {}}];
     Object.assign(doc, {
       querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? poses : [],
-      addEventListener: (type, handler) => { listeners[type] = handler; },
     });
     bindEntryPlayback(doc, clock);
   } else {
@@ -908,6 +908,73 @@ test("the hand updates energy on held frames without charging an extra step for 
   elapsed += 31_000;
   baby.tick();
   assert.deepEqual(baby.kinds("care-fields"), [{energy: 79}, {energy: 78}]);
+});
+
+test("held updates advance illness, spots, age and the saved diaper clock without running the planner", () => {
+  // A fresh countdown of two minutes, and the first spot as level 3 rises to 4.
+  const baby = nursery({biorhythms: true, words: [0, 0, 0], brain3: 0});
+  Object.assign(baby.line.dataset, {brain5: "16", brain6: "3"});
+  lengthen(baby, "held-reference-", 145);
+  baby.state.ticks = 1_209_458;
+  baby.press(500, 300);
+  assert.equal(baby.state.diaper, null);
+  assert.deepEqual(baby.kinds("care-fields"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("care-fields"), [{illness: 15, chickenPox: 4, sickness: 15}]);
+  assert.equal(baby.state.illness.spots, "1" + "0".repeat(16));
+  baby.ticks(140);
+  assert.equal(baby.line.dataset.brain5, "15");
+  assert.equal(baby.kinds("age").length, 0);
+  baby.tick();
+  assert.deepEqual(baby.kinds("care-fields").at(-1), {illness: 14, chickenPox: 5, sickness: 14});
+  assert.equal(baby.kinds("age").length, 1);
+  assert.equal(baby.state.ticks, 1_209_458);
+  assert.deepEqual(baby.kinds("resume"), []);
+  const detail = {};
+  baby.listeners["babyz-diaper-clock"]({detail});
+  assert.deepEqual(detail, {countdown: 1680 - 142, time: 0});
+});
+
+test("a held baby and its crib share care updates while the cursor in another room counts none", () => {
+  const baby = nursery({biorhythms: true, words: [9, 0, 8, 0, ...Array(160).fill(396)], brain3: 0});
+  baby.line.dataset.brain5 = "3";
+  baby.state.diaper = {status: 0, time: 0, countdown: 42, block: 27};
+  lengthen(baby, "held-reference-", 3);
+  baby.press(500, 300);
+  baby.tick();
+  baby.move(800, 200);
+  baby.release(800, 200);
+  const care = () => [baby.line.dataset.brain5, baby.state.diaper.countdown, baby.state.diaper.block];
+  assert.deepEqual(care(), ["3", 41, 26]);
+  assert.equal(baby.ticks(26).at(-1), "crib-3-24-0");
+  assert.deepEqual(care(), ["3", 15, 0]);
+  assert.equal(baby.binding.staysBehind(), true);
+  baby.ticks(142);
+  baby.binding.resume();
+  assert.deepEqual(care(), ["3", 15, 0]);
+  baby.tick();
+  assert.deepEqual(care(), ["2", 14, 140]);
+  baby.tick();
+  assert.deepEqual(care(), ["2", 13, 139]);
+});
+
+test("a release continues the sickness clock through the fall and landing without poop scripts", () => {
+  for (const y of [500, 590]) {
+    const baby = nursery({words: [...DROP], brain3: 0});
+    lengthen(baby, "held-reference-", 3);
+    baby.line.dataset.brain5 = "3";
+    baby.state.ticks = 140;
+    baby.press(500, 300);
+    baby.tick();
+    baby.move(500, y);
+    baby.release(500, y);
+    assert.equal(baby.line.dataset.brain5, "3");
+    baby.tick();
+    assert.equal(baby.line.dataset.brain5, "2");
+    baby.tick();
+    assert.deepEqual(baby.kinds("care-fields"), [{illness: 2, sickness: 2}]);
+    assert.equal(baby.state.ticks, 140);
+  }
 });
 
 test("a tired baby in its crib lies down and sleeps, gains energy and wakes above 95", () => {

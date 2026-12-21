@@ -107,7 +107,7 @@ The browser tracks illness and chicken pox for [a baby on a prepared page](stora
 These deviations remain:
 
 - The illness never starts in play ([The baby never falls ill while it plays](bugs/original/the-baby-never-falls-ill-while-it-plays.md)): the page leaves the test of the three fields out, which comes to the same.
-- The block runs every 141 updates of 30 milliseconds, about 4.2 seconds, where the original's runs about every 10 seconds, so the illness and the chicken pox move about 2.4 times sooner in time. The count pauses while the hand holds the baby.
+- The block runs every 141 active updates, including [carrying, the fall and landing](bugs/port/carrying-paused-care.md). At 30 milliseconds per update this takes about 4.2 seconds. At the original rate of 14 updates per second it takes about 10 seconds. The count pauses while the baby stays behind in the crib.
 - A page with no visit count can set the spots up on the first visit. The page does not run the load rules on every load for the shell's field `0x594` or byte `0x2b`.
 - A page that does not draw the baby live knows only whether it wears its diaper, so it sets the spots up whatever else the baby wears, and shows none. A baby drawn from the stock appearance has no spots to show.
 
@@ -170,3 +170,9 @@ The page differs from the original here:
 | --- | --- |
 | [The baby never falls ill while it plays](bugs/original/the-baby-never-falls-ill-while-it-plays.md) | The illness starts in play only when one of three fields of the baby passes 25,200, and nothing sets them above 1, so a baby falls ill only as it loads. |
 | [A dose of medicine never ends the suckle](bugs/original/a-dose-of-medicine-never-ends-the-suckle.md) | The suckle ends by itself only when the medicine reaches 100, and the one dose of a dropper, given only at 50 or less, leaves it at 75 at most, so the suckle plan fails after every dose. |
+
+### Port
+
+| Bug | Summary |
+| --- | --- |
+| [Carrying a baby paused care](bugs/port/carrying-paused-care.md) | Illness, spots, age and the diaper countdown keep advancing in the hand and during the fall and landing. |
