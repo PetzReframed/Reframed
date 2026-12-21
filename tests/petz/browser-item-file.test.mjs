@@ -200,7 +200,7 @@ test('custom clothing checks both species scales and anchors before accepting tr
 });
 
 // A Petz 4 garment can contain a private BMP absent from its stock program.
-function texturedGarment(t,definition){
+function texturedGarment(t,definition,width=4,height=1){
  const source=garmentModule(t,'Arrow Hat.clo',definition);
  const bytes=Buffer.alloc(4096);
  bytes.set(alias(new Uint8Array(source),30002));
@@ -213,11 +213,11 @@ function texturedGarment(t,definition){
  u16(1488,4);bytes.write('TILE',1490,'utf16le');
  u16(1356,1);u32(1360,0x800001d0);u32(1364,0x80000160);
  u16(1390,1);u32(1392,1033);u32(1396,304);
- u32(1328,9216);u32(1332,1082);
- const bmp=2048;
- bytes.write('BM',bmp);u32(bmp+2,1082);u32(bmp+10,1078);u32(bmp+14,40);
- u32(bmp+18,4);u32(bmp+22,1);u16(bmp+26,1);u16(bmp+28,8);
- u32(bmp+34,4);u32(bmp+46,256);
+ const bmp=2048,pixels=((width+3)&~3)*height,size=1078+pixels;
+ u32(1328,9216);u32(1332,size);
+ bytes.write('BM',bmp);u32(bmp+2,size);u32(bmp+10,1078);u32(bmp+14,40);
+ u32(bmp+18,width);u32(bmp+22,height);u16(bmp+26,1);u16(bmp+28,8);
+ u32(bmp+34,pixels);u32(bmp+46,256);
  bytes.set([12,34,56,78],bmp+1078);
  return bytes;
 }
@@ -257,6 +257,70 @@ test('added garment BMPs follow the clothing texture list and stay separate betw
  second.writeUInt32LE(1024,2048+18);
  assert.throws(()=>read(second),refusal('appearance'));
  assert.deepEqual(file,original);
+});
+
+test('the closet loads an imported pattern with partial tiles for both species',async t=>{
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+ const {createNativeInteriorActorStorage}=await import('../../web/petz/native-actor-storage.js');
+ const {createNativeGarmentSprite,nativeGarmentClot,nativeGarmentClothingInfo,NATIVE_GARMENT_SIZE}=await import('../../web/petz/native-garment-sprite.js');
+ const {createNativeLnzClothingConstruction}=await import('../../web/petz/native-lnz-clothing-construction.js');
+ const {createNativeResourceModuleRegistry,registerNativeResourceModules}=await import('../../web/petz/native-texture-resources.js');
+ const {createNativeBitmapPaletteTables}=await import('../../web/petz/native-texture-codec.js');
+ const {createNativeTextureOwnership}=await import('../../web/petz/native-texture-ownership.js');
+
+ const model='[Add Clothing]\nShirt\n\\art\\textures\\tile.bmp 0\nend\n110 104 60\n-6 0 0 0 20 35 0 0 1 5 0\nend\nend\n';
+ // The 32-pixel bitmap fits exactly until the decoder trims four
+ // transparent columns on each side. The last repeat then has 16 pixels.
+ const width=32,height=24,file=texturedGarment(t,model,width,height),bmp=row(file,'BMP').offset;
+ file.fill(255,bmp+54+250*4,bmp+54+250*4+3);
+ const index=(x,y)=>10+(x+7*y)%120;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  file[bmp+1078+y*width+x]=x<4||x>=width-4?250:index(x-4,y);
+ }
+ const info=inspectItemFile('Pattern.clo',file);
+ const edits=itemResources(info,file,garmentRows(info,model));
+ const registry=createNativeResourceModuleRegistry();
+ const [module]=registerNativeResourceModules(registry,[{module:{container:info.container},
+  resources:edits.map(({bytes,...metadata})=>({bytes,metadata:{...metadata,size:bytes.length}}))}]);
+ const palette=file.subarray(bmp+54,bmp+1078),tables=createNativeBitmapPaletteTables(palette);
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const cache={field0:null,field4:0,field8:0},state={code:0};
+ const world={...heap.hostServices,...registry.hostServices,
+  getShlGlobals:()=>({flag18:0,field518:module,field52c:0,field520:0}),getRawMemoryErrorState:()=>state,
+  getNativeClotGarmentStackBytes:(_,n)=>new Uint8Array(n),getNativeTextureCache:()=>cache,
+  getNativeLnzParserLocale:()=>'C',getNativeLnzTextureLocale:()=>'C',getNativeLnzSectionTickCount:()=>1,
+  seedNativeLnzSectionRandom(){},nextNativeLnzSectionRandom:()=>1,getNativeLnzPaintColorScratch:()=>new Uint8Array(28),
+  getNativeBitmapDibPalette:()=>palette,getNativeBitmapPaletteLookup:()=>tables.lookup,getNativeBitmapColorMap:()=>tables.colorMap,
+  compareNativeTexturePaths:(a,b)=>Buffer.compare(a.subarray(0,a.indexOf(0)),b.subarray(0,b.indexOf(0))),
+  reportRawMemoryDiagnostic(){},updateInitGasGuage(){},reportNativeLnzTextureLoadFailure(){assert.fail('missing pattern');}};
+ const raw=world.allocateNativePetConstruction(NATIVE_GARMENT_SIZE.more);
+ const actor=createNativeInteriorActorStorage(heap,raw,0x20,raw.length-0x20);
+ const ansi=text=>Buffer.from(text+'\0','latin1');
+ createNativeGarmentSprite(world).initClot(actor,ansi(info.key),ansi(info.name),null);
+ const clot=nativeGarmentClot(actor),clothing=createNativeLnzClothingConstruction(world),owners=createNativeTextureOwnership(world);
+ for(const vector of [clot.dog,clot.cat]){
+  assert.equal(vector.field4,1);
+  const entry=heap.readPointer(vector.field0,0),garment=nativeGarmentClothingInfo(entry);
+  assert.equal(garment.fieldd4,1);
+  const texture=clothing.vectorEntry(garment,0xd0,'texture',0);
+  const pixels=owners.lockPixels(texture);
+  assert.equal(pixels.length,256*256);
+  for(let y=0;y<256;y++){
+   const row=Uint8Array.from({length:256},(_,x)=>index(x%24,y%24));
+   assert.deepEqual(pixels.subarray((255-y)*256,(256-y)*256),row);
+  }
+  owners.unlockPixels(texture);
+  clothing.destroyRecord(garment,'added');
+  world.freeNativePetConstruction(heap.owner(entry));
+  world.freeNativePetConstruction(vector.field0);
+ }
+ world.freeNativePetConstruction(raw);
+ world.freeNativePetConstruction(cache.field0);
+ assert.equal(registry.diagnostics().outstandingLoads,0);
+ assert.equal(heap.stackDiagnostics().frames,0);
+ assert.equal(heap.diagnostics().globalLocks,0);
+ assert.equal(heap.diagnostics().globalAllocations,0);
+ assert.equal(heap.diagnostics().allocatedBytes,0);
 });
 
 test('an unchanged garment definition can use an added top-down DIB with a short palette',async t=>{
