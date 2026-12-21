@@ -194,7 +194,9 @@ export function createNativeAlpoIdAllocation(actor, world) {
       if (target === null || target === 0) continue;
       const skip = unavailable(target);
       if (!screened) stale();
-      if (skip) continue;
+      // A skipped or non-direct actor can replace the registry reader
+      // from its availability getter. Recheck it on the next append.
+      if (skip) { collect = undefined; continue; }
       // The predicate may replace the live array. Capture the post-predicate
       // source slot before reserve; its value is loaded after allocation.
       const sourceSlots = registrySlots(), sourceValue = liveActors;
@@ -208,7 +210,10 @@ export function createNativeAlpoIdAllocation(actor, world) {
           collect = canBorrowNativeSnapshot(sourceSlots.memory, world)
             ? nativeActorCollector(backing, source, capacity, screened, screened, isNativeDirectCandidate) : null;
         }
-        if (collect && collect(i, count, target)) { count++; continue; }
+        if (collect) {
+          if (collect(i, count, target)) { count++; continue; }
+          collect = undefined;
+        }
       }
       let sourceMemory, source, index;
       // The fast slots make the checks and choices below: a non-array is

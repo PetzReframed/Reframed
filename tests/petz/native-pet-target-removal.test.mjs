@@ -3,6 +3,7 @@ import {NATIVE_PET_VBTABLE,NATIVE_PET_UPDATE_VBTABLE} from '../../web/petz/nativ
 import {createNativeAlpoConstruction} from '../../web/petz/native-alpo-construction.js';
 import {canShortenHolderQuery} from '../../web/petz/native-pet-area-exit.js';
 import {createNativePetTargetRemoval} from '../../web/petz/native-pet-target-removal.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {allocateNativeAutomaticBytes,createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
@@ -48,6 +49,32 @@ test('forced cleanup keeps the same pointer sequence as the full holder query',(
   api.removeGoals(m,target,1);
   assert.equal(h.token({})-ordinary,ordinary-start);
   assert.equal(m.field14[0].field4,3);
+  assert.equal(h.stackDiagnostics().frames,0);
+ }
+});
+test('a hidden sprite and a later holder keep the same links and pointer sequence after forced cleanup',()=>{
+ const {api,h,m,world,actor}=roomFixture(),scene=world.global66a820;
+ const pet=()=>{
+  const p=createNativeActorStorage(h,world.allocateNativePetConstruction(0x4be4),'pet');
+  p.execution.field0=actor.execution.field0;
+  return p;
+ };
+ const hidden=pet(),holder=pet();
+ hidden.execution.flag1c8=1;
+ holder.execution.field32fc=actor;
+ scene.field110=world.allocateNativePetConstruction(12);scene.field114=3;
+ for(const [i,p] of [hidden,actor,holder].entries())h.writePointer(scene.field110,i*4,p);
+ world.getNativeSpriteHolderQueryStackBytes=allocateNativeAutomaticBytes;
+ world.global66a338.execution={field0:NATIVE_CURSOR_TABLES.root};
+ for(const cursor of [null,world.global66a338]){
+  actor.execution.field3c38=cursor;
+  const start=h.token({});
+  api.removeGoals(m,{},0);
+  const ordinary=h.token({});
+  api.removeGoals(m,{},1);
+  assert.equal(h.token({})-ordinary,ordinary-start);
+  assert.equal(actor.execution.field3c38,cursor);
+  assert.equal(holder.execution.field32fc,actor);
   assert.equal(h.stackDiagnostics().frames,0);
  }
 });

@@ -6,7 +6,7 @@ import {authoredChildBinding, breedFilesAvailable, originalBreedBytes} from './a
 import {createNativeBreedStartupValues, NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import { createNativeAlpoIdAllocation } from "../../web/petz/native-alpo-id-allocation.js";
 import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
-import { allocateNativeAutomaticBytes, createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { allocateNativeAutomaticBytes, createNativeRuntimeMemory, nativeRuntimePointerSlots } from "../../web/shared/native-runtime-memory.js";
 
 const actor = (id, unavailable = 0) => ({
   execution: { field0: { address: 0x5b7e28 }, field3694: id, flag1c8: unavailable },
@@ -173,6 +173,32 @@ test("browser footstep snapshots keep the screened pointers but observe later ID
   };
   assert.throws(() => ids.getUniqueId(100), /pointer to an allocation that has not been freed/);
 });
+test("a screening callback can replace the registry reader before the next actor is copied", () => {
+  for (const skip of [0, 1]) {
+    const heap = createNativeRuntimeMemory({ allocateBytes: allocateNativeAutomaticBytes });
+    const world = { ...heap.hostServices };
+    const raw = world.allocateNativePetConstruction(16);
+    const registry = { actors: heap.pointerWords(raw), count: 4 };
+    world.getAlpoInitializationRegistry = () => registry;
+    world.getReservedAlpoInitializationIds = () => ({ count: 0, entries: [] });
+    const actors = [100, 101, 103, 102].map((id, i) => {
+      const actor = createNativeActorStorage(heap, world.allocateNativePetConstruction(0x3c6c));
+      actor.execution.field0 = NATIVE_CURSOR_TABLES.root;
+      actor.execution.field3694 = id;
+      registry.actors[i] = actor;
+      return actor;
+    });
+    const slots = nativeRuntimePointerSlots(raw), read = slots.read;
+    let reads = 0;
+    Object.defineProperty(actors[2].execution, 'flag1c8', { get() {
+      slots.read = offset => offset === 12 && ++reads === 2 ? actors[0] : read(offset);
+      return skip;
+    } });
+    assert.equal(createNativeAlpoIdAllocation(null, world).getUniqueId(100), 102);
+    assert.equal(reads, 2);
+  }
+});
+
 test("footstep registry growth zeroes and copies saved pointers before live ID reads", () => {
   const first = actor(0), second = actor(200), f = fixture([first]), writes = [];
   f.world.isAlpoRegistryActorUnavailable = (_owner, target) => {
