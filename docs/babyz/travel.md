@@ -124,8 +124,11 @@ Open **General Options** above the room. **OK** applies the changes. **Cancel** 
 - [Sound settings](rooms.md#sound-settings) control music, effects and room sounds. While the dialog is open, current and new sounds use the last confirmed choices.
 - **Auto Save Photos** sends the next [picture](photos-and-baby-book.md#the-camera-on-the-house-page) straight to the gallery. Turn it off here to review each photo again.
 - **Choose a ToyChest** previews the available chests. The toys move only when you press **OK**. A smaller chest leaves extra toys in the room.
+- **Turn off bubbles** stops new bubbles from the [Bubble Machine](toys.md#the-bubble-machine), bathtub and [bubble suit](clothing.md#the-bath-and-the-bubble-suit). Bubbles already in the room drift and pop as usual. The machine keeps pumping and a baby can still wear the suit. The house keeps this choice under `babyz:bubbles-off` in the [backup](storage.md#back-up).
 
-The controls follow dialog 128 and include an explicit area sound switch. The original's Windows startup setting, warning reset and bubble switch are absent. The gallery switch requires photo storage and the chest selector needs two or more chest models.
+The controls follow dialog 128 and include an explicit area sound switch. The original's Windows startup setting and warning reset are absent. The gallery switch requires photo storage and the chest selector needs two or more chest models.
+
+The original dialog reads control `0x3f9` from the shell's byte `0x6af` on opening (`0x45b9f9–0x45ba09`) and writes it back on OK (`0x45bf23–0x45bf3c`). The byte starts at zero (`0x4cafe6`). The shell loads and saves it under `Turn off bubbles` (`0x4cc6c6`, `0x4cd1d1`). Each room's [bubble code](../../web/babyz/bubbles.mjs) reads the same confirmed choice before creating a bubble.
 
 ### One baby in every room
 

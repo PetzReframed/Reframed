@@ -104,12 +104,15 @@ def sound_options(house: bool) -> str:
 <fieldset><legend>Sounds</legend>{sounds}</fieldset>
 <div id="house-options-camera"></div>
 <div id="house-options-chest"></div>
+<label><input id="house-bubbles-off" type="checkbox"> Turn off bubbles</label>
 <details><summary>Help</summary>
 <p>Turn off tips to hide the rotating messages. Point at a button to see its name.</p>
 <p>Babyz Sounds On controls all sound. Play Area Sounds controls background noises in the rooms.
 The front window option quiets effects while you use another window. Music keeps playing.</p>
 <p>Auto Save Photos puts each picture in the Picture Gallery without asking.</p>
-<p>If a smaller ToyChest is full, extra toys stay in the room.</p></details>
+<p>If a smaller ToyChest is full, extra toys stay in the room.</p>
+<p>Turn off bubbles stops new bubbles from the Bubble Machine, bathtub and bubble suit.
+Bubbles already in the room can still pop.</p></details>
 <footer><button type="submit">OK</button>
 <button type="button" id="house-options-cancel">Cancel</button></footer></form></dialog>"""
 

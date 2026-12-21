@@ -64,6 +64,17 @@ MODULE_DOUBLES = {0x10003590: math.pi, 0x10003598: math.pi / 2, 0x100035a0: 2 * 
                   0x100035b0: 1 / 180, 0x100035b8: 256.0, 0x100035c0: 1 / 256, 0x10003a50: 0.1}
 # Babyz.exe, by virtual address at its image base 0x400000.
 EXE_CODE = (
+    # CShlGlobals defaults Turn off bubbles to false and loads and saves byte 0x6af by name.
+    (0x4cafe6, "c681af06000000"),
+    (0x4cc6c6, "81c1af0600005168f4497800"),
+    (0x4cd1d1, "05af0600005068f84d7800"),
+    # General Options reads that byte into control 0x3f9 on opening and copies it back on OK.
+    (0x45b9f9, "8a91af0600005268f90300008b450850ff1500876c00"),
+    (0x45bf23, "68f90300008b4d0851ff15fc866c0085c00f95c2a158487c008890af060000"),
+    # The shell's other gate starts at zero and samples the update count at +0x688 against timeGetTime / 17.
+    (0x4caf04, "c7808c06000000000000"),
+    (0x6116e2, "8b828806000083c0018b0d58487c00898188060000ff1510876c0033d2b911000000f7f1"),
+    (0x611736, "2b8a8406000083c13c8b1558487c008b82880600006bc03c6bc00a33d2f7f18b0d58487c0089818c060000"),
     # Sprite_Bubble::AnyLeft answers no while byte 0x6af of the shell's globals is set, and otherwise whether the
     # count of bubbles at 0x7c8780 is below 40, or below 10 while the dword at 0x68c of the globals is below 150.
     (0x65ab55, "558bec83ec10833d58487c00007415a158487c0033c98a88af06000085c9740432c0eb53c745fc280000008b1558487c0081"
@@ -130,6 +141,9 @@ class InstalledBubbleMachineTests(unittest.TestCase):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase
         self.assertEqual(base, 0x400000)
+        for address in (0x7849f4, 0x784df8):
+            self.assertEqual(exe.get_string_at_rva(address - base), b"Turn off bubbles")
+        self.assertEqual(exe.get_string_at_rva(exe.get_dword_at_rva(0x6c8710 - base) + 2), b"timeGetTime")
         for address, expected in EXE_CODE:
             self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
         for address, size, digest in EXE_ROUTINES:

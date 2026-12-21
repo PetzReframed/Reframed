@@ -121,7 +121,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     ids["house-bar-corners"] = {textContent: JSON.stringify(corners)};
   }
   if (options) {
-    for (const id of ["house-options-button", "house-options-cancel", "house-options-form", "house-tips"]) {
+    for (const id of ["house-options-button", "house-options-cancel", "house-options-form", "house-tips", "house-bubbles-off"]) {
       ids[id] = element();
     }
     const form = ids["house-options-form"];
@@ -134,6 +134,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     storageLine.dataset.adoptionId = first;
   }
   const doc = element();
+  doc.documentElement = element();
   doc.getElementById = id => ids[id] ?? null;
   doc.querySelectorAll = selector => {
     assert.equal(selector, "section.house-room");
@@ -315,6 +316,36 @@ test("turning off tips leaves button labels available and Cancel keeps the previ
   reload.doc.getElementById("house-options-form").fire("submit");
   reload.tick();
   assert.equal(reload.banner.hidden, false);
+});
+
+test("Turn off bubbles applies on OK even when tips are unchanged, survives reload and can be cleared", () => {
+  const {doc, storage} = housePage([], {options: true});
+  const open = () => doc.getElementById("house-options-button").fire("click");
+  const bubbles = doc.getElementById("house-bubbles-off");
+  open();
+  assert.equal(bubbles.checked, false);
+  bubbles.checked = true;
+  assert.equal(doc.documentElement.dataset.bubblesOff, undefined);
+  doc.getElementById("house-options-cancel").fire("click");
+  open();
+  assert.equal(bubbles.checked, false);
+  assert.equal(storage.getItem("babyz:bubbles-off"), null);
+  bubbles.checked = true;
+  doc.getElementById("house-options-form").fire("submit");
+  assert.equal(doc.documentElement.dataset.bubblesOff, "true");
+  assert.equal(storage.getItem("babyz:bubbles-off"), "true");
+
+  const next = housePage([...storage.values], {options: true});
+  assert.equal(next.doc.documentElement.dataset.bubblesOff, "true");
+  next.doc.getElementById("house-options-button").fire("click");
+  const again = next.doc.getElementById("house-bubbles-off");
+  assert.equal(again.checked, true);
+  again.checked = false;
+  next.doc.getElementById("house-tips").checked = false;
+  next.doc.getElementById("house-options-form").fire("submit");
+  assert.equal(next.doc.documentElement.dataset.bubblesOff, undefined);
+  assert.equal(next.storage.getItem("babyz:bubbles-off"), "false");
+  assert.equal(next.storage.getItem("babyz:tips"), "false");
 });
 
 test("the four house events show their own message and clear when the timer expires", () => {

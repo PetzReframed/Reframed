@@ -24,6 +24,7 @@ export const BABYZ_ROOMS = Object.freeze(["Nursery", "Kitchen", "Attic", "Back Y
 // "Oberon's Area" (babyz/travel.md).
 export const BABYZ_AREA_KEY = BABYZ_STORAGE_PREFIX + "area";
 export const BABYZ_TIPS_KEY = BABYZ_STORAGE_PREFIX + "tips";
+export const BABYZ_BUBBLES_OFF_KEY = BABYZ_STORAGE_PREFIX + "bubbles-off";
 export const BABYZ_BAR_KEY = BABYZ_STORAGE_PREFIX + "bar-corner";
 export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
 export const BABYZ_SOUND_KEY = BABYZ_STORAGE_PREFIX + "sound";

@@ -7,9 +7,12 @@
 // entry playback runs while occupied (tubBubble, babyz/clothing.md#the-bath-on-the-pages). Addresses below
 // 0x10000000 are Babyz.exe's VAs, and the others the module's.
 
-// Sprite_Bubble::AnyLeft allows a new bubble while fewer than 40 exist (VA 0x65ab55). It allows 10 when the shell's
-// field 0x68c is below 150, which is not traced, so the page allows 40.
+// Sprite_Bubble::AnyLeft (0x65ab55) checks General Options before the bubble count. The house keeps the upper
+// limit of 40 without the shell's update-rate test for lowering it to 10 (babyz/toys.md#the-bubble-machine).
 export const BUBBLE_LIMIT = 40;
+function anyLeft(body) {
+  return body.scene.ownerDocument?.documentElement?.dataset?.bubblesOff !== "true" && count < BUBBLE_LIMIT;
+}
 // The size class of a new bubble, 0 to 3, by a draw of ten (table at VA 0x6dc0b0, Sprite_Bubble::InitBubble,
 // VA 0x659f2d). The class names the bubble's groups, UsedA to UsedD and PopA to PopD (tables at VA 0x7a5990 and
 // 0x7a59a0).
@@ -243,7 +246,7 @@ export function blowBubbles(body) {
       queue = [...body.frames("UsedA")];
       // A page prepared without the bubbles' filmstrip has no layer to draw them in. A machine that the baby holds
       // has a sprite as its host, and makes no bubble (0x100014fc).
-      if (count < BUBBLE_LIMIT && !body.held?.() && (body.bubbles || body.layer)) {
+      if (anyLeft(body) && !body.held?.() && (body.bubbles || body.layer)) {
         // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
         const [left, top, right, bottom] = body.drawRect();
         if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
@@ -297,7 +300,7 @@ export function wearBubbleSuit(body) {
 // A bubble in the body's room, while fewer than the limit exist (Sprite_Bubble::AnyLeft, VA 0x65ab55), at `at` moved by
 // the offset that `offset` draws after the bubble's own draws.
 function addBubble(body, at, offset) {
-  if (count >= BUBBLE_LIMIT) return;
+  if (!anyLeft(body)) return;
   if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
   fields.get(body.scene).add(at, offset);
 }

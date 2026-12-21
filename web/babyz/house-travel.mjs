@@ -16,7 +16,7 @@
 // Oberon::InitOberon starts in the room the game was left in, which KillOberon keeps under "Oberon's Area"
 // (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
-import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_TIPS_KEY, houseBaby} from "./storage.mjs";
+import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_BUBBLES_OFF_KEY, BABYZ_TIPS_KEY, houseBaby} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
   // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
@@ -229,6 +229,29 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   const options = doc.getElementById("house-options");
   if (options) {
     const form = doc.getElementById("house-options-form"), box = doc.getElementById("house-tips");
+    const bubbles = doc.getElementById("house-bubbles-off");
+    // Each room can load its own bubble module. All of them read the same confirmed choice.
+    if (bubbles) {
+      const settings = doc.documentElement.dataset;
+      try {
+        if (storage?.getItem(BABYZ_BUBBLES_OFF_KEY) === "true") settings.bubblesOff = "true";
+      } catch {
+        // CShlGlobals starts with bubbles enabled (0x4cafe6).
+      }
+      form.addEventListener("babyz-options-open", () => {
+        bubbles.checked = settings.bubblesOff === "true";
+      });
+      form.addEventListener("submit", () => {
+        if (bubbles.checked === (settings.bubblesOff === "true")) return;
+        if (bubbles.checked) settings.bubblesOff = "true";
+        else delete settings.bubblesOff;
+        try {
+          storage?.setItem(BABYZ_BUBBLES_OFF_KEY, String(bubbles.checked));
+        } catch {
+          // The change still applies for this visit.
+        }
+      });
+    }
     doc.getElementById("house-options-button").addEventListener("click", () => {
       if (options.open || !handFree()) return;
       box.checked = showTips;

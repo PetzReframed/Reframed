@@ -232,6 +232,31 @@ test("no more than 40 bubbles exist, and the machine still pumps", () => {
   drain();
 });
 
+test("Turn off bubbles lets the machine pump and its last bubble drift until the hand pops it", t => {
+  still();
+  const {body, state, asked, heard, events, views, advance, run, drain} = machine();
+  t.after(drain);
+  const dataset = {bubblesOff: "true"};
+  body.scene.ownerDocument = {documentElement: {dataset}};
+  advance();
+  assert.deepEqual([heard, views.length, events, asked], [["pump"], 0, [], []]);
+  delete dataset.bubblesOff;
+  run(6);
+  assert.equal(views.length, 1);
+  assert.deepEqual(events.map(([id]) => id), [5]);
+  dataset.bubblesOff = "true";
+  run(6);
+  const [bubble] = roomBubbles(body.scene);
+  assert.equal(bubble.life, 94);
+  assert.deepEqual(heard, ["pump", "pump", "pump"]);
+  assert.equal(views.length, 1);
+  state.cursor = [...views[0].at];
+  advance();
+  assert.equal(bubble.popped, true);
+  advance();
+  assert.equal(views[0].removed, true);
+});
+
 test("a machine that the baby holds pumps and makes no bubble", () => {
   still();
   const {heard, views, state, run, drain} = machine({pick: range => range === 300 ? 299 : 0});
@@ -563,6 +588,26 @@ function tub({pick} = {}) {
   const body = {clock, scene, draw, cursor, hidden, bubbles, rect: [381, 545, 619, 655]};
   return {...fixture, body, blow: () => tubBubble({...body})};
 }
+
+test("Turn off bubbles blocks the tub and suit including its burst while keeping their chance draws", t => {
+  const bath = tub(), worn = suit(), empty = emptyTub();
+  t.after(bath.drain);
+  t.after(worn.drain);
+  t.after(empty.drain);
+  const dataset = {bubblesOff: "true"}, doc = {documentElement: {dataset}};
+  bath.body.scene.ownerDocument = worn.body.scene.ownerDocument = empty.scene.ownerDocument = doc;
+  bath.blow();
+  worn.advance();
+  worn.state.hooks.goAway(true);
+  empty.state.roll = 2;
+  empty.run(3);
+  assert.deepEqual([bath.asked, worn.asked, empty.state.draws], [[], [100, 5], 1]);
+  assert.deepEqual([bath.views.length, worn.views.length, empty.bubbles.length], [0, 0, 0]);
+  delete dataset.bubblesOff;
+  bath.blow();
+  empty.run(2);
+  assert.deepEqual([bath.views.length, empty.bubbles.length], [1, 1]);
+});
 
 test("a bubble of the tub draws its adjectives, its place above the tub and its speed after its own draws", () => {
   still();
