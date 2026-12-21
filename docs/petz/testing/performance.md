@@ -56,7 +56,9 @@ The larger run continues to 80 and 100. Each count settles for 16 updates in the
 The worker CPU profile follows the largest measurement. After profiling, the browser moves
 the pointer 12 times at offsets spread across the measured median tick interval. Each `pointerResponse` sample runs from the browser event timestamp
 to the first update that reads the changed cursor position. This excludes the time it takes
-to display the corresponding frame.
+to display the corresponding frame. When drawing workers are available, the table shows
+how many of their results were accepted out of all calls to the draw scheduler. The browser's
+private memory includes the simulation and its drawing workers.
 
 Supply a baseline commit to reuse one saved household across two builds. The game checks every saved pet file on close. If a run stops
 early, check `measure.json` for the last count reached and completed rows. Reaching a count alone

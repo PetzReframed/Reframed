@@ -69,7 +69,17 @@ FILES = """async()=>{const {openBrowserNativePetStorage}=await import('/petz/bro
 # Update timing: 402f30 runs through world.updateNativeApplication402f30Task when it is defined (native-shell-timer.js).
 TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){
  const m=await import('/petz/native-application-update.js'),u=m.createNativeApplicationUpdate(w);
- const sample=G.__manyPets={d:[],s:[],frames:[]};
+ const sample=G.__manyPets={d:[],s:[],frames:[],drawCalls:0,workerDraws:0};
+ const helpers=w.nativeBallzDraws;
+ if(helpers){
+  const draw=helpers.draw;
+  helpers.draw=function(...args){
+   const used=draw.apply(this,args);
+   sample.drawCalls++;
+   if(used)sample.workerDraws++;
+   return used;
+  };
+ }
  const {createNativeWorldFramePublication}=await import('/petz/native-world-frame-publication.js');
  const publish=w.publishWorldFrameOutput??(output=>createNativeWorldFramePublication(w).hostServices.publishWorldFrameOutput(output));
  let frameMs=0;
@@ -83,7 +93,8 @@ TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){
   yield* u.updateNativeApplication402f30Task(app);
   sample.d.push(performance.now()-t);sample.frames.push(frameMs);
  };}
- G.__manyPets.d.length=0;G.__manyPets.s.length=0;G.__manyPets.frames.length=0;return true;}"""
+ G.__manyPets.d.length=0;G.__manyPets.s.length=0;G.__manyPets.frames.length=0;
+ G.__manyPets.drawCalls=G.__manyPets.workerDraws=0;return true;}"""
 MEMORY = """async()=>{let timer;
  try{const r=await Promise.race([performance.measureUserAgentSpecificMemory(),
   new Promise(resolve=>{timer=setTimeout(()=>resolve(null),5000);})]);
@@ -92,6 +103,7 @@ MEMORY = """async()=>{let timer;
 TIMES = """(R,C,G)=>{const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.length?Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]*10)/10:null;};
  const d=G.__manyPets.d,s=G.__manyPets.s,iv=s.slice(1).map((x,i)=>x-s[i]),h=R.owners.heap.diagnostics();
  return{durations:d,publication:G.__manyPets.frames,updates:d.length,overBudgetUpdates:d.filter(ms=>ms>50).length,updateMin:q(d,0),updateMedian:q(d,0.5),updateP95:q(d,0.95),updateMax:q(d,1),intervalMedian:q(iv,0.5),intervalP95:q(iv,0.95),
+  drawCalls:G.__manyPets.drawCalls,workerDraws:G.__manyPets.workerDraws,cores:navigator.hardwareConcurrency,
   nativeHeapMB:Math.round(h.allocatedBytes/1048576*10)/10,nativeAllocations:h.heapAllocations,actors:R.owners.manager.actorCount};}"""
 
 

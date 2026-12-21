@@ -258,15 +258,15 @@ jobs:
           folder = Path(os.environ['RUNNER_TEMP']) / 'petz-room-rates'
           lanes = ['before', 'after'] if (folder / 'revisions.txt').exists() else ['.']
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              print('| Run | Pets | TPS | Update median / p95 ms | Over 50 ms | FPS | Visible gap p95 ms | Pointer median / max ms | Native heap MiB |', file=summary)
-              print('|---|---:|---:|---:|---:|---:|---:|---:|---:|', file=summary)
+              print('| Run | Pets | TPS | Update median / p95 ms | Over 50 ms | FPS | Visible gap p95 ms | Pointer median / max ms | Worker draws / attempts | Native / browser private MiB |', file=summary)
+              print('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|', file=summary)
               for lane in lanes:
                   for row in json.loads((folder / lane / 'measure.json').read_text())['rows']:
                       response = row.get('pointerResponse')
                       pointer = f"{response['medianMs']} / {response['maxMs']}" if response else '–'
                       print(f"| {lane if lane != '.' else 'single'} | {row['pets']} | {row['tps']} | {row['updateMedian']} / {row['updateP95']} | "
                             f"{row['overBudgetUpdates']} / {row['updates']} | {row['fps']} | {row['visibleFramePacing']['p95Ms']} | "
-                            f"{pointer} | {row['nativeHeapMB']} |", file=summary)
+                            f"{pointer} | {row['workerDraws']} / {row['drawCalls']} | {row['nativeHeapMB']} / {row['edgePrivateMB']} |", file=summary)
       - name: Summarize paired room measurements
         if: steps.pair.outputs.sha != '' && steps.pair.outputs.replay != 'true'
         shell: python
