@@ -1208,9 +1208,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
       draw(11);
       return {friction: 40, elasticity: bounce};
     }
+    if (drum || trainOrPlane) {
+      // Drum RVA 0x1817-0x18ca and Train and Plane RVA 0x1329-0x13dc draw Mass, Friction, Chew,
+      // Soft, Fuzzy and Bounce in this order. Older records can already supply friction and bounce.
+      const value = (previous, low, count = 11) =>
+        Number.isInteger(previous) && previous >= low && previous < low + count ? previous : low + draw(count);
+      const old = Array.isArray(stored.adjectives) ? stored.adjectives : [];
+      const mass = value(old[0], 60), friction = value(stored.friction, 60, 5);
+      const adjectives = [mass, value(old[1], 50), value(old[2], 15), value(old[3], 20)];
+      return {friction, elasticity: value(stored.elasticity, 50), adjectives};
+    }
     // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the picture
-    // books' does (VA 0x6a4558, 0x6a45ec), the Drum's
-    // (Drum RVA 0x1817-0x18c5) and the Train's and the Plane's (RVA 0x1329-0x13dc), and the Firetruck's 28 to 32 and 15
+    // books' does (VA 0x6a4558, 0x6a45ec), and the Firetruck's 28 to 32 and 15
     // to 25 (babyz/toys.md#the-firetruck), as the Rubber Ducky's does (RVA 0x119d-0x11b0, 0x122b-0x1240). A plush's
     // draws friction 28 to 32 and elasticity 25 to 35 (Dogz and Catz Plush RVA 0x12a6-0x12bb, 0x1336-0x134b), and the
     // Sponge's 80 to 84 and 10 to 20 (Sponge RVA 0x12ba-0x12d1, 0x132e-0x134b), as the Rag's does (Rag RVA
@@ -1248,6 +1257,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (materials) {
       values[10] = physics.friction;
       values[26] = elasticity;
+      if (physics.adjectives) [values[9], values[19], values[23], values[24]] = physics.adjectives;
     }
     toy.dataset.toyAdjectives = values.join(",");
   }
@@ -1336,6 +1346,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     else if (scene !== home) record.destination = scene.dataset.room;
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
+    if (physics.adjectives) record.adjectives = physics.adjectives;
     if (car) Object.assign(record, {heading, beep});
     if (book) record.page = page;
     if (doll) Object.assign(record, doll.record());

@@ -31,8 +31,9 @@ function drumToy(sounds = [], events = []) {
             setAttribute: (key, value) => { attributes[key] = String(value); },
             removeAttribute: key => { delete attributes[key]; }};
   });
+  const values = Object.assign(Array(39).fill(-1), {0: 6, 2: 25, 6: 0, 7: 8, 8: 100, 21: 50, 22: 0, 34: 100, 38: 0});
   return {
-    id: "playroom-drum", dataset: {toyKind: "drum", room: "Playroom"}, frames,
+    id: "playroom-drum", dataset: {toyKind: "drum", room: "Playroom", toyAdjectives: values.join()}, frames,
     transform: "translate(0 0)", ownerDocument: {addEventListener() {}}, closest: () => scene,
     ownerSVGElement: {viewBox: {baseVal: {width: 640, height: 480}}, getScreenCTM: () => ({inverse() {}}),
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
@@ -72,6 +73,34 @@ function keptIn(records) {
 }
 
 const noDraw = () => assert.fail("the drum drew its physics again");
+
+test("the six Drum draws reach the baby's toy match in order, and a saved Drum keeps its own values", () => {
+  const records = new Map();
+  const open = words => {
+    const drum = drumToy();
+    bindNurseryToy(drum, clockWith(keptIn(records), () => {
+      assert.ok(words.length);
+      return words.shift() * 4 / 32768;
+    }).clock);
+    assert.deepEqual(words, []);
+    const values = drum.dataset.toyAdjectives.split(",").map(Number);
+    return [9, 10, 19, 23, 24, 26].map(index => values[index]);
+  };
+  assert.deepEqual(open([10, 9, 3, 4, 5, 6]), [70, 64, 53, 19, 25, 56]);
+  const older = {rect: REST, friction: 61, elasticity: 54};
+  records.set(KEY, JSON.stringify(older));
+  assert.deepEqual(open([1, 2, 3, 4]), [61, 61, 52, 18, 24, 54]);
+  records.set(KEY, JSON.stringify({...older, adjectives: [65, 61, 15, "25"]}));
+  assert.deepEqual(open([0, 10]), [65, 61, 50, 15, 30, 54]);
+
+  const imported = drumToy();
+  const data = imported.dataset.toyAdjectives.split(",");
+  [data[9], data[10], data[19], data[23], data[24], data[26]] = [62, 63, 60, 25, 30, 55];
+  Object.assign(imported.dataset, {placement: "245,280,311,342,63,55", friction: "63", elasticity: "55",
+                                   toyAdjectives: data.join()});
+  bindNurseryToy(imported, clockWith(keptIn(records), noDraw).clock);
+  assert.equal(imported.dataset.toyAdjectives, data.join());
+});
 
 test("a baby's beat uses the drum's frames and sounds and restarts an unfinished beat", () => {
   const sounds = [], events = [], drum = drumToy(sounds, events);
@@ -202,10 +231,12 @@ test("let go, the drum settles through its dropped frames and keeps its place, w
   assert.equal(drum.transform, "translate(-2 30)");
   assert.deepEqual(sounds, ["babyz-drum-pickup", "babyz-drum-drop"]);
   // The initializer draws the friction from 60 to 64 and the bounce from 50 to 60, as the Intercom's does.
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [243, 310, 309, 372], friction: 61, elasticity: 54});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [243, 310, 309, 372], friction: 61, elasticity: 54,
+                                                 adjectives: [64, 54, 19, 24]});
   const reopened = drumToy();
   bindNurseryToy(reopened, clockWith(keptIn(records), noDraw).clock);
   assert.equal(reopened.transform, "translate(-2 30)");
+  assert.equal(reopened.dataset.toyAdjectives, drum.dataset.toyAdjectives);
 });
 
 test("a press on the top of a settling drum cuts its dropped frames, and its head follows the frame it shows", () => {
@@ -231,5 +262,6 @@ test("a press on the top of a settling drum cuts its dropped frames, and its hea
   assert.equal(pending(), 0);
   assert.equal(drum.transform, "translate(-22 20)");
   assert.deepEqual(sounds, ["babyz-drum-pickup", "babyz-drum-drop", "babyz-drum-beat"]);
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [223, 300, 289, 362], friction: 61, elasticity: 54});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [223, 300, 289, 362], friction: 61, elasticity: 54,
+                                                 adjectives: [64, 54, 19, 24]});
 });

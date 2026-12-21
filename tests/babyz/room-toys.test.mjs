@@ -552,8 +552,11 @@ test("the Family Room's Train and Plane hang from their own (300, 300) and keep 
   for (const kind of ["train", "plane"]) {
     const records = new Map(), sounds = [];
     const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
-    const toy = ballToy("family-room-" + kind, {toyKind: kind, room: "Family Room"}, sounds);
+    const attributes = {toyKind: kind, room: "Family Room", toyAdjectives: Array(39).fill(-1).join()};
+    const toy = ballToy("family-room-" + kind, {...attributes}, sounds);
     bindNurseryToy(toy, clock);
+    const fields = toy.dataset.toyAdjectives.split(",").map(Number);
+    assert.deepEqual([9, 10, 19, 23, 24, 26].map(i => fields[i]), [60, 60, 50, 15, 20, 50]);
     toy.pointerdown({...HAND, clientX: 400, clientY: 400});
     // Their GetHoldMagic answers (300, 300), as the Drum's does, where the Firetruck keeps ToySprite's (128, 90).
     assert.equal(toy.transform, "translate(100 100)");
@@ -564,7 +567,10 @@ test("the Family Room's Train and Plane hang from their own (300, 300) and keep 
     assert.deepEqual(sounds, [`babyz-${kind}-pickup`, `babyz-${kind}-drop`]);
     // InitToyExtraCode draws friction 60 to 64 and bounce 50 to 60, the lowest with this draw.
     assert.deepEqual(JSON.parse(records.get(`babyz:Family Room:toy:family-room-${kind}`)),
-                     {rect: [100, 100, 136, 136], friction: 60, elasticity: 50});
+                     {rect: [100, 100, 136, 136], friction: 60, elasticity: 50, adjectives: [60, 50, 15, 20]});
+    const restored = ballToy(toy.id, attributes);
+    bindNurseryToy(restored, clockWith(keptIn(records), () => assert.fail("redrew the saved toy")).clock);
+    assert.equal(restored.dataset.toyAdjectives, toy.dataset.toyAdjectives);
   }
 });
 
@@ -1088,7 +1094,7 @@ test("a closet's toy that the first fill does not place is copied from a hidden 
   pagehide();
   assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")), {away: [], copies: ["playroom-train-closet-1"]});
   assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:playroom-train-closet-1")),
-                   {rect: [100, 100, 136, 136], friction: 60, elasticity: 50});
+                   {rect: [100, 100, 136, 136], friction: 60, elasticity: 50, adjectives: [60, 50, 15, 20]});
   // After a reload the copy comes back after the hidden model, at its place.
   const second = playroomPage("train");
   second.own.ownerSVGElement.display = "none";
