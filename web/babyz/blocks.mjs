@@ -130,10 +130,12 @@ const roomOf = block => rooms.get(block.body.scene);
 const rect = block => physicsRect(block.body.bounds(block.body.current()), block.body.translation());
 // A structure's list: the blocks its host holds, in the order it took them, and then the host.
 const pieces = host => [...host.members, host];
+// The outermost floor block chosen for a landing can be a member of a wider tower.
+const hostOf = block => block?.host ?? block;
 // Sprite_Block_X1::IsStructure (VA 0x554f30): a block that holds blocks or that a block holds.
 const inStructure = block => block.host !== null || block.members.length > 0;
 // Sprite_Block_X1::GetFloorHeight (VA 0x61ae89): the bottom of the block's rectangle, or of its host's.
-const floorHeight = block => rect(block.host ?? block)[3];
+const floorHeight = block => rect(hostOf(block))[3];
 const usable = block => !block.body.away() && !block.body.hidden();
 const neutral = frame => frame.getAttribute("data-neutral") !== null;
 // A block that its next update moves: one marked to drop, and one in a structure that keeps a line to fall to.
@@ -343,7 +345,8 @@ function grab(block) {
 // BabyStateDropBlock instead asks just the base the baby has been building on (0x5beb62-0x5beb77).
 function drop(block, base, bucketLevel = -1) {
   const mine = rect(block), drawn = block.body.drawRect();
-  const others = roomOf(block).filter(other => (!base || other.body.toy.id === base) &&
+  const host = base && hostOf(roomOf(block).find(other => other.body.toy.id === base));
+  const others = roomOf(block).filter(other => (!base || other === host) &&
     other !== block && !other.host && usable(other) && !other.body.held() && other.body.level > bucketLevel);
   // Before the first draw, ties keep the order in which the sprites joined the room.
   others.sort((a, b) => a.body.level - b.body.level);
@@ -430,8 +433,8 @@ function landingBase(scene, {point: [x, y], turn, room: [left, , right]}) {
 // GetClosestColumnTopBlock (0x5c0ab6) picks the top nearest the baby horizontally. A block covered
 // along any of its width by the next row is not a top (Sprite_Block_X1, 0x61e0f4-0x61e124).
 function closestTop(scene, {base, x}) {
-  const host = roomBlocks(scene).find(block => block.body.toy === base);
-  if (!host || host.host) return null;
+  const host = hostOf(roomBlocks(scene).find(block => block.body.toy === base));
+  if (!host) return null;
   const column = pieces(host);
   let top = null, distance = Infinity;
   for (const piece of column) {

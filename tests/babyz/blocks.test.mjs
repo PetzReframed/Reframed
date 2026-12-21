@@ -395,6 +395,32 @@ test("a baby places a block on its own base and can reach the new top", () => {
   assert.equal(detail.top, top);
 });
 
+test("a baby landing beside a member reaches its column and drops only on that tower", () => {
+  const {doc, scene, drop, take, records} = room();
+  const host = drop(304, 300), side = drop(189, 300);
+  drop(304, 270);
+  const base = landingBase(scene, [120, 300], -1);
+  assert.equal(base, side);
+  assert.equal(record(records, side).stack, host.id);
+  function babyDrop(x, y) {
+    const piece = take();
+    doc.dispatchEvent({type: "babyz-toy-baby-hold", detail: {toy: piece.id, offered: true}});
+    piece.setAttribute("transform", `translate(${x} ${y})`);
+    doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {toy: piece.id, base: base.id}});
+    return piece;
+  }
+  // Line the new block up with the existing top. Five pixels higher would snap it to the next row.
+  const top = babyDrop(189, 275);
+  assert.deepEqual(place(top), [189, 275]);
+  assert.equal(record(records, top).stack, host.id);
+  const detail = {base, x: 205};
+  scene.dispatchEvent({type: "babyz-block-top", detail});
+  assert.equal(detail.top, top);
+  const other = drop(70, 380), otherTop = drop(70, 350);
+  assert.equal(record(records, otherTop).stack, other.id);
+  assert.equal(inStructure(babyDrop(70, 325)), false);
+});
+
 test("Clean Up Toyz puts away the whole tower without a fall and leaves its hidden models", () => {
   const {scene, drop, toys, run, records} = room();
   const base = drop(100, 300), top = drop(100, 270);

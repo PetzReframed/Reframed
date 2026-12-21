@@ -1336,6 +1336,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 | Bug | Summary |
 | --- | --- |
+| [Building at the side of a tower](bugs/port/building-at-the-side-of-a-tower.md) | The baby could land beside an outer column and lose track of its top. |
 | [The Rattle went quiet in a baby’s hand](bugs/port/baby-held-rattle.md) | A baby can shake the Rattle after picking it up or taking it from the player. |
 | [Copied picture frames fell off the wall](bugs/port/copied-picture-frames-fell-off-the-wall.md) | Camera and closet copies could only rest on the floor, even in a room with a free wall. |
 | [The Back Yard ran slowly](bugs/port/slow-back-yard.md) | The bunny moved slowly and had too few chances to visit. The same delay stretched the waits between outdoor sounds. |
