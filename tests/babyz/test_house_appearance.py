@@ -20,7 +20,7 @@ from tools.babyz.adoption_variants import adoption_cache_runs, adoption_projecti
 from tools.babyz.assets.source import REFRAMED
 from tools.babyz.baby_model import house_appearances, live_frames, pack_layer, unpack_frame
 from tools.babyz.ball_raster import paint_list, texture_list
-from tools.babyz.clothing import CACHE_END
+from tools.babyz.clothing import CACHE_END, RECORD_SIZE
 from tools.babyz.entry_animation import frame_poses
 from tools.babyz.nursery_browser import matching_saved_appearance
 from tools.babyz.pose_preview import entry_pose_view
@@ -88,9 +88,9 @@ dark.bmp 0
     def written_caches(self, module, forms, seed):
         script = """
 import {readFileSync} from "node:fs";
-import {writeAdoptionCaches} from "./web/babyz/adoption-cache.mjs";
+import {adoptionLinez} from "./web/babyz/adoption-cache.mjs";
 const {cache, forms, seed} = JSON.parse(readFileSync(0, "utf8"));
-const bytes = forms.map(form => Buffer.from(writeAdoptionCaches(cache, form, seed)).toString("base64"));
+const bytes = forms.map(form => Buffer.from(adoptionLinez(cache, form, seed)).toString("base64"));
 process.stdout.write(JSON.stringify(bytes));
 """
         data = {"cache": adoption_cache_runs(module), "forms": forms, "seed": seed}
@@ -98,7 +98,10 @@ process.stdout.write(JSON.stringify(bytes));
                                 input=json.dumps(data), encoding="utf-8", stdout=subprocess.PIPE,
                                 cwd=Path(__file__).resolve().parents[2], check=True, timeout=10)
         for name, encoded in zip(forms, json.loads(result.stdout), strict=True):
-            pair = b64decode(encoded)
+            linez = b64decode(encoded)
+            suffix = seed.to_bytes(4, "little") + bytes(21 * RECORD_SIZE) + bytes(4)
+            self.assertEqual(linez[-len(suffix):], suffix)
+            pair = linez[:-len(suffix)]
             first = matching_saved_appearance(b"pfmagic1\0" + pair)
             self.assertIsNotNone(first)
             self.assertEqual(pair, (first + CACHE_END) * 2)
@@ -133,7 +136,7 @@ tile.bmp 0
 1 head
 0 chest
 """
-        [(_, text)] = self.written_caches(module, APPEARANCES[:1], 1)
+        [(_, text)] = self.written_caches(module, APPEARANCES[:1], 0x7a6b5c4d)
         self.assertEqual(text["texture list"], ["tile.bmp 0 256 256"])
         self.assertEqual(text["add ball"], ["1 0 5 0 98 7 0 0 0 -1 48 8 0 -1 -1"])
         self.assertEqual(text["linez"], ["0 1 0 -1 244 244 100 100 0 1"])
@@ -148,6 +151,7 @@ tile.bmp 0
                 source = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
                 self.assertEqual(list(text)[:4], ["texture list", "num ballz", "lnz version", "species"])
                 self.assertNotIn("default linez file", text)
+                self.assertEqual(text["little one"][0].upper(), name + ".LNZ")
                 self.assertEqual(text["default glue ball"], ["10"])
                 self.assertEqual(text["head enlargement"], ["100", "0"])
                 self.assertEqual(text["256 eyelid color"], [source["256 eyelid color"][0] + " -1"])

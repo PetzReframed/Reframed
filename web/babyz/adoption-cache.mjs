@@ -1,5 +1,5 @@
-// Convert the opt-in runs from tools/babyz/adoption_variants.py into a stock
-// appearance. This module writes only the two Linez records inside LnzInfo.
+// Convert the opt-in runs from tools/babyz/adoption_variants.py into the
+// stock LnzInfo record of a new baby.
 import {variationDraw} from "./live-models.mjs";
 
 function fields(row) {
@@ -148,4 +148,15 @@ export function writeAdoptionCaches(cache, appearance, seed) {
   pair.set(end, bytes.length);
   pair.copyWithin(size, 0, size);
   return pair;
+}
+
+export function adoptionLinez(cache, appearance, seed) {
+  const pair = writeAdoptionCaches(cache, appearance, seed);
+  // The first form's resolved seed follows the two caches (0x5e90b3, 0x5e8a20).
+  // LnzInfo initializes 21 empty clothing slots and a separate empty list
+  // (0x5e81a1–0x5e8231). nativeWardrobe fills the worn slots on the framed save.
+  const record = new Uint8Array(pair.length + 4 + 21 * 196 + 4);
+  record.set(pair);
+  new DataView(record.buffer).setUint32(pair.length, seed, true);
+  return record;
 }

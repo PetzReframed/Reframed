@@ -44,6 +44,32 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         head_balls, = struct.unpack("<I", self.read(0x6cc3f0 + 8 * 8, 4))
         self.assertEqual(self.read(head_balls, 13), b"[Head Balls]\0")
 
+    def test_stock_linez_reuses_the_seed_and_initializes_empty_garment_slots(self):
+        # Load the first form and pass the resolved seed to its [Little one].
+        for at, target in ((0x5e903f, 0x4bbee5), (0x5e9057, 0x4b7b20), (0x5e9077, 0x4b7afe),
+                           (0x5e9097, 0x4bbee5), (0x5e90a8, 0x4b7afe), (0x5e8a1b, 0x441a26)):
+            self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - at - 5))
+        for at, expected in (
+            # The first form's seed becomes LnzInfo+0x93cf0, written immediately after the caches.
+            (0x4b7b0a, "8b88d00a00008b9104010000"), (0x5e90a2, "81c150140300"),
+            (0x5e90b3, "8981f03c0900"), (0x5e8a20, "6a048b45e005f03c090050"),
+            # Clear the kind and both path buffers in each of the 21 records.
+            (0x5e81a1, "c745e015000000c745e4c4000000"),
+            (0x5e81c7, "c700000000006a406a00"), (0x5e81e0, "68800000006a00"),
+            # SaveClothingSpec copies each worn item's 49 dwords after clearing the slots.
+            (0x441a5e, "6a158b4d08518b4d08e8a4690000"), (0x44841c, "69c0c4000000506a008b4d0851e87acb2600"),
+            (0x441ae0, "b931000000f3a5"), (0x441b5f, "b931000000f3a5"),
+            # The separate vector's count, at +4, starts at zero.
+            (0x5e821d, "0518100000"), (0x5e8231, "c7420400000000"),
+            (0x5e8a55, "81c118100000894de86a048b55e883c204"),
+            # The two remembered names belong to PetzInfo, outside LnzInfo.
+            (0x58f7ce, "687c4c7900"), (0x58f7d9, "05e8540900"),
+            (0x58f7f9, "68d8697c00"), (0x58f804, "0568550900"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2), bytes.fromhex(expected))
+        self.assertEqual(self.read(0x794c7c, 13), b"White Diaper\0")
+
     def test_house_area_and_grandma_are_separate_from_the_body_of_a_baby(self):
         # InitOberon and KillOberon pass the same name and CDataFile to Get/SetInstCString.
         self.assertEqual(self.read(0x6d0f50, 14), b"Oberon's Area\0")
