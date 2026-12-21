@@ -3,10 +3,10 @@
 // The page in Chromium is tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare, transferNewSpots}
+import {checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare, transferNewSpots, transferPlaymates}
   from "../../web/babyz/care-fields.mjs";
 import {adoptionLinez} from "../../web/babyz/adoption-cache.mjs";
-import {savedBabyLayout, savedToyMatrix} from "../../web/babyz/save-layout.mjs";
+import {savedBabyLayout, savedBabyRelations, savedToyMatrix} from "../../web/babyz/save-layout.mjs";
 import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, savedBabyCode}
   from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
@@ -2086,6 +2086,153 @@ test("imported playmates recognize a saved partner and keep newer meetings out o
   const [again, back] = visit();
   assert.deepEqual(again.relations.get(back), recent);
   assert.equal(back.relations.has(again), false);
+});
+
+test("a .baby download carries playmate meetings and hits without changing the kept file or its dependent", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => fileManagerHouse(first, storage, {download: file => files.push(file)});
+  const uuid = Uint8Array.from({length: 16}, (_, i) => i + 1);
+  const partner = fullBaby({role: "other", uuid, relations: []});
+  const guest = await open().files.add(new File([partner], readBabySave(partner) + ".baby"));
+  const source = fullBaby({role: "source", uuid: uuid.slice().reverse(), ancestry: true, dependent: true,
+    relations: [{uuid, value: 65, lastInteraction: 123}], throws: [{uuid, lastThrow: 120}]});
+  await open().importBaby(new File([source], readBabySave(source) + ".baby"));
+  const page = open(), id = page.list.value, peer = {houseId: guest.id};
+  const meeting = {value: 65, lastInteraction: 1_000_000_000, lastThrow: 0};
+  createBabyState(page.doc).relations.set(peer, meeting);
+  page.feed({fullness: 82});
+  const kept = readKeptBaby(storage, id).save;
+  page.take.click();
+  assert.equal(files.length, 1, page.status());
+  const bytes = new Uint8Array(await files[0].arrayBuffer());
+  assert.equal(bytes.length, kept.length + 24);
+  const key = savedBabyRelations(partner, savedBabyLayout(partner)).uuid;
+  assert.deepEqual(savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(key), meeting);
+  assert.deepEqual(readKeptBaby(storage, id).save, kept);
+  page.switch(first);
+  const other = open(), member = other.files.list().find(item => item.id === id);
+  assert.deepEqual(new Uint8Array(await other.files.read(member).file.arrayBuffer()), bytes);
+  const unchanged = other.files.read(other.files.list().find(item => item.id === guest.id)).file;
+  assert.deepEqual(new Uint8Array(await unchanged.arrayBuffer()), partner);
+  const fresh = memoryStorage(), play = () => fileManagerHouse(first, fresh);
+  const again = await play().files.add(unchanged);
+  await play().importBaby(files[0]);
+  const guestState = {houseId: again.id, relations: {uuid: key}};
+  assert.deepEqual(createBabyState(play().doc).relations.get(guestState), meeting);
+  other.switch(id);
+  const later = open(), chooser = later.nodes["babyz-restore-file"];
+  createBabyState(later.doc).relations.set(peer, {...meeting, lastInteraction: meeting.lastInteraction + 1});
+  chooser.files = files;
+  await chooser.change();
+  assert.equal(later.reloads, 1, later.status());
+  assert.deepEqual(createBabyState(open().doc).relations.get(peer), meeting);
+  assert.equal(readKeptBaby(storage, id).save.length, kept.length);
+});
+
+test("a stock .baby export carries a playmate with a known UUID and leaves anonymous meetings in Back Up", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => exportHouse(first, storage, {confirm: () => true, download: file => files.push(file)});
+  const start = open();
+  start.appearance.value = "AB";
+  start.rename(BABY_NAMES.source);
+  const partner = fullBaby({role: "other", uuid: new Uint8Array(16).fill(42), relations: []});
+  await open().importBaby(new File([partner], readBabySave(partner) + ".baby"));
+  const guest = storage.getItem(HOUSE_BABY_KEY);
+  open().switch(first);
+  const page = open(), state = createBabyState(page.doc);
+  const entry = {value: 0, lastInteraction: 100};
+  state.relations.set({houseId: guest}, entry);
+  state.relations.set({houseId: "4".repeat(64)}, entry);
+  page.exportBaby.click();
+  assert.equal(files.length, 1, page.status());
+  const bytes = new Uint8Array(await files[0].arrayBuffer());
+  const saved = savedBabyRelations(bytes, savedBabyLayout(bytes));
+  assert.deepEqual(saved.lookup(savedBabyRelations(partner, savedBabyLayout(partner)).uuid), entry);
+  assert.equal(saved.lookup("4".repeat(32)), undefined);
+  assert.equal(Object.keys(JSON.parse(storage.getItem(babyzRelationsKey(first)))).length, 2);
+});
+
+test("restoring playmate memory permits a known introduction but protects original rows and unknown identities", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => fileManagerHouse(first, storage);
+  const uuid = new Uint8Array(16).fill(19);
+  const partner = fullBaby({role: "other", uuid, relations: []});
+  const guest = await open().files.add(new File([partner], readBabySave(partner) + ".baby"));
+  const old = {uuid: new Uint8Array(16).fill(71), value: 65, lastInteraction: 123};
+  const hit = {uuid: old.uuid, lastThrow: 80};
+  const source = (relations, hits = [hit], initialFatness) => fullBaby({role: "source", relations, throws: hits, initialFatness});
+  const original = source([old]), name = readBabySave(original) + ".baby";
+  await open().importBaby(new File([original], name));
+  const page = open(), chooser = page.nodes["babyz-restore-file"], id = page.list.value;
+  const before = new Map(storage.values), meeting = {uuid, value: 100, lastInteraction: 1000};
+  const rows = [old, meeting];
+  for (const bad of [source([{...old, lastInteraction: 456}, meeting]), source([{...old, value: 1}, meeting]),
+    source(rows, [{...hit, lastThrow: 17}]), source(rows, [hit, {uuid, lastThrow: 500}]),
+    source([old, {...meeting, uuid: new Uint8Array(16).fill(72)}]), source([old, {...meeting, value: 101}]),
+    source([...rows, meeting]), source([old, {...meeting, lastInteraction: -1}]), source(rows, [hit], 83)]) {
+    chooser.files = [new File([bad], name)];
+    await chooser.change();
+    assert.equal(page.reloads, 0, page.status());
+    assert.deepEqual(storage.values, before);
+  }
+  chooser.files = [new File([source(rows)], name)];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(JSON.parse(storage.getItem(babyzRelationsKey(id))),
+    {[guest.id]: {value: 100, lastInteraction: 1000}});
+  assert.deepEqual(readKeptBaby(storage, id).save, original);
+});
+
+test("restoring playmate memory keeps other meetings, refuses ambiguous identities and leaves an unchanged list alone", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => fileManagerHouse(first, storage);
+  const uuid = new Uint8Array(16).fill(9), partner = fullBaby({role: "other", uuid, relations: []});
+  const add = () => open().files.add(new File([partner], readBabySave(partner) + ".baby"));
+  const guest = await add();
+  const source = (lastInteraction, value = 65) => fullBaby({role: "source", relations: [{uuid, value, lastInteraction}]});
+  const original = source(10), file = bytes => new File([bytes], readBabySave(bytes) + ".baby");
+  await open().importBaby(file(original));
+  const id = storage.getItem(HOUSE_BABY_KEY), key = babyzRelationsKey(id);
+  const entry = lastInteraction => ({value: 65, lastInteraction});
+  const meetings = time => ({[guest.id]: entry(time), [first]: entry(99)});
+  const reply = JSON.stringify({[id]: entry(85)});
+  storage.setItem(key, JSON.stringify(meetings(77)));
+  storage.setItem(babyzRelationsKey(guest.id), reply);
+  async function restore(bytes, expected) {
+    const page = open(), chooser = page.nodes["babyz-restore-file"];
+    chooser.files = [file(bytes)];
+    await chooser.change();
+    assert.equal(page.reloads, expected, page.status());
+    assert.equal(storage.getItem(babyzRelationsKey(guest.id)), reply);
+  }
+  await restore(original, 1);
+  await restore(source(80, 66), 0);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), meetings(77));
+  await restore(source(80), 1);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), meetings(80));
+  await add();
+  await restore(source(81), 0);
+  const page = open(), {file: copy, done} = page.files.read(page.files.list().find(item => item.id === id));
+  assert.match(done, /playmate.*Back Up/);
+  const bytes = new Uint8Array(await copy.arrayBuffer());
+  assert.deepEqual(savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup("09".repeat(16)), entry(10));
+  assert.deepEqual(JSON.parse(storage.getItem(key)), meetings(80));
+});
+
+test("a .baby download carries playmate changes only when both lists and the size limit allow it", () => {
+  const uuid = new Uint8Array(16).fill(6), key = Buffer.from(uuid).toString("hex");
+  const ids = new Map([[key, "peer"]]), entry = {lastInteraction: 15, value: 100, lastThrow: 0};
+  const record = {uuid, value: 100, lastInteraction: 9};
+  const copy = (bytes, extra, changes = entry) =>
+    transferPlaymates(bytes, ids, new Map([["peer", changes]]), bytes.length + extra);
+  const blank = fullBaby({relations: []});
+  assert.deepEqual(copy(blank, 47), {bytes: blank, partial: true});
+  assert.deepEqual(copy(blank, 48), {bytes: fullBaby({relations: [{uuid, ...entry}], throws: [{uuid, lastThrow: 0}]}), partial: false});
+  assert.deepEqual(copy(blank, 48, {...entry, lastInteraction: 0x80000000}), {bytes: blank, partial: true});
+  for (const bytes of [fullBaby({relations: [record, record]}), fullBaby({relations: [{...record, value: -1}]}),
+    fullBaby({relations: [], throws: [{uuid, lastThrow: 4}]}), fullBaby({relations: [record], throws: [{uuid, lastThrow: -1}]})]) {
+    assert.deepEqual(copy(bytes, 48), {bytes, partial: true});
+  }
 });
 
 test("an imported baby recognizes one exported twin across a backup but never the shared starter", async () => {

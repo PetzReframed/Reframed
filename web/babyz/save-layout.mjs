@@ -98,13 +98,28 @@ const relationshipTable = Symbol("relationships");
 export function savedBabyRelations(bytes, layout) {
   const table = layout?.[relationshipTable];
   if (!table || table.bytes !== bytes) return null;
+  const reader = meetingReader(table);
+  return reader && {uuid: reader.uuid, lookup: peer => reader.find(peer)?.entry};
+}
+
+// Only the primary baby's two complete, counted lists can travel in a copy.
+export function savedPlaymates(bytes) {
+  return readLayout(bytes, ({relationships: table}) => {
+    const reader = meetingReader(table), start = table.start - 4;
+    return reader && {...reader, start, split: table.end - start, end: table.throwsEnd,
+      data: bytes.subarray(start, table.throwsEnd)};
+  });
+}
+
+function meetingReader(table) {
+  const {bytes} = table;
   // SetLoadInfo copies the four DWORDs from LoadInfo +0x320 to +0x4130
   // (0x63ffad-0x63ffcf). Use their raw order for both sides of UuidEqual.
   const id = bytes.subarray(0x320, 0x330);
   if (!id.some(Boolean)) return null;
   const uuid = Array.from(id, byte => byte.toString(16).padStart(2, "0")).join("");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  function lookup(peer) {
+  function find(peer) {
     if (typeof peer !== "string" || peer === uuid || !/^[0-9a-f]{32}$/.test(peer) || /^0+$/.test(peer)) return;
     const key = Uint8Array.from({length: 16}, (_, i) => parseInt(peer.slice(i * 2, i * 2 + 2), 16));
     // Scan for just the other baby. Never allocate a map from a count in a file.
@@ -114,23 +129,28 @@ export function savedBabyRelations(bytes, layout) {
         yield at;
       }
     }
-    let found;
+    let found, offset;
     for (const at of matches(table.start, table.end)) {
       const lastInteraction = view.getInt32(at + 16, true), value = view.getInt32(at + 20, true);
       if (found || lastInteraction < 0 || value < 0 || value > 100) return;
       found = {value, lastInteraction};
+      offset = at;
     }
-    if (!found) return;
     // A hit appends a row, including for an existing target. GenerateNewGoal
     // reads the last matching timestamp (0x453dd1–0x453eb9). Zero is significant.
+    let invalidThrow = false;
     for (const at of matches(table.throws, table.throwsEnd)) {
+      if (!found) return; // An orphan throw cannot be assigned to a fresh introduction.
       const lastThrow = view.getInt32(at + 16, true);
       if (lastThrow >= 0) found.lastThrow = lastThrow;
-      else delete found.lastThrow;
+      else {
+        delete found.lastThrow;
+        invalidThrow = true;
+      }
     }
-    return found;
+    return {key, entry: found, offset, invalidThrow};
   }
-  return {uuid, lookup};
+  return {uuid, find};
 }
 
 export function savedBabyLayout(bytes) {

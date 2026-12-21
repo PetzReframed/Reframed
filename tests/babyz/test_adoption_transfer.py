@@ -28,11 +28,11 @@ import {readFileSync} from "node:fs";
 import {BABY_NAMES, memoryStorage} from "./tests/babyz/kept-baby-fixture.mjs";
 import assert from "node:assert/strict";
 import {savedBabyLayout, savedToyMatrix} from "./web/babyz/save-layout.mjs";
-import {frameBabySave, readBabySaveParts} from "./web/babyz/save-copy.mjs";
+import {adoptionUuid, frameBabySave, readBabySaveParts} from "./web/babyz/save-copy.mjs";
 import {adoptionSave} from "./web/babyz/adoption-save.mjs";
 import {writeGameDib} from "./web/babyz/game-dib.mjs";
 import {babyJustAteSomething} from "./web/babyz/meals.mjs";
-import {editCareFields, readCareFields, transferFamiliarToys, transferFirstWords} from "./web/babyz/care-fields.mjs";
+import {editCareFields, readCareFields, transferFamiliarToys, transferFirstWords, transferPlaymates} from "./web/babyz/care-fields.mjs";
 import {adoptionFile, importHouseBaby} from "./web/babyz/house-import.mjs";
 import {HOUSE_SAVE_BYTES, keepBaby, readKeptBaby, ADOPTION_PREFIX, babyzClothesKey, babyzDevelopmentKey,
   babyzDiaperKey, babyzFamiliarKey, babyzFavoriteFoodKey,
@@ -109,6 +109,12 @@ if (words.length) {
   assert.equal(materials.lid, 8);
   assert.deepEqual(materials.fills, [22]);
 }
+const peer = randomBytes(32).toString("hex");
+const uuid = Buffer.from(adoptionUuid(peer)).toString("hex");
+const encounters = new Map([[peer, {value: 72, lastInteraction: now, lastThrow: 0}]]);
+const played = transferPlaymates(changed, new Map([[uuid, peer]]), encounters, HOUSE_SAVE_BYTES);
+assert.equal(played.partial, false);
+changed = played.bytes;
 assert.deepEqual(readKeptBaby(house, id).save, save);
 process.stdout.write(JSON.stringify([baby.name, ...[save, changed].map(bytes => Buffer.from(bytes).toString("base64"))]));
 """
@@ -205,6 +211,14 @@ class TransferChecks:
         self.assertEqual((fed.last_meal_time, fed.saved_time), (care["savedTime"] + 120,) * 2)
         after = save_layout(copy)
         self.assertEqual(copy[after["words"]], word_bytes if words else struct.pack("<6i", 1, 7, 40, 2, 3, 5))
+        # A greeting and a hit each carry a count and a 24-byte record, before both garment names.
+        played = copy[after["careAndPreferences"]]
+        self.assertEqual(len(played), len(record) + 48)
+        first, peer, when, value, second, hit, *rest = struct.unpack_from("<I16siiI16sii", played, len(played) - 312)
+        self.assertEqual((first, second, when, value, rest), (1, 1, fed.saved_time, 72, [0, 0]))
+        self.assertNotEqual(peer, bytes(16))
+        self.assertEqual(peer, hit)
+        self.assertEqual(played[-256:], record[-256:])
         learned = copy[after["associations"]]
         count = 3 + len(progress["familiar"])
         self.assertEqual(struct.unpack_from("<I", learned)[0], count)

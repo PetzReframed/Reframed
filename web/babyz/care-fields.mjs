@@ -4,7 +4,7 @@
 // XBrain values of four bytes each (XBrain::StreamOut, 0x493426). The offsets below follow from that field table.
 import {validFamiliarToys} from "./adoption-tail.mjs";
 import {babySaveHeaderSum, readBabySaveParts} from "./save-copy.mjs";
-import {emptySpotLists, MAX_SPRITE_KEYS, savedBabyLayout, savedToyMatrix} from "./save-layout.mjs";
+import {emptySpotLists, MAX_SPRITE_KEYS, savedBabyLayout, savedPlaymates, savedToyMatrix} from "./save-layout.mjs";
 import {createWardrobe} from "./clothing.mjs";
 
 const BODY = 0x435;
@@ -248,6 +248,70 @@ export function restoreFamiliarToys(original, copy) {
   const expected = withIntroductions(before, familiar, copy);
   if (!expected || expected.length !== after.data.length || !expected.every((value, i) => value === after.data[i])) return unchanged;
   return {copy: replaceRecord(copy, after.start, after.end, before.data, copy.length), familiar};
+}
+
+// SetRelationshipValueToOtherBaby (0x57e054) introduces a partner. Greetings
+// change only the time (+16). A hit appends a separate zero-time row (0x578c8e).
+function meetingRecords(table, ids, desired) {
+  const updates = [], changes = new Map();
+  let introductions = 0, hits = 0, matched = 0;
+  for (const [uuid, id] of ids) {
+    const entry = desired(uuid, id);
+    if (!entry || !Number.isInteger(entry.lastInteraction) || entry.lastInteraction < 0 ||
+        entry.lastInteraction > 0x7fffffff || !Number.isInteger(entry.value) || entry.value < 0 || entry.value > 100) continue;
+    const row = table.find(uuid), old = row?.entry;
+    if (!row || row.invalidThrow || (old && entry.value !== old.value)) continue;
+    const hit = entry.lastThrow !== old?.lastThrow;
+    if (hit && entry.lastThrow !== 0) continue;
+    matched++;
+    if (!hit && old?.lastInteraction === entry.lastInteraction) continue;
+    changes.set(id, entry);
+    updates.push({row, entry, hit});
+    if (!old) introductions++;
+    if (hit) hits++;
+  }
+  const {data, split} = table, offset = split + 24 * introductions;
+  const bytes = new Uint8Array(data.length + 24 * (introductions + hits)), view = new DataView(bytes.buffer);
+  bytes.set(data.subarray(0, split));
+  bytes.set(data.subarray(split), offset);
+  view.setUint32(0, view.getUint32(0, true) + introductions, true);
+  view.setUint32(offset, view.getUint32(offset, true) + hits, true);
+  let at = split, next = bytes.length - 24 * hits;
+  for (const {row, entry, hit} of updates) {
+    if (row.entry) view.setInt32(row.offset - table.start + 16, entry.lastInteraction, true);
+    else {
+      bytes.set(row.key, at);
+      view.setInt32(at + 16, entry.lastInteraction, true);
+      view.setInt32(at + 20, entry.value, true);
+      at += 24;
+    }
+    if (hit) {
+      bytes.set(row.key, next);
+      next += 24;
+    }
+  }
+  return {bytes, changes, matched};
+}
+
+export function transferPlaymates(bytes, ids, meetings, limit) {
+  const table = Number.isSafeInteger(limit) && bytes.length <= limit && savedPlaymates(bytes);
+  if (!table) return {bytes, partial: true};
+  const record = meetingRecords(table, ids, (_, id) => meetings.get(id));
+  const copy = replaceRecord(bytes, table.start, table.end, record.bytes, limit);
+  return {bytes: copy ?? bytes, partial: !copy || record.matched !== meetings.size};
+}
+
+// Reproduce both lists before removing them from a temporary copy. An unchanged
+// table is not a request to forget meetings held only in browser storage.
+export function restorePlaymates(original, copy, getIds) {
+  const before = savedPlaymates(original), after = savedPlaymates(copy);
+  if (!before || !after || (before.data.length === after.data.length &&
+      before.data.every((byte, i) => byte === after.data[i]))) return {copy};
+  const record = meetingRecords(before, getIds(), uuid => after.find(uuid)?.entry);
+  if (record.bytes.length !== after.data.length || record.bytes.some((byte, i) => byte !== after.data[i])) {
+    throw new Error("The playmate list belongs to a different baby or has other edits.");
+  }
+  return {copy: replaceRecord(copy, after.start, after.end, before.data, copy.length), changes: record.changes};
 }
 
 export function validFoodChoice(concept) {
