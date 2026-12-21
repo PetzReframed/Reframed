@@ -126,7 +126,7 @@ class InstalledPlayMusicTests(unittest.TestCase):
         targets = [struct.unpack("<I", self.read(0x57228b + 4 * case, 4))[0] for case in self.read(0x5722bb, 75)]
         self.assertEqual(targets, [cases.get(counter, 0x5721ff) for counter in range(75)])
         # Counter 0 goes to step 12 for a baby that holds the instrument or keeps it at field 0x47b8, and to step 68,
-        # the jam, while another baby's active goal is goal 22.
+        # when another baby plays this same instrument in goal 22.
         self.assertEqual(self.at(0x571723, 0x571740, 0x57175b, 0x571775, 0x5718be, 0x571a02, 0x571a1c),
                          [("call", "dword ptr [edx + 0x448]"), ("mov", "eax, dword ptr [edx + 0x47b8]"),
                           ("push", "0xc"), ("call", "dword ptr [edx + 0x68]"), ("cmp", "dword ptr [eax + 4], 0x16"),
@@ -183,6 +183,51 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("cmp", "ecx, 2"), ("mov", "dword ptr [edx + 0x34], 5"), ("call", "dword ptr [edx + 0x50]"),
                           ("cmp", "ecx, 3"), ("call", "dword ptr [eax + 0x58]"),
                           ("mov", "dword ptr [ecx + 0x54e8], 0")])
+
+    def test_plan_26_approaches_an_occupied_instrument_and_watches_or_plays_along(self):
+        # Skip self, a peer outside goal 22 or one with a different interactor. Store the peer at plan +0x24.
+        self.assertEqual(self.at(0x57188f, 0x571892, 0x5718be, 0x5718c2, 0x5718dd, 0x5718e5, 0x5718f6,
+                                 0x57190e, 0x571a02),
+                         [("cmp", "eax, dword ptr [ebp - 0x14]"), ("je", "0x571a81"),
+                          ("cmp", "dword ptr [eax + 4], 0x16"), ("jne", "0x571a81"),
+                          ("mov", "eax, dword ptr [edx + 0x540c]"), ("cmp", "eax, dword ptr [ebp - 0xa4]"),
+                          ("je", "0x571a81"), ("add", "edx, 0x18"), ("push", "0x44")])
+        # Approach the instrument itself. PickFrom3(3, 2, 1) keeps one watching pose at plan +0x50.
+        self.assertEqual(self.at(0x572000, 0x57200a, 0x572010, 0x57201a, 0x572028, 0x572031, 0x57203e, 0x57204b,
+                                 0x572063, 0x57206e, 0x572070, 0x572072, 0x572074, 0x57207f),
+                         [("push", "0"), ("call", "dword ptr [edx + 0x524]"), ("push", "1"),
+                          ("call", "dword ptr [edx + 0x514]"), ("call", "dword ptr [edx + 0x858]"),
+                          ("mov", "dword ptr [eax + 0x4614], 0x40"), ("mov", "dword ptr [ecx + 0x4608], 0xc8"),
+                          ("mov", "eax, dword ptr [edx + 0x14]"), ("call", "dword ptr [eax + 0x7ec]"),
+                          ("push", "1"), ("push", "2"), ("push", "3"), ("call", "0x4f8f9a"),
+                          ("mov", "dword ptr [ecx + 0x50], eax")])
+        # Only skill 2 above zero can join in, only stage seven tries a second draw.
+        self.assertEqual(self.at(0x572087, 0x572091, 0x57209e, 0x5720b3, 0x5720c0, 0x5720c2, 0x5720c6, 0x5720db,
+                                 0x5720e8, 0x5720ed, 0x5720fd, 0x57210c),
+                         [("push", "2"), ("call", "dword ptr [eax + 0x624]"), ("jle", "0x572117"),
+                          ("cmp", "edx, 0x32"), ("jne", "0x5720ea"), ("cmp", "dword ptr [ebp - 0x28], 7"),
+                          ("jne", "0x572117"), ("cmp", "edx, 0x5a"), ("je", "0x572117"),
+                          ("mov", "edx, dword ptr [ecx + 0x24]"), ("mov", "ecx, dword ptr [0x7c8c10]"),
+                          ("call", "dword ptr [eax + 0x810]")])
+        # WaitAndWatchSprite2 watches the toy or its holder. A repeat skips the approach and pose choice.
+        self.assertEqual(self.at(0x57212a, 0x572137, 0x572148, 0x57215b, 0x572172, 0x572185, 0x572194,
+                                 0x5721af, 0x5721bc, 0x5721be, 0x5721e0),
+                         [("cmp", "edx, 0x32"), ("je", "0x572163"), ("mov", "ecx, dword ptr [eax + 0x50]"),
+                          ("call", "dword ptr [edx + 0x840]"), ("mov", "eax, dword ptr [edx + 0x50]"),
+                          ("call", "dword ptr [eax + 0x444]"), ("call", "dword ptr [edx + 0x840]"),
+                          ("cmp", "edx, 0x50"), ("je", "0x5721e0"), ("push", "0x48"), ("push", "0x10")])
+
+    def test_the_empty_instrument_plays_549_without_a_key_hit_or_a_position_check(self):
+        # PlayMusic2 saves the second sprite independently. The empty first sprite skips the single strike,
+        # the instrument checks and the piano hit. Both practice branches keep the clapping phrase.
+        self.assertEqual(self.at(0x52cd22, 0x52cd9b, 0x52cd9e, 0x605651, 0x60565a, 0x6059b6, 0x6059c1, 0x605a2f,
+                                 0x605c06, 0x60656c, 0x606579, 0x607527, 0x6075c7),
+                         [("add", "ecx, 0x5410"), ("mov", "edx, dword ptr [ebp + 0xc]"),
+                          ("mov", "dword ptr [ecx + 0xc], edx"), ("cmp", "eax, dword ptr [0x7c8c10]"),
+                          ("mov", "byte ptr [ebp - 0x20], cl"), ("mov", "edx, dword ptr [ebp - 0x20]"),
+                          ("jne", "0x605a1f"), ("mov", "dword ptr [eax + 0x5420], 0x225"), ("jne", "0x605d61"),
+                          ("mov", "edx, dword ptr [ebp - 0x20]"), ("jmp", "0x606662"),
+                          ("mov", "dword ptr [eax + 0x5420], 0x225"), ("mov", "dword ptr [ecx + 0x5420], 0x225")])
 
     def test_state_39_s_entry(self):
         # PlayMusic2 keeps the rest of the shown action and enters state 39, which first checks for scrubbing or
@@ -393,6 +438,15 @@ class RebuiltPlayMusicTests(unittest.TestCase):
             self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
                               for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
         self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
+
+    def test_the_partner_uses_the_clapping_and_resting_actions_in_state_52(self):
+        self.assertEqual(metascripts(self.sources, (549,))["549"], [
+            [["startBlockLoop1", ["rand2", 1, 2]], ["playAction2", 547, 1], ["playAction2", 546, 1],
+             ["playAction2", 504, ["rand2", 1, 4]], ["playAction2", 525, ["rand2", 0, 1]], ["endBlock0"],
+             ["cueCode1", 23], ["playAction2", 546, 1], ["playAction2", 525, ["rand2", 0, 2]]]])
+        for number in (504, 525):
+            action = self.master.actions[number]
+            self.assertEqual((action.start_state, action.end_state), (52, 52))
 
     def test_the_drum_strike_and_alignment_frames(self):
         groups, scripts, names, align = drum_groups(self.sources, self.master)

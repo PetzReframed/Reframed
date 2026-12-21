@@ -2294,6 +2294,63 @@ test("goal 22 goes beside the Floor Piano and to it, plays it, and succeeds when
   assert.deepEqual(view.words, []);
 });
 
+function occupiedInstrument(stage, draws, type = 37) {
+  const view = instrumentPage({type, words: draws.map(draw => draw * 4)});
+  const partner = {present: true, playing: () => partner.present, holder: () => type === 25 ? "player" : null};
+  Object.assign(view, {
+    musicStage: () => stage,
+    musicPartner: toy => toy === view.toy && partner,
+    goToSprite(sprite, options) {
+      view.calls.push(["approach", sprite === partner, options]);
+      return true;
+    },
+    watch(target, action) { view.calls.push(["watch", target, action]); },
+    playMusic(toy, peer) {
+      view.calls.push(["clap", toy, peer === partner]);
+      return true;
+    },
+  });
+  return {view, partner, goals: playMusic(view)};
+}
+
+test("plan 26 approaches a Drum in another baby's hands, then reuses the sitting pose to watch both", () => {
+  // The arrival picks action 3. A beginner draws only the target. A draw of 79 repeats and 80 ends the visit.
+  const {view, goals} = occupiedInstrument(0, [0, 49, 79, 50, 80], 25);
+  assert.deepEqual(view.calls, [["started", "playMusic"], ["approach", true, {reach: 200, tolerance: 64}]]);
+  assert.deepEqual([goals.active().plan.step, goals.free.look, goals.free.talk], [69, 1, false]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["watch", view.toy, 3]);
+  assert.equal(goals.active().plan.step, 73);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["watch", "player", 3]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["generate"]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("a partner claps without an instrument at half the draws, with a second chance at stage seven", () => {
+  for (const [stage, draws, expected] of [
+    [1, [0, 49], ["clap", null, true]], [4, [1, 50, 50], ["watch", null, 2]],
+    [7, [1, 49], ["clap", null, true]], [7, [2, 50, 89], ["clap", null, true]],
+    [7, [2, 50, 90, 50], ["watch", null, 1]],
+  ]) {
+    const {view, goals} = occupiedInstrument(stage, draws);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls.at(-1), expected);
+    assert.deepEqual(view.words, []);
+  }
+});
+
+test("the musician leaving during the approach ends the visit before a watch or clap", () => {
+  const {view, partner, goals} = occupiedInstrument(7, [1]);
+  partner.present = false;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(2), [["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
 test("goal 22 ends without a play for a baby turned away or too low at the Floor Piano", () => {
   // Step 6 goes on to step 16, which succeeds, for a baby turned more than 32 either way or the bottom of whose draw
   // rectangle lies more than 10 pixels below the instrument's.

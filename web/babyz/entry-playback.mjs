@@ -1837,9 +1837,9 @@ const PLANS = {
   // babyz/autonomous-play.md#playing-music), the plan of goal 22, whose sprite is the instrument that sent the event.
   // Step 0 goes to step 12 at once for a baby that holds the instrument or keeps it at field 0x47b8
   // (0x57170b-0x571778), as while finishing a landing at the instrument (toyDrop).
-  // It goes to step 68, the jam, while another baby whose active goal is goal 22 plays the same instrument
-  // (0x57177d-0x571a1c), which a room of the pages, with one baby, never has. Otherwise it goes to a point beside the
-  // instrument with its look on the instrument (goToInstrument, 0x571a86-0x571c27). Step 4 fails the plan for an
+  // Another baby with goal 22 and this instrument as its interactor leads to step 68 (0x57177d-0x571a1c).
+  // Otherwise the baby heads beside the instrument while looking at it (goToInstrument, 0x571a86-0x571c27).
+  // Step 4 fails the plan for an
   // instrument whose draw point lies less than 100 pixels below the horizon (0x571c8f-0x571d21), and otherwise resets
   // the locomotion variables and goes to the instrument in locomotion mode 4 with an angle tolerance of 32 and a reach
   // of two thirds of field 0x46b0, 86 (0x571d31-0x571d88). While the baby goes, step 5 fails the plan for a baby whose
@@ -1855,7 +1855,9 @@ const PLANS = {
   26(goals, plan, page, goal) {
     const instrument = goal.sprite, toy = instrument.toy;
     if (plan.step === 0) {
-      if (page.landedAt?.(toy)) goals.setupGoToStep(plan, 12);
+      if (page.landedAt?.(toy)) return goals.setupGoToStep(plan, 12);
+      plan.musician = page.musicPartner?.(toy);
+      if (plan.musician) goals.setupGoToStep(plan, 68);
       else if (!page.toyThere(toy) || !page.goToInstrument(toy)) goals.planFailure();
     } else if (plan.step === 4) {
       if (!page.toyThere(toy) || page.toyAboveHorizon(toy, 100) ||
@@ -1869,6 +1871,22 @@ const PLANS = {
     } else if (plan.step === 12) {
       if (!page.playMusic(toy)) goals.planFailure();
     } else if (plan.step === 16) goals.planSuccess();
+    else if (plan.step === 68) {
+      // Approach the instrument without docking, even while the other baby holds the Drum (0x572000–0x572063).
+      Object.assign(goals.free, {talk: false, look: 1});
+      if (!page.goToSprite(plan.musician, {reach: 200, tolerance: 64})) goals.planFailure();
+    } else if (plan.step === 70) {
+      // PickFrom3(3, 2, 1) once on arrival. A repeated watch reuses this pose (0x57206e–0x572082).
+      plan.value = 3 - rand2(0, 2, page.random);
+    } else if (plan.step === 72) {
+      if (!plan.musician.playing()) return goals.planFailure();
+      const stage = page.musicStage();
+      // PlayMusic2 with the empty sprite and a partner starts a clap. A watcher looks at the
+      // instrument or its holder, which can be the empty sprite at the piano (0x572087–0x572194).
+      if (stage > 0 && (percent(page) < 50 || (stage === 7 && percent(page) < 90))) {
+        if (!page.playMusic(null, plan.musician)) goals.planFailure();
+      } else page.watch(percent(page) < 50 ? toy : plan.musician.holder(), plan.value);
+    } else if (plan.step === 74) goals.setupGoToStep(plan, percent(page) < 80 ? 72 : 16);
   },
 };
 
@@ -3405,6 +3423,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     // How far the bottom of the baby's draw rectangle lies below the instrument's (slot +0x38, 0x571e97-0x571eb3).
     bottomBelow: toy => drawRect()[3] - heldRect(toy)[3],
+    musicStage: () => scripts.actions[549] ? baby.development[2] : 0,
+    musicPartner(toy) {
+      for (const [pose, other] of hands) {
+        if (pose === roomPose || !other.playingInstrument(toy)) continue;
+        const playing = () => playmateOnFloor(pose) && other.playingInstrument(toy) && inView(toy) &&
+          (other.holding(toy) || toyThere(toy));
+        if (playing()) return {
+          playing, holder: () => other.holding(toy) ? pose : null,
+          get rect() { return playing() ? heldRect(toy) : null; },
+        };
+      }
+    },
     dockToDrum, playMusic, readBook, landedAt: toy => seat?.landedAt === toy,
     facingBook(book) {
       const [left, top, right] = drawRect(), [l, t, r, b] = heldRect(book);
@@ -3480,7 +3510,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (babyz/rooms.md#the-outdoor-recordings).
     // HandleEvents marks a hit on the instrument in use even when the baby cannot turn to look
     // (0x5308c6-0x530906). Several hits within one update share one flag.
-    if ((event === 13 || event === 17) && seat?.play?.music && seat.play.toy === toy) seat.play.music.tapped = true;
+    if ((event === 13 || event === 17) && toy && seat?.play?.music && seat.play.toy === toy) seat.play.music.tapped = true;
     if ((event === 13 || event === 17) && goals.free.look) {
       if (toy) lookAt(toy);
       else look("follow", {at: () => at});
@@ -8342,9 +8372,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 5)) and enters state 31, whose entry pushes that action (0x52d74c-0x52d763, 0x539739), and the state ends the
     // plan's step with status 3 when the action has played (playScript). For the cursor the baby looks at the player
     // instead at a percentChance(90) (0x52d58a-0x52d5b3). A partner can leave before a repeated watch.
-    if (hands.has(sprite) && !inView(sprite)) return false;
+    if (!sprite) {
+      playScript(action);
+      interactorToy = null;
+    } else if (hands.has(sprite) && !inView(sprite)) return false;
     // The Record Player and the sprites the baby chases carry their own draw rectangles.
-    if (sprite.rect) {
+    else if (sprite.rect) {
       lookAtTarget({sprite});
       playScript(action, drawPoint(sprite.rect));
     } else {
@@ -8487,11 +8520,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function drumStrike() {
     return rand2(0, 1, random) ? 530 : 528;
   }
-  function playMusic(toy) {
-    // Skill 2 starts with listening, a single strike or a solo phrase
+  function playMusic(toy, partner = null) {
+    // Skill 2 starts with listening, a single strike, a solo phrase or clapping alongside another baby
     // (0x605958-0x605a69, babyz/autonomous-play.md#playing-music).
-    if (seat?.state !== "floor" || !playsMusic || !toyThere(toy) || scene.dataset?.heldToy === toy.id) return false;
-    const drum = toy.dataset.toyKind === "drum";
+    if (seat?.state !== "floor" || !playsMusic || (!partner && (!toyThere(toy) || scene.dataset?.heldToy === toy.id))) return false;
+    const drum = toy?.dataset.toyKind === "drum";
     interactorToy = toy;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
@@ -8503,12 +8536,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (!takeToy(toy, scripts.drum.ball)) return false;
       carryToy();
     }
-    const stage = drum || (scripts.frames[505] && scripts.actions[545]) ? baby.development[2] ?? 0 : 0;
-    const action = drum ? (stage === 0 ? 537 : stage === 1 ? drumStrike() : 544)
+    const stage = partner || drum || (scripts.frames[505] && scripts.actions[545]) ? baby.development[2] ?? 0 : 0;
+    const action = partner ? 549 : drum ? (stage === 0 ? 537 : stage === 1 ? drumStrike() : 544)
       : (stage === 0 ? 536 : stage === 1 ? 505 : 545);
-    const countdown = stage < 2 ? rand2(1, 10, random) : 0;
+    const countdown = partner ? -1 : stage < 2 ? rand2(1, 10, random) : 0;
     pushPlay(action);
-    seat.play = {toy, music: {at: drawPoint(heldRect(toy)), drum, stage, action, count: 0, sinceHit: 0,
+    seat.play = {toy, music: {at: toy && drawPoint(heldRect(toy)), partner, drum, stage, action, count: 0, sinceHit: 0,
                               tapped: false, sing, countdown, emotion: null}};
     musicUpdate();
     return true;
@@ -8527,9 +8560,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const {toy, music} = seat.play;
     music.count++;
     music.sinceHit++;
-    const [x, y] = toyThere(toy) ? drawPoint(heldRect(toy)) : [];
-    const moved = music.drum ? carried !== toy : x !== music.at[0] || y !== music.at[1];
-    if (x === undefined || scene.dataset?.heldToy === toy.id || moved) {
+    // With an empty instrument the movement check is skipped (0x605c06). End the clapping
+    // on the page if the other baby is picked up, stops playing or leaves the room.
+    const [x, y] = toy && toyThere(toy) ? drawPoint(heldRect(toy)) : [];
+    const gone = music.partner ? !music.partner.playing() : x === undefined || scene.dataset?.heldToy === toy.id ||
+      (music.drum ? carried !== toy : x !== music.at[0] || y !== music.at[1]);
+    if (gone) {
       if (music.drum && carried === toy) carry(null);
       leaveMusic();
       goals.setPlanStepStatus(4);
@@ -8548,9 +8584,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (music.tapped) answerMusicHit(toy, music);
     const done = popFloor();
     if (done === null) return;
-    if (seat.cues & (1 << 4)) lookAt(toy);
+    if (toy && seat.cues & (1 << 4)) lookAt(toy);
     if (music.drum && (seat.cues & (1 << 6))) toy.dispatchEvent(new Event("babyz-drum-hit"));
-    else if (seat.cues & (1 << 6)) {
+    else if (toy && seat.cues & (1 << 6)) {
       // State 39 looks at the selected solo, not the inner action currently playing (0x60657e-0x60665d).
       const key = music.action === 505 ? rand2(3, 5, random) : rand2(1, 7, random);
       toy.dispatchEvent(new CustomEvent("babyz-piano-hit", {detail: {key}}));
@@ -8563,7 +8599,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     // PickNextSoloMusicalScript can repeat a strike, try a quiet phrase or sit back (0x607459-0x6075ef).
-    if (music.stage === 1) {
+    if (music.partner) music.action = 549;
+    else if (music.stage === 1) {
       if (percentChance(50)) music.action = music.drum ? drumStrike() : 505;
       else if (percentChance(80)) music.action = music.drum ? 540 : 548;
       else music.action = music.drum ? 537 : 536;
@@ -8571,7 +8608,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // PickNextSoloMusicalScript selects this phrase at the old level, then rolls
     // for practice if the baby can grasp (0x607423, 0x607585, 0x6075ef).
     const grasp = baby.development[3];
-    if (music.drum || scripts.actions[545]) {
+    if (music.partner || music.drum || scripts.actions[545]) {
       if (music.stage === 0 && grasp >= 1 && percentChance(25)) learnMusic(music, 1);
       else if (music.stage === 1 && grasp >= 1 && percentChance(10)) learnMusic(music, 4);
       else if (music.stage > 1 && grasp >= 7 && percentChance(30)) learnMusic(music, 7);
@@ -10118,6 +10155,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   hands.set(roomPose, {seat: () => seat, peer: drawRect, baby, hitByThrow,
     holding: toy => carried === toy,
     greeting: pose => goals.active().id === 10 && goals.active().sprite === pose,
+    playingInstrument: toy => goals.active().id === 22 && interactorToy === toy,
     canJoinDance() {
       // Step 10 tests byte +0xcc of the peer's active goal (0x56adc0). Its plan starts at +0x40,
       // so this reads whichever meaning that plan gives +0x8c, even outside the music goal.

@@ -425,6 +425,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(instrument ? {536: [[["playAction2", 3, 1]]], 545: [[["playAction2", 517, 1]]],
                                 548: [[["playAction2", 516, 1]]], 537: [[["playAction2", 2, 1]]],
                                 544: [[["playAction2", 530, 1]]]} : {}),
+              ...(instrument && book ? {549: [[["cueCode1", 4], ["playAction2", 504, 2]]]} : {}),
               ...(blocks ? {618: [[["playAction2", 36, 1]]], 619: [[["playAction2", 1, 1]]],
                             620: [[["playAction2", 551, 3]]]} : {}),
               ...(book ? {401: [[["playTransitionToAction1", 391], ["playAction2", 391, 1]]],
@@ -1782,6 +1783,36 @@ function atPiano(stage, grasp) {
   baby.binding.pushed({event: 17, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
   return {baby, keys, piano};
 }
+
+test("a second baby claps at the Floor Piano without pressing keys or taking over when the musician leaves", () => {
+  const {baby, piano, keys} = atPiano(1, 0);
+  for (let i = 0; i < 120 && !keys.length; ++i) baby.update();
+  assert.deepEqual(keys, [3]);
+  // The same room has a clapping action for the book. Script 549 uses it twice here.
+  const partner = idleBaby({shared: baby, crawl: true, live: true, spins: true, walk: true, instrument: true,
+                            book: true, entry: "24,24", toys: [piano], words: Array(500).fill(0),
+                            stored: {development: "1,0,1,0"}});
+  partner.moveTo(440, 620);
+  partner.entered();
+  partner.binding.pushed({event: 17, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
+  const claps = [];
+  for (let i = 0; i < 48 && claps.length < 2; ++i) {
+    partner.update();
+    if (partner.href() === "#book-504-0-0") claps.push(partner.at());
+  }
+  assert.deepEqual(claps, ["translate(440 620)", "translate(440 620)"]);
+  assert.ok(partner.musicTicks());
+  assert.deepEqual(partner.sent("toy-baby-hold"), []);
+  // The partner has no instrument. Piano taps cannot advance that baby's single-note skill.
+  partner.binding.pushed({event: 13, toy: piano});
+  partner.update();
+  assert.deepEqual(partner.sent("development"), []);
+  baby.room.setAttribute("display", "none");
+  const ticks = partner.musicTicks();
+  partner.update();
+  assert.equal(partner.musicTicks(), ticks);
+  assert.deepEqual(keys, [3]);
+});
 
 test("a tap during single notes can teach a solo, but a hit on a different instrument cannot", () => {
   for (const event of [13, 17]) {

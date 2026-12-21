@@ -1759,6 +1759,10 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                     scripts.update(beats)
                                                     sitting.update(strikes)
                                                     candidate["scripts"]["drum"] = {"align": dock}
+                                                # A second baby claps along (0x605a2f). Script 549 uses the
+                                                # book's clap and rest and the solo's gaze and blink scripts.
+                                                if "504" in variants and "525" in sitting and "547" in scripts:
+                                                    scripts.update(metascripts(sources, (549,)))
                                                 idle = idle + music + moves + piano + drum
                                 # A release at a book or an instrument uses action 538. It shares action 20's
                                 # frames and movement sounds, with cue 0 before the frame that starts the glide.
