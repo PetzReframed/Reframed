@@ -44,7 +44,7 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 | [Pickup and landing](https://github.com/PetzReframed/Reframed/issues/33) | Carry the baby by mouse or touch. The rebuilt house checks a phone-sized Playroom drop followed by autonomous play. | Compare grip offsets, landing cues and collisions in a running original game. |
 | [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | Choose [up to three babies for group play](storage.md#play-together), switch babies, send one to Grandma's House, import a saved baby, download a copy with care changes, and restore a ZIP with separate rooms, preferences and books. | Imports can use saved colors, sizes and recognized texture names on a stock model. Use `.babyz.json` for a stock adoption. The [experimental .baby export](storage.md#export-an-adoption-for-the-original-game) covers the sixteen adoption forms. Loading it in the original game remains unverified. |
 | [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Bottle and Spoon feeding, treats, tray reaches, learned food words, spitting, [throwing food and walking away](feeding.md#after-hand-feeding-on-the-floor) | [Chewing decisions, meals and save calculations](feeding.md#comparing-a-meal-with-the-original) match the original routines. Compare the timing of chews and splats during live play. |
-| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in the Family Room, where a baby can ask for another song | The hosted house checks the baby's reaction, record pickup, playback, travel and replay. Compare the timing of the reaction with an original session. |
+| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in any room with the Record Player, where a baby can ask for another song | The hosted house checks the baby's reaction, record pickup, playback, travel and replay. Compare the timing of the reaction with an original session. |
 
 ## Prepare and serve a room
 
@@ -326,6 +326,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |
 | [Hair edits disappeared on import](bugs/port/saved-hair.md) | The house uses saved details for visible strands that match the baby's stock form. |
+| [The Milk Bottle could not travel](bugs/port/milk-bottle-travel.md) | Take a bottle from the Kitchen or Nursery to feed a baby in another room. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

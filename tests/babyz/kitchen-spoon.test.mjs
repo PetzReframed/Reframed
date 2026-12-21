@@ -226,20 +226,23 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
       attributes: {transform: "translate(10 10)"}, children: [spoonHit.cloneNode(),
         new FakeNode("g", {dataset: {bottlePose: "whole"}}),
         new FakeNode("g", {dataset: {bottlePose: "suckled"}, attributes: {display: "none"}})]});
-    bottle.ownerSVGElement = room;
+    // As in the house, a bottle can move its own SVG independently of the other food.
+    bottle.ownerSVGElement = room.cloneNode(false);
     if (bottleModel) bottle.append(new FakeNode("g", {id: "bottle-live", dataset: {model: JSON.stringify(bottleModel)}}));
-    room.append(bottle);
+    bottle.ownerSVGElement.append(bottle);
+    scene.append(bottle.ownerSVGElement);
   }
   const doc = new FakeNode("document", {children: [scene]});
   if (chest) {
     scene.dataset.room = "Kitchen";
     scene.append(new FakeNode("g", {id: "chest-picture-spoon", children: [image({}, [0, 0, 48, 21])]}));
+    scene.append(new FakeNode("g", {id: "chest-picture-milk-bottle", children: [image({}, [0, 0, 17, 42])]}));
     const items = new FakeNode("g", {dataset: {chestItems: ""}});
     const frog = new FakeNode("g", {dataset: {chest: "Frog", slots: "[[25,25]]", rect: "280,80,340,140",
       openRect: "0,0,60,60", sounds: "{}"}, children: [items]});
     scene.append(new FakeNode("svg", {id: "babyz-chest", attributes: {viewBox: "0 0 600 300"}, children: [frog]}));
     const floor = new FakeNode("use", {dataset: {roomFloors: "190,190,190", floorCell: "200"}});
-    doc.append(new FakeNode("div", {attributes: {class: "scene"}, dataset: {room: "Nursery"}, children: [floor]}));
+    if (!nursery) doc.append(new FakeNode("div", {attributes: {class: "scene"}, dataset: {room: "Nursery"}, children: [floor]}));
   }
   if (nursery) {
     const bottle = scene.querySelector("[data-nipple-ball]").cloneNode(true);
@@ -249,7 +252,9 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
     view.viewBox = room.viewBox;
     view.createSVGPoint = room.createSVGPoint;
     view.getScreenCTM = room.getScreenCTM;
-    room.getScreenCTM = () => scene.hidden ? null : view.getScreenCTM();
+    scene.querySelector("[data-nipple-ball]").ownerSVGElement.getScreenCTM = function() {
+      return this.closest(".scene").hidden ? null : view.getScreenCTM();
+    };
     scene.hidden = true;
     bottle.ownerSVGElement = view;
     view.append(bottle);
@@ -287,11 +292,12 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   let refills = 0;
   doc.addEventListener("babyz-closet-refill", () => refills++);
   bindKitchenCloset(doc, clock);
+  if (chest === "first") bindToyChest(doc, clock);
   if (tray) bindMilkBottle(doc, clock);
   bindSpoon(doc, clock);
   if (placement) scene.dataset.kitchenFoods = JSON.stringify(placement);
   bindKitchenFridge(doc, clock);
-  if (chest) bindToyChest(doc, clock);
+  if (chest && chest !== "first") bindToyChest(doc, clock);
   bindClosetDrops(doc);
   // The page's module of the movable toys runs the motion that these toys ask for with babyz-toy-motion.
   bindToyMotion(doc, clock);
@@ -356,8 +362,21 @@ test("a stationary Spoon schedules and cancels its update on the Kitchen's own c
   assert.equal(pending.size, 0);
 });
 
+function withChest(k) {
+  const chest = k.doc.getElementById("babyz-chest");
+  const nursery = k.doc.querySelector('.scene[data-room="Nursery"]');
+  const slots = chest.querySelector("[data-chest-items]");
+  const take = () => slots.firstElementChild.dispatchEvent({type: "pointerdown", pointerId: 1,
+    clientX: 305, clientY: 105, timeStamp: 0, isPrimary: true, button: 0, stopPropagation() {}, preventDefault() {}});
+  return {...k, chest, nursery, slots, take};
+}
+
+function openFrog() {
+  return new Map([["babyz:toy-chest", JSON.stringify({name: "Frog", open: true, x: 280, y: 80})]]);
+}
+
 function travellingSpoon(model = null, houseTimers = true) {
-  const records = new Map([["babyz:toy-chest", JSON.stringify({name: "Frog", open: true, x: 280, y: 80})]]);
+  const records = openFrog();
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
   function open() {
     const k = kitchen(storage, false, model, false, null, null, 0, null, null, true);
@@ -365,12 +384,7 @@ function travellingSpoon(model = null, houseTimers = true) {
       delete k.scene.babyzTimers;
       k.clock.moveTo = () => assert.fail("Window.moveTo is not a timer operation");
     }
-    const chest = k.doc.getElementById("babyz-chest");
-    const nursery = k.doc.querySelector('.scene[data-room="Nursery"]');
-    const slots = chest.querySelector("[data-chest-items]");
-    const take = () => slots.firstElementChild.dispatchEvent({type: "pointerdown", pointerId: 1,
-      clientX: 305, clientY: 105, timeStamp: 0, isPrimary: true, button: 0, stopPropagation() {}, preventDefault() {}});
-    return {...k, chest, nursery, slots, take};
+    return withChest(k);
   }
   const k = open();
   k.press([520, 110]);
@@ -1572,6 +1586,149 @@ test("the car reaches a tray bottle without knocking it off and neither query ke
   assert.deepEqual(bottleTargets(k.scene, area), {hits: [], under: []});
 });
 
+function bottleHouse(records, nursery = null, chest = true) {
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  const k = kitchen(storage, true, null, true, null, null, 0, null, nursery, chest);
+  k.scene.hidden = false;
+  return withChest(k);
+}
+
+function moveBottle(bottle, point) {
+  const hit = bottle.querySelector("rect");
+  if (!bottle.dataset.held) trayPointer(hit, "pointerdown", placeOf(bottle));
+  trayPointer(hit, "pointermove", point);
+  trayPointer(hit, "pointerup", point, 30);
+}
+
+test("a Milk Bottle from the Kitchen travels, cancels, feeds, reloads and cleans up in the other room", () => {
+  const records = openFrog();
+  const open = () => bottleHouse(records);
+  const first = open();
+  first.press([5, 5]);
+  first.press([20, 40]);
+  const copy = first.doc.getElementById(first.scene.dataset.heldToy);
+  moveBottle(copy, [300, 100]);
+  assert.equal(copy.dataset.chestSlot, "0");
+  assert.equal(first.slots.children.length, 1);
+  first.nursery.append(first.chest);
+  first.take();
+  assert.equal(first.nursery.dataset.heldToy, copy.id);
+  trayPointer(copy.querySelector("rect"), "pointercancel", [305, 105]);
+  assert.equal(first.slots.children.length, 1);
+  assert.equal(first.nursery.dataset.heldToy, undefined);
+  const k = open();
+  k.nursery.append(k.chest);
+  k.scene.hidden = true;
+  k.take();
+  const bottle = k.doc.getElementById(k.nursery.dataset.heldToy);
+  assert.equal(bottle.closest(".scene"), k.nursery);
+  assert.equal(k.scene.querySelectorAll("[data-nipple-ball]").length, 1);
+  k.doc.dispatchEvent(new Event("babyz-suckle-start"));
+  k.doc.dispatchEvent(new CustomEvent("babyz-suckle-mouth", {detail: [170, 125]}));
+  assert.deepEqual(placeOf(bottle), [166, 131]);
+  k.doc.dispatchEvent(new Event("babyz-suckle-end"));
+  // This would be the first tray position in the Kitchen.
+  moveBottle(bottle, [160, 135]);
+  k.settle();
+  assert.equal(bottle.dataset.chairSlot, undefined);
+  const again = open();
+  const loose = again.nursery.querySelector("[data-nipple-ball]");
+  assert.deepEqual(placeOf(loose), placeOf(bottle));
+  assert.equal(again.slots.children.length, 0);
+  assert.deepEqual(bottleTargets(again.nursery, [0, 0, 600, 300]).under, [loose]);
+  const detail = {scene: again.nursery, count: 0};
+  again.nursery.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  assert.equal(detail.count, 1);
+  assert.equal(open().doc.querySelectorAll("[data-nipple-ball]").length, 1);
+});
+
+test("a Nursery Milk Bottle travels with its placement and becomes just one bottle on a Kitchen shelf", () => {
+  const records = openFrog();
+  const placement = "100,150,100,150,40,84,50,2";
+  const key = "babyz:Nursery:toy:nursery-milk-bottle:" + placement;
+  const open = () => bottleHouse(records, {placement, elasticity: "84"});
+  const first = open();
+  first.nursery.append(first.chest);
+  const id = "nursery-milk-bottle";
+  moveBottle(first.doc.getElementById(id), [300, 100]);
+  assert.equal(first.slots.children.length, 1);
+  assert.equal(JSON.parse(records.get(key)).chest, 0);
+  const k = open();
+  k.take();
+  assert.equal(k.scene.dataset.heldToy, id);
+  moveBottle(k.doc.getElementById(id), [380, 180]);
+  k.settle();
+  const saved = JSON.parse(records.get(key));
+  assert.equal(saved.destination, "Kitchen");
+  assert.equal(saved.elasticity, 84);
+  const next = open();
+  assert.equal(next.scene.querySelectorAll("[data-nipple-ball]").length, 2);
+  next.press([5, 5]);
+  moveBottle(next.doc.getElementById(id), [20, 70]);
+  const again = open();
+  assert.equal(again.doc.getElementById(id), null);
+  assert.equal(again.doc.querySelectorAll("[data-nipple-ball]").length, 1);
+  assert.equal(again.shelves.querySelectorAll('[data-stored="milk-bottle"]').length, 2);
+});
+
+test("a full chest refuses a second bottle and only the stored bottle survives room cleanup", () => {
+  const records = openFrog();
+  const k = bottleHouse(records);
+  moveBottle(k.doc.getElementById("milk-bottle"), [300, 100]);
+  k.press([5, 5]);
+  k.press([20, 40]);
+  const other = k.doc.getElementById(k.scene.dataset.heldToy);
+  moveBottle(other, [300, 100]);
+  assert.equal(other.dataset.chestSlot, undefined);
+  assert.equal(k.slots.children.length, 1);
+  k.settle();
+  assert.equal(cleanKitchen(k), 1);
+  const next = bottleHouse(records);
+  assert.equal(next.slots.children.length, 1);
+  assert.equal(next.doc.querySelectorAll("[data-nipple-ball]").length, 1);
+  assert.deepEqual(bottleTargets(next.scene, [0, 0, 600, 300]), {hits: [], under: []});
+});
+
+test("a tray accepts a travelling Nursery bottle once and the baby can pick it up after a reload", () => {
+  const records = openFrog();
+  const k = bottleHouse(records, {});
+  const bottle = k.doc.getElementById("nursery-milk-bottle");
+  k.nursery.append(k.chest);
+  moveBottle(bottle, [300, 100]);
+  k.scene.append(k.chest);
+  k.take();
+  moveBottle(bottle, [160, 135]);
+  assert.equal(bottle.dataset.chairSlot, "0");
+  const next = bottleHouse(records, {});
+  assert.equal(next.nursery.querySelector("[data-nipple-ball]"), null);
+  assert.equal(next.scene.querySelectorAll("[data-nipple-ball]").length, 2);
+  const tray = next.scene.querySelector('[data-chair-slot="0"]');
+  next.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: tray.id}}));
+  assert.equal(tray.dataset.babyHolder, "main");
+  assert.equal(tray.dataset.chairSlot, undefined);
+});
+
+test("a rejected Milk Bottle slot returns only that bottle to the floor in either binding order", () => {
+  for (const order of ["first", "last"]) {
+    const records = openFrog();
+    const spoon = {id: "spoon", room: [{at: [240, 200]}]};
+    records.set("babyz:Kitchen:foods", JSON.stringify([
+      {id: "milk-bottle", slots: [], room: [{chest: 0}, {chest: 0}, {tray: 1}]}, spoon,
+    ]));
+    const k = bottleHouse(records, null, order);
+    k.settle();
+    assert.equal(k.slots.children.length, 1);
+    const next = bottleHouse(records, null, order);
+    assert.equal(next.slots.children.length, 1);
+    const loose = bottleTargets(next.scene, [0, 0, 600, 300]).under.filter(toy => toy.dataset.nippleBall);
+    assert.equal(loose.length, 1);
+    assert.equal(loose[0].dataset.chestSlot, undefined);
+    const saved = JSON.parse(records.get("babyz:Kitchen:foods"));
+    assert.deepEqual(saved.find(item => item.id === "milk-bottle").room, [{chest: 0}, {at: placeOf(loose[0])}, {tray: 1}]);
+    assert.deepEqual(saved.find(item => item.id === "spoon"), spoon);
+  }
+});
+
 test("the Nursery bottle follows the mouth with the Kitchen hidden and settles in its own room", () => {
   const records = new Map();
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
@@ -1830,7 +1987,7 @@ test("cabinet restoration ignores bad slots, unknown kinds and duplicates withou
   assert.equal(k.shelves.querySelector('[data-stored="sponge"]'), null);
 });
 
-function withMicrowave(records = new Map(), steam = false) {
+function withMicrowave(records = new Map(), steam = false, chest = false) {
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
   const chamber = new FakeNode("g", {dataset: {ovenFood: ""}});
   const light = image({ovenFrame: "On"}, [255, 28, 50, 60], "none");
@@ -1848,7 +2005,7 @@ function withMicrowave(records = new Map(), steam = false) {
   }
   const section = {hidden: false};
   oven.closest = selector => selector === "section.house-room" ? section : null;
-  const k = kitchen(storage, true, null, true, null, null, 0, oven);
+  const k = kitchen(storage, true, null, true, null, null, 0, oven, null, chest);
   const sounds = [];
   k.doc.addEventListener("babyz-microwave", ({detail}) => {
     sounds.push([detail.action, detail.index]);
@@ -2079,9 +2236,9 @@ test("a jar starts steaming at 50, moves with the hand and cools only on draws b
   assert.equal(k.timers.length, 0);
 });
 
-test("a hot bottle uses its turned rectangle, caps at 100 and loses steam on a shelf or room change", () => {
-  for (const shelf of [true, false]) {
-    const k = withMicrowave(new Map(), true);
+test("a hot bottle uses its turned rectangle, caps at 100 and loses steam on a shelf, in the chest or on travel", () => {
+  for (const target of ["shelf", "chest", "room"]) {
+    const k = withMicrowave(openFrog(), true, target === "chest");
     k.press([225, 25]);
     k.press([5, 5]);
     k.press([20, 40]);
@@ -2096,8 +2253,9 @@ test("a hot bottle uses its turned rectangle, caps at 100 and loses steam on a s
     k.wait(1);
     assert.equal(Number(steam().getAttribute("x")) + Number(steam().getAttribute("width")) / 2, 5);
     assert.ok(Number(steam().getAttribute("y")) < -15);
-    if (shelf) {
-      k.put([20, 70]);
+    if (target !== "room") {
+      k.put(target === "shelf" ? [20, 70] : [300, 110]);
+      if (target === "chest") assert.equal(bottle.dataset.chestSlot, "0");
       assert.equal(steam(), null);
       assert.equal(k.timers.length, 0);
     } else {

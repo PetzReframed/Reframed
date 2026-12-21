@@ -42,11 +42,13 @@ function archive(manifest, members = {}) {
 const unzip = async file => unzipSync(new Uint8Array(await file.arrayBuffer()));
 const parsed = bytes => JSON.parse(new TextDecoder().decode(bytes));
 
-test("the house windows, Kitchen faucets and food stains make a settings-only round trip", async () => {
+test("windows, faucets, stains and travelling Milk Bottles make a settings-only round trip", async () => {
   const settings = [
     ["babyz:Attic:window:ATTIC_WINDOW", "1"], ["babyz:Family Room:window:FAMILYROOM_WIND", "0"],
     ["babyz:Kitchen:faucet:LFaucet", "1"], ["babyz:Kitchen:faucet:RFaucet", "0"],
+    ["babyz:Kitchen:foods", JSON.stringify([{id: "milk-bottle", slots: [1], room: [{chest: 0}]}])],
     ["babyz:Kitchen:stains", JSON.stringify([{color: 184, floor: false, variant: 0, point: [145, 198]}])],
+    ["babyz:Nursery:toy:nursery-milk-bottle", JSON.stringify({rect: [25, 46, 35, 76], elasticity: 84, destination: "Kitchen"})],
     ["babyz:Nursery:window:NURSERY_L_WIND:import:missing", "0"], ["babyz:Playroom:window:PLAYROOM_WIND", "1"],
   ];
   const {file} = await exportBabyzBackup({storage: memoryStorage(settings)});

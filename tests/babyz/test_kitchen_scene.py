@@ -766,6 +766,9 @@ class KitchenSceneTests(unittest.TestCase):
                              ("Bib", {(10, 1003): catalogue(("Sprite_Clot_Bib", 15020, 0x8001))})):
             (self.toys / f"{toy}.toy").write_bytes(resource_pe(entries)[0])
         self.assertEqual(catalogue_order(self.root), ["Spoon", "Sponge", "Milk Bottle", "Cookie Jar"])
+        # The travelling chest uses the first AwayA frame. The refrigerator uses the later frames.
+        self.assertIn('id="chest-picture-milk-bottle"><image x="0" y="0" width="4" height="6"',
+                      chest_pictures(self.root, COLORS))
         room = self.room(RIGHT_CABINET)
         closet = next(layer for layer in kitchen_layers(self.root, room, COLORS, 400, 300, False)
                       if layer["name"] == "KITCHEN_CLOSET")

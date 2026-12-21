@@ -378,7 +378,7 @@ The page has these limits.
 - The [tray reach](#reaching-for-the-tray) uses the saved stage on pages with live hand positions and the chair's pickup actions. It handles movable toys, Spoons, Milk Bottles and portions from all six containers. Only the baby holding a Spoon or Milk Bottle can return or throw that copy. Taking it back ends the hold. The same live pages support [offering a toy](#offering-a-toy-in-the-high-chair) to the baby directly.
 - A plan acts on a state's status in the same update.
 - The cry of a hungry baby at the end of the suckle state plays only where the pose view holds the baby's voice.
-- The Milk Bottle's flavor 5 and medicine −1 are the reference installation's saved values. Releasing a bottle restores its prepared pose immediately. Outside the [refrigerator, closet and tray](kitchen.md#the-prepared-kitchen), a released bottle [falls](kitchen.md#the-fall-of-the-kitchens-toys), and a thrown one spins as it falls. A cancelled hold puts the bottle back where it was taken.
+- The Milk Bottle's flavor 5 and medicine −1 are the reference installation's saved values. Releasing a bottle restores its prepared pose immediately. Outside the [Kitchen storage and tray](kitchen.md#the-prepared-kitchen) and [Toy Chest](#taking-milk-to-another-room), a released bottle [falls](kitchen.md#the-fall-of-the-kitchens-toys), and a thrown one spins as it falls. A cancelled hold puts the bottle back where it was taken.
 - The page draws the chair's tray over the seated baby's belly and under the rest of the baby by drawing the tray and a part of the baby a second time. A baby that the hand lifts out of the chair keeps the outlines of its two parts, where the original copies such a frame whole ([the outline around the baby](live-drawing.md#the-outline-around-the-baby)). A frame without the belly ball keeps the tray below the baby ([the prepared Kitchen](kitchen.md#the-prepared-kitchen)).
 - Distances are computed in double precision, where the original truncates a single-precision length.
 - The browser applies the elapsed-time energy rule on load, with the rules of the illness and the chicken pox ([loading](illness.md#loading)). The other [load rules](#care-fields-in-the-save) remain open.
@@ -393,7 +393,7 @@ The [original comparison](../../tests/babyz/test_installed_event_search.py) chec
 
 ### The Milk Bottle on the floor
 
-On the house page, hold a Milk Bottle near a baby on the Nursery or Kitchen floor. The bottle turns toward the mouth. The baby can notice it, approach it and sit to watch it. Bring the nipple within 20 pixels of the mouth and keep holding it there. Moving the hand more than 100 pixels away or releasing the bottle ends the feeding.
+On the house page, hold a Milk Bottle near a baby on the floor. The [Toy Chest](#taking-milk-to-another-room) can bring the bottle from the Nursery or Kitchen. The bottle turns toward the mouth. The baby can notice it, approach it and sit to watch it. Bring the nipple within 20 pixels of the mouth and keep holding it there. Moving the hand more than 100 pixels away or releasing the bottle ends the feeding.
 
 A second baby on the floor can watch the same bottle while the first drinks. Keep holding it near the waiting baby's mouth to let that baby take a turn. Only one mouth can guide the bottle. Releasing it ends the wait.
 
@@ -406,6 +406,14 @@ The [Nursery](nursery.md#resting-milk-bottle-and-rattle) supplies its own bottle
 The standalone Kitchen lacks the walk that plan 37 needs. Its bottle feeds the baby in the chair. The house leaves out the torso’s turn toward the hand and the reward in step 12.
 
 The [floor tests](../../tests/babyz/idle-goal.test.mjs) use authored frames to check the glance, plan 37, the two distance thresholds, the mouth’s movement, alternate meals, stopping when full and releasing the bottle before the first meal. The [bottle tests](../../tests/babyz/kitchen-spoon.test.mjs) check the approach rectangle, carrying and feeding with the Kitchen hidden, and independent falls and reloads. The [house checks](../../tests/babyz/test_house_travel.py) cover both Nursery layouts and two imported bottles with the same session ID. These checks do not compare a browser session with the running original.
+
+### Taking milk to another room
+
+Drop a Milk Bottle gently into the [Toy Chest](rooms.md#the-travelling-toy-chest). Change rooms, open the chest and take the bottle out. The same bottle can feed a baby there or settle on that room's floor. Cancelling a pickup returns the bottle to its slot. Putting a heated bottle in the chest clears its [steam](#temperature).
+
+The Milk Bottle module calls the `Sprite_Milk` constructor at RVA `0x13f3`. The constructor sets the chest flag at offset `0x3dcd` (VA `0x69ff50`). The chest shows the 17 × 42 `AwayA` frame of `MILK_X1_AWAY`. The [bottle controls](../../web/babyz/milk-bottle.mjs) move the bottle's own layer into the destination room. The hand, floor and nearby toys use that room's coordinates.
+
+The [Kitchen inventory](../../web/babyz/kitchen-fridge.mjs) keeps a Kitchen bottle's chest slot or the room and position where it landed. A Nursery bottle keeps its separate placement record through a chest trip. Putting it on a Kitchen shelf, in the microwave or on a tray retires that placement and the Kitchen keeps the bottle. Returning it to the food closet or cleaning it up leaves the Nursery placement empty. A reload keeps one bottle for each occupied place.
 
 ### The spoon in the browser
 
@@ -581,6 +589,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 
 | Bug | Summary |
 | --- | --- |
+| [The Milk Bottle could not travel](bugs/port/milk-bottle-travel.md) | A bottle can travel in the Toy Chest and feed a baby in another room. |
 | [A second baby gave up on the bottle](bugs/port/a-second-baby-gave-up-on-the-bottle.md) | Babies can take turns without a second offer. |
 | [Spoon stays in the chest after a room change](bugs/port/spoon-clock-on-chest-pickup.md) | Taking a Spoon out could stop before the hand grabbed it. |
 | [An unresponsive bottle in the Nursery](bugs/port/nursery-bottle-without-feeding.md) | A house prepared without feeding actions offered a bottle that could not feed the baby. |

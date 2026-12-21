@@ -1017,10 +1017,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
   });
   // Wait until a stored bottle has left the room's drawing to count the bottles still outside.
-  if (bottle) scene.addEventListener("babyz-milk-bottle-placed", saveFoods);
-  // The Kitchen still owns the records for Spoons carried to other rooms.
-  const spoonRooms = doc.getElementById("chest-picture-spoon") ? Array.from(doc.querySelectorAll(".scene")) : [scene];
-  for (const room of spoonRooms) {
+  if (bottle) scene.addEventListener("babyz-milk-bottle-placed", ({detail}) => {
+    // ToySprite::on_add_to_toy_chest removes the steam immediately (0x679580).
+    if (detail?.dataset.chestSlot !== undefined) steam?.remove(detail);
+    saveFoods();
+  });
+  // Kitchen utensils keep their records here even when the chest takes them to another room.
+  const travels = doc.getElementById("chest-picture-spoon") || doc.getElementById("chest-picture-milk-bottle");
+  const utensilRooms = travels ? Array.from(doc.querySelectorAll(".scene")) : [scene];
+  for (const room of utensilRooms) {
     room.addEventListener("babyz-spoon-placed", saveFoods);
     if (room !== scene) room.addEventListener("babyz-clean-up-room", cleanUp);
   }
@@ -1030,7 +1035,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   function cleanUp({detail}) {
     const room = detail.scene ?? scene;
     const before = detail.count;
-    const selector = room === scene ? "[data-hold-magic], [data-nipple-ball], [data-mouth-ball]" : "[data-mouth-ball]";
+    const selector = room === scene ? "[data-hold-magic], [data-nipple-ball], [data-mouth-ball]" :
+      "[data-nipple-ball], [data-mouth-ball]";
     for (const toy of room.querySelectorAll(selector)) {
       if (toy.getAttribute("display") === "none" || toy.dataset.chairSlot !== undefined ||
           toy.dataset.babyHolder || toy.dataset.held) continue;
@@ -1110,28 +1116,42 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     if (toy.dataset.chairSlot !== undefined) return {tray: Number(toy.dataset.chairSlot)};
     return {at: /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number)};
   }
+  function utensilPlaces(selector) {
+    const places = [];
+    for (const room of utensilRooms) {
+      for (const toy of room.querySelectorAll(selector)) {
+        // Nursery bottles keep their original placement key until they join a Kitchen shelf or tray.
+        if (toy.dataset.nurseryBottle !== undefined) continue;
+        if (toy.dataset.chestSlot !== undefined) places.push({chest: Number(toy.dataset.chestSlot)});
+        else if (toy.getAttribute("display") !== "none") {
+          const place = roomPlace(toy);
+          if (room !== scene) place.area = room.dataset.room;
+          places.push(place);
+        }
+      }
+    }
+    return places;
+  }
+  let restoring = true, saveAfterRestore = false;
   function saveFoods() {
+    // A rejected chest slot can return a bottle to the floor while the other bottles,
+    // Spoons and cabinet items are still being restored. Save their complete inventory.
+    if (restoring) {
+      saveAfterRestore = true;
+      return;
+    }
+    if (doc.getElementById("babyz-storage")?.dataset.roomsRestored === "true") return;
     try {
       const entries = Array.from(foods.values(), food => food.entry()).filter(Boolean);
       if (bottle) {
-        const room = Array.from(scene.querySelectorAll("[data-nipple-ball]"), roomPlace);
+        const room = utensilPlaces("[data-nipple-ball]");
         const slots = contents.flatMap((item, slot) =>
           slot !== ovenSlot && item?.dataset.stored === "milk-bottle" ? [slot] : []);
         const milk = {id: "milk-bottle", slots, room};
         if (contents[ovenSlot]?.dataset.stored === "milk-bottle") milk.microwave = true;
         entries.push(milk);
       }
-      const spoons = [];
-      for (const room of spoonRooms) {
-        for (const toy of room.querySelectorAll("[data-mouth-ball]")) {
-          if (toy.dataset.chestSlot !== undefined) spoons.push({chest: Number(toy.dataset.chestSlot)});
-          else if (toy.getAttribute("display") !== "none") {
-            const place = roomPlace(toy);
-            if (room !== scene) place.area = room.dataset.room;
-            spoons.push(place);
-          }
-        }
-      }
+      const spoons = utensilPlaces("[data-mouth-ball]");
       if (spoons.length) entries.push({id: "spoon", room: spoons});
       if (caseable.size) {
         const items = contents.flatMap((item, slot) => item?.dataset.caseable ? [{kind: item.dataset.caseable, slot}] : []);
@@ -1206,6 +1226,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   } else {
     for (const door of doors) if (door.first) storeToy(door.first, door.slot);
   }
+  restoring = false;
+  if (saveAfterRestore) saveFoods();
   doc.addEventListener("babyz-closet-take", event => {
     // The food closet makes a new toy of the slot's module in the hand (SpriteCloset::check_run_clicks_on_rect,
     // VA 0x660ec8): a food it took back before, or a copy of the room's first food of that kind.
