@@ -27,7 +27,7 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 
 | Area | What works in the house | What remains |
 | --- | --- | --- |
-| [Game chooser](https://github.com/PetzReframed/Reframed/issues/39) | The stock house has a browser link when explicitly enabled. The page and its assets use content hashes. | The house still needs a separate read-only mount. Earlier house assets are not retained across releases. |
+| [Game chooser](https://github.com/PetzReframed/Reframed/issues/39) | The production image includes the stock house. Enable it with [BABYZ_ENABLED](assets.md#offer-the-house-in-the-game-chooser). | Open pages can still lose access to earlier assets across releases. |
 | [Nursery furnishings](https://github.com/PetzReframed/Reframed/issues/31) | [Nursery props](nursery.md), the Milk Bottle and a camera photo on the wall persist across reloads. Generated room records exercise toy placement. | Compare shelf order, clipping and hit areas at both original room sizes. |
 | [Appearance](https://github.com/PetzReframed/Reframed/issues/32) | All sixteen stock forms have seeded sizes, colors, hair and brows. The house uses the chosen form when posing and dressing a baby. | Compare silhouette, gaze, eyelids and motion against frames from a running original game. |
 | [Pickup and landing](https://github.com/PetzReframed/Reframed/issues/33) | Carry the baby by mouse or touch. The rebuilt house checks a phone-sized Playroom drop followed by autonomous play. | Compare grip offsets, landing cues and collisions in a running original game. |

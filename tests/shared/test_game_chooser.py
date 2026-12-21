@@ -17,7 +17,7 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/shared/runtime_config.py)
-from deploy.server import GameServer, allowed_get, load_babyz_nursery, production_handler
+from deploy.server import GameServer, allowed_get, load_babyz_nursery, packaged_babyz_house, production_handler
 from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
 from server.shared.browser_i18n import browser_i18n_module
@@ -208,6 +208,18 @@ class SettingTests(unittest.TestCase):
 
 
 class RouteTableTests(unittest.TestCase):
+    def test_packaged_house_needs_a_stock_build_and_both_settings(self):
+        house = SimpleNamespace(babyz_house_root=Path('babyz'))
+        self.assertEqual(packaged_babyz_house(house, True, 'TRUE'), house.babyz_house_root)
+        self.assertIsNone(packaged_babyz_house(house, True, 'false'))
+        self.assertIsNone(packaged_babyz_house(house, False, 'true'))
+        self.assertIsNone(packaged_babyz_house(None, False, 'false'))
+        for missing in (None, SimpleNamespace(babyz_house_root=None)):
+            with self.assertRaisesRegex(ValueError, 'stock Babyz house'):
+                packaged_babyz_house(missing, True, 'true')
+        with self.assertRaisesRegex(ValueError, 'true or false'):
+            packaged_babyz_house(house, True, 'yes')
+
     @patch('server.shared.server.report_build_id', return_value='test-build')
     def test_only_the_opted_in_stock_house_gets_a_playable_card(self, _build):
         house = Path(_cleanup.enter_context(tempfile.TemporaryDirectory()))
