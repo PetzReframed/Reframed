@@ -1499,7 +1499,7 @@ function twoRooms() {
     scene.querySelector = () => null;
     baby.setAttribute("display", "none");
     section.hidden = room !== "Nursery";
-    section.querySelector = selector => ({".scene": scene, "use[data-house-baby]": baby})[selector];
+    section.querySelector = selector => ({".scene": scene, 'use[data-house-baby=""]': baby})[selector];
     return [room, {scene, baby, section}];
   }));
   const navButton = element({dataset: {rect: "34,697,69,732"}}), bar = element(), house = element({hidden: true});

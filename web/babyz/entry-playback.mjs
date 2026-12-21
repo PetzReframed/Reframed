@@ -9853,7 +9853,8 @@ function bindActor(doc, pose, stop, clock, state) {
         detail.actor = doc.prefix || "main";
         announce(type, detail);
       } else {
-        announce(type, detail, type === "baby-voice" || type === "script-sound" ? main : doc);
+        const sound = type === "baby-voice" || type === "script-sound" || type === "crib-sound" || type === "crib-intercom";
+        announce(type, detail, sound ? main : doc);
       }
     }, state);
 }
@@ -9882,6 +9883,8 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
     target.setAttribute("transform", `translate(${x} ${y})`);
   }
   return {
+    staysBehind: () => binding.staysBehind(),
+    resume: () => binding.resume(),
     start(travel) {
       pose = doc.getElementById("room-entry-pose");
       if (!bindings.has(pose)) bindings.set(pose, bindActor(doc, pose, () => {}, clock, state));

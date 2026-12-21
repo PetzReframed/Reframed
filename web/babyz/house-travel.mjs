@@ -50,7 +50,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
                              button => ({button, room: button.dataset.room, rect: rectOf(button)}));
   const [width, height] = controls.dataset.size.split(",").map(Number);
   const scene = room => sections.get(room).querySelector(".scene");
-  const baby = room => sections.get(room).querySelector("use[data-house-baby]");
+  const baby = room => sections.get(room).querySelector('use[data-house-baby=""]');
   let storage = null;
   try {
     storage = getStorage();

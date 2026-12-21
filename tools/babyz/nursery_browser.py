@@ -188,7 +188,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <details hidden><summary>Play Together</summary>
 <form id="babyz-playmates">
 <fieldset id="babyz-playmates-list"><legend>Choose up to two playmates</legend></fieldset>
-<p>The babies you choose join you in the Playroom, Family Room, Attic, Back Yard and Clothes Closet in this tab.
+<p>The babies you choose join you in the Playroom, Family Room, Attic, Back Yard, Clothes Closet and Nursery in this tab.
 Clear all choices to play alone.
 Applying your choice reloads the house.</p>
 <button type="submit">Apply</button></form></details>

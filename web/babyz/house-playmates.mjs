@@ -2,7 +2,7 @@ import {houseBabies} from "./storage.mjs";
 
 // Only the selection lives in this tab. Care, clothes and learned words belong to each baby.
 const KEY = "babyz:playmates";
-const GROUP_ROOMS = new Set(["Playroom", "Attic", "Back Yard", "Family Room", "Clothes Closet"]);
+const GROUP_ROOMS = new Set(["Playroom", "Attic", "Back Yard", "Family Room", "Clothes Closet", "Nursery"]);
 
 function selected(getSession, active, eligible) {
   try {
@@ -88,10 +88,25 @@ function join(doc, rooms, current, bind, id, index, count) {
     storage.stop();
     return null;
   }
-  return {storage, stop: binding.stop, start(room, travel) {
-    actor.selectRoom(places.get(room).pose, room);
-    binding.start(travel);
-  }};
+  let staying = null;
+  return {
+    storage, stop: binding.stop,
+    leave(room) {
+      if (staying) return;
+      if (binding.staysBehind()) staying = room;
+      else binding.stop();
+    },
+    start(room, travel) {
+      if (staying) {
+        if (staying !== room) return;
+        staying = null;
+        binding.resume();
+        return;
+      }
+      actor.selectRoom(places.get(room).pose, room);
+      binding.start(travel);
+    },
+  };
 }
 
 export function bindHousePlaymates(doc, {storage, getSession, first, active, reload, show, flushProgress, bind}) {
@@ -151,10 +166,10 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   let guests, current, stopped = false;
   function visit(event) {
     if (stopped) return;
-    const next = doc.getElementById("room-entry-pose")?.closest(".scene").dataset.room;
+    const next = event.detail?.room ?? doc.getElementById("room-entry-pose")?.closest(".scene").dataset.room;
     const room = GROUP_ROOMS.has(next) ? next : null;
     if (current === room) return;
-    if (current) for (const guest of guests) guest.stop();
+    if (current) for (const guest of guests) guest.leave(current);
     current = room;
     if (!room) return;
     if (!guests) {
@@ -177,7 +192,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     stop() {
       stopped = true;
       for (const guest of guests ?? []) {
-        if (current) guest.stop();
+        guest.stop();
         guest.storage.stop();
       }
     },

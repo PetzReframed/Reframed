@@ -49,7 +49,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     scene.getBoundingClientRect = () => ({left: 0, top: 0, width: 1024, height: 768});
     baby.setAttribute("display", "none");
     section.hidden = room !== "Playroom";
-    section.querySelector = selector => ({".scene": scene, "use[data-house-baby]": baby, p: {textContent: room + " hints"}})[selector];
+    section.querySelector = selector => ({".scene": scene, 'use[data-house-baby=""]': baby, p: {textContent: room + " hints"}})[selector];
     return [room, {scene, baby, section}];
   }));
   const navButton = element({dataset: {rect: NAV}});
