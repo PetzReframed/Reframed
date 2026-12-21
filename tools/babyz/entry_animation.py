@@ -751,30 +751,36 @@ def standing_groups(sources, master):
     return groups, variants, programs, {"transitions": transitions, "before": commands}
 
 
+def stride_aim(sources, action, count, aimed):
+    """The page can aim from the start of a stride or leave the aim off throughout it."""
+    matches = [source for _, source in sources if action in source.actions]
+    if len(matches) != 1 or len(matches[0].actions[action].scripts) != count:
+        return False
+    source = matches[0]
+    for offset in source.actions[action].scripts:
+        aims = [(i, op.command, op.arguments) for i, op in enumerate(source.scripts[offset].instructions)
+                if op.command in ("enableFudgeAim1", "disableFudgeAim1")]
+        if aims != ([(1, "enableFudgeAim1", (0,))] if aimed else []):
+            return False
+    return True
+
+
 def target_crawl_groups(sources, master):
     """The alternate short crawl and the longer stride toward a target in state 33.
     Both use action 15's transitions. Only the long stride starts with the aim on."""
     rows = (("crawl-71-0-", 71, 5, 5, 0), ("crawl-71-1-", 71, 5, 5, 1), ("crawl-72-", 72, 5, 5))
-    for action, count in ((71, 2), (72, 1)):
-        matches = [source for _, source in sources if action in source.actions]
-        if len(matches) != 1 or len(matches[0].actions[action].scripts) != count:
-            return [], {}
-        source = matches[0]
-        for offset in source.actions[action].scripts:
-            aims = [(i, op.command, op.arguments) for i, op in enumerate(source.scripts[offset].instructions)
-                    if op.command in ("enableFudgeAim1", "disableFudgeAim1")]
-            if aims != ([(1, "enableFudgeAim1", (0,))] if action == 72 else []):
-                return [], {}
+    if not stride_aim(sources, 71, 2, False) or not stride_aim(sources, 72, 1, True):
+        return [], {}
     groups = chair_frames(sources, master, rows, aims=True)
     if not groups:
         return [], {}
     return groups, {"71": [rows[0][0], rows[1][0]], "72": [rows[2][0]]}
 
 
-def spin_script(action_id, sources):
+def spin_script(action_id, sources, state=SPIN_STATE):
     """The only script of a spin as (frames in the form held_motion_prefix gives them with `sounds`, the indexes of the
     frames that enableFudgeAim1(0) and disableFudgeAim1(0) come before, and the index of the frame that
-    setRotationPivotBall1 comes before with its ball), or nothing when the action does not play in SPIN_STATE with one
+    setRotationPivotBall1 comes before with its ball), or nothing when the action does not play in the given state with one
     script, the script holds another command or lacks one of the three. The aim commands switch the rotation fudger's
     aim on and off (ScriptSprite::UpdateRequestedFudgerList, VA 0x4da20f), and the pivot is the ball that
     XBallz::MoveFrameRect then keeps in place (VA 0x485102)."""
@@ -783,7 +789,7 @@ def spin_script(action_id, sources):
         return None
     source = matches[0]
     action = source.actions[action_id]
-    if (action.start_state, action.end_state) != (SPIN_STATE, SPIN_STATE) or len(action.scripts) != 1:
+    if (action.start_state, action.end_state) != (state, state) or len(action.scripts) != 1:
         return None
     return aimed_script(source.scripts[action.scripts[0]])
 
@@ -827,6 +833,18 @@ def spin_groups(sources):
         groups.append((prefix, SPIN_STATE, SPIN_STATE, frames))
         spins[str(action_id)] = {"group": prefix, "aim": list(aim), "pivot": list(pivot)}
     return groups, spins
+
+
+def carry_groups(sources, master):
+    """The stride and turn with a toy in hand, both in state 31 (VA 0x56317f and 0x56370d)."""
+    rows = (("carry-7-31-", None, 7, 31), ("carry-384-", 384, 31, 31), ("carry-31-7-", None, 31, 7))
+    groups = chair_frames(sources, master, rows, aims=True)
+    spin = spin_script(584, sources, 31)
+    if not groups or not spin or not stride_aim(sources, 384, 1, True):
+        return [], {}
+    frames, aim, pivot = spin
+    groups.append(("carry-584-", 31, 31, frames))
+    return groups, {"group": "carry-584-", "aim": list(aim), "pivot": list(pivot)}
 
 
 def walk_groups(sources, master):
@@ -1300,7 +1318,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
                     include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False,
                     include_pillow: bool = False, include_speech: bool = False, include_standing: bool = False,
-                    include_greetings: bool = False) -> dict:
+                    include_greetings: bool = False, include_carry: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1742,6 +1760,12 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     if complete and len(cues) == 1 and [
                                             (frame, mask & ~1, scuffle) for frame, mask, scuffle in drop] == landing:
                                         candidate["scripts"]["toyLanding"] = {"cue": cues[0]}
+                                if include_carry and "hold" in candidate["scripts"]:
+                                    carry, spin = carry_groups(sources, master)
+                                    if carry and spin["pivot"][1] in candidate["scripts"]["pivotBalls"]:
+                                        idle += carry
+                                        sitting["384"] = "carry-384-"
+                                        candidate["scripts"]["spins"]["584"] = spin
                                 if include_greetings and {"536", "479", "66"} <= scripts.keys() and "391" in sitting:
                                     greetings, choices = table_groups(sources, master, {}, GREETING_GROUPS)
                                     programs = metascripts(sources, (664, 665, 666, 667, 668)) if greetings else {}
@@ -1827,6 +1851,9 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     # The hand lifts a baby in state 9 or 11 with action 54 (VA 0x594312).
                                     if prefix.startswith("eat-held-"):
                                         pickup = lifts[2]
+                                    # States 7 and 31 use the same lift as state 4 (VA 0x594362).
+                                    if include_carry and start in (7, 31):
+                                        pickup = lifts[4]
                                     candidate["idleGroups"][prefix] = {"states": (start, end), "pickup": pickup}
                                     for index, (frame, mask, scuffle, sound) in enumerate(frames):
                                         if sound:

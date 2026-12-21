@@ -583,7 +583,7 @@ class RebuiltCrawlTests(CrawlInputs):
     def test_play_together_prepares_both_greetings_and_their_transitions(self):
         entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
                                 include_crib=True, include_chair=True, include_table=True, include_reach=True,
-                                include_crawl=True, include_music=True, include_greetings=True)
+                                include_crawl=True, include_music=True, include_greetings=True, include_carry=True)
         candidate = entry["candidates"][0]
         actions = candidate["scripts"]["actions"]
         variants = candidate["scripts"]["variants"]
@@ -598,7 +598,16 @@ class RebuiltCrawlTests(CrawlInputs):
         self.assertEqual(variants["531"], ["greet-531-0-", "greet-531-1-"])
         motions = {name: (frame, mask) for name, (frame, _), mask in
                    zip(candidate["heldIds"], candidate["heldFrames"], candidate["heldCueMasks"], strict=True)
-                   if name.startswith("greet-")}
+                   if name.startswith(("greet-", "carry-"))}
+        self.assertEqual(candidate["scripts"]["frames"]["384"], "carry-384-")
+        self.assertEqual(candidate["scripts"]["spins"]["584"],
+                         {"group": "carry-584-", "aim": [7, 13], "pivot": [7, 71]})
+        for prefix, states, first, last, cues in (
+                ("carry-7-31-", (7, 31), 1718, 1735, [0]), ("carry-384-", (31, 31), 752, 764, [3]),
+                ("carry-31-7-", (31, 7), 788, 797, [0]), ("carry-584-", (31, 31), 1664, 1687, [7, 13])):
+            self.assertEqual(candidate["idleGroups"][prefix], {"states": states, "pickup": "crib-lift-sit-"})
+            self.assertEqual([motion for name, motion in motions.items() if name.startswith(prefix)],
+                             [(frame, 1 << 24 if frame - first in cues else 0) for frame in range(first, last + 1)])
         self.assertEqual(motions["greet-534-0"], (5252, 0))
         self.assertEqual(motions["greet-534-1"], (5253, 1 << 24))
         self.assertEqual(motions["greet-531-1-7"], (3207, 1 << 24))

@@ -237,9 +237,16 @@ class InstalledLocomotionTests(unittest.TestCase):
                          [("fdiv", "qword ptr [0x6ce238]"), ("push", "0x64"), ("call", "0x4ae5f2"),
                           ("call", "dword ptr [edx + 0x9d8]")])
         # A control sprite: a baby that cannot crawl fails the step, one that can plays 384.
-        self.assertEqual(self.at(0x5630ac, 0x5630ee, 0x563104, 0x56317f),
-                         [("mov", "edx, dword ptr [ecx + 0x39fc]"), ("push", "4"), ("call", "dword ptr [edx + 0x5c]"),
-                          ("mov", "dword ptr [ecx + 0x4668], 0x180")])
+        self.assertEqual(self.at(0x5630ac, 0x5630ec, 0x5630ee, 0x563104, 0x56317a, 0x56317f, 0x563189),
+                         [("mov", "edx, dword ptr [ecx + 0x39fc]"), ("jne", "0x56316d"), ("push", "4"),
+                          ("call", "dword ptr [edx + 0x5c]"), ("je", "0x56318e"),
+                          ("mov", "dword ptr [ecx + 0x4668], 0x180"), ("jmp", "0x563226")])
+        # GetNearestActionForCorePose uses lift 18 and sitting action 262 in both holding states.
+        self.assertEqual([self.read(0x59450a + state - 2, 1) for state in (7, 31)], [b"\x02"] * 2)
+        self.assertEqual(struct.unpack("<I", self.read(0x5944d2 + 2 * 4, 4))[0], 0x59435c)
+        self.assertEqual(self.at(0x59435c, 0x594362, 0x59436c, 0x594372),
+                         [("cmp", "dword ptr [ebp + 8], 1"), ("mov", "eax, 0x12"),
+                          ("cmp", "dword ptr [ebp + 8], 0"), ("mov", "eax, 0x106")])
         # A crawler takes the longer stride if past 200 or in mode 9 and the tired draw failed.
         # A short stride draws 15 at 99 percent and 71 otherwise.
         self.assertEqual((self.double(0x6ce238), self.double(0x6caee8)), (64.0, 1.0))
@@ -405,8 +412,9 @@ class InstalledLocomotionTests(unittest.TestCase):
                           ("cmp", "ecx, dword ptr [eax + 0x46b0]"), ("shl", "eax, 1"),
                           ("mov", "dword ptr [ecx + 0x7618], edx"), ("push", "0x2d")])
         # State 45 plays action 363 or 364 by the turn's sign, or 584 with a control sprite, and returns to state 33.
-        self.assertEqual(self.at(0x5636c6, 0x5636c9, 0x56370d, 0x5637b2),
-                         [("setle", "al"), ("add", "eax, 0x16b"), ("add", "edx, 0x248"), ("push", "0x21")])
+        self.assertEqual(self.at(0x5636c6, 0x5636c9, 0x5636ee, 0x5636fb, 0x56370a, 0x56370d, 0x5637b2),
+                         [("setle", "al"), ("add", "eax, 0x16b"), ("mov", "ecx, dword ptr [eax + 0x39fc]"),
+                          ("je", "0x563716"), ("and", "edx, 0"), ("add", "edx, 0x248"), ("push", "0x21")])
         # The rotation fudger at field 0x1d0, named "rotation".
         self.assertEqual(self.at(0x4d0f52, 0x4d0f62, 0x4d0f69),
                          [("push", "0x786f38"), ("lea", "ecx, [ecx + eax + 0x1d0]"), ("call", "0x4ae3e2")])

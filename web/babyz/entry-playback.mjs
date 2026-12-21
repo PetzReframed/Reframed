@@ -1346,7 +1346,7 @@ const PLANS = {
   // edge to 100 inside its right one and y by rand2 from 25 below the horizon there to 100 above the shell's bottom,
   // and step 0, which runs in the same call, resets the locomotion variables and goes to it with LocomoteToPoint2
   // (slot +0x7e8) and the turns from -64 to 64 as its range (0x5724dc-0x572520). State 33 fails that step for a baby
-  // that holds a sprite and cannot crawl, as the page's baby, unless the point is already within its reach (walkOn).
+  // that holds a sprite and cannot crawl, unless the point is already within its reach (walkOn).
   // Step 4 turns the automatic look on in mode 1 and plays the metascript its goal chose with the toy through
   // PlayScript3 (0x572555-0x572569). While a step runs, a baby that no longer holds the toy fails the plan
   // (AmIAttachedToSprite1, slot +0x474). When the metascript has played, step 6 plays it again at a percent draw
@@ -2501,7 +2501,8 @@ const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-",
                      "chair-42-46-", "chair-46-42-",
                      "hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-",
                      "hold-9-12-", "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-",
-                     "hold-9-2-", "tickle-3-69-", "tickle-69-3-", "tickle-3-67-", "tickle-67-3-", "tickle-3-70-",
+                     "hold-9-2-", "carry-7-31-", "carry-31-7-",
+                     "tickle-3-69-", "tickle-69-3-", "tickle-3-67-", "tickle-67-3-", "tickle-3-70-",
                      "tickle-70-3-", "chair-42-43-", "chair-43-42-", "clothes-3-52-", "clothes-52-3-", "clothes-2-39-",
                      "clothes-39-2-", "clothes-2-38-", "clothes-38-2-", "bath-42-3-", "bath-3-24-", "bath-24-3-",
                      "bath-3-25-", "bath-25-3-", "music-2-22-", "music-22-2-", "music-3-16-", "music-16-3-",
@@ -6862,7 +6863,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the tired draw every baby makes there, aims at the middle of the range and enters state 45 with the turn's
     // difference from the aim. BabyStateSpinOnAFoot's entry (VA 0x563655) sets the rotation fudger's rate to 1000 and
     // its target to the aim, and pushes action 363 for a difference above 0 and action 364 otherwise, behind the
-    // transition to their state 4. Its completed pop returns to state 33, which tests the turn again. A state's
+    // transition to their state 4. With a toy the house uses 584 in state 31 for either direction.
+    // Its completed pop returns to state 33, which tests the turn again. A state's
     // entry and its first update run in one call, so each goes on to the next pop, which the update refuses once a
     // frame was shown (popFloor).
     //
@@ -6906,7 +6908,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         return;
       }
       const aim = move.low + Math.trunc((move.high - move.low) / 2);
-      const spin = spins[normalizeTurn(turn - aim) < 1 ? 364 : 363];
+      // With a control sprite both directions select action 584 (0x5636ee–0x563713).
+      const spin = spins[carried && carryLive ? 584 : normalizeTurn(turn - aim) < 1 ? 364 : 363];
       Object.assign(rotation, {target: normalizeTurn(aim), top: 10, step: 10 / 3});
       push(spin.group, null, spin);
       move.state = 45;
@@ -7315,10 +7318,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // GetNearestActionForCorePose(0) (slot +0x994, 0x5942ad), the sitting action of the baby's script state by the
     // case table at VA 0x59450a: action 1 in states 2, 10, 22, 29 and 37 to 39, action 3 in states 4, 5, 8, 17 to 21,
     // 28 and 40, action 283 in states 23, 26, 48, 49, 51 and 61, action 525 in state 52, action 529 in state 55 and
-    // action 2 in the table's default, as states 3, 13, 16, 24 and 25. The page also takes action 2 in states 7, 9,
-    // 11, 12, 14, 27, 31, 35, 41 to 47, 50, 53, 54, 58, 59 and 64 to 66, where the table gives actions 36, 262, 356,
-    // 433, 473, 516, 521 and 650. The pose view holds neither action 283 nor 529.
+    // action 2 in the table's default, as states 3, 13, 16, 24 and 25. States 7 and 31 with a toy use 262 on the
+    // house page. The page also takes action 2 in states 9, 11, 12, 14, 27, 35, 41 to 47, 50, 53, 54, 58, 59 and
+    // 64 to 66, where the table gives actions 36, 356, 433, 473, 516, 521 and 650.
+    // The pose view holds neither action 283 nor 529.
     const state = seat.script;
+    if (carried && carryLive && (state === 7 || state === 31)) return 262;
     return [2, 10, 22, 29, 37, 38, 39].includes(state) ? 1
       : [4, 5, 8, 17, 18, 19, 20, 21, 28, 40].includes(state) ? 3
       : [23, 26, 48, 49, 51, 61].includes(state) ? 283 : state === 52 ? 525 : state === 55 ? 529 : 2;
@@ -7466,13 +7471,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return false;
     }
     const tired = percentChance(tiredLevel());
-    if (carried) {
+    if (carried && (!carryLive || baby.development[0] < 1)) {
       endLocomotion();
       goals.setPlanStepStatus(4);
       return false;
     }
     Object.assign(rotation, {top: 1, step: 1 / 3});
-    if (targetCrawls && baby.development[0] >= 1) {
+    if (carried) {
+      // A crawler holding a toy skips the ordinary stride choice after the tired draw (0x56317f).
+      push(scripts.frames[384], null, {aim: [0], pivot: [], walk: true});
+    } else if (targetCrawls && baby.development[0] >= 1) {
       // State 33 scales the distance by the turn before choosing a stride (0x563041–0x56320d).
       // Actions 15 and 72 switch the aim on before their first frame. Action 71 leaves it off.
       const distance = Math.trunc(move.distance * (1 + Math.abs(Math.abs(turn) - 64) / 64));
@@ -7830,6 +7838,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.values(hold.drop.groups).every(liveGroup) &&
     ["hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-", "hold-9-12-",
      "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-", "hold-9-2-"].every(liveGroup);
+  const carryLive = holdsLive && spins[584] && scripts.frames[384] &&
+    ["carry-7-31-", "carry-31-7-", scripts.frames[384], spins[584].group].every(liveGroup);
   const grabsLive = holdsLive && ["grab-", "grab-35-3-", "grab-35-7-", "grab-35-9-", "grab-35-30-"].every(liveGroup);
   const pickupRows = [552, 553, 554, 556, 557, 558], dropRows = [559, 560, 561, 563, 564, 565];
   const blocksLive = grabsLive && [618, 619, 620].every(action => scripts.actions[action]) &&

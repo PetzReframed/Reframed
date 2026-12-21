@@ -369,7 +369,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    stored = null, music = false, instrument = false, book = false, toyLanding = false,
                    suckle = false, blocks = false, foodPortion = null,
                    glance = false, seeking = false, sleep = false, dictionary = null, standing = false,
-                   greetings = false, shared = null} = {}) {
+                   greetings = false, shared = null, carry = false} = {}) {
   const handlers = shared?.handlers ?? {};
   const scene = shared?.scene ?? {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -548,6 +548,20 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       }
       nodes["eat-held-6"].dataset.cueMask = String(1 << 3);
     }
+  }
+  if (carry) {
+    // The stride's last frame puts the chest 60 pixels to the right. Each new action aligns to it.
+    const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
+    scripts.frames[384] = "carry-384-";
+    scripts.spins[584] = {group: "carry-584-", aim: [2, 4], pivot: [2, 71]};
+    nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
+    for (const [action, states, count] of [["7-31", "7,31", 2], ["31-7", "31,7", 2],
+                                          ["384", "31,31", 4], ["584", "31,31", 5]]) {
+      for (let i = 0; i < count; i++) {
+        nodes[`carry-${action}-${i}`] = frame({liveFrame: String(700 + i), ...(i ? {} : {states, align: ""})});
+      }
+    }
+    nodes["carry-384-3"].dataset.glueBall = "60,0";
   }
   if (walk) {
     for (const [prefix, [count]] of Object.entries(WALK_GROUPS)) {
@@ -916,13 +930,13 @@ test("a partner who leaves before the familiar reply cannot start it", () => {
   assert.equal(right.state.relations.get(left.state).lastInteraction, 142);
 });
 
-function giftPair({sizes, speech = false, busy = false, strength = 75}) {
+function giftPair({sizes, speech = false, busy = false, strength = 75, carry = false, stage = 0}) {
   let seconds = 142;
   const toys = [];
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
-                   greetings: true, play: true, hold: true, toys, now: () => seconds * 1000,
+                   greetings: true, play: true, hold: true, carry, toys, now: () => seconds * 1000,
                    voice: speech, dictionary: speech ? lesson : null};
-  const stored = value => ({development: "0,7,0,0", wordStrengths: JSON.stringify([[0, [0, 1], value], [1, [1], 0]])});
+  const stored = value => ({development: `${stage},7,0,0`, wordStrengths: JSON.stringify([[0, [0, 1], value], [1, [1], 0]])});
   const left = idleBaby({...options, stored: stored(strength), words: Array(800).fill(0)});
   const right = idleBaby({...options, stored: stored(75), words: Array(800).fill(0), shared: left});
   for (const [baby, partner, y] of [[left, right, 650], [right, left, 715]]) {
@@ -968,6 +982,42 @@ test("a familiar baby brings a small loose toy, drops it and gestures even witho
   }
   const {left} = giftPair({sizes: [81]});
   assert.ok(!left.resumes().includes("bringSpriteToSprite"));
+});
+
+test("a crawler keeps a gift in its hand while approaching a playmate who has moved away", () => {
+  const {left, right} = giftPair({sizes: [40], carry: true, stage: 1});
+  right.moveTo(780, 715);
+  const toy = left.nodes["toy-40"], shown = [], places = new Set();
+  for (let i = 0; i < 48 && !shown.includes("greet-46-0"); i++) {
+    shown.push(...left.update());
+    if (left.href().startsWith("#carry-384-")) {
+      assert.equal(left.heldBall(), "119");
+      assert.equal(toy.getAttribute("transform"), heldPlace(left));
+      assert.deepEqual(left.sent("toy-baby-drop"), []);
+      places.add(left.at());
+    }
+  }
+  assert.ok(places.size >= 2, shown.join(", "));
+  assert.ok(shown.includes("carry-7-31-1") && shown.includes("carry-31-7-1"), shown.join(", "));
+  assert.equal(shown.at(-1), "greet-46-0", shown.join(", "));
+  assert.deepEqual(left.sent("toy-baby-drop"), [{toy: "toy-40"}]);
+  assert.equal(left.state.relations.get(right.state).lastInteraction, 188);
+});
+
+test("a baby leaves the gift if it cannot crawl with it or its partner leaves during the crawl", () => {
+  for (const [stage, carry] of [[0, true], [1, false], [1, true]]) {
+    const {left, right} = giftPair({sizes: [40], carry, stage});
+    right.moveTo(780, 715);
+    const shown = [];
+    for (let i = 0; i < 40 && !left.sent("toy-baby-drop").length; i++) {
+      shown.push(...left.update());
+      if (left.href() === "#carry-384-1") right.room.setAttribute("display", "none");
+    }
+    assert.equal(shown.includes("carry-384-1"), stage === 1 && carry, shown.join(", "));
+    assert.ok(!shown.some(name => /^(walk-432|crawl-)/.test(name)));
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: "toy-40"}], shown.join(", "));
+    assert.equal(left.state.relations.get(right.state).lastInteraction, 142);
+  }
 });
 
 test("a gift with a known word reaches the other baby's own goals unless it is busy entering", () => {
@@ -2211,8 +2261,8 @@ test("the baby carries a Kitchen Magnet by the same filmstrip point as the hand"
 
 // The baby beside its toy, up to the last frame of the pick-up with the toy in its hands (the pick-up above). Every
 // later draw is word 200, a 50: the goal draws phase 2 for the held toy, and plan 27 draws no point to go to.
-function holdingBaby(toy, stored = null) {
-  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, entry: "24,24",
+function holdingBaby(toy, stored = null, carry = false) {
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, carry, entry: "24,24",
                          stored, toys: [toy], words: [...PLAY_WORDS, ...Array(200).fill(0)]});
   baby.moveTo(500, 650);
   baby.entered();
@@ -2787,6 +2837,25 @@ test("a saved baby that can crawl turns to the hand with its toy before throwing
   assert.equal(toy.getAttribute("transform"), "translate(400 650)");
 });
 
+test("a baby uses the same holding turn to throw to either side of the room", () => {
+  for (const x of [400, 600]) {
+    const toy = movableToy(500, 690);
+    const baby = holdingBaby(toy, {development: "1,0,0,0"}, true);
+    baby.updates(3);
+    baby.pointer("pointermove", x, 650);
+    assert.deepEqual(baby.updates(3), [["hold-9-7-0"], ["carry-7-31-1"], ["carry-584-1"]]);
+    const frames = [];
+    for (let i = 0; i < 32 && baby.href() !== "#hold-392-1"; i++) {
+      assert.equal(baby.heldBall(), "119");
+      assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+      frames.push(...baby.update());
+    }
+    assert.ok(frames.includes("carry-31-7-1"), frames.join(", "));
+    assert.equal(baby.href(), "#hold-392-1", frames.join(", "));
+    assert.equal(Math.sign(Number(baby.turn())), x < 500 ? 1 : -1);
+  }
+});
+
 function throwPartner(baby, x, head, belly, depth) {
   const other = idleBaby({shared: baby});
   other.room.ownerSVGElement.style = {zIndex: String(depth)};
@@ -2862,6 +2931,23 @@ test("a baby brings its toy to the hand within its reach and puts it down there,
   baby.update();
   assert.equal(baby.resumes()[0], "playWithSprite");
   assert.ok(baby.resumes().length > 1, "no goal followed the bring");
+});
+
+test("a crawler brings a toy toward a distant hand and stops at its new position", () => {
+  const toy = movableToy(500, 690);
+  const baby = holdingBaby(toy, {development: "1,0,0,0"}, true);
+  baby.pointer("pointermove", 840, 715);
+  baby.words.length = 0;
+  baby.words.push(300, 360, ...Array(200).fill(0));
+  assert.deepEqual(baby.updates(3), [["hold-17-7-0"], ["carry-7-31-1"], ["carry-384-1"]]);
+  assert.equal(baby.heldBall(), "119");
+  baby.pointer("pointermove", 600, 715);
+  assert.deepEqual(baby.updates(5), [["carry-384-2"], ["carry-384-3"], ["carry-31-7-1"],
+                                    ["hold-7-9-0"], ["drop-37-1"]]);
+  assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  assert.deepEqual(baby.update(), ["drop-37-2"]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
 });
 
 test("a toy in the baby's hands is drawn between the parts of the baby and its own drawing only takes the hand", () => {
