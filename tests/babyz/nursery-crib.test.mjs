@@ -2731,6 +2731,34 @@ test("a baby that leaves the room after a bath loses the bubble suit without a b
   assert.deepEqual(baby.words, []);
 });
 
+test("a baby can reach its fifth minute during the delay on entering a room", () => {
+  for (const before of [839, 838]) {
+    const baby = nursery({words: [8, 4, 0, 400, 0, 0]});
+    Object.assign(baby.state, {developmentTicks: before, minutesOut: 4});
+    baby.binding.arrive("Kitchen");
+    if (before === 838) {
+      assert.deepEqual(baby.kinds("development"), []);
+      baby.ticks(1);
+    }
+    assert.deepEqual(baby.kinds("development"), [{minutes: 5, days: 1, stages: [0, 0, 0, 1]}]);
+    assert.equal(baby.state.ticks, 0);
+  }
+});
+
+test("the crib clock keeps the room's minute boundary without earning a missed minute", () => {
+  for (const away of [1, 2]) {
+    const baby = putToBed(nursery({feels: true}));
+    baby.ticks(30);
+    Object.assign(baby.state, {developmentTicks: 838, minutesOut: 4});
+    assert.equal(baby.binding.staysBehind(), true);
+    baby.ticks(away);
+    assert.deepEqual(baby.kinds("development"), []);
+    baby.binding.resume();
+    baby.ticks(1);
+    assert.equal(baby.state.minutesOut, away === 1 ? 5 : 4);
+  }
+});
+
 test("arriving in an existing dirty diaper leaves the diaper and its status alone", () => {
   const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
   const baby = nursery({words: [8, 4, 0, 400], bath: true, clothes});

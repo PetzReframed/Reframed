@@ -4417,10 +4417,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function keepDevelopment() {
     onFeeding?.("development", {stages: [...baby.development], minutes: baby.minutesOut, days: baby.daysOut});
   }
+  // The cursor advances the shell clock while the baby stays in the crib in another room.
+  // Only BabySprite::RunUpdate can credit a minute, even before the entry delay ends (0x587c38).
+  const shellFrame = () => baby.developmentTicks + baby.awayTicks;
   function developmentUpdate() {
     // RunUpdate (0x587553-0x58764c) counts one minute out every 840 shell updates. Only the change
     // from 4 to 5 minutes increments the days out and calls AdvanceDevelopment (0x598b37, 0x44a16a).
-    if (++baby.developmentTicks % 840) return;
+    baby.developmentTicks++;
+    if (shellFrame() % 840) return;
     if (++baby.minutesOut === 5) {
       const days = ++baby.daysOut, stages = baby.development;
       // Each eligible skill draws a fresh threshold even when the day count cannot reach it.
@@ -5436,7 +5440,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.wantsOut) goals.free.talk = !cry;
     feelInPlace(cry);
     if (cry) {
-      baby.lastSeatCry = seatFrame();
+      baby.lastSeatCry = shellFrame();
       seat.queue.push(metascript(631, (random() >> 2) % actions[631].length));
     } else {
       const groups = variants[action];
@@ -5445,13 +5449,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
   }
   // The chair, couch, crib, table and bath all use the baby's last cry to get out (+0x51b0).
-  // Development counts its updates even in the hand and in a fall. Add room entry and the
-  // cursor's updates while the baby stays in its crib, which do not advance development.
-  const seatFrame = () => baby.developmentTicks + baby.awayTicks;
   function wantsOut(count) {
     // GetSecondsSinceFrame (0x5d69f0) divides by 14. The five states skip a nonpositive
     // frame and ignore a cry at exactly 30 seconds (0x5c4e96, 0x5c7331, 0x5c7a4c, 0x5c896e, 0x5c9b89).
-    return count > seat.wait * 14 || (baby.lastSeatCry > 0 && seatFrame() - baby.lastSeatCry < 30 * 14);
+    return count > seat.wait * 14 || (baby.lastSeatCry > 0 && shellFrame() - baby.lastSeatCry < 30 * 14);
   }
   function feelInPlace(cries) {
     // At a completed action of the high chair's state 25, of the crib's state 26 for a baby awake and of the changing
@@ -6378,7 +6379,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         } else if (percentChance(75)) {
           seat.action = 628;
           goals.free.talk = false;
-          baby.lastSeatCry = seatFrame();
+          baby.lastSeatCry = shellFrame();
         }
       }
       feelInPlace(seat.action === 628);
@@ -6605,7 +6606,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
       } else if ((random() >> 2) % 100 < 75) {
         seat.action = 628;
-        baby.lastSeatCry = seatFrame();
+        baby.lastSeatCry = shellFrame();
         goals.free.talk = false;
       }
     }
@@ -6624,7 +6625,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (seat.drift && !glide(seat.drift)) seat.drift = null;
     const [x, y] = translation();
-    if (seatFrame() % 14 === 0 && Math.round(Math.hypot(x + bx - px, y + by - py)) > 10) {
+    if (shellFrame() % 14 === 0 && Math.round(Math.hypot(x + bx - px, y + by - py)) > 10) {
       seat.drift = {release: [bx, by], glide: descentPositions([x, y], [px - bx, py - by], 25)};
     }
   }
@@ -6714,7 +6715,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (seat.action !== 633) {
         if ((random() >> 2) % 100 < 75) {
           seat.action = 633;
-          baby.lastSeatCry = seatFrame();
+          baby.lastSeatCry = shellFrame();
           goals.free.talk = false;
         }
       } else if ((random() >> 2) % 100 < 20) {
@@ -6939,7 +6940,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (seat.action !== 629) {
         if (percentChance(75)) {
           seat.action = 629;
-          baby.lastSeatCry = seatFrame();
+          baby.lastSeatCry = shellFrame();
           goals.free.talk = false;
         }
       } else if (percentChance(20)) {
@@ -7041,7 +7042,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     descentTimer = null;
     seat.unwatchCrib = watchCrib(scene, clock, () => {
       baby.awayTicks++;
-      ageCribList(seat.list, seatFrame(), now(), random, seat.intercom ? hearCrib : null);
+      ageCribList(seat.list, shellFrame(), now(), random, seat.intercom ? hearCrib : null);
     });
     return true;
   }
@@ -10296,12 +10297,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function wantUrgency() {
     const {period, low, high} = DRAMA_FOUR;
-    return urgencyOfOccurring(baby.dramaFour ?? [], seatFrame(), period, low, high, random);
+    return urgencyOfOccurring(baby.dramaFour ?? [], shellFrame(), period, low, high, random);
   }
   function setWant(concept, strength) {
     // SetWhatICurrentlyWant (0x52fbd0) keeps the concept, strength and frame separately from the
     // word the baby would like to say. Even a draw of -1 marks the drama variable.
-    const start = seatFrame(); // The shell frame at +0x67c (0x52fbf2–0x52fbfe) includes time in the hand.
+    const start = shellFrame(); // The shell frame at +0x67c (0x52fbf2–0x52fbfe) includes time in the hand.
     baby.want = concept === -1 ? null : {concept, strength, start};
     if (baby.dramaFour) setJustOccurred(baby.dramaFour, start, DRAMA_FOUR.period);
   }
@@ -10408,7 +10409,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     dirtyDiaper(diaper);
     // After ten seconds a percent draw can clear the want while leaving the favorite (0x55aaa3-0x55ab5e).
     const want = baby.want;
-    if (want && seatFrame() - want.start >= 140 && percentChance(Math.max(25, Math.trunc((100 - want.strength) / 2)))) {
+    if (want && shellFrame() - want.start >= 140 && percentChance(Math.max(25, Math.trunc((100 - want.strength) / 2)))) {
       baby.want = null;
     }
     // After SearchAndAddGoal(1), HandleBiorhythms can call GenerateNewGoal even while a
@@ -11353,10 +11354,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabySprite::RunUpdate counts those updates down from the one the player arrives in, and the baby is drawn
     // again in the update the count reaches 0 (VA 0x587c38-0x587c5a).
     let unseen = updates - 1;
-    baby.awayTicks++;
+    developmentUpdate();
     function reveal() {
       descentTimer = null;
-      baby.awayTicks++;
+      developmentUpdate();
       if (--unseen > 0) {
         descentTimer = clock.setTimeout(reveal, 30);
         return;
