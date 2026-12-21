@@ -650,7 +650,7 @@ function trayBaby(slot = 1, stage = 7, kind = "cracker", tray = false) {
   const toy = baby.nodes[kind] = new EventTarget();
   toy.id = kind;
   toy.dataset = {chairSlot: String(slot), toyKind: kind, drawRect: "-5,-5,5,5"};
-  if (kind === "rag") toy.dataset.toySize = "20";
+  if (kind === "rag" || kind === "ducky") toy.dataset.toySize = "20";
   else if (kind === "spoon" || kind === "milk-bottle") {
     // The Kitchen draws these in their own modules, outside the movable toy list.
     delete toy.dataset.toyKind;
@@ -945,6 +945,20 @@ function holdingFromTray(kind, slot = 1) {
   assert.equal(baby.room.href, "#chair-449-0");
   return baby;
 }
+
+test("a seated baby returns a small Rubber Ducky but leaves a full-sized toy on the tray", () => {
+  const baby = holdingFromTray("ducky");
+  assert.deepEqual(baby.events.at(-1), ["toy-baby-hold", {toy: "ducky"}]);
+  baby.draw(50, 49, 0, 75);
+  assert.equal(baby.tick(), "chair-450-0");
+  assert.equal(baby.tick(), "chair-450-1");
+  assert.deepEqual(baby.events.at(-1), ["toy-baby-drop", {toy: "ducky", tray: true}]);
+  const large = trayBaby(1, 7, "ducky");
+  large.toy.dataset.toySize = "100";
+  large.draw(0, 50, 30, 89, 75);
+  assert.equal(large.tick(), "chair-sit-0");
+  assert.equal(large.toy.dataset.chairSlot, "1");
+});
 
 test("a spoonful and a bottle each have a one percent tray reach and follow the baby's hand by the grip", () => {
   for (const kind of ["spoon", "milk-bottle"]) {

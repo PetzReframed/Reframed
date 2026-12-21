@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindToyChest } from "../../web/babyz/chest.mjs";
 import { bindClosetDrops, closetTaking } from "../../web/babyz/closet.mjs";
+import { bindDolls } from "../../web/babyz/doll.mjs";
 import { bindBabyPicking, createBabyState, handFedFullChance, offeredPoint } from "../../web/babyz/entry-playback.mjs";
 import { bindNurseryToy, bindToyMotion, toyTurns } from "../../web/babyz/intercom.mjs";
 import { bindKitchenCloset, inside as closetInside, TAKEN_UPDATES } from "../../web/babyz/kitchen-closet.mjs";
@@ -9,6 +10,7 @@ import { bindKitchenFridge, foodLevel } from "../../web/babyz/kitchen-fridge.mjs
 import { bindMilkBottle } from "../../web/babyz/milk-bottle.mjs";
 import { turnedPlace } from "../../web/babyz/live-models.mjs";
 import { DIP_UPDATES, bindSpoon, dipResult, holdTranslation, inside } from "../../web/babyz/spoon.mjs";
+import { bindToyCars } from "../../web/babyz/toy-car.mjs";
 import { lookList } from "./looks-fixture.mjs";
 
 test("the rules of the spoon: its dip, the food levels, the offered spoon and the full chance", () => {
@@ -2518,15 +2520,20 @@ test("a refrigerated bottle returns on cancel and shares empty shelf positions w
   assert.equal(k.held(), bottles[1]);
 });
 
-function trayToy(k, kind, copy = false) {
-  // The grabbed and resting frames are centred on (300, 300). DroppedA is eight pixels taller.
+function trayToy(k, kind, copy = false, [x, y] = [300, 300]) {
+  // Centre the generated frames on the toy's grip. DroppedA is eight pixels taller.
+  const suffix = kind === "toy-car" ? "SW" : "A";
   const source = k.scene.dataset.room ?? "Kitchen";
   const toy = new FakeNode("g", {id: source.toLowerCase().replace(" ", "-") + "-" + kind, dataset: {toyKind: kind, room: source},
-    attributes: {transform: "translate(-250 -270)"}, children: [
-      image({toyFrame: "RestingA"}, [290, 284, 20, 32]),
-      image({toyFrame: "GrabbedA"}, [290, 284, 20, 32], "none"),
-      image({toyFrame: "DroppedA"}, [285, 280, 30, 40], "none"),
+    attributes: {transform: `translate(${50 - x} ${30 - y})`}, children: [
+      image({toyFrame: "Resting" + suffix}, [x - 10, y - 16, 20, 32]),
+      image({toyFrame: "Grabbed" + suffix}, [x - 10, y - 16, 20, 32], "none"),
+      image({toyFrame: "Dropped" + suffix}, [x - 15, y - 20, 30, 40], "none"),
     ]});
+  return bindTrayToy(k, toy, copy);
+}
+
+function bindTrayToy(k, toy, copy = false) {
   toy.ownerDocument = k.doc;
   const room = k.spoon.ownerSVGElement;
   toy.ownerSVGElement = room;
@@ -2542,8 +2549,8 @@ function trayToy(k, kind, copy = false) {
   return toy;
 }
 
-// Carry a cleaning toy between an authored bathtub and the Kitchen's working tray.
-function cleaningToy(kind, storage, fromKitchen = true) {
+// Carry a toy between an authored bathtub and the Kitchen's working tray.
+function travellingTrayToy(kind, storage, fromKitchen = true) {
   const k = kitchen(storage, true);
   k.scene.dataset.room = "Kitchen";
   const bath = new FakeNode("div", {attributes: {class: "scene"},
@@ -2578,7 +2585,7 @@ function cleaningToy(kind, storage, fromKitchen = true) {
 
 test("the Kitchen Rag scrubs only the top half of a baby in the bath and neither cleaning toy floats", () => {
   for (const kind of ["rag", "sponge"]) {
-    const k = cleaningToy(kind);
+    const k = travellingTrayToy(kind);
     let wipes = 0;
     k.scene.addEventListener("babyz-" + kind + "-scrub", () => wipes++);
     k.bath.addEventListener("babyz-draw-order", ({detail}) => {
@@ -2606,7 +2613,7 @@ test("a Rag or Towel from the Clothes Closet keeps its Kitchen tray place on rel
   for (const kind of ["rag", "towel"]) {
     const records = new Map();
     const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
-    const k = cleaningToy(kind, storage, false);
+    const k = travellingTrayToy(kind, storage, false);
     k.transfer(k.scene, 160, 140);
     trayPointer(k.toy, "pointerup", [160, kind === "towel" ? 190 : 140], 90);
     assert.equal(k.toy.dataset.chairSlot, "0");
@@ -2619,7 +2626,7 @@ test("a Rag or Towel from the Clothes Closet keeps its Kitchen tray place on rel
     const saved = JSON.parse(records.get("babyz:Clothes Closet:toy:" + k.toy.id));
     assert.equal(saved.destination, "Kitchen");
     assert.equal(saved.tray, 0);
-    const next = cleaningToy(kind, storage, false);
+    const next = travellingTrayToy(kind, storage, false);
     assert.equal(next.toy.closest(".scene"), next.scene);
     assert.equal(next.toy.dataset.chairSlot, "0");
     trayPointer(next.toy, "pointerdown", [160, 140]);
@@ -2627,6 +2634,154 @@ test("a Rag or Towel from the Clothes Closet keeps its Kitchen tray place on rel
     trayPointer(next.toy, "pointercancel", [160, 140]);
     assert.equal(next.toy.dataset.chairSlot, "0");
   }
+});
+
+test("a Rubber Ducky travels to the tray, frees its place for a jar and keeps the baby's return on reload", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  const k = travellingTrayToy("ducky", storage, false);
+  k.transfer(k.scene, 200, 145);
+  trayPointer(k.toy, "pointerup", [200, 145], 90);
+  assert.equal(k.toy.dataset.chairSlot, "1");
+  k.tick();
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: k.toy.id}}));
+  assert.equal(k.toy.dataset.chairSlot, undefined);
+  k.pressJar([200, 145]);
+  k.releaseJar([200, 145]);
+  assert.equal(k.jar.dataset.chairSlot, "1");
+  k.toy.setAttribute("transform", "translate(-140 -270)");
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail: {toy: k.toy.id, tray: true}}));
+  assert.equal(k.toy.dataset.chairSlot, "0");
+  assert.equal(k.toy.getAttribute("transform"), "translate(-140 -176)");
+  k.close();
+  const next = travellingTrayToy("ducky", storage, false);
+  assert.equal(next.toy.closest(".scene"), next.scene);
+  assert.equal(next.toy.dataset.chairSlot, "0");
+  next.transfer(next.bath, 60, 120);
+  trayPointer(next.toy, "pointerup", [60, 120], 90);
+  assert.equal(next.toy.dataset.chairSlot, undefined);
+  assert.equal(next.toy.closest(".scene"), next.bath);
+});
+
+test("the reversed tray holds play toys through their drop animation and a cancelled pickup", () => {
+  for (const kind of ["star-ball", "duo-ball", "beach-ball", "blue-brush", "dogz-plush", "catz-plush",
+                      "stuffed-man", "firetruck", "train", "plane", "watering-can", "blue-pillow"]) {
+    const k = kitchen(undefined, 2);
+    k.doc.dispatchEvent(new Event("babyz-bind-playmate"));
+    const grip = ["train", "plane"].includes(kind) ? [300, 300] : [128, 90];
+    const toy = trayToy(k, kind, true, grip);
+    trayPointer(toy, "pointerdown", [50, 30]);
+    trayPointer(toy, "pointermove", [320, 150]);
+    trayPointer(toy, "pointerup", [320, 150], 30);
+    if (kind === "watering-can" || kind === "blue-pillow") {
+      assert.equal(toy.dataset.chairSlot, undefined, kind);
+      continue;
+    }
+    assert.equal(toy.dataset.chairSlot, "3", kind);
+    const x = 320 - grip[0], y = 150 - grip[1];
+    assert.equal(toy.getAttribute("transform"), `translate(${x} ${y - 20})`, kind);
+    k.tick();
+    const atRest = `translate(${x} ${y - 16})`;
+    assert.equal(toy.getAttribute("transform"), atRest, kind);
+    trayPointer(toy, "pointerdown", [320, 140]);
+    assert.equal(toy.dataset.chairSlot, undefined, kind);
+    trayPointer(toy, "pointercancel", [320, 140]);
+    assert.equal(toy.dataset.chairSlot, "3", kind);
+    assert.equal(toy.getAttribute("transform"), atRest, kind);
+  }
+});
+
+test("the Rattle stays centred on its tray place through its changing roll", () => {
+  const k = kitchen(undefined, true);
+  const turns = Array.from({length: 256}, (_, i) => {
+    const roll = i - 128, half = roll === -64 ? 10 : 16;
+    const frame = image({toyFrame: "Turn"}, [-10, -half, 20, 2 * half], roll === -64 ? undefined : "none");
+    frame.setAttribute("data-roll", roll);
+    frame.setAttribute("data-hold", "0,0");
+    return frame;
+  });
+  const toy = new FakeNode("g", {id: "kitchen-rattle", dataset: {toyKind: "rattle"},
+    attributes: {transform: "translate(40 50)"}, children: turns});
+  bindTrayToy(k, toy);
+  trayPointer(toy, "pointerdown", [200, 145]);
+  k.tick();
+  k.tick();
+  trayPointer(toy, "pointerup", [200, 145], 90);
+  assert.equal(toy.dataset.chairSlot, "1");
+  assert.equal(toy.getAttribute("transform"), "translate(200 129)");
+  for (let i = 0; i < 30; i++) k.tick();
+  assert.equal(toy.getAttribute("transform"), "translate(200 135)");
+});
+
+test("the baby returns a Panda Bear to a seated pose on the tray and Big Teddy Bear stays off it", () => {
+  for (const large of [false, true]) {
+    const k = kitchen(undefined, true);
+    const data = new FakeNode("script", {id: "movable-dolls"});
+    data.textContent = "{}";
+    k.doc.append(data);
+    bindDolls(k.doc, (_, model, {action}) => {
+      const half = action === 3 ? 8 : 12;
+      const frame = image({toyFrame: "Pose"}, [-10, -half, 20, 2 * half]);
+      frame.setAttribute("data-hold", "0,0");
+      frame.setAttribute("data-action", action);
+      return {frame, count: 2};
+    });
+    const kind = large ? "big-teddy-bear" : "panda-bear";
+    const toy = new FakeNode("g", {id: "kitchen-" + kind, dataset: {toyKind: kind, doll: large ? "Big Teddy Bear" : "Panda Bear"},
+      attributes: {transform: "translate(40 50)"}});
+    // Advance a single doll frame on each fixture tick.
+    const clock = {...k.clock, setTimeout(callback, delay) {
+      assert.equal(delay, 1000 / 14);
+      return k.clock.setTimeout(callback, 30);
+    }};
+    bindTrayToy({...k, clock}, toy);
+    trayPointer(toy, "pointerdown", [200, 145]);
+    trayPointer(toy, "pointerup", [200, 145], 90);
+    if (large) {
+      assert.equal(toy.dataset.chairSlot, undefined);
+      continue;
+    }
+    function settlePose() {
+      for (let i = 0; i < 40 && k.timers.length; i++) k.tick();
+      assert.equal(k.timers.length, 0);
+    }
+    settlePose();
+    assert.equal(toy.dataset.chairSlot, "1");
+    assert.equal(toy.getAttribute("transform"), "translate(200 137)");
+    k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: toy.id}}));
+    settlePose();
+    assert.equal(toy.firstElementChild.getAttribute("data-action"), "16");
+    k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail: {toy: toy.id, tray: true}}));
+    settlePose();
+    assert.equal(toy.firstElementChild.getAttribute("data-action"), "3");
+    assert.equal(toy.getAttribute("transform"), "translate(200 137)");
+    assert.equal(toy.dataset.chairSlot, "1");
+  }
+});
+
+test("a Red Toy Car on the tray stays parked through steering and a seated pickup", () => {
+  const k = kitchen(undefined, true);
+  bindToyCars(k.doc);
+  const toy = trayToy(k, "toy-car", true, [128, 90]);
+  trayPointer(toy, "pointerdown", [200, 145]);
+  trayPointer(toy, "pointerup", [200, 145], 30);
+  assert.equal(toy.dataset.chairSlot, "1");
+  const key = Object.assign(new Event("keydown", {cancelable: true}), {key: "ArrowUp"});
+  k.doc.dispatchEvent(key);
+  assert.equal(key.defaultPrevented, false);
+  for (let i = 0; i < 20; i++) k.tick();
+  assert.equal(toy.getAttribute("transform"), "translate(72 39)");
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: toy.id}}));
+  toy.setAttribute("transform", "translate(32 10)");
+  for (let i = 0; i < 20; i++) k.tick();
+  assert.equal(toy.getAttribute("transform"), "translate(32 10)");
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail: {toy: toy.id, tray: true}}));
+  assert.equal(toy.dataset.chairSlot, "0");
+  assert.equal(toy.getAttribute("transform"), "translate(32 34)");
+  trayPointer(toy, "pointerdown", [160, 120]);
+  const drive = Object.assign(new Event("keydown", {cancelable: true}), {key: "ArrowUp"});
+  k.doc.dispatchEvent(drive);
+  assert.equal(drive.defaultPrevented, true);
 });
 
 test("a tray place holds a treat, box or cleaning toy through its drop, a tap and a cancelled pickup", () => {

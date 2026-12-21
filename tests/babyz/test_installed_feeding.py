@@ -27,6 +27,7 @@ from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import TRAY_BALL, added_ball
 from tools.babyz.program import EXECUTABLE, script_source
+from tools.babyz.room_inventory import at_rva
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -1031,6 +1032,14 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x62c620, "mov", "ecx, dword ptr [eax + 0x4570]"), (0x62c626, "mov", "edx, dword ptr [eax + 0x4574]"),
                    (0x62c63b, "sar", "eax, 1"), (0x62c640, "sub", "ecx, eax"), (0x62c88e, "call", "dword ptr [eax + 0x44]")])
 
+    def test_play_toy_constructors_set_the_high_chair_flag(self):
+        # Block Bucket, Block, Drum, Piano, Ball, Bowl, Brush, Chew, Clock, Doll, Rattle and Seed Box.
+        for address, register in [(0x615983, "eax"), (0x61641b, "edx"), (0x6259e6, "edx"), (0x633afb, "ecx"),
+                                  (0x691c26, "edx"), (0x696386, "edx"), (0x696d16, "edx"), (0x697446, "edx"),
+                                  (0x6977b6, "edx"), (0x69c638, "eax"), (0x6a80e6, "edx"), (0x6a9662, "edx")]:
+            with self.subTest(address=hex(address)):
+                self.same([(address, "mov", f"byte ptr [{register} + 0x3dcc], 1")])
+
     def test_the_treat_container_sets_the_tray_flag(self):
         self.same([(0x6a9fe3, "mov", "byte ptr [edx + 0x3dcc], 1")])
 
@@ -1667,6 +1676,22 @@ class RebuiltFeedingTests(unittest.TestCase):
                     "457": ["chair-457-0-", "chair-457-1-", "chair-457-1-"]})
                 self.assertEqual(events, {f"{action}-0": [(at, "action", 109, ("rand2", 0, 1))]
                                           for action, at in ((452, 4), (453, 6), (454, 5))})
+
+    def test_play_toy_modules_set_the_high_chair_flag_but_the_big_teddy_clears_it(self):
+        for name, load, store in [("Train", 0x114c, 0x11c8), ("Plane", 0x114c, 0x11c8), ("Firetruck", 0x114c, 0x11c8),
+                                  ("Medicine Bottle", 0x114c, 0x11c8), ("Bubble Machine", 0x114c, 0x11c8),
+                                  ("Drum", 0x114d, 0x11d1), ("Block Bucket", 0x114d, 0x11db),
+                                  ("Intercom", 0x114d, 0x11c9), ("Thermometer", 0x114d, 0x11db)]:
+            module = PeFile(self.game / f"Resource/Toyz/{name}.toy")
+            with self.subTest(toy=name):
+                # Load one into EBX and store BL at this+0x3dcc.
+                self.assertEqual(at_rva(module, load, 5), bytes.fromhex("bb01000000"))
+                self.assertEqual(at_rva(module, store, 6), bytes.fromhex("889ecc3d0000"))
+        for name, store, value in [("Floor Piano", 0x11ee, 1), ("Red Toy Car", 0x1206, 1),
+                                   ("Block", 0x11ef, 1), ("Big Teddy Bear", 0x1245, 0)]:
+            module = PeFile(self.game / f"Resource/Toyz/{name}.toy")
+            with self.subTest(toy=name):
+                self.assertEqual(at_rva(module, store, 7), bytes.fromhex("c686cc3d0000") + bytes([value]))
 
     def test_kitchen_treats_sponge_and_rag_set_the_tray_flag(self):
         for name, offsets in [("Cracker Box", (0x120b, 0x15db, 0x19ab, 0x1d7b)), ("Cookie Jar", (0x120b,)),

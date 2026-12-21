@@ -59,6 +59,8 @@ The chairs are created on every entry while their fields are empty and are not p
 
 The two treat boxes also set that flag (`Sprite_TBox`, VA `0x6a9fe3`). So do the four crackers (Cracker Box module RVAs `0x120b`, `0x15db`, `0x19ab`, `0x1d7b`), the cookie (Cookie Jar RVA `0x120b`), the Sponge (RVAs `0x16dc`, `0x16e9`), the Rag (RVAs `0x17bc`, `0x17c9`) and the Towel (RVAs `0x17cc`, `0x17d9`). The [feeding](../../tests/babyz/test_installed_feeding.py) and [chest](../../tests/babyz/test_installed_chest.py) comparisons read these writes from the executable and the modules.
 
+The same check applies to toys brought from other rooms. The constructors for balls, chew toys, the Rattle and dolls set that byte (`0x691c26`, `0x697446`, `0x6a80e6`, `0x69c638`). Big Teddy Bear clears it again at module RVA `0x1245`. The [installation checks](../../tests/babyz/test_installed_feeding.py) also cover the Block Bucket and loose blocks, instruments, vehicles, the Intercom, Bubble Machine, Blue Brush, Thermometer, Medicine Bottle, Cuckoo Clock, Flowers and seed boxes. The size check belongs to the [baby's reach](feeding.md#reaching-for-the-tray).
+
 For the first chair, `FixRects` takes the chair rectangle's left edge minus 30, top plus 20, the same right edge and a height of 60 (`0x62e057–0x62e08d`). The tray's three points are 60, 100 and 135 right of that left edge and 20, 15 and 10 above the bottom (`0x62e0a8–0x62e132`). In the full Kitchen the region runs from (471, 304) to (666, 364), with points (531, 344), (571, 349) and (606, 354).
 
 The reversed chair starts its tray 30 pixels inside the chair's left edge. The places run 20, 60 and 100 pixels right of the tray's left edge and 10, 15 and 20 above its bottom (`0x62df45–0x62e046`). Its region runs from (147, 433) to (283, 493), with points (167, 483), (207, 478) and (247, 473).
@@ -352,7 +354,9 @@ The Cracker Box, Cookie Jar, Sponge, Rag and Medicine Bottle use the room's save
 
 The [prepared Kitchen](../../tools/babyz/kitchen_browser.py) draws each tray's twelve frames separately from the chair. The reversed tray uses `BangingRev` through `RestingARev` (`0x62e7af–0x62e7d8` and `0x62e879–0x62e8a2`). A tap starts the first frame immediately and advances one frame per 30 ms update. Another tap restarts the animation. The page uses the same update for the tray and the movement of the toys. The original advances the tray when drawn and moves toys on update. The relative timing of those two calls has not been compared in a running game.
 
-Release the Milk Bottle, Spoon, food jars and bowls, Cracker Box, Cookie Jar, crackers, cookies, Sponge, Rag or Towel gently over the tray to leave the object at the nearest place. Pick it up again to move it. A fast release, a point outside the region or an occupied place leaves the ordinary drop in effect. Cancelling a drag restores the previous place.
+Bring a toy to the Kitchen in the [toy chest](rooms.md#the-travelling-toy-chest). Release it gently over the tray. Try a Rubber Ducky, a Rattle or a Rubber Star Ball. A baby that has learned to reach for small toys can pick one up, tap with it, put it back or throw it. Larger toys such as the Train can sit on the tray too. The Red Toy Car stays parked while the chair or a baby holds it.
+
+The Milk Bottle, Spoon, food jars and bowls, Cracker Box, Cookie Jar, crackers, cookies, Sponge, Rag and Towel use the same three places. Pick an item up again to move it. A fast release, a point outside the region or an occupied nearest place leaves the ordinary drop in effect. Cancelling a drag restores the previous place.
 
 The [Kitchen drop handler](../../web/babyz/kitchen-fridge.mjs) takes the [bottle](../../web/babyz/milk-bottle.mjs), [spoon](../../web/babyz/spoon.mjs) and [movable toys](../../web/babyz/intercom.mjs) through `babyz-chair-drop` and the foods through their own release handler. Each new frame of a movable toy uses `babyz-chair-position` to stay at the tray place. The offsets affect only the visible toys, leaving their stored places unchanged. The [authored tray checks](../../tests/babyz/kitchen-spoon.test.mjs) cover all six places, a rounded tie, edge and speed limits, cancellation, independent taps and restarts, frame changes and toys restored on either tray.
 
@@ -493,6 +497,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 
 | Bug | Summary |
 | --- | --- |
+| [Play toys fell through the high chair tray](bugs/port/high-chair-play-toys.md) | Bring toys to the Kitchen and leave them on either tray for a seated baby. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |
 | [The sink and refrigerator ran slowly](bugs/port/slow-kitchen-sounds.md) | The water animation and drip took too long. The refrigerator also waited too long between chances to start. |
 | [The microwave took too long](bugs/port/slow-microwave.md) | Heating a meal took over ten seconds. The microwave, food and steam now advance together every 30 ms. |
