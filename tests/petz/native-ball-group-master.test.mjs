@@ -4,8 +4,8 @@ import { allocateNativeAutomaticBytes, createNativeRuntimeMemory } from '../../w
 import { createNativeBallGroupMaster } from '../../web/petz/native-ball-group-master.js';
 import { createNativeRawFrameGroups } from '../../web/petz/native-raw-frame-groups.js';
 
-function fixture() {
-  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+function fixture(allocateBytes = size => new Uint8Array(size).fill(0xa5)) {
+  const heap = createNativeRuntimeMemory({ allocateBytes });
   const world = { ...heap.hostServices, getShlGlobals: () => null };
   const storage = heap.registerStaticStorage(new Uint8Array(0x3c).fill(0xa5));
   return { heap, world, storage, api: createNativeBallGroupMaster(world) };
@@ -76,7 +76,8 @@ test('cache pressure keeps full eviction order across locks, refills and separat
     a.allocateMemory(groups[0],18,2);b.touch(groups[10]);capture();
     b.allocateMemory(groups[1],20,2);a.allocateMemory(groups[2],20,2);
     b.touch(groups[2]);capture();
-    a.destroy(groups[1]);groups[1]=null;
+    // A validation failure destroys a refilled group before its first touch.
+    b.allocateMemory(groups[1],20,2);a.destroy(groups[1]);groups[1]=null;capture();
     b.allocateMemory(groups[9],56,2);a.touch(groups[9]);capture();
     for(const group of groups)if(group)b.destroy(group);
     assert.equal(manager.field34,0);assert.equal(head.field8,head);assert.equal(head.field4,head);
@@ -84,6 +85,26 @@ test('cache pressure keeps full eviction order across locks, refills and separat
     return snapshots;
   }
   assert.deepEqual(run(allocateNativeAutomaticBytes),run(n=>new Uint8Array(n)));
+});
+
+test('a foreign free virtual that retains group storage runs again on the next eviction pass', () => {
+  const {world,storage,api,heap}=fixture(allocateNativeAutomaticBytes);
+  const manager=world.global663150=api.construct(storage,30), groups=createNativeRawFrameGroups(world);
+  const node={fieldc:{field180:manager},field10:null}, first=groups.allocate(node), second=groups.allocate(node);
+  groups.allocateMemory(first,20,2);groups.allocateMemory(second,20,2);groups.touch(first);
+  const table=first.field0, handle=first.field18;
+  first.field0=0x1234;
+  let calls=0;
+  world.invokeUnknownNativeRawMemoryVirtual=(group,foreign,slot)=>{
+    assert.equal(group,first);assert.equal(foreign,0x1234);assert.equal(slot,8);
+    if(++calls===2){group.field0=table;groups.freeMemory(group);}
+  };
+  groups.touch(second);
+  assert.equal(calls,1);assert.equal(first.field18,handle);assert.equal(manager.field34,40);
+  groups.touch(second);
+  assert.equal(calls,2);assert.equal(first.field18,null);assert.equal(manager.field34,20);
+  groups.destroy(first);groups.destroy(second);
+  assert.equal(heap.diagnostics().allocatedBytes,0);
 });
 
 test('constructor preserves native prefix when the progress callback throws', () => {

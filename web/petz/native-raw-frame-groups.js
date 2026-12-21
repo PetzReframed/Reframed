@@ -143,8 +143,9 @@ export function createNativeRawFrameGroups(world) {
     if((currentManager.field34>>>0)<=(currentManager.field38>>>0))return;
     const parent=entry=>nil(entry)?null:nativeRuntimeMemoryFor(entry).owner(entry);
     const heap=nativeRuntimeMemoryFor(manager);
+    // A foreign free virtual can leave the group live for a later pass.
     if(manager===world.global663150&&manager===currentManager&&canBorrowNativeSnapshot(heap,world)&&
-       world.globalFree===heap.hostServices.globalFree){
+       world.globalFree===heap.hostServices.globalFree&&world.invokeUnknownNativeRawMemoryVirtual===undefined){
       if(!tail)emptyTails.set(manager,tail={through:head,refill:null});
     }else{
       emptyTails.delete(manager);
