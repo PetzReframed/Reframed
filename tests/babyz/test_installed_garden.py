@@ -418,6 +418,9 @@ class InstalledGardenTests(unittest.TestCase):
         base = exe.OPTIONAL_HEADER.ImageBase
         imports = {item.address: item.name for entry in exe.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
         self.assertEqual(imports[0x6c86d4], b"SetTimer")
+        self.assertEqual(imports[0x6c860c], b"PeekMessageA")
+        self.assertEqual(imports[0x6c86cc], b"PostMessageA")
+        self.assertEqual(exe.get_string_at_rva(0x784ac8 - base), b"Hyper Mode")
         for address, code in (
             # PetzApp::Run requests 30 ms for timer 0x3eb. DoWndProc routes it to DoWM_TIMER and the two
             # DoDrawFrame routines run the frame, increment the frame counter and call Oberon::Run.
@@ -425,6 +428,18 @@ class InstalledGardenTests(unittest.TestCase):
             (0x50b2b7, "817d10eb030000750f8b4da8e877070000"), (0x50bb2f, "e806efffff"),
             (0x50aa8c, "e8a86b1000"), (0x6116c7, "8b827c06000083c0018b0d58487c0089817c060000"),
             (0x6117ae, "e8d41afeff"),
+            # The skip count, a draw in progress and a room transition can suppress an update.
+            (0x50ba76, "8b0d60487c0083793000743e"), (0x50bac0, "8b55d833c08a420485c07405"),
+            (0x6116a2, "b910747c00e83618feff8845848b4d8481e1ff00000085c97405e9a2030000"),
+            # Hyper Mode defaults to off. Only with it on and the queue empty does DoWM_TIMER
+            # post another WM_TIMER for 0x3eb after the draw.
+            (0x4cacef, "c6400900"), (0x4cc811, "6a016a0068c84a7800b990167c00e84ed7ffff8b4df4884109"),
+            (0x50bb54, "8b1558487c0033c08a420985c07435"),
+            (0x50bb6f, "ff150c866c0085c0751f6a0068eb03000068130100008b1558487c008b82f407000050ff15cc866c00"),
+            # GetSecondsSinceFrame divides elapsed frames from +0x67c by 14. BabySprite::RunUpdate
+            # checks the same counter modulo 14 for one decrement, then continues to HandleBiorhythms.
+            (0x5d69f7, "a158487c008b807c0600002b450899b90e000000f7f9"),
+            (0x58770c, "8b0d58487c008b817c06000099b90e000000f7f985d2753a"), (0x58814c, "ff9294060000"),
             # The room's RunAlways and RunUpdate, then Host's calls to those two slots of its sprites.
             (0x5f32cd, "ff5204"), (0x5f32e7, "ff5208"), (0x5e39cf, "ff5204"), (0x5e3a87, "ff5008"),
         ):

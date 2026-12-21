@@ -107,7 +107,7 @@ The browser tracks illness and chicken pox for [a baby on a prepared page](stora
 These deviations remain:
 
 - The illness never starts in play ([The baby never falls ill while it plays](bugs/original/the-baby-never-falls-ill-while-it-plays.md)): the page leaves the test of the three fields out, which comes to the same.
-- The block runs every 141 active updates, including [carrying, the fall and landing](bugs/port/carrying-paused-care.md). At 30 milliseconds per update this takes about 4.2 seconds. At the original rate of 14 updates per second it takes about 10 seconds. The count pauses while the baby stays behind in the crib.
+- The block runs every 141 active updates, including [carrying, the fall and landing](bugs/port/carrying-paused-care.md). At the [requested 30 ms interval](autonomous-play.md#update-timing) this takes about 4.2 seconds. During the browser's 14 Hz sequences it takes about 10 seconds. The count pauses while the baby stays behind in the crib.
 - A page with no visit count can set the spots up on the first visit. The page does not run the load rules on every load for the shell's field `0x594` or byte `0x2b`.
 - A page that does not draw the baby live knows only whether it wears its diaper, so it sets the spots up whatever else the baby wears, and shows none. A baby drawn from the stock appearance has no spots to show.
 

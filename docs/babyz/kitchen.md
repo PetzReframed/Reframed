@@ -250,7 +250,7 @@ Press the microwave to open it. Lower a jar, a bowl or a Milk Bottle into the op
 
 **Presses.** `RunClicks` takes a new press of a free hand anywhere in `MWave_Entire` (RVAs `0x3e20–0x3ef3`). Opening the door stops the current hum and clears both counters. Closing it empty leaves the power off. Closing with food turns on the light and sets the first counter, `+0x4740`, to 40. The door plays slot `6 + rand() % 3` on opening and `1 + rand() % 2` on closing (RVAs `0x4190–0x4317`).
 
-**Timing.** `Kitchen_Microwave::RunAlways` checks the counts before decrementing them, stopping each at zero (RVAs `0x3058–0x3218`). At 14 updates a second the full cycle takes 144 updates, just over ten seconds.
+**Timing.** `Kitchen_Microwave::RunAlways` checks the counts before decrementing them, stopping each at zero (RVAs `0x3058–0x3218`). The 144 updates of the full cycle take just over ten seconds at the browser microwave's 14 Hz, or about 4.3 seconds at the [original shell's requested 30 ms interval](autonomous-play.md#update-timing).
 
 | Update | What happens |
 | --- | --- |
