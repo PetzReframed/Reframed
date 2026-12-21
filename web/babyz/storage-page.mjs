@@ -717,6 +717,22 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (!kept) throw new Error(stale);
     }
   }
+  const newId = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+  // Only the first eight digits seed toy preferences. A copy can have a new identity and the same traits.
+  const freshIdentity = source => source.slice(0, 8) + newId().slice(8);
+  function adoptionRecords(source) {
+    // Arrival can replace a bubble suit with a diaper before the next change of clothes.
+    // Let both writers validate the live outfit without changing the stored one.
+    if (source !== adoptionId) return storage;
+    const detail = {};
+    doc.dispatchEvent?.(new CustomEvent("babyz-baby-clothes", {detail}));
+    if (detail.state === undefined) return storage;
+    const key = babyzClothesKey(source), outfit = JSON.stringify(detail.state);
+    return {getItem: name => name === key ? outfit : storage.getItem(name)};
+  }
+  function copyAdoption(source) {
+    return adoptionFile(adoptionRecords(source), source, freshIdentity(source), catalog, speech?.matches, launchDay(now()));
+  }
   if (companion) {
     return {flushProgress, currentFile, stop() {
       kept = false;
@@ -856,7 +872,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (move) storage.removeItem(from);
       book?.renamed(adoptionName, name);
     }
-    const newId = () => hex(crypto.getRandomValues(new Uint8Array(32)));
     function keepChanges(id, additions, returning) {
       // A failed switch must leave the current baby playable, with pending care available to retry.
       flushProgress();
@@ -896,11 +911,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     function currentBaby() {
       if (!kept || houseBaby(storage, first)?.id !== baby.id || !sameProgress()) throw new Error(stale);
     }
-    // Only the first eight digits seed toy preferences. A copy can have a new identity and the same traits.
-    const freshIdentity = source => source.slice(0, 8) + newId().slice(8);
-    function copyAdoption(source) {
-      return adoptionFile(storage, source, freshIdentity(source), catalog, speech?.matches, launchDay(now()));
-    }
     downloadAdoption?.addEventListener("click", () => {
       if (downloadAdoption.disabled || !adoptionId) return;
       try {
@@ -927,7 +937,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         currentBaby();
         const savedTime = now();
         const id = nativeId() ?? freshIdentity(first);
-        const data = adoptionData(storage, adoptionId, id, catalog, speech?.matches, launchDay(savedTime));
+        const data = adoptionData(adoptionRecords(adoptionId), adoptionId, id, catalog, speech?.matches, launchDay(savedTime));
         // A named stock choice uses the house’s prepared seed-one form. Older
         // records also predate the separate starting weight and voice fields.
         const child = data.baby;
@@ -1033,11 +1043,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       read(member) {
         flushProgress();
         checkMember(member);
-        if (!member.native) return {file: copyAdoption(member.id)};
         if (member.id === baby.id) return currentFile();
-        // A playmate can have a different outfit after loading, before the next change of clothes.
         const playing = playmates?.currentFile?.(member.id);
         if (playing) return playing;
+        if (!member.native) return {file: copyAdoption(member.id)};
         const {save} = readHouseRecord(storage, member.id);
         const layout = savedBabyLayout(save);
         const state = JSON.parse(storage.getItem(babyzClothesKey(member.id)));
@@ -1272,6 +1281,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   function currentFile() {
     if (companion && (!kept || !sameProgress())) throw new Error(stale);
+    if (adoptionId) return {file: copyAdoption(adoptionId)};
     // Include this visit even before the first care change, including on pages without storage.
     const bytes = spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, transferFields()) : baby.save;
     return nativeFile(bytes, clothes, wardrobe, imported && section.dataset.wordStrengthChanges,

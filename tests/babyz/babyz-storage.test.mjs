@@ -3640,6 +3640,68 @@ test("a backup keeps accessory order and a downloaded baby restores each accesso
                    {...outfit, worn: ["White Diaper", "Hat", "Bow", "Glasses", "Wings"]});
 });
 
+test("both adoption downloads and the native portrait use the outfit after arrival", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const downloads = [], open = () => exportHouse(first, storage, {confirm: () => true, download: file => downloads.push(file)});
+  const start = open();
+  start.appearance.value = "AB";
+  start.add(BABY_NAMES.source);
+  const key = babyzClothesKey(storage.getItem(HOUSE_BABY_KEY));
+  const suit = {worn: bubblePants, diaper: "White Diaper", socks: ""};
+  storage.setItem(key, JSON.stringify(suit));
+  const page = open(), model = portraitHouse();
+  // Use the fixture's flat garment to give the diaper a distinct colour on the body.
+  model.clothing.garments["White Diaper"] = {...model.clothing.garments.Top, kind: 1};
+  page.nodes["baby-live"].textContent = JSON.stringify(model);
+  page.nodes["babyz-wardrobe"].textContent = JSON.stringify(catalog);
+  let live = {...suit, worn: ["White Diaper"]};
+  page.doc.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-baby-clothes") detail.state = live;
+  };
+  page.exportBaby.click();
+  assert.equal(downloads.length, 1, page.status());
+  const bytes = new Uint8Array(await downloads[0].arrayBuffer());
+  const {spotLists, wardrobeAt} = savedBabyLayout(bytes);
+  assert.deepEqual(nativeWardrobe(bytes, spotLists, String(wardrobeAt), catalog).read(bytes), live);
+  assert.ok(bytes.subarray(readBabySaveParts(bytes).bodyEnd + 13 + 1064).includes(80));
+  page.transfer.click();
+  assert.deepEqual(JSON.parse(await downloads[1].text()).clothes, live);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), suit);
+
+  // Neither writer can accept a live state that the house cannot put back on.
+  live = {...live, worn: ["White Diaper", "Blue Diaper"]};
+  for (const button of [page.exportBaby, page.transfer]) {
+    button.click();
+    assert.match(page.status(), /clothes/);
+    assert.equal(downloads.length, 2);
+  }
+});
+
+test("a playmate's adoption file uses that baby's live wardrobe only while playing", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  fileManagerHouse(first, storage).add(BABY_NAMES.source);
+  const id = storage.getItem(HOUSE_BABY_KEY), bare = {worn: [], diaper: "White Diaper", socks: ""};
+  fileManagerHouse(first, storage).switch(first);
+  storage.setItem(babyzClothesKey(id), JSON.stringify(bare));
+  const lobby = fileManagerHouse(first, storage);
+  const member = lobby.files.list().find(row => row.id === id);
+  const outfit = async page => JSON.parse(await page.files.read(member).file.text()).clothes;
+  assert.deepEqual(await outfit(lobby), bare);
+
+  const guest = roomPage("Playroom"), live = {...bare, worn: ["White Diaper"]};
+  guest.nodes["baby-live"] = {dataset: {}};
+  guest.nodes["babyz-wardrobe"] = lobby.nodes["babyz-wardrobe"];
+  guest.doc.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-baby-clothes") detail.state = live;
+  };
+  const page = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) {
+    const actor = bind(guest.doc, id);
+    return {flushProgress: actor.flushProgress, currentFile: target => target === id && actor.currentFile()};
+  }});
+  assert.deepEqual(await outfit(page), live);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), bare);
+});
+
 test("File Manager downloads the imported playmate's live outfit and leaves an unopened suit intact", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
   const source = fullBaby({role: "source"}), {spotLists, wardrobeAt} = savedBabyLayout(source);
