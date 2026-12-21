@@ -54,12 +54,11 @@ The larger run continues to 80 and 100. Each count settles for 16 updates in the
 40 updates or 240 seconds in the larger one. Read the actual sample size in each row.
 
 The worker CPU profile follows the largest measurement. After profiling, the browser moves
-the pointer 12 times. Each `pointerResponse` sample runs from the browser event timestamp
+the pointer 12 times at offsets spread across the measured median tick interval. Each `pointerResponse` sample runs from the browser event timestamp
 to the first update that reads the changed cursor position. This excludes the time it takes
 to display the corresponding frame.
 
-Supply a baseline commit to reuse one
-saved household across two builds. The game checks every saved pet file on close. If a run stops
+Supply a baseline commit to reuse one saved household across two builds. The game checks every saved pet file on close. If a run stops
 early, check `measure.json` for the last count reached and completed rows. Reaching a count alone
 does not show how well the game runs at that count.
 

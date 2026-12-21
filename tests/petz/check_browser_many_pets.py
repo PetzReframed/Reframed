@@ -489,7 +489,7 @@ RESTORE = """async({household,fps,roomSet})=>{const {openBrowserNativePetStorage
  }finally{store.close();}}"""
 
 
-def measure_pointer_response(game):
+def measure_pointer_response(game, interval_ms):
     """Time real browser moves to the worker's first input sample, outside the throughput and CPU samples."""
     game.page.mouse.move(180, 150)
     game.wait(2)
@@ -514,7 +514,8 @@ def measure_pointer_response(game):
         }""")
         try:
             for i in range(12):
-                game.page.wait_for_timeout((i * 37) % 113)
+                # Spread moves across a typical tick, even when each tick takes over a second.
+                game.page.wait_for_timeout(interval_ms * ((5 * i) % 12 + .5) / 12)
                 game.page.mouse.move(220 + 40 * i, 150)
                 game.wait(2)
         finally:
@@ -729,7 +730,7 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                         record_room_allocations(g, out_dir, row, room, workload, updates, seconds, log)
                         record()
                     if profile_worker and runtime == 'worker' and n == counts[-1] and n >= 50 and fps == rates[-1]:
-                        row['pointerResponse'] = measure_pointer_response(g)
+                        row['pointerResponse'] = measure_pointer_response(g, row['intervalMedian'] or 50)
                         record()
                     if n == counts[0] and n < len(roster):
                         out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
