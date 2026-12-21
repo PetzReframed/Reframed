@@ -3034,6 +3034,23 @@ function seekingBaby(words, {ticks = 0, visits = 1, concept, toys = []} = {}) {
   return {state, baby};
 }
 
+test("a baby searching for milk asks for its strongest pronunciation in the drawn tone", () => {
+  const dictionary = {concepts: [{concept: 108, entries: [
+    {words: [[0, "milk"]], talk: [[0, [1]], [1, [0, 1]]]},
+  ]}]};
+  const state = poopState(null, {development: "0,7,0,0", wordStrengths: "[[0,[1],20],[1,[0,1],90]]"}, dictionary);
+  state.want = {concept: 108, strength: 50, start: 0};
+  // Draw 451 passes the other goals' total of 450, then picks tone 4 and the second recordings.
+  const baby = idleBaby({state, voice: true, words: Array(500).fill(1804), seeking: true, entry: "24,24",
+                         sit: 3, crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.updates(16);
+  assert.ok(baby.resumes().includes("wantAndSeekSprite"));
+  assert.match(baby.voices().join(","), /27b,150b/);
+  assert.deepEqual(baby.sent("word-strength"), []);
+});
+
 test("a new baby can ask to be held and the pickup answers the request", () => {
   // The toy search finds nothing. The visit limit is 5. At 50 percent the search
   // includes goal 39, then word 1804 passes the other goals' total of 450.

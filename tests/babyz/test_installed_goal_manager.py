@@ -1511,9 +1511,21 @@ WANT_PLAN = (
     (0x579b82, ("cmp", "dword ptr [edx + 0x74cc], -1")), (0x579bda, ("cmp", "dword ptr [ebp - 0xfc], 0x32")),
     (0x579bfa, ("cmp", "edx, 0x32")), (0x579c0c, ("cmp", "dword ptr [ecx + 0x74cc], 0x1f")),
     (0x579c22, ("mov", "dword ptr [ebp - 0x100], 0x126")), (0x579c38, ("call", "dword ptr [edx + 0x994]")),
+    # GetABabyVocalization takes the wanted concept without variation and puts
+    # the token at +0x7598. The 20 percent upset draw sets the byte at +0x8d.
+    (0x579c53, ("push", "0")), (0x579c55, ("push", "0")), (0x579c57, ("push", "-1")),
+    (0x579c5c, ("mov", "eax, dword ptr [edx + 0x74cc]")), (0x579c66, ("add", "ecx, 0x7598")),
     (0x579c75, ("call", "dword ptr [eax + 0x5a0]")), (0x579c98, ("cmp", "edx, 0x14")),
+    (0x579ca1, ("mov", "byte ptr [ecx + 0x8d], al")),
     (0x579cc8, ("call", "0x453870")), (0x579cf8, ("cmp", "edx, 0x4b")), (0x579d12, ("call", "0x4f9165")),
     (0x579f16, ("cmp", "dword ptr [ebp - 0x11c], 0x3c")), (0x579fd5, ("call", "dword ptr [eax + 0x814]")),
+    # PickFrom2(1, 4) or PickFrom3(1, 4, 3 - upset) sets the tone. Both
+    # step 4 and the search below request a copy of this token with drama 1.
+    (0x57a010, ("push", "4")), (0x57a012, ("push", "1")), (0x57a014, ("call", "0x4f8f5f")),
+    (0x57a01f, ("mov", "dword ptr [ecx + 0x75b8], eax")), (0x57a02c, ("mov", "al, byte ptr [edx + 0x8d]")),
+    (0x57a036, ("add", "eax, 3")), (0x57a03a, ("push", "4")), (0x57a03c, ("push", "1")),
+    (0x57a03e, ("call", "0x4f8f9a")), (0x57a049, ("mov", "dword ptr [ecx + 0x75b8], eax")),
+    (0x57a04f, ("push", "1")), (0x57a054, ("add", "edx, 0x7598")),
     (0x57a063, ("call", "dword ptr [edx + 0x5a8]")), (0x57a071, ("call", "dword ptr [edx + 0xf4]")),
     (0x57a07f, ("cmp", "dword ptr [eax + 0x54], 2")), (0x57a098, ("cmp", "edx, 0x32")),
     # The wrong offer gets 347. Steps 8 and 10 repeat through the seventh action. A walk
@@ -1541,6 +1553,11 @@ WANT_PLAN = (
     (0x57a824, ("cmp", "dword ptr [ebp - 0x40], 0xa")), (0x57a82a, ("cmp", "dword ptr [ebp - 0x40], 0x1e")),
     (0x57a843, ("cmp", "edx, 0xa")), (0x57a866, ("call", "dword ptr [edx + 0x878]")),
     (0x57a88c, ("cmp", "edx, 5")), (0x57a8b2, ("cmp", "edx, 0x42")),
+    (0x57a8e3, ("call", "0x4f8f5f")), (0x57a8ee, ("mov", "dword ptr [edx + 0x75b8], eax")),
+    (0x57a8fb, ("mov", "cl, byte ptr [eax + 0x8d]")), (0x57a905, ("add", "ecx, 3")),
+    (0x57a90d, ("call", "0x4f8f9a")), (0x57a918, ("mov", "dword ptr [edx + 0x75b8], eax")),
+    (0x57a91e, ("push", "1")), (0x57a923, ("add", "eax, 0x7598")),
+    (0x57a931, ("call", "dword ptr [edx + 0x5a8]")),
     (0x57a961, ("mov", "dword ptr [ecx + 0x78], 0x1c")), (0x57a974, ("cmp", "ecx, 2")),
     (0x57a990, ("cmp", "edx, 5")), (0x57a9b6, ("cmp", "edx, 0x19")),
     # Goal 39 clears the queue and posts event 21 before it adds goal 22 for a noisy

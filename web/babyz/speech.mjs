@@ -166,7 +166,10 @@ export function wantedToken(words, concept, vary, stage, babble, tones, tired, r
   if (concept === 0) return {actions: [babySound(random, stage)]};
   const word = wordForConcept(words?.concepts.get(concept), vary, random);
   if (!word) return {actions: [babySound(random)]};
-  return talkToken(stage, word.phonemes, babble, random, 25, tones, 0, tired);
+  const token = talkToken(stage, word.phonemes, babble, random, 25, tones, 0, tired);
+  // A search can change the tone when it repeats a word. An attempt has lost the word.
+  if (token.word) token.syllables = word.phonemes;
+  return token;
 }
 
 // GetABabyVocalization for a sprite (0x434643) keeps the last sound on uncertainty, even

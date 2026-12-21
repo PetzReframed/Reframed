@@ -513,6 +513,15 @@ test("a single talk-only word skips the variation draw and still follows the bab
   assert.deepEqual(wanted(memory, 32, true, 7, 0), [84, 139]);
 });
 
+test("a search can change the tone of a full word but cannot recover syllables from an attempt", () => {
+  const memory = speechMemory(wants);
+  const request = (stage, ...draws) => drawnSound(draws, random =>
+    wantedToken(memory, 32, false, stage, [27, 120, 28, 33], teachingTones, 50, random));
+  assert.deepEqual(request(1, 356, 0), {actions: [33]});
+  assert.deepEqual(request(4, 276, 200, 0), {actions: [84]});
+  assert.deepEqual(request(4, 280, 0), {actions: [84, 139], word: true, syllables: [3, 7]});
+});
+
 test("a missing wanted pronunciation gives a generic sound even when stage 1 can babble for concept zero", () => {
   const memory = speechMemory(wants, {wordStrengths: "[[1,[7,5],50],[3,[5],40]]"});
   assert.deepEqual(wanted(memory, 88, true, 1, 16, 0), [22]);

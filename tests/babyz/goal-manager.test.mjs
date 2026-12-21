@@ -278,11 +278,13 @@ test("while reacting to no a baby already facing the player can look up and repe
   assert.deepEqual(view.words, []);
 });
 
-function seekingPlan({concept = 108, fullness = 9, offered = null} = {}) {
-  const view = page({words: [0, 0, 0, 100, 0, 0, 200, 200]});
+function seekingPlan({concept = 108, fullness = 9, offered = null, upset = 100, tone = 0, syllables} = {}) {
+  const view = page({words: [0, upset, ...(concept === 31 ? [0, 0] : []), 0, tone, 200, 200]});
   Object.assign(view, {
     want: () => concept, turn: () => 0, corePose: () => 2, feel: () => null, offered: () => offered,
-    requestWant: sound => view.calls.push(["request", sound]),
+    tokens: [], replies: [], crying: () => false, markPlayerWant() {},
+    askToken(word) { view.tokens.push(word); return {actions: [25], syllables}; },
+    reply(word, sound) { view.replies.push(word); view.calls.push(["request", sound]); },
     markSearch: () => view.calls.push(["mark"]),
     findWant: word => { view.calls.push(["search", word]); return null; },
     fullness: () => fullness, cryFor: word => view.calls.push(["cry", word]),
@@ -297,6 +299,22 @@ function seekingPlan({concept = 108, fullness = 9, offered = null} = {}) {
   assert.equal(goals.active().plan.step, 9);
   return {goals, view};
 }
+
+test("the search keeps one word and chooses a fresh tone on each request", () => {
+  // Word 8 picks the third tone except for a happy request for the player, which has just two.
+  for (const [concept, upset, first] of [[108, 76, 2], [108, 80, 3], [31, 76, 1]]) {
+    const syllables = [1, 0];
+    const {goals, view} = seekingPlan({concept, upset, tone: 8, syllables});
+    assert.deepEqual(view.replies, [{syllables, tone: first}]);
+    view.tick();
+    view.words.push(0, 0, 4); // A running search gets another chance and draws tone 4.
+    goals.update();
+    assert.deepEqual(view.tokens, [concept]);
+    assert.deepEqual(view.replies, [{syllables, tone: first}, {syllables, tone: 4}]);
+    assert.equal(goals.active().plan.talkWait, 28);
+    assert.deepEqual(view.words, []);
+  }
+});
 
 test("a search refuses the wrong offer with action 347 and keeps asking at the sight of a matching toy", () => {
   const offered = {dataset: {toyKind: "star-ball"}};

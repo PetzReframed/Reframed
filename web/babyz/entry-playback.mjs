@@ -619,6 +619,13 @@ function faceUserFirst(goals, plan, page, cockEar = false) {
   }
   goals.setupGoToStep(plan, 4);
 }
+// Plan 43 changes the tone of its stored vocalization even if the baby only
+// managed a single sound (0x57a014–0x57a063, 0x57a8e3–0x57a931).
+function askForWant(page, seek) {
+  const tones = seek.happy ? [1, 4] : [1, 4, seek.upset ? 2 : 3];
+  const tone = tones[(page.random() >> 2) % tones.length];
+  page.reply({syllables: seek.token.syllables, tone}, seek.token.actions[0]);
+}
 // Plans 29 and 15 draw once for a cry after seven seconds of reaching (0x573541, 0x56dd11).
 // Plan 29 counts from the start of the plan, the chair from the start of step 48.
 function waitingForToy(plan, page, sprite, seconds) {
@@ -671,8 +678,6 @@ const PLANS = {
     }
   },
 
-  // BabyPlanWantAndSeekSprite (0x579b1e, step table at 0x57ab4a). The first actions
-  // address the player. The next ones look for the toy and can lead into a short walk.
   // A named toy with the microphone on starts a conversation (0x5777b6). Moving
   // it can interrupt a pose, but never starts a second lesson for the same word.
   40(goals, plan, page, {lesson, sprite}, start) {
@@ -800,17 +805,19 @@ const PLANS = {
       goals.planSuccess();
     }
   },
+  // BabyPlanWantAndSeekSprite (0x579b1e, step table at 0x57ab4a). The first actions
+  // address the player. The next ones look for the toy and can lead into a short walk.
   43(goals, plan, page, goal, start) {
     const concept = page.want(), player = concept === 31;
     if (start) {
       if (concept === -1) return goals.planFailure();
       plan.value = (percent(page) < 50 || player) && Math.abs(page.turn()) < 50 ? 294 : page.corePose();
-      // Without a learned word GetABabyVocalization keeps a generic sound (0x434977-0x434991).
-      const sound = babySound(page.random, page.speechStage?.()), upset = percent(page) < 20;
+      // GetABabyVocalization uses the wanted concept once on entry (0x579c53–0x579c75).
+      const token = page.askToken(concept), upset = percent(page) < 20;
       if (player) page.markPlayerWant();
       const happy = player && !page.crying() && percent(page) < 75;
       plan.emotion = page.feel(happy ? 0 : upset ? 2 : 1, happy ? rand2(25, 100, page.random) : 10);
-      plan.seek = {sound, happy, left: percent(page) < 50, count: 0};
+      plan.seek = {token, upset, happy, left: percent(page) < 50, count: 0};
     }
     const seek = plan.seek;
     goals.free.talk = false;
@@ -819,11 +826,7 @@ const PLANS = {
     if (plan.step === 0) return faceUserFirst(goals, plan, page);
     if (plan.step === 4) {
       page.playScript(plan.value);
-      if (seek.count++ % 2) {
-        // PickFrom2 or PickFrom3 draws a word tone even when the token has no word.
-        page.random();
-        page.requestWant(seek.sound);
-      }
+      if (seek.count++ % 2) askForWant(page, seek);
       page.lookAtUser();
     } else if (plan.step === 6) {
       if (seek.count < 2 || percent(page) < 50) return goals.setupGoToStep(plan, 4);
@@ -861,10 +864,8 @@ const PLANS = {
             (page.fullness() < 10 || (page.fullness() < 30 && percent(page) < 10))) page.cryFor(concept);
       }
       if (plan.talkWait < 1 && percent(page) < 5) {
-        if (percent(page) < 66 || seek.happy) {
-          page.random();
-          page.requestWant(seek.sound);
-        } else page.requestSound(112);
+        if (percent(page) < 66 || seek.happy) askForWant(page, seek);
+        else page.requestSound(112);
         plan.talkWait = 28;
       }
       if (plan.seconds - plan.lookedAt >= 2 && percent(page) < 5) {
@@ -2876,14 +2877,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const sprite = toySprite(toy);
       return sprite.noisy > 0 ? sprite : toy;
     },
-    requestWant(action) {
-      // Without learned words the stored vocalization has a generic sound. Copying it
-      // calls DumbDownVocalization again only if no request waits (0x43531f-0x43535e).
-      if (voice && voice.token === -1) {
-        requestSound(action);
-        random();
-      }
-    },
+    askToken: concept => wantedToken(voice?.words, concept, false, baby.development[1],
+                                     voice?.babble, voice?.tones, tiredLevel(), random),
     lookAside(left) {
       look("forward");
       look("aim", {fudger: 3, target: left ? rand2(30, 40, random) : rand2(-40, -30, random)});
@@ -4104,7 +4099,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {tone, syllables: syllables?.length > 1 && percentChance(30) ? syllables.slice(0, 1) : syllables};
   }
   function reply(word, sound) {
-    if (voice.token !== -1) return;
+    if (!voice || voice.token !== -1) return;
     const [first, ...remaining] = talkToken(baby.development[1], word?.syllables, voice.babble, random, sound,
                                             voice.tones, word?.tone, tiredLevel()).actions;
     requestSound(first);
