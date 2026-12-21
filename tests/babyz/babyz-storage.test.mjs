@@ -480,6 +480,75 @@ test("two named starters keep distinct .baby identities across rename, reloading
   assert.equal(JSON.parse(second.getItem(key)).name, BABY_NAMES.other);
 });
 
+function namedStarterHouse(first) {
+  const storage = memoryStorage();
+  const open = () => exportHouse(first, storage, {confirm: () => true, download() {}});
+  const start = open();
+  start.appearance.value = "AB";
+  start.rename(BABY_NAMES.source);
+  open().exportBaby.click();
+  const {nativeId} = JSON.parse(storage.getItem("babyz:adoption:" + first));
+  assert.ok(nativeId);
+  return {storage, nativeId, open};
+}
+
+test("a different starter does not inherit a retained adoption's pending meetings or throws", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), {storage, open} = namedStarterHouse(first);
+  const original = await exportBabyzBackup({storage});
+  open().add(BABY_NAMES.other);
+  const guest = storage.getItem(HOUSE_BABY_KEY), key = babyzRelationsKey(guest);
+  const meeting = {value: 0, lastInteraction: 23, lastThrow: 0};
+  createBabyState(open().doc).relations.set({houseId: first}, meeting);
+  await restoreBabyzBackup({storage, file: original.file, houseFirst: first});
+  assert.deepEqual(JSON.parse(storage.getItem(key)), {[first]: meeting});
+  open().switch(guest);
+
+  const incoming = namedStarterHouse(first);
+  incoming.open().add(BABY_NAMES.kept);
+  const partner = incoming.storage.getItem(HOUSE_BABY_KEY);
+  createBabyState(incoming.open().doc).relations.set({houseId: first}, meeting);
+  const {file} = await exportBabyzBackup({storage: incoming.storage});
+  const page = fileManagerHouse(first, storage), state = createBabyState(page.doc);
+  const other = {houseId: "3".repeat(64)}, later = {...meeting, lastInteraction: 42};
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Storage full"); };
+  state.relations.set(other, later);
+  state.relations.set({houseId: first}, later);
+  storage.setItem = write;
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(JSON.parse(storage.getItem(key)), {[other.houseId]: later});
+  assert.deepEqual(JSON.parse(storage.getItem(babyzRelationsKey(partner))), {[first]: meeting});
+});
+
+test("a different starter cannot acquire an earlier hit in a retained import's next .baby download", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), {storage, nativeId} = namedStarterHouse(first);
+  const incoming = namedStarterHouse(first);
+  const {file} = await exportBabyzBackup({storage: incoming.storage});
+  const open = () => fileManagerHouse(first, storage);
+  const save = fullBaby({role: "other", uuid: new Uint8Array(16).fill(42), relations: []});
+  const guest = await open().files.add(new File([save], readBabySave(save) + ".baby"));
+  const key = babyzRelationsKey(guest.id);
+  const hit = {value: 0, lastInteraction: 100, lastThrow: 0};
+  storage.setItem(key, JSON.stringify({[first]: hit}));
+  async function downloadedMeeting(id) {
+    const page = open(), member = page.files.list().find(item => item.id === guest.id);
+    const bytes = new Uint8Array(await page.files.read(member).file.arrayBuffer());
+    return savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(Buffer.from(adoptionUuid(id)).toString("hex"));
+  }
+  assert.deepEqual(await downloadedMeeting(nativeId), hit);
+  const restore = confirm => restoreBabyzBackup({file, storage, houseFirst: first, confirm});
+  await assert.rejects(restore(() => false), /cancelled/i);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), {[first]: hit});
+  await restore(() => true);
+  assert.equal(await downloadedMeeting(incoming.nativeId), undefined);
+  assert.deepEqual(readKeptBaby(storage, guest.id).save, save);
+});
+
 test("a starter whose export identity cannot be kept stays playable without downloading an orphan copy", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
   const open = () => exportHouse(first, storage, {confirm: () => true, download: file => files.push(file)});

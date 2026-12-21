@@ -28,7 +28,7 @@ import {BABYZ_PHOTO_PREFIX, BABYZ_PHOTO_LIMIT} from "./photos.mjs";
 import {readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
-  babyzEntries, babyzRoomStateKey, babyzStorageKey, houseBaby, keptBabies, readAdoption,
+  babyzEntries, babyzRelationsKey, babyzRoomStateKey, babyzStorageKey, houseBaby, keptBabies, readAdoption, readMeetings,
   HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, validAppearance} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
@@ -341,6 +341,7 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
   const adoptions = checkAdoptions(settings ?? [], babies ?? []);
   // The starter shares a storage key across houses. Two individually exported starters
   // have separate identities even when both households chose the same name.
+  const displaced = new Set();
   for (const [key, value] of settings ?? []) {
     if (!key.startsWith(ADOPTION_PREFIX) || !atStart.has(key)) continue;
     const incoming = readAdoption(key, value);
@@ -351,11 +352,13 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
     } catch {
       continue; // An unreadable local record can be recovered from the backup.
     }
-    if (local.nativeId && incoming.nativeId !== local.nativeId &&
-        confirm?.("This backup contains a different first baby. Replace " + local.name + " and their progress with " +
-          incoming.name + " from the backup? Cancel to back up this house first.") !== true) {
+    if (!local.nativeId || incoming.nativeId === local.nativeId) continue;
+    if (confirm?.("This backup contains a different first baby. Replace " + local.name + " and their progress with " +
+        incoming.name + " from the backup? Babies staying here will lose their browser memories of " + local.name +
+        ". Cancel to back up this house first.") !== true) {
       throw new Error("Restore cancelled. Your first baby is still here.");
     }
+    displaced.add(key.slice(ADOPTION_PREFIX.length));
   }
   // The last synchronous step of the photo transaction writes the baby's and rooms' records. A localStorage
   // exception aborts the transaction. If IndexedDB then fails to commit, put the previous records back.
@@ -399,6 +402,15 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
         const kept = storage.getItem(name);
         if (kept === null) next.delete(name);
         else next.set(name, kept);
+      }
+      // A retained baby knew the old starter under the shared house key. Include
+      // unsaved meetings in the same check so a pending visit cannot put it back.
+      if (displaced.size) {
+        const key = babyzRelationsKey(id);
+        const peers = readMeetings(id, visits.get(key) ?? next.get(key));
+        const count = peers.size;
+        for (const starter of displaced) peers.delete(starter);
+        if (peers.size !== count) visits.set(key, JSON.stringify(Object.fromEntries(peers)));
       }
     }
     let firstAway = false;
