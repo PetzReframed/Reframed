@@ -12,12 +12,13 @@ import unittest
 from server.petz.assets import PeFile, _lnz_random_values, numbers
 from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import house_save
+from tests.babyz.test_house_appearance import AppearanceCacheChecks
 from tools.babyz.adoption import (ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_catalog,
                                   adoption_outfit)
-from tools.babyz.adoption_variants import adoption_variants
+from tools.babyz.adoption_variants import adoption_cache_runs, adoption_variants
 from tools.babyz.baby_appearance import baby_sections
 from tools.babyz.baby_model import baby_form, clothing_form, house_appearances, layer_frames, live_frames, packed_form
-from tools.babyz.ball_raster import TILE, load_texture
+from tools.babyz.ball_raster import TILE, load_texture, paint_list, texture_list
 from tools.babyz.clothing import adoption_clothes, read_garments
 from tools.babyz.doll_model import texture_entry
 from tools.babyz.entry_animation import frame_poses
@@ -178,7 +179,45 @@ class InstalledAdoptionTests(unittest.TestCase):
 
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the rebuilt Babyz source folder or an installation.")
-class RebuiltAdoptionTests(unittest.TestCase):
+class RebuiltAdoptionTests(AppearanceCacheChecks, unittest.TestCase):
+    def test_cache_rows_match_all_converted_stock_adoption_forms(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        cache = adoption_cache_runs(module)
+        self.assertLess(len(json.dumps(cache, separators=(",", ":"))), sum(len(module.get("LNZ", name))
+                          for name in ("BABYMASTER", *APPEARANCES)))
+        self.compare_cache(module, cache, APPEARANCES, (1, 2, 3, 20, 32767, 0x7fffffff))
+
+    def test_all_stock_forms_write_matching_caches_with_selected_appearance(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        seed = 20
+        for name, text in self.written_caches(module, APPEARANCES, seed):
+            with self.subTest(name=name):
+                source = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
+                self.assertEqual(list(text)[:4], ["texture list", "num ballz", "lnz version", "species"])
+                self.assertNotIn("default linez file", text)
+                self.assertEqual(text["little one"][0].upper(), name + ".LNZ")
+                self.assertEqual(text["default glue ball"], ["10"])
+                self.assertEqual(text["head enlargement"], ["100", "0"])
+                self.assertEqual(text["256 eyelid color"], [source["256 eyelid color"][0] + " -1"])
+                self.assertEqual(texture_list(text["texture list"]), texture_list(source["texture list"]))
+                for key in ("head shot", "head balls", "eyes", "key balls", "project ball", "eyelash info"):
+                    self.assertEqual(list(map(numbers, text.get(key, []))), list(map(numbers, source.get(key, []))), key)
+                for key, size, zero in (("ballz info", 8, 2), ("add ball", 15, 6)):
+                    for line, original in zip(text[key], source[key], strict=True):
+                        row = numbers(line)
+                        self.assertEqual((len(row), row[zero]), (size, 0))
+                        self.assertEqual(row[zero + 1:], (numbers(original) + [-1])[:size][zero + 1:])
+                for line, original in zip(text["polygons"], source["polygons"], strict=True):
+                    # Each stock mouth has its own fill. Both unspecified edges inherit that color.
+                    a, b, c, d, fill, _, _, fuzz, texture = numbers(original)
+                    self.assertEqual(numbers(line), [a, b, c, d, fill, fill, fill, fuzz, texture, -1])
+                count = len(text["ballz info"]) + len(text["add ball"])
+                selected = sorted(paint_list(source["paint ballz"], count, name), key=lambda paint: paint["ball"])
+                for paint, expected in zip(paint_list(text["paint ballz"], count, name), selected, strict=True):
+                    for coordinate, value in zip(paint.pop("direction"), expected.pop("direction"), strict=True):
+                        self.assertAlmostEqual(coordinate, value, delta=1e-6)
+                    self.assertEqual(paint, expected)
+
     def test_outfits_use_the_boy_and_girl_lists_and_ignore_unselected_slots(self):
         text = (Path(GAME_DIR) / "baby.dat").read_text(encoding="cp1252")
         self.assertEqual(adoption_outfit(text, AdoptionCode("AB", 1, (0,), 50, False)),
