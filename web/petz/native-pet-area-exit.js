@@ -1,3 +1,4 @@
+import {hasNativeAttachmentAlias} from './native-alpo-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
@@ -39,7 +40,7 @@ export function canShortenHolderQuery(world,actor){
     'invokeNativeGoalCandidateOwnerVirtual' in world||'invokeNativeSceneCandidateActorVirtual' in world||
     'invokeNativePetAreaExitVirtual' in world||'invokeUnknownNativeSpriteHolderVirtual' in world)return false;
  const s=actor.execution;
- if(!nativeHeapRecordHasDirectFields(s,attachment))return false;
+ if(!hasNativeAttachmentAlias(s)&&!nativeHeapRecordHasDirectFields(s,attachment))return false;
  const host=s.field3b64;
  return host!=null&&host===world.global66a820&&areaTable(host.field0);
 }

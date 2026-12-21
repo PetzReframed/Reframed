@@ -1,4 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {NATIVE_PET_VBTABLE,NATIVE_PET_UPDATE_VBTABLE} from '../../web/petz/native-pet-construction.js';
+import {createNativeAlpoConstruction} from '../../web/petz/native-alpo-construction.js';
+import {canShortenHolderQuery} from '../../web/petz/native-pet-area-exit.js';
 import {createNativePetTargetRemoval} from '../../web/petz/native-pet-target-removal.js';
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {allocateNativeAutomaticBytes,createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -13,6 +16,18 @@ function roomFixture(){
  f.m.field14[0].field4=3;
  return f;
 }
+test('the live Alpo attachment can shorten a forced search until its getter is replaced',()=>{
+ const {world,actor}=roomFixture(),s=actor.execution;
+ s.field130=NATIVE_PET_VBTABLE;s.field3434=NATIVE_PET_UPDATE_VBTABLE;
+ createNativeAlpoConstruction(actor,world).construct(0);
+ s.field0={address:0x5b88c0};
+ s.field3b58.fieldc=world.global66a820;
+ assert.equal(canShortenHolderQuery(world,actor),true);
+ let observed=false;
+ Object.defineProperty(s,'field3b64',{get(){observed=true;return world.global66a820;}});
+ assert.equal(canShortenHolderQuery(world,actor),false);
+ assert.equal(observed,false);
+});
 test('forced cleanup keeps the same pointer sequence as the full holder query',()=>{
  for(const count of [0,1,50]){
   const {api,h,m,world,actor}=roomFixture(),scene=world.global66a820,target={};
