@@ -24,17 +24,21 @@ const SMALL=1<<16,GLOBALS=['global662cd8','global663328','global663388','global6
 // copies together. Destination pixels live only in the replica's scratch
 // bitmap. A job's mutable bytes must fit in the shared input slot.
 const MAX_RETAINED=8<<20,MAX_BITMAP=16<<20,MAX_INPUT=1<<18,MAX_ENTRIES=4096;
+export const BALLZ_DRAW_SIZES=Object.freeze({MAX_SLOTS:24,MAX_INPUT,MAX_RESULT:1<<19});
+// Keep the original ten slots' aggregate byte ceilings. Charge the extra
+// shared buffers against the bitmap allowance, even before they are used.
+const EXTRA_BUFFERS=(BALLZ_DRAW_SIZES.MAX_SLOTS-10)*(MAX_INPUT+BALLZ_DRAW_SIZES.MAX_RESULT);
 const unavailable=Symbol('unsupported gameplay capture');
 function reject(p){p.invalid=true;throw unavailable;}
 function reserve(p,length){
- if(p.retained+length>MAX_RETAINED)reject(p);
- p.retained+=length;
+ if(p.retained+length>MAX_RETAINED||length>p.budget.retained)reject(p);
+ p.retained+=length;p.budget.retained-=length;
 }
 function snapshot(p,raw){
  if(raw.length>=4096&&raw.length<=SMALL){
   // Charge the entire fixed store once, including unused space and scratch.
   if(p.snapshots===undefined){
-   p.snapshots=createNativeDrawSnapshots(MAX_RETAINED-p.retained);
+   p.snapshots=createNativeDrawSnapshots(Math.min(MAX_RETAINED-p.retained,p.budget.retained));
    if(p.snapshots)reserve(p,p.snapshots.size);
   }
   const saved=p.snapshots?.save(raw);
@@ -75,6 +79,11 @@ function namedScan(p,scan){
 }
 export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}){
  const pets=new WeakMap(),byId=new Map(),blocks=new WeakMap(),pool=[];let nextPet=1,sweep=0,fresh=[];
+ const budget=gameplay?{retained:10*MAX_RETAINED,bitmap:10*MAX_BITMAP-EXTRA_BUFFERS}:null;
+ function forget(p){
+  if(!byId.delete(p.id))return;
+  if(gameplay){budget.retained+=p.retained;budget.bitmap+=p.bitmapBytes;}
+ }
  // Handles the native draw locks while it runs: the handle's block is what GlobalLock returned. fresh holds the
  // handles first seen since the last settle.
  function recordLocks(){
@@ -85,14 +94,17 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
  function pet(actor,ballz){
   let p=pets.get(actor);
   if(!p||p.ballz!==ballz||p.gone){
-   if(p)byId.delete(p.id);
+   if(p)forget(p);
    // added and named grow for the pet's life; sent counts what the replica has been given of each.
    // While this pet is registered, overlapping jobs may use different texture ranges.
    p={id:nextPet++,actor,ballz,nodes:new WeakMap(),order:[],textures:[],textureCopies:new WeakMap(),byNode:new Map(),nextNode:1,added:[],named:[],sent:[0,0],tokens:new Set(),pending:new WeakMap(),waiting:new Set(),layout:null,globals:new Set(),sequence:0,verify:true,from:0,seen:0,gone:false,fetched:false};
-   if(gameplay)Object.assign(p,{retained:0,bitmapBytes:0,bitmapLives:[],storage:heap.createDrawStorageGuard(),paintRows:[],locks:new Map(),bindings:new Map(),tables:[],blocks:new Map(),invalid:false});
+   if(gameplay)Object.assign(p,{budget,retained:0,bitmapBytes:0,bitmapLives:[],storage:heap.createDrawStorageGuard(),paintRows:[],locks:new Map(),bindings:new Map(),tables:[],blocks:new Map(),invalid:false});
    pets.set(actor,p);byId.set(p.id,p);
   }
   return p;
+ }
+ function checkBitmap(p,raw){
+  if(p.bitmapBytes+raw.length>MAX_BITMAP||raw.length>budget.bitmap)reject(p);
  }
  function nodeFor(p,raw,kind){
   let n=p.nodes.get(raw);
@@ -105,7 +117,8 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
    if(gameplay){
     if(p.added.length>=MAX_ENTRIES)reject(p);
     if(kind==='bits'){
-     if((p.bitmapBytes+=raw.length)>MAX_BITMAP)reject(p);
+     checkBitmap(p,raw);
+     p.bitmapBytes+=raw.length;budget.bitmap-=raw.length;
     }else{
      // Keeping a subarray alive also retains the rest of its backing.
      if(raw.length>LIMIT)reject(p);
@@ -231,7 +244,10 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
  // questions: the LnZ (+184), the texture array (+10dc) with every texture, the destination's tables, the globals.
  function prefetch(p,ballz,destination,state){
   let z,d,range;try{z=heap.owner(ballz);d=heap.owner(destination);range=heap.bytes(destination);}catch{return;}
-  const batch={bits:null};
+  // Reject a full room before copying textures or allocating SIMD snapshots.
+  // The pointer walk charges the actual bitmap when it reaches its token.
+  const batch={bits:gameplay?bitsOf(destination):null};
+  if(batch.bits)checkBitmap(p,batch.bits);
   followAt(p,z,destination,0x184,batch);
   const array=followAt(p,z,destination,0x10dc,batch);
   const textures=array&&follow(p,array,destination,0,array.length,batch);
@@ -297,18 +313,24 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
  function settle(part){
   const p=byId.get(part.pet);if(!p||p.invalid)return gameplay?null:undefined;
   // Naming variants can append nodes; newly found texture data waits for the next settle.
-  for(let i=0,end=p.textures.length;i<end;i++)textureData(p,p.textures[i],p.destination);
+  try{
+   for(let i=0,end=p.textures.length;i<end;i++)textureData(p,p.textures[i],p.destination);
+  }catch(error){if(error!==unavailable)throw error;}
   // Blocks first locked since the last job, for every pet that waits for them.
+  // Rejection invalidates just that pet. Still notify the other waiters.
   if(fresh.length){
+   const handles=fresh;fresh=[];
    for(const other of byId.values()){
     if(other.invalid)continue;
-    for(const handle of fresh){
-     const token=other.pending.get(handle);
-     if(token!==undefined){other.waiting.delete(token);name(other,token,other.destination,true);}
-    }
+    try{
+     for(const handle of handles){
+      const token=other.pending.get(handle);
+      if(token!==undefined){other.waiting.delete(token);name(other,token,other.destination,true);}
+     }
+    }catch(error){if(error!==unavailable)throw error;}
    }
-   fresh=[];
   }
+  if(p.invalid)return null;
   if(gameplay){
    // A real draw may have issued base pointers for pixel blocks and
    // pointers to 52-byte Ballz rows. Reuse those exact tokens on replay.
@@ -379,7 +401,7 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
  // The pet is learned from nothing, under a new number, at its next capture (its replica drew a pose that was not
  // the native one). Returns the pet's actor, or undefined for a pet not known here.
  // Reset and expiry release the actor index too: stats(actor) is null for a forgotten source.
- function reset(id){const p=byId.get(id);if(!p)return undefined;p.gone=true;byId.delete(id);if(pets.get(p.actor)===p)pets.delete(p.actor);return p.actor;}
+ function reset(id){const p=byId.get(id);if(!p)return undefined;p.gone=true;forget(p);if(pets.get(p.actor)===p)pets.delete(p.actor);return p.actor;}
  // Pets that have not been captured for EXPIRY ms: forgotten here, and the caller tells the worker.
  // Pass null on the draw path when only a nonempty list will be consumed.
  function expired(empty=[]){
@@ -387,7 +409,7 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
   let out;
   const limit=performance.now()-EXPIRY;
   for(const [id,p] of byId)if(p.seen<limit){
-   p.gone=true;byId.delete(id);
+   p.gone=true;forget(p);
    if(pets.get(p.actor)===p)pets.delete(p.actor);
    (out??=[]).push(id);
   }
