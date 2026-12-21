@@ -2578,6 +2578,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (kind === "rattle") rattleDropped = true;
       handEvent(slow ? 3 : 5);
     }
+    // The car's own update shows its dropped and resting frames.
+    if (driver) driver.drop();
+    else dropFrames();
+    if (magnet) followDoor();
+    // RunClicksDropped sends event 17 after queuing the open book. The shelf takes a book without running it.
+    if (book && !away) pushEvent(17);
+    growSoon();
+  }
+  function dropFrames() {
     function advance(index) {
       // The Rattle has no dropped frames: it keeps the roll the hand left it at and turns from there. A block has
       // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows. Neither has the bowl:
@@ -2598,13 +2607,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       } else if (index < dropped.length) nextTick("filmstrip", () => advance(index + 1));
       else if (!pending.has("motion")) savePosition();
     }
-    // The car's own update shows its dropped and resting frames.
-    if (driver) driver.drop();
-    else advance(0);
-    if (magnet) followDoor();
-    // RunClicksDropped sends event 17 after queuing the open book. The shelf takes a book without running it.
-    if (book && !away) pushEvent(17);
-    growSoon();
+    advance(0);
   }
   // Sprite_Cloc::RunClicksDropped (VA 0x697b97), before the release. A clock that the hand lets go while it moves more
   // than one pixel an update falls, and so does one whose draw rectangle overlaps, edges apart, another sprite of the
@@ -3302,12 +3305,25 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // sets its velocity (SetVelocity, VA 0x5988ec-0x598a03), which the page starts as the nudge's throw.
   if (garment) {
     toy.addEventListener("babyz-garment-tossed", ({detail: {point: [x, y], dx, dy}}) => {
-      // Its model lies in the room's template, where nothing binds it, so the copy shows no frame of its own yet
-      // (copyToy). It flies on its resting frame.
-      show(rest);
+      // The pickup plays even when the cursor never holds the garment (0x598891–0x5988b6).
+      // Sprite_Clot_Flat::InitToy queues DroppedA and RestingA (0x699b92–0x699c4d).
+      toySound("garment-pickup");
+      dropFrames();
       const [left, top, right, bottom] = drawRect(), [tx, ty] = translation();
       place([tx + x - Math.trunc((left + right) / 2), ty + y - Math.trunc((top + bottom) / 2)]);
+      // Only a tossed dirty diaper gets the baby as its previous holder (0x598ab1–0x598acf).
+      // Its drop selects the Dirty groups and plays type 1 below speed 30 (0x6abeb5, 0x641230).
+      if (dirtyDiaper) {
+        const slow = Math.hypot(dx, dy) < 30;
+        if (slow) dropSound(lastFreePosition);
+        pushEvent(slow ? 3 : 5);
+      }
       startToyMotion(lastFreePosition, dx, dy);
+      // SetVelocity alone leaves a model upright. A fast bounce can start its turn (0x67ac1e–0x67ac5b).
+      if (modelled && pending.has("motion")) {
+        aimRoll(fudger, shownRoll);
+        turnTick();
+      }
     });
   }
   // The baby's use of the toy it holds or, with `room`, of a toy in the room that its crawl touches (slot +0x354,

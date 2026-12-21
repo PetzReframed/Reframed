@@ -1163,7 +1163,8 @@ function playroomPage(kind = "firetruck", garment, drawn) {
     documentElement: {dataset: {}}, listeners,
     addEventListener(type, listener) { listeners[type] = listener; },
     dispatchEvent(event) {
-      if (event.type === "babyz-garment-frame" && drawn.ready) event.detail.frame = upright();
+      if (event.type === "babyz-garment-frame" && drawn.ready) event.detail.frame = turn(event.detail.roll);
+      listeners[event.type]?.(event);
     },
     getElementById: id => toys.find(toy => toy.id === id) ?? null,
     querySelectorAll: selector => selector === "template[data-toy-models]" ? (garment ? [template] : [])
@@ -1177,8 +1178,18 @@ function playroomPage(kind = "firetruck", garment, drawn) {
     toy.removeAttribute = key => { delete toy[key]; };
     if (drawn) {
       const frames = [];
-      Object.assign(toy, {transform: "translate(128 120)", dispatchEvent: event => doc.dispatchEvent(event),
-                          querySelectorAll: () => frames, append: frame => frames.push(frame)});
+      Object.assign(toy, {
+        transform: "translate(128 120)",
+        dispatchEvent(event) {
+          toy[event.type]?.(event);
+          if (event.bubbles) doc.dispatchEvent(event);
+        },
+        querySelectorAll: selector => selector === '[data-toy-frame="Turn"]' ? frames : [],
+        append(frame) {
+          frame.remove = () => frames.splice(frames.indexOf(frame), 1);
+          frames.push(frame);
+        },
+      });
     }
     Object.assign(toy.ownerSVGElement, {
       querySelector: () => toy,
@@ -1194,9 +1205,9 @@ function playroomPage(kind = "firetruck", garment, drawn) {
     });
     return toy;
   }
-  const upright = () => {
-    const attributes = {"data-toy-frame": "Turn", "data-roll": "0", "data-hold": "0,0", x: "-18", y: "-18", width: "36",
-                        height: "36", display: "none"};
+  const turn = roll => {
+    const attributes = {"data-toy-frame": "Turn", "data-roll": String(roll), "data-hold": "0,0", x: "-18", y: "-18",
+                        width: "36", height: "36", display: "none"};
     return {getAttribute: key => attributes[key] ?? null, removeAttribute: key => { delete attributes[key]; },
             setAttribute: (key, value) => { attributes[key] = value; }};
   };
@@ -1431,7 +1442,7 @@ test("a reload keeps a closet's copy where it was left and a toy put back in the
 // it as the browser clones it, with its dataset, its attributes and every frame's attributes, and puts the clone after
 // itself. `shown` names the frames of a toy that are not hidden.
 function framedPlayroom(kind, frames, shows) {
-  const toys = [];
+  const toys = [], events = [];
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
                  querySelectorAll: () => []};
@@ -1444,7 +1455,7 @@ function framedPlayroom(kind, frames, shows) {
     const toy = {
       ...element(attributes), id, dataset, frames, listeners, ownerDocument: {addEventListener() {}},
       closest: () => scene, setPointerCapture() {}, addEventListener(type, fn) { listeners[type] = fn; },
-      dispatchEvent(event) { listeners[event.type]?.(event); },
+      dispatchEvent(event) { events.push(event); listeners[event.type]?.(event); },
       // The frames that carry the attribute, with the value given if any.
       querySelectorAll(selector) {
         const [, key, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
@@ -1467,7 +1478,7 @@ function framedPlayroom(kind, frames, shows) {
   toys.push(own);
   const doc = {getElementById: id => toys.find(toy => toy.id === id) ?? null};
   const shown = toy => toy.frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
-  return {doc, own, shown};
+  return {doc, own, shown, events};
 }
 
 // The closet's slot copies the room's toy into the hand at (400, 400).
@@ -1586,21 +1597,60 @@ test("a Rattle from the closet starts at the resting roll the page prepared, not
   assert.deepEqual([page.shown(copy), page.shown(page.own)], [[-64], [-63]]);
 });
 
-test("a garment the tub tosses out is a copy of the template's model and flies on its resting frame", () => {
-  // The preparer keeps the White Diaper's model, every frame hidden, in a template of the room, where nothing binds it.
-  const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
-  const page = framedPlayroom("white-diaper", toyGroups(["DroppedA", 2], ["GrabbedA", 1], ["RestingA", 1]), null);
+// Each template holds only the groups used by that copy. The model itself has no visible frame.
+function tossDiaper(dirty, dy, y = 50) {
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
+  const toy = dirty ? "dirty-white-diaper" : "white-diaper", suffix = dirty ? "Dirty" : "A";
+  const page = framedPlayroom(toy, toyGroups(["Dropped" + suffix, 2], ["Grabbed" + suffix, 1],
+                                           ["Resting" + suffix, 1]), null);
   page.own.dataset.garment = "White Diaper";
   const template = {content: {querySelector: () => page.own}, after: view => page.own.ownerSVGElement.after(view)};
   const scene = {querySelectorAll: selector => selector === "template[data-toy-models]" ? [template] : []};
-  assert.equal(tossGarment(page.doc, {scene, toy: "white-diaper", point: [150, 120], dx: 0, dy: 25}, clock), true);
-  // The copy's draw point, the middle of its 36-pixel frame, lies at the point, and it shows its resting frame.
-  const copy = page.doc.getElementById("playroom-white-diaper-closet-1");
-  assert.deepEqual([copy.attributes.transform, page.shown(copy), page.shown(page.own)],
-                   ["translate(132 102)", ["RestingA 0"], []]);
-  // It flies and comes to rest on that frame.
-  for (let update = 0; update < 20; update++) advance();
-  assert.deepEqual([copy.attributes.transform, page.shown(copy)], ["translate(132 163)", ["RestingA 0"]]);
+  assert.equal(tossGarment(page.doc, {scene, toy, point: [150, y], dx: 0, dy}, clock), true);
+  const copy = page.doc.getElementById(page.own.id + "-closet-1");
+  assert.deepEqual(page.shown(page.own), []);
+  const sounds = () => page.events.map(event => event.type).filter(type => /-(pickup|drop|contact)$/.test(type));
+  const releases = () => page.events.filter(event => event.type === "babyz-event-to-all").map(event => event.detail.event);
+  return {copy, advance, pending, sounds, releases, shown: () => page.shown(copy)};
+}
+
+test("the tub plays the pickup and the flat garment's drop frames without a hand release", () => {
+  const {copy, advance, pending, sounds, releases, shown} = tossDiaper(false, 25, 120);
+  assert.deepEqual([copy.attributes.transform, shown()], ["translate(132 102)", ["DroppedA 0"]]);
+  advance();
+  assert.deepEqual(shown(), ["DroppedA 1"]);
+  for (let update = 1; update < 20; update++) advance();
+  assert.deepEqual([copy.attributes.transform, shown(), pending()], ["translate(132 163)", ["RestingA 0"], 0]);
+  assert.deepEqual([sounds(), releases()], [["babyz-garment-pickup"], []]);
+});
+
+test("a dirty diaper from the tub plays its dirty frames and only a slow release adds a drop sound", () => {
+  for (const speed of [29, 30]) {
+    const {advance, sounds, releases, shown} = tossDiaper(true, speed);
+    const start = speed < 30 ? ["babyz-garment-pickup", "babyz-garment-drop"] : ["babyz-garment-pickup"];
+    assert.deepEqual([shown(), sounds(), releases()], [["DroppedDirty 0"], start, [speed < 30 ? 3 : 5]]);
+    advance();
+    assert.deepEqual(shown(), ["DroppedDirty 1"]);
+    advance();
+    assert.deepEqual(shown(), ["RestingDirty 0"]);
+    advance();
+    assert.deepEqual(sounds(), [...start, "babyz-garment-contact"]);
+  }
+});
+
+test("a model the tub tosses out starts upright and turns on a fast bounce", () => {
+  const page = playroomPage("hat", "Hat", {ready: true}), sounds = [];
+  page.doc.addEventListener("babyz-garment-pickup", event => sounds.push(event.type));
+  const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+  const scene = {querySelectorAll: page.doc.querySelectorAll};
+  assert.equal(tossGarment(page.doc, {scene, toy: "hat", point: [168, 50], dx: 38, dy: 25}, clock), true);
+  const roll = () => page.toys[0].querySelectorAll('[data-toy-frame="Turn"]')
+    .filter(frame => !frame.getAttribute("display")).map(frame => Number(frame.getAttribute("data-roll")));
+  assert.deepEqual([roll(), sounds], [[0], ["babyz-garment-pickup"]]);
+  advance();
+  assert.deepEqual(roll(), [0]);
+  advance();
+  assert.deepEqual(roll(), [-16]);
 });
 
 test("the module's copies on one page bind each movable toy once", () => {
