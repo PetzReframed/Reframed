@@ -18,14 +18,15 @@ const groups = () => [
 
 // A room under an injected clock, with a still wind. `pick` answers each draw from its range, 0 unless given. Each
 // butterfly's view keeps the frames it drew with their offsets.
-function room({pick = () => 0, width = 1024, height = 768, outdoors = false, window = WINDOW, sill = SILL} = {}) {
+function room({pick = () => 0, width = 1024, height = 768, outdoors = false, window = WINDOW, sill = SILL,
+               windows} = {}) {
   Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
   const timers = new Set(), asked = [], views = [], events = [];
   const state = {hidden: false, open: false, startled: false, perches: []};
   const clock = {setTimeout(fn, ms) { assert.equal(ms, 1000 / 14); timers.add(fn); return fn; }};
   const butterflies = flyButterflies({
-    width, height, window: outdoors ? null : window, sill: outdoors ? null : sill, hidden: () => state.hidden,
-    open: () => state.open, event: (event, sprite) => events.push([event, sprite, [...sprite.rect]]),
+    width, height, windows: windows ?? (outdoors ? [] : [{rect: window, sill, open: () => state.open}]),
+    hidden: () => state.hidden, event: (event, sprite) => events.push([event, sprite, [...sprite.rect]]),
     startled: () => state.startled, perches: () => state.perches,
     draw(range) {
       const value = pick(range);
@@ -146,6 +147,34 @@ test("the open window lets a butterfly rest on its sill until the player shuts i
   state.open = false;
   assert.deepEqual(update(), [2, 2, 70, 2, 3]);
   assert.deepEqual([fly.resting, fly.frame.name, fly.wait, fly.pull], [null, "FlyA 0", 70, 0]);
+});
+
+test("a Kitchen visitor picks its window before its sill and can return by the other window", () => {
+  const windows = [
+    {rect: [912, 0, 1075, 145], sill: [[995, 139]], open: () => true},
+    {rect: [310, 0, 721, 126], sill: [[550, 125], [590, 125]], open: () => true},
+  ];
+  for (const index of [0, 1]) {
+    const pane = windows[index], [x, y] = pane.sill[index];
+    const draws = [0, 0, 0, 0, 0, 0, 0, index, index, 1, 0];
+    const {butterflies, run, update} = room({windows, pick: () => draws.shift() ?? 0});
+    assert.deepEqual(run(854), [171, 100, 2, 2, 840, 210, 2, 2, pane.sill.length, 2, pane.rect[3] + 1]);
+    const [fly] = butterflies;
+    assert.deepEqual(fly.rect, [pane.rect[2], 0, pane.rect[2], 0]);
+    update();
+    assert.deepEqual(fly.aim, [x, y]);
+    fly.rect = [x - 15, y - 30, x + 15, y];
+    fly.queue = [fly.frame];
+    update();
+    assert.equal(fly.resting, 0);
+    update();
+    assert.deepEqual([fly.inside, fly.point], [true, null]);
+    // The two wind draws precede ChooseWindow when its time inside runs out.
+    fly.life = 1;
+    draws.push(0, 0, 1 - index, 0);
+    update();
+    assert.deepEqual(fly.aim, windows[1 - index].sill[0]);
+  }
 });
 
 test("Family Room and Playroom visitors can start off screen and land on the only sill", () => {
@@ -338,7 +367,7 @@ test("event 19 follows one live sprite every 56 updates while it overlaps the sc
 });
 
 // A butterfly layer as the preparer writes it in a room 1024 pixels wide: the window, the points of its sill and a
-// hidden model of each kind, whose two FlyA frames and one FlyB frame are hidden too.
+// hidden model of each kind with both flying and resting groups.
 function layerDocument() {
   Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
   const element = attributes => ({
@@ -346,7 +375,8 @@ function layerDocument() {
     setAttribute(key, value) { attributes[key] = String(value); },
     removeAttribute(key) { delete attributes[key]; },
   });
-  const images = () => [["FlyA", -5, 0, 30, 30], ["FlyA", -4, 1, 28, 28], ["FlyB", -10, 5, 40, 20]].map(
+  const images = () => [["FlyA", -5, 0, 30, 30], ["FlyA", -4, 1, 28, 28], ["FlyB", -10, 5, 40, 20],
+                        ["RestingA", -5, 0, 30, 30], ["RestingB", -5, 0, 30, 30]].map(
     ([group, x, y, width, height]) => element({"data-butterfly-frame": group, x: String(x), y: String(y),
                                                width: String(width), height: String(height), display: "none"}));
   const copies = [0, 0];
@@ -401,6 +431,33 @@ test("the Back Yard layer needs no window and sends the butterfly to the baby's 
                    ["babyz-event-to-all", true, 19, 5]);
 });
 
+test("the Kitchen visitor waits for the particular window it chose to open", () => {
+  const {doc, layer, control, foreground} = layerDocument();
+  layer.removeAttribute("data-window");
+  layer.removeAttribute("data-sill");
+  const far = {checked: true}, middle = {checked: false};
+  control.checked = true;
+  const scene = layer.closest(".scene"), find = scene.querySelector;
+  scene.querySelector = selector => {
+    if (selector === '[data-nursery-window="KITCHEN_FR_WIND"]') return far;
+    if (selector === '[data-nursery-window="KITCHEN_R_WIND"]') return middle;
+    return find(selector);
+  };
+  layer.setAttribute("data-windows", JSON.stringify([
+    ["KITCHEN_FR_WIND", WINDOW, [[410, 33]]], ["KITCHEN_R_WIND", WINDOW, [[410, 33]]],
+  ]));
+  const draws = [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0];
+  let update;
+  bindButterflies(doc, {Math: {random: () => (draws.shift() ?? 0) / 8192}, setTimeout(fn) { update = fn; }});
+  for (let count = 0; count < 856; count++) update();
+  assert.deepEqual(foreground.children, []);
+  far.checked = false;
+  middle.checked = true;
+  update();
+  assert.deepEqual(foreground.children, [layer.children[2]]);
+  assert.equal(layer.children[2].frames[3].attributes.display, undefined);
+});
+
 test("only the open window moves a butterfly out from behind the glass", () => {
   const {doc, layer, control, foreground} = layerDocument();
   layer.setAttribute("data-sill", "410,33");
@@ -428,9 +485,9 @@ test("a butterfly of the page is a copy of its kind's model in the room's layer,
                     "data-butterfly-variety" in copy.attributes], ["", "none", false]);
   update();
   assert.deepEqual([copy.attributes.display, copy.attributes.transform], [undefined, "translate(386 2)"]);
-  assert.deepEqual(copy.frames.map(frame => frame.attributes.display), [undefined, "none", "none"]);
+  assert.deepEqual(copy.frames.map(frame => frame.attributes.display), [undefined, "none", "none", "none", "none"]);
   update();
   assert.equal(copy.attributes.transform, "translate(401 18)");
-  assert.deepEqual(copy.frames.map(frame => frame.attributes.display), ["none", undefined, "none"]);
+  assert.deepEqual(copy.frames.map(frame => frame.attributes.display), ["none", undefined, "none", "none", "none"]);
   assert.deepEqual(models.map(node => node.attributes.display), ["none", "none"]);
 });

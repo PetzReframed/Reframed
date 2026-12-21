@@ -10,6 +10,7 @@ from server.petz.assets import AssetError, PeFile
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.adoption import NewBaby
+from tools.babyz.butterflies import butterfly_view
 from tools.babyz.closet import door_sounds
 from tools.babyz.clothing import WHITE_DIAPER, saved_clothes
 from tools.babyz.hosted_nursery import write_hosted_nursery
@@ -22,13 +23,14 @@ from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, FREEZER,
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_points,
                                          kitchen_layers, larger_layout)
 from tools.babyz.kitchen_sink import sink_view
-from tools.babyz.nursery_browser import (PLASTIC_DROP, PLASTIC_PICKUP, TREATS, HouseRoom, RoomParts, filmstrip_group,
-                                         held_audio, image_source, matching_saved_appearance, movable_dolls,
+from tools.babyz.nursery_browser import (PLASTIC_DROP, PLASTIC_PICKUP, TREATS, WINDOW_SCRIPT, HouseRoom, RoomParts,
+                                         filmstrip_group, frame_source, held_audio, image_source,
+                                         matching_saved_appearance, movable_dolls,
                                          movable_toy_element, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits, saved_center,
-                                         saved_toy_placements, sound_bank, storage_panel)
+                                         saved_toy_placements, sound_bank, storage_panel, window_audio)
 from tools.babyz.nursery_preview import DOLLS, named_frame
-from tools.babyz.page_modules import ROOM_MODULES
+from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.babyz.room_inventory import ALPO_INFO_SIZE
 
@@ -50,6 +52,22 @@ FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it. The fre
                        " Press either outer edge of an open door to close it.")
 MAGNET_INSTRUCTIONS = (" Drag a letter onto the middle of the shut refrigerator or freezer door to stick it there."
                        " Release it elsewhere to let it fall.")
+
+
+def window_view(layer: dict, colors: list[str], width: int, height: int) -> str:
+    """Both pictures start at the open frame's corner. Only the middle right window shortens the hit area."""
+    name = layer["name"]
+    label = {"KITCHEN_FR_WIND": "Far right", "KITCHEN_R_WIND": "Middle right", "KITCHEN_L_WIND": "Left"}[name]
+    closed, opened = layer["window"]
+    x, y, w, h = (opened[key] for key in ("left", "top", "width", "height"))
+    # Sprite_Kitchen_Middle_Right_Window::RunClicks (RVA 0x12be–0x131f) cuts off the right third.
+    hit = 2 * w // 3 if name == "KITCHEN_R_WIND" else w
+    corner = f"left:{100 * x / width}%;top:{100 * y / height}%;"
+    control = (f'<input type="checkbox" aria-label="{label} Kitchen window" data-nursery-window="{name}" '
+               f'data-window-audio="kitchen-window-audio" style="{corner}width:{100 * hit / width}%;height:{100 * h / height}%">')
+    return control + "".join(
+        f'<img style="{corner}width:{100 * frame["width"] / width}%;height:{100 * frame["height"] / height}%" '
+        f'src="{frame_source(frame, colors)}" alt="">' for frame in (closed, opened))
 
 
 def magnet_view(layer: dict, colors: list[str], width: int, height: int) -> str:
@@ -286,11 +304,15 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
       () => playFoley(sounds, action === "contact" ? "drop" : action));
   }
 }"""
+    windows = "".join(window_view(layer, colors, width, height) for layer in layers if "window" in layer)
+    toy_data += (f'<script type="application/json" id="kitchen-window-audio">'
+                 f'{json.dumps(window_audio(room, "KITCHEN"))}</script>')
+    visitors, visitor_script = butterfly_view(game_dir, "Kitchen", colors, width, height)
     backdrop = image_source(png_image(width, height, indices, colors))
     below = [None] * (width * height)
     draw_layers(below, width, height, [layer for layer in layers[:index]
                                        if layer is not freezer and layer not in walls and "microwave" not in layer
-                                       and (not closet or layer is not closet_layer)])
+                                       and "window" not in layer and (not closet or layer is not closet_layer)])
     props = image_source(sprite_png({"width": width, "height": height, "indices": below}, colors))
     foreground = [None] * (width * height)
     tray = ""
@@ -305,6 +327,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     # The baby enters as the playable Nursery's does: adopted index 0 of one baby, action variant 0, unturned.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="Kitchen">',
+        visitors, windows,
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', sink, closet, fridge["images"],
         magnets,
         f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">', tray,
@@ -321,6 +344,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     if has_saved_foods:
         prepared = "The Kitchen with the supplied toy or shelf records and one high chair. "
     instructions = ("Press the baby near the neck and drag to carry it. Release to let go." +
+                    " Press a window to open or close it." +
+                    (" Butterflies can land at the middle right and far right windows when open." if visitors else "") +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
                     (WALL_INSTRUCTIONS if walls else "") + (MICROWAVE_INSTRUCTIONS if microwave else "") +
                     (MAGNET_INSTRUCTIONS if magnets else "") + (SINK_INSTRUCTIONS if sink else "") +
@@ -349,6 +374,9 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     below = care_output(save, adoption.code.fatness if adoption else None) if feeding else ""
     scripts = (f'{feeding_scripts(game_dir, language, spoon=bool(closet)) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
                f'{closet_script(game_dir, room, language) if closet else ""}{sink_script}')
+    scripts += visitor_script
+    if house is None:
+        scripts += inline_module(WINDOW_SCRIPT)
     if walls and not closet:
         scripts += door_sounds("Kitchen", room, language)
     if not carried:
@@ -371,7 +399,8 @@ document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, ev
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
 {toy_lines}
 </script>{scripts}"""
-    page = room_page("Babyz Kitchen", width, main, tail, ROOM_MODULES)
+    modules = (*ROOM_MODULES, BUTTERFLY_MODULE) if visitors else ROOM_MODULES
+    page = room_page("Babyz Kitchen", width, main, tail, modules)
     if hosted:
         write_hosted_nursery(page, output)
     else:

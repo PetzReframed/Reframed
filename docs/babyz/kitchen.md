@@ -275,7 +275,18 @@ The two faucets are two-state props whose `_State1` frames lie at (458, 145)–(
 
 **On the pages.** The [sink preparer](../../tools/babyz/kitchen_sink.py) places a button over each faucet and the water frames at their filmstrip rectangles. The [sink controls](../../web/babyz/kitchen-sink.mjs) take a press from a free hand or the keyboard, run the water at 14 updates a second and [keep both settings](storage.md#what-the-browser-keeps). Leaving the Kitchen stops its sounds and clears pending frames. Entering with a faucet on resumes the flow. On reload a browser requiring a gesture for sound can show the running water before the first press starts the loop.
 
-The three windows are two-state windows like the Nursery's, with frames at (906, 0)–(1024, 213), (518, 0)–(741, 143) and (295, 0)–(522, 143). The module builds `WindowFrameAndSill` records for them, as described in [Babyz rooms](rooms.md#props-built-on-entry). In state 0, `Sprite_Window::Draw` draws `<name>_State0` at the top-left of the window's rectangle, the bounds of `<name>_State1` (VA `0x67820a–0x6782a2`). The right window's own class keeps that routine in its vtable, and each Kitchen window's two frames have the same bounds.
+**Windows.** Press a window to open or close it. For the middle right window, press on the left two thirds of the pane. The left and far right panes respond across their full widths. The [Kitchen page](../../tools/babyz/kitchen_browser.py) and the house use the [Nursery window controls](../../web/babyz/window-state.mjs). Each pane keeps its own [setting](storage.md#what-the-browser-keeps). `SOUNDS_AREA_KITCHEN_WINDOW` plays `ktch_windowopen.wav` in slots 0 to 3 and `ktch_windowclose.wav` in slots 4 to 6.
+
+`Sprite_Window::Draw` puts the closed frame at the open frame's top left (VA `0x67820a–0x6782a2`). Both frames have the same bounds in the Kitchen. The far right window covers (906, 0)–(1024, 213), the middle right (518, 0)–(741, 143) and the left (295, 0)–(522, 143). `Sprite_Kitchen_Middle_Right_Window::RunClicks` (RVA `0x1240`) uses the full height and twice the width divided by three, rounded down. It accepts columns 518 to 665, changes the state, plays the sound and sets the open flag for visitors (RVAs `0x12be–0x1382`).
+
+**Butterflies.** `RunUpdate` calls `DownloadArea::RunUpdate` at RVA `0x4548`. `InitTempAlpo` adds two [window records](rooms.md#props-built-on-entry). A [butterfly](toys.md#the-flowers-and-the-butterflies) chooses one and can land when the matching window is open.
+
+| Window | Flight rectangle | Sill points | Kitchen RVAs |
+| --- | --- | --- | --- |
+| Far right | (912, 0)–(1075, 145) | (995, 139) | `0x5903–0x5a36` |
+| Middle right | (310, 0)–(721, 126) | (550, 125), (590, 125) | `0x5b6d–0x5cae` |
+
+The far right rectangle extends off screen. The second spans both middle panes. Opening the left pane alone leaves the second record shut. The [authored Kitchen checks](../../tests/babyz/test_kitchen_scene.py) cover the hit areas, both frames, the sound list and the two records. The [rebuilt room checks](../../tests/babyz/test_installed_kitchen.py) compare them with the Kitchen module.
 
 ## Room routines
 
@@ -380,7 +391,7 @@ The [refrigerator parts](../../tools/babyz/kitchen_fridge.py) give the models, a
 
 These deviations follow from what the page has:
 
-- The hand can take all twelve kinds from the stock food closet. The Sponge's update scrubs only stains, which the page does not have, and the baby does not answer the Rag's scrub ([the Rag](toys.md#the-rag)).
+- The hand can take all twelve kinds from the stock food closet. The Sponge scrubs only stains, which the page does not have. Hold [the Rag](toys.md#the-rag) over a baby on the floor to [tickle it](autonomous-play.md#tickling). The baby ignores the Rag in the high chair.
 - The `NewLabel` frames, which no stock toy shows, are not played.
 - The page tests the closet's slots before the door's strips, as for the refrigerator.
 - A gentle release over the open closet puts the Spoon away with its [drop sound](feeding.md#the-spoons-pickup-and-drop).

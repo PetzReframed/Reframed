@@ -282,9 +282,53 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertNotIn("data:image/png", hosted)
         # Without the chair's frames the page has no seat, care fields or bottle to carry.
         self.assertNotIn('id="kitchen-sink"', html)
+        self.assertNotIn('id="kitchen-butterflies"', html)
+        self.assertIn('data-nursery-window="KITCHEN_R_WIND"', hosted)
         self.assertNotIn('data-microwave="', html)
         self.assertNotIn("data-chair-sit", html)
         self.assertNotIn('id="baby-care"', html)
+
+    def test_kitchen_windows_draw_the_full_frames_and_give_visitors_two_sills(self):
+        surface = surface_map({"cellSize": 8, "materials": ["0" * 10], "horizon": [58] * 10, "lowest": [0] * 10})
+        rows = ["Sounds root path=.", *(["open.wav"] * 4), *(["shut.wav"] * 3)]
+        self.room({
+            ("BMP", "KITCHEN"): bitmap(80, 64, [bytes(80)] * 64), ("SRF", "KITCHEN"): surface,
+            ("TXT", "SOUNDS_AREA_KITCHEN_WINDOW"): "\r\n".join(rows).encode(),
+            ("WAV", "OPEN"): pcm_clip(bytes([1, 35])), ("WAV", "SHUT"): pcm_clip(bytes([2, 35])),
+        })
+        module(self.toys / "Flowers.toy", {
+            name: [(group, (1, 2, 5, 6), color + i, 6)
+                   for i, group in enumerate(("FlyA", "FlyB", "RestingA", "RestingB"))]
+            for name, color in (("BFLY_O1", 40), ("BFLY_Y1", 50))})
+        page = self.root / "kitchen-windows.html"
+        house = []
+        with patch("tools.babyz.kitchen_browser.entry_pose_view", return_value='<section id="pose"></section>'):
+            write_kitchen_page(self.root, page)
+            write_kitchen_page(self.root, page, house=house)
+        html = page.read_text(encoding="utf-8")
+        controls = re.findall(r'data-nursery-window="(\w+)" data-window-audio="kitchen-window-audio" style="([^"]+)">'
+                              r'<img style="([^"]+)"[^>]+><img style="([^"]+)"', html)
+        far = "left:50.0%;top:0.0%;width:5.0%;height:9.375%"
+        middle = "left:12.5%;top:15.625%;width:7.5%;height:6.25%"
+        left = "left:17.5%;top:15.625%;width:7.5%;height:6.25%"
+        # FR_Wind_State0 moves to State1's corner. The middle pane draws all six columns but only four take a press.
+        self.assertEqual(controls, [("KITCHEN_FR_WIND", far, far, far),
+                                   ("KITCHEN_R_WIND", middle.replace("width:7.5%", "width:5.0%"), middle, middle),
+                                   ("KITCHEN_L_WIND", left, left, left)])
+        bank = json.loads(re.search(r'id="kitchen-window-audio">(.*?)</script>', html)[1])
+        self.assertEqual((bank["open"], bank["close"], len(bank["clips"])), ([0] * 4, [1] * 3, 2))
+        self.assertLess(html.index('class="backdrop"'), html.index('id="kitchen-butterflies"'))
+        self.assertLess(html.index('id="kitchen-butterflies"'), html.index('data-nursery-window="KITCHEN_FR_WIND"'))
+        self.assertEqual(json.loads(re.search(r"data-windows='([^']+)'", html)[1]), [
+            ["KITCHEN_FR_WIND", [912, 0, 1075, 145], [[995, 139]]],
+            ["KITCHEN_R_WIND", [310, 0, 721, 126], [[550, 125], [590, 125]]]])
+        self.assertEqual(html.count('data-butterfly-frame="FlyA"'), 2)
+        self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
+        self.assertIn('function restoreNurseryWindows(', html)
+        self.assertEqual(re.findall(r'data-nursery-window="(\w+)"', house[0].parts.scene), [c[0] for c in controls])
+        self.assertIn('id="kitchen-butterflies"', house[0].parts.scene)
+        # The Nursery's window module also binds the Kitchen in the house.
+        self.assertNotIn('function restoreNurseryWindows(', house[0].parts.scripts)
 
     def test_microwave_layers_the_light_food_and_doors_and_uses_its_own_sound_list(self):
         surface = surface_map({"cellSize": 8, "materials": ["0" * 10], "horizon": [58] * 10, "lowest": [0] * 10})
@@ -570,8 +614,7 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(re.findall(r'data-toy-frame="(\w+)"', plant),
                          ["RestingA", "GrabbedA", "DroppedA", "DroppedA"])
         self.assertEqual([[layer["name"] for layer in call.args[3]] for call in drawn.call_args_list], [
-            ["KITCHEN_FR_WIND", "KITCHEN_R_WIND", "KITCHEN_L_WIND", "KITCHEN_MWAVE", "KITCHEN_L_CABINET",
-             "KITCHEN_M_CABINET", "KITCHEN_CLOSET"],
+            ["KITCHEN_MWAVE", "KITCHEN_L_CABINET", "KITCHEN_M_CABINET", "KITCHEN_CLOSET"],
             ["Cracker Box", "High Chair"]])
 
         def placed(attributes):

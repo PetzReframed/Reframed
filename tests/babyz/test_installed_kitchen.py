@@ -17,12 +17,13 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_kitchen_magnets import magnet
 from tests.babyz.test_room_inventory import saved
+from tools.babyz.butterflies import KITCHEN_WINDOWS
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_fridge import (COMPRESSOR_SOUNDS, MICROWAVE_SOUNDS, bounds, frames_of, microwave_view,
                                         steam_view)
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, first_fill_points, kitchen_layers,
                                          write_preview)
-from tools.babyz.nursery_browser import sound_bank
+from tools.babyz.nursery_browser import sound_bank, window_audio
 from tools.babyz.room_inventory import alpo_records, sound_paths
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
@@ -486,6 +487,37 @@ class RebuiltKitchenTests(KitchenInputs):
                 # An import thunk is JMP [IAT entry].
                 found = imports[struct.unpack_from("<I", thunk, 2)[0]] if thunk[:2] == b"\xff\x25" else target
                 self.assertEqual(found, expected, f"{vtable:#x}+{offset:#x}")
+
+    def test_window_click_areas_drawings_sounds_and_butterfly_sills(self):
+        area = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
+        for rva, expected in (
+            # RunUpdate calls DownloadArea's update before the compressor.
+            (0x4548, "ff150c960010"),
+            # The middle right window takes the left two thirds of the width, checks both edges, plays its
+            # sound and writes the open flag through the record number at +0x4508.
+            (0x12be, "8b168bceff52388bd08b0a8b5a048b42082bc18b520cd1e0895424208bd0b856555555f7ea8bc2c1e81f03d0"),
+            (0x12fa, "3bf90f8cac0000003bfa0f8da40000008b40043bc30f8c990000003b4424200f8d8f000000"),
+            (0x1343, "8b1633c084db0f94c06aff508bceff92840300008b85b809000085c07c218b0d649400108b49103b813c020000"
+                     "7d108d14408b8138020000c1e204885c1010"),
+            # InitTempAlpo assigns the new records to the far right and middle right, in that order.
+            (0x5a24, "8b853c0200008b8d580a0000486844470000898108450000"),
+            (0x5c9c, "8b853c0200008b8d5c0a0000486844470000898108450000"),
+        ):
+            self.assertEqual(area.get_data(rva, len(expected) // 2).hex(), expected, hex(rva))
+        value = area.get_dword_at_rva
+        self.assertEqual(KITCHEN_WINDOWS, (
+            ("KITCHEN_FR_WIND", (value(0x5939), 0, value(0x594b), value(0x5904)), ((value(0x59b2), value(0x59bb)),)),
+            ("KITCHEN_R_WIND", (value(0x5b8f), 0, value(0x5b9b), value(0x5b6e)),
+             ((value(0x5be7), value(0x5bee)), (value(0x5c36), value(0x5c3f)))),
+        ))
+        for name, rect in PROPS:
+            if name.endswith("_WIND"):
+                frames = frames_of(self.room, name)
+                prefix = name.removeprefix("KITCHEN_").replace("_WIND", "_Wind")
+                self.assertEqual({f["name"]: bounds(f) for f in frames if f["name"].startswith(prefix)},
+                                 {prefix + "_State0": rect, prefix + "_State1": rect})
+        bank = window_audio(self.room, "KITCHEN")
+        self.assertEqual((bank["open"], bank["close"], len(bank["clips"])), ([0] * 4, [1] * 3, 2))
 
     def test_refrigerator_compressor_uses_three_recordings_from_the_room_list(self):
         listing = next(r for r in self.room.resources if (r.kind, r.name) == ("TXT", "SOUNDS_AREA_KITCHEN"))

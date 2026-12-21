@@ -86,6 +86,8 @@ def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, 
         # Host::FixZOrder sorts by the draw rectangle's bottom plus the depth offset (VA 0x5e61fc).
         layer["key"] = bounds["bottom"] + PROP_DEPTH
         layers.append(layer)
+        if name.endswith("_WIND"):
+            layer["window"] = frame, bounds
         if name == "KITCHEN_MWAVE" and {"MWave_Open", "MWave_On"} <= {f["name"] for f in frames}:
             layer["microwave"] = frames
         if name in ("KITCHEN_FRIDGE_CABINET", "KITCHEN_FREEZER_CABINET"):
