@@ -4158,11 +4158,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // PopScript shows one frame per update. Finding the queue empty sets the neutral state to the end state of the
     // last action and lets the state push and pop again in the same update (babyz/autonomous-play.md).
     //
-    // On the floor the first frame of an action, which the pose view marks data-align, is read for the alignment only
-    // (alignWith): its commands run, and the pop reads on to the next frame, which it shows. Where the queue ends with
-    // that frame, the pop shows it and finds the queue at its end at once. The frame after ResetStack(2, 5) is not
-    // aligned (animateOnscreen). The crib, the high chair, the changing table and the floor sleep show every frame:
-    // their states place the baby after each pop, and their updates were not checked against a pop that reads on.
+    // After alignScripts0 the first frame runs its commands in this pop, then the next frame shows.
+    // A queue ending on the alignment frame shows it and finishes at once. A fresh stack has no
+    // preceding action to align to. Only floor movement needs the shift between the two glue points.
+    // A chair, crib or other seat places the visible frame using its own anchor after the pop.
     seat.showed = false;
     seat.toUser = false;
     // The cues of the frames this pop reads, which a state tests after it (ScriptSprite::IsCued).
@@ -4176,8 +4175,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const before = seat.state === "floor" ? seat.shown : null;
     const rect = before && drawRect();
     let aligned = null;
-    while (before && !seat.noAlign && doc.getElementById(entry.id).dataset.align !== undefined) {
-      alignWith(entry);
+    while (seat.shown && !seat.noAlign && doc.getElementById(entry.id).dataset.align !== undefined) {
+      if (before) alignWith(entry);
       begin(entry);
       frameCommands(entry);
       aligned = entry;

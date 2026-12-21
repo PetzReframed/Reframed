@@ -444,6 +444,24 @@ test("a baby released near the high chair glides onto the seat during action 435
   assert.deepEqual(baby.words, []);
 });
 
+test("the high chair reads an alignment cue without showing an extra frame on the seat", () => {
+  const baby = kitchenBaby({words: [0]});
+  // The drop starts with an empty stack. Action 433 follows it on the same stack.
+  baby.nodes["chair-drop-0"].dataset.align = "";
+  Object.assign(baby.nodes["chair-sit-0"].dataset, {align: "", cueMask: String(1 << 24)});
+  baby.nodes["chair-sit-1"].dataset.landingBall = "2,7";
+  baby.carry(150, 60);
+  assert.equal(baby.room.href, "#chair-drop-0");
+  assert.equal(baby.tick(), "chair-drop-1");
+  assert.equal(baby.tick(), "chair-drop-2");
+  assert.equal(baby.cues, 1);
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.equal(baby.room.transform, "translate(148 93)");
+  assert.equal(baby.cues, 2);
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.equal(baby.cues, 2);
+});
+
 test("a live baby turns during the drop and measures the bottle from the turned mouth until lifted", () => {
   const baby = kitchenBaby({words: [0], live: true});
   baby.carry(150, 60);

@@ -574,6 +574,16 @@ test("the high chair keeps the seated baby out of the room's voice events", () =
   assert.equal(baby.state.voice.soothed, before);
 });
 
+test("the crib reads the transition and the first gesture frame in one update", () => {
+  const baby = putToBed(nursery({cribScripts: true, words: [9, 4, 0, 0]}));
+  baby.nodes["follow-3-13-0"].dataset.align = "";
+  baby.nodes["poop-64-0"].dataset.align = "";
+  baby.ticks(25);
+  assert.deepEqual(baby.ticks(4), ["poop-64-1", "follow-13-3-0", "crib-3-24-0", "crib-sit-0"]);
+  assert.equal(baby.transform(), "translate(785 280)");
+  assert.deepEqual(baby.words, []);
+});
+
 test("a crib in the house can play a gesture between its look and its sit", () => {
   // Crib sound, second script of 577, a 60-second wait and a look at the player.
   const baby = putToBed(nursery({cribScripts: true, words: [9, 4, 0, 0]}));
@@ -2354,6 +2364,19 @@ function putInTub(baby) {
   baby.release(500, 450);
   return baby;
 }
+
+test("the bath reads the transition and places the visible frame by its own landing ball", () => {
+  const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0], bath: true}));
+  const first = baby.nodes["bath-499-2-0"];
+  baby.nodes["bath-499-2-1"] = {dataset: {...first.dataset, landingBall: "3,7"}};
+  baby.nodes["bath-42-3-0"].dataset.align = "";
+  first.dataset.align = "";
+  baby.ticks(19);
+  assert.equal(baby.tick(), "bath-499-2-1");
+  assert.deepEqual(baby.kinds("resume"), ["bathtub"]);
+  assert.equal(baby.transform(), "translate(497 603)");
+  assert.deepEqual(baby.words, []);
+});
 
 test("a baby let go above the tub glides into it during action 435, and the tub takes its clothes off", () => {
   // The drop starts the tub's slosh, of state rand2(1, 2) = 1 for word 0, and draws the turn the baby sits at,
