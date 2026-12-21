@@ -1028,6 +1028,27 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in WANT_PLAN:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_the_want_clock_and_periodic_hiccups_and_words_continue_in_the_hand(self):
+        # SetWhatICurrentlyWant stores the shell frame. HandleBiorhythms uses GetSecondsSinceFrame,
+        # including while the held state pauses the planner. Less than ten seconds skips the loss draw.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x44c), 0x5d69f0)
+        self.assertEqual(self.at(0x52fbf2, 0x52fbf8, 0x52fbfe, 0x55aabc, 0x55aad1, 0x55aad7, 0x55aada),
+                         [("mov", "edx, dword ptr [0x7c4858]"), ("mov", "eax, dword ptr [edx + 0x67c]"),
+                          ("mov", "dword ptr [ecx + 0x74d4], eax"), ("mov", "edx, dword ptr [ecx + 0x74d4]"),
+                          ("call", "dword ptr [edx + 0x44c]"), ("cmp", "eax, 0xa"), ("jl", "0x55ab64")])
+        # All branches through the periodic goal calls continue to the hiccup check. Its three
+        # failures join at the word check. No held-state test skips these or the final want draw.
+        start, end = 0x55aaa3, 0x55ada6
+        steps = list(self.decoder.disasm(self.read(start, end - start), start))
+        self.assertEqual(steps[-1].address + steps[-1].size, end)
+        targets = [0x55ab64, 0x55ab64, 0x55ab15, 0x55ab1e, 0x55ab64, 0x55abb8, 0x55abb8, 0x55abc2, 0x55ac09,
+                   0x55ac7e, 0x55ac7e, 0x55ac7e, 0x55ad3a, 0x55ad3a, 0x55acf8, 0x55ad3a, 0x55ad3a, 0x55ada6, 0x55ada6]
+        self.assertEqual([s.op_str for s in steps if s.mnemonic.startswith(("j", "ret"))],
+                         [hex(target) for target in targets])
+        self.assertEqual(self.at(0x55abf3, 0x55ac33, 0x55ac52, 0x55ac6f, 0x55ad3a, 0x55ad48, 0x55ad71, 0x55ada0),
+                         [("je", "0x55ac09"), ("je", "0x55ac7e"), ("je", "0x55ac7e"), ("jne", "0x55ac7e"),
+                          ("push", "4"), ("call", "0x453851"), ("push", "0x14"), ("call", "dword ptr [edx + 0x604]")])
+
     def test_biorhythms_can_draw_another_goal_before_the_hiccup_check(self):
         # SearchAndAddGoal(1), then 15 percent (25 if shell byte 0x2b is set) to GenerateNewGoal.
         self.assertEqual(self.at(0x55ab75, 0x55ab91, 0x55aba5, 0x55abaa, 0x55abb8, 0x55abd1, 0x55abd4,

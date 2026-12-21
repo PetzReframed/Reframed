@@ -10184,13 +10184,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function wantUrgency() {
     const {period, low, high} = DRAMA_FOUR;
-    return urgencyOfOccurring(baby.dramaFour ?? [], baby.ticks, period, low, high, random);
+    return urgencyOfOccurring(baby.dramaFour ?? [], seatFrame(), period, low, high, random);
   }
   function setWant(concept, strength) {
     // SetWhatICurrentlyWant (0x52fbd0) keeps the concept, strength and frame separately from the
     // word the baby would like to say. Even a draw of -1 marks the drama variable.
-    baby.want = concept === -1 ? null : {concept, strength, start: baby.ticks};
-    if (baby.dramaFour) setJustOccurred(baby.dramaFour, baby.ticks, DRAMA_FOUR.period);
+    const start = seatFrame(); // The shell frame at +0x67c (0x52fbf2–0x52fbfe) includes time in the hand.
+    baby.want = concept === -1 ? null : {concept, strength, start};
+    if (baby.dramaFour) setJustOccurred(baby.dramaFour, start, DRAMA_FOUR.period);
   }
   function chooseConcept(choices) {
     return choices.length ? choices[rand2(0, choices.length - 1, random)] : -1;
@@ -10272,15 +10273,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // state dispatch, even in the hand or during a fall (0x58814c–0x5881df).
     hunger();
     dirtyDiaper(diaper);
-    if (!seat) return;
     // After ten seconds a percent draw can clear the want while leaving the favorite (0x55aaa3-0x55ab5e).
     const want = baby.want;
-    if (want && baby.ticks - want.start >= 140 && percentChance(Math.max(25, Math.trunc((100 - want.strength) / 2)))) {
+    if (want && seatFrame() - want.start >= 140 && percentChance(Math.max(25, Math.trunc((100 - want.strength) / 2)))) {
       baby.want = null;
     }
     // After SearchAndAddGoal(1), HandleBiorhythms can call GenerateNewGoal even while a
     // goal is active (0x55ab75–0x55ac03). With shell byte 0x2b clear the chance is 15 percent.
-    if (seat.state === "floor") {
+    // Only the floor runs the planner here. Carrying and landing still reach the rest of the block.
+    if (seat?.state === "floor") {
       searchAndAdd(goalsHere(1).filter(({name}) => ["cry", "poop", "sleep"].includes(name)));
       if (percentChance(15)) generateGoal();
     }

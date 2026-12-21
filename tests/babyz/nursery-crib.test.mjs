@@ -1100,8 +1100,8 @@ test("the hand updates energy on held frames without charging an extra step for 
 });
 
 test("held updates advance illness, spots, age and the saved diaper clock without running the planner", () => {
-  // A fresh countdown of two minutes, and the first spot as level 3 rises to 4.
-  const baby = nursery({biorhythms: true, words: [0, 0, 0], brain3: 0});
+  // A fresh countdown of two minutes, the first spot as level 3 rises to 4, then skip hiccups on both checks.
+  const baby = nursery({biorhythms: true, words: [0, 0, 0, 4, 4], brain3: 0});
   Object.assign(baby.line.dataset, {brain5: "16", brain6: "3"});
   lengthen(baby, "held-reference-", 145);
   baby.state.ticks = 1_209_458;
@@ -1157,6 +1157,21 @@ test("a held baby and its crib share care updates while the cursor in another ro
   assert.deepEqual(care(), ["2", 14, 140]);
   baby.tick();
   assert.deepEqual(care(), ["2", 13, 139]);
+});
+
+test("the falling and landing updates still check hiccups before resuming floor play", () => {
+  for (const y of [500, 590]) {
+    const baby = nursery({biorhythms: true, words: [...DROP, 0, 116], brain3: 0});
+    baby.state.diaper = {status: 0, countdown: 4000, block: 0};
+    baby.press(500, 300);
+    baby.move(500, y);
+    baby.release(500, y);
+    assert.equal(baby.state.hiccups, false);
+    baby.tick();
+    assert.equal(baby.state.hiccups, true);
+    assert.deepEqual(baby.kinds("resume"), []);
+    assert.deepEqual(baby.words, []);
+  }
 });
 
 test("a release continues the sickness clock through the fall and landing without poop scripts", () => {

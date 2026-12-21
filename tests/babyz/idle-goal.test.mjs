@@ -6632,6 +6632,71 @@ test("hunger and a dirty diaper still prompt a baby in the hand, without startin
   }
 });
 
+test("a baby in the hand can start hiccuping and pick a word without starting a floor goal", () => {
+  const dictionary = {concepts: [{concept: 36, entries: [{words: [], talk: [[0, [0]]]}]}]};
+  const state = unmindful(poopState({status: 0, countdown: 4000, block: 0}, null, dictionary));
+  const baby = idleBaby({state, voice: true, poop: true});
+  baby.nodes["held-reference-1"] = baby.nodes["held-reference-0"];
+  baby.press();
+  // Pass 1% and 30% for hiccups, then 25% and 50% for one of the two family words.
+  baby.words.push(0, 116, 96, 196, 4);
+  baby.update();
+  assert.equal(state.hiccups, true);
+  assert.equal(state.voice.wanted, 36);
+  assert.deepEqual(baby.resumes(), []);
+  assert.equal(state.ticks, 0);
+  baby.words.push(196, 16);
+  assert.deepEqual(blink(baby, state, "opened"), [353, 100]);
+  assert.equal(state.hiccups, false);
+  assert.deepEqual(baby.words, []);
+});
+
+for (const place of ["in the hand", "after landing"]) {
+  test(`a food request can expire ${place} while the favorite is kept`, () => {
+    const state = unmindful(poopState({status: 0, countdown: 4000, block: 0}));
+    const stored = {fullness: "9"};
+    const baby = idleBaby({state, voice: true, poop: true, stored});
+    for (let i = 1; i <= 142; i++) baby.nodes["held-reference-" + i] = baby.nodes["held-reference-0"];
+    baby.press();
+    state.voice.wait = 200;
+    baby.words.push(16, 4); // Choose peas and skip the hiccups.
+    baby.update();
+    assert.deepEqual(state.want, {concept: 112, strength: 50, start: 1});
+    stored.fullness = "30";
+    baby.updates(138);
+    assert.deepEqual(baby.resumes(), []);
+    const floor = place === "after landing";
+    if (floor) {
+      baby.words.push(40, 0, 1004, 0, 0); // Land, resume LookAroundAtToys and look at a point in the empty room.
+      baby.pointer("pointermove", 500, 590);
+      baby.pointer("pointerup", 500, 590);
+    }
+    baby.updates(2);
+    assert.equal(state.want.concept, 112);
+    assert.deepEqual(baby.resumes(), floor ? ["lookAroundAtToys"] : []);
+    // The next block forgets the request at 24%. Only the floor checks for another goal.
+    baby.words.push(96, ...(floor ? [60] : []), 4);
+    baby.update();
+    assert.equal(state.want, null);
+    assert.equal(state.favoriteFood, 112);
+    assert.deepEqual(baby.sent("favorite-food"), [{concept: 112}]);
+    assert.deepEqual(baby.words, []);
+  });
+}
+
+test("a carried baby can pick a toy on the periodic want check and mark drama variable four", () => {
+  const {baby, state} = choosingBaby([80]);
+  baby.nodes["held-reference-1"] = baby.nodes["held-reference-0"];
+  baby.press();
+  // Skip hiccups, then pass urgency and 20%, pass over the player and pick the rattle.
+  baby.words.push(4, 396, 76, 240, 8);
+  baby.update();
+  assert.deepEqual(state.want, {concept: 90, strength: 50, start: 1});
+  assert.deepEqual(state.dramaFour, [1]);
+  assert.deepEqual(baby.resumes(), []);
+  assert.deepEqual(baby.words, []);
+});
+
 test("hunger picks a current favorite among foods the baby will accept", () => {
   // Below ten there is no first draw. From ten to 29 a four percent draw passes and five fails.
   // Word 4 on the food list skips the disliked cracker. The last word 4 always skips the hiccups.
@@ -6685,6 +6750,7 @@ test("the current favorite outlasts the want, and a new hunger draw can ask for 
   stored.fullness = "30";
   // A ten-second-old want is forgotten on a draw below 25. The current favorite still rules out other foods.
   state.ticks += 139;
+  state.developmentTicks += 139;
   state.diaper.block = 0;
   baby.words.push(96, 60, 4);
   baby.update();
