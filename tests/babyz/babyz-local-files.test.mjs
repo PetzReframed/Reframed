@@ -337,6 +337,57 @@ test("Photos takes a bitmap in as it came, gives it back byte for byte, asks bef
   assert.match(view.status().textContent, /as the game's camera saves a photo/);
 });
 
+test("book imports reserve other pages' photo names and reuse a numbered copy on replacement", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), {view} = page, gallery = await page.gallery();
+  const original = bitmapFile(), incoming = bitmapFile({seed: 2}), numbered = bitmapFile({seed: 3});
+  const prior = await gallery.keep({name: "Garden.bmp", bytes: original});
+  const book = writeBabyBook([
+    {reference: OWN + "Garden.bmp", caption: "Outside"},
+    {reference: "Garden (2).bmp", caption: "Back inside"},
+    {reference: "garden.BMP", caption: "Once more"},
+  ]);
+  const files = [upload(BABY + ".babybook", book), upload("garden.bmp", incoming), upload("Garden (2).BMP", numbered)];
+  await page.open();
+  view.upload(files);
+  await localFilesIdle(view);
+  assert.deepEqual(view.results().map(line => line.kind), ["added"]);
+  const pages = loadBook(page.storage, BABY);
+  assert.deepEqual(pages.map(({photo}) => [photo.key, photo.own]), [
+    ["garden (3).bmp", true], ["garden (2).bmp", false], ["garden (3).bmp", false],
+  ]);
+  const photos = new Map((await gallery.items()).map(item => [item.key, item]));
+  assert.equal(photos.size, 3);
+  assert.deepEqual(await gallery.file(photos.get(prior.key)), original);
+  assert.deepEqual(await gallery.file(photos.get(pages[0].photo.key)), incoming);
+  assert.deepEqual(await gallery.file(photos.get(pages[1].photo.key)), numbered);
+  for (const {photo} of pages) assert.equal(photo.id, photos.get(photo.key).id);
+  view.upload(files);
+  await localFilesIdle(view);
+  view.question().buttons[0].click();
+  await localFilesIdle(view);
+  assert.deepEqual(view.results().map(line => line.kind), ["replaced"]);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  assert.equal((await gallery.items()).length, 3);
+});
+
+test("different pictures of the same name in one upload leave the book and gallery alone", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), {view} = page, gallery = await page.gallery();
+  const before = [{caption: "The earlier book", photo: null}];
+  keepBook(page.storage, BABY, before);
+  const book = writeBabyBook([{reference: "Garden.bmp", caption: "Outside"}]);
+  await page.open();
+  view.upload([upload("Garden.bmp", bitmapFile()), upload(BABY + ".babybook", book),
+    upload("garden.BMP", bitmapFile({seed: 2}))]);
+  await localFilesIdle(view);
+  assert.deepEqual(view.results().map(line => line.kind), ["refused", "refused"]);
+  assert.match(view.results()[0].text, /different pictures/);
+  assert.match(view.results()[1].text, /only one picture named Garden\.bmp/);
+  assert.deepEqual(loadBook(page.storage, BABY), before);
+  assert.deepEqual(await gallery.items(), []);
+});
+
 test("Baby Books takes a .babybook with its bitmaps, asks before replacing a kept book, and gives the book's ZIP",
   async () => {
     await loadBrowserPictureJxl({encoder: true});
