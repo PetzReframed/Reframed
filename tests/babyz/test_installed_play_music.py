@@ -108,6 +108,35 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("add", "edx, 0x1f4"), ("mov", "esi, 3"), ("fild", "dword ptr [ebp - 0x15c]"),
                           ("fmul", "qword ptr [ebp - 0x20]"), ("call", "0x6b4fe4")])
 
+    def test_stage_seven_can_choose_another_instrument_from_the_area_before_matching_it(self):
+        # Store the peer only for this same interactor. A failed draw, no match or the same instrument
+        # leaves the event sprite alone. The sprite used for the attitude match is read back after the swap.
+        self.assertEqual(self.at(0x54950d, 0x549644, 0x549654, 0x54965f, 0x54966b, 0x549684, 0x549691,
+                                 0x54969f, 0x5496ac, 0x5496b8, 0x5496bb, 0x549727, 0x5498df, 0x5498e2, 0x549969),
+                         [("jne", "0x5497bb"), ("cmp", "edx, dword ptr [ebp - 0xe4]"), ("je", "0x549662"),
+                          ("mov", "dword ptr [ebp - 0x40], eax"), ("je", "0x54975e"), ("cmp", "edx, 0x5a"),
+                          ("je", "0x54975e"), ("call", "dword ptr [edx + 0x9a8]"), ("je", "0x54975e"),
+                          ("cmp", "ecx, dword ptr [eax + 0xc]"), ("je", "0x54975e"),
+                          ("mov", "dword ptr [edx + 0xc], eax"), ("mov", "eax, dword ptr [ebp + 0x18]"),
+                          ("mov", "ecx, dword ptr [eax + 0xc]"), ("call", "0x5b647e")])
+        # GetMusicalInstrumentNearby asks the current area for adjective 34 and uses rand2(0, count - 1).
+        self.assertEqual(self.at(0x593719, 0x59371b, 0x59371d, 0x593722, 0x593735, 0x59373e, 0x593740, 0x59374e,
+                                 0x593756, 0x5937d4, 0x5937dd, 0x5937e1, 0x5937e3, 0x5937ee, 0x593871),
+                         [("push", "1"), ("push", "1"), ("push", "0x22"), ("call", "0x4087e0"),
+                          ("mov", "ecx, dword ptr [0x7c7420]"), ("push", "0"), ("push", "0"), ("call", "0x506140"),
+                          ("mov", "dword ptr [ebp - 0x1c], eax"), ("jle", "0x593871"), ("sub", "edx, 1"),
+                          ("push", "0"), ("call", "0x4f9165"), ("lea", "edx, [ecx + eax*4]"),
+                          ("mov", "dword ptr [ebp - 0x58], 0")])
+        # Zero flags skip the recursive branches of GetHostList and scan the area's own entries.
+        # Attaching the Drum reparents it to the baby at +0x3b50 with MoveAlpoToHost.
+        self.assertEqual(self.at(0x5061ec, 0x5061fb, 0x5e3c45, 0x5e3c4a, 0x5e3d3f, 0x5e3d44, 0x5e3f8b,
+                                 0x5e3f90, 0x5e4105, 0x5e410a, 0x5e4228, 0x5e423d, 0x5d80e7, 0x5d8108),
+                         [("mov", "eax, dword ptr [ebp + 0x14]"), ("call", "0x5e3a9f"),
+                          ("and", "eax, 2"), ("je", "0x5e3d3c"), ("and", "ecx, 4"), ("je", "0x5e3f88"),
+                          ("and", "edx, 8"), ("je", "0x5e40ec"), ("and", "eax, 1"), ("je", "0x5e41ef"),
+                          ("mov", "ecx, dword ptr [eax + 0x110]"), ("call", "dword ptr [edx + 0xc]"),
+                          ("add", "ecx, 0x3b50"), ("call", "0x5f3c95")])
+
     def test_goal_22_s_execute_and_byte_0x17(self):
         # Execute sets bytes 0x15c and 0x15f and selects plan 26 at status 0, and turns statuses 3 and 4 into 5. The
         # constructor, which RegisterDefaultGoals calls, sets byte 0x17, which AddGoal reads for a goal whose sprite the

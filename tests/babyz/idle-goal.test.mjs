@@ -667,7 +667,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
         nodes[prefix + i] = frame(data);
       }
     }
-    nodes["music-2-22-0"] = frame({states: "2,22", liveFrame: "700"});
+    nodes["music-2-22-0"] = frame({states: "2,22", liveFrame: "700", cueMask: String(1 << 7)});
     nodes["music-22-2-0"] = frame({states: "22,2", liveFrame: "700"});
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.paws ??= "0,0 0,0 0,0 0,0";
   }
@@ -1769,13 +1769,13 @@ test("the baby aligns with the Drum, plays its saved skill and drops the instrum
   }
 });
 
-function atPiano(stage, grasp) {
+function atPiano(stage, grasp, otherToys = []) {
   const keys = [];
   const piano = {id: "piano", dataset: {toyKind: "floor-piano", drawRect: "-60,-30,60,30", toySize: "100"},
                  dispatchEvent(event) { if (event.type === "babyz-piano-hit") keys.push(event.detail.key); },
                  getAttribute: name => name === "transform" ? "translate(500 720)" : null};
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument: true, entry: "24,24",
-                         toys: [piano], words: Array(500).fill(0), stored: {development: "1,0," + stage + "," + grasp}});
+                         toys: [piano, ...otherToys], words: Array(500).fill(0), stored: {development: "1,0," + stage + "," + grasp}});
   // Walk toward the instrument at the front of the room.
   for (const {group} of WALK.groups) baby.nodes[group + "3"].dataset.glueBall = "0,5";
   baby.moveTo(500, 620);
@@ -1812,6 +1812,44 @@ test("a second baby claps at the Floor Piano without pressing keys or taking ove
   partner.update();
   assert.equal(partner.musicTicks(), ticks);
   assert.deepEqual(keys, [3]);
+});
+
+test("a stage-seven musician can play the Drum while another baby continues at the piano", () => {
+  // A draw of 90 keeps the piano. At 89 choose from both instruments, unless the Drum
+  // is attached to a baby. Only one eligible instrument costs no selection draw.
+  for (const [stage, draws, held, switches] of [
+    [6, [], false, false], [7, [90], false, false], [7, [89, 0], false, false],
+    [7, [89], true, false], [7, [89, 1], false, true],
+  ]) {
+    const beats = [];
+    const drum = {id: "drum", dataset: {toyKind: "drum", drawRect: "-60,-30,60,30", toySize: "100"},
+                  transform: "translate(220 720)", getAttribute(name) { return this[name] ?? null; },
+                  setAttribute(name, value) { this[name] = value; },
+                  dispatchEvent(event) {
+                    if (event.type === "babyz-toy-sprite") event.detail.sprite = {type: 25, kind: 6, noisy: 100, toy: drum};
+                    if (event.type === "babyz-drum-hit") beats.push(true);
+                  }};
+    if (held) drum.dataset.babyHolder = "playmate2-";
+    const {baby, keys, piano} = atPiano(1, 0, [roomToy("other", "ball", 860, 620), drum]);
+    for (let i = 0; i < 120 && !keys.length; ++i) baby.update();
+    assert.deepEqual(keys, [3]);
+    const partner = idleBaby({shared: baby, crawl: true, live: true, spins: true, walk: true, instrument: true,
+                              book: true, entry: "24,24", words: Array(500).fill(0),
+                              stored: {development: "1,0," + stage + ",0"}});
+    for (const {group} of WALK.groups) partner.nodes[group + "3"].dataset.glueBall = "0,5";
+    partner.moveTo(switches ? 220 : 440, 620);
+    partner.entered();
+    partner.words.length = 0;
+    partner.words.push(...draws.map(draw => draw * 4), 0); // final draw picks the goal
+    partner.binding.pushed({event: 17, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
+    assert.deepEqual(partner.words, []);
+    partner.words.push(...Array(500).fill(0));
+    for (let i = 0; i < 120 && !beats.length && partner.href() !== "#book-504-0-0"; ++i) partner.update();
+    assert.equal(beats.length, switches ? 1 : 0);
+    assert.deepEqual(partner.sent("toy-baby-hold"), switches ? [{toy: drum.id}] : []);
+    if (!switches) assert.equal(partner.href(), "#book-504-0-0");
+    assert.deepEqual(keys, [3]);
+  }
 });
 
 test("a tap during single notes can teach a solo, but a hit on a different instrument cannot", () => {

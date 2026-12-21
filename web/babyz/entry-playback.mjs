@@ -497,7 +497,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
                                                    eating = false, activeTarget = null, inHand = false,
                                                    building = false, playingWithBlock = false, afterLook = false,
                                                    speechStage = 0, talking = false, recordPlaying = false, hasWord = null,
-                                                   noticed = false, goalTraits, spriteTraits, spriteAssociations, milliseconds,
+                                                   noticed = false, chooseInstrument, goalTraits, spriteTraits, spriteAssociations, milliseconds,
                                                    fromHand = false, canSleep = true, percent = () => 0} = {}) {
   // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
   // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
@@ -592,8 +592,11 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // at priority 98 for event 17 and 25 for event 13 (0x549ca4-0x549d0e), with a weight of 500 for event 17 and 100 for
   // event 13 (0x549d2a-0x549d40) plus a third of the baby's attitude match for the instrument (0x549d8f-0x549dc0).
   if (sprite.noisy > 0 && !playing && passesComfort() && ok() && energy >= 15) {
-    found.push(event === 17 ? {name: "playMusic", weight: 500 + matchToy(), priority: 98, sprite}
-      : {name: "playMusic", weight: 100 + matchToy(), priority: playPriority, sprite});
+    // A stage-seven substitution comes before matching the baby's attitude (0x549727, 0x549969).
+    const instrument = chooseInstrument?.(sprite) ?? sprite;
+    const score = instrument === sprite ? matchToy() : spriteBonus(instrument, spriteTraits, spriteAssociations, milliseconds);
+    found.push({name: "playMusic", weight: (event === 17 ? 500 : 100) + score,
+                priority: event === 17 ? 98 : playPriority, sprite: instrument});
   }
   // BabyGoalPlayWithSprite (23) refuses a sprite whose adjective 34 is above 0 before any draw (0x549f1c-0x549f38), and
   // a crying baby that it fails to comfort (0x549fb6). It then rules out a picture book (0x549ffa),
@@ -3424,18 +3427,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // How far the bottom of the baby's draw rectangle lies below the instrument's (slot +0x38, 0x571e97-0x571eb3).
     bottomBelow: toy => drawRect()[3] - heldRect(toy)[3],
     musicStage: () => scripts.actions[549] ? baby.development[2] : 0,
-    musicPartner(toy) {
-      for (const [pose, other] of hands) {
-        if (pose === roomPose || !other.playingInstrument(toy)) continue;
-        const playing = () => playmateOnFloor(pose) && other.playingInstrument(toy) && inView(toy) &&
-          (other.holding(toy) || toyThere(toy));
-        if (playing()) return {
-          playing, holder: () => other.holding(toy) ? pose : null,
-          get rect() { return playing() ? heldRect(toy) : null; },
-        };
-      }
-    },
-    dockToDrum, playMusic, readBook, landedAt: toy => seat?.landedAt === toy,
+    musicPartner, dockToDrum, playMusic, readBook, landedAt: toy => seat?.landedAt === toy,
     facingBook(book) {
       const [left, top, right] = drawRect(), [l, t, r, b] = heldRect(book);
       return Math.abs(turn) >= 90 && top >= t - 50 && top <= b + 200 && right >= l - 50 && left <= r + 50;
@@ -8517,6 +8509,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.play = null;
     goals.setPlanStepStatus(3);
   }
+  function musicPartner(toy) {
+    for (const [pose, other] of hands) {
+      if (pose === roomPose || !other.playingInstrument(toy)) continue;
+      const playing = () => playmateOnFloor(pose) && other.playingInstrument(toy) && inView(toy) &&
+        (other.holding(toy) || toyThere(toy));
+      if (playing()) return {
+        playing, holder: () => other.holding(toy) ? pose : null,
+        get rect() { return playing() ? heldRect(toy) : null; },
+      };
+    }
+  }
+  function chooseInstrument(sprite) {
+    // GetMusicalInstrumentNearby (0x593719–0x5937f9) draws from the area's noisy toys, including
+    // the same instrument. A Drum attached to a baby lives on that baby's host (0x5d8108).
+    if (baby.development[2] !== 7 || !musicPartner(sprite.toy) || !percentChance(90)) return sprite;
+    const choices = shownToys().filter(toy => toy !== carried &&
+      (toy.dataset.toyKind === "drum" || toy.dataset.toyKind === "floor-piano"))
+      .map(toy => toy === sprite.toy ? sprite : toySprite(toy)).filter(item => item.noisy > 0);
+    return choices.length ? choices[rand2(0, choices.length - 1, random)] : sprite;
+  }
   function drumStrike() {
     return rand2(0, 1, random) ? 530 : 528;
   }
@@ -9208,7 +9220,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                             {afterLook, fromHand, canSleep, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
                              cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
                              favoriteToys: toyFavorites(), activeTarget: goals.active().sprite,
-                             noticed, traitFive, goalTraits: baby.goalTraits, spriteTraits: baby.spriteTraits,
+                             noticed, chooseInstrument, traitFive, goalTraits: baby.goalTraits, spriteTraits: baby.spriteTraits,
                              spriteAssociations: baby.spriteAssociations, milliseconds: clock.performance?.now() ?? 0,
                              speechStage: baby.development[1], talking: goals.slots.some(goal => goal.id === 35),
                              recordPlaying: recordPlayer?.playing?.(), hasWord: hasTopic,

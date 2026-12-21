@@ -2451,6 +2451,22 @@ test("the search of an event answers the Floor Piano's and the Drum's events wit
   assert.deepEqual(search(17, piano, {energy: 15}), [["playMusic", 517, 98, 37]]);
 });
 
+test("goal 22 tests eligibility before choosing an instrument and scores the chosen toy", () => {
+  const piano = {type: 37, kind: 6, noisy: 100, toy: {dataset: {toyClass: "10044"}}};
+  const drum = {type: 25, kind: 6, noisy: 100, toy: {dataset: {toyClass: "10025"}}};
+  const spriteAssociations = new Map([[10044, -50], [10025, 50]]);
+  const choices = [];
+  const chooseInstrument = sprite => { choices.push(sprite); return drum; };
+  const search = (event, options) => searchEventGoals(event, piano, [200, 200, 300, 300], [0, 0, 1024, 768],
+    false, false, null, () => true, {spriteAssociations, chooseInstrument, ...options});
+  assert.deepEqual(search(17, {playing: true}), []);
+  assert.deepEqual(search(17, {energy: 14}), []);
+  assert.deepEqual(choices, []);
+  assert.deepEqual(search(17), [{name: "playMusic", weight: 533, priority: 98, sprite: drum}]);
+  assert.deepEqual(search(13), [{name: "playMusic", weight: 133, priority: 25, sprite: drum}]);
+  assert.deepEqual(choices, [piano, piano]);
+});
+
 test("the search of event 20 about the Medicine Dropper in the hand answers goal 34 at 534 after goal 23", () => {
   // The glance sends event 20 about the sprite in the hand. Goal 23 answers it with half its weight, 26, and goal 34
   // a sprite that can suckle, the Medicine Dropper, at 534 for a baby that does not cry as far inside the room as for
