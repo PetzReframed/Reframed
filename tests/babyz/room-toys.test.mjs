@@ -117,6 +117,7 @@ function travellingBall(records, acceptSlot = true) {
     svg.cloneNode = () => {
       const copy = model(ballToy(toy.id, {...toy.dataset}));
       copy.display = svg.display;
+      copy.opacity = svg.opacity;
       return copy;
     };
     toy.removeAttribute = name => { delete toy[name]; };
@@ -195,6 +196,66 @@ test("the Frog chest moves the same ball to another room and back, including a r
   assert.equal(third.view.parentElement, third.home);
   assert.deepEqual(saved(), {rect: [88, 154, 124, 190], elasticity: 92, friction: 33});
   assert.deepEqual([...records.keys()], [key]);
+});
+
+test("only one baby gets the offered ball and a late drop cannot move it in another baby's hands", () => {
+  const {ball, doc, home, advance} = travellingBall(new Map()), sounds = [];
+  for (const type of ["babyz-star-ball-pickup", "babyz-star-ball-drop"]) {
+    doc.addEventListener(type, () => sounds.push(type));
+  }
+  const tell = (type, actor, fields = {}) => {
+    const detail = {actor, toy: ball.id, ...fields};
+    doc.dispatchEvent(new CustomEvent("babyz-toy-" + type, {detail}));
+    return detail.accepted;
+  };
+  const hand = {...HAND, clientY: 110};
+  ball.pointerdown(hand);
+  assert.equal(tell("baby-hold", "main"), false);
+  assert.equal(tell("baby-hold", "guest", {offered: true}), true);
+  assert.equal(home.dataset.heldToy, undefined);
+  assert.equal(ball.dataset.babyHolder, "guest");
+  assert.equal(tell("baby-hold", "main", {offered: true}), false);
+  assert.equal(tell("baby-hold", "main"), false);
+  assert.equal(tell("baby-drop", "main"), false);
+  tell("used", "main");
+  for (const type of ["swat", "nudge"]) tell(type, "main", {dx: 10, dy: -20});
+  advance();
+  assert.equal(ball.transform, "translate(50 20)");
+  assert.deepEqual(sounds, ["babyz-star-ball-pickup"]);
+  // The player can take the toy and hand it to another baby before the old holder's next update.
+  const taken = [];
+  home.dispatchEvent = event => {
+    if (event.type === "babyz-toy-taken") taken.push([event.detail.toy === ball, event.detail.actor]);
+  };
+  ball.pointerdown(hand);
+  assert.deepEqual(taken, [[true, "guest"]]);
+  assert.equal(ball.dataset.babyHolder, undefined);
+  assert.equal(tell("baby-hold", "main", {offered: true}), true);
+  assert.equal(tell("baby-drop", "guest"), false);
+  assert.equal(ball.dataset.babyHolder, "main");
+  assert.equal(tell("baby-drop", "main"), true);
+  assert.equal(ball.dataset.babyHolder, undefined);
+  assert.equal(tell("baby-drop", "main"), false);
+  assert.equal(tell("baby-hold", "guest", {offered: true}), false);
+  advance();
+  assert.equal(ball.transform, "translate(50 28)");
+});
+
+test("a closet copy of a ball held by a baby is visible and free for the other baby", () => {
+  const {ball, doc, home, view, clock} = travellingBall(new Map());
+  const hold = detail => doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+  hold({actor: "main", toy: ball.id});
+  view.setAttribute("opacity", "0");
+  const pointer = {...HAND, target: {closest: () => home}};
+  assert.equal(takeFromCloset(doc, {toy: "star-ball", pointer}, clock), true);
+  const copy = doc.getElementById(ball.id + "-closet-1");
+  assert.equal(home.dataset.heldToy, copy.id);
+  assert.equal(copy.ownerSVGElement.getAttribute("opacity"), null);
+  assert.equal(home.sounds.includes("babyz-toy-taken"), false);
+  hold({actor: "guest", toy: copy.id, offered: true});
+  assert.equal(copy.dataset.babyHolder, "guest");
+  assert.equal(ball.dataset.babyHolder, "main");
+  assert.equal(view.getAttribute("opacity"), "0");
 });
 
 test("a busy hand cannot take the ball from the chest and cancelling a pickup restores its slot", () => {

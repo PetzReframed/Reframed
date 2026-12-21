@@ -113,6 +113,20 @@ test("the chest sorts with the toys and keeps the baby on the side of its approa
   assert.deepEqual(order(scene), ["baby", "near"]);
 });
 
+test("two babies can pass the chest on opposite sides in the same update", () => {
+  const chest = Object.assign(drawing("chest", {kind: "case"}),
+                              {id: "babyz-chest", dataset: {drawRect: "30,30,155,160"}});
+  const first = drawing("first", {kind: "entry-centers"}), second = drawing("second", {kind: "entry-centers"});
+  const babies = new Map([[first, {rect: [0, 0, 50, 100], offset: 50, chestFront: false}],
+                          [second, {rect: [70, 0, 150, 120], offset: 50, chestFront: true}]]);
+  const {scene} = room([first, second, chest], {babies});
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["second", "chest", "first"]);
+  scene.dataset.heldToy = chest.id;
+  update();
+  assert.deepEqual(order(scene), ["first", "second", "chest"]);
+});
+
 test("a baby in the hand is drawn over every toy", () => {
   const {scene} = room([drawing("toy", {at: [10, 300]}), drawing("baby", {kind: "entry-centers"})],
                        {rect: [0, 250, 50, 350], offset: 50});
@@ -140,6 +154,22 @@ test("a toy in the baby's hands is drawn with the baby, and the bubbles over eve
                        {rect: [0, 0, 50, 100], offset: 50, holds: held.firstElementChild});
   page(scene);
   assert.deepEqual(order(scene), ["baby", "held", "near", "bubbles"]);
+});
+
+test("each visible Playroom baby sorts with its own toy and an absent baby has no drawing", () => {
+  const far = drawing("far", {kind: "entry-centers"}), near = drawing("near", {kind: "entry-centers"});
+  const absent = drawing("absent", {kind: "entry-centers"});
+  const ball = drawing("ball", {at: [100, 0]}), drum = drawing("drum", {at: [100, 400]});
+  const front = {rect: [0, 190, 50, 240], offset: 50, holds: ball.firstElementChild};
+  const back = {rect: [0, 0, 50, 40], offset: 50, holds: drum.firstElementChild};
+  const babies = new Map([[near, front], [far, back]]);
+  const {scene} = room([ball, near, drum, absent, far, drawing("between", {at: [0, 140]})], {...front, babies});
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["far", "drum", "between", "near", "ball"]);
+  front.holds = null;
+  back.offset = 20000;
+  update();
+  assert.deepEqual(order(scene), ["ball", "between", "near", "far", "drum"]);
 });
 
 test("the Floor Piano, the pillows and a clock on the wall lie below the other toys, and the hand raises them", () => {

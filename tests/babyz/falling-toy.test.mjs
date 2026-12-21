@@ -24,7 +24,7 @@ function motion({ledges = [], landsOnLedges, draws = [], chair, views = [], baby
     querySelectorAll: selector => selector === ":scope > svg" ? views : [],
     dispatchEvent(event) {
       events.push(event);
-      if (event.type === "babyz-draw-order" && baby) Object.assign(event.detail, {rect: baby.rect, holds: baby.holds});
+      if (event.type === "babyz-draw-order" && baby) Object.assign(event.detail, baby);
     },
   };
   const toy = {dataset: {}, ownerSVGElement: {style: {zIndex: "3"}}};
@@ -197,6 +197,15 @@ test("the case is made of the still sprites that the room draws before the toy",
   const held = sprite(2);
   const holding = {view: {style: {zIndex: "1"}}, rect: [0, 0, 1, 1], holds: held.firstElementChild};
   assert.equal(fallsInFront({views: [held], baby: holding}), false);
+});
+
+test("a toy falls in front of a second baby behind it but ignores both babies' held toys", () => {
+  const views = [sprite(1), sprite(2)], first = {style: {zIndex: "1"}}, second = {style: {zIndex: "2"}};
+  const babies = new Map([[first, {rect: [0, 0, 1, 1], holds: views[0].firstElementChild}],
+                          [second, {rect: [120, 60, 180, 220], holds: views[1].firstElementChild}]]);
+  assert.equal(fallsInFront({views, baby: {babies}}), true);
+  second.style.zIndex = "4";
+  assert.equal(fallsInFront({views, baby: {babies}}), false);
 });
 
 test("a toy thrown up from the floor knocks blocks as it flies", () => {

@@ -247,11 +247,14 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
   if (!own) return null;
   const rects = [];
   if (scene.dataset?.chairRect) rects.push(scene.dataset.chairRect.split(",").map(Number));
-  // The baby's playback answers the draw order's question with the baby's rectangle and the toy it holds.
-  const baby = {};
-  scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail: baby}));
-  const babyLevel = level(scene.querySelector?.(":scope > svg.entry-centers"));
-  if (baby.rect && babyLevel && babyLevel < own) rects.push(baby.rect);
+  // Each baby behind this toy contributes its own rectangle. A toy in a baby's hands is part of that drawing.
+  const detail = {}, held = new Set();
+  scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail}));
+  for (const [view, baby] of detail.babies ?? [[scene.querySelector?.(":scope > svg.entry-centers"), detail]]) {
+    const at = level(view);
+    if (baby.rect && at && at < own) rects.push(baby.rect);
+    if (baby.holds) held.add(baby.holds);
+  }
   // GetRooted (slot +0x334) answers yes for a live plant only (Sprite_Seed).
   const rooted = other => /-seed$/.test(other.dataset.toyKind ?? "") &&
     Array.from(other.querySelectorAll?.("[data-toy-frame]") ?? []).some(frame =>
@@ -264,7 +267,7 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
           view.getAttribute("display") !== "none") rects.push(view.dataset.drawRect.split(",").map(Number));
       continue;
     }
-    if (!view.matches?.(".movable-toy, .nursery-prop") || !other?.id || other === toy || other === baby.holds ||
+    if (!view.matches?.(".movable-toy, .nursery-prop") || !other?.id || other === toy || held.has(other) ||
         !at || at >= own || [view, other].some(node => node.getAttribute("display") === "none")) continue;
     const {dataset} = other;
     if (dataset.moving !== undefined || dataset.held || scene.dataset?.heldToy === other.id ||
@@ -1258,6 +1261,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let positionDirty = false;
   // A toy put back in a closet keeps no place.
   let away = false;
+  const babyHolds = () => Boolean(toy.dataset?.babyHolder);
   // The Rattle's roll and its fudger, its speed and whether it has bounced, the point the hand holds it by, its last
   // draw point, and its state before a grab that may be cancelled.
   const restRoll = turning ? Number(rest.getAttribute("data-roll")) : 0;
@@ -1294,7 +1298,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // of it.
     if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined ||
         roomsRestored(toy.ownerDocument)) return;
-    if (doll && (turnTimer !== null || pointer !== null || babyHolds || pending.has("motion"))) return;
+    if (doll && (turnTimer !== null || pointer !== null || babyHolds() || pending.has("motion"))) return;
     // Reload shows the resting artwork, which may extend beyond the last dropped frame. A car's is that of its heading,
     // and a bottle's that of its cap, which comes back with a reload.
     const {left, top, right, bottom} = frameBounds(bottle ? preparedRest : rest);
@@ -1333,7 +1337,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       pending.delete("motion");
       motion.callback();
     }
-    if (doll && pointer === null && !babyHolds) {
+    if (doll && pointer === null && !babyHolds()) {
       while (turnTimer !== null) {
         clock.clearTimeout(turnTimer);
         dollTick();
@@ -1616,7 +1620,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   function dollTick() {
     turnTimer = null;
-    if (pointer === null && !babyHolds) {
+    if (pointer === null && !babyHolds()) {
       const pace = pending.has("motion") ? speed : 0;
       if (pace < 20) aimRoll(fudger, 0);
       if (pace <= 30 && friction === 3) restTurn();
@@ -1628,7 +1632,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     showDoll(frame);
     // The hand keeps ball 6 under the pointer. A baby holds the centre and positions it in entry-playback.
     if (pointer !== null) place(carry(heldAt));
-    else if (!babyHolds) {
+    else if (!babyHolds()) {
       const {left, top, right, bottom} = frameBounds(frame);
       let [x, y] = translation();
       if (!pending.has("motion")) y += before.bottom - bottom;
@@ -2306,7 +2310,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
     pointer = id;
     scene.dataset.heldToy = toy.id;
     toy.setAttribute("aria-pressed", "true");
-    babyHolds = false;
+    // Revoke the claim before the hand moves the toy. Even a quick take and release between baby updates
+    // must end the old holder's split drawing or its aimed throw.
+    if (toy.dataset?.babyHolder) {
+      const actor = toy.dataset.babyHolder;
+      delete toy.dataset.babyHolder;
+      scene.dispatchEvent?.(new CustomEvent("babyz-toy-taken", {detail: {toy, actor}}));
+    }
     driver?.grab();
     blower?.reset();
     timekeeper?.reset();
@@ -2409,7 +2419,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     timekeeper?.drop();
     pending.clear();
     // A successful offer clears the hand while the baby keeps the toy (0x55e902, 0x55ed30).
-    if (babyHolds) return;
+    if (babyHolds()) return;
     if (toy.dataset?.chestSlot !== undefined) {
       if (turnTimer !== null) clock.clearTimeout(turnTimer);
       turnTimer = null;
@@ -2778,7 +2788,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const key = Number(event.key);
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
           toy.ownerDocument.activeElement !== toy || away || svg.getAttribute?.("display") === "none" ||
-          scene.closest?.("[hidden]") || pointer !== null || keysPointer !== null || babyHolds ||
+          scene.closest?.("[hidden]") || pointer !== null || keysPointer !== null || babyHolds() ||
           scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
           (piano ? !keyFrames[key - 1] : key !== 1 || !beats.length)) return;
       event.preventDefault();
@@ -2933,9 +2943,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // VA 0x5a04c1-0x5a051c, babyz/feeding.md#a-treat-from-the-hand). The treat goes with its record.
   if (treat) {
     toy.ownerDocument.addEventListener("babyz-treat-eaten", event => {
-      if (event.detail?.toy !== toy.id || away) return;
+      if (!named(event) || heldByAnother(event)) return;
       away = true;
-      babyHolds = false;
+      delete toy.dataset.babyHolder;
       if (pointer !== null) release(pointer, false);
       putAway();
     });
@@ -2948,7 +2958,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (other === toy || away || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
       if (l < right && t < bottom && r > left && b > top) {
-        hits.push({toy, size: Number(toy.dataset?.toySize), free: pointer === null, push: pushed});
+        hits.push({toy, size: Number(toy.dataset?.toySize), free: pointer === null && !babyHolds(), push: pushed});
       }
     });
   }
@@ -2996,11 +3006,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // (web/babyz/entry-playback.mjs, babyz/toys.md#playing-with-the-toy). A toy the baby holds follows the baby's hand
   // ball there, so its own motion stops until the baby lets go, which leaves it where it was held with no speed
   // (DetachSprites). A swat gives it a velocity as a push does. The hand may take a toy from the baby.
-  let babyHolds = false;
+  // The claim stays on the toy through an aimed throw until the actual drop. It is separate from the player's
+  // data-held flag, so the hand can still pick up this or another toy. Untagged pages have one baby.
   const named = event => !away && event.detail?.toy === toy.id;
+  const heldByAnother = event => babyHolds() && toy.dataset.babyHolder !== (event.detail.actor || "main");
   toy.ownerDocument?.addEventListener?.("babyz-toy-baby-hold", event => {
-    if (!named(event) || (pointer !== null && !event.detail.offered)) return;
-    babyHolds = true;
+    if (!named(event)) return;
+    const {detail} = event;
+    const accepted = !heldByAnother(event) && (pointer !== null) === Boolean(detail.offered) &&
+      toy.dataset.chestSlot === undefined && svg.getAttribute?.("display") !== "none";
+    if (detail.actor) detail.accepted = accepted;
+    if (!accepted || babyHolds()) return;
+    toy.dataset.babyHolder = detail.actor || "main";
     if (pointer !== null) release(pointer, false);
     if (doll) {
       doll.baby();
@@ -3032,7 +3049,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-baby-drop", event => {
     if (!named(event)) return;
-    babyHolds = false;
+    const accepted = !heldByAnother(event) && (!event.detail.actor || babyHolds());
+    if (event.detail.actor) event.detail.accepted = accepted;
+    if (!accepted) return;
+    delete toy.dataset.babyHolder;
     if (pointer !== null) return;
     if (tray && event.detail.tray) {
       const {left, top, right, bottom} = frameBounds(rest);
@@ -3059,13 +3079,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
     stillBall();
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {
-    if (named(event) && pointer === null) pushed(event.detail.dx, event.detail.dy, event.detail);
+    if (named(event) && pointer === null && !babyHolds()) pushed(event.detail.dx, event.detail.dy, event.detail);
   });
   // The crawl's nudge gives a toy in the room a velocity alone (babyz/autonomous-play.md#toys-in-the-way):
   // AlpoSprite::SetVelocity sets its speed and heading (VA 0x643285), which the page starts as a throw from where the
   // toy lies, in place of any motion it had. The use that may follow is an event of its own.
   toy.ownerDocument?.addEventListener?.("babyz-toy-nudge", event => {
-    if (!named(event) || pointer !== null) return;
+    if (!named(event) || pointer !== null || babyHolds()) return;
     const motion = pending.get("motion");
     if (motion) {
       clock.clearTimeout(motion.id);
@@ -3112,7 +3132,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A ball in the baby's hands is grabbed, so its update only shows its next frame, one in each update
   // (Sprite_Ball::RunUpdate, VA 0x691c93). Once the baby lets go, the updates of its motion show the rest.
   function heldBallFrame() {
-    if (!babyHolds || !queue.length) return;
+    if (!babyHolds() || !queue.length) return;
     show(queue.shift());
     nextTick("filmstrip", heldBallFrame);
   }
@@ -3136,7 +3156,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (ball) {
       if (!queue.length && !pending.has("filmstrip")) {
         queue = [...rolls[0], ...frames("RestingA")];
-        if (babyHolds) heldBallFrame();
+        if (babyHolds()) heldBallFrame();
         else stillBall();
       }
       return slowDrop();
@@ -3177,7 +3197,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     slowDrop();
   }
   toy.ownerDocument?.addEventListener?.("babyz-toy-used", event => {
-    if (named(event) && pointer === null) used(event.detail.room);
+    if (named(event) && pointer === null && !heldByAnother(event)) used(event.detail.room);
   });
   if (tray) toy.addEventListener("babyz-chair-tap", () => used());
   // The car's own update runs in web/babyz/toy-car.mjs on this body. The page writes that module after this one, and
@@ -3242,7 +3262,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       clock, toy, scene, frames, show, drawRect, draw, layer,
       cursor: () => cursorAt, away: () => away,
       // Whether the baby holds the machine, which then pumps and makes no bubble.
-      held: () => babyHolds,
+      held: babyHolds,
       // A room that the house page hides, and the hidden model of the closet's copies, blow no bubbles.
       hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
       // The frames of a grab or a release are still to come.
@@ -3270,7 +3290,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // Whether the clock shows HangingA or a later frame of its filmstrip, the cuckoo's.
       hanging: () => ["HangingA", "BirdA"].includes(current.getAttribute("data-toy-frame")),
       // AlpoSprite::GetGrabbing answers the hand or the baby that holds the clock (slot +0x28c).
-      held: () => pointer !== null || babyHolds, away: () => away,
+      held: () => pointer !== null || babyHolds(), away: () => away,
       // A room that the house page hides, and the hidden model of the closet's copies, keep the clock as it is.
       hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
       // The frames of a grab or a release are still to come.
@@ -3310,7 +3330,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       away: () => away,
       // A room that the house page hides keeps its blocks as they are.
       hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
-      held: () => pointer !== null || babyHolds,
+      held: () => pointer !== null || babyHolds(),
       moving: () => pending.has("motion"),
       // Whether frames are still to come, and Filmstrip::JumpCut, which drops them (VA 0x4ab45a).
       playing: () => pending.has("filmstrip"),
@@ -3409,7 +3429,10 @@ function copyToy(model, id, clock, above = model.ownerSVGElement) {
   const view = model.ownerSVGElement.cloneNode(true), toy = view.querySelector("[role=button]");
   // The model may be the room's toy that went back in a closet.
   view.removeAttribute("display");
+  // A baby can be holding the model, with its own drawing showing the toy instead of this layer.
+  view.removeAttribute("opacity");
   toy.id = id;
+  delete toy.dataset.babyHolder;
   toy.removeAttribute("data-held");
   if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
   delete toy.dataset.chairSlot;

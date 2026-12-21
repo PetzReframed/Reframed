@@ -71,25 +71,28 @@ export function bindDrawOrder(doc, clock = globalThis) {
     const shown = scenes.find(node => !node.closest("[hidden]"));
     if (shown !== scene) [scene, order, offsets] = [shown, [], new Map()];
     if (!scene) return;
-    // The baby's playback answers with the baby's rectangle and offset and the toy it holds. It gives no rectangle
-    // while the crib or the high chair holds the baby, which is then drawn where the document has it, below the toys.
-    const baby = {};
-    scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: baby}));
+    // Each playback answers for its own drawing. A baby in a crib, chair or tub has no entry here.
+    // A single-baby page can still give just that baby's rectangle, offset and held toy.
+    const detail = {};
+    scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail}));
     const sprites = new Map(), floating = [], views = Array.from(scene.querySelectorAll(":scope > svg"));
-    let chest, child;
+    const babies = detail.babies ?? new Map();
+    if (!detail.babies && detail.rect) babies.set(views.find(view => view.matches(".entry-centers")), detail);
+    const held = new Set(Array.from(babies.values(), baby => baby.holds));
+    let chest;
     for (const view of views) {
       const toy = view.firstElementChild;
       let sprite = null;
       if (view.matches(".entry-centers")) {
-        child = view;
-        sprite = baby.rect && babySprite(view, baby);
+        const baby = babies.get(view);
+        if (baby?.rect) sprite = babySprite(view, baby);
       } else if (view.id === "babyz-chest" && view.dataset.drawRect && view.getAttribute("display") !== "none") {
         chest = view;
         const rect = view.dataset.drawRect.split(",").map(Number);
         const offset = scene.dataset.heldToy === view.id ? HELD : 0;
         sprite = {view, rect, key: rect[3] + offset, now: offset === HELD && offsets.get(view) !== HELD};
         offsets.set(view, offset);
-      } else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && toy !== baby.holds &&
+      } else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && !held.has(toy) &&
                [view, toy].every(node => node.getAttribute("display") !== "none")) {
         if (toy.dataset.tubSlot !== undefined) floating.push(view);
         else sprite = toySprite(view, toy);
@@ -102,15 +105,21 @@ export function bindDrawOrder(doc, clock = globalThis) {
     order = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length).map(({view}) => view);
     // A toy in the baby's hands is drawn with the baby, and the bubbles, whose offset is 20,000, lie over the toys.
     // HandleDodging keeps the chest on the side from which the baby approached it (0x558cda).
-    if (chest && baby.chestFront !== undefined && offsets.get(chest) !== HELD && baby.offset < HELD) {
-      const from = order.indexOf(chest), at = order.indexOf(child);
-      if (at >= 0 && (from > at) !== baby.chestFront) {
-        order.splice(from, 1);
-        order.splice(at, 0, chest);
+    if (chest && offsets.get(chest) !== HELD) {
+      for (const [view, baby] of babies) {
+        if (baby.chestFront === undefined || baby.offset >= HELD) continue;
+        const from = order.indexOf(chest), at = order.indexOf(view);
+        if (at < 0 || (from > at) === baby.chestFront) continue;
+        // With several babies, moving the chest for one can undo the side already set for another.
+        const [move, to] = babies.size === 1 ? [from, at] : [at, from];
+        const [drawing] = order.splice(move, 1);
+        order.splice(to, 0, drawing);
       }
     }
-    const drawn = order.flatMap(view => view.matches(".entry-centers") && baby.holds
-      ? [view, baby.holds.ownerSVGElement] : [view]);
+    const drawn = order.flatMap(view => {
+      const toy = babies.get(view)?.holds;
+      return toy ? [view, toy.ownerSVGElement] : [view];
+    });
     // Sprite_BathTub_X1::Draw draws its guests before the tub's front (BathTub RVA 0x2f44–0x2fb0).
     if (floating.length) drawn.unshift(...floating, scene.querySelector("#bathtub-front").ownerSVGElement);
     drawn.push(...views.filter(view => view.matches(".toy-bubbles")));
