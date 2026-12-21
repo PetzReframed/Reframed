@@ -304,7 +304,7 @@ class HousePageTests(unittest.TestCase):
             for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits",
                              "babyz-playmates", "babyz-playmates-list"):
                 self.assertEqual(len(page.having("id", panel_id)), 1)
-            for control in ("send", "list", "bring"):
+            for control in ("home", "send", "list", "bring"):
                 self.assertEqual(len(page.having("id", f"babyz-grandma-{control}")), 1)
             for control in ("appearance", "list", "switch", "add", "import"):
                 self.assertEqual(len(page.having("id", f"babyz-stock-{control}")), 1)

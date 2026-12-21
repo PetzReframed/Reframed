@@ -34,7 +34,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
-import {adoptionUuid, babyDownloadName, hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave,
+import {adoptionUuid, babyDownloadName, parseAdoptionCode, readBabySaveParts, renameBabySave,
         savedBabyAppearance, savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
@@ -334,7 +334,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   if (companion && !active) return null;
   const imported = Boolean(active?.save);
   const header = imported && readBabySaveParts(active.save);
-  const dependent = naming && imported && hasDependentPortrait(active.save, header.bodyEnd);
   if (active) {
     section.dataset.adoptionId = active.id;
     adoptionId = imported ? null : active.id;
@@ -875,7 +874,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const add = doc.getElementById("babyz-stock-add");
   const switchBaby = doc.getElementById("babyz-stock-switch");
   const send = doc.getElementById("babyz-grandma-send"), bring = doc.getElementById("babyz-grandma-bring");
-  const away = doc.getElementById("babyz-grandma-list");
+  const home = doc.getElementById("babyz-grandma-home"), away = doc.getElementById("babyz-grandma-list");
+  const sendChoice = () => Array.from(home.options).find(item => item.value === home.value);
+  function updateSend() {
+    const option = sendChoice();
+    send.disabled = home.disabled || !option || option.disabled;
+    send.title = option?.disabled ? "A baby with a dependent must stay home." :
+      home.options.length < 2 ? "Keep at least one baby at home." : "";
+  }
   const codeForm = doc.getElementById("babyz-code-form");
   const center = doc.getElementById("house-adopt-form"), adoptButton = doc.getElementById("house-adopt-button");
   const codeControls = doc.getElementById("babyz-code-controls");
@@ -903,7 +909,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (codeControls) codeControls.disabled = disabled || !catalog;
       if (importButton) importButton.disabled = disabled;
       list.disabled = switchBaby.disabled = disabled || list.options.length < 2;
-      send.disabled = list.disabled || dependent;
+      home.disabled = list.disabled;
+      updateSend();
       away.disabled = bring.disabled = disabled || !away.options.length;
     }
   };
@@ -911,23 +918,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   if (naming) {
     nameInput.value = adoptionName;
     appearanceInput.value = appearance;
-    function fill(select, entries) {
+    function fill(select, entries, blocked) {
       select.replaceChildren();
       for (const [id, name] of entries) {
         const option = doc.createElement("option");
         option.value = id;
         option.textContent = name;
+        if (blocked) option.disabled = blocked.has(id);
         select.append(option);
       }
     }
     function refreshList() {
-      const visiting = new Map();
-      fill(list, houseBabies(storage, first, visiting));
+      const visiting = new Map(), blocked = new Set();
+      const babies = houseBabies(storage, first, visiting, blocked);
+      fill(list, babies);
+      fill(home, babies, blocked);
       fill(away, visiting);
-      list.value = baby.id;
-      send.textContent = "Send " + adoptionName + " to Grandma's House";
-      send.title = dependent ? "A baby with a dependent must stay home." :
-        list.options.length < 2 ? "Keep at least one baby at home." : "";
+      home.value = list.value = baby.id;
+      updateSend();
     }
     if (kept) refreshList();
     function uniqueName(creating, value = nameInput.value) {
@@ -1272,13 +1280,19 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show(error.message);
       }
     });
+    home.addEventListener("change", updateSend);
     send.addEventListener("click", () => {
       if (send.disabled || !kept) return;
       try {
-        const home = houseBabies(storage, first);
-        const next = [...home.keys()].find(id => id !== baby.id);
-        if (!next || !home.has(baby.id)) throw new Error(stale);
-        playWith(next, [[GRANDMA_PREFIX + baby.id, "1"]]);
+        const id = home.value;
+        const chosen = sendChoice();
+        if (!chosen || chosen.disabled || !confirm("Send " + chosen.textContent + " to Grandma's House?")) return;
+        // Other tabs can change the family while the confirmation is open.
+        currentBaby();
+        const blocked = new Set(), babies = houseBabies(storage, first, null, blocked);
+        if (babies.size < 2 || babies.get(id) !== chosen.textContent || blocked.has(id)) throw new Error(stale);
+        const next = id === baby.id ? [...babies.keys()].find(other => other !== id) : baby.id;
+        playWith(next, [[GRANDMA_PREFIX + id, "1"]]);
       } catch (error) {
         show(error.message);
       }

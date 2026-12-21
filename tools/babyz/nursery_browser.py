@@ -228,6 +228,7 @@ Clear all choices to play alone.
 Applying your choice reloads the house.</p>
 <button type="submit">Apply</button></form></details>
 <details><summary>Grandma's House</summary>
+<label>At home <select id="babyz-grandma-home" disabled></select></label>
 <button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button>
 <label>Visiting <select id="babyz-grandma-list" disabled></select></label>
 <button type="button" id="babyz-grandma-bring" disabled>Bring Home</button></details>"""

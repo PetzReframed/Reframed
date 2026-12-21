@@ -321,6 +321,11 @@ function stockHouse(id) {
     options: [], replaceChildren() { this.options.length = 0; }, append(option) { this.options.push(option); },
   };
   const listen = node => Object.assign(node, {addEventListener(type, handler) { this[type] = handler; }});
+  page.home = page.nodes["babyz-grandma-home"] = listen({...page.list, options: []});
+  page.doc.defaultView = {addEventListener() {}, confirm(message) {
+    assert.match(message, /Grandma/);
+    return true;
+  }};
   page.send = page.nodes["babyz-grandma-send"] = listen({});
   page.bring = page.nodes["babyz-grandma-bring"] = listen({});
   page.away = page.nodes["babyz-grandma-list"] = {...page.list, options: []};
@@ -1607,6 +1612,74 @@ test("leaving a baby in the crib keeps the player's next entry room through relo
     home.bring.click();
     assert.equal(open(restored).nodes["babyz-storage"].dataset.room, "Attic");
   }
+});
+
+test("sending a different baby to Grandma asks by name and keeps the current baby in its room", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), questions = [];
+  let accepted = false, reloads = 0;
+  const open = () => bound(stockHouse(first), storage, {
+    confirm(message) { questions.push(message); return accepted; },
+    reload() { reloads++; },
+  });
+  const name = readBabySaveParts(authoredBaby({role: "other"})).name;
+  open().add(name);
+  const other = storage.getItem(HOUSE_BABY_KEY);
+  open().switch(first);
+  const page = open();
+  page.travel("Kitchen");
+  page.feed({fullness: 83, lastMealTime: 111});
+  assert.deepEqual(page.home.options.map(option => option.value), [first, other]);
+  assert.equal(page.home.value, first);
+  page.home.value = other;
+  page.home.change();
+  const before = [...storage.values];
+  reloads = 0;
+  page.send.click();
+  assert.equal(questions.length, 1);
+  assert.ok(questions[0].includes(name));
+  assert.deepEqual([...storage.values], before);
+  assert.equal(reloads, 0);
+  accepted = true;
+  page.send.click();
+  assert.equal(reloads, 1);
+  const next = open();
+  assert.equal(next.list.value, first);
+  assert.equal(next.nodes["babyz-storage"].dataset.room, "Kitchen");
+  assert.equal(next.nodes["baby-care"].dataset.fullness, "83");
+  assert.deepEqual(next.away.options.map(option => option.value), [other]);
+  assert.equal(next.home.disabled, true);
+  assert.equal(next.send.disabled, true);
+});
+
+test("Grandma cannot take a dependent or a baby changed in another tab during confirmation", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = (confirm = () => true) => bound(stockHouse(first), storage, {reload() {}, confirm});
+  const bytes = fullBaby({role: "other", dependent: true});
+  await open().importBaby(new File([bytes], readBabySave(bytes) + ".baby"));
+  const other = storage.getItem(HOUSE_BABY_KEY);
+  const active = open();
+  assert.equal(active.home.disabled, false);
+  assert.equal(active.send.disabled, true);
+  assert.equal(active.home.options.find(option => option.value === other).disabled, true);
+  active.home.value = first;
+  active.home.change();
+  assert.equal(active.send.disabled, false);
+  const stale = open(() => {
+    open().switch(first);
+    return true;
+  });
+  stale.home.value = first;
+  stale.home.change();
+  stale.send.click();
+  assert.match(stale.status(), /another tab/i);
+  assert.equal(open().away.options.length, 0);
+  const page = open(() => assert.fail("a baby with a dependent cannot leave"));
+  page.home.value = other;
+  page.home.change();
+  assert.equal(page.send.disabled, true);
+  page.send.disabled = false;
+  page.send.click();
+  assert.equal(open().away.options.length, 0);
 });
 
 test("a visit to Grandma keeps the baby's care and book across a backup and leaves someone home", async () => {

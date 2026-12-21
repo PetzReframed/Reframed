@@ -97,7 +97,7 @@ The [playmate selector](../../web/babyz/house-playmates.mjs) keeps the active ba
 
 ### Grandma's House
 
-Open **Grandma's House** and send the baby you are playing with for a visit. The next baby at home comes out to play. Choose a visitor and press **Bring Home** to play with that baby in its last room. You need at least one baby at home. An imported baby with a dependent must stay home. The house uses the [second portrait](save-layout.md#the-house-and-grandmas-house) to recognize a dependent.
+In **Babyz > Grandma's House**, select a baby under **At home**, press **Send to Grandma's House** and confirm the name. The current baby stays in the room if you send another baby. If you send the current baby, the next one at home comes out to play. Choose a visitor and press **Bring Home** to play with that baby in its last room. You need at least one baby at home. An imported baby with a dependent must stay home. The house uses the [second portrait](save-layout.md#the-house-and-grandmas-house) to recognize a dependent.
 
 A visit sets `babyz:grandma:<id>` to `1`. Only the list for play changes. The baby's name, care, clothes, file and Baby Book stay in this browser. **Back Up** includes visitors. **Restore** checks that each visitor has a record and that the active baby is at home. The stock house counts visiting adoptions with the rest of the family in its restore notice.
 
@@ -289,6 +289,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md)
 - [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md)
 - [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md)
+- [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md)
 - [Babies mistook a new first baby for an old playmate](bugs/port/starter-inherited-meetings.md)
 - [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)
 - [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)

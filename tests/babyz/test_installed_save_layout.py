@@ -77,6 +77,11 @@ class InstalledSaveLayoutTests(unittest.TestCase):
             self.assertEqual(self.read(call - 10, 15),
                              struct.pack("<BIBIBi", 0x68, 0x6d0f50, 0xb9, 0x7c1690, 0xe8, target - call - 5))
 
+        # Commands start at 24000. Pass the selected index, check the dependent and show dialog 161.
+        self.assertEqual(self.read(0x50c085, 6), bytes.fromhex("2d c0 5d 00 00 50"))
+        for call, target in ((0x50c08b, 0x51721e), (0x517275, 0x6012b4)):
+            self.assertEqual(self.read(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(self.read(0x517303, 5), b"\x68" + struct.pack("<I", 161))
         # The last adopted baby triggers the one-baby warning and returns before SaveAdoptedPets.
         self.assertEqual(self.read(0x517290, 18).hex(), "837dd401751b6a40688915000068ba150000")
         self.assertEqual(self.read(0x5172ac, 5).hex(), "e940030000")

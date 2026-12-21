@@ -458,12 +458,25 @@ def check_progress(page):
     expect(roster.locator("option:checked")).to_contain_text(other_name)
     check_kept("Nursery", other_name, first_stamp, other_look, other_id)
     assert panel.get_attribute("data-disliked-foods") == preference
-    switch_to_first()
 
-    # Send the first baby to Grandma, then bring it back to the same room and meal.
+    # Choose the first baby while playing with the second. Only a confirmed visit changes the roster.
     grandma = page.locator("details").filter(has=page.locator("#babyz-grandma-send"))
     open_menu(page, "babies")
     grandma.locator("summary").click()
+    home = page.locator("#babyz-grandma-home")
+    expect(home).to_have_value(other_id)
+    home.select_option(identity)
+    messages = []
+
+    def cancel_visit(dialog):
+        messages.append(dialog.message)
+        dialog.dismiss()
+
+    page.once("dialog", cancel_visit)
+    page.locator("#babyz-grandma-send").click()
+    assert len(messages) == 1 and new_name in messages[0]
+    expect(roster.locator("option")).to_have_count(2)
+    page.once("dialog", lambda dialog: dialog.accept())
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-grandma-send").click()
     expect(roster).to_have_value(other_id)

@@ -15,7 +15,7 @@
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
 import {savedPlaymates} from "./save-layout.mjs";
-import {adoptionUuid, readBabySaveParts} from "./save-copy.mjs";
+import {adoptionUuid, hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 export {newBabyTraits} from "./adoption-traits.mjs";
 export {validFamiliarToys} from "./adoption-tail.mjs";
 
@@ -235,11 +235,14 @@ function* houseRecords(storage, first) {
   }
 }
 
-export function houseBabies(storage, first, visiting = null) {
+export function houseBabies(storage, first, visiting = null, dependents = null) {
   const babies = new Map();
-  for (const {id, name} of houseRecords(storage, first)) {
+  for (const {id, name, save} of houseRecords(storage, first)) {
     if (storage.getItem(GRANDMA_PREFIX + id) === "1") visiting?.set(id, name);
-    else babies.set(id, name);
+    else {
+      babies.set(id, name);
+      if (dependents && save && hasDependentPortrait(save, readBabySaveParts(save).bodyEnd)) dependents.add(id);
+    }
   }
   return babies;
 }
