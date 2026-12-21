@@ -166,14 +166,30 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5cd6a2, "83ba18760000017426")
         self.same(0x5cd6ab, "ff152c846c00c1f80299b964000000f7f933c083fa010f9cc0")
         self.same(0x5cd6cb, "0f846d020000")
+        # Direct BabyMatch on the Area, as for a shared book. The ledges stay in that Area.
+        self.same(0x5cd757, "c785f0feffff40886c00")
+        self.same(0x5cd77b, "8b0d20747c00")
+        self.same(0x5cd787, "6a006a00")
+        self.same(0x5cd79d, "e84e6ce8ff")
         # Skip itself and PushEvent(27) with the tickled baby as the second sprite.
         self.same(0x5cd891, "3b45e874308b4de8518b15108c7c00526a1b")
         self.same(0x5cd8c0, "ff9210040000")
+        # HandleEvents excludes only 28 through 32 from the first impression check.
+        # With a known character in the second slot it calls EventBaby.
+        self.same(0x530a85, "837dd41c7c0a837dd4200f8e34030000")
+        self.same(0x530f84, "ff521c")
+        self.same(0x530fb5, "ff92ac080000")
         # EventBaby checks AlreadyInvolvedWith, then jumps by event minus 19.
         self.same(0x531254, "ff90c408000025ff00000085c07405e977100000")
         self.same(0x531344, "83e913")
         self.same(0x531360, "ff2495ef225300")
         self.assertEqual(self.read(0x5322ef + 4 * (27 - 19), 4), struct.pack("<I", 0x531ef1))
+        # A ledge landing adds its goal with priority 100. The awake crib baby can look and talk.
+        self.same(0x5c39c2, "6a64")
+        self.same(0x5c39e3, "e86f65feff")
+        self.same(0x5c84c5, "6a02")
+        self.same(0x5c84cf, "ff92140500006a01")
+        self.same(0x5c84df, "ff9224050000")
         # Active priority 100 skips the draw. Otherwise a failed 20 percent draw
         # gives goal 10 at priority at least 98, action 667 or 668 by the impression.
         self.same(0x531f12, "8b40388945cc837dcc647509c645d001e93d030000")

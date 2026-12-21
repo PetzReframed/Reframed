@@ -9755,7 +9755,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if ((tickle.count === 1 || percentChance(1)) && greetings) {
       for (const pose of hands.keys()) {
         if (pose === roomPose) continue;
-        const other = playmateOnFloor(pose);
+        const other = visiblePlaymate(pose);
         if (other) (other.seat().greetings ??= []).push({pose: roomPose, event: 27});
       }
     }
@@ -10006,10 +10006,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const greetings = walksLive && Boolean(actions[664] && actions[665]);
   // The shell keeps its launch time through room changes (0x4cb8cf-0x4cb8e6).
   if (greetings) baby.sessionStart ??= Math.floor((clock.performance?.timeOrigin ?? clock.Date.now()) / 1000);
-  function playmateOnFloor(pose) {
+  function visiblePlaymate(pose) {
+    // The Area's BabyMatch includes the crib and couch (0x5cd757-0x5cd79d).
+    // An awake baby there can notice a playmate without leaving its ledge.
     const other = hands.get(pose);
-    const free = place => place?.state === "floor" && !place.floorFed && !place.suckle && !place.play?.eating;
+    const free = place => place?.state === "floor" ? !place.floorFed && !place.suckle && !place.play?.eating
+      : place?.state === "couch" || (place?.state === "crib" && !place.asleep);
     return other && inView(roomPose) && inView(pose) && free(seat) && free(other.seat()) ? other : null;
+  }
+  function playmateOnFloor(pose) {
+    const other = visiblePlaymate(pose);
+    return other && seat.state === "floor" && other.seat().state === "floor" ? other : null;
   }
   function alreadyInvolvedWith(pose, glance = false) {
     // AlreadyInvolvedWith (0x5605d8) checks both sprites throughout the queue. For a glance,
@@ -10043,7 +10050,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
   }
   function meet(pose, event = 19) {
-    const other = playmateOnFloor(pose);
+    const other = event === 19 || event === 27 ? visiblePlaymate(pose) : playmateOnFloor(pose);
     if (!other) return;
     const relation = baby.relations.get(other.baby);
     if (!relation) {
@@ -10056,6 +10063,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // HandleEvents starts an introduction before EventBaby sees the tickle.
       if (event === 27) event = 19;
     }
+    // Only a tickle from the floor can get a reply on a ledge. Priority 100
+    // takes the look and sound below without drawing a greeting (0x531f12).
+    if (other.seat().state !== "floor" || (seat.state !== "floor" && event !== 27)) return;
     if ((event === 19 || event === 27) && alreadyInvolvedWith(pose, event === 19)) return;
     let priority = 98;
     if (event === 19) {
@@ -10131,11 +10141,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       seat.greetings = null;
     }
-    if (!glance || seat?.state !== "floor" || seat.floorFed || seat.play?.eating) return;
+    if (!glance) return;
     const {toy, event, peer} = glance;
     glance = null;
     if (peer) return meet(peer);
-    if (toy === carried) return;
+    if (seat?.state !== "floor" || seat.floorFed || seat.play?.eating || toy === carried) return;
     if (toy.dataset.toyKind === "block") {
       if (!blocksLive || (event !== 20 && scene.dataset?.heldToy === toy.id) || toy.dataset.blockStructure) return;
     } else if (handFood(toy) !== undefined ? !eatsOffered : toy.dataset.suckle !== undefined ? !sucklesHeld : !walksLive) {

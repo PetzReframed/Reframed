@@ -632,7 +632,7 @@ The [playback module](../../web/babyz/entry-playback.mjs) follows `HandleTicklin
 - **Blue Brush.** It starts the tickle only while its rectangle lies over the top of the baby's head, the baby's draw rectangle down to 20 rows above ball 35, as `Sprite_Brus::IsBrushingTopOfHead` tests it ([the Blue Brush](toys.md#the-blue-brush)).
 - **Watering Can.** It starts the tickle while a pour falls on the baby, which the toy's module reports with `babyz-toy-pour`, and the ball is then 63.
 
-**Tickling a playmate.** In the house, tickle one baby on the floor and watch the others. A baby can turn to you and call, or go over to the baby being tickled. The first successful script pop of state 49 alerts every other baby. Later pops have a 1 percent chance to alert them again (`0x5cd166–0x5cd18f`, `0x5cd6a2–0x5cd8c0`). Each responds on its own update. The house requires both babies still to be visible on the floor and out of a feed.
+**Tickling a playmate.** In the house, tickle one baby on the floor and watch the others. A baby can turn to you and call, or go over to the baby being tickled. The first successful script pop of state 49 alerts every other baby. Later pops have a 1 percent chance to alert them again (`0x5cd166–0x5cd18f`, `0x5cd6a2–0x5cd8c0`). Each responds on its own update. Both babies must still be visible and out of a feed. An awake baby in the crib or on the couch can form a first impression or answer a familiar playmate with a look and a call. Approaching a playmate still requires both babies on the floor.
 
 A stranger starts with the [usual introduction](#greeting-a-playmate). A baby already occupied with this partner at priority 98 or higher skips the event. Otherwise `EventBaby` (`0x531ef1–0x5322df`) chooses a look at the player at priority 100 or on a 20 percent draw. If free to look, the baby tilts its head and requests sound type 5 for a positive impression or 1 otherwise (actions 23 and 118). The other outcome is a familiar gesture, 667 or 668, at the current priority or 98, whichever is higher. It needs no second glance or reply.
 
@@ -1382,6 +1382,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
+| [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [Idle play skipped toy discovery](bugs/port/idle-play-and-toy-familiarity.md) | A baby can discover an unfamiliar toy before learning its name and choose familiar toys during ordinary play. |
 | [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
 | [A baby kept babbling after choosing a toy](bugs/port/a-new-activity-waited-behind-babble.md) | New play and sleep requests can interrupt a babble. A loose toy can still wait for investigation. |

@@ -549,6 +549,11 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     }
     // Stroking ball 81 uses the core pose, 46 or 64, without a region-specific script.
     if (tickle) scripts.tickle = {groups: {}};
+    if (scene.dataset.cribLedges || scene.dataset.couch) {
+      scripts.actions[577] = [[["playAction2", 2, 6]]];
+      nodes["couch-actions"] = {dataset: {actions: JSON.stringify({2: ["crib-sit-"]})}};
+      nodes["crib-sit-0"] = frame({states: "24,24"});
+    }
     nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
     if (!play) for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall = "0,-55";
   }
@@ -995,10 +1000,12 @@ test("a partner who leaves before the familiar reply cannot start it", () => {
   assert.equal(right.state.relations.get(left.state).lastInteraction, 142);
 });
 
-function tickledGroup(draw, ...opinions) {
+function tickledGroup(draw, opinions, ledge) {
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true,
                    glance: true, greetings: true, voice: true, now: () => 142_000};
   const first = idleBaby({...options, words: Array(480).fill(0), tickle: true, poop: true});
+  if (ledge === "crib") first.scene.dataset.cribLedges = "715,0,880,250,785,285,2";
+  if (ledge === "couch") first.scene.dataset.couch = "100,120,290,300,195,275,-26";
   const group = [first, ...opinions.map(() => idleBaby({...options, words: Array(480).fill(0), cry: true, shared: first}))];
   for (const [i, baby] of group.entries()) {
     unmindful(baby.state);
@@ -1014,6 +1021,15 @@ function tickledGroup(draw, ...opinions) {
       // The entry's follow-up keeps automatic looks off. Let the listeners finish it.
       baby.updates(14);
       assert.equal(baby.resumes().at(-1), "babble");
+      if (ledge) {
+        const [x, y] = ledge === "crib" ? [800, 200] : [195, 250];
+        baby.state.voice.wait = 100;
+        baby.pointer("pointerdown", 530, 650, {stopImmediatePropagation() {}});
+        baby.pointer("pointermove", x, y);
+        baby.pointer("pointerup", x, y);
+        baby.updates(3);
+        assert.equal(baby.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+      }
       baby.looks();
       baby.voices();
     }
@@ -1026,7 +1042,7 @@ function tickledGroup(draw, ...opinions) {
 }
 
 test("a tickle can make both playmates turn to the player and answer with their own voices", () => {
-  const [first, second, third] = tickledGroup(19, 100, 0);
+  const [first, second, third] = tickledGroup(19, [100, 0]);
   first.update();
   assert.equal(first.sent("tickled").length, 1);
   for (const [baby, sound] of [[second, 23], [third, 118]]) {
@@ -1044,9 +1060,47 @@ test("a tickle can make both playmates turn to the player and answer with their 
   }
 });
 
+test("a tickled playmate gets an answer from the crib or couch without making the listener get up", () => {
+  // On the floor this draw would start a face-to-face gesture. Priority 100 skips the draw.
+  for (const [ledge, opinion, sound] of [["crib", 100, 23], ["couch", 0, 118]]) {
+    const [first, listener] = tickledGroup(20, [opinion], ledge);
+    first.update();
+    assert.equal(first.sent("tickled").length, 1);
+    listener.update();
+    assert.ok(listener.looks().some(([kind]) => kind === "earCock"));
+    assert.equal(listener.state.voice.token, sound);
+    listener.updates(2);
+    assert.deepEqual(listener.voices(), [sound + "a"]);
+    assert.equal(listener.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+  }
+});
+
+test("a glance from the couch makes an impression and leaves the greeting for the floor", () => {
+  const [first, listener] = tickledGroup(74, [undefined], "couch");
+  // Only the observer updates. No tickle has been sent.
+  first.moveTo(200, 375);
+  listener.state.attention.noticed.delete(first.room);
+  listener.update();
+  assert.equal(listener.state.attention.to, first.room);
+  assert.deepEqual(listener.state.relations.get(first.state), {value: 100, lastInteraction: 0});
+  assert.deepEqual(first.state.relations.get(listener.state), {value: 100, lastInteraction: 0});
+  assert.equal(listener.resumes().at(-1), "sitOnCouch");
+  assert.equal(first.sent("tickled").length, 0);
+});
+
+test("a first tickle makes a shared impression without taking a stranger out of the crib", () => {
+  const [first, listener] = tickledGroup(75, [undefined], "crib");
+  first.update();
+  listener.update();
+  assert.deepEqual(listener.state.relations.get(first.state), {value: 0, lastInteraction: 0});
+  assert.deepEqual(first.state.relations.get(listener.state), {value: 0, lastInteraction: 0});
+  assert.equal(listener.state.voice.token, -1);
+  assert.equal(listener.resumes().at(-1), "inCrib");
+});
+
 test("at twenty a tickled playmate draws a familiar gesture without a second glance or a reply", () => {
   for (const [value, gesture] of [[100, 46], [0, 534]]) {
-    const [first, second] = tickledGroup(20, value);
+    const [first, second] = tickledGroup(20, [value]);
     first.update();
     assert.ok(second.updates(16).flat().includes(`greet-${gesture}-0`));
     assert.equal(second.resumes().filter(goal => goal === "faceToFace").length, 1);
@@ -1056,11 +1110,11 @@ test("at twenty a tickled playmate draws a familiar gesture without a second gla
 });
 
 test("a first tickle introduces strangers and a partner who leaves before the event gets no answer", () => {
-  const [first, second] = tickledGroup(19, undefined);
+  const [first, second] = tickledGroup(19, [undefined]);
   first.update();
   assert.ok(second.updates(16).flat().includes("greet-403-0"));
   assert.equal(first.state.relations.get(second.state).value, 100);
-  const [leaving, other] = tickledGroup(19, 100);
+  const [leaving, other] = tickledGroup(19, [100]);
   leaving.update();
   leaving.room.setAttribute("display", "none");
   other.update();
@@ -1069,7 +1123,7 @@ test("a first tickle introduces strangers and a partner who leaves before the ev
 });
 
 test("later tickle updates repeat the call only below one percent", () => {
-  const [first, second] = tickledGroup(19, 100);
+  const [first, second] = tickledGroup(19, [100]);
   second.room.setAttribute("display", "none");
   first.update();
   second.room.removeAttribute("display");
