@@ -587,9 +587,12 @@ class RebuiltCrawlTests(CrawlInputs):
         candidate = entry["candidates"][0]
         actions = candidate["scripts"]["actions"]
         variants = candidate["scripts"]["variants"]
-        for number in ("664", "665"):
+        for number in ("664", "665", "667", "668"):
             self.assertEqual([script[:2] for script in actions[number]],
                              [[["cueCode1", 5], ["startBlockLoop1", ["rand2", 1, 3]]]] * 2)
+        for number, voice in (("667", 66), ("668", 666)):
+            self.assertEqual([script[2:4] for script in actions[number]],
+                             [[["startBlockChance1", 50], ["playAction2", voice, 1]]] * 2)
         self.assertEqual(actions["666"], [[["playLayeredVocalAction3", n, 1, 0]] for n in (118, 118, 108)])
         self.assertLessEqual({"23", "24", "108", "118"}, candidate["vocalActions"].keys())
         self.assertEqual(variants["531"], ["greet-531-0-", "greet-531-1-"])

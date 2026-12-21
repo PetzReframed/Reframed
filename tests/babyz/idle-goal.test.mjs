@@ -488,15 +488,16 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
   }
   if (greetings) {
-    // One branch of each first greeting, with the look at the partner and the
-    // actual transition around the gesture. The chest lies above the draw point.
+    // One branch of each greeting with its look and transitions. The chest lies above the draw point.
     const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
-    for (const [action, gesture, state] of [[664, 403, 34], [665, 407, 36]]) {
+    for (const [action, gesture, state] of [[664, 403, 34], [665, 407, 36], [667, 46, 13], [668, 534, 3]]) {
       scripts.actions[action] = [[["cueCode1", 5], ["playAction2", gesture, 1], ["playAction2", 2, 1]]];
       scripts.variants[gesture] = [`greet-${gesture}-`];
-      nodes[`greet-3-${state}-0`] = frame({states: `3,${state}`});
       nodes[`greet-${gesture}-0`] = frame({states: `${state},${state}`});
-      nodes[`greet-${state}-3-0`] = frame({states: `${state},3`});
+      if (state === 3) continue;
+      const prefix = state === 13 ? "follow" : "greet";
+      nodes[`${prefix}-3-${state}-0`] = frame({states: `3,${state}`});
+      nodes[`${prefix}-${state}-3-0`] = frame({states: `${state},3`});
     }
     nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall = "0,-55";
@@ -812,10 +813,10 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   return baby;
 }
 
-function firstMeeting(draw, known) {
+function firstMeeting(draw, known, now = () => 142_000) {
   const state = () => unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
-                   greetings: true, now: () => 142_000};
+                   greetings: true, now};
   const left = idleBaby({...options, words: Array(400).fill(draw * 4), state: state()});
   const right = idleBaby({...options, words: Array(400).fill(80), state: state(), shared: left});
   if (known !== undefined) right.state.relations.set(left.state, {value: known, lastInteraction: 12});
@@ -866,6 +867,53 @@ test("the first meeting copies an existing impression and ends if the partner is
   left.update();
   assert.notEqual(left.resumes().at(-1), "faceToFace");
   assert.equal(left.state.relations.get(right.state).value, 0);
+});
+
+function familiarPair(draw, elapsed, lastInteraction = 142) {
+  let seconds = 142;
+  const [left, right] = firstMeeting(draw, undefined, () => seconds * 1000);
+  left.state.relations.set(right.state, {value: 100, lastInteraction});
+  right.state.relations.set(left.state, {value: 0, lastInteraction});
+  // The reply should not need a second glance at the sender.
+  right.state.attention.noticed.set(left.room, Infinity);
+  seconds += elapsed;
+  return [left, right];
+}
+
+test("a meeting before launch gets an introduction again with each baby's saved opinion", () => {
+  const [left, right] = familiarPair(99, 0, 141);
+  left.update();
+  assert.ok(right.updates(12).flat().includes("greet-407-0"));
+  assert.ok(left.updates(12).flat().includes("greet-403-0"));
+  assert.deepEqual(left.state.relations.get(right.state), {value: 100, lastInteraction: 142});
+  assert.deepEqual(right.state.relations.get(left.state), {value: 0, lastInteraction: 142});
+});
+
+test("another meeting needs over 45 seconds and a draw below four before the familiar gestures", () => {
+  for (const [draw, elapsed] of [[3, 45], [4, 46]]) {
+    const [left, right] = familiarPair(draw, elapsed);
+    left.update();
+    right.update();
+    assert.ok(!left.resumes().includes("faceToFace"));
+    assert.ok(!right.resumes().includes("faceToFace"));
+  }
+  const [left, right] = familiarPair(3, 46);
+  left.update();
+  assert.equal(left.resumes().at(-1), "faceToFace");
+  assert.ok(!right.resumes().includes("faceToFace"));
+  assert.ok(right.updates(12).flat().includes("greet-534-0"));
+  assert.ok(left.updates(12).flat().includes("greet-46-0"));
+  assert.deepEqual(left.state.relations.get(right.state), {value: 100, lastInteraction: 188});
+  assert.deepEqual(right.state.relations.get(left.state), {value: 0, lastInteraction: 188});
+});
+
+test("a partner who leaves before the familiar reply cannot start it", () => {
+  const [left, right] = familiarPair(3, 46);
+  left.update();
+  left.room.setAttribute("display", "none");
+  right.update();
+  assert.ok(!right.resumes().includes("faceToFace"));
+  assert.equal(right.state.relations.get(left.state).lastInteraction, 142);
 });
 
 test("the update after the entry ends the entry's goal and draws the next, which goes on from the entry's state", () => {
@@ -1808,6 +1856,7 @@ test("a floor-fed baby takes the bite in hand on cue 2 of action 393 only when a
       for (let i = 0; i < 16 && !baby.sent("toy-baby-drop").length; i++) baby.update();
       const [drop] = baby.sent("toy-baby-drop");
       assert.equal(drop?.toy, portion.id);
+      assert.ok(drop.delay >= 4 && drop.delay <= 15);
       assert.ok(drop.dy < 0 && Math.abs(drop.dx) > 0);
       assert.equal(baby.heldBall(), undefined);
       assert.deepEqual(baby.sent("toy-swat"), []);
@@ -1840,6 +1889,7 @@ test("food thrown toward a playmate gets its velocity once, at the end of the fl
   const drops = baby.sent("toy-baby-drop");
   assert.equal(drops.length, 1);
   assert.equal(drops[0].toy, portion.id);
+  assert.equal(drops[0].aimed, true);
   assert.ok(drops[0].dy < 0 && drops[0].dx < 0);
   assert.equal(portion.getAttribute("transform"), "translate(350 650)");
   assert.deepEqual(baby.sent("toy-swat"), []);

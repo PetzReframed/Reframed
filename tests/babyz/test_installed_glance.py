@@ -1,7 +1,7 @@
 """Compare what a Babyz page's baby notices by itself with a supplied Babyz installation.
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_glance`. Each case reads the bytes at the
-addresses of the glance and first greeting in `web/babyz/entry-playback.mjs` (`babyz/live-drawing.md` and
+addresses of the glance and greetings in `web/babyz/entry-playback.mjs` (`babyz/live-drawing.md` and
 `babyz/autonomous-play.md`), so a different build fails instead of passing silently.
 """
 import os
@@ -157,6 +157,42 @@ class InstalledGlanceTests(unittest.TestCase):
         self.same(0x5317f8, "837de400" "0f9ec0" "0598020000")
         self.same(0x531858, "6a0a")
         self.same(0x5318a6, "ff5210")
+
+    def test_familiar_babies_compare_launch_and_current_time_before_a_second_greeting(self):
+        # The shell records time(0) at +0x670. EventBaby compares it with the last
+        # meeting, then takes the elapsed time to the present separately.
+        self.same(0x4cb8cf, "6a00" "ff151c846c00")
+        self.same(0x4cb8e6, "898170060000")
+        self.calls(0x531254, 0x8c4)
+        self.same(0x56064e, "837c103862" "7c58")
+        self.calls(0x5312be, 0x764)
+        self.same(0x5312cf, "81c170060000")
+        self.same(0x5312e8, "ff1520846c00")
+        self.same(0x5312fe, "83bd50f4ffff00" "0f9fc2")
+        self.same(0x53130b, "6a00" "ff151c846c00")
+        self.same(0x531321, "ff1520846c00")
+        # Event 19 skips an existing goal with the same partner. A meeting
+        # before launch uses 664/665 and sends the partner event 24 again.
+        self.same(0x5322ef, struct.pack("<I", 0x531367).hex())
+        self.same(0x5313a0, "ff5208" "837ddc00" "7405")
+        self.same(0x5313b8, "0f845d010000")
+        self.same(0x5313ce, "81c198020000")
+        self.same(0x531506, "6a18")
+        self.calls(0x531510, 0x410)
+        # Over 45 seconds, 4 percent, then 80 percent for a familiar greeting.
+        self.same(0x53151b, "837df02d" "0f8ec5020000" "6a04")
+        self.calls(0x531535, 0x394)
+        self.same(0x531542, "0f84a2020000" "6a50")
+        self.calls(0x531558, 0x394)
+        self.same(0x531565, "0f845e010000")
+        self.same(0x5316b4, "6a19")
+        self.calls(0x5316be, 0x410)
+        self.same(0x5322ef + (25 - 19) * 4, struct.pack("<I", 0x531927).hex())
+        # Each partner chooses 667 for positive, 668 otherwise, and adds goal 10.
+        for choice, goal, add in ((0x531574, 0x5315d4, 0x531622), (0x531930, 0x531990, 0x5319de)):
+            self.same(choice, "837de400" "0f9ec0" "059b020000")
+            self.same(goal, "6a0a")
+            self.same(add, "ff5210")
 
     def test_face_to_face_approaches_then_plays_the_greeting_and_watches_the_reply(self):
         # The goal copies its action to plan 12. Step 0 approaches within 200 at tolerance 50.

@@ -680,7 +680,8 @@ function emptyGoal() {
   // plans in the goal token (+0x3c, +0x158, executePlay). Plan 27 keeps the point it goes to (+0x94, +0x98), and plans
   // 2 and 41 the sprite they bring the toy or throw it to, "hand" for the cursor (+0x24), and the sprite the baby held
   // (+0x14 in plan 2, +0x64 in plan 41).
-  return {id: -1, priority: 0, status: 0, sprite: null, concept: -1, ends: false, phase: 0, tries: 0, sleepy: false, lesson: null,
+  return {id: -1, priority: 0, status: 0, sprite: null, concept: -1, action: 0, ends: false,
+          phase: 0, tries: 0, sleepy: false, lesson: null,
           plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
                  value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, sobbed: false,
                  sobbing: false, paired: false, emotion: null, point: null, target: null, held: null, tower: null, seek: null, listening: null}};
@@ -749,12 +750,12 @@ const PLANS = {
   // BabyGoalFaceToFace (0x546108) runs plan 12 with the other baby second. Its script
   // follows that baby on cue 5. Step 5 remembers a reply and fails if the partner stops
   // greeting this baby after replying (0x56c7be-0x56c895).
-  12(goals, plan, page, {sprite}, start) {
+  12(goals, plan, page, {sprite, action}, start) {
     const other = page.meeting(sprite);
     if (!other) return goals.planFailure();
     goals.free.talk = false;
     goals.free.look = 1;
-    if (start) plan.value = other.value > 0 ? 664 : 665;
+    if (start) plan.value = action || (other.value > 0 ? 664 : 665);
     if (plan.step === 0) {
       if (!page.goToSprite(other, {reach: 200, tolerance: 50})) return goals.planFailure();
     } else if (plan.step === 4) {
@@ -1862,7 +1863,7 @@ export function createGoalManager(page) {
     }
     for (let i = first; i < first + count - keep; i++) deleteGoal(i);
   }
-  function addGoal({id, priority, sprite = null, concept = -1, sleepy = false, lesson = null}) {
+  function addGoal({id, priority, sprite = null, concept = -1, action = 0, sleepy = false, lesson = null}) {
     // AddGoal (0x5ab607). An asleep baby takes only priority 100, goal 9 or a goal into an empty manager, priority 0 is
     // refused, and so is a goal of the same ID and sprite as one at the same or a higher priority. Lower ones go.
     if (page.asleep() && priority !== 100 && id !== 9 && slots[0].id !== -1) return;
@@ -1883,7 +1884,7 @@ export function createGoalManager(page) {
     }
     if (index !== 0 || !slots[0].ends) for (let i = 8; i >= index; i--) assign(slots[i + 1], slots[i]);
     clearGoal(index);
-    Object.assign(slots[index], {id, priority, sprite, concept, sleepy, lesson});
+    Object.assign(slots[index], {id, priority, sprite, concept, action, sleepy, lesson});
     // TrimGoals(50, 2) and TrimGoals(25, 2) (0x5abbca-0x5abbf4).
     trimGoals(50, 2);
     trimGoals(25, 2);
@@ -3505,7 +3506,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         const [l, t, r, b] = peer();
         const gap = Math.max(l - right, t - bottom, left - r, top - b);
         if (gap >= 300) continue;
-        if (greetings && !baby.relations.has(hands.get(pose).baby)) glance = {event: 19, peer: pose};
+        if (greetings) glance = {event: 19, peer: pose};
         if (gap < 150 && goals.free.look === 2) divert(pose);
         return;
       }
@@ -5308,7 +5309,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if ((seat.cues & 8) && !seat.spitting.released) {
       const [dx, dy] = projectPoint(normalizeTurn(faceTurn() + rand2(-20, 20, random)), rand2(20, 40, random));
       const {food, flavor} = seat.spitting;
-      onFeeding?.("food-fling", {food, flavor, point: ballPoint("suckleBall"), dx, dy});
+      // PossiblyVomitOrThrowFood delays the portion's first collision (0x5a130a).
+      onFeeding?.("food-fling", {food, flavor, point: ballPoint("suckleBall"), dx, dy, delay: 4});
       seat.spitting.released = true;
     }
   }
@@ -8034,10 +8036,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       flight = {toy, from, to: at, count, done: 0, velocity: null};
     } else if (toy.dataset.toyKind !== "food-blob") onFeeding?.("toy-baby-drop", {toy: toy.id});
     const velocity = projectPoint(rand2(96, 128, random) * (turn > -15 ? 1 : -1), rand2(60, 100, random));
-    rand2(4, 15, random);
+    const delay = rand2(4, 15, random);
     if (aimed) flight.velocity = velocity;
     // A food serving starts moving on release. It has no second swat handler.
-    else if (toy.dataset.toyKind === "food-blob") onFeeding?.("toy-baby-drop", {toy: toy.id, dx: velocity[0], dy: velocity[1]});
+    else if (toy.dataset.toyKind === "food-blob") {
+      onFeeding?.("toy-baby-drop", {toy: toy.id, dx: velocity[0], dy: velocity[1], delay});
+    }
     else onFeeding?.("toy-swat", {toy: toy.id, dx: velocity[0], dy: velocity[1]});
     lookAt(toy);
   }
@@ -8065,8 +8069,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function landFlight() {
     const {toy, velocity: [dx, dy]} = flight;
     flight = null;
-    if (toy.dataset.toyKind === "food-blob") onFeeding?.("toy-baby-drop", {toy: toy.id, dx, dy});
-    else {
+    if (toy.dataset.toyKind === "food-blob") {
+      // ThrowSprite gives the portion three collision checks from the end of the flight (0x560319–0x560331).
+      onFeeding?.("toy-baby-drop", {toy: toy.id, dx, dy, aimed: true, thrower: roomPose.ownerSVGElement});
+    } else {
       onFeeding?.("toy-baby-drop", {toy: toy.id});
       onFeeding?.("toy-swat", {toy: toy.id, dx, dy});
     }
@@ -8983,27 +8989,45 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return detail.sprite ?? toy;
   }
   const greetings = walksLive && Boolean(actions[664] && actions[665]);
+  // The shell keeps its launch time through room changes (0x4cb8cf-0x4cb8e6).
+  if (greetings) baby.sessionStart ??= Math.floor((clock.performance?.timeOrigin ?? clock.Date.now()) / 1000);
   function playmateOnFloor(pose) {
     const other = hands.get(pose);
     const free = place => place?.state === "floor" && !place.floorFed && !place.play?.eating;
     return other && inView(pose) && free(seat) && free(other.seat()) ? other : null;
   }
-  function meet(pose) {
-    // HandleEvents sees another baby as the second sprite of event 19. A first
-    // encounter copies an existing impression or draws one for both babies.
-    // Store it by actor so changing rooms does not create another introduction
-    // (0x530a54-0x530b52, SetRelationshipValueToOtherBaby, 0x57e054).
+  function meet(pose, event = 19) {
     const other = playmateOnFloor(pose);
-    if (!other || baby.relations.has(other.baby)) return;
-    const known = other.baby.relations.get(baby);
-    const value = known?.value ?? (percentChance(75) ? 100 : 0);
-    baby.relations.set(other.baby, {value, lastInteraction: 0});
-    if (!known) other.baby.relations.set(baby, {value, lastInteraction: 0});
-    goals.addGoal({id: 10, priority: 98, sprite: pose});
-    // The reply (event 24) goes on the partner's own list, to be handled in
-    // its update even if it has already glanced elsewhere (0x530da6-0x530dbe,
-    // 0x5317ef-0x5318a6). Leaving the floor discards pending replies.
-    (other.seat().greetings ??= []).push(roomPose);
+    if (!other) return;
+    const relation = baby.relations.get(other.baby);
+    if (!relation) {
+      // A first encounter copies an existing impression or draws one for both babies
+      // (HandleEvents 0x530a54-0x530b52, SetRelationshipValueToOtherBaby 0x57e054).
+      const known = other.baby.relations.get(baby);
+      const value = known?.value ?? (percentChance(75) ? 100 : 0);
+      baby.relations.set(other.baby, {value, lastInteraction: 0});
+      if (!known) other.baby.relations.set(baby, {value, lastInteraction: 0});
+    }
+    if (event === 19) {
+      // AlreadyInvolvedWith (0x5605d8) checks the whole queue. EventBaby also
+      // checks the active goal before drawing for another approach (0x531367).
+      if (goals.slots.some((slot, i) => (i === 0 || slot.priority >= 98) && slot.sprite === pose)) return;
+      let reply = 24;
+      if (relation && relation.lastInteraction >= baby.sessionStart) {
+        // A meeting before launch still gets the first greeting. After that,
+        // wait over 45 seconds, then try a familiar approach (0x53151b-0x531574).
+        if (now() - relation.lastInteraction <= 45 || !actions[667] || !actions[668] || !percentChance(4)) return;
+        if (!percentChance(80)) return;
+        reply = 25;
+      }
+      event = reply;
+      // The partner handles the reply on its own update even if looking
+      // elsewhere. Leaving the floor discards pending replies.
+      (other.seat().greetings ??= []).push({pose: roomPose, event});
+    }
+    // Each partner chooses its own gesture (0x5317ef and 0x531927).
+    const action = (event === 25 ? 667 : 664) + (baby.relations.get(other.baby).value > 0 ? 0 : 1);
+    goals.addGoal({id: 10, priority: 98, sprite: pose, action});
   }
   function glanceEvent() {
     // BabySprite::HandleEvents (VA 0x53012b), which RunUpdate calls after HandleBiorhythms (0x58816a), takes the event
@@ -9015,9 +9039,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // which the cursor as the event's second sprite calls (slot +0x8cc). It plays the search on the floor, where the
     // suckle plays.
     if (seat?.greetings) {
-      for (const pose of seat.greetings) {
-        if (playmateOnFloor(pose)) goals.addGoal({id: 10, priority: 98, sprite: pose});
-      }
+      for (const {pose, event} of seat.greetings) meet(pose, event);
       seat.greetings = null;
     }
     if (!glance || seat?.state !== "floor" || seat.floorFed || seat.play?.eating) return;

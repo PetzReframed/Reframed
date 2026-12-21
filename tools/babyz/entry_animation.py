@@ -317,8 +317,9 @@ SITTING_52 = (("clothes-3-52-", None, 3, 52), ("clothes-525-", 525, 52, 52), ("c
 CLOTHES_GROUPS = (*SITTING_52,
                   ("clothes-2-39-", None, 2, 39), ("clothes-417-", 417, 39, 39), ("clothes-39-2-", None, 39, 2),
                   ("clothes-2-38-", None, 2, 38), ("clothes-413-", 413, 38, 38), ("clothes-38-2-", None, 38, 2))
-# FaceToFace greets a new playmate with 664 or 665 (0x530b61-0x530bc9). The latter calls
-# vocal metascript 666. Music and the entry already prepare 43, 46, 60, 64, 375 and 66.
+# FaceToFace greets a new playmate with 664 or 665 (0x530b61-0x530bc9) and a familiar one
+# with 667 or 668 (0x531574). Both pairs use vocal metascript 666 for an unhappy greeting.
+# Music and the entry already prepare 43, 46, 60, 64, 375 and 66.
 # The cry supplies 391 and voices 108 and 118, the clothes the transitions to states 38 and 39.
 GREETING_GROUPS = (
     ("greet-3-34-", None, 3, 34), ("greet-403-", 403, 34, 34), ("greet-34-3-", None, 34, 3),
@@ -1743,7 +1744,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         candidate["scripts"]["toyLanding"] = {"cue": cues[0]}
                                 if include_greetings and {"536", "479", "66"} <= scripts.keys() and "391" in sitting:
                                     greetings, choices = table_groups(sources, master, {}, GREETING_GROUPS)
-                                    programs = metascripts(sources, (664, 665, 666)) if greetings else {}
+                                    programs = metascripts(sources, (664, 665, 666, 667, 668)) if greetings else {}
                                     if programs:
                                         idle += greetings
                                         variants.update(choices)
