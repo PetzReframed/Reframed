@@ -347,6 +347,7 @@ export function eyelashLines({lengths, angle, spacing}, left, [x, y], half, {edg
 // before everything that belongs to the next drawn ball. With [held ball, tray ball], both split the drawing in
 // depth order. The first split names its ball and holds the second as `next`. A ball the model lacks has no effect.
 // With `outline` set, the pixels outlineEdges marks take palette color 244, and no iris shows on them.
+// A save portrait requests the mask as well so the DIB writer can distinguish the outline from other blacks.
 // A model that carries `eyelashes`, its form's [Eyelash Info]
 // (eyelashLines), and `lids`, the lids' channels, is drawn with the lashes where DisplayBallzFrame draws them, in their
 // color: what is drawn after them covers them, the outline goes round them, and no iris shows on them, so they lie
@@ -606,6 +607,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     over = {ball, pixels, eyes, next: over};
   }
   return {bounds, width, height, data,
+    ...(model.keepOutlineMask ? {outlineMask: edges} : {}),
     balls: order.filter(drawn).map(index => [index, points[index][0], points[index][1], halves[index]]),
     irises: shownIrises.map(({after, covered, ...iris}) => {
       const clip = new Uint8Array(width * height);

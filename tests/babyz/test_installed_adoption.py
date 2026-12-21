@@ -15,12 +15,14 @@ from tests.babyz.baby_fixture import house_save
 from tools.babyz.adoption import (ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_catalog,
                                   adoption_outfit)
 from tools.babyz.adoption_variants import adoption_variants
-from tools.babyz.baby_model import baby_form, house_appearances, layer_frames, live_frames, packed_form
+from tools.babyz.baby_appearance import baby_sections
+from tools.babyz.baby_model import baby_form, clothing_form, house_appearances, layer_frames, live_frames, packed_form
 from tools.babyz.ball_raster import TILE, load_texture
 from tools.babyz.clothing import adoption_clothes, read_garments
 from tools.babyz.doll_model import texture_entry
 from tools.babyz.entry_animation import frame_poses
 from tools.babyz.nursery_inventory import NURSERY_MODULE
+from tools.babyz.pose_preview import appearance_eyes
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 EXE_CODE = (
@@ -315,6 +317,49 @@ for (const seed of [1, 2, 3, 1]) {
         data = json.dumps({"source": source, "expected": expected, "samples": samples})
         subprocess.run([node, "--input-type=module", "-e", script], input=data,
                        text=True, cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
+
+    def test_the_saved_headshot_draws_from_the_packed_stock_frame_for_every_appearance(self):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        sections = baby_sections(module, colors)
+        pose = [int(value) for line in sections["head shot"] for value in numbers(line)]
+        self.assertEqual(pose, [1123, -43, 0, -1, 43, 7, 0, 32, 32, 26, 26, 1, -2])
+        # The house already carries this frame in the transition to crawling (test_installed_crawl.py).
+        # Convert just that pose, the base diaper and the adoption forms without preparing a page.
+        number = pose[0]
+        poses = frame_poses(module, [number])
+        stock = live_frames(module, colors, {number: poses[0]}, sections)
+        _, stock["lidColors"] = appearance_eyes(sections, [numbers(row) for row in sections["ballz info"]], colors)
+        garments = read_garments(game, ["White Diaper"])
+        self.assertIn("White Diaper", garments)
+        stock["clothing"] = clothing_form(module, colors, garments, [], sections)
+        candidate = {"frames": [number], "poses": poses}
+        stock["appearances"] = house_appearances(module, colors, candidate, stock)
+        script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {babyHeadshot} from "./web/babyz/live-models.mjs";
+const stock = JSON.parse(readFileSync(0));
+for (const appearance of ["", ...Object.keys(stock.appearances.forms)]) {
+  const dib = babyHeadshot(stock, {appearance, seed: 20, fatness: 50});
+  assert.equal(dib?.length, 31064, appearance || "CU");
+  process.stdout.write(dib);
+}
+assert.equal(typeof stock.frames[1123].frame, "string");
+"""
+        result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", script],
+                                input=json.dumps(packed_form(stock)).encode(), stdout=subprocess.PIPE,
+                                cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
+        self.assertEqual(len(result.stdout), (1 + len(APPEARANCES)) * 31064)
+        for index, name in enumerate(("CU", *APPEARANCES)):
+            with self.subTest(appearance=name):
+                dib = result.stdout[index * 31064:(index + 1) * 31064]
+                width, height, pixels, palette = indexed_bitmap(dib)
+                self.assertEqual((width, height, palette), (200, 150, colors))
+                self.assertEqual(pixels[0], 177)
+                self.assertGreater(pixels.count(244), 0)
+                self.assertNotEqual(pixels[75 * width + 100], 177)
 
     def test_a_generated_save_draws_its_own_brows_head_and_irises_over_the_seeded_form(self):
         game = Path(GAME_DIR)

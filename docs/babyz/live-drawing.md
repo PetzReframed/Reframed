@@ -618,6 +618,14 @@ In one save of the installed game the head shot is frame 1123 at the turn −43,
 
 This is one frame of one save, drawn outside a page, and no tracked check repeats it, since no check reads a save. It shows the rules for the frame, the turns, the outline, the textures and the lids at work in the original's own picture. How the baby moves between frames, and the frames of a page in a room, were not compared.
 
+### Drawing a save portrait
+
+`babyHeadshot` in [the live renderer](../../web/babyz/live-models.mjs) draws the stock `[Head Shot]` pose above from a private copy of frame 1123. `houseHeadshot` takes the house's original packed model and eye colours so a portrait of a playmate leaves the active baby alone. The drawing uses the chosen appearance, variation seed, supported saved materials, body size, spots and clothing. It draws the irises and lids into each eye's visible pixels, leaving the outline and any hair over the eye in place.
+
+[The bitmap writer](../../web/babyz/game-dib.mjs) shares the camera's palette and row order. It uses the drawing's outline mask to keep index 244 on the outline, since the palette has several entries for black. The portrait has a 40-byte header, 256 blue, green, red and zero entries and 150 bottom-up rows of 200 palette indices. The save writer supplies the length before those 31,064 bytes. A missing pose, an unknown appearance or garment, a missing eye or a projected frame larger than 1,024 by 768 yields no replacement portrait. The size check precedes allocation of the drawing surfaces.
+
+[The portrait checks](../../tests/babyz/baby-headshot.test.mjs) use a generated packed frame and wardrobe to check centring, eye clipping, the changes to the picture and the DIB bytes. With `BABYZ_GAME_DIR` set, [the stock comparison](../../tests/babyz/test_installed_adoption.py) converts the same pose and White Diaper from rebuilt files or an installation and decodes each picture for CU and all 16 adoption appearances. Custom head poses and loading the new portrait in the original game remain unverified.
+
 ## On the pages
 
 Every playable page draws every frame of the baby live, whatever groups its pose view holds: the entry, the lift, the hold and the landing, the planner's actions, the reach and the tickle, and, where the page holds them, the crib's groups, the high chair's, the changing table's and the tub's, the crawl, the spins, the walk toward a toy and the play with it ([the crawl](autonomous-play.md#the-crawl), [playing with the toy](toys.md#playing-with-the-toy), [tickling](autonomous-play.md#tickling)). [The size of the pages](#the-size-of-the-pages) gives their numbers. The house page shows the Kitchen's pose view in every room. A frame that several groups show, as action 2's 19 in the entry, the planner's frames and the crib's sitting group, is converted once. The Nursery page also draws its moving dolls live ([on the Nursery page](doll-models.md#on-the-nursery-page)).
