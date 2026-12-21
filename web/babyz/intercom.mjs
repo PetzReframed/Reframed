@@ -1008,7 +1008,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     grabbed = frames("Grabbed" + group);
     dropped = frames("Dropped" + group);
     show(rest);
-    toy.dispatchEvent(new Event("babyz-medicine-bottle-drop", {bubbles: true}));
+    dropSound(translation());
   }
   // The dropper shows Full while it holds its dose, byte 0x4570, and Empty once a baby has taken it
   // (Sprite_Dropper::SetMedicine, VA 0x6255dc).
@@ -1399,20 +1399,23 @@ export function bindNurseryToy(toy, clock = globalThis) {
     beachClass = beachSpeedClass(pace);
     beachKept = beachQuarter(dx, dy);
   }
-  // A ball's foley plays the contact of the ground under its draw point before its own sound for a slow drop and a
-  // contact, foley types 1 and 4 (Rubber Star and Duo Ball RVA 0x1326-0x1366, Beach Ball RVA 0x16b7-0x16eb,
-  // XSprite::GetDrawPoint VA 0x42c6e0). Both releases and the motion place the toy at lastFreePosition before they
-  // sound, the keyboard's from the toy's transform list, so the point comes from it rather than from the attribute.
-  // The Watering Can's and a seed box's foley do the same for those two types (Watering Can RVA 0x121e-0x1227, Tulip,
-  // Daisy and Rose Seeds RVA 0x1470-0x1479), and AlpoSprite::PlayFoleySound, which a seed keeps, for a slow drop alone
-  // (VA 0x643791).
-  function groundContact(type = 1) {
-    if (!(ball || can || seedBox || machine || ((seed || plant) && type === 1)) || !materials || !lastFreePosition) return;
-    const [x, y] = lastFreePosition, {left, top, right, bottom} = frameBounds(current);
+  // XSprite::GetDrawPoint (VA 0x42c6e0) uses the centre of the current drawing. A release supplies the position
+  // the hand just set, including the keyboard's transform. A toy used in place keeps its own translation.
+  function groundContact(at) {
+    if (!materials || !at) return;
+    const [x, y] = at, {left, top, right, bottom} = frameBounds(current);
     const material = materialAt(materials, cell, Math.trunc((2 * x + left + right) / 2),
                                 Math.trunc((2 * y + top + bottom) / 2));
     const sound = surfaceContact(parseInt(material, 16));
     if (sound) toy.dispatchEvent(new Event("babyz-surface-" + sound, {bubbles: true}));
+  }
+  // AlpoSprite::PlayFoleySound plays the ground before the flavor for type 1 (VA 0x6437cf). Some toys handle
+  // that type entirely themselves. The Rattle plays its own recording before passing it on (RVA 0x12d4).
+  // A travelling toy's ground sounds in its current room, while toySound uses its original room's bank.
+  function dropSound(at) {
+    if (kind === "rattle") toySound("rattle-drop");
+    if (!(kind === "firetruck" || ducky || sponge || rag || dropper || book || doll)) groundContact(at);
+    toySound(kind === "rattle" ? "rattle-plastic" : foley + "-drop");
   }
   function handPoint(event) {
     const matrix = svg.getScreenCTM();
@@ -1505,7 +1508,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
       bounced = true;
     },
     contact() {
-      groundContact(4);
+      // These modules also play the ground for a floor contact (type 4), before their own drop sound.
+      if (ball || can || box || seedBox || machine) groundContact(lastFreePosition);
       toySound(foley + (car ? "-crash" : "-contact"));
     },
   };
@@ -1806,7 +1810,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!model) return false;
     giveCopy(toy.ownerDocument, model, press, clock);
     treatClass = drawClass();
-    if (box) toySound(foley + "-drop");
+    if (box) dropSound(translation());
     return true;
   }
   // Sprite_TBox::GetDropTest answers 2 for a toy whose draw point lies in the band when GetTBoxable allows it, as it
@@ -1830,7 +1834,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       };
       next(0);
     }
-    toySound(foley + "-drop");
+    dropSound(translation());
   }
   // Sprite_Pill::GetDropTest (VA 0x6a5974) answers a toy let go gently when its draw rectangle, from half its height
   // down, overlaps the pillow's from a quarter of the pillow's height down, edges apart, and the pillow lies in a room.
@@ -2414,8 +2418,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     if (slow) {
       plushFoley();
-      groundContact();
-      toySound(foley + "-drop");
+      dropSound(lastFreePosition);
     }
     // RunClicksDropped sends the previous holder after a gentle drop's foley or directly on a throw
     // (VA 0x641230-0x64128f). A return to storage or a transfer bypasses the room release.
@@ -2945,8 +2948,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // The baby uses the toy after a hit. Its own SetUsed supplies both the filmstrip and the sound.
     if (!swat?.use && ball && !queue.length) queue = [...rolls[0], rest];
     if (!swat?.use && (ball || speed >= 30)) {
-      groundContact();
-      toySound(foley + "-drop");
+      dropSound(lastFreePosition);
     }
     if (addVelocity) return;
     if (turning || doll) {
@@ -3072,8 +3074,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     plushFoley();
     // The ground's contact is that under the toy where the baby holds it.
     lastFreePosition = translation();
-    groundContact();
-    toySound(foley + "-drop");
+    dropSound(lastFreePosition);
   }
   // A ball in the baby's hands is grabbed, so its update only shows its next frame, one in each update
   // (Sprite_Ball::RunUpdate, VA 0x691c93). Once the baby lets go, the updates of its motion show the rest.

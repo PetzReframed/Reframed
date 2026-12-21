@@ -293,9 +293,11 @@ class RoomToyTests(unittest.TestCase):
         bank = sounds["rattle"]
         self.assertEqual((bank["pickup"], bank["drop"], len(bank["clips"])), ([0, 1, 2, 3], [4, 5], 6))
         self.assertEqual((sounds["plastic"]["contact"], len(sounds["plastic"]["clips"])), ([0, 1, 2], 3))
-        drop = '{ playFoley(toySounds.rattle, "drop"); playFoley(toySounds.plastic, "contact"); }'
+        # A Rattle in the travelling chest can reach sandy ground. The ground sounds between these two recordings.
+        drop = 'playFoley(toySounds.rattle, "drop")'
         shake = '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }'
         for event, call in (("pickup", 'playFoley(toySounds.rattle, "pickup")'), ("drop", drop),
+                            ("plastic", 'playFoley(toySounds.plastic, "contact")'),
                             ("contact", 'playFoley(toySounds.plastic, "contact")'), ("shake", shake)):
             self.assertIn(f'toyScene.addEventListener("babyz-rattle-{event}", () => {call});', html)
         # A shake waits for the last shake's recording to finish.

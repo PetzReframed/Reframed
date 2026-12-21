@@ -24,7 +24,7 @@ from tools.babyz.baby_book import BOOK_BITMAPS, EXECUTABLE
 from tools.babyz.chest import chest_view
 from tools.babyz.house_browser import HOUSE_BUTTONS, house_baby, house_layout, placed, write_house_page
 from tools.babyz.kitchen_browser import write_kitchen_page
-from tools.babyz.nursery_browser import image_source
+from tools.babyz.nursery_browser import image_source, storage_panel
 from tools.babyz.page_modules import HOUSE_MODULES, module_sources
 from tools.babyz.room_preview import ROOMS, first_fill_points
 from tools.petz.assets.kinds._graphics import png
@@ -258,6 +258,8 @@ class HousePageTests(unittest.TestCase):
             (_, panel), = page.having("id", "babyz-storage")
             self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
             identities.add(panel["data-adoption-id"])
+            (_, restore), = page.having("id", "babyz-restore-file")
+            self.assertEqual(restore["data-house-first"], panel["data-adoption-id"])
             self.assertTrue(panel["data-adoption-name"])
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
@@ -297,6 +299,10 @@ class HousePageTests(unittest.TestCase):
         self.assertNotIn(code, html)
         panel = page.having("id", "babyz-storage")[0][1]
         self.assertEqual(panel["data-adoption-name"], name)
+        (_, restore), = page.having("id", "babyz-restore-file")
+        (_, stock), = Page(storage_panel("Nursery", None, stock_house=True)).having("id", "babyz-storage")
+        self.assertEqual(restore["data-house-first"], stock["data-adoption-id"])
+        self.assertNotEqual(restore["data-house-first"], panel["data-adoption-id"])
         self.assertFalse(page.having("id", "babyz-stock-form"))
         self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
         self.assertFalse(page.having("id", "babyz-saved-baby"))

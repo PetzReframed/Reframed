@@ -14,7 +14,7 @@ const A = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 2]];
 // A toy of `kind` with the authored `groups`, each frame 36 pixels square, in a 256 by 240 room over four 64-pixel
 // floor columns, which the baby holds at (100, 20). `draws` are the values of (rand() >> 2) the toy takes, in order.
 // `shown` lists each frame the module shows, as its group and its place in it, and `sounds` the events of the toy.
-function heldToy(kind, groups, draws = []) {
+function heldToy(kind, groups, draws = [], roomMaterials = "dddd,d55d,dddd,dddd") {
   const timers = new Set(), shown = [], sounds = [], heard = {};
   const clock = {
     Math: {random: () => (draws.shift() ?? 0) * 4 / 32768}, performance: {now: () => 1000},
@@ -22,7 +22,7 @@ function heldToy(kind, groups, draws = []) {
     setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
-  const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
+  const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
                  querySelectorAll: () => [], addEventListener() {}};
   const frames = Object.fromEntries(groups.map(([group, count]) => [group, Array.from({length: count}, (_, index) => ({
@@ -106,6 +106,17 @@ test("a plush shows the Chew group its draw names, without a resting frame after
     assert.equal(draws.length, 0);
     assert.deepEqual(sounds, Array(4).fill(`babyz-${kind}-drop`));
   }
+});
+
+test("a held plush plays its own recording before the ground at its draw point and then its ordinary drop", () => {
+  // Only the cell under the held frame's centre (118, 38) is wet.
+  const {sounds, use} = heldToy("dogz-plush", [...A, ["ChewA", 2]], [0, 0, 0, 10, 4, 10], "dcdd,dddd,dddd,dddd");
+  use();
+  assert.deepEqual(sounds, ["babyz-dogz-plush-own4", "babyz-event-to-all", "babyz-surface-wet", "babyz-dogz-plush-drop"]);
+  // The quiet period keeps the plush's own recording from playing again.
+  sounds.length = 0;
+  use();
+  assert.deepEqual(sounds, ["babyz-surface-wet", "babyz-dogz-plush-drop"]);
 });
 
 test("the Rubber Ducky squeaks and shows no frame, and the Rag and the Towel only play their slow drop", () => {

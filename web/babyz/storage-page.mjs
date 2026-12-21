@@ -19,7 +19,7 @@
 //   puts on the line of the brain values (babyz/illness.md#on-the-pages). A load after more than 180 minutes away runs
 //   the original's rules for the illness and the chicken pox (restedIllness).
 // - Download .baby saves the current copy of the page's baby, including care changes made during this visit.
-// - Back Up downloads the ZIP of backup.mjs. Restore accepts a ZIP or the prepared baby's own downloaded
+// - Back Up downloads the ZIP of backup.mjs. Restore accepts a ZIP or the prepared or imported baby's own downloaded
 //   .baby file. Restoring a single baby leaves the other babies and room settings in place.
 // - A page the game's server serves (http or https) with IndexedDB keeps photos (photos.mjs): Back Up and Restore carry
 //   them, and the Picture Gallery button opens them. On the house page the bar's camera takes them (camera.mjs) and
@@ -111,10 +111,10 @@ function downloadFile(doc, file) {
   view.setTimeout(() => view.URL.revokeObjectURL(url), 60000);
 }
 
-function restored({babies, settings, photos, adoptions = []}, adoptionId, house) {
+function restored({babies, settings, photos, adoptions = []}, adoptionId, house, visiting) {
   const parts = [];
   if (babies) parts.push(babies === 1 ? "1 baby" : babies + " babies");
-  const count = adoptions.filter(id => house?.has(id)).length;
+  const count = adoptions.filter(id => house?.has(id) || visiting.has(id)).length;
   if (count) parts.push(count === 1 ? "the house baby" : count + " house babies");
   const codes = adoptions.length - count;
   if (codes) parts.push(codes === 1 ? "1 code adoption" : codes + " code adoptions");
@@ -122,6 +122,7 @@ function restored({babies, settings, photos, adoptions = []}, adoptionId, house)
   if (photos) parts.push(photos === 1 ? "1 photo" : photos + " photos");
   if (!parts.length) return "Restored nothing new: this browser already keeps the backup's photos.";
   const summary = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0];
+  if (house && codes) return "Restored " + summary + ". Open each code adoption's prepared house to play with that baby.";
   const otherHouse = adoptionId && !count && adoptions.length && !adoptions.includes(adoptionId);
   return "Restored " + summary + "." + (otherHouse ?
     " This baby was absent from the backup. Open the house prepared for the restored adoption to see its progress." : "");
@@ -234,6 +235,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     section.dataset.adoptionId = active.id;
     adoptionId = imported ? null : active.id;
     if (imported) {
+      chooser.accept += ",.baby";
       adoptionName = active.name;
       appearance = active.appearance;
       const code = savedBabyCode(active.save);
@@ -277,14 +279,18 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   let savesDuringRestore;
   const stale = adoptionId ? "Another tab changed this baby. Reload to pick up those changes." :
     "Another tab changed this baby. Download this copy if you want to keep it, then reload.";
+  function sameProgress() {
+    for (const [name, expected] of previous) {
+      if (storage.getItem(name) !== expected) return false;
+    }
+    return true;
+  }
   function write(key, value) {
     pending.set(key, value);
-    for (const [name, expected] of previous) {
-      if (storage.getItem(name) !== expected) {
-        kept = false;
-        status.textContent = stale;
-        return;
-      }
+    if (!sameProgress()) {
+      kept = false;
+      status.textContent = stale;
+      return;
     }
     storage.setItem(key, value);
     previous.set(key, value);
@@ -365,7 +371,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   const babyLabel = () => adoptionName ?? readBabySaveParts(baby.save).name;
   const keptLine = () => babyLabel() + " is kept in this browser, in the " + room + "." +
-    (imported ? " Download .baby keeps the original appearance." : "");
+    (imported ? " Download .baby keeps the original appearance. Use Restore to load an earlier copy." : "");
   if (block || adoptionId || imported) {
     if (adoptionId) {
       recordKey = ADOPTION_PREFIX + adoptionId;
@@ -939,6 +945,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       busy(false);
     }
   });
+  // Another tab can switch babies or save new care during the read or confirmation.
+  function checkSelectedImport() {
+    if (imported && (!kept || storage.getItem(HOUSE_BABY_KEY) !== baby.id || !sameProgress())) {
+      kept = false;
+      throw new Error(stale);
+    }
+  }
   restore.addEventListener("click", () => chooser.click());
   chooser.addEventListener("change", async () => {
     const file = chooser.files[0];
@@ -949,11 +962,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     try {
       let result;
       if (/\.baby$/i.test(file.name)) {
-        if (naming) throw new Error("Use Import .baby to add a saved copy to this house.");
+        if (naming && !imported) throw new Error("Use Import .baby to add a saved copy to this house.");
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
         if (file.size !== original.length) throw new Error("The file size does not match this page's baby.");
         const copy = new Uint8Array(await file.arrayBuffer());
-        const care = checkBabyCopy(original, copy, spotLists, wardrobe, memory);
+        checkSelectedImport();
+        // A house rename can change the header during this visit. Match the current name too.
+        const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, wardrobe, memory);
         const choices = [care?.favoriteFood != null && "favorite food", care?.favoriteToy && "favorite toy and its time"]
           .filter(Boolean).join(" and ");
         const name = readBabySaveParts(copy).name;
@@ -973,6 +988,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           busy(false);
           return;
         }
+        checkSelectedImport();
         // An earlier browser setting must not mask the restored care. Roll back each completed write on failure.
         const savedRoom = readKeptBaby(storage, baby.id)?.room ?? room;
         const settings = [], replaced = [];
@@ -1004,10 +1020,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const atStart = new Map(babyzEntries(storage));
         savesDuringRestore = new Map();
         const {restoreBabyzBackup} = await loadBackup();
-        const counts = await restoreBabyzBackup({file, storage, photos, atStart, savedHere: savesDuringRestore});
+        const counts = await restoreBabyzBackup({file, storage, photos, atStart, savedHere: savesDuringRestore,
+          houseFirst: chooser.dataset?.houseFirst});
         // Pending toy motion belongs to the outgoing house, including the final steps on pagehide.
         if (counts.settings) section.dataset.roomsRestored = "true";
-        result = restored(counts, adoptionId, naming && houseBabies(storage, first));
+        const visiting = new Map();
+        const home = naming && houseBabies(storage, first, visiting);
+        result = restored(counts, adoptionId, home, visiting);
       }
       // The old page can still receive a care event while navigation is pending.
       kept = false;

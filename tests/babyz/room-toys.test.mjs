@@ -371,6 +371,41 @@ test("a hand pickup reports its toy and a release at exactly 30 pixels per updat
   }
 });
 
+test("a Train sounds the ground once on release, a Cracker Box again at each impact and a throw skips the drop", () => {
+  for (const kind of ["train", "cracker-box"]) for (const dx of [0, 30]) {
+    const sounds = [], {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+    const toy = ballToy(kind, {toyKind: kind}, sounds);
+    toy.transform = "translate(100 20)";
+    const scene = toy.closest();
+    scene.addEventListener = () => {};
+    scene.querySelector("[data-room-floors]").dataset.roomMaterials = "cccc,cccc,cccc,cccc";
+    bindNurseryToy(toy, clock);
+    const press = {...HAND, clientX: 400, clientY: 320};
+    toy.pointerdown(press);
+    toy.pointerup({...press, clientX: press.clientX + dx});
+    assert.deepEqual(sounds, ["babyz-" + kind + "-pickup",
+                             ...dx ? [] : ["babyz-surface-wet", "babyz-" + kind + "-drop"]]);
+    sounds.length = 0;
+    for (let update = 0; update < 20; update++) advance();
+    const contact = "babyz-" + kind + "-contact";
+    const impacts = sounds.filter(sound => sound === contact);
+    assert.ok(impacts.length);
+    assert.deepEqual(sounds, kind === "train" ? impacts : impacts.flatMap(hit => ["babyz-surface-wet", hit]));
+  }
+});
+
+test("the Firetruck, Rubber Ducky and Sponge handle a slow drop without adding the sound of the sand", () => {
+  for (const kind of ["firetruck", "ducky", "sponge"]) {
+    const sounds = [], {clock} = clockWith(keptIn(new Map()), () => 0);
+    const toy = ballToy(kind, {toyKind: kind}, sounds);
+    toy.closest().querySelector("[data-room-floors]").dataset.roomMaterials = "2222,2222,2222,2222";
+    bindNurseryToy(toy, clock);
+    toy.pointerdown(HAND);
+    toy.pointerup(HAND);
+    assert.deepEqual(sounds, ["babyz-" + kind + "-pickup", "babyz-" + kind + "-drop"]);
+  }
+});
+
 test("the Playroom's Firetruck hangs from the ball's anchor and keeps the friction and bounce its module draws", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);

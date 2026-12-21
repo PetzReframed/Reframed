@@ -266,7 +266,8 @@ function placePhotos(entries, catalog, records) {
 
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
-export async function restoreBabyzBackup({file, storage, photos = null, savedHere, atStart = new Map(babyzEntries(storage))}) {
+export async function restoreBabyzBackup({file, storage, photos = null, houseFirst, savedHere,
+  atStart = new Map(babyzEntries(storage))}) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
   const withPhotos = Object.hasOwn(manifest, "photos");
@@ -379,10 +380,9 @@ export async function restoreBabyzBackup({file, storage, photos = null, savedHer
         if (id !== null) keepSettings(id);
       }
     }
-    // A stock backup selects the first baby by omitting the selection key. Room settings
-    // alone carry no such choice. A first baby kept at Grandma's cannot take over either.
-    if (withSettings && !next.has(HOUSE_BABY_KEY) &&
-        (firstAway || (!adoptions.length && !settings.some(([key]) => key.startsWith(IMPORT_PREFIX))))) {
+    // Only a ZIP containing the stock first baby can select it by omitting the key.
+    // An adoption prepared for a separate page also has no house flag or selection.
+    if (withSettings && !next.has(HOUSE_BABY_KEY) && !adoptions.includes(houseFirst)) {
       const active = houseBaby(storage, null);
       if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
       else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");

@@ -155,10 +155,11 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
         download = '<button type="button" id="babyz-download-baby" disabled>Download .baby</button>'
+    # Even a private page can restore a stock house ZIP. Only this baby's record can
+    # select the first baby by omitting babyz:house-baby.
+    house_first = sha256(b"Babyz Reframed stock house").hexdigest()
     if stock_house:
-        # Keep the first baby's identity across rebuilds, layout changes and renames.
-        identity = sha256(b"Babyz Reframed stock house").hexdigest()
-        development += f' data-adoption-id="{identity}" data-adoption-name="Baby"'
+        development += f' data-adoption-id="{house_first}" data-adoption-name="Baby"'
         # baby.dat gives the appearances in code order and uses a different outfit list for each sex.
         options = ['<option value="">Default (CU)</option>']
         for sex, suffixes in (("Boy", ("B", "BX")), ("Girl", ("G", "GX"))):
@@ -204,7 +205,7 @@ Use Switch Baby to play with each twin.</p></fieldset></form></details>
     if disliked_foods:
         development += f' data-disliked-foods="{",".join(map(str, disliked_foods))}"'
     return f"""{naming}<p id="babyz-storage" data-room="{room}"{development}><button type="button" id="babyz-back-up" disabled>Back Up</button>
-<button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}">{download}
+<button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}" data-house-first="{house_first}">{download}
 <button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>
 <output id="babyz-storage-status" aria-live="polite"></output></p>{baby}
 <details class="sound-options"><summary>Sound Options</summary>
@@ -1266,7 +1267,8 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         # A shake waits for the last one to finish (babyz/toys.md#the-rattle).
         state += "  let rattleShake = null;\n"
         calls += [("rattle-pickup", 'playFoley(toySounds.rattle, "pickup")'),
-                  ("rattle-drop", '{ playFoley(toySounds.rattle, "drop"); playFoley(toySounds.plastic, "contact"); }'),
+                  ("rattle-drop", 'playFoley(toySounds.rattle, "drop")'),
+                  ("rattle-plastic", 'playFoley(toySounds.plastic, "contact")'),
                   ("rattle-contact", 'playFoley(toySounds.plastic, "contact")'),
                   ("rattle-shake",
                    '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }')]
@@ -2072,10 +2074,8 @@ for (const [kind, bank] of Object.entries(JSON.parse(document.getElementById("pi
 const rattleSounds = JSON.parse(document.getElementById("rattle-audio").textContent);
 let nurseryRattleShake = null;
 nurseryToys.addEventListener("babyz-rattle-pickup", () => playFoley(rattleSounds, "pickup"));
-nurseryToys.addEventListener("babyz-rattle-drop", () => {
-  playFoley(rattleSounds, "drop");
-  playFoley(propSounds, "intercomDrop");
-});
+nurseryToys.addEventListener("babyz-rattle-drop", () => playFoley(rattleSounds, "drop"));
+nurseryToys.addEventListener("babyz-rattle-plastic", () => playFoley(propSounds, "intercomDrop"));
 nurseryToys.addEventListener("babyz-rattle-contact", () => playFoley(propSounds, "intercomDrop"));
 nurseryToys.addEventListener("babyz-rattle-shake", () => {
   if (nurseryRattleShake?.paused !== false) nurseryRattleShake = playFoley(rattleSounds, "pickup");
