@@ -794,12 +794,13 @@ class RebuiltFaceLayerTests(FaceLayerInputs):
                              set(form["layers"]))
         self.assertFalse({"626:626", "626:636", "4636:4636", "4636:4647"} & set(form["layers"]))
         self.assertEqual(moves(form["layers"]["4906:4664"])[113], (-1, -3, 1))
-        # The layers move the base balls, and an added ball follows its base ball: balls 120 and 121, which place a toy
-        # at the hands, follow ball 119, the mouth's point, ball 123, follows ball 113, the tufts 130 and 131 ball 83
-        # and the tears the two eyes.
+        # The hand, landing and mouth points move with their parents, as do the tufts and tears.
+        # The stock landing point follows ball 4 even when its group is hidden.
+        self.assertEqual(form["attached"]["122"], [4, 0, 30, -60])
+        self.assertFalse(form["balls"][122]["shown"])
         self.assertEqual({ball: parent for ball, (parent, *_) in form["attached"].items()},
-                         {"120": 119, "121": 119, "123": 113, "130": 83, "131": 83, "132": 35, "133": 35, "134": 35,
-                          "135": 36, "136": 36, "137": 36})
+                         {"120": 119, "121": 119, "122": 4, "123": 113, "130": 83, "131": 83,
+                          "132": 35, "133": 35, "134": 35, "135": 36, "136": 36, "137": 36})
 
     def test_the_installed_scripts_of_the_face_and_of_the_layered_actions_are_followed(self):
         for child in CHILDREN:
