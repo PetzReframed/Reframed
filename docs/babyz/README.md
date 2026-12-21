@@ -299,6 +299,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A rooms-only restore could switch babies](bugs/port/restore-active-baby.md) | Restoring room settings keeps the active baby when the backup contains no roster. |
 | [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md) | The house reads the baby's appearance and clothes before it starts drawing. |
 | [A plain adoption stopped the renderer](bugs/port/empty-adoption-seed.md) | Choosing a look without an adoption code keeps the stock form's prepared positions. |
+| [An imported baby could use the wrong variation seed](bugs/port/saved-variation-seed.md) | An imported baby uses its saved variation when shown in its original appearance. |
 | [Imported babies arrived without their saved outfit](bugs/port/stock-house-wardrobe.md) | The stock house now includes the catalog that matches saved clothes to their models. |
 | [Changing a baby's name could leave the book behind](bugs/port/book-after-rename.md) | Renaming a baby moves its Baby Book and keeps the old pages if the save fails. |
 | [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md) | Restore keeps the previous baby if the browser refuses to save the replacement. |

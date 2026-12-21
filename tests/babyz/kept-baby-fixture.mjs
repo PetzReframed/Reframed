@@ -31,7 +31,7 @@ function joined(...parts) {
 
 const sum = bytes => bytes.reduce((total, byte) => total + byte, 0) & 0xffff;
 
-function pod({brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0, saved = 1_000_000_000, development}) {
+function pod({brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0, saved = 1_000_000_000, development, savedSeed}) {
   const scalars = Uint8Array.from({length: 74}, (_, index) => index + 1);
   if (development) {
     const time = new DataView(scalars.buffer);
@@ -40,6 +40,7 @@ function pod({brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0, saved = 1_
   }
   new DataView(scalars.buffer).setInt32(50, lastMeal, true);
   new DataView(scalars.buffer).setInt32(66, saved, true);
+  if (savedSeed !== undefined) new DataView(scalars.buffer).setUint32(70, savedSeed, true);
   const block = Uint8Array.from({length: 0x960}, (_, index) => index * 7 & 0xff);
   const values = new Uint8Array(36);
   brains.forEach((value, index) => new DataView(values.buffer).setInt32(4 * index, value, true));
@@ -66,9 +67,10 @@ export function authoredBaby(options = {}) {
   return framedBaby(body, options);
 }
 
-function framedBaby(body, {role = "kept", code, loadType = 2, portraits = 1}) {
+function framedBaby(body, {role = "kept", code, loadType = 2, portraits = 1, uuid}) {
   const header = new Uint8Array(0x435).fill(0xa7);
   header.set(encoder.encode(BABY_NAMES[role] + "\0"), 2);
+  if (uuid) header.subarray(0x320, 0x330).set(uuid);
   if (code !== undefined) header.subarray(0x330, 0x430).set(encoder.encode(code + "\0"));
   const view = new DataView(header.buffer);
   view.setUint32(0x318, 0x0acb0002, true);
@@ -85,7 +87,7 @@ function framedBaby(body, {role = "kept", code, loadType = 2, portraits = 1}) {
 export function fullBaby({dependent = false, ancestry = false, matchingCaches = true, cacheText = "", trait = [32, 0, -4, 2],
   development = {stages: [0, 1, 6, 4], minutes: 6, days: 2}, diaperFlag = 0, diaperCountdown = 8400,
   diaperTime = 998_000_000, wordMemory = [1, 4, 3, 2, 7, 2], portraits = dependent ? 2 : 1,
-  editBody = body => body, ...options} = {}) {
+  relations, editBody = body => body, ...options} = {}) {
   const blank = size => new Uint8Array(size);
   function ints(...numbers) {
     const bytes = blank(4 * numbers.length), view = new DataView(bytes.buffer);
@@ -101,9 +103,11 @@ export function fullBaby({dependent = false, ancestry = false, matchingCaches = 
   const clothing = joined(appearance("\n"), appearance(matchingCaches ? "\n" : "\r\n"), ints(6), blank(4116),
     counted(joined(Uint8Array.of(2, 0), text("item"))));
   const spots = Array.from({length: 17}, (_, i) => 2 + i);
+  const peers = relations ? counted(...relations.map(({uuid, lastInteraction, value}) =>
+    joined(uuid, ints(lastInteraction, value)))) : rows(2, 24);
   const care = joined(ints(...development.stages, diaperCountdown), Uint8Array.of(diaperFlag), ints(diaperTime),
     ints(17, ...spots.map(n => -n), 17, ...spots), ints(3), Uint8Array.of(0), ints(50, 93, 1000, 111), blank(12),
-    ints(0, 0, 0, 1, 112), rows(2, 24), rows(0, 24), blank(256));
+    ints(0, 0, 0, 1, 112), peers, rows(0, 24), blank(256));
   const history = joined(counted(joined(ints(73, 42), rows(1, 4), rows(3, 4))), rows(2, 40));
   const set = joined(rows(43, 15), rows(10, 15), rows(25, 15)), genome = joined(set, set);
   const node = joined(blank(16), text("a"), text(""), text("bc"), blank(13));
@@ -115,7 +119,7 @@ export function fullBaby({dependent = false, ancestry = false, matchingCaches = 
     rows(2, 4), rows(1, 4), rows(2, 33));
   const comments = joined(encoder.encode("pfmagic3\0"), ints(14), text("field pfmagic2\0"), text(""), ints(9),
     counted(joined(text("entry"), ints(4))));
-  const stream = joined(pod({...options, development}), colors, marker, clothing, ints(...wordMemory), care,
+  const stream = joined(pod({savedSeed: 0, ...options, development}), colors, marker, clothing, ints(...wordMemory), care,
     marker, Uint8Array.of(1, 0, 0, Number(ancestry)), history, genome, extra, marker, rows(43, 23), goals,
     associations, comments);
   const tail = joined(blank(13), rows(0, 24), rows(2, 24), rows(1, 24));

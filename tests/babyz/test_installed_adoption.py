@@ -244,7 +244,8 @@ for (const seed of [1, 2, 3, 1]) {
         poses = frame_poses(module, [0])
         stock = live_frames(module, colors, {0: poses[0]})
         appearances = house_appearances(module, colors, {"frames": [0], "poses": poses}, stock)
-        sections = adoption_appearance(module, AdoptionCode("BRB", 9, (), 50, False))
+        # The generated save carries a different variation from the adoption code's numeric prefix.
+        sections = adoption_appearance(module, AdoptionCode("BRB", 20, (), 50, False))
         rows = [list(map(int, numbers(row))) for row in sections["ballz info"]]
         rows[63][0] = 43
         rows[63][5] += 1
@@ -268,7 +269,10 @@ import {savedBabyCode} from "./web/babyz/save-copy.mjs";
 const [house, reference, encoded] = JSON.parse(readFileSync(0));
 const bytes = Buffer.from(encoded, "base64");
 const {appearance, seed} = savedBabyCode(bytes);
-const shown = houseAppearance(house, appearance, savedBabyLayout(bytes).materials, seed);
+const {variationSeed, materials} = savedBabyLayout(bytes);
+assert.notEqual(variationSeed, seed);
+assert.equal(variationSeed, 20);
+const shown = houseAppearance(house, appearance, materials, variationSeed);
 assert.equal(shown.lids.upper, house.palette[41]);
 assert.equal(shown.lids.skin, house.palette[43]);
 for (const ball of shown.balls.slice(37, 47)) {

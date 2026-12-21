@@ -50,6 +50,8 @@ class SaveLayoutTests(unittest.TestCase):
         self.assertIn("dependent.pod", layout)
         self.assertEqual(len(saved_body_and_portraits(source)[1]), 2)
         self.assertEqual(read_care_fields(source).saved_time, now)
+        self.assertEqual(struct.unpack_from("<I", source, 0x484), (20,))
+        self.assertTrue(source[0x330:0x430].startswith(b"9-"))
         self.assertEqual(read_care_fields(source).last_meal_time, now - 3600)
 
     def test_feeding_changes_only_the_first_babys_fullness_and_both_checksums(self):

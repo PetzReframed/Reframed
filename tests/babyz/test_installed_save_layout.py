@@ -5,6 +5,7 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
+from tools.babyz.care_fields import pod_offset
 from tools.babyz.clothing import CACHE_END, RECORD_SIZE
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -78,6 +79,21 @@ class InstalledSaveLayoutTests(unittest.TestCase):
             # Only an initially empty list gets the default tokens.
             (0x44db2d, "3b45dc0f85cf000000"), (0x44dba2, "3b0cb27404c645d800"),
             (0x44dbfd, "8b54100489540e04"), (0x44dc19, "8b45ec25ff00000085c00f8405030000"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
+
+    def test_the_saved_variation_seed_follows_the_save_time_and_overrides_the_code(self):
+        self.assertEqual(pod_offset(0x54), 0x484)
+        for at, expected in (
+            # PetzInfoPOD writes and reads four bytes each for +0x50, +0x54, then 0x960 bytes for +0x58.
+            (0x603ccf, "6a048b45f883c050508b4d08ff1508836c006a048b4df883c154518b4d08ff1508836c0068600900008b55f883c25852"),
+            (0x603ece, "6a048b4dec83c150518b4d08ff1504836c006a048b55ec83c254528b4d08ff1504836c0068600900008b45ec83c05850"),
+            # LoadLinezFileStuff uses the code seed at +0x46bc only for a negative adopted index.
+            (0x58bd6c, "837df4007d0e8b55e48b82bc4600008945dceb1c8b4df4c1e1048b15d8757c00"),
+            (0x58bd8c, "8b440a0c8945f08b4df08b51548955dc8b45dc8945fc"),
+            (0x58bdb2, "8b45fc508b4d08518b55e4528b4dec81c1b8160000e803cf0500"),
+            (0x4bc279, "837d0c00775a"),  # Any unsigned seed above zero skips the fresh draw.
         ):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)

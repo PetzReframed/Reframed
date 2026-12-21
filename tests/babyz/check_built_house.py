@@ -435,7 +435,8 @@ def check_import(page):
     assert imported != before
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
     expect(live).to_have_attribute("data-appearance", "BRB")
-    expect(live).to_have_attribute("data-seed", source[0x330:0x430].split(b"-", 1)[0].decode("ascii"))
+    saved_seed, = struct.unpack_from("<I", source, 0x484)
+    expect(live).to_have_attribute("data-seed", str(saved_seed))
     assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [socks]
     eyes = page.locator("#baby-eyes")
     expect(eyes).to_have_attribute("data-skin", skin)
@@ -460,6 +461,7 @@ def check_import(page):
     assert pending.value.suggested_filename == "Babyz-" + name + ".baby"
     result = pending.value.path().read_bytes()
     assert struct.unpack_from("<i", result, 0x470)[0] == int(stamp)
+    assert struct.unpack_from("<I", result, 0x484)[0] == saved_seed
     assert struct.unpack_from("<i", result, 0xde8)[0] == energy
     assert result[:0x31c] == source[:0x31c] and result[0x320:0x435] == source[0x320:0x435]
     portraits = source.rindex(b"pfmagic2\0")

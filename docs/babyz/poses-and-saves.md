@@ -224,7 +224,7 @@ The [reader](../../tools/babyz/adoption.py) checks the complete code, including 
 | Selection | Original behavior |
 | --- | --- |
 | Appearance | `InitBabySprite` reads the code at `LoadInfo+0x430` and maps its first selection to one of the 16 LNZ files listed in `baby.dat` (`0x582691–0x5826b3`, table at `0x4fa400`). |
-| Variation seed | The numeric prefix goes to sprite field `+0x46bc`. `LoadLinezFileStuff` uses it for a new baby and uses `PetzInfo+0x54` for an adopted baby (`0x583f3e`, `0x58bd6c–0x58bdc7`). A zero seed draws a replacement of at least one (`0x4bc279–0x4bc2eb`). |
+| Variation seed | The numeric prefix goes to sprite field `+0x46bc`. `LoadLinezFileStuff` uses it for a new baby and uses the [saved seed](save-layout.md#header-and-fixed-positions) at `PetzInfo+0x54` for an adopted baby (`0x583f3e`, `0x58bd6c–0x58bdc7`). A zero seed draws a replacement of at least one (`0x4bc279–0x4bc2eb`). |
 | [Clothing](clothing.md#a-new-babys-clothes) | The code selects no outfit, one full outfit or five separate garment indices. The appearance picks the boys' or girls' lists in `baby.dat`. The page uses the available garments and adds a White Diaper if needed. |
 | Initial care | `CreateBaby` sets age to zero and puts the coded fatness in brain value 2 and `PetzInfo+0x95484` (`0x610209–0x610296`). The page starts with fullness and energy 50 from `PetzInfoPOD` (`0x5fb7b5–0x5fb7f5`). It has no elapsed time from a save to apply. |
 
@@ -240,5 +240,6 @@ The Babyz Codes spreadsheet pairs codes with gender, skin tone, hair style and c
 
 ## Bugs
 
+- [An imported baby could use the wrong variation seed](bugs/port/saved-variation-seed.md)
 - [The baby was drawn back to front](bugs/port/the-baby-was-drawn-back-to-front.md)
 - [A saved baby was drawn without its hair and never walked](bugs/port/a-saved-baby-was-drawn-without-its-hair-and-never-walked.md)

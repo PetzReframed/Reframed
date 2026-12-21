@@ -34,12 +34,12 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
-import {savedBabyLayout} from "./save-layout.mjs";
+import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionClothes, importHouseBaby} from "./house-import.mjs";
 import {bindHousePlaymates} from "./house-playmates.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord, readKeptBaby}
+  babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord, readKeptBaby}
   from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
@@ -210,7 +210,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const first = houseFirst ?? section.dataset.adoptionId;
   let adoptionId = companion ? playmateId : first, {adoptionName} = section.dataset;
   const naming = !companion && doc.getElementById("babyz-stock-form");
-  let appearance = "", savedMaterials, importedSeed;
+  let appearance = "", savedMaterials, importedSeed, savedRelations;
   let storage = null;
   try {
     storage = getStorage();
@@ -232,13 +232,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       adoptionName = active.name;
       appearance = active.appearance;
       const code = savedBabyCode(active.save);
-      if (appearance === code?.appearance) importedSeed = code.seed;
       const layout = savedBabyLayout(active.save);
-      if (layout) {
-        const {materials, ...fields} = layout;
-        if (appearance === code?.appearance) savedMaterials = materials;
-        for (const [key, value] of Object.entries(fields)) section.dataset[key] = String(value);
+      savedRelations = savedBabyRelations(active.save, layout);
+      const {materials, variationSeed, ...fields} = layout ?? {};
+      // LoadLinezFileStuff prefers the saved draw for an adopted baby (0x58bd6c–0x58bdc7).
+      // Keep both the draw and the saved colors off a different preview appearance.
+      if (code && appearance === code.appearance) {
+        importedSeed = variationSeed ?? code.seed;
+        savedMaterials = materials;
       }
+      for (const [key, value] of Object.entries(fields)) section.dataset[key] = String(value);
     }
     room = active.room;
     if (!companion) section.dataset.room = room;
@@ -572,6 +575,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (adoptionId && kept) keepProgress();
     keepSetting(babyzDiaperKey(baby.id), String(diaper), spotLists !== undefined);
   });
+  if (baby && (naming || companion)) {
+    const key = babyzRelationsKey(baby.id);
+    section.relations = babyzRelations(baby.id, previous.get(key), value => keepSetting(key, value, false), savedRelations);
+  }
   // A stored -1 explicitly clears a prepared favorite. Even an empty toy choice has its own time.
   const food = favoriteFood ?? savedCare?.favoriteFood, toy = favoriteToy ?? savedCare?.favoriteToy;
   if (food != null) section.dataset.favoriteFood = String(food);

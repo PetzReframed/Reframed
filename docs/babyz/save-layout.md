@@ -35,6 +35,7 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 | `0x431` | Four bytes from `LoadInfo+0x534`, the [child script selection](poses-and-saves.md#what-the-adoption-code-determines). |
 | `0x435` | Start of `PetzInfo`. `PetzInfoPOD::StreamOut` (`0x603b72`) writes `pfmagic1` and a NUL, 74 scalar bytes and a block of `0x960` bytes. |
 | `0x43f`, `0x443` | Minutes out today and days out for at least five minutes. Both counters belong to [development](autonomous-play.md#the-development-stages). |
+| `0x480`, `0x484` | Last save time and the unsigned [appearance seed](poses-and-saves.md#what-the-adoption-code-determines). `PetzInfoPOD` writes fields `+0x50` and `+0x54` together (`0x603ccf`) and reads them in the same order (`0x603ece`). The house leaves the seed unchanged in downloads. |
 | `0xde8` | Nine four-byte [brain values](../../tools/babyz/care_fields.py), followed by four bytes from `+0x9c4`. `CreateBaby` puts the low 32 bits of the performance counter there (`0x6101a3–0x6101c5`). The last save time is a separate field at `+0x50`. |
 | `0xe10` | `PetSavedColorInfo` (`0x489db9`) writes six scalar bytes and three counted arrays of 645 bytes, 15 integers and 645 integers. Four bytes follow for the thumbnail pointer that `SaveAPet` clears before writing (`0x5fd90e`, `0x603f83`). |
 | `0x1afb` | A second `pfmagic1` and NUL. The first appearance cache starts at `0x1b04`. |
@@ -49,6 +50,20 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 4. A fourth `pfmagic1` precedes the sprite and goal descriptors of 43 and 10 entries. Each 23-byte `DataValue` is an allele and two integers (`0x5e2346`). [Feeding](feeding.md) reads the first goal from the second descriptor, `PetzInfo +0x953bc` (`0x5b4ea2`, `0x60194c`). The base is at byte 0, the fixed flag at byte 8 and the signed drift and rate at bytes 15 and 19 (`0x5e1f22`, `0x5e238b`). The page accepts a base and drift magnitude up to 100, a flag of 0 or 1 and, for changing drift, a positive rate whose product with 60 fits in four bytes. It leaves both descriptors intact. `AssociationMatrix` (`0x5ba5f1`) writes lists of sprite and goal keys. Each key begins with an integer list and ends with 18 or two bytes respectively. Two integer lists and a list of 33-byte records follow.
 5. `pfmagic3` precedes an integer, a counted text field, a comment and a list of comments. A comment has counted text and one integer (`0x5dc56a`, `0x5dc717`). A presence byte introduces an optional dependent's complete `PetzInfo`. The reader labels those sections with `dependent.`. Each body ends with 13 bytes and three lists of 24-byte entries (`0x601aa3–0x601bfc`).
 6. `SaveAPet` writes `pfmagic2` outside the body checksum and a size-prefixed DIB for the baby. A dependent adds a second DIB (`0x5fdc7b–0x5fdd0b`, `0x499d37–0x499d57`). The reader accepts one dependent, matching those two portrait slots. Adopting twins runs the creation procedure twice.
+
+## Relationships with other babies
+
+When two imported babies [meet](autonomous-play.md#greeting-a-playmate), the house can check whether one already knows the other. The first of the two 24-byte lists just before the garment names records these relationships. `PetzInfo::StreamOut` writes the count at `+0x954d4` then the entries at `+0x954d0` (`0x6016e0–0x601738`). `StreamIn` reads each entry whole (`0x602787–0x6028b5`).
+
+| Entry offset | Meaning |
+| --- | --- |
+| 0 | The other baby's 16-byte identifier, in the same byte order as its header at `0x320`. `AlpoSprite::SetLoadInfo` copies all four words to `+0x4130` (`0x63ffad–0x63ffcf`). |
+| 16 | The last interaction in seconds, a signed little-endian 32-bit integer. A new entry starts at zero (`0x57e17b–0x57e185`). |
+| 20 | The relationship value, also a signed little-endian 32-bit integer. A first meeting assigns 100 or 0. |
+
+`GetRelationshipValueToOtherBaby` and `GetWhenLastInteractedWithOtherBaby` match the identifier with `UuidEqual` (`0x57e010`, `0x57e48b`). [The reader](../../web/babyz/save-layout.mjs) checks the whole file, including a dependent, then searches only the first baby's list for the partner. It ignores zero identifiers, self matches, repeated identifiers, negative times and values outside 0 through 100. The original getters stop at the first match. A code adoption has no native identifier. The lookup leaves every byte intact.
+
+[Generated cases](../../tests/babyz/nursery-save-copy.test.mjs) check byte order, duplicate entries, damaged counts and a match in a dependent's list alone. The [installation comparisons](../../tests/babyz/test_installed_glance.py) check the instructions that read and copy the identifiers and records.
 
 ## Word memory
 

@@ -2588,7 +2588,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // `diaper` is the baby's diaper and poop countdown, which its first update on a page whose pose view holds the poop
   // loads (biorhythms in bindBabyPicking, babyz/autonomous-play.md#poop-on-the-pages). `hiccups` is byte 0x46dc,
   // which that block sets and a blink clears (blinked in bindBabyPicking), and a new baby has none.
-  const stored = doc.getElementById("babyz-storage")?.dataset;
+  const section = doc.getElementById("babyz-storage"), stored = section?.dataset;
   // PetzInfo +0x95448 holds four stages. Without a readable saved set use InitDevelopment's fresh values (0x449ff8).
   const development = stored?.development?.split(",").map(Number) ?? [0, 0, 0, 0];
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
@@ -2647,6 +2647,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
   const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
   return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
+          houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           traitZero,
           diaper: null, hiccups: false, touchedAt: -Infinity,

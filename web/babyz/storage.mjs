@@ -45,6 +45,7 @@ export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" 
 export const babyzDevelopmentKey = id => BABYZ_STORAGE_PREFIX + "development:" + id;
 // Learned strengths when the baby has no native word slots. Existing slots stay in the save itself.
 export const babyzWordsKey = id => BABYZ_STORAGE_PREFIX + "words:" + id;
+export const babyzRelationsKey = id => BABYZ_STORAGE_PREFIX + "relations:" + id;
 // Only a save explicitly imported into the stock house joins its roster. The value
 // is the stock appearance to display. The .baby bytes stay in the native saves section.
 export const IMPORT_PREFIX = BABYZ_STORAGE_PREFIX + "import:";
@@ -57,10 +58,47 @@ export const validAppearance = value => typeof value === "string" && /^(?:A|B|BR
 // Include the same settings in stale tab checks and when keeping an adoption absent from a backup.
 export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id),
                                            babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id),
-                                           babyzWordsKey(id), IMPORT_PREFIX + id, GRANDMA_PREFIX + id];
+                                           babyzWordsKey(id), babyzRelationsKey(id), IMPORT_PREFIX + id, GRANDMA_PREFIX + id];
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+// A playmate can come back in a different room or slot. Remember the house identifier
+// across visits, while the behavior code continues to address the other baby's live state.
+export function babyzRelations(id, raw, save, imported) {
+  const peers = new Map();
+  const validPeer = peer => peer !== id && typeof peer === "string" && ID.test(peer);
+  try {
+    for (const [peer, entry] of Object.entries(JSON.parse(raw) ?? {})) {
+      if (validPeer(peer) && Number.isInteger(entry?.value) && entry.value >= 0 && entry.value <= 100 &&
+          Number.isSafeInteger(entry.lastInteraction) && entry.lastInteraction >= 0) {
+        peers.set(peer, {value: entry.value, lastInteraction: entry.lastInteraction});
+      }
+    }
+  } catch {
+    // An unreadable list leaves this baby free to meet the others again.
+  }
+  // Keep original impressions out of browser writes until a meeting changes them.
+  // Cache misses too so repeated glances only search the file once per playmate.
+  const saved = new WeakMap();
+  function get(other) {
+    const key = other.houseId;
+    if (!validPeer(key)) return;
+    if (peers.has(key)) return peers.get(key);
+    if (!saved.has(other)) saved.set(other, imported?.lookup(other.relations?.uuid));
+    return saved.get(other);
+  }
+  return {
+    uuid: imported?.uuid,
+    has: other => get(other) !== undefined,
+    get,
+    set(other, entry) {
+      if (!validPeer(other.houseId)) return;
+      peers.set(other.houseId, entry);
+      save(JSON.stringify(Object.fromEntries(peers)));
+    },
+  };
+}
 
 export const babyzStorageKey = key => typeof key === "string" && key.startsWith(BABYZ_STORAGE_PREFIX);
 export const babyzRoomStateKey = key => babyzStorageKey(key) && !key.startsWith(BABY);

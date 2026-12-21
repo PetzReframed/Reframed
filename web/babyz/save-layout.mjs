@@ -41,6 +41,35 @@ function savedMaterials(cache) {
   if (result.balls || result.lid !== undefined) return result;
 }
 
+// Keep the validated range private. A copied set of offsets or a different save
+// cannot authorize a lookup in the original baby's relationship list.
+const relationshipTable = Symbol("relationships");
+
+export function savedBabyRelations(bytes, layout) {
+  const table = layout?.[relationshipTable];
+  if (!table || table.bytes !== bytes) return null;
+  // SetLoadInfo copies the four DWORDs from LoadInfo +0x320 to +0x4130
+  // (0x63ffad-0x63ffcf). Use their raw order for both sides of UuidEqual.
+  const id = bytes.subarray(0x320, 0x330);
+  if (!id.some(Boolean)) return null;
+  const uuid = Array.from(id, byte => byte.toString(16).padStart(2, "0")).join("");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function lookup(peer) {
+    if (typeof peer !== "string" || peer === uuid || !/^[0-9a-f]{32}$/.test(peer) || /^0+$/.test(peer)) return;
+    const key = Uint8Array.from({length: 16}, (_, i) => parseInt(peer.slice(i * 2, i * 2 + 2), 16));
+    let found;
+    // Scan for just the other baby. Never allocate a map from a count in a file.
+    rows: for (let at = table.start; at < table.end; at += 24) {
+      for (let i = 0; i < 16; i++) if (bytes[at + i] !== key[i]) continue rows;
+      const lastInteraction = view.getInt32(at + 16, true), value = view.getInt32(at + 20, true);
+      if (found || lastInteraction < 0 || value < 0 || value > 100) return;
+      found = {value, lastInteraction};
+    }
+    return found;
+  }
+  return {uuid, lookup};
+}
+
 export function savedBabyLayout(bytes) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -139,7 +168,8 @@ export function savedBabyLayout(bytes) {
     array(4);
     take(33);
     for (let i = 0; i < 4; i++) array(4);
-    array(24);
+    // PetzInfo +0x954d0, before the next 24-byte list (0x6016e0-0x601738).
+    const relationships = {bytes, start: array(24), end: at};
     array(24);
     const names = take(256);
 
@@ -180,14 +210,14 @@ export function savedBabyLayout(bytes) {
       array(1);
       take(4);
     }
-    return {spotLists, wordsAt, records, names, goals, dependent: flag()};
+    return {spotLists, wordsAt, records, names, goals, relationships, dependent: flag()};
   }
   function tail() {
     take(13);
     for (let i = 0; i < 3; i++) array(24);
   }
   try {
-    const {spotLists, wordsAt, records, names, goals, dependent} = pet();
+    const {spotLists, wordsAt, records, names, goals, relationships, dependent} = pet();
     if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
     if (dependent) {
       if (pet().dependent) return null;
@@ -197,6 +227,10 @@ export function savedBabyLayout(bytes) {
     if (at !== bodyEnd) return null;
 
     const layout = {spotLists, wordsAt};
+    Object.defineProperty(layout, relationshipTable, {value: relationships});
+    // PetzInfoPOD +0x54 follows the save time. A zero asks Linez for a fresh draw (0x4bc279).
+    const variationSeed = view.getUint32(0x484, true);
+    if (variationSeed) layout.variationSeed = variationSeed;
     if (records) {
       layout.wardrobeAt = [records.slots, names];
       const materials = savedMaterials(records.cache);
