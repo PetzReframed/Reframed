@@ -2581,11 +2581,15 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
 }
 
+// Keep a single hand when babies overlap. The frontmost drawing with a hit ball wins the press.
+const roomHands = new WeakMap();
+
 export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding,
                                 baby) {
   const status = doc.getElementById("baby-touch");
   if (!status || !roomPose) return;
   const scene = roomPose.closest(".scene");
+  const actor = doc.prefix || "main";
   const frameBalls = new Map();
   const floors = roomPose.dataset.roomFloors?.split(",").map(Number);
   let heldPointer = null, lifted = false;
@@ -2750,7 +2754,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function drawRect() {
     // The page's frame rectangle: the visible balls plus five pixels, as data-frame-height measures it.
-    const id = roomPose.getAttribute("href").slice(1);
+    const id = shownId();
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [, bx, by, r] of hitBalls(id)) {
       [left, top] = [Math.min(left, bx - r), Math.min(top, by - r)];
@@ -2857,7 +2861,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The high chair and the Milk Bottle (babyz/feeding.md). The baby's script queue is seat.queue, one frame per update.
   const random = () => Math.floor(clock.Math.random() * 32768);
   const reduced = () => clock.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const shownId = () => roomPose.getAttribute("href").slice(1);
+  function shownId() {
+    const id = roomPose.getAttribute("href").slice(1);
+    return doc.prefix && id.startsWith(doc.prefix) ? id.slice(doc.prefix.length) : id;
+  }
   const pairOf = (id, key) => doc.getElementById(id).dataset[key].split(",").map(Number);
   // The goal manager runs once in each of the baby's updates, which the shell counts (g_ShlGlobals + 0x67c), and its
   // plans start the page's states (babyz/autonomous-play.md#the-goal-manager). InitBabySprite adds goal 8 at
@@ -3576,7 +3583,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (voice) voice.tears.shown = voice.tears.due;
     showTurn();
     showLayers();
-    roomPose.setAttribute("href", "#" + id);
+    roomPose.setAttribute("href", "#" + (doc.prefix ? doc.getElementById(id).id : id));
     const detail = {place: roomPose, shift: [0, 0]};
     doc.dispatchEvent?.(new CustomEvent("babyz-baby-frame", {detail}));
     headTurn = detail.head?.[0] ?? 0;
@@ -5339,8 +5346,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [bx, by] = seat.release = pivotPoint(shownId(), glideBall);
       seat.glide = descentPositions(translation(), [x - bx, y - by - (book || drum ? 0 : 50)], 25);
       if (drum && scene.dataset?.heldToy !== toy.id) {
-        carry(toy, glideBall);
-        onFeeding?.("toy-baby-hold", {toy: toy.id});
+        takeToy(toy, glideBall);
       }
     }
     aimTurn(seat.angle);
@@ -6529,8 +6535,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   };
   // The movable toys shown in the baby's room, which the page takes for GetAllToys (lookAround).
   const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? [])
-    .filter(toy => toy.dataset?.tubSlot === undefined);
+    .filter(toy => toy.dataset?.tubSlot === undefined && (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
   function toyThere(toy) {
+    if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) return false;
     // Separate Kitchen models leave the tray for the baby's hand. A player can put that copy away.
     if (utensil(toy) && (toy === carried || toy.dataset.chairSlot !== undefined)) return doc.getElementById(toy.id) === toy;
     // The Kitchen draws its bottles separately from the toys the baby can play with. Plan 37 walks to the
@@ -7066,10 +7073,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.play = null;
     goals.setPlanStepStatus(carried === play.toy ? 3 : 4);
   }
+  function takeToy(toy, ball, offered = false) {
+    const detail = {toy: toy.id};
+    if (offered) detail.offered = true;
+    onFeeding?.("toy-baby-hold", detail);
+    if (detail.accepted === false) return false;
+    carry(toy, ball);
+    return true;
+  }
   function holdPickedToy(toy, source = toy) {
     letGo();
-    carry(toy);
-    onFeeding?.("toy-baby-hold", {toy: toy.id});
+    if (!takeToy(toy)) return;
     if (toy === source) gotToy(toy);
     carryToy();
     if (percentChance(50)) {
@@ -7270,9 +7284,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const toy = play.top;
       if (toyThere(toy) && scene.dataset?.heldToy !== toy.id &&
           distanceToHand(heldRect(toy), pivotAt(shownId(), pick.holdBall)) <= 30) {
-        if (toy === tower.base) tower.base = null;
-        carry(toy);
-        onFeeding?.("toy-baby-hold", {toy: toy.id});
+        if (takeToy(toy) && toy === tower.base) tower.base = null;
       }
     }
     if (!done) return;
@@ -7621,8 +7633,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const sing = percentChance(25);
     if (drum) {
       letGo();
-      carry(toy, scripts.drum.ball);
-      onFeeding?.("toy-baby-hold", {toy: toy.id});
+      if (!takeToy(toy, scripts.drum.ball)) return false;
       carryToy();
     }
     const stage = drum || (scripts.frames[505] && scripts.actions[545]) ? baby.development[2] ?? 0 : 0;
@@ -7873,11 +7884,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // A take keeps the toy on ball 119, clears the reach with ResetStack(2, 5) and pushes the grab action
       // (0x55e902-0x55e967). Cue 2 attaches it again at ball 121, at the same point. For an ordinary offer
       // the baby draws the duration and strength of emotion 0 about the toy (0x55ea2a-0x55eaf3).
+      if (reach.toy.grabable !== false && !takeToy(reach.toy, undefined, true)) return finishReach(reach, 4);
       reach.grabbed = true;
-      if (reach.toy.grabable !== false) {
-        carry(reach.toy);
-        onFeeding?.("toy-baby-hold", {toy: reach.toy.id, offered: true});
-      }
       seat.queue.length = 0;
       seat.neutral = reach.reachState;
       if (reach.blocks) pushPlay(281);
@@ -8811,7 +8819,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     const [held, rest] = partUses.get(name);
     held.setAttribute("href", "#" + id);
-    rest.setAttribute("href", `#${shownId()}-over-${name}`);
+    rest.setAttribute("href", `#${doc.prefix ?? ""}${shownId()}-over-${name}`);
     rest.setAttribute("transform", roomPose.getAttribute("transform"));
     for (const use of [held, rest]) use.removeAttribute("display");
     return true;
@@ -8896,7 +8904,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       descentTimer = null;
       carriedUpdate();
       // When the descent ends, DoWeNeedToAutoDrop tests the displayed pose again (0x53c935-0x53c99d).
-      const id = roomPose.getAttribute("href").slice(1);
+      const id = shownId();
       const [cx, cy] = doc.getElementById(id).dataset.holdCenter.split(",").map(Number);
       // A baby held asleep lands with action 20 too (VA 0x53c9ca-0x53ca07).
       if (!beginHighDrop(origin[0] + cx, origin[1] + cy, id, asleep)) playLanding(true);
@@ -8952,7 +8960,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     lastPointer = event;
     const room = pointerIn(event, roomPose.ownerSVGElement);
     if (!room) return;
-    const frame = doc.getElementById(roomPose.getAttribute("href").slice(1));
+    const frame = doc.getElementById(shownId());
     const [cx, cy] = frame.dataset.holdCenter.split(",").map(Number);
     roomPose.setAttribute("transform", `translate(${Math.floor(room.x)-cx} ${Math.floor(room.y)-cy})`);
   }
@@ -8977,8 +8985,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   scene.addEventListener("babyz-draw-order", ({detail}) => {
     if (roomPose.getAttribute("display") === "none" || untiedBefore !== undefined || inChair() || inTub()) return;
     const raised = heldPointer !== null || (lifted && (!seat || seat.state === "sleepdrop"));
-    Object.assign(detail, {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried});
-    if (horizonPush && chestFront !== undefined && scene.dataset?.heldToy !== "babyz-chest") detail.chestFront = chestFront;
+    const drawing = {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried};
+    if (horizonPush && chestFront !== undefined && scene.dataset?.heldToy !== "babyz-chest") drawing.chestFront = chestFront;
+    if (!doc.prefix) Object.assign(detail, drawing);
+    if (hands.size > 1) (detail.babies ??= new Map()).set(roomPose.ownerSVGElement, drawing);
+  });
+  scene.addEventListener("babyz-toy-taken", ({detail}) => {
+    if (detail.actor !== actor) return;
+    if (detail.toy === carried) carry(null);
+    if (detail.toy === flight?.toy) flight = null;
   });
   // A garment that the hand lets go over the baby in the Clothes Closet goes on it, at any speed: its draw point must
   // lie in the baby's draw rectangle (Clot::DropOnChrz, VA 0x698f31), and a dirty diaper does not go on (VA 0x589a80,
@@ -9002,6 +9017,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         percentChance(urgencyOfOccurring(voice.dramaSix, baby.ticks, DRAMA_SIX.period, DRAMA_SIX.low, DRAMA_SIX.high,
                                          random))) goals.addGoal({id: 25, priority: 99});
   });
+  const hands = roomHands.get(scene) ?? new Map();
+  roomHands.set(scene, hands);
+  hands.set(roomPose, event => {
+    if (roomPose.getAttribute("display") === "none") return false;
+    const at = pointerIn(event, roomPose);
+    return at && hitBabyBall(hitBalls(shownId()), Math.floor(at.x), Math.floor(at.y)) >= 0;
+  });
+  function frontBaby(event) {
+    let front = null, z = -Infinity;
+    for (const [pose, hit] of hands) {
+      const depth = Number(pose.ownerSVGElement.style?.zIndex || 0);
+      if (depth >= z && hit(event)) {
+        front = pose;
+        z = depth;
+      }
+    }
+    return front;
+  }
   scene.addEventListener("pointerdown", event => {
     if (scene.dataset?.heldToy) trackHand(event);
     // A quick take and release between updates still transfers the utensil to the player's hand.
@@ -9012,9 +9045,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         roomPose.getAttribute("display") === "none" || event.target.closest("input,button,.movable-toy,.diaper-genie")) {
       return;
     }
+    if (hands.size > 1) {
+      const front = frontBaby(event);
+      if (front && front !== roomPose) return;
+    }
     const local = pointerIn(event, roomPose);
     if (!local) return;
-    const frame = roomPose.getAttribute("href").slice(1);
+    const frame = shownId();
     const data = doc.getElementById(frame).dataset;
     const x = Math.floor(local.x), y = Math.floor(local.y);
     // In the Clothes Closet a press in the draw rectangle of the baby is a take-off: XBallz::HitTestForClothes picks a
@@ -9050,6 +9087,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [cx, cy] = data.grabCenter.split(",").map(Number);
     // RunClicks uses a 150-pixel square at the model's default scale.
     if (x < cx - 75 || x >= cx + 75 || y < cy - 75 || y >= cy + 75) return trackHand(event, true);
+    if (hands.size > 1) event.stopImmediatePropagation();
     scene.setPointerCapture(event.pointerId);
     heldControls = Array.from(scene.querySelectorAll("#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled"));
     for (const control of heldControls) control.disabled = true;
@@ -9238,7 +9276,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (floors && event.type === "pointerup") moveHeld(event);
     if (lastPointer && floors) {
       const point = pointerIn(lastPointer, roomPose.ownerSVGElement);
-      const frameId = roomPose.getAttribute("href").slice(1);
+      const frameId = shownId();
       const frame = doc.getElementById(frameId).dataset;
       // The held state's exit leaves the baby at its turn (SetDriftTarget(0), VA 0x53a67f-0x53a6a1), and the next state
       // sets it upright (alignLean).
@@ -9495,6 +9533,68 @@ export function bindGazeControl(control, irises) {
   if (control.checked) apply();
 }
 
+// Toys and sounds are shared by a room. Only the actor that changes its care, voice or clothes saves it.
+function bindActor(doc, pose, stop, clock, state) {
+  const main = doc.mainDocument ?? doc;
+  const announce = (type, detail, target = main) => target.dispatchEvent(new CustomEvent("babyz-" + type, {detail}));
+  return bindBabyPicking(doc, pose, stop, clock,
+    () => playDiaperCue(Number(doc.getElementById("held-audio")?.dataset.diaperStatus),
+      () => Math.floor(clock.Math.random() * 32768),
+      (group, slot) => announce("held-cue-24", {group, slot})),
+    detail => announce("held-scuffle", detail),
+    goal => announce("resume-after-held", {goal}, doc),
+    (type, detail) => {
+      if (type.startsWith("toy-") || type === "treat-eaten") {
+        detail.actor = doc.prefix || "main";
+        announce(type, detail);
+      } else {
+        announce(type, detail, type === "baby-voice" || type === "script-sound" ? main : doc);
+      }
+    }, state);
+}
+
+export function playmatePoint(pose, offset, random) {
+  // InitBabySprite samples 51 columns around the center of each baby's lane. Read the horizon in
+  // those columns from the full surface map, since data-entry-floors only covers the middle lane.
+  const first = Number(pose.dataset.firstX) + offset, cell = Number(pose.dataset.floorCell);
+  const floors = pose.dataset.roomFloors.split(",").map(Number);
+  const lane = Array.from({length: 51}, (_, i) => {
+    const column = Math.floor((first + i) / cell);
+    return floors[Math.max(0, Math.min(floors.length - 1, column))];
+  });
+  return sampleEntryPoint(first, lane, random);
+}
+
+function bindPlaymate({doc, pose, index, count}, clock, primary) {
+  const random = () => Math.floor(clock.Math.random() * 32768);
+  let binding;
+  const state = createBabyState(doc, random, () => doc.visible() ? binding : null, clock.performance.now());
+  binding = bindActor(doc, pose, () => {}, clock, state);
+  if (!binding) return null;
+  let first = true;
+  function place(target, offset) {
+    const [x, y] = playmatePoint(target, offset, random);
+    target.setAttribute("transform", `translate(${x} ${y})`);
+  }
+  return {
+    start() {
+      if (first && count === 2 && primary?.ownerSVGElement.parentNode === pose.ownerSVGElement.parentNode) {
+        place(primary, -150);
+      }
+      place(pose, count === 3 && index === 1 ? -150 : 150);
+      pose.removeAttribute("display");
+      if (first) binding.enter();
+      else binding.restart();
+      first = false;
+      binding.entered();
+    },
+    stop() {
+      binding.stop();
+      pose.setAttribute("display", "none");
+    },
+  };
+}
+
 export function bindEntryPlayback(doc, clock = globalThis) {
   // The Back Yard runs the bunny's own queue on these same routines. Share only the functions, once, before the
   // yard binds. Importing a second copy of this inline module would also bind a second baby to the room.
@@ -9528,14 +9628,10 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   // room to room (babyz/travel.md#one-baby-in-every-room).
   const shownBaby = () => babies.get(doc.getElementById("room-entry-pose"));
   const state = createBabyState(doc, () => Math.floor(clock.Math.random() * 32768), shownBaby, clock.performance?.now());
-  const bind = pose => bindBabyPicking(doc, pose, playback.stop, clock,
-                                       () => playDiaperCue(Number(doc.getElementById("held-audio")?.dataset.diaperStatus),
-                                         () => Math.floor(clock.Math.random() * 32768),
-                                         (group, slot) => doc.dispatchEvent(new CustomEvent("babyz-held-cue-24", {detail: {group, slot}}))),
-                                       detail => doc.dispatchEvent(new CustomEvent("babyz-held-scuffle", {detail})),
-                                       goal => doc.dispatchEvent(new CustomEvent("babyz-resume-after-held", {detail: {goal}})),
-                                       (type, detail) => doc.dispatchEvent(new CustomEvent("babyz-" + type, {detail})),
-                                       state);
+  const bind = pose => bindActor(doc, pose, playback.stop, clock, state);
+  doc.addEventListener("babyz-bind-playmate", ({detail}) => {
+    detail.binding = bindPlaymate(detail, clock, roomPose);
+  });
   // The house page holds the baby's place in each of its rooms. Every place is bound here, before the rooms' own
   // modules, so that the baby takes a press first in whichever room it is (babyz/travel.md).
   const babies = new Map([[roomPose, bind(roomPose)]]);

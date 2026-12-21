@@ -72,6 +72,14 @@ To keep another baby, enter a different name, choose an appearance and click **A
 
 **Back Up** saves all the house babies, their appearances and the current selection with the room settings. A ZIP of room settings or a separately prepared code adoption keeps the baby you are playing with. A stock house ZIP can switch back to the first baby by including that baby's record without a selection. This works from a private page too. Open the stock house in another browser and choose **Restore** to continue from the ZIP. A baby created with **Adopt Another** has a browser care record but no native file to download.
 
+### Play Together
+
+In the stock house, adopt another baby and open **Play Together** above the room. Choose one or two playmates and press **Apply**. The house reloads. Visit the Playroom to pick up any of the babies and share toys. To play alone again, clear the choices and press **Apply**. Twins can play together.
+
+Only babies adopted in the house can join. Babies at Grandma's House and imported saves stay out of the list. Only the selected baby travels to other rooms. The playmates keep their own clothes, needs, learned words, development and last solo room. **Back Up** includes their progress.
+
+The [playmate selector](../../web/babyz/house-playmates.mjs) keeps the active adoption and up to two other identifiers in `sessionStorage` under `babyz:playmates`. It checks them against the household on load. Another active baby starts alone. The ZIP leaves out this choice.
+
 ### Grandma's House
 
 Open **Grandma's House** and send the baby you are playing with for a visit. The next baby at home comes out to play. Choose a visitor and press **Bring Home** to play with that baby in its last room. You need at least one baby at home. An imported baby with a dependent must stay home. The house uses the [second portrait](save-layout.md#the-house-and-grandmas-house) to recognize a dependent.

@@ -264,7 +264,8 @@ class HousePageTests(unittest.TestCase):
             self.assertTrue(panel["data-adoption-name"])
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
-            for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits"):
+            for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits",
+                             "babyz-playmates", "babyz-playmates-list"):
                 self.assertEqual(len(page.having("id", panel_id)), 1)
             for control in ("send", "list", "bring"):
                 self.assertEqual(len(page.having("id", f"babyz-grandma-{control}")), 1)

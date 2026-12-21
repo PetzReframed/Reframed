@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {bindHousePlaymates, playmateScope} from "../../web/babyz/house-playmates.mjs";
+import {playmatePoint} from "../../web/babyz/entry-playback.mjs";
+import {ADOPTION_PREFIX, GRANDMA_PREFIX} from "../../web/babyz/storage.mjs";
+import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
+import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+
+test("playmates sample the surface under their own lane, including the last column", () => {
+  const pose = {dataset: {firstX: "295", floorCell: "160", roomFloors: "50,100,150,200"}};
+  const word = (...values) => () => values.shift() << 2;
+  assert.deepEqual(playmatePoint(pose, -150, word(0, 0)), [145, 90]);
+  assert.deepEqual(playmatePoint(pose, -150, word(50, 40)), [195, 180]);
+  assert.deepEqual(playmatePoint(pose, 150, word(50, 20)), [495, 260]);
+});
+
+function node() {
+  return Object.assign(new EventTarget(), {dataset: {}, children: [],
+    append(...children) { this.children.push(...children); }});
+}
+
+test("an actor hears the room only when present and never reuses another baby's live or care data", () => {
+  const main = node(), shared = node(), pose = {getAttribute() {}, closest: () => hidden};
+  let hidden = false;
+  main.getElementById = () => shared;
+  main.createElement = node;
+  const first = playmateScope(main, pose, "first-"), second = playmateScope(main, pose, "second-");
+  for (const id of ["baby-care", "baby-live", "babyz-storage", "baby-energy", "baby-scripts", "baby-eyes", "held-audio"]) {
+    assert.notEqual(first.getElementById(id), second.getElementById(id));
+    assert.notEqual(first.getElementById(id), shared);
+  }
+  const group = node();
+  first.setFrameResolver(id => id === "entry-reference-0" ? group : null);
+  assert.equal(first.getElementById("entry-reference-0"), group);
+  assert.equal(first.getElementById("babyz-voice-words"), shared);
+  assert.deepEqual(first.querySelectorAll("#room-entry-pose, use[data-house-baby]"), [pose]);
+  let heard = 0;
+  second.addEventListener("babyz-event-to-all", () => heard++);
+  main.dispatchEvent(new CustomEvent("babyz-event-to-all"));
+  hidden = true;
+  main.dispatchEvent(new CustomEvent("babyz-event-to-all"));
+  assert.equal(heard, 1);
+});
+
+async function adoption(role, storage, version = 0) {
+  const bytes = authoredBaby({role, saved: 1_000_000_000 + version});
+  const id = await sha256(bytes), name = readBabySaveParts(bytes).name;
+  storage.setItem(ADOPTION_PREFIX + id, JSON.stringify({version: 1, name, house: true, room: "Playroom",
+    care: {energy: 50, fullness: 50, fatness: 50, lastMealTime: 0, savedTime: 1_000_000_000,
+      sickness: 0, medicine: 0, illness: 0, chickenPox: 0}}));
+  return {id, name};
+}
+
+function panel(active, storage, session, flushProgress = () => {}) {
+  const doc = node(), form = node(), list = node(), section = {hidden: true}, messages = [];
+  form.closest = () => section;
+  doc.getElementById = id => ({"babyz-playmates": form, "babyz-playmates-list": list})[id];
+  doc.createElement = node;
+  bindHousePlaymates(doc, {first: active.id, active, storage, getSession: () => session, flushProgress,
+    show: message => messages.push(message), reload: () => messages.push("reload")});
+  const choices = list.children.map(label => label.children[0]);
+  return {choices, messages, section, change: () => form.dispatchEvent(new Event("change")),
+    apply: () => form.dispatchEvent(new Event("submit"))};
+}
+
+test("only two other home adoptions can join and each tab keeps its own choice", async () => {
+  const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
+  assert.equal(panel(active, storage, session).section.hidden, true);
+  const one = await adoption("other", storage), two = await adoption("source", storage);
+  const third = await adoption("other", storage, 1);
+  const page = panel(active, storage, session);
+  assert.equal(page.section.hidden, false);
+  assert.deepEqual(page.choices.map(input => input.value), [one.id, two.id, third.id]);
+  page.choices[0].checked = page.choices[1].checked = true;
+  page.change();
+  assert.deepEqual(page.choices.map(input => input.disabled), [false, false, true]);
+  page.apply();
+  assert.deepEqual(page.messages, ["reload"]);
+  const checked = view => view.choices.filter(input => input.checked).map(input => input.value);
+  assert.deepEqual(checked(panel(active, storage, memoryStorage())), []);
+  assert.deepEqual(checked(panel(one, storage, session)), []);
+  assert.deepEqual(checked(panel(active, storage, session)), [one.id, two.id]);
+  storage.setItem(GRANDMA_PREFIX + one.id, "1");
+  const remaining = panel(active, storage, session);
+  assert.deepEqual(checked(remaining), [two.id]);
+  remaining.choices[0].checked = false;
+  remaining.apply();
+  assert.deepEqual(checked(panel(active, storage, session)), []);
+});
+
+test("a failed save or session write leaves the house running without changing companions", async () => {
+  const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
+  await adoption("other", storage);
+  const stale = panel(active, storage, session, () => { throw new Error("stale"); });
+  stale.apply();
+  assert.deepEqual(stale.messages, ["stale"]);
+  session.setItem = () => { throw new Error("blocked"); };
+  const blocked = panel(active, storage, session);
+  blocked.choices[0].checked = true;
+  blocked.apply();
+  assert.deepEqual(blocked.messages, ["Allow session storage to choose Playroom playmates."]);
+});

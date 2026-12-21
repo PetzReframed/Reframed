@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 from zipfile import ZipFile
 
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
+from tests.babyz.check_playmates import check_playmates
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
@@ -959,6 +960,7 @@ def check(url):
             page.close()
             check_gallery_restore(browser, house, archive)
             check_touch(browser, house)
+            check_playmates(browser, house, visit=visit, name_baby=name_baby)
         finally:
             browser.close()
 

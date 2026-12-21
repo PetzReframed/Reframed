@@ -185,6 +185,12 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 </form>
 <div><button form="house-adopt-form" type="submit">Adopt</button>
 <form method="dialog"><button>Cancel</button></form></div></dialog>
+<details hidden><summary>Play Together</summary>
+<form id="babyz-playmates">
+<fieldset id="babyz-playmates-list"><legend>Choose up to two playmates for the Playroom</legend></fieldset>
+<p>The babies you choose join you in the Playroom in this tab. Clear all choices to play alone.
+Applying your choice reloads the house.</p>
+<button type="submit">Apply</button></form></details>
 <details><summary>Grandma's House</summary>
 <button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button>
 <label>Visiting <select id="babyz-grandma-list" disabled></select></label>
@@ -200,7 +206,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <button type="submit">Adopt</button>
 <output id="babyz-code-info" aria-live="polite"></output>
 <p>The code selects a look, hairstyle, outfit and starting size. The voice may differ.
-Use Switch Baby to play with each twin.</p></fieldset></form></details>
+Use Play Together to bring both twins into the Playroom.</p></fieldset></form></details>
 <script type="application/json" id="babyz-outfits">{catalog}</script>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original

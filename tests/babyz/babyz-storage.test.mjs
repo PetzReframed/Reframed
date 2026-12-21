@@ -901,6 +901,159 @@ test("house babies keep separate rooms, appearances and care through a switch an
   }
 });
 
+// The Playroom supplies a separate document for each companion. Its actors have no
+// stock form or care controls of their own, but share the house's Back Up and Restore.
+async function playmateHouse() {
+  const storage = memoryStorage(), first = await sha256(authoredBaby());
+  const open = (options = {}) => bound(stockHouse(first), storage, {reload() {}, ...options});
+  const original = open();
+  original.travel("Kitchen");
+  original.appearance.value = "ABX";
+  original.add(BABY_NAMES.other);
+  const second = storage.getItem(HOUSE_BABY_KEY), next = open();
+  next.travel("Nursery");
+  next.appearance.value = "";
+  next.add(BABY_NAMES.source);
+  const selected = storage.getItem(HOUSE_BABY_KEY);
+  open().travel("Playroom");
+  const actors = [];
+  function bindPlaymates(doc, {bind, active}) {
+    assert.equal(active.id, selected);
+    for (const id of [first, second]) {
+      const page = withDiaperClock(withSpeech(roomPage("Playroom")));
+      for (const name of ["baby-care", "baby-live", "held-audio"]) page.nodes[name] = {dataset: {}};
+      page.nodes["babyz-storage-status"] = doc.getElementById("babyz-storage-status");
+      const handle = bind(page.doc, id);
+      assert.ok(handle);
+      actors.push({page, handle});
+    }
+    return {
+      flushProgress() { for (const {handle} of actors) handle.flushProgress(); },
+      stop() { for (const {handle} of actors) handle.stop(); },
+    };
+  }
+  const record = id => JSON.parse(storage.getItem("babyz:adoption:" + id));
+  return {storage, first, second, selected, record, actors, play: options => open({bindPlaymates, ...options})};
+}
+
+test("Back Up retries each playmate's care and keeps their own rooms and progress in the ZIP", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {storage, first, second, selected, record, actors, play} = await playmateHouse();
+  const files = [], main = play({download: file => files.push(file)});
+  const [{page: one}, {page: two}] = actors;
+  assert.equal(one.nodes["babyz-storage"].dataset.room, "Playroom");
+  assert.equal(one.nodes["babyz-storage"].dataset.adoptionId, first);
+  assert.equal(two.nodes["babyz-storage"].dataset.adoptionName, BABY_NAMES.other);
+  assert.equal(two.nodes["baby-live"].dataset.appearance, "ABX");
+  assert.equal(one.nodes["baby-live"].dataset.appearance, undefined);
+  assert.equal(two.nodes["babyz-back-up"].click, undefined);
+  main.feed({fullness: 51});
+  one.feed({fullness: 62});
+  one.clothes({worn: ["Socks"]});
+  one.diaper(1);
+  one.favorite(109);
+  two.develop(speechStage);
+  two.learn(learned);
+  two.clock = {countdown: 100, time: 999_999_998};
+  const write = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === "babyz:adoption:" + second) throw new Error("Storage full");
+    write(key, value);
+  };
+  two.feed({fullness: 73});
+  await main.nodes["babyz-back-up"].click();
+  assert.equal(files.length, 0);
+  storage.setItem = write;
+  await main.nodes["babyz-back-up"].click();
+  assert.equal(files.length, 1, main.status());
+  const restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file: files[0], houseFirst: first});
+  assert.equal(restored.getItem(HOUSE_BABY_KEY), selected);
+  for (const [id, room, fullness] of [[first, "Kitchen", 62], [second, "Nursery", 73], [selected, "Playroom", 51]]) {
+    const saved = JSON.parse(restored.getItem("babyz:adoption:" + id));
+    assert.deepEqual(saved, record(id));
+    assert.deepEqual([saved.room, saved.care.fullness], [room, fullness]);
+  }
+  assert.equal(restored.getItem(babyzFavoriteFoodKey(first)), "109");
+  assert.equal(restored.getItem(babyzDiaperKey(first)), "1");
+  assert.equal(restored.getItem(babyzDiaperKey(second)), null);
+  assert.deepEqual(JSON.parse(restored.getItem(babyzClothesKey(first))), {worn: ["Socks"]});
+  assert.deepEqual(JSON.parse(restored.getItem("babyz:words:" + second)), scores);
+  assert.deepEqual(JSON.parse(restored.getItem(babyzDevelopmentKey(second))).diaperClock, two.clock);
+});
+
+test("Restore accounts for playmate saves during the read and stops later events and pagehide", async () => {
+  const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {storage, first, second, actors, play, record} = await playmateHouse();
+  const {file} = await exportBabyzBackup({storage});
+  const initial = record(first);
+  let loads = 0;
+  const main = play({reload() { loads++; }, loadBackup() {
+    actors[0].page.feed({fullness: 88});
+    assert.equal(record(first).care.fullness, 88);
+    return import("../../web/babyz/backup.mjs");
+  }});
+  const chooser = main.nodes["babyz-restore-file"];
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(loads, 1, main.status());
+  const one = actors[0].page;
+  one.feed({fullness: 91});
+  one.clock = {countdown: 0, time: 999_999_998};
+  one.hide();
+  assert.deepEqual(record(first), initial);
+  // The other companion still matches every byte. A stale-tab check alone
+  // would let its old page write another meal and countdown after Restore.
+  const two = actors[1].page;
+  const before = new Map(storage.values);
+  two.feed({fullness: 78});
+  two.clock = {countdown: 123, time: 999_999_998};
+  two.hide();
+  assert.equal(record(second).care.fullness, 50);
+  assert.deepEqual(storage.values, before);
+});
+
+test("a playmate must be a different stock baby still at home when the Playroom opens", async () => {
+  const storage = memoryStorage(), session = memoryStorage(), first = await sha256(authoredBaby());
+  const second = await sha256(authoredBaby({role: "other"})), missing = await sha256(authoredBaby({role: "source"}));
+  let join;
+  bound(stockHouse(first), storage, {session, bindPlaymates(doc, {bind, active}) {
+    assert.equal(active.id, first);
+    join = id => bind(roomPage("Playroom").doc, id);
+  }});
+  bound(adoptionPage(second, authoredBaby({role: "other"})), storage);
+  const key = "babyz:adoption:" + second, record = JSON.parse(storage.getItem(key));
+  assert.equal(join(first), null);
+  assert.equal(join(missing), null);
+  assert.equal(storage.getItem("babyz:adoption:" + missing), null);
+  assert.equal(join(second), null); // A code adoption prepared on its own page.
+  storage.setItem(key, JSON.stringify({...record, house: true}));
+  storage.setItem("babyz:grandma:" + second, "1");
+  assert.equal(join(second), null);
+  storage.removeItem("babyz:grandma:" + second);
+  storage.setItem(IMPORT_PREFIX + second, "");
+  assert.equal(join(second), null);
+  storage.removeItem(IMPORT_PREFIX + second);
+  storage.setItem(HOUSE_BABY_KEY, second);
+  assert.equal(join(second), null);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), second);
+});
+
+test("a stale playmate cannot overwrite a newer meal or follow a baby to Grandma's", async () => {
+  const {storage, first, second, record, actors, play} = await playmateHouse();
+  const main = play();
+  const newer = {...record(first), care: {...record(first).care, fullness: 84}};
+  storage.setItem("babyz:adoption:" + first, JSON.stringify(newer));
+  storage.setItem("babyz:grandma:" + second, "1");
+  for (const {page, handle} of actors) {
+    page.feed({fullness: 91});
+    assert.throws(() => handle.flushProgress(), /Another tab/);
+  }
+  assert.match(main.status(), /Another tab/);
+  assert.equal(record(first).care.fullness, 84);
+  assert.equal(record(second).care.fullness, 50);
+});
+
 test("a twin code creates independent names, starting outfits and food preferences in one operation", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const storage = memoryStorage(), first = await sha256(authoredBaby()), words = [296, 4, 300];
