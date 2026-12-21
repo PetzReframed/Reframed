@@ -263,7 +263,7 @@ class RebuiltAdoptionTests(unittest.TestCase):
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {houseAppearance} from "./web/babyz/live-models.mjs";
+import {adoptionPortrait, houseAppearance} from "./web/babyz/live-models.mjs";
 const {source, expected, samples} = JSON.parse(readFileSync(0));
 function details(form) {
   // Compare the used bitmaps and palette mappings, independent of their pooled indices.
@@ -274,6 +274,8 @@ function details(form) {
           paint: form.paintBalls.map(material)};
 }
 for (const [name, {form}] of Object.entries(source.appearances.forms)) {
+  const portrait = adoptionPortrait(source, 0, {appearance: name, seed: 20, fatness: 50});
+  assert(portrait.data.some((channel, i) => i % 4 === 3 && channel), name + " portrait");
   const original = details(form);
   const view = houseAppearance(source, name, undefined, 1);
   assert.deepEqual(details(view), original, name + " seed 1");
@@ -334,8 +336,8 @@ const {variationSeed, materials} = savedBabyLayout(bytes);
 assert.notEqual(variationSeed, seed);
 assert.equal(variationSeed, 20);
 const shown = houseAppearance(house, appearance, materials, variationSeed);
-assert.equal(shown.lids.upper, house.palette[41]);
-assert.equal(shown.lids.skin, house.palette[43]);
+assert.equal(shown.lidColors.upper, house.palette[41]);
+assert.equal(shown.lidColors.skin, house.palette[43]);
 for (const ball of shown.balls.slice(37, 47)) {
   assert.deepEqual(shown.textures[ball.texture], reference.textures[reference.balls[37].texture]);
 }
@@ -381,7 +383,7 @@ for (const [name, [variants, stock, expected]] of Object.entries(JSON.parse(read
   for (const [seed, reference] of Object.entries(expected)) {
     const view = houseAppearance(source, name, undefined, Number(seed));
     const result = view.balls.map(b => [b.fill, b.outlineColor, b.diameter - 100]);
-    assert.deepEqual({lid: view.lids.upper, balls: result}, reference, name + " seed " + seed);
+    assert.deepEqual({lid: view.lidColors.upper, balls: result}, reference, name + " seed " + seed);
   }
 }
 """

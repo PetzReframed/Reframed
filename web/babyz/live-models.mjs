@@ -333,7 +333,8 @@ export function houseAppearance(source, name, saved, seed) {
     if (garment.added) clothing.garments[item] = {...garment, size: garmentSizes[garment.parent]};
   }
   const layers = {...appearances.layers, ...patch?.layers};
-  return {...stock, ...form, frames, clothing, lids, layers, landingBall: appearances.landingBall};
+  // The renderer reserves lids for closure and slant. Appearance colors belong to the eye overlay.
+  return {...stock, ...form, frames, clothing, lidColors: lids, layers, landingBall: appearances.landingBall};
 }
 
 // One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn,
@@ -524,7 +525,8 @@ export function adoptionPortrait(model, number, {appearance, seed, outfit, fatne
     wardrobe.need();
   }
   const baby = sizedBody(dressedForm(form, wardrobe?.state().worn), bodyLevel(fatness));
-  return drawBabyFrame(baby, number);
+  // Use the same level lids as the first live frame, independent of the current baby's blink.
+  return drawBabyFrame({...baby, lids: createEyes(() => 0).lids}, number);
 }
 
 function showAdoptionPortraits(doc, base, choices) {
@@ -709,7 +711,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
         bindLiveModels(detail.doc, clock, {prefix: detail.prefix, source: data});
       });
     }
-    if (form.lids && lidColors) Object.assign(lidColors, form.lids);
+    if (form.lidColors && lidColors) Object.assign(lidColors, form.lidColors);
     // CU's unused ball 122 becomes the drum and book landing pivot on the adoption forms.
     const idle = form.landingBall !== undefined && doc.getElementById("baby-scripts");
     if (idle) {
@@ -753,7 +755,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   let level = bodyLevel(Number(care?.dataset?.fatness)), spots = "";
   const appearance = () => sizedBody(dressedForm(spottedForm(form, spots), wardrobe?.state().worn), level);
   let dressed = form && appearance(), dressing = 0;
-  if (form?.lids) {
+  if (form?.lidColors) {
     // The pose view uses the first frame's center as the origin for every pose and hit target.
     const first = doc.getElementById("entry-reference-0").dataset.liveFrame;
     const center = liveFrameAttributes({...dressed, origin: [0, 0]}, first)["data-hold-center"];

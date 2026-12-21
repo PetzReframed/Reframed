@@ -241,6 +241,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [An adoption portrait with eyelashes could stop the certificate opening](bugs/port/adoption-portraits-with-eyelashes.md)
+
 - [A moving toy could overwrite its restored place](bugs/port/restored-toy-motion.md)
 
 - [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md)

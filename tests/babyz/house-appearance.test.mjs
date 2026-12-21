@@ -37,7 +37,7 @@ test("a certificate renders the chosen live appearance without unpacking the hou
 test("a selected baby gets its own projected, layered frame and keeps the animation's size changes", () => {
   const source = house(), selected = houseAppearance(source, "AB");
   assert.equal(selected.clothing.garments.hat.size, 8);
-  assert.equal(selected.lids.skin, "#505050");
+  assert.equal(selected.lidColors.skin, "#505050");
   assert.equal(typeof selected.frames[1].frame, "string");
   const expected = {...selected, frames: {1: {frame: [[0, 0, 0, 0, 0, 0], [9, 0, 10, 0, 0, 0]],
                                             diameters: [16, 7]}}};
@@ -65,11 +65,11 @@ test("code variations share numbered and letter draws without changing the sourc
   const before = structuredClone(source);
   const view = seed => houseAppearance(source, "AB", undefined, seed);
   const first = view(20);
-  assert.deepEqual(first.lids, {skin: source.palette[62], upper: source.palette[74], left: 3});
+  assert.deepEqual(first.lidColors, {skin: source.palette[62], upper: source.palette[74], left: 3});
   assert.deepEqual(first.balls.map(ball => ball.outlineColor), [46, 46]);
   assert.deepEqual(first.frames[1].diameters, [16, 11]);
   assert.equal(first.clothing.garments.hat.size, 12);
-  assert.notEqual(view(21).lids.skin, first.lids.skin);
+  assert.notEqual(view(21).lidColors.skin, first.lidColors.skin);
   assert.deepEqual(view(20), first);
   assert.deepEqual(source, before);
 });
@@ -141,7 +141,7 @@ test("a generated save supplies body colors, iris outlines and size differences 
   const {materials} = savedBabyLayout(bytes);
   assert.ok(materials);
   const selected = houseAppearance(source, "AB", materials);
-  assert.deepEqual(selected.lids, {skin: source.palette[61], upper: source.palette[248], left: 3});
+  assert.deepEqual(selected.lidColors, {skin: source.palette[61], upper: source.palette[248], left: 3});
   assert.equal(selected.clothing.garments.hat.size, 12);
   assert.deepEqual(selected.frames[1].diameters, [15, 11]);
   const reference = house();
@@ -196,13 +196,13 @@ test("an unsupported saved section leaves that part of the selected house form i
   for (const bad of ["", "260", "-1", "5.5", "1e4", "0x11", "<script>"]) {
     const read = apply("[256 Eyelid Color]\n9\n[Ballz Info]\n60 25 0 0 1 0 8 -1\n" + bad + " 9 0 0 0 0 8 -1");
     assert.deepEqual(read.balls, original.balls);
-    assert.equal(read.lids.upper, source.palette[7]);
-    assert.equal(read.lids.skin, original.lids.skin);
+    assert.equal(read.lidColors.upper, source.palette[7]);
+    assert.equal(read.lidColors.skin, original.lidColors.skin);
   }
   const read = apply("[Ballz Info]\n50 12 0 0 1 0 8 -1\n40 9 0 0 0 0 8 3\n[256 Eyelid Color]\n260");
   assert.equal(read.balls[0].fill, 50);
   assert.deepEqual(read.balls[1], original.balls[1]); // Local texture index 3 has no mapping here.
-  assert.equal(read.lids.upper, original.lids.upper);
+  assert.equal(read.lidColors.upper, original.lidColors.upper);
 });
 
 test("loading a renderer for the toys waits for storage before reading the baby", async t => {
