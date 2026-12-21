@@ -369,14 +369,18 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    stored = null, music = false, instrument = false, book = false, toyLanding = false,
                    suckle = false, blocks = false, foodPortion = null,
                    glance = false, seeking = false, sleep = false, dictionary = null, standing = false,
-                   greetings = false, shared = null, carry = false} = {}) {
+                   greetings = false, shared = null, carry = false, tickle = false} = {}) {
   const handlers = shared?.handlers ?? {};
   const scene = shared?.scene ?? {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
     ...(blocks ? {dispatchEvent({type, detail}) {
       if (type === "babyz-block-top") detail.top = toys.find(toy => toy.dataset.blockStructure === "member") ?? detail.base;
     }} : {}),
-    addEventListener: (type, handler) => { handlers[type] = handler; },
+    addEventListener(type, handler) {
+      // One listener routes presses, but each baby tracks the moving hand.
+      const previous = type === "pointermove" && handlers[type];
+      handlers[type] = previous ? event => { previous(event); handler(event); } : handler;
+    },
     querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind]" ? toys : [],
     querySelector: selector => selector === "#babyz-chest" ? nodes["babyz-chest"] ?? null : null,
     setPointerCapture() {},
@@ -513,6 +517,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       nodes[`${prefix}-3-${state}-0`] = frame({states: `3,${state}`});
       nodes[`${prefix}-${state}-3-0`] = frame({states: `${state},3`});
     }
+    // Stroking ball 81 uses the core pose, 46 or 64, without a region-specific script.
+    if (tickle) scripts.tickle = {groups: {}};
     nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
     if (!play) for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall = "0,-55";
   }
@@ -731,6 +737,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                ...(live ? {dispatchEvent(event) {
                  // Every garment goes on.
                  if (event.type === "babyz-baby-clothes") return Object.assign(event.detail, {done: true, kind: 6});
+                 if (event.type === "babyz-tickled") return events.push(["tickled"]);
                  assert.equal(event.detail.place, room);
                  hearLook(event);
                }} : {}),
@@ -942,6 +949,94 @@ test("a partner who leaves before the familiar reply cannot start it", () => {
   right.update();
   assert.ok(!right.resumes().includes("faceToFace"));
   assert.equal(right.state.relations.get(left.state).lastInteraction, 142);
+});
+
+function tickledGroup(draw, ...opinions) {
+  const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true,
+                   glance: true, greetings: true, voice: true, now: () => 142_000};
+  const first = idleBaby({...options, words: Array(480).fill(0), tickle: true, poop: true});
+  const group = [first, ...opinions.map(() => idleBaby({...options, words: Array(480).fill(0), cry: true, shared: first}))];
+  for (const [i, baby] of group.entries()) {
+    unmindful(baby.state);
+    baby.state.emotions = null;
+    for (const peer of group) if (peer !== baby) baby.state.attention.noticed.set(peer.room, Infinity);
+    if (i && opinions[i - 1] !== undefined) {
+      baby.state.relations.set(first.state, {value: opinions[i - 1], lastInteraction: 142});
+      first.state.relations.set(baby.state, {value: 100, lastInteraction: 142});
+    }
+    baby.moveTo(480 + i * 50, 650);
+    baby.entered();
+    if (i) {
+      // The entry's follow-up keeps automatic looks off. Let the listeners finish it.
+      baby.updates(14);
+      assert.equal(baby.resumes().at(-1), "babble");
+      baby.looks();
+      baby.voices();
+    }
+    baby.words.fill((i ? draw : 99) * 4);
+  }
+  first.scene.closest = () => null;
+  first.pointer("pointerdown", 390, 650, {target: first.scene, buttons: 1});
+  first.pointer("pointermove", 480, 650, {target: first.scene, buttons: 1});
+  return group;
+}
+
+test("a tickle can make both playmates turn to the player and answer with their own voices", () => {
+  const [first, second, third] = tickledGroup(19, 100, 0);
+  first.update();
+  assert.equal(first.sent("tickled").length, 1);
+  for (const [baby, sound] of [[second, 23], [third, 118]]) {
+    baby.update();
+    assert.ok(baby.looks().some(([kind]) => kind === "earCock"));
+    assert.equal(baby.state.attention.to, "player");
+    assert.deepEqual([baby.state.voice.token, baby.state.voice.drama], [sound, 1]);
+    assert.ok(!baby.resumes().includes("faceToFace"));
+    baby.words.fill(20 * 4);
+    baby.update();
+    assert.equal(baby.state.voice.token, -1);
+    assert.deepEqual(baby.voices(), []);
+    baby.update(); // The first variant plays its sound on layer frame 1.
+    assert.deepEqual(baby.voices(), [sound + "a"]);
+  }
+});
+
+test("at twenty a tickled playmate draws a familiar gesture without a second glance or a reply", () => {
+  for (const [value, gesture] of [[100, 46], [0, 534]]) {
+    const [first, second] = tickledGroup(20, value);
+    first.update();
+    assert.ok(second.updates(16).flat().includes(`greet-${gesture}-0`));
+    assert.equal(second.resumes().filter(goal => goal === "faceToFace").length, 1);
+    first.update();
+    assert.ok(!first.resumes().includes("faceToFace"));
+  }
+});
+
+test("a first tickle introduces strangers and a partner who leaves before the event gets no answer", () => {
+  const [first, second] = tickledGroup(19, undefined);
+  first.update();
+  assert.ok(second.updates(16).flat().includes("greet-403-0"));
+  assert.equal(first.state.relations.get(second.state).value, 100);
+  const [leaving, other] = tickledGroup(19, 100);
+  leaving.update();
+  leaving.room.setAttribute("display", "none");
+  other.update();
+  assert.equal(other.state.voice.token, -1);
+  assert.ok(!other.looks().some(([kind]) => kind === "earCock"));
+});
+
+test("later tickle updates repeat the call only below one percent", () => {
+  const [first, second] = tickledGroup(19, 100);
+  second.room.setAttribute("display", "none");
+  first.update();
+  second.room.removeAttribute("display");
+  first.words.fill(4);
+  first.update();
+  second.update();
+  assert.equal(second.state.voice.token, -1);
+  first.words.fill(0);
+  first.update();
+  second.update();
+  assert.equal(second.state.voice.token, 23);
 });
 
 function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false} = {}) {

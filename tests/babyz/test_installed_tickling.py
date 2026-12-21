@@ -155,6 +155,43 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5cdb8b, "68ab020000")
         self.same(0x5cdbcb, "68b1020000")
 
+    def test_tickling_tells_other_babies_to_greet_or_look_at_the_player_and_call(self):
+        for offset, target in ((0x578, 0x588a4d), (0x410, 0x52fe98), (0x8c4, 0x5605d8), (0x394, 0x4113d0),
+                               (0x510, 0x419a80), (0x788, 0x57ed8f), (0x5b8, 0x434d05)):
+            self.assertEqual(self.read(BABY_VTABLE + offset, 4), struct.pack("<I", target), hex(offset))
+        # BabyStateTickling counts accepted PopScript calls. The first skips the one percent draw.
+        self.same(0x5cce37, "c7821876000000000000")
+        self.same(0x5cd166, "ff907805000025ff00000085c07405e9980b0000")
+        self.same(0x5cd17d, "8b911876000083c2018b45e8899018760000")
+        self.same(0x5cd6a2, "83ba18760000017426")
+        self.same(0x5cd6ab, "ff152c846c00c1f80299b964000000f7f933c083fa010f9cc0")
+        self.same(0x5cd6cb, "0f846d020000")
+        # Skip itself and PushEvent(27) with the tickled baby as the second sprite.
+        self.same(0x5cd891, "3b45e874308b4de8518b15108c7c00526a1b")
+        self.same(0x5cd8c0, "ff9210040000")
+        # EventBaby checks AlreadyInvolvedWith, then jumps by event minus 19.
+        self.same(0x531254, "ff90c408000025ff00000085c07405e977100000")
+        self.same(0x531344, "83e913")
+        self.same(0x531360, "ff2495ef225300")
+        self.assertEqual(self.read(0x5322ef + 4 * (27 - 19), 4), struct.pack("<I", 0x531ef1))
+        # Active priority 100 skips the draw. Otherwise a failed 20 percent draw
+        # gives goal 10 at priority at least 98, action 667 or 668 by the impression.
+        self.same(0x531f12, "8b40388945cc837dcc647509c645d001e93d030000")
+        self.same(0x531f27, "837dcc627d07c745cc620000006a14")
+        self.same(0x531f44, "ff929403000025ff00000085c07409c645d001e908030000")
+        self.same(0x531f63, "33c0837de4000f9ec0059b020000")
+        self.same(0x531fc1, "8b45cc506a0a")
+        # GetFreeToAutoLook, player with ear cock, sound type 5 or 1 with drama 1.
+        self.same(0x53227f, "ff901005000085c07456")
+        self.same(0x53228f, "8b91fc530000")
+        self.same(0x53229b, "6a01")
+        self.same(0x5322b2, "ff92880700006a0133c0837de4000f9ec04883e00483c00150")
+        self.same(0x5322d9, "ff92b8050000")
+        self.assertEqual(self.read(0x434ee4 + 4 * (5 - 1), 4), struct.pack("<I", 0x434d9f))
+        self.same(0x434da2, "c7821875000017000000")
+        self.assertEqual(self.read(0x434ee4, 4), struct.pack("<I", 0x434d4d))
+        self.same(0x434d50, "c7801875000076000000")
+
     def test_the_collision_list_excludes_bubbles(self):
         # HandleCollisions passes zero for all four options to GetAllToys. Its selector needs both adjective 0
         # equal to 6 and adjective 2 different from 31 (babyz/autonomous-play.md#bubbles-and-the-baby).

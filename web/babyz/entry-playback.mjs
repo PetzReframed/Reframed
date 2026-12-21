@@ -8959,8 +8959,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // byte 0x9545c of the baby's record, which the page takes as clear.
     //
     // With fewer than 5 frames queued and byte 0x7568 set, the cursor's location becomes the point at 0x5354 and the
-    // byte is cleared. Event 27 goes to every other baby in the first update and at a percent draw below 1 after it:
-    // the page has one baby and makes the draw.
+    // byte is cleared.
     const tickle = seat.tickle;
     const done = popFloor();
     if (done === null) return;
@@ -8979,7 +8978,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       tickle.point = [...hand.point];
       turnedBack = false;
     }
-    if (tickle.count !== 1) random();
+    // Event 27 goes to each other baby after the first successful pop and on a
+    // one percent draw on later pops (0x5cd6a2-0x5cd8c0). Draw even when alone.
+    if ((tickle.count === 1 || percentChance(1)) && greetings) {
+      for (const pose of hands.keys()) {
+        if (pose === roomPose) continue;
+        const other = playmateOnFloor(pose);
+        if (other) (other.seat().greetings ??= []).push({pose: roomPose, event: 27});
+      }
+    }
     if (!done) return;
     // A pop that finds the queue at its end (VA 0x5cd9e5-0x5cdd0e). In mode 2 a percent draw below 30 with the hand
     // in region 3 enters the state again. A hand that stopped (userStopped) enters state 30 at a percent draw below
@@ -9227,12 +9234,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const value = known?.value ?? (percentChance(75) ? 100 : 0);
       baby.relations.set(other.baby, {value, lastInteraction: 0});
       if (!known) other.baby.relations.set(baby, {value, lastInteraction: 0});
+      // HandleEvents starts an introduction before EventBaby sees the tickle.
+      if (event === 27) event = 19;
     }
+    // AlreadyInvolvedWith (0x5605d8) checks the whole queue. For a glance,
+    // EventBaby also checks the active goal regardless of priority (0x531367).
+    if ((event === 19 || event === 27) && goals.slots.some((slot, i) =>
+        (slot.priority >= 98 || (event === 19 && i === 0)) && (slot.sprite === pose || slot.peer === pose))) return;
+    let priority = 98;
     if (event === 19) {
-      // AlreadyInvolvedWith (0x5605d8) checks the whole queue. EventBaby also
-      // checks the active goal before drawing for another approach (0x531367).
-      if (goals.slots.some((slot, i) => (i === 0 || slot.priority >= 98) &&
-          (slot.sprite === pose || slot.peer === pose))) return;
       let reply = 24;
       if (relation && relation.lastInteraction >= baby.sessionStart) {
         // A meeting before launch still gets the first greeting. After that,
@@ -9249,10 +9259,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // The partner handles the reply on its own update even if looking
       // elsewhere. Leaving the floor discards pending replies.
       (other.seat().greetings ??= []).push({pose: roomPose, event});
+    } else if (event === 27) {
+      // A tickled playmate can draw a look at the player and a sound of
+      // type 5 or 1, or a familiar gesture without a reply (0x531ef1-0x5322df).
+      const active = goals.active().priority;
+      if (active === 100 || percentChance(20)) {
+        if (goals.free.look) {
+          divert("player", true);
+          const sound = relation.value > 0 ? 23 : 118;
+          if (pendingVoice.token === -1 && doc.getElementById("layered-" + sound)) {
+            requestSound(sound);
+            seat.seatSoundAt = baby.ticks; // HandleVocalization precedes HandleEvents.
+          }
+        }
+        return;
+      }
+      if (!actions[667] || !actions[668]) return;
+      priority = Math.max(priority, active);
+      event = 25;
     }
     // Each partner chooses its own gesture (0x5317ef and 0x531927).
     const action = (event === 25 ? 667 : 664) + (baby.relations.get(other.baby).value > 0 ? 0 : 1);
-    goals.addGoal({id: 10, priority: 98, sprite: pose, action});
+    goals.addGoal({id: 10, priority, sprite: pose, action});
   }
   function busyWithGoal() {
     const goal = goals.active();
