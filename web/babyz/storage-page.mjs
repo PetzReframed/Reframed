@@ -1277,9 +1277,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   function stockPaints(save) {
     if (!cache || !(naming || companion)) return null;
     const code = savedBabyCode(save);
-    if (!code?.seed) return null;
+    // The saved variation can differ from the code, including a request for a random draw.
+    const seed = savedBabyLayout(save)?.variationSeed;
+    if (!code || !seed) return null;
     try {
-      return adoptionLinez(JSON.parse(cache.textContent), code.appearance, code.seed);
+      return adoptionLinez(JSON.parse(cache.textContent), code.appearance, seed);
     } catch {
       // A missing or unsupported stock form leaves the original spot lists intact.
       return null;

@@ -3478,6 +3478,29 @@ test("a stock import carries new chicken pox spots through Download, File Manage
   assert.equal(open().nodes["baby-energy"].dataset.spots, spots);
   assert.deepEqual(stored().slice(at, at + 8), new Uint8Array(8));
 
+  // A zero prefix requested a draw, and even a nonzero prefix can differ from the saved seed.
+  for (const prefix of [0, 41]) {
+    const bytes = await copy(files[0]);
+    bytes.fill(0, 0x330, 0x430);
+    bytes.set(new TextEncoder().encode(prefix + "-bbaa-aaaq-gbd"), 0x330);
+    new DataView(bytes.buffer).setUint16(0x31c, babySaveHeaderSum(bytes), true);
+    assert.equal(savedBabyCode(bytes).seed, prefix);
+    const fresh = memoryStorage();
+    await open(fresh).importBaby(new File([bytes], files[0].name));
+    const live = open(fresh);
+    live.feed({chickenPox: 12});
+    live.illness({sick: false, spots});
+    live.take.click();
+    const result = files.at(-1);
+    assert.equal(readSavedCare(await copy(result), at).illness.spots, spots, live.status());
+    live.illness({sick: true, spots: hidden});
+    const restore = live.nodes["babyz-restore-file"];
+    restore.files = [result];
+    await restore.change();
+    assert.equal(live.reloads, 1, live.status());
+    assert.equal(open(fresh).nodes["baby-energy"].dataset.spots, spots);
+  }
+
   // A different stock cache with the same number and sizes of spots cannot authorize an insertion.
   const different = structuredClone(cache);
   different.rows[rows[0]] = different.rows[rows[0]].replace("110", "111");
