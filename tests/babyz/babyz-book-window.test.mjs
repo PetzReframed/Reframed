@@ -14,6 +14,7 @@ import {appendBookPhoto, BOOK_MENU, BOOK_PAGES, BOOK_WINDOW, bookButtonAt, bookK
 import {createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
+import {IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
 import * as gameGallery from "../../web/shared/browser-game-photo-gallery.js";
 import * as nativePhotos from "../../web/shared/browser-native-photo-storage.js";
 import {encodePhotoPng} from "../../web/shared/browser-photo-encoding.js";
@@ -557,6 +558,23 @@ test("a Playroom group shot goes to the selected books with one caption and a sh
   assert.deepEqual(loadBook(page.storage, sorted[2]), []);
   assert.deepEqual(loadBook(page.storage, sorted[0]), [entry]);
   assert.equal((await gallery.items()).length, 1);
+});
+
+test("an import and an adoption share a photo in their own books using the imported baby's current name", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const first = await picturedBaby(page, "kept");
+  const save = authoredBaby({role: "other"}), id = await sha256(save), name = readBabySaveParts(save).name;
+  keepBaby(page.storage, id, {room: "Nursery", save});
+  page.storage.setItem(IMPORT_PREFIX + id, "ABX");
+  const put = book.putPhoto(() => gallery.save(PHOTO, {room: "Playroom"}), [id, first.id]);
+  const box = page.box(GROUP_PHOTO.caption);
+  dispatch(page.doc, page.part(box, "Add Photo"), "click");
+  await put;
+  const pages = loadBook(page.storage, name);
+  assert.equal(pages.length, 1);
+  assert.equal(pages[0].photo.own, false);
+  assert.deepEqual(loadBook(page.storage, first.name), pages);
 });
 
 test("cancel or a renamed group member leaves the snapshot out of both books", async () => {

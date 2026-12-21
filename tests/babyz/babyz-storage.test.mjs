@@ -1013,7 +1013,96 @@ test("Restore accounts for playmate saves during the read and stops later events
   assert.deepEqual(storage.values, before);
 });
 
-test("a playmate must be a different stock baby still at home when the Playroom opens", async () => {
+test("an imported baby plays with an adoption and another import without sharing care, model or room", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = options => bound(stockHouse(first), storage, {reload() {}, confirm: () => true, ...options});
+  const original = open();
+  original.travel("Kitchen");
+  const save = fullBaby({role: "other", code: "9-jdbc-daem-dgd", lastMeal: 456, dependent: true,
+    cacheText: "[256 Eyelid Color]\n51\n"});
+  await original.importBaby(new File([save], readBabySave(save) + ".baby"));
+  const native = storage.getItem(HOUSE_BABY_KEY), second = open();
+  second.travel("Nursery");
+  const active = fullBaby({role: "source", code: "9-jdbc-daem-dgd", cacheText: "[256 Eyelid Color]\n42\n"});
+  await second.importBaby(new File([active], readBabySave(active) + ".baby"));
+  const selected = storage.getItem(HOUSE_BABY_KEY);
+  const one = roomPage("Playroom"), two = roomPage("Playroom");
+  let controls;
+  const main = open({download: file => files.push(file), bindPlaymates(doc, {active, bind}) {
+    assert.equal(active.id, selected);
+    controls = [one, two].map((actor, index) => {
+      for (const key of ["baby-care", "baby-live", "held-audio"]) actor.nodes[key] = {dataset: {}};
+      actor.nodes["babyz-wardrobe"] = doc.getElementById("babyz-wardrobe");
+      delete actor.nodes["babyz-restore-file"];
+      const handle = bind(actor.doc, index ? native : first);
+      assert.ok(handle);
+      return handle;
+    });
+    return {flushProgress() { for (const handle of controls) handle.flushProgress(); }};
+  }});
+  main.travel("Playroom");
+  assert.equal(one.nodes["babyz-storage"].dataset.adoptionId, first);
+  assert.equal(one.nodes["baby-live"].savedMaterials, undefined);
+  assert.equal(two.nodes["babyz-storage"].dataset.adoptionId, native);
+  assert.equal(two.nodes["babyz-storage"].dataset.adoptionName, readBabySave(save));
+  assert.equal(two.nodes["babyz-storage"].dataset.room, "Playroom");
+  assert.equal(two.nodes["baby-care"].dataset.lastMealTime, "456");
+  assert.equal(two.nodes["baby-live"].dataset.appearance, "BRB");
+  assert.equal(two.nodes["baby-live"].dataset.seed, "9");
+  assert.equal(two.nodes["baby-live"].savedMaterials.lid, 51);
+  assert.equal(main.nodes["baby-live"].savedMaterials.lid, 42);
+  main.feed({fullness: 51});
+  one.feed({fullness: 62});
+  two.age();
+  two.feed({fullness: 73});
+  await main.nodes["babyz-back-up"].click();
+  assert.equal(files.length, 1, main.status());
+  const restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file: files[0], houseFirst: first});
+  assert.equal(restored.getItem(HOUSE_BABY_KEY), selected);
+  const stock = JSON.parse(restored.getItem("babyz:adoption:" + first));
+  assert.deepEqual([stock.room, stock.care.fullness], ["Kitchen", 62]);
+  const primary = readKeptBaby(restored, selected), guest = readKeptBaby(restored, native);
+  assert.deepEqual([primary.room, readCareFields(primary.save).fullness], ["Playroom", 51]);
+  assert.deepEqual([guest.room, readCareFields(guest.save).fullness, readCareFields(guest.save).age], ["Nursery", 73, 18]);
+  assert.deepEqual(guest.save.slice(readBabySaveParts(guest.save).bodyEnd), save.slice(readBabySaveParts(save).bodyEnd));
+});
+
+test("the Playroom refuses damaged or unregistered native playmates and stops saving after an import changes", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const save = fullBaby({role: "other", code: "9-jdbc-daem-dgd", cacheText: "[256 Eyelid Color]\n51\n"});
+  const id = await sha256(save), marker = IMPORT_PREFIX + id;
+  let join;
+  bound(stockHouse(first), storage, {bindPlaymates(doc, {bind}) { join = page => bind(page.doc, id); }});
+  keepBaby(storage, id, {room: "Attic", save});
+  assert.equal(join(roomPage("Playroom")), null);
+  storage.setItem(marker, "unknown");
+  assert.equal(join(roomPage("Playroom")), null);
+  storage.setItem(marker, "AGX");
+  storage.setItem("babyz:grandma:" + id, "1");
+  assert.equal(join(roomPage("Playroom")), null);
+  storage.removeItem("babyz:grandma:" + id);
+  for (const invalid of [authoredBaby({bodyEnd: 1200}), authoredBaby({bodyEnd: HOUSE_SAVE_BYTES})]) {
+    keepBaby(storage, id, {room: "Attic", save: invalid});
+    assert.equal(join(roomPage("Playroom")), null);
+  }
+  keepBaby(storage, id, {room: "Attic", save});
+  const guest = roomPage("Playroom");
+  guest.nodes["baby-live"] = {dataset: {}};
+  const actor = join(guest);
+  assert.ok(actor);
+  assert.equal(guest.nodes["baby-live"].dataset.appearance, "AGX");
+  assert.equal(guest.nodes["baby-live"].dataset.seed, undefined);
+  assert.equal(guest.nodes["baby-live"].savedMaterials, undefined);
+  const kept = storage.getItem(babyzBabyKey(id));
+  storage.setItem(marker, "BRB");
+  guest.feed({fullness: 97});
+  assert.throws(() => actor.flushProgress(), /Another tab/);
+  assert.equal(storage.getItem(babyzBabyKey(id)), kept);
+});
+
+test("a playmate must be a different house baby still at home when the Playroom opens", async () => {
   const storage = memoryStorage(), session = memoryStorage(), first = await sha256(authoredBaby());
   const second = await sha256(authoredBaby({role: "other"})), missing = await sha256(authoredBaby({role: "source"}));
   let join;

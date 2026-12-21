@@ -117,27 +117,36 @@ export function readAdoption(key, value) {
   return record;
 }
 
-function importedBaby(storage, id) {
+// The Playroom, roster and Baby Book must all resolve an id to the same baby.
+// An unrelated prepared .baby file alone never grants a place in the household.
+export function readHouseRecord(storage, id) {
+  const key = ADOPTION_PREFIX + id, value = storage.getItem(key);
   const appearance = storage.getItem(IMPORT_PREFIX + id);
+  if (value !== null) {
+    if (appearance !== null || storage.getItem(babyzBabyKey(id)) !== null) return null;
+    return {id, ...readAdoption(key, value)};
+  }
   if (appearance !== "" && !validAppearance(appearance)) return null;
   const baby = readKeptBaby(storage, id);
-  if (!baby) return null;
+  if (!baby || baby.save.length > HOUSE_SAVE_BYTES) return null;
   readCareFields(baby.save);
   return {id, ...baby, name: readBabySaveParts(baby.save).name, appearance};
 }
 
-// Read the active baby before the travel bar chooses the starting room. Missing or
-// unreadable selections cannot give an unrelated prepared baby the house's care changes.
-export function houseBaby(storage, first) {
+function houseMember(storage, first, id) {
+  const record = readHouseRecord(storage, id);
+  if (!record || (id === first ? record.save : !record.house && !record.save)) return null;
+  return record;
+}
+
+// Read the active baby before the travel bar chooses the starting room, or a
+// particular playmate by id. Neither can be a visitor at Grandma's House.
+export function houseBaby(storage, first, playmate) {
   if (!storage) return null;
   try {
-    const id = storage.getItem(HOUSE_BABY_KEY) ?? first, key = ADOPTION_PREFIX + id;
+    const id = playmate ?? storage.getItem(HOUSE_BABY_KEY) ?? first;
     if (storage.getItem(GRANDMA_PREFIX + id) === "1") return null;
-    const value = storage.getItem(key);
-    if (value !== null) {
-      const record = readAdoption(key, value);
-      if (id === first || record.house) return {id, ...record};
-    } else if (id !== first) return importedBaby(storage, id);
+    return houseMember(storage, first, id);
   } catch {
     // The storage panel handles inaccessible or damaged records.
   }
@@ -154,14 +163,10 @@ export function houseBabies(storage, first, visiting = null) {
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
     try {
-      if (key?.startsWith(IMPORT_PREFIX)) {
-        const imported = importedBaby(storage, key.slice(IMPORT_PREFIX.length));
-        if (imported) include(imported.id, imported.name);
-      } else if (key?.startsWith(ADOPTION_PREFIX)) {
-        const id = key.slice(ADOPTION_PREFIX.length);
-        const record = readAdoption(key, storage.getItem(key));
-        if (id === first || record.house) include(id, record.name);
-      }
+      const prefix = key?.startsWith(IMPORT_PREFIX) ? IMPORT_PREFIX : ADOPTION_PREFIX;
+      if (!key?.startsWith(prefix)) continue;
+      const record = houseMember(storage, first, key.slice(prefix.length));
+      if (record) include(record.id, record.name);
     } catch {
       // Leave damaged records in storage, but never offer them for play.
     }

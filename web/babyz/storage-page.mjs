@@ -220,14 +220,15 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     storage = null;
   }
   if (companion && (!storage || !first || !playmateId || typeof playmateId !== "string")) return null;
-  const active = naming && houseBaby(storage, first);
+  const active = (naming || companion) && houseBaby(storage, first, playmateId);
+  if (companion && !active) return null;
   const imported = Boolean(active?.save);
-  const dependent = imported && hasDependentPortrait(active.save, readBabySaveParts(active.save).bodyEnd);
+  const dependent = naming && imported && hasDependentPortrait(active.save, readBabySaveParts(active.save).bodyEnd);
   if (active) {
     section.dataset.adoptionId = active.id;
     adoptionId = imported ? null : active.id;
     if (imported) {
-      chooser.accept += ",.baby";
+      if (chooser) chooser.accept += ",.baby";
       adoptionName = active.name;
       appearance = active.appearance;
       const code = savedBabyCode(active.save);
@@ -381,18 +382,18 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const record = previous.get(recordKey);
         found = record === null ? null : adoptionId ? readAdoption(recordKey, record) : readBabyRecord(record);
         if (companion) {
-          // A stale play list cannot create a new baby or use a private adoption,
-          // a native import, the selected baby or a baby visiting Grandma.
-          const native = babyzBabyKey(adoptionId);
-          previous.set(native, storage.getItem(native));
+          // Recheck the roster and track both storage keys. A changed import,
+          // a new selection or a visit to Grandma invalidates this actor's writes.
+          const other = imported ? ADOPTION_PREFIX + baby.id : babyzBabyKey(baby.id);
+          previous.set(other, storage.getItem(other));
           previous.set(HOUSE_BABY_KEY, storage.getItem(HOUSE_BABY_KEY));
-          const selected = houseBaby(storage, first);
-          if (!found || (adoptionId !== first && !found.house) || previous.get(native) !== null ||
-              previous.get(IMPORT_PREFIX + adoptionId) !== null || previous.get(GRANDMA_PREFIX + adoptionId) !== null ||
-              !selected || selected.save || selected.id === adoptionId) return null;
+          if (!found || previous.get(other) !== null || previous.get(GRANDMA_PREFIX + baby.id) !== null ||
+              previous.get(IMPORT_PREFIX + baby.id) !== (imported ? appearance : null) ||
+              (previous.get(HOUSE_BABY_KEY) ?? first) === baby.id ||
+              (!imported && baby.id !== first && !found.house)) return null;
           // A visit to the Playroom leaves the baby's own starting room intact.
           room = found.room;
-          Object.assign(section.dataset, {room: "Playroom", adoptionId, adoptionName: found.name});
+          Object.assign(section.dataset, {room: "Playroom", adoptionName: active.name});
         }
         if (found && (naming || companion) && !imported) {
           adoptionName = found.name;
@@ -932,12 +933,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     });
   }
   show([notice, said].filter(Boolean).join(" "));
-  if (naming && kept && !imported) {
+  if (naming && kept) {
     const selected = active || houseBaby(storage, first);
     if (selected) playmates = bindPlaymates(doc, {
       storage, getSession, first, active: selected, reload, show, flushProgress,
       bind(actor, id) {
-        if (!id || id === baby.id) return null;
+        if (!id || id === baby.id || houseBaby(storage, first)?.id !== baby.id) return null;
         const panel = actor.getElementById("babyz-storage");
         if (!panel) return null;
         panel.dataset.initialFatness = String(defaultFatness);

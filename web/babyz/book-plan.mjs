@@ -8,7 +8,7 @@
 // SHA-256 tells a later photo of the same name apart. own marks a photo that Put in Babybook kept for the book, which
 // the original saves in the book's own folder and asks about when its page is deleted. Being a babyz: name that is not
 // a baby's, a book is kept, backed up, restored and reset with the rooms' states (storage.mjs).
-import {ADOPTION_PREFIX, BABYZ_STORAGE_PREFIX, readAdoption} from "./storage.mjs";
+import {BABYZ_STORAGE_PREFIX, readHouseRecord} from "./storage.mjs";
 
 const BOOK = BABYZ_STORAGE_PREFIX + "book:";
 // read_in_all_data_from_file reads at most 100 pages (VA 0x4fcec4), and a book of 100 takes no more (warning 100).
@@ -109,8 +109,9 @@ export function addPage(pages, photo, caption = NEW_CAPTION) {
 // has since left the room. The list box sorts the names without case.
 export function picturedBooks(storage, ids) {
   const names = ids.map(id => {
-    const key = ADOPTION_PREFIX + id;
-    return readAdoption(key, storage.getItem(key)).name;
+    const record = readHouseRecord(storage, id);
+    if (!record) throw new Error("A baby in this photo is no longer in this household.");
+    return record.name;
   });
   if (new Set(names.map(name => name.toLowerCase())).size !== names.length) {
     throw new Error("Two babies in this photo share a book name. Rename one first.");

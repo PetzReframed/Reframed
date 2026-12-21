@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindHousePlaymates, playmateScope} from "../../web/babyz/house-playmates.mjs";
 import {playmatePoint} from "../../web/babyz/entry-playback.mjs";
-import {ADOPTION_PREFIX, GRANDMA_PREFIX} from "../../web/babyz/storage.mjs";
+import {ADOPTION_PREFIX, GRANDMA_PREFIX, IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
@@ -51,12 +51,12 @@ async function adoption(role, storage, version = 0) {
   return {id, name};
 }
 
-function panel(active, storage, session, flushProgress = () => {}) {
+function panel(active, storage, session, flushProgress = () => {}, first = active.id) {
   const doc = node(), form = node(), list = node(), section = {hidden: true}, messages = [];
   form.closest = () => section;
   doc.getElementById = id => ({"babyz-playmates": form, "babyz-playmates-list": list})[id];
   doc.createElement = node;
-  bindHousePlaymates(doc, {first: active.id, active, storage, getSession: () => session, flushProgress,
+  bindHousePlaymates(doc, {first, active, storage, getSession: () => session, flushProgress,
     show: message => messages.push(message), reload: () => messages.push("reload")});
   const choices = list.children.map(label => label.children[0]);
   return {choices, messages, section, change: () => form.dispatchEvent(new Event("change")),
@@ -86,6 +86,23 @@ test("only two other home adoptions can join and each tab keeps its own choice",
   remaining.choices[0].checked = false;
   remaining.apply();
   assert.deepEqual(checked(panel(active, storage, session)), []);
+});
+
+test("imports and adoptions can invite each other while a private save or a visitor cannot join", async () => {
+  const storage = memoryStorage(), session = memoryStorage(), first = await adoption("kept", storage);
+  const save = authoredBaby({role: "source"}), id = await sha256(save);
+  keepBaby(storage, id, {room: "Nursery", save});
+  assert.equal(panel(first, storage, session).section.hidden, true);
+  storage.setItem(IMPORT_PREFIX + id, "");
+  const view = panel(first, storage, session);
+  assert.deepEqual(view.choices.map(box => box.value), [id]);
+  view.choices[0].checked = true;
+  view.apply();
+  assert.equal(panel(first, storage, session).choices[0].checked, true);
+  const native = panel({id, save}, storage, session, undefined, first.id);
+  assert.deepEqual(native.choices.map(box => [box.value, box.checked]), [[first.id, false]]);
+  storage.setItem(GRANDMA_PREFIX + id, "1");
+  assert.equal(panel(first, storage, session).section.hidden, true);
 });
 
 test("a failed save or session write leaves the house running without changing companions", async () => {

@@ -1,6 +1,6 @@
-import {ADOPTION_PREFIX, houseBabies} from "./storage.mjs";
+import {houseBabies} from "./storage.mjs";
 
-// Only the selection lives in this tab. Care, clothes and learned words belong to the individual adoption.
+// Only the selection lives in this tab. Care, clothes and learned words belong to each baby.
 const KEY = "babyz:playmates";
 
 function selected(getSession, active, eligible) {
@@ -75,12 +75,12 @@ function join(doc, original, bind, id, index, count) {
 
 export function bindHousePlaymates(doc, {storage, getSession, first, active, reload, show, flushProgress, bind}) {
   const form = doc.getElementById("babyz-playmates");
-  if (!form || !active || active.save) return;
+  if (!form || !active) return;
   const options = doc.getElementById("babyz-playmates-list");
   const eligible = new Map();
   try {
     for (const [id, name] of houseBabies(storage, first)) {
-      if (id !== active.id && storage.getItem(ADOPTION_PREFIX + id) !== null) eligible.set(id, name);
+      if (id !== active.id) eligible.set(id, name);
     }
   } catch {
     // A blocked storage read should leave the current baby playable.
