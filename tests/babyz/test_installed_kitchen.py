@@ -403,6 +403,23 @@ class InstalledKitchenTests(KitchenInputs):
         ):
             self.assertEqual(self.exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
 
+    def test_a_food_hit_in_the_high_chair_tracks_the_thrower_and_requests_a_voice_and_emotion(self):
+        base = self.exe.OPTIONAL_HEADER.ImageBase
+        for address, expected in (
+            # Sprite_FoodBlob::HandleBabyCollisions gives the victim the thrower's smart link.
+            (0x626bb9, "8b88c43d000051"), (0x626bc6, "81c1bc510000e81fb3feff"),
+            # State 25 reads the link's pointer, sets head tracking, then picks type 18 at 50 percent
+            # or PickFrom3(1, 6, 8). RequestBabyVocalization maps these four types to actions.
+            (0x5c60c9, "8b88c8510000"), (0x5c6115, "ff923c010000ff152c846c00c1f802"),
+            (0x5c612e, "83fa320f9cc0"), (0x5c613b, "7409c745b412000000eb11"),
+            (0x5c6146, "6a086a066a01e8492ef3ff"), (0x5c6165, "ff90b8050000"),
+            (0x434e9b, "c782187500006f000000"), (0x434d50, "c7801875000076000000"),
+            (0x434db4, "c780187500006c000000"), (0x434de2, "c782187500006d000000"),
+            # Emotion 2 of priority 75 and strength 50 lasts one second. Keep its token at +0x761c.
+            (0x5c618c, "6a016a026a016a326a4b"), (0x5c61e2, "6a02"), (0x5c6230, "89811c760000"),
+        ):
+            self.assertEqual(self.exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+
     def test_hot_food_temperature_steam_groups_and_offsets(self):
         for address, expected in (
             # RunAlways alters the temperature then checks whether to push another loop.

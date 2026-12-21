@@ -5121,6 +5121,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     if (!carried && reachForTray()) return;
+    // State 25 checks the thrower at +0x51c8 after the tray search, before the next frame
+    // (0x5c60c9–0x5c628f). Consume the hit once so a playmate in view cannot keep it firing.
+    const thrower = seat.splashedBy;
+    if (thrower) {
+      seat.splashedBy = null;
+      if (inView(thrower)) {
+        lookAt(thrower);
+        const action = percentChance(50) ? 111 : [118, 108, 109][(random() >> 2) % 3];
+        if (pendingVoice.token === -1) {
+          requestSound(action);
+          seat.seatSoundAt = baby.ticks;
+        }
+        unfeel(seat.emotion);
+        seat.emotion = feel(2, 50, {seconds: 1});
+      }
+    }
     if (pop() && chairScripts) {
       completedInChair(accepts || food);
       pop();
@@ -9832,6 +9848,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const drawing = {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried};
     if (detail.toyTargets) {
       drawing.bathtub = inTub();
+      if (detail.food && inChair()) {
+        drawing.foodHit = view => {
+          seat.splashedBy = [...hands.keys()].find(other => other !== roomPose && other.ownerSVGElement === view);
+        };
+      }
       if (detail.heads) {
         // The Brush and Thermometer need this baby's ball 35. The reading uses its own illness.
         const head = hitBalls(shownId()).find(([index]) => index === 35);

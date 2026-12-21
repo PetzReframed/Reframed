@@ -158,10 +158,15 @@ const GROUPS = {
 };
 
 function kitchenBaby({words = [], fullness, stored, state, chair = false, live = false, tray = false, reach = false,
-                      second = null} = {}) {
-  const handlers = {};
-  const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
-                 querySelectorAll: () => [], closest: () => null, setPointerCapture() {}};
+                      second = null, shared = null} = {}) {
+  const handlers = shared?.handlers ?? {};
+  const scene = shared?.scene ?? {
+    dataset: {chairSit: "150,100"}, querySelectorAll: () => [], closest: () => null, setPointerCapture() {},
+    addEventListener(type, handler) {
+      const earlier = handlers[type];
+      handlers[type] = earlier ? event => { earlier(event); handler(event); } : handler;
+    },
+  };
   const nodes = {"baby-touch": {}};
   if (second !== null) {
     Object.assign(scene.dataset, {secondChairSit: "280,100", secondChairTray: "200,0,320,60"});
@@ -269,7 +274,7 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
   const {hear: hearLook, looks} = lookList();
-  const baby = {room, scene, bottle, nodes, timers, words, looks, events: [], cues: 0};
+  const baby = {room, scene, handlers, bottle, nodes, timers, words, looks, events: [], cues: 0};
   const doc = {getElementById: id => nodes[id], dispatchEvent(event) {
     hearLook(event);
     if (!live || event.type !== "babyz-baby-frame") return;
@@ -321,8 +326,7 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
   baby.move = (x, y) => handlers.pointermove(event("pointermove", x, y));
   baby.release = (x, y) => handlers.pointerup(event("pointerup", x, y));
   // What the baby answers the room's draw order (web/babyz/draw-order.mjs).
-  baby.drawn = () => {
-    const detail = {};
+  baby.drawn = (detail = {}) => {
     handlers["babyz-draw-order"]({detail});
     return detail;
   };
@@ -537,6 +541,38 @@ function seated(words = [], chair = false) {
   assert.equal(baby.room.href, "#chair-sit-1");
   return baby;
 }
+
+test("a food hit makes just the seated baby follow the thrower and ask for one sound", () => {
+  for (const [draws, action] of [[[49], 111], [[50, 0], 118], [[50, 1], 108], [[50, 2], 109]]) {
+    const state = createBabyState({
+      getElementById: id => id === "baby-voice" ? {dataset: {babble: "27"}} : null,
+      addEventListener() {},
+    }, () => 0, () => null);
+    const target = kitchenBaby({state, words: [0]});
+    target.carry(150, 60);
+    for (let i = 0; i < 3; i++) target.tick();
+    target.looks();
+    const other = kitchenBaby({shared: target});
+    const {babies} = target.drawn({toyTargets: true, food: true});
+    const thrower = other.room.ownerSVGElement;
+    assert.equal(babies.get(thrower).foodHit, undefined);
+    babies.get(target.room.ownerSVGElement).foodHit(thrower);
+    state.emotions = [];
+    state.expression = [13, 10];
+    target.words.push(...draws.map(n => n * 4));
+    target.tick();
+    assert.deepEqual(target.looks(), [["follow", [60, 90]]]);
+    assert.equal(state.follows, other.room);
+    assert.deepEqual(state.emotions, [{emotion: 2, about: null, priority: 75, strength: 50, updates: 14}]);
+    assert.deepEqual([state.voice.token, state.voice.drama, target.words], [action, 1, []]);
+    // The next update expresses emotion 2 and starts the voice, without another hit draw.
+    target.words.push(0, 0, 0);
+    target.tick();
+    assert.deepEqual(state.expression, [2, 50]);
+    assert.equal(state.emotions[0].updates, 13);
+    assert.deepEqual([state.voice.token, target.words, target.looks()], [-1, [], []]);
+  }
+});
 
 test("a bare stroke in the high chair counts as a touch on an upper-half ball and keeps state 25", () => {
   const state = createBabyState({getElementById: () => null}, () => 0, () => null);

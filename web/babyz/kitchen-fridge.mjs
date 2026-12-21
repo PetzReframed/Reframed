@@ -650,10 +650,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       else if (draw(100) >= 20) return false;
       const center = [x + Math.trunc((left + right) / 2), y + Math.trunc((top + bottom) / 2)];
       if (detail.aimed) {
-        const drawing = {toyTargets: true};
+        const drawing = {toyTargets: true, food: true};
         scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: drawing}));
-        if (drawing.babies && [...drawing.babies].some(([view, baby]) =>
-            view !== detail.thrower && inside(baby.rect, center))) {
+        const hit = drawing.babies && [...drawing.babies].find(([view, baby]) =>
+          view !== detail.thrower && inside(baby.rect, center));
+        if (hit) {
+          hit[1].foodHit?.(detail.thrower);
           settle();
           return true;
         }

@@ -343,6 +343,8 @@ A mouth "when tired" comes at a chance of twice the tired level in percent, draw
 | The tickle | 0 about the player | `rand2(25, 75)` | As long as state 49 | `0x5cce9f–0x5ccf0f` |
 | The tickle may end, state 30 | 4 about the player | `rand2(25, 75)` | As long as state 30 | `0x5cde88–0x5cdeef` |
 | The tickle has ended | 0 about the player | 25, at priority 50 | `rand2(4, 10)` seconds | `0x5cd04f–0x5cd0c3` |
+| The baby [spits out a bite](feeding.md#when-food-leaves-the-mouth) in state 23 | 1 about the player | 25 | Until removed during feeding or at the state's exit | `0x5a0f49–0x5a0f55` |
+| A playmate's [thrown serving](feeding.md#the-food-splat) hits a baby in a high chair | 2 | 50 | 1 second, or until the next completed action or exit | `0x5c618c–0x5c6230` |
 | A disliked food before the baby asks for a sound in state 23 | 2 about the player | 25 | Until the mouth opens or the state ends | `0x59fb24–0x59fbde`, `0x59fa00`, `0x59ea6e` |
 | The first and second no at a 90 percent chance, any no at 10 | 7 | 25 | `rand2(3, 5)` seconds | `0x5cf8ff–0x5cf96c` |
 | Any other no, at a 25 percent chance | 2 about the player | 25 | For a while | `0x5cfaaf–0x5cfb59` |
@@ -361,8 +363,7 @@ A mouth "when tired" comes at a chance of twice the tired level in percent, draw
 
 The pages leave these parts out:
 
-- **The emotions of what they do not play.** The plans for the picture book, the blocks, the dance with another baby (`0x56b195`), the reaction to a no, the wish for a sprite, plan 14, the food fight, the food blob in the high chair, the couch, the pillow, grandma and the first steps give emotions of their own. So do a toy that the hand tugs at (`0x55b439`), a toy taken from the hand, which the pages' baby always fumbles (`0x55eaf3`, [the offer test](toys.md#the-offer-test)), a fussing walk in a dirty diaper (`0x561338`), a pause (`0x547a18`), the reach from the high chair (`0x56deb9`) and step 8 of the reach (`0x57394b`).
-- **Spitting out food.** The baby gets emotion 1 when it spits out a bite (`0x5a0f49–0x5a0f55`). The high chair gives emotion 2 of strength 50 where field `0x51c8` is set (`0x5c61f1`), which the pages never do.
+- **The emotions of what they do not play.** The plans for the picture book, the blocks, the dance with another baby (`0x56b195`), the reaction to a no, the wish for a sprite, plan 14, the food fight, the couch, the pillow, grandma and the first steps give emotions of their own. So do a toy that the hand tugs at (`0x55b439`), a toy taken from the hand, which the pages' baby always fumbles (`0x55eaf3`, [the offer test](toys.md#the-offer-test)), a fussing walk in a dirty diaper (`0x561338`), a pause (`0x547a18`), the reach from the high chair (`0x56deb9`) and step 8 of the reach (`0x57394b`).
 
 ## The eyelids
 

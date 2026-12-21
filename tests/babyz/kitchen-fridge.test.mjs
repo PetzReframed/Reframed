@@ -388,15 +388,20 @@ test("an open pane hides existing stains and blocks new ones, and a thrown servi
   pane.checked = false;
   pane.dispatchEvent(new Event("change"));
   assert.equal(mark.getAttribute("display"), null);
-  const thrower = {}, partner = {};
+  const thrower = {}, partner = {}, hits = [];
   scene.addEventListener("babyz-draw-order", ({detail}) => {
-    detail.babies = new Map([[thrower, {rect: [0, 0, 400, 300]}], [partner, {rect: [320, 20, 360, 75]}]]);
+    assert.equal(detail.food, true);
+    detail.babies = new Map([[thrower, {rect: [0, 0, 400, 300], foodHit: () => assert.fail("hit thrower")}],
+      [partner, {rect: [320, 20, 360, 75], foodHit: view => hits.push(view)}],
+      [{}, {rect: [320, 20, 360, 75], foodHit: () => assert.fail("hit another overlapping baby")}]]);
   });
   fling([345, 60], [], {aimed: true, thrower});
+  assert.deepEqual(hits, [thrower]);
   assert.equal(marks().length, 1);
   for (let i = 0; i < 6; i++) tick();
   assert.equal(timers.length, 0);
   fling([370, 60], [4], {aimed: true, thrower});
+  assert.equal(hits.length, 1);
   assert.equal(marks().length, 2);
   assert.equal(splats.length, 3);
 });
