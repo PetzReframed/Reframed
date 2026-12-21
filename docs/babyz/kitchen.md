@@ -307,11 +307,13 @@ The far right rectangle extends off screen. The second spans both middle panes. 
 
 ## Food stains
 
-Flick a loaded Spoon across the Kitchen or watch a baby throw food. A serving can stick to a door, a window, the wall or the floor. It can leave a drip that runs down a little before it stops. Hold the [Sponge](toys.md#the-sponge) over the mark to wipe it away. Stains last through visits to other rooms, up to 20 in the Kitchen. Reloading the page clears them.
+Flick a loaded Spoon across the Kitchen or watch a baby throw food. A serving can stick to a door, a window, the wall or the floor. It can leave a drip that runs down a little before it stops. Hold the [Sponge](toys.md#the-sponge) over the mark to wipe it away. The Kitchen keeps up to 20 stains, including those on an open door or pane. Reloading returns a drip in its final shape at its saved centre.
 
 The [Kitchen controls](../../web/babyz/kitchen-fridge.mjs) follow `Sprite_FoodBlob::HandleBabyCollisions` (`0x62682d`). On a [collision check](feeding.md#the-food-splat) the entire drawn rectangle must fit one of the two region rows above. Adjacent rectangles can cover it together. The game tries the wall first, skipping a point on a prop in state 1, then the floor (`0x626e9e–0x627280`). It counts existing marks of type 29 including hidden ones before creating a new one (`0x627350–0x627538`).
 
 An open cabinet door or pane hides a mark at its draw point until it closes. The microwave uses state 1 while heating, with a separate byte for the open door (Kitchen RVAs `0x3c5f` and `0x3d9b`). `Area::point_is_over_transitional_background_sprite` checks the prop's `_State1` or `_Entire` rectangle (`0x685550`). `Sprite_Bi_State_Alpo::on_state_changed` switches a mark's drawing byte at `0x4510` (`0x65929c–0x659334`).
+
+The original host saves a type 29 sprite's draw rectangle, palette colour, floor flag, drawing flag and variant (`0x5e5ad4–0x5e5b90`). On load it centres the mark at that rectangle and gives `InitStain` the same variant, skipping the random draw and the moving part of a drip (`0x5e513e–0x5e5240`, `0x62801c–0x628031`). The [browser record](storage.md#what-the-browser-keeps) derives visibility from the restored doors and panes, so a mark on a door that starts shut is visible again.
 
 The [prepared drawings](../../tools/babyz/kitchen_feeding.py) come from `SPLAT_X1` in `BabyzRez.dll`. `Sprite_Stain::InitStain` (`0x627ed4–0x628aff`) picks one of two floor marks or nine wall marks. The first three wall choices play `AnimDrip1` to `AnimDrip3` followed by the corresponding `Last` frame. The others are `Splat1` to `Splat6`. Each drip keeps the origin that centres its final rectangle on the serving. The [rebuilt comparisons](../../tests/babyz/test_installed_kitchen.py) check the groups and their bounds.
 

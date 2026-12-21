@@ -387,6 +387,22 @@ class InstalledKitchenTests(KitchenInputs):
         ):
             self.assertEqual(self.exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
 
+    def test_kitchen_stains_keep_their_food_color_floor_flag_and_variant_on_reload(self):
+        base = self.exe.OPTIONAL_HEADER.ImageBase
+        for address, expected in (
+            # Host::save_contained_sprites writes type 29's four fields, including its drawing flag.
+            (0x5e5ad4, "ff923802000083f81d"), (0x5e5b11, "8b82a43d00008985a0fbffff"),
+            (0x5e5b2b, "8a8808450000898da4fbffff"), (0x5e5b45, "8a91104500008995a8fbffff"),
+            (0x5e5b5d, "8b820c4500008985acfbffff"),
+            # Load reads those fields, centres the saved draw rectangle and passes the existing
+            # variant to InitStain. Only -1 starts a new drip and draws a random variant.
+            (0x5e513e, "8b88c0020000898aa43d0000"), (0x5e514d, "83bac4020000000f95c0"),
+            (0x5e5163, "83bac8020000000f95c0"), (0x5e517c, "8b88cc020000898a0c450000"),
+            (0x5e5195, "81c210020000"), (0x5e520d, "8b880c45000051"), (0x5e5240, "e88f2c0400"),
+            (0x62801c, "837d18ff0f94c0"), (0x628031, "0f847e010000"),
+        ):
+            self.assertEqual(self.exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+
     def test_hot_food_temperature_steam_groups_and_offsets(self):
         for address, expected in (
             # RunAlways alters the temperature then checks whether to push another loop.

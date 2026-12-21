@@ -353,10 +353,20 @@ const STAIN_WALL = [[303, 228, 400, 360], [443, 228, 545, 347], [594, 223, 762, 
                     [296, 0, 497, 127], [545, 0, 674, 124], [856, 0, 1023, 126]];
 const STAIN_FLOOR = [[16, 423, 1011, 753], [297, 395, 991, 423], [679, 370, 921, 395]];
 
-function kitchenStains(doc, scene, fridge, doors, draw, timers) {
+function kitchenStains(doc, scene, fridge, doors, draw, clock) {
   const layer = doc.getElementById("kitchen-stains");
   if (!layer) return null;
   const pictures = JSON.parse(doc.getElementById("food-stain-frames").textContent);
+  const key = "babyz:Kitchen:stains", marks = new Map();
+  const timers = scene.babyzTimers ?? clock;
+  function save() {
+    if (doc.getElementById("babyz-storage")?.dataset.roomsRestored === "true") return;
+    try {
+      clock.localStorage?.setItem(key, JSON.stringify([...marks.values()]));
+    } catch {
+      // A full store or a file origin without storage still allows sponging.
+    }
+  }
   // Area::point_is_over_transitional_background_sprite excludes open fixtures. Their state change
   // also hides and reveals the marks already on the shut door or pane (0x685550, 0x65930b).
   const covers = doors.map(({container, state}) => ({rect: container, open: () => fridge.dataset[state] === "true"}));
@@ -370,20 +380,16 @@ function kitchenStains(doc, scene, fridge, doors, draw, timers) {
   }
   const covered = point => covers.some(({rect, open}) => open() && inside(rect, point));
   function refresh() {
-    for (const mark of layer.querySelectorAll("[data-food-stain]")) {
-      shown(mark, !covered(mark.dataset.foodStain.split(",").map(Number)));
-    }
+    for (const [mark, record] of marks) shown(mark, !covered(record.point));
   }
   doc.addEventListener("babyz-fridge-door", refresh);
   doc.addEventListener("babyz-microwave", refresh);
   scene.addEventListener("babyz-closet-door-open", refresh);
   scene.addEventListener("babyz-closet-door-close", refresh);
 
-  return (color, rect, point, coversRow) => {
-    const wall = coversRow(rect, STAIN_WALL) && !covered(point);
-    if (!wall && !coversRow(rect, STAIN_FLOOR)) return false;
-    if (layer.querySelectorAll("[data-food-stain]").length >= 20) return false;
-    const frames = pictures[color][wall ? draw(9) : 9 + draw(2)];
+  function place(record, restoring) {
+    const {color, floor, variant, point} = record;
+    const frames = pictures[color][(floor ? 9 : 0) + variant];
     // InitStain sets the final bounds before SetDrawPoint. The earlier drip frames share that origin.
     const [left, top, width, height] = frames.at(-1);
     const x = point[0] - left - Math.trunc(width / 2), y = point[1] - top - Math.trunc(height / 2);
@@ -396,15 +402,50 @@ function kitchenStains(doc, scene, fridge, doors, draw, timers) {
       mark.setAttribute("width", w);
       mark.setAttribute("height", h);
       mark.setAttribute("href", src);
-      mark.dataset.foodStain = [x + l + Math.trunc(w / 2), y + t + Math.trunc(h / 2)].join(",");
+      record.point = [x + l + Math.trunc(w / 2), y + t + Math.trunc(h / 2)];
+      mark.dataset.foodStain = record.point.join(",");
       if (index + 1 < frames.length) timer = timers.setTimeout(() => show(index + 1), 1000 / 14);
+      else if (index && !restoring) save();
     }
     mark.addEventListener("babyz-wipe", () => {
       if (timer !== undefined) timers.clearTimeout(timer);
+      marks.delete(mark);
       mark.remove();
+      save();
     });
-    show(0);
+    marks.set(mark, record);
+    // Host restores the saved draw centre and passes InitStain its existing variant. Only a
+    // new mark gets the extra drip script (0x5e5195–0x5e5240, 0x62801c–0x628031).
+    show(restoring ? frames.length - 1 : 0);
     layer.append(mark);
+  }
+
+  let kept;
+  try {
+    kept = JSON.parse(clock.localStorage?.getItem(key) ?? "null");
+  } catch {
+    // The first Kitchen has no marks.
+  }
+  if (Array.isArray(kept)) {
+    const {width, height} = fridge.viewBox.baseVal;
+    for (const saved of kept.slice(0, 20)) {
+      const {color, floor, variant, point} = saved ?? {};
+      if (!Number.isInteger(color) || !Object.hasOwn(pictures, color) || typeof floor !== "boolean" ||
+          !Number.isInteger(variant) || variant < 0 || variant >= (floor ? 2 : 9) ||
+          !Array.isArray(point) || point.length !== 2 || !point.every(Number.isInteger) ||
+          !inside([0, 0, width, height], point)) continue;
+      place({color, floor, variant, point}, true);
+    }
+    refresh();
+    // A standalone Kitchen restores its window checkboxes after the refrigerator binds.
+    doc.addEventListener("DOMContentLoaded", refresh, {once: true});
+  }
+  return (color, rect, point, coversRow) => {
+    const wall = coversRow(rect, STAIN_WALL) && !covered(point);
+    if (!wall && !coversRow(rect, STAIN_FLOOR)) return false;
+    if (marks.size >= 20) return false;
+    place({color: Number(color), floor: !wall, variant: draw(wall ? 9 : 2), point}, false);
+    save();
     return true;
   };
 }
@@ -484,7 +525,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // (rand() >> 2) % count, as the food modules draw.
   const draw = count => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % count;
   const timers = scene.babyzTimers ?? clock;
-  const stain = kitchenStains(doc, scene, fridge, doors, draw, timers);
+  const stain = kitchenStains(doc, scene, fridge, doors, draw, clock);
   function roomPoint(event) {
     const matrix = fridge.getScreenCTM();
     if (!matrix) return null;

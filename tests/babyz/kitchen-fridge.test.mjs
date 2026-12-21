@@ -86,7 +86,7 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
       freezerOpening: "128,0,240,90", freezerClosing: "100,0,120,90;220,0,240,90",
       freezerSlots: "130,20,160,80;160,20,190,80;190,20,220,80"});
   }
-  fridge.viewBox = {baseVal: {width: 400, height: 300}};
+  fridge.viewBox = {baseVal: {width: 400, height: stains ? 768 : 300}};
   fridge.getScreenCTM = () => ({inverse: () => ({})});
   fridge.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
   const shut = new FakeNode("img", {dataset: {fridgeShown: "shut"}});
@@ -269,8 +269,8 @@ test("a jar gives its flavor to a serving that can be eaten or thrown without mo
   assert.equal(events.filter(([type]) => type === "food-drop").length, 2);
 });
 
-function stainKitchen() {
-  const {scene, doc, tick, timers, clock} = kitchen(undefined, {stains: true});
+function stainKitchen(records) {
+  const {scene, doc, tick, timers, clock} = kitchen(records && storage(records), {stains: true});
   const words = [], splats = [];
   clock.Math = {random() { assert.ok(words.length, "unexpected stain draw"); return words.shift() * 4 / 32768; }};
   doc.addEventListener("babyz-food-splat", () => splats.push("splat"));
@@ -279,7 +279,7 @@ function stainKitchen() {
     doc.dispatchEvent(new CustomEvent("babyz-food-fling", {cancelable: true, detail: {food: "cookie", point, ...detail}}));
     tick();
   }
-  return {scene, fling, tick, timers, words, splats, marks: () => scene.querySelectorAll("[data-food-stain]")};
+  return {scene, doc, fling, tick, timers, words, splats, marks: () => scene.querySelectorAll("[data-food-stain]")};
 }
 
 test("a wall drip grows from its fixed origin and a wipe stops the remaining frames", () => {
@@ -298,6 +298,55 @@ test("a wall drip grows from its fixed origin and a wipe stops the remaining fra
   assert.deepEqual(marks(), [mark]);
   assert.deepEqual(splats, ["splat", "splat"]);
   assert.equal(timers.length, 0);
+});
+
+test("a reloaded drip uses its saved centre and final frame, and the Sponge clears the saved mark", () => {
+  const records = new Map();
+  const first = stainKitchen(records);
+  first.fling([333, 423], [0, 1]);
+  first.fling([145, 200], [0, 0]);
+  const second = stainKitchen(records);
+  assert.deepEqual(second.marks().map(mark => [mark.dataset.foodStain, mark.getAttribute("href")]),
+                   [["333,423", "10"], ["145,198", "0"]]);
+  assert.deepEqual(second.splats, []);
+  assert.equal(second.timers.length, 0);
+  second.marks()[1].dispatchEvent(new Event("babyz-wipe"));
+  const third = stainKitchen(records);
+  assert.deepEqual(third.marks().map(mark => mark.dataset.foodStain), ["333,423"]);
+  third.marks()[0].dispatchEvent(new Event("babyz-wipe"));
+  assert.deepEqual(stainKitchen(records).marks(), []);
+});
+
+test("a restored stain follows the restored pane and cannot overwrite a newer backup", () => {
+  const records = new Map();
+  const first = stainKitchen(records);
+  first.fling([345, 60], [0, 0]);
+  first.tick();
+  const {scene, doc, marks} = stainKitchen(records);
+  const pane = scene.querySelector("[data-stain-area]"), [mark] = marks();
+  assert.equal(mark.dataset.foodStain, "345,60");
+  pane.checked = true;
+  doc.dispatchEvent(new Event("DOMContentLoaded"));
+  assert.equal(mark.getAttribute("display"), "none");
+  pane.checked = false;
+  pane.dispatchEvent(new Event("change"));
+  assert.equal(mark.getAttribute("display"), null);
+  doc.append(new FakeNode("section", {id: "babyz-storage", dataset: {roomsRestored: "true"}}));
+  mark.dispatchEvent(new Event("babyz-wipe"));
+  assert.equal(stainKitchen(records).marks().length, 1);
+});
+
+test("only in-room stain records using a prepared palette and matching variant can reload", () => {
+  const saved = {color: 184, floor: false, variant: 4, point: [145, 200]};
+  const read = json => stainKitchen(new Map([["babyz:Kitchen:stains", json]])).marks();
+  assert.deepEqual(read("broken"), []);
+  assert.deepEqual(read("{}"), []);
+  const restored = read(JSON.stringify([null, {...saved, color: "184"}, {...saved, color: 183},
+    {...saved, variant: 9}, {...saved, variant: -1}, {...saved, variant: 1.5}, {...saved, floor: true},
+    {...saved, floor: 0}, {...saved, point: [-1, 200]}, {...saved, point: [400, 200]},
+    {...saved, point: [145, 768]}, {...saved, point: [145]}, {...saved, point: [145, 200.5]}, saved]));
+  assert.deepEqual(restored.map(mark => mark.getAttribute("href")), ["4"]);
+  assert.equal(read(JSON.stringify(Array(21).fill(saved))).length, 20);
 });
 
 test("the stain chance, full coverage and twenty-mark limit leave ordinary misses to spread", () => {
