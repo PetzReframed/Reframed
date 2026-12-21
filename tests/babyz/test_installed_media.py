@@ -299,6 +299,12 @@ EXPORTS = {
     "?LoadToyzData@SpriteRecordCloset@@UAEXXZ": 0x675cce,
     "?check_run_over_rect@SpriteRecordCloset@@UAE_NABHAAU?$XTPoint@H@@AA_N@Z": 0x675aaa,
     "?on_move_into_alpo_sprite@Sprite_Record_Player_X1@@MAEXAAVAlpoSprite@@@Z": 0x639169,
+    "?FixSound@Sprite_Record_Player_X1@@MAEXXZ": 0x63917e,
+    "?InitToyHostStuff@Sprite_Record_Player_X1@@MAEXXZ": 0x639191,
+    "?GetCaseable@AlpoSprite@@UBE_NXZ": 0x40e5a0,
+    "?InitHost@Host@@QAEXW4EOpen@@_NH@Z": 0x5e3313,
+    "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z": 0x5e3a9f,
+    "?MoveAlpoInside@Host@@UAE_NAAVAlpoSprite@@PAV2@@Z": 0x5e5f80,
     "?start_playing@Sprite_Record_Player_X1@@QAEXXZ": 0x6392f8,
     "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ": 0x639633,
     "?RunAlways@Sprite_Record_Player_X1@@UAEXXZ": 0x639707,
@@ -416,16 +422,20 @@ VTABLES = {
     },
     "??_7Sprite_Record_Player_X1@@6BXSound@@@": {
         0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
+        0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
         0x250: "?RunClicksGrabbed@Sprite_Record_Player_X1@@UAEXPBD@Z",
         0x254: "?RunClicksDropped@Sprite_Record_Player_X1@@UAEXPBD0@Z",
+        0x25c: "?on_move_into_alpo_sprite@Sprite_Record_Player_X1@@MAEXAAVAlpoSprite@@@Z",
         0x260: "?GetDropTest@Sprite_Record_Player_X1@@MBE?AW4EDrop@@ABVAlpoSprite@@@Z",
         0x268: "?FixRects@Sprite_Record_Player_X1@@UAEX_N@Z",
+        0x26c: "?FixSound@Sprite_Record_Player_X1@@MAEXXZ",
         0x294: "?GetGrabable@AlpoSprite@@UBE_NXZ",
         0x2e8: "?GetHoldMagic@Sprite_Record_Player_X1@@MBE?AU?$XTPoint@H@@XZ",
         0x3f0: "?GetRecordOnPlayer@Sprite_Record_Player_X1@@UAEPAVSprite_Record_X1@@XZ",
         0x3f4: "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ",
     },
     "??_7Sprite_Record_X1@@6BXSound@@@": {
+        0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
         0x3f0: "?GetMusicStyle@Sprite_Record_X1@@UAE?AW4EMusicStyle@@XZ",
         0x7c: "?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z",
     },
@@ -1041,6 +1051,16 @@ CODE = (
     (0x50db55, "8b45fcc6402101"),
     (0x50ae79, "8b1558487c000355f4a158487c000345f48a88eb050000888aec050000"),
     (0x50af52, "8b0d58487c008b55b48a42218881ec050000"),
+    # Both constructors set GetCaseable's byte. After MoveAlpoInside the dropped item's +0x25c sees its new host.
+    (0x638cf4, "c682cd3d000001"), (0x63adb9, "c681cd3d000001"), (0x40e5aa, "8a80cd3d0000"),
+    (0x640ad7, "ff50188b4df08b55e48b048a508b8d18ffffff81e9503b00008b9518ffffff8b82b0c4ffffff905c020000"),
+    # The player initializes its own Host (mode 3) and sets the disc's mounted flag before moving the disc inside.
+    (0x639198, "6a006a006a038b4dfc81c1503b0000"), (0x6399ef, "8b55f0c6822845000001"),
+    # The cabinet checks the current area's list with flags 2. GetHostList descends into initialized child hosts
+    # (+0x3b50, active byte +8), irrespective of their lid state.
+    (0x660667, "8b1520747c008955c4"), (0x66068d, "6a02"), (0x5e33b6, "c6400801"),
+    (0x5e3c42, "8b451083e00285c00f84ec000000"), (0x5e3cf4, "8a91583b00008855a88b45a825ff00000085c07429"),
+    (0x5e3d27, "81c1503b0000"),
     # AlpoSprite starts grabable (+0x3ddd). The player clears Saveable (+0x3de0), holds (300, 310) and uses the
     # record's plastic sound, friction and bounce (adjectives 7, 10 and 26).
     (0x63f0f5, "c680dd3d000001"), (0x40fe4a, "8a80dd3d0000"), (0x638d08, "c681e03d000000"),
@@ -1270,6 +1290,14 @@ CALLS = {
     0x501f32: "?on_choose_baby_book_done_button_pressed@ChooseBabyBook@@AAEXXZ",
     0x6743a2: GET_DATA, 0x6743f5: GET_DATA, 0x674431: GET_DATA, 0x674c23: "?Find@FindFiles@@QAEXPBD0H@Z",
     0x6751bb: SET_DATA, 0x6751d7: SET_DATA, 0x6751f3: SET_DATA,
+    0x639173: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
+    0x639188: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
+    0x63b6f6: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
+    0x6391a7: "?InitHost@Host@@QAEXW4EOpen@@_NH@Z",
+    0x639a12: "?MoveAlpoInside@Host@@UAE_NAAVAlpoSprite@@PAV2@@Z",
+    0x6821fe: "?MoveAlpoInside@Host@@UAE_NAAVAlpoSprite@@PAV2@@Z",
+    0x6606a4: "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z",
+    0x5e3d2d: "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z",
     0x639326: "?does_song_file_exist@Sprite_Record_X1@@KA?B_NPBD@Z",
     0x639419: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
     0x639581: "?load_music_file@DirectMusicEngine@@QAEXPBD0@Z", 0x63959e: "?play@DirectMusicEngine@@QAEXXZ",
@@ -2194,6 +2222,11 @@ class RebuiltMediaTests(unittest.TestCase):
         filmstrips = {r.name for r in record.resources if r.kind == "FLH"}
         self.assertLessEqual({colour.upper() + form for colour in COLOURS for form in ("", "_AWAY")}, filmstrips)
         self.assertEqual(catalogue(player), [{"name": "Sprite_Record_Player_X1", "id": 10062, "flags": 0x83}])
+        away = frames_of(player, "RECORD_PLAYER_X1_AWAY")[0]
+        self.assertEqual((away["name"], away["width"], away["height"]), ("AwayA", 54, 27))
+        for colour in COLOURS:
+            away = frames_of(record, colour.upper() + "_AWAY")[0]
+            self.assertEqual((away["name"], away["width"], away["height"]), ("AwayA", 21, 49), colour)
         for strip in ("RECORD_PLAYER_X1", NEEDLE):
             frames = frames_of(player, strip)
             self.assertEqual([(i, frame["name"]) for i, frame in enumerate(frames) if frame["name"]],

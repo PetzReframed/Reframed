@@ -62,6 +62,8 @@ class RecordPlayerTests(unittest.TestCase):
         self.write_record()
         # The player in palette color 50, its needle resting in 51 and playing in 52 and 53, and its two scratches.
         (self.toys / "Record Player.toy").write_bytes(resource_pe({
+            **filmstrip("RECORD_PLAYER_X1_AWAY", (("AwayA", (3, 4, 57, 31), 61),
+                                                  ("", (2, 2, 56, 30), 62, 4))),
             **filmstrip("RECORD_PLAYER_X1", (("RestingA", (260, 280, 340, 340), 50, 4),
                                              ("GrabbedA", (260, 300, 340, 340), 54, 4),
                                              ("DroppedA", (260, 300, 340, 340), 55),
@@ -89,6 +91,7 @@ class RecordPlayerTests(unittest.TestCase):
         for color, suffix in enumerate(record_player.COLORS):
             odd = odd_strip and color == 3
             entries.update(filmstrip(suffix.upper(), record_frames(100 + color, 305 if odd else 304)))
+            entries.update(filmstrip(suffix.upper() + "_AWAY", (("AwayA", (2, 3, 23, 52), 70 + color, 4),)))
         entries.update(filmstrip(record_player.AWAY, tuple(
             (suffix, (-10, -49, 12 if odd_away and color == 3 else 11, 0), 200 + color)
             for color, suffix in enumerate(record_player.COLORS))))
@@ -204,6 +207,14 @@ class RecordPlayerTests(unittest.TestCase):
             (self.root / "Resource" / name).unlink()
         sounds = json.loads(re.search(r'id="record-audio">(.*?)</script>', self.view()[1])[1])
         self.assertEqual((sounds["record"], sounds["cabinet"], sounds["player"]["scratch"]), ({}, {}, [0, 1]))
+
+    def test_the_chest_uses_the_first_player_away_frame_and_each_records_own_colour(self):
+        layer, _ = self.view()
+        pictures = dict(re.findall(r'<g id="chest-picture-record-([^"]+)">(<image [^>]+/>)</g>', layer))
+        self.assertEqual(set(pictures), {"player", *map(str, range(20))})
+        self.assertIn('width="54" height="27"', pictures["player"])
+        self.assertIn('width="21" height="49"', pictures["0"])
+        self.assertNotEqual(pictures["0"], pictures["1"])
 
     def test_records_whose_frames_do_not_match_are_refused(self):
         self.write_record(odd_away=True)

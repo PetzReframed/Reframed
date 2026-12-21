@@ -970,7 +970,7 @@ def move_playing_turntable(page, cabinet):
         const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
         return [p.x, p.y];
       };
-      return [point(r - 22, b - 16), point((l+r)/2 > width/2 ? width/4 : 3*width/4, height/3)];
+      return [point(l + 20, b - 12), point((l+r)/2 > width/2 ? width/4 : 3*width/4, height/3)];
     }""")
     page.mouse.move(*grip)
     page.mouse.down()

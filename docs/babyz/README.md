@@ -203,7 +203,7 @@ On a page prepared without `--voice` and `--saved-baby`, the two rules took `ind
 
 ### Taking toys to another room
 
-In the house, gently drop a ball into the [Frog chest](rooms.md#the-travelling-toy-chest). The closed Frog swallows it. Change rooms with a free hand, click the top of the Frog to open it and drag the ball out. The same chest follows you around the house. To move it out of the way, drag it while closed. It holds six toys. A seventh falls back into the room.
+In the house, gently drop a ball into the [Frog chest](rooms.md#the-travelling-toy-chest). The closed Frog swallows it. Change rooms with a free hand, click the top of the Frog to open it and drag the ball out. The same chest follows you around the house. To move it out of the way, drag it while closed. It holds six toys. A Record Player with a disc on it takes just one slot. Take it out in another room and start it again to hear the song. A seventh falls back into the room.
 
 Use **General Options > Choose a ToyChest** to switch to Hippo (nine toys) or the red Chest (four). Open the red Chest before putting anything in it. Changing to a smaller chest puts the extra toys down in the current room. The menu lists the stock chests found in the installation and appears when there is more than one.
 

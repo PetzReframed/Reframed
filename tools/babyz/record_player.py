@@ -188,6 +188,15 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
          *(frame_image(body[index], colors, f'id="record-player-{index}"') for index in body_indices),
          *(frame_image(needles[index], colors, f'id="record-needle-{index}"')
            for index in sorted(i for indices in needle_groups.values() for i in indices))])
+    # The chest takes AwayA from the player's strip or the individual colour's _Away.flm (VA 0x683046,
+    # 0x63b25a). A room-only installation without these pictures can still play the records.
+    for kind, module, strip in (("player", player, name), *((i, record, color.upper()) for i, color in enumerate(COLORS))):
+        away = strip + "_AWAY"
+        if not any(resource.kind == "FLH" and resource.name == away for resource in module.resources):
+            continue
+        frames = frames_of(module, away)
+        picture = frame_image(frames[named_frame(frames, away, "AwayA")], colors, "")
+        library += f'<g id="chest-picture-record-{kind}">{picture}</g>'
     cabinet_records = "".join(
         f'<g data-slot="{slot}" display="none" pointer-events="all" cursor="grab" transform="translate({dx} {dy})">'
         f'<title></title><use/></g>' for slot, (dx, dy) in enumerate(places))
