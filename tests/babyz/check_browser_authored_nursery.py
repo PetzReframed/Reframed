@@ -877,7 +877,7 @@ def check_treat(browser, url):
         # Every 7th update offers the held cracker, and the seated state hands the baby to the hand-fed state, which
         # opens the mouth and bites the cracker 0 pixels away: the module lets go of it and deletes it.
         assert updates(20, lambda: heard("babyz-treat-eaten")), "the baby did not bite the cracker"
-        assert heard("babyz-treat-eaten") == [{"toy": CRACKER}], page.evaluate("window.feeding")
+        assert heard("babyz-treat-eaten") == [{"toy": CRACKER, "actor": "main"}], page.evaluate("window.feeding")
         expect(cracker).to_have_count(0)
         assert page.evaluate("key => localStorage.getItem(key)", "babyz:Kitchen:toy:" + CRACKER) is None
         assert page.evaluate("() => localStorage.getItem('babyz:Kitchen:toys')") is None
