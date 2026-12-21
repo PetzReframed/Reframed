@@ -4359,12 +4359,12 @@ test("tears that the baby stops shedding play out where they fall", () => {
   baby.moveTo(600, 300);
   assert.deepEqual(next(100, 100), ["baby", "#tear-left-2 translate(414 166)"]);
   assert.deepEqual(next(100, 100), ["baby", "#tear-left-3 translate(414 166)"]);
-  // The first held action draws for the player request and its generic sound.
-  // The cry keeps it waiting while the tears go on beside the baby.
+  // The cry keeps drawing for tears and sound (100 misses both). It holds off the first
+  // held action's request for the player while the burst beside the baby ends.
   baby.pointer("pointerdown", 600, 300);
-  assert.deepEqual(next(0, 0, 0, 0), ["baby", "#tear-left-4 translate(414 166)"]);
-  assert.deepEqual(next(), ["baby", "#tear-left-5 translate(414 166)"]);
-  assert.deepEqual(next(), ["baby"]);
+  assert.deepEqual(next(100, 100, 0, 0, 0, 0), ["baby", "#tear-left-4 translate(414 166)"]);
+  assert.deepEqual(next(100, 100), ["baby", "#tear-left-5 translate(414 166)"]);
+  assert.deepEqual(next(100, 100), ["baby"]);
 });
 
 test("a tear of an eye that the face turns away does not start, and one that falls goes behind the baby", () => {
@@ -5050,6 +5050,73 @@ function cryingState(cry, tears) {
   return state;
 }
 
+test("rocking can soothe a crying baby once per moving action and end the cry in the hand", () => {
+  const state = cryingState({});
+  state.voice.dramaZero.push(0);
+  const baby = idleBaby({voice: true, cry: true, state, words: [0, 0, 0]});
+  baby.nodes["held-moving-1"] = baby.nodes["held-moving-0"];
+  baby.press();
+  // The sound chance is zero. A recent request for the player keeps the first completed action quiet.
+  baby.update();
+  assert.equal(baby.href(), "#held-still-0");
+  assert.equal(state.voice.soothed, 0);
+  // Each two-frame moving action draws once, after handling the cry. A draw of 75 misses and 74 passes.
+  for (let count = 0; count <= 10; count++) {
+    baby.pointer("pointermove", 505 + count % 2, 300);
+    baby.words.push(0, count ? 296 : 300);
+    baby.update();
+    assert.equal(baby.href(), "#held-moving-0");
+    assert.equal(state.voice.soothed, count);
+    if (count) assert.equal(state.voice.soothedAt, 2 + count * 2);
+    if (count === 10) break;
+    baby.words.push(0);
+    baby.update();
+    assert.equal(baby.href(), "#held-moving-1");
+    assert.equal(state.voice.soothed, count);
+  }
+  // The next voice update finds ten soothes. Word 120 misses the normal 30 percent end chance,
+  // but 356 passes the extra 90 percent one. The last sound is action 112.
+  assert.equal(state.voice.cry.sub, 3);
+  state.voice.cry.chance = 100;
+  baby.words.push(0, 120, 356, 0, 0);
+  baby.update();
+  assert.deepEqual([baby.href(), baby.stages(), state.voice.cry], ["#held-moving-1", [-1], null]);
+  assert.equal(state.layer.name, "112");
+  assert.deepEqual([state.ticks, baby.words], [0, []]);
+});
+
+test("in the hand the cry waits three seconds after a word and a touch expires at the same boundary", () => {
+  for (const [touchedAt, sub] of [[0, 0], [1, 1]]) {
+    const state = cryingState({sub: 0, plays: 1, chance: 100, wordAt: 0});
+    state.ticks = 1;
+    state.touchedAt = touchedAt;
+    const baby = idleBaby({voice: true, cry: true, state, words: Array(42).fill(0)});
+    for (let index = 1; index <= 41; index++) baby.nodes["held-reference-" + index] = baby.nodes["held-reference-0"];
+    baby.press();
+    baby.updates(40);
+    assert.equal(state.voice.cry.sub, 0);
+    // The word at frame 0 no longer holds off the cry at frame 42. Only a touch later than that word
+    // is recent enough to advance the cry ahead of its four-second delay.
+    baby.update();
+    assert.deepEqual([state.voice.cry.sub, state.ticks, baby.words], [sub, 1, []]);
+  }
+});
+
+test("a cry reaches four seconds across a lift and landing without counting the press or release", () => {
+  const state = cryingState({sub: 0, plays: 1, chance: 100});
+  state.ticks = 54;
+  const baby = idleBaby({voice: true, cry: true, state, words: [0, 0, 40, 0, 0, 0]});
+  baby.nodes["held-reference-1"] = baby.nodes["held-reference-0"];
+  baby.press();
+  baby.update();
+  assert.equal(state.voice.cry.sub, 0);
+  baby.pointer("pointermove", 500, 590);
+  baby.pointer("pointerup", 500, 590);
+  assert.deepEqual([baby.href(), state.voice.cry.sub], ["#landing-0", 0]);
+  baby.update();
+  assert.deepEqual([baby.href(), state.voice.cry.sub, state.ticks, baby.words], ["#landing-1", 1, 54, []]);
+});
+
 test("the looks and aims between the frames of action 691 reach the baby as the frame behind them is shown", () => {
   // The cry of the test below, up to action 691's first frame.
   const baby = idleBaby({voice: true, cry: true, crawl: true, live: true, entry: "24,24", state: cryingState({}),
@@ -5149,13 +5216,18 @@ test("tears dry after the cry, and their balls stay on the baby until their leve
   assert.equal(baby.tears(), false);
   assert.deepEqual(state.voice.tears, {aim: 0, level: 0, up: false, due: false, shown: false});
   assert.deepEqual(baby.words, []);
-  // The hand takes the baby with the tears it has.
+  // The hand takes the baby with the tears it has. They continue to dry through the pickup.
   const held = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, words: [0, 0, 0],
                          state: cryingState(null, up)});
   held.entered();
+  for (const n of [1, 2, 3]) held.nodes["held-reference-" + n] = held.nodes["held-reference-0"];
   held.press();
   assert.equal(held.href(), "#held-reference-0");
   assert.equal(held.tears(), true);
+  held.updates(2);
+  assert.equal(held.tears(), true);
+  held.update();
+  assert.equal(held.tears(), false);
 });
 
 test("a new cry keeps the tears that were still drying", () => {

@@ -158,6 +158,10 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   return baby;
 }
 
+// These babies each took the two landing updates in land() before the floor planner started.
+// A recent touch counts from the baby's active frame, including the time before the planner.
+const activeFrame = baby => baby.state.ticks + 2;
+
 test("a bare hand pressed beside the baby and drawn over the head tickles without picking up", () => {
   const baby = tickleBaby();
   baby.land();
@@ -166,7 +170,7 @@ test("a bare hand pressed beside the baby and drawn over the head tickles withou
   assert.deepEqual(baby.update(), ["planner-1"]);
   assert.equal(baby.tickles, 1);
   assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[24]]);
-  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
   assert.deepEqual(baby.updates(5), [["reach-24-3-0"], ["tickle-3-69-0"], ["tickle-686-0"], ["tickle-686-1"],
                                     ["tickle-686-2"]]);
   // Unlike a held Rag, a still bare hand can stop the tickle. The zero draws enter state 30 and reduce the mode.
@@ -194,7 +198,7 @@ test("a bare stroke needs the same primary pointer from the room, with the butto
   assert.equal(baby.state.touchedAt, -Infinity);
   baby.move(500, 565, {pointerType: "touch"});
   baby.update();
-  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
 });
 
 test("a bare stroke released, cancelled or lost between updates cannot touch the baby", () => {
@@ -218,7 +222,7 @@ test("a Rag held on the baby's head starts the tickle, which plays by the region
   baby.hold("rag", 500, 565);
   assert.deepEqual(baby.update(), ["planner-1"]);
   assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[24]]);
-  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
   // The pop that finds the queue at its end pushes action 686 at a percent draw below 80, behind the transitions
   // from state 24 to 3 and from 3 to 69. The first giggle still has a frame left, so no other starts.
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
@@ -430,7 +434,7 @@ test("a toy that does not pet, a hand off the baby and a baby that grabbed a toy
   baby.state.tickleLock = false;
   baby.word = YES;
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
-  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
 });
 
 function cryingBaby() {
@@ -438,7 +442,7 @@ function cryingBaby() {
   baby.land();
   baby.word = NO;
   // A cry in its first sub-stage, which lasts 4 seconds of 14 updates.
-  const cry = {sub: 0, start: baby.state.ticks, concept: -1, chance: 100, sound: -1, plays: 0, wordAt: -Infinity,
+  const cry = {sub: 0, start: activeFrame(baby), concept: -1, chance: 100, sound: -1, plays: 0, wordAt: -Infinity,
                shed: false, closed: false};
   baby.state.voice.cry = cry;
   baby.updates(2);
@@ -451,10 +455,10 @@ test("a bare hand hurries a cry and renews the touch only while it pets a region
   baby.press(540, 565);
   baby.move(500, 565);
   baby.update();
-  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, baby.state.ticks, 1]);
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 1]);
   baby.move(503, 565);
   baby.update();
-  const touched = baby.state.ticks;
+  const touched = activeFrame(baby);
   assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt], [true, touched]);
   baby.move(540, 565);
   baby.update();
@@ -468,7 +472,7 @@ test("a touch of a crying baby starts no tickle and hurries the cry", () => {
   baby.hold("rag", 500, 565);
   const frames = baby.update();
   assert.equal(frames.some(id => id.startsWith("tickle-") || id.startsWith("reach-")), false);
-  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, baby.state.ticks, 1]);
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 1]);
   assert.deepEqual(baby.kinds("baby-voice"), []);
   // The byte stays set while the hand holds the Rag, so the touch is not counted again. An empty hand clears it.
   const touched = baby.state.touchedAt;

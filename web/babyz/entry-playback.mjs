@@ -3417,17 +3417,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const at = cursor && pointerIn(cursor, roomPose.ownerSVGElement);
     return at ? [Math.floor(at.x), Math.floor(at.y)] : null;
   }
-  // Care and the held voice request count active updates across pickups. The planner's clock
+  // Care, cries and the held voice request count active updates across pickups. The planner's clock
   // stops in the hand, and neither clock runs during the delay before a room reveals the baby.
   const activeTicks = () => baby.ticks + baby.carriedTicks;
   function carriedUpdate() {
     // An update of the baby in the hand, in its fall or in its landing. A baby let go asleep keeps its eyes closed, as
     // each update of state 7 asks (VA 0x53c8b9-0x53c8d6). A toy it threw flies on (fly).
     baby.carriedTicks++;
+    const behind = fallFrontTears();
+    const chewing = Boolean(baby.bite);
+    environment();
     faceUpdate();
+    // HandleVocalization runs before the state chooses a new action, also during a fall
+    // (0x5880d4, 0x5881df). A chew takes that whole update, including the last swallow.
+    if (!chewing && (voice?.cry || (heldPointer !== null && pendingVoice.token !== -1 && !eating()))) vocalization();
+    fallTears(behind.filter(tear => tear.start !== activeTicks()));
     attend();
     biorhythms();
-    fallTears();
     fly();
     if (droppedAsleep) askEyes("closed");
   }
@@ -4369,8 +4375,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (pendingVoice.token !== -1) {
       // RunUpdate handles the voice before UpdateGoals and the state (0x5880d4, 0x5881a7, 0x5881df).
       // A new request from plan 28, feeding or sleep waits for the next update.
-      if (seat.refusalAt === baby.ticks || seat.eatingSoundAt === baby.ticks || seat.snoreAt === baby.ticks ||
-          seat.seatSoundAt === baby.ticks) return;
+      if (seat && (seat.refusalAt === baby.ticks || seat.eatingSoundAt === baby.ticks || seat.snoreAt === baby.ticks ||
+                   seat.seatSoundAt === baby.ticks)) return;
       playRequestedSound();
       return;
     }
@@ -4501,11 +4507,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // AlpoSprite::percentChance (0x4113d0), and GetSecondsSinceFrame, which counts 14 shell frames a second (0x5d69f0).
   const drawPercent = () => (random() >> 2) % 100;
   const percentChance = value => drawPercent() < value;
-  const secondsSince = frame => Math.trunc((baby.ticks - frame) / 14);
+  const secondsSince = frame => Math.trunc((activeTicks() - frame) / 14);
   function soothe(count) {
     // IncrementSoothed (slot +0x87c, 0x52f68f) adds to the soothed count and keeps the frame.
     voice.soothed += count;
-    voice.soothedAt = baby.ticks;
+    voice.soothedAt = activeTicks();
   }
   function disciplined() {
     // HandleDisciplined(cursor, empty sprite, false) (slot +0x8e0, 0x5cf52d, called at 0x59a174) for a no.
@@ -4538,7 +4544,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x52efab), with which the baby's expression changes and opens its eyes again (express). The page sends
     // babyz-crying-stage when the stage changes.
     if (stage === 0 && !voice.cry) {
-      voice.cry = {sub: 0, start: baby.ticks, concept, chance: 100, sound: -1, plays: 0, wordAt: -Infinity, shed: false,
+      voice.cry = {sub: 0, start: activeTicks(), concept, chance: 100, sound: -1, plays: 0, wordAt: -Infinity, shed: false,
                    closed: false, emotion: feel(1, 50, {priority: 100})};
       Object.assign(voice.tears, {aim: 0, level: 0, up: false});
       voice.soothed = 0;
@@ -4569,7 +4575,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // place and `start` the update the burst started in.
   const fallingTears = doc.getElementById("tear-left-0") ? ["left", "right"].map(side => ({side, next: -1, shown: 0,
     hidden: false, at: [0, 0], start: 0, use: null})) : [];
-  function fallTears(tears = fallingTears) {
+  function fallFrontTears() {
+    const behind = fallingTears.filter(tear => tear.hidden && tear.next >= 0);
+    fallTears(fallingTears.filter(tear => !tear.hidden));
+    return behind;
+  }
+  function fallTears(tears) {
     // Sprite_Tears::RunUpdate (VA 0x5c1ea3): the next frame comes at the same distance from its own place
     // (UpdateFilmstripAndRect, VA 0x641db8), and the update after the last one sends the sprite away.
     // Host::RunUpdate runs the sprites from the front to the back (VA 0x5e39e5), as the last drawing put them in order,
@@ -4594,7 +4605,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     for (const tear of fallingTears) {
       const left = tear.side === "left", hidden = left ? angle <= -46 : angle >= 46;
       if ((tear.next < 0 || tear.next === 6) && percentChance(25) && !(hidden && tear.next < 0)) {
-        Object.assign(tear, {next: 0, shown: 0, at: [0, 0], start: baby.ticks});
+        Object.assign(tear, {next: 0, shown: 0, at: [0, 0], start: activeTicks()});
       }
       if (tear.next < 0) continue;
       const [x, y] = translation(), [, bx, by] = hitBalls(shownId()).find(([ball]) => ball === (left ? 35 : 36));
@@ -4631,7 +4642,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (voice.soothed > 9 && cry.sub !== 4) cry.sub = 4;
     if (cry.shed) shedTears();
     if (voice.tears.up) tearsWellUp(!cry.shed && percentChance(2) ? false : voice.tears.aim === 100);
-    if (seat.state !== "crib" && seat.state !== "sleep") askEyes(cry.closed ? "closed" : "sad");
+    if (seat?.state !== "crib" && seat?.state !== "sleep") askEyes(cry.closed ? "closed" : "sad");
     // The sound waits until no layered frame is left (0x52f0cf), which stops the tears' shedding, a percentChance of
     // the sound chance passes and the last word lies at least 3 seconds back (0x52f10e-0x52f13c). A touch of the hand,
     // field 0x7454 less than 3 seconds back (0x52f16a), hurries the sub-stages (babyz/autonomous-play.md#tickling).
@@ -4709,7 +4720,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         voice.drama = 1;
         cry.speaking = true;
       }
-      cry.wordAt = baby.ticks;
+      cry.wordAt = activeTicks();
     } else if (sound !== -1) {
       pushLayered(String(sound), 1);
       cry.plays++;
@@ -6418,7 +6429,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (hand.point[1] >= Math.trunc((top + bottom) / 2)) return false;
     }
     // UpdateTicklingCursor at 0x5cb35f keeps the touch (0x5ceede), which can hurry a cry.
-    baby.touchedAt = baby.ticks;
+    baby.touchedAt = activeTicks();
     return true;
   }
   function scrubbed(action) {
@@ -8672,7 +8683,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const kind = toy?.dataset.toyKind;
       if (ball !== -1 && !urgent() && (kind !== "blue-brush" || brushesHead(toy)) &&
           (kind !== "watering-can" || canOnBaby)) {
-        baby.touchedAt = baby.ticks;
+        baby.touchedAt = activeTicks();
         if (!voice?.cry) {
           letGo();
           petModes = Array(40).fill(0);
@@ -8695,7 +8706,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (scene.dataset?.heldToy) return;
     if (baby.cryTouch && petRegion(petBall()) === 0) baby.cryTouch = false;
-    else baby.touchedAt = baby.ticks;
+    else baby.touchedAt = activeTicks();
   }
   function leaveTickle(next = 0) {
     // The exit of state 49 (BabyStateTickling::Execute, VA 0x5ccda3) frees the baby's mood and talk, removes the
@@ -9246,12 +9257,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function environment() {
     // The rest of HandleMiscEnvironment (0x5564a8) after the offer. While the baby cries, every 70th shell frame
     // searches context 3, as GenerateNewGoal does, and adds the drawn goal (SearchAndAddGoal(3), 0x5572ea-0x557337):
-    // the page cries on the floor, and searches there. Tears that are up dry, TearsWellUp(false), in each update of a
+    // the page searches on the floor. Tears that are up dry, TearsWellUp(false), in each update of a
     // baby that does not cry (0x557340-0x55736b).
     if (!voice) return;
     if (!voice.cry) {
       if (voice.tears.up) tearsWellUp(false);
-    } else if (seat.state === "floor" && baby.ticks % 70 === 0) searchAndAdd(goalsHere(3));
+    } else if (seat?.state === "floor" && baby.ticks % 70 === 0) searchAndAdd(goalsHere(3));
   }
   function handBorderPoint() {
     // BabySprite::GetHandBorderPoint (slot +0x6a8, VA 0x559114): of universal balls 6 and 7, balls 90 and 91, the first
@@ -9397,8 +9408,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     offer();
     environment();
     fly();
-    const behind = fallingTears.filter(tear => tear.hidden && tear.next >= 0);
-    fallTears(fallingTears.filter(tear => !tear.hidden));
+    const behind = fallFrontTears();
     attend();
     // RunUpdate checks for a tug before tickling and biorhythms (0x588110–0x58814c).
     // A positive tug count at +0x7458 skips tickling even on the transfer (0x55b5f5).
@@ -9472,7 +9482,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!chewing) vocalization();
     tubUpdate();
     // A burst that has just started joins the front of the sprites, which have run by then (Host::AddAlpo).
-    fallTears(behind.filter(tear => tear.start !== baby.ticks));
+    fallTears(behind.filter(tear => tear.start !== activeTicks()));
     drawParts();
     showLayers();
     descentTimer = clock.setTimeout(seatUpdate, seatDelay());
@@ -9995,11 +10005,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       function showHeld(sequence, index) {
         // The first pickup frame is shown in the press itself. Only the following frames run on updates.
-        if (heldTimer !== null) {
-          carriedUpdate();
-          // RunUpdate handles the waiting sound before the held state makes its next request (0x5880d4).
-          if (pendingVoice.token !== -1 && (!voice?.cry || voice.cry.speaking) && !eating()) playRequestedSound();
-        }
+        if (heldTimer !== null) carriedUpdate();
         const moving = sampleHand();
         // Each update first frees the baby to talk at a held sleep level of 60 or below and takes that freedom from one
         // above it (0x53a711-0x53a729). The landing keeps it (babyz/autonomous-play.md#the-voice-off-the-floor).
@@ -10018,6 +10024,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           firstAction = false;
           if (!heldNext.length) {
             heldNext = heldLoop(moving);
+            // Every moving action gets one 75 percent chance to soothe, including 598.
+            // Only the other three count as rocking toward sleep (0x53b89d–0x53ba0a).
+            if (moving && voice && percentChance(75)) soothe(1);
             if (heldSleep) heldCompleted(moving && heldNext.at(-1) !== "held-shaken-");
           }
           sequence = heldNext.shift();
