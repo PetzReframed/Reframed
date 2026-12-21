@@ -4993,6 +4993,31 @@ function voicedBaby() {
   return baby;
 }
 
+test("a house baby uses its own voice's script, mouth frames and sound list for the same greeting", () => {
+  for (const [loadType, expected] of [["1", "23a"], ["2", "SH:118"], ["3", "CR:122"],
+                                      ["0", "23a"], ["2", "23a"]]) {
+    const state = poopState(null, {loadType});
+    const baby = idleBaby({state, voice: true, entry: "24,24", words: [0, 0, 0]});
+    // The last case is a page without an SH child script. Keep the prepared voice on that page.
+    if (loadType !== "2" || expected !== "23a") {
+      baby.nodes["layered-SH-23"] = {dataset: {frames: "3,1", voice: "", poses: "10:10,11,12;9:9"},
+        children: [{dataset: {layerFrame: "2", sound: "SH:118", script: "0"}}]};
+    }
+    baby.nodes["layered-CR-23"] = {dataset: {frames: "2,1", voice: "", poses: "20:21,22;9:9"},
+      children: [{dataset: {layerFrame: "0", sound: "CR:122", script: "0"}}]};
+    assert.deepEqual(baby.entered(), ["idle-sit-0"]);
+    assert.deepEqual(baby.words, []);
+    const at = expected === "SH:118" ? 2 : expected === "CR:122" ? 0 : 1;
+    assert.deepEqual(state.layer.pairs, at === 2 ? [null, "10:11", "10:12"] : at === 0 ? ["20:21", "20:22"] : []);
+    for (let frame = 0; frame < at; ++frame) {
+      assert.deepEqual(baby.voices(), []);
+      baby.words.push(1004, 0, 0);
+      baby.update();
+    }
+    assert.deepEqual(baby.voices(), [expected]);
+  }
+});
+
 test("the entry's follow-up says action 66's sound, and the baby says its own sound when its talk wait runs out", () => {
   const baby = voicedBaby();
   // The layer's second frame says the sound. The follow-up has played, so LookAroundAtToys (word 1004) starts in a room

@@ -501,6 +501,7 @@ test("a Babyz Reframed adoption carries just one baby into an occupied house", a
     assert.equal(panel.dataset.favoriteToy, "92");
     assert.equal(panel.dataset.favoriteToyTime, "333");
     assert.equal(panel.dataset.dislikedFoods, kind === "first" ? undefined : "109");
+    assert.equal(panel.dataset.loadType, kind === "first" ? undefined : "2");
     assert.deepEqual(JSON.parse(panel.dataset.wordStrengthChanges), scores);
     const live = baby.nodes["baby-live"].dataset;
     assert.equal(live.seed, kind === "code" ? "1" : undefined);
@@ -608,11 +609,12 @@ test("an imported baby's saved variation seed follows its original appearance th
     const storage = memoryStorage(), restored = memoryStorage(), downloads = [];
     const open = target => bound(stockHouse(first), target, {reload() {}, confirm: () => true,
       download: file => downloads.push(file)});
-    const bytes = fullBaby({role: "other", code, savedSeed: 20});
+    const bytes = fullBaby({role: "other", code, savedSeed: 20, loadType: 3});
     await open(storage).importBaby(new File([bytes], readBabySaveParts(bytes).name + ".baby"));
     const imported = open(storage);
     assert.equal(imported.transfer.hidden, true);
     assert.equal(imported.nodes["baby-live"].dataset.seed, "20");
+    assert.equal(imported.nodes["babyz-storage"].dataset.loadType, "3");
     assert.equal(imported.nodes["babyz-storage"].dataset.variationSeed, undefined);
     imported.take.click();
     const copy = new Uint8Array(await downloads[0].arrayBuffer());
@@ -627,6 +629,7 @@ test("an imported baby's saved variation seed follows its original appearance th
     again.rename(readBabySaveParts(bytes).name);
     const changed = open(restored);
     assert.equal(changed.nodes["baby-live"].dataset.seed, undefined);
+    assert.equal(changed.nodes["babyz-storage"].dataset.loadType, "3");
     changed.appearance.value = appearance;
     changed.rename(readBabySaveParts(bytes).name);
     assert.equal(open(restored).nodes["baby-live"].dataset.seed, "20");
@@ -1424,7 +1427,7 @@ test("an imported baby plays with an adoption and another import without sharing
   const open = options => bound(stockHouse(first), storage, {reload() {}, confirm: () => true, ...options});
   const original = open();
   original.travel("Kitchen");
-  const save = fullBaby({role: "other", code: "9-jdbc-daem-dgd", lastMeal: 456, dependent: true,
+  const save = fullBaby({role: "other", code: "9-jdbc-daem-dgd", lastMeal: 456, dependent: true, loadType: 3,
     cacheText: "[256 Eyelid Color]\n51\n"});
   await original.importBaby(new File([save], readBabySave(save) + ".baby"));
   const native = storage.getItem(HOUSE_BABY_KEY), second = open();
@@ -1451,6 +1454,7 @@ test("an imported baby plays with an adoption and another import without sharing
   assert.equal(one.nodes["baby-live"].savedMaterials, undefined);
   assert.equal(two.nodes["babyz-storage"].dataset.adoptionId, native);
   assert.equal(two.nodes["babyz-storage"].dataset.adoptionName, readBabySave(save));
+  assert.deepEqual([main, one, two].map(page => page.nodes["babyz-storage"].dataset.loadType), ["2", undefined, "3"]);
   assert.equal(two.nodes["babyz-storage"].dataset.room, "Playroom");
   assert.equal(two.nodes["baby-care"].dataset.lastMealTime, "456");
   assert.equal(two.nodes["baby-live"].dataset.appearance, "BRB");
@@ -1579,9 +1583,9 @@ test("a stale playmate cannot overwrite a newer meal or follow a baby to Grandma
   assert.equal(record(second).care.fullness, 50);
 });
 
-test("a twin code creates independent names, starting outfits and food preferences in one operation", async () => {
+test("a twin code creates independent names, voices, starting outfits and food preferences in one operation", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
-  const storage = memoryStorage(), first = await sha256(authoredBaby()), words = [296, 4, 300];
+  const storage = memoryStorage(), first = await sha256(authoredBaby()), words = [296, 4, 7, 300, 8];
   const {other, source} = BABY_NAMES;
   let reloads = 0;
   const open = target => bound(stockHouse(first), target, {reload() { reloads++; }, random: draws(words)});
@@ -1603,6 +1607,7 @@ test("a twin code creates independent names, starting outfits and food preferenc
   assert.equal(loaded.nodes["babyz-stock-name"].value, other);
   assert.equal(loaded.nodes["babyz-storage"].dataset.initialFatness, "37");
   assert.equal(loaded.nodes["babyz-storage"].dataset.dislikedFoods, "109");
+  assert.equal(loaded.nodes["babyz-storage"].dataset.loadType, "2");
   assert.equal(loaded.appearance.value, "WGX");
   for (const id of [a, b]) {
     const json = storage.getItem("babyz:adoption:" + id);
@@ -1618,20 +1623,23 @@ test("a twin code creates independent names, starting outfits and food preferenc
   const sibling = open(restored);
   assert.equal(sibling.list.value, b);
   assert.equal(sibling.nodes["babyz-storage"].dataset.dislikedFoods, undefined);
+  assert.equal(sibling.nodes["babyz-storage"].dataset.loadType, "3");
   assert.equal(sibling.nodes["baby-care"].dataset.fatness, "37");
   sibling.switch(a);
   const again = open(restored);
   assert.equal(again.nodes["baby-care"].dataset.fatness, "51");
   assert.equal(again.nodes["baby-live"].dataset.seed, "20");
   assert.equal(again.nodes["babyz-storage"].dataset.initialFatness, "37");
-  words.push(300);
+  assert.equal(again.nodes["babyz-storage"].dataset.loadType, "2");
+  words.push(300, 12);
   again.add(source + " 2");
+  assert.equal(open(restored).nodes["babyz-storage"].dataset.loadType, "1");
   assert.equal(open(restored).nodes["baby-care"].dataset.fatness, "25");
 });
 
 test("a mixed outfit fits the requested slots and a zero seed draws once for that baby", async () => {
   const first = await sha256(authoredBaby());
-  const storage = memoryStorage(), words = [300, 300, 21];
+  const storage = memoryStorage(), words = [300, 0, 300, 21, 4];
   let reloads = 0;
   const open = () => bound(stockHouse(first), storage, {reload() { reloads++; }, random: draws(words)});
   const page = open();
@@ -1746,7 +1754,7 @@ test("the certificate shows the prospective baby and only acceptance changes the
 
 test("Adopt Another draws at most one food dislike and skips the bottle", async () => {
   const first = await sha256(authoredBaby()), name = readBabySaveParts(authoredBaby({role: "other"})).name;
-  for (const [words, food] of [[[300], undefined], [[296, 0], undefined], [[296, 4], 109], [[296, 32], 116]]) {
+  for (const [words, food] of [[[300, 8], undefined], [[296, 0, 4], undefined], [[296, 4, 0], 109], [[296, 32, 12], 116]]) {
     const storage = memoryStorage();
     const open = () => bound(stockHouse(first), storage, {random: draws(words), reload() {}});
     const page = open();
@@ -1773,7 +1781,7 @@ test("a house baby's dislike survives a meal, rename, switch and ZIP without cha
   const codeKey = "babyz:adoption:" + code, original = storage.getItem(codeKey);
   assert.equal(JSON.parse(original).dislikedFood, undefined);
 
-  const words = [296, 32];
+  const words = [296, 32, 8];
   const open = source => bound(stockHouse(first), source, {random: draws(words), reload() {}});
   open(storage).add(readBabySaveParts(authoredBaby({role: "other"})).name);
   const second = storage.getItem(HOUSE_BABY_KEY), page = open(storage);
@@ -1788,10 +1796,15 @@ test("a house baby's dislike survives a meal, rename, switch and ZIP without cha
   firstPage.switch(second);
   const child = open(target);
   assert.equal(child.nodes["babyz-storage"].dataset.dislikedFoods, "116");
+  assert.equal(child.nodes["babyz-storage"].dataset.loadType, "3");
   assert.equal(child.nodes["baby-care"].dataset.fullness, "58");
   assert.equal(child.appearance.value, "BG");
   assert.equal(target.getItem(codeKey), original);
   const key = "babyz:adoption:" + second, valid = JSON.parse(target.getItem(key));
+  for (const loadType of [0, 4, 2.5, "1", null]) {
+    target.setItem(key, JSON.stringify({...valid, loadType}));
+    await assert.rejects(exportBabyzBackup({storage: target}), /adoption cannot be read/);
+  }
   for (const dislikedFood of [108, 117, -1, 110.5, "111", null]) {
     target.setItem(key, JSON.stringify({...valid, dislikedFood}));
     await assert.rejects(exportBabyzBackup({storage: target}), /adoption cannot be read/);

@@ -1542,9 +1542,10 @@ def clip_sources(waves: list[bytes]) -> list[str]:
 
 
 def sound_bank(list_module: PeFile, wave_module: PeFile, language: str, list_name: str, actions: dict,
-               more_waves=()) -> dict:
+               more_waves=(), *, more_lists=()) -> dict:
     """The recordings of `actions`, each a list of sound-list slots, from `wave_module` or, for a name it lacks, from
-    the first of `more_waves` that holds it, in the form clip_sources gives them."""
+    the first of `more_waves` that holds it, in the form clip_sources gives them. Each (table, actions) in
+    `more_lists` uses that table's slots and shares the same recording index."""
     listing = next((r for r in list_module.resources
                     if (r.kind, r.name, r.language) == ("TXT", list_name, language)), None)
     if listing is None:
@@ -1554,12 +1555,24 @@ def sound_bank(list_module: PeFile, wave_module: PeFile, language: str, list_nam
         for r in module.resources:
             if r.kind == "WAV" and r.language == language:
                 waves.setdefault(r.name.upper(), (module, r))
-    _, paths = sound_paths(list_module, listing)
-    names = [PureWindowsPath(row.strip()).stem.upper() for row in paths]
+
+    def requests():
+        # The stock house shares one clip index across child lists. In particular many CR
+        # speech actions use the very same recordings as CU.
+        for table, wanted in ((list_name, actions), *more_lists):
+            source = listing if table == list_name else next((r for r in list_module.resources
+                      if (r.kind, r.name, r.language) == ("TXT", table, language)), None)
+            if source is None:
+                continue
+            _, paths = sound_paths(list_module, source)
+            names = [PureWindowsPath(row.strip()).stem.upper() for row in paths]
+            for action, slots in wanted.items():
+                yield action, slots, names
+
     clips = []
     clip_ids = {}
     groups = {}
-    for action, slots in actions.items():
+    for action, slots, names in requests():
         groups[action] = []
         for slot in slots:
             name = names[slot] if slot < len(names) else None
@@ -1587,15 +1600,18 @@ def window_audio(room: PeFile, backdrop: str = "NURSERY") -> dict:
 SOUND_LIBRARIES = ("BabyzSnd", "Babyz2Snd", "Babyz3Snd", "Babyz4Snd", "Babyz5Snd")
 
 
-def script_sounds(pose_view: str) -> list[tuple[int, ...]]:
+def script_sounds(pose_view: str, child: str = "") -> list[tuple[int, ...]]:
     """The slot lists of the soundPlay commands that the pose view's frames play, those of the groups the page makes
     from the live frames' list among them (babyz/live-drawing.md#on-the-pages)."""
-    found = re.findall(r' data-sound="([^"]+)"|"data-sound":"([^"]+)"', pose_view)
+    if child:
+        return sorted({tuple(map(int, slots.split(",")))
+                       for slots in re.findall(fr' data-sound="{child}:([0-9,]+)"', pose_view)})
+    found = re.findall(r' data-sound="([0-9,]+)"|"data-sound":"([0-9,]+)"', pose_view)
     return sorted({tuple(map(int, (attribute or listed).split(","))) for attribute, listed in found})
 
 
 def held_audio(game_dir: Path, room: PeFile, language: str, load_type: int = 0,
-               sound_list: str = "SOUNDS_AREA_NURSERY", script_sounds=()) -> dict:
+               sound_list: str = "SOUNDS_AREA_NURSERY", script_sounds=(), other_voices=None) -> dict:
     """The baby's movement sounds. Each of `script_sounds`, the slot list of a script's soundPlay command, becomes a
     group of the "script" bank under its slots joined by commas."""
     # Every room's sound list starts with the same 259 shared slots, so the baby's slots match in each room.
@@ -1611,13 +1627,16 @@ def held_audio(game_dir: Path, room: PeFile, language: str, load_type: int = 0,
         bank["scuffle"] = sound_bank(PeFile(listing), library, language, name,
                                      {"first": range(2445, 2449), "otherwise": range(2449, 2452)})
         if script_sounds:
-            # The scripts' recordings lie in all five sound libraries, the baby's voice in Babyz4Snd.dll. The game
-            # loads them in this order (CShlGlobals::LoadResourcesAndInitMode, VA 0x4ccac3), and no name is in two.
+            # The greeting recordings for CU, SH and CR are in Babyz4Snd, Babyz5Snd and Babyz3Snd respectively.
+            # The game loads the libraries in this order (CShlGlobals::LoadResourcesAndInitMode, VA 0x4ccac3).
             others = [PeFile(path) for path in (game_dir / f"Resource/{library_name}.dll"
                                                 for library_name in SOUND_LIBRARIES)
                       if path != waves and path.is_file()]
+            extra = [(child + "SND", {child + ":" + ",".join(map(str, slots)): slots for slots in commands})
+                     for child, commands in (other_voices or {}).items() if commands]
             bank["script"] = sound_bank(PeFile(listing), library, language, name,
-                                        {",".join(map(str, slots)): slots for slots in script_sounds}, others)
+                                        {",".join(map(str, slots)): slots for slots in script_sounds}, others,
+                                        more_lists=extra)
     return bank
 
 

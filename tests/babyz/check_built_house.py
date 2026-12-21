@@ -184,7 +184,30 @@ def restore(page, archive):
         raise RuntimeError(f"Restore did not reload the house. Storage messages {messages!r}") from error
 
 
+def check_voices(page):
+    """The house has a playable first greeting for all three child scripts, with matching mouth frames."""
+    greetings = page.locator("#held-audio").evaluate("""data => {
+      const bank = JSON.parse(data.textContent).script;
+      return ["23", "SH-23", "CR-23"].map(key => {
+        const group = document.getElementById("layered-" + key);
+        const sound = group.querySelector('[data-script="0"]').dataset;
+        const lengths = group.dataset.frames.split(",").map(Number);
+        const mouth = group.dataset.poses.split(";").map(script => script.split(":")[1].split(",").length);
+        return [lengths.length, lengths[0], sound.layerFrame, sound.sound, lengths.every((v, i) => mouth[i] === v),
+                bank.clips[bank[sound.sound][0]]];
+      });
+    }""")
+    assert [row[:-1] for row in greetings] == [
+        [10, 11, "1", "118", True], [8, 14, "2", "SH:118", True], [10, 13, "0", "CR:122", True]]
+    urls = {row[-1] for row in greetings}
+    assert len(urls) == 3 and all(url and url.startswith("./assets/") for url in urls)
+    for url in urls:
+        clip = page.request.get(urljoin(page.url, url), timeout=10000)
+        assert clip.ok and clip.body()[:4] in (b"fLaC", b"RIFF"), url
+
+
 def check_progress(page):
+    check_voices(page)
     panel = page.locator("#babyz-storage")
     identity = panel.get_attribute("data-adoption-id")
     assert identity
@@ -608,6 +631,7 @@ def check_code_adoption(page):
         expect(page.locator("#babyz-stock-appearance")).to_have_value("WGX")
         expect(page.locator("#baby-live")).to_have_attribute("data-seed", TWIN_CODE.split("-")[0])
         expect(page.locator("#babyz-storage")).to_have_attribute("data-initial-fatness", "37")
+        assert page.locator("#babyz-storage").get_attribute("data-load-type") in ("1", "2", "3")
         assert page.locator("#baby-live").evaluate("data => JSON.parse(data.dataset.clothes).worn") == [
             "Yellow TShirt", "Diamond Shorts", "Yellow Socks"]
 

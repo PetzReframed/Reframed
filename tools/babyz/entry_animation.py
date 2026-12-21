@@ -6,6 +6,7 @@ from dataclasses import replace
 from server.petz.assets import MAX_FRAME_TRACE, AssetError, PeFile
 from server.petz.scp import Expression, ScpFile, command_table, motion_frames
 from tools.babyz.base_pose import animation_layout, decode_baby_animation_group
+from tools.babyz.room_inventory import sound_paths
 
 
 HELD_SCUFFLE_BLOCK = (
@@ -586,6 +587,27 @@ def _layer_scripts(action_id, sources, slot):
     source = matches[-1]
     poses = [layer_poses(source.scripts[offset], slot) for offset in source.actions[action_id].scripts]
     return None if not poses or None in poses else poses
+
+
+def add_child_voice(candidate, sources, shared_slots=()):
+    """Keep the sounds and layer of each vocal action the stock house can already play.
+    A child can change the number of scripts, the frames and the sound list independently."""
+    tag = sources[-1][0]
+    voices = {**candidate.get("chairVocal", {}), **candidate.get("vocalActions", {})}
+    for name, base in voices.items():
+        action = int(name)
+        scripts = layered_action(action, sources)
+        poses = _layer_scripts(action, sources, 0)
+        if not scripts or not poses:
+            continue
+        # Most CR words are identical to CU. Leave a group shared only when every
+        # script, layer frame and recording matches, including the slot order.
+        if (scripts == base and poses == candidate["layerPoses"].get(name) and
+                all(s in shared_slots for _, sounds in scripts for _, slots in sounds for s in slots)):
+            continue
+        key = f"{tag}-{name}"
+        candidate.setdefault("otherVoices", {})[key] = scripts
+        candidate["layerPoses"][key] = poses
 
 
 def layered_poses(sources, names):
@@ -1324,7 +1346,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
                     include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False,
                     include_pillow: bool = False, include_speech: bool = False, include_standing: bool = False,
-                    include_greetings: bool = False, include_carry: bool = False) -> dict:
+                    include_greetings: bool = False, include_carry: bool = False, include_voices: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1910,6 +1932,17 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     candidate["layerPoses"] = layered_poses(sources, [*candidate.get("layeredActions", {}),
                                                                       *candidate.get("chairVocal", {}),
                                                                       *candidate.get("vocalActions", {})])
+                    if include_voices and candidate["layerPoses"]:
+                        available = {(r.kind, r.name): r for r in module.resources}
+                        base = available.get(("TXT", "CUSND"))
+                        names = sound_paths(module, base)[1] if base else []
+                        for tag in ("SH", "CR"):
+                            listing = available.get(("TXT", tag + "SND"))
+                            if ("SCP", tag) in available and listing:
+                                child = ScpFile(module.get("SCP", tag), specs)
+                                paths = sound_paths(module, listing)[1]
+                                same = {i for i, (a, b) in enumerate(zip(names, paths)) if a.casefold() == b.casefold()}
+                                add_child_voice(candidate, [("BABY", master), (tag, child)], same)
                     candidate["facePoses"] = face_poses(sources)
             candidates.append(candidate)
     if not candidates:

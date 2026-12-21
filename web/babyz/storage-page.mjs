@@ -229,12 +229,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const active = (naming || companion) && houseBaby(storage, first, playmateId);
   if (companion && !active) return null;
   const imported = Boolean(active?.save);
-  const dependent = naming && imported && hasDependentPortrait(active.save, readBabySaveParts(active.save).bodyEnd);
+  const header = imported && readBabySaveParts(active.save);
+  const dependent = naming && imported && hasDependentPortrait(active.save, header.bodyEnd);
   if (active) {
     section.dataset.adoptionId = active.id;
     adoptionId = imported ? null : active.id;
     if (imported) {
       if (chooser) chooser.accept += ",.baby";
+      section.dataset.loadType = String(header.loadType);
       adoptionName = active.name;
       appearance = active.appearance;
       const code = savedBabyCode(active.save);
@@ -292,7 +294,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   });
   const adoptionRecord = (name, choice = appearance) => JSON.stringify({version: 1, name, room, care: baby.care,
     appearance: choice || undefined, house: adoptionId !== first || undefined, dislikedFood: baby.dislikedFood,
-    initialFatness: baby.initialFatness, seed: baby.seed});
+    initialFatness: baby.initialFatness, seed: baby.seed, loadType: baby.loadType});
   function saveBaby(changes, savedTime = now()) {
     if (adoptionId) {
       const care = {...baby.care, ...changes, savedTime};
@@ -411,6 +413,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           adoptionName = found.name;
           appearance = found.appearance ?? "";
           baby.seed = found.seed;
+          if (found.loadType !== undefined) {
+            baby.loadType = found.loadType;
+            section.dataset.loadType = String(found.loadType);
+          }
           if (found.initialFatness !== undefined) {
             baby.initialFatness = found.initialFatness;
             section.dataset.initialFatness = String(found.initialFatness);
@@ -983,10 +989,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const food = (random() >> 2) % 100 < 75 ? 108 + (random() >> 2) % 9 : 108;
         const appearance = code?.appearance || look || undefined;
         const seed = code ? code.seed || Math.max(1, random()) : undefined;
+        // PetModule::CreateBaby draws a child script independently for each baby (PickFrom3, 0x6100b7).
+        const loadType = 1 + (random() >> 2) % 3;
         portraits.push({appearance, seed, outfit, fatness: code?.fatness});
         additions.push([ADOPTION_PREFIX + id, JSON.stringify({version: 1, name: names[i], room, house: true,
           care: initialCare(code?.fatness), initialFatness: code?.fatness,
-          appearance, seed,
+          appearance, seed, loadType,
           dislikedFood: food === 108 ? undefined : food})]);
         if (outfit) additions.push([babyzClothesKey(id), JSON.stringify(outfit)]);
       }

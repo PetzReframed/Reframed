@@ -13,8 +13,9 @@ from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, CRY_ACTIONS, CRY_METASCRIPTS, CRY_REQUESTS, FOLLOW_UP_GROUPS,
                                          FOLLOW_UPS, IDLE_GROUPS, PHONEME_ACTIONS, POOP_LAYERED, POOP_METASCRIPTS,
-                                         POOP_TRANSITION, SPEECH_ACTIONS, VOCAL_ACTIONS, chair_frames, cry_groups,
-                                         follow_up_groups, metascripts, poop_groups, transition_action, vocal_actions)
+                                         POOP_TRANSITION, SPEECH_ACTIONS, VOCAL_ACTIONS, add_child_voice, chair_frames,
+                                         cry_groups, follow_up_groups, metascripts, poop_groups, transition_action,
+                                         vocal_actions)
 from tools.babyz.nursery_browser import SOUND_LIBRARIES
 from tools.babyz.nursery_inventory import sound_paths
 
@@ -1059,6 +1060,32 @@ class InstalledGoalManagerTests(unittest.TestCase):
         self.assertEqual(events, POOP_EVENTS)
         self.assertEqual({action: len(scripts) for action, scripts in vocal_actions(sources, POOP_LAYERED).items()},
                          {"21": 16, "109": 6, "361": 13})
+
+    def test_the_child_draw_and_its_greeting_choose_a_script_and_sound_list_together(self):
+        # CreateBaby calls PickFrom3(1, 2, 3). The result selects CU, SH or CR for this baby.
+        self.assertEqual(self.at(0x6100b1, 0x6100b3, 0x6100b5, 0x6100b7),
+                         [("push", "3"), ("push", "2"), ("push", "1"), ("call", "0x4f8f9a")])
+        self.assertEqual(self.at(0x4f8f9e, 0x4f8fa4, 0x4f8fa8, 0x4f8fad, 0x4f8fc6, 0x4f8fcb, 0x4f8fd0),
+                         [("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"), ("mov", "ecx, 3"), ("idiv", "ecx"),
+                          ("mov", "eax, dword ptr [ebp + 8]"), ("mov", "eax, dword ptr [ebp + 0xc]"),
+                          ("mov", "eax, dword ptr [ebp + 0x10]")])
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        master = ScpFile(module.get("SCP", "BABY"), specs)
+        for child, count, frames, at, slot, clip in (
+                ("CU", 10, 11, 1, 118, "CU_DELIGHT01"), ("SH", 8, 14, 2, 118, "SH_DELIGHT00"),
+                ("CR", 10, 13, 0, 122, "CR_DELIGHT00")):
+            with self.subTest(child=child):
+                source = ScpFile(module.get("SCP", child), specs)
+                candidate = {"vocalActions": {"23": []}, "layerPoses": {}}
+                add_child_voice(candidate, [("BABY", master), (child, source)])
+                scripts = candidate["otherVoices"][child + "-23"]
+                self.assertEqual(len(scripts), count)
+                self.assertEqual(scripts[0], (frames, ((at, (slot,)),)))
+                self.assertEqual([len(body) for _, body in candidate["layerPoses"][child + "-23"]],
+                                 [length for length, _ in scripts])
+                listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", child + "SND"))
+                self.assertEqual(PureWindowsPath(sound_paths(module, listing)[1][slot].strip()).stem.upper(), clip)
 
     def test_the_vocal_actions_their_recordings_and_the_entry_s_follow_ups(self):
         game = Path(GAME_DIR)

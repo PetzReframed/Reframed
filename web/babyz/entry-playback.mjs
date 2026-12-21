@@ -2897,6 +2897,9 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
                           tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: [],
                           dramaSix: []} : null;
   if (voice) {
+    // Stock house actors share the CU body actions. SH and CR have their own layered
+    // scripts and sound lists. A private page already carries the chosen child.
+    voice.child = Number(stored?.loadType) === 2 ? "SH" : Number(stored?.loadType) === 3 ? "CR" : "";
     const dictionary = doc.getElementById("babyz-voice-words");
     if (dictionary) {
       voice.words = speechMemory(JSON.parse(dictionary.textContent), stored);
@@ -4485,8 +4488,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // While layered frames remain, PushLayeredAction (0x4d8927) appends the new script to the layer's stack through
     // PushScript (0x4d9e77), so it plays after them, and the new action and its count replace the layer's own at
     // 0x3414 and 0x3428: the earlier action's plays still to come are lost.
-    const node = doc.getElementById("layered-" + name);
+    let node = doc.getElementById("layered-" + name);
     if (count < 1 || !node) return;
+    if (voice?.child && node.dataset.voice !== undefined) {
+      node = doc.getElementById("layered-" + voice.child + "-" + name) ?? node;
+    }
     // The script comes from ScriptRand (0x4d89e4), which the page draws for an action with several scripts.
     const lengths = node.dataset.frames.split(",");
     const variant = lengths.length > 1 ? (random() >> 2) % lengths.length : 0;

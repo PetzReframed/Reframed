@@ -257,7 +257,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             # The reaction to music joins the walk, which only a pose view with the crawl holds.
                             include_music=music, include_books=books, include_speech=speech,
                             include_standing=standing and drawn_live, include_greetings=stock_house and drawn_live,
-                            include_carry=stock_house and drawn_live)
+                            include_carry=stock_house and drawn_live, include_voices=stock_house and drawn_live)
     candidate = entry["candidates"][variant]
     # A sleeping baby landing on a pillow glides by universal ball 16, ball 4 (VA 0x5ca34c-0x5ca36b).
     pillow_point = candidate.get("scripts", {}).get("pillow", False)
@@ -631,12 +631,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     first = candidate["frames"][0]
     # The eating and vocal actions carry a frame count for each script and each sound marked with its script.
     # Action 631 and hand feeding call for voices even on a Kitchen page without automatic speech.
-    voices = {**candidate.get("chairVocal", {}), **candidate.get("vocalActions", {})}
+    voices = {**candidate.get("chairVocal", {}), **candidate.get("vocalActions", {}),
+              **candidate.get("otherVoices", {})}
     for name, scripts in {**candidate.get("layeredActions", {}), **voices}.items():
         voice = ' data-voice=""' if name in voices else ""
+        prefix = name.split("-", 1)[0] + ":" if name in candidate.get("otherVoices", {}) else ""
         reference_frames.append(
             f'<g id="layered-{name}" data-frames="{",".join(str(count) for count, _ in scripts)}"{voice}>'
-            + "".join(f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}" data-script="{index}"></g>'
+            + "".join(f'<g data-layer-frame="{at}" data-sound="{prefix}{",".join(map(str, slots))}" data-script="{index}"></g>'
                       for index, (_, sounds) in enumerate(scripts) for at, slots in sounds) + "</g>")
     if candidate.get("vocalActions"):
         phonemes = ""

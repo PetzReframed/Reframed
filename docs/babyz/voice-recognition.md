@@ -159,9 +159,13 @@ Name matching is a port addition. The original recognizer returns zero from `Def
 
 ### The baby's voice
 
+The stock house can play three voices. A baby's [adoption](storage.md) keeps the choice even as a guest. `PetModule::CreateBaby` calls `PickFrom3(1, 2, 3)` at VA `0x6100b7`. The result selects CU, SH or CR. An imported baby supplies the value at `0x431` in its file. Older house records without a choice play CU. A separately prepared page already uses its own baby's child script.
+
+The [preparer](../../tools/babyz/entry_animation.py) keeps the child's script lengths, mouth frames and sound cues together. For example, the first script of greeting action 23 has 11 frames in CU, 14 in SH and 13 in CR. It starts its sound at frame 1, 2 or 0 respectively, counting from zero. The [sound bank](../../tools/babyz/nursery_browser.py) looks up slots in `CUSND`, `SHSND` or `CRSND` and stores each named recording once. Many CR syllables share the CU recording and its entire layered action. A missing recording leaves that slot silent. The stock house shares the body actions and uses the prepared CU group where an alternate script is unavailable.
+
 [Speech](../../web/babyz/speech.mjs) uses the saved speech stage for the first sound and for spontaneous vocalizations. At stage 1 the baby can try a syllable in place of a generic sound. The house with `--voice` carries the additional recordings for words. The original child scripts supply six actions per phoneme, one inside a word and five possible tones at its end. A sixth tone uses the babbling actions. Pages without the word list omit the extra recordings.
 
-[The installed comparison](../../tests/babyz/test_installed_goal_manager.py) checks the choices against the program and the three child scripts. [The voice tests](../../tests/babyz/babyz-voice.test.mjs) check the order of the syllables and the effect of development and tiredness on the attempted word.
+[The installed comparison](../../tests/babyz/test_installed_goal_manager.py) checks the choices against the program and the three child scripts. The [rebuilt house check](../../tests/babyz/check_built_house.py) compares the three greeting groups with their mouth frames and fetches the first recording of each. [The voice tests](../../tests/babyz/babyz-voice.test.mjs) check the order of the syllables and the effect of development and tiredness on the attempted word.
 
 ### Speaking without a prompt
 

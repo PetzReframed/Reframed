@@ -348,7 +348,9 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
         bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else ""])
     held_sounds = held_audio(game_dir, room, language, load_type, sound_list="SOUNDS_AREA_KITCHEN",
-                             script_sounds=script_sounds(pose_view))
+                             script_sounds=script_sounds(pose_view),
+                             other_voices={tag: script_sounds(pose_view, tag) for tag in ("SH", "CR")}
+                             if stock_house else None)
     # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.
     prepared = (f"The Kitchen after its first fill in the {'larger' if larger else 'smaller'} window layout, "
                 "with its doors shut and one high chair. ")
