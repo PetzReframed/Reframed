@@ -37,7 +37,7 @@ function element({dataset = {}, hidden = false} = {}) {
 // shows it where the page keeps photos.
 const CAMERA = "10,729,45,764";
 
-function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips} = {}) {
+function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips, messages} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -56,6 +56,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   navButton.setAttribute("aria-label", "House Navigation");
   const banner = element({hidden: true}), label = element();
   if (tips) banner.dataset.tips = JSON.stringify(tips);
+  if (messages) banner.dataset.events = JSON.stringify(messages);
   const barImages = ["1", "2"].map(barState => element({dataset: {barState}, hidden: true}));
   const cameraButton = camera ? element({dataset: {rect: CAMERA}}) : null;
   const cameraImages = camera ? ["1", "2"].map(cameraState => element({dataset: {cameraState}, hidden: true})) : [];
@@ -273,6 +274,19 @@ test("timed tips skip unavailable controls, let focus speak first and fit the mi
   controls.fire("focusout", {target: navButton});
   assert.equal(label.textContent, "Feed");
   assert.deepEqual(delays, [30, 6000, 6000]);
+});
+
+test("the four house events show their own message and clear when the timer expires", () => {
+  const messages = ["Tickle", "Chest full", "Take something off", "Diaper pail"].map(text => ({text, ticks: 100}));
+  const {doc, label, banner, timers, delays} = housePage([], {messages, tips: []});
+  for (const [i, event] of ["tickled", "chest-full", "clothes-refused", "diaper-genie-open"].entries()) {
+    doc.fire("babyz-" + event);
+    assert.equal(label.textContent, messages[i].text);
+    assert.equal(delays.at(-1), 3000);
+    assert.equal(timers.length, 1);
+  }
+  timers.shift()();
+  assert.equal(banner.hidden, true);
 });
 
 test("a toy tip keeps its own duration under the button label and leaves the cycle running", () => {

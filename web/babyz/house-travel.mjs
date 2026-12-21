@@ -169,12 +169,22 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     drawBanner();
   }
   // The captured toy can live in another room after a move, so receive its message at the document.
-  if (banner) doc.addEventListener("babyz-banner", ({detail}) => {
-    clearAdvice();
-    advice = detail.text;
-    adviceTimer = clock.setTimeout(clearAdvice, detail.ticks * 30);
-    drawBanner();
-  });
+  if (banner) {
+    const messages = JSON.parse(banner.dataset.events ?? "[]");
+    function showAdvice(tip) {
+      if (!tip) return;
+      clearAdvice();
+      advice = tip.text;
+      adviceTimer = clock.setTimeout(clearAdvice, tip.ticks * 30);
+      drawBanner();
+    }
+    doc.addEventListener("babyz-banner", ({detail}) => showAdvice(detail));
+    // BEVENT_GLOBAL rows 0..3. Only a real opening, not a restored open pail, plays the sound.
+    doc.addEventListener("babyz-tickled", () => showAdvice(messages[0]));
+    doc.addEventListener("babyz-chest-full", () => showAdvice(messages[1]));
+    doc.addEventListener("babyz-clothes-refused", () => showAdvice(messages[2]));
+    doc.addEventListener("babyz-diaper-genie-open", () => showAdvice(messages[3]));
+  }
   function showLabel(button) {
     if (!banner) return;
     controlLabel = button && (button === cameraButton ? "Digital Camera" :

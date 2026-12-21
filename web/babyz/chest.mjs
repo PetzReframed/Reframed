@@ -136,7 +136,10 @@ export function bindToyChest(doc, clock = globalThis) {
     if (drag || timer !== null || !inside([detail.point[0] - x, detail.point[1] - y], rect)) return;
     const positions = slots.map(([a, b]) => [x + rect[0] + a, y + rect[1] + b]);
     const slot = chestSlot(positions, occupied, detail.hand);
-    if (slot < 0) return sound("drop");
+    if (slot < 0) {
+      doc.dispatchEvent(new Event("babyz-chest-full"));
+      return sound("drop");
+    }
     add(detail, slot);
     detail.slot = slot;
     if (!open) {

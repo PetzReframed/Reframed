@@ -205,7 +205,7 @@ Where the Clothes Closet's page holds the diapers, the [genie's preparer](../../
 - While the hand carries a dirty diaper whose draw point lies in the drop rectangle, a shut genie opens. The page asks at each move of the pointer.
 - A dirty diaper let go gently in the drop rectangle goes inside. The copy leaves the room together with its place in storage, and the genie shuts with its closing sound. The page takes the gentle release of the closets, a move of less than 30 pixels between the hand's last two samples ([the closets](rooms.md#the-closets)).
 
-The page keeps the state under `babyz:Clothes Closet:genie`, `1` while the genie is open and `0` while it is shut ([storage](storage.md#what-the-browser-keeps)), and the next load shows a kept open genie without its sound, as `Init` does. It writes the state at each change, where the original writes it as the player leaves the room, because a page can close without a moment to write in. A genie left open in the original game starts shut on the page: the preparer does not read the original's settings for it, as it reads the Nursery's windows with `--window-settings`. The page leaves out the banner text that the opening sets, because the pages have no banner. It asks the genie only about a dirty diaper. The answer of 1 for any other sprite keeps that sprite in the room, which the page leaves out: where the genie's drop rectangle reaches into the left edge of the medicine cabinet, by 16 pixels, and of the diaper closet, by 3, a toy or a clean diaper let go gently goes into that closet.
+The page keeps the state under `babyz:Clothes Closet:genie`, `1` while the genie is open and `0` while it is shut ([storage](storage.md#what-the-browser-keeps)), and the next load shows a kept open genie without its sound, as `Init` does. It writes the state at each change, where the original writes it as the player leaves the room, because a page can close without a moment to write in. A genie left open in the original game starts shut on the page: the preparer does not read the original's settings for it, as it reads the Nursery's windows with `--window-settings`. In the house, opening the pail displays the [disposal tip](travel.md#the-prepared-house-page). It asks the genie only about a dirty diaper. The answer of 1 for any other sprite keeps that sprite in the room, which the page leaves out: where the genie's drop rectangle reaches into the left edge of the medicine cabinet, by 16 pixels, and of the diaper closet, by 3, a toy or a clean diaper let go gently goes into that closet.
 
 ## The cry on the changing table
 
@@ -325,7 +325,7 @@ The [misc closet](rooms.md#the-closets) has seven scroll positions for 33 access
 
 The pages leave out:
 
-- The new head shot and the banner's texts. The baby's reaction plays in the Clothes Closet of the house page alone ([the reaction on the pages](#the-reaction-on-the-pages)).
+- The new head shot. The baby's reaction plays in the Clothes Closet of the house page alone ([the reaction on the pages](#the-reaction-on-the-pages)).
 - What [the bath on the pages](#the-bath-on-the-pages) leaves out.
 
 When a baby arrives in a jumper, taking it off can reveal the diaper and socks from its [original save](save-layout.md#variable-records). The page reads the two names separately from what the baby wears. A visible garment takes precedence over a remembered name. A later outfit kept in the browser has its own remembered names. A missing, unterminated or unreadable name, or one that does not match a garment of the right kind on the page, leaves the default of White Diaper if available and no socks.
@@ -357,7 +357,6 @@ The [writer](../../web/babyz/care-fields.mjs) handles garment kinds 1 through 17
 ## Not established
 
 - How the original chooses clothing for a newly generated code.
-- What the banner shows when a baby cannot take a garment, and what entry 3 of its event texts, which the opening of the diaper genie sets, shows.
 - Whether the original keeps the dirty flag of a diaper left in the room over a save. No routine of the `Clot` classes that streams the sprite was found, and `Sprite_Clot_Diaper`'s constructor clears the flag (VA `0x6abc78`), so a dirty diaper probably loads clean. The page keeps the copy's kind, so the diaper stays dirty after a reload.
 - Which frame a diaper shows in the hand before its first update. `Sprite_Clot_Diaper::RunUpdate` pushes `GrabbedA` or `GrabbedDirty` while the cursor holds it (VA `0x6abd74`), and the page shows that frame from the take-off.
 - Whether the offer test takes a diaper that the hand holds below the baby's face. Its toy type and its answer to slot `+0x350` were not read. The page offers it as it offers the Rubber Ducky, with goal 26 ([the offer test](toys.md#the-offer-test)).

@@ -175,7 +175,9 @@ test("the Towel sits low in its slot and comes out in the room the Frog has reac
 });
 
 test("a full Frog keeps unavailable toys and frees a slot only after the room takes its toy", () => {
-  const {chest, scene, items, shown, key, restore, drop, press, sounds} = house();
+  const {doc, chest, scene, items, shown, key, restore, drop, press, sounds} = house();
+  let full = 0;
+  doc.addEventListener("babyz-chest-full", () => full++);
   const first = restore(0);
   assert.equal(first.accepted, true);
   for (const invalid of [0, -1, 0.5, 6]) assert.equal(restore(invalid).accepted, false);
@@ -185,6 +187,7 @@ test("a full Frog keeps unavailable toys and frees a slot only after the room ta
   assert.deepEqual(shown(), ["Open0", "OpenFront0"]);
   assert.equal(items.children.length, 6);
   assert.equal(drop().slot, null);
+  assert.equal(full, 1);
   const take = () => press("pointerdown", 711, 537, items.children[0]);
   take();
   assert.equal(items.children.length, 6);

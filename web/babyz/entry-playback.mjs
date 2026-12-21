@@ -8668,6 +8668,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           letGo();
           petModes = Array(40).fill(0);
           keepRest();
+          (doc.mainDocument ?? doc).dispatchEvent(new Event("babyz-tickled"));
           petRegionSwitch();
           return;
         }
@@ -9700,7 +9701,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A garment of kinds 1 to 5 sends the bubble suit away with its burst, whether it goes on or not (Clot::DropOnChrz,
     // VA 0x699373-0x6993e9).
     if (kind >= 1 && kind <= 5) suitAway(true);
-    if (!done) return;
+    if (!done) return kind ? false : undefined;
     status.textContent = `${garment} put on.`;
     if (kind === 1) changeDiaper(0);
     // EventClothed (slot +0x8b4, VA 0x532320) adds goal 25 at priority 99 at a chance of drama variable 6's urgency
@@ -9723,11 +9724,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [x, y] = event.detail.point, [l, t, r, b] = chest.dataset.drawRect.split(",").map(Number);
       if (l <= x && x < r && t <= y && y < b) covered = Number(chest.style.zIndex);
     }
+    let refused = false;
     for (const pose of [...hands.keys()].sort((a, b) => drawLevel(a) - drawLevel(b))) {
-      if (drawLevel(pose) < covered || !hands.get(pose).put(event.detail)) continue;
-      event.preventDefault();
-      break;
+      if (drawLevel(pose) < covered) continue;
+      const result = hands.get(pose).put(event.detail);
+      if (result) return event.preventDefault();
+      if (result === false) refused = true;
     }
+    if (refused) (doc.mainDocument ?? doc).dispatchEvent(new Event("babyz-clothes-refused"));
   });
   roomHands.set(scene, hands);
   function clothesAt(frame, x, y) {

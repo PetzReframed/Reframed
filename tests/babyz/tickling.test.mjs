@@ -94,7 +94,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
     getAttribute(key) { return this[key] ?? null; }, querySelectorAll: () => [image],
   };
   const timers = [];
-  const baby = {word: YES};
+  const baby = {word: YES, tickles: 0};
   const clock = {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
@@ -105,6 +105,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {},
                dispatchEvent(event) {
                  hearLook(event);
+                 if (event.type === "babyz-tickled") baby.tickles++;
                  if (event.type === "babyz-baby-eyes") asked.push(event.detail.expression);
                }};
   const state = unmindful(createBabyState(doc, () => baby.word, () => null));
@@ -163,6 +164,7 @@ test("a bare hand pressed beside the baby and drawn over the head tickles withou
   baby.press(540, 565);
   baby.move(500, 565);
   assert.deepEqual(baby.update(), ["planner-1"]);
+  assert.equal(baby.tickles, 1);
   assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[24]]);
   assert.equal(baby.state.touchedAt, baby.state.ticks);
   assert.deepEqual(baby.updates(5), [["reach-24-3-0"], ["tickle-3-69-0"], ["tickle-686-0"], ["tickle-686-1"],

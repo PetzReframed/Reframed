@@ -179,6 +179,7 @@ class HousePageTests(unittest.TestCase):
         library.update(filmstrip("FONTBAR", [("Left", (0, 0, 5, 4), 11), ("Middle", (5, 1, 8, 4), 12),
                                               ("Right", (8, 0, 14, 4), 13)]))
         line = b"\tX\t0 0 0 0 -1 -1 -1 -1 -1 -1 0 3 200 0\r\n"
+        library["TXT", "BEVENT_GLOBAL"] = b"".join(b"Event " + str(i).encode() + line for i in range(4))
         library["TXT", "BCYCLE_GLOBAL"] = b"".join(b"Tip " + str(i).encode() + line for i in range(1, 48))
         library["TXT", "SOUNDS_BBAR_X1"] = b"Sounds root path=Art\\Sprites\\BBar_X1\\Sounds\r\nbutton01.wav\r\n"
         library["TXT", "SOUNDS_HOUSENAV"] = b"Sounds root path=Art\\Sprites\\HouseNav\\Sounds\r\nhousebutton.wav\r\n"
@@ -687,6 +688,8 @@ class HousePageTests(unittest.TestCase):
                          ("64,48", "Playroom", True))
         banner = page.having("id", "house-banner")[0][1]
         tips = json.loads(banner["data-tips"])
+        self.assertEqual([row["text"] for row in json.loads(banner["data-events"])],
+                         ["Event 0", "Event 1", "Event 2", "Event 3"])
         self.assertEqual(tips[0]["text"], "Tip 1")
         self.assertEqual(tips[1], {"text": "Tip 5", "chance": 3, "ticks": 200, "needs": None})
         self.assertEqual(tips[2]["needs"], "house-adopt-button")

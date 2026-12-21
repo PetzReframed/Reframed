@@ -254,7 +254,13 @@ def house_banner(library: PeFile, colors: list[str], width: int, height: int, *,
     if not voice:
         cycle = [tip for tip in cycle if tip["needs"] not in {"babyz-say-word", "babyz-mic-button"}]
     tips = escape(json.dumps(cycle, separators=(",", ":")))
-    return (f'<div data-tips="{tips}" id="house-banner" hidden aria-hidden="true" style="position:absolute;pointer-events:none;'
+    events = []
+    if any((r.kind, r.name) == ("TXT", "BEVENT_GLOBAL") for r in library.resources):
+        lines = library.get("TXT", "BEVENT_GLOBAL").decode("cp1252").splitlines()
+        events = [banner_row(line, "BEVENT_GLOBAL") for line in lines[:4]]
+    messages = escape(json.dumps(events, separators=(",", ":")))
+    return (f'<div data-tips="{tips}" data-events="{messages}" id="house-banner" hidden aria-hidden="true" '
+            f'style="position:absolute;pointer-events:none;'
             f'z-index:998;{style}"><svg viewBox="0 0 {width} {h}" width="100%" height="100%">'
             f'{piece(left, 0, start)}{piece(middle, start, end - start)}{piece(right, end, width - end)}'
             f'<text id="house-banner-label" x="50%" y="{h - middle["height"] / 2}" text-anchor="middle" '
