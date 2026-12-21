@@ -7731,7 +7731,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   };
   // The movable toys shown in the baby's room, which the page takes for GetAllToys (lookAround).
   const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? [])
-    .filter(toy => toy.dataset?.tubSlot === undefined && (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
+    .filter(toy => toy.dataset?.tubSlot === undefined && toy.dataset?.cribX === undefined &&
+                   (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
   // GetAllToys(1, 0, list, 1, 0) adds a type and size check to the ordinary kind 6, non-31 match
   // (0x5d70e7–0x5d7218). Limited previews can have a size without a full set of adjectives.
   function inFavoriteList(toy) {

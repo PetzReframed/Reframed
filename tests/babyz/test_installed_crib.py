@@ -16,6 +16,7 @@ from unittest.mock import patch
 import pefile
 
 from server.petz.assets import PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.scp import Expression, ScpFile, command_table
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import Page
@@ -24,7 +25,7 @@ from tools.babyz.entry_animation import (COUCH_METASCRIPTS, CRIB_GROUPS, CRIB_LI
 from tools.babyz.house_browser import INTERCOM_SOUNDS
 from tools.babyz.nursery_browser import sound_bank, write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
-                                      FRESH_BRAIN3)
+                                      FRESH_BRAIN3, crib_toy_attribute)
 from tools.babyz.program import script_source
 from tools.babyz.room_inventory import sound_paths
 
@@ -460,6 +461,22 @@ class InstalledCribTests(unittest.TestCase):
         # The cursor divides difftime's seconds by the 60.0 at 0x6c8b40.
         self.assertEqual(struct.unpack("<d", self.code(0x6c8b40, 8))[0], 60.0)
 
+    def test_crib_toy_drop_box_capacity_and_rendering(self):
+        # Sprite_Crib::GetDropTest checks the centre, ten places and GetBaskable.
+        self.assertEqual(struct.unpack("<I", self.code(0x6cfde4 + 0x260, 4))[0], 0x670ec7)
+        self.assertEqual(struct.unpack("<I", self.code(0x6cfdac + 0x18, 4))[0], 0x67121a)
+        for address, expected in [
+            (0x670fc8, "ff5240"), (0x670fe6, "7c35"), (0x670ff3, "7d28"),
+            (0x671001, "7c1a"), (0x67100f, "7d0c"), (0x67103b, "837de40a0f8d5a010000"),
+            (0x6710aa, "ff92c0010000"), (0x6710cb, "ff9264020000"),
+            # FixRects and Draw. A doll sits 25 pixels lower than an ordinary toy.
+            (0x671759, "81ea96000000"), (0x671777, "83ea19"), (0x671b00, "83e95a"),
+            (0x671b61, "ff903802000083f864"), (0x671b6f, "83c119"),
+            (0x671bc9, "8d54010a"), (0x671c4d, "83e90a"),
+            (0x671cbc, "ff5044"), (0x671ce2, "ff9080000000"),
+        ]:
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, hex(address))
+
     def test_startup_clears_the_crib_status_and_sleep_needs_a_sleeping_state(self):
         # InitBabySprite clears the same field that state 26 takes from the cursor on a return.
         self.assertEqual(self.code(0x583f02, 10).hex(), "c7802c52000000000000")
@@ -661,6 +678,13 @@ class RebuiltCribTests(unittest.TestCase):
             self.assertTrue(all(name.startswith(prefixes) for name in names))
 
     @patch("tools.babyz.closet.closet_names", attic_names)
+    def test_nursery_crib_toy_area_matches_the_front(self):
+        room = PeFile(GAME / NURSERY)
+        frames = decode_legacy_filmstrip(room.get("FLH", "NURSERY_CRIB"), room.get("FLM", "NURSERY_CRIB"))["frames"]
+        front = next(frame for frame in frames if frame["name"] == "Front")
+        self.assertEqual(tuple(front[key] for key in ("left", "top", "width", "height")), (561, 211, 442, 197))
+        self.assertEqual(crib_toy_attribute(front), ' data-crib-drop="561,61,1003,383"')
+
     def test_playable_nursery_crib_frames_lifts_and_audio(self):
         with TemporaryDirectory() as temp:
             output = Path(temp) / "nursery.html"
@@ -668,6 +692,7 @@ class RebuiltCribTests(unittest.TestCase):
             html = output.read_text(encoding="utf-8")
         page = Page(html)
         scene, = [attrs for tag, attrs in page.tags if tag == "div" and attrs.get("class") == "scene"]
+        self.assertEqual(scene["data-crib-drop"], "561,61,1003,383")
         self.assertEqual(scene["data-crib-ledges"],
                          ";".join(",".join(map(str, (*rect, *point, turn)))
                                   for (rect, point), turn in zip(CRIB_LEDGES, CRIB_TURNS)))

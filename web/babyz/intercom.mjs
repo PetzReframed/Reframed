@@ -273,7 +273,8 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
         !at || at >= own || [view, other].some(node => node.getAttribute("display") === "none")) continue;
     const {dataset} = other;
     if (dataset.moving !== undefined || dataset.held || scene.dataset?.heldToy === other.id ||
-        dataset.chairSlot !== undefined || /-pillow$|^toy-car$/.test(dataset.toyKind ?? "") || rooted(other)) continue;
+        dataset.chairSlot !== undefined || dataset.cribX !== undefined ||
+        /-pillow$|^toy-car$/.test(dataset.toyKind ?? "") || rooted(other)) continue;
     // GetLevitateRect (+0x2c4 at 0x644ff2 and 0x6450a1) includes the whole tower once, on its host.
     if (dataset.blockStructure === "member") continue;
     const drawn = detail.blocks?.get(other)?.rect ?? shownRect(other);
@@ -935,10 +936,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     seed || machine || bucket || block || cuckoo || bowl || book || magnet || plant;
   // GetDropTest checks GetBaskable, independently of the seated baby's size limit for picking up toys.
   // Big Teddy Bear clears the flag its doll class sets (module RVA 0x1245, babyz/kitchen.md#high-chairs).
-  const trayToy = box || treat || sponge || rag || ball || ducky || stuffed || plush || brush || kind === "rattle" ||
+  const baskable = box || treat || sponge || rag || ball || ducky || stuffed || plush || brush || kind === "rattle" ||
     kind === "intercom" || kind === "firetruck" || trainOrPlane || piano || drum || bucket || block || car ||
     machine || thermometer || bottle || bowl || seedBox || cuckoo || (toy.dataset?.doll && kind !== "big-teddy-bear");
-  let tray = trayToy && scene.dataset.chairTray;
+  let tray = baskable && scene.dataset.chairTray;
+  let crib = baskable && scene.dataset.cribDrop?.split(",").map(Number);
+  const supported = () => toy.dataset?.chairSlot !== undefined || toy.dataset?.cribX !== undefined;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
@@ -1293,7 +1296,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // the friction it rests with.
   let {friction} = physics;
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
-  let previousSlot, previousFloat, floating = null, fromChest = null;
+  let previousSlot, previousCribX, previousFloat, floating = null, fromChest = null;
   const pending = new Map();
   const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
   const frameTime = book || (sponge && scene.querySelector("#kitchen-stains")) ? 1000 / 14 : motionTime;
@@ -1364,6 +1367,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const y = Math.max(-top, Math.min(height - bottom, lastFreePosition[1]));
     const record = {rect: [x + left, y + top, x + right, y + bottom]};
     if (tray && toy.dataset.chairSlot !== undefined) record.tray = Number(toy.dataset.chairSlot);
+    if (toy.dataset?.cribX !== undefined) record.crib = true;
     if (floating) record.tub = floating.slot;
     if (toy.dataset?.chestSlot !== undefined) record.chest = Number(toy.dataset.chestSlot);
     else if (scene !== home) record.destination = scene.dataset.room;
@@ -1411,6 +1415,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     frame.removeAttribute("display");
     current = frame;
     if (floating) positionInTub();
+    if (toy.dataset?.cribX !== undefined) positionInCrib();
     if (inset) positionInset();
     if (tray && toy.dataset.chairSlot !== undefined) {
       // PositionToysOnTray keeps the bottom of each dropped or resting frame at the tray place (VA 0x62c59f).
@@ -1622,7 +1627,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         away || pointer !== null || keysPointer !== null || turnTimer !== null || liftTimer !== null ||
         pending.has("motion") || pending.has("filmstrip") || floating || phase === "live" ||
         ((wallToy || magnet) && !physical) || babyHolds() || toy.dataset.held || scene.dataset.heldToy === toy.id ||
-        toy.dataset.blockStructure || toy.dataset.chestSlot !== undefined || toy.dataset.chairSlot !== undefined ||
+        toy.dataset.blockStructure || toy.dataset.chestSlot !== undefined || supported() ||
         toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined) return;
     const [left, top, right, bottom] = rect, floor = floorUnder(motionBody, left, right);
     if (bottom < floor) {
@@ -1648,7 +1653,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     // A clock that hangs is not physical and keeps its place, as the room's props do, whose flag it shares
     // (AlpoSprite's field 0x3ddf).
-    if (floating || toy.dataset.chairSlot !== undefined || ((wallToy || magnet) && !physical)) return;
+    if (floating || supported() || ((wallToy || magnet) && !physical)) return;
     startMotion(motionBody, origin, dx, dy);
   }
   function sampleHand(event, at) {
@@ -1695,7 +1700,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (Number(current.getAttribute("data-roll")) === roll) return;
     const frame = byRoll.get(roll) ?? garmentFrame(toy, roll), before = frameBounds(current);
     showTurn(frame);
-    if (floating || toy.dataset.chairSlot !== undefined) return;
+    if (floating || supported()) return;
     if (pointer !== null) {
       place(carry(heldAt));
       return;
@@ -1754,7 +1759,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     showDoll(frame);
     // The hand keeps ball 6 under the pointer. A baby holds the centre and positions it in entry-playback.
     if (pointer !== null) place(carry(heldAt));
-    else if (toy.dataset.chairSlot !== undefined) lastFreePosition = translation();
+    else if (supported()) lastFreePosition = translation();
     else if (!babyHolds()) {
       const {left, top, right, bottom} = frameBounds(frame);
       let [x, y] = translation();
@@ -1834,6 +1839,26 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     nextTick("tub", floatTick);
   }
+  function positionInCrib() {
+    // Sprite_Crib::Draw rechecks the current frame's half sizes, so a wide drop or a new pose
+    // can move the centre farther from the bars. Adjective 5 puts a doll lower (0x671b00–0x671cbc).
+    const {left, top, right, bottom} = frameBounds(current);
+    const half = Math.trunc((right - left) / 2);
+    const x = Math.max(crib[0] + 10 + half, Math.min(crib[2] - 10 - half, Number(toy.dataset.cribX)));
+    const y = crib[3] - 90 + (doll || Number(toy.dataset.toyAdjectives?.split(",", 6)[5]) === 100 ? 25 : 0);
+    toy.dataset.cribX = String(x);
+    toy.setAttribute("transform", `translate(${x - left - half} ${y - bottom})`);
+    // Save a centre independent of the width of the drop animation.
+    const bounds = frameBounds(rest);
+    lastFreePosition = [x - Math.trunc((bounds.left + bounds.right) / 2), y - bounds.bottom];
+  }
+  function dropInCrib(point) {
+    // Sprite_Crib::GetDropTest checks the centre and counts the toys, independently of the baby seats.
+    if (!crib || !within(point, crib) || scene.querySelectorAll("[data-crib-x]").length >= 10) return;
+    if (wallToy) settle(true);
+    toy.dataset.cribX = String(point[0]);
+    positionInCrib();
+  }
   function floatAt(slot) {
     // MoveAlpoInside refuses a busy place even if the other one is free (RVA 0x2474–0x259d).
     if (scene.querySelector(`[data-tub-slot="${slot}"]`)) return;
@@ -1858,6 +1883,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const rooms = toy.ownerDocument.querySelectorAll("section.house-room");
     const target = Array.from(rooms).find(section => section.dataset.room === saved.destination);
     if (target) arriveIn(target.querySelector(".scene"));
+  }
+  if (validRect && saved.crib === true && saved.chest === undefined) {
+    dropInCrib([Math.trunc((rect[0] + rect[2]) / 2), Math.trunc((rect[1] + rect[3]) / 2)]);
   }
   // Restore a tray place only after the saved destination has supplied its chairs.
   if (tray && validRect && saved.chest === undefined && Number.isInteger(saved.tray) &&
@@ -2481,6 +2509,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       previousSlot = toy.dataset.chairSlot;
       delete toy.dataset.chairSlot;
     }
+    previousCribX = toy.dataset?.cribX;
+    if (previousCribX !== undefined) delete toy.dataset.cribX;
     previousFloat = floating;
     if (floating) {
       floating = null;
@@ -2572,6 +2602,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (cancel) {
       toy.setAttribute("transform", previous);
       if (previousSlot !== undefined) toy.dataset.chairSlot = previousSlot;
+      if (previousCribX !== undefined) toy.dataset.cribX = previousCribX;
       if (previousFloat) {
         floating = previousFloat;
         toy.dataset.tubSlot = String(floating.slot);
@@ -2597,7 +2628,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       fromChest = null;
       for (const [kind, {callback, addVelocity}] of pending) nextTick(kind, callback, undefined, addVelocity);
       // The grab took a block out of its structure. It stands on it again where it can, and falls where it cannot.
-      if (stacker && toy.dataset.chestSlot === undefined && stacker.drop() !== "stack" && !pending.has("motion")) {
+      if (stacker && !supported() && toy.dataset.chestSlot === undefined && stacker.drop() !== "stack" && !pending.has("motion")) {
         lastFreePosition = translation();
         startToyMotion(lastFreePosition, 0, 0);
       }
@@ -2638,12 +2669,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     // RunClicksDropped sends the previous holder after a gentle drop's foley or directly on a throw
     // (VA 0x641230-0x64128f). A return to storage or a transfer bypasses the room release.
-    if (slow !== null && !away && toy.dataset?.chairSlot === undefined) {
+    if (slow !== null && !away && !supported()) {
       if (kind === "rattle") rattleDropped = true;
       handEvent(slow ? 3 : 5);
     }
-    // The car's driving update runs only off the tray.
-    if (driver && toy.dataset.chairSlot === undefined) driver.drop();
+    // The car cannot drive on a tray or inside the crib.
+    if (driver && !supported()) driver.drop();
     else dropFrames();
     if (magnet) followDoor();
     // RunClicksDropped sends event 17 after queuing the open book. The shelf takes a book without running it.
@@ -2656,7 +2687,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows. Neither has the bowl:
       // it keeps the frame the hand left it on (Sprite_Bowl::RunClicksDropped, VA 0x696598).
       show(dropped[index] ?? (turning || block || bowl ? current : rest));
-      if (lastFreePosition && !floating && (!tray || toy.dataset.chairSlot === undefined)) {
+      if (lastFreePosition && !floating && !supported()) {
         const [x, y] = lastFreePosition;
         const {left, top, right, bottom} = frameBounds(current);
         const clippedX = Math.max(-left, Math.min(width - right, x));
@@ -2664,8 +2695,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         if (x !== clippedX || y !== clippedY) place([clippedX, clippedY]);
       }
       // A ball shows the rest of the dropped group and the resting frame in the updates of its motion, by its own
-      // update's rule (babyz/toys.md#the-roll-of-the-balls). A tray has no floor motion to advance them.
-      if (ball && toy.dataset.chairSlot === undefined) {
+      // update's rule (babyz/toys.md#the-roll-of-the-balls). A tray or crib has no floor motion to advance them.
+      if (ball && !supported()) {
         queue = [...dropped.slice(index + 1), rest];
         if (!pending.has("motion")) savePosition();
       } else if (index < dropped.length) nextTick("filmstrip", () => advance(index + 1));
@@ -2746,7 +2777,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   toy.addEventListener("babyz-clean-up-toy", ({detail}) => {
     if (detail.scene !== scene || away || svg.getAttribute("display") === "none" ||
         pointer !== null || keysPointer !== null || babyHolds() || toy.dataset.chestSlot !== undefined ||
-        toy.dataset.chairSlot !== undefined || toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined ||
+        supported() || toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined ||
         plant || magnet || kind === "big-teddy-bear" || phase === "live" || (wallToy && !physical)) return;
     away = true;
     putAway(true);
@@ -3002,7 +3033,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       intoBottle.detail.back();
       return;
     }
-    if (wallToy) hangOrFall(dx, dy);
+    if (slow && placed && !stacked && !pillowBelow) dropInCrib(detail.point);
+    if (wallToy && toy.dataset.cribX === undefined) hangOrFall(dx, dy);
     if (tray && slow && placed) {
       // Keep the resting rectangle for a reload. The drop animation follows the tray through show().
       const {left, top, right, bottom} = frameBounds(rest);
@@ -3014,7 +3046,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (turning || doll) letGo(Math.hypot(dx, dy));
     if (beach) beachRelease(dx, dy);
     if (placed) savePosition();
-    if (prior && (!tray || toy.dataset.chairSlot === undefined)) startToyMotion(lastFreePosition, dx, dy, true);
+    if (prior && !supported()) startToyMotion(lastFreePosition, dx, dy, true);
     stillBall();
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
@@ -3054,7 +3086,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       }
       // A block that the keyboard lets go stands on a structure as one that the hand lets go gently.
       const stacked = stacker?.drop() === "stack";
-      if (wallToy) hangOrFall(0, 0);
+      if (!stacked && crib) {
+        const [l, t, r, b] = drawRect();
+        dropInCrib([Math.trunc((l + r) / 2), Math.trunc((t + b) / 2)]);
+      }
+      if (wallToy && toy.dataset.cribX === undefined) hangOrFall(0, 0);
       release("keyboard", false, stacked ? null : true);
       if (turning || doll) letGo(0);
       if (beach) beachRelease(0, 0);
@@ -3080,7 +3116,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     handId = null;
     ({horizons, materials, cell, ledges} = roomFloor(scene));
     Object.assign(motionBody, {scene, horizons, materials, cell, ledges});
-    tray = trayToy && scene.dataset.chairTray;
+    tray = baskable && scene.dataset.chairTray;
+    crib = baskable && scene.dataset.cribDrop?.split(",").map(Number);
     tub = bathToy && scene.dataset.bathtubRect?.split(",").map(Number);
     if (sown) soil = rectangles(scene.dataset.seedGround);
     if (wallToy) {
@@ -3280,7 +3317,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (!named(event)) return;
     const {detail} = event;
     const accepted = !heldByAnother(event) && (pointer !== null) === Boolean(detail.offered) &&
-      toy.dataset.chestSlot === undefined && svg.getAttribute?.("display") !== "none";
+      toy.dataset.chestSlot === undefined && toy.dataset.cribX === undefined && svg.getAttribute?.("display") !== "none";
     if (detail.actor) detail.accepted = accepted;
     if (!accepted || babyHolds()) return;
     toy.dataset.babyHolder = detail.actor || "main";
@@ -3516,7 +3553,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (named(event) && pointer === null && !heldByAnother(event)) used(event.detail.room);
   });
   // A toy can reach a tray through the chest even when its first room has no chair.
-  if (trayToy) toy.addEventListener("babyz-chair-tap", () => used());
+  if (baskable) toy.addEventListener("babyz-chair-tap", () => used());
   // The car's own update runs in web/babyz/toy-car.mjs on this body. The page writes that module after this one, and
   // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
   if (car) {
@@ -3535,8 +3572,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         pending.delete("motion");
         motion?.callback();
       },
-      // The car cannot drive on a tray or in the baby's hand.
-      hidden: () => toy.dataset.chairSlot !== undefined || babyHolds() ||
+      // The car cannot drive on a tray, in the crib or in the baby's hand.
+      hidden: () => supported() || babyHolds() ||
         svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
       // DownloadArea::GetHorizonAt answers the floor's horizon in the column of a point inside the room (VA 0x416420).
       horizonAt: x => horizons?.length > 0 && cell > 0
@@ -3640,7 +3677,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       },
       away: () => away,
       // A block hosted by a chair cannot join a floor stack.
-      hidden: () => toy.dataset.chairSlot !== undefined || svg.getAttribute("display") === "none" ||
+      hidden: () => supported() || svg.getAttribute("display") === "none" ||
         Boolean(scene.closest?.("[hidden]")),
       held: () => pointer !== null || babyHolds(),
       moving: () => pending.has("motion"),
@@ -3750,6 +3787,7 @@ function copyToy(model, id, clock, above = model.ownerSVGElement, bucket) {
   toy.removeAttribute("data-held");
   if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
   delete toy.dataset.chairSlot;
+  delete toy.dataset.cribX;
   delete toy.dataset.tubSlot;
   delete toy.dataset.chestSlot;
   toy.setAttribute("aria-pressed", "false");
@@ -3841,6 +3879,7 @@ export function restoreMembership(doc, clock = globalThis) {
       const toy = toys.get(room + "\n" + entry);
       if (!toy) continue;
       delete toy.dataset.chairSlot;
+      delete toy.dataset.cribX;
       delete toy.dataset.tubSlot;
       toy.ownerSVGElement.setAttribute("display", "none");
     }

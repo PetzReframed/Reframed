@@ -75,7 +75,7 @@ export function bindDrawOrder(doc, clock = globalThis) {
     // A single-baby page can still give just that baby's rectangle, offset and held toy.
     const detail = {};
     scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail}));
-    const sprites = new Map(), floating = [], views = Array.from(scene.querySelectorAll(":scope > svg"));
+    const sprites = new Map(), floating = [], inCrib = [], views = Array.from(scene.querySelectorAll(":scope > svg"));
     const babies = detail.babies ?? new Map();
     if (!detail.babies && detail.rect) babies.set(views.find(view => view.matches(".entry-centers")), detail);
     const held = new Set(Array.from(babies.values(), baby => baby.holds));
@@ -97,7 +97,8 @@ export function bindDrawOrder(doc, clock = globalThis) {
         // FixZOrder uses GetLevitateRect for overlap and depth (0x5e6181, 0x5e621c). A block host draws
         // its members in its own place in the room's sort (Sprite_Block_X1::Draw, 0x61a843).
         if (toy.dataset.blockStructure === "member") continue;
-        if (toy.dataset.tubSlot !== undefined) floating.push(view);
+        if (toy.dataset.cribX !== undefined) inCrib.push(view);
+        else if (toy.dataset.tubSlot !== undefined) floating.push(view);
         else sprite = toySprite(view, toy, detail.blocks?.get(toy)?.rect);
       }
       if (sprite) sprites.set(view, sprite);
@@ -126,6 +127,12 @@ export function bindDrawOrder(doc, clock = globalThis) {
     // Sprite_BathTub_X1::Draw draws its guests before the tub's front (BathTub RVA 0x2f44–0x2fb0).
     if (floating.length) drawn.unshift(...floating, scene.querySelector("#bathtub-front").ownerSVGElement);
     drawn.push(...views.filter(view => view.matches(".toy-bubbles")));
+    // Sprite_Crib::Draw puts its toys above a seated baby and behind the bars (0x671ce2).
+    if (scene.dataset.cribDrop) {
+      const front = scene.querySelector("img[data-crib-front]");
+      views.push(front);
+      if (inCrib.length) drawn.unshift(...inCrib, front);
+    }
     let changed = false;
     for (const view of views) {
       const level = String(drawn.indexOf(view) + 1 || "");

@@ -21,7 +21,7 @@ from tools.babyz.adoption import APPEARANCES
 from tools.babyz.clothing import CACHE_END, KINDS, RECORD_SIZE, WHITE_DIAPER, AddedGarment, Garment, saved_clothes
 from tools.babyz.doll_model import doll_model, has_doll_actions
 from tools.babyz.hosted_nursery import write_hosted_nursery
-from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
+from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, crib_toy_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
 from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
 from tools.babyz.nursery_preview import (BOOK_LESSONS, BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTURE_BOOKS, RESTING_3D_TOYS,
@@ -1952,6 +1952,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         return f'<img {attributes} style="{placement(frame["left"], frame["top"], w, h)}" src="{src}" alt="">'
 
     has_spin = False
+    crib_drop = ""
     for name, comment in STARTUP_PROPS:
         frames = decode_legacy_filmstrip(room.get("FLH", name), room.get("FLM", name))["frames"]
         index = named_frame(frames, name, comment)
@@ -1967,7 +1968,10 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
             continue
         if not comment.endswith("_State0"):
             # A baby in the crib is drawn before the crib's front (babyz/sleep.md#putting-the-baby-to-bed).
-            layers.append(frame_image(initial, "data-crib-front" if play_nursery and name == CRIB_FRONT[0] else ""))
+            front = play_nursery and name == CRIB_FRONT[0]
+            if front:
+                crib_drop = crib_toy_attribute(initial)
+            layers.append(frame_image(initial, "data-crib-front" if front else ""))
             continue
         alternate = frames[named_frame(frames, name, comment.removesuffix("0") + "1")]
         # Sprite_Bi_State_Alpo initializes its draw (and click) rectangle from State1.
@@ -2196,7 +2200,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     mobile_script = (Path(__file__).resolve().parents[2] / "web/babyz/mobile.mjs").read_text(encoding="utf-8") if has_spin else ""
     # Area_Nursery::SetAdjRegion appends this rectangle to row 3 (Nursery.env RVA 0x1e00).
     wall = ' data-wall="548,0,992,138"' if wall_frame or house is not None else ""
-    scene = f'<div class="scene" data-room="Nursery"{crib}{wall}>{content}</div>'
+    scene = f'<div class="scene" data-room="Nursery"{crib}{crib_drop}{wall}>{content}</div>'
     energy = energy_output(save) if crib else ""
     data = f"""<script type="application/json" id="window-audio">{json.dumps(window_audio(room))}</script>
 <script type="application/json" id="prop-audio">{json.dumps(prop_sounds)}</script>

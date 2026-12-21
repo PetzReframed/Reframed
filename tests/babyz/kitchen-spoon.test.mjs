@@ -2549,14 +2549,17 @@ function bindTrayToy(k, toy, copy = false) {
   return toy;
 }
 
-// Carry a toy between an authored bathtub and the Kitchen's working tray.
+// Carry a toy between the bathtub, the Kitchen tray and the Nursery crib.
 function travellingTrayToy(kind, storage, fromKitchen = true) {
   const k = kitchen(storage, true);
   k.scene.dataset.room = "Kitchen";
   const bath = new FakeNode("div", {attributes: {class: "scene"},
     dataset: {room: "Clothes Closet", bathtubRect: "100,100,338,210"},
     children: [new FakeNode("use", {dataset: {roomFloors: "250,250,250", floorCell: "200"}})]});
-  const sections = [k.scene, bath].map(scene => {
+  const nursery = new FakeNode("div", {attributes: {class: "scene"},
+    dataset: {room: "Nursery", cribDrop: "100,40,350,280"},
+    children: [new FakeNode("use", {dataset: {roomFloors: "250,250,250", floorCell: "200"}})]});
+  const sections = [k.scene, bath, nursery].map(scene => {
     const section = new FakeNode("section", {dataset: {room: scene.dataset.room}});
     section.append(scene);
     k.doc.append(section);
@@ -2569,19 +2572,60 @@ function travellingTrayToy(kind, storage, fromKitchen = true) {
   k.doc.addEventListener("babyz-chest-drop", ({detail}) => {
     if (detail.point[0] === 60 && detail.point[1] === 60) detail.slot = 0;
   });
-  const toy = trayToy({...k, scene: fromKitchen ? k.scene : bath}, kind, true);
+  const toy = trayToy({...k, scene: fromKitchen ? k.scene : bath}, kind, true, kind === "blue-pillow" ? [128, 90] : undefined);
   const grip = kind === "towel" ? 50 : 0;
   function transfer(scene, x, y) {
     trayPointer(toy, "pointerdown", [60, 60 + grip]);
     trayPointer(toy, "pointerup", [60, 60 + grip], 30);
-    assert.equal(toy.dataset.chestSlot, "0");
+    assert.equal(toy.dataset.chestSlot, "0", kind);
     const detail = {scene, pointer: {clientX: x, clientY: y + grip, pointerId: 1, timeStamp: 60}};
     toy.dispatchEvent(new CustomEvent("babyz-chest-take", {detail}));
     assert.equal(detail.taken, true);
     assert.equal(toy.closest(".scene"), scene);
   }
-  return {...k, bath, toy, transfer};
+  return {...k, bath, nursery, toy, transfer};
 }
+
+test("a toy travels by chest into the crib, stays behind the bars after a reload and goes back to the tray", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  let k = travellingTrayToy("ducky", storage);
+  k.transfer(k.nursery, 100, 40);
+  trayPointer(k.toy, "pointerup", [100, 40], 90);
+  // The dropped frame and the narrower resting frame both clear the left side by ten.
+  assert.equal(k.toy.dataset.cribX, "125");
+  assert.equal(k.toy.getAttribute("transform"), "translate(-175 -130)");
+  k.tick();
+  assert.equal(k.toy.getAttribute("transform"), "translate(-175 -126)");
+  k.close();
+  k = travellingTrayToy("ducky", storage);
+  assert.equal(k.toy.closest(".scene"), k.nursery);
+  assert.equal(k.toy.dataset.cribX, "125");
+  assert.equal(k.toy.getAttribute("transform"), "translate(-175 -126)");
+  trayPointer(k.toy, "pointerdown", [125, 174]);
+  assert.equal(k.toy.dataset.cribX, undefined);
+  trayPointer(k.toy, "pointercancel", [110, 260]);
+  assert.equal(k.toy.dataset.cribX, "125");
+  assert.equal(k.toy.getAttribute("transform"), "translate(-175 -126)");
+  k.transfer(k.scene, 200, 145);
+  trayPointer(k.toy, "pointerup", [200, 145], 90);
+  assert.equal(k.toy.dataset.cribX, undefined);
+  assert.equal(k.toy.dataset.chairSlot, "1");
+});
+
+test("the crib has ten places, checks the held centre in a half-open box and refuses a pillow", () => {
+  for (const [kind, x, y, count, expected] of [
+    ["ducky", 349, 279, 9, "325"], ["ducky", 150, 135, 10], ["ducky", 350, 150, 0],
+    ["ducky", 180, 280, 0], ["ducky", 99, 100, 0], ["ducky", 150, 39, 0], ["blue-pillow", 200, 160, 0],
+  ]) {
+    const k = travellingTrayToy(kind);
+    for (let i = 0; i < count; i++) k.nursery.append(new FakeNode("g", {dataset: {cribX: String(130 + i)}}));
+    k.transfer(k.nursery, x, y);
+    trayPointer(k.toy, "pointerup", [x, y], 90);
+    assert.equal(k.toy.dataset.cribX, expected, `${kind} at ${x},${y} with ${count} others`);
+    assert.equal(k.toy.dataset.chairSlot, undefined);
+  }
+});
 
 test("the Kitchen Rag scrubs only the top half of a baby in the bath and neither cleaning toy floats", () => {
   for (const kind of ["rag", "sponge"]) {
@@ -2713,28 +2757,57 @@ test("the Rattle stays centred on its tray place through its changing roll", () 
   assert.equal(toy.getAttribute("transform"), "translate(200 135)");
 });
 
+function toyBear(k, large) {
+  const data = new FakeNode("script", {id: "movable-dolls"});
+  data.textContent = "{}";
+  k.doc.append(data);
+  bindDolls(k.doc, (_, model, {action}) => {
+    const half = action === 3 ? 8 : 12;
+    const frame = image({toyFrame: "Pose"}, [-10, -half, 20, 2 * half]);
+    frame.setAttribute("data-hold", "0,0");
+    frame.setAttribute("data-action", action);
+    return {frame, count: 2};
+  });
+  const kind = large ? "big-teddy-bear" : "panda-bear";
+  const toy = new FakeNode("g", {id: (k.scene.dataset.room ?? "Kitchen").toLowerCase() + "-" + kind, dataset: {toyKind: kind, doll: large ? "Big Teddy Bear" : "Panda Bear"},
+    attributes: {transform: "translate(40 50)"}});
+  // Advance a single doll frame on each fixture tick.
+  const clock = {...k.clock, setTimeout(callback, delay) {
+    assert.equal(delay, 1000 / 14);
+    return k.clock.setTimeout(callback, 30);
+  }};
+  return bindTrayToy({...k, clock}, toy);
+}
+
+test("the crib holds a Panda Bear lower than other toys and leaves Big Teddy Bear outside", () => {
+  for (const large of [false, true]) {
+    const k = kitchen();
+    Object.assign(k.scene.dataset, {room: "Nursery", cribDrop: "100,40,350,280"});
+    const toy = toyBear(k, large);
+    trayPointer(toy, "pointerdown", [200, 145]);
+    trayPointer(toy, "pointerup", [200, 145], 90);
+    if (large) {
+      assert.equal(toy.dataset.cribX, undefined);
+      continue;
+    }
+    for (let i = 0; i < 40 && k.timers.length; i++) k.tick();
+    assert.equal(toy.dataset.cribX, "200");
+    assert.equal(toy.firstElementChild.getAttribute("data-action"), "3");
+    assert.equal(toy.getAttribute("transform"), "translate(200 207)");
+    const detail = {actor: "floor", toy: toy.id};
+    k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+    assert.equal(detail.accepted, false);
+    const cleanup = {scene: k.scene, count: 0};
+    toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail: cleanup}));
+    assert.equal(cleanup.count, 0);
+    assert.equal(toy.dataset.cribX, "200");
+  }
+});
+
 test("the baby returns a Panda Bear to a seated pose on the tray and Big Teddy Bear stays off it", () => {
   for (const large of [false, true]) {
     const k = kitchen(undefined, true);
-    const data = new FakeNode("script", {id: "movable-dolls"});
-    data.textContent = "{}";
-    k.doc.append(data);
-    bindDolls(k.doc, (_, model, {action}) => {
-      const half = action === 3 ? 8 : 12;
-      const frame = image({toyFrame: "Pose"}, [-10, -half, 20, 2 * half]);
-      frame.setAttribute("data-hold", "0,0");
-      frame.setAttribute("data-action", action);
-      return {frame, count: 2};
-    });
-    const kind = large ? "big-teddy-bear" : "panda-bear";
-    const toy = new FakeNode("g", {id: "kitchen-" + kind, dataset: {toyKind: kind, doll: large ? "Big Teddy Bear" : "Panda Bear"},
-      attributes: {transform: "translate(40 50)"}});
-    // Advance a single doll frame on each fixture tick.
-    const clock = {...k.clock, setTimeout(callback, delay) {
-      assert.equal(delay, 1000 / 14);
-      return k.clock.setTimeout(callback, 30);
-    }};
-    bindTrayToy({...k, clock}, toy);
+    const toy = toyBear(k, large);
     trayPointer(toy, "pointerdown", [200, 145]);
     trayPointer(toy, "pointerup", [200, 145], 90);
     if (large) {
