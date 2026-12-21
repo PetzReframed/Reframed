@@ -3769,6 +3769,15 @@ test("a baby brings its toy to the hand within its reach and puts it down there,
   assert.ok(baby.resumes().length > 1, "no goal followed the bring");
 });
 
+test("a crawler carrying a toy turns toward the hand with the toy still attached", () => {
+  const baby = holdingBaby(movableToy(500, 690), {development: "1,0,0,0"}, true);
+  baby.pointer("pointermove", 700, 715);
+  baby.words.length = 0;
+  baby.words.push(300, 360, ...Array(200).fill(0));
+  assert.deepEqual(baby.updates(3), [["hold-17-7-0"], ["carry-7-31-1"], ["carry-584-1"]]);
+  assert.equal(baby.heldBall(), "119");
+});
+
 test("a crawler brings a toy toward a distant hand and stops at its new position", () => {
   const toy = movableToy(500, 690);
   const baby = holdingBaby(toy, {development: "1,0,0,0"}, true);
@@ -4296,9 +4305,21 @@ function approachToy(distance, stage, energy, ...draws) {
   baby.moveTo(300, 650);
   baby.entered();
   assert.deepEqual(baby.resumes(), ["playWithSprite"]);
-  for (let i = 0; i < 10 && !/^#(walk-432|crawl-7|idle-crawl)/.test(baby.href()); i++) baby.update();
+  for (let i = 0; i < 10 && !/^#(walk-432|crawl-7|idle-crawl|spin-36)/.test(baby.href()); i++) baby.update();
   return baby;
 }
+
+test("a crawler turns in place strictly between one and two reaches, then takes a stride", () => {
+  for (const distance of [130, 260]) assert.equal(approachToy(distance, 1, 50).href(), "#crawl-72-1");
+  assert.equal(approachToy(180, 0, 50).href(), "#walk-432-0-1");
+  for (const [distance, action] of [[131, 363], [259, 363], [-180, 364]]) {
+    const baby = approachToy(distance, 1, 50);
+    assert.equal(baby.href(), "#spin-" + action + "-1");
+    // This short spin leaves the toy outside 30 units of turn. The next move must still be a stride.
+    const frames = baby.updates(10).flat().filter(frame => /^(spin-|crawl-|idle-crawl)/.test(frame));
+    assert.equal(frames[3], "crawl-72-1");
+  }
+});
 
 test("a baby that can crawl takes a longer stride beyond 200 unless tired", () => {
   // Energy 24 means a 4 percent chance of tiring. Draw 4 leaves action 72 available.

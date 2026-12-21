@@ -546,6 +546,50 @@ class InstalledCrawlTests(CrawlInputs):
                           ("cmp", "dword ptr [ecx + 0x5218], 2"), ("cmp", "dword ptr [edx + 0x5218], 1"),
                           ("cmp", "eax, dword ptr [ebp - 0x58]"), ("mov", "dword ptr [ecx + 0x5218], 0")])
 
+    def test_a_target_crawl_can_spin_only_once_between_strides(self):
+        # State 33 measures distance to the original target at +0x4680 but takes its angle to the current waypoint,
+        # which can be a detour. The raw rounded distance at -0x134 survives the scaling used to choose a stride.
+        self.assertEqual(self.at(0x5617da, 0x5617fc, 0x561820, 0x562665, 0x56267e, 0x56269b, 0x562eb8),
+                         [("mov", "eax, dword ptr [edx + 0x4680]"), ("call", "dword ptr [edx + 0x420]"),
+                          ("call", "dword ptr [eax + 0x420]"), ("mov", "dl, byte ptr [ecx + 0x466d]"),
+                          ("mov", "edx, dword ptr [ecx + 0x53ec]"), ("mov", "dword ptr [ebp - 0x48], ecx"),
+                          ("mov", "dword ptr [ebp - 0x134], ecx")])
+        # The impossible action 35 still draws for a crawler over 200 away and more than 80 off course.
+        # The tired draw and the short stride's 99 percent draw also precede the spin decision.
+        rand = ("call", "dword ptr [0x6c842c]")
+        self.assertEqual(self.at(0x562ec6, 0x562ecc, 0x562f2f, 0x562f5a, 0x562f61, 0x562f63, 0x562f6d),
+                         [("call", "dword ptr [eax + 0x634]"), ("mov", "byte ptr [ebp - 0x138], al"),
+                          ("je", "0x562fca"), ("cmp", "dword ptr [ebp - 0x36c], 0x50"), ("jle", "0x562fca"),
+                          ("cmp", "dword ptr [ebp - 0x134], 0xc8"), ("jle", "0x562fca")])
+        self.assertEqual(self.at(0x562f6f, 0x562f82, 0x562f84, 0x563087, 0x5631d2, 0x5631e5, 0x563220),
+                         [rand, ("test", "edx, edx"), ("setl", "al"), rand, rand, ("cmp", "edx, 0x63"),
+                          ("mov", "dword ptr [edx + 0x4668], eax")])
+        # State 27 allows a spin on the first approach. A crawler needs that byte set. Mode 11 bypasses both
+        # requirements and uses the middle of the desired turn range instead of the waypoint's angle.
+        self.assertEqual(self.at(0x561168, 0x563232, 0x56323a, 0x56323c, 0x563249, 0x56324e, 0x563255),
+                         [("mov", "byte ptr [eax + 0x760c], 1"), ("mov", "dl, byte ptr [ecx + 0x760c]"),
+                          ("je", "0x56324b"), ("mov", "eax, dword ptr [ebp - 0x138]"), ("jne", "0x56325b"),
+                          ("cmp", "dword ptr [ecx + 0x462c], 0xb"), ("jne", "0x5633cc")])
+        self.assertEqual(self.at(0x563265, 0x563273, 0x56327c, 0x563287, 0x563295, 0x5632a1, 0x5632bf, 0x5632c6),
+                         [("jne", "0x563291"), ("sub", "eax, dword ptr [ecx + 0x460c]"), ("sar", "eax, 1"),
+                          ("add", "ecx, eax"), ("mov", "eax, dword ptr [ebp - 0x48]"),
+                          ("call", "dword ptr [edx + 0x424]"), ("sub", "eax, dword ptr [ebp - 0x164]"),
+                          ("call", "0x4f8c16")])
+        # Outside mode 11 the absolute turn must exceed 30 and the distance must lie strictly between 130 and 260.
+        self.assertEqual(self.at(0x5632de, 0x563305, 0x56330c, 0x563315, 0x56331b, 0x563321, 0x563332, 0x563338),
+                         [("je", "0x56333e"), ("cmp", "dword ptr [ebp - 0x380], 0x1e"), ("jle", "0x5633cc"),
+                          ("mov", "ecx, dword ptr [ebp - 0x134]"), ("cmp", "ecx, dword ptr [eax + 0x46b0]"),
+                          ("jle", "0x5633cc"), ("cmp", "dword ptr [ebp - 0x134], eax"), ("jge", "0x5633cc")])
+        # The spin replaces the stride. Only the stride sets the byte again, increments the walk count and costs
+        # energy. State 45 aims at the stored angle at rate 1000 and clears the byte before returning to state 33.
+        self.assertEqual(self.at(0x563347, 0x563356, 0x56335c, 0x563361, 0x5633cf, 0x5634d6, 0x5634e8),
+                         [("mov", "dword ptr [ecx + 0x7618], edx"), ("mov", "dword ptr [eax + 0x761c], ecx"),
+                          ("push", "0x2d"), ("call", "0x5885da"), ("mov", "byte ptr [edx + 0x760c], 1"),
+                          ("mov", "dword ptr [eax + 0x7564], edx"), ("call", "dword ptr [edx + 0x8f0]")])
+        self.assertEqual(self.at(0x56371e, 0x56372c, 0x56377a, 0x5637ab, 0x5637b2, 0x5637b7),
+                         [("mov", "ecx, dword ptr [eax + 0x7618]"), ("push", "0x3e8"), ("call", "0x4ae49d"),
+                          ("mov", "byte ptr [ecx + 0x760c], 0"), ("push", "0x21"), ("call", "0x5885da")])
+
     def test_the_addresses_the_crawl_cites(self):
         # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18
         # (byte table at VA 0x59450a by state less 2, jump table at VA 0x5944d2).

@@ -7206,14 +7206,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       if (!popFloor()) return;
       if (move.state !== 33) {
-        if (move.state === 45) rotation.target = null;
+        if (move.state === 45) {
+          rotation.target = null;
+          move.allowSpin = false;
+        }
         move.state = 33;
         turnedBack = false;
         lookOnTheWay(move, 0);
         continue;
       }
       if (move.toy || move.point || move.hand) {
-        if (walkOn(move) && popFloor() !== null) lookOnTheWay(move, move.distance);
+        if (!walkOn(move)) return;
+        if (move.state === 45) continue;
+        if (popFloor() !== null) lookOnTheWay(move, move.distance);
         return;
       }
       if (turn >= move.low && turn <= move.high) {
@@ -7228,12 +7233,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         return;
       }
       const aim = move.low + Math.trunc((move.high - move.low) / 2);
-      // With a control sprite both directions select action 584 (0x5636ee–0x563713).
-      const spin = spins[carried && carryLive ? 584 : normalizeTurn(turn - aim) < 1 ? 364 : 363];
-      Object.assign(rotation, {target: normalizeTurn(aim), top: 10, step: 10 / 3});
-      push(spin.group, null, spin);
-      move.state = 45;
+      beginSpin(move, aim);
     }
+  }
+  function beginSpin(move, aim) {
+    // With a control sprite both directions select action 584 (0x5636ee–0x563713).
+    const spin = spins[carried && carryLive ? 584 : normalizeTurn(turn - aim) < 1 ? 364 : 363];
+    Object.assign(rotation, {target: normalizeTurn(aim), top: 10, step: 10 / 3});
+    push(spin.group, null, spin);
+    move.state = 45;
   }
   function lookOnTheWay(move, distance) {
     // BabySprite::DoLocomoteHeadTracking (slot +0x6dc, VA 0x564646), which state 33 calls as it starts, with 0, and
@@ -7695,7 +7703,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     keepRest();
     beforeLocomotion(sit);
     const move = {state: 27, mode, toy, point, sprite, hand, reach, tolerance, area, watch, low, high, walkFirst,
-                  toUser: !percentChance(75)};
+                  allowSpin: true, toUser: !percentChance(75)};
     if (move.toUser) look("user");
     else lookAtTarget(move);
     rotation.target = null;
@@ -7818,21 +7826,36 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       goals.setPlanStepStatus(3);
       return false;
     }
+    // State 33 measures the distance to the final target, but turns toward the current waypoint.
+    // Action 35 has zero chance and still takes a draw on a long, sharp turn (0x562f21–0x562f84).
+    const crawler = baby.development[0] >= 1;
+    const angle = pointAngle([x, y], move.walkAim ?? walkTarget(move));
+    const aim = angle === 0x7fff ? 0 : angle;
+    const delta = Math.abs(normalizeTurn(turn - aim));
+    if (crawler && move.distance > 200 && delta > 80) random();
     const tired = percentChance(tiredLevel());
-    if (carried && (!carryLive || baby.development[0] < 1)) {
+    if (carried && (!carryLive || !crawler)) {
       endLocomotion();
       goals.setPlanStepStatus(4);
       return false;
     }
+    let action;
+    if (!carried && targetCrawls && crawler) {
+      // Choose a stride before the spin check, but only draw a script for a stride actually taken.
+      const distance = Math.trunc(move.distance * (1 + Math.abs(Math.abs(turn) - 64) / 64));
+      action = !tired && (distance > 200 || move.mode === 9) ? 72 : percentChance(99) ? 15 : 71;
+    }
+    // A spin replaces a stride without costing energy. Only a stride rearms it (0x563305–0x5633cf).
+    if (crawler && move.allowSpin && delta > 30 && move.distance > 130 && move.distance < 260) {
+      beginSpin(move, aim);
+      return true;
+    }
+    move.allowSpin = true;
     Object.assign(rotation, {top: 1, step: 1 / 3});
     if (carried) {
-      // A crawler holding a toy skips the ordinary stride choice after the tired draw (0x56317f).
       push(scripts.frames[384], null, {aim: [0], pivot: [], walk: true});
-    } else if (targetCrawls && baby.development[0] >= 1) {
-      // State 33 scales the distance by the turn before choosing a stride (0x563041–0x56320d).
+    } else if (action) {
       // Actions 15 and 72 switch the aim on before their first frame. Action 71 leaves it off.
-      const distance = Math.trunc(move.distance * (1 + Math.abs(Math.abs(turn) - 64) / 64));
-      const action = !tired && (distance > 200 || move.mode === 9) ? 72 : percentChance(99) ? 15 : 71;
       const groups = variants[action];
       const group = groups[groups.length > 1 ? (random() >> 2) % groups.length : 0];
       push(group, null, {aim: action === 71 ? [] : [0], pivot: [], walk: true});
