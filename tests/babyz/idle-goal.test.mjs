@@ -6076,6 +6076,53 @@ test("a microphone or Teach with toy starts a lesson only for a matching room to
   }
 });
 
+test("Yes and No during a toy lesson change the word without praising or scolding the baby", () => {
+  const dictionary = {concepts: [...lesson.concepts,
+    {concept: 3, entries: [{words: [[2, "yes"]], talk: []}]},
+    {concept: 4, entries: [{words: [[3, "no"]], talk: []}]},
+  ]};
+  for (const [answer, word, strengths] of [[4, 3, [30, 25]], [3, 2, [70, 15]]]) {
+    const toys = [];
+    const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180),
+                           stored: {development: "1,7,0,1"}, dictionary, toys, greetings: true,
+                           crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.updates(5);
+    const toy = movableToy(500, 666);
+    toy.dataset.toyKind = "pink-rag-doll";
+    toys.push(toy);
+    baby.hear(93, 0, true);
+    baby.updates(45); // Give the baby time to try a word and wait 28 updates for feedback.
+    assert.equal(baby.resumes().at(-1), "teach");
+    baby.hear(answer, word);
+    const {voice} = baby.state;
+    assert.deepEqual([voice.disciplined, voice.soothed], [0, 0]);
+    baby.updates(10);
+    assert.deepEqual(baby.sent("word-strength").map(event => event.changes.map(row => row.strength)), [strengths]);
+  }
+});
+
+test("another No and a loud sound during the response to No skip the ordinary reactions", () => {
+  const baby = idleBaby({voice: true, greetings: true, crawl: true, entry: "24,24", sit: 3, words: Array(500).fill(180)});
+  baby.entered();
+  baby.updates(5);
+  baby.hear(4);
+  baby.updates(4);
+  assert.equal(baby.resumes().at(-1), "reactToNo");
+  const {voice} = baby.state;
+  assert.equal(voice.disciplined, 1);
+  baby.hear(4);
+  baby.hear(7);
+  assert.deepEqual([voice.disciplined, voice.soothed], [1, 0]);
+  baby.update();
+  baby.words.fill(0); // An ordinary loud sound would soothe the baby once.
+  baby.noise();
+  baby.update();
+  baby.noise(false);
+  assert.equal(voice.soothed, 0);
+});
+
 // A pickup long enough for a queued action to start and play its cue before the first held action ends.
 // Alongside the blink's burp the house prepares action 34 for the pillow.
 function pickupVoice(fullness, words, state = poopState(null)) {

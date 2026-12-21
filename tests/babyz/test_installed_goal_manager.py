@@ -652,11 +652,22 @@ class InstalledGoalManagerTests(unittest.TestCase):
         self.assertEqual(self.at(0x62d01b, 0x62d025, 0x62d0da, 0x62d6c4, 0x5e5fa0),
                          [("call", "dword ptr [edx + 0x1c]"), ("je", "0x62d0df"), ("jmp", "0x62d692"),
                           ("call", "0x5e5f80"), ("call", "0x5f3c95")])
+
+    def test_the_toy_lesson_and_no_response_skip_ordinary_voice_reactions(self):
         # Both words and sounds check InCustomListeningContext for goal 36 or plan 31.
         self.assertEqual(self.slot(BABY_VTABLE, 0x7b4), 0x59ba18)
         self.assertEqual(self.at(0x599bc7, 0x599c53, 0x59ba48, 0x59ba55),
                          [("call", "dword ptr [edx + 0x7b4]"), ("call", "dword ptr [edx + 0x7b4]"),
                           ("cmp", "dword ptr [eax + 4], 0x24"), ("cmp", "dword ptr [ecx + 0x44], 0x1f")])
+
+        self.assertEqual(self.at(0x59ba4e, 0x59ba5b, 0x59ba5f),
+                         [("mov", "al, 1"), ("mov", "al, 1"), ("xor", "al, al")])
+        # Keep the heard phrase for the lesson but mark it handled without calling
+        # ReactToVoiceInterpretation. The loud-sound path also skips that call.
+        self.assertEqual(self.at(0x599bd4, 0x599c0c, 0x599c25, 0x599c60, 0x599c62, 0x599c6c, 0x599c72),
+                         [("jne", "0x599c16"), ("call", "dword ptr [eax + 0x7a0]"),
+                          ("mov", "byte ptr [eax + ecx + 0xc], 1"), ("jne", "0x599c72"),
+                          ("push", "-2"), ("call", "dword ptr [edx + 0x7a0]"), ("mov", "esp, ebp")])
 
     def test_hearing_no_can_add_goal_28_at_the_active_priority_or_98(self):
         # Concept 4 uses the feedback handler. Discipline runs even when the current goal, priority

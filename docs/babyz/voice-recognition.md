@@ -194,13 +194,13 @@ Practice adds 20 to the sound paired with the word and takes 5 from its alternat
 
 ### Teaching with a toy
 
-Place a toy near the baby on the floor. Choose its name in **Word to say** and press **Teach with toy**, or name it with the microphone on. The button starts one lesson without turning on the microphone. If no matching toy is available the baby can still try repeating the word. The baby first checks the offered object and otherwise looks for the closest matching movable toy. The baby may turn to the player, follow the toy when it moves and try to name it. Give praise or a correction after the reply. A correction can change which pronunciation the baby tries. At the end of the conversation the baby looks for the toy again and can play with it. With the microphone off, **Say** still lets the baby hear and repeat a word.
+Place a toy near the baby on the floor. Choose its name in **Word to say** and press **Teach with toy**, or name it with the microphone on. The button starts one lesson without turning on the microphone. If no matching toy is available the baby can still try repeating the word. The baby first checks the offered object and otherwise looks for the closest matching movable toy. The baby may turn to the player, follow the toy when it moves and try to name it. After the reply, use **Yes** to reinforce that pronunciation or **No** to suggest another one. A correction during a lesson does not count as a scolding. At the end of the conversation the baby looks for the toy again and can play with it. With the microphone off, **Say** still lets the baby hear and repeat a word.
 
 [Entry playback](../../web/babyz/entry-playback.mjs) runs the listening and teaching plans in the same goal manager as ordinary play. The teaching plan uses the strongest remembered pronunciation to find an entry. The first pronunciation of that entry supplies the attempt. It can start with action 117 for an unknown word and answer a correction with action 111. There are at least 28 plan updates between requests. Feedback must be fresh when the baby is ready to listen again. The selector and microphone use the same recognition order.
 
 ### Saying No
 
-While the baby is free to respond, **No** adds goal 28 at priority 98 or the active priority, whichever is higher. A baby facing at least 60 degrees away turns towards the pointer and cocks its head. The first pose otherwise starts immediately. The baby cocks its head in that pose, asks for sound 112 and repeats the pose for five seconds including the time spent turning. Each later repetition has a ten percent chance. The plan holds off automatic talking and looking until it ends.
+While the baby is free to respond, **No** adds goal 28 at priority 98 or the active priority, whichever is higher. A baby facing at least 60 degrees away turns towards the pointer and cocks its head. The first pose otherwise starts immediately. The baby cocks its head in that pose, asks for sound 112 and repeats the pose for five seconds including the time spent turning. Each later repetition has a ten percent chance. The plan holds off automatic talking and looking until it ends. During this response and during a toy lesson the baby skips the ordinary reactions to praise, scolding, **Shh** and loud sounds.
 
 [Plan 31](../../web/babyz/entry-playback.mjs) uses the current core pose and the usual turn towards the pointer. While waiting it has a two percent chance per update of cocking the head. A sound follows 60 percent of these looks, usually action 112. The other choice asks for the baby's word for the player (concept 31) in tone 3. The baby uses its strongest pronunciation and can shorten it to a single sound, as in [a search](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). A missing word gives a generic sound. A waiting request keeps its place. [Installed checks](../../tests/babyz/test_installed_goal_manager.py) cover the instructions at `0x59a174–0x59a227` and `0x574a81–0x57521e`. [Goal tests](../../tests/babyz/goal-manager.test.mjs) cover the turn boundary, waiting, completion and interruption.
 
@@ -239,6 +239,7 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 
 | Bug | Summary |
 | --- | --- |
+| [A correction during a lesson could make the baby cry](bugs/port/teaching-corrections-counted-as-scolding.md) | Feedback can change the pronunciation without scolding or soothing the baby. |
 | [A playmate missed the microphone turning off](bugs/port/playmate-missed-mute.md) | A baby who missed a change of volume could react to a sound after it stopped. |
 ### Original
 

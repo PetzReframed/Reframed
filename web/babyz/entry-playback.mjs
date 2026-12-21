@@ -4841,9 +4841,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const floor = seat?.state === "floor";
     if (!voice || (!floor && heldPointer === null && seat?.state !== "crib")) return;
     const goal = goals.active();
-    // The room that the player left and a custom listening context (0x59ba48–0x59ba5d) take no care commands.
-    if (!floor && (scene.closest?.("[hidden]") || roomPose.getAttribute("display") === "none" ||
-                   goal.id === 36 || goal.plan.id === 31)) return;
+    if (!floor && (scene.closest?.("[hidden]") || roomPose.getAttribute("display") === "none")) return;
+    // Keep the phrase for the lesson, but skip ordinary word and noise reactions in either
+    // custom listening context (0x599bc7–0x599c25, 0x599c53–0x599c72, 0x59ba48–0x59ba5d).
+    const heard = floor && word < 1000 && voice.words?.heard.get(word);
+    if (heard && heard.concept === concept) voice.phrase = {...heard, frame: baby.ticks};
+    if (goal.id === 36 || goal.plan.id === 31) return;
     // ReactToVoiceInterpretation (0x599c76) can soothe or discipline without starting a goal. The page runs new
     // voice goals on the floor. InternalInitialize sets byte 0x15e, which the entry's goal 8, the high chair's,
     // the crib's and sleep's clear (0x5aa24c, 0x545a4b, 0x546203, 0x547026, 0x54d70e). The rectangle and the
@@ -4852,7 +4855,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (floor) {
       const box = roomPose.ownerSVGElement.viewBox.baseVal;
       const [left, , right, bottom] = drawRect();
-      mayStart = ![1, 3, 6, 8, 12, 15, 20, 28, 31, 32, 33, 36].includes(goal.id)
+      mayStart = ![1, 3, 6, 8, 12, 15, 20, 28, 31, 32, 33].includes(goal.id)
         && goal.priority < 100 && left - box.x >= -20
         && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
     }
@@ -4870,11 +4873,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x59a0ef, 0x59a38a).
     if (floor && word !== undefined && voice.words) {
       // A recognized name also breaks the quiet spell while reading. Raw noise has no word.
-      const phrase = word >= 1000 && word < 10000 ? {concept} : voice.words.heard.get(word);
+      const phrase = word >= 1000 && word < 10000 ? {concept} : heard;
       if (phrase?.concept === concept) {
         voice.recognized = phrase;
         voice.recognizedAt = activeTicks() + 1; // The next seat update consumes the word at age zero.
-        if (word < 1000) voice.phrase = {...phrase, frame: baby.ticks};
         if (seat.play?.book?.pages && concept >= 9) {
           return bookPage(seat.play)?.concepts.includes(concept) ? "picture" : "page";
         }

@@ -320,6 +320,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Babies landed on top of each other at a picture book](bugs/port/shared-book-landing.md) | A new reader tries nearby seats if a playmate is already at the book. |
 | [A download could miss new toys after a baby developed preferences](bugs/port/download-toy-preferences.md) | An imported baby can keep introductions alongside earlier likes and dislikes. |
 | [Imported dolls could start outside the room](bugs/port/imported-dolls-could-start-outside-the-room.md) | The first pose stays within reach at the edges of the room. |
+| [A correction during a lesson could make the baby cry](bugs/port/teaching-corrections-counted-as-scolding.md) | During a toy lesson, Yes and No correct pronunciation without a second reaction. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
