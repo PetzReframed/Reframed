@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Rare thunderstorms and drifting fog can visit the Adoption Center, Back Yard, Beach and South Seas Island. Snow Scene can get fog too. Try them from Scene > Weather Effects or leave Natural Weather on for a surprise."
+    },
+    {
       "type": "fix",
       "message": "File Manager now loads more Petz 4 clothes, including renamed collars and shirts with separate cat and dog sizes. Clothes with their own embedded BMPs keep their patterns when worn."
     }

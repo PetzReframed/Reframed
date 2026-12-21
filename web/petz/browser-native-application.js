@@ -1,6 +1,9 @@
 // Lines stay long in this module. CodeQL's JavaScript extractor leaves out a file whose average line is longer than 200 characters, and two of CodeQL's default security queries do not finish when this module is analysed (docs setup/ci.md, "Code scanning"). tests/petz/browser-native-application-line-length.test.mjs checks the average.
 import {createApplicationSnapshots,sceneName} from './browser-application-snapshot.js';
-import {createBrowserBallzDraws} from './browser-ballz-draws.js';import {createNativeSandstorm} from './native-sandstorm.js';import {createNativeBackyardAnts} from './native-backyard-ants.js';import {createNativeSceneOptions} from './native-scene-options.js';
+import {createBrowserBallzDraws} from './browser-ballz-draws.js';import {createNativeSandstorm} from './native-sandstorm.js';
+import {createNativeRareWeather} from './native-rare-weather.js';
+import {createWeatherThunder} from './browser-weather-thunder.js';
+import {createNativeBackyardAnts} from './native-backyard-ants.js';import {createNativeSceneOptions} from './native-scene-options.js';
 import {reserveInactiveRoomObjects} from './native-restored-host-rows.js';
 import {createNativeWideRoom} from './native-wide-room.js';
 import {prepareLocalPetImportFiles} from './browser-local-pet-upload.js';
@@ -374,6 +377,7 @@ if(wideRoom)Object.assign(world,wideRoom.hostServices);
 world.nativeSceneRequested=scene=>{world.nativeDebugGeometry?.sceneRequested(scene);if(onSceneLoad&&scene&&scene!==manager.field4?.fieldc){onSceneLoad({scene:sceneName(scene),tick:world.getShlGlobals()?.field368??null});if(loop&&presenter.afterPresent)paintScene=true;}};
 createNativeOberonConstruction(world).initialize();
 world.global66ab54=null;world.getPettingScene=()=>world.global66ab54;world.global663500=null;world.global662260=null;world.global6626b0=0;world.global6626ac=0;const soundOutput=createBrowserSoundOutput(audioContext,{storage:optionStorage,key:storageNamespace+':sound-output'}),audio=createBrowserAudioPlatform(heap,soundOutput.context),mixerGlobals={field662060:0,field65b390:0,field6620b0:null,field662058:null,field662070:heap.registerStaticStorage(new Uint8Array(24)),field65b4c0:createNativeSoundBufferPool(heap.registerStaticStorage(new Uint8Array(80*0x15c)))},soundFlags={flag668d78:0,flag668d79:0},soundNames={value:''};if(uiConfiguration?.desktopSaverMode==='showcase'&&uiConfiguration.desktopSaverSound===false)soundOutput.setMaster({muted:true});Object.assign(world,audio.hostServices,createBrowserSoundRouting(world,{audio,output:soundOutput}).hostServices,{getNativeSoundMixerGlobals:()=>mixerGlobals,getNativeSoundStartupGlobals:()=>soundFlags,getSoundNameBuffer:()=>soundNames,getNativeSoundMixerCapsScratch:()=>new Uint8Array(96)});initializeNativeSoundPoolLifetime(world,heap);const nativeFiles=createBrowserNativeReadFilePlatform({filesystem:fs,fallback:{...world}});Object.assign(world,nativeFiles.hostServices);
+world.nativeRareWeather=createNativeRareWeather(world,{surface,thunder:createWeatherThunder(world,soundOutput)});
 for(const name of ['OberonAreaLoading','CatalogDirectoryRefresh','AreaDirectoryRefresh','ApplicationHelp','ApplicationHelpDialog','AboutDialog','GotoSceneList','AboutAreaDialog','AreaAboutText','IntroDialog','IntroDialogClose','IntroBitmap','ApplicationIntro','ApplicationRegistration','PetRegistryRefresh','DirectoryWatcher','OberonAreaRequest','EditorMenuIcon','EditorAreaDistribute','EditorAreaTemporary','RegionAdd','GotoMenu','OberonMenuBitmap','ThumbnailBitmap','Filmstrip','AreaCaseRecenter','AreaCaseDoor','CaseSkinLoading','CaseSkinFrame','CaseGeometry','CaseOptions','DownloadFilmstrip','CaseHistory','ApplicationCodec','ApplicationMessage','ApplicationCaseMessage','ApplicationMainWindow','ApplicationSplash','ApplicationSplashBitmap','ApplicationSplashDialog','ApplicationStartupOptions','ShellStartupMedia','ShellMenuBitmap'])world['getNative'+name+'StackBytes']=n=>automaticBytes(n);world.getNativeSwatPlanStackBytes=n=>automaticBytes(n);world.getPersonalityLearningScratch=(_personality,n)=>automaticBytes(n);
 const hostAbout=createBrowserHostAbout({container,info:()=>{const key=nativeRoomHostKey(manager.field4?.fieldc);if(!key)return null;const room=nativeRoomHostInfo(key,world.nativeHostOptions?.get(key)??'original');return{...room,off:room.original.filter(host=>world.nativeContentSwitch?.has('hostz',host.lnz)===true).map(host=>host.lnz)};}});
 if(automaticBytes===allocateNativeAutomaticBytes){
@@ -631,7 +635,7 @@ function closeReady(request=null){
   try{
    const confirmed=await runBrowserNativeCloseConfirmation({world,application:app,request,resolveMessageBox:errorDialog.messageBox,runContinuation:callback=>messages.runCloseContinuation(request,callback)});
    if(!confirmed){state='initialized';return false;}
-   world.nativeSandstorm.dispose();world.nativeBackyardAnts.dispose();
+   world.nativeRareWeather.reset();world.nativeSandstorm.dispose();world.nativeBackyardAnts.dispose();
    wideRoom?.dispose();
    petAutosaveController?.dispose();world.nativeNeglectProtection.close();for(const unsubscribe of neglectSubscriptions)unsubscribe();
    await optionCheckpoint.transactionAsync(async()=>{

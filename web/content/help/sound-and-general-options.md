@@ -45,5 +45,6 @@ The Scene menu on the menu bar has the settings of the room you are in. In a roo
 - Disable Cockroaches keeps the cockroaches out of the Kitchen.
 - Disable Mosquito keeps the Mosquito away from South Seas.
 - Disable Ship keeps the pirate ship away from South Seas.
+- **Weather Effects** lets you choose the weather for this room. With **Natural Weather**, you may occasionally see fog or a thunderstorm in the Adoption Center, Back Yard, Beach and South Seas. Fog can also roll into the Snow Scene. To see an effect now, choose it from the list. Choose **Natural Weather** again to let the weather change on its own.
 
 Click on a setting to turn it on. A tick shows that it is on. Click on it again to turn it off. A setting stays the way you left it when you go to another room and when you start the game again.

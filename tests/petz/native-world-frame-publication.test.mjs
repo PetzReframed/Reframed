@@ -119,6 +119,24 @@ test('animated room backgrounds redraw and publish without dirty actors and upda
  assert.equal(f.memory.stackDiagnostics().frames,0);
 });
 
+test('weather changes restore the room once and shade restored pixels before foreground drawing',()=>{
+ const f=fixture();
+ f.renderer.record.field8=f.buffer;
+ let changed=true;
+ f.world.nativeRareWeather={beginDraw(destination,repaint){
+  assert.equal(destination,f.screen);
+  if(changed)repaint();
+  return ()=>f.log.push(['weather']);
+ }};
+ f.world.nativeBackyardAnts={dirty(){},beginDraw(){f.log.push(['ants']);}};
+ f.api.publish(f.renderer.raw,f.vector);
+ const order=f.log.map(row=>row[0]).filter(name=>['copy','weather','ants','blit'].includes(name));
+ assert.deepEqual(order,['copy','weather','ants','blit']);
+ f.log.length=0;changed=false;
+ f.api.publish(f.renderer.raw,f.vector);
+ assert.deepEqual(f.log.map(row=>row[0]),['screen']);
+});
+
 test('ant footprints restore the composition buffer and draw before the screen copy even with no native actor dirt',()=>{
  const f=fixture(),footprint={field0:2,field4:3,field8:8,fieldc:9};
  f.renderer.record.field8=f.buffer;

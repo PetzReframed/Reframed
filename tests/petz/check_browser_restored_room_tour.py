@@ -8,7 +8,7 @@ import time
 from tests.petz.native_application_context import native, answer_certificates, application_worker
 from tests.petz.check_browser_native_goto import AREA, PETS_AT, ROWS
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
-from tests.petz.check_browser_wide_precipitation import check_wide_precipitation
+from tests.petz.check_browser_wide_precipitation import MODE as WEATHER_MODE, check_wide_precipitation
 from tests.petz.check_browser_wide_kitchen_fridge import check_wide_kitchen_fridge
 
 TRAVEL = ('Arabia', 'Gypsy Circus', 'Snow Scene', 'South Seas Island', 'Wild West')
@@ -471,12 +471,27 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 out = Path(screenshot_dir)
                 out.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=out / (destination + '.png'))
+                if destination in ('Snow Scene', 'South Seas Island'):
+                    room = native(page, 'async R=>(await R.cheatOptions.snapshot()).room')
+                    if room['weather']['enabled']:
+                        try:
+                            native(page, WEATHER_MODE, [room['id'], 'fog'])
+                            poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", checked_tick()+12)
+                            wait_for_wide_room(page, destination, healthy)
+                            assert native(page, 'async R=>(await R.cheatOptions.snapshot()).room.weather.active') == 'fog'
+                            page.screenshot(path=out / (destination + ' fog.png'))
+                        finally:
+                            native(page, WEATHER_MODE, [room['id'], room['weather']['mode']])
             weather = native(page, ROOM_WEATHER)
             expected_weather = []
             if destination in ('Adoption Center', 'Back Yard', 'Beach', 'Snow Scene', 'South Seas Island', 'Family Room'):
                 expected_weather = ['natural', 'clear', 'rain']
                 if destination not in ('Beach', 'South Seas Island'):
                     expected_weather.append('snow')
+                if destination not in ('Family Room', 'Snow Scene'):
+                    expected_weather.append('thunderstorm')
+                if destination != 'Family Room':
+                    expected_weather.append('fog')
             elif destination == 'Wild West':
                 expected_weather = ['natural', 'clear', 'sandstorm']
             if weather != expected_weather:

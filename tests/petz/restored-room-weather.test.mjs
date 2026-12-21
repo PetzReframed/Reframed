@@ -15,16 +15,16 @@ import {createNativeAreaWeather} from '../../web/petz/native-area-weather.js';
 import {createNativeWeatherSpriteConstruction} from '../../web/petz/native-weather-sprite-construction.js';
 
 const counterparts = [
-  ['Adoption Center', createNativeDownloadAreaConstruction, 0xc84, ['rain','snow']],
-  ['Back Yard', createNativeBackYardConstruction, 0xd00, ['rain','snow']],
-  ['Beach', createNativeBeachConstruction, 0xcb4, ['rain']],
-  ['Snow Scene', createNativeSnowSceneConstruction, 0xcf4, ['rain','snow']],
-  ['South Seas Island', createNativeSouthSeasConstruction, 0xcac, ['rain']],
+  ['Adoption Center', createNativeDownloadAreaConstruction, 0xc84, ['rain','snow'], ['thunderstorm','fog']],
+  ['Back Yard', createNativeBackYardConstruction, 0xd00, ['rain','snow'], ['thunderstorm','fog']],
+  ['Beach', createNativeBeachConstruction, 0xcb4, ['rain'], ['thunderstorm','fog']],
+  ['Snow Scene', createNativeSnowSceneConstruction, 0xcf4, ['rain','snow'], ['fog']],
+  ['South Seas Island', createNativeSouthSeasConstruction, 0xcac, ['rain'], ['thunderstorm','fog']],
   ['Family Room', createNativeFamilyRoomConstruction, 0xc8c, ['rain','snow']],
   ['Kitchen', createNativeKitchenConstruction, 0xcc0, []],
 ];
 
-for (const [room, factory, size, modes] of counterparts) {
+for (const [room, factory, size, modes, rare=[]] of counterparts) {
   test(room + ' has the same weather choices in both room sets', () => {
     const heap = createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
     const shell = {field4f8:1, field4fc:3};
@@ -58,7 +58,7 @@ for (const [room, factory, size, modes] of counterparts) {
         weather.initialize(raw,area.flag9bd,area.flag9bc,area.flag9be);
         assert.equal(area.flag9be,indoor);
       }
-      assert.deepEqual(cheat.snapshot().choices.map(choice=>choice.value),modes.length ? ['natural','clear',...modes] : []);
+      assert.deepEqual(cheat.snapshot().choices.map(choice=>choice.value),modes.length ? ['natural','clear',...modes,...rare] : []);
       for (const mode of modes) {
         cheat.apply({mode});
         weather.update(area.field9b8);
