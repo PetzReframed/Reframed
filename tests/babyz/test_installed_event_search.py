@@ -667,14 +667,11 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5700c6, "push", "0x24"), (0x570184, "call", "dword ptr [eax + 0x840]"), (0x57018c, "push", "8")])
 
     def test_reading_and_turning_the_pages(self):
-        # BabyStatePictureBook counts the updates since the page turn and since entry. A page turn resets
+        # BabyStatePictureBook counts updates on the page and updates without speech. A page turn resets
         # only the first count and, with fewer than ten entries left, draws 675 or 401.
         self.same([(0x5bc958, "push", "2"), (0x5bc9a4, "call", "dword ptr [edx + 0x3f0]"),
                    (0x5bc9ce, "mov", "dword ptr [edx + 0x7620], 0"), (0x5bc9db, "mov", "dword ptr [eax + 0x7624], 0"),
-                   (0x5bca6c, "cmp", "dword ptr [eax + 0x7620], 0x38"), (0x5bca88, "cmp", "edx, 3"),
-                   (0x5bcaaa, "cmp", "edx, 2"), (0x5bccd6, "cmp", "edx, 0x32"),
-                   (0x5bcce7, "push", "0x6f"), (0x5bcce9, "push", "0x19"), (0x5bcceb, "push", "0x16"),
-                   (0x5bcced, "push", "0x16"), (0x5bcd82, "cmp", "edx, dword ptr [ecx + 0x761c]"),
+                   (0x5bcd82, "cmp", "edx, dword ptr [ecx + 0x761c]"),
                    (0x5bcd99, "mov", "dword ptr [edx + 0x7620], 0"), (0x5bcda6, "call", "0x4dbfde"),
                    (0x5bcdae, "cmp", "dword ptr [ebp - 0x7c], 0xa"),
                    (0x5bcdb4, "push", "0x191"), (0x5bcdb9, "push", "0x2a3")])
@@ -686,6 +683,84 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5bd440, "cmp", "edx, 0x19"), (0x5bd4bf, "cmp", "edx, 0xa"),
                    (0x5bd4da, "mov", "dword ptr [ebp - 0x18c], 0x191"),
                    (0x5bd4ce, "mov", "dword ptr [ebp - 0x18c], 2")])
+
+    def test_picture_book_can_name_a_picture_from_update_14_at_strength_50(self):
+        # The 3 percent draw before update 56 can skip the 2 percent draw. Both precede the page change check.
+        self.same([(0x5bca00, "add", "eax, 1"), (0x5bca06, "mov", "dword ptr [ecx + 0x7620], eax"),
+                   (0x5bca6c, "cmp", "dword ptr [eax + 0x7620], 0x38"), (0x5bca73, "jge", "0x5bca97"),
+                   (0x5bca88, "cmp", "edx, 3"), (0x5bca95, "jne", "0x5bcabd"), (0x5bcaaa, "cmp", "edx, 2"),
+                   (0x5bcab7, "je", "0x5bcd08"), (0x5bcac4, "cmp", "dword ptr [ecx + 0x7620], 0xe"),
+                   (0x5bcacb, "jl", "0x5bccb6"), (0x5bcafe, "call", "dword ptr [edx + 0x3f8]"),
+                   (0x5bcb04, "cmp", "dword ptr [ebp - 0x58], -1"), (0x5bcb08, "je", "0x5bcc2a")])
+        # GetBabyTalkWordForConcept without variation, then GetWord in personal memory. Requesting the
+        # concept in tone 1, 0, 4 or 4 suppresses the 50 percent sound draw even if the voice is busy.
+        self.same([(0x5bcb1d, "push", "-1"), (0x5bcb1f, "push", "0"), (0x5bcb37, "call", "0x44e500"),
+                   (0x5bcb3f, "cmp", "dword ptr [ebp - 0x5c], -1"), (0x5bcb43, "je", "0x5bcc2a"),
+                   (0x5bcb78, "call", "0x59969a"), (0x5bcb7d, "cmp", "dword ptr [ebp - 0x60], 0x32"),
+                   (0x5bcb81, "jl", "0x5bcbb2"), (0x5bcb83, "push", "4"), (0x5bcb85, "push", "4"),
+                   (0x5bcb87, "push", "0"), (0x5bcb89, "push", "1"), (0x5bcb8b, "call", "0x4f8fdc"),
+                   (0x5bcb96, "push", "1"), (0x5bcba8, "call", "dword ptr [edx + 0x5ac]"),
+                   (0x5bcbae, "mov", "byte ptr [ebp - 0x34], 1"), (0x5bccc1, "jne", "0x5bcd06"),
+                   (0x5bccd6, "cmp", "edx, 0x32"), (0x5bcce7, "push", "0x6f"), (0x5bcce9, "push", "0x19"),
+                   (0x5bcceb, "push", "0x16"), (0x5bcced, "push", "0x16"),
+                   (0x5bcd00, "call", "dword ptr [edx + 0x5bc]")])
+
+    def test_picture_book_can_answer_a_recent_phrase_for_14_frames(self):
+        # GetPhrase(0) supplies the frame for GetSecondsSinceFrame. Only a failed naming draw reaches
+        # the zero-second check and the 10 percent chance of sound 22 or 25.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x44c), 0x5d69f0)
+        self.same([(0x5bca30, "mov", "dword ptr [ebp - 0x18], 0x3e8"), (0x5bca3b, "push", "0"),
+                   (0x5bca46, "call", "0x599055"), (0x5bca52, "je", "0x5bca69"),
+                   (0x5bca60, "call", "dword ptr [edx + 0x44c]"), (0x5d6a02, "sub", "eax, dword ptr [ebp + 8]"),
+                   (0x5d6a06, "mov", "ecx, 0xe"), (0x5d6a0b, "idiv", "ecx"),
+                   (0x5bca66, "mov", "dword ptr [ebp - 0x18], eax"), (0x5bcd06, "jmp", "0x5bcd4d"),
+                   (0x5bcd08, "cmp", "dword ptr [ebp - 0x18], 0"), (0x5bcd0c, "jne", "0x5bcd4d"),
+                   (0x5bcd21, "cmp", "edx, 0xa"), (0x5bcd2e, "je", "0x5bcd4d"), (0x5bcd32, "push", "0x19"),
+                   (0x5bcd34, "push", "0x16"), (0x5bcd36, "call", "0x4f8f5f"),
+                   (0x5bcd47, "call", "dword ptr [edx + 0x5bc]"), (0x5bcd5b, "call", "dword ptr [edx + 0x3f0]")])
+
+    def test_picture_book_resets_quiet_time_on_a_fresh_word_and_trains_each_match(self):
+        # HandleVoiceRecognition clears +0x5474 every update. Outside a reaction any new concept restarts
+        # the quiet clock, even when the latest word matches none of the current page's concepts.
+        self.same([(0x599b14, "mov", "dword ptr [eax + 0x5474], 0xffffffff"), (0x599bec, "call", "0x44e3cd"),
+                   (0x599bfa, "mov", "dword ptr [edx + 0x5474], eax"), (0x5bc96b, "mov", "byte ptr [eax + 0x760c], 0"),
+                   (0x5bcdda, "mov", "cl, byte ptr [eax + 0x760c]"), (0x5bcde2, "jne", "0x5bd208"),
+                   (0x5bcdeb, "cmp", "dword ptr [edx + 0x5474], -1"), (0x5bcdf2, "je", "0x5bd208"),
+                   (0x5bcdfb, "mov", "dword ptr [eax + 0x7624], 0"), (0x5bce25, "push", "0"),
+                   (0x5bce30, "call", "0x599055"), (0x5bce45, "call", "0x44e3cd"),
+                   (0x5bceab, "call", "dword ptr [eax + 0x3f4]"), (0x5bcefc, "cmp", "eax, dword ptr [edx + ecx*4]"),
+                   (0x5bceff, "jne", "0x5bd173"), (0x5bd173, "jmp", "0x5bcebd")])
+        # The dictionary's paired word and speech stage 1 or higher enable positive training. Both
+        # failure branches still reach the page's reaction.
+        self.same([(0x5bcf11, "call", "0x44eb6f"), (0x5bcf1c, "cmp", "dword ptr [ebp - 0xa4], -1"),
+                   (0x5bcf23, "je", "0x5bcf58"), (0x5bcf25, "push", "1"),
+                   (0x5bcf2f, "call", "dword ptr [eax + 0x624]"), (0x5bcf35, "cmp", "eax, 1"),
+                   (0x5bcf38, "jl", "0x5bcf58"), (0x5bcf4c, "push", "1"), (0x5bcf53, "call", "0x44df3f"),
+                   (0x5bcf94, "call", "dword ptr [eax + 0x3f8]")])
+
+    def test_picture_book_holds_the_page_reaction_until_the_stack_empties(self):
+        # The reaction draws its tone and sets the flag before choosing a concept, token, repeated
+        # script 478 or single script. The page supplies the reaction independently of the matching word.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x5ac, 0x5b0, 0x5bc)],
+                         [0x4351e4, 0x435053, 0x434cc7])
+        self.same([(0x5bcf9a, "push", "4"), (0x5bcf9c, "push", "4"), (0x5bcf9e, "push", "0"),
+                   (0x5bcfa0, "push", "1"), (0x5bcfa2, "call", "0x4f8fdc"),
+                   (0x5bcfb3, "mov", "byte ptr [ecx + 0x760c], 1"), (0x5bcfba, "cmp", "dword ptr [ebp - 0xcc], -1"),
+                   (0x5bcfc1, "je", "0x5bcfe6"), (0x5bcfdb, "call", "dword ptr [edx + 0x5ac]"),
+                   (0x5bcff9, "jle", "0x5bd034"), (0x5bd029, "call", "dword ptr [edx + 0x5b0]"),
+                   (0x5bd034, "cmp", "dword ptr [ebp - 0xb0], 0"), (0x5bd03b, "jle", "0x5bd08f"),
+                   (0x5bd03d, "push", "5"), (0x5bd03f, "push", "0"), (0x5bd049, "call", "dword ptr [edx + 0x98]"),
+                   (0x5bd070, "cmp", "ecx, dword ptr [ebp - 0xb0]"), (0x5bd076, "jge", "0x5bd08d"),
+                   (0x5bd078, "push", "0x1de"), (0x5bd085, "call", "dword ptr [eax + 0x8e8]"),
+                   (0x5bd08b, "jmp", "0x5bd05b"), (0x5bd08f, "cmp", "dword ptr [ebp - 0xac], -1"),
+                   (0x5bd096, "je", "0x5bd0bf"), (0x5bd0b9, "call", "dword ptr [edx + 0x8e8]")])
+        # With an empty stack the flag gives action 401 an extra 50 percent draw before the usual 10.
+        self.same([(0x5bd3d5, "call", "dword ptr [edx + 0x578]"), (0x5bd3e2, "je", "0x5bd3f7"),
+                   (0x5bd3f2, "jmp", "0x5bd53c"),
+                   (0x5bd480, "mov", "cl, byte ptr [eax + 0x760c]"),
+                   (0x5bd488, "je", "0x5bd4ac"),
+                   (0x5bd49d, "cmp", "edx, 0x32"), (0x5bd4aa, "jne", "0x5bd4da"),
+                   (0x5bd4f3, "call", "dword ptr [eax + 0x8e8]"), (0x5bd4fc, "mov", "byte ptr [ecx + 0x760c], 0")])
 
     def test_picture_book_reactions(self):
         from server.petz.scp import ScpFile, command_table

@@ -28,6 +28,19 @@ STARTUP_PROPS = (
 PICTURE_BOOKS = {f"{kind} Book": f"PICBOOK_X{number}" for number, kind in enumerate(
     ("Alphabet", "Color", "Number", "Shape", "Toy"), 1)}
 BOOK_SPREADS = ("FrontRest", "MiddleRest", "MiddleRest", "MiddleRest", "BackRest")
+# GetCurrentPageConcepts (slot +0x3f4) lists the words a spread accepts. GetCurrentPagePictureBookReaction
+# (+0x3f8) chooses a separate reply. Shape Book's second spread accepts 12 but replies with 98. Number Book
+# writes the page number to the reaction's count at +0x1c instead (RVA 0x1340).
+BOOK_LESSONS = {
+    "Alphabet Book": [{"concepts": [letter, picture], "reaction": picture}
+                      for letter, picture in enumerate((9, 34, 107, 106, 10), 21)],
+    "Color Book": [{"concepts": [color], "reaction": color} for color in range(26, 31)],
+    "Number Book": [{"concepts": [15 + page], "count": page} for page in range(1, 6)],
+    "Shape Book": [{"concepts": [11, 88], "reaction": 88}, {"concepts": [12], "reaction": 98},
+                   {"concepts": [13, 96], "reaction": 96}, {"concepts": [14], "reaction": 14},
+                   {"concepts": [15], "reaction": 15}],
+    "Toy Book": [{"concepts": [toy], "reaction": toy} for toy in (88, 96, 98, 90, 89)],
+}
 # All five spreads have the same bounds for a saved book's place in the draw order.
 RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("INTERCOM_X1", "OnResting"),
                    **{book: (name, BOOK_SPREADS[0]) for book, name in PICTURE_BOOKS.items()}}

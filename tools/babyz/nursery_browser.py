@@ -24,8 +24,9 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
 from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
-from tools.babyz.nursery_preview import (BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTURE_BOOKS, RESTING_3D_TOYS, STARTUP_PROPS,
-                                        centering_offset, draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
+from tools.babyz.nursery_preview import (BOOK_LESSONS, BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTURE_BOOKS, RESTING_3D_TOYS,
+                                        STARTUP_PROPS, centering_offset, draw_frame, draw_red_picture_frame,
+                                        draw_resting_toys, draw_shapes,
                                         first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
                                         saved_frame_offset, toy_filmstrip)
 from tools.babyz.page_modules import (DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, SPEECH_MODULE, STORAGE_MODULE,
@@ -881,6 +882,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         from tools.babyz.closet import slug
         initial_group = placement.book_page if placement else 1
         settings += f' data-picture-book="{initial_group}"'
+        settings += f' data-book-lessons="{escape(json.dumps(BOOK_LESSONS[toy_name]))}"'
         groups = BOOK_SPREADS + ("PreGrabbed", "GrabbedA", "DroppedA", "ForePage", "BackPage")
         toys[toy_name] = (slug(toy_name), PICTURE_BOOKS[toy_name], None, groups)
     if garment:

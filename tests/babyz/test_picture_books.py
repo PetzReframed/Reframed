@@ -16,8 +16,8 @@ from tests.babyz.test_nursery_props import bitmap
 from tests.babyz.test_room_inventory import catalogue
 from tests.babyz.test_room_toys import Tags
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.nursery_browser import write_browser_preview
-from tools.babyz.nursery_preview import BOOK_SPREADS, STARTUP_PROPS
+from tools.babyz.nursery_browser import movable_toy_view, write_browser_preview
+from tools.babyz.nursery_preview import BOOK_SPREADS, PICTURE_BOOKS, STARTUP_PROPS
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
 
 
@@ -41,12 +41,27 @@ class PictureBookTests(unittest.TestCase):
         frames = [(group, (10, 20, 146, 64), n, 4) for n, group in enumerate(self.groups, 1)]
         frames += [(f"p{page}{side}", (40, 50, 42, 52), page * 10 + n, 4)
                    for page in range(1, 6) for n, side in enumerate("lr")]
+        self.frames = frames
         sounds = [f"pb{i}" for i in range(16)]
         book = {(10, 1003): catalogue(("Sprite_PicBook_X2", 10046, 0x100a3)), (6, 63): string_block("PicBook_X2"),
                 **filmstrip("PICBOOK_X2_AWAY", (("AwayA", (0, 0, 4, 8), 1),)), **filmstrip("PICBOOK_X2", frames),
                 ("TXT", "SOUNDS_PICBOOK_X2"): "\r\n".join(["Sounds root path=.", *(s + ".wav" for s in sounds)]).encode(),
                 **{("WAV", sound.upper()): pcm_clip(bytes([1, n])) for n, sound in enumerate(sounds)}}
         (root / "Resource/Toyz/Color Book.toy").write_bytes(resource_pe(book)[0])
+
+    def test_an_open_spread_can_accept_two_words_reply_with_another_word_or_count(self):
+        for book, page, lesson in (("Alphabet Book", 1, {"concepts": [21, 9], "reaction": 9}),
+                                   ("Shape Book", 2, {"concepts": [12], "reaction": 98}),
+                                   ("Number Book", 5, {"concepts": [20], "count": 5}),
+                                   ("Toy Book", 3, {"concepts": [98], "reaction": 98})):
+            with self.subTest(book=book):
+                resources = filmstrip(PICTURE_BOOKS[book], self.frames)
+                (self.root / "Resource/Toyz" / f"{book}.toy").write_bytes(resource_pe(resources)[0])
+                html = movable_toy_view(self.root, 512, 192, ["#123456"] * 256, book, center=(200, 120))
+                model, = [attrs for tag, attrs in Tags(html).tags if tag == "g" and "data-picture-book" in attrs]
+                lessons = json.loads(model["data-book-lessons"])
+                self.assertEqual(len(lessons), len(BOOK_SPREADS))
+                self.assertEqual(lessons[page - 1], lesson)
 
     def test_a_book_on_the_shelf_and_its_spreads_and_sounds_in_both_pages(self):
         root = self.root
@@ -65,6 +80,8 @@ class PictureBookTests(unittest.TestCase):
             tags = Tags(html).tags
             model, = [attrs for tag, attrs in tags if tag == "g" and "data-picture-book" in attrs]
             self.assertEqual((model["id"], model["data-toy-kind"], model["data-toy-size"]), ("color-book", "color-book", "100"))
+            self.assertEqual(json.loads(model["data-book-lessons"]),
+                             [{"concepts": [i], "reaction": i} for i in range(26, 31)])
             images = [attrs for tag, attrs in tags if tag == "image" and "data-toy-frame" in attrs]
             self.assertEqual([image["data-toy-frame"] for image in images], [*BOOK_SPREADS, *self.groups[3:]])
             self.assertEqual([image.get("display") for image in images], [None] + ["none"] * 9)
@@ -117,6 +134,8 @@ class PictureBookTests(unittest.TestCase):
         self.assertEqual([m["id"] for m in models], ["color-book", "color-book-7-2", "color-book-7", "color-book-9"])
         self.assertEqual([m["data-picture-book"] for m in models], ["1", "4", "2", "1"])
         self.assertEqual(shown, [[1], [4], [2], [1]])
+        self.assertEqual([json.loads(m["data-book-lessons"])[int(m["data-picture-book"]) - 1]["reaction"]
+                          for m in models], [26, 29, 27, 26])
         self.assertNotIn("data-placement", models[0])
         self.assertNotIn("data-friction", models[0])
         self.assertEqual([m["transform"] for m in models[1:]],

@@ -430,6 +430,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(blocks ? {618: [[["playAction2", 36, 1]]], 619: [[["playAction2", 1, 1]]],
                             620: [[["playAction2", 551, 3]]]} : {}),
               ...(book ? {401: [[["playTransitionToAction1", 391], ["playAction2", 391, 1]]],
+                          478: [[["playAction2", 504, 1]]],
                           675: [[["playAction2", 676, 1], ["playAction2", 504, 1]]],
                           676: [[["playLayeredVocalAction3", 23, 1, 0]]]} : {}),
               ...(seeking ? {347: [[["playAction2", 2, 1]]]} : {}),
@@ -4698,6 +4699,104 @@ function pictureBook(id, x, y) {
   book.dataset.pictureBook = "1";
   return book;
 }
+
+const bookWords = {concepts: [
+  {concept: 21, entries: [{words: [[0, "a"]], talk: []}]},
+  {concept: 9, entries: [{words: [[1, "apple"]], talk: [[0, [0]]]}]},
+  {concept: 18, entries: [{words: [[2, "three"]], talk: []}]},
+  {concept: 88, entries: [{words: [[3, "ball"]], talk: [[1, [1]]]}]},
+]};
+
+function readingBaby(pages, stage = 7, strengths = {}) {
+  const book = pictureBook("book", 520, 660);
+  book.dataset.bookLessons = JSON.stringify(pages);
+  const baby = placeAtToy([book], 500, 610, {book: true, voice: true, dictionary: bookWords,
+    stored: {development: [1, stage, 1, 0].join(","), ...strengths}});
+  baby.updates(26);
+  assert.deepEqual(baby.resumes(), ["pictureBook"]);
+  baby.voices();
+  baby.nodes["babyz-lesson"] = {};
+  return {baby, book};
+}
+
+test("naming a picture practices the open spread once and lets the baby say the primary word", () => {
+  const {baby, book} = readingBaby([{concepts: [21, 9], reaction: 9}, {concepts: [88], reaction: 88}]);
+  baby.hear(88, 3, true);
+  baby.updates(3);
+  assert.match(baby.nodes["babyz-lesson"].textContent, /open page/);
+  assert.deepEqual(baby.sent("word-strength"), []);
+  baby.hear(9, 1, true);
+  assert.match(baby.nodes["babyz-lesson"].textContent, /matches/);
+  baby.updates(6);
+  assert.deepEqual(baby.sent("word-strength"), [{changes: [{id: 0, phonemes: [0], strength: 20}]}]);
+  assert.deepEqual(baby.voices(), ["29a"]);
+  book.dataset.pictureBook = "2";
+  baby.hear(88, 3);
+  baby.updates(4);
+  assert.deepEqual(baby.sent("word-strength").at(-1), {changes: [{id: 1, phonemes: [1], strength: 20}]});
+  assert.ok(baby.voices().includes("132a"));
+  assert.deepEqual(baby.resumes(), ["pictureBook"]);
+});
+
+test("letters can prompt the picture without training it and early speech does not skip a stage", () => {
+  for (const [stage, concept, word, strength] of [[7, 21, 0, null], [0, 9, 1, null], [1, 9, 1, 50]]) {
+    const {baby} = readingBaby([{concepts: [21, 9], reaction: 9}], stage, {wordStrengths: "[[0,[0],45]]"});
+    baby.hear(concept, word);
+    baby.updates(4);
+    assert.deepEqual(baby.sent("word-strength"), strength ? [{changes: [{id: 0, phonemes: [0], strength}]}] : []);
+    assert.deepEqual(baby.sent("development"), []);
+    assert.equal(baby.voices().length, 1);
+  }
+});
+
+test("picture naming needs 14 updates and strength 50 and never trains a word by itself", () => {
+  for (const [age, strength, expected] of [[13, 50, "22a"], [14, 49, "22a"], [14, 50, "29a"]]) {
+    const {baby} = readingBaby([{concepts: [21, 9], reaction: 9}], 7, {wordStrengths: JSON.stringify([[0, [0], strength]])});
+    baby.updates(age - 2);
+    baby.words.unshift(0);
+    baby.update();
+    assert.deepEqual(baby.voices(), []);
+    baby.updates(3);
+    assert.deepEqual(baby.voices(), [expected], String([age, strength]));
+    assert.deepEqual(baby.sent("word-strength"), []);
+  }
+});
+
+test("a picture book can answer a recent word for 14 updates without learning the wrong picture", () => {
+  for (const [age, expected] of [[0, ["22a"]], [13, ["22a"]], [14, []]]) {
+    const {baby} = readingBaby([{concepts: [21, 9], reaction: 9}]);
+    baby.hear(88, 3);
+    if (age) baby.updates(age);
+    // Miss the two spontaneous chances and take the recent-word draw.
+    baby.words.unshift(80, 80, 0, 80);
+    baby.updates(3);
+    assert.deepEqual(baby.voices(), expected, String(age));
+    assert.deepEqual(baby.sent("word-strength"), []);
+  }
+});
+
+test("a fresh word extends picture book time even when the word names a different picture", () => {
+  for (const speaks of [false, true]) {
+    const {baby} = readingBaby([{concepts: [21, 9], reaction: 9}]);
+    baby.words.push(...Array(2400).fill(80));
+    baby.updates(410);
+    if (speaks) baby.hear(88, 3);
+    baby.updates(25);
+    baby.hear(9, 1);
+    baby.updates(3);
+    assert.equal(baby.sent("word-strength").length, Number(speaks));
+  }
+});
+
+test("the Number Book answers with one count action per number even without a talk word", () => {
+  const {baby} = readingBaby([{concepts: [18], count: 3}]);
+  baby.hear(18, 2);
+  const first = baby.update();
+  baby.hear(18, 2); // The first count must finish before a second prompt can start it again.
+  const actions = first.concat(baby.updates(13).flat()).filter(frame => frame.startsWith("book-504-"));
+  assert.equal(actions.length, 3);
+  assert.deepEqual(baby.sent("word-strength"), []);
+});
 
 test("a baby released at a book turns toward the nearest pictures and starts reading without a walk", () => {
   const book = pictureBook("near", 520, 660);

@@ -1723,6 +1723,14 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                     variants["504"] = [row[0] for row in BOOK_GROUPS]
                                                     sitting["525"] = "clothes-525-"
                                                     idle = idle + book
+                                                    # Number Book repeats 478 once per count (0x5bd034–0x5bd08d).
+                                                    # The idle and poop scripts already supply 12 and 13. The look
+                                                    # and layered sound also play on pages without the music scripts.
+                                                    counting = metascripts(sources, (478, 380))
+                                                    count_voice = vocal_actions(sources, (379,)) if counting else {}
+                                                    if count_voice:
+                                                        scripts.update(counting)
+                                                        vocal.update(count_voice)
                                             # The pick-up and the swat join the walk, each when all its groups play.
                                             picks, pick_scripts = pick_groups(sources, master)
                                             if picks:

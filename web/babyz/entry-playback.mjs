@@ -2948,6 +2948,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
       const lesson = house.getElementById("babyz-lesson");
       if (lesson) lesson.textContent = !teach ? "" : result === "teach" ? "Listen, then choose Yes or No." :
         result === "repeat" ? "Place a matching toy nearby. The baby can still repeat the word." :
+        result === "picture" ? "That matches a picture on this page." :
+        result === "page" ? "Try a word for a picture on the open page." :
         "Try again when the baby is playing on the floor.";
     });
     doc.addEventListener("babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
@@ -4735,9 +4737,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby free to look around first glances at the player with its head cocked, each time with such a sound
     // (0x59a0ef, 0x59a38a).
     if (floor && word !== undefined && voice.words) {
-      const phrase = voice.words.heard.get(word);
+      // A recognized name also breaks the quiet spell while reading. Raw noise has no word.
+      const phrase = word >= 1000 && word < 10000 ? {concept} : voice.words.heard.get(word);
       if (phrase?.concept === concept) {
-        voice.phrase = {...phrase, frame: baby.ticks};
+        voice.recognized = phrase;
+        voice.recognizedAt = baby.ticks + 1; // The next seat update consumes the word at age zero.
+        if (word < 1000) voice.phrase = {...phrase, frame: baby.ticks};
+        if (seat.play?.book?.pages && concept >= 9) {
+          return bookPage(seat.play)?.concepts.includes(concept) ? "picture" : "page";
+        }
         // The sound gate (+0x15d) can be closed while a No (+0x15e) is still allowed.
         const plan = goal.plan;
         if (concept > 30 && mayStart && goal.id !== 26 && goal.id !== 38 && ![25, 41].includes(plan.id)
@@ -5083,6 +5091,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       hearWord(-2);
     }
     voice.handled = false;
+    voice.recognized = null;
   }
   function seatInChair(frameId) {
     // BabyStateHeld tests for a chair before the ordinary drop and enters state 12 (0x53a976-0x53aacf).
@@ -8591,8 +8600,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     popFloor();
   }
   // PictureBook1 keeps the rest of the shown action, sets the interactor and enters state 37
-  // (0x52c852-0x52c923). A new baby has no words for the pictures. The page plays the reactions that
-  // do not require a learned word or a voice phrase (babyz/autonomous-play.md#reading-a-picture-book).
+  // (0x52c852-0x52c923). See babyz/autonomous-play.md#reading-a-picture-book.
   const readsBooks = walksLive && [401, 675, 676].every(action => scripts.actions[action]) &&
     scripts.variants?.[504]?.every(liveGroup);
   function readBook(toy) {
@@ -8601,22 +8609,62 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     endLocomotion();
     keepRest();
     pushPlay(2);
-    seat.play = {toy, book: {page: toy.dataset.pictureBook, sinceTurn: 0, count: 0, side: 2, look: true}};
+    const pages = toy.dataset.bookLessons && JSON.parse(toy.dataset.bookLessons);
+    seat.play = {toy, book: {pages, page: toy.dataset.pictureBook, sinceTurn: 0, quiet: 0, side: 2, look: true}};
     bookUpdate();
   }
+  function bookPage({toy, book}) {
+    return book.pages?.[Number(toy.dataset.pictureBook) - 1];
+  }
+  function bookReply(page) {
+    // The tone draw precedes the check for an available voice, even for a counting action.
+    const tone = [1, 0, 4, 4][(random() >> 2) % 4];
+    if (page.reaction && voice.token === -1) {
+      [voice.token, ...voice.remaining] = askToken(page.reaction, tone).actions;
+      voice.drama = 1;
+      seat.seatSoundAt = baby.ticks;
+    } else if (page.count && scripts.actions[478]) {
+      keepRest();
+      for (let i = 0; i < page.count; i++) pushPlay(478);
+    }
+  }
+  function bookSound(actions) {
+    const sound = actions[(random() >> 2) % actions.length];
+    if (pendingVoice.token === -1) {
+      requestSound(sound);
+      seat.seatSoundAt = baby.ticks;
+    }
+  }
   function bookUpdate() {
-    const {toy, book} = seat.play;
-    book.count++;
+    const {toy, book} = seat.play, page = bookPage(seat.play);
+    book.quiet++;
     book.sinceTurn++;
-    // Without a word for the picture, a vocalization at an even draw (0x5bca69-0x5bcd00).
-    if (((book.sinceTurn < 56 && percentChance(3)) || percentChance(2)) && percentChance(50)) {
-      requestSound([22, 22, 25, 111][(random() >> 2) % 4]);
+    // The picture comes from the current spread even on the update that resets its timer below.
+    if ((book.sinceTurn < 56 && percentChance(3)) || percentChance(2)) {
+      if (book.sinceTurn >= 14 && page?.reaction && topicWord(voice?.words, page.reaction, 50)) bookReply(page);
+      else if (percentChance(50)) bookSound([22, 22, 25, 111]);
+    } else if (baby.ticks - voice?.recognizedAt < 14 && percentChance(10)) {
+      bookSound([22, 25]);
     }
     // A turn can queue a reaction while fewer than ten entries remain (0x5bcd82-0x5bcdcf).
     if (book.page !== toy.dataset.pictureBook) {
       book.page = toy.dataset.pictureBook;
       book.sinceTurn = 0;
       if (seat.queue.length < 10) pushPlay((random() >> 2) % 2 ? 401 : 675);
+    }
+    // A fresh word counts once. Practice the word heard, then answer with the picture's own word
+    // or the Number Book's claps (0x5bcdfb–0x5bd0bf). A letter can prompt a reply without a talk ID.
+    const phrase = voice?.recognized;
+    if (!book.reacted && phrase) {
+      book.quiet = 0;
+      if (page?.concepts.includes(phrase.concept)) {
+        if (Number.isInteger(phrase.id)) {
+          const changes = practiceWord(phrase, baby.development[1]);
+          if (changes.length) onFeeding?.("word-strength", {changes});
+        }
+        bookReply(page);
+        book.reacted = true;
+      }
     }
     // After looking at the player choose either picture. Otherwise switch sides or look up (0x5bd208).
     if (book.look) {
@@ -8629,14 +8677,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     book.look = percentChance(1);
     if (!popFloor()) return;
-    // On an empty stack try to finish after 210 updates on this spread and 420 in all
-    // (0x5bd401-0x5bd465). Otherwise sit or react again (0x5bd4ac-0x5bd50f).
-    if (book.sinceTurn > 210 && book.count > 420 && percentChance(25)) {
+    // Finish only after 210 updates on this spread and 420 quiet updates (0x5bd401–0x5bd465).
+    if (book.sinceTurn > 210 && book.quiet > 420 && percentChance(25)) {
       seat.play = null;
       goals.setPlanStepStatus(3);
       return;
     }
-    pushPlay(percentChance(10) ? 401 : 2);
+    pushPlay((book.reacted && percentChance(50)) || percentChance(10) ? 401 : 2);
+    book.reacted = false;
     popFloor();
   }
   function dockToDrum(toy) {

@@ -562,7 +562,9 @@ class RebuiltCrawlActionTests(CrawlInputs):
                                         include_crawl=True, include_grab=True, include_tray=house)
                 candidate = entry["candidates"][0]
                 self.assertEqual(candidate["scripts"]["toyLanding"], {"cue": 1})
-                self.assertIn("401", candidate["scripts"]["actions"])
+                self.assertLessEqual({"401", "478", "380", "12", "13"}, candidate["scripts"]["actions"].keys())
+                self.assertEqual(len(candidate["vocalActions"]["379"]), 17)
+                self.assertEqual(candidate["scripts"]["variants"]["504"], ["book-504-0-", "book-504-1-"])
                 self.assertEqual("549" in candidate["scripts"]["actions"], house)
                 self.assertEqual("drum" in candidate["scripts"], house)
                 self.assertEqual(sum(name.startswith("landing-") for name in candidate["heldIds"]), 26)

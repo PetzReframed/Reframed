@@ -32,7 +32,7 @@ const SERVED = {location: {protocol: "https:"}, isSecureContext: true, Worker: c
   navigator: {mediaDevices: {getUserMedia() {}}}};
 
 // The page's parts: the bar with the button, its two frames and the meter's eight, the voice line and the words.
-function page({words = WORDS} = {}) {
+function page({words = WORDS, books = false} = {}) {
   const lit = node({dataset: {micState: "lit"}}), held = node({dataset: {micState: "pressed"}});
   const meter = Array.from({length: 8}, (_, index) => node({dataset: {micLevel: String(index + 1)}}));
   const bar = node({
@@ -51,7 +51,8 @@ function page({words = WORDS} = {}) {
   const visible = "section.house-room:not([hidden]) .scene";
   const doc = node({body: node(), getElementById: id => ids[id] ?? null,
                     createElement: tag => (assert.equal(tag, "option"), node()),
-                    querySelector: selector => (assert.equal(selector, visible), scene)});
+                    querySelector: selector => selector === "[data-book-lessons]" ? books :
+                      (assert.equal(selector, visible), scene)});
   for (const type of ["babyz-voice-word", "babyz-house-bar-press"]) {
     doc.addEventListener(type, event => events.push([type, event.detail ?? null]));
   }
@@ -177,6 +178,23 @@ test("Say repeats a word from a talk entry by its original place in the full lis
   assert.equal(p.events.at(-1)[1].teach, undefined);
   assert.equal(p.say.dataset.mic, undefined);
   assert.equal(loads, 0);
+});
+
+test("picture words include letters and numbers with no pronunciation and keep their microphone indexes", async () => {
+  const words = {concepts: [
+    {concept: 3, entries: [{talk: [], words: [[0, "yes"]]}]},
+    {concept: 17, name: "two", entries: [{talk: [], words: [[1, "two"]]}]},
+    {concept: 21, name: "a", entries: [{talk: [], words: [[2, "a"]]}]},
+    {concept: 30, name: "yellow", entries: [{talk: [[0, [1]]], words: [[3, "yellow"]]}]},
+    {concept: 88, name: "ball", entries: [{talk: [[1, [0]]], words: [[4, "ball"]]}]},
+  ]};
+  const p = page({words, books: true});
+  await bindBabyzVoice(p.doc, {view: {location: {protocol: "file:"}}});
+  assert.deepEqual(p.select.options.map(o => [o.value, o.textContent]),
+    [["4", "ball"], ["1", "two"], ["2", "a"], ["3", "yellow"]]);
+  p.select.value = p.select.options[1].value;
+  p.go.dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events, [["babyz-voice-word", {word: 1, text: "two", concept: 17, name: "two"}]]);
 });
 
 test("without the engine, or without the shared files, the button and the voice line stay hidden", async () => {

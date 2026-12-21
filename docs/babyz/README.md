@@ -9,7 +9,7 @@ Open **Babyz**, enter a name, choose a look and press **Save**. Press the house 
 | File | Back up or restore the whole family, rooms and books. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. |
 | Options | Set tips, sound, bubbles, photo saving and the toy chest. Clean Up Toyz returns loose toys in this room. |
 | Babyz | Adopt another baby, [use a code for an outfit or twins](storage.md#enter-a-code-in-the-stock-house), [import a saved baby](storage.md#import-a-baby-into-the-house), switch babies or send one to [Grandma’s House](storage.md#grandmas-house). Choose **Play Together** to invite up to two more babies. |
-| Voice Rec | Say a word, teach with a toy or choose who to talk to. You can use these controls without a microphone. |
+| Voice Rec | Name a picture, teach with a toy or choose who to talk to. You can use these controls without a microphone. |
 
 The house [saves care and clothes](storage.md#the-stock-house-baby) in this browser. Close a menu with Escape or click in the room. A private prepared house for one baby has no adoption menu. The individual room tools can also use a local Babyz installation.
 
@@ -53,6 +53,8 @@ To serve a private copy of the playable Nursery, create a parent directory such 
 Drag the Nursery's [red picture frame](toys.md#the-yellow-red-and-blue-picture-frame) and release it gently high on the right wall to hang it. A frame released away from the wall falls. Right-click the frame or use the button below the room to choose an uncompressed 8-bit BMP. The room remembers the frame's position and picture.
 
 Drag a [picture book](toys.md#the-picture-books) off the Nursery shelf and release it to open it. Press the outer thirds to turn pages. Drag the middle to move the book or return it to the shelf. Each copy left in the room remembers its page.
+
+Set a baby next to the book. Open **Voice Rec**, choose a word for the picture and press **Say**. Try *apple* or *a* on the first Alphabet Book page, or *three* on the third Number Book page. Give the baby time to [answer or clap](autonomous-play.md#reading-a-picture-book) before trying again.
 
 Add `--smaller-layout` for the Nursery's first fill of a window 1000 pixels wide or less, or 680 high or less, on the whole room. Add `--toy-placements "<Babyz installation>/Resource/Keys/Host Nursery's AlpoInfo.lkv"` to place the Nursery's toys where that saved room holds them ([first-entry toy placement](nursery.md#first-entry-toy-placement)).
 

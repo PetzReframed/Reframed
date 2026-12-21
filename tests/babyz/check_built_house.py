@@ -1131,6 +1131,8 @@ def check_teaching(page):
     word = page.locator("#babyz-say-word")
     open_menu(page, "speech")
     expect(page.locator("#babyz-teach")).to_be_visible()
+    # The Nursery's picture books also offer prompts without a baby pronunciation.
+    assert {"apple", "three", "a", "yellow"} <= set(word.locator("option").all_text_contents())
     assert say.get_attribute("data-mic") != "on"
     page.evaluate("""() => {
       window.lessons = [];
