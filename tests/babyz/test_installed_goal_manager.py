@@ -1071,10 +1071,10 @@ class InstalledGoalManagerTests(unittest.TestCase):
 
     def test_the_cry_goal_its_plan_the_search_and_the_tears(self):
         # SearchAndAddGoal, PlayScript3, ResetStack, RequestBabyVocalization(BabySoundType), TearsWellUp and
-        # IsThisWhatIAmCryingAbout.
+        # IsThisWhatIAmCryingAbout and LookAtSprite1.
         self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, 0x3c), 0x5ad095)
         for offset, target in ((0x814, 0x52cdf1), (0x98, 0x59129f), (0x5b8, 0x434d05), (0x5f4, 0x52f857),
-                               (0x5e8, 0x52fa05)):
+                               (0x5e8, 0x52fa05), (0x7f4, 0x52c47d)):
             self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
         # BabyPlanCry's steps 0, 4, 5, 6 and 8 through the jump table at 0x56a510.
         self.assertEqual(struct.unpack("<9I", self.read(0x56a510, 36)),
@@ -1636,12 +1636,25 @@ CRY_GOAL_CODE = (
     # Step 5: the end of the cry to step 8, sounds 105 and 107, the draw of 390 or 391, every 28 frames action 347 for
     # an offered sprite at a draw below 80 in script state 24 or 3, else 358.
     (0x56a0f4, ("cmp", "dword ptr [eax + 0x5490], -1")), (0x56a109, ("call", "dword ptr [edx + 0x98]")),
-    (0x56a10f, ("push", "8")), (0x56a19d, ("cmp", "dword ptr [ecx + 0x54a8], 0x69")),
+    (0x56a10f, ("push", "8")),
+    # Through plan second three, look at the sprite in the hand when its concept matches the cry.
+    # IsThisWhatIAmCryingAbout rejects a cry without a concept even for a sprite whose concept is -1.
+    (0x56a134, ("cmp", "dword ptr [eax + 0x3c], 3")), (0x56a138, ("jg", "0x56a19a")),
+    (0x56a13a, ("mov", "ecx, dword ptr [0x7c8574]")), (0x56a147, ("je", "0x56a19a")),
+    (0x56a160, ("call", "dword ptr [edx + 0x240]")), (0x56a16f, ("call", "dword ptr [edx + 0x5e8]")),
+    (0x56a17c, ("je", "0x56a19a")), (0x56a186, ("push", "0")), (0x56a194, ("call", "dword ptr [eax + 0x7f4]")),
+    (0x52fa1d, ("cmp", "dword ptr [ecx + 0x54b0], -1")), (0x52fa24, ("je", "0x52fa3d")),
+    (0x52fa2f, ("cmp", "eax, dword ptr [ebp + 8]")), (0x52fa32, ("jne", "0x52fa3d")),
+    (0x56a19d, ("cmp", "dword ptr [ecx + 0x54a8], 0x69")),
     (0x56a1a9, ("cmp", "dword ptr [edx + 0x54a8], 0x6b")), (0x56a1e1, ("mov", "cl, byte ptr [eax + 0x8f]")),
     (0x56a215, ("call", "dword ptr [edx + 0x98]")), (0x56a22e, ("cmp", "edx, 0x32")),
     (0x56a23d, ("add", "eax, 0x187")), (0x56a28f, ("mov", "ecx, 0x1c")),
     (0x56a2a1, ("cmp", "dword ptr [edx + 0xd4], 0x15b")), (0x56a2b4, ("mov", "ecx, dword ptr [eax + 0x5430]")),
-    (0x56a2da, ("cmp", "edx, 0x50")), (0x56a324, ("mov", "ecx, dword ptr [eax + 0x36c4]")),
+    # Test the offered sprite separately, after the draw. A matching concept skips the refusal.
+    (0x56a2c7, ("call", "dword ptr [0x6c842c]")), (0x56a2da, ("cmp", "edx, 0x50")),
+    (0x56a2e7, ("je", "0x56a366")), (0x56a2f2, ("mov", "eax, dword ptr [edx + 0x5430]")),
+    (0x56a303, ("call", "dword ptr [edx + 0x240]")), (0x56a312, ("call", "dword ptr [edx + 0x5e8]")),
+    (0x56a31f, ("jne", "0x56a366")), (0x56a324, ("mov", "ecx, dword ptr [eax + 0x36c4]")),
     (0x56a32d, ("cmp", "dword ptr [ebp - 0x2c], 0x18")), (0x56a33f, ("cmp", "dword ptr [ebp - 0x30], 3")),
     (0x56a35a, ("mov", "dword ptr [eax + 0xd4], 0x15b")), (0x56a369, ("mov", "dword ptr [ecx + 0xd4], 0x166")),
     # Step 6: drama variable 3 marked once, step 4 again until 390 or 391 has played, then at a draw below 90 for 347

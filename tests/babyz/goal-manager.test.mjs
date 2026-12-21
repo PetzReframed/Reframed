@@ -343,6 +343,35 @@ test("while reacting to no a baby already facing the player can look up and repe
   assert.deepEqual(view.words, []);
 });
 
+test("a cry follows the requested toy through plan second three and skips its refusal after the draw", () => {
+  // At 55 updates the plan still counts three seconds. At 56 it counts four and tests the offer.
+  for (const [kind, concept, draw, follows, refuses] of [
+    ["duo-ball", 88, 79, true, false], ["rattle", 88, 79, false, true],
+    ["rattle", 88, 80, false, false], ["rattle", -1, 79, false, true],
+  ]) {
+    const toy = {dataset: {toyKind: kind}};
+    const view = page({words: [draw * 4]});
+    Object.assign(view, {
+      crying: () => true, cryingSound: () => 106, cryConcept: () => concept,
+      handToy: () => toy, lookAtSprite: sprite => view.calls.push(["watch", sprite]),
+      offered: () => toy, scriptState: () => 24, resetStack: () => view.calls.push(["stop"]),
+    });
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 5, priority: 99});
+    goals.update();
+    assert.deepEqual(view.calls.splice(0), [["started", "cry"], ["playScript", 358]]);
+    view.tick(55);
+    goals.update();
+    assert.deepEqual(view.calls.splice(0), follows ? [["watch", toy]] : []);
+    assert.deepEqual(view.words, [draw * 4]);
+    view.tick();
+    goals.update();
+    assert.deepEqual(view.calls, refuses ? [["stop"]] : []);
+    assert.equal(goals.active().plan.value, refuses ? 347 : 358);
+    assert.deepEqual(view.words, []);
+  }
+});
+
 function seekingPlan({concept = 108, fullness = 9, offered = null, upset = 100, tone = 0, syllables} = {}) {
   const view = page({words: [0, upset, ...(concept === 31 ? [0, 0] : []), 0, tone, 200, 200]});
   Object.assign(view, {

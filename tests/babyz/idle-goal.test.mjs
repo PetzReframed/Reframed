@@ -2281,6 +2281,24 @@ function milkBottle(baby) {
   return bottle;
 }
 
+test("a baby crying for milk follows the bottle before the hand brings it close enough to offer", () => {
+  // The cry passes at 25 percent, wins the draw and plays the first script of 358.
+  const state = cryingState({concept: 108});
+  const baby = idleBaby({voice: true, cry: true, state, live: true, crawl: true, entry: "24,24",
+                         words: [0, 0, 0, 100, ...Array(32).fill(0)]});
+  const bottle = milkBottle(baby);
+  baby.moveTo(500, 640);
+  baby.entered();
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["cry"]);
+  baby.looks();
+  bottle.dataset.hand = "850,320";
+  baby.handTakes(bottle.id);
+  baby.update();
+  assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 850 && point[1] === 320));
+  assert.equal(state.voice.cry.concept, 108);
+});
+
 test("a baby crying for milk notices the offered bottle and stops crying when it reaches the mouth", () => {
   // Word 2460 gives 15 percent, so the cry goal fails. Its draw of 615 modulo 561 gives 54, selecting goal 34.
   const state = unmindful(cryingState({concept: 108}));

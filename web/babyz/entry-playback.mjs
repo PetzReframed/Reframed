@@ -1188,14 +1188,14 @@ const PLANS = {
   // (0x56a0e2).
   //
   // Step 5 runs while the action plays. A baby that no longer cries keeps the rest of the shown action (ResetStack(0,
-  // 5), 0x56a109) and goes to step 8 (0x56a129). In the plan's first 3 seconds a held sprite the baby cries about would
-  // be looked at (0x56a131-0x56a194); the page's sprites carry no concept a cry is about. While the crying sound is 105
-  // or 107 the plan aims fudger 20 (0x56a1cd), which the page does not draw, sets +0x8c, and where neither +0x8f nor the
+  // 5), 0x56a109) and goes to step 8 (0x56a129). Through plan second 3 the baby looks at a matching sprite in the hand
+  // even before it comes close enough for an offer (0x56a131-0x56a194). While the crying sound is 105 or 107 the plan
+  // aims fudger 20 (0x56a1cd), which the page does not draw, sets +0x8c, and where neither +0x8f nor the
   // stored action says 390 or 391 it keeps the rest of the shown action (0x56a215) and stores 390, or 391 at a
   // percent draw of 50 or more (0x56a21b-0x56a245). Otherwise a set +0x8c is cleared with the aim (0x56a273). Every 28
-  // shell frames, while the stored action is not 347 (0x56a28f-0x56a2ab), an offered sprite (field 0x5430) that the baby
-  // does not cry about, a percent draw below 80 and the script state 24 or 3 keep the rest of the shown action and store
-  // 347 (0x56a2b1-0x56a35a), and otherwise the plan stores 358 (0x56a369).
+  // shell frames, while the stored action is not 347 (0x56a28f-0x56a2ab), an offer (field 0x5430) draws for a refusal
+  // before comparing its concept with the cry's. A draw below 80, a mismatch and script state 24 or 3 keep the rest
+  // of the shown action and store 347 (0x56a2b1-0x56a35a). Otherwise the plan stores 358 (0x56a369).
   //
   // Step 6 comes when the action has played. Its first time marks drama variable 3 (SetJustOccured, 0x56a392). Until
   // the plan has played 390 or 391 it plays again (0x56a3ca), and after that at a percent draw below 90 for action 347
@@ -1218,6 +1218,11 @@ const PLANS = {
         goals.setupGoToStep(plan, 8);
         return;
       }
+      const concept = page.cryConcept();
+      if (plan.seconds <= 3 && concept >= 0) {
+        const held = page.handToy();
+        if (held && wantConcept(held) === concept) page.lookAtSprite(held);
+      }
       if (page.cryingSound() === 105 || page.cryingSound() === 107) {
         plan.aimed = true;
         if (!plan.sobbing && !sob(plan.value)) {
@@ -1226,7 +1231,9 @@ const PLANS = {
         }
       } else plan.aimed = false;
       if (page.frames() % 28 || plan.value === 347) return;
-      if (page.offered() && percent(page) < 80 && [24, 3].includes(page.scriptState())) {
+      const offered = page.offered();
+      if (offered && percent(page) < 80 && (concept < 0 || wantConcept(offered) !== concept) &&
+          [24, 3].includes(page.scriptState())) {
         page.resetStack();
         plan.value = 347;
       } else plan.value = 358;
@@ -3419,6 +3426,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // SetJustOccured of drama variable 3.
     crying: () => Boolean(voice?.cry),
     cryingSound: () => voice?.cry?.sound ?? -1,
+    cryConcept: () => voice?.cry?.concept ?? -1,
+    handToy: () => doc.getElementById(scene.dataset?.heldToy ?? ""),
     layerLeft: () => seat ? layerLeft() : 0,
     requestSound: (action, nextUpdate = false) => {
       if (!voice || voice.token !== -1) return;
