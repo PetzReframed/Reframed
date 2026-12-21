@@ -8,7 +8,7 @@ import time
 from tests.petz.native_application_context import native, answer_certificates, application_worker
 from tests.petz.check_browser_native_goto import AREA, PETS_AT, ROWS
 from tests.petz.check_browser_native_options import DIALOG, close_general, control, open_general
-from tests.petz.check_browser_wide_precipitation import MODE as WEATHER_MODE, check_wide_precipitation
+from tests.petz.check_browser_wide_precipitation import check_wide_precipitation, weather_room
 from tests.petz.check_browser_wide_kitchen_fridge import check_wide_kitchen_fridge
 
 TRAVEL = ('Arabia', 'Gypsy Circus', 'Snow Scene', 'South Seas Island', 'Wild West')
@@ -473,14 +473,14 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                 page.screenshot(path=out / (destination + '.png'))
                 if destination in ('Snow Scene', 'South Seas Island', 'Back Yard'):
                     mode = 'thunderstorm' if destination == 'Back Yard' else 'fog'
-                    room = native(page, 'async R=>(await R.cheatOptions.snapshot()).room')
+                    room = weather_room(page)
                     if room['weather']['enabled']:
                         try:
-                            native(page, WEATHER_MODE, [room['id'], mode])
+                            weather_room(page, room['id'], mode)
                             delay = 66 if mode == 'thunderstorm' else 12
                             poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", checked_tick()+delay)
                             wait_for_wide_room(page, destination, healthy)
-                            assert native(page, 'async R=>(await R.cheatOptions.snapshot()).room.weather.active') == mode
+                            assert weather_room(page)['weather']['active'] == mode
                             if mode == 'thunderstorm':
                                 # The live pet may be asleep or busy. Observe its actual goal during the flash.
                                 response = native(page, """async R=>{
@@ -493,7 +493,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
                                 print('Lightning response', response, flush=True)
                             page.screenshot(path=out / (destination + ' ' + mode + '.png'))
                         finally:
-                            native(page, WEATHER_MODE, [room['id'], room['weather']['mode']])
+                            weather_room(page, room['id'], room['weather']['mode'])
             weather = native(page, ROOM_WEATHER)
             expected_weather = []
             if destination in ('Adoption Center', 'Back Yard', 'Beach', 'Snow Scene', 'South Seas Island', 'Family Room'):
