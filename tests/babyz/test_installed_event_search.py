@@ -389,6 +389,27 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x560b5d, "call", "dword ptr [edx + 0x30]"), (0x560bb2, "call", "dword ptr [edx + 0x2c]"),
                    (0x560bd8, "call", "dword ptr [edx + 0x1c]"), (0x419817, "xor", "al, al")])
 
+    def test_the_next_hand_food_replaces_the_cursor_after_a_treat(self):
+        # PossiblyChompDownOnFood gives the cursor to the feeder, goal and plan. The final
+        # GoalManager call only displays the watch window (GetActiveGoalToken, PrintOutGoals).
+        self.assertEqual([self.slot(0x6c9b30, slot) for slot in (0xc, 0x28)], [0x5ac5ba, 0x5ac5f7])
+        self.same([(0x5a061b, "add", "ecx, 0x5400"), (0x5a067c, "mov", "dword ptr [eax + 0xc], ecx"),
+                   (0x5a0721, "mov", "ecx, dword ptr [0x7c71a0]"), (0x5a07ee, "call", "dword ptr [eax + 0xc]"),
+                   (0x5a07f1, "add", "eax, 8"), (0x5a084f, "mov", "dword ptr [edx + 0xc], eax"),
+                   (0x5a08f6, "mov", "eax, dword ptr [0x7c71a0]"), (0x5a09c1, "call", "dword ptr [edx + 0xc]"),
+                   (0x5a09c4, "add", "eax, 0x48"), (0x5a0a21, "mov", "dword ptr [ecx + 0xc], edx"),
+                   (0x5a0acb, "mov", "ecx, dword ptr [eax + 0x45fc]"), (0x5a0adc, "call", "dword ptr [edx + 0x28]")])
+        # State 23 takes a changed goal target only while the feeder is the cursor.
+        # A type 50 target also becomes the spoon before the periodic dislike check.
+        self.same([(0x59ebac, "mov", "ecx, dword ptr [eax + 0x540c]"),
+                   (0x59ebb4, "cmp", "ecx, dword ptr [0x7c71a0]"), (0x59ebc5, "je", "0x59eecc"),
+                   (0x59ebea, "call", "dword ptr [edx + 0xc]"), (0x59ebed, "add", "eax, 8"),
+                   (0x59ec12, "je", "0x59eecc"), (0x59ec2c, "call", "dword ptr [edx + 0xc]"),
+                   (0x59ec3b, "add", "eax, 0x5400"), (0x59ec9b, "mov", "dword ptr [edx + 0xc], eax"),
+                   (0x59ed0c, "call", "dword ptr [edx + 0x238]"), (0x59ed12, "cmp", "eax, 0x32"),
+                   (0x59ed15, "jne", "0x59edc9"), (0x59ed1e, "add", "eax, 0x5370"),
+                   (0x59ed7e, "mov", "dword ptr [edx + 0xc], eax"), (0x59ee86, "mov", "dword ptr [eax + 0xc], ecx")])
+
     def test_goal_7_answers_the_glance_at_food_in_the_hand_before_testing_fullness(self):
         # HandleSocialAwareness can send event 20 every fifth update, with a 70 shell frame wait for a repeat.
         # The cursor is the second sprite. HandleEvents searches context zero.

@@ -3027,6 +3027,42 @@ test("a baby on the floor notices the offered snack and takes one bite within te
   }
 });
 
+for (const kind of ["cracker", "spoon"]) {
+  test("a second floor snack uses the same feeding goal for a " + kind, () => {
+    const {baby, state, move} = floorSnack("cookie", 640);
+    baby.updates(3);
+    move(639);
+    baby.update();
+    assert.deepEqual(baby.sent("treat-eaten"), [{toy: "cookie"}]);
+    const started = baby.resumes();
+    // The consumed cookie is gone. The next glance at the hand can find a different food.
+    baby.nodes.cookie.closest = () => true;
+    delete baby.nodes.cookie;
+    const spoon = kind === "spoon";
+    const data = {toyKind: kind, drawRect: "-5,-5,5,5", hand: "500,639", edible: spoon ? "99" : "100"};
+    if (spoon) Object.assign(data, {mouthBall: "0,0", food: "banana-food-jar"});
+    else data.flavor = "-1";
+    baby.nodes[kind] = {id: kind, dataset: data,
+                        getAttribute: name => name === "transform" ? "translate(500 639)" : null};
+    baby.nodes["layered-bite"] = {dataset: {frames: "2"}, children: []};
+    baby.handTakes(kind);
+    const bites = () => baby.sent("treat-eaten").length + baby.sent("spoon-bite").length;
+    for (let i = 0; i < 35 && bites() === 1; i++) baby.update();
+    // The second bite must wait for the first swallow, even if already at the mouth.
+    assert.equal(bites(), 2);
+    assert.deepEqual(baby.sent("meal"), [{flavor: -1}]);
+    assert.equal(state.bite.food, spoon ? data.food : kind);
+    if (spoon) {
+      assert.deepEqual(baby.sent("spoon-bite"), [{toy: kind}]);
+      delete data.food;
+    } else assert.deepEqual(baby.sent("treat-eaten"), [{toy: "cookie"}, {toy: kind}]);
+    baby.updates(18);
+    assert.deepEqual(baby.sent("meal"), [{flavor: -1}, {flavor: spoon ? 13 : -1}]);
+    assert.equal(bites(), 2);
+    assert.deepEqual(baby.resumes(), started);
+  });
+}
+
 test("a baby on the floor waits with an open mouth when the hand moves the snack out of the offer area", () => {
   const {baby, move} = floorSnack("cracker", 640);
   baby.updates(3);

@@ -5588,6 +5588,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     enterHandFed();
     return true;
   }
+  function offerNextBite(toy) {
+    // Event 20 can replace the cursor in goal 7 and its plan without queuing a second goal
+    // (0x544e2b–0x544fc7). The plan reads its target from the goal. Keep the usual offer checks.
+    const goal = goals.active();
+    if (goal.id !== 7 || goal.sprite !== "hand" || scene.dataset.heldToy !== toy.id ||
+        handFood(toy) === undefined || !feedsHere(toy)) return;
+    if (!eventGoalsHere(20, toy, {noticed: true}).some(choice => choice.name === "eat")) return;
+    goal.sprite = toy;
+    // State 23 takes the changed feeder and checks for a spoon before the next dislike check
+    // (0x59ebac–0x59eecc). The first bite keeps its own chew count and flavor.
+    interactorToy = seat.feeder = toy;
+    seat.spoon = toy.dataset.mouthBall ? toy : null;
+  }
   function feedingSit() {
     if (seat.floorFed) pushPlay(2);
     else push("chair-sit-");
@@ -5758,6 +5771,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       pushLayered("hand-bite", 1);
       onFeeding?.("treat-eaten", {toy: seat.feeder.id});
       seat.feeder = null;
+      if (seat.floorFed) {
+        // A treat leaves the cursor in the goal and plan (0x5a0721–0x5a0a21).
+        goals.active().sprite = "hand";
+        interactorToy = null;
+      }
       // This bite sets byte 0x51e5 (VA 0x5a04c7), as the reach's grab does
       // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
       baby.tickleLock = true;
@@ -10227,7 +10245,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const {toy, event, peer} = glance;
     glance = null;
     if (peer) return meet(peer);
-    if (seat?.state !== "floor" || seat.floorFed || seat.play?.eating || toy === carried) return;
+    if (seat?.state !== "floor" || seat.play?.eating || toy === carried) return;
+    if (seat.floorFed) {
+      if (event === 20) offerNextBite(toy);
+      return;
+    }
     if (toy.dataset.toyKind === "block") {
       if (!blocksLive || (event !== 20 && scene.dataset?.heldToy === toy.id) || toy.dataset.blockStructure) return;
     } else if (handFood(toy) !== undefined ? !eatsOffered : toy.dataset.suckle !== undefined ? !sucklesHeld : !walksLive) {
