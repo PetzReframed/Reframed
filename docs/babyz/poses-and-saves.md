@@ -193,6 +193,18 @@ A saved appearance that the converter cannot draw keeps its prepared frames, whi
 
 The rules of this section were read in the decompiled reading aid, in the installed appearance resources and, for the columns that the writer fills with 0, in the bytes of its format strings (VA `0x783ce8–0x783d00`). The installed save's portrait, which the original drew, agrees with these rules where it was read by hand. Its hair is a cap of the hair texture on the head. Each eyebrow line has its two long sides in the plain color of its ball and the hair texture between them. Each iris is 11 pixels across, with a ring of two pixels in the eye color around a black center, and each freckle is a paint ball of two by two pixels. The portrait shows another frame, turned, with a lid in `[256 Eyelid Color]` over the upper part of each eye, so the pages' frames were not compared with it pixel by pixel, and the picture is not kept in this repository. No browser check shows a baby with an appearance of its own, and nothing here was compared with a room of the running original game.
 
+## A new baby's toy preferences
+
+Two babies with the same appearance can have different tastes in toys. The stock house uses a separate random sequence for each new baby's preferences. This lets the house reproduce those choices without replaying all the activity before the adoption. An imported baby's own [saved attitudes](save-layout.md) take precedence.
+
+In the original, `InitBabySprite` sets adjective 1 to 3 (`0x582718`). For a baby without a genome it builds a pair of chromosomes, then creates the sprite preferences at `PetzInfo+0x953b8` (`0x58437b–0x58445b`). The [generator](../../web/babyz/storage.mjs) follows the baby branches of `ConstructGenome` (`0x540937`). A toy supplies only the first 39 adjectives (`0x5b926c`). Of those, eight have no target and seven have zero weight, leaving 24 that can affect a match.
+
+- Rows 6 and 7 compare state bits. Row 6 draws from 4, 5, 2, 3 with a 95 percent chance and from 7, 9, 0, 1, 8, 11 otherwise. Row 7 takes state zero (`0x541aad–0x541bcb`).
+- Most numeric pairs share one target and have independent ranges from 0 through 50 (`0x593ffd`). Rows 18 through 20 draw the ranges from 0 through 25. Only 18 and 19 can have different targets within a pair (`0x540fa9–0x54177e`).
+- `Allele::Combine` averages the ranges, rounding down. For the target it has a 50 percent chance of picking either parent value with equal probability. Otherwise it draws between them inclusively one time in four and takes their average the rest of the time (`0x5e1cc3–0x5e1daa`). The generator accounts for draws on earlier pairs and the other genes before combining those two targets.
+
+The [generated tests](../../tests/babyz/house-appearance.test.mjs) supply known draws and check the weighted rows and inheritance choices. The [installation comparison](../../tests/babyz/test_installed_adoption.py) checks the branches and constants. A particular adoption code cannot reproduce the original game's global random state.
+
 ## Opening the house with an adoption code
 
 Use an original adoption code and choose a name to [prepare the house](../../tools/babyz/house_browser.py) with one new baby. Replace both quoted placeholders.

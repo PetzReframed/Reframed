@@ -969,6 +969,24 @@ async function playmateHouse() {
   return {storage, first, second, selected, record, actors, play: options => open({bindPlaymates, ...options})};
 }
 
+test("each new baby keeps its own toy traits as a guest and after restoring the house", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {first, actors, play} = await playmateHouse();
+  const traits = page => createBabyState(page.doc).spriteTraits;
+  const files = [], page = play({download: file => files.push(file)});
+  const active = traits(page), starter = traits(actors[0].page), guest = traits(actors[1].page);
+  assert.equal(active.filter(Boolean).length, 24);
+  assert.notDeepEqual(guest, active);
+  assert.notDeepEqual(starter, guest);
+  await page.nodes["babyz-back-up"].click();
+  assert.deepEqual(traits(play()), active);
+  assert.deepEqual(traits(actors[2].page), starter);
+  assert.deepEqual(traits(actors[3].page), guest);
+  const restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file: files[0], houseFirst: first});
+  assert.deepEqual(traits(bound(stockHouse(first), restored)), active);
+});
+
 test("housemates remember a first impression by baby across visits and a restored backup", async () => {
   const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const {first, second, selected, actors, play} = await playmateHouse();

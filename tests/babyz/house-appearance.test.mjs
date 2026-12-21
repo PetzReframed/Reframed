@@ -4,6 +4,7 @@ import test from "node:test";
 import {drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
 
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {newSpriteTraits} from "../../web/babyz/storage.mjs";
 import {fullBaby} from "./kept-baby-fixture.mjs";
 
 const ball = (diameter, fill) => ({diameter, fill, shown: true, outline: -1, outlineColor: -1, fuzz: 0, texture: null});
@@ -215,4 +216,50 @@ test("an existing house keeps the original appearance and its own extra balls", 
   }
   const prepared = houseAppearance(source, "");
   assert.equal(houseAppearance(prepared, "AB"), prepared);
+});
+
+test("a fresh baby has only the weighted, known toy preferences from the two sets of genes", () => {
+  const traits = newSpriteTraits(() => 3); // The original drops both low bits of rand().
+  assert.equal(traits.length, 39);
+  const values = {6: 16, 7: 1, 11: 100, 13: 100, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 23: 100,
+    24: 0, 25: 100, 26: 100, 27: 0, 28: 30, 30: 0, 31: 0, 32: 0, 33: 0, 34: 100, 35: 100, 36: 80, 37: 100};
+  assert.deepEqual(Object.keys(traits), Object.keys(values));
+  traits.forEach((row, i) => assert.deepEqual(row, {value: values[i], range: 0, weight: 100,
+    mask: i < 8, mode: i === 18 ? 0 : 1, drift: 0, rate: 0}, String(i)));
+});
+
+test("toy preferences draw from both state lists and use the ranges and levels for babies", () => {
+  const make = (percent, index) => {
+    let n = 0;
+    return newSpriteTraits(() => 4 * ([percent, index][n++ - 60] ?? 99));
+  };
+  for (const [percent, states] of [[94, [4, 5, 2, 3]], [95, [7, 9, 0, 1, 8, 11]]]) {
+    states.forEach((state, index) => assert.equal(make(percent, index)[6].value, 1 << state));
+  }
+  const traits = make(95, 1);
+  assert.deepEqual([15, 17, 18, 19, 20, 24, 27, 28, 32, 33, 36, 37].map(i => traits[i].value),
+                   [100, 99, 100, 96, 0, 15, 15, 47, 15, 100, 15, 0]);
+  assert.equal(traits[17].range, 48);
+  assert.equal(traits[18].range, 21);
+  assert.equal(traits[19].range, 21);
+  assert.equal(traits[20].range, 21);
+});
+
+test("the two independent toy targets can inherit either value, the mean or an inclusive draw between them", () => {
+  function inherit(choices) {
+    // Start on row 18 after the first five numeric rows. The other chromosome
+    // and the earlier allele combinations are drawn before choosing the targets.
+    const draws = Array(121).fill(99);
+    draws.splice(12, 9, 8, 89, 17, 90, 89, 23, 7, 6, 22);
+    draws.push(...choices);
+    let n = 0;
+    const traits = newSpriteTraits(() => 4 * draws[n++]);
+    assert.equal(traits[18].range, 12);
+    assert.equal(traits[19].range, 14);
+    return [traits[18].value, traits[19].value];
+  }
+  assert.deepEqual(inherit([49, 49, 99, 0, 50]), [0, 6]);
+  assert.deepEqual(inherit([0, 50, 99, 49, 49]), [100, 23]);
+  assert.deepEqual(inherit([50, 25, 99, 99, 25]), [50, 14]);
+  assert.deepEqual(inherit([50, 24, 67, 99, 99, 0, 17]), [67, 23]);
 });
