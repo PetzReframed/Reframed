@@ -320,7 +320,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     energy: 50, fullness: 50, fatness, lastMealTime: 0,
     sickness: 0, medicine: 0, illness: 0, chickenPox: 0, savedTime: now(),
   });
-  const adoptionRecord = (name, choice = appearance) => JSON.stringify({version: 1, name, room, care: baby.care,
+  const adoptionRecord = (name, choice = appearance, nativeId = baby.nativeId) => JSON.stringify({
+    version: 1, name, room, care: baby.care, nativeId,
     appearance: choice || undefined, house: adoptionId !== first || undefined, dislikedFood: baby.dislikedFood,
     initialFatness: baby.initialFatness, seed: baby.seed, loadType: baby.loadType});
   function saveBaby(changes, savedTime = now()) {
@@ -441,6 +442,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           adoptionName = found.name;
           appearance = found.appearance ?? "";
           baby.seed = found.seed;
+          baby.nativeId = found.nativeId;
           if (found.loadType !== undefined) {
             baby.loadType = found.loadType;
             section.dataset.loadType = String(found.loadType);
@@ -618,8 +620,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (adoptionId && kept) keepProgress();
     keepSetting(babyzDiaperKey(baby.id), String(diaper), spotLists !== undefined);
   });
-  // The starter shares its identity across every stock house. CU has no adoption code.
-  const transferable = adoptionId && adoptionId !== first && appearance;
+  // CU has no adoption code. The first baby's roster key is shared by every stock house.
+  const transferable = adoptionId && appearance;
+  const nativeId = () => adoptionId === first ? baby?.nativeId : adoptionId;
   if (baby && (naming || companion)) {
     if (adoptionId) {
       // A stock baby's identity survives changes of name, appearance, house selection and backup.
@@ -638,7 +641,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const key = babyzRelationsKey(baby.id);
     section.relations = babyzRelations(baby.id, previous.get(key), value => keepSetting(key, value, false), savedRelations);
     // A playmate imported from another house may already know this adoption by its export UUID.
-    if (transferable) section.relations.uuid = hex(adoptionUuid(adoptionId));
+    const identity = nativeId();
+    if (transferable && identity) section.relations.uuid = hex(adoptionUuid(identity));
   }
   // A stored -1 explicitly clears a prepared favorite. Even an empty toy choice has its own time.
   const food = favoriteFood ?? savedCare?.favoriteFood, toy = favoriteToy ?? savedCare?.favoriteToy;
@@ -892,9 +896,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     function currentBaby() {
       if (!kept || houseBaby(storage, first)?.id !== baby.id || !sameProgress()) throw new Error(stale);
     }
+    // Only the first eight digits seed toy preferences. A copy can have a new identity and the same traits.
+    const freshIdentity = source => source.slice(0, 8) + newId().slice(8);
     function copyAdoption(source) {
-      // Only the first eight digits seed toy preferences. Even a starter needs a unique id elsewhere.
-      return adoptionFile(storage, source, source.slice(0, 8) + newId().slice(8), catalog, speech?.matches, launchDay(now()));
+      return adoptionFile(storage, source, freshIdentity(source), catalog, speech?.matches, launchDay(now()));
     }
     downloadAdoption?.addEventListener("click", () => {
       if (downloadAdoption.disabled || !adoptionId) return;
@@ -921,7 +926,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         flushProgress();
         currentBaby();
         const savedTime = now();
-        const data = adoptionData(storage, adoptionId, adoptionId, catalog, speech?.matches, launchDay(savedTime));
+        const id = nativeId() ?? freshIdentity(first);
+        const data = adoptionData(storage, adoptionId, id, catalog, speech?.matches, launchDay(savedTime));
         // A named stock choice uses the house’s prepared seed-one form. Older
         // records also predate the separate starting weight and voice fields.
         const child = data.baby;
@@ -938,6 +944,19 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const bytes = adoptionSave(data, {cache: JSON.parse(cache.textContent), portrait,
           catalog: JSON.parse(catalog.textContent), words});
         const file = new File([bytes], child.name + ".baby", {type: "application/octet-stream"});
+        // Keep the UUID only after the entire file is ready. A refused write must not leave an
+        // untracked download or an identity waiting to be written by a later, unrelated save.
+        if (!nativeId()) {
+          try {
+            write(recordKey, adoptionRecord(adoptionName, appearance, id));
+            if (!kept) throw new Error(stale);
+          } catch (error) {
+            pending.delete(recordKey);
+            throw error;
+          }
+          baby.nativeId = id;
+          section.relations.uuid = hex(adoptionUuid(id));
+        }
         download(file);
         show("Downloading " + file.name + ". Keep this experimental copy separate from your saved babies.");
       } catch (error) {

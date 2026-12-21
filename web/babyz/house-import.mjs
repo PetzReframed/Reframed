@@ -83,6 +83,8 @@ function checkAdoption(data, catalog, matches) {
 export function adoptionData(storage, source, id, catalog, matches, day) {
   const key = ADOPTION_PREFIX + source;
   const baby = {...readAdoption(key, storage.getItem(key)), house: true};
+  // A Reframed copy takes its own identity. Never pass the original starter's export id along with it.
+  delete baby.nativeId;
   const data = {format: FORMAT, version: 1, id, baby};
   for (const [field, keyOf] of Object.entries(fields)) {
     const value = storage.getItem(keyOf(source));

@@ -14,7 +14,7 @@
 //   settings (BABYZ_SOUND_KEY) and voice option (BABYZ_VOICE_KEY) are kept and backed up with them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
-import {readBabySaveParts} from "./save-copy.mjs";
+import {adoptionUuid, readBabySaveParts} from "./save-copy.mjs";
 export {newBabyTraits} from "./adoption-traits.mjs";
 export {validFamiliarToys} from "./adoption-tail.mjs";
 
@@ -149,11 +149,13 @@ export function readAdoption(key, value) {
   // the sixteen adoption forms in baby.dat, one of two variants per outfit and base appearance.
   const selected = record?.appearance !== undefined;
   const dislike = record?.dislikedFood, initial = record?.initialFatness, seed = record?.seed;
-  const loadType = record?.loadType;
+  const loadType = record?.loadType, nativeId = record?.nativeId;
+  const id = key.slice(ADOPTION_PREFIX.length);
   const fields = (selected ? "appearance," : "") + "care," + (dislike !== undefined ? "dislikedFood," : "") +
     (record?.house === true ? "house," : "") + (initial !== undefined ? "initialFatness," : "") +
-    (loadType !== undefined ? "loadType," : "") + "name,room," + (seed !== undefined ? "seed," : "") + "version";
-  if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(key.slice(ADOPTION_PREFIX.length)) ||
+    (loadType !== undefined ? "loadType," : "") + "name," + (nativeId !== undefined ? "nativeId," : "") +
+    "room," + (seed !== undefined ? "seed," : "") + "version";
+  if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(id) ||
       record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
       (selected && !validAppearance(record.appearance)) ||
       (loadType !== undefined && (record.house !== true || ![1, 2, 3].includes(loadType))) ||
@@ -163,6 +165,12 @@ export function readAdoption(key, value) {
       !BABYZ_ROOMS.includes(record.room) || typeof record.name !== "string" ||
       !record.name.trim() || record.name.length > 255 || record.name.includes("\0")) {
     throw new Error("The adoption cannot be read.");
+  }
+  if (nativeId !== undefined) {
+    // Only the starter needs a separate identity. Its first four bytes still seed the same traits.
+    const shared = adoptionUuid(id);
+    if (record.house || typeof nativeId !== "string" || !ID.test(nativeId) || nativeId.slice(0, 8) !== id.slice(0, 8) ||
+        adoptionUuid(nativeId).every((byte, index) => byte === shared[index])) throw new Error("Invalid starter identity.");
   }
   adoptionFields(record.care);
   return record;

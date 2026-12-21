@@ -11,7 +11,7 @@ import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {createBabyState} from "../../web/babyz/entry-playback.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
 import {HOUSE_BABY_KEY, IMPORT_PREFIX, HOUSE_SAVE_BYTES, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
-  babyzDevelopmentKey, babyzFamiliarKey, babyzIllnessKey, babyzRelationsKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
+  babyzDevelopmentKey, babyzFamiliarKey, babyzIllnessKey, babyzRelationsKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readAdoption, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
 import {BABY_NAMES, CARE_OFFSETS, SPOT_LISTS, authoredBaby, fullBaby, memoryStorage, portraitHouse, sha256} from "./kept-baby-fixture.mjs";
 
@@ -388,6 +388,86 @@ function exportHouse(first, storage, options) {
   })};
   return bound(page, storage, {reload() {}, random: () => 4, ...options});
 }
+
+test("two named starters keep distinct .baby identities across rename, reloading and a full backup", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
+  const downloads = [];
+  const open = (storage, confirm = () => true) => exportHouse(first, storage,
+    {confirm, download: file => downloads.push(file)});
+  const starter = storage => {
+    const page = open(storage);
+    assert.equal(page.exportBaby.hidden, true);
+    page.appearance.value = "AB";
+    page.rename(BABY_NAMES.source);
+  };
+  async function take(page) {
+    const count = downloads.length;
+    assert.equal(page.exportBaby.hidden, false);
+    page.exportBaby.click();
+    assert.equal(downloads.length, count + 1, page.status());
+    return new Uint8Array(await downloads.pop().arrayBuffer());
+  }
+  const storage = memoryStorage();
+  starter(storage);
+  const cancelled = open(storage, () => false);
+  cancelled.exportBaby.click();
+  assert.equal(downloads.length, 0);
+  assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
+  const page = open(storage);
+  page.feed({fullness: 69});
+  const bytes = await take(page), uuid = bytes.slice(0x320, 0x330);
+  assert.notDeepEqual(uuid, adoptionUuid(first));
+  assert.equal(readCareFields(bytes).fullness, 69);
+  assert.equal(page.list.value, first);
+  const record = JSON.parse(storage.getItem(key)), {nativeId} = record;
+  for (const bad of [{nativeId: first}, {nativeId: null}, {nativeId: "0"}, {house: true},
+                     {nativeId: (first[0] === "1" ? "2" : "1") + nativeId.slice(1)}]) {
+    assert.throws(() => readAdoption(key, JSON.stringify({...record, ...bad})), /Invalid starter identity/);
+  }
+  assert.equal(nativeId.slice(0, 8), first.slice(0, 8));
+  assert.deepEqual(adoptionUuid(nativeId), uuid);
+  assert.equal(createBabyState(page.doc).relations.uuid, Buffer.from(uuid).toString("hex"));
+  page.rename(BABY_NAMES.other);
+  const again = await take(open(storage));
+  assert.equal(readBabySave(again), BABY_NAMES.other);
+  assert.deepEqual(again.slice(0x320, 0x330), uuid);
+  const {file} = await exportBabyzBackup({storage}), other = memoryStorage();
+  await restoreBabyzBackup({file, storage: other, houseFirst: first});
+  const restored = open(other);
+  assert.deepEqual((await take(restored)).slice(0x320, 0x330), uuid);
+  restored.transfer.click();
+  const portable = JSON.parse(await downloads.pop().text());
+  assert.equal(portable.baby.nativeId, undefined);
+  assert.notDeepEqual(adoptionUuid(portable.id), uuid);
+  const second = memoryStorage();
+  starter(second);
+  const separate = await take(open(second));
+  assert.notDeepEqual(separate.slice(0x320, 0x330), uuid);
+  assert.deepEqual(savedBabyLayout(bytes).attitudes, savedBabyLayout(separate).attitudes);
+});
+
+test("a starter whose export identity cannot be kept stays playable without downloading an orphan copy", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => exportHouse(first, storage, {confirm: () => true, download: file => files.push(file)});
+  const start = open();
+  start.appearance.value = "AB";
+  start.rename(BABY_NAMES.source);
+  const page = open();
+  const save = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === "babyz:adoption:" + first && JSON.parse(value).nativeId) throw new Error("Storage full");
+    save(key, value);
+  };
+  page.exportBaby.click();
+  assert.match(page.status(), /Storage full/);
+  assert.equal(files.length, 0);
+  storage.setItem = save;
+  page.feed({fullness: 60});
+  page.exportBaby.click();
+  assert.equal(files.length, 1, page.status());
+  assert.equal(readCareFields(new Uint8Array(await files[0].arrayBuffer())).fullness, 60);
+});
 
 test("a solo export dates the copy at download without changing the adoption's last local save", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
