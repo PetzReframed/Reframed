@@ -188,8 +188,8 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
                   bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false, floating = [],
-                  shared, mainDocument} = {}) {
-  const handlers = {}, listeners = {}, children = [], closet = table || bath;
+                  shared, mainDocument, prefix = "playmate1-"} = {}) {
+  const handlers = {}, listeners = {}, children = shared?.children ?? [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = shared ?? {
     dataset: closet ? {...table && {changingTable: TABLE}, ...bath && {bathtub: TUB, bathtubSlosh: SLOSH},
@@ -215,7 +215,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     // What the page draws over the baby.
     drawn: [], append(node) { this.drawn.push(node); },
   });
-  children.push(layer("backdrop"), front, layer("toy"), overlay);
+  if (!children.length) children.push(layer("backdrop"), front, layer("toy"));
+  children.push(overlay);
   const attributes = new Map([["href", "#entry-reference-0"], ["transform", "translate(500 300)"]]);
   const room = {
     dataset: {floorCell: "1024", roomFloors: "600"}, closest: () => scene, ownerSVGElement: overlay,
@@ -356,7 +357,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   }};
   if (mainDocument) {
     doc.mainDocument = mainDocument;
-    doc.prefix = "playmate1-";
+    doc.prefix = prefix;
     for (const [id, node] of Object.entries(nodes)) node.id = doc.prefix + id;
     room.setAttribute("href", "#" + doc.prefix + "entry-reference-0");
   }
@@ -1317,6 +1318,89 @@ test("a sharp movement asks for a different voice action when it wakes a baby", 
     assert.deepEqual(baby.kinds("baby-voice"), [waking ? "345" : "2452"]);
     assert.deepEqual(baby.words, []);
   }
+});
+
+// All three actors share a Nursery and the crib's foreground. Each has its own frames, care and draws.
+function sharedCrib() {
+  const main = new EventTarget(), children = [];
+  const shared = Object.assign(new EventTarget(), {
+    children, dataset: {room: "Nursery", cribLedges: LEDGES},
+    closest: () => null, querySelectorAll: () => [], setPointerCapture() {},
+    querySelector(selector) {
+      if (selector === "img[data-crib-front]") return children.find(layer => layer.name === "crib front");
+      return selector.endsWith('[data-toy-kind="intercom"]') ? {} : null;
+    },
+    insertBefore(node, before) {
+      children.splice(children.indexOf(node), 1);
+      children.splice(children.indexOf(before), 0, node);
+    },
+    append(node) { children.splice(children.indexOf(node), 1); children.push(node); },
+  });
+  function pointer(type, x, y) {
+    shared.dispatchEvent(Object.assign(new Event(type), {pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y}));
+  }
+  const babies = [0, 1, 2].map(index => {
+    const baby = nursery({shared, mainDocument: index ? main : null, prefix: `playmate${index}-`, words: [9, 0, 0, 0]});
+    baby.room.ownerSVGElement.name = "baby " + index;
+    baby.room.setAttribute("transform", `translate(${500 - 100 * index} 300)`);
+    return baby;
+  });
+  // All three bounds contain ball 70 at (785, 205). The earlier glides are still in progress.
+  for (const index of babies.keys()) {
+    pointer("pointerdown", 500 - 100 * index, 300);
+    pointer("pointermove", 785, 200);
+    pointer("pointerup", 785, 200);
+    assert.equal(babies[index].binding.staysBehind(), false);
+  }
+  for (const baby of babies) baby.ticks(26);
+  return {babies, pointer};
+}
+
+test("three simultaneous crib drops reserve distinct places and a lifted baby clears the crib front", () => {
+  const {babies, pointer} = sharedCrib();
+  assert.deepEqual(babies.map(baby => baby.transform()),
+    ["translate(785 280)", "translate(675 280)", "translate(900 280)"]);
+  assert.deepEqual(babies.map(baby => baby.kinds("crib-sound")), [[2], [2], [2]]);
+  const [first, guest] = babies;
+  assert.deepEqual(first.layers(), ["backdrop", "baby 0", "baby 1", "baby 2", "crib front", "toy"]);
+  // The layer that originally followed the first baby now sits behind the front too.
+  pointer("pointerdown", 785, 280);
+  assert.deepEqual(first.layers(), ["backdrop", "baby 1", "baby 2", "crib front", "toy", "baby 0"]);
+  assert.equal(first.binding.staysBehind(), false);
+  assert.equal(guest.tick(), "playmate1-crib-sit-0");
+  first.words.push(9, 0, 0, 0);
+  pointer("pointermove", 785, 200);
+  pointer("pointerup", 785, 200);
+  first.ticks(26);
+  assert.equal(first.transform(), "translate(785 280)");
+  assert.deepEqual(babies.map(baby => baby.words), [[], [], []]);
+});
+
+test("one cursor checks the remaining crib entries and only the changed guest returns asleep", () => {
+  const {babies: [first, guest, other]} = sharedCrib();
+  guest.nodes["house-controls"] = {closest: () => ({querySelector: () => ({})})};
+  for (const baby of [first, guest, other]) assert.ok(baby.binding.staysBehind());
+  // Revisiting a different room cannot start a second check. Removing one entry leaves the others in place.
+  assert.ok(guest.binding.staysBehind());
+  other.binding.stop();
+  assert.deepEqual([first, guest, other].map(baby => baby.timers.length), [1, 0, 0]);
+  first.words.push(20);
+  guest.later(660);
+  guest.words.push(0, 52, 0, 0, 200);
+  first.tick();
+  assert.deepEqual(guest.kinds("crib-intercom"), [{sound: "awake", index: 13}]);
+  assert.equal(guest.href(), "playmate1-crib-3-24-0");
+  assert.deepEqual(guest.kinds("care-fields"), []);
+  first.binding.resume();
+  guest.binding.resume();
+  assert.deepEqual([first, guest, other].map(baby => baby.timers.length), [1, 1, 0]);
+  guest.words.push(0, 0, 0, 0, 80);
+  assert.equal(guest.tick(), "playmate1-crib-sleep-tummy-0");
+  assert.deepEqual(guest.kinds("care-fields"), [{energy: 20}, {energy: 22}]);
+  assert.equal(guest.transform(), "translate(675 280)");
+  assert.equal(first.tick(), "crib-sit-0");
+  assert.deepEqual(first.kinds("care-fields"), []);
+  assert.deepEqual([first.words, guest.words, other.words], [[], [], []]);
 });
 
 test("the Intercom relays each crib status before it changes, only while the second toy is out", () => {

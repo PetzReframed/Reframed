@@ -297,6 +297,28 @@ export function sleepyAt(energy, rand15) {
   return energy < 25 || (energy < 50 && (rand15() >> 2) % 100 < Math.trunc((100 - energy) / 4));
 }
 
+// One CursorSprite walks the Nursery's crib list once per update (0x5dcd0e-0x5dcd5a).
+// Each entry keeps the status and last check of the baby that stayed behind.
+const cribLists = new WeakMap();
+function watchCrib(scene, clock, check) {
+  let list = cribLists.get(scene);
+  if (!list) {
+    function update() {
+      for (const look of list.checks) look();
+      if (list.checks.size) list.timer = clock.setTimeout(update, 30);
+    }
+    list = {checks: new Set(), clock, timer: clock.setTimeout(update, 30)};
+    cribLists.set(scene, list);
+  }
+  list.checks.add(check);
+  return () => {
+    list.checks.delete(check);
+    if (list.checks.size) return;
+    list.clock.clearTimeout(list.timer);
+    cribLists.delete(scene);
+  };
+}
+
 export function ageCribList(list, ticks, now, rand15, intercom) {
   // While the player is in another room, the cursor looks at the crib list each update (CursorSprite::RunUpdate,
   // VA 0x5dcd0a-0x5dd367): more than 20 updates after its last look, at a 5 percent chance. Asleep, status 1, a baby
@@ -2748,6 +2770,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (shownRoll) roomPose.setAttribute("data-roll", String(shownRoll = 0));
   }
   function stopDescent() {
+    seat?.unwatchCrib?.();
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
     // A baby that leaves the floor leaves the tickle's state, the play at an instrument and the suckle's state too
@@ -5304,8 +5327,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       scene.insertBefore(overlay, cribFront);
       return;
     }
-    if (untiedBefore?.parentNode === scene) scene.insertBefore(overlay, untiedBefore);
-    else scene.append(overlay);
+    // A neighbouring baby may now be behind the crib too. Lifting this baby must bring it over the front.
+    if (untiedBefore?.parentNode === scene &&
+        !occupied((other, pose) => pose.ownerSVGElement === untiedBefore && other?.ledge?.goal === 15)) {
+      scene.insertBefore(overlay, untiedBefore);
+    } else scene.append(overlay);
     untiedBefore = undefined;
   }
   // GetTableCouchNearby skips each occupied ledge (0x592b52). State 14 claims it
@@ -5313,7 +5339,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // slide landing frees the place as soon as the baby returns to the hand or floor.
   function occupied(matches) {
     for (const [pose, other] of hands) {
-      if (pose !== roomPose && matches(other.seat())) return true;
+      if (pose !== roomPose && matches(other.seat(), pose)) return true;
     }
     return false;
   }
@@ -6234,21 +6260,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby in its crib stays behind when the player leaves (BabyStateInCrib, VA 0x5c8056). The Nursery stops running,
     // and the cursor looks at the crib list in the room the player goes to.
     if (seat?.state !== "crib") return false;
+    if (seat.unwatchCrib) return true;
     // The Nursery's exit sets the cursor's flag for an Intercom left out in the room (VA 0x68df51–0x68e0ab).
     seat.intercom = Boolean(scene.querySelector(intercom));
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
-    descentTimer = clock.setTimeout(away, 30);
+    descentTimer = null;
+    seat.unwatchCrib = watchCrib(scene, clock, () => {
+      seat.ticks++;
+      ageCribList(seat.list, seat.ticks, now(), random, seat.intercom ? hearCrib : null);
+    });
     return true;
-  }
-  function away() {
-    seat.ticks++;
-    ageCribList(seat.list, seat.ticks, now(), random, seat.intercom ? hearCrib : null);
-    descentTimer = clock.setTimeout(away, 30);
   }
   function resume() {
     // Back in the Nursery the baby goes on in its crib, and its next update takes up the crib list's status.
-    if (seat?.state !== "crib") return;
-    if (descentTimer !== null) clock.clearTimeout(descentTimer);
+    if (!seat?.unwatchCrib) return;
+    seat.unwatchCrib();
+    seat.unwatchCrib = null;
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
   function sleepOnFloor() {
