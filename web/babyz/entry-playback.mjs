@@ -3710,7 +3710,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (heldPointer !== null) voiceRecognition();
     // HandleVocalization runs before the state chooses a new action, also during a fall
     // (0x5880d4, 0x5881df). A chew takes that whole update, including the last swallow.
-    if (!chewing && (voice?.cry || (heldPointer !== null && pendingVoice.token !== -1 && !eating()))) vocalization();
+    if (!chewing) vocalization();
     fallTears(behind.filter(tear => tear.start !== activeTicks()));
     attend();
     biorhythms();
@@ -4636,7 +4636,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     if (voice?.drama === 0) setJustOccurred(voice.dramaZero, activeTicks(), DRAMA_ZERO.period);
-    if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
+    if (voice?.drama === 1) setJustOccurred(voice.dramaOne, activeTicks(), DRAMA_ONE.period);
     pendingVoice.token = -1;
     pendingVoice.drama = -1;
     if (voice?.cry) voice.cry.speaking = false;
@@ -4753,7 +4753,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const phrase = word >= 1000 && word < 10000 ? {concept} : voice.words.heard.get(word);
       if (phrase?.concept === concept) {
         voice.recognized = phrase;
-        voice.recognizedAt = baby.ticks + 1; // The next seat update consumes the word at age zero.
+        voice.recognizedAt = activeTicks() + 1; // The next seat update consumes the word at age zero.
         if (word < 1000) voice.phrase = {...phrase, frame: baby.ticks};
         if (seat.play?.book?.pages && concept >= 9) {
           return bookPage(seat.play)?.concepts.includes(concept) ? "picture" : "page";
@@ -4779,7 +4779,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (concept === -2 || concept === 0 || concept === 2) {
       if (percentChance(25)) soothe(1);
-      const urgency = urgencyOfOccurring(voice.dramaOne, baby.ticks, DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
+      const urgency = urgencyOfOccurring(voice.dramaOne, activeTicks(), DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
                                          random);
       const action = urgency === 100 ? 111 : curiousSound(random);
       if (goals.free.look) {
@@ -8655,7 +8655,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if ((book.sinceTurn < 56 && percentChance(3)) || percentChance(2)) {
       if (book.sinceTurn >= 14 && page?.reaction && topicWord(voice?.words, page.reaction, 50)) bookReply(page);
       else if (percentChance(50)) bookSound([22, 22, 25, 111]);
-    } else if (baby.ticks - voice?.recognizedAt < 14 && percentChance(10)) {
+    } else if (activeTicks() - voice?.recognizedAt < 14 && percentChance(10)) {
       bookSound([22, 25]);
     }
     // A turn can queue a reaction while fewer than ten entries remain (0x5bcd82-0x5bcdcf).

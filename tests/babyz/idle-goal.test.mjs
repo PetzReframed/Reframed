@@ -6537,6 +6537,40 @@ test("in the hand the cry waits three seconds after a word and a touch expires a
   }
 });
 
+test("the automatic talk timer can start a sound while the hand holds the baby", () => {
+  const state = poopState(null);
+  const baby = idleBaby({voice: true, state, words: Array(100).fill(80)});
+  for (const i of [1, 2, 3, 4]) baby.nodes["held-reference-" + i] = baby.nodes["held-reference-0"];
+  baby.press();
+  state.voice.wait = 2;
+  baby.update();
+  assert.deepEqual([state.voice.wait, state.voice.token], [1, -1]);
+  baby.update();
+  assert.deepEqual([state.voice.wait, state.voice.token], [0, 25]);
+  baby.updates(2);
+  assert.deepEqual(baby.voices(), ["25a"]);
+  assert.deepEqual([state.ticks, state.carriedTicks], [0, 4]);
+});
+
+test("a baby can start a word in the hand and say it through the landing", () => {
+  const state = poopState(null, {development: "0,7,0,0"}, lesson);
+  const baby = idleBaby({voice: true, state, words: Array(100).fill(80)});
+  baby.nodes["held-reference-1"] = baby.nodes["held-reference-0"];
+  baby.press();
+  Object.assign(state.voice, {wanted: 93, vary: false, repeats: 0, wait: 1});
+  baby.update();
+  assert.equal(state.voice.token, 27);
+  assert.equal(state.ticks, 0);
+  assert.deepEqual(baby.voices(), []);
+  baby.pointer("pointermove", 500, 590);
+  baby.pointer("pointerup", 500, 590);
+  assert.equal(baby.href(), "#landing-0");
+  baby.update();
+  assert.equal(state.layer.name, "27");
+  baby.updates(4);
+  assert.deepEqual(baby.voices(), ["27a", "126a"]);
+});
+
 test("a cry reaches four seconds across a lift and landing without counting the press or release", () => {
   const state = cryingState({sub: 0, plays: 1, chance: 100});
   state.ticks = 54;

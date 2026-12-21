@@ -668,6 +668,26 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x549ffd, "jne", "0x54a006"), (0x549fff, "xor", "eax, eax"),
                    (0x54a191, "call", "dword ptr [edx + 0x8c8]")])
 
+    def test_held_sleep_gates_spontaneous_talk_after_pending_sounds(self):
+        # Holding pauses the goal manager. RunUpdate still handles the voice before goals and the state.
+        # BabyStateHeld sets the same byte GetFreeToAutoTalk reads, allowing speech through sleep level 60.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x59c, 0x520, 0x524)],
+                         [0x434098, 0x419ba0, 0x5db168])
+        self.same([(0x539ccb, "push", "0"), (0x539ce1, "call", "dword ptr [edx + 0x2c]"),
+                   (0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x5881a7, "call", "dword ptr [edx + 0x14]"),
+                   (0x5881df, "call", "dword ptr [edx + 0x10]"), (0x53a716, "cmp", "dword ptr [edx + 0x4730], 0x3c"),
+                   (0x53a71d, "setle", "al"), (0x53a729, "call", "dword ptr [edx + 0x524]"),
+                   (0x5db175, "mov", "byte ptr [eax + 0x4599], cl"), (0x419baa, "mov", "al, byte ptr [eax + 0x4599]")])
+        # A chew or a cry takes the update. An empty request slot reaches the automatic talk check.
+        # The wait counts down to zero before the baby can copy its own sound into the waiting slot.
+        self.same([(0x4340a4, "cmp", "dword ptr [eax + 0x7540], 0"), (0x434175, "jmp", "0x43463f"),
+                   (0x43419d, "call", "dword ptr [edx + 0x5e4]"), (0x4341a3, "jmp", "0x43463f"),
+                   (0x4341b1, "call", "0x5993e8"), (0x4341bd, "je", "0x434392"), (0x43438d, "jmp", "0x43463f"),
+                   (0x43439a, "call", "dword ptr [edx + 0x520]"), (0x4343a7, "je", "0x43463f"),
+                   (0x4343c0, "mov", "edx, dword ptr [ecx + 0x74e4]"), (0x4343c6, "sub", "edx, 1"),
+                   (0x4343cc, "mov", "dword ptr [eax + 0x74e4], edx"), (0x4343dc, "jg", "0x43463f"),
+                   (0x434609, "add", "edx, 0x74e8"), (0x434613, "add", "ecx, 0x7514"), (0x434619, "call", "0x5992e4")])
+
     def test_releasing_the_baby_over_a_book_or_an_instrument(self):
         # BabyStateHeld asks for a Drum and a Floor Piano before it asks for a book.
         # Both skip the drop when the held sleep level is 100.
