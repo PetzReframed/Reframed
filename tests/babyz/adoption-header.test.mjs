@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import {randomBytes} from "node:crypto";
+import test from "node:test";
+
+import {writeGameDib} from "../../web/babyz/game-dib.mjs";
+import {frameBabySave, hasDependentPortrait, readBabySaveParts, savedBabyCode} from "../../web/babyz/save-copy.mjs";
+import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {BABY_NAMES, fullBaby} from "./kept-baby-fixture.mjs";
+
+function parts() {
+  const save = fullBaby();
+  const body = save.subarray(0x435, readBabySaveParts(save).bodyEnd);
+  const portrait = new Uint8Array(1064 + 200 * 150);
+  writeGameDib(portrait, 200, 150, new Uint8Array(200 * 150 * 4), new Uint8Array(1024));
+  const baby = {name: BABY_NAMES.source, appearance: "AB", seed: 1, initialFatness: 25, loadType: 1};
+  return {baby, id: randomBytes(32).toString("hex"), body, portrait, sessionId: 3000};
+}
+
+test("a generated solo transfer has the Baby personality, a stable UUID and one framed game portrait", () => {
+  const input = parts(), bytes = frameBabySave(input);
+  const view = new DataView(bytes.buffer);
+  const {name, loadType, bodyEnd} = readBabySaveParts(bytes);
+  assert.equal(name, input.baby.name);
+  assert.equal(loadType, 1);
+  assert.equal(view.getUint16(0, true), 3000);
+  assert.equal(Buffer.from(bytes.subarray(0x102, 0x107)).toString("ascii"), "Baby\0");
+  assert.ok(bytes.subarray(0x107, 0x308).every(n => !n));
+  assert.deepEqual([0x308, 0x30c, 0x310, 0x314].map(at => view.getInt32(at, true)), [-1, -1, 5, 0]);
+  assert.equal(bytes[0x327] >> 4, 4);
+  assert.equal(bytes[0x328] >> 6, 2);
+  assert.equal(bytes[0x430], 0);
+  assert.deepEqual(bytes.slice(0x435, bodyEnd), new Uint8Array(input.body));
+  assert.equal(hasDependentPortrait(bytes, bodyEnd), false);
+  assert.deepEqual(bytes.subarray(bodyEnd + 13), input.portrait);
+  assert.ok(savedBabyLayout(bytes));
+  const uuid = save => save.slice(0x320, 0x330);
+  input.baby.name += " €";
+  input.sessionId++;
+  const renamed = frameBabySave(input);
+  assert.equal(readBabySaveParts(renamed).name, input.baby.name);
+  assert.deepEqual(uuid(renamed), uuid(bytes));
+  assert.notDeepEqual(uuid(frameBabySave(parts())), uuid(bytes));
+});
+
+test("each appearance round-trips through a solo code with empty outfit slots and the starting weight", () => {
+  const input = parts();
+  for (const appearance of ["AB", "ABX", "AG", "AGX", "BB", "BBX", "BG", "BGX",
+    "BRB", "BRBX", "BRG", "BRGX", "WB", "WBX", "WG", "WGX"]) {
+    for (const [seed, initialFatness, loadType] of [[1, 0, 1], [254, 25, 2], [2147483647, 100, 3]]) {
+      Object.assign(input.baby, {appearance, seed, initialFatness, loadType});
+      const bytes = frameBabySave(input);
+      assert.deepEqual(savedBabyCode(bytes), {appearance, seed, outfit: [], fatness: initialFatness, twins: false});
+      assert.equal(readBabySaveParts(bytes).loadType, loadType);
+    }
+  }
+});
+
+test("incomplete identities and names the game cannot represent never result in an altered baby", () => {
+  const input = parts();
+  for (const change of [{name: "🐣"}, {name: ""}, {name: "a".repeat(256)}, {name: "x\0y"},
+    {appearance: "CU"}, {seed: 0}, {seed: 0x80000000}, {loadType: 4}, {initialFatness: 101}]) {
+    assert.throws(() => frameBabySave({...input, baby: {...input.baby, ...change}}));
+  }
+  for (const change of [{id: "123"}, {sessionId: 2999}, {sessionId: 32768}, {portrait: new Uint8Array()}]) {
+    assert.throws(() => frameBabySave({...input, ...change}));
+  }
+});

@@ -28,6 +28,8 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 | --- | --- |
 | `0x000` | A two-byte session ID. `CreateBaby` starts at 3000 and `GetNewSessionID` searches past IDs in use (`0x610006`, `0x649a63–0x649b19`). |
 | `0x002` | The chosen name as a terminated Windows-1252 string in a 256-byte field. |
+| `0x102` | `CreateBaby` copies the personality string `Baby` into this 256-byte field. The following path field starts empty. |
+| `0x308` | Four integers. The constructor sets the first three to −1 and the last to zero. `CreateBaby` sets the third to 5 (`0x610064`). |
 | `0x318` | The version, followed by the two-byte header and body sums at `0x31c` and `0x31e`. Each is an unsigned sum of bytes modulo 65536. `SaveAPet` computes the body sum first and clears only the header sum for the second pass (`0x5fda18–0x5fdb7c`). |
 | `0x320` | The 16-byte identifier. `CreateBaby` calls `UuidCreate` (`0x61001a–0x610021`). |
 | `0x330` | The 256-byte code field, from `LoadInfo+0x430` (`0x61006e–0x610080`, `0x5ebccb–0x5ebcdc`). |
@@ -139,6 +141,10 @@ The same 33 bytes hold the [favorite toy](autonomous-play.md#what-the-baby-wants
 The page accepts toy concepts 88 through 107, food concepts 108 through 116 and −1 to clear either choice. A toy and its time transfer together when the time fits a nonnegative signed 32-bit integer. An unrecognized original value stays untouched. The page leaves the initial fatness, the following fields and the counted lists unchanged.
 
 The house reads the starting fatness at offset 5 when it is between 0 and 100. The four counted lists after these 33 bytes contain favorite toys, favorite foods, disliked toys and disliked foods, in that order. A repeated favorite gets another chance in the draw. For dislikes only membership matters. Import skips individual entries outside the matching concept range.
+
+## New adoption transfers
+
+The [header writer](../../web/babyz/save-copy.mjs) frames one body and one portrait. It takes the UUID from the random half of the adoption identity, outside the bytes that seed traits. The identifier stays the same after a rename. It builds a solo code from the resolved form, seed and starting weight. Clothing belongs to the current outfit records. The house never has to retain the entered code. A starter without one of the sixteen stock forms has no equivalent code.
 
 ## What a new export would need
 

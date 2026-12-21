@@ -96,8 +96,7 @@ export function parseAdoptionCode(code) {
     fatness, twins: Boolean(version & 1)};
 }
 
-export function renameBabySave(bytes, name) {
-  readBabySave(bytes);
+function encodeName(name) {
   const encoded = Array.from(name, ch => {
     const code = ch.codePointAt(0);
     if (code > 0 && (code < 128 || (code >= 160 && code <= 255))) return code;
@@ -106,8 +105,67 @@ export function renameBabySave(bytes, name) {
     return 128 + index;
   });
   if (encoded.length < 1 || encoded.length > 255) throw new Error("Enter a name of 1 to 255 characters.");
+  return encoded;
+}
+
+// The body holds the current outfit. A solo transfer only needs the original form,
+// resolved seed and starting weight to describe that appearance on another machine.
+function soloCode({appearance, seed, initialFatness}) {
+  const style = adoptionForms.indexOf(appearance);
+  if (style < 0 || !Number.isInteger(seed) || seed < 1 || seed > 0x7fffffff ||
+      !Number.isInteger(initialFatness) || initialFatness < 0 || initialFatness > 100) {
+    throw new Error("The adoption needs a known form, appearance seed and starting weight.");
+  }
+  const check = (seed + style + 5 + initialFatness) % 41;
+  const letters = [style, 0, -1, -1, -1, -1, -1, check, Math.trunc(initialFatness / 10), initialFatness % 10, 2]
+    .map(value => adoptionAlphabet[value + 1]).join("");
+  return [seed, letters.slice(0, 4), letters.slice(4, 8), letters.slice(8)].join("-");
+}
+
+export function adoptionUuid(id) {
+  if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("Invalid Babyz adoption identity.");
+  const uuid = new Uint8Array(16);
+  // Use 16 bytes from the random house identity, independent of its first four
+  // trait bytes. Windows UUID fields Data1, Data2 and Data3 are little-endian.
+  for (let i = 0; i < 16; i++) uuid[i] = parseInt(id.slice(32 + i * 2, 34 + i * 2), 16);
+  uuid[7] = (uuid[7] & 15) | 0x40;
+  uuid[8] = (uuid[8] & 63) | 0x80;
+  return uuid;
+}
+
+// CreateBaby (0x60ffdd) fills a LoadInfo, then SaveAPet appends the body and
+// a length-prefixed DIB. The portrait and its marker lie outside both checksums.
+export function frameBabySave({id, baby, sessionId, body, portrait}) {
+  if (!Number.isInteger(sessionId) || sessionId < 3000 || sessionId >= 15000 ||
+      ![1, 2, 3].includes(baby.loadType)) throw new Error("Invalid Babyz transfer identity.");
+  if (!matches(body, 0, bodyMarker) || portrait?.length !== 1064 + 200 * 150) {
+    throw new Error("Missing Babyz body or portrait.");
+  }
+  const end = headerSize + body.length, sizeAt = end + portraitMarker.length;
+  const bytes = new Uint8Array(sizeAt + 4 + portrait.length), view = new DataView(bytes.buffer);
+  view.setUint16(0, sessionId, true);
+  bytes.set(encodeName(baby.name), 2);
+  bytes.set(new TextEncoder().encode("Baby"), 0x102);
+  view.setInt32(0x308, -1, true);
+  view.setInt32(0x30c, -1, true);
+  view.setInt32(0x310, 5, true);
+  view.setUint32(0x318, 0x0acb0002, true);
+  bytes.set(adoptionUuid(id), 0x320);
+  bytes.set(new TextEncoder().encode(soloCode(baby)), 0x330);
+  view.setInt32(0x431, baby.loadType, true);
+  bytes.set(body, headerSize);
+  bytes.set(portraitMarker, end);
+  view.setUint32(sizeAt, portrait.length, true);
+  bytes.set(portrait, sizeAt + 4);
+  view.setUint16(0x31e, body.reduce((sum, byte) => sum + byte, 0), true);
+  view.setUint16(0x31c, babySaveHeaderSum(bytes), true);
+  return bytes;
+}
+
+export function renameBabySave(bytes, name) {
+  readBabySave(bytes);
   const copy = new Uint8Array(bytes);
-  copy.set([...encoded, 0], 2);
+  copy.set([...encodeName(name), 0], 2);
   new DataView(copy.buffer).setUint16(0x31c, babySaveHeaderSum(copy), true);
   return copy;
 }

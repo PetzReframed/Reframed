@@ -65,6 +65,18 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         for call in (0x5178a1, 0x517f9d):
             self.assertEqual(self.read(call, 6).hex(), "ff1528816c00")
 
+    def test_new_adoption_uses_the_baby_personality_and_the_defaults_from_loadinfo(self):
+        # CreateBaby constructs LoadInfo at EBP - 0x5f0, then copies the personality
+        # into +0x102, assigns the session ID and changes the type at +0x310.
+        self.assertEqual(self.read(0x60ffe7, 5), b"\xe8" + struct.pack("<i", 0x5ebadf - 0x60ffec))
+        self.assertEqual(self.read(0x60fff1, 11).hex(), "68ecd179008d8512fbffff")
+        self.assertEqual(self.read(0x79d1ec, 5), b"Baby\0")
+        self.assertEqual(self.read(0x610006, 5), b"\x68" + struct.pack("<i", 3000))
+        self.assertEqual(self.read(0x610064, 10), b"\xc7\x85" + struct.pack("<ii", 0x310 - 0x5f0, 5))
+        for address, offset, default in ((0x5eba51, 0x308, -1), (0x5eba5e, 0x30c, -1),
+                                         (0x5eba6b, 0x310, -1), (0x5eba78, 0x314, 0)):
+            self.assertEqual(self.read(address + 2, 8), struct.pack("<ii", offset, default))
+
     def test_petzinfo_writes_and_reads_the_same_nested_objects_in_order(self):
         # Direct CALL addresses, with the two optional branches before the attitudes.
         for writer, stream_out, reader, stream_in in (
