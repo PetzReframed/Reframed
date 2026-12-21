@@ -7,6 +7,7 @@
 // and takes one back, and its Cookie Jar opens and shuts its lid and gives and takes its cookie only while open.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {bindDrawOrder} from "../../web/babyz/draw-order.mjs";
 import {bindBlocks, roomBlocks} from "../../web/babyz/blocks.mjs";
 import {bindMovableToys, bindNurseryToy, restoreMembership, takeFromCloset, tossGarment} from "../../web/babyz/intercom.mjs";
 
@@ -684,6 +685,86 @@ test("a potted plant hangs from (300, 300), sounds on pickup and keeps its own p
     const restored = ballToy(id, {toyKind: kind, room});
     bindNurseryToy(restored, clock);
     assert.equal(restored.transform, "translate(100 100)");
+  }
+});
+
+// Watch a saved ball through the room's own sort, including updates with no change in drawing order.
+function restingBall(top, {ledge, ...dataset} = {}) {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  const records = new Map([[key, JSON.stringify({rect: [100, top, 136, top + 36], elasticity: 92, friction: 33})]]);
+  const ticks = clockWith(keptIn(records), () => 0);
+  const toy = ballToy("playroom-star-ball", {toyKind: "star-ball", room: "Playroom", ...dataset});
+  const view = toy.ownerSVGElement, scene = toy.closest();
+  if (ledge) scene.querySelector("[data-room-floors]").dataset.roomLedges = ledge;
+  bindNurseryToy(toy, ticks.clock);
+  const baby = {style: {}, matches: selector => selector === ".entry-centers"};
+  const figure = {rect: [0, 10, 50, 90], offset: 0};
+  const frame = toy.querySelectorAll()[0];
+  toy.querySelector = () => frame;
+  Object.assign(view, {firstElementChild: toy, style: {}, getAttribute: () => null,
+                       matches: selector => selector.includes(".movable-toy")});
+  scene.closest = () => scene.hidden ? scene : null;
+  scene.querySelectorAll = () => [baby, view];
+  scene.dispatchEvent = event => {
+    if (event.type === "babyz-draw-order") event.detail.babies = new Map([[baby, figure]]);
+  };
+  let draw;
+  bindDrawOrder({querySelectorAll: () => [scene]}, {setInterval(update) { draw = update; }});
+  return {...ticks, draw, scene, figure, toy, saved: () => JSON.parse(records.get(key)).rect};
+}
+
+test("a resting ball falls in front when the baby moves behind it without a re-sort", () => {
+  const ball = restingBall(100);
+  ball.draw();
+  assert.equal(ball.pending(), 0);
+  ball.figure.rect = [90, 70, 150, 145];
+  ball.draw();
+  assert.equal(ball.pending(), 0, "the baby reaches only nine pixels below the ball");
+  ball.figure.rect[3]++;
+  ball.draw();
+  assert.equal(ball.pending(), 1);
+  ball.draw();
+  assert.equal(ball.pending(), 1, "the next draw leaves the ongoing fall alone");
+  for (let i = 0; i < 30 && ball.pending(); i++) ball.advance();
+  assert.equal(ball.pending(), 0);
+  assert.ok(ball.saved()[1] > 100);
+  ball.draw();
+  assert.equal(ball.pending(), 0);
+});
+
+test("a resting toy stays on the floor line and a high chair can bring it forward below that line", () => {
+  const onFloor = restingBall(94);
+  onFloor.scene.dataset.chairRect = "90,70,150,190";
+  onFloor.draw();
+  assert.equal(onFloor.pending(), 0, "the bottom is exactly on the highest floor column");
+  const besideChair = restingBall(95);
+  besideChair.scene.dataset.chairRect = "90,70,150,190";
+  besideChair.draw();
+  assert.equal(besideChair.pending(), 1);
+  besideChair.pagehide();
+  assert.ok(besideChair.saved()[1] > 95);
+});
+
+test("only an unsupported, free ball falls again after two matching draws", () => {
+  const ball = restingBall(30);
+  assert.equal(ball.pending(), 0);
+  ball.scene.hidden = true;
+  ball.draw();
+  assert.equal(ball.pending(), 0);
+  ball.scene.hidden = false;
+  ball.draw();
+  assert.equal(ball.pending(), 0, "the first draw back has no earlier rectangle to compare");
+  ball.draw();
+  assert.equal(ball.pending(), 1);
+  ball.pagehide();
+  assert.ok(ball.saved()[3] >= 130);
+  for (const options of [{ledge: "72,60,160,66"}, {gravity: "0"}, {friction: "0", elasticity: "20"},
+                         {chestSlot: "1"}, {chairSlot: "0"},
+                         {cabinetSlot: "0"}, {babyHolder: "1"}, {blockStructure: "host"}]) {
+    const kept = restingBall(30, options);
+    kept.draw();
+    kept.draw();
+    assert.equal(kept.pending(), 0, JSON.stringify(options));
   }
 });
 

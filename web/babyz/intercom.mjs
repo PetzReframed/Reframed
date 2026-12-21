@@ -293,6 +293,17 @@ function materialAt(materials, cell, x, y) {
   return row[Math.min(row.length - 1, Math.max(0, Math.floor(x / cell)))];
 }
 
+function floorUnder(body, left, right) {
+  const {horizons, cell} = body;
+  const column = value => Math.max(0, Math.min(horizons.length - 1, Math.floor(value / cell)));
+  const first = column(left), last = column(right);
+  let floor = horizons[first];
+  for (let i = first + 1; i <= last; i++) floor = Math.max(floor, horizons[i]);
+  // A block falling from a structure keeps the structure's floor line as a lower bound.
+  return Math.min(body.height - 4, (body.stacker?.()?.horizon(floor) ?? floor) +
+    Number(body.toy.dataset?.floorOffset ?? 0));
+}
+
 // AlpoSprite::DoDefaultPhysics for a toy that nothing holds (VA 0x644b0c, babyz/nursery.md#first-entry-toy-placement,
 // babyz/toys.md#the-hand-and-a-toy): the flight, the rebound, the landing roll, the floor travel and the playpen
 // clipping, one update every 30 ms, from the place `origin` with the velocity (dx, dy) of the hand's last move or of a
@@ -311,7 +322,7 @@ function materialAt(materials, cell, x, y) {
 //   its speed after an update and that it met the floor. A body may leave these four out.
 // A toy that the motion does not move keeps its place: no update is to come and rest() is not called. While an update
 // is to come and the toy moves at 1 or faster, it carries data-moving, which keeps it out of the other toys' case.
-export function startMotion(body, origin, dx, dy) {
+export function startMotion(body, origin, dx, dy, fromRest = false) {
   const {toy, scene, horizons, materials, cell, width, height} = body;
   if (toy.dataset) {
     delete toy.dataset.fall;
@@ -320,16 +331,12 @@ export function startMotion(body, origin, dx, dy) {
   if (!horizons?.length || !(cell > 0)) return;
   const rebound = Math.max(0, body.elasticity) / 100;
   const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
-  const floorOffset = Number(toy.dataset?.floorOffset ?? 0);
   // Both ledge checks require byte 0x3dd5 (VA 0x645741, 0x64642f). The pillow and car constructors clear it
   // (Sprite_Pill VA 0x6a584e, Red Toy Car RVA 0x121b).
   const ledges = body.landsOnLedges === false ? [] : body.ledges ?? [];
   const stacker = () => body.stacker?.();
   function horizon(x, {left, right}) {
-    const column = value => Math.max(0, Math.min(horizons.length - 1, Math.floor(value / cell)));
-    const floor = Math.max(...horizons.slice(column(x + left), column(x + right) + 1));
-    // The ground under a block that falls from a structure lies no higher than the structure's floor line.
-    return Math.min(height - 4, (stacker()?.horizon(floor) ?? floor) + floorOffset);
+    return floorUnder(body, x + left, x + right);
   }
   // A toy that moves out of the hand tells the room's block structures, which a moving sprite knocks apart
   // (Sprite_Block_X1::RunUpdate, VA 0x6168d0, web/babyz/blocks.mjs).
@@ -628,6 +635,9 @@ export function startMotion(body, origin, dx, dy) {
       depthStep = -1;
       deepen(initialRect);
     }
+  } else if (fromRest) {
+    // An unsupported rest resumes flight directly. Only a release snaps to a nearby ledge.
+    return next(step);
   } else if (Math.hypot(vx, vy) < 15 && caseInFront(x, y, initialRect)) {
     // A toy let go slowly in the air in front of the case falls in front of it (VA 0x6456f3-0x64571a).
     levitating = true;
@@ -1581,6 +1591,28 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (ball || can || box || seedBox || machine) groundContact(lastFreePosition);
       toySound(foley + (car ? "-crash" : "-contact"));
     },
+  };
+  // After a toy has been placed, another sprite can move behind it or a changed frame can
+  // leave its feet above the floor (0x648742–0x6489aa). Leave first-entry display positions alone.
+  if (!car) toy.babyzCheckRest = (rect, behind) => {
+    // An imported placement can override the stock adjectives. Only start a passive fall
+    // that gravity and friction can bring to rest, including when pagehide drains the motion.
+    if ((!lastFreePosition && !validRect) || !materials || !horizons?.length || !(cell > 0) ||
+        !(Number(toy.dataset.gravity ?? 50) > 0) || friction <= 0 || friction > 100 || elasticity > 100 ||
+        away || pointer !== null || keysPointer !== null || turnTimer !== null || liftTimer !== null ||
+        pending.has("motion") || pending.has("filmstrip") || floating || phase === "live" ||
+        ((wallToy || magnet) && !physical) || babyHolds() || toy.dataset.held || scene.dataset.heldToy === toy.id ||
+        toy.dataset.blockStructure || toy.dataset.chestSlot !== undefined || toy.dataset.chairSlot !== undefined ||
+        toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined) return;
+    const [left, top, right, bottom] = rect, floor = floorUnder(motionBody, left, right);
+    if (bottom < floor) {
+      // The original compares only the bottom. A slide can end beyond the side of its ledge.
+      if (!pillow && ledges.some(([, y, , low]) => bottom === low || bottom === Math.max(low, y + 4))) return;
+    } else {
+      // Filter by the rectangles already measured this frame before scanning the eligible sprites.
+      if (bottom === floor || 2 * bottom - top > height || !behind.some(other => overCase(other, rect, height))) return;
+    }
+    startMotion(motionBody, translation(), 0, 0, true);
   };
   function startToyMotion(origin, dx, dy, moveCar = false) {
     // Only a drop can start the Red Toy Car's physics (RVA 0x165a-0x16e2). The room clips the drawn

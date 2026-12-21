@@ -48,7 +48,7 @@ function drawnRect(toy) {
 export function bindDrawOrder(doc, clock = globalThis) {
   const scenes = Array.from(doc.querySelectorAll(".scene"));
   // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
-  let scene = null, order = [], offsets = new Map();
+  let scene = null, order = [], offsets = new Map(), previous = new Map();
   // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
   function toySprite(view, toy, rect = drawnRect(toy)) {
     const kind = toy.dataset.toyKind;
@@ -69,7 +69,7 @@ export function bindDrawOrder(doc, clock = globalThis) {
   }
   function update() {
     const shown = scenes.find(node => !node.closest("[hidden]"));
-    if (shown !== scene) [scene, order, offsets] = [shown, [], new Map()];
+    if (shown !== scene) [scene, order, offsets, previous] = [shown, [], new Map(), new Map()];
     if (!scene) return;
     // Each playback answers for its own drawing. A baby in a crib, chair or tub has no entry here.
     // A single-baby page can still give just that baby's rectangle, offset and held toy.
@@ -133,6 +133,23 @@ export function bindDrawOrder(doc, clock = globalThis) {
       view.style.zIndex = level;
       changed = true;
     }
+    // A baby can move behind a stationary toy without changing the order. Use the two draws the
+    // physics compares (0x6486e5, 0x648922), even when every layer kept its level.
+    // Fixed chairs lie below the sorted drawings, even when no baby is seated.
+    const behind = [];
+    if (scene.dataset.chairRect) behind.push(scene.dataset.chairRect.split(",").map(Number));
+    if (scene.dataset.secondChairRect && scene.querySelector("#second-chair")?.getAttribute("display") !== "none") {
+      behind.push(scene.dataset.secondChairRect.split(",").map(Number));
+    }
+    for (const view of order) {
+      const {rect} = sprites.get(view), before = previous.get(view)?.rect;
+      const toy = view.firstElementChild;
+      if (toy?.babyzCheckRest && before && rect.every((side, i) => side === before[i])) {
+        toy.babyzCheckRest(rect, behind);
+      }
+      behind.push(rect);
+    }
+    previous = sprites;
     if (changed) scene.dispatchEvent(new CustomEvent("babyz-draw-order-changed"));
   }
   update();
