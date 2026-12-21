@@ -173,6 +173,45 @@ test("the baby's swat plays one use of a train or plush while a throw only pushe
   assert.deepEqual([thrown.shown, thrown.sounds], [[], ["babyz-train-drop"]]);
 });
 
+test("a swat of the offered Train plays its UsedA sequence in the hand and a cancelled grab stops it", () => {
+  const {toy, shown, sounds, advance, tell} = roomToy("train", [...A, ["UsedA", 3]]);
+  toy.dataset.toySize = "100";
+  const scene = toy.closest();
+  toy.pointerdown(HAND);
+  const held = toy.transform;
+  shown.length = sounds.length = 0;
+  tell("babyz-toy-swat", {dx: 50, dy: 0, use: true});
+  assert.deepEqual([shown, sounds], [[], []]); // A push from before the grab has no claim.
+  tell("babyz-toy-swat", {dx: 50, dy: 0, use: true, offered: true});
+  advance();
+  assert.deepEqual([shown, sounds], [["UsedA 0", "UsedA 1"], ["babyz-train-drop"]]);
+  assert.equal(scene.dataset.heldToy, toy.id);
+  assert.equal(toy.transform, held);
+  toy.pointercancel(HAND);
+  advance();
+  assert.equal(scene.dataset.heldToy, undefined);
+  assert.equal(shown.at(-1), "RestingA 0");
+});
+
+test("a swat knocks the offered Drum from the hand and a later pointer release cannot drop it again", () => {
+  const {toy, sounds, advance, tell} = roomToy("drum", [...A, ["Beats", 2]]);
+  toy.dataset.toySize = "100";
+  const [x, y] = at(toy);
+  toy.pointerdown({...HAND, clientX: x + 18, clientY: y + 27});
+  toy.pointermove({...HAND, clientX: 400, clientY: 320});
+  assert.equal(toy.closest().dataset.heldToy, toy.id);
+  sounds.length = 0;
+  tell("babyz-toy-swat", {dx: 50, dy: 0, use: true, offered: true});
+  assert.equal(toy.closest().dataset.heldToy, undefined);
+  assert.equal(toy["aria-pressed"], "false");
+  assert.deepEqual(sounds, ["babyz-drum-drop"]);
+  const position = at(toy);
+  toy.pointerup(HAND);
+  assert.deepEqual(at(toy), position);
+  advance();
+  assert.ok(at(toy)[0] > position[0]);
+});
+
 test("a toy without UsedA in the room sounds from speed 30 and shows no DroppedA", () => {
   for (const dx of [29, 30]) {
     const truck = roomToy("firetruck", A);

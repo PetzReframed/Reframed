@@ -322,6 +322,23 @@ test("the key that lifts the piano stops with the lift, so after the drop the ne
   assert.deepEqual(sounds, ["babyz-floor-piano-key4", "babyz-floor-piano-key5"]);
 });
 
+test("a swat of the offered piano sounds a random note without replacing its grabbed frames", () => {
+  const sounds = [], events = [], piano = pianoToy(sounds, events);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 13 / 32768);
+  piano.dataset.toySize = "100";
+  bindNurseryToy(piano, clock);
+  piano.pointerdown({...HAND, clientX: 52, clientY: 90});
+  sounds.length = 0;
+  piano.ownerDocument["babyz-toy-swat"]({detail: {toy: piano.id, offered: true, dx: 0, dy: 50, use: true}});
+  assert.deepEqual(sounds, ["babyz-floor-piano-key7"]);
+  assert.deepEqual(events.map(([event]) => event), [13]);
+  assert.equal(piano.closest().dataset.heldToy, piano.id);
+  advance();
+  assert.deepEqual(shown(piano), ["GrabbedA 1"]);
+  piano.pointercancel(HAND);
+  assert.equal(pending(), 0);
+});
+
 test("a lift beside the keys plays nothing, and a key pressed while the piano settles cuts its dropped frames", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records), noDraw);

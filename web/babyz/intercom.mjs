@@ -1992,10 +1992,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function playKey(key) {
     // play_key plays the key's recording and shows its frame, and stop_playing_keys shows the resting frame again
     // (Floor Piano RVA 0x1840-0x1afe, 0x17d0-0x183d). A piano in the hand keeps its grabbed frames.
-    playedKey = key;
     toySound(kind + "-key" + key);
     pushPlayed();
     if (pointer !== null) return;
+    playedKey = key;
     cutFilmstrip();
     show(keyFrames[key - 1]);
   }
@@ -3217,7 +3217,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
     stillBall();
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {
-    if (named(event) && pointer === null && !babyHolds()) pushed(event.detail.dx, event.detail.dy, event.detail);
+    if (!named(event) || babyHolds()) return;
+    const {dx, dy, offered, use} = event.detail;
+    if (pointer !== null) {
+      if (!offered || !use || Number(toy.dataset.toySize) !== 100) return;
+      // The offered toy is still in an Area. AlpoSprite::SetUsed clears the holder only
+      // without UsedA (0x64308c–0x6430c4). These overrides leave the hand in control.
+      if (piano || plush || rag || bowl || frames("UsedA").length) return used(true, Math.hypot(dx, dy));
+      const id = pointer;
+      lastFreePosition = translation();
+      if (wallToy) hangOrFall(dx, dy);
+      release(id, false);
+      if (id !== "keyboard" && toy.hasPointerCapture?.(id)) toy.releasePointerCapture(id);
+    }
+    pushed(dx, dy, event.detail);
   });
   // The crawl's nudge gives a toy in the room a velocity alone (babyz/autonomous-play.md#toys-in-the-way):
   // AlpoSprite::SetVelocity sets its speed and heading (VA 0x643285), which the page starts as a throw from where the
@@ -3286,7 +3299,21 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (block && room && toy.getAttribute("data-block-structure") !== null) stacker?.leave();
     if (brush || block || bottle) return;
     // The piano plays 1 + rand() % 7 with the full draw, then keeps the key down for four updates (RVA 0x1230).
-    if (piano) return hitKey(1 + Math.floor((clock.Math ?? Math).random() * 32768) % 7);
+    if (piano) {
+      const key = 1 + Math.floor((clock.Math ?? Math).random() * 32768) % 7;
+      if (pointer === null) hitKey(key);
+      else if (keyFrames[key - 1]) playKey(key);
+      return;
+    }
+    if (pointer !== null) {
+      // The hand's sequence stops on release or cancellation. A pillow or bowl keeps
+      // swaying and the Bubble Machine keeps its own loop.
+      if (liftTimer === null && !machine && !rag) {
+        const sequence = plush ? frames("Chew" + "ABC"[draw(3)]) : [...frames("UsedA"), ...frames("RestingA")];
+        if (sequence.length) lift(0, sequence);
+      }
+      return slowDrop();
+    }
     if (pillow) return pressPillow();
     // Sprite_Bowl::SetUsed pushes no group of the bowl's filmstrip and plays foley type 1 at any speed, in a room too
     // (VA 0x6965cf-0x6966b2).

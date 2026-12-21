@@ -3290,6 +3290,39 @@ test("a baby swats a toy of size 100: the hand that comes down on it pushes it t
   assert.equal(baby.sent("toy-swat").length, 1);
 });
 
+test("a large toy held low in front of the baby can be swatted straight from an offer", () => {
+  for (const release of [false, true]) {
+    const toys = [], toy = movableToy(500, 720, 100);
+    toy.dataset.toyKind = "train";
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, entry: "24,24",
+                           toys, words: Array(400).fill(0)});
+    for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.headBall = "0,-10";
+    baby.moveTo(500, 690);
+    baby.entered();
+    baby.nodes[toy.id] = toy;
+    baby.handTakes(toy.id);
+    toys.push(toy);
+    // The hand keeps it out of the ordinary search. Update 7 starts the offer, and word 300
+    // passes the offer's test at 75 on update 21. A large toy skips the reach and pickup.
+    baby.words.fill(300);
+    baby.updates(20);
+    assert.ok(!baby.resumes().includes("playWithSprite"));
+    for (let i = 0; i < 15 && baby.href() !== "#swat-422-1"; i++) baby.update();
+    assert.equal(baby.href(), "#swat-422-1");
+    assert.equal(baby.resumes().at(-1), "playWithSprite");
+    assert.deepEqual(baby.sent("toy-swat"), []);
+    // Follow the baby's movement up to the cue. Its hand comes down 30 pixels below its origin.
+    const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).map(Number);
+    toy.setAttribute("transform", `translate(${x} ${y + 30})`);
+    if (release) delete baby.scene.dataset.heldToy;
+    baby.words.fill(0);
+    assert.deepEqual(baby.update(), ["swat-422-2"]);
+    assert.deepEqual(baby.sent("toy-swat"), [{toy: toy.id, dx: 0, dy: 50, use: true, ...(!release && {offered: true})}],
+                     [baby.at(), toy.getAttribute("transform"), baby.turn(), baby.resumes()].join(" "));
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  }
+});
+
 test("a swat at a newly rooted seed can use it but cannot move it", () => {
   for (const chance of [89, 90]) {
     const toy = movableToy(500, 720, 100);

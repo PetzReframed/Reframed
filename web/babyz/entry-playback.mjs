@@ -7580,18 +7580,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // below 99 (0x5566e3-0x55673e). A crying baby checks the cry's concept before drawing for comfort
     // (0x556954-0x5569e5). The 75 percent draw follows even on a refusal, and a toy the baby wants passes
     // that draw (0x556a39-0x556a96). The Medicine Dropper waits for the suckle goal (0x556b0d-0x556b18).
-    // Otherwise every goal is deleted for goal
-    // 26 at priority 99 with the toy (0x556be6-0x556ce5), or for goal 23 for a toy of size 100, which the page does not
-    // play and leaves the goals as they are, and the offer is cleared (0x556b8d-0x556e6d).
+    // Size 100 selects play (23) instead of a reach (26), even for a musical toy. Both have priority 99
+    // (0x556b8d-0x556ce5). A toy in the hand still has the room as host (0x640643-0x640745), so goal 23
+    // takes phase 1 and selects the swat (0x54af1c-0x54af89, 0x54b044-0x54b0bf).
     const active = goals.active();
     if (active.id === 26 || active.priority >= 99 ||
         !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)), faceTurn())) return;
     const refused = voice?.cry && voice.cry.concept !== toyConcept(toy) && !comforting(toy);
     if ((percentChance(75) && !wantsToy(toy)) || refused || toy.dataset.suckle !== undefined) return;
     seat.offered = null;
-    if (Number(toy.dataset.toySize) === 100) return;
+    const large = Number(toy.dataset.toySize) === 100;
+    if (large && (!swatsLive || !toyThere(toy))) return;
     goals.deleteAll(-1);
-    goals.addGoal({id: 26, priority: 99, sprite: toy});
+    goals.addGoal({id: large ? 23 : 26, priority: 99, sprite: toy});
   }
   function comforting(sprite) {
     const food = handFood(sprite);
@@ -8320,7 +8321,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const play = seat.play;
     const done = popFloor();
     if (done === null) return;
-    if (seat.cues & (1 << 6) && toyThere(play.toy) && scene.dataset?.heldToy !== play.toy.id) {
+    // A new pickup still protects a floor toy from an old swat. An offer has priority 99.
+    const held = scene.dataset?.heldToy === play.toy.id;
+    const offered = held && goals.active().priority === 99 && Number(play.toy.dataset.toySize) === 100;
+    if (seat.cues & (1 << 6) && toyThere(play.toy) && (!held || offered)) {
       const [x, y] = ballPoint("handBall");
       const [left, top, right, bottom] = heldRect(play.toy);
       if (x >= left - 20 && x < right + 20 && y >= top - 10 && y < bottom + 10 && percentChance(90)) {
@@ -8328,7 +8332,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         else {
           const angle = normalizeTurn(turn - (random() >> 2) % 50);
           const [dx, dy] = projectPoint(angle, 100 - Math.trunc(Number(play.toy.dataset.toySize) / 2));
-          onFeeding?.("toy-swat", {toy: play.toy.id, dx, dy, use: true});
+          onFeeding?.("toy-swat", {toy: play.toy.id, dx, dy, use: true, ...(offered && {offered})});
         }
       }
     }

@@ -85,6 +85,21 @@ EXE_CODE = (
     # first offered keeps the shell counter as that time.
     (0x556c90, "6a638b85d4fcffff50"), (0x556ce5, "ff5210"), (0x556e6d, "c7813454000000000000"),
     (0x556fa5, "8b917c060000899034540000"),
+    # RunClicks sets the cursor as the holder (slot +0x290). A normal toy taken from elsewhere
+    # goes to the current Area through MoveAlpoToHere. Its host at +0x43f0 is not the cursor.
+    (0x640643, "a1a0717c00508b8d18ffffff81e9503b00008b9518ffffff8b82b0c4ffffff9090020000"),
+    (0x6406b2, "8b82f0430000"), (0x6406cd, "6a0068d0b877006848b777006a008b458850"),
+    (0x6406f9, "8b0d20747c00894d808b9508ffffff3b5580743d"),
+    (0x640727, "ff923802000083f8ff75186aff8b8518ffffff2d503b000050b910747c00e82933fbff"),
+    (0x5f3c06, "8b55a08b42108945b48b4d0c518b5508528b4db4e87d2affff"),
+    # IsSpriteInContainer1 checks the host for AlpoSprite. An Area fails this cast so
+    # the unrooted offer reaches goal 23's phase 1. A hit sets the velocity before SetUsed.
+    (0x5d6571, "8b88f0430000"), (0x5d658c, "6a0068a8b777006848b777006a008b4df451e83bea0d00"),
+    (0x5d65b2, "837de400745e"), (0x5d661e, "ff923403000025ff00000085c07509c745d800000000eb07"),
+    (0x54af1c, "ff906004000025ff00000085c07532"), (0x54af89, "8b450cc7403c01000000eb65"),
+    (0x55fc50, "ff9274030000"), (0x55fc80, "ff9254030000"),
+    # In an Area, SetUsed without UsedA clears the holder.
+    (0x6430b4, "741d8b5508526a008b45d88b108b4dd8ff9290020000"),
     # IsSpriteInFrontOfMyFace measures from universal ball 1 and needs a facing within 100 units, a distance of at most
     # 200 and an angle to the sprite within 40 units of the facing.
     (0x58dbcc, "6a018b45a48b108b4da4ff9254010000"), (0x58dceb, "ff907c040000"),
@@ -1279,6 +1294,11 @@ class InstalledToyTests(unittest.TestCase):
         for address, expected in EXE_CODE:
             with self.subTest(address=hex(address)):
                 self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
+
+    def test_the_hand_and_the_container_checks_use_different_casts_of_the_host(self):
+        self.assertEqual(self.text(0x77b748 + 8), ".?AVHost@@")
+        self.assertEqual(self.text(0x77b8d0 + 8), ".?AVArea@@")
+        self.assertEqual(self.text(0x77b7a8 + 8), ".?AVAlpoSprite@@")
 
     def test_vtables_hold_the_routines_the_offer_the_reach_and_the_throw_call(self):
         exe = pefile.PE(str(self.game / "Babyz.exe"))
