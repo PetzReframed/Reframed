@@ -1450,6 +1450,32 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x4d5e10, "cmp", "dword ptr [eax + 0x3a00], -1"), (0x4d5e17, "jle", "0x4d5e64"),
                    (0x4d5e67, "add", "eax, 0x140"), (0x4d5e7e, "sar", "eax, 1"), (0x4d5e91, "sar", "eax, 1")])
 
+    def test_the_rattle_aligns_ball_zero_with_the_babys_hand_after_the_initial_attach(self):
+        import pefile
+        module = pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz/Rattle.toy"))
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        for offset, target in ((0x38c, 0x6a8449), (0x3f4, 0x67b41f)):
+            thunk = module.get_dword_at_rva(0x3600 + offset) - MODULE_BASE
+            self.assertEqual(module.get_data(thunk, 2), bytes.fromhex("ff25"))
+            self.assertIn(imports[module.get_dword_at_rva(thunk + 2)], self.exports[target])
+        # GetFreeBallToAttachTo initially supplies ball 2. AttachSprite selects mode 2 for either hand.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x18), 0x67e920)
+        self.same([(0x6a8118, "mov", "dword ptr [ecx + 0x4528], 2"), (0x6a8125, "mov", "dword ptr [edx + 0x452c], 0"),
+                   (0x6a8450, "cmp", "dword ptr [ebp + 8], 1"), (0x6a8454, "jne", "0x6a8496"),
+                   (0x6a849c, "mov", "eax, dword ptr [edx + 0x4528]"), (0x5d7f4e, "call", "dword ptr [eax + 0x38c]"),
+                   (0x5d7f81, "call", "dword ptr [edx + 0x18]"), (0x67e927, "mov", "al, 1"),
+                   (0x5d7f8d, "push", "0x14"), (0x5d7fa2, "push", "0x17"), (0x5d7fda, "and", "ecx, 2"),
+                   (0x5d7fec, "mov", "dword ptr [eax + 0x4568], ecx")])
+        # After UpdateShiftSprite the baby calls AlignToChrz. The Rattle keeps ToySprite3D's set flag.
+        # It aligns ball 0 with the baby's attached ball and moves the toy's rectangle by the difference.
+        self.same([(0x588256, "call", "dword ptr [eax + 0x17c]"), (0x588394, "call", "dword ptr [edx + 0x3f4]"),
+                   (0x67b434, "cmp", "dword ptr [eax + 0x4568], 2"), (0x67a54c, "mov", "byte ptr [ecx + 0x456c], 1"),
+                   (0x67b449, "mov", "dl, byte ptr [ecx + 0x456c]"), (0x67b451, "je", "0x67b5c4"),
+                   (0x67b5b6, "mov", "ecx, dword ptr [eax + 0x452c]"), (0x67b5bf, "jmp", "0x67b657"),
+                   (0x67b6b0, "call", "0x4857c4"), (0x67b6b8, "mov", "ecx, dword ptr [eax + 0x3a00]"),
+                   (0x67b6fa, "call", "0x4857c4"), (0x67b759, "call", "dword ptr [edx + 0x3c]")])
+
     def test_the_comfort_test_for_a_crying_baby(self):
         # FilterCryingForIt asks a crying baby's IsThisSpriteComforting, which draws percentChance of the sprite's
         # Comforting, adjective 29, and for a baby whose fullness, GetBabyBiorhythm2(1), lies below 30

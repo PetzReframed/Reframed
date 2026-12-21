@@ -8189,8 +8189,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (slot +0x2ec, VA 0x64268f), which moves only a sprite whose host is an area, and the held toy's host is the baby.
     //
     // Dolls keep the initial attachment index -1 (slot +0x38c, 0x45f260), so the baby holds the middle of
-    // the current pose's rectangle (0x4d5e64). The frame's own grip is for the player. The page uses this
-    // middle for the Rattle too, whose original grip differs (babyz/toys.md#playing-with-the-toy).
+    // the current pose's rectangle (0x4d5e64). The frame's own grip is for the player. For the Rattle,
+    // AlignToChrz follows UpdateShiftSprite (0x588394) and puts ball 0 on the baby's hand (0x67b5b6–0x67b759).
     // BabyStateHeld detaches it on a lift (VA 0x539c4c). The hand or a room change can take it away too.
     if (!carried) return;
     if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carry(null);
@@ -8206,8 +8206,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       const frame = carried.dataset.drawRect ? null : Array.from(carried.querySelectorAll?.("[data-toy-frame]") ?? [])
         .find(image => image.getAttribute("display") !== "none");
-      if (frame && frame.dataset.hold === undefined && carried.dataset.toyKind !== "drum") {
-        const [hx, hy] = carried.dataset.toyHold?.split(",").map(Number) ?? [128, 90];
+      const rattleGrip = carried.dataset.toyKind === "rattle" ? frame?.dataset.hold : null;
+      if (rattleGrip || (frame && frame.dataset.hold === undefined && carried.dataset.toyKind !== "drum")) {
+        const [hx, hy] = (rattleGrip ?? carried.dataset.toyHold)?.split(",").map(Number) ?? [128, 90];
         carried.setAttribute("transform", `translate(${point[0] - hx} ${point[1] - hy})`);
         return;
       }

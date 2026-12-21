@@ -2914,6 +2914,28 @@ test("a held toy drawn from a filmstrip lies with the point (128, 90) of its fra
   assert.equal(transform, "translate(379 514)");
 });
 
+test("a baby carries the Rattle by ball 0 of the visible roll and throws it from there", () => {
+  const toy = movableToy(500, 690);
+  toy.id = "rattle";
+  toy.dataset = {toyKind: "rattle", toySize: "50"};
+  const turn = (hold, display) => ({
+    dataset: {toyFrame: "Turn", hold},
+    getAttribute: name => ({x: "-10", y: "-10", width: "20", height: "20", display})[name] ?? null,
+  });
+  toy.querySelectorAll = selector => selector === "[data-toy-frame]" ? [turn("7,2", "none"), turn("-7,-2")] : [];
+  const baby = holdingBaby(toy);
+  // Ball 119 is at (507,604). The Rattle's ball 0 lies seven pixels left and two above its centre.
+  assert.equal(toy.getAttribute("transform"), "translate(514 606)");
+  assert.deepEqual(baby.updates(3).at(-1), ["hold-36-1"]);
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(heldPlace(baby)).map(Number);
+  const release = `translate(${x + 7} ${y + 2})`;
+  assert.equal(toy.getAttribute("transform"), release);
+  assert.deepEqual(baby.update(), ["hold-392-1"]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
+  assert.deepEqual(baby.sent("toy-swat"), [{toy: toy.id, dx: -24, dy: -64}]);
+  assert.equal(toy.getAttribute("transform"), release);
+});
+
 test("the baby holds the center of the doll's current pose on ball 119", () => {
   const toy = movableToy(496, 688);
   toy.dataset = {doll: "Panda Bear", toyKind: "panda-bear", toySize: "75", toyHold: "7,-2"};
