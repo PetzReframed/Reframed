@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {NATIVE_PET_VBTABLE,NATIVE_PET_UPDATE_VBTABLE} from '../../web/petz/native-pet-construction.js';
 import {createNativeAlpoConstruction} from '../../web/petz/native-alpo-construction.js';
+import {createNativeWeatherDormancy} from '../../web/petz/native-weather-dormancy.js';
 import {canShortenHolderQuery} from '../../web/petz/native-pet-area-exit.js';
 import {createNativePetTargetRemoval} from '../../web/petz/native-pet-target-removal.js';
 import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
@@ -91,6 +92,21 @@ test('a forced removal still unlinks matching goals, and a non-Area attachment s
  world.castNativePetAreaExitHostAlpo=value=>{assert.equal(value,host);casts++;return null;};
  api.removeGoals(m,target,1);
  assert.equal(casts,1);
+});
+test('forced cleanup keeps the full search when weather checks can observe each candidate',()=>{
+ const {world,api,h,m,actor}=roomFixture(),scene=world.global66a820;
+ const weather=world.nativeWeatherDormancy=createNativeWeatherDormancy(world);
+ scene.field114=2;scene.field110=world.allocateNativePetConstruction(8);
+ h.writePointer(scene.field110,0,actor);h.writePointer(scene.field110,4,actor);
+ assert.equal(canShortenHolderQuery(world,actor),true);
+ const particle=weather.particle;
+ let visits=0;
+ weather.particle=child=>{visits++;return particle(child);};
+ api.removeGoals(m,{},1);
+ assert.equal(visits,2);
+ weather.particle=particle;
+ Object.defineProperty(weather,'unavailableByte',{get(){assert.fail('unexpected weather lookup');}});
+ assert.equal(canShortenHolderQuery(world,actor),false);
 });
 test('forced cleanup preserves custom holder queries, failures and the ordinary restriction gate',()=>{
  const {api,world,m}=roomFixture(),target={},calls=[];
