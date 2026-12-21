@@ -1,6 +1,17 @@
 # Babyz Nursery
 
-You can [build and play the seven-room house](assets.md) from a fresh checkout. Choose an appearance, enter a name and press **Save**. On the [corner bar](travel.md#the-button-bar), open **Babyz Adoption Center** to add a baby or **Help** to see what you can do in the current room. Use **Adopt Another** to add a baby or [Adopt with a code](storage.md#enter-a-code-in-the-stock-house) to start with an outfit or twins. Choose **Switch Baby** to play with one you already have. Use [Grandma's House](storage.md#grandmas-house) to send a baby for a visit or bring one home. Use [Import baby](storage.md#import-a-baby-into-the-house) to play with a copy of a saved baby. [Download adoption](storage.md#download-an-adoption) saves just the current stock adoption as a Babyz Reframed `.babyz.json` file. The house [keeps its care and clothes](storage.md#the-stock-house-baby) automatically. The individual room tools can also use a local Babyz installation. In the house, open **Play Together** to invite up to two more babies to play in any of the seven rooms. Imported and adopted babies can join the same group. Back Up and Restore include each baby’s care and the room settings. You can also download one imported baby with its current care values or export a renamed copy. Servers can [offer the stock house in the game chooser](assets.md#offer-the-house-in-the-game-chooser). The default card still says **Coming soon**. A private prepared Nursery stays out of the chooser.
+[Build and play the seven-room house](assets.md) from a fresh checkout. On a server that [offers Babyz in the game chooser](assets.md#offer-the-house-in-the-game-chooser), select **Play in browser**. Other servers show **Coming soon**.
+
+Open **Babyz**, enter a name, choose a look and press **Save**. Press the house on the [corner bar](travel.md#the-button-bar) to change rooms. Hold a toy out to the baby or drag the baby to a new spot. **Help** explains what to try in the current room.
+
+| Menu | What you can do |
+| --- | --- |
+| File | Back up or restore the whole family, rooms and books. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. |
+| Options | Set tips, sound, bubbles, photo saving and the toy chest. Clean Up Toyz returns loose toys in this room. |
+| Babyz | Adopt another baby, [use a code for an outfit or twins](storage.md#enter-a-code-in-the-stock-house), [import a saved baby](storage.md#import-a-baby-into-the-house), switch babies or send one to [Grandma’s House](storage.md#grandmas-house). Choose **Play Together** to invite up to two more babies. |
+| Voice Rec | Say a word, teach with a toy or choose who to talk to. You can use these controls without a microphone. |
+
+The house [saves care and clothes](storage.md#the-stock-house-baby) in this browser. Close a menu with Escape or click in the room. A private prepared house for one baby has no adoption menu. The individual room tools can also use a local Babyz installation.
 
 - [Nursery resources, furnishings and toys](nursery.md) covers the inventory, filmstrips, placement records, sound, prop behavior, and how balls, lines, paint and textures are drawn.
 - [Baby poses, actions and saves](poses-and-saves.md) covers pickup, landing, appearance, identity and native save fields.

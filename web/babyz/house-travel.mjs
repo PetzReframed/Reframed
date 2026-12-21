@@ -108,7 +108,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
     button.addEventListener("pointerenter", () => { if (!button.disabled && handFree()) state(1); });
     for (const type of ["pointerleave", "pointerup", "pointercancel"]) button.addEventListener(type, () => state(0));
-    button.addEventListener("click", () => {
+    function openPanel() {
       if (button.disabled || !handFree() || panel.open) return;
       if (!house.hidden) close();
       showLabel(null);
@@ -120,6 +120,15 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       }
       doc.dispatchEvent(new CustomEvent("babyz-house-bar-press"));
       panel.showModal();
+    }
+    button.addEventListener("click", openPanel);
+    if (name === "help") doc.getElementById("house-help-open")?.addEventListener("click", openPanel);
+  }
+  // A download or non-modal window like the Baby Book leaves a native popover open.
+  for (const id of ["house-files", "house-settings"]) {
+    const menu = doc.getElementById(id);
+    menu?.addEventListener("click", event => {
+      if (event.target.closest("button") && menu.matches(":popover-open")) menu.hidePopover();
     });
   }
   // Options > Clean Up Toyz (command 0x4e2e) asks before calling the chest's CleanUpPlaypen

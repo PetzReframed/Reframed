@@ -95,7 +95,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
       ids["house-" + name] = panel;
       shortcutsByName.set(name, {button, panel, images});
     }
-    for (const id of ["house-help-room", "house-help-hints", "house-adopt-error"]) ids[id] = element();
+    for (const id of ["house-help-open", "house-help-room", "house-help-hints", "house-adopt-error"]) ids[id] = element();
     const cleanup = ids["house-cleanup"] = element();
     cleanup.showModal = () => { cleanup.open = true; };
     cleanup.close = () => { cleanup.open = false; };
@@ -214,6 +214,10 @@ test("the bar only opens a panel with a free hand and gives help for the room ju
   assert.equal(help.panel.open, true);
   assert.equal(doc.getElementById("house-help-room").textContent, "Kitchen");
   assert.equal(doc.getElementById("house-help-hints").textContent, "Kitchen hints");
+  help.panel.open = false;
+  doc.getElementById("house-help-open").fire("click");
+  assert.equal(help.panel.open, true);
+  assert.equal(doc.getElementById("house-help-room").textContent, "Kitchen");
   assert.ok(!shortcutsByName.get("web").panel.open);
 });
 

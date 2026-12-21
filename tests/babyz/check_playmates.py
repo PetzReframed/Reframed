@@ -6,7 +6,20 @@ from tests.shared import browser_launch_guard  # noqa: F401
 from playwright.sync_api import expect
 
 
+def open_menu(page, name):
+    panel = page.locator(f"#house-{name}")
+    if not panel.is_visible():
+        page.locator(f'button[popovertarget="house-{name}"]').click()
+    expect(panel).to_be_visible()
+    assert panel.evaluate("""menu => {
+      const box = menu.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth + 1 && box.top >= 0 && box.bottom <= innerHeight + 1
+        && menu.scrollWidth <= menu.clientWidth + 1;
+    }"""), name
+
+
 def apply_guests(page, names, playing):
+    open_menu(page, "babies")
     form = page.locator("#babyz-playmates")
     if not form.is_visible():
         page.get_by_text("Play Together", exact=True).click()
@@ -106,6 +119,7 @@ def check_playmates(browser, house, *, visit, name_baby):
         expect(page.locator("#house-room")).to_have_text("Playroom")
         first = name_baby(page, "playroom")
         active, twin = baby_name("leader"), baby_name("sibling")
+        open_menu(page, "babies")
         page.get_by_text("Adopt with a code", exact=True).click()
         page.locator("#babyz-code").fill(TWIN_CODE)
         page.locator("#babyz-code-name").fill(active)
@@ -125,9 +139,11 @@ def check_playmates(browser, house, *, visit, name_baby):
             lift(page, scene, prefix)
         page.clock.resume()
         audience = page.locator("#babyz-say-to")
+        open_menu(page, "speech")
         expect(audience).to_be_visible()
         expect(audience.locator("option")).to_have_count(4)
         audience.select_option(label=twin)
+        page.keyboard.press("Escape")
         visit(page, "Nursery")
         see_group(page, guests, "Nursery")
         expect(scene.locator('use[data-playmate][display="none"]')).to_have_count(2)
@@ -139,6 +155,7 @@ def check_playmates(browser, house, *, visit, name_baby):
                 expect(visited.locator("#second-chair [data-second-chair-frame]")).to_have_count(12)
         expect(audience.locator("option:checked")).to_have_text(twin)
         apply_guests(page, guests, False)
+        open_menu(page, "speech")
         expect(audience).to_be_hidden()
         expect(page.locator("#babyz-say-one")).to_be_visible()
         expect(page.locator("#second-chair")).to_have_attribute("display", "none")

@@ -279,6 +279,11 @@ class HousePageTests(unittest.TestCase):
             (_, restore), = page.having("id", "babyz-restore-file")
             self.assertEqual(restore["data-house-first"], panel["data-adoption-id"])
             self.assertTrue(panel["data-adoption-name"])
+            for target in ("house-files", "house-settings", "house-babies"):
+                (button, _), = page.having("popovertarget", target)
+                self.assertEqual(button, "button")
+                (_, menu), = page.having("id", target)
+                self.assertIn("popover", menu)
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
             for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits",
@@ -850,14 +855,19 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual((tag, target["aria-label"], "hidden" in target), ("select", "Say to", True))
         tag, selector = page.having("id", "babyz-say-word")[0]
         self.assertEqual((tag, selector["aria-label"], "hidden" in selector), ("select", "Word to say", True))
-        self.assertNotIn("babyz-say", (self.root / "plain.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(page.having("popovertarget", "house-speech")), 1)
         # The voice module runs after the travel's, from the page's import map.
         self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),
                         html.index('import "babyz-module/babyz/voice.mjs";'))
         self.assertIn('"babyz-module/babyz/voice.mjs"', html)
         plain = (self.root / "plain.html").read_text(encoding="utf-8")
-        for name in ("babyz-mic-button", "data-mic-state", "data-mic-level", "babyz-voice", "babyz/voice.mjs"):
-            self.assertNotIn(name, plain)
+        controls = Page(plain)
+        self.assertFalse(controls.having("popovertarget", "house-speech"))
+        for prefix in ("babyz-say", "babyz-mic-button", "babyz-voice", "babyz-teach", "house-speech"):
+            self.assertFalse(any(attrs["id"].startswith(prefix) for _, attrs in controls.having("id")), prefix)
+        for name in ("data-mic-state", "data-mic-level"):
+            self.assertFalse(controls.having(name))
+        self.assertFalse('"babyz-module/babyz/voice.mjs"' in plain)
 
     def test_house_module_reaches_the_storage_through_its_bare_name(self):
         sources = module_sources(HOUSE_MODULES)

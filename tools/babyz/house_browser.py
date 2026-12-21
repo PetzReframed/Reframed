@@ -81,6 +81,55 @@ MIC_METER = {"TL": (23, 180), "LL": (179, 52), "TR": (52, 180), "LR": (61, 52)}
 # the others (VA 0x65729b and the eight cases of the table at VA 0x657fe1).
 METER_FRAMES = {"TL": "Horz", "LL": "Vert", "TR": "Horz", "LR": "Vert"}
 VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
+HOUSE_STYLE = """
+body { padding:0 }
+#babyz-house { --bar-height:2.25rem; max-width:var(--room-width) }
+#house-toolbar { display:flex; align-items:center; justify-content:space-between; position:sticky; top:0;
+  z-index:2; height:var(--bar-height); background:#eee9de; box-shadow:inset 0 -1px #bcaf9a }
+#house-toolbar nav { display:flex; height:100% }
+#house-toolbar button, .house-menu { color:inherit; font:.92rem system-ui,sans-serif }
+#house-toolbar button, #house-files button, #house-settings button {
+  padding:0 .7rem; margin:0; background:transparent; border:0; text-align:left; cursor:pointer }
+#house-toolbar button:is(:hover, :focus-visible), .house-menu > button:enabled:is(:hover, :focus-visible) {
+  background:#183e78; color:white }
+#house-room { font:600 .9rem system-ui,sans-serif; margin:0 .75rem; white-space:nowrap }
+.house-room > p:first-child { display:none }
+.house-menu { --panel:min(22rem, 98vw); box-sizing:border-box; width:var(--panel);
+  position:fixed; margin:0; inset:var(--bar-height) auto auto
+    clamp(0px, calc((100vw - var(--room-width)) / 2 + var(--shift, 0px)), calc(100vw - var(--panel) - 1vw));
+  max-height:calc(100dvh - var(--bar-height) - .5rem); overflow:auto; overflow-wrap:anywhere;
+  background:#f6f2e9; padding:.6rem; border:1px solid #af9d83; box-shadow:0 .25rem .5rem #3021134d }
+#house-files, #house-settings { --panel:min(15rem, 98vw); padding:.2rem }
+#house-settings { --shift:3rem }
+#house-babies { --shift:8rem }
+#house-speech { --shift:12rem }
+.house-menu :is(button, input, select) { font:inherit; box-sizing:border-box; max-width:100%; min-height:2rem }
+.house-menu button:enabled, .house-menu summary { cursor:pointer }
+#house-files > button, #house-settings > button { width:100%; font:inherit; color:inherit }
+#house-files button:disabled, #house-settings button:disabled { color:#716d66; cursor:default }
+#babyz-stock-form { display:grid; grid-template-columns:1fr 1fr; gap:.4rem }
+#babyz-stock-form label { display:grid; grid-column:1/-1; grid-template-columns:6rem minmax(0,1fr); align-items:center }
+#babyz-stock-switch, #babyz-stock-form button[type=submit] { grid-column:1/-1 }
+.house-menu :is(details, fieldset) { min-width:0; margin:.45rem 0 0 }
+.house-menu summary { padding:.45rem 0; border-top:1px solid #bcaf9a; font-weight:600 }
+.house-menu fieldset label:not([hidden]) { display:block }
+.house-menu input[type=checkbox] { vertical-align:middle; min-height:0 }
+.house-menu output:not(:empty) { display:block; margin-top:.4rem }
+#house-speech p { margin:.25rem 0 }
+#house-speech :is(button, select) { margin:.2rem 0 }
+#house-speech #babyz-say-word { width:100% }
+#babyz-house #babyz-storage { margin:.25rem 0 }
+#babyz-house :is(#babyz-storage, #house-cleanup-status, #baby-touch) { overflow-wrap:anywhere }
+@media (max-width:30rem), (max-height:24rem) {
+  #house-toolbar nav { flex:1 }
+  #house-toolbar button { font-size:.825rem; padding:0 .2rem; flex:auto; text-align:center }
+  #house-room { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+}
+@media (pointer:coarse) {
+  #babyz-house { --bar-height:2.75rem }
+  .house-menu :is(button, select, input:not([type=checkbox])) { min-height:2.5rem; font-size:1rem }
+}
+"""
 VOICE_LINE = ('<p id="babyz-say" hidden>Say to <span id="babyz-say-one">the baby</span>'
               '<select id="babyz-say-to" aria-label="Say to" hidden><option value="">All babies</option></select> '
               '<button type="button" id="babyz-say-yes" hidden>Yes</button> '
@@ -527,7 +576,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
 <p>Drag the baby to pick them up. To tickle, press an empty spot in the room and stroke the baby.
 Hold a toy near the baby to offer it.</p>
 <p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>
-<p>Use Back Up to keep a copy of your family and rooms. Use Restore to bring a backup back.</p>
+<p>Use File → Back Up to keep a copy of your family and rooms. Choose File → Restore to bring them back.</p>
 <form method="dialog"><button autofocus>Close</button></form></dialog>
 <dialog id="house-cleanup" class="house-panel" aria-labelledby="house-cleanup-title" aria-describedby="house-cleanup-prompt">
 <h2 id="house-cleanup-title">Clean Up Toyz</h2>
@@ -541,11 +590,22 @@ You can get toys back from the supply closets.</p>
 <p><a href="https://github.com/PetzReframed/Reframed/tree/main/docs/babyz" target="_blank" rel="noreferrer">Babyz guide</a></p>
 <p><a href="https://github.com/PetzReframed/Reframed" target="_blank" rel="noreferrer">Reframed project</a></p>
 <form method="dialog"><button autofocus>Close</button></form></dialog>"""
-    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}
+    babies = '<button type="button" popovertarget="house-babies">Babyz</button>' if stock_house else ""
+    speak = '<button type="button" popovertarget="house-speech">Voice Rec</button>' if voice else ""
+    speech = f'<div popover id="house-speech" class="house-menu" aria-label="Voice Rec">{VOICE_LINE}</div>' if voice else ""
+    main = f"""<main id="babyz-house" style="--room-width:min({width}px, calc((100svh - var(--bar-height)) * {width} / {height}))">
+<header id="house-toolbar"><nav aria-label="Game">
+<button type="button" popovertarget="house-files">File</button>
+<button type="button" popovertarget="house-settings">Options</button>
+{babies}{speak}<button type="button" id="house-help-open" aria-haspopup="dialog" aria-controls="house-help">Help</button>
+</nav><h1 id="house-room">{FIRST_ROOM}</h1></header>
+<div popover id="house-settings" class="house-menu" aria-label="Options">
 <button type="button" id="house-options-button" aria-haspopup="dialog" aria-controls="house-options">General Options…</button>
 <button type="button" id="house-cleanup-button" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz…</button>
-<output id="house-cleanup-status" aria-live="polite"></output></p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
+</div>{speech}{module_script(HOUSE_MODULE)}
 {rooms_html}
+{portrait_image}{named}<output id="house-cleanup-status" aria-live="polite"></output>
+{storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {help_panels}{care}
 {frame_model}{chest}{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
@@ -576,7 +636,8 @@ document.addEventListener("babyz-crib-intercom", event =>
     # The voice module comes last: it binds the bar that the travel has put into the room.
     if voice:
         tail += module_script(VOICE_MODULE)
-    page = room_page("Babyz House", width, main, tail, (*HOUSE_MODULES, VOICE_MODULE) if voice else HOUSE_MODULES)
+    page = room_page("Babyz House", width, main, tail, (*HOUSE_MODULES, VOICE_MODULE) if voice else HOUSE_MODULES,
+                     extra_style=HOUSE_STYLE)
     if hosted:
         write_hosted_nursery(page, output)
     else:
