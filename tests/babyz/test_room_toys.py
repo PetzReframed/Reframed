@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
-from tests.babyz.test_kitchen_scene import filmstrip, string_block
+from tests.babyz.test_kitchen_scene import COLORS, filmstrip, string_block
 from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import RATTLE, bitmap, single_pose
@@ -23,6 +23,7 @@ from tests.babyz.test_room_inventory import catalogue, saved
 from tests.babyz.test_room_scenes import FAMILY_ROOM, pixel_filmstrip
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz import room_browser
+from tools.babyz.chest import chest_pictures
 from tools.babyz.pose_preview import SCRIPT_SOUND_LISTENER
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
@@ -1342,6 +1343,9 @@ class RoomToyTests(unittest.TestCase):
                                             ("RestingA", (1, 2, 5, 6), color + 2, 6),
                                             ("RestingB", (0, 1, 8, 4), color + 3, 6))))
         (self.toys / "Flowers.toy").write_bytes(resource_pe(flowers)[0])
+        pictures = chest_pictures(self.root, COLORS)
+        self.assertIn('id="chest-picture-flowers"><image x="0" y="0" width="4" height="6"', pictures)
+        self.assertNotIn('id="chest-picture-flowers-1"', pictures)
         # The global list's wooden drops of slots 32 to 34 and wooden pickups of slots 45 to 47.
         rows = (["Sounds root path=."] + ["unused.wav"] * 32 + [f"wood{n}.wav" for n in (1, 2, 3)]
                 + ["unused.wav"] * 10 + [f"take{n}.wav" for n in (1, 2, 3)])

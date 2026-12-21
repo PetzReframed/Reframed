@@ -461,6 +461,8 @@ On the [house page](travel.md), drop a [toy](toys.md) into the chest and take it
 
 The chest carries the [Spoon](feeding.md#the-spoon-in-the-browser) from the Kitchen. Take it out in any room, put it back or leave it there to find on the next visit. If you cancel while taking it out, the Spoon returns to its slot. A full chest leaves the Spoon in the room. Clean Up Toyz puts away loose Spoons in the current room and leaves those in the chest alone.
 
+Take [Flowers](toys.md#the-flowers-and-the-butterflies) from the Attic closet and use the chest to carry the bowl to the Back Yard. Set it down to give visiting butterflies a place to land. The bowl's constructor in `Flowers.toy` calls `Sprite_Bowl` at module RVA `0x2c5d`. That constructor sets the chest flag at `0x696390`. The first `AwayA` frame of `BOWL_F1_AWAY` gives the chest its 21 by 39 picture.
+
 The chest also carries the Towel from the Clothes Closet and the [Cuckoo Clock](toys.md#the-cuckoo-clock) from the Family Room. To hang the clock again, hold it still against a clear wall before letting go. A room with no prepared wall lets the clock fall. The house prepares walls in the Family Room when it includes the clock and in the Nursery when it includes a movable red picture frame. The clock stays quiet in the chest. Its tick and cuckoo use the recordings from its starting room after a move or a reload.
 
 [The house preparer](../../tools/babyz/house_browser.py) reads the [three stock modules](../../tools/babyz/chest.py) in `Resource/ToyChestz`. It starts with Frog when available and otherwise the first available name. The standalone room pages omit the chest. Browser storage keeps the choice across visits. The page does not import the original game's saved choice, position or toys.

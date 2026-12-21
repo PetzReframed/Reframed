@@ -337,8 +337,9 @@ function layerRoom(layer, clock) {
 
   // A butterfly aims halfway across and a quarter down the target (0x1000209e-0x100020ee).
   function perch(toy) {
-    if (!toy.isConnected || toy.closest('[display="none"]') || toy.dataset.held || toy.dataset.babyHolder ||
-        scene.dataset.heldToy === toy.id || Number(toy.dataset.fall)) return null;
+    // A butterfly keeps its target while its room is hidden. The chest may have carried that toy elsewhere.
+    if (!toy.isConnected || toy.closest(".scene") !== scene || toy.closest('[display="none"]') ||
+        toy.dataset.held || toy.dataset.babyHolder || scene.dataset.heldToy === toy.id || Number(toy.dataset.fall)) return null;
     const box = scene.getBoundingClientRect(), scale = width / box.width, rect = toy.getBoundingClientRect();
     return [Math.round((rect.left - box.left) * scale) + Math.trunc(rect.width * scale / 2),
             Math.round((rect.top - box.top) * scale) + Math.trunc(rect.height * scale / 4)];

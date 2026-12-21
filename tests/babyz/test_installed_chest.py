@@ -200,6 +200,9 @@ class InstalledChestTests(unittest.TestCase):
             self.same([(start, "mov ebx, 1"), (flag, "mov byte ptr [esi + 0x3dcd], bl")],
                       PeFile(self.game / f"Resource/Toyz/{name}.toy"))
         self.same([(0x11f5, "mov byte ptr [esi + 0x3dcd], 1")], PeFile(self.game / "Resource/Toyz/Floor Piano.toy"))
+        # Flowers.toy builds the bowl through Sprite_Bowl, which sets GetCaseable's byte.
+        self.same([(0x2c5d, "call dword ptr [0x1000553c]")], PeFile(self.game / "Resource/Toyz/Flowers.toy"))
+        self.same([(0x696390, "mov byte ptr [eax + 0x3dcd], 1")])
         # The cleaning toys enable the tray and chest, leaving AlpoSprite's GetTubbable clear.
         self.same([(0x63f0c1, "mov byte ptr [edx + 0x3dd3], 0")])
         for name, copy in (("Sponge", 0x16dc), ("Rag", 0x17bc), ("Towel", 0x17cc)):
@@ -253,7 +256,7 @@ class RebuiltChestTests(unittest.TestCase):
         for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68),
                                     ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
-                                    ("rose-seeds", 37, 35), ("bubble-machine", 43, 35),
+                                    ("rose-seeds", 37, 35), ("bubble-machine", 43, 35), ("flowers", 21, 39),
                                     ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
@@ -315,6 +318,7 @@ class RebuiltChestTests(unittest.TestCase):
     def test_toys_import_constructors_of_caseable_classes(self):
         classes = {
             "Ball": ("Beach Ball", "Rubber Duo Ball", "Rubber Star Ball"),
+            "Bowl": ("Flowers",),
             "Brus": ("Blue Brush",),
             "Cloc": ("Cuckoo Clock",),
             "Chew": ("Catz Plush", "Dogz Plush", "Rubber Ducky", "Stuffed Man"),

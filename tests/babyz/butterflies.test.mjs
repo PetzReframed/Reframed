@@ -488,6 +488,33 @@ test("the Back Yard layer needs no window and sends the butterfly to the baby's 
                    ["babyz-event-to-all", true, 19, 5]);
 });
 
+test("a butterfly in the Back Yard loses the Flowers bowl when the chest takes it to another room", () => {
+  const {doc, layer} = layerDocument();
+  layer.removeAttribute("data-window");
+  layer.removeAttribute("data-sill");
+  const yard = layer.closest(".scene");
+  let room = yard, visitor, update;
+  const bowl = {
+    id: "attic-flowers-closet-1", isConnected: true, dataset: {toyKind: "flowers"},
+    closest: selector => selector === ".scene" ? room : null,
+    getBoundingClientRect: () => ({left: 200, top: 220, width: 40, height: 60}),
+  };
+  yard.dataset = {};
+  yard.getBoundingClientRect = () => ({left: 0, top: 0, width: 1024});
+  yard.querySelectorAll = () => [bowl];
+  layer.dispatchEvent = event => { visitor = event.detail.sprite; };
+  const draws = [0, 0, 0, 0, 0, 0, 0, 0, 1, 200];
+  bindButterflies(doc, {Math: {random: () => (draws.shift() ?? 0) / 8192}, setTimeout(fn) { update = fn; }});
+  for (let count = 0; count < 896; count++) update();
+  visitor.wait = 0;
+  update();
+  assert.deepEqual(visitor.perch(), [220, 235]);
+  // While the yard is hidden its butterfly stays still. The bowl is visible elsewhere on return.
+  room = {};
+  update();
+  assert.equal(visitor.perch, null);
+});
+
 test("the Kitchen visitor waits for the particular window it chose to open", () => {
   const {doc, layer, control, foreground} = layerDocument();
   layer.removeAttribute("data-window");
