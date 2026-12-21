@@ -1373,6 +1373,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
+| [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
 | [A baby kept babbling after choosing a toy](bugs/port/a-new-activity-waited-behind-babble.md) | New play and sleep requests can interrupt a babble. A loose toy can still wait for investigation. |
 | [Approaching a moving instrument](bugs/port/approaching-a-moving-instrument.md) | A baby kept looking at the old location and could take a slow stride even when rested. |
 | [A crying baby refused the requested toy](bugs/port/a-crying-baby-refused-the-requested-toy.md) | A crying baby watches the toy it asked for and skips its refusal when offered that toy. |

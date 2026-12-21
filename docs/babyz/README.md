@@ -307,6 +307,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
 | [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md) | A baby left in the house keeps its visit count and current diaper countdown. |
 | [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md) | A baby in play keeps its current energy and illness when downloaded and immediately imported. |
 | [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md) | Restore asks before replacing a first baby with a different export identity. |

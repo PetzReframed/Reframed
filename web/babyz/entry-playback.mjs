@@ -9970,7 +9970,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   if (greetings) baby.sessionStart ??= Math.floor((clock.performance?.timeOrigin ?? clock.Date.now()) / 1000);
   function playmateOnFloor(pose) {
     const other = hands.get(pose);
-    const free = place => place?.state === "floor" && !place.floorFed && !place.play?.eating;
+    const free = place => place?.state === "floor" && !place.floorFed && !place.suckle && !place.play?.eating;
     return other && inView(roomPose) && inView(pose) && free(seat) && free(other.seat()) ? other : null;
   }
   function alreadyInvolvedWith(pose, glance = false) {

@@ -1142,18 +1142,23 @@ test("a baby gathers a loose toy, crawls with it and puts it down by the chosen 
   assert.ok(Math.round(Math.hypot(x - 780, y - 650)) <= 100, toy.getAttribute("transform"));
 });
 
-function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false, poop = false} = {}) {
+function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false, poop = false,
+                        drinking = false} = {}) {
   const toy = movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
     walk: true, play: true, hold: true, carry: true, greetings: true, toys: [toy], now: () => 4_000_000};
   const left = idleBaby({...options, poop, stored: {development: `1,0,0,${grasp}`}, words: Array(800).fill(0)});
-  const right = idleBaby({...options, words: Array(800).fill(0), shared: left});
+  const feeding = drinking && floorBottle(50, left);
+  const right = feeding ? feeding.baby : idleBaby({...options, words: Array(800).fill(0), shared: left});
   for (const baby of [left, right]) {
     unmindful(baby.state);
     baby.state.emotions = null;
     baby.nodes[toy.id] = toy;
   }
-  right.moveTo(690, 650);
-  right.entered();
+  if (feeding) left.nodes[feeding.bottle.id] = feeding.bottle;
+  else {
+    right.moveTo(690, 650);
+    right.entered();
+  }
   if (away) right.room.setAttribute("display", "none");
   left.state.relations.set(right.state, {value, lastInteraction: 3995, lastThrow});
   right.state.relations.set(left.state, {value: 100, lastInteraction: 3994, lastThrow: reply});
@@ -1204,6 +1209,20 @@ test("only a visible playmate, a zero impression, enough grasp and a small toy a
     assert.equal(directedThrow(options).left.resumes()[0], "babble", JSON.stringify(options));
   }
   assert.equal(directedThrow({size: 80}).left.resumes()[0], "throwSpriteAtSprite");
+});
+
+test("a directed throw skips a baby drinking on the floor until the bottle is released", () => {
+  const {left, right} = directedThrow({drinking: true, poop: true});
+  assert.deepEqual(left.resumes(), ["babble"]);
+  right.updates(2);
+  assert.deepEqual(right.sent("meal"), [{flavor: 5}]);
+  right.handTakes("");
+  right.update();
+  assert.equal(right.sent("suckle-end").length, 1);
+  // The next periodic search sees the same toy and the same partner, now free to play.
+  left.state.diaper = {status: 0, time: 0, countdown: 5000, block: 0};
+  left.update();
+  assert.equal(left.resumes().at(-1), "throwSpriteAtSprite");
 });
 
 test("after a hit the other baby must have thrown more recently and over ten whole minutes ago", () => {
@@ -2767,9 +2786,10 @@ test("letting go before the floor bite ends the offer without eating the dropped
   assert.deepEqual(baby.sent("meal"), []);
 });
 
-function offerBottle(fullness) {
+function offerBottle(fullness, shared) {
   const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
-  const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",
+  if (shared) state.attention.noticed.set(shared.room, Infinity);
+  const baby = idleBaby({state, shared, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",
                          sit: 3, words: Array(300).fill(120), stored: {fullness: String(fullness)}});
   const bottle = milkBottle(baby);
   baby.moveTo(500, 640);
@@ -2792,8 +2812,8 @@ test("a saved adjustment to trait 5 can change the first response to the Milk Bo
   }
 });
 
-function floorBottle(fullness = 50) {
-  const {baby, bottle} = offerBottle(fullness);
+function floorBottle(fullness = 50, shared) {
+  const {baby, bottle} = offerBottle(fullness, shared);
   baby.updates(8);
   assert.deepEqual(baby.resumes(), ["babble", "suckleSprite"]);
   assert.deepEqual(baby.sent("suckle-start"), []);
