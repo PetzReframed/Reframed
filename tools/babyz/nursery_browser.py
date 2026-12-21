@@ -1679,7 +1679,23 @@ p {{ margin:.4em 0 1em }}
 .house-panel :is(input, select) {{ display:block; width:100% }}
 .house-panel button {{ min-width:6rem; cursor:pointer }}
 .house-panel form[method=dialog] {{ text-align:right }}
-#house-adopt-error {{ color:#8c200a }}
+#house-adopt-error, #adoption-error {{ color:#8c200a }}
+#babyz-certificate {{ width:min(641px,96vw); container-type:inline-size }}
+.adoption-paper {{ position:relative; text-align:center; color:#362203; font:2.5cqw/1.22 Georgia,serif }}
+.adoption-paper img {{ display:block; width:100%; height:auto }}
+.adoption-paper :is(strong, p, div) {{ position:absolute; inset-inline:10%; overflow:auto; margin:0 }}
+#adoption-names {{ top:25%; height:7%; font-size:4cqw; white-space:nowrap }}
+#adoption-portraits {{ top:33%; height:22%; display:flex; justify-content:center; gap:4% }}
+#adoption-portraits svg {{ width:35%; height:100% }}
+#adoption-pledge {{ top:56%; height:24%; overflow-wrap:anywhere }}
+#adoption-date {{ top:81%; height:6% }}
+@container (max-width:510px) {{
+  .adoption-paper {{ font-size:1rem; line-height:1.4 }}
+  .adoption-paper :is(strong, p) {{ position:static; display:block; padding-top:.5rem }}
+  #adoption-names {{ font-size:1.1rem; white-space:normal; overflow-wrap:anywhere }}
+  #adoption-portraits {{ top:21cqw; height:40cqw }}
+  #adoption-portraits svg {{ width:48% }}
+}}
 #house-adopt div {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem }}
 #house-bar-grip {{ cursor:grab; touch-action:none }}
 #house-bar-grip:active {{ cursor:grabbing }}

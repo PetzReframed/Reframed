@@ -1439,6 +1439,49 @@ test("the Adoption Center gives a new baby its own name and appearance without c
   assert.equal(open().appearance.value, page.appearance.value);
 });
 
+test("the certificate shows the prospective baby and only acceptance changes the household", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), page = stockHouse(first);
+  const listen = node => Object.assign(node, {addEventListener(type, handler) { this[type] = handler; }});
+  const dialog = page.nodes["babyz-certificate"] = listen({showModal() { this.open = true; }});
+  const confirm = page.nodes["adoption-confirm"] = listen({});
+  const field = page.nodes["adoption-caretaker"] = listen({value: ""});
+  const pledge = page.nodes["adoption-pledge"] = {dataset: {format: "I, %s, promise to feed %s and care for %s."}};
+  const date = page.nodes["adoption-date"] = {};
+  page.nodes["adoption-names"] = {};
+  page.nodes["adoption-portraits"] = {replaceChildren() {}};
+  page.nodes["adoption-error"] = {};
+  let preview, reloads = 0;
+  page.doc.dispatchEvent = event => {
+    if (event.type === "babyz-adoption-preview") preview = event.detail;
+  };
+  bound(page, storage, {reload() { reloads++; }, now: () => new Date(2000, 0, 11).getTime() / 1000});
+  const name = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const initial = [...storage.values];
+  page.nodes["house-adopt-name"].value = name;
+  page.nodes["house-adopt-appearance"].value = "BRB";
+  page.center.submit({preventDefault() {}});
+  assert.equal(dialog.open, true);
+  assert.equal(preview[0].appearance, "BRB");
+  assert.equal(date.textContent, "Adopted this 11th day of January, 2000.");
+  assert.equal(pledge.textContent, "I promise to feed " + name + " and care for " + name + ".");
+  field.value = "$&";
+  field.input();
+  assert.equal(pledge.textContent, "I, $&, promise to feed " + name + " and care for " + name + ".");
+  dialog.open = false;
+  dialog.close();
+  assert.equal(field.value, "");
+  assert.deepEqual([...storage.values], initial);
+  assert.equal(reloads, 0);
+  page.center.submit({preventDefault() {}});
+  field.value = "Private";
+  field.input();
+  confirm.click();
+  assert.equal(reloads, 1);
+  assert.ok(storage.getItem(HOUSE_BABY_KEY));
+  assert.ok(!JSON.stringify([...storage.values]).includes("Private"));
+  assert.equal(bound(stockHouse(first), storage).nodes["babyz-stock-name"].value, name);
+});
+
 test("Adopt Another draws at most one food dislike and skips the bottle", async () => {
   const first = await sha256(authoredBaby()), name = readBabySaveParts(authoredBaby({role: "other"})).name;
   for (const [words, food] of [[[300], undefined], [[296, 0], undefined], [[296, 4], 109], [[296, 32], 116]]) {

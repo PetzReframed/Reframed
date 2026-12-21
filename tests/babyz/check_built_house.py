@@ -248,8 +248,20 @@ def check_progress(page):
     page.locator("#house-adopt-button").press("Enter")
     page.locator("#house-adopt-name").fill(other_name)
     page.locator("#house-adopt-appearance").select_option(other_look)
+    review = page.locator("#house-adopt button[type=submit]")
+    review.click()
+    certificate = page.locator("#babyz-certificate")
+    expect(certificate).to_be_visible()
+    expect(certificate.locator("img")).to_have_js_property("naturalWidth", 605)
+    expect(certificate.locator("svg path").first).to_be_visible()
+    expect(page.locator("#adoption-names")).to_have_text(other_name)
+    expect(page.locator("#adoption-pledge")).to_contain_text(other_name)
+    page.locator("#adoption-cancel").click()
+    expect(page.locator("#house-adopt-name")).to_have_value(other_name)
+    expect(panel).to_have_attribute("data-adoption-id", identity)
+    review.click()
     with page.expect_navigation(timeout=60000):
-        page.locator("#house-adopt button[type=submit]").click()
+        page.locator("#adoption-confirm").click()
     other_id = panel.get_attribute("data-adoption-id")
     assert other_id and other_id != identity
     dislike = page.evaluate("""id => JSON.parse(localStorage.getItem("babyz:adoption:" + id)).dislikedFood ?? null""",
@@ -499,10 +511,13 @@ def check_code_adoption(page):
       };
     }""")
     adopt.click()
-    expect(page.locator("#babyz-code-info")).to_have_text("Wardrobe quota")
+    expect(page.locator("#adoption-portraits svg")).to_have_count(2)
+    confirm = page.locator("#adoption-confirm")
+    confirm.click()
+    expect(page.locator("#adoption-error")).to_have_text("Wardrobe quota")
     expect(roster).to_have_value(before)
     with page.expect_navigation(timeout=60000):
-        adopt.click()
+        confirm.click()
     expect(roster.locator("option")).to_have_count(count + 2)
     identity = roster.input_value()
     for name in (first, other):

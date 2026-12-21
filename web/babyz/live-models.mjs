@@ -513,6 +513,35 @@ function makeLiveGroups(doc, form) {
   }
 }
 
+// A certificate draws the last sitting frame of action 2. Project just that frame so reviewing
+// a different appearance never unpacks the active baby's animation or changes its wardrobe.
+export function adoptionPortrait(model, number, {appearance, seed, outfit, fatness}) {
+  const single = {...model, frames: {[number]: {...model.frames[number]}}};
+  const form = houseAppearance(single, appearance, null, seed);
+  const wardrobe = form.clothing && createWardrobe(form.clothing, form.balls.length);
+  if (wardrobe) {
+    if (outfit) wardrobe.wear(outfit);
+    wardrobe.need();
+  }
+  const baby = sizedBody(dressedForm(form, wardrobe?.state().worn), bodyLevel(fatness));
+  return drawBabyFrame(baby, number);
+}
+
+function showAdoptionPortraits(doc, base, choices) {
+  const portraits = doc.getElementById("adoption-portraits");
+  const number = base.model.groups?.findLast(([id]) => id.startsWith("planner-"))?.[1] ??
+    Number(base.first.dataset.liveFrame);
+  portraits.replaceChildren(...choices.map((choice, index) => {
+    const picture = adoptionPortrait(base.model, number, choice);
+    const [x, y] = picture.bounds;
+    const preview = doc.createElementNS(SVG, "svg");
+    preview.setAttribute("viewBox", [x, y, picture.width, picture.height].join(" "));
+    preview.setAttribute("aria-hidden", "true");
+    preview.innerHTML = pictureMarkup(picture, {clipId: "certificate-eye-" + index, lookAtUser: true});
+    return preview;
+  }));
+}
+
 // Share the packed animation. Remember the entry, lids and script pivots before the first
 // baby's appearance and drawing move them. Each baby unpacks its own frames and layer moves.
 const liveSources = new WeakMap();
@@ -675,6 +704,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       if (lidColors) Object.assign(lidColors, base.lids);
       if (base.scripts) doc.getElementById("baby-scripts").dataset.scripts = base.scripts;
     } else {
+      doc.addEventListener("babyz-adoption-preview", ({detail}) => showAdoptionPortraits(doc, base, detail));
       doc.addEventListener("babyz-bind-live-playmate", ({detail}) => {
         bindLiveModels(detail.doc, clock, {prefix: detail.prefix, source: data});
       });

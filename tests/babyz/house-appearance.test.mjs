@@ -1,7 +1,7 @@
 // Two forms share base records. Only the second projects the head and moves it in a face layer.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
+import {adoptionPortrait, drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
 
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
 import {newSpriteTraits} from "../../web/babyz/storage.mjs";
@@ -22,6 +22,17 @@ function house() {
                   forms: {AB: {form, garmentSizes: {1: 8}, lids: {upper: "#686868", skin: "#505050", left: 3}}}},
   };
 }
+
+test("a certificate renders the chosen live appearance without unpacking the household model", () => {
+  const model = house();
+  delete model.clothing;
+  const saved = structuredClone(model);
+  const chosen = adoptionPortrait(model, 1, {appearance: "AB"});
+  const original = adoptionPortrait(model, 1, {});
+  assert.deepEqual(chosen.data, drawBabyFrame(houseAppearance(model, "AB"), 1).data);
+  assert.notDeepEqual(chosen.data, original.data);
+  assert.deepEqual(model, saved);
+});
 
 test("a selected baby gets its own projected, layered frame and keeps the animation's size changes", () => {
   const source = house(), selected = houseAppearance(source, "AB");

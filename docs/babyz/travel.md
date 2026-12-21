@@ -100,7 +100,7 @@ Between labels, the banner cycles through 32 tips from `BCYCLE_GLOBAL`. [The hou
 
 `BannerSprite::RunAlways` mixes the rows by swapping pairs, checks a row's frequency and advances the display counter once per update (`0x64b534–0x64b777`). `SetBanner` copies the duration at `0x64b8da`. The page uses one timer for the 200 updates, about six seconds. It avoids consecutive repeats when another eligible tip is available. The [installed comparison](../../tests/babyz/test_installed_travel.py) checks the row timing and frequency. [The page tests](../../tests/babyz/house-travel.test.mjs) check interruptions and the available controls.
 
-**Adoption Center, Web and Help.** In the stock house, press the Adoption Center button to give a new baby a name and appearance. Cancel leaves any edits to the current baby alone. For twins or a particular outfit use [Adopt with a code](storage.md#enter-a-code-in-the-stock-house) above the room. A house prepared for just one baby has no Adoption Center.
+**Adoption Center, Web and Help.** In the stock house, press the Adoption Center button to give a new baby a name and appearance. Check the [adoption certificate](storage.md#adoption-certificate) and press **Adopt** to welcome the baby. Cancelling leaves edits to the current baby alone. For twins or a particular outfit use [Adopt with a code](storage.md#enter-a-code-in-the-stock-house) above the room. A house prepared for just one baby has no Adoption Center.
 
 Help shows the current room's instructions and how to move around the house. Web offers links to the project and the Babyz guide. The browser only opens a site when the player chooses a link. These dialogs replace the original program's adoption command, external website and help viewer. They leave play running.
 

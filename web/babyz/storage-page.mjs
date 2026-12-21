@@ -830,21 +830,67 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
       busy(false);
     });
+    const certificate = doc.getElementById("babyz-certificate");
+    const caretaker = doc.getElementById("adoption-caretaker");
+    const pledge = doc.getElementById("adoption-pledge");
+    const printed = doc.getElementById("adoption-names");
+    const problem = doc.getElementById("adoption-error");
+    let application;
+    function printPledge() {
+      const signer = caretaker.value.trim();
+      const format = signer ? pledge.dataset.format : pledge.dataset.format.replace("I, %s,", "I");
+      let signing = Boolean(signer);
+      pledge.textContent = format.replace(/%s/g, () => {
+        if (!signing) return printed.textContent;
+        signing = false;
+        return signer;
+      });
+    }
+    if (certificate) {
+      caretaker.addEventListener("input", printPledge);
+      certificate.addEventListener("close", () => {
+        application = null;
+        caretaker.value = printed.textContent = pledge.textContent = problem.textContent = "";
+        doc.getElementById("adoption-portraits").replaceChildren();
+      });
+      doc.getElementById("adoption-confirm").addEventListener("click", () => {
+        if (!application || !certificate.open || !kept) return;
+        try {
+          // A different tab could have taken a name while the certificate was open.
+          for (const name of application.names) uniqueName(true, name);
+          playWith(application.id, application.additions);
+        } catch (error) {
+          problem.textContent = error.message;
+        }
+      });
+    }
     function adopt(names, code, look = appearanceInput.value) {
       const outfit = code && adoptionClothes(code, JSON.parse(doc.getElementById("babyz-outfits").textContent),
         JSON.parse(catalog.textContent));
-      const ids = names.map(newId), additions = [];
+      const ids = names.map(newId), additions = [], portraits = [];
       for (const [i, id] of ids.entries()) {
         // InitNewBabySprite (0x58f574–0x58f5c8) tries one food per baby at 75%. A Milk Bottle adds no dislike.
         const food = (random() >> 2) % 100 < 75 ? 108 + (random() >> 2) % 9 : 108;
+        const appearance = code?.appearance || look || undefined;
+        const seed = code ? code.seed || Math.max(1, random()) : undefined;
+        portraits.push({appearance, seed, outfit, fatness: code?.fatness});
         additions.push([ADOPTION_PREFIX + id, JSON.stringify({version: 1, name: names[i], room, house: true,
           care: initialCare(code?.fatness), initialFatness: code?.fatness,
-          appearance: code?.appearance || look || undefined,
-          seed: code ? code.seed || Math.max(1, random()) : undefined,
+          appearance, seed,
           dislikedFood: food === 108 ? undefined : food})]);
         if (outfit) additions.push([babyzClothesKey(id), JSON.stringify(outfit)]);
       }
-      playWith(ids[0], additions);
+      if (!certificate) return playWith(ids[0], additions);
+      application = {id: ids[0], names, additions};
+      printed.textContent = names.join(" and ");
+      printPledge();
+      const date = new Date(now() * 1000), day = date.getDate();
+      const suffix = day >= 11 && day <= 13 ? "th" : ["th", "st", "nd", "rd"][day % 10] ?? "th";
+      const month = date.toLocaleString("en-US", {month: "long"});
+      doc.getElementById("adoption-date").textContent =
+        "Adopted this " + day + suffix + " day of " + month + ", " + date.getFullYear() + ".";
+      doc.dispatchEvent(new CustomEvent("babyz-adoption-preview", {detail: portraits}));
+      certificate.showModal();
     }
     // The room button opens an independent form. A failed adoption or Cancel must leave edits to
     // the current baby alone. The same checks and transaction handle both ways to adopt.

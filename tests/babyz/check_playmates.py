@@ -110,8 +110,10 @@ def check_playmates(browser, house, *, visit, name_baby):
         page.locator("#babyz-code").fill(TWIN_CODE)
         page.locator("#babyz-code-name").fill(active)
         page.locator("#babyz-code-twin").fill(twin)
+        page.locator("#babyz-code-form button").click()
+        expect(page.locator("#adoption-names")).to_have_text(active + " and " + twin)
         with page.expect_navigation(timeout=60000):
-            page.locator("#babyz-code-form button").click()
+            page.locator("#adoption-confirm").click()
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         guests = (first, twin)
         expect(page.locator("#second-chair")).to_have_attribute("display", "none")

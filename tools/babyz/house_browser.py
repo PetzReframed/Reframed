@@ -9,7 +9,7 @@ from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.cursor import decode_cursor
-from server.petz.textures import indexed_bitmap
+from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.adoption import adoption_catalog, new_baby
 from tools.babyz.baby_book import book_artwork, photo_palette
@@ -26,7 +26,8 @@ from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, module_script
 from tools.babyz.pose_preview import holds_frames
-from tools.babyz.program import EXECUTABLE, SUPPORT_HAND, hand_path, hand_resource
+from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PLEDGE, PLEDGE_FILE, SUPPORT_HAND,
+                                 block_string, hand_path, hand_resource)
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 from tools.babyz.voice_words import voice_words
@@ -213,6 +214,36 @@ def banner_tips(library: PeFile) -> list[dict]:
         tip = banner_row(line, f"BCYCLE_GLOBAL row {row}")
         tips.append({**tip, "needs": requires.get(row)})
     return tips
+
+
+def adoption_certificate(game_dir: Path) -> str:
+    """Dialog 2012 uses the program's certificate and pledge (0x51cc7a, 0x51a055)."""
+    original = game_dir / EXECUTABLE
+    if original.is_file():
+        program = PeFile(original)
+        if not any(r.kind == "2" and r.name == str(CERTIFICATE) for r in program.resources):
+            return ""
+        dib = program.get("2", str(CERTIFICATE))
+        pledge = block_string(program.get("6", str(PLEDGE // 16 + 1)), PLEDGE)
+    else:
+        dib = (game_dir / BITMAPS / f"{CERTIFICATE}.dib").read_bytes()
+        pledge = (game_dir / PLEDGE_FILE).read_text(encoding="utf-8")
+    width, height, pixels, colors = indexed_bitmap(dib)
+    src = image_source(png_image(width, height, pixels, colors))
+    return f"""<dialog id="babyz-certificate" class="house-panel" aria-label="Adoption Certificate">
+<div class="adoption-paper">
+<img src="{src}" alt="Adoption Certificate" width="{width}" height="{height}">
+<strong id="adoption-names"></strong>
+<div id="adoption-portraits"></div>
+<p id="adoption-pledge" data-format="{escape(pledge)}"></p>
+<p id="adoption-date"></p>
+</div>
+<label>Your name (optional, for this certificate only)
+<input id="adoption-caretaker" maxlength="64" autocomplete="off"></label>
+<output id="adoption-error" role="alert"></output>
+<form method="dialog"><button id="adoption-cancel" autofocus>Don't Adopt</button>
+<button type="button" id="adoption-confirm">Adopt</button></form>
+</dialog>"""
 
 
 def support_hand(game_dir: Path) -> str:
@@ -488,6 +519,8 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     storage = storage_panel(FIRST_ROOM, save, adoption.disliked_foods if adoption else (),
                             adoption.code.fatness if adoption else FRESH_CARE[1], adoption=adoption,
                             stock_house=stock_house, outfits=outfits)
+    if stock_house:
+        storage += adoption_certificate(game_dir)
     help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
 <h2 id="house-help-title">Playing in the <span id="house-help-room"></span></h2>
 <p id="house-help-hints"></p>

@@ -20,7 +20,7 @@ from tools.babyz.baby_book import BOOK_BITMAPS
 from tools.babyz.nursery_browser import toy_banner
 from tools.babyz.house_browser import (BAR_FILMSTRIP, CAMERA_BUTTON, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP,
                                        HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, SHORTCUTS, banner_tips, house_layout,
-                                       write_house_page)
+                                       adoption_certificate, write_house_page)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import sound_bank
 from tools.babyz.room_inventory import sound_paths
@@ -446,6 +446,13 @@ class InstalledTravelTests(unittest.TestCase):
                        for item in entry.imports if item.name}
             self.assertEqual(pe.get_data(rva, len(expected) // 2).hex(), expected, module)
             self.assertEqual({address: imports[address] for address in used}, used, module)
+
+    def test_the_adoption_dialog_loads_the_original_pledge(self):
+        self.assertEqual(self.code(0x51a055, 5), b"\x68" + struct.pack("<I", 7867))
+        panel = adoption_certificate(GAME)
+        self.assertIn('width="605" height="480"', panel)
+        self.assertIn('data-format="I, %s,', panel)
+        self.assertEqual(panel.count("%s"), 6)
 
     def test_house_buttons_come_from_the_executable(self):
         for index, (room, (x, y), (width, height), lit, pressed, label) in enumerate(HOUSE_BUTTONS):
