@@ -3885,3 +3885,45 @@ test("Back Up downloads the backup, and Restore loads the page again with what i
   assert.equal(restored.nodes["babyz-restore"].disabled, false);
   assert.deepEqual([...storage.values].sort(), before.sort());
 });
+
+test("File Manager and a backup keep a visiting baby's new words and outfit with the dependent intact", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const source = fullBaby({role: "source", dependent: true, ancestry: true, wordMemory: [0]});
+  source[source.length - 1] ^= 1; // Distinguish the second portrait from the first.
+  const home = fileManagerHouse(first, storage);
+  const {id} = await home.files.add(new File([source], readBabySave(source) + ".baby"));
+  const guest = withSpeech(roomPage("Playroom"));
+  guest.nodes["baby-live"] = {dataset: {}};
+  guest.nodes["babyz-wardrobe"] = {textContent: JSON.stringify(catalog)};
+  const visit = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) {
+    const actor = bind(guest.doc, id);
+    return {flushProgress: actor.flushProgress, currentFile: target => target === id && actor.currentFile()};
+  }});
+  const outfit = {worn: ["White Diaper", "Socks", "Hat"], diaper: "White Diaper", socks: "Socks"};
+  guest.clothes(outfit);
+  guest.learn(learned);
+  const download = page => page.files.read(page.files.list().find(member => member.id === id)).file;
+  const file = download(visit), copy = new Uint8Array(await file.arrayBuffer());
+  // The new word list shifts both remembered names. Everything after those two 128-byte fields,
+  // including the dependent and both portraits, must still match the original.
+  const linked = bytes => bytes.slice(savedBabyLayout(bytes).wardrobeAt[1] + 256);
+  assert.deepEqual(linked(copy), linked(source));
+  assert.equal(visit.list.value, first);
+
+  const target = memoryStorage();
+  await fileManagerHouse(first, target).importBaby(file);
+  const imported = withSpeech(stockHouse(first));
+  imported.nodes["babyz-wardrobe"] = guest.nodes["babyz-wardrobe"];
+  bound(imported, target);
+  assert.equal(imported.list.options.length, 2);
+  assert.equal(imported.send.disabled, true);
+  assert.deepEqual(JSON.parse(imported.nodes["baby-live"].dataset.clothes), outfit);
+  assert.deepEqual(JSON.parse(imported.nodes["babyz-storage"].dataset.wordStrengths), [...scores, [10, [5], 20]]);
+
+  const {file: zip} = await exportBabyzBackup({storage}), restored = memoryStorage();
+  await restoreBabyzBackup({file: zip, storage: restored, houseFirst: first});
+  const again = fileManagerHouse(first, restored);
+  again.nodes["babyz-wardrobe"].textContent = JSON.stringify(catalog);
+  assert.deepEqual(new Uint8Array(await download(again).arrayBuffer()), copy);
+});
