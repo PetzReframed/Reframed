@@ -5,7 +5,7 @@
 // (babyz/photos-and-baby-book.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindBabyzCamera} from "../../web/babyz/camera.mjs";
+import {bindBabyzCamera, capturePhoto} from "../../web/babyz/camera.mjs";
 import {AUTO_SAVE_HINT, autoSaveFull, clipShapes, covered, dialogPixels, drawingText, keepPlace, keptKind, multiply,
   NO_BABY, paintItems, paintRuns, PHOTO_DIALOG, PHOTO_KINDS, photoLayers, photoMatrix, photoNote, photoRect,
   photoSubjects, previewPlace, referencedIds, rgbOf, roomBox, saveFull,
@@ -72,6 +72,96 @@ function svgNode(localName, attributes = {}, children = []) {
   for (const child of children) child.parentNode = node;
   return node;
 }
+
+// The SVG operations the camera uses to snapshot a pose from outside the room.
+function photoNode(name, attributes = {}, children = []) {
+  const node = svgNode(name, attributes, children);
+  const contents = root => root.children.flatMap(child => [child, ...contents(child)]);
+  for (const child of children) if (name === "svg") child.ownerSVGElement = node;
+  return Object.assign(node, {
+    id: attributes.id, style: {},
+    hasAttribute: key => Object.hasOwn(attributes, key),
+    append(child) { children.push(child); },
+    prepend(child) { children.unshift(child); },
+    remove() { this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1); },
+    cloneNode() { return photoNode(name, attributes, children.map(child => child.cloneNode(true))); },
+    querySelectorAll(selector) {
+      const all = contents(node);
+      if (selector === "*") return all;
+      if (selector === "[id]") return all.filter(child => child.id);
+      assert.equal(selector, "use[data-baby-toy], use[data-baby-over-toy]");
+      return all.filter(child => child.hasAttribute("data-baby-toy") || child.hasAttribute("data-baby-over-toy"));
+    },
+  });
+}
+
+test("portraits keep each baby's own toy and the group photo follows both live poses in drawing order", async () => {
+  const box = (left, top, right, bottom) => () => ({left, top, right, bottom, width: right - left, height: bottom - top});
+  const ids = {};
+  function actor(prefix, level, body, toy) {
+    const id = prefix + "crawl-0", over = id + "-over-toy", held = prefix + "ball";
+    ids[over] = photoNode("g", {id: over}, [photoNode("path")]);
+    ids[id] = photoNode("g", {id}, [photoNode("path"), ids[over]]);
+    const source = ids[held] = photoNode("g", {id: held}, [photoNode("circle")]);
+    const original = photoNode("svg", {opacity: "0"}, [source]);
+    const pose = photoNode("use", {href: "#" + id, "data-house-baby": prefix});
+    const grip = photoNode("use", {href: "#" + held, "data-baby-toy": ""});
+    const hand = photoNode("use", {href: "#" + over, "data-baby-over-toy": ""});
+    pose.getBoundingClientRect = hand.getBoundingClientRect = body;
+    grip.getBoundingClientRect = source.getBoundingClientRect = toy;
+    const view = photoNode("svg", {}, [pose, grip, hand]);
+    view.style.zIndex = String(level);
+    return {view, pose, source, original};
+  }
+  // The first baby is in front. Its held toy lies beyond its body. The other toy
+  // crosses the first baby's right edge but belongs only to the second portrait.
+  const first = actor("", 2, box(12, 10, 28, 38), box(5, 24, 10, 30));
+  const next = actor("playmate1-", 1, box(21, 14, 37, 34), box(25, 27, 48, 32));
+  const scene = {
+    children: [first.view, next.view, first.original, next.original],
+    getBoundingClientRect: box(0, 0, 100, 70),
+    querySelectorAll: selector => selector === "use[data-house-baby]" ? [first.pose, next.pose] :
+      selector.startsWith("svg.movable-toy") ? [first.source, next.source] : [],
+  };
+  // Read the actual SVG snapshots in the order the camera sends them to the canvas.
+  const doc = {
+    getElementById: id => ids[id], createElementNS: (_, name) => photoNode(name),
+    defaultView: {
+      getComputedStyle: () => ({imageRendering: "pixelated", shapeRendering: "crispEdges"}),
+      Blob, URL: {createObjectURL: blob => blob, revokeObjectURL() {}},
+      Image: class { async decode() { this.text = await this.src.text(); } },
+    },
+    createElement() {
+      const images = [];
+      return {images, getContext: () => ({fillRect() {}, drawImage(image) { images.push(image.text); }})};
+    },
+  };
+  async function take(kind, last = null, background = false) {
+    const shot = capturePhoto(doc, scene, [100, 70], {kind, last, background});
+    assert.equal(shot.count, 2);
+    const {width, height, images} = await shot.canvas;
+    return {subject: shot.subject, size: [width, height], images};
+  }
+  const one = await take(ANOTHER);
+  assert.equal(one.subject, first.pose);
+  assert.deepEqual(one.size, [23, 28]);
+  assert.equal(one.images.length, 1);
+  assert.doesNotMatch(one.images[0], /playmate1-/);
+  const other = await take(OTHER, one.subject);
+  assert.equal(other.subject, next.pose);
+  assert.deepEqual(other.size, [27, 20]);
+  assert.equal(other.images.length, 1);
+  assert.match(other.images[0], /id="playmate1-crawl-0"/);
+  assert.match(other.images[0], /href="#playmate1-ball"/);
+  assert.match(other.images[0], /href="#playmate1-crawl-0-over-toy"/);
+  assert.equal(other.images[0].match(/id="playmate1-crawl-0-over-toy"/g).length, 1);
+  const all = await take(ALL, other.subject);
+  assert.deepEqual(all.size, [43, 28]);
+  assert.deepEqual(all.images, [...other.images, ...one.images]);
+  const room = await take(ANOTHER, one.subject, true);
+  assert.deepEqual(room.size, one.size);
+  assert.deepEqual(room.images, all.images);
+});
 
 test("a drawing paints its pictures one by one and its shapes in runs between them, in the page's order", () => {
   const picture = svgNode("image", {href: "./assets/toy.png", width: "4", height: "4"});

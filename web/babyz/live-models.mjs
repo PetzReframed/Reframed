@@ -496,16 +496,72 @@ export function playableDollFrame(doc, data, {name, action, index = 0, yaw = 0, 
 // the first entry frame's group: each with that data and the frame's number. The playback finds them by their ids as
 // it finds prepared groups. The data of a frame's balls joins when the frame is first shown or read (bindLiveModels):
 // worked out for the house page's 2,849 groups at the start it would take about a second.
+function liveGroup(doc, number, data) {
+  const group = doc.createElementNS(SVG, "g");
+  for (const [name, value] of Object.entries(data)) group.setAttribute(name, value);
+  group.setAttribute("data-live-frame", String(number));
+  return group;
+}
+
 function makeLiveGroups(doc, form) {
   const parent = doc.getElementById("entry-reference-0")?.parentNode;
   if (!parent || !form.groups) return;
   for (const [id, number, data] of form.groups) {
-    const group = doc.createElementNS(SVG, "g");
+    const group = liveGroup(doc, number, data);
     group.setAttribute("id", id);
-    for (const [name, value] of Object.entries(data)) group.setAttribute(name, value);
-    group.setAttribute("data-live-frame", String(number));
     parent.append(group);
   }
+}
+
+// Share the packed animation. Remember the entry, lids and script pivots before the first
+// baby's appearance and drawing move them. Each baby unpacks its own frames and layer moves.
+const liveSources = new WeakMap();
+function liveSource(doc, source) {
+  if (!liveSources.has(source)) {
+    liveSources.set(source, {
+      model: JSON.parse(source.textContent),
+      first: doc.getElementById("entry-reference-0")?.cloneNode?.(false),
+      lids: {...doc.getElementById("baby-eyes")?.dataset},
+      scripts: doc.getElementById("baby-scripts")?.dataset.scripts,
+    });
+  }
+  return liveSources.get(source);
+}
+
+// A playmate needs only the groups its playback asks for. Give each a distinct SVG id so
+// that drawing, measuring or releasing a frame leaves the other babies' drawings alone.
+function playmateFrames(doc, prefix, base, form) {
+  const main = doc.mainDocument, parent = main.getElementById("entry-reference-0").parentNode;
+  const groups = base.groups ??= new Map((base.model.groups ?? []).map(entry => [entry[0], entry]));
+  const made = new Map();
+  doc.setFrameResolver(request => {
+    const id = request.startsWith(prefix) ? request.slice(prefix.length) : request;
+    if (made.has(id)) return made.get(id);
+    const frame = groups.get(id);
+    let group;
+    if (frame) {
+      group = liveGroup(doc, frame[1], frame[2]);
+    } else if (id === "entry-reference-0") {
+      group = base.first.cloneNode(false);
+    } else if (id === "baby-face" && form.face) {
+      group = doc.createElementNS(SVG, "g");
+      group.setAttribute("data-face", JSON.stringify(form.face));
+    } else if (id.startsWith("layered-")) {
+      group = main.getElementById(id)?.cloneNode(true);
+      if (!group) return null;
+      const scripts = form.layerScripts?.[id.slice("layered-".length)];
+      if (scripts) group.setAttribute("data-poses", scripts.join(";"));
+      else group.removeAttribute("data-poses");
+    } else if (id.endsWith("-over-toy") || id.endsWith("-over-tray")) {
+      return main.getElementById(prefix + id);
+    } else {
+      return null;
+    }
+    group.setAttribute("id", prefix + id);
+    parent.append(group);
+    made.set(id, group);
+    return group;
+  });
 }
 
 // Puts the baby's layers where the playback reads them (web/babyz/entry-playback.mjs createFace, pushLayered): each
@@ -595,8 +651,8 @@ function spottedForm(form, shown) {
 // {sick, spots}, names (spottedForm, babyz/illness.md#the-spots).
 // babyz-garment-frame asks for the `frame` of an added garment in the hand at a `roll`, and babyz-garments-ready tells
 // the movable toys that the page draws them.
-export function bindLiveModels(doc, clock = globalThis) {
-  const dolls = doc.getElementById("live-dolls");
+export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = {}) {
+  const dolls = !prefix && doc.getElementById("live-dolls");
   if (dolls) {
     const {palette, models} = JSON.parse(dolls.textContent);
     for (const group of doc.querySelectorAll("[data-live-model]")) {
@@ -605,9 +661,24 @@ export function bindLiveModels(doc, clock = globalThis) {
   }
   const data = doc.getElementById("baby-live"), lidColors = doc.getElementById("baby-eyes")?.dataset;
   if (!data && !lidColors) return;
-  const form = data && houseAppearance(JSON.parse(data.textContent), data.dataset?.appearance, data.savedMaterials,
-                                       Number(data.dataset?.seed));
+  const base = data && liveSource(doc.mainDocument ?? doc, source ?? data);
+  let form = data && houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials,
+                                     Number(data.dataset?.seed));
   if (form) {
+    // The default form has no projection of its own. Keep its unpacking cache private too.
+    if (form.frames === base.model.frames) {
+      const frames = Object.fromEntries(Object.entries(form.frames).map(([id, frame]) => [id, {...frame}]));
+      form = {...form, frames, layers: {...form.layers}};
+    }
+    if (prefix) {
+      playmateFrames(doc, prefix, base, form);
+      if (lidColors) Object.assign(lidColors, base.lids);
+      if (base.scripts) doc.getElementById("baby-scripts").dataset.scripts = base.scripts;
+    } else {
+      doc.addEventListener("babyz-bind-live-playmate", ({detail}) => {
+        bindLiveModels(detail.doc, clock, {prefix: detail.prefix, source: data});
+      });
+    }
     if (form.lids && lidColors) Object.assign(lidColors, form.lids);
     // CU's unused ball 122 becomes the drum and book landing pivot on the adoption forms.
     const idle = form.landingBall !== undefined && doc.getElementById("baby-scripts");
@@ -615,14 +686,17 @@ export function bindLiveModels(doc, clock = globalThis) {
       const scripts = JSON.parse(idle.dataset.scripts);
       if (scripts.pivotBalls && (scripts.drum || scripts.toyLanding)) {
         const pivots = [...new Set([...scripts.pivotBalls, form.landingBall])].sort((a, b) => a - b);
-        scripts.pivotBalls = form.ballPoints["data-pivots"] = pivots;
+        scripts.pivotBalls = pivots;
+        form.ballPoints = {...form.ballPoints, "data-pivots": pivots};
         if (scripts.drum) scripts.drum.ball = form.landingBall;
         if (scripts.toyLanding) scripts.toyLanding.ball = form.landingBall;
         idle.dataset.scripts = JSON.stringify(scripts);
       }
     }
-    makeLiveGroups(doc, form);
-    publishLayers(doc, form);
+    if (!prefix) {
+      makeLiveGroups(doc, form);
+      publishLayers(doc, form);
+    }
   }
   // The playback asks for the yawn, the burp and the hiccups with a blink, and a yawn or the hiccups put off the
   // blink's next step (entry-playback.mjs blinked).
@@ -729,7 +803,8 @@ export function bindLiveModels(doc, clock = globalThis) {
     group.innerHTML = markup(frame);
   }
   function show(place) {
-    const id = place.getAttribute("href")?.slice(1) ?? "", turn = Number(place.getAttribute("data-turn") ?? 0);
+    const name = place.getAttribute("href")?.slice(1) ?? "", id = name.startsWith(prefix) ? name : prefix + name;
+    const turn = Number(place.getAttribute("data-turn") ?? 0);
     const roll = Number(place.getAttribute("data-roll") ?? 0);
     const layers = layersOf(place), last = shown.get(place), group = doc.getElementById(id);
     const held = place.getAttribute("data-held-ball");
@@ -849,6 +924,10 @@ export function bindLiveModels(doc, clock = globalThis) {
     else eyes.aim(detail.fudger, detail.target);
   });
   clock.setTimeout(function step() {
+    if (prefix && !doc.visible()) {
+      clock.setTimeout(step, 30);
+      return;
+    }
     eyes.step();
     // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
     const frame = shown.get(doc.getElementById("room-entry-pose"));

@@ -73,6 +73,8 @@ function drawingRun(doc, svg, vectors, {visible, size}) {
         if (!source) continue;
         const referred = source.cloneNode(true);
         prune(source, referred, displayed, null);
+        // A pose already contains its foreground group, used again above a held toy.
+        for (const child of referred.querySelectorAll("[id]")) present.add(child.id);
         defs.append(referred);
         pending.push(referred);
       }
@@ -151,17 +153,21 @@ function photoShot(doc, scene, size, {background, kind, last}) {
   const box = scene.getBoundingClientRect();
   if (!box.width || !box.height) return null;
   const toRoom = node => roomBox(node.getBoundingClientRect(), box, size);
-  const babies = Array.from(scene.querySelectorAll("use[data-house-baby]"))
-    .filter(node => visible(node) && node.getBoundingClientRect().width > 0);
+  const drawn = node => visible(node) && node.getBoundingClientRect().width > 0;
+  const babies = Array.from(scene.querySelectorAll("use[data-house-baby]")).filter(drawn);
   const chosen = photoSubjects(babies, last, kind);
   if (!chosen) return null;
-  // The sprites that can be photographed: the movable toys and the Nursery's props, each in its own group.
+  // GetPhotoRectAndList (0x504e17) widens the shot by the control sprite. Each baby draws
+  // its own held toy and the foreground of its pose together in one SVG (entry-playback.mjs).
+  const parts = chosen.babies.flatMap(pose => Array.from(pose.ownerSVGElement
+    .querySelectorAll("use[data-baby-toy], use[data-baby-over-toy]")).filter(drawn));
+  const subjects = [...chosen.babies, ...parts.filter(node => node.hasAttribute("data-baby-toy"))];
+  // While a baby holds a toy its own drawing stays transparent to take pointer input.
   const sprites = Array.from(scene.querySelectorAll("svg.movable-toy > g[id], svg.nursery-prop > g[id]"))
-    .filter(node => visible(node.ownerSVGElement) && visible(node) && node.getBoundingClientRect().width > 0)
+    .filter(node => node.ownerSVGElement.getAttribute("opacity") !== "0" && visible(node.ownerSVGElement) && drawn(node))
     .map(node => ({node, rect: covered(toRoom(node))}));
-  const {rect, joined} = photoRect(chosen.babies.map(node => covered(toRoom(node))), sprites);
-  const keep = background ? null : [...chosen.babies, ...joined.map(sprite => sprite.node),
-                                    ...scene.querySelectorAll("use[data-baby-toy], use[data-baby-over-toy]")];
+  const {rect, joined} = photoRect(subjects.map(node => covered(toRoom(node))), sprites);
+  const keep = background ? null : [...chosen.babies, ...parts, ...joined.map(sprite => sprite.node)];
   const layers = photoLayers(scene, visible).filter(node => !keep || (node.localName === "svg" &&
     keep.some(kept => node.contains(kept))));
   const resolve = usedBy(doc), place = keepPlace(keep), shown = displayedIn(view);
