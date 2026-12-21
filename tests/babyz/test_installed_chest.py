@@ -171,8 +171,8 @@ class InstalledChestTests(unittest.TestCase):
         self.same([(0x696d20, "mov byte ptr [eax + 0x3dcd], 1"), (0x697450, "mov byte ptr [eax + 0x3dcd], 1"),
                    (0x6977c0, "mov byte ptr [eax + 0x3dcd], 1"), (0x6a4335, "mov byte ptr [edx + 0x3dcd], 1"),
                    (0x6a5826, "mov byte ptr [edx + 0x3dcd], 1")])
-        for name, start, flag in (("Firetruck", 0x114c, 0x11ce), ("Train", 0x114c, 0x11ce),
-                                  ("Plane", 0x114c, 0x11ce), ("Drum", 0x114d, 0x11d7)):
+        for name, start, flag in (("Bubble Machine", 0x114c, 0x11ce), ("Firetruck", 0x114c, 0x11ce),
+                                  ("Train", 0x114c, 0x11ce), ("Plane", 0x114c, 0x11ce), ("Drum", 0x114d, 0x11d7)):
             self.same([(start, "mov ebx, 1"), (flag, "mov byte ptr [esi + 0x3dcd], bl")],
                       PeFile(self.game / f"Resource/Toyz/{name}.toy"))
         self.same([(0x11f5, "mov byte ptr [esi + 0x3dcd], 1")], PeFile(self.game / "Resource/Toyz/Floor Piano.toy"))
@@ -224,7 +224,7 @@ class RebuiltChestTests(unittest.TestCase):
         for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68),
                                     ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
-                                    ("rose-seeds", 37, 35)):
+                                    ("rose-seeds", 37, 35), ("bubble-machine", 43, 35)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
         for flower in ("tulip", "daisy", "rose"):

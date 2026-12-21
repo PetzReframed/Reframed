@@ -1308,9 +1308,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let queue = [], queueBeforeGrab = [];
   // The car's update, once web/babyz/toy-car.mjs drives it.
   let driver = null;
-  // The Bubble Machine's update, once web/babyz/bubbles.mjs runs it, and the point of the hand, which pops a bubble
-  // under it.
-  let blower = null, cursorAt = null;
+  // The Bubble Machine's update, once web/babyz/bubbles.mjs runs it.
+  let blower = null;
   // A block's rules, once web/babyz/blocks.mjs runs them.
   let stacker = null;
   // The Cuckoo Clock's update, once web/babyz/cuckoo-clock.mjs runs it.
@@ -2651,6 +2650,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // room's own toy stays hidden, as the model of the closet's copies, also after a reload
     // (babyz/rooms.md#the-closets).
     stacker?.remove(cleaning);
+    blower?.stop();
     if (plushTimer !== null) clock.clearTimeout(plushTimer);
     for (const {id} of pending.values()) clock.clearTimeout(id);
     pending.clear();
@@ -3018,6 +3018,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
   }
   function storeInSlot(slot) {
+    blower?.stop();
     toy.dataset.chestSlot = String(slot);
     svg.setAttribute("display", "none");
   }
@@ -3065,6 +3066,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       delete toy.dataset.chestSlot;
       svg.removeAttribute("display");
       if (wallToy) settle(true);
+      blower?.reset();
       show(rest);
       const {left, top, right, bottom} = frameBounds(rest);
       const x = draw(Math.max(1, width - (right - left) + 1)) - left;
@@ -3444,42 +3446,35 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.ownerDocument.addEventListener("babyz-toy-car-ready", () => driver || announce());
     announce();
   }
-  // The Bubble Machine's own update runs in web/babyz/bubbles.mjs on this body, coupled as the car's is. The bubbles
-  // are sprites of their own, which the page draws in the room's bubble layer (tools/babyz/nursery_browser.py). A
-  // bubble pops under the point of the hand, which the original reads from the mouse whether a button is down or not
-  // (Sprite_Bubble::RunUpdate, VA 0x65a31c). A touch that ends leaves no point. The point is read in the bubble layer,
-  // which stays when a machine goes back in a closet.
+  // The machine can move, but the bubbles it already blew stay in the room that received them.
   if (machine) {
-    const layer = scene.querySelector(".toy-bubbles [data-bubble-layer]"), view = layer?.ownerSVGElement;
-    const layerPoint = event => {
-      const matrix = view?.getScreenCTM();
-      if (!matrix) return null;
-      const point = view.createSVGPoint();
-      point.x = event.clientX;
-      point.y = event.clientY;
-      const local = point.matrixTransform(matrix.inverse());
-      return [Math.floor(local.x), Math.floor(local.y)];
-    };
-    for (const type of ["pointermove", "pointerdown"]) {
-      toy.ownerDocument.addEventListener(type, event => {
-        if (event.isPrimary) cursorAt = layerPoint(event);
-      }, {capture: true, passive: true});
-    }
-    for (const type of ["pointerup", "pointercancel"]) {
-      toy.ownerDocument.addEventListener(type, event => {
-        if (event.isPrimary && event.pointerType !== "mouse") cursorAt = null;
-      }, {capture: true, passive: true});
-    }
+    const layer = home.querySelector(".toy-bubbles [data-bubble-layer]");
     const body = {
-      clock, toy, scene, frames, show, drawRect, draw, layer,
-      cursor: () => cursorAt, away: () => away,
+      clock, toy, frames, show, drawRect, draw, layer,
+      get scene() { return scene; },
+      away: () => away,
+      stored: () => svg.getAttribute("display") === "none",
+      // The Playroom and tub already have a layer. Other rooms only need an empty drawing surface.
+      // Reuse the prepared bubbles and pop recordings from the original layer.
+      field() {
+        const host = scene;
+        let target = host.querySelector(".toy-bubbles [data-bubble-layer]");
+        if (!target) {
+          const view = layer.ownerSVGElement.cloneNode(false);
+          target = layer.cloneNode(false);
+          target.removeAttribute("id");
+          target.dataset.room = host.dataset.room;
+          view.append(target);
+          host.append(view);
+        }
+        return {clock, draw, scene: host, layer: target, models: layer, hidden: () => Boolean(host.closest?.("[hidden]"))};
+      },
       // Whether the baby holds the machine, which then pumps and makes no bubble.
       held: babyHolds,
-      // A room that the house page hides, and the hidden model of the closet's copies, blow no bubbles.
-      hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
+      hidden: () => Boolean(scene.closest?.("[hidden]")),
       // The frames of a grab or a release are still to come.
       busy: () => liftTimer !== null || pending.has("filmstrip"),
-      dispatch: name => toy.dispatchEvent(new Event("babyz-" + kind + "-" + name, {bubbles: true})),
+      dispatch: name => toySound(kind + "-" + name),
       attach: hooks => {
         blower = hooks;
       },

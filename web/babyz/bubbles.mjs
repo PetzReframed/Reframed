@@ -67,12 +67,13 @@ export function smoothPolarOffset(bubble, speed, angle) {
 }
 
 // The bubbles of one room. The tub or the first bubble's maker supplies the clock, draws and bubble layer.
-// Without a machine the layer supplies the hand's point too (handPoint).
+// The room keeps tracking the hand even after the machine goes elsewhere.
 const BUBBLE_STEP = 30;
 function bubbleField(body) {
-  const {clock, draw} = body;
-  const make = body.bubbles ?? layerBubbles(body.layer);
-  const cursor = body.cursor ?? handPoint(body.layer);
+  const {draw} = body;
+  const clock = body.scene.babyzTimers ?? body.clock;
+  const make = body.bubbles ?? layerBubbles(body.layer, body.models);
+  const cursor = body.cursor ?? bubbleCursor(body.layer);
   const bubbles = [];
   // The updates of the room's bubbles, hidden or not, which the page counts in place of the shell's count of the
   // game's updates (g_ShlGlobals + 0x67c), whose value as a room's first bubble appears is not established.
@@ -160,11 +161,11 @@ function bubbleField(body) {
 // The bubbles of a room's bubble layer: a group that holds, hidden, one group of frames for each size class, each a
 // copy's model (tools/babyz/nursery_browser.py). A bubble's frames share one middle, which its draw point follows
 // (AlpoSprite::SetDrawPoint, VA 0x641f9e).
-function layerBubbles(layer) {
+function layerBubbles(layer, models = layer) {
   const number = (frame, key) => Number(frame.getAttribute(key));
   return {
     bubble(size) {
-      const node = layer.querySelector(`[data-bubble-class="${size}"]`).cloneNode(true);
+      const node = models.querySelector(`[data-bubble-class="${size}"]`).cloneNode(true);
       node.removeAttribute("data-bubble-class");
       node.removeAttribute("display");
       node.setAttribute("data-bubble", "");
@@ -189,7 +190,7 @@ function layerBubbles(layer) {
         remove: () => node.remove(),
       };
     },
-    sound: name => layer.dispatchEvent(new Event("babyz-bubble-" + name, {bubbles: true})),
+    sound: name => models.dispatchEvent(new Event("babyz-bubble-" + name, {bubbles: true})),
     // The shell's rectangle at g_ShlGlobals + 0x5c0, the room's view box as entry playback takes it, and the events,
     // which go to the baby as babyz-event-to-all, detail {event, sprite} (web/babyz/entry-playback.mjs pushed).
     shell() {
@@ -201,9 +202,8 @@ function layerBubbles(layer) {
   };
 }
 
-// The point of the hand in the bubble layer, read as the movable toy module reads it for a machine
-// (web/babyz/intercom.mjs): the pointer's, whether a button is down or not, and none once a touch ends.
-function handPoint(layer) {
+// Read the hand in this bubble layer, whether a button is down or not. A touch that ends leaves no point.
+export function bubbleCursor(layer) {
   const view = layer.ownerSVGElement;
   let at = null;
   const layerPoint = event => {
@@ -234,13 +234,16 @@ function handPoint(layer) {
 // (ToySprite::RunClicksGrabbed and RunClicksDropped, VA 0x679cce, 0x679dc1), and the machine waits while their groups
 // show.
 export function blowBubbles(body) {
-  const {clock} = body;
-  let queue = [];
+  let queue = [], timer = null, clock;
+  function schedule() {
+    if (timer !== null || body.away() || body.stored?.()) return;
+    clock = body.scene.babyzTimers ?? body.clock;
+    timer = clock.setTimeout(tick, BUBBLE_STEP);
+  }
   function tick() {
-    // A machine that went back in a closet is gone.
-    if (body.away()) return;
-    clock.setTimeout(tick, 30);
-    // The hidden model of the closet's copies and a room that the house page hides blow nothing.
+    timer = null;
+    if (body.away() || body.stored?.()) return;
+    schedule();
     if (body.hidden() || body.busy()) return;
     if (!queue.length) {
       queue = [...body.frames("UsedA")];
@@ -249,7 +252,7 @@ export function blowBubbles(body) {
       if (anyLeft(body) && !body.held?.() && (body.bubbles || body.layer)) {
         // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
         const [left, top, right, bottom] = body.drawRect();
-        if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
+        if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body.field?.() ?? body));
         const field = fields.get(body.scene);
         const sprite = field.add([Math.trunc((left + right) / 2) + NOZZLE[0], Math.trunc((top + bottom) / 2) + NOZZLE[1]]);
         // The machine then sends event 5 about the new bubble at a draw of 20 in 100 (0x100015fb-0x1000160f).
@@ -262,9 +265,14 @@ export function blowBubbles(body) {
   body.attach({
     reset() {
       queue = [];
+      schedule();
+    },
+    stop() {
+      if (timer !== null) clock.clearTimeout(timer);
+      timer = null;
     },
   });
-  clock.setTimeout(tick, 30);
+  schedule();
 }
 
 // Sprite_BubbleSuit's own update (babyz/clothing.md#the-bath-and-the-bubble-suit). The suit draws nothing (Draw,
