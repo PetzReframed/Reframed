@@ -741,14 +741,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const newId = () => hex(crypto.getRandomValues(new Uint8Array(32)));
   // Only the first eight digits seed toy preferences. A copy can have a new identity and the same traits.
   const freshIdentity = source => source.slice(0, 8) + newId().slice(8);
-  function adoptionRecords(source) {
-    // Arrival can replace a bubble suit with a diaper before the next change of clothes.
-    // Let both writers validate the live outfit without changing the stored one.
-    if (source !== adoptionId) return storage;
+  function liveOutfit() {
+    // Arrival can add a diaper or remove a bubble suit without a clothing change event.
     const detail = {};
     doc.dispatchEvent?.(new CustomEvent("babyz-baby-clothes", {detail}));
-    if (detail.state === undefined) return storage;
-    const key = babyzClothesKey(source), outfit = JSON.stringify(detail.state);
+    return detail.state;
+  }
+  function adoptionRecords(source) {
+    if (source !== adoptionId) return storage;
+    const state = liveOutfit();
+    if (state === undefined) return storage;
+    const key = babyzClothesKey(source), outfit = JSON.stringify(state);
     return {getItem: name => name === key ? outfit : storage.getItem(name)};
   }
   function copyAdoption(source) {
@@ -1329,7 +1332,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   function currentFile() {
     if (companion && (!kept || !sameProgress())) throw new Error(stale);
     if (adoptionId) return {file: copyAdoption(adoptionId)};
-    return nativeFile(nativeVisit(), clothes, wardrobe, imported && section.dataset.wordStrengthChanges,
+    const outfit = imported && wardrobe ? liveOutfit() ?? clothes : clothes;
+    return nativeFile(nativeVisit(), outfit, wardrobe, imported && section.dataset.wordStrengthChanges,
       imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots);
   }
   downloadBaby?.addEventListener("click", () => {

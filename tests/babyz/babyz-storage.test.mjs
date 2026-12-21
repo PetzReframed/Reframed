@@ -4116,6 +4116,34 @@ test("a playmate's adoption file uses that baby's live wardrobe only while playi
   assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), bare);
 });
 
+test("an imported playmate downloads in the diaper given on arrival until the table takes it off", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const source = fullBaby({role: "source"}), {spotLists, wardrobeAt} = savedBabyLayout(source);
+  const wardrobe = nativeWardrobe(source, spotLists, String(wardrobeAt), catalog);
+  const bare = {worn: [], diaper: "White Diaper", socks: ""};
+  const bytes = wardrobe.dress(source, bare);
+  const lobby = fileManagerHouse(first, storage);
+  const {id} = await lobby.files.add(new File([bytes], readBabySave(bytes) + ".baby"));
+  const member = lobby.files.list().find(row => row.id === id);
+  const outfit = async page => wardrobe.read(new Uint8Array(await page.files.read(member).file.arrayBuffer()));
+  assert.deepEqual(await outfit(lobby), bare);
+  const guest = roomPage("Playroom");
+  guest.nodes["baby-live"] = {dataset: {}};
+  guest.nodes["babyz-wardrobe"] = {textContent: JSON.stringify(catalog)};
+  const page = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) {
+    const actor = bind(guest.doc, id);
+    return {flushProgress: actor.flushProgress, currentFile: target => target === id && actor.currentFile()};
+  }});
+  let live = {...bare, worn: ["White Diaper"]};
+  guest.doc.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-baby-clothes") detail.state = live;
+  };
+  assert.deepEqual(await outfit(page), live);
+  assert.deepEqual(wardrobe.read(readKeptBaby(storage, id).save), bare);
+  live = bare;
+  assert.deepEqual(await outfit(page), bare);
+});
+
 test("File Manager downloads the imported playmate's live outfit and leaves an unopened suit intact", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
   const source = fullBaby({role: "source"}), {spotLists, wardrobeAt} = savedBabyLayout(source);

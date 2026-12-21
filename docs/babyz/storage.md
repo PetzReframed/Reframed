@@ -270,6 +270,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A downloaded baby could be missing the diaper worn on arrival](bugs/port/download-arrival-outfit.md)
 - [Switching babies counted play as time away](bugs/port/switch-quiet-visit.md)
 - [Hair edits disappeared on import](bugs/port/saved-hair.md)
 - [Imported babies lost their painted markings](bugs/port/saved-paint.md)
