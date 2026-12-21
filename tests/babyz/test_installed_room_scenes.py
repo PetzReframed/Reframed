@@ -445,9 +445,11 @@ BUTTERFLY_FILM_RECTS = {
 YARD_CODE = (
     # RunUpdate first runs DownloadArea's, then looks on every 14th update of the shell's count. On every 140th, at a
     # chance of 5 and with no bunny out, it sends for the bunny through Host slot 0x134, CreateBunnySprite.
-    (0x10001429, "call dword ptr [0x10004188]"), (0x10001434, "mov edi, 0xe"),
+    (0x10001429, "call dword ptr [0x10004188]"), (0x1000142f, "mov eax, dword ptr [0x10004178]"),
+    (0x10001434, "mov edi, 0xe"),
     (0x1000143b, "mov ecx, dword ptr [ecx + 0x67c]"), (0x10001444, "idiv edi"), (0x10001448, "jne 0x100019d4"),
-    (0x10001450, "mov ecx, 0x8c"), (0x1000146f, "cmp edx, 5"), (0x10001474, "mov eax, dword ptr [esi + 0xa98]"),
+    (0x10001450, "mov ecx, 0x8c"), (0x10001456, "idiv ecx"), (0x10001460, "jne 0x10001488"),
+    (0x1000146f, "cmp edx, 5"), (0x10001474, "mov eax, dword ptr [esi + 0xa98]"),
     (0x10001482, "call dword ptr [edx + 0x134]"),
     # Singing birds chirp at a chance of 30, slot 0x103 + a draw of 13, or else at a chance of 10, slot 0x110 + a draw
     # of 5, each at rand2(-100, 100), through Host slot 0x130, PlaySoundIndexMaybe. They sing on at a chance of 90,
@@ -464,10 +466,11 @@ YARD_CODE = (
     (0x1000158a, "jge 0x10001604"), (0x1000158c, "add eax, 0x70"), (0x100015a4, "mov ecx, dword ptr [esi + 0xa74]"),
     (0x100015b1, "push 0x126"), (0x100015b8, "cmp edx, 0x5a"), (0x100015de, "cmp edx, 2"),
     (0x100015f0, "cmp edx, 2"), (0x10001604, "mov al, byte ptr [esi + 0xa60]"),
-    (0x10001614, "mov ecx, dword ptr [esi + 0xa64]"), (0x10001626, "add eax, 0x9a"),
+    (0x10001614, "mov ecx, dword ptr [esi + 0xa64]"), (0x10001624, "jge 0x100016a0"), (0x10001626, "add eax, 0x9a"),
     (0x10001640, "mov ecx, dword ptr [esi + 0xa68]"), (0x1000164d, "push 0x124"),
     (0x100016a0, "mov al, byte ptr [esi + 0xa55]"), (0x100016b0, "mov ecx, dword ptr [esi + 0xa58]"),
-    (0x100016c2, "add eax, 0x70"), (0x100016da, "mov ecx, dword ptr [esi + 0xa5c]"), (0x100016e7, "push 0x120"),
+    (0x100016c0, "jge 0x1000173a"), (0x100016c2, "add eax, 0x70"),
+    (0x100016da, "mov ecx, dword ptr [esi + 0xa5c]"), (0x100016e7, "push 0x120"),
     # The hammering sounds at a chance of 20, goes on at a chance of 95 and plays slot 0x121 + a draw of 3 at -90.
     (0x1000173a, "mov al, byte ptr [esi + 0xa78]"), (0x10001751, "cmp edx, 0x14"), (0x10001767, "push -0x5a"),
     (0x1000176c, "cmp edx, 0x5f"), (0x1000177e, "mov ecx, 3"), (0x10001787, "add edx, 0x121"),
@@ -526,6 +529,10 @@ YARD_IMPORTS = {
 }
 # Babyz.exe's path for those recordings, by virtual address.
 YARD_EXE_CODE = (
+    # The shell advances the counter once before Oberon runs the active room's slot +8 on each
+    # completed frame (test_installed_garden.py checks the 30 ms timer and the skips).
+    (0x6116cd, "add eax, 1"), (0x6116d6, "mov dword ptr [ecx + 0x67c], eax"),
+    (0x6117ae, "call 0x5f3287"), (0x5f32e7, "call dword ptr [edx + 8]"),
     # rand2(low, high) is low + (rand() >> 2) % (high - low + 1).
     (0x4f9184, "add esi, 1"), (0x4f918d, "sar eax, 2"), (0x4f9191, "idiv esi"),
     (0x4f9193, "add edx, dword ptr [ebp + 8]"),

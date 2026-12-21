@@ -6,8 +6,8 @@
 // the others Babyz.exe's VAs.
 import {bindBunny} from "./bunny.mjs";
 
-// GetSecondsSinceFrame (VA 0x5d69f0) divides the difference of the two frame counts by 14.
-const UPDATE = 1000 / 14;
+// The shell requests a frame every 30 ms (VA 0x50a9a9, babyz/autonomous-play.md#update-timing).
+const UPDATE = 30;
 
 // RunUpdate looks on every 14th update of the game, the shell's count at g_ShlGlobals + 0x67c (0x1000142f-0x10001448).
 export const LOOK = 14;
@@ -115,8 +115,7 @@ export function lookAround(yard, now, draw, play, push = () => {}) {
 // (tools/babyz/back_yard.py): babyz-back-yard-sound, detail {action, index, gains, recording}, plays recording `index`
 // of `action` at the channels' gains and puts the playing recording in `recording`, and babyz-back-yard-quiet stops
 // every recording of the yard. The yard sends its events to the baby as babyz-event-to-all, detail {event, at, sprite},
-// which entry playback answers (PushEventToAllChrz, VA 0x5f4c66, web/babyz/entry-playback.mjs). Each update of the
-// page stands for one of the game's 14 updates each second.
+// which entry playback answers (PushEventToAllChrz, VA 0x5f4c66, web/babyz/entry-playback.mjs).
 export function bindBackYard(scene, clock = globalThis) {
   if (!scene) return null;
   // (rand() >> 2) % range, the original's draws.
