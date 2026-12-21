@@ -6105,6 +6105,25 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The page takes the step after the pop, as for the high chair, so that the shown frame's ball 70 is on the glide.
     glide();
   }
+  function areaBaby(pose, place) {
+    // A direct BabyMatch on the Area includes a baby in the hand. A high chair or tub hosts its own baby.
+    return inView(pose) && place?.chair === undefined && place?.state !== "tubdrop" && place?.state !== "bath";
+  }
+  function bookLanding(x, y) {
+    // State 9 fixes the point before the glide. Try either side from the original point,
+    // then take the last draw without checking it again (0x5bbe77–0x5bc2a2).
+    const others = [];
+    for (const [pose, other] of hands) {
+      if (pose !== roomPose && areaBaby(pose, other.seat())) others.push(other.peer());
+    }
+    const blocked = (px, py) => others.some(([l, t, r, b]) => px >= l && px < r && py >= t && py < b);
+    if (!blocked(x, y)) return [x, y];
+    for (const side of [-1, 1]) {
+      const px = x + side * rand2(90, 110, random), py = y + rand2(20, 30, random);
+      if (!blocked(px, py)) return [px, py];
+    }
+    return [x + rand2(-100, 100, random), y + rand2(50, 80, random)];
+  }
   function dropAtToy() {
     // BabyStateHeld tries an unheld Drum, then a Floor Piano and (after the tower test) a book,
     // then type 8, a jar or bowl (0x53abf3-0x53ad42, 0x53af46-0x53b236). An asleep baby skips these drops.
@@ -6160,7 +6179,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       : drum ? pointAngle([x, y], point) : -10;
     seat = {state: "toydrop", toy, book, drum, bowl, tower, bucket,
             angle: angle === 0x7fff ? 0 : angle, glideBall: bucket ? 4 : ball,
-            target: book ? [point[0], box[3] + 30] : null, ticks: 0, queue: [], neutral: null, shown: null, offered: null};
+            target: book ? bookLanding(point[0], box[3] + 30) : null, ticks: 0, queue: [], neutral: null,
+            shown: null, offered: null};
     goals.free.look = book ? 0 : 1;
     push("landing-");
     toyDrop();
@@ -10251,13 +10271,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function shortenCountdown(diaper) {
     // HandleBiorhythms checks the Area's direct BabyMatch list before the baby's fullness
-    // (0x55a6c7–0x55a893). The hand leaves the baby in the room. A high chair or tub hosts it.
+    // (0x55a6c7–0x55a893).
     const time = now();
     const minutes = ({time: last = 0}) => Math.trunc((time - last) / 60);
     let roomReady = true;
     for (const [pose, other] of hands) {
-      const place = other.seat();
-      if (!inView(pose) || place?.chair !== undefined || place?.state === "tubdrop" || place?.state === "bath") continue;
+      if (!areaBaby(pose, other.seat())) continue;
       const clock = other.baby.diaper;
       if (!clock || minutes(clock) <= 10 || clock.countdown <= 1680) {
         roomReady = false;

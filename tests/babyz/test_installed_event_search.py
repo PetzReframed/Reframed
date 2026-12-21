@@ -767,6 +767,32 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x60533d, "push", "0x63"), (0x60533f, "push", "0x16"),
                    (0x571740, "mov", "eax, dword ptr [edx + 0x47b8]"), (0x57175b, "push", "0xc")])
 
+    def test_shared_book_landing_checks_the_other_babies_before_the_glide(self):
+        # State 9 takes the book's draw point x and bottom + 30. It asks for the Area's direct
+        # BabyMatch list, skips itself and keeps up to two other babies' draw rectangles.
+        self.same([(0x5bbdd8, "call", "dword ptr [edx + 0x40]"), (0x5bbe09, "call", "dword ptr [edx + 0x38]"),
+                   (0x5bbe77, "mov", "dword ptr [ebp - 0x8c], 0x6c8840"), (0x5bbe98, "mov", "edx, dword ptr [0x7c7420]"),
+                   (0x5bbea4, "push", "0"), (0x5bbea6, "push", "0"), (0x5bbeba, "call", "0x4543f0"),
+                   (0x5bbf1b, "cmp", "dword ptr [ebp - 0x22c], 1"), (0x5bbf22, "jle", "0x5bc293"),
+                   (0x5bbf5f, "cmp", "eax, dword ptr [ebp - 0x18]"), (0x5bbf62, "je", "0x5bc03d"),
+                   (0x5bbf92, "call", "dword ptr [eax + 0x38]"), (0x5bc005, "call", "dword ptr [edx + 0x38]")])
+        # Right and bottom are outside. Each blocked point starts a new pair of draws from
+        # the original point. Try left, then right, then further down without testing again.
+        self.same([(0x5bc048, "jl", "0x5bc06e"), (0x5bc050, "jge", "0x5bc06e"),
+                   (0x5bc058, "jl", "0x5bc06e"), (0x5bc060, "jge", "0x5bc06e"), (0x5bc0cb, "je", "0x5bc293"),
+                   (0x5bc0dd, "push", "0x6e"), (0x5bc0df, "push", "0x5a"), (0x5bc0ec, "sub", "edx, eax"),
+                   (0x5bc0f1, "push", "0x1e"), (0x5bc0f3, "push", "0x14"), (0x5bc18e, "je", "0x5bc287"),
+                   (0x5bc1a0, "push", "0x6e"), (0x5bc1a2, "push", "0x5a"), (0x5bc1af, "add", "edx, eax"),
+                   (0x5bc1b4, "push", "0x1e"), (0x5bc1b6, "push", "0x14"), (0x5bc251, "je", "0x5bc287"),
+                   (0x5bc25f, "push", "0x64"), (0x5bc261, "push", "-0x64"),
+                   (0x5bc273, "push", "0x50"), (0x5bc275, "push", "0x32")])
+        self.same([(address, "call", "0x4f9165") for address in
+                   (0x5bc0e1, 0x5bc0f5, 0x5bc1a4, 0x5bc1b8, 0x5bc263, 0x5bc277)])
+        self.same([(0x5bc299, "mov", "dword ptr [ecx + 0x75d4], edx"),
+                   (0x5bc2a2, "mov", "dword ptr [ecx + 0x75d8], eax"),
+                   (0x5bc466, "mov", "eax, dword ptr [edx + 0x75d4]"),
+                   (0x5bc46c, "mov", "ecx, dword ptr [edx + 0x75d8]")])
+
     def test_the_picture_book_events_and_plan(self):
         # BabyGoalPictureBook checks the baby's energy, event and toy type. Both events give priority 98,
         # parameter 0, weight 500 and plan 24.

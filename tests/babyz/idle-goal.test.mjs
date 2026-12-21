@@ -5023,7 +5023,7 @@ test("the crawl ignores a held or hidden chest and a hand on its exact side pass
 function placeAtToy(toys, x, y, options = {}) {
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, toyLanding: true,
                          toys, words: Array(600).fill(80), stored: {development: "1,0,1,0"}, ...options});
-  baby.press();
+  baby.pointer("pointerdown", 500, 300, {stopImmediatePropagation() {}});
   baby.pointer("pointermove", x, y);
   baby.pointer("pointerup", x, y);
   return baby;
@@ -5293,6 +5293,30 @@ test("a baby released at a book turns toward the nearest pictures and starts rea
   assert.equal(state.want.concept, 103); // A direct landing skips the approach that answers the request.
   book.dataset.pictureBook = "2";
   assert.ok(baby.updates(10).flat().includes("book-504-0-0"));
+});
+
+test("a shared book landing makes room for the other babies before the glide", () => {
+  // The book's bottom is 640. With draw 80 each side is 110 across and 29 down from (520, 670).
+  // Ball 122 is 35 pixels below the origin. A blocked pair of sides gives (−80, +70) instead.
+  for (const [x, second, expected] of [
+    [503, null, [520, 635]], // The right edge of a 34-pixel drawing is outside.
+    [537, null, [410, 664]], // Its left edge is inside.
+    [520, [410, 699], [630, 664]],
+    [520, "both", [440, 705]],
+    [520, "away", [520, 635]],
+  ]) {
+    const toys = [pictureBook("book", 520, 630)];
+    const first = idleBaby({toys, words: Array(50).fill(80)});
+    first.moveTo(x, 670);
+    if (Array.isArray(second)) idleBaby({shared: first, words: Array(50).fill(80)}).moveTo(...second);
+    if (second === "both") first.nodes["entry-reference-0"].dataset.hitBalls = "[[81,0,0,120]]";
+    if (second === "away") first.room.setAttribute("display", "none");
+    const reader = placeAtToy(toys, 500, 610, {book: true, shared: first});
+    first.moveTo(800, 670); // State 9 keeps the chosen point through cue 0.
+    reader.updates(26);
+    assert.equal(reader.at(), `translate(${expected.join(" ")})`, String([x, second]));
+    assert.deepEqual(reader.resumes(), ["pictureBook"]);
+  }
 });
 
 test("the book uses strict distances from the bottom edges and the instrument includes its top and left", () => {
