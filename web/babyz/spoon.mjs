@@ -409,9 +409,11 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     motion = request.stop ? request : null;
   }
   spoon.addEventListener("babyz-chair-fall", ({detail}) => fall(detail.dx ?? 0, detail.dy ?? 0));
-  spoon.addEventListener("babyz-clean-up-toy", putAway);
-  function putAway() {
+  spoon.addEventListener("babyz-clean-up-toy", () => {
     motion?.stop();
+    putAway();
+  });
+  function putAway() {
     clock.clearTimeout(timer);
     const view = spoon.closest("svg");
     (view === svg ? spoon : view).remove();
