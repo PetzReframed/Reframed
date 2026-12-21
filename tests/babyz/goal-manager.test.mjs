@@ -2462,6 +2462,40 @@ function suckle(view) {
 // Step 0's walk: a reach of 100, an angle tolerance of 64, screen area 1 and the turns from -64 to 64.
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
+test("a finicky baby checks the same toy independently for blocks, play, sleep and speech", () => {
+  const inside = [100, 100, 300, 300], shell = [0, 0, 1024, 768];
+  function search(event, sprite, draws, options = {}) {
+    const answers = searchEventGoals(event, sprite, inside, shell, false, false, null, () => true,
+      {energy: 15, speechStage: 1, hasWord: () => true, traitFive: () => 51,
+       percent: () => { assert.ok(draws.length); return draws.shift(); }, ...options});
+    assert.deepEqual(draws, []);
+    return answers.map(goal => goal.name);
+  }
+  const pillow = {dataset: {toyKind: "white-pillow"}}, block = {dataset: {toyKind: "block"}};
+  const look = {afterLook: true};
+  assert.deepEqual(search(21, pillow, [49, 50], look), ["sleep"]);
+  assert.deepEqual(search(21, pillow, [50, 49], look), ["playWithSprite"]);
+  assert.deepEqual(search(21, pillow, [], {...look, traitFive: () => 50}), ["playWithSprite", "sleep"]);
+  assert.deepEqual(search(21, block, [50, 49, 50], look), ["playBlocks"]);
+  assert.deepEqual(search(21, block, [49, 50, 49], look), ["playWithSprite"]);
+  assert.deepEqual(search(21, block, [50], {...look, building: true, playingWithBlock: true}), []);
+
+  // Sleep draws before it tests softness, energy or another sprite. Speech first rolls for event 19.
+  const car = {type: 1, concept: 105};
+  assert.deepEqual(search(19, car, [49, 50, 90, 50], {energy: 80}), ["talkAboutSprite"]);
+  assert.deepEqual(search(19, car, [50, 49, 89]), ["playWithSprite"]);
+  assert.deepEqual(search(20, car, [50, 49, 49], {hasWord: () => assert.fail("speech refused the toy")}), ["playWithSprite"]);
+  assert.deepEqual(search(20, car, [49, 49], {talking: true}), []);
+  // No toy check for a bubble or a Blue Brush. A butterfly passes GetIsToyz and draws for all three.
+  const brush = {dataset: {toyKind: "blue-brush"}};
+  for (const sprite of [brush, {toy: brush}, {type: 9}]) {
+    assert.deepEqual(search(20, sprite, [], {speechStage: 0}), ["playWithSprite"]);
+  }
+  assert.deepEqual(search(19, {type: 10, grabable: false, flies: 10}, [90]), []);
+  const fly = {type: 5, grabable: false, nonGrabbableFlyingSprite: true, flies: 10, concept: 101};
+  assert.deepEqual(search(19, fly, [49, 50, 90, 50]), ["talkAboutSprite"]);
+});
+
 test("a finicky baby can pass up food, milk or medicine in the player's hand", () => {
   const inside = [100, 100, 300, 300], shell = [0, 0, 1024, 768];
   function offer(dataset, fullness, draws, {trait = 51, event = 20, grabable = true, ...options} = {}) {
@@ -2476,18 +2510,20 @@ test("a finicky baby can pass up food, milk or medicine in the player's hand", (
     const accepts = "suckle" in dataset ? ["playWithSprite", "suckleSprite"] : ["eat", "playWithSprite"];
     assert.deepEqual(offer(dataset, 91, [], {grabable: false}), []);
     assert.deepEqual(offer(dataset, 91, [], {trait: 50}), accepts);
-    assert.deepEqual(offer(dataset, 90, [10]), accepts);
-    assert.deepEqual(offer(dataset, 90, [9, 25]), accepts);
-    assert.deepEqual(offer(dataset, 90, [9, 24]), ["playWithSprite"]);
-    assert.deepEqual(offer(dataset, 91, [25]), accepts);
-    assert.deepEqual(offer(dataset, 91, [24]), ["playWithSprite"]);
+    // Play and Sleep each check the toy after Eat but before SuckleSprite checks the hand.
+    const rolls = (...hand) => "suckle" in dataset ? [50, 49, ...hand] : [...hand, 50, 49];
+    assert.deepEqual(offer(dataset, 90, rolls(10)), accepts);
+    assert.deepEqual(offer(dataset, 90, rolls(9, 25)), accepts);
+    assert.deepEqual(offer(dataset, 90, rolls(9, 24)), ["playWithSprite"]);
+    assert.deepEqual(offer(dataset, 91, rolls(25)), accepts);
+    assert.deepEqual(offer(dataset, 91, rolls(24)), ["playWithSprite"]);
   }
   // A glance at a loose snack still names the cursor. A baby's own look around names no interactor.
   // The last draw for event 19 belongs to TalkAboutSprite.
-  assert.deepEqual(offer(cracker, 9, [9, 24, 0], {event: 19}), ["playWithSprite"]);
-  assert.deepEqual(offer(cracker, 9, [10], {event: 21}), ["eat", "playWithSprite"]);
-  assert.deepEqual(offer(cracker, 9, [], {event: 21, afterLook: true}), ["playWithSprite"]);
-  assert.deepEqual(offer({mouthBall: "0,-4", food: ""}, 91, []), ["playWithSprite"]);
+  assert.deepEqual(offer(cracker, 9, [9, 24, 50, 49, 0], {event: 19}), ["playWithSprite"]);
+  assert.deepEqual(offer(cracker, 9, [10, 50, 49], {event: 21}), ["eat", "playWithSprite"]);
+  assert.deepEqual(offer(cracker, 9, [50, 49], {event: 21, afterLook: true}), ["playWithSprite"]);
+  assert.deepEqual(offer({mouthBall: "0,-4", food: ""}, 91, [50, 49]), ["playWithSprite"]);
 });
 
 test("a loose treat competes with play at the hunger and energy boundaries", () => {

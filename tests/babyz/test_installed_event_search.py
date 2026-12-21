@@ -462,6 +462,38 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54a6d6, "call", "dword ptr [edx + 0x60c]"), (0x54a6e8, "mov", "dword ptr [eax], 0x62"),
                    (0x54a976, "cmp", "edx, dword ptr [0x7c71a0]"), (0x54ac14, "fmul", "qword ptr [0x6cae98]")])
 
+    def test_block_play_ordinary_play_sleep_and_speech_check_the_toy_separately(self):
+        # IFeelFinickyAbout follows a block or toy selection in an idle search. Sleep asks before
+        # checking Soft or energy. TalkAboutSprite asks after the event draw and before finding a word.
+        self.same([(0x548427, "call", "dword ptr [edx + 0x9f4]"), (0x548613, "call", "dword ptr [eax + 0x464]"),
+                   (0x54866e, "call", "dword ptr [edx + 0x8d4]"), (0x54867f, "jmp", "0x548ff6"),
+                   (0x54a2a5, "call", "dword ptr [edx + 0x9f0]"), (0x54a3b5, "call", "dword ptr [edx + 0x464]"),
+                   (0x54a410, "call", "dword ptr [edx + 0x8d4]"), (0x54a421, "jmp", "0x54ae0e"),
+                   (0x54d0ee, "call", "dword ptr [edx + 0x8d4]"), (0x54d0ff, "jmp", "0x54d6fc"),
+                   (0x54d324, "push", "0x17"), (0x54d625, "call", "dword ptr [edx + 0x84c]"),
+                   (0x54e43e, "cmp", "edx, 0x5a"), (0x54e78c, "call", "dword ptr [edx + 0x8d4]"),
+                   (0x54e79d, "jmp", "0x54ef7b"), (0x54eb7d, "call", "dword ptr [edx + 0x240]")])
+        # GetIsToyz at +0x30. Vain or Groom above zero skips the 50 percent refusal.
+        self.same([(0x560b0e, "jne", "0x560b55"), (0x560b5d, "call", "dword ptr [edx + 0x30]"),
+                   (0x560b67, "je", "0x560baa"), (0x560b69, "push", "0x1e"),
+                   (0x560b73, "call", "dword ptr [edx + 0x238]"), (0x560b7b, "jg", "0x560b91"),
+                   (0x560b7d, "push", "0x20"), (0x560b87, "call", "dword ptr [edx + 0x238]"),
+                   (0x560b8d, "test", "eax, eax"), (0x560b8f, "jle", "0x560b98"), (0x560b91, "xor", "al, al"),
+                   (0x560b98, "push", "0x32"), (0x560ba2, "call", "dword ptr [edx + 0x394]")])
+        # ToySprite, Block, Doll, Bunny and Record Player answer yes. Bubbles lack all three flags.
+        tables = [0x6e141c, 0x6d2734, 0x6ea790, 0x6d3080, 0x6d9b48]
+        self.assertEqual([self.slot(table, 0x30) for table in tables], [0x67e920] * len(tables))
+        self.assertEqual([self.slot(BUBBLE_VTABLE, slot) for slot in (0x30, 0x2c, 0x1c)], [0x419810] * 3)
+        self.same([(0x67e927, "mov", "al, 1"), (0x419817, "xor", "al, al")])
+        # The butterfly uses the ToySprite import in Flowers.toy.
+        import pefile
+        module = pefile.PE(str(Path(GAME_DIR) / FLOWERS), fast_load=True)
+        module.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+        method = module.get_dword_at_rva(BUTTERFLY_VTABLE - MODULE_BASE + 0x30)
+        self.same([(method, "jmp", "dword ptr [0x10005414]")], self.flowers, MODULE_BASE)
+        imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        self.assertEqual(imports[0x10005414], b"?GetIsToyz@ToySprite@@UBE_NXZ")
+
     def test_goals_20_21_23_27_and_32_refuse_a_fixture_and_a_sprite_in_a_strong_container(self):
         # Goals 20, 21, 27 and 23 refuse a sprite whose adjective 0 is 4 or 5, goal 23 after AmIOKToDoStuff, and goal 23
         # then one in a strong container (IsSpriteInStrongContainer1, slot +0x464).
@@ -893,6 +925,44 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x548f43, "call", "0x5b6404"), (0x548f8a, "idiv", "dword ptr [ebp - 0x40]"),
                    (0x548fa8, "imul", "ecx, ecx, 3"), (0x548faf, "idiv", "ecx"),
                    (0x548fc9, "idiv", "esi"), (0x548ff1, "call", "0x6b4fe4")])
+
+    def test_only_the_blue_brush_sets_vain_or_groom_above_zero(self):
+        # AlpoSprite starts its 39 adjectives at -1. The brush draws both from 90 through 100.
+        self.same([(0x63f1b2, "cmp", "dword ptr [ebp - 0x10], 0x27"),
+                   (0x63f1c1, "mov", "dword ptr [eax + edx*4 + 0x4348], 0xffffffff")])
+        for index, name in [(30, b"Vain"), (32, b"Groom")]:
+            address = self.slot(0x77b0c8, 4 * index)
+            self.assertEqual(self.read(address, len(name) + 1), name + b"\0")
+        brush = PeFile(Path(GAME_DIR) / "Resource/Toyz/Blue Brush.toy")
+        for start, index in [(0x1000122c, 30), (0x10001249, 32)]:
+            self.same([(start + 2, "sar", "eax, 2"), (start + 6, "mov", "ecx, 0xb"),
+                       (start + 11, "idiv", "ecx"), (start + 15, "add", "edx, 0x5a"),
+                       (start + 18, "push", "edx"), (start + 19, "push", hex(index)),
+                       (start + 21, "call", "dword ptr [ebx + 0x23c]")], brush, MODULE_BASE)
+
+        # The final push before SetAdjValue is its index. Some modules reuse the divisor
+        # in ecx as index 11 after drawing a value with (rand() >> 2) % 11.
+        import capstone
+        import pefile
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        decoder.skipdata = True
+        found = set()
+        for path in (Path(GAME_DIR) / "Resource/Toyz").glob("*.toy"):
+            with pefile.PE(str(path), fast_load=True) as module:
+                for section in module.sections:
+                    if not section.Characteristics & 0x20000000:
+                        continue
+                    code = list(decoder.disasm_lite(section.get_data(), section.VirtualAddress))
+                    for i, (address, _, op, args) in enumerate(code):
+                        if op != "call" or not args.endswith("+ 0x23c]"):
+                            continue
+                        prior = code[max(0, i - 8):i]
+                        index = next(args for _, _, op, args in reversed(prior) if op == "push")
+                        if index == "ecx":
+                            self.assertTrue(any(op == "mov" and args == "ecx, 0xb" for _, _, op, args in prior))
+                        elif int(index, 0) in (30, 32):
+                            found.add((path.name, address))
+        self.assertEqual(found, {("Blue Brush.toy", 0x1241), ("Blue Brush.toy", 0x125e)})
 
     def test_goal_attitude_overlap_uses_the_base_value_and_range_or_a_state_mask(self):
         # MatchAttitude(index) uses a temporary copy with zero drift. Both kinds of Allele use -1

@@ -436,6 +436,18 @@ function spriteComforts(sprite, fullness, percent, edible = false) {
   return comforted || hungry;
 }
 
+// IFeelFinickyAbout skips its toy draw for Vain or Groom above zero (0x560b69–0x560b93).
+// Only the Blue Brush sets either one. Both are 90 to 100 (Blue Brush.toy RVAs 0x1241 and 0x125e).
+function exemptFromFinickyDraw(sprite) {
+  return sprite.type === 9 || (sprite.toy ?? sprite).dataset?.toyKind === "blue-brush";
+}
+
+// IFeelFinickyAbout (0x560b55-0x560ba8) rolls separately for every goal that reaches the toy check.
+// A bubble, type 10, is the exception among the room sprites here. GetIsToyz is false for it.
+function refusesToy(sprite, traitFive, percent) {
+  return traitFive() > 50 && sprite.type !== 10 && !exemptFromFinickyDraw(sprite) && percent() < 50;
+}
+
 // Soft, adjective 23, is 90 to 100 for the pillows and five smaller dolls, 80 to 90 for the
 // three washing toys (babyz/sleep.md#sleeping-on-the-floor). Big Teddy Bear does not set it.
 const SOFT_TOYS = new Set(["white-pillow", "blue-pillow", "teddy-bear", "panda-bear", "clown-doll",
@@ -532,7 +544,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
     }
     // Goal 21 passes over a second block goal before checking comfort.
     if (ok() && !building && passesComfort() && energy >= 15 && block && !strong && !inHand &&
-        !block.dataset?.blockStructure && (fromHand || event === 17 || event === 19 || event === 21)) {
+        !block.dataset?.blockStructure && !refusesToy(sprite, traitFive, percent) &&
+        (fromHand || event === 17 || event === 19 || event === 21)) {
       found.push({name: "playBlocks", weight: playWeight, priority: playPriority, sprite: block});
     }
   }
@@ -562,7 +575,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   const edible = milk || food !== undefined;
   // A block already targeted by a goal 23 for a block precludes another such goal (0x549f6b-0x549f9d).
   if (!(sprite.noisy > 0) && !(block && playingWithBlock) && passesComfort() && sprite.type !== 39 && !(eating && edible) &&
-      (ok() || (edible && fullness < 30)) && !prop && !strong) {
+      (ok() || (edible && fullness < 30)) && !prop && !strong && !refusesToy(sprite, traitFive, percent)) {
     found.push({name: "playWithSprite", weight: playWeight, priority: playPriority, sprite: sprite.toy ?? sprite});
   }
   // BabyGoalPoop (24) answers as in the search of context 3.
@@ -573,9 +586,10 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   if (!prop && ok() && (event === 13 || event === 17) && sprite.type === 47) {
     found.push({name: "reactToMusic", weight: 500, sprite});
   }
-  // BabyGoalSleep (32) needs Soft at least 75 and an empty second sprite (0x54d324-0x54d384),
-  // as in event 21 after looking around. As for the instrument, the neutral match adds 51 / 3.
-  if (canSleep && afterLook && event === 21 && !cursor && !inHand && !prop && !strong && inset && energy < 30) {
+  // Sleep checks the toy first (0x54d0ee), even for an energetic baby or an event with a second
+  // sprite. Only then does it require Soft at least 75 and an empty second sprite (0x54d324-0x54d384).
+  if (canSleep && inset && !prop && !strong && !refusesToy(sprite, traitFive, percent) &&
+      afterLook && event === 21 && !cursor && !inHand && energy < 30) {
     const toy = sprite.toy ?? sprite;
     if (SOFT_TOYS.has(toy.dataset?.toyKind)) found.push({...sleepGoal(energy, 25 + 17), sprite: toy});
   }
@@ -592,7 +606,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // A neutral match for the first sprite adds a third of 51 to 50 (0x54ed31–0x54edad).
   const feeding = edible || Number(sprite.dataset?.edible) > 0 || sprite.type === 50 || sprite.type === 35;
   if (!crying && (event === 20 || (event === 19 && percent() >= 90)) && !talking &&
-      !(eating && feeding) && speechStage >= 1 && !recordPlaying && inset && ok() && !prop) {
+      !(eating && feeding) && speechStage >= 1 && !recordPlaying && inset && ok() && !prop &&
+      !refusesToy(sprite, traitFive, percent)) {
     const topic = milk ? BOTTLE_CONCEPT : concept;
     if (topic >= 0 && hasWord?.(topic)) {
       found.push({name: "talkAboutSprite", weight: 67, priority: event === 20 ? 98 : 75, sprite, concept: topic});
@@ -4413,7 +4428,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (concept === 7) soothe(3);
   }
   // AlpoSprite::percentChance (0x4113d0), and GetSecondsSinceFrame, which counts 14 shell frames a second (0x5d69f0).
-  const percentChance = value => (random() >> 2) % 100 < value;
+  const drawPercent = () => (random() >> 2) % 100;
+  const percentChance = value => drawPercent() < value;
   const secondsSince = frame => Math.trunc((baby.ticks - frame) / 14);
   function soothe(count) {
     // IncrementSoothed (slot +0x87c, 0x52f68f) adds to the soothed count and keeps the frame.
@@ -7010,6 +7026,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const px = Math.min(right - 100, Math.max(left + 100, x + ax + bx));
     return [px, Math.min(bottom - 150, Math.max(floorAt(px) + 50, y + ay + by))];
   }
+  function traitFive() {
+    const trait = baby.goalTraits?.[5];
+    return trait ? feedingTrait(trait, clock.performance?.now() ?? 0) : 50;
+  }
   function blockFilter() {
     // FindBlockToy(NULL, false) takes the first nearest free block by rounded draw-point distance
     // (0x5955c3, 0x595909-0x595ac3). AreWeAbleToGrasp always answers true (0x44a0c2).
@@ -7018,6 +7038,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       toy !== carried && scene.dataset?.heldToy !== toy.id && measurable(toy));
     if (!blocks.length || !okToDoStuff() || energy() < 15 || (voice?.cry && voice.cry.concept !== 96)) return null;
     const nearest = nearestToy(blocks);
+    if (!nearest || refusesToy(nearest, traitFive, drawPercent)) return null;
     // FilterCryingForIt found the concept before the ordinary search. The filter then replaces the
     // three personality matches with 200 and keeps one third of the toy match (0x548e1b-0x548e2b).
     if (voice?.cry) {
@@ -7028,6 +7049,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {sprite: nearest, weight: toyPlayWeight(baby.goalTraits), priority: 75};
   }
   function playFilter() {
+    // A rejection after FindPlayToy (0x54a410) ends this search, including for a favorite.
+    const toy = findPlayToy();
+    return toy && !refusesToy(toy, traitFive, drawPercent) ? toy : null;
+  }
+  function findPlayToy() {
     // BabyGoalPlayWithSprite::Filter (0x549e65) for a search that offers no sprite. A crying baby gets no answer: its
     // cry would have to be about a concept that a sprite carries (FilterCryingForIt, slot +0x588, 0x551748).
     // AmIOKToDoStuff must pass (okToDoStuff). FindPlayToy (slot +0x9f0, 0x5952d4) draws percentChance(50) for one of
@@ -7040,8 +7066,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // list holds a toy wherever it lies in the room, on furniture above the horizon as well: state 33 then goes to the
     // point below it (walkTarget). The page leaves out the test of the sprites the baby knows
     // (RemoveSpritesWeDontKnowAbout, slot +0x974) and the association a personality can add to the favorites
-    // (GetFavoriteAssociation, slot +0x774), as it has no personality. The filter's tests of the baby's
-    // feelings about the toy pass for such a baby (IFeelOKAbout, IFeelFinickyAbout).
+    // (GetFavoriteAssociation, slot +0x774).
     if (!walksLive || seat?.state !== "floor" || voice?.cry || !okToDoStuff()) return null;
     percentChance(50);
     // A toy takes part while the page can measure it.
@@ -8729,15 +8754,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                             {afterLook, fromHand, canSleep, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
                              cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
                              favoriteToys: toyFavorites(), activeTarget: goals.active().sprite,
-                             traitFive: () => baby.goalTraits?.[5] ? feedingTrait(baby.goalTraits[5], clock.performance?.now() ?? 0) : 50,
-                             noticed, goalTraits: baby.goalTraits,
+                             noticed, traitFive, goalTraits: baby.goalTraits,
                              speechStage: baby.development[1], talking: goals.slots.some(goal => goal.id === 35),
                              recordPlaying: recordPlayer?.playing?.(), hasWord: hasTopic,
                              eating: goals.slots.some(goal => goal.id === 7 && goal.priority >= 98),
                              building: goals.slots.some(goal => goal.id === 21),
                              playingWithBlock: goals.slots.some(goal => goal.id === 23 && goal.sprite?.dataset?.toyKind === "block"),
                              inHand: scene.dataset?.heldToy === (sprite.toy ?? sprite).id && Boolean((sprite.toy ?? sprite).id),
-                             percent: () => (random() >> 2) % 100});
+                             percent: drawPercent});
     considerWant(todo, 0);
     return todo;
   }

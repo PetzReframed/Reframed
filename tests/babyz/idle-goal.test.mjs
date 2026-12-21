@@ -2254,6 +2254,30 @@ test("a baby's three play traits change both block and ordinary toy selection in
   assert.equal(draw([100, 100, 0], 30 * 4, true), "playBlocks");
 });
 
+test("a finicky baby can decline a block for building, for play or for both", () => {
+  function choose(build, play, favorite = false) {
+    const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+    state.goalTraits = {5: {value: 51, rate: 0, drift: 0, deadline: 0}};
+    const block = movableToy(500, 690, 35);
+    block.dataset.toyKind = "block";
+    // FindBlockToy comes first. FindPlayToy picks the sole favorite on 25 or searches normally.
+    // The final draw of 451 chooses the first willing play goal or wraps to Babble if both refused.
+    const words = [build, 0, ...(favorite ? [25] : [0, 0]), play, 451].map(n => n * 4);
+    const baby = idleBaby({state, toys: [block], entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
+                           walk: true, play: true, hold: true, blocks: true, stored: favorite ? {favoriteToys: "96"} : {},
+                           words: [...words, ...Array(100).fill(200)]});
+    baby.nodes[block.id] = block;
+    baby.moveTo(500, 650);
+    baby.entered();
+    return baby.resumes().at(-1);
+  }
+  assert.equal(choose(50, 49), "playBlocks");
+  assert.equal(choose(49, 50), "playWithSprite");
+  assert.equal(choose(49, 49), "babble");
+  assert.equal(choose(49, 50, true), "playWithSprite");
+  assert.equal(choose(49, 49, true), "babble");
+});
+
 test("the block search picks the first nearest loose block and carries it into building", () => {
   const blocks = [[500, 654], [500, 656], [500, 658], [500, 710], [500, 690], [501, 690]].map(([x, y], i) => {
     const toy = movableToy(x, y, 35);
