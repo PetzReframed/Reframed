@@ -5,12 +5,13 @@ import json
 from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from tools.babyz.care_fields import read_care_fields
 from tools.babyz.doll_model import toy_model
 from tools.babyz.milk_materials import milk_materials, toy_materials
 # The Kitchen page reads the pose view's script sounds through this module.
-from tools.babyz.nursery_browser import script_sounds, sound_bank  # noqa: F401
-from tools.babyz.nursery_preview import resting_3d_toy
+from tools.babyz.nursery_browser import filmstrip_group, frame_source, script_sounds, sound_bank  # noqa: F401
+from tools.babyz.nursery_preview import named_frame, resting_3d_toy
 from tools.babyz.page_modules import inline_module
 from tools.babyz.pose_preview import holds_frames
 
@@ -135,6 +136,32 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
             f'pointer-events="all" cursor="grab"/>{shapes}</g></svg>')
 
 
+def stain_view(module: PeFile, colors: list[str], width: int, height: int, foods: dict[str, int]) -> str:
+    """Sprite_Stain::InitStain queues a drip followed by its Last frame, or one static splat (0x628044–0x628aa9)."""
+    name = "SPLAT_X1"
+    if not any(r.kind == "FLH" and r.name == name for r in module.resources):
+        return ""
+    frames = decode_legacy_filmstrip(module.get("FLH", name), module.get("FLM", name))["frames"]
+
+    def group(label):
+        return filmstrip_group(frames, named_frame(frames, name, label))
+
+    variants = [group(f"AnimDrip{i}") + group(f"AnimDrip{i}Last") for i in range(1, 4)]
+    variants += [group(f"Splat{i}") for i in range(1, 7)]
+    variants += [group(f"FloorSplat{i}") for i in range(1, 3)]
+    pictures = {}
+    for color in sorted({*foods.values(), TREAT_COLOR}):
+        # RemapColor replaces 135 to 144 in sequence (0x628adb, 0x4ad746). Build the palette backwards so
+        # an overlapping target picks up its later replacements, too.
+        palette = colors.copy()
+        for src in reversed(range(135, 145)):
+            palette[src] = palette[color + src - 135]
+        pictures[color] = [[[frame["left"], frame["top"], frame["width"], frame["height"], frame_source(frame, palette)]
+                            for frame in variant] for variant in variants]
+    return (f'<svg id="kitchen-stains" class="food-stains" viewBox="0 0 {width} {height}" aria-hidden="true"></svg>'
+            f'<script type="application/json" id="food-stain-frames">{json.dumps(pictures, separators=(",", ":"))}</script>')
+
+
 def portion_views(game_dir: Path, colors: list[str], width: int, height: int, foods: dict[str, int]) -> str:
     """One detached model per food. SetFood colors all five base balls and six additions (VA 0x627bb8)."""
     models = []
@@ -156,7 +183,8 @@ def portion_views(game_dir: Path, colors: list[str], width: int, height: int, fo
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     report = toy_materials(module, colors, "FOODBLOB", "Food Blob", 0)
     model = json.dumps(toy_model(module, colors, "Food Blob", report), separators=(",", ":")).replace("<", "\\u003c")
-    return f'<script type="application/json" id="food-blob-live">{model}</script>' + "".join(models)
+    return (stain_view(module, colors, width, height, foods) +
+            f'<script type="application/json" id="food-blob-live">{model}</script>' + "".join(models))
 
 
 def scene_attribute(chair: tuple[int, int, int, int] | None, pose_view: str, *, reverse: bool = False) -> str:

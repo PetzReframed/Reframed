@@ -20,7 +20,7 @@ from tools.babyz.kitchen_browser import saved_foods, write_kitchen_page
 from tools.babyz.nursery_browser import saved_toy_placements
 from tools.babyz.kitchen_closet import catalogue_order, closet_view
 from tools.babyz.kitchen_closet import door_regions as closet_door_regions, slot_rects as closet_slot_rects
-from tools.babyz.kitchen_feeding import bottle_view, care_output, feeding_scripts, spoon_view
+from tools.babyz.kitchen_feeding import bottle_view, care_output, feeding_scripts, spoon_view, stain_view
 from tools.babyz.kitchen_fridge import away_place, door_regions, slot_rects
 from tools.babyz.kitchen_preview import MAGNET_FILMSTRIPS, draw_layers, first_fill_points, kitchen_layers, larger_layout
 from tools.babyz.nursery_preview import resting_3d_toy
@@ -932,6 +932,30 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn("drag out a Milk Bottle, the Spoon or a jar or bowl of food. Release it slowly over the open "
                       "closet to put it away.", html)
 
+
+    def test_stains_use_the_serving_palette_and_end_each_drip_with_its_last_group(self):
+        library = self.root / "Resource/BabyzRez.dll"
+        self.write_toys()
+        colors = [f"#{index:06x}" for index in range(256)]
+        self.assertEqual(stain_view(PeFile(library), colors, 400, 300, {}), "")
+        groups = []
+        for n in range(1, 4):
+            groups.extend(((f"AnimDrip{n}", (5, 6, 9, 8), 135, 2), ("", (5, 6, 9, 9), 135, 4),
+                           (f"AnimDrip{n}Last", (5, 6, 9, 10), 135, 6)))
+        groups.extend((f"Splat{n}", (5, 6, 10, 8), 135, 6) for n in range(1, 7))
+        groups.extend((f"FloorSplat{n}", (5, 8, 10, 9), 135, 6) for n in range(1, 3))
+        self.write_toys(filmstrip("SPLAT_X1", groups))
+        with patch("tools.babyz.kitchen_feeding.frame_source", side_effect=lambda frame, palette: palette[135]):
+            markup = stain_view(PeFile(library), colors, 400, 300, {"veggies-food-bowl": 138, "banana-food-jar": 160})
+        self.assertIn('id="kitchen-stains" class="food-stains" viewBox="0 0 400 300"', markup)
+        pictures = json.loads(re.search(r'id="food-stain-frames">(.*?)</script>', markup)[1])
+        # Remapping 135 to 138 is followed by the replacements at 138, 141 and 144.
+        for key, target in (("138", 147), ("160", 160), ("184", 184)):
+            frames = pictures[key]
+            self.assertEqual(list(map(len, frames)), [3] * 3 + [1] * 8)
+            self.assertEqual(frames[0], [[5, 6, 4, h, colors[target]] for h in (2, 3, 4)])
+            self.assertEqual(frames[8], [[5, 6, 5, 2, colors[target]]])
+            self.assertEqual(frames[9], [[5, 8, 5, 1, colors[target]]])
 
     def test_page_gives_the_sponge_from_a_hidden_model_with_its_sounds(self):
         self.write_toys()

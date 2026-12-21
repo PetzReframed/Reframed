@@ -65,7 +65,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // the browser's storage the page keeps its foods in, if any. `materials` gives the room the rows of materials of its
 // surface map, which the real page has and with which a toy rebounds and rolls. `words` are the random words a food
 // draws its friction and bounce from.
-function kitchen(localStorage = undefined, {materials, words, placement, freezer = false} = {}) {
+function kitchen(localStorage = undefined, {materials, words, placement, freezer = false, stains = false} = {}) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
   if (freezer) places.push([0, -30, 0], [0, 0, 0], [0, 30, 0]);
   const awayZero = image({awayFrame: "0"}, [170, 45, 10, 10], "none");
@@ -107,9 +107,24 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
   const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, fridge, magnets, pose, carried]});
   const doc = new FakeNode("document", {children: [scene]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
+  if (stains) {
+    const pictures = new FakeNode("script", {id: "food-stain-frames"});
+    const groups = Array.from({length: 11}, (_, n) => [[0, 0, 12, 8, String(n)]]);
+    groups[0].unshift([0, 0, 12, 4, "drip"]);
+    pictures.textContent = JSON.stringify({184: groups});
+    scene.append(pictures);
+    scene.append(new FakeNode("svg", {id: "kitchen-stains"}));
+    scene.append(new FakeNode("input", {dataset: {stainArea: "295,0,522,143"}}));
+    scene.append(portionTemplate(scene, "treat"));
+    doc.createElementNS = (_, tag) => {
+      const node = new FakeNode(tag);
+      node.remove = () => node.parent.children.splice(node.parent.children.indexOf(node), 1);
+      return node;
+    };
+  }
   const timers = [];
   const clock = {
-    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
+    setTimeout(callback, delay) { assert.equal(delay, stains ? 1000 / 14 : 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     localStorage,
   };
@@ -130,7 +145,7 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
   const at = (node, type, point, timeStamp) => node.dispatchEvent(pointer(type, point, timeStamp, node));
   return {
     doc, fridge, contents, jarStored, bottleStored, awayOne, awayTwo, shut, opened, magnets, jar, hit, frames, scene,
-    carried, timers, events, topShelf, awayZero,
+    carried, timers, events, topShelf, awayZero, clock,
     press: (point, time = 0) => at(scene, "pointerdown", point, time),
     pressOn: (node, point) => at(node, "pointerdown", point, 0),
     pressJar: (point, time = 0) => at(jar, "pointerdown", point, time),
@@ -252,6 +267,99 @@ test("a jar gives its flavor to a serving that can be eaten or thrown without mo
   assert.equal(sounds, 1);
   assert.equal(doc.getElementById(last.id), null);
   assert.equal(events.filter(([type]) => type === "food-drop").length, 2);
+});
+
+function stainKitchen() {
+  const {scene, doc, tick, timers, clock} = kitchen(undefined, {stains: true});
+  const words = [], splats = [];
+  clock.Math = {random() { assert.ok(words.length, "unexpected stain draw"); return words.shift() * 4 / 32768; }};
+  doc.addEventListener("babyz-food-splat", () => splats.push("splat"));
+  function fling(point, draws, detail = {}) {
+    words.push(...draws);
+    doc.dispatchEvent(new CustomEvent("babyz-food-fling", {cancelable: true, detail: {food: "cookie", point, ...detail}}));
+    tick();
+  }
+  return {scene, fling, tick, timers, words, splats, marks: () => scene.querySelectorAll("[data-food-stain]")};
+}
+
+test("a wall drip grows from its fixed origin and a wipe stops the remaining frames", () => {
+  const {scene, fling, tick, timers, marks, splats} = stainKitchen();
+  fling([145, 200], [19, 0]);
+  const [mark] = marks();
+  assert.equal(scene.querySelector("[data-loose-serving]"), null);
+  assert.equal(mark.getAttribute("href"), "drip");
+  assert.equal(mark.dataset.foodStain, "145,198");
+  tick();
+  assert.equal(mark.getAttribute("href"), "0");
+  assert.equal(mark.dataset.foodStain, "145,200");
+  assert.equal(timers.length, 0);
+  fling([151, 200], [0, 0]);
+  marks()[1].dispatchEvent(new Event("babyz-wipe"));
+  assert.deepEqual(marks(), [mark]);
+  assert.deepEqual(splats, ["splat", "splat"]);
+  assert.equal(timers.length, 0);
+});
+
+test("the stain chance, full coverage and twenty-mark limit leave ordinary misses to spread", () => {
+  const {scene, fling, tick, timers, marks, splats, words} = stainKitchen();
+  function miss(point, draw) {
+    fling(point, [draw]);
+    assert.ok(scene.querySelector("[data-loose-serving]"));
+    for (let i = 0; i < 6; i++) tick();
+    assert.equal(timers.length, 0);
+  }
+  miss([145, 200], 20);
+  // The left edge of the serving is 95. The wall starts at 96.
+  miss([101, 200], 0);
+  fling([102, 200], [0, 8]);
+  assert.equal(marks()[0].getAttribute("href"), "8");
+  // Two floor rectangles together cover the serving across row 423.
+  for (let i = 0; i < 19; i++) fling([333 + i, 423], [0, i % 2]);
+  assert.equal(marks()[1].getAttribute("href"), "9");
+  assert.equal(marks()[2].getAttribute("href"), "10");
+  miss([145, 200], 0);
+  assert.equal(marks().length, 20);
+  assert.equal(splats.length, 23);
+  assert.deepEqual(words, []);
+});
+
+test("an open pane hides existing stains and blocks new ones, and a thrown serving checks its target first", () => {
+  const {scene, fling, tick, timers, marks, splats} = stainKitchen();
+  const pane = scene.querySelector("[data-stain-area]");
+  fling([345, 60], [6], {aimed: true});
+  const [mark] = marks();
+  assert.equal(mark.getAttribute("href"), "6");
+  pane.checked = true;
+  pane.dispatchEvent(new Event("change"));
+  assert.equal(mark.getAttribute("display"), "none");
+  fling([345, 60], [0], {dx: 1});
+  assert.equal(marks().length, 1);
+  scene.querySelector("[data-loose-serving]").dispatchEvent(new Event("babyz-food-lift"));
+  assert.equal(timers.length, 0);
+  pane.checked = false;
+  pane.dispatchEvent(new Event("change"));
+  assert.equal(mark.getAttribute("display"), null);
+  const thrower = {}, partner = {};
+  scene.addEventListener("babyz-draw-order", ({detail}) => {
+    detail.babies = new Map([[thrower, {rect: [0, 0, 400, 300]}], [partner, {rect: [320, 20, 360, 75]}]]);
+  });
+  fling([345, 60], [], {aimed: true, thrower});
+  assert.equal(marks().length, 1);
+  for (let i = 0; i < 6; i++) tick();
+  assert.equal(timers.length, 0);
+  fling([370, 60], [4], {aimed: true, thrower});
+  assert.equal(marks().length, 2);
+  assert.equal(splats.length, 3);
+});
+
+test("the delay counts moving updates before a serving can hit the wall", () => {
+  const {tick, fling, marks, words, timers} = stainKitchen();
+  fling([345, 60], [0, 7], {delay: 2, dx: 2});
+  assert.equal(marks().length, 0);
+  assert.deepEqual(words, [0, 7]);
+  tick();
+  assert.equal(marks()[0].getAttribute("href"), "7");
+  assert.equal(timers.length, 0);
 });
 
 test("a portion dropped without motion spreads its balls and shrinks them before it disappears", () => {

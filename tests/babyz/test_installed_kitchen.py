@@ -19,6 +19,7 @@ from tests.babyz.test_kitchen_magnets import magnet
 from tests.babyz.test_room_inventory import saved
 from tools.babyz.butterflies import KITCHEN_WINDOWS
 from tools.babyz.kitchen_browser import write_kitchen_page
+from tools.babyz.kitchen_feeding import stain_view
 from tools.babyz.kitchen_fridge import (COMPRESSOR_SOUNDS, MICROWAVE_SOUNDS, bounds, frames_of, microwave_view,
                                         steam_view)
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, first_fill_points, high_chair_layer,
@@ -368,6 +369,24 @@ class InstalledKitchenTests(KitchenInputs):
                 target, = struct.unpack("<I", self.exe.get_data(self.exports[table] - base + offset, 4))
                 self.assertEqual(self.exports[expected], target, f"{table}+{offset:#x} {names.get(target)}")
 
+    def test_food_blob_checks_a_throw_then_the_wall_and_floor_before_making_a_stain(self):
+        base = self.exe.OPTIONAL_HEADER.ImageBase
+        for address, expected in (
+            # ThrowSprite, PossiblyVomitOrThrowFood and the FoodBlob counter and percentage draw.
+            (0x560319, "8981b03d0000"), (0x56032b, "83c2038b45e88990b43d0000"),
+            (0x5a130a, "c780b03d000004000000"), (0x6268ee, "83bab03d0000000f8f"),
+            (0x62690a, "6a14"), (0x62691a, "ff9294030000"),
+            # Area rows 10 and 11, excluding state 1 props on row 10. Count toy type 29, cap at 20.
+            (0x626ea7, "6a0a"), (0x62702a, "ff503825ff00000085c07504"), (0x627138, "6a0b"),
+            (0x627350, "6a1d6a006a02"), (0x62744f, "837dc4140f8d51010000"), (0x6274fb, "e8d4090000"),
+            # InitStain draws one of two floor or nine wall variants and remaps ten indices from 135.
+            (0x628044, "ff152c846c00c1f802250100"), (0x62806a, "ff152c846c00c1f80299b909"),
+            (0x628abb, "6a0a"), (0x628aca, "6887000000"), (0x628adb, "e8f14be8ff"),
+            # on_state_changed controls whether a Sponge can reach the existing mark.
+            (0x659309, "888810450000"), (0x65932e, "889110450000"),
+        ):
+            self.assertEqual(self.exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+
     def test_hot_food_temperature_steam_groups_and_offsets(self):
         for address, expected in (
             # RunAlways alters the temperature then checks whether to push another loop.
@@ -582,6 +601,28 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertEqual(len(bank.pop("clips")), 9)
         self.assertEqual(bank, {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": [5], "open": [6, 7, 8],
                                 "areaSound": True})
+
+    def test_food_stain_groups_and_kitchen_regions(self):
+        area = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
+        # SetAdjRegion starts the floor and wall rows with these rectangles. The microwave's
+        # separate open byte can be set in state 0. Heating selects state 1.
+        for rva, expected in (
+            (0x5315, "68f10200008bf168f303000068a70100006a10"),
+            (0x53aa, "6868010000689001000068e4000000682f010000"),
+            (0x3c5f, "c6863847000001c7861045000000000000"),
+            (0x3d9b, "c6863847000000c7861045000001000000"),
+        ):
+            self.assertEqual(area.get_data(rva, len(expected) // 2).hex(), expected, hex(rva))
+        width, height, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
+        markup = stain_view(PeFile(GAME / "Resource/BabyzRez.dll"), colors, width, height, {"banana-food-jar": 160})
+        pictures = json.loads(re.search(r'id="food-stain-frames">(.*?)</script>', markup)[1])
+        self.assertEqual(set(pictures), {"160", "184"})
+        frames = pictures["160"]
+        self.assertEqual(list(map(len, frames)), [15, 15, 14] + [1] * 8)
+        self.assertEqual(frames[0][0][:4], [285, 281, 29, 36])
+        self.assertEqual(frames[0][-1][:4], [285, 281, 29, 44])
+        self.assertEqual(frames[10][0][:4], [287, 295, 26, 10])
+        self.assertNotEqual(frames[10][0][-1], pictures["184"][10][0][-1])
 
     def test_steam_groups(self):
         _, _, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))

@@ -303,7 +303,17 @@ The far right rectangle extends off screen. The second spans both middle panes. 
 | `RealExitArea` | `0x70d0` | Copies the shell offsets at `0x5d8` and `0x5dc` to Area fields `0x244` and `0x248`, clears them, then continues in `DownloadArea::RealExitArea`. |
 | `AwfulSetDirtyHack` | `0x7120` | Added slot `+0x134`. Marks each of the four cabinets dirty twice through slot `+0x58`. Its caller is not established. |
 
-`RealInitArea` (RVA `0x4cb0`) adds three short ledges, (712, 54, 832, 74), (641, 164, 704, 184) and (295, 170, 437, 190), to the area's ledge list, each with the flags (1, 0, 0) ([ledges](rooms.md#ledges-and-adjacency-regions)). A falling toy lands on them ([what a falling toy meets](nursery.md#what-a-falling-toy-meets)). `SetAdjRegion` (RVA `0x5310`) fills region row 11 with (16, 423, 1011, 753), (297, 395, 991, 423) and (679, 370, 921, 395), and row 10 with (303, 228, 400, 360), (443, 228, 545, 347), (594, 223, 762, 336), (810, 215, 887, 331), (924, 210, 1012, 343), (96, 15, 238, 362), (239, 205, 274, 364), (747, 92, 806, 160), (296, 0, 497, 127), (545, 0, 674, 124) and (856, 0, 1023, 126). The meanings of these rows are not established.
+`RealInitArea` (RVA `0x4cb0`) adds three short ledges, (712, 54, 832, 74), (641, 164, 704, 184) and (295, 170, 437, 190), to the area's ledge list, each with the flags (1, 0, 0) ([ledges](rooms.md#ledges-and-adjacency-regions)). A falling toy lands on them ([what a falling toy meets](nursery.md#what-a-falling-toy-meets)). `SetAdjRegion` (RVA `0x5310`) fills region row 11 with (16, 423, 1011, 753), (297, 395, 991, 423) and (679, 370, 921, 395), and row 10 with (303, 228, 400, 360), (443, 228, 545, 347), (594, 223, 762, 336), (810, 215, 887, 331), (924, 210, 1012, 343), (96, 15, 238, 362), (239, 205, 274, 364), (747, 92, 806, 160), (296, 0, 497, 127), (545, 0, 674, 124) and (856, 0, 1023, 126). The [Food Blob](feeding.md#the-food-splat) uses row 10 for wall stains and row 11 for floor stains.
+
+## Food stains
+
+Flick a loaded Spoon across the Kitchen or watch a baby throw food. A serving can stick to a door, a window, the wall or the floor. It can leave a drip that runs down a little before it stops. Hold the [Sponge](toys.md#the-sponge) over the mark to wipe it away. Stains last through visits to other rooms, up to 20 in the Kitchen. Reloading the page clears them.
+
+The [Kitchen controls](../../web/babyz/kitchen-fridge.mjs) follow `Sprite_FoodBlob::HandleBabyCollisions` (`0x62682d`). On a [collision check](feeding.md#the-food-splat) the entire drawn rectangle must fit one of the two region rows above. Adjacent rectangles can cover it together. The game tries the wall first, skipping a point on a prop in state 1, then the floor (`0x626e9e–0x627280`). It counts existing marks of type 29 including hidden ones before creating a new one (`0x627350–0x627538`).
+
+An open cabinet door or pane hides a mark at its draw point until it closes. The microwave uses state 1 while heating, with a separate byte for the open door (Kitchen RVAs `0x3c5f` and `0x3d9b`). `Area::point_is_over_transitional_background_sprite` checks the prop's `_State1` or `_Entire` rectangle (`0x685550`). `Sprite_Bi_State_Alpo::on_state_changed` switches a mark's drawing byte at `0x4510` (`0x65929c–0x659334`).
+
+The [prepared drawings](../../tools/babyz/kitchen_feeding.py) come from `SPLAT_X1` in `BabyzRez.dll`. `Sprite_Stain::InitStain` (`0x627ed4–0x628aff`) picks one of two floor marks or nine wall marks. The first three wall choices play `AnimDrip1` to `AnimDrip3` followed by the corresponding `Last` frame. The others are `Splat1` to `Splat6`. Each drip keeps the origin that centres its final rectangle on the serving. The [rebuilt comparisons](../../tests/babyz/test_installed_kitchen.py) check the groups and their bounds.
 
 ## Saved records
 
@@ -393,7 +403,7 @@ The [refrigerator parts](../../tools/babyz/kitchen_fridge.py) give the models, a
 
 These deviations follow from what the page has:
 
-- The hand can take all twelve kinds from the stock food closet. The Sponge scrubs only stains, which the page does not have. Hold [the Rag](toys.md#the-rag) over a baby on the floor to [tickle it](autonomous-play.md#tickling). The baby ignores the Rag in the high chair.
+- The hand can take all twelve kinds from the stock food closet. Use the Sponge on [food stains](#food-stains). Hold [the Rag](toys.md#the-rag) over a baby on the floor to [tickle it](autonomous-play.md#tickling). The baby ignores the Rag in the high chair.
 - The `NewLabel` frames, which no stock toy shows, are not played.
 - The page tests the closet's slots before the door's strips, as for the refrigerator.
 - A gentle release over the open closet puts the Spoon away with its [drop sound](feeding.md#the-spoons-pickup-and-drop).

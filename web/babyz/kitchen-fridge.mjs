@@ -347,6 +347,68 @@ function bindMicrowave(doc, oven, steam, clock) {
   };
 }
 
+// Kitchen::SetAdjRegion (RVA 0x5310). A food blob has to fit in the rectangles of one row.
+const STAIN_WALL = [[303, 228, 400, 360], [443, 228, 545, 347], [594, 223, 762, 336], [810, 215, 887, 331],
+                    [924, 210, 1012, 343], [96, 15, 238, 362], [239, 205, 274, 364], [747, 92, 806, 160],
+                    [296, 0, 497, 127], [545, 0, 674, 124], [856, 0, 1023, 126]];
+const STAIN_FLOOR = [[16, 423, 1011, 753], [297, 395, 991, 423], [679, 370, 921, 395]];
+
+function kitchenStains(doc, scene, fridge, doors, draw, timers) {
+  const layer = doc.getElementById("kitchen-stains");
+  if (!layer) return null;
+  const pictures = JSON.parse(doc.getElementById("food-stain-frames").textContent);
+  // Area::point_is_over_transitional_background_sprite excludes open fixtures. Their state change
+  // also hides and reveals the marks already on the shut door or pane (0x685550, 0x65930b).
+  const covers = doors.map(({container, state}) => ({rect: container, open: () => fridge.dataset[state] === "true"}));
+  const closet = doc.getElementById("kitchen-closet"), oven = fridge.querySelector("[data-microwave]");
+  if (closet) covers.push({rect: rects(closet.dataset.drop)[0], open: () => closet.dataset.open === "true"});
+  // Kitchen_Microwave keeps its open byte separate. State 1 is heating (RVAs 0x3c5f, 0x3d9b).
+  if (oven) covers.push({rect: rects(oven.dataset.microwave)[0], open: () => oven.dataset.mode === "on"});
+  for (const pane of scene.querySelectorAll("[data-stain-area]")) {
+    covers.push({rect: rects(pane.dataset.stainArea)[0], open: () => pane.checked});
+    pane.addEventListener("change", refresh);
+  }
+  const covered = point => covers.some(({rect, open}) => open() && inside(rect, point));
+  function refresh() {
+    for (const mark of layer.querySelectorAll("[data-food-stain]")) {
+      shown(mark, !covered(mark.dataset.foodStain.split(",").map(Number)));
+    }
+  }
+  doc.addEventListener("babyz-fridge-door", refresh);
+  doc.addEventListener("babyz-microwave", refresh);
+  scene.addEventListener("babyz-closet-door-open", refresh);
+  scene.addEventListener("babyz-closet-door-close", refresh);
+
+  return (color, rect, point, coversRow) => {
+    const wall = coversRow(rect, STAIN_WALL) && !covered(point);
+    if (!wall && !coversRow(rect, STAIN_FLOOR)) return false;
+    if (layer.querySelectorAll("[data-food-stain]").length >= 20) return false;
+    const frames = pictures[color][wall ? draw(9) : 9 + draw(2)];
+    // InitStain sets the final bounds before SetDrawPoint. The earlier drip frames share that origin.
+    const [left, top, width, height] = frames.at(-1);
+    const x = point[0] - left - Math.trunc(width / 2), y = point[1] - top - Math.trunc(height / 2);
+    const mark = doc.createElementNS("http://www.w3.org/2000/svg", "image");
+    let timer;
+    function show(index) {
+      const [l, t, w, h, src] = frames[index];
+      mark.setAttribute("x", x + l);
+      mark.setAttribute("y", y + t);
+      mark.setAttribute("width", w);
+      mark.setAttribute("height", h);
+      mark.setAttribute("href", src);
+      mark.dataset.foodStain = [x + l + Math.trunc(w / 2), y + t + Math.trunc(h / 2)].join(",");
+      if (index + 1 < frames.length) timer = timers.setTimeout(() => show(index + 1), 1000 / 14);
+    }
+    mark.addEventListener("babyz-wipe", () => {
+      if (timer !== undefined) timers.clearTimeout(timer);
+      mark.remove();
+    });
+    show(0);
+    layer.append(mark);
+    return true;
+  };
+}
+
 export function bindKitchenFridge(doc, clock = globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
@@ -421,6 +483,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const {width, height} = fridge.viewBox.baseVal;
   // (rand() >> 2) % count, as the food modules draw.
   const draw = count => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % count;
+  const timers = scene.babyzTimers ?? clock;
+  const stain = kitchenStains(doc, scene, fridge, doors, draw, timers);
   function roomPoint(event) {
     const matrix = fridge.getScreenCTM();
     if (!matrix) return null;
@@ -536,6 +600,28 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     toy.dataset.looseServing = "";
     let timer, step = 0;
+    // Sprite_FoodBlob::HandleBabyCollisions (0x626857–0x626927). An aimed throw gets the first
+    // three checks without a percentage draw. Only such a throw can hit another baby (0x557821).
+    let delay = detail.delay ?? 0, guaranteed = detail.aimed ? 3 : 0;
+    function collide([x, y], coversRow) {
+      if (delay > 0 && --delay > 0) return false;
+      if (guaranteed) guaranteed--;
+      else if (draw(100) >= 20) return false;
+      const center = [x + Math.trunc((left + right) / 2), y + Math.trunc((top + bottom) / 2)];
+      if (detail.aimed) {
+        const drawing = {toyTargets: true};
+        scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: drawing}));
+        if (drawing.babies && [...drawing.babies].some(([view, baby]) =>
+            view !== detail.thrower && inside(baby.rect, center))) {
+          settle();
+          return true;
+        }
+      }
+      if (!stain(toy.dataset.foodColor, [x + left, y + top, x + right, y + bottom], center, coversRow)) return false;
+      doc.dispatchEvent(new Event("babyz-food-splat"));
+      toy.ownerSVGElement.remove();
+      return true;
+    }
     function settle() {
       // RunUpdate sounds the stationary blob and sets five updates left (0x62670a–0x6267b5).
       // PopScriptOnHoldPoint precedes the two SetFudgerNow calls, so each new scale shows on
@@ -548,17 +634,18 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         doc.dispatchEvent(new CustomEvent("babyz-food-frame", {detail: {portion: toy, step, width, height}}));
       }
       step++;
-      timer = clock.setTimeout(settle, 30);
+      timer = timers.setTimeout(settle, stain ? 1000 / 14 : 30);
     }
     const motion = {
       toy, scene, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
       bounds: () => ({left, top, right, bottom}),
+      collide: stain ? collide : undefined,
       contact() {},
-      rest() { timer = clock.setTimeout(settle, 30); },
+      rest() { timer = timers.setTimeout(() => { if (!motion.checkHit?.()) settle(); }, stain ? 1000 / 14 : 30); },
     };
     toy.addEventListener("babyz-food-lift", () => {
       motion.stop?.();
-      if (timer !== undefined) clock.clearTimeout(timer);
+      if (timer !== undefined) timers.clearTimeout(timer);
       doc.dispatchEvent(new Event("babyz-food-grab"));
       toy.ownerSVGElement.remove();
     }, {once: true});

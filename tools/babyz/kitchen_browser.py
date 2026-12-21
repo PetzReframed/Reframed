@@ -38,7 +38,7 @@ SINK_INSTRUCTIONS = " Press either faucet to run the water. Turn both off to sto
 MICROWAVE_INSTRUCTIONS = (" Press the microwave to open it. Release a jar, bowl or bottle slowly inside, then press"
                           " beside it to shut the door and heat it. Open the door again to take it out.")
 SPONGE_INSTRUCTIONS = (" Drag the sponge out of the open food closet too, and release it slowly over the closet to put "
-                       "it back.")
+                       "it back. Hold it over a food stain until the mark disappears.")
 RAG_INSTRUCTIONS = " Take the rag from the food closet too, and hold it over the baby to give the baby a wipe."
 CRACKER_INSTRUCTIONS = (" Press the top of the cracker box to take out a cracker. The box always has another one. "
                         "Release a cracker slowly over the top of a box to put it back.")
@@ -63,7 +63,8 @@ def window_view(layer: dict, colors: list[str], width: int, height: int) -> str:
     # Sprite_Kitchen_Middle_Right_Window::RunClicks (RVA 0x12be–0x131f) cuts off the right third.
     hit = 2 * w // 3 if name == "KITCHEN_R_WIND" else w
     corner = f"left:{100 * x / width}%;top:{100 * y / height}%;"
-    control = (f'<input type="checkbox" aria-label="{label} Kitchen window" data-nursery-window="{name}" '
+    control = (f'<input type="checkbox" data-stain-area="{x},{y},{x + w},{y + h}" '
+               f'aria-label="{label} Kitchen window" data-nursery-window="{name}" '
                f'data-window-audio="kitchen-window-audio" style="{corner}width:{100 * hit / width}%;height:{100 * h / height}%">')
     return control + "".join(
         f'<img style="{corner}width:{100 * frame["width"] / width}%;height:{100 * frame["height"] / height}%" '
@@ -341,11 +342,11 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="Kitchen">',
         visitors, windows,
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', sink, closet, fridge["images"],
+        portion_views(game_dir, colors, width, height, foods) if feeding and (foods or closet) else "",
         magnets,
         f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">', tray,
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
-        bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else "",
-        portion_views(game_dir, colors, width, height, foods) if feeding and (foods or closet) else ""])
+        bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else ""])
     held_sounds = held_audio(game_dir, room, language, load_type, sound_list="SOUNDS_AREA_KITCHEN",
                              script_sounds=script_sounds(pose_view))
     # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.

@@ -703,21 +703,25 @@ export function bindToyMotion(doc, clock = globalThis) {
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
   doc.addEventListener("babyz-toy-motion", ({detail}) => {
     const {toy, scene, dx, dy} = detail;
+    const timers = scene.babyzTimers ?? clock;
     let timer = null, waiting = null;
     function run() {
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       moving.delete(run);
       const update = waiting;
       waiting = null;
-      if (!roomsRestored(doc)) update();
+      if (!roomsRestored(doc) && !detail.checkHit?.()) update();
     }
     function next(update, addVelocity) {
       waiting = update;
       detail.addVelocity = addVelocity;
       moving.add(run);
-      timer = clock.setTimeout(run, 30);
+      timer = timers.setTimeout(run, detail.collide ? 1000 / 14 : 30);
     }
     const position = () => /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
+    // A portion can stick to rows 10 or 11 between moves, including on the update it comes to rest.
+    // Those rows use the same full-rectangle coverage test as a mounted clock (0x626e9e–0x627280).
+    if (detail.collide) detail.checkHit = () => detail.collide(position(), onWall);
     // ToySprite3D::RunClicksDropped rests a toy let go at a speed of 30 or less and tosses a faster one (VA
     // 0x67b00a-0x67b02c). After the physics of each update ToySprite3D::RunUpdate rests a tossed toy that has slowed to
     // 30 and tosses a faster one that has bounced (VA 0x67ac1e-0x67ac8c). Rest sets friction 40 and Toss friction 3 (VA
@@ -767,7 +771,7 @@ export function bindToyMotion(doc, clock = globalThis) {
     }, position(), dx, dy);
     if (!waiting) return;
     detail.stop = () => {
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       moving.delete(run);
       delete toy.dataset?.moving;
     };
@@ -1051,7 +1055,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     .map(rect => rect.split(",").map(Number)) : [];
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
-  const scrubbing = rag ? frames("Scrubbing") : brush ? frames("UsedA") : [];
+  const scrubbing = rag || sponge ? frames("Scrubbing") : brush ? frames("UsedA") : [];
   const lidOpen = jar ? frames("FloorLidOpen")[0] : null;
   // A pillow that a closet gives the hand grows into it with TakeOutA, and a toy let go over a pillow presses it down
   // with UsedA (babyz/toys.md#the-white-and-blue-pillow).
@@ -1268,7 +1272,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let previousSlot, previousFloat, floating = null, fromChest = null;
   const pending = new Map();
   const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
-  const frameTime = book ? 1000 / 14 : motionTime;
+  const frameTime = book || (sponge && scene.querySelector("#kitchen-stains")) ? 1000 / 14 : motionTime;
   function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime, addVelocity) {
     // The Red Toy Car takes its physics step before it drives and only while its room is shown.
     if (car && kind === "motion") {
@@ -2169,7 +2173,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Sprite_Brus::RunUpdate (VA 0x696d55) makes the same walk, checking the head. Each hit appends a group
     // and plays foley type 5. Only after all those groups end does the next walk start (Rag RVA 0x1604, Brush
     // VA 0x69704b).
-    if (!scrubQueue.length && liftTimer === null) {
+    if (sponge) {
+      // Sponge RVA 0x142d–0x152e. A busy filmstrip delays the next wipe but each visible stain
+      // inside the inset rectangle still gets its own removal draw on every update.
+      const [l, t, r, b] = drawRect();
+      for (const stain of scene.querySelectorAll("[data-food-stain]")) {
+        if (stain.getAttribute("display") === "none" ||
+            !within(stain.dataset.foodStain.split(",").map(Number), [l + 5, t + 5, r - 5, b - 5])) continue;
+        if (!scrubQueue.length && liftTimer === null) {
+          scrubQueue.push(...scrubbing);
+          toySound("sponge-scrub");
+        }
+        if (draw(100) < 25) stain.dispatchEvent(new Event("babyz-wipe"));
+      }
+    } else if (!scrubQueue.length && liftTimer === null) {
       const rect = drawRect();
       for (const [, baby] of roomBabies()) {
         if (!(brush ? overHead(rect, baby) : overBody(rect, baby))) continue;
@@ -2177,7 +2194,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         toySound(kind + (brush ? "-stroke" : "-scrub"));
       }
     }
-    scrubTimer = clock.setTimeout(scrubTick, 30);
+    scrubTimer = clock.setTimeout(scrubTick, frameTime);
   }
   // Sprite_WCan::RunUpdate while the hand holds the can (VA 0x6aa9a8, babyz/toys.md#the-watering-can). The water falls
   // on the left quarter of the lower half of the can's draw rectangle, and on the left half once it pours. The first
@@ -2408,7 +2425,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // copy through RemInHostExtraCode (VA 0x67a25d), passing GrabbedA alone.
       lift(0, [...frames("PreGrabbed"), ...grabbed]);
     } else lift(0, sequence ?? grabbed);
-    if (rag || brush) scrubTimer = clock.setTimeout(scrubTick, 30);
+    if (rag || brush || (sponge && scene.querySelector("#kitchen-stains"))) {
+      scrubTimer = clock.setTimeout(scrubTick, frameTime);
+    }
     if (can) pourTimer = clock.setTimeout(pourTick, 30);
     if (thermometer) thermometerTimer = clock.setTimeout(thermometerTick, 30);
     plushFoley();

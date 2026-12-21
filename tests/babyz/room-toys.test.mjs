@@ -872,6 +872,47 @@ function kitchenRag(sounds) {
   return {rag, pose, shown, scene};
 }
 
+test("a held Sponge wipes only visible stain centres inside its frame inset by five", () => {
+  const sounds = [], draws = [], wiped = [];
+  const {clock, advance} = clockWith(keptIn(new Map()), () => (draws.shift() ?? 0) * 4 / 32768, 1000 / 14);
+  const {rag: sponge, scene, shown} = kitchenRag(sounds);
+  sponge.id = "kitchen-sponge-closet-1";
+  sponge.dataset.toyKind = "sponge";
+  const find = scene.querySelector;
+  scene.querySelector = selector => selector === "#kitchen-stains" ? {} : find(selector);
+  const mark = (x, y, hidden = false) => ({
+    dataset: {foodStain: `${x},${y}`}, getAttribute: () => hidden ? "none" : null,
+    dispatchEvent(event) {
+      assert.equal(event.type, "babyz-wipe");
+      wiped.push([x, y]);
+      hidden = true;
+    },
+  });
+  // GrabbedA and Scrubbing here are 36 pixels square. The inset covers [105,131) on both axes.
+  const marks = [mark(104, 120), mark(131, 105), mark(105, 131), mark(120, 104), mark(117, 117, true),
+                 mark(105, 105), mark(130, 130)];
+  scene.querySelectorAll = selector => selector === "[data-food-stain]" ? marks : [];
+  bindNurseryToy(sponge, clock);
+  sponge.listeners.pointerdown({...HAND, clientX: 400, clientY: 400});
+  draws.push(25, 24);
+  advance();
+  assert.deepEqual(sounds, ["babyz-sponge-pickup", "babyz-sponge-scrub"]);
+  assert.deepEqual(wiped, [[130, 130]]);
+  assert.deepEqual(shown(), ["GrabbedA 0"]);
+  // The other mark can disappear on the next update, before the filmstrip runs out.
+  advance();
+  assert.deepEqual(wiped, [[130, 130], [105, 105]]);
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(shown(), ["Scrubbing " + i]);
+    advance();
+  }
+  assert.equal(sounds.length, 2);
+  assert.equal(wiped.length, 2);
+  sponge.listeners.pointercancel({...HAND});
+  advance();
+  assert.equal(wiped.length, 2);
+});
+
 test("the Kitchen's Rag scrubs the baby it overlaps in the hand, once each time its Scrubbing frames end", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);

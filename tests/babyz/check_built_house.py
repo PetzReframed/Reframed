@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
 from tests.babyz.check_playmates import check_playmates
+from tests.babyz.check_stains import check_stains
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
@@ -130,6 +131,7 @@ def feed(page):
     stamp = care.get_attribute("data-last-meal-time")
     assert int(stamp) > 0
     page.mouse.up()
+    check_stains(page)
     page.clock.resume()
     return stamp
 
