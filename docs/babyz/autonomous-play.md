@@ -10,7 +10,7 @@ The original requests **one timer message every 30 ms**. Some game rules count *
 - The two `DoDrawFrame` routines advance the shell's frame count at `+0x67c` once and call `Oberon::Run` (`0x50bb2f`, `0x50aa8c`, `0x6116c7–0x6116d6`, `0x6117ae`). The room and its sprites get `RunAlways` and `RunUpdate` (`0x5f32cd`, `0x5f32e7`, `0x5e39cf`, `0x5e3a87`). `BabySprite::RunUpdate` tests the frame count modulo 14 for one decrement (`0x58770c–0x58775e`). The [care checks](#poop-on-the-pages) run on each active update after the entry delay (`0x587aaf`, `0x587c5a`, `0x58814c`).
 - `CharacterSprite::GetSecondsSinceFrame` subtracts the starting frame from that same counter and divides by 14, dropping the fraction (`0x5d69f7–0x5d6a0b`). This conversion sets no delay. The [measured frame rate](toys.md#the-bubble-machine) and [care drift](feeding.md#care-fields-in-the-save) use a separate clock.
 
-[Entry playback](../../web/babyz/entry-playback.mjs) normally schedules the next update after 30 ms. The couch, slide, pillow, book and instrument sequences have a separate 14 Hz schedule in `seatDelay`. Both delays can stretch under load. The [room timer comparison](../../tests/babyz/test_installed_garden.py) checks the original instructions. No running-game frame rate was measured.
+[Entry playback](../../web/babyz/entry-playback.mjs) normally schedules the next update after 30 ms. The [couch, slide and pillow](bugs/port/slow-seat-updates.md) use this interval too. Books and instruments have a separate 14 Hz schedule in `seatDelay`. Both delays can stretch under load. The [room timer comparison](../../tests/babyz/test_installed_garden.py) checks the original instructions. No running-game frame rate was measured.
 
 ## The script queue
 
@@ -1317,6 +1317,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
+| [Sitting down slowed care](bugs/port/slow-seat-updates.md) | A couch, slide or pillow stretched the interval between care updates. |
 | [Practice ended without a chance to learn at stage six](bugs/port/stage-six-movement.md) | After 30 seconds of practice the house gives a balancing baby one chance at a walking fall. |
 | [A baby lifted from its crib or high chair drew its next goal too early](bugs/port/a-baby-lifted-from-its-crib-or-high-chair-drew-its-next-goal-too-early.md) | The page drew the next goal in the landing's hand-off, where the original, which deletes the crib's or the high chair's goal at the pickup, draws it in the next update. |
 | [The baby kept a separate voice in each room](bugs/port/the-baby-kept-a-separate-voice-in-each-room.md) | On the house page each room held its own copy of the baby's voice and update count, so a baby carried to another room lost its sound history there. |

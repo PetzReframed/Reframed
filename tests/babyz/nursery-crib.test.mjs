@@ -539,17 +539,19 @@ function sitOnPillow(pillow, x = 300, y = 605) {
 
 test("a pillow takes the bottom of the baby's rectangle only once it reaches the horizon", () => {
   // The bottom is 17 pixels below the hand. The horizon is 600 and the extended rectangle is (210,565)-(390,655).
-  for (const [x, y] of [[210, 583], [389, 637]]) {
-    assert.equal(sitOnPillow(roomPillow(), x, y).clock.delay, 1000 / 14);
+  function onPillow(x, y, kind) {
+    const baby = sitOnPillow(roomPillow(kind), x, y);
+    baby.ticks(26);
+    return baby.kinds("resume").includes("onPillow");
   }
-  for (const [x, y] of [[209, 605], [390, 605], [300, 582], [300, 638]]) {
-    assert.equal(sitOnPillow(roomPillow(), x, y).clock.delay, 30);
-  }
-  assert.equal(sitOnPillow(roomPillow("floor-piano")).clock.delay, 30);
+  for (const [x, y] of [[210, 583], [389, 637]]) assert.equal(onPillow(x, y), true);
+  for (const [x, y] of [[209, 605], [390, 605], [300, 582], [300, 638]]) assert.equal(onPillow(x, y), false);
+  assert.equal(onPillow(300, 605, "floor-piano"), false);
 });
 
 test("a landing presses the pillow on the tenth contact update and the baby can repeat the sit", () => {
   const pillow = roomPillow("white-pillow"), baby = sitOnPillow(pillow);
+  assert.equal(baby.clock.delay, 30);
   assert.equal(baby.href(), "landing-0");
   baby.ticks(8);
   assert.deepEqual(baby.kinds("toy-used"), []);
@@ -577,7 +579,7 @@ test("a lift from a pillow keeps goal 18 so a floor landing resumes the sit with
   baby.release(500, 590);
   assert.equal(baby.ticks(27).at(-1), "planner-0");
   assert.equal(baby.tick(), "crib-sit-0");
-  assert.equal(baby.clock.delay, 1000 / 14);
+  assert.equal(baby.clock.delay, 30);
   assert.equal(baby.kinds("toy-used").length, 1);
   assert.deepEqual(baby.kinds("resume"), ["onPillow"]);
 });
@@ -628,7 +630,7 @@ test("the Family Room couch takes the first overlapping ledge and keeps ball 70 
   for (const [x, y, seat, turn] of [[110, 180, [195, 275], -26], [90, 180, [105, 290], -32],
                                     [90, 310, [50, 325], -36]]) {
     const baby = sitOnCouch(x, y);
-    assert.equal(baby.clock.delay, 1000 / 14);
+    assert.equal(baby.clock.delay, 30);
     assert.equal(baby.ticks(25).at(-1), "landing-25");
     assert.equal(baby.transform(), `translate(${seat[0]} ${seat[1] - 5})`);
     assert.equal(baby.tick(), "planner-0");
@@ -640,6 +642,29 @@ test("the Family Room couch takes the first overlapping ledge and keeps ball 70 
     assert.equal(baby.transform(), `translate(${seat[0] - 2} ${seat[1] - 7})`);
     assert.equal(baby.binding.staysBehind(), false);
   }
+});
+
+test("couch recovery follows the same 30 ms updates through the glide and the sit while energy uses elapsed time", () => {
+  let elapsed = 0;
+  const baby = sitOnCouch(200, 200, {brain3: 0, performance: {now: () => elapsed}});
+  baby.line.dataset.brain5 = "3";
+  function advance() {
+    elapsed += baby.clock.delay;
+    baby.tick();
+  }
+  advance();
+  assert.equal(baby.line.dataset.brain5, "2");
+  for (let i = 0; i < 140; ++i) advance();
+  assert.equal(elapsed, 4230);
+  assert.deepEqual(baby.kinds("resume"), ["sitOnCouch"]);
+  assert.equal(baby.line.dataset.brain5, "2");
+  advance();
+  assert.equal(baby.line.dataset.brain5, "1");
+  assert.equal(baby.line.dataset.energy, "59");
+  elapsed += 31_000;
+  advance();
+  assert.equal(baby.line.dataset.brain5, "1");
+  assert.equal(baby.line.dataset.energy, "58");
 });
 
 test("a bare stroke on the couch plays action 635 until the hand leaves the baby", () => {
@@ -702,12 +727,13 @@ function slideRide(word, height = 768, x = 150, y = 95) {
 test("the dinosaur slide takes ball 70 on its upper left edge, glides to the seat and accelerates down", () => {
   // Word 396 draws 99 percent and a multiplier of 2. The ledge takes ball 70 at (150, 100).
   const baby = slideRide(396);
-  assert.equal(baby.clock.delay, 1000 / 14);
+  assert.equal(baby.clock.delay, 30);
   assert.equal(baby.ticks(25).at(-1), "landing-25");
   assert.equal(baby.transform(), "translate(250 215)");
   assert.deepEqual(baby.kinds("crib-sound"), []);
   assert.equal(baby.binding.staysBehind(), false);
   assert.equal(baby.tick(), "slide-3-60-0");
+  assert.equal(baby.clock.delay, 30);
   assert.deepEqual(baby.kinds("resume"), ["slideDownSlide"]);
   assert.equal(baby.transform(), "translate(251 217)");
   assert.equal(baby.tick(), "slide-3-60-1");
@@ -764,7 +790,8 @@ test("leaving the Back Yard takes the baby along during the glide, ride and land
 test("the slide excludes the right and bottom edges and a lift during a ride clears its goal", () => {
   for (const [x, y] of [[325, 150], [250, 220]]) {
     const outside = slideRide(396, 768, x, y);
-    assert.equal(outside.clock.delay, 30);
+    assert.notEqual(outside.href(), "landing-0");
+    outside.ticks(26);
     assert.deepEqual(outside.kinds("resume"), []);
   }
   const baby = slideRide(396);

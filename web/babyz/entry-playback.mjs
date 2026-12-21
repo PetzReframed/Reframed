@@ -5718,8 +5718,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                   ...(tableActions ? ledgeList(scene.dataset?.changingTable, 3) : []),
                   ...(couchActions ? ledgeList(scene.dataset?.couch, 31) : []),
                   ...(doc.getElementById("slide-down-0") ? ledgeList(scene.dataset?.slide, 33) : [])];
-  const seatDelay = () => [31, 33].includes(seat.ledge?.goal) || seat.pillow || seat.state === "toydrop" ||
-    seat.play?.book || seat.play?.music || seat.play?.docking ? 1000 / 14 : 30;
+  // The couch, slide and pillow use the same 30 ms shell timer as the crib (0x50a9a9, 0x5881df).
+  // GetSecondsSinceFrame divides the count by 14 without changing the time between updates.
+  const seatDelay = () => seat.state === "toydrop" || seat.play?.book || seat.play?.music || seat.play?.docking
+    ? 1000 / 14 : 30;
   const now = () => Math.floor(clock.Date.now() / 1000);
   const setEnergy = value => setCare({energy: value});
   // While BabyStateDroppedOntoTableCouch and BabyStateInCrib tie the baby to the Nursery's crib, Host::FixZFixes draws
