@@ -329,6 +329,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md) | A clean diaper keeps its countdown until the baby has been away for 181 whole minutes. |
 | [Carrying a baby paused care](bugs/port/carrying-paused-care.md) | Illness, spots, age and the diaper countdown keep advancing in the hand and during the fall and landing. |
 | [A crying baby refused the requested toy](bugs/port/a-crying-baby-refused-the-requested-toy.md) | A crying baby watches the toy it asked for and skips its refusal when offered that toy. |
+| [The sink and refrigerator ran slowly](bugs/port/slow-kitchen-sounds.md) | The water animation and drip took too long. The refrigerator also waited too long between chances to start. |
 | [The microwave took too long](bugs/port/slow-microwave.md) | Heating a meal took over ten seconds. The microwave, food and steam now advance together every 30 ms. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | A couch, slide, pillow, book or instrument stretched the interval between care updates. |
 | [Bath water slowed after a lift](bugs/port/slow-empty-tub.md) | The slosh, drip and bubbles now keep their pace after the baby leaves the water. |

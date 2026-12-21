@@ -134,19 +134,20 @@ export function bindCompressor(doc, sounds, clock = globalThis) {
     }
   }
 
-  // The shell's count advances in other rooms too. Stop polling while away, then take the next whole
-  // second. RealExitArea stops the room's recordings without rearming an already played hum.
+  // The shell's count advances in other rooms too. Resume checks at the next multiple of 14 frames.
+  // RealExitArea stops the room's recordings without rearming an already played hum.
+  const interval = 14 * 30;
   const origin = clock.performance.now();
   let last = 0;
   function schedule() {
     const elapsed = Math.floor(clock.performance.now() - origin);
-    const second = Math.max(last + 1, Math.floor(elapsed / 1000) + 1);
+    const check = Math.max(last + 1, Math.floor(elapsed / interval) + 1);
     timer = clock.setTimeout(() => {
       if (section?.hidden) return;
-      last = second;
-      update(second * 14);
+      last = check;
+      update(check * 14);
       schedule();
-    }, second * 1000 - elapsed);
+    }, check * interval - elapsed);
   }
   if (!section?.hidden) schedule();
   if (section) {

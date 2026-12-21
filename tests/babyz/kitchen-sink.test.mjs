@@ -26,12 +26,14 @@ function kitchen({storage = new Map(), hidden = false, activated = true} = {}) {
   };
   const doc = {...node(), getElementById: id => id === "kitchen-sink" ? svg : {textContent: '{"areaSound":true}'}};
   const timers = new Set(), sounds = [];
+  let now = 0;
   const clock = {
     navigator: {userActivation: {hasBeenActive: activated}},
     setTimeout(fn, delay) {
-      assert.equal(delay, 1000 / 14);
-      timers.add(fn);
-      return fn;
+      assert.equal(delay, 30);
+      const timer = () => { now += delay; fn(); };
+      timers.add(timer);
+      return timer;
     },
     clearTimeout: timer => timers.delete(timer),
     MutationObserver: class {
@@ -42,7 +44,7 @@ function kitchen({storage = new Map(), hidden = false, activated = true} = {}) {
     playFoley(bank, action, index, group) {
       assert.equal(group, "area");
       assert.equal(bank.areaSound, true);
-      const sound = {action, index, pause() { this.paused = true; }};
+      const sound = {action, index, at: now, pause() { this.paused = true; }};
       sounds.push(sound);
       return sound;
     },
@@ -76,6 +78,7 @@ test("the first faucet starts the flow and the last one off plays the shutdown, 
   assert.deepEqual(actions(), ["on"]);
   step();
   assert.deepEqual(actions(), ["on", "flow"]);
+  assert.equal(sounds[1].at - sounds[0].at, 90);
   assert.equal(sounds[1].loop, true);
   press(1);
   press(0);
@@ -93,6 +96,7 @@ test("the first faucet starts the flow and the last one off plays the shutdown, 
   step();
   assert.deepEqual(actions(), ["on", "flow", "off", "drip"]);
   assert.equal(sounds[2].index, undefined);
+  assert.equal(sounds[3].at - sounds[2].at, 390);
   assert.equal(sounds[3].index, undefined);
   step(4);
   assert.equal(frame(), "Fix0");

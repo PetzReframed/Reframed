@@ -1,6 +1,7 @@
 // The Kitchen's two faucets share one water filmstrip and one looping recording (babyz/kitchen.md#sink-and-windows).
 // Addresses are RVAs of Kitchen.env unless marked as Babyz.exe VAs.
-const UPDATE = 1000 / 14;
+// The branch at 0x4565 skips only the compressor. The faucets at 0x4735 run every active frame.
+const UPDATE = 30;
 
 export function bindKitchenSink(doc, clock = globalThis) {
   const svg = doc.getElementById("kitchen-sink");

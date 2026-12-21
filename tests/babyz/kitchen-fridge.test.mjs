@@ -515,8 +515,8 @@ function compressor({house = false} = {}) {
     },
     setTimeout(callback, delay) {
       assert.equal(timer, null);
-      assert.equal(delay, 1000);
-      return timer = callback;
+      assert.equal(delay, 420 - now % 420);
+      return timer = () => { now += delay; callback(); };
     },
     clearTimeout(callback) {
       assert.equal(callback, timer);
@@ -542,27 +542,28 @@ function compressor({house = false} = {}) {
   bindCompressor(doc, sounds, clock);
   doc.dispatchEvent({type: "pointerup"});
   return {
-    ...k, actions, gains, get loop() { return loop; },
-    visit(here) {
+    ...k, actions, gains, get loop() { return loop; }, get now() { return now; },
+    visit(here, elapsed = 0) {
+      now += elapsed;
       section.hidden = !here;
       changed();
       assert.equal(Boolean(timer), here);
     },
-    wait(seconds, word) {
+    wait(checks, word) {
       draw = word;
       const before = draws;
-      for (let i = 0; i < seconds; i++) {
-        now += 1000;
+      for (let i = 0; i < checks; i++) {
         const callback = timer;
         timer = null;
-        callback?.();
+        if (callback) callback();
+        else now += 420;
       }
-      assert.equal(draws - before, section?.hidden ? 0 : seconds);
+      assert.equal(draws - before, section?.hidden ? 0 : checks);
     },
   };
 }
 
-test("either cold door raises the compressor chance after 25 seconds and a running motor lasts at least ten", () => {
+test("either cold door raises the compressor chance after 350 frames and the motor runs at least 140 frames", () => {
   for (const door of [[28, 119], [128, 10]]) {
     const k = compressor();
     k.press(door);
@@ -570,18 +571,21 @@ test("either cold door raises the compressor chance after 25 seconds and a runni
     k.wait(1, 25);
     assert.deepEqual(k.actions, []);
     k.wait(1, 24);
+    const started = k.now;
     k.wait(2, 99);
     assert.deepEqual(k.actions, ["start"]);
     k.wait(1, 99);
+    assert.equal(k.now - started, 1260);
     assert.equal(k.loop.loop, true);
     k.wait(6, 95);
     k.wait(1, 94);
+    assert.equal(k.now - started, 4200);
     assert.deepEqual(k.actions, ["start", "hum"]);
     k.wait(1, 95);
     assert.deepEqual(k.actions, ["start", "hum", "stop"]);
     assert.equal(k.loop.paused, true);
     assert.deepEqual(k.gains, Array(3).fill(10 ** (-640 / 2000)));
-    // Time to restart counts from switching on, even if the motor ran for eleven seconds.
+    // Time to restart counts from switching on, even if the motor ran for eleven checks.
     k.wait(14, 0);
     assert.equal(k.actions.length, 3);
     k.wait(1, 0);
@@ -589,11 +593,12 @@ test("either cold door raises the compressor chance after 25 seconds and a runni
   }
 });
 
-test("both cold doors shut give a chance of two in a hundred only after three minutes", () => {
+test("with both cold doors shut the first two percent chance comes after 2,520 frames", () => {
   const k = compressor();
   k.fridge.dataset.middleOpen = "true";
   k.wait(180, 0);
   k.wait(1, 2);
+  assert.equal(k.now, 76020);
   assert.deepEqual(k.actions, []);
   k.wait(1, 1);
   assert.deepEqual(k.actions, ["start"]);
@@ -602,9 +607,11 @@ test("both cold doors shut give a chance of two in a hundred only after three mi
 test("leaving stops checks and the loop, and returning can sound a pending hum only once", () => {
   const k = compressor({house: true});
   k.wait(25);
-  k.visit(true);
+  // Return between two checks. A room visit keeps the game's frame count.
+  k.visit(true, 137);
   k.press([28, 119]);
   k.wait(1, 0);
+  assert.equal(k.now, 10920);
   k.visit(false);
   k.wait(3);
   assert.deepEqual(k.actions, ["start"]);
