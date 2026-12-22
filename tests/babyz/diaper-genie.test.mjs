@@ -252,7 +252,7 @@ test("the genie takes a dirty diaper whose draw point lies in its frame widened 
 test("the genie stops returns to the medicine cabinet behind it but leaves the diaper closet in front", () => {
   const room = clothesCloset("white-diaper"), doc = room.genie.ownerDocument;
   const shelves = [
-    {id: "medicine-cabinet", dataset: {keeps: "rag,towel", drop: "37,249,290,327"}},
+    {id: "medicine-cabinet", dataset: {keeps: "ducky,rag", drop: "37,249,290,327"}},
     {id: "diaper-closet", dataset: {keeps: "white-diaper", drop: "50,320,255,383"}},
   ].map(shelf => ({...shelf, closest: selector => selector === ".scene" ? room.scene : null, querySelectorAll: () => []}));
   room.scene.querySelectorAll = selector => selector === ".closet-contents[data-keeps]" ? shelves : [];
@@ -260,12 +260,12 @@ test("the genie stops returns to the medicine cabinet behind it but leaves the d
   bindClosetDrops(doc);
   bindDiaperGenie(room.genie, genieStorage());
   // The medicine cabinet is open. The genie's right edge stays at 53 as its lid rises from 314 to 292.
-  const towel = point => room.closetDrop("towel", point);
-  assert.deepEqual([[37, 313], [37, 314], [52, 326], [53, 326]].map(towel), [true, false, false, true]);
+  const ducky = point => room.closetDrop("ducky", point);
+  assert.deepEqual([[37, 313], [37, 314], [52, 326], [53, 326]].map(ducky), [true, false, false, true]);
   assert.equal(room.closetDrop("white-diaper", [50, 320]), true);
   assert.deepEqual(room.events, []);
   room.genie.pointerdown(PRESS);
-  assert.deepEqual([[37, 291], [37, 292], [52, 313], [53, 313]].map(towel), [true, false, false, true]);
+  assert.deepEqual([[37, 291], [37, 292], [52, 313], [53, 313]].map(ducky), [true, false, false, true]);
   assert.equal(room.closetDrop("rag", [52, 320]), false);
   assert.equal(room.closetDrop("white-diaper", [52, 320]), true);
   assert.deepEqual(room.events, ["babyz-diaper-genie-open"]);

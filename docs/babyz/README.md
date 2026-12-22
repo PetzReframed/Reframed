@@ -389,7 +389,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Hidden details came back on import](bugs/port/imported-omissions.md) | The house honors supported visibility changes to a saved face and its hair. |
 | [A baby brought toys to the player in silence](bugs/port/bringing-a-toy-to-the-hand.md) | A baby can say the toy’s name, look up or follow the hand before the drop. |
 | [Restore could skip a usable copy of a damaged gallery photo](bugs/port/restore-damaged-gallery-photo.md) | Restore saves the readable copy under another number and links incoming pages and frames to it. |
-| [The medicine cabinet took toys through the diaper pail](bugs/port/diaper-genie-cabinet-overlap.md) | A towel let go over the pail falls into the room. A clean diaper can still reach its shelf. |
+| [The medicine cabinet took toys through the diaper pail](bugs/port/diaper-genie-cabinet-overlap.md) | The Rubber Ducky falls into the room when let go over the pail. A clean diaper can still reach its shelf. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |
