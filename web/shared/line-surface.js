@@ -194,14 +194,14 @@ function lineMaterial({ color, leftColor, rightColor, outline, lookup }) {
 }
 
 export function rasterNativeLine({ color, leftColor = null, rightColor = null, outline = -2, lookup,
-  source = null, skipOversizedTexture = false, ...options }) {
+  source = null, ...options }) {
   const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
   const geometry = nativeLineGeometry(options);
   if (!geometry) return null;
   if (source !== null) {
     validateTextureSource(source);
     if (geometry.width > TILE_SIZE || geometry.height > TILE_SIZE) {
-      if (skipOversizedTexture) return null;
+      if (options.skipOversizedTexture) return null;
       throw new Error("Native line texture window cannot fit inside the 256-pixel tile.");
     }
   }

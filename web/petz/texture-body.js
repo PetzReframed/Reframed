@@ -3669,8 +3669,9 @@ export class BaseTexturePreview {
         const a = { x: Math.trunc(points[line.start].x), y: Math.trunc(points[line.start].y) };
         const b = { x: Math.trunc(points[line.end].x), y: Math.trunc(points[line.end].y) };
         const result = rasterNativeLine({ ...line, a, b, lookup: this.lineFur,
-          viewport: this.lineViewport, skipOversizedTexture: true,
+          viewport: this.lineViewport,
           source: textured ? this.lineTextureFrames[frame].get(index) ?? null : null,
+          skipOversizedTexture: true,
           outline: line.extra?.[0] ?? -2,
           startRadius: radii[line.start], endRadius: radii[line.end] });
         if (result === null) continue;
