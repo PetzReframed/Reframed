@@ -26,6 +26,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
+- [Thick outlines formed spikes on Petz Player labels](bugs/port/player-label-outline.md)
 - [Restore Original Colors left painted fur looking different](bugs/port/restore-painted-coats.md) (port, fixed).
 - [The browser menu opened over the Toy Case menu](bugs/port/toy-case-context-menu.md)
 - [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)

@@ -38,11 +38,24 @@ export function imageBlob(url) {
   return new Blob([base64Bytes(data)], { type: header.slice(5, -7) });
 }
 
+// Native text strokes form long miters at the tips of letters like W and V.
+// A disk of sharp shadows keeps the outline within the selected pixel radius.
+export function labelShadow(radius, color) {
+  if (!radius) return "none";
+  const offsets = [];
+  for (let y = -radius; y <= radius; y++) {
+    for (let x = -radius; x <= radius; x++) {
+      if (Math.round(Math.hypot(x, y)) <= radius) offsets.push(x + "px " + y + "px " + color);
+    }
+  }
+  return offsets.join(",");
+}
+
 // Keep the lettering above the moving scene and out of the pet and toy hit tests.
 function createPetLabel(pen) {
   const label = document.createElement("div"), name = document.createElement("div"), credit = document.createElement("div");
   Object.assign(label.style, { position: "absolute", zIndex: "1", pointerEvents: "none", userSelect: "none",
-    lineHeight: "1.25", overflowWrap: "anywhere", textWrap: "balance", paintOrder: "stroke fill" });
+    overflowWrap: "anywhere", textWrap: "balance" });
   label.append(name, credit);
   pen.append(label);
   let style;
@@ -53,6 +66,8 @@ function createPetLabel(pen) {
     const width = line.clientWidth, used = line.scrollWidth;
     if (used > width && width) line.style.fontSize = Math.max(8, Math.floor(size * width / used)) + "px";
     line.style.whiteSpace = "normal";
+    // Leave room for both outlines and a gap, even on a wrapped credit.
+    line.style.lineHeight = "max(1.25em, 1em + " + (2 * style.stroke + 2) + "px)";
   }
   function resize() {
     if (label.hidden) return;
@@ -74,7 +89,7 @@ function createPetLabel(pen) {
       bottom: top ? "auto" : "7px", left: align === "center" ? inset : "9px", right: inset,
       fontFamily: '"' + style.font + '", ' + (style.font === "Georgia" ? "serif" : "sans-serif"),
       fontStyle: style.italic ? "italic" : "normal", fontWeight: style.bold ? "bold" : "normal",
-      webkitTextStroke: 2 * style.stroke + "px " + style.labelOutline });
+      textShadow: labelShadow(style.stroke, style.labelOutline) });
     resize();
   };
 }

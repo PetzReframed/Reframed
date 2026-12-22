@@ -177,4 +177,5 @@ and [offline modules](../../../tests/petz/petz-player-modules.test.mjs).
 
 ## Bugs
 
+- [Thick outlines formed spikes on Petz Player labels](bugs/port/player-label-outline.md)
 - [Toyz drifted across the pen after a throw](bugs/port/player-toy-motion.md)

@@ -67,6 +67,10 @@
     {
       "type": "tweak",
       "message": "Moving the pointer over the pen in Petz Player no longer brings up a tooltip with the controls."
+    },
+    {
+      "type": "fix",
+      "message": "The 2 px and 3 px outlines on names and credits in Petz Player no longer form spikes on pointed letters."
     }
   ]
 }

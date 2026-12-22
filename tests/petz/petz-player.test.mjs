@@ -10,7 +10,7 @@ import { headingTo, turnPlan, walkYaws } from "../../web/petz/player/heading.js"
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../../web/petz/motion.js";
 import { runInNewContext } from "node:vm";
 import { playerPackage } from "../../web/petz/player/package.js";
-import { dailyIndex, playerDesign } from "../../web/petz/player/frame.js";
+import { dailyIndex, labelShadow, playerDesign } from "../../web/petz/player/frame.js";
 import { playerHex, HexFileError } from "../../web/petz/player/hex.js";
 import { playerDefinitions } from "../../web/petz/player/saved-colors.js";
 import { CHECK_PALETTE, paletteBitmap, makeHexedBreed } from "./custom-breed-fixture.mjs";
@@ -93,6 +93,21 @@ test("the pet label and credit keep literal markup and their formatting in both 
   assert.doesNotMatch(html, /<img|<\/iframe>|private-/);
   const design = exportedDesign(html);
   for (const [key, value] of Object.entries(options)) assert.equal(design[key], value, key);
+});
+
+test("pet label outlines reach the selected width on each side and round off the corners", () => {
+  const color = "#142c64";
+  assert.equal(labelShadow(0, color), "none");
+  for (const width of [1, 2, 3]) {
+    const shadows = labelShadow(width, color).split(",");
+    for (const [x, y] of [[width, 0], [-width, 0], [0, width], [0, -width]]) {
+      assert.ok(shadows.includes(`${x}px ${y}px ${color}`));
+    }
+    for (const shadow of shadows) {
+      const [, x, y] = shadow.match(/^(-?\d+)px (-?\d+)px #142c64$/);
+      assert.ok(Math.hypot(x, y) < width + 0.5, shadow);
+    }
+  }
 });
 
 test("the player rejects oversized labels and invalid text styles", () => {
