@@ -7213,6 +7213,57 @@ test("withdrawing the offered Spoon or changing the copy or its food ends the le
   }
 });
 
+function visitorLesson(concept, name, visitors, mic) {
+  const dictionary = {concepts: [
+    {concept, entries: [{words: [[0, name]], talk: [[0, [0, 1]]]}]},
+    {concept: 3, entries: [{words: [[1, "yes"]], talk: []}]},
+  ]};
+  const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180), dictionary,
+                         stored: {development: "1,7,0,1"}, greetings: true, crawl: true, live: true,
+                         spins: true, walk: true, play: true, hold: true});
+  baby.nodes["babyz-say"] = {dataset: {mic: mic ? "on" : "off"}};
+  baby.scene.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-lesson-visitors") detail.sprites.push(...visitors);
+  };
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.updates(5);
+  baby.hear(concept, 0, !mic);
+  return baby;
+}
+
+for (const [concept, word] of [[101, "butterfly"], [102, "bunny"]]) {
+  test("the nearest visible " + word + " can teach its name without being picked up", () => {
+    const distant = {concept, rect: [800, 690, 820, 710]};
+    const near = {concept, rect: [490, 656, 510, 676]};
+    const baby = visitorLesson(concept, word, [distant, near], concept === 102);
+    baby.updates(45);
+    assert.deepEqual(baby.sent("lesson-turn").at(-1), {turn: "ready", word});
+    baby.hear(3, 1);
+    baby.updates(10);
+    assert.deepEqual(baby.sent("word-strength"), [{changes: [{id: 0, phonemes: [0, 1], strength: 20}]}]);
+    baby.updates(150);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  });
+
+  test("the " + word + " lesson follows one visitor and stops when it leaves", () => {
+    const near = {concept, rect: [490, 656, 510, 676]};
+    const other = {concept, rect: [720, 670, 740, 690]};
+    const baby = visitorLesson(concept, word, [near, other], true);
+    baby.updates(10);
+    assert.equal(baby.resumes().at(-1), "teach");
+    near.rect = [820, 690, 840, 710];
+    assert.ok(baby.updates(20).flat().some(id => id.startsWith("crawl-")));
+    near.rect = null;
+    baby.updates(8);
+    assert.notEqual(baby.resumes().at(-1), "teach");
+    assert.deepEqual(baby.sent("word-strength"), []);
+    const alone = visitorLesson(concept, word, [{concept: concept === 101 ? 102 : 101, rect: other.rect}], true);
+    alone.updates(10);
+    assert.equal(alone.resumes().includes("teach"), false);
+  });
+}
+
 function milkLesson(hand = "500,674") {
   const dictionary = {concepts: [
     {concept: 108, entries: [{words: [[0, "milk"]], talk: [[0, [0, 1]]]}]},

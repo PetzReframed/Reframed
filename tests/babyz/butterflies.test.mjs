@@ -424,10 +424,8 @@ function layerDocument() {
   const models = [0, 1].map(variety => model(variety, {"data-butterfly-variety": String(variety), display: "none"}));
   const control = {checked: false};
   const foreground = {children: [], append(node) { this.children.push(node); }};
-  const scene = {
-    querySelector: selector => selector === "[data-nursery-window]" ? control : foreground,
-    addEventListener() {},
-  };
+  const scene = new EventTarget();
+  scene.querySelector = selector => selector === "[data-nursery-window]" ? control : foreground;
   const layer = {
     ...element({"data-butterfly-layer": "", "data-window": WINDOW.join(","),
                 "data-sill": SILL.map(point => point.join(",")).join(" ")}),
@@ -440,6 +438,44 @@ function layerDocument() {
   const doc = {querySelectorAll: selector => (selector === "[data-butterfly-layer]" ? [layer] : [])};
   return {doc, layer, models, copies, control, foreground};
 }
+
+test("a lesson can point to the live butterfly behind glass only while it is drawn in this room", () => {
+  const {doc, layer} = layerDocument();
+  const scene = layer.closest(".scene");
+  const {clock, advance} = pageClock();
+  let draws = 0, signalled;
+  clock.Math.random = () => { draws++; return 0; };
+  layer.dispatchEvent = event => { signalled = event.detail.sprite; };
+  bindButterflies(doc, clock);
+  function visitors() {
+    const sprites = [], before = draws;
+    scene.dispatchEvent(new CustomEvent("babyz-lesson-visitors", {detail: {sprites}}));
+    assert.equal(draws, before);
+    return sprites;
+  }
+  advance(854);
+  assert.deepEqual(visitors(), []); // The new sprite has no frame yet.
+  advance();
+  const [fly] = visitors();
+  assert.equal(fly?.concept, 101);
+  assert.equal(fly.inside, false);
+  assert.deepEqual(fly.rect, [381, 2, 411, 32]);
+  layer.hidden = true;
+  assert.deepEqual(visitors(), []);
+  layer.hidden = false;
+  advance(41);
+  assert.equal(signalled, fly);
+  assert.equal(visitors()[0], fly);
+  fly.rect = [-30, 50, 0, 80];
+  assert.deepEqual(visitors(), []);
+  fly.rect = [-29, 50, 1, 80];
+  assert.equal(visitors()[0], fly);
+  layer.children[2].remove = () => layer.children.pop();
+  fly.leaving = true;
+  advance();
+  assert.equal(fly.rect, null);
+  assert.deepEqual(visitors(), []);
+});
 
 test("one frame counter serves five rooms without moving a hidden visitor or delaying an overdue visit", () => {
   const layers = Array.from({length: 5}, () => layerDocument().layer);

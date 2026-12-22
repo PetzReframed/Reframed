@@ -959,6 +959,8 @@ const PLANS = {
   // A named toy with the microphone on starts a conversation (0x5777b6). Moving
   // it can interrupt a pose, but never starts a second lesson for the same word.
   40(goals, plan, page, {lesson, sprite}, start) {
+    // Visiting animals clear their draw rectangle when they leave.
+    if (sprite.rect === null) return goals.planFailure();
     if (start) {
       const attempt = page.beginLesson(lesson);
       if (!attempt) return goals.planFailure();
@@ -977,7 +979,9 @@ const PLANS = {
     listening.pose++;
     if (plan.step === 40) {
       goals.free.look = 1;
-      if (!page.toyThere(sprite) || !page.locomoteToSprite(sprite, LESSON_WALK)) goals.planFailure();
+      const approaching = sprite.rect ? page.goToSprite(sprite, LESSON_WALK)
+                                      : page.toyThere(sprite) && page.locomoteToSprite(sprite, LESSON_WALK);
+      if (!approaching) goals.planFailure();
       return;
     }
     if (plan.step === 41 && plan.stepSeconds >= 30) return goals.setupGoToStep(plan, 8);
@@ -995,7 +999,7 @@ const PLANS = {
       page.lessonFinished(sprite);
       goals.planSuccess();
     } else if (plan.step % 4 === 1) {
-      if (!page.toyThere(sprite)) return goals.planFailure();
+      if (!sprite.rect && !page.toyThere(sprite)) return goals.planFailure();
       if (plan.step === 5 && !page.reached(sprite, LESSON_WALK)) return goals.setupGoToStep(plan, 40);
       const loud = page.loud(), watching = page.looksAt(sprite);
       if (loud || (listening.gaze > (watching ? 28 : 14) && percent(page) < 5)) {
@@ -4036,7 +4040,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // LookAtSprite1 (slot +0x7f4, VA 0x52c47d) follows the middle of the sprite's current draw rectangle.
     // A sprite that is gone leaves the head and the eyes their last aims.
     const peer = hands.get(target)?.peer;
-    look("follow", {at: () => inView(target) ? drawPoint(peer ? peer() : heldRect(target)) : null});
+    if (target.rect) lookAtTarget({sprite: target});
+    else look("follow", {at: () => inView(target) ? drawPoint(peer ? peer() : heldRect(target)) : null});
     baby.follows = target;
   }
   const inView = target => hands.has(target) ? target.getAttribute("display") !== "none" && !scene.closest?.("[hidden]")
@@ -5286,7 +5291,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
             (teach || doc.getElementById("babyz-say")?.dataset.mic === "on");
           const bottle = seat.lessonBottle;
           const offered = bottle && toyThere(bottle) ? bottle : seat.offered;
-          const target = teaching && (offered && wantConcept(offered) === concept ? offered : findWant(concept));
+          const target = teaching && (offered && wantConcept(offered) === concept ? offered : lessonTarget(concept));
           if (target && !(goal.id === 23 && goal.sprite === target)) {
             goals.addGoal({id: 36, priority, sprite: target, lesson: phrase});
             reportLesson(goals.active());
@@ -8212,6 +8217,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                   worn <= 49 || percentChance(100 - worn)];
     return !fine.includes(false);
   }
+  function lessonTarget(concept) {
+    // The toy word search (0x59a4bc) can find a butterfly or the Back Yard
+    // bunny. They have live rectangles but cannot join the pickup after a lesson.
+    if (concept !== 101 && concept !== 102) return findWant(concept);
+    const detail = {sprites: []};
+    scene.dispatchEvent?.(new CustomEvent("babyz-lesson-visitors", {detail}));
+    return nearestToy(detail.sprites.filter(sprite => sprite.concept === concept && sprite.rect));
+  }
   function findWant(concept) {
     // GenericFindDesktopConceptMatch takes the first nearest matching draw point
     // (0x594b40-0x594e43). Only free toys on the page can start the play that follows.
@@ -8222,7 +8235,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [x, y] = drawPoint(drawRect());
     let nearest = null, distance = Infinity;
     for (const toy of toys) {
-      const [tx, ty] = drawPoint(heldRect(toy));
+      const [tx, ty] = drawPoint(toy.rect ?? heldRect(toy));
       const d = Math.round(Math.hypot(tx - x, ty - y));
       if (d < distance) {
         nearest = toy;

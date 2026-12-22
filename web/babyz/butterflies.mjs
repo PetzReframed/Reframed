@@ -63,6 +63,14 @@ function butterfliesInRoom(room) {
   const butterflies = [];
   let tick, next = LOADED;
 
+  room.scene?.addEventListener("babyz-lesson-visitors", ({detail}) => {
+    if (room.hidden()) return;
+    // The visit starts one update before the first frame. A frame behind the glass counts too.
+    for (const fly of butterflies) {
+      if (fly.frame && fly.rect && visible(fly.rect)) detail.sprites.push(fly);
+    }
+  });
+
   // Sprite_BFly_X1's constructor draws the kind, the life (1680 to 2519) and the wait (210 to 419)
   // (0x1000120e-0x10001254). InitToyResources loads the kind's filmstrip and asks for FlyA or FlyB
   // (0x10001464-0x100014a6). InitToyExtraCode takes a window of the room and one of its points (ChooseWindow,
@@ -347,7 +355,7 @@ function layerRoom(layer, clock) {
   }
 
   return {
-    width, height, windows, toyClass: Number(layer.getAttribute("data-toy-class")),
+    scene, width, height, windows, toyClass: Number(layer.getAttribute("data-toy-class")),
     event: (event, sprite) => layer.dispatchEvent(new CustomEvent("babyz-event-to-all", {
       bubbles: true, detail: {event, sprite}})),
     startled(x, y) {
