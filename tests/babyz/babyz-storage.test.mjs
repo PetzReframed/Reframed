@@ -5610,6 +5610,98 @@ function withDiaperClock(page) {
   return page;
 }
 
+for (const layout of ["missing", "unsupported"]) {
+  test("a browser diaper clock follows an import with a " + layout + " timer through Grandma and Restore", async () => {
+    const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [], prompts = [];
+    const save = layout === "missing" ? authoredBaby({role: "other"}) :
+      fullBaby({role: "other", diaperCountdown: -1});
+    const slots = savedBabyLayout(save)?.spotLists;
+    assert.equal(slots === undefined, layout === "missing");
+    assert.equal(readSavedCare(save, slots)?.diaperClock ?? null, null);
+    const open = (target = storage) => bound(withDiaperClock(stockHouse(first)), target, {
+      confirm(message) { prompts.push(message); return true; }, reload() {}, download: file => downloads.push(file),
+    });
+    const data = page => page.nodes["babyz-storage"].dataset;
+    await open().importBaby(new File([save], readBabySave(save) + ".baby"));
+    const visit = open(), id = visit.list.value;
+    assert.notEqual(id, first);
+    const progress = () => JSON.parse(storage.getItem(babyzDevelopmentKey(id)));
+    assert.equal(progress().diaperClock, undefined);
+    visit.clock = {countdown: 30 * 840, time: 999_999_999};
+    visit.diaper(1);
+    assert.deepEqual(progress().diaperClock, visit.clock);
+    const dirty = open();
+    assert.equal(dirty.nodes["held-audio"].dataset.diaperStatus, "1");
+    dirty.clock = {countdown: 7, time: 1_000_000_000};
+    dirty.diaper(0);
+    dirty.clock.countdown = 2;
+    dirty.send.click();
+    const home = fileManagerHouse(first, storage);
+    assert.equal(home.list.value, first);
+    assert.equal(data(home).diaperCountdown, undefined);
+    const away = home.files.list().find(member => member.id === id);
+    assert.match(home.files.read(away).done, /Back Up.*diaper countdown/);
+    home.files.play(away);
+    const returned = open();
+    assert.equal(returned.list.value, id);
+    assert.deepEqual([data(returned).diaperCountdown, data(returned).diaperTime], ["2", "1000000000"]);
+    returned.take.click();
+    assert.match(returned.status(), /Back Up.*diaper countdown/);
+    const bytes = new Uint8Array(await downloads[0].arrayBuffer());
+    assert.deepEqual(bytes, editCareFields(save, {}, slots, {visits: Number(data(returned).visits)}));
+    returned.clock = {countdown: 0, time: dirty.clock.time};
+    const chooser = returned.nodes["babyz-restore-file"];
+    chooser.files = [downloads[0]];
+    await chooser.change();
+    assert.match(prompts.at(-1), /diaper countdown.*stay in the browser/);
+    const again = open();
+    assert.equal(data(again).diaperCountdown, "0");
+    // Back Up has to read the live visit if storage refuses both progress and the native file.
+    again.clock = {countdown: 71, time: 1_000_000_000};
+    fullStore(storage);
+    await again.nodes["babyz-back-up"].click();
+    assert.equal(downloads.length, 2, again.status());
+    assert.deepEqual(progress().diaperClock, returned.clock);
+    const fresh = memoryStorage();
+    await restoreBabyzBackup({file: downloads[1], storage: fresh, houseFirst: first});
+    assert.equal(data(open(fresh)).diaperCountdown, "71");
+  });
+}
+
+test("a browser diaper clock respects the cutoff, stale tabs and a restored baby's native timer", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const save = fullBaby({role: "source", diaperTime: -1});
+  await fileManagerHouse(first, storage).importBaby(new File([save], readBabySave(save) + ".baby"));
+  const open = (target = storage, elapsed = 0) => bound(withDiaperClock(stockHouse(first)), target, {
+    now: () => 1_000_000_000 + elapsed, random: () => 396,
+  });
+  const page = open(), id = page.list.value, key = babyzDevelopmentKey(id);
+  const data = page => page.nodes["babyz-storage"].dataset;
+  storage.setItem(key, JSON.stringify({...JSON.parse(storage.getItem(key)), diaperClock: {countdown: -1, time: 1}}));
+  const current = open();
+  assert.equal(data(current).diaperCountdown, undefined);
+  current.clock = {countdown: 13, time: 999_999_956};
+  current.hide();
+  const short = open(storage, 181 * 60 - 1), rested = open(memoryStorage(storage.values), 181 * 60);
+  assert.equal(data(short).diaperCountdown, "13");
+  assert.deepEqual([data(rested).diaperCountdown, data(rested).diaperTime], [undefined, "999999956"]);
+
+  // A ZIP can supply a different file at the same roster key. The native clock wins
+  // even if a previous browser stamp is also present, and a late exit cannot replace it.
+  const other = memoryStorage(storage.values);
+  const replacement = fullBaby({role: "other", diaperCountdown: 456, diaperTime: 998_000_100});
+  keepBaby(other, id, {room: "Nursery", save: replacement});
+  const {file} = await exportBabyzBackup({storage: other, houseFirst: first});
+  await restoreBabyzBackup({file, storage, houseFirst: first});
+  short.clock = {countdown: 9, time: current.clock.time};
+  short.hide();
+  assert.match(short.status(), /Another tab/);
+  const restored = open();
+  assert.deepEqual([data(restored).diaperCountdown, data(restored).diaperTime], ["456", "998000100"]);
+});
+
 test("a short visit restores the countdown through the last update, including zero", async () => {
   const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), files = [];
   let now = 1_000_000_000;
