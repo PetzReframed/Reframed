@@ -24,7 +24,8 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (BLOCKS, BOOK_INSTRUCTIONS, FRAME_PICTURES, SEEDS, WINDOW_SCRIPT, HouseRoom,
-                                         RoomParts, frame_source, held_audio, image_source, matching_saved_appearance,
+                                         RoomParts, food_stain_layer, frame_source, held_audio, image_source,
+                                         matching_saved_appearance,
                                          movable_dolls, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits,
                                          saved_center, saved_toy_placements, script_sounds, storage_panel, window_audio)
@@ -271,7 +272,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         audio = f"{backdrop_name}-window-audio"
         toy_data += f'<script type="application/json" id="{audio}">{json.dumps(window_audio(module, backdrop_name))}</script>'
         window_layer = (f'<input type="checkbox" aria-label="{room} window" data-nursery-window="{window["name"]}" '
-                        f'data-window-audio="{audio}" style="{hit}">'
+                        f'data-window-audio="{audio}" data-stain-area="{x},{y},{x + w},{y + h}" style="{hit}">'
                         + "".join(f'<img style="{hit}" src="{frame_source(frame, colors)}" alt="">'
                                   for frame in (closed, opened)))
         if house is None:
@@ -323,6 +324,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         *([fire_layer] if fire_layer else []),
         *([bunny_layer] if bunny_layer else []),
         *([closets] if closets else []),
+        *([food_stain_layer(width, height)] if house is not None else []),
         *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
     # The pose view's soundPlay commands, the baby's voice among them, play from the script bank

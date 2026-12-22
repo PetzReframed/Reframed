@@ -359,6 +359,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | Babies can flex their fingers while reaching for a toy and talking. |
 | [Bringing a baby home played the ordinary room entrance](bugs/port/visitor-landing.md) | Visitors arrive from the left and greet the player as they settle. |
 | [A baby missed a chance to answer a first gift](bugs/port/first-gift-word.md) | A playmate can learn a missing toy word when accepting a gift and reply before playing. |
+| [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | A travelling Spoon can leave marks in another room. A Sponge wipes them away. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

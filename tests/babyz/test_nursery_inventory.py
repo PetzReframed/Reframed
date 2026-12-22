@@ -456,6 +456,7 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual([tag for tag, _ in nodes], ["img", "input", "img", "img", "input", "img", "img",
                                                     "img", "img", "img", "img", "button"])
         self.assertEqual([attrs["aria-label"] for tag, attrs in nodes if tag == "input"], ["Left window", "Right window"])
+        self.assertEqual([attrs["data-stain-area"] for tag, attrs in nodes if tag == "input"], ["1,0,3,1", "0,0,2,1"])
         for control, closed, opened in (nodes[1:4], nodes[4:7]):
             self.assertNotEqual(closed[1]["style"], opened[1]["style"])
             self.assertEqual(control[1]["style"], opened[1]["style"])

@@ -310,9 +310,9 @@ The far right rectangle extends off screen. The second spans both middle panes. 
 
 ## Food stains
 
-Flick a loaded Spoon across the Kitchen or watch a baby throw food. A serving can stick to a door, a window, the wall or the floor. It can leave a drip that runs down a little before it stops. Hold the [Sponge](toys.md#the-sponge) over the mark to wipe it away. The Kitchen keeps up to 20 stains, including those on an open door or pane. Reloading returns a drip in its final shape at its saved centre.
+Flick a loaded Spoon or watch a baby throw food. You can take the Spoon and Sponge to another room in the [toy chest](rooms.md#the-travelling-toy-chest). A serving can stick to a door, a window, the wall or the floor. It can leave a drip that runs down a little before it stops. Hold the [Sponge](toys.md#the-sponge) over the mark to wipe it away. Each room keeps up to 20 stains, including those on an open door or pane. Reloading returns a drip in its final shape at its saved centre.
 
-The [Kitchen controls](../../web/babyz/kitchen-fridge.mjs) follow `Sprite_FoodBlob::HandleBabyCollisions` (`0x62682d`). On a [collision check](feeding.md#the-food-splat) the entire drawn rectangle must fit one of the two region rows above. Adjacent rectangles can cover it together. The game tries the wall first, skipping a point on a prop in state 1, then the floor (`0x626e9e–0x627280`). It counts existing marks of type 29 including hidden ones before creating a new one (`0x627350–0x627538`).
+The [Kitchen controls](../../web/babyz/kitchen-fridge.mjs) follow `Sprite_FoodBlob::HandleBabyCollisions` (`0x62682d`). On a [collision check](feeding.md#the-food-splat) the entire drawn rectangle must fit row 10 or row 11 of [the current room](rooms.md#ledges-and-adjacency-regions). Adjacent rectangles can cover it together. The game tries the wall first, skipping a point on a prop in state 1, then the floor (`0x626e9e–0x627280`). It counts existing marks of type 29 including hidden ones before creating a new one (`0x627350–0x627538`).
 
 An open cabinet door or pane hides a mark at its draw point until it closes. The microwave uses state 1 while heating, with a separate byte for the open door (Kitchen RVAs `0x3c5f` and `0x3d9b`). `Area::point_is_over_transitional_background_sprite` checks the prop's `_State1` or `_Entire` rectangle (`0x685550`). `Sprite_Bi_State_Alpo::on_state_changed` switches a mark's drawing byte at `0x4510` (`0x65929c–0x659334`).
 
@@ -497,6 +497,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 
 | Bug | Summary |
 | --- | --- |
+| [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | Fling food in another room and use a Sponge to wipe it up. |
 | [Play toys fell through the high chair tray](bugs/port/high-chair-play-toys.md) | Bring toys to the Kitchen and leave them on either tray for a seated baby. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |
 | [The sink and refrigerator ran slowly](bugs/port/slow-kitchen-sounds.md) | The water animation and drip took too long. The refrigerator also waited too long between chances to start. |

@@ -352,17 +352,39 @@ function bindMicrowave(doc, oven, steam, clock) {
   };
 }
 
-// Kitchen::SetAdjRegion (RVA 0x5310). A food blob has to fit in the rectangles of one row.
-const STAIN_WALL = [[303, 228, 400, 360], [443, 228, 545, 347], [594, 223, 762, 336], [810, 215, 887, 331],
-                    [924, 210, 1012, 343], [96, 15, 238, 362], [239, 205, 274, 364], [747, 92, 806, 160],
-                    [296, 0, 497, 127], [545, 0, 674, 124], [856, 0, 1023, 126]];
-const STAIN_FLOOR = [[16, 423, 1011, 753], [297, 395, 991, 423], [679, 370, 921, 395]];
+// SetAdjRegion rows 10 and 11 of the current Area (0x626ea7, 0x627138). A food blob
+// must fit in a single row. The Back Yard's ground belongs to a different row.
+const STAIN_REGIONS = {
+  Kitchen: {
+    walls: [[303, 228, 400, 360], [443, 228, 545, 347], [594, 223, 762, 336], [810, 215, 887, 331],
+            [924, 210, 1012, 343], [96, 15, 238, 362], [239, 205, 274, 364], [747, 92, 806, 160],
+            [296, 0, 497, 127], [545, 0, 674, 124], [856, 0, 1023, 126]],
+    floors: [[16, 423, 1011, 753], [297, 395, 991, 423], [679, 370, 921, 395]],
+  },
+  Nursery: {
+    walls: [[548, 0, 992, 138], [134, 0, 533, 240], [0, 0, 102, 311]],
+    floors: [[16, 484, 1003, 753], [85, 404, 528, 463]],
+  },
+  Playroom: {
+    walls: [[0, 0, 420, 336], [700, 0, 1023, 322]],
+    floors: [[0, 376, 935, 767], [935, 408, 1023, 767]],
+  },
+  "Family Room": {
+    walls: [[417, 0, 1023, 89], [495, 90, 1023, 257], [857, 258, 1023, 366]],
+    floors: [[0, 510, 1023, 767], [307, 385, 1023, 509], [200, 417, 306, 509]],
+  },
+  "Clothes Closet": {
+    walls: [[0, 0, 233, 145], [814, 0, 901, 327], [943, 80, 996, 344]],
+    // The second rectangle in the original has its top below its bottom and covers no pixels.
+    floors: [[22, 445, 996, 746], [291, 867, 341, 444]],
+  },
+  "Back Yard": {walls: [[355, 176, 533, 273], [534, 227, 834, 298], [927, 181, 1023, 302], [143, 297, 258, 371]], floors: []},
+  Attic: {walls: [], floors: [[35, 467, 970, 728]]},
+};
 
-function kitchenStains(doc, scene, fridge, doors, draw, clock) {
-  const layer = doc.getElementById("kitchen-stains");
-  if (!layer) return null;
-  const pictures = JSON.parse(doc.getElementById("food-stain-frames").textContent);
-  const key = "babyz:Kitchen:stains", marks = new Map();
+function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
+  const {walls, floors} = STAIN_REGIONS[scene.dataset.room];
+  const key = "babyz:" + scene.dataset.room + ":stains", marks = new Map();
   const timers = scene.babyzTimers ?? clock;
   function save() {
     if (doc.getElementById("babyz-storage")?.dataset.roomsRestored === "true") return;
@@ -374,11 +396,18 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
   }
   // Area::point_is_over_transitional_background_sprite excludes open fixtures. Their state change
   // also hides and reveals the marks already on the shut door or pane (0x685550, 0x65930b).
-  const covers = doors.map(({container, state}) => ({rect: container, open: () => fridge.dataset[state] === "true"}));
-  const closet = doc.getElementById("kitchen-closet"), oven = fridge.querySelector("[data-microwave]");
-  if (closet) covers.push({rect: rects(closet.dataset.drop)[0], open: () => closet.dataset.open === "true"});
-  // Kitchen_Microwave keeps its open byte separate. State 1 is heating (RVAs 0x3c5f, 0x3d9b).
-  if (oven) covers.push({rect: rects(oven.dataset.microwave)[0], open: () => oven.dataset.mode === "on"});
+  const covers = [];
+  if (scene === fridge.closest(".scene")) {
+    for (const {container, state} of doors) covers.push({rect: container, open: () => fridge.dataset[state] === "true"});
+    const closet = doc.getElementById("kitchen-closet"), oven = fridge.querySelector("[data-microwave]");
+    if (closet) covers.push({rect: rects(closet.dataset.drop)[0], open: () => closet.dataset.open === "true"});
+    // Kitchen_Microwave keeps its open byte separate. State 1 is heating (RVAs 0x3c5f, 0x3d9b).
+    if (oven) covers.push({rect: rects(oven.dataset.microwave)[0], open: () => oven.dataset.mode === "on"});
+    doc.addEventListener("babyz-fridge-door", refresh);
+    doc.addEventListener("babyz-microwave", refresh);
+    scene.addEventListener("babyz-closet-door-open", refresh);
+    scene.addEventListener("babyz-closet-door-close", refresh);
+  }
   for (const pane of scene.querySelectorAll("[data-stain-area]")) {
     covers.push({rect: rects(pane.dataset.stainArea)[0], open: () => pane.checked});
     pane.addEventListener("change", refresh);
@@ -387,10 +416,6 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
   function refresh() {
     for (const [mark, record] of marks) shown(mark, !covered(record.point));
   }
-  doc.addEventListener("babyz-fridge-door", refresh);
-  doc.addEventListener("babyz-microwave", refresh);
-  scene.addEventListener("babyz-closet-door-open", refresh);
-  scene.addEventListener("babyz-closet-door-close", refresh);
 
   function place(record, restoring) {
     const {color, floor, variant, point} = record;
@@ -429,10 +454,10 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
   try {
     kept = JSON.parse(clock.localStorage?.getItem(key) ?? "null");
   } catch {
-    // The first Kitchen has no marks.
+    // A fresh room has no marks.
   }
   if (Array.isArray(kept)) {
-    const {width, height} = fridge.viewBox.baseVal;
+    const {width, height} = layer.viewBox.baseVal;
     for (const saved of kept.slice(0, 20)) {
       const {color, floor, variant, point} = saved ?? {};
       if (!Number.isInteger(color) || !Object.hasOwn(pictures, color) || typeof floor !== "boolean" ||
@@ -442,12 +467,12 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
       place({color, floor, variant, point}, true);
     }
     refresh();
-    // A standalone Kitchen restores its window checkboxes after the refrigerator binds.
+    // Window settings can load after the refrigerator binds.
     doc.addEventListener("DOMContentLoaded", refresh, {once: true});
   }
   return (color, rect, point, coversRow) => {
-    const wall = coversRow(rect, STAIN_WALL) && !covered(point);
-    if (!wall && !coversRow(rect, STAIN_FLOOR)) return false;
+    const wall = coversRow(rect, walls) && !covered(point);
+    if (!wall && !coversRow(rect, floors)) return false;
     if (marks.size >= 20) return false;
     place({color: Number(color), floor: !wall, variant: draw(wall ? 9 : 2), point}, false);
     save();
@@ -532,7 +557,16 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // (rand() >> 2) % count, as the food modules draw.
   const draw = count => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % count;
   const timers = scene.babyzTimers ?? clock;
-  const kitchenStain = kitchenStains(doc, scene, fridge, doors, draw, clock);
+  const stains = new Map(), frames = doc.getElementById("food-stain-frames");
+  if (frames) {
+    const pictures = JSON.parse(frames.textContent);
+    for (const room of rooms) {
+      const layer = room.querySelector(".food-stains");
+      if (layer && Object.hasOwn(STAIN_REGIONS, room.dataset.room)) {
+        stains.set(room, roomStains(doc, room, layer, pictures, fridge, doors, draw, clock));
+      }
+    }
+  }
   function roomPoint(event, view = fridge) {
     const matrix = view.getScreenCTM();
     if (!matrix) return null;
@@ -645,7 +679,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     // The Kitchen supplies the drawing even when a Spoon has travelled to another room.
     const room = toy.closest(".scene");
     const servingTimers = room === scene ? timers : room.babyzTimers ?? clock;
-    const stain = room === scene && kitchenStain;
+    const stain = stains.get(room);
     const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
     if (point) {
       const x = point[0] - Math.trunc((left + right) / 2), y = point[1] - Math.trunc((top + bottom) / 2);

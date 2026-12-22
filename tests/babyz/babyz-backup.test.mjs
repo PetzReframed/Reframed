@@ -51,6 +51,11 @@ test("windows, faucets, stains and travelling Milk Bottles make a settings-only 
     ["babyz:Nursery:toy:nursery-milk-bottle", JSON.stringify({rect: [25, 46, 35, 76], elasticity: 84, destination: "Kitchen"})],
     ["babyz:Nursery:window:NURSERY_L_WIND:import:missing", "0"], ["babyz:Playroom:window:PLAYROOM_WIND", "1"],
   ];
+  for (const room of ["Attic", "Back Yard", "Clothes Closet", "Family Room", "Nursery", "Playroom"]) {
+    const floor = room === "Attic";
+    settings.push([`babyz:${room}:stains`, JSON.stringify([{color: 184, floor, variant: 1, point: floor ? [400, 500] : [200, 100]}])]);
+  }
+  settings.sort(([a], [b]) => a < b ? -1 : 1);
   const {file} = await exportBabyzBackup({storage: memoryStorage(settings)});
   const target = memoryStorage([...OTHERS, ["babyz:Kitchen:faucet:RFaucet", "1"]]);
   assert.deepEqual(await restoreBabyzBackup({file, storage: target}), {babies: 0, settings: settings.length, photos: 0});

@@ -399,6 +399,21 @@ class InstalledKitchenTests(KitchenInputs):
         ):
             self.assertEqual(self.exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
 
+    def test_area_stain_rows_cover_six_more_destinations(self):
+        from tools.babyz.room_inventory import at_rva
+        from tools.babyz.room_preview import room_module
+
+        # The food blob asks the current Area for rows 10 and 11. SetAdjRegion appends
+        # each rectangle to its row at 44 bytes per list (add ecx, row * 44).
+        for room, start, end, walls, floors in (
+            ("Nursery", 0x1e00, 0x1f31, 3, 2), ("Playroom", 0x14d0, 0x15fd, 2, 2),
+            ("Attic", 0x1600, 0x163d, 0, 1), ("Back Yard", 0x19e0, 0x1d13, 4, 0),
+            ("Clothes Closet", 0x2970, 0x2ad8, 3, 2), ("Family Room", 0x2360, 0x2504, 3, 3),
+        ):
+            code = at_rva(room_module(GAME, room), start, end - start)
+            self.assertEqual((code.count(bytes.fromhex("81c1b8010000")), code.count(bytes.fromhex("81c1e4010000"))),
+                             (walls, floors), room)
+
     def test_kitchen_stains_keep_their_food_color_floor_flag_and_variant_on_reload(self):
         base = self.exe.OPTIONAL_HEADER.ImageBase
         for address, expected in (

@@ -978,7 +978,8 @@ test("a held Sponge wipes only visible stain centres inside its frame inset by f
   sponge.id = "kitchen-sponge-closet-1";
   sponge.dataset.toyKind = "sponge";
   const find = scene.querySelector;
-  scene.querySelector = selector => selector === "#kitchen-stains" ? {} : find(selector);
+  scene.dataset.room = "Nursery";
+  scene.querySelector = selector => selector === ".food-stains" ? {} : find(selector);
   const mark = (x, y, hidden = false) => ({
     dataset: {foodStain: `${x},${y}`}, getAttribute: () => hidden ? "none" : null,
     dispatchEvent(event) {

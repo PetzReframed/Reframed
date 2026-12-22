@@ -267,6 +267,8 @@ class HousePageTests(unittest.TestCase):
         # The chest can bring a frame or clock here even when neither is in the room's first fill.
         # The Attic and Kitchen have no hanging region in either layout.
         for layout in (large, html):
+            # Six destinations receive the food layer. This fixture has no Kitchen stain filmstrip.
+            self.assertEqual(layout.count('class="food-stains" viewBox="0 0 64 48"'), 6)
             self.assertEqual({scene["data-room"]: scene["data-wall"] for _, scene in Page(layout).having("data-wall")}, {
                 "Nursery": "548,0,992,138",
                 "Family Room": "410,-100,760,102;761,-100,1023,265;857,266,1023,366",

@@ -122,6 +122,8 @@ class RoomToyTests(unittest.TestCase):
                 self.assertEqual(html.count("export function bindMovableToys"), 1)
                 self.assertIn("Press the ball and drag to carry it.", html)
                 self.assertIn(f"in the {'larger' if larger else 'smaller'} window layout", html)
+                self.assertEqual([attrs["data-stain-area"] for tag, attrs in tags if "data-nursery-window" in attrs],
+                                 ["0,0,4,4"])
 
     def test_saved_playroom_keeps_the_copies_apart_and_the_closet_gives_fresh_toys(self):
         self.playroom_closet()

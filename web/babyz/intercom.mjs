@@ -1308,7 +1308,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   let previousSlot, previousCribX, previousFloat, floating = null, fromChest = null;
   const pending = new Map();
   const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
-  const frameTime = book || (sponge && scene.querySelector("#kitchen-stains")) ? 1000 / 14 : motionTime;
+  const frameTime = book || (sponge && scene.querySelector(".food-stains")) ? 1000 / 14 : motionTime;
   function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime, addVelocity) {
     // The Red Toy Car takes its physics step before it drives and only while its room is shown.
     if (car && kind === "motion") {
@@ -2568,7 +2568,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       // copy through RemInHostExtraCode (VA 0x67a25d), passing GrabbedA alone.
       lift(0, [...frames("PreGrabbed"), ...grabbed]);
     } else lift(0, sequence ?? grabbed);
-    if (rag || brush || (sponge && scene.querySelector("#kitchen-stains"))) {
+    if (rag || brush || (sponge && scene.querySelector(".food-stains"))) {
       scrubTimer = timers.setTimeout(scrubTick, frameTime);
     }
     if (can) pourTimer = timers.setTimeout(pourTick, 30);

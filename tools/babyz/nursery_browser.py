@@ -1631,6 +1631,11 @@ def sound_bank(list_module: PeFile, wave_module: PeFile, language: str, list_nam
 WINDOW_SCRIPT = Path(__file__).resolve().parents[2] / "web/babyz/window-state.mjs"
 
 
+def food_stain_layer(width: int, height: int) -> str:
+    """The Kitchen supplies the house's stain pictures. Each room keeps its own marks behind the toys."""
+    return f'<svg class="food-stains" viewBox="0 0 {width} {height}" aria-hidden="true"></svg>'
+
+
 def window_audio(room: PeFile, backdrop: str = "NURSERY") -> dict:
     language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", backdrop))
     return sound_bank(room, room, language, f"SOUNDS_AREA_{backdrop}_WINDOW", WINDOW_FOLEY_SLOTS)
@@ -2004,10 +2009,14 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
             saved_window += f' data-imported-window="{imported}"'
             if window_states.get(name):
                 saved_window += " checked"
-        layers.append(f'<input type="checkbox" aria-label="{side} window"{saved_window} style="{hit}">')
+        x, y, w, h = (alternate[key] for key in ("left", "top", "width", "height"))
+        layers.append(f'<input type="checkbox" aria-label="{side} window"{saved_window} '
+                      f'data-stain-area="{x},{y},{x + w},{y + h}" style="{hit}">')
         for frame in (initial, alternate):
             layers.append(frame_image(frame))
 
+    if house is not None:
+        layers.append(food_stain_layer(width, height))
     window_script = inline_module(WINDOW_SCRIPT) if play_nursery else ""
     picture_controls = picture_script = ""
     has_picture = first_fill_toys and (toy_placements is None or "Red Picture Frame" in placements)

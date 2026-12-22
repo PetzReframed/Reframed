@@ -209,6 +209,8 @@ A goal is the goal's index in the registry ([the registered goals](autonomous-pl
 | Family Room (RVA `0x2360`) | 3: (410, −100, 760, 102), (761, −100, 1023, 265), (857, 266, 1023, 366). 10: (417, 0, 1023, 89), (495, 90, 1023, 257), (857, 258, 1023, 366). 11: (0, 510, 1023, 767), (307, 385, 1023, 509), (200, 417, 306, 509) |
 | Playroom (RVA `0x14d0`) | 11: (0, 376, 935, 767), (935, 408, 1023, 767). 10: (0, 0, 420, 336), (700, 0, 1023, 322). 3: (267, 0, 424, 313), (685, 0, 835, 308) |
 
+When food flies off a Spoon or a baby throws some, [food stains](kitchen.md#food-stains) use row 10 for walls and row 11 for floors. The Attic has only a floor for stains. The Back Yard has only wall patches. Its ground uses row 12. The Nursery has wall patches at (548, 0, 992, 138), (134, 0, 533, 240) and (0, 0, 102, 311), and floor patches at (16, 484, 1003, 753) and (85, 404, 528, 463) (RVA `0x1e00`).
+
 The Clothes Closet's second row 11 rectangle (RVA `0x2a3a–0x2a6b`) has its top below its bottom, so a half-open containment test never matches it.
 
 A picture frame hangs only where row 3 covers it: `Sprite_Pict::RunClicksDropped` asks the room for that row (VA `0x6a30cf`). The Attic fills no row 3, so a frame let go there falls ([the Yellow, Red and Blue Picture Frame](toys.md#the-yellow-red-and-blue-picture-frame)). The [Cuckoo Clock](toys.md#the-cuckoo-clock) uses the same row. Both releases add up the areas where the toy intersects the row's rectangles. The original accepts the drop when this sum reaches the tested area, even where rectangles overlap. A picture frame needs seven extra pixels below it.
