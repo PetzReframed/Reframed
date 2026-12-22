@@ -367,7 +367,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     rehoming = RehomingStore(rehoming_config, served_roots=(web_root, prepared_runtime.root if prepared_runtime is not None else ASSET_ROOT, content_images),
                              breeds=load_breeds(web_root) if rehoming_config.enabled else ())
     if rehoming_config.enabled:
-        runtime_config['rehoming'] = {'enabled': True, 'maxPetBytes': rehoming_config.max_pet_bytes, 'visitSeconds': rehoming_config.visit_seconds}
+        runtime_config['rehoming'] = {'enabled': True, 'maxPetBytes': rehoming_config.max_pet_bytes,
+                                      'visitSeconds': rehoming_config.visit_seconds, 'adoptedRetentionHours': rehoming_config.adopted_retention_hours}
         if rehoming.names is not None:
             # The name check of shared pets is on: the page fetches its rules (/api/rehoming/name-rules) when a player may share a pet.
             runtime_config['rehoming']['nameFilter'] = True

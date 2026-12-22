@@ -82,7 +82,7 @@ export function withinBudget(still, sizes, budget) {
 // file-bytes and budget after encoding; cap, not drawn because the set was full), bytes: the still's and the
 // animations' together}. A still that cannot meet fileBytes or maxSide throws an error of code 'limits'.
 export async function drawSet({ models, reader, breed, appearance, ranking, size = SET.size, bytes = SET.bytes, fileBytes = SET.fileBytes,
- maxSide = SET.maxSide, blink = true, furSeed = 1 }) {
+ maxSide = SET.maxSide, blink = true, furSeed }) {
  const read = speciesResource(reader, breed), species = appearance.species, pose = headShot(appearance);
  const master = read('LNZ', `${species.toUpperCase()}MASTER`);
  let missingTextures = [];

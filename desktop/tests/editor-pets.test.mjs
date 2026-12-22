@@ -231,9 +231,10 @@ test("preview requests the staged pet's species and animation through the game e
   ] }]);
 });
 
-test("the pen can substitute one texture slot and palette without changing either definition", async () => {
-  const { call, staged, renderPet, petEditor } = fixture(
-    "[Texture List]\r\ncoat.bmp 0 256 256\r\ncoat.bmp 1 256 256\r\nPEN_TEXTURE.bmp 0 256 256\r\n");
+test("the pen substitutes one texture slot after saved colors shift the texture rows in both stages", async () => {
+  // The saved three-digit lid color replaces a two-digit value before the texture list.
+  const list = "[Texture List]\r\ncoat.bmp 0 256 256\r\ncoat.bmp 1 256 256\r\nPEN_TEXTURE.bmp 0 256 256\r\n";
+  const { call, staged, renderPet, petEditor } = fixture("", { field0: 1, field4: 105 }, stage => coloredDefinition(stage) + list);
   const { assetId } = await call("pet_create", request), pet = staged[assetId], before = pet.bytes.slice();
   const { textures } = await call("pet_inspect", { assetId });
   assert.deepEqual(textures.map(row => row.name), ["coat.bmp", "coat.bmp", "PEN_TEXTURE.bmp"]);
@@ -250,9 +251,11 @@ test("the pen can substitute one texture slot and palette without changing eithe
   };
   await assert.rejects(renderPet(pet, { texture, textureIndex: 3 }), /Texture index/);
   await assert.rejects(renderPet(pet, { palette: texture }), /staged palette/);
-  await assert.rejects(renderPet(pet, { palette, texture, textureIndex: 1 }), error => error.code === "model.noResources");
-  assert.deepEqual(requests[0].resources.filter(row => row.type === "BMP").map(row => row.name),
-    ["COAT", "PEN_TEXTURE1", "PEN_TEXTURE"]);
+  for (const stage of [undefined, "juvenile"]) {
+    await assert.rejects(renderPet(pet, { stage, palette, texture, textureIndex: 1 }), error => error.code === "model.noResources");
+    assert.deepEqual(requests.at(-1).resources.filter(row => row.type === "BMP").map(row => row.name),
+      ["COAT", "PEN_TEXTURE1", "PEN_TEXTURE"]);
+  }
   assert.deepEqual(pet.bytes, before);
 });
 

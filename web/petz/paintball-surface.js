@@ -114,13 +114,13 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
     const source = sourceFrames[frameIndex].get(index), state = offsets[index], trace = parentTextures.get(mark.ball)?.trace;
     if (source && trace) {
       const angles = trace[frameIndex];
-      if (!angles || ![angles.horizontal, angles.vertical].every(value =>
+      if (!angles || ![angles.deltaX, angles.deltaY].every(value =>
         Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff)) {
-        throw new Error("Paintball texture offsets require an explicit signed-integer parent trace per frame.");
+        throw new Error("Paintball texture offsets require signed-integer parent rotation changes per frame.");
       }
-      // Native paint offsets persist, including when CalcBounds later culls a back-facing mark.
-      state.horizontal = (state.horizontal + angles.horizontal) | 0;
-      state.vertical = (state.vertical + angles.vertical) | 0;
+      // Native paint adds the parent's change at 0x10e8 before culling. Each mark wraps its own offsets.
+      state.horizontal = (state.horizontal + angles.deltaX) | 0;
+      state.vertical = (state.vertical + angles.deltaY) | 0;
     }
     const clip = paintballClipGeometry(parent, candidate, mark.fuzz);
     if (!clip) return null;

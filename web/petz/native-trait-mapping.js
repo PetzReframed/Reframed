@@ -22,6 +22,27 @@ function valueAt(storage, index) {
   if (!context) { context = createNativeHeapRecordViews(heap, storage); aliases.set(storage, context); }
   return context.record((index << 5) >>> 0, 32, { unsigned: [0x1c] });
 }
+// A picture uses the stored DataValue. The live evaluator decays both the
+// source and its temporary copy and is reserved for simulation updates.
+export function storedNativeTraitValue(info, index) {
+  const attitudes = info.field5bb84;
+  if (nil(attitudes)) return 50;
+  if (!attitudes || !Number.isInteger(index) || index < 0 || index >= 22) return null;
+  const heap = nativeRuntimeMemoryFor(attitudes);
+  let values;
+  if (heap) {
+    const bytes = heap.bytes(attitudes);
+    if (bytes.length < 12 || new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(8, true) !== 22) return null;
+    values = heap.readPointer(attitudes, 4);
+    if (!values || nativeRuntimeMemoryFor(values) !== heap || heap.bytes(values).length < 22 * 32) return null;
+  } else {
+    values = attitudes.field4;
+    if (!Array.isArray(values) || !values[index]) return null;
+  }
+  const value = valueAt(values, index);
+  if (!Number.isInteger(value.field4) || !Number.isInteger(value.field14)) return null;
+  return (value.field4 + value.field14) | 0;
+}
 function construct(base = -1) {
   return { field0: 0x5b68a0, field4: base, field8: 0, fieldc: 100,
     flag10: 1, flag11: 0, flag12: 0, field14: 0, field18: 60, field1c: 0 };

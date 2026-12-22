@@ -29,6 +29,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 - [The browser menu opened over the Toy Case menu](bugs/port/toy-case-context-menu.md)
 - [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)
 
+- [Saved pet pictures could show the wrong body size or coat](bugs/port/saved-coat-preview.md)
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
 - [The Test Pen started at the saved age after selecting Child or Adult](bugs/port/editor-trial-age.md)
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
@@ -85,6 +86,7 @@ describes how room cropping follows the available browser or desktop window.
 | [A minimized game stayed hidden until the page was reloaded](bugs/port/minimized-game-stayed-hidden.md) | A minimized window had no way back. |
 | [Go To after deleting a playscene stopped the game](bugs/port/go-to-after-deleting-a-playscene-stopped-the-game.md) | The window place that the deleted room empties was not kept. |
 | [Go To put the home scenes above their separator](bugs/port/go-to-put-the-home-scenes-above-their-separator.md) | The scene rows were inserted at fixed places instead of after the first separator. |
+| [A shared pet could disappear while being adopted](bugs/port/shared-pet-lost-during-adoption.md) | A visit could end during adoption, and server acceptance deleted the offered file before the browser saved it. |
 | [Entering the Adoption Center with the tips Banner stopped the game](bugs/port/entering-the-adoption-center-with-the-tips-banner-stopped-the-game.md) | The tips Banner's +208 had no answer. |
 | [Turning off on-screen tips stopped the game](bugs/port/turning-off-on-screen-tips-stopped-the-game.md) | The Banner's move to the Crib asked the host for missing services. |
 | [A Bunny cat or Pig dog stopped the game where its icon is shown](bugs/port/bunny-cat-or-pig-dog-icon-stopped-the-game.md) | LoadBitmapA served only the executable's bitmaps. |

@@ -440,9 +440,8 @@ another player adopt this pet" check box) and `adoption.looking_for_home` (adopt
 a pet another player gave up: the Petz Looking for a Home list), with `adoption` as
 their container. One button opens both uses. It is drawn while either use is shown
 (with both hidden Go To keeps its full width) and is drawn greyed and does nothing
-while neither is allowed. With both shown it asks which the player wants, and a
-disabled use is that question's disabled choice; with one shown it opens that one.
-So hiding `adoption.rehome` with rehoming enabled leaves the button, for adopting
+while neither is allowed. The button opens the adoption list when allowed and
+the return dialog otherwise. Hiding `adoption.rehome` leaves the list for adopting
 only. The last two keys exist only with rehoming enabled; see
 [Rehoming between players](#rehoming-between-players).
 
@@ -503,10 +502,9 @@ fixtures pass no setting, so both run the exact original.
 
 The Adoption Center's rehoming button (a port addition, see
 [Game interface](../petz/interface/rehoming-and-sharing.md#rehoming-a-pet)) always lets a player return a pet
-for good. With `PETZ_REHOMING_ENABLED=true` the button first asks whether the player
-wants to rehome one of their pets or adopt one; the return dialog also offers **Let
-another player adopt this pet**, and **Petz Looking for a Home** lists the pets other
-players gave up; the one a player chooses comes out
+for good. With `PETZ_REHOMING_ENABLED=true` the button opens **Petz Looking
+for a Home**. Its **Rehome one of my Petz...** button opens the return dialog
+with **Let another player adopt this pet**. Choosing a listed pet brings it out
 of the Adoption Center's door for a visit and is adopted with Adopt Now or goes back
 in. Off (the default), the button opens the return dialog at once, the check
 box and the list do not exist, `/api/rehoming/pets` and its actions answer 404 and
@@ -516,26 +514,27 @@ open game pages after changing these settings.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `PETZ_REHOMING_ENABLED` | `false` | Store offered pets and list them for adoption. |
-| `PETZ_REHOMING_DIR` | `local/rehoming` | Private directory for waiting pets; relative paths resolve against the code checkout. Docker Compose sets `/data/rehoming` on the private data volume. |
-| `PETZ_REHOMING_MAX_PETS` | `300` | Most pets stored at once, including pets out for a visit. Set 1–300. Older settings from 301 to 10000 use the ceiling of 300. |
-| `PETZ_REHOMING_MAX_TOTAL_BYTES` | `83886080` | Combined storage for pet files, portrait masks, custom files and their manifests (80 MiB by default). Allowed range 1048576–1073741824. |
+| `PETZ_REHOMING_DIR` | `local/rehoming` | Private directory for waiting, visiting and recently adopted pets. Relative paths resolve against the code checkout. Docker Compose sets `/data/rehoming` on the private data volume. |
+| `PETZ_REHOMING_MAX_PETS` | `300` | Most active pets at once, including pets out for a visit. Set 1–300. Older settings from 301 to 10000 use the ceiling of 300. |
+| `PETZ_REHOMING_MAX_TOTAL_BYTES` | `83886080` | Combined storage including recovery copies, portrait masks, custom files and their manifests (80 MiB by default). Allowed range 1048576–1073741824. |
 | `PETZ_REHOMING_MAX_PET_BYTES` | `262144` | Largest pet file (256 KiB); allowed range 65536–1048576. Game-made pets are about 60 KiB. |
 | `PETZ_REHOMING_UPLOADS_PER_IP_DAY` | `3` | Offers per client address in 24 hours; allowed range 1–100. Every admitted attempt counts, valid or not. |
 | `PETZ_REHOMING_ADOPTIONS_PER_IP_DAY` | `5` | Adoptions per client address in 24 hours; allowed range 1–100. Counted when the server accepts an adoption; an address with none left cannot start a visit either. |
 | `PETZ_REHOMING_VISITS_PER_IP_DAY` | `20` | Visits (pets brought out) per client address in 24 hours; allowed range 1–500. Counted when the claim succeeds, whatever the visit's end. |
+| `PETZ_REHOMING_ADOPTED_RETENTION_HOURS` | `72` | Hours to keep [private recovery copies](#recovering-an-adopted-pet) after adoption. Set a positive whole number. |
 | `PETZ_REHOMING_VISIT_SECONDS` | `60` | How long a visiting pet stays out before it walks back in by itself; allowed range 30–1800 seconds of game time. Sent to the page in the runtime configuration (`rehoming.visitSeconds`). |
 | `PETZ_REHOMING_NAME_FILTER` | `true` | The [name check of shared pets](#name-check-of-shared-pets); `false` turns it off. Used only with rehoming enabled. |
 | `PETZ_REHOMING_ALLOWED_ORIGINS` | empty | On a custom Rehome server, list the exact game page origins allowed to use its Rehome API, separated by commas. For players using the official web game, use `https://reframed.petzonline.party`. Each entry is an HTTP(S) origin with an optional port. An empty list keeps browser access same-origin. |
 | `PETZ_REHOMING_BLOCKED_WORDS_FILE` | empty | Optional file of your own blocked words; a relative path resolves against the code checkout. |
 | `PETZ_REHOMING_ALLOWED_WORDS_FILE` | empty | Optional file of words the built-in lists block and you accept. |
 
-**Storage.** The server creates `available/` and `claimed/` under the directory on
+**Storage.** The server creates `available/`, `claimed/` and `adopted/` on
 first use and refuses a directory inside the served web, asset or content-image
 directories. File names are generated (`<id>.<hash>.<hash>.pet`); no request names
-a path, and nothing in the directory is served. Any other file in `available/` or
-`claimed/` stops the feature with HTTP 503 until an operator removes it. Quotas count
-waiting, claimed and interrupted (`.pending-*`) files and are checked under a lock file
-shared by server processes. At either limit, offers fail with HTTP 507 and the player
+a path, and nothing in the directory is served. An unexpected file in a listing or
+recovery directory stops the feature with HTTP 503 until an operator removes it.
+Quotas count waiting, claimed and interrupted (`.pending-*`) files. Recovery copies
+count only toward the byte limit. Checks use a lock shared by server processes. At either limit, offers fail with HTTP 507 and the player
 keeps the pet. Waiting pets stay listed regardless of age. A visit reserves the pet's
 place until adoption or its return to the list. Adoption or withdrawal frees the place.
 Lowering a limit preserves existing pets and blocks new offers until they fit again.
@@ -554,7 +553,7 @@ resources totaling 32 MiB. A reverse proxy needs a request body limit of at
 least 45 MiB on the offer route to accept the largest base64 transfer.
 `PETZ_REHOMING_MAX_PET_BYTES` still limits the pet itself. The server stores
 the files by number under `files/<id>/` with sizes and SHA-256 digests in
-`manifest.json`. Withdrawal or adoption removes the package. Releasing a
+`manifest.json`. Withdrawal or expiry of the recovery copy removes the package. Releasing a
 visitor keeps it with the listing. The server checks names, sizes, file
 signatures and the breed path. The recipient runs File Manager's format checks
 before installation. Shared files are untrusted player content. The server
@@ -731,18 +730,44 @@ and stops meanwhile). An expired claim returns the pet to the list.
 
 When the player adopts the visitor with Adopt Now, the game asks the page, after the
 naming dialog and the pledge and before it registers or saves the pet, to have the server
-accept the adoption. The server accepts only a claim it still holds, deletes the file in
-the same locked step and counts the adoption; otherwise the game treats the pet as
-declined, it walks back in, and the player is told it was already adopted. So a pet is
-completed by at most one game, and only one the server agreed to. A claim whose page
-stopped renewing (tab closed, network lost) can no longer be accepted, even if its game
-still shows the pet: that game's Adopt Now fails cleanly.
+accept the adoption. Only a current claim can be accepted. The server renames the
+claimed file into private recovery storage under the lock before acknowledging the
+adoption. If the move fails, the claim remains intact. An expired claim cannot be
+accepted even if the game still shows the visitor.
 
 A visit that ends any other way (the pet dropped at the door, its time up, the player
 leaving the Adoption Center, closing the game or the page) releases the claim at once
 where the page is still running, and by expiry where it is not. When an offer was stored
 but the offering game could not return the pet, the page withdraws the offer with the
 token it received.
+
+### Recovering an adopted pet
+
+The server keeps the offered file as `adopted/<id>.<accepted>.pet` under
+`PETZ_REHOMING_DIR`. The ID is the 24-character listing reference. The timestamp
+is the acceptance time in Unix seconds. Use it instead of the file's modification
+time, which can date back to the original offer.
+
+Set `PETZ_REHOMING_ADOPTED_RETENTION_HOURS` in `.env` and restart
+the server. With Compose, recreate the app container so it reads the new
+environment. The setting applies to retained files too. Shortening it can
+expire existing copies on the next request. The first store operation after
+the configured interval removes the recovery copy and its companions.
+An idle store cleans up when it is next used. A failed deletion of a pet is
+retried on the next operation. A later upload cleans up orphaned companion files.
+
+1. Match the pet reference and time. Verify the recipient separately. The
+   reference is public and the backup has no record of who adopted the pet.
+2. Copy the matching file to private staging. Keep the stored copy in place.
+   For custom content, copy `files/<id>/` and use its manifest to identify
+   the numbered files. The optional `portraits/<id>.mask` holds portrait coverage.
+3. Check the offered pet and files before returning them privately. They predate
+   any new name or edits in the adopting household. The player can import the
+   custom files and then the pet in File Manager.
+
+Recovery copies cannot be claimed, previewed or downloaded through the rehoming
+API. Do not put them in `available/`. Files deleted before this feature require
+a separate backup of the store or a copy of the original pet.
 
 **Not covered.** The file checks bound structure and sizes. They do not prove that every
 value inside a well-formed file is one the game's LnZ appearance reader accepts: a pet

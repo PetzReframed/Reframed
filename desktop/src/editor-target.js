@@ -58,7 +58,7 @@ export function profile(target){
  const files={...formats},notes=[
   'The Test Pen runs Reframed. Install always requires player confirmation in Reframed. Export uses the selected game.',
   'Templates preserve the original behavior. Use list_asset_templates to find available modules.',
-  'Use pet_poses and pen_play for the Basic Petz Editor clips. For precise poses, set pose.actorRotation and pose.headRotation in 1/256 turns, pose.eyelids, pose.gaze, depthOrder and shading. Use pen_stage to preview juvenile, adult or saved age without editing the pet. Use pet_measure for a 1:1 image and pet_scale with height or percent to resize the pet itself.',
+  'Use pet_poses and pen_play for the Basic Petz Editor clips. For precise poses, set pose.actorRotation and pose.headRotation in 1/256 turns, pose.eyelids and pose.gaze. Native depthOrder and shading are on by default. Use pen_stage to preview juvenile, adult or saved age without editing the pet. Use pet_measure for a 1:1 image and pet_scale with height or percent to resize the pet itself.',
   'Create transparent textures with create_texture. Send a PNG uploadId or supply a pixel grid. Index 253 is the transparency key when enabled. Set alphaThreshold for partial alpha and use mode 0 or 10 to 149.',
   'Use validate_asset to check linked files and export_bundle to include them. Only the player can approve installation.',
  ];

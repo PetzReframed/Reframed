@@ -15,6 +15,7 @@ import { createHash, webcrypto, randomBytes } from 'node:crypto';
 import { openNativeApplicationBundle } from '../../../web/petz/native-application-loader.js';
 import { createBrowserPictureKeeper } from '../../../web/shared/browser-picture-keep.js';
 import { createNativeResourceModuleRegistry, createNativeStartupResourcesFromPayload } from '../../../web/petz/native-texture-resources.js';
+import { createNativeClothingResourcesFromPayload } from '../../../web/petz/native-clothing-resources.js';
 import { createBrowserPetEditorPreview } from '../../../web/petz/browser-pet-editor-tool.js';
 import { nativeBunnyLooksPacket } from '../../../web/petz/native-bunny-looks.js';
 import { prepareCustomBreedFile } from '../../../web/petz/custom-breed-file.js';
@@ -148,8 +149,17 @@ export async function openBundleBreeds(source) {
   if (!packet) return null;
   if (!made.has(packet.breedId)) {
    const bunny = packet.modules[0].container === BUNNY, files = byteFiles(packet);
+   // Each clothing packet includes the full common bitmap library. A breed packet
+   // only lists that breed's textures, while a saved coat can use any of them.
+   const common = !made.size && payload.clothes?.[0];
+   if (common) byteFiles(common, files);
    if (bunny) byteFiles(payload.bunnyLooks, files);
    await bundle.loadModules([...files]);
+   if (common) {
+    bundle.attach(common);
+    await createNativeClothingResourcesFromPayload({ payload: common, clothingId: common.clothingId,
+     moduleRegistry: registry, resourceRoot: 'C:\\Petz\\Resource' });
+   }
    bundle.attach(packet);
    if (bunny) bundle.attach(payload.bunnyLooks);
    const provider = await createNativeStartupResourcesFromPayload({ payload: bunny ? nativeBunnyLooksPacket(packet, payload.bunnyLooks) : packet,

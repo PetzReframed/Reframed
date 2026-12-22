@@ -42,6 +42,13 @@ test('invalid inputs fail with the same messages',()=>{
  same('rotateNativeActorPoint',[0,0,0],{yaw:0,pitch:0,roll:129,tilt:0});
  same('rotateHeadPoint',[0,0,0],[0,129,0]);
 });
+test('a half turn with zero relative Y still turns the texture vertically',()=>{
+ const turns=[[0,-128,0],[0,-128,0]];
+ same('rawOrientationTrace',turns,64,64,24);
+ const [back,still]=fast.rawOrientationTrace(turns,64,64,24);
+ assert.equal(back.deltaY,128);
+ assert.equal(still.deltaY,0);
+});
 test('orientation traces match',()=>{
  const random=rng(5),a=()=>Math.floor(random()*256)-128;
  for(let n=0;n<30;n++){const k=1+Math.floor(random()*6),rot=Array.from({length:k},()=>[a(),a(),a()]);
