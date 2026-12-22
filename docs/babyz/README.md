@@ -477,6 +477,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Picking up a toy kept the browser cursor](bugs/port/a-toy-kept-the-browser-cursor.md) | The hand closes around the toy and opens when the player lets go or a baby takes it. |
 | [A baby on a pillow could not ask for a pickup](bugs/port/pillow-requests.md) | An awake baby can reach out for a lift or spot a wanted ball and leave the pillow to play. |
 | [Water reached a seated baby through the furniture](bugs/port/watering-seated-babies.md) | A high chair or tub catches the pour. A baby on the floor can still feel the stream. |
+| [A baby on a pillow missed standing practice](bugs/port/standing-from-a-pillow.md) | A baby learning to stand can try from a pillow. |
+| [A baby on a pillow missed the Record Player](bugs/port/record-player-on-a-pillow.md) | The start of a record can interrupt an awake sit and a baby can get up to dance. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

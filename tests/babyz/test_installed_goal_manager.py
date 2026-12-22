@@ -937,6 +937,39 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "byte ptr [eax + 0x15f], 1"), ("mov", "dword ptr [ecx + 0x44], 0x20"),
                           ("mov", "dword ptr [edx + 0x34], 5")])
 
+    def test_standing_practice_can_take_the_place_of_a_pillow_sit(self):
+        # GenerateNewGoal passes two empty sprites, even though the active
+        # sit targets a pillow. The standing filter checks both arguments.
+        self.assertEqual(self.at(0x45417d, 0x454183, 0x45418c, 0x550463, 0x5505e3),
+                         [("mov", "eax, dword ptr [0x7c8c10]"), ("mov", "ecx, dword ptr [0x7c8c10]"),
+                          ("push", "3"), ("cmp", "edx, dword ptr [0x7c8c10]"),
+                          ("cmp", "ecx, dword ptr [0x7c8c10]")])
+        # From stage 4, draw at least 50 and pass urgency 7. Goal 38
+        # matches the sit at 99, weighs 200 and selects plan 42.
+        self.assertEqual(self.at(0x5503d2, 0x5503eb, 0x550401, 0x55040c, 0x5ca8a9, 0x5507e8, 0x5507ee, 0x5508de),
+                         [("cmp", "dword ptr [ebp - 0x14], 4"), ("cmp", "edx, 0x32"), ("push", "7"),
+                          ("call", "0x453851"), ("push", "0x63"), ("mov", "dword ptr [eax], 0x63"),
+                          ("mov", "dword ptr [ebp - 0x18], 0xc8"), ("mov", "dword ptr [eax + 0x44], 0x2a")])
+
+    def test_a_record_start_cancels_the_pillow_sit_but_a_later_music_event_can_interrupt_it(self):
+        # Only event 17 about type 47 calls EventMusic. A priority of at least
+        # 100 or a sleeping baby bypasses the deletion of all goals.
+        self.assertEqual(self.at(0x530960, 0x530965, 0x530969, 0x530f37, 0x5326c3, 0x5326c7,
+                                 0x5326d1, 0x5326de, 0x5326e2, 0x5326f8),
+                         [("cmp", "eax, 0x2f"), ("cmp", "dword ptr [ebp - 0x2c], 0x11"),
+                          ("jne", "0x530977"), ("call", "dword ptr [edx + 0x8b8]"),
+                          ("cmp", "dword ptr [eax + 0x38], 0x64"), ("jge", "0x5326fb"),
+                          ("call", "dword ptr [edx + 0x418]"), ("jne", "0x5326fb"),
+                          ("push", "-1"), ("call", "dword ptr [edx + 0x34]")])
+        # Goal 27 accepts event 13 as well. Priority 99 wins the tie with
+        # the sit. A displaced running goal waits with status 2.
+        self.assertEqual(self.at(0x54c782, 0x54c788, 0x54c78c, 0x54c9e8, 0x5ca8a9, 0x5ab83f,
+                                 0x5ab85e, 0x5ab921, 0x54cab2),
+                         [("cmp", "dword ptr [ebp + 0x10], 0x11"), ("cmp", "dword ptr [ebp + 0x10], 0xd"),
+                          ("je", "0x54c795"), ("mov", "dword ptr [eax], 0x63"), ("push", "0x63"),
+                          ("cmp", "dword ptr [ebp - 0x18], 0x62"), ("jl", "0x5ab862"),
+                          ("mov", "dword ptr [edx + eax + 0x34], 2"), ("mov", "dword ptr [edx + 0x44], 7")])
+
     def test_an_awake_pillow_sitter_can_ask_to_be_picked_up(self):
         # The ordinary GenerateNewGoal search can run during goal 18. Its
         # constructor and first Execute leave +0x19 and +0x15f clear.

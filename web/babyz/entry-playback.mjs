@@ -4219,7 +4219,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       if (!blocksLive || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id) return;
     }
-    if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
+    if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) {
+      // Starting a record cancels the sit even when the search does not pick a dance (0x5326e2).
+      goals.deleteAll(-1);
+      if (awakeOnPillow()) interruptPillow();
+    }
     if ((fromHand || playedByHand) && event !== 19 && event !== 8) onFeeding?.("played");
     searchAndAdd(eventGoalsHere(event, sprite, {fromHand}), event === 4 && fromHand ? wave : null);
   }
@@ -8099,7 +8103,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // with the indexes of the frames its aim commands come before, and the ball the rotation aims from.
   const liveGroup = prefix => doc.getElementById(prefix + "0")?.dataset.liveFrame !== undefined;
   // Goal 38 and plan 42 (0x550168, 0x5797f8). Daily growth takes a crawler to stage 4.
-  const canPractice = () => scripts?.standing && seat?.state === "floor" && baby.development[0] >= 4;
+  const canPractice = () => scripts?.standing && (seat?.state === "floor" || awakeOnPillow()) && baby.development[0] >= 4;
   function considerStanding(todo) {
     if (!canPractice() || !okToDoStuff() || voice?.cry || areWeAsleep() || energy() < 25) return;
     const [left, , right, bottom] = drawRect(), [l, , r, b] = shellRect();
@@ -11021,10 +11025,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                      (["cry", "poop", "reactToMusic", "suckleSprite"].includes(goal.name) ? 99 : 75),
                    sprite: goal.sprite ?? null, peer: goal.peer, concept: goal.concept,
                    grip: goal.name === "playWithSprite" ? wave : null});
-    // At priority 99 a care plan, suckle or request takes over. At 75 sleep waits behind the sit.
-    if (seat?.state === "pillow" && (careGoal(goal) || ["suckleSprite", "wantAndSeekSprite"].includes(goal.name))) {
-      interruptPillow();
-    }
+    // Standing practice and a dance can also displace the sit at 99 (0x5507e8, 0x54c9e8).
+    // Check the winning slot. A lower priority goal leaves the sit active.
+    if (seat?.state === "pillow") interruptPillow();
   }
   // The suckle of the sprite in the hand on the floor (babyz/illness.md#the-medicine-on-the-pages), where the pose view
   // holds the refusal's metascript 347 and the page draws the walk, the high chair's suckle actions 62 and 651, and the

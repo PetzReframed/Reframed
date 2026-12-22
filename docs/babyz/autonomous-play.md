@@ -739,6 +739,8 @@ A baby can also study a flower where it grows or recognize a butterfly in flight
 
 ## Reacting to music
 
+A baby sitting awake on the [White or Blue Pillow](bugs/port/record-player-on-a-pillow.md) can leave the sit to dance. Starting a song cancels the sit. If the baby notices a song already playing, the sit can resume when the music stops.
+
 A song on the Record Player makes the baby dance, sing or listen through goal 27, `BabyGoalReactToMusic`, and its plan 7, `BabyPlanDanceSingOrListen` ([songs and the Record Player](songs.md#what-the-baby-hears)). The player pushes event 17 to every character as a song starts and event 13 at every 98th shell update while it plays, each with the player as the event's sprite and the empty sprite as its second (`0x639615–0x639627`, `0x639b3a–0x639b4e`).
 
 **The event.** `BabySprite::HandleEvents` (VA `0x53012b`) takes such an event in this order:
@@ -1086,7 +1088,7 @@ On the second or third qualifying day, put a toy across the floor from the baby.
 
 #### Standing practice
 
-After 8 to 10 qualifying days, give the baby room on the floor. From stage 4 the baby can try to stand. Hold the primary button or a finger over the baby with an empty hand to help. Move away or release to stop helping. A secondary press still lifts the baby. After practice the usual pickup works again. Helping can get a baby to its feet sooner. The same press cannot start a [tickle](#tickling).
+After 8 to 10 qualifying days, give the baby room on the floor. From stage 4 the baby can try to stand, even from a [sit on the White or Blue Pillow](bugs/port/standing-from-a-pillow.md). Hold the primary button or a finger over the baby with an empty hand to help. Move away or release to stop helping. A secondary press still lifts the baby. After practice the usual pickup works again. Helping can get a baby to its feet sooner. The same press cannot start a [tickle](#tickling).
 
 **Choosing an attempt.** Goal 38 checks the baby's condition, crying, sleep, energy of at least 25 and room to stand before testing the stage (`0x5502e8–0x5503d6`). It rejects a draw below 50 and needs a second draw below the urgency of drama variable 7 (`0x5503eb–0x550434`). A choice after the opening action marks the attempt. It takes [1,680 shell frames](bugs/port/standing-practice-clock.md) before a fresh standing goal can pass that check, including time in the hand and away in the crib. Plan 42 starts with `TryToStand0` in state 51. Step 4 starts `TryToWalk0` in state 52 (`0x579887`, `0x579909`, `0x52d530–0x52d557`). To go on to walking, the baby must reach script state 47 and movement stage 6 (`0x59c0b4–0x59c0d2`).
 
@@ -1509,6 +1511,8 @@ These deviations remain:
 | [A baby on a pillow missed gifts](bugs/port/gifts-on-a-pillow.md) | A named gift can end the sit and give the baby a chance to learn the toy's name before playing. |
 | [A baby on a pillow could miss a nap, a cry or a dirty diaper](bugs/port/care-on-a-pillow.md) | The baby can settle to sleep, cry or soil a diaper while sitting on the White or Blue Pillow. |
 | [A baby on a pillow could not ask for a pickup](bugs/port/pillow-requests.md) | An awake baby can pause the sit to ask for a lift or look for a toy. |
+| [A baby on a pillow missed standing practice](bugs/port/standing-from-a-pillow.md) | From stage 4, a baby can start an attempt on either pillow and earn the next stage. |
+| [A baby on a pillow missed the Record Player](bugs/port/record-player-on-a-pillow.md) | A baby can leave the sit to dance. A song already playing can let the baby return to the sit. |
 | [A baby could abandon a word lesson for a new request](bugs/port/interrupted-word-practice.md) | A baby can finish responding to a word or No while an ordinary request or a due diaper waits. |
 | [Babies passed over Spoons and Milk Bottles when choosing gifts](bugs/port/kitchen-gifts.md) | A loose Spoon or Milk Bottle can be offered or thrown to a playmate, or gathered with other toys. |
 | [A baby brought toys to the player in silence](bugs/port/bringing-a-toy-to-the-hand.md) | A baby can name the toy on the way, look at the player or follow the pointer, and repeat the word before putting the toy down. |

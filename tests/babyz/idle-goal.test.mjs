@@ -1183,11 +1183,11 @@ function placeOnPillow(seated, visitor, toys, kind, x, y) {
   return {pillow, takeSeat};
 }
 
-function pillowCare(kind, y = 650, suckle = false, seeking = false) {
+function pillowCare(kind, y = 650, {suckle, seeking, music, standing} = {}) {
   const toys = [];
   const baby = idleBaby({toys, entry: "24,24", crawl: true, live: true, spins: true, walk: true,
                          greetings: true, pillow: true, voice: true, cry: true, poop: true, sleep: true, suckle, seeking,
-                         stored: {energy: "50"}, words: Array(1200).fill(0)});
+                         music, standing, stored: {energy: "50"}, words: Array(1200).fill(0)});
   unmindful(baby.state);
   baby.state.emotions = null;
   baby.state.voice.wait = 200;
@@ -1201,7 +1201,7 @@ function pillowCare(kind, y = 650, suckle = false, seeking = false) {
 }
 
 function pillowRequest(kind, concept) {
-  const seated = pillowCare(kind, 650, false, true);
+  const seated = pillowCare(kind, 650, {seeking: true});
   if (concept !== undefined) seated.baby.state.want = {concept, strength: 50, start: seated.baby.state.ticks};
   // The ordinary search passes at 14 percent. Draw 451 passes the request's
   // 50 percent cutoff and then the other three goals' total weight of 450.
@@ -1255,7 +1255,7 @@ test("a baby can return to the pillow after an unanswered request", () => {
 
 test("the ordinary search can miss a pillow request and cannot start one during a nap", () => {
   for (const sleepy of [false, true]) {
-    const {baby} = pillowCare("white-pillow", 650, false, true);
+    const {baby} = pillowCare("white-pillow", 650, {seeking: true});
     if (sleepy) {
       baby.nodes["babyz-storage"].dataset.energy = "9";
       baby.update();
@@ -1269,6 +1269,60 @@ test("the ordinary search can miss a pillow request and cannot start one during 
     baby.update();
     assert.equal(baby.resumes().at(-1), sleepy ? "sleep" : "onPillow");
     assert.equal(baby.state.want, null);
+  }
+});
+
+test("a baby can start standing practice on a pillow and earn the next stage", () => {
+  for (const [kind, stage, draw] of [["white-pillow", 3, 50], ["blue-pillow", 4, 49],
+                                      ["white-pillow", 4, 50], ["blue-pillow", 4, 50]]) {
+    const {baby} = pillowCare(kind, 650, {standing: true});
+    baby.state.development[0] = stage;
+    // Ordinary search, standing chance, urgency and a draw just past the 450
+    // for the other goals. Repeated 40 percent draws choose the first fall.
+    baby.words.fill(160);
+    baby.words.unshift(14 * 4, draw * 4, 0, 451 * 4);
+    baby.update();
+    if (stage < 4 || draw < 50) {
+      assert.equal(baby.resumes().at(-1), "onPillow");
+      assert.deepEqual(baby.sent("development"), []);
+      continue;
+    }
+    assert.deepEqual(baby.resumes().slice(-2), ["onPillow", "tryToStandAndWalk"]);
+    untilPractice(baby, "stand-470-0-1");
+    assert.deepEqual(baby.sent("development"), []);
+    baby.words.unshift(14 * 4);
+    baby.update();
+    assert.equal(baby.sent("development")[0].stages[0], 5);
+  }
+});
+
+test("a baby can dance from a pillow and only a record start cancels the sit", () => {
+  for (const event of [13, 17]) {
+    const {baby, pillow} = pillowCare(event === 13 ? "white-pillow" : "blue-pillow", 650, {music: true});
+    baby.state.diaper.block = 140;
+    let playing = true, heard = 0;
+    const player = {type: 47, concept: 104, rect: [480, 670, 520, 710], playing: () => playing,
+                    style: () => { heard++; return 1; }};
+    // The reaction wins over playing with the body of the Record Player.
+    baby.words.unshift(400);
+    baby.binding.pushed({event, at: [500, 690], sprite: player});
+    for (let i = 0; i < 14 && !heard; i++) baby.update();
+    assert.equal(heard, 1);
+    assert.deepEqual(baby.resumes().slice(-2), ["onPillow", "reactToMusic"]);
+    // Start the dance, then end the recording at the 14-update music check.
+    baby.state.ticks = 40;
+    baby.update();
+    playing = false;
+    baby.updates(14);
+    if (event === 17) {
+      assert.ok(!["onPillow", "reactToMusic"].includes(baby.resumes().at(-1)));
+      continue;
+    }
+    assert.equal(baby.href(), "#idle-sit-0");
+    baby.looks();
+    pillow.setAttribute("transform", "translate(511 675)");
+    baby.update();
+    assert.deepEqual(baby.looks().at(-1), ["user"]);
   }
 });
 
@@ -5120,7 +5174,7 @@ test("while drinking medicine the baby finishes the dose before listening again"
 });
 
 function offerMedicineOnPillow(kind, brain3, brain4) {
-  const {baby, pillow, toys} = pillowCare(kind, 650, true);
+  const {baby, pillow, toys} = pillowCare(kind, 650, {suckle: true});
   const dropper = medicineDropper(), care = baby.nodes["babyz-storage"].dataset;
   baby.state.diaper.block = 140;
   Object.assign(care, {brain3, brain4});
@@ -5169,7 +5223,7 @@ test("a healthy or already medicated baby refuses the dropper and stays on the p
 });
 
 test("a Milk Bottle aims at the nearer baby on the Blue Pillow before the first sip", () => {
-  const {baby} = pillowCare("blue-pillow", 650, true);
+  const {baby} = pillowCare("blue-pillow", 650, {suckle: true});
   const other = idleBaby({shared: baby, entry: "24,24", crawl: true, live: true, spins: true, walk: true,
                           greetings: true, suckle: true, words: Array(300).fill(120)});
   baby.state.attention.noticed.set(other.room, Infinity);
@@ -5197,7 +5251,7 @@ test("a Milk Bottle aims at the nearer baby on the Blue Pillow before the first 
 test("a bottle cannot interrupt a pillow nap or start a drink too near the front edge", () => {
   for (const nap of [false, true]) {
     const y = nap ? 650 : 715;
-    const {baby} = pillowCare("white-pillow", y, true);
+    const {baby} = pillowCare("white-pillow", y, {suckle: true});
     if (nap) {
       // The 74 percent draw picks the tummy after the first sleepy sit.
       baby.nodes["crib-lie-tummy-0"] = baby.nodes["crib-sit-0"];
