@@ -241,8 +241,11 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('test -s "payload/$GAME/index.html"', workflow)
         self.assertNotIn('docker cp ', prepare)
         self.assertIn('game: [petz, oddballz]', workflow)
-        self.assertIn('os: [windows-2022, macos-15, ubuntu-24.04]', workflow)
+        self.assertIn('os: [windows-2022, macos-15-intel, ubuntu-24.04]', workflow)
         package, release = workflow.split('  package:\n', 1)[1].split('  release:\n', 1)
+        self.assertIn('- os: macos-15-intel\n            bundle: app,dmg\n            platform: macos-universal', package)
+        self.assertIn('rustup target add aarch64-apple-darwin x86_64-apple-darwin', package)
+        self.assertIn('target=(--target universal-apple-darwin)', package)
         cargo = re.search(r'uses: actions/cache@[0-9a-f]{40}[^\n]*\n        with:\n'
                          r'          path: \|\n((?:            [^\n]+\n)+)          key: ([^\n]+)', package)
         self.assertIsNotNone(cargo)
