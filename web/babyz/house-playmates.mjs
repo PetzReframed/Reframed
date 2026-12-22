@@ -192,7 +192,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     audience.disabled = !first;
     audience.dataset.lead = first?.value ?? "";
     if (listeners.some(option => option.disabled && option.value === audience.value)) audience.value = "";
-    clearLesson();
+    audience.dispatchEvent(new Event("change"));
   }
   function visit(event) {
     if (stopped) return;

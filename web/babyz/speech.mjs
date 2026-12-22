@@ -104,6 +104,7 @@ export function speechMemory(dictionary, stored, learnObjectWord) {
     for (const entry of entries) {
       for (const [id] of entry.talk) if (words.has(id)) alternatives.push(words.get(id));
     }
+    return true;
   }
   return {heard, concepts, objectWord: learnObjectWord && objectWord};
 }

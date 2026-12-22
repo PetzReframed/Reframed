@@ -160,7 +160,14 @@ def check_playmates(browser, house, *, visit, name_baby):
         open_menu(page, "speech")
         expect(audience).to_be_visible()
         expect(audience.locator("option")).to_have_count(4)
+        hints = page.locator("#babyz-say-progress")
+        page.locator("#babyz-say-word").select_option(label="ball")
+        for name in (active, *guests):
+            expect(hints).to_contain_text(name + " —")
         audience.select_option(label=twin)
+        expect(hints).to_contain_text(twin + " —")
+        for name in (active, first):
+            expect(hints).not_to_contain_text(name + " —")
         page.keyboard.press("Escape")
         visit(page, "Nursery")
         see_group(page, guests, "Nursery")

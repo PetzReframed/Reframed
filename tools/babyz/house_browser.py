@@ -130,6 +130,7 @@ body { padding:0 }
 #house-speech p { margin:.25rem 0 }
 #house-speech :is(button, select) { margin:.2rem 0 }
 #house-speech #babyz-say-word { width:100% }
+#babyz-say-progress { white-space:pre-line; overflow-wrap:anywhere }
 #babyz-house #babyz-storage { margin:.25rem 0 }
 #babyz-house :is(#babyz-storage, #house-cleanup-status, #baby-touch) { overflow-wrap:anywhere }
 @media (max-width:30rem), (max-height:24rem) {
@@ -147,9 +148,10 @@ VOICE_LINE = ('<p id="babyz-say" hidden>Say to <span id="babyz-say-one">the baby
               '<button type="button" id="babyz-say-yes" hidden>Yes</button> '
               '<button type="button" id="babyz-say-no" hidden>No</button> '
               '<button type="button" id="babyz-say-shh" hidden>Shh</button> '
-              '<select id="babyz-say-word" aria-label="Word to say" hidden></select> '
+              '<select id="babyz-say-word" aria-label="Word to say" aria-describedby="babyz-say-progress" hidden></select> '
               '<button type="button" id="babyz-say-go" hidden>Say</button> '
               '<button type="button" id="babyz-teach" hidden>Teach with toy</button> '
+              '<output id="babyz-say-progress" aria-live="polite"></output>'
               '<output id="babyz-lesson" aria-live="polite"></output></p>'
               '<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
               '<button type="button" id="babyz-voice-options">Voice Rec…</button> '

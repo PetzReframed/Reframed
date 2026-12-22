@@ -892,6 +892,8 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual((tag, target["aria-label"], "hidden" in target), ("select", "Say to", True))
         tag, selector = page.having("id", "babyz-say-word")[0]
         self.assertEqual((tag, selector["aria-label"], "hidden" in selector), ("select", "Word to say", True))
+        self.assertEqual(selector["aria-describedby"], "babyz-say-progress")
+        self.assertEqual(page.having("id", "babyz-say-progress")[0][0], "output")
         self.assertEqual(len(page.having("popovertarget", "house-speech")), 1)
         # The voice module runs after the travel's, from the page's import map.
         self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),

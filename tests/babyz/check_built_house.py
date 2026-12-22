@@ -1411,6 +1411,8 @@ def check_teaching(page):
     expect(page.locator("#babyz-teach")).to_be_visible()
     # The Nursery's picture books also offer prompts without a baby pronunciation.
     assert {"apple", "three", "a", "yellow"} <= set(word.locator("option").all_text_contents())
+    word.select_option(label="a")
+    expect(page.locator("#babyz-say-progress")).to_contain_text("picture book")
     assert say.get_attribute("data-mic") != "on"
     page.evaluate("""() => {
       window.lessons = [];
@@ -1426,6 +1428,7 @@ def check_teaching(page):
     else:
         raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content()))
     expect(page.locator("#babyz-lesson")).to_contain_text("Yes or No")
+    expect(page.locator("#babyz-say-progress")).not_to_contain_text("picture book")
     page.keyboard.press("Escape")
     assert say.get_attribute("data-mic") != "on"
 

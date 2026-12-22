@@ -3049,6 +3049,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     const dictionary = doc.getElementById("babyz-voice-words");
     if (dictionary) {
       voice.words = speechMemory(JSON.parse(dictionary.textContent), stored, section?.learnObjectWord);
+      if (section) section.liveSpeech = {words: voice.words, development};
       voice.tones = JSON.parse(doc.getElementById("baby-voice").dataset.phonemes ?? "null");
     }
     voice.said = {actions: [babySound(random, development[1])]};
@@ -3655,7 +3656,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const goals = createGoalManager({
     frames: () => baby.ticks,
     asleep: areWeAsleep,
-    objectWord: concept => baby?.voice?.words?.objectWord?.(concept),
+    objectWord(concept) {
+      if (baby?.voice?.words?.objectWord?.(concept)) doc.dispatchEvent(new Event("babyz-new-word"));
+    },
     started: name => onResume?.(name),
     generate: generateGoal,
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
