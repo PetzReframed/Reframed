@@ -1148,7 +1148,7 @@ These deviations follow from what the page has:
 - The flight is not clipped to the playpen. The page ends the flight of a toy that the hand takes or that leaves the room, and what the original does with a toy in flight that the hand takes is not established.
 - A [baby playing with blocks](autonomous-play.md#building-with-offered-blocks) returns to state 38 after a throw. The page keeps the hit flag for step 5, clears it at the start of each throw and prevents a second reaction to the same hit.
 - While plan 41 runs, [a heard word](voice-recognition.md#how-the-baby-reacts) cannot start a new sound or teaching goal.
-- The reward of step 16 is left out.
+- The throw and the reaction both finish with a reward for the goal's sprite (`0x57930f` and `0x57965d`). When the sprite is present, the reward takes one random draw before the next goal. The original `LearnByReinforcement` has an empty body.
 
 ### Bringing the toy to the hand
 

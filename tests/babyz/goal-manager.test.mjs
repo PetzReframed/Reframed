@@ -1406,9 +1406,9 @@ test("after the play the goal goes on to phase 3 at 75 percent and throws the to
   assert.deepEqual([phase, plan.id, plan.step, plan.target, plan.held, goals.free.talk, goals.free.look],
                    [3, 41, 5, null, view.toy, false, 0]);
   // The throw's state ends the step. Word 200, a 50, does not end a plan without a target in step 6, and step 8 watches
-  // the toy. The watch's end goes on to step 16, and the plan succeeds: the goal ends in phase 3.
+  // the toy. The watch's end goes on to step 16. Rewarding the throw takes one more draw before the goal ends.
   view.toy.held = false;
-  view.words.push(200);
+  view.words.push(200, 176);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["watch", true]]);
@@ -1425,7 +1425,7 @@ test("after the play the goal goes on to phase 3 at 75 percent and throws the to
   manager.setPlanStepStatus(3);
   assert.deepEqual(other.calls, [["throwHeld", null]]);
   other.toy.held = false;
-  other.words.push(0);
+  other.words.push(0, 176);
   other.calls.length = 0;
   manager.setPlanStepStatus(3);
   assert.deepEqual(other.calls, [["generate"]]);
@@ -1492,7 +1492,9 @@ test("a directed throw keeps the chosen peer through pickup and remembers a hit 
   assert.deepEqual(view.calls.at(-1), ["watch", true]);
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls.at(-1), ["playScript", 65]);
+  view.words.push(176);
   goals.setPlanStepStatus(3);
+  assert.deepEqual(view.words, []);
   assert.deepEqual(view.calls.slice(-2), [["unfeel", 5], ["generate"]]);
 });
 
@@ -1544,6 +1546,7 @@ test("plan 41 throws at the hand at a percent of 50, at once for a baby turned t
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls.slice(1), [["playScript", 65]]);
   view.calls.length = 0;
+  view.words.push(176);
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["generate"]]);
   assert.deepEqual(view.words, []);
@@ -1869,9 +1872,9 @@ test("from 25 percent the goal that goes before it is goal 37, which throws the 
   assert.deepEqual(view.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", null]]);
   const {phase, ends, plan} = goals.active();
   assert.deepEqual([phase, ends, plan.id, plan.step, plan.target], [2, false, 41, 5, null]);
-  // Word 0 ends the throw in step 6. Word 80 puts the sitting pause ahead of idle.
+  // Word 0 ends the throw in step 6. After the reward draw, word 80 puts the sitting pause ahead of idle.
   view.toy.held = false;
-  view.words.push(0, 80);
+  view.words.push(0, 176, 80);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls.splice(0), [["started", "pause"], ["playScript", 48]]);
@@ -3366,7 +3369,7 @@ test("a baby can aim the food taken from its mouth at another baby", () => {
 });
 
 test("the baby throws food taken from its mouth before returning to an offered Spoon", () => {
-  const view = sucklePage({words: [396, 396, 0]});
+  const view = sucklePage({words: [396, 396, 0, 176]});
   const spoon = {dataset: {food: "banana", mouthBall: "1"}}, portion = {dataset: {toyKind: "food-blob"}};
   const goals = createGoalManager(view);
   Object.assign(view, {

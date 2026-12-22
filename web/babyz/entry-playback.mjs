@@ -1589,7 +1589,7 @@ const PLANS = {
   // and the sitting action (0x578e6c-0x578e98), and step 10 goes to step 16 for a plan without a target
   // (0x579135-0x57916a). Step 12 gives the baby emotion 0 of strength 100 for 42 updates at priority 75, on a page that
   // gives the plans the emotions (feel), and plays metascript 65 through PlayScript3 (0x579177-0x5792bb). The plan does
-  // not keep that emotion for its CleanUp. Step 16 rewards the baby, which the page leaves out as for the other plans,
+  // not keep that emotion for its CleanUp. Step 16 rewards the baby for the goal's sprite
   // and succeeds (0x5792c6-0x579329). A throw chosen for a particular peer sets the flag at +0x2c,
   // draws an emotion in step 4 and remembers a hit in step 5. Step 8, for a toy of type 28, clears the plan's
   // sprites and prints the goals (GoalManager::PrintOutGoals, slot +0x28). On a page that does not play the throw the
@@ -1628,7 +1628,7 @@ const PLANS = {
     } else if (plan.step === 12) {
       page.feel?.(0, 100, {seconds: 3});
       page.playScript(65);
-    } else if (plan.step === 16) goals.planSuccess();
+    } else if (plan.step === 16) finishWithTarget(goals, page);
     else if (plan.step === 36) page.reactToThrow(goal.sprite, goal.peer);
     else if (plan.step === 40) finishWithTarget(goals, page);
   },

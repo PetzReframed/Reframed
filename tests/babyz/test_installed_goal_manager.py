@@ -288,6 +288,11 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("push", "0"), ("call", "dword ptr [eax + 0x7f4]"), ("call", "dword ptr [edx + 0x994]"),
                           ("call", "dword ptr [edx + 0x814]")])
 
+        # The throw and the reaction reward the active goal's sprite before reporting success.
+        self.assertEqual(self.at(0x5792da, 0x5792f7, 0x57930f, 0x579645, 0x57965d),
+                         [("call", "dword ptr [edx + 0xc]"), ("push", "1"), ("call", "dword ptr [edx + 0x8dc]"),
+                          ("push", "1"), ("call", "dword ptr [edx + 0x8dc]")])
+
     def test_step_status_success_and_failure_update_the_goals(self):
         self.assertEqual(self.at(0x5ac31f), [("call", "dword ptr [eax + 0x14]")])
         for ended, status in ((0x5ac37a, "3"), (0x5ac3e3, "4")):
