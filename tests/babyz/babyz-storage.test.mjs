@@ -547,6 +547,51 @@ function namedStarterHouse(first) {
   return {storage, nativeId, open};
 }
 
+test("an unidentified first baby needs consent to replace a saved starter and its meetings", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
+  const source = memoryStorage(), incoming = fileManagerHouse(first, source);
+  incoming.feed({fullness: 82});
+  incoming.add(BABY_NAMES.source);
+  const partner = source.getItem(HOUSE_BABY_KEY);
+  assert.ok(partner && partner !== first);
+  const hit = {value: 0, lastInteraction: 24, lastThrow: 0};
+  createBabyState(fileManagerHouse(first, source).doc).relations.set({houseId: first}, hit);
+  assert.deepEqual(JSON.parse(source.getItem(babyzRelationsKey(partner))), {[first]: hit});
+  assert.equal(JSON.parse(source.getItem(key)).nativeId, undefined);
+  const {file} = await exportBabyzBackup({storage: source});
+  const fresh = memoryStorage();
+  fileManagerHouse(first, fresh);
+  await restoreBabyzBackup({storage: fresh, file, houseFirst: first});
+  assert.equal(fresh.getItem(key), source.getItem(key));
+
+  const {storage, open} = namedStarterHouse(first);
+  open().add(BABY_NAMES.other);
+  const guest = storage.getItem(HOUSE_BABY_KEY), other = "3".repeat(64);
+  storage.setItem(babyzRelationsKey(guest), JSON.stringify({[first]: hit, [other]: hit}));
+  const questions = [];
+  let accept = false;
+  const page = fileManagerHouse(first, storage, {confirm(message) { questions.push(message); return accept; }});
+  const before = babyzEntries(storage), chooser = page.nodes["babyz-restore-file"];
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(questions.length, 1);
+  assert.match(questions[0], /same first baby/i);
+  assert.match(questions[0], /memories/i);
+  assert.match(page.status(), /cancelled/i);
+  assert.equal(page.reloads, 0);
+  assert.deepEqual(babyzEntries(storage), before);
+  await assert.rejects(restoreBabyzBackup({file, storage, houseFirst: first}), /cancelled/i);
+  assert.deepEqual(babyzEntries(storage), before);
+  accept = true;
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.equal(storage.getItem(key), source.getItem(key));
+  assert.deepEqual(JSON.parse(storage.getItem(babyzRelationsKey(guest))), {[other]: hit});
+  assert.deepEqual(JSON.parse(storage.getItem(babyzRelationsKey(partner))), {[first]: hit});
+});
+
 test("a different starter does not inherit a retained adoption's pending meetings or throws", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), {storage, open} = namedStarterHouse(first);

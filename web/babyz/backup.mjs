@@ -349,7 +349,6 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
   for (const [key, value] of settings ?? []) {
     if (!key.startsWith(ADOPTION_PREFIX) || !atStart.has(key)) continue;
     const incoming = readAdoption(key, value);
-    if (!incoming.nativeId) continue;
     let local;
     try {
       local = readAdoption(key, atStart.get(key));
@@ -357,7 +356,9 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
       continue; // An unreadable local record can be recovered from the backup.
     }
     if (!local.nativeId || incoming.nativeId === local.nativeId) continue;
-    if (confirm?.("This backup contains a different first baby. Replace " + local.name + " and their progress with " +
+    const warning = incoming.nativeId ? "This backup contains a different first baby." :
+      "This backup has no ID to confirm this is the same first baby.";
+    if (confirm?.(warning + " Replace " + local.name + " and their progress with " +
         incoming.name + " from the backup? Babies staying here will lose their browser memories of " + local.name +
         ". Cancel to back up this house first.") !== true) {
       throw new Error("Restore cancelled. Your first baby is still here.");
