@@ -8189,6 +8189,105 @@ test("the current favorite outlasts the want, and a new hunger draw can ask for 
   assert.deepEqual(baby.words, []);
 });
 
+function babyInPlay({dirty = false, level = 50, state = null} = {}) {
+  const stored = {energy: "70", fullness: String(level), brain3: "0", brain5: "0", brain6: "0",
+                  spots: "0".repeat(17), diaperCountdown: "40000"};
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, diaper: dirty ? "1" : "0",
+                         state: state ?? unmindful(poopState(null, stored)), stored, words: Array(240).fill(0)});
+  baby.entered();
+  baby.words.fill(50 * 4);
+  return baby;
+}
+
+test("illness during play counts active updates across rooms, skips time away and starts only above 25200", () => {
+  const first = babyInPlay(), {state} = first;
+  state.awayTicks = 30_000;
+  state.developmentTicks = 25_199;
+  first.update();
+  assert.deepEqual(first.sent("illness"), []);
+  assert.equal(first.nodes["babyz-storage"].dataset.brain5, "0");
+  first.binding.stop();
+  // The next room uses the same baby. Only a due biorhythms block can start the illness.
+  const next = babyInPlay({state});
+  state.diaper.block = 1;
+  next.update();
+  assert.deepEqual(next.sent("care-fields"), []);
+  next.update();
+  assert.deepEqual(next.sent("care-fields"), [{illness: 2, sickness: 2}]);
+  assert.deepEqual(next.sent("illness"), [{sick: true, spots: "0".repeat(17)}]);
+  assert.equal(next.nodes["babyz-storage"].dataset.brain5, "2");
+  state.diaper.block = 0;
+  next.update();
+  assert.deepEqual(next.sent("care-fields").at(-1), {illness: 3, sickness: 3});
+  assert.equal(next.sent("illness").length, 1);
+});
+
+test("illness during play can start from a dirty diaper even while the baby is being held", () => {
+  for (const dirty of [false, true]) {
+    const baby = babyInPlay({dirty}), {state} = baby;
+    baby.update();
+    state.developmentTicks = 25_199;
+    baby.press();
+    assert.equal(baby.href(), "#held-reference-0");
+    state.diaper.block = 0;
+    baby.update();
+    // A dirty diaper starts at one on load. The first active update already counts it up to two.
+    assert.equal(baby.nodes["babyz-storage"].dataset.brain5, dirty ? "2" : "0");
+    assert.equal(state.illness.sick, dirty);
+    state.developmentTicks += 25_200;
+    state.diaper.block = 1;
+    baby.updates(2);
+    assert.equal(baby.nodes["babyz-storage"].dataset.brain5, dirty ? "3" : "0");
+  }
+});
+
+test("illness during play counts from release after a still hold", () => {
+  const state = unmindful(poopState(null)), baby = idleBaby({voice: true, poop: true, reduced: true, state,
+    entry: "24,24", words: Array(120).fill(0)});
+  baby.entered();
+  baby.press();
+  assert.equal(baby.href(), "#held-reference-0");
+  // A bite on a still frame can advance the face clock with no held action running.
+  baby.binding.update();
+  baby.pointer("pointerup", 500, 590);
+  assert.equal(state.developmentTicks, 1);
+  assert.equal(state.lastHeldOrTickled, state.developmentTicks);
+});
+
+test("illness during play keeps the hunger timer at fullness 10 but can clear it at 11", () => {
+  for (const [level, draw, sick] of [[10, 5, true], [11, 5, false], [11, 4, true], [30, 4, false]]) {
+    const baby = babyInPlay({level: 9}), {state} = baby;
+    // The first check starts the hunger timer at one. Holding the baby rules out the contact timer.
+    baby.update();
+    baby.press();
+    baby.nodes["babyz-storage"].dataset.fullness = String(level);
+    baby.words.fill(draw * 4);
+    state.diaper.block = 0;
+    baby.update();
+    // A successful 5% food request at 11 skips the reset. A later meal cannot cancel
+    // an illness due this update, because HandleSickness runs before the next hunger check.
+    baby.nodes["babyz-storage"].dataset.fullness = "50";
+    baby.words.fill(50 * 4);
+    state.developmentTicks = 25_200;
+    state.diaper.block = 0;
+    baby.update();
+    assert.equal(baby.nodes["babyz-storage"].dataset.brain5, sick ? "2" : "0", String([level, draw]));
+  }
+});
+
+test("illness during play checks each baby's own time since the last tickle", () => {
+  const [tickled] = tickledGroup(19, []), other = babyInPlay();
+  for (const baby of [tickled, other]) {
+    baby.state.developmentTicks = 25_200;
+    baby.state.diaper ??= {status: 0, time: 0, countdown: 10_000, block: 0};
+    baby.state.diaper.block = 0;
+    baby.update();
+  }
+  assert.equal(tickled.sent("tickled").length, 1);
+  assert.equal(tickled.state.illness.sick, false);
+  assert.equal(other.state.illness.sick, true);
+});
+
 test("the biorhythms' block makes an ill baby iller, moves its chicken pox on and caps its energy", () => {
   const baby = sickBaby({energy: "70", brain3: "0", brain4: "10", brain5: "30", brain6: "23", sick: "1",
                          spots: "11111000000000000"});

@@ -110,7 +110,7 @@ The Clothes Closet of the house page plays the reaction. A pose view holds it wh
 
 ## The diaper
 
-The diaper status is 0 for a clean diaper, 1 for a dirty one and 2 for none (`ScriptSprite::GetDiaperStatus`, slot `+0x160`, VA `0x42d720`). `BabySprite::SetDiaperStatus` (VA `0x590b8b–0x590c4a`), slot `+0x164`, keeps it in the baby's record. Status 1 sets the dirty flag, PetzInfo byte `0x9545c`, stores the time in field `0x95460` and restarts the poop countdown at `rand2(30, 90) × 840` ([the poop countdown](autonomous-play.md#the-registered-goals)), and it sets baby field `0x46f0` when that is 0. Any other status clears the flag and field `0x46f0`.
+The diaper status is 0 for a clean diaper, 1 for a dirty one and 2 for none (`ScriptSprite::GetDiaperStatus`, slot `+0x160`, VA `0x42d720`). `BabySprite::SetDiaperStatus` (VA `0x590b8b–0x590c4a`), slot `+0x164`, keeps it in the baby's record. Status 1 sets the dirty flag, PetzInfo byte `0x9545c`, stores the time in field `0x95460` and restarts the poop countdown at `rand2(30, 90) × 840` ([the poop countdown](autonomous-play.md#the-registered-goals)). It starts the [dirty diaper count](bugs/port/illness-in-play.md) at one if baby field `0x46f0` is zero. More than 25,200 can start a fever. Any other status clears the flag and the count.
 
 | Who sets the status | Status |
 | --- | --- |
@@ -382,7 +382,7 @@ The [writer](../../web/babyz/care-fields.mjs) handles garment kinds 1 through 17
 - How the reaction looks and sounds in the running game. It was not compared with the original.
 - What the `CLOTHES` script of `BabyzRez.dll` holds.
 - Who uses the three bubble hats, and whether ID 15041 belonged to the Bunny Headband that `baby.dat` maps.
-- Who answers event 16, a garment taken off, what baby field `0x46f0` and field `0x93cf0` of the appearance record mean, and what the list after the garment records holds.
+- Who answers event 16, a garment taken off, what field `0x93cf0` of the appearance record means and what the list after the garment records holds.
 - What the rest of `BabySprite::RunClicks` does with a press after the take-off (VA `0x586fa8`), and why a take-off makes a new head shot.
 - How a cry about a dirty diaper looks in the running game. `HandleBiorhythms` starts it from the time the diaper got dirty ([the crying stage](autonomous-play.md#the-crying-stage)), and the pages play it ([poop on the pages](autonomous-play.md#poop-on-the-pages)), but no cry was compared with the original game.
 - What the Red Sunglasses sound like without their sound list.

@@ -82,7 +82,9 @@ The rules behind it, and what the pages leave out, are described in [Sleep and t
 
 ## When the baby falls ill
 
-A baby that the browser keeps, on a page prepared with `--saved-baby`, can fall ill and can catch the chicken pox once in its life, as in the original game:
+A baby can fall ill while you play or when you come back. Each baby can also catch chicken pox once.
+
+- During play, hold or tickle the baby, offer food when hungry and change dirty diapers. Each need has [its own timer](illness.md#the-illness).
 
 - It can fall ill when you come back after more than three hours away. A hungry baby, or one with a dirty diaper, falls ill about one time in four, and any other baby one time in a hundred.
 - While it is ill it gets iller as it plays. After another absence of more than three hours it usually starts to get better, and it is well again after a while of play.
@@ -300,7 +302,6 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Quick presses on the fireplace switch queue the fire's frames without limit](bugs/original/quick-presses-on-the-fireplace-switch-queue-the-fires-frames-without-limit.md) | Every press adds the fire's lighting or going out after the frames it still has to show, so quick presses leave the fire lighting and going out after the last press, and nothing keeps the queue within its 256 entries. The pages keep the delay. |
 | [The goal for the distant dog's barks never runs](bugs/original/the-goal-for-the-distant-dogs-barks-never-runs.md) | The Back Yard registers a goal for the dog that barks far away, but its filter answers no event and its action does nothing, so the barks turn a baby's head, and only the cry and the poop answer them. |
 | [Confirming the General Options turns the area sounds off](bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md) | The original dialog saves a missing checkbox as off. This silences the Back Yard, the Kitchen compressor and the taps. |
-| [The baby never falls ill while it plays](bugs/original/the-baby-never-falls-ill-while-it-plays.md) | The illness starts in play only when one of three fields of the baby passes 25,200, and nothing sets them above 1, so a baby falls ill only as it loads. |
 | [A dose of medicine never ends the suckle](bugs/original/a-dose-of-medicine-never-ends-the-suckle.md) | The suckle ends by itself only when the medicine reaches 100, and the one dose of a dropper, given only at 50 or less, leaves it at 75 at most, so the suckle plan fails after every dose. |
 
 ### Port
@@ -400,6 +401,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby ignored a playmate's hit](bugs/port/playmate-hit.md) | A toy or food thrown at a baby on the floor could bounce or splat without interrupting the baby. |
 | [The Watering Can missed loose room toys](bugs/port/watering-can-room-toys.md) | The spout can pour over Spoons, meal containers, loose records and the Record Player. |
 | [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |
+| [A baby could only catch a fever on loading](bugs/port/illness-in-play.md) | A baby can also get sick during play after a long time without food, a clean diaper or attention. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

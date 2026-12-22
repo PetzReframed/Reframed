@@ -18,9 +18,8 @@ BABY_VTABLE = 0x6ce744
 SLOTS = {0x694: 0x55a218, 0x9d8: 0x59872f, 0x9dc: 0x55ae2a, 0xa1c: 0x597c16, 0xa20: 0x598431}
 # The appearances whose paint balls are all spots (babyz/illness.md#the-spots).
 SPOTTED = {"AB", "ABX", "AG", "AGX", "BB", "BBX", "BG", "BGX", "BRB", "BRBX", "BRG", "BRGX", "WB", "WBX", "WG", "WGX"}
-# Every instruction of the code that names baby field 0x46f0, 0x46f4 or 0x46f8: SetDiaperStatus and HandleBiorhythms
-# set the first two to 1 or 0, the held and the tickled states clear the third, and HandleSickness compares all three
-# with 25,200 (babyz/bugs/original/the-baby-never-falls-ill-while-it-plays.md).
+# Instructions naming the counters relative to the whole baby. RunUpdate increments them from its
+# subobject at +0x3b50 instead (babyz/bugs/port/illness-in-play.md).
 NEGLECT = [(0x539cb1, "mov", "dword ptr [edx + 0x46f8], 0"), (0x55a633, "cmp", "dword ptr [eax + 0x46f4], 0"),
            (0x55a642, "mov", "dword ptr [ecx + 0x46f4], 1"), (0x55a65a, "mov", "dword ptr [edx + 0x46f4], 0"),
            (0x55ae6c, "cmp", "dword ptr [ecx + 0x46f8], 0x6270"), (0x55ae7b, "cmp", "dword ptr [edx + 0x46f0], 0x6270"),
@@ -143,9 +142,38 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x55b0ac, "call", "dword ptr [edx + 0x9d8]"), (0x55b0b5, "mov", "eax, 0x64"),
             (0x55b0f2, "call", "dword ptr [edx + 0x10]")])
 
-    def test_the_illness_never_starts_while_the_baby_plays(self):
-        # A well baby falls ill when one of the three fields is above 25,200, and none of them is ever set above 1.
-        self.same([(0x55aeac, "mov", "byte ptr [eax + 0x95480], 1")])
+    def test_active_care_counters_can_start_illness_while_the_baby_plays(self):
+        # RunUpdate counts time since being held or tickled every update. It advances dirty and
+        # hungry only from a positive value. The same saved pointer needs -0x3b50 for the baby.
+        self.same([(0x5874b8, "mov", "dword ptr [ebp - 0x4e4], ecx"),
+                   (0x5874e4, "mov", "eax, dword ptr [ebp - 0x4e4]"),
+                   (0x5874ea, "mov", "ecx, dword ptr [eax + 0xba8]"), (0x5874f0, "add", "ecx, 1"),
+                   (0x5874f9, "mov", "dword ptr [edx + 0xba8], ecx"),
+                   (0x587505, "cmp", "dword ptr [eax + 0xba0], 0"), (0x58750c, "jle", "0x587529"),
+                   (0x587514, "mov", "edx, dword ptr [ecx + 0xba0]"), (0x58751a, "add", "edx, 1"),
+                   (0x587523, "mov", "dword ptr [eax + 0xba0], edx"),
+                   (0x58752f, "cmp", "dword ptr [ecx + 0xba4], 0"), (0x587536, "jle", "0x587553"),
+                   (0x58753e, "mov", "eax, dword ptr [edx + 0xba4]"), (0x587544, "add", "eax, 1"),
+                   (0x58754d, "mov", "dword ptr [ecx + 0xba4], eax"),
+                   (0x58756f, "mov", "ecx, dword ptr [ebp - 0x4e4]"), (0x587575, "sub", "ecx, 0x3b50"),
+                   (0x587581, "mov", "eax, dword ptr [edx - 0x3b50]")])
+        # A food request skips the reset. Starting needs fullness below 10 and resetting needs above 10.
+        self.same([(0x55a5e6, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x55a5ea, "jl", "0x55a611"),
+                   (0x55a5ec, "cmp", "dword ptr [ebp - 0x40], 0x1e"), (0x55a5f0, "jge", "0x55a64e"),
+                   (0x55a5f2, "push", "5"), (0x55a60f, "je", "0x55a64e"),
+                   (0x55a621, "call", "dword ptr [edx + 0x604]"),
+                   (0x55a627, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x55a62b, "jge", "0x55a64c"),
+                   (0x55a63a, "jne", "0x55a64c"), (0x55a64c, "jmp", "0x55a664"),
+                   (0x55a64e, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x55a652, "jle", "0x55a664"),
+                   (0x590c13, "jne", "0x590c22")])
+        # At zero fever, any counter strictly above 25,200 sets fever to one and the sick flag.
+        # HandleSickness then increments the fever again in this same call.
+        self.same([(0x55ae63, "cmp", "dword ptr [ebp - 0x10], 0"), (0x55ae67, "jne", "0x55aeb3"),
+                   (0x55ae76, "jg", "0x55ae96"), (0x55ae85, "jg", "0x55ae96"), (0x55ae94, "jle", "0x55aeb3"),
+                   (0x55ae96, "mov", "dword ptr [ebp - 0x10], 1"), (0x55aeac, "mov", "byte ptr [eax + 0x95480], 1"),
+                   (0x55aeb3, "cmp", "dword ptr [ebp - 0x10], 0"), (0x55aeb7, "jle", "0x55af1f"),
+                   (0x55aeda, "mov", "edx, dword ptr [ebp - 0x10]"), (0x55aedd, "add", "edx, 1"),
+                   (0x55aee0, "mov", "dword ptr [ebp - 0x10], edx")])
         # Each of the four calls of the BabySprite constructor (VA 0x580438) takes the baby's 0x768c bytes through
         # PetzNew (VA 0x4a0bf2), which takes them from calloc, so the three fields start at 0.
         self.same([(0x519d13, "push", "0x768c"), (0x519d18, "call", "0x4a0ca4"), (0x519d3b, "call", "0x580438"),

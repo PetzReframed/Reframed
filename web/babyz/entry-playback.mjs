@@ -3164,6 +3164,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           traitZero, goalTraits, spriteTraits, spriteAssociations, rememberToy: section?.rememberToy,
           diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry: 0, awayTicks: 0,
+          lastHeldOrTickled: 0, dirtySince: null, hungrySince: null,
           tickleLock: false, bite: null, layer: null, handLayer: null, favoriteFood, favoriteToy, favoriteToyTime,
           want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), fromGrandma: stored?.fromGrandma === "true",
@@ -4114,6 +4115,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     fallTears(behind.filter(tear => tear.start !== activeTicks()));
     attend();
     biorhythms();
+    if (heldPointer !== null) baby.lastHeldOrTickled = baby.developmentTicks;
     fly();
     if (droppedAsleep) askEyes("closed");
   }
@@ -4783,6 +4785,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the page does for a baby with a level or a spot that shows. For any other baby the call can only set the spots
     // up, which the next pass of the biorhythms' block does (handleSickness).
     if (baby.illness) return;
+    // A dirty diaper on load starts at one before the first RunUpdate (0x58cbd5).
+    if (diaperStatus() === 1) baby.dirtySince = 0;
     baby.illness = {sick: rest?.sick === "1", spots: /^[01]{17}$/.test(rest?.spots ?? "") ? rest.spots : null};
     if (brain(6) === 0 && !baby.illness.spots?.includes("1")) return;
     poxLevel(brain(6));
@@ -4809,11 +4813,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function handleSickness() {
     // HandleSickness (slot +0x9dc, VA 0x55ae2a), which the biorhythms' block calls first (0x55a5c0). The illness,
     // value 5, counts up by 1 to 100 while the baby has caught it and down by 1 to 0 once it has not
-    // (0x55aeb3-0x55af1c). In the original it also starts when baby field 0x46f8, 0x46f0 or 0x46f4 is above 25,200
-    // (0x55ae63-0x55aeac), which none of them ever is (babyz/bugs/original/the-baby-never-falls-ill-while-it-plays.md),
-    // and the page leaves that test out.
+    // (0x55aeb3-0x55af1c). RunUpdate increments +0x46f8 every update and +0x46f0 and +0x46f4 only
+    // while positive (0x5874ea–0x58754d). Use the baby's own update clock, excluding time away.
     const before = JSON.stringify(baby.illness), changes = {};
     let ill = brain(5);
+    // The dirty and hungry counters start at one. Any count above 25,200 starts a fever
+    // at one, which the same call then advances to two (0x55ae63–0x55aee0).
+    const overdue = since => since !== null && baby.developmentTicks - since >= 25_200;
+    if (ill === 0 && (baby.developmentTicks - baby.lastHeldOrTickled > 25_200 ||
+                      overdue(baby.dirtySince) || overdue(baby.hungrySince))) {
+      ill = 1;
+      baby.illness.sick = true;
+    }
     if (ill > 0) {
       ill += baby.illness.sick && ill < 100 ? 1 : -1;
       changes.illness = ill;
@@ -10300,6 +10311,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       look("forward");
       return;
     }
+    baby.lastHeldOrTickled = baby.developmentTicks;
     goals.free.talk = true;
     if (next !== 30) feel(0, 25, {seconds: rand2(4, 10, random), about: "player", priority: 50});
   }
@@ -10356,6 +10368,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     //
     // With fewer than 5 frames queued and byte 0x7568 set, the cursor's location becomes the point at 0x5354 and the
     // byte is cleared.
+    // State 49 resets the contact count on entry, every update and exit (0x5ccde7).
+    baby.lastHeldOrTickled = baby.developmentTicks;
     const tickle = seat.tickle;
     const done = popFloor();
     if (done === null) return;
@@ -10819,11 +10833,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function setDiaper(status) {
     // SetDiaperStatus (slot +0x164, 0x590b8b): status 1 keeps the time, time(), and restarts the poop countdown at
-    // rand2(30, 90) x 14 x 60 (0x590bdc-0x590c03). Field 0x46f0, which it also sets, is not established and left out.
-    // The page keeps the status on #held-audio, where the movement sounds read it (playDiaperCue).
+    // rand2(30, 90) x 14 x 60 (0x590bdc-0x590c03). Only the first soiling starts +0x46f0 (0x590c0c–0x590c3d).
+    baby.dirtySince = status === 1 ? baby.dirtySince ?? baby.developmentTicks : null;
     const diaper = baby.diaper;
-    diaper.status = status;
-    if (status === 1) Object.assign(diaper, {time: now(), countdown: rand2(30, 90, random) * 840});
+    if (diaper) {
+      diaper.status = status;
+      if (status === 1) Object.assign(diaper, {time: now(), countdown: rand2(30, 90, random) * 840});
+    }
     const audio = doc.getElementById("held-audio");
     if (audio) audio.dataset.diaperStatus = String(status);
   }
@@ -10836,11 +10852,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The changing table's SetDiaperStatus, 0 or 2, sent in the same way. A page whose pose view holds no poop keeps
     // no diaper record and keeps the status on #held-audio only. A clean diaper does not end a cry about concept 33:
     // HandleBiorhythms draws its chance to stop that cry only while the diaper is dirty (0x55a96c-0x55aaa3).
-    if (baby.diaper) setDiaper(status);
-    else {
-      const audio = doc.getElementById("held-audio");
-      if (audio) audio.dataset.diaperStatus = String(status);
-    }
+    setDiaper(status);
     onFeeding?.("diaper", {status});
   }
   // What the baby wears (babyz/clothing.md#in-the-browser). The module that draws the baby live keeps it, answers about
@@ -10932,8 +10944,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function hunger() {
     // HandleBiorhythms asks for food at fullness below 10 or at 5 percent below 30 (0x55a5e6).
     const level = fullness();
-    if (level >= 30 || (level >= 10 && !percentChance(5))) return;
-    if (doc.getElementById("babyz-saved-baby") && stored?.favoriteFood === undefined) return;
+    // Only the branch without a request can clear +0x46f4, and only above 10 (0x55a627–0x55a65a).
+    if (level >= 30 || (level >= 10 && !percentChance(5))) {
+      if (level > 10) baby.hungrySince = null;
+      return;
+    }
+    if (level < 10) baby.hungrySince ??= baby.developmentTicks;
+    if (!poops || (doc.getElementById("babyz-saved-baby") && stored?.favoriteFood === undefined)) return;
     pickSomethingToWant(true);
   }
   function shortenCountdown(diaper) {
@@ -10969,7 +10986,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!poops) {
       // A standalone Kitchen has the saved illness values without the poop scripts. Run the same first
       // update and every 141st thereafter on the baby's clock, even across a change of chair action.
-      if (rest?.brain5 !== undefined && (activeTicks() - 1) % 141 === 0) handleSickness();
+      if (rest?.brain5 !== undefined && (activeTicks() - 1) % 141 === 0) {
+        handleSickness();
+        hunger();
+      }
       return;
     }
     if (!baby.diaper) loadDiaper();
@@ -11755,6 +11775,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby the hand lifts lets go of the toy it holds, the page's rule (babyz/toys.md#playing-with-the-toy).
     letGo();
     goals.held();
+    // BabyStateHeld clears +0x46f8 immediately and on each held update (0x539cb1).
+    baby.lastHeldOrTickled = baby.developmentTicks;
     // A requested pickup also starts the wait before another search (BabyStateHeld, 0x539d5e-0x539d90).
     if (baby.want?.concept === 31) {
       baby.want = null;
@@ -11912,6 +11934,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       hand.pointer = null;
     }
     if (event.pointerId !== heldPointer) return;
+    // The held state's exit clears the count too, even after a still frame with a chew.
+    baby.lastHeldOrTickled = baby.developmentTicks;
     if (heldTimer !== null) clock.clearTimeout(heldTimer);
     heldTimer = null;
     // Capture loss can report (0,0) or no coordinates. The last captured
