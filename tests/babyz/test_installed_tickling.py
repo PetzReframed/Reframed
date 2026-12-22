@@ -353,18 +353,23 @@ class InstalledTicklingTests(unittest.TestCase):
                               (0x55a113, "ff9228020000"), (0x55a122, "6a50"), (0x55a175, "ff9054030000")):
             self.same(address, code)
 
-    def test_the_byte_that_ends_the_tickling_is_cleared_only_when_the_baby_is_made(self):
-        # HandleTickling reads byte 0x51e5. The reach's grab, HandleBeingHelpedToStand and PossiblyChompDownOnFood set
-        # it, and InitBabySprite clears it (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
+    def test_an_update_with_the_primary_button_up_clears_the_tickle_lock(self):
+        # HandleTickling reads byte 0x51e5. The reach's grab, HandleBeingHelpedToStand and
+        # PossiblyChompDownOnFood set it. InitBabySprite starts the baby with it clear.
         self.same(0x55b723, "8a82e5510000")
         for address in (0x55ec98, 0x59df37, 0x5a04c7):
             self.same(address, "c680e551000001")
         self.same(0x583df3, "c682e551000000")
-        # Nothing else in the file holds this displacement, so no other instruction addresses the byte by it.
-        data, wanted = self.exe.data, bytes.fromhex("e5510000")
-        places, at = [], data.find(wanted)
-        while at >= 0:
-            rva, _, raw = next(s for s in self.exe.sections if s[2] <= at < s[2] + s[1])
-            places.append(IMAGE_BASE + rva + at - raw - 2)
-            at = data.find(wanted, at + 1)
-        self.assertEqual(places, [0x55b723, 0x55ec98, 0x583df3, 0x59df37, 0x5a04c7])
+        # DoWM_LBUTTONDOWN and DoWM_LBUTTONUP set and clear PetzApp +0x20.
+        # PrepareDrawFrame copies that button into the current sample at g_ShlGlobals +0x5f6.
+        self.same(0x50daea, "8b45fcc6402001")
+        self.same(0x50db93, "8b45fcc6402000")
+        self.same(0x50af40, "8b0d58487c008b55b48a42208881f6050000")
+        # RunUpdate keeps the AlpoSprite pointer at [ebp-0x4e4]. It subtracts 0x3b50
+        # before calling HandleTickling, so its earlier +0x1695 is the same +0x51e5.
+        self.same(0x5874b8, "898d1cfbffff")
+        self.same(0x588116, "8b8d1cfbffff81e9503b00008b851cfbffff8b90b0c4ffff" "ff929c060000")
+        # A zero lock or a pressed button skips the clear.
+        self.same(0x58775e, "8b8d1cfbffff33d28a919516000085d2741e"
+                            "a158487c0033c98a88f605000085c9750d"
+                            "8b951cfbffffc6829516000000")

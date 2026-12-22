@@ -241,6 +241,20 @@ test("letting go of the left button ends a stroke while the right button is stil
   assert.equal(baby.strokes.length, 1);
 });
 
+test("a chorded release clears the tickle lock without starting a stroke with the Rag", () => {
+  const baby = tickleBaby();
+  baby.land();
+  baby.state.tickleLock = true;
+  baby.hold("rag", 500, 565);
+  baby.move(500, 565, {buttons: 2, button: 0, pointerId: 99});
+  baby.update();
+  assert.equal(baby.state.tickleLock, true);
+  baby.move(500, 565, {buttons: 2, button: 0});
+  baby.update();
+  assert.equal(baby.state.tickleLock, false);
+  assert.equal(baby.tickles, 0);
+});
+
 test("moving off the baby between the two touches plays the closing hand without a sound", () => {
   const baby = tickleBaby();
   const style = baby.pettingHand();
@@ -703,7 +717,7 @@ test("a touch of a crying baby starts no tickle and hurries the cry", () => {
   assert.equal(baby.state.cryTouch, false);
 });
 
-test("the reach's grab sets the byte that keeps the baby from being tickled", () => {
+test("after a fumbled catch the Rag tickles again once an update sees the button up", () => {
   const baby = tickleBaby();
   baby.land();
   // A ball in front of the face becomes the offered sprite, and the 21st update tests the offer: word 300 draws 75,
@@ -717,12 +731,20 @@ test("the reach's grab sets the byte that keeps the baby from being tickled", ()
   assert.deepEqual([baby.kinds("toy-fumble"), baby.state.tickleLock], [[], false]);
   baby.update();
   assert.deepEqual([baby.kinds("toy-fumble"), baby.state.tickleLock], [[{toy: "star-ball"}], true]);
-  // The Rag on the head no longer tickles (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
+  // A release followed by another press between updates leaves the button down at the next sample.
   baby.release(500, 610);
   baby.word = YES;
   baby.hold("rag", 500, 565);
   baby.updates(6);
   assert.deepEqual([baby.kinds("baby-voice"), baby.state.touchedAt], [[], -Infinity]);
+  baby.release(500, 565);
+  assert.equal(baby.state.tickleLock, true);
+  baby.update();
+  assert.equal(baby.state.tickleLock, false);
+  baby.hold("rag", 500, 565);
+  baby.update();
+  assert.equal(baby.tickles, 1);
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
 });
 
 test("the reach for an offered toy gives the baby emotion 4 at strength 50 for as long as the reach", () => {

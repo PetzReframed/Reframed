@@ -3151,7 +3151,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   doc.addEventListener?.("babyz-event-to-all", event => shown()?.pushed(event.detail));
   // The tickle's fields (babyz/autonomous-play.md#tickling): `touchedAt` is the frame of the hand's last touch
   // (0x7454), which the page starts far back, and `tickleLock` byte 0x51e5, set by a grab, help to
-  // stand and a bite (0x55ec98, 0x59df37, 0x5a04c7). Only InitBabySprite clears it (0x583df3).
+  // stand and a bite (0x55ec98, 0x59df37, 0x5a04c7) until an update with the button up.
   // `cryTouch` is byte 0x536c, which a touch of a crying baby sets, and `action` field 0x5420, the action the state
   // plays, which the page starts at -1.
   //
@@ -3289,6 +3289,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const status = doc.getElementById("baby-touch");
   if (!status || !roomPose) return;
   const scene = roomPose.closest(".scene");
+  const input = roomHands.get(scene) ?? {hands: new Map(), primary: null};
+  const {hands} = input;
   const actor = doc.prefix || "main";
   const frameBalls = new Map();
   const floors = roomPose.dataset.roomFloors?.split(",").map(Number);
@@ -4783,6 +4785,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // from 4 to 5 minutes increments the days out and calls AdvanceDevelopment (0x598b37, 0x44a16a).
     baby.developmentTicks++;
     const frame = shellFrame();
+    // RunUpdate clears +0x51e5 through the AlpoSprite at +0x3b50 on the first update with
+    // the primary button up (0x58775e–0x58778d, babyz/bugs/port/tickling-after-helping-a-baby.md).
+    if (baby.tickleLock && input.primary === null) baby.tickleLock = false;
     // RunUpdate lowers both counts before the entry delay and the crying check (0x5879ed–0x587a85).
     if (voice && frame % 420 === 0) {
       if (voice.disciplined > 0) voice.disciplined--;
@@ -6227,8 +6232,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         goals.active().sprite = "hand";
         interactorToy = null;
       }
-      // This bite sets byte 0x51e5 (VA 0x5a04c7), as the reach's grab does
-      // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
+      // This bite sets byte 0x51e5 (VA 0x5a04c7), as the reach's grab does.
       baby.tickleLock = true;
     }
     if (percentChance(80)) askEyes("closed"); // After the layer's choice (0x5a0adf).
@@ -8101,7 +8105,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         support.at = [x + px, y + py + 10];
         support.from = hand.point;
       }
-      baby.tickleLock = true;  // The original keeps this even after release (0x59df37).
+      baby.tickleLock = true;  // HandleBeingHelpedToStand (0x59df37).
     }
     practice.helped = helped;
     return helped;
@@ -10188,8 +10192,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (!reach.grabbed && reach.inReach && seat.script === reach.reachState &&
         ++reach.count >= 6 && reach.toy && handInToy(reach.toy)) {
-      // The grab sets byte 0x51e5 (VA 0x55ec98), which keeps the baby from being tickled from then on
-      // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
+      // The grab sets byte 0x51e5 (VA 0x55ec98) even if the toy slips away.
       baby.tickleLock = true;
       // Both calls of AttachSprite set argument 7 (0x55e8b5, 0x55e902). It refuses a sprite the hand
       // cannot take (0x5d7d37-0x5d7d52), so a bubble or butterfly keeps flying even on a successful grab.
@@ -10287,7 +10290,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!event.isPrimary) return;
     if (!(event.buttons & 1)) {
       // Releasing the left button while another is down sends pointermove, not pointerup.
-      if (event.type === "pointermove" && event.button === 0 && hand?.toy === null) endStroke(event.pointerId);
+      if (event.type === "pointermove" && event.button === 0) endStroke(event.pointerId);
       return;
     }
     const toy = scene.dataset?.heldToy ?? null;
@@ -11710,6 +11713,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function moveHeld(event) {
     if (event.isPrimary !== false) cursor = event;
+    // A toy can leave the hand before the button comes up. A chorded release sends a move.
+    if (event.isPrimary && (event.buttons & 1)) input.primary = event.pointerId;
+    else if (input.primary === event.pointerId) input.primary = null;
     trackHand(event);
     if (event.pointerId !== heldPointer) return;
     const room = pointerIn(event, roomPose.ownerSVGElement);
@@ -11813,7 +11819,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                                          random))) goals.addGoal({id: 25, priority: 99});
     return true;
   }
-  const hands = roomHands.get(scene) ?? new Map();
   const drawLevel = pose => Number(pose.ownerSVGElement.style?.zIndex || 0);
   // Clot::DropOnChrz tries the area's characters in drawing order and stops at the first
   // successful put (0x69901b, 0x6994fe, 0x6996de, 0x699790). A chest at the point masks
@@ -11835,7 +11840,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (refused) (doc.mainDocument ?? doc).dispatchEvent(new Event("babyz-clothes-refused"));
   });
-  roomHands.set(scene, hands);
+  roomHands.set(scene, input);
   function clothesAt(frame, x, y) {
     const [left, top, right, bottom] = drawRect(), [tx, ty] = translation();
     return x + tx >= left && x + tx < right && y + ty >= top && y + ty < bottom
@@ -11890,6 +11895,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       rightPickup = false;
     });
     scene.addEventListener("pointerdown", event => {
+      if (event.isPrimary && (event.buttons & 1)) input.primary = event.pointerId;
       rightPickup = false;
       if (scene.querySelector?.('[data-held="true"]')?.dataset?.babyHolder) return;
       const front = hands.size > 1 && !scene.dataset?.heldToy && event.isPrimary && frontBaby(event);
@@ -12142,6 +12148,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
   }
   function release(event) {
+    if (input.primary === event.pointerId) input.primary = null;
     endStroke(event.pointerId);
     if (event.pointerId !== heldPointer) return;
     // The held state's exit clears the count too, even after a still frame with a chew.
@@ -12346,7 +12353,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     horizonPush = true;
     if (baby.emotions) baby.emotions = firstEmotions(random);
     baby.expression = null;
-    // InitBabySprite clears byte 0x51e5 (VA 0x583df5) and what the baby noticed (VA 0x58261f), and the fields that the
+    // InitBabySprite clears byte 0x51e5 (VA 0x583df3) and what the baby noticed (VA 0x58261f), and the fields that the
     // crawl's collisions read (dodge, collide).
     baby.tickleLock = false;
     baby.attention = freshAttention();

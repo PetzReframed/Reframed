@@ -3896,6 +3896,23 @@ test("a spoonful lifted by hand feeds a baby on the floor with its own food and 
   assert.deepEqual(baby.sent("meal"), [{flavor: 13}]);
 });
 
+test("taking a treat from the hand blocks tickling until the first update with the button up", () => {
+  const {baby, state, move} = floorSnack("cookie", 640);
+  baby.pointer("pointerdown", 500, 640, {buttons: 1});
+  baby.updates(3);
+  move(639);
+  baby.update();
+  assert.deepEqual(baby.sent("treat-eaten"), [{toy: "cookie"}]);
+  assert.equal(baby.scene.dataset.heldToy, undefined);
+  baby.update();
+  assert.equal(state.tickleLock, true);
+  baby.pointer("pointerup", 500, 639, {buttons: 0});
+  assert.equal(state.tickleLock, true);
+  baby.update();
+  assert.equal(state.tickleLock, false);
+  assert.equal(state.bite.chews, 3);
+});
+
 test("a baby on the floor notices the offered snack and takes one bite within ten units", () => {
   for (const kind of ["cookie", "cracker"]) {
     const {baby, state, move} = floorSnack(kind, 640);
@@ -5728,11 +5745,12 @@ test("the empty hand can support a standing baby until release and a right press
     assert.equal(baby.href(), "#stand-470-0-0");
     assert.equal(baby.state.tickleLock, false);
     baby.update();
+    assert.equal(baby.state.tickleLock, true);
     if (release) touchStandingBaby(baby, "pointerup", 0);
     baby.words.unshift(4, draw * 4);
     baby.update();
     assert.equal(baby.sent("development").length, Number(advanced));
-    assert.equal(baby.state.tickleLock, true);
+    assert.equal(baby.state.tickleLock, !release);
   }
   const baby = standingBaby(4);
   untilPractice(baby, "stand-470-0-0");
@@ -5783,6 +5801,11 @@ test("standing help closes the hand and restores the cursor and capture on relea
     else touchStandingBaby(baby, end, 0);
     assert.equal(baby.scene.style.cursor, "grab");
     assert.equal(baby.scene.hasPointerCapture(1), false);
+    if (!end.startsWith("leave")) {
+      assert.equal(baby.state.tickleLock, true);
+      baby.update();
+      assert.equal(baby.state.tickleLock, false);
+    }
   }
 });
 
