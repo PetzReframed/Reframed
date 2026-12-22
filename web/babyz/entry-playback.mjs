@@ -3067,6 +3067,8 @@ const freshAttention = () => ({
   clock: 0, wait: 70, span: 0, noticed: new Map(), to: null, before: null, dropped: false, held: null, heldAt: 0,
 });
 
+const CARE_INTERVAL = 30 * 60; // XBrain units of 17 ms
+
 export function createBabyState(doc, random, shown, milliseconds = 0) {
   // What belongs to the one baby rather than to a room: the shell's count of its updates (g_ShlGlobals + 0x67c), the
   // script each action played last with playActionStore2, which ScriptSprite keeps at 0x3b1c, and its voice. The house
@@ -3187,7 +3189,13 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     {value, drift: reducedDrift(drift, rate, elapsed), rate, deadline: 0};
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
   const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
-  const state = {ticks: 0, carriedTicks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
+  // Rebuilding the house changes performance.now()'s origin. The first eligible
+  // update is the unit *after* the deadline. A fresh visit still starts at zero.
+  const origin = doc.defaultView?.performance?.timeOrigin ?? globalThis.performance?.timeOrigin;
+  const due = section?.resumeCareAt;
+  const deadline = Number.isFinite(due) ? Math.ceil((due - origin) / 17) - 1 : 0;
+  const careDeadline = deadline > 0 && deadline <= Math.floor(milliseconds / 17) + CARE_INTERVAL + 1 ? deadline : 0;
+  const state = {ticks: 0, carriedTicks: 0, careDeadline, storedScripts: {}, voice, development, developmentTicks: 0,
           minuteOffset: section?.minuteOffset ?? 0,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
@@ -3200,7 +3208,12 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           dramaFive: [], dramaSeven: [], dramaEight: [],
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
-  if (section) section.minuteFrame = () => minuteFrame(state);
+  if (section) {
+    section.minuteFrame = () => minuteFrame(state);
+    // Keep the same instant through repeated switches before the next step.
+    section.nextCareAt = () => state.careDeadline && (state.careDeadline === careDeadline ? due :
+      origin + (state.careDeadline + 1) * 17);
+  }
   return state;
 }
 
@@ -4830,7 +4843,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Check the monotonic clock on the baby's updates. A late update still takes just one step.
     const units = Math.floor((clock.performance?.now() ?? 0) / 17);
     if (units <= baby.careDeadline) return;
-    baby.careDeadline = units + 30 * 60;
+    baby.careDeadline = units + CARE_INTERVAL;
     const changes = {};
     if (rest && energy() > 0) changes.energy = energy() - 1;
     if (food && fullness() > 0) changes.fullness = fullness() - 1;

@@ -2562,15 +2562,70 @@ test("Play Together and a change of appearance continue the same minute only onc
   assert.equal(createBabyState(open().doc).minuteOffset, 0);
 });
 
+test("only continuing babies keep their own care deadline through Play Together and a change of lead", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const session = memoryStorage();
+  function state(page, offset) {
+    page.doc.defaultView = {...page.doc.defaultView, performance: {timeOrigin: 1000 + offset * 17}};
+    return createBabyState(page.doc, () => 0, () => null);
+  }
+  const guest = roomPage("Playroom"), staying = roomPage("Playroom"), joining = roomPage("Playroom");
+  let apply;
+  const before = bound(stockHouse(first), storage, {session, reload() {}, bindPlaymates(doc, {bind, reload}) {
+    assert.ok(bind(guest.doc, second));
+    apply = reload;
+  }});
+  // No fraction of a play minute needs to move. The care clocks still do.
+  state(before, 0).careDeadline = 1600;
+  state(guest, 0).careDeadline = 1100;
+  apply();
+  const after = bound(stockHouse(first), storage, {session, reload() {}, bindPlaymates(doc, {bind}) {
+    assert.ok(bind(joining.doc, first));
+    assert.ok(bind(staying.doc, second));
+  }});
+  assert.equal(state(after, 100).careDeadline, 1500);
+  assert.equal(state(staying, 100).careDeadline, 1000);
+  assert.equal(state(joining, 100).careDeadline, 0);
+  after.switch(second);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), second);
+  assert.equal(state(bound(stockHouse(first), storage, {session}), 150).careDeadline, 950);
+  assert.equal(state(bound(stockHouse(first), storage, {session}), 160).careDeadline, 0);
+});
+
+test("saving a new appearance continues care only for the same starter and never through a backup", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), session = memoryStorage(), storage = memoryStorage();
+  const other = memoryStorage(), restored = memoryStorage();
+  const open = target => bound(stockHouse(first), target, {session, reload() {}});
+  const separate = open(other);
+  separate.rename(separate.nodes["babyz-stock-name"].value);
+  const page = open(storage);
+  createBabyState(page.doc).careDeadline = 1200;
+  page.appearance.value = "ABX";
+  page.rename(page.nodes["babyz-stock-name"].value);
+  const changed = open(storage);
+  assert.equal(createBabyState(changed.doc).careDeadline, 1200);
+  changed.appearance.value = "AB";
+  changed.rename(changed.nodes["babyz-stock-name"].value);
+  // Both starters use the same roster key. A different adoption cannot inherit this visit.
+  assert.equal(createBabyState(open(other).doc).careDeadline, 0);
+  const {file} = await exportBabyzBackup({storage});
+  await restoreBabyzBackup({file, storage: restored});
+  assert.equal(createBabyState(open(restored).doc).careDeadline, 0);
+});
+
 test("a change of launch day or household cancels a pending house minute", async () => {
   for (const change of ["day", "baby"]) {
-    const {first, second, selected, storage, play} = await playmateHouse();
+    const {first, second, selected, storage, play, actors} = await playmateHouse();
     const session = memoryStorage(), leave = play({session});
-    createBabyState(leave.doc).developmentTicks = 839;
+    Object.assign(createBabyState(leave.doc), {developmentTicks: 839, careDeadline: 1600});
+    createBabyState(actors[1].page.doc, () => 0, () => null).careDeadline = 1300;
     leave.switch(second);
     if (change === "baby") storage.setItem(HOUSE_BABY_KEY, selected);
     const now = () => 1_000_000_000 + (change === "day" ? 86400 : 0);
-    assert.equal(createBabyState(bound(stockHouse(first), storage, {session, now}).doc).minuteOffset, 0);
+    const state = createBabyState(bound(stockHouse(first), storage, {session, now}).doc);
+    assert.equal(state.minuteOffset, 0);
+    assert.equal(state.careDeadline, 0);
   }
 });
 

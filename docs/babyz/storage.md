@@ -314,6 +314,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Saved colors disappeared on import](bugs/port/saved-colors.md)
 - [A downloaded baby could be missing the diaper worn on arrival](bugs/port/download-arrival-outfit.md)
 - [Changing playmates delayed the fifth minute](bugs/port/play-minute-on-switch.md)
+- [Changing playmates could cost a baby another point of fullness](bugs/port/extra-care-step-on-switch.md)
 - [Switching babies counted play as time away](bugs/port/switch-quiet-visit.md)
 - [Hair edits disappeared on import](bugs/port/saved-hair.md)
 - [Imported babies lost their painted markings](bugs/port/saved-paint.md)
