@@ -1293,6 +1293,32 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5909e7, "cmp", "dword ptr [ebp + 8], eax"), (0x5909ea, "sete", "cl"),
                    (0x590a14, "jne", "0x590a1f")])
 
+    def test_find_play_toy_uses_an_all_match_for_the_four_upper_limits(self):
+        # FindPlayToy builds a mode-zero selector. A failed percentChance(50) gives it
+        # four triples of value, operator and adjective index instead of kind 6.
+        self.same([(0x59533d, "mov", "dword ptr [ebp - 0x40], 0x6c8a7c"),
+                   (0x595344, "mov", "dword ptr [ebp - 0x34], 0"), (0x595352, "push", "0x32"),
+                   (0x595362, "call", "dword ptr [edx + 0x394]"), (0x59536f, "je", "0x5953bd"),
+                   (0x595371, "mov", "dword ptr [ebp - 0x58], 6"), (0x595378, "mov", "dword ptr [ebp - 0x54], 0"),
+                   (0x59537f, "mov", "dword ptr [ebp - 0x50], 0")])
+        for start, step, offset, index in [(0x5953bd, 7, 0x6c, 15), (0x595404, 7, 0x80, 16),
+                                           (0x59544b, 10, 0x94, 18), (0x5954b0, 10, 0xa4, 31)]:
+            self.same([(start, "mov", f"dword ptr [ebp - {offset:#x}], 0"),
+                       (start + step, "mov", f"dword ptr [ebp - {offset - 4:#x}], 2"),
+                       (start + 2 * step, "mov", f"dword ptr [ebp - {offset - 8:#x}], {index:#x}")])
+        # Match each sprite through slot +0xc. Mode zero rejects it at the first failed
+        # test in slot +0x14. Operator 2 is a signed comparison with the upper limit.
+        self.assertEqual(self.slot(0x6c8a7c, 0xc), 0x5ed82b)
+        self.assertEqual(self.slot(0x6c8a7c, 0x14), 0x5edc56)
+        self.assertEqual(self.slot(0x5eddfe, 2 * 4), 0x5edcf8)
+        self.same([(0x594742, "call", "0x5ec20e"), (0x5ec39e, "call", "dword ptr [edx + 0xc]"),
+                   (0x5ec3a3, "je", "0x5ec401"), (0x5ed86e, "mov", "ecx, dword ptr [eax + 0xc]"),
+                   (0x5ed874, "cmp", "dword ptr [ebp - 0x10], 0"), (0x5ed878, "je", "0x5ed88f"),
+                   (0x5ed8b9, "call", "dword ptr [edx + 0x14]"), (0x5ed8c3, "jne", "0x5ed8cc"),
+                   (0x5ed8c5, "xor", "eax, eax"), (0x5ed8ce, "mov", "eax, dword ptr [ebp + 8]"),
+                   (0x5edd1c, "call", "dword ptr [eax + 0x238]"), (0x5edd27, "cmp", "eax, dword ptr [ecx]"),
+                   (0x5edd29, "setle", "dl")])
+
     def test_ordinary_idle_play_keeps_only_the_toy_classes_this_baby_knows(self):
         # After the favorite and shelf chances, GenericFindToyMatch removes unknown then rooted sprites.
         # An empty list returns before the adjective match and the random index.

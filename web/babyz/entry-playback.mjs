@@ -8329,20 +8329,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           data.chairSlot !== undefined || rootedToy(toy)) return null;
       return toy;
     }
-    // AmIOKToDoStuff must pass (okToDoStuff). FindPlayToy (slot +0x9f0, 0x5952d4) draws percentChance(50) for one of
-    // two matches, both of which every toy of the page passes, and GenericFindToyMatch (0x59454b) lists the toys of the
-    // room (GetAllToys, slot +0x488), draws percentChance(50) for the shelf's toys when the list is not empty, and
-    // takes the toy at rand() >> 2 modulo the count. The page has no shelf and takes its movable toys shown in the room
-    // that the hand does not hold. RemoveRootedSprites (slot +0x978, 0x593be3) drops the sprites whose GetRooted (slot
-    // +0x334) answers true: of the toys only a live plant, a seed between SetLive and SetDead (Sprite_Seed::GetRooted,
-    // 0x6a94e7), which on the page shows a frame of its Used or Bloom groups (web/babyz/intercom.mjs bloomGroup). The
-    // list holds a toy wherever it lies in the room, on furniture above the horizon as well: state 33 then goes to the
-    // point below it (walkTarget).
     if (!okToDoStuff()) return null;
-    percentChance(50);
-    // A toy takes part while the page can measure it.
-    const toys = shownToys().filter(toy => scene.dataset?.heldToy !== toy.id && toy.dataset.blockStructure !== "member" &&
-      !rootedToy(toy) && measurable(toy));
+    // FindPlayToy picks the match before looking for a favorite (0x595352–0x59551c).
+    // Both use GetAllToys, which lists kind 6 except type 31 (0x5d70e7–0x5d7140).
+    const kindOnly = percentChance(50);
+    const toys = shownToys().filter(toy => {
+      const values = toy.dataset.toyAdjectives?.split(",", 3);
+      return (!values || (Number(values[0]) === 6 && Number(values[2]) !== 31)) &&
+        scene.dataset?.heldToy !== toy.id && toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy);
+    });
     if (!toys.length) return null;
     // GetAFavoriteConcept(1, 1) takes a draw among the matching toys, one entry per toy (0x59005f-0x590185).
     // GetAFavoriteSprite then draws among all copies with that concept (0x590566-0x590647). A 25 percent
@@ -8358,9 +8353,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     percentChance(50);
-    // RemoveSpritesWeDontKnowAbout follows the shelf chance. No index draw if the list is empty (0x5946a4–0x5947cb).
-    const familiar = toys.filter(toy => !unfamiliarClass(toy));
-    return familiar.length ? familiar[(random() >> 2) % familiar.length] : null;
+    // After the shelf chance, GenericFindToyMatch screens familiar toys before drawing
+    // an index (0x5946a4–0x5947cb). The kind test already passed in GetAllToys. The
+    // other match needs all four values at most zero (0x5ed8b9, 0x5edd29).
+    const matches = toys.filter(toy => {
+      if (unfamiliarClass(toy)) return false;
+      if (kindOnly || !toy.dataset.toyAdjectives) return true;
+      const values = toy.dataset.toyAdjectives.split(",", 32);
+      return [15, 16, 18, 31].every(index => Number(values[index] ?? -1) <= 0);
+    });
+    return matches.length ? matches[(random() >> 2) % matches.length] : null;
   }
   function screenArea([x, y]) {
     // GetSpriteScreenArea (slot +0x6b0, 0x564391) for the baby: 1 for a location inside the shell rectangle less half

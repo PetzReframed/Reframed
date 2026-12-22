@@ -415,6 +415,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby could hear a visitor's name but could not learn it](bugs/port/visitor-lessons.md) | Teach a baby to name a butterfly or a visiting bunny. |
 | [An imported baby could miss the welcome home from Grandma](bugs/port/imported-baby-visits.md) | A baby with an unreadable visit counter now keeps a separate count in the house. |
 | [Some toys moved more slowly than the baby](bugs/port/slow-toy-updates.md) | Books, dolls, magnets, picture frames, plants and plush toys now follow the room clock. |
+| [Idle play ignored toy values](bugs/port/toy-choice-filters.md) | The baby checks each copy of a toy before choosing one for ordinary play. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

@@ -2044,6 +2044,45 @@ test("ordinary idle play draws among copies of familiar classes, even at zero or
   assert.deepEqual(pick(0, 0, false, false), [{toy: "rattle"}]);
 });
 
+test("ordinary play checks all four toy values at 50 percent and a favorite bypasses that match", () => {
+  function pick(draw, changes, favorite = false) {
+    const first = personalityToy("first", "star-ball", 10003, 2);
+    const second = personalityToy("second", "rattle", 10061, 45);
+    const values = first.dataset.toyAdjectives.split(",");
+    first.dataset.toyAdjectives = Object.assign(values, changes).join(",");
+    // A single favorite stays on a draw of 25. Otherwise draw the shelf chance and index zero.
+    const draws = favorite ? [100] : [0, 0];
+    const baby = idleBaby({toys: [first, second], entry: "24,24", crawl: true, live: true, spins: true,
+                           walk: true, play: true, stored: favorite ? {favoriteToys: "88"} : null,
+                           words: [draw * 4, ...draws, ...PLAY_WORDS.slice(3), ...Array(20).fill(0)]});
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.updates(5);
+    return baby.sent("toy-baby-hold");
+  }
+  for (const index of [15, 16, 18, 31]) {
+    assert.deepEqual(pick(49, {[index]: 1}), [{toy: "first"}]);
+    assert.deepEqual(pick(50, {[index]: 1}), [{toy: "second"}]);
+  }
+  assert.deepEqual(pick(50, {15: 0, 16: -1, 18: 0, 31: 0}), [{toy: "first"}]);
+  assert.deepEqual(pick(50, {15: 1}, true), [{toy: "first"}]);
+  assert.deepEqual(pick(49, {0: 5}), [{toy: "second"}]);
+  assert.deepEqual(pick(50, {2: 31}), [{toy: "second"}]);
+});
+
+test("a toy search with no adjective matches leaves the next draw for the goal", () => {
+  const toy = personalityToy("first", "star-ball", 10003, 2);
+  const values = toy.dataset.toyAdjectives.split(",");
+  values[31] = "1";
+  toy.dataset.toyAdjectives = values.join(",");
+  const baby = idleBaby({toys: [toy], entry: "24,24", crawl: true, live: true, spins: true,
+                         walk: true, play: true, words: [200, 0, 1004, ...Array(61).fill(0)]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  assert.deepEqual(baby.resumes(), ["lookAroundAtToys"]);
+  assert.equal(baby.words.length, 61);
+});
+
 test("idle play can still pick an unfamiliar favorite before checking classes", () => {
   const toy = discoveryToy("rattle", "rattle", 10061);
   const baby = idleBaby({toys: [toy], investigate: true, crawl: true, live: true, spins: true, walk: true, play: true,
