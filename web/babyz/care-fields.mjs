@@ -494,7 +494,7 @@ function finishCopy(copy, bodyEnd) {
 
 // Clothing::SaveClothingSpec (0x441a26) stores a kind, a 64-byte module path and a 128-byte CLZ path in each slot.
 // Only the first baby's verified slots and two remembered names are transferable (babyz/clothing.md).
-export function nativeWardrobe(original, spotLists, offsets, garments) {
+export function nativeWardrobe(original, spotLists, offsets, garments, allowPreview = false) {
   const [slots, names] = offsets.split(",").map(Number), end = checkedBody(original), size = 196;
   if (!Number.isInteger(slots) || !Number.isInteger(names) || slots < BRAINS + 4 * BRAIN_COUNT ||
       slots + 21 * size > spotLists - 25 || names < spotLists + 65 || names + 256 > end) return null;
@@ -518,21 +518,36 @@ export function nativeWardrobe(original, spotLists, offsets, garments) {
     }
     return wardrobe;
   }
-  function read(bytes) {
+  function read(bytes, preview = false) {
     const state = {worn: [], diaper: text(bytes, names, 128), socks: text(bytes, names + 128, 128)};
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     for (let kind = 1; kind <= 20; kind++) {
       const at = slots + kind * size;
       if (!bytes.subarray(at, at + size).some(Boolean)) continue;
-      const name = modules.get(text(bytes, at + 4, 64));
-      if (!name || view.getInt32(at, true) !== kind || garments[name].kind !== kind ||
-          text(bytes, at + 68, 128) !== description(garments[name].art)) return null;
+      const path = text(bytes, at + 4, 64), art = text(bytes, at + 68, 128);
+      if (!path || !art || view.getInt32(at, true) !== kind) return null;
+      const name = modules.get(path);
+      if (!name || garments[name].kind !== kind || art !== description(garments[name].art)) {
+        // LoadClothingSpec reports an unavailable garment and tries the next
+        // slot (0x4417c4–0x4417f4). Keep the bubble suit indivisible.
+        if (!preview || kind >= 18) return null;
+        continue;
+      }
       state.worn.push(name);
+    }
+    if (preview) {
+      if (state.diaper && !matches(state.diaper, 1)) state.diaper = "";
+      if (state.socks && !matches(state.socks, 7)) state.socks = "";
     }
     return checked(state) ? state : null;
   }
   const before = read(original);
-  if (!before) return null;
+  if (!before) {
+    // A partial view must never be used to rewrite the source or validate a Restore.
+    const shown = allowPreview && read(original, true);
+    const preview = shown && afterLoad(shown);
+    return preview ? {preview} : null;
+  }
   // InitBabySprite (0x585d1b) removes the suit on load. Match the live drawing for the next download,
   // leaving the browser setting alone until someone changes the clothes.
   function afterLoad(state) {

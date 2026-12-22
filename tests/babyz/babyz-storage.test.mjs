@@ -4923,6 +4923,63 @@ test("a playmate's adoption file uses that baby's live wardrobe only while playi
   assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), bare);
 });
 
+test("a missing garment leaves the rest of an imported .baby outfit playable and the original slots intact", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const source = fullBaby({role: "source", dependent: true, code: "0-bbaa-aaaq-gbd"});
+  const {spotLists, wardrobeAt} = savedBabyLayout(source);
+  const extra = {...catalog, Stripes: {kind: 7, art: "Clot_Stripes"}};
+  const wardrobe = nativeWardrobe(source, spotLists, String(wardrobeAt), extra);
+  const original = wardrobe.dress(source, {worn: ["Blue Diaper", "Stripes", "Hat"], diaper: "Blue Diaper", socks: "Stripes"});
+  const prompts = [], files = [];
+  const open = target => {
+    const page = stockHouse(first);
+    page.nodes["babyz-wardrobe"].textContent = JSON.stringify(catalog);
+    return bound(page, target, {confirm(message) { prompts.push(message); return true; },
+      reload() {}, download: file => files.push(file)});
+  };
+  await open(storage).importBaby(new File([original], readBabySave(original) + ".baby"));
+  assert.match(prompts[0], /some clothes.*original outfit/i);
+  const page = open(storage), id = page.list.value, live = page.nodes["baby-live"].dataset;
+  assert.deepEqual(JSON.parse(live.clothes ?? "null"), {worn: ["Blue Diaper", "Hat"], diaper: "Blue Diaper", socks: ""});
+  assert.equal(page.retake.hidden, true);
+  const changed = {worn: ["White Diaper", "Socks"], diaper: "White Diaper", socks: "Socks"};
+  page.clothes(changed);
+  page.feed({fullness: 73});
+  page.take.click();
+  assert.match(page.status(), /keeps the original outfit.*Back Up/);
+  const copy = new Uint8Array(await files[0].arrayBuffer());
+  const {bodyEnd} = readBabySaveParts(original), [slots, names] = wardrobeAt;
+  assert.equal(readCareFields(copy).fullness, 73);
+  assert.deepEqual(copy.slice(slots, slots + 21 * 196), original.slice(slots, slots + 21 * 196));
+  assert.deepEqual(copy.slice(names, names + 256), original.slice(names, names + 256));
+  assert.deepEqual(copy.slice(bodyEnd), original.slice(bodyEnd));
+  const chooser = page.nodes["babyz-restore-file"];
+  page.feed({fullness: 31});
+  const altered = copy.slice(), before = babyzEntries(storage);
+  altered[slots + 7 * 196 + 20] ^= 1;
+  chooser.files = [new File([withChecksums(altered, bodyEnd)], files[0].name)];
+  await chooser.change();
+  assert.match(page.status(), /other edits/);
+  assert.deepEqual(babyzEntries(storage), before);
+  assert.equal(prompts.length, 1);
+  chooser.files = [files[0]];
+  await chooser.change();
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 73);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), changed);
+
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {file} = await exportBabyzBackup({storage}), restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file, houseFirst: first});
+  const home = open(restored);
+  assert.deepEqual(JSON.parse(home.nodes["baby-live"].dataset.clothes), changed);
+  assert.deepEqual(wardrobe.read(readKeptBaby(restored, id).save), wardrobe.read(original));
+  home.switch(first);
+  const {files: manager} = fileManagerHouse(first, restored);
+  const download = manager.read(manager.list().find(member => member.id === id));
+  assert.match(download.done, /keeps the original outfit/);
+  assert.deepEqual(new Uint8Array(await download.file.arrayBuffer()), readKeptBaby(restored, id).save);
+});
+
 test("different appearance caches keep the imported outfit and independent colors through play and Restore", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
   const source = fullBaby({role: "source", dependent: true, ancestry: true, code: "0-bbaa-aaaq-gbd",

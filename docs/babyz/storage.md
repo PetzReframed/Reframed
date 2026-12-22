@@ -133,6 +133,8 @@ The [importer](../../web/babyz/house-import.mjs) reads the adoption code in the 
 
 If the two appearance records differ, the house can still dress the baby in recognized clothes. When the adoption code identifies the selected form, the house also uses the [separately saved colors](save-layout.md#saved-colors) for individual balls and upper eyelids. Matching records are still required for painted markings and their color groups.
 
+If the import warns that some clothes are unavailable, the baby can still wear the [recognized pieces](clothing.md#taking-an-outfit-with-a-saved-baby). Use **Back Up** for changes to that outfit. A `.baby` download keeps the complete original wardrobe and portraits.
+
 The house uses the saved position and material of a visible strand when its attachment matches the stock hairstyle. It keeps the original hidden anchors, projections and animation. A texture number in a save refers to its own list. For mode-zero textures with the default tile size, the house matches the bitmap name against its converted stock textures. It never opens a file named in a save. Missing or unsupported textures keep the corresponding material from the selected form. Unrecognized sections fall back independently. Choosing a different **Appearance** uses that stock preview until the original style is selected again. The file keeps its appearance and portraits.
 
 If the house warns that a saved portrait differs from the usual Babyz format, keep the original file. Import and download still work. The house checks the stored images for both babies, even though their bytes lie outside the save checksums. A download preserves the images, including any damage.
@@ -331,6 +333,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Full browser storage blocked downloads of the latest visit](bugs/port/storage-full-export.md)
 - [A household with many adoptions could not back up](bugs/port/backup-care-record-limit.md)
 - [An imported baby could use the wrong variation seed](bugs/port/saved-variation-seed.md)
+- [One missing garment hid the rest of an imported outfit](bugs/port/missing-garment-hid-outfit.md)
 - [A backup of rooms could erase a saved baby's belongings](bugs/port/restore-kept-belongings.md)
 - [A backup could contain a baby too large to restore](bugs/port/backup-baby-size.md)
 - [Restored photos were missing from Baby Books and frames](bugs/port/restore-numbered-photos.md)

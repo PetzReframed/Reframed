@@ -2,7 +2,7 @@
 // still owns its own copy, offsets and exact appearance (babyz/storage.md).
 import {BOOK_NAME_LIMIT, bookNames, typedBookName} from "./book-plan.mjs";
 import {createWardrobe} from "./clothing.mjs";
-import {readCareFields, validAge, validDevelopment, validDiaperClock, validFoodChoice, validToyChoice,
+import {nativeWardrobe, readCareFields, validAge, validDevelopment, validDiaperClock, validFoodChoice, validToyChoice,
   validVisits} from "./care-fields.mjs";
 import {BABY_STEM_LIMIT, hasStockPortraits, readBabySaveParts, renameBabySave, savedBabyAppearance, validBabyStem}
   from "./save-copy.mjs";
@@ -127,7 +127,7 @@ export function portraitNotice(save) {
     "A saved portrait differs from the usual Babyz format. The original game may not open this file. ";
 }
 
-export async function importHouseBaby(file, storage, selected, confirm) {
+export async function importHouseBaby(file, storage, selected, confirm, catalog) {
   if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");
   if (!file.size || file.size > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
   const save = new Uint8Array(await file.arrayBuffer());
@@ -151,10 +151,15 @@ export async function importHouseBaby(file, storage, selected, confirm) {
   const form = savedBabyAppearance(save, layout);
   const appearance = form ?? selected;
   const copy = name === choice ? save : renameBabySave(save, choice);
+  const missingClothes = layout?.wardrobeAt && catalog &&
+    !nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent));
   const message = "Keep a copy of " + name + (choice === name ? "" : " as " + choice) + " in this browser? " +
     "The house will use " + (form ? "the " : "the selected appearance ") +
     (appearance || "Default (CU)") + " model. Colors, clothes and movement may differ. " +
     (layout ? "" : "Only basic care can be read from this file. ") +
-    portraitNotice(save) + "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.";
+    portraitNotice(save) + (missingClothes ?
+      "Some clothes are unavailable. Download .baby keeps the original outfit, appearance and portraits. " +
+      "Use Back Up to keep clothing changes here." :
+      "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.");
   return confirm(message) ? {save: copy, appearance} : null;
 }

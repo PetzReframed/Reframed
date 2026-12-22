@@ -770,8 +770,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.
   const live = doc.getElementById("baby-live"), catalog = doc.getElementById("babyz-wardrobe");
   const cache = doc.getElementById("babyz-adoption-cache");
-  const wardrobe = live && catalog && spotLists !== undefined && section.dataset.wardrobeAt ?
-    nativeWardrobe(original, spotLists, section.dataset.wardrobeAt, JSON.parse(catalog.textContent)) : null;
+  const savedOutfit = live && catalog && spotLists !== undefined && section.dataset.wardrobeAt ?
+    nativeWardrobe(original, spotLists, section.dataset.wardrobeAt, JSON.parse(catalog.textContent), imported) : null;
+  const wardrobe = savedOutfit?.preview ? null : savedOutfit;
   let clothes;
   if (live && kept && baby) {
     if (appearance) live.dataset.appearance = appearance;
@@ -785,9 +786,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // Without a readable state the baby wears what the page was prepared with.
     }
   }
-  if (wardrobe) {
-    if (imported) clothes ??= wardrobe.read(original);
-    clothes = wardrobe.afterLoad(clothes);
+  if (savedOutfit) {
+    if (imported) clothes ??= savedOutfit.preview ?? wardrobe.read(original);
+    if (wardrobe) clothes = wardrobe.afterLoad(clothes);
     if (imported && clothes) live.dataset.clothes = JSON.stringify(clothes);
   }
   doc.addEventListener("babyz-clothes", event => {
@@ -1169,7 +1170,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
                        "appearance, care, development, clothes, favorite things and learned words.")) return null;
           available();
         } else {
-          const source = await importHouseBaby(file, storage, appearanceInput.value, confirm);
+          const source = await importHouseBaby(file, storage, appearanceInput.value, confirm, catalog);
           if (!source) return null;
           currentBaby();
           id = newId();
