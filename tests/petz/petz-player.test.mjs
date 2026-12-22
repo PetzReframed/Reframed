@@ -85,18 +85,34 @@ test("the pause button is optional in both exports with or without a website lin
   }
 });
 
+test("Windows frames start with their own colors and keep custom caption and title bar colors", () => {
+  const solid = playerDesign({ frame: "95" });
+  assert.equal(solid.left, solid.right);
+  const gradient = playerDesign({ frame: "98" });
+  assert.notEqual(gradient.left, gradient.right);
+  assert.equal(playerDesign({ frame: "vista" }).text, "#ffffff");
+  assert.equal(playerDesign({ frame: "7" }).outline, "#ffffff");
+  const colors = { left: "#104080", right: "#ff7777", text: "#ffaa00", outline: "#000011" };
+  for (const frame of ["95", "98", "vista", "7"]) {
+    const design = exportedDesign(playerPackage(fixture(), null, 200, { frame, ...colors }).html);
+    for (const [field, value] of Object.entries(colors)) assert.equal(design[field], value);
+  }
+});
+
 test("only Windows frames add a title bar and captions stay plain text inside the offline script", () => {
   const caption = 'A walk & a ball 🐾 </script><img src="x">';
-  for (const frame of ["none", "line", "95", "xp"]) {
-    const options = { frame, caption, left: "#104080", right: "#ff7777", text: "#ffffff", outline: "#000011" };
-    const { html, block } = playerPackage(fixture(), null, 300, { ...options, name: "private-name" });
-    const height = ["95", "xp"].includes(frame) ? 328 : 300;
-    assert.ok(block.includes(`width="300" height="${height}"`));
-    assert.ok(block.includes(`aspect-ratio:300/${height}`));
-    assert.equal(html.split("</script>").length, 2);
-    assert.doesNotMatch(html, /<img|private-/);
-    assert.doesNotMatch(block, /[^ -~]/);
-    assert.deepEqual(exportedDesign(html), playerDesign(options));
+  for (const frame of ["none", "line", "3.1", "95", "98", "xp", "vista", "7"]) {
+    for (const size of [200, 300, 400, 500, 600]) {
+      const options = { frame, caption };
+      const { html, block } = playerPackage(fixture(), null, size, { ...options, name: "private-name" });
+      const height = ["none", "line"].includes(frame) ? size : size + 28;
+      assert.ok(block.includes(`width="${size}" height="${height}"`));
+      assert.ok(block.includes(`aspect-ratio:${size}/${height}`));
+      assert.equal(html.split("</script>").length, 2);
+      assert.doesNotMatch(html, /<img|private-/);
+      assert.equal(blockPage(block), html);
+      assert.deepEqual(exportedDesign(html), playerDesign(options));
+    }
   }
 });
 

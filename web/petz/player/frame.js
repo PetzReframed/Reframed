@@ -1,7 +1,9 @@
 // Both the preview and the offline player use this frame. The pen stays
 // square, with the title strip outside the pet and toy coordinate system.
+const windowsFrames = ["3.1", "95", "98", "xp", "vista", "7"];
+
 export function frameHeight(frame, size) {
-  return frame === "95" || frame === "xp" ? size + 28 : size;
+  return windowsFrames.includes(frame) ? size + 28 : size;
 }
 
 export function websiteLink(value) {
@@ -17,13 +19,15 @@ export function websiteLink(value) {
 // Use the same 12-unit grid for all three icons, independent of installed fonts.
 function control(button, path) {
   Object.assign(button.style, { boxSizing: "border-box", display: "grid", placeItems: "center", padding: "0",
-    minWidth: "0", width: "var(--side)", height: "var(--side)", color: "inherit", background: "var(--face)",
+    minWidth: "0", width: "var(--width)", height: "var(--side)", alignSelf: "var(--align)",
+    color: "inherit", background: "var(--face)",
     border: "var(--rim)", borderRadius: "var(--corner)", boxShadow: "var(--bevel)",
     pointerEvents: "auto", touchAction: "manipulation" });
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 12 12");
   svg.setAttribute("aria-hidden", "true");
   svg.style.width = "min(12px, 75%)";
+  svg.style.height = "min(12px, 85%)";
   const shape = document.createElementNS(svg.namespaceURI, "path");
   shape.setAttribute("fill", "currentColor");
   shape.setAttribute("d", path);
@@ -36,11 +40,12 @@ function control(button, path) {
 export function playerDesign(options = {}) {
   const link = websiteLink(options.link);
   if (!link && options.link !== undefined && options.link !== "") throw new Error("Invalid player link.");
-  const { frame = "none", background = "sky", caption = "", showPause = true, text = "#ffffff", outline = "#15264a",
-    left = "#000080", right = "#1084d0", color = "#d3e7ff", petName = "", credit = "",
+  const { frame = "none", background = "sky", caption = "", showPause = true,
+    text = frame === "7" ? "#101820" : "#ffffff", outline = frame === "7" ? "#ffffff" : "#15264a",
+    left = "#000080", right = frame === "95" ? "#000080" : "#1084d0", color = "#d3e7ff", petName = "", credit = "",
     nameSize = 16, creditSize = 10, nameColor = "#ffffff", creditColor = "#ffffff", labelOutline = "#000000",
     stroke = 2, font = "Tahoma", bold = true, italic = false, position = "bottom center" } = options;
-  if (!["none", "line", "95", "xp"].includes(frame) || typeof showPause !== "boolean" ||
+  if (!["none", "line", ...windowsFrames].includes(frame) || typeof showPause !== "boolean" ||
       !["sky", "solid", "clear", "photo", "tile", "daily"].includes(background) ||
       ![left, right, color, text, outline, nameColor, creditColor, labelOutline].every(value =>
         typeof value === "string" && /^#[a-f0-9]{6}$/i.test(value)) ||
@@ -126,13 +131,61 @@ function createPetLabel(pen) {
   };
 }
 
+function frameStyle({ frame, left, right }, scaled) {
+  const raised = "inset 1px 1px white, inset -1px -1px black, inset 2px 2px #dfdfdf, inset -2px -2px #808080";
+  const rim = (width, color) => "inset 0 0 0 " + scaled(width) + " " + color;
+  if (frame === "3.1") return {
+    background: "#000080", edge: [rim(1, "black"), rim(3, "#c0c0c0"), rim(4, "black")].join(","),
+    divider: "inset 0 -1px black", font: "Arial", center: true, gap: 0, width: 27, height: 20,
+    face: "#c0c0c0", ink: "black", rim: "1px solid black", bevel: "inset 2px 2px white, inset -2px -2px #808080",
+  };
+  if (frame === "95" || frame === "98") {
+    const later = frame === "98";
+    return {
+      background: "linear-gradient(to right," + left + "," + right + ")",
+      edge: later ? [raised, rim(4, "#c0c0c0"), rim(5, "#808080")].join(",") :
+        "inset 1px 1px white, inset -1px -1px black, inset 3px " + scaled(3) + " #c0c0c0, inset -3px -3px #808080",
+      divider: later ? "inset 0 -1px #808080, inset 0 calc(-1 * " + scaled(3) + ") #c0c0c0" : "none",
+      font: later ? "'Microsoft Sans Serif'" : "Tahoma", gap: later ? 1 : 3,
+      face: "#c0c0c0", ink: "black", bevel: raised, width: 20, height: later ? 17 : 20,
+    };
+  }
+  if (frame === "vista" || frame === "7") {
+    const dark = frame === "vista";
+    // Glass caption buttons meet the top edge. Keep the wide trim on the sides and bottom.
+    const sides = (px, color) => "inset " + px + "px -" + px + "px " + color + ", inset -" + px + "px 0 " + color;
+    const reflection = "linear-gradient(122deg, transparent 14%, #ffffff30 14.5%, transparent 30%, " +
+      "transparent 34%, #ffffff2b 34.5%, #ffffff09 39%, transparent 39.5%, transparent 71%, #ffffff26 71.5%, transparent 82%),";
+    return {
+      radius: "7px", font: "'Segoe UI'", glass: true, gap: 0, width: 27, height: 20,
+      background: reflection + (dark ?
+        "linear-gradient(#bac8d1,#667886 8%,#394754 48%,#172431 50%,#364c5c)" :
+        "linear-gradient(#f4fcff,#bedff7 15%,#91bfeb 80%,#c2e1f8)"),
+      edge: [rim(1, "#253541"), sides(2, "#ffffff99"), sides(5, dark ? "#314857" : "#9ec9ef"), sides(6, "#426280")].join(","),
+      divider: "inset 0 -1px #426280, inset 0 -2px #ffffff90",
+      face: dark ? "linear-gradient(#8b9ca9,#566b80 48%,#263c52 51%,#3c6684)" :
+        "linear-gradient(#e3f3ff,#adcdec 48%,#79a7d1 51%,#b2dcfa)",
+      ink: dark ? "white" : "#122c41", rim: "1px solid #223b50", bevel: "inset 0 0 0 1px #ffffff80, 0 1px #ffffff88",
+    };
+  }
+  const xp = frame === "xp";
+  return {
+    radius: xp ? "8px 8px 3px 3px" : "0", font: xp ? "'Trebuchet MS'" : "Tahoma",
+    background: xp ? "linear-gradient(#4598ff,#0864f2 14%,#0055e6 45%,#0042c0)" : "transparent",
+    edge: xp ? [rim(3, "#0758dc"), rim(4, "#9ac0fa")].join(",") : frame === "line" ? "inset 0 0 0 1px #222" : "none",
+    face: "linear-gradient(135deg,#80baff,#3586fa 32%,#1254dc 78%,#3477ec)", ink: "white",
+    rim: "1px solid white", corner: "4px", bevel: "inset 1px 1px 1px #cde6ff, inset -1px -1px 1px #0239b6, 0 1px 2px #00286277",
+    gap: 3, width: 20, height: 20,
+  };
+}
+
 export function createPlayerFrame(root) {
   const title = document.createElement("div"), label = document.createElement("span");
   const pen = document.createElement("div"), edge = document.createElement("div");
   Object.assign(root.style, { position: "relative", overflow: "hidden", containerType: "inline-size" });
   Object.assign(pen.style, { position: "relative", aspectRatio: "1", display: "grid", placeItems: "center" });
   Object.assign(title.style, { pointerEvents: "none", cursor: "pointer", width: "100%", zIndex: "2", boxSizing: "border-box",
-    display: "flex", alignItems: "center", gap: "3px", padding: "0 6px 0 9px" });
+    display: "flex", alignItems: "center", padding: "0 6px 0 9px", top: "0", left: "0" });
   Object.assign(label.style, { flex: "1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
   Object.assign(edge.style, { position: "absolute", inset: "0", pointerEvents: "none", zIndex: "2" });
   title.append(label);
@@ -154,23 +207,23 @@ export function createPlayerFrame(root) {
   }
   let previous, url, midnight;
   function update(style, wallpaper, size) {
-    const { frame, background, left, right, color, caption, text, outline } = style;
-    const xp = frame === "xp", classic = frame === "95", bar = xp || classic;
-    root.style.borderRadius = xp ? "8px 8px 3px 3px" : "0";
-    edge.style.boxShadow = xp ? "inset 0 0 0 3px #0758dc, inset 0 0 0 4px #9ac0fa" :
-      classic ? "inset 1px 1px white, inset -1px -1px black, inset 3px 3px #c0c0c0, inset -3px -3px #808080" :
-      frame === "line" ? "inset 0 0 0 1px #222" : "none";
-    title.style.setProperty("--side", bar ? "clamp(14px," + 2000 / size + "cqw,20px)" : "22px");
-    title.style.setProperty("--face", classic ? "#c0c0c0" : "linear-gradient(135deg,#80baff,#3586fa 32%,#1254dc 78%,#3477ec)");
-    title.style.setProperty("--rim", classic ? "0" : "1px solid white");
-    title.style.setProperty("--corner", classic ? "0" : "4px");
-    title.style.setProperty("--bevel", classic ? "inset 1px 1px white, inset -1px -1px black, inset 2px 2px #dfdfdf, inset -2px -2px #808080" :
-      "inset 1px 1px 1px #cde6ff, inset -1px -1px 1px #0239b6, 0 1px 2px #00286277");
-    title.style.color = classic ? "black" : "white";
-    Object.assign(title.style, { position: bar ? "relative" : "absolute", top: "0", left: "0",
-      aspectRatio: bar ? size + " / 28" : "auto", height: bar ? "auto" : "34px",
-      background: xp ? "linear-gradient(#4598ff,#0864f2 14%,#0055e6 45%,#0042c0)" :
-        classic ? "linear-gradient(to right," + left + "," + right + ")" : "transparent" });
+    const { frame, background, color, caption, text, outline } = style;
+    const scaled = px => "min(" + px + "px," + px * 100 / size + "cqw)";
+    const bar = windowsFrames.includes(frame), theme = frameStyle(style, scaled);
+    root.style.borderRadius = theme.radius || "0";
+    edge.style.borderRadius = "inherit";
+    edge.style.boxShadow = theme.edge;
+    title.style.setProperty("--side", bar ? scaled(theme.height) : "22px");
+    title.style.setProperty("--width", bar ? "max(16px," + scaled(theme.width) + ")" : "22px");
+    title.style.setProperty("--align", theme.glass ? "flex-start" : "center");
+    title.style.setProperty("--face", theme.face);
+    title.style.setProperty("--rim", theme.rim || "0");
+    title.style.setProperty("--bevel", theme.bevel);
+    const pair = style.link && style.showPause;
+    title.style.setProperty("--corner", theme.glass ? (pair ? "0 0 4px 0" : "0 0 4px 4px") : theme.corner || "0");
+    link.style.borderRadius = theme.glass && pair ? "0 0 0 4px" : "var(--corner)";
+    Object.assign(title.style, { position: bar ? "relative" : "absolute", height: bar ? scaled(28) : "34px",
+      background: theme.background, boxShadow: theme.divider || "none", color: theme.ink, gap: theme.gap + "px" });
     label.textContent = caption || (bar ? "Petz Player" : "");
     if (style.link) {
       link.href = style.link;
@@ -178,9 +231,11 @@ export function createPlayerFrame(root) {
       if (!link.parentNode) label.after(link);
     } else link.remove();
     updateLabel(style, bar);
-    Object.assign(label.style, { color: text,
-      font: "bold min(15px," + (bar ? 1500 / size : 7) + "cqw) " + (xp ? "'Trebuchet MS', " : "") + "Tahoma, sans-serif",
-      textShadow: [[-1,-1],[1,-1],[-1,1],[1,1]].map(([x,y]) => x + "px " + y + "px " + outline).join(",") });
+    Object.assign(label.style, { color: text, textAlign: theme.center ? "center" : "left",
+      font: (theme.glass ? "normal " : "bold ") + (bar ? "max(10px," + scaled(15) + ")" : "min(15px,7cqw)") +
+        " " + theme.font + ", Tahoma, sans-serif",
+      textShadow: theme.glass ? "0 0 3px " + outline + ", 0 0 6px " + outline :
+        [[-1,-1],[1,-1],[-1,1],[1,1]].map(([x,y]) => x + "px " + y + "px " + outline).join(",") });
 
     clearTimeout(midnight);
     let image = wallpaper;

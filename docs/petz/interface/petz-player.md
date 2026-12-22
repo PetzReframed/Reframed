@@ -32,10 +32,14 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
 
 ## Frames and backgrounds
 
-The [frame](../../../web/petz/player/frame.js) can be plain, a thin border, Windows 95 or Windows XP.
-Both Windows styles add a 28-pixel title bar above the square pen. Windows 95 lets you choose a color for
-each end of the bar. Type a caption and pick the text and outline colors. A blank Windows title bar reads
-**Petz Player**. With either plain style, a caption appears over the pen only if you enter one.
+Leave the pen plain, add a thin border or choose a [Windows frame](../../../web/petz/player/frame.js).
+Windows 3.1 centers the caption. Windows 95 starts with a solid navy title bar and Windows 98 fades
+from navy to blue. You can pick a color for each end of either bar. Windows XP has rounded blue
+buttons. Windows Vista and Windows 7 have dark and light glass title bars, respectively.
+
+Each Windows frame adds a 28-pixel title bar above the square pen. A blank title bar reads **Petz Player**.
+With either plain style, a caption appears over the pen only if you enter one. Pick the text and outline
+colors beside **Caption**. The colors you choose stay in place when you switch frames.
 
 * **Playpen wallpaper** repeats one of the game's [61 wallpapers](../../../web/petz/player/wallpapers.js).
 * **New wallpaper each day** includes all 61 in the HTML. The wallpaper changes at the visitor's local

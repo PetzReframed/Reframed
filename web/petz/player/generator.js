@@ -14,6 +14,7 @@ const stage = byId("stage"), frame = createPlayerFrame(stage);
 frame.pen.append(status, byId("player"));
 const background = byId("background"), tiles = byId("wallpaper"), note = byId("photo-status");
 const linkMode = byId("linkMode"), linkUrl = byId("linkUrl");
+const automaticColors = new Set(["right", "text", "outline"]);
 const lettering = byId("lettering");
 const designFields = document.querySelectorAll("#design input:not([type=file]), #design select:not(#wallpaper), #lettering input, #lettering select");
 for (const select of [byId("nameSize"), byId("creditSize")]) {
@@ -45,7 +46,7 @@ function updateFrame() {
   byId("dimensions").textContent = pixels + " × " + height;
   stage.style.maxWidth = pixels + "px";
   stage.classList.toggle("transparent", design.background === "clear");
-  byId("bar-colors").hidden = design.frame !== "95";
+  byId("bar-colors").hidden = !["95", "98"].includes(design.frame);
   byId("caption-colors").hidden = !design.caption && height === pixels;
   byId("caption").placeholder = height === pixels ? "Optional" : "Petz Player";
   byId("labelOutline").disabled = design.stroke === 0;
@@ -225,6 +226,11 @@ lettering.oninput = byId("design").oninput = event => {
 };
 lettering.onchange = byId("design").onchange = event => {
   if (event.target === background) note.textContent = "";
+  if (event.target.type === "color") automaticColors.delete(event.target.id);
+  if (event.target.id === "frame") {
+    const defaults = playerDesign({ frame: event.target.value });
+    for (const id of automaticColors) byId(id).value = defaults[id];
+  }
   updateExport();
 };
 
