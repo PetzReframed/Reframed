@@ -81,6 +81,10 @@ To verify installer changes, run **Desktop installers** from Actions, select the
 | macOS, Apple silicon and Intel | Universal application in a DMG |
 | Debian and Ubuntu x64 | Debian package using WebKitGTK 4.1 |
 
+Both games use the [Intel macOS runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+because GitHub repeatedly cancelled jobs waiting for an Apple silicon runner. The build targets both architectures.
+The installer check verifies both slices with `lipo` and runs the packaged app on Intel.
+
 Each native runner opens the packaged application before publication. The release job waits for all six installers
 and verifies their uploaded SHA-256 digests. A version-tag build uses the corresponding GitHub release. A main
 build uses `desktop-<commit SHA>`. The workflow uses the repository's Actions token. The packages have no Windows
