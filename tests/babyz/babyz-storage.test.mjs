@@ -4098,6 +4098,95 @@ test("the play credit ignores short visits, clamps at zero and preserves unrecog
   }
 });
 
+for (const layout of ["missing", "negative"]) {
+  test("browser visits follow an imported baby with a " + layout + " visit count through Grandma and Restore", async () => {
+    const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage(), downloads = [];
+    const save = layout === "missing" ? authoredBaby({role: "other"}) : fullBaby({role: "other"});
+    if (layout === "negative") {
+      // Two counted lists of 17 spots precede the visit count.
+      const {spotLists} = savedBabyLayout(save), {bodyEnd} = readBabySaveParts(save);
+      new DataView(save.buffer).setInt32(spotLists + 2 * 18 * 4, -1, true);
+      withChecksums(save, bodyEnd);
+      assert.equal(readSavedCare(save, spotLists).visits, null);
+    }
+    const open = (target = storage, options) => fileManagerHouse(first, target, {
+      session, download: file => downloads.push(file), ...options});
+    const data = page => page.nodes["babyz-storage"].dataset;
+    await open().importBaby(new File([save], readBabySave(save) + ".baby"));
+    const visit = open(), id = visit.list.value;
+    assert.notEqual(id, first);
+    assert.equal(data(visit).visits, "1");
+    visit.send.click();
+    const home = open(), away = home.files.list().find(member => member.id === id);
+    assert.equal(away.away, true);
+    assert.match(home.files.read(away).done, /Back Up.*visit/i);
+    home.files.play(away);
+    const returned = open();
+    assert.equal(data(returned).fromGrandma, "true");
+    assert.equal(data(returned).visits, "2");
+    assert.equal(data(open()).fromGrandma, undefined);
+    returned.take.click();
+    assert.match(returned.status(), /Back Up.*visit/i);
+    assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), save);
+    const chooser = returned.nodes["babyz-restore-file"];
+    chooser.files = [downloads[0]];
+    await chooser.change();
+    assert.equal(returned.reloads, 1, returned.status());
+    const third = open();
+    assert.equal(data(third).visits, "3");
+    third.switch(first);
+    const guest = roomPage("Nursery");
+    const host = open(storage, {bindPlaymates(doc, {bind}) { return bind(guest.doc, id); }});
+    assert.equal(data(guest).visits, "4");
+    host.switch(id);
+    const {file} = await exportBabyzBackup({storage}), fresh = memoryStorage();
+    await restoreBabyzBackup({file, storage: fresh, houseFirst: first});
+    assert.equal(data(open(fresh)).visits, "5");
+  });
+}
+
+test("browser visits count a quiet exit once and ignore a late exit in another tab", async () => {
+  const first = await sha256(authoredBaby()), save = authoredBaby({role: "other"}), storage = memoryStorage();
+  await fileManagerHouse(first, storage).importBaby(new File([save], readBabySave(save) + ".baby"));
+  const open = () => bound(withDiaperClock(stockHouse(first)), storage);
+  const key = babyzDevelopmentKey(open().list.value);
+  const count = () => JSON.parse(storage.getItem(key)).visits;
+  const quiet = open(), stale = open();
+  assert.equal(count(), 1);
+  quiet.hide();
+  assert.equal(count(), 2);
+  open().feed({fullness: 68});
+  assert.equal(count(), 3);
+  const latest = [...storage.values];
+  stale.hide();
+  assert.deepEqual([...storage.values], latest);
+});
+
+test("browser visits survive a full store through Back Up without advancing the kept copy", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), save = authoredBaby({role: "other"});
+  const storage = memoryStorage(), downloads = [];
+  const open = (target = storage) => bound(stockHouse(first), target, {confirm: () => true, reload() {},
+    download: file => downloads.push(file)});
+  await open().importBaby(new File([save], readBabySave(save) + ".baby"));
+  const firstVisit = open();
+  firstVisit.feed({fullness: 66});
+  const before = [...storage.values];
+  fullStore(storage);
+  const next = open();
+  assert.equal(next.nodes["babyz-storage"].dataset.visits, "2");
+  next.feed({fullness: 78});
+  await next.nodes["babyz-back-up"].click();
+  assert.equal(downloads.length, 1, next.status());
+  assert.deepEqual([...storage.values], before);
+  const fresh = memoryStorage();
+  await restoreBabyzBackup({file: downloads[0], storage: fresh, houseFirst: first});
+  const again = open(fresh);
+  assert.equal(again.nodes["babyz-storage"].dataset.visits, "3");
+  assert.equal(again.nodes["baby-care"].dataset.fullness, "78");
+});
+
 for (const layout of ["missing", "unrecognized"]) {
   test("browser growth survives reload and Restore with " + layout + " native stages", async () => {
     const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
