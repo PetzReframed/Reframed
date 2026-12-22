@@ -472,6 +472,24 @@ class InstalledCrawlTests(CrawlInputs):
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
 
+    def test_auto_drop_clears_the_chest_large_toys_and_other_babies(self):
+        # Screen size 100, append the chest and look for other characters in the room.
+        self.assertEqual(self.at(0x53f15b, 0x53f1a7, 0x53f20b, 0x53f210, 0x53f35f, 0x53f53f),
+                         [("call", "dword ptr [edx + 0x488]"), ("mov", "dword ptr [ebp - 0x12c], 0x64"),
+                          ("call", "0x5ec20e"), ("mov", "edx, dword ptr [0x7c905c]"),
+                          ("mov", "edx, dword ptr [0x7c7420]"), ("call", "dword ptr [edx + 0x684]")])
+        # Strict horizontal overlap and bottom strictly inside the obstacle.
+        self.assertEqual(self.at(0x53fd50, 0x53fd58, 0x53fd60, 0x53fd68),
+                         [(branch, "0x53fd6e") for branch in ("jle", "jge", "jge", "jle")])
+        self.assertEqual(self.at(0x53f56e, 0x53f57a, 0x53f58d, 0x53f599, 0x53f5cd, 0x53f721, 0x53f73e),
+                         [("mov", "ecx, dword ptr [eax + 0x43f8]"), ("cmp", "dword ptr [ebp - 0x17c], 0xffffb1e0"),
+                          ("add", "edx, 0x14"), ("mov", "dword ptr [ebp - 0xac], 0x96"), ("sub", "edx, 0x64"),
+                          ("setg", "cl"), ("setl", "cl")])
+        # Only the middle box rechecks the depth. PickFrom2 receives +150 then -150.
+        self.assertEqual(self.at(0x53f92b, 0x53f99c, 0x53f99e, 0x53f9a5, 0x53f9a6, 0x53fc7f, 0x53fd1d),
+                         [("cmp", "dword ptr [ebp - 0x198], 0xffffb1e0"), ("neg", "eax"), ("push", "eax"),
+                          ("push", "ecx"), ("call", "0x4f8f5f"), ("push", "0x11"), ("mov", "ecx, 0xa")])
+
     def test_a_near_floor_landing_faces_the_nearest_toy_and_can_look_at_it(self):
         # The dropped state draws the look bit before DoWeNeedToAutoDrop. An auto-drop or sleep skips the toy search.
         self.assertEqual(self.at(0x53bf09, 0x53bf0f, 0x53bf13, 0x53bf18, 0x53bf1c, 0x53bf1f, 0x53bf25),

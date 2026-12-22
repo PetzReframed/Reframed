@@ -189,6 +189,23 @@ export function highDropPosition(x, y, frameHeight, floor, ballX, ballY) {
   return [x - ballX, floor + 25 - ballY];
 }
 
+// BabySprite::DoWeNeedToAutoDrop (0x53f53f–0x53f9e5) checks the bottom edge,
+// then a strip 100 pixels high at the proposed landing and on either side.
+// A low sprite can block a side but cannot force the baby to move.
+export function obstacleDropPosition([left, , right, bottom], y, obstacles, [min, , max], random) {
+  const hit = obstacles.find(({rect: [l, t, r, b], low}) =>
+    !low && l < right && left < r && t < bottom && bottom < b);
+  if (!hit) return null;
+  const target = hit.rect[3] + 20, base = bottom + target - y;
+  const blocked = dx => obstacles.some(({rect: [l, t, r, b], low}) =>
+    (dx || !low) && l < right + dx && left + dx < r && t < base && base - 100 < b);
+  if (!blocked(0)) return [0, target];
+  const west = min < left - 150 && !blocked(-150);
+  const east = right + 150 < max && !blocked(150);
+  if (west && east) return [rand2(0, 1, random) ? -150 : 150, target];
+  return [west ? -150 : east ? 150 : 0, target];
+}
+
 export function* descentPositions(start, target, updates) {
   let fraction = 0;
   for (let tick = 1; tick <= updates; tick++) {
@@ -11323,7 +11340,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const id = shownId();
       const [cx, cy] = doc.getElementById(id).dataset.holdCenter.split(",").map(Number);
       // A baby held asleep lands with action 20 too (VA 0x53c9ca-0x53ca07).
-      if (!beginHighDrop(origin[0] + cx, origin[1] + cy, id, asleep)) {
+      if (!beginAutoDrop(origin[0] + cx, origin[1] + cy, id, asleep)) {
         grip.release(true);
         playLanding(true);
       }
@@ -11346,12 +11363,39 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The states a group of frames plays between: its first frame's, or state 6 for the held groups that carry none.
   const heldStates = prefix => (doc.getElementById(prefix + "0")?.dataset.states ?? "6,6").split(",").map(Number);
   const endState = id => heldStates(id.replace(/\d+$/, ""))[1];
-  function beginHighDrop(x, y, frameId, asleep = false) {
+  function dropObstacles() {
+    // GetAllToys(0, 0, list, 0, 0) and an exact size of 100, then the chest
+    // and the other characters in the Area (0x53f15b–0x53f53f).
+    const obstacles = [];
+    for (const toy of shownToys()) {
+      const data = toy.dataset, adjectives = data.toyAdjectives?.split(",", 9);
+      if (Number(data.toySize ?? adjectives?.[8]) !== 100 ||
+          (adjectives && (Number(adjectives[0]) !== 6 || Number(adjectives[2]) === 31)) || !measurable(toy)) continue;
+      const low = ["white-pillow", "blue-pillow", "floor-piano"].includes(data.toyKind) &&
+        scene.dataset?.heldToy !== toy.id && !data.held;
+      obstacles.push({rect: heldRect(toy), low});
+    }
+    const chest = scene.querySelector?.("#babyz-chest");
+    if (chest?.dataset?.drawRect && chest.getAttribute("display") !== "none") {
+      obstacles.push({rect: chest.dataset.drawRect.split(",").map(Number)});
+    }
+    for (const [pose, other] of hands) {
+      if (pose !== roomPose && inView(pose) && other.inArea()) obstacles.push({rect: other.peer()});
+    }
+    return obstacles;
+  }
+  function beginAutoDrop(x, y, frameId, asleep = false) {
     const frame = doc.getElementById(frameId).dataset;
     const floor = floorAt(x);
     const ball = frame.landingBall.split(",").map(Number);
-    const target = highDropPosition(x, y, Number(frame.frameHeight), floor, ...ball);
-    if (!target) return false;
+    let target = highDropPosition(x, y, Number(frame.frameHeight), floor, ...ball);
+    if (!target) {
+      const obstacles = dropObstacles();
+      if (!obstacles.length) return false;
+      const spot = obstacleDropPosition(drawRect(), y, obstacles, shellRect(), random);
+      if (!spot) return false;
+      target = [x + spot[0] - ball[0], spot[1] - ball[1]];
+    }
     const [cx, cy] = frame.holdCenter.split(",").map(Number);
     const exists = id => Boolean(doc.getElementById(id));
     // A baby held asleep falls with action 638, behind the transition from state 6 where the held action ends there,
@@ -11360,7 +11404,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const end = endState(frameId);
     const transition = asleep ? end === 6 && "held-6-62-" : end === 62 && "held-62-6-";
     const lead = transition ? frameGroup(transition) : [];
-    descend([x-cx, y-cy], target, Math.trunc((floor + 25 - y) / 10), ball,
+    descend([x-cx, y-cy], target, Math.trunc((target[1] + ball[1] - y) / 10), ball,
             dropFrameIds(frameId, exists, asleep ? {loop: "held-asleep-still-", lead} : {lead}), asleep);
     return true;
   }
@@ -11483,6 +11527,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // Read the current seat at release so another baby can skip an occupied ledge.
   hands.set(roomPose, {seat: () => seat, peer: drawRect, baby, hitByThrow,
+    inArea: () => !inChair() && !inTub(),
     holding: toy => carried === toy,
     greeting: pose => goals.active().id === 10 && goals.active().sprite === pose,
     playingInstrument: toy => goals.active().id === 22 && interactorToy === toy,
@@ -11814,7 +11859,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           if (asleep) landingTurn = turn;
           droppedAsleep = asleep;
           floorDrop = true;
-          lowering = beginHighDrop(Math.floor(point.x), Math.floor(point.y), frameId, asleep);
+          lowering = beginAutoDrop(Math.floor(point.x), Math.floor(point.y), frameId, asleep);
           if (!lowering) {
             if (asleep && doc.getElementById("drop-asleep-0")) sleepOnFloor();
             else {

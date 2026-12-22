@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bindBabyPicking, bindEntryPlayback, bindGazeControl, descentPositions, drawGoal, dropFrameIds, highDropPosition, playDiaperCue, sampleEntryPoint, searchGoals,
-         pickupHands, runMetascript, scriptChoices } from "../../web/babyz/entry-playback.mjs";
+         obstacleDropPosition, pickupHands, runMetascript, scriptChoices } from "../../web/babyz/entry-playback.mjs";
 import { restoreNurseryWindows } from "../../web/babyz/window-state.mjs";
 import { lookList } from "./looks-fixture.mjs";
 
@@ -148,6 +148,35 @@ test("descent accumulates native half-wave coefficients and truncates signed dis
   assert.equal(longer.length, 10);
   assert.deepEqual(longer[0], [20, 34]);
   assert.deepEqual(longer.at(-1), [20, 130]);
+});
+
+test("a low release avoids the first tall obstacle only when the bottom lies strictly inside it", () => {
+  const hit = {rect: [230, 120, 255, 150]}, flat = {...hit, low: true};
+  const plain = (...items) => obstacleDropPosition([228, 93, 262, 127], 110, items, [0, 0, 600, 300],
+    () => assert.fail("no choice of sides"));
+  for (const rect of [[225, 107, 260, 127], [225, 127, 260, 150], [210, 100, 228, 160], [262, 99, 300, 201]]) {
+    assert.equal(plain({rect}), null);
+  }
+  assert.equal(plain(flat), null);
+  // A wide obstacle leaves no space on either side. A later one cannot raise the target.
+  assert.deepEqual(plain({rect: [50, 120, 440, 150]}, {rect: [220, 115, 280, 160]}), [0, 170]);
+  // At this height there is room directly ahead, with the obstacle touching the edge of the test box.
+  assert.deepEqual(obstacleDropPosition([200, 0, 300, 160], 80, [{rect: [210, 120, 285, 185]}],
+    [0, 0, 600, 400], () => assert.fail("straight down")), [0, 205]);
+});
+
+test("a low release checks a hundred pixels of clearance and draws only between two free sides", () => {
+  const blocked = {rect: [245, 125, 258, 150]}, left = {rect: [105, 160, 125, 188], low: true};
+  // At target y 170 the bottom lies at 187, so a side obstacle must cross y 87.
+  const choose = (items, bounds, word) => obstacleDropPosition([228, 93, 262, 127], 110, [blocked, ...items],
+    bounds, () => { assert.notEqual(word, undefined); return word; });
+  const room = [0, 0, 600, 300];
+  assert.deepEqual(choose([left], room), [150, 170]);
+  assert.deepEqual(choose([{rect: [379, 70, 389, 88]}], room), [-150, 170]);
+  assert.deepEqual(choose([{rect: [379, 70, 389, 87]}], room, 0), [150, 170]);
+  assert.deepEqual(choose([], room, 4), [-150, 170]);
+  assert.deepEqual(choose([], [78, 0, 600, 300]), [150, 170]);
+  assert.deepEqual(choose([], [0, 0, 412, 300]), [-150, 170]);
 });
 
 test("a high Nursery release places ball 70 at the floor target and excludes the half-height boundary", () => {
@@ -706,6 +735,58 @@ test("the hand sprites carry a high drop all the way down and disappear on cance
       assert.equal(baby.timers.length, 0);
     }
     assert.deepEqual(grip.parent, [baby.room]);
+  }
+});
+
+test("the hand lowers a baby past a full-size toy or chest but ignores a smaller toy", () => {
+  for (const kind of ["chest", "large", "small", "shut"]) {
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "held-still-0", "landing-0"],
+                          {width: 600, height: 300, words: [0, 0]});
+    const scene = baby.room.closest();
+    const toy = {id: "toy", dataset: {toySize: kind === "small" ? "99" : "100", drawRect: "-15,-5,10,25"},
+                 getAttribute: () => "translate(245 125)"};
+    const chest = {dataset: {drawRect: "230,120,255,150"}, getAttribute: () => kind === "shut" ? "none" : null};
+    scene.querySelectorAll = () => ["small", "large"].includes(kind) ? [toy] : [];
+    scene.querySelector = selector => selector === "#babyz-chest" && !scene.querySelectorAll().length ? chest : null;
+    baby.press(60, 110);
+    baby.release(245, 110);
+    if (kind === "small" || kind === "shut") {
+      assert.equal(baby.room.href, "#landing-0");
+      continue;
+    }
+    // The descent aims ball 70 at (395, 170). The six integer steps fall just short.
+    for (let i = 0; i < 6; i++) assert.equal(baby.tick(), "held-still-0");
+    assert.equal(baby.room.transform, "translate(393 164)");
+    assert.equal(baby.tick(), "landing-0");
+  }
+});
+
+test("lowering clears a playmate after a low release or after crossing the horizon", () => {
+  for (const releaseY of [110, 25]) {
+    const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}, closest() {}});
+    const frames = ["entry-reference-0", "held-reference-0", "held-still-0", "landing-0"];
+    const main = heldBaby(frames, {shared, height: 300, words: [0, 40, 0]});
+    const guest = heldBaby(frames, {shared, height: 300, prefix: "playmate1-"});
+    main.room.ownerSVGElement.style = {zIndex: "3"};
+    guest.room.ownerSVGElement.style = {zIndex: "2"};
+    guest.room.transform = "translate(120 140)";
+    const fire = (type, clientX, clientY) => shared.dispatchEvent(Object.assign(new Event(type),
+      {clientX, clientY, pointerId: 1, isPrimary: true, button: 0}));
+    fire("pointerdown", 60, 110);
+    fire("pointerup", 120, releaseY);
+    if (releaseY === 25) {
+      for (let i = 0; i < 10; i++) main.tick();
+      assert.equal(main.room.transform, "translate(120 120)");
+      main.tick(); // Recheck the pose at the horizon.
+    }
+    // The guest reaches y 157. The left alternative would leave the room.
+    const start = releaseY === 25 ? 120 : 110;
+    for (const [x, y] of descentPositions([120, start], [270, 172], Math.trunc((177 - start) / 10))) {
+      assert.equal(main.tick(), "held-still-0");
+      assert.equal(main.room.transform, "translate(" + x + " " + y + ")");
+    }
+    assert.equal(main.tick(), "landing-0");
+    assert.equal(guest.room.transform, "translate(120 140)");
   }
 });
 
