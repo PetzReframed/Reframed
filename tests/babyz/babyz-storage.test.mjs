@@ -879,6 +879,30 @@ test("an experimental solo transfer needs consent and the current adoption, and 
   assert.equal(downloads[1].name, readBabySave(copy) + ".baby");
 });
 
+test("each twin leaves the house in an adopted solo .baby file with its own identity", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  const open = () => exportHouse(first, storage, {confirm: () => true, download: file => downloads.push(file)});
+  const start = open();
+  start.code("1-bbaa-aaas-gbe", BABY_NAMES.other, BABY_NAMES.source);
+  const page = open();
+  const sibling = page.list.options.find(option => option.textContent === BABY_NAMES.source);
+  assert.ok(sibling, start.status());
+  async function checkExport(current, name) {
+    const id = current.list.value;
+    current.exportBaby.click();
+    assert.equal(downloads.length, 1, current.status());
+    const bytes = new Uint8Array(await downloads.pop().arrayBuffer());
+    assert.equal(readBabySave(bytes), name);
+    assert.deepEqual(bytes.slice(0x320, 0x330), adoptionUuid(id));
+    assert.equal(bytes[0x430], 1);
+    assert.equal(savedBabyCode(bytes).twins, false);
+  }
+  await checkExport(page, BABY_NAMES.other);
+  page.switch(sibling.value);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), sibling.value, page.status());
+  await checkExport(open(), BABY_NAMES.source);
+});
+
 test("retaking only the first portrait leaves both babies, checksums and the dependent picture intact", async () => {
   const {babyHeadshot} = await import("../../web/babyz/live-models.mjs");
   const source = fullBaby({dependent: true}), dib = babyHeadshot(portraitHouse());
@@ -1039,6 +1063,9 @@ test("unrecognized saved portraits warn on import and download without preventin
   const first = await sha256(authoredBaby()), prompts = [];
   const page = fileManagerHouse(first, memoryStorage(), {confirm(message) { prompts.push(message); return true; }});
   const bytes = fullBaby({role: "source", dependent: true});
+  // A native file awaiting adoption must keep that status, even when backed up through the house.
+  bytes[0x430] = 0;
+  new DataView(bytes.buffer).setUint16(0x31c, babySaveHeaderSum(bytes), true);
   const member = await page.files.add(new File([bytes], readBabySave(bytes) + ".baby"));
   const {file, done} = page.files.read(page.files.list().find(row => row.id === member.id));
   for (const message of [prompts[0], done]) assert.match(message, /portrait.*original game may not open/);

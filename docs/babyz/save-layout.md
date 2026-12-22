@@ -35,7 +35,7 @@ The [portrait reader](../../web/babyz/save-copy.mjs) checks both images after th
 | `0x318` | The version, followed by the two-byte header and body sums at `0x31c` and `0x31e`. Each is an unsigned sum of bytes modulo 65536. `SaveAPet` computes the body sum first and clears only the header sum for the second pass (`0x5fda18–0x5fdb7c`). |
 | `0x320` | The 16-byte identifier. `CreateBaby` calls `UuidCreate` (`0x61001a–0x610021`). |
 | `0x330` | The 256-byte code field, from `LoadInfo+0x430` (`0x61006e–0x610080`, `0x5ebccb–0x5ebcdc`). |
-| `0x430` | One byte from `LoadInfo+0x530`. The original passes 1 to both calls to `CreateBaby` when adopting twins (`0x60fc86–0x60fcd1`). |
+| `0x430` | The adopted flag from `LoadInfo+0x530`. Zero asks the player to complete adoption. The original passes 1 to `CreateBaby` for the first baby and again for a twin (`0x60fc86–0x60fcd1`, `0x610088`). |
 | `0x431` | Four bytes from `LoadInfo+0x534`, the [child script selection](poses-and-saves.md#what-the-adoption-code-determines). |
 | `0x435` | Start of `PetzInfo`. `PetzInfoPOD::StreamOut` (`0x603b72`) writes `pfmagic1` and a NUL, 74 scalar bytes and a block of `0x960` bytes. |
 | `0x43f`, `0x443` | Minutes out today and days out for at least five minutes. Both counters belong to [development](autonomous-play.md#the-development-stages). |
@@ -198,6 +198,8 @@ The house reads the starting fatness at offset 5 when it is between 0 and 100. T
 
 The [header writer](../../web/babyz/save-copy.mjs) frames one body and one portrait. It takes the UUID from the random half of the adoption identity, outside the bytes that seed traits. The identifier stays the same after a rename. Every house uses the same roster key for the first baby. The first explicit **Save** keeps a separate identity with the same trait seed and fresh random bytes. Older starters without one get it on their first confirmed export. A restored ZIP keeps that identity. It builds a solo code from the resolved form, seed and starting weight. Clothing belongs to the current outfit records. The house never has to retain the entered code. A starter without one of the sixteen stock forms has no equivalent code.
 
+Each baby leaves the house in a separate file marked as adopted. This includes either member of a pair of twins. A download of an imported file keeps its existing flag, including zero for a baby awaiting adoption.
+
 The [solo writer](../../web/babyz/adoption-save.mjs) assembles the current growth, care, illness spots, clothing, learned words and favorite food and toy with two copies of the resolved appearance cache. The original creates the genome and derives both attitude descriptors from it (`0x58441b–0x58449c`). The writer uses the same random draws as the house for both [chromosomes and attitudes](#genome). A missing diaper countdown gets the initial draw. A recorded zero stays zero.
 
 The original takes the name from the filename when loading (`0x5fe591–0x5fe5a7`). New transfers use a Windows filename stem within the original dialog’s twelve-byte limit (`0x519409`). The writer derives a session number in the range 3000 through 3999 accepted by `SavePetzInfo` (`0x591168`). The destination may need to reassign an occupied number. Keep a separate backup and avoid overwriting an existing baby.
@@ -221,3 +223,7 @@ The loader calls `XDib::Load` and must consume the entire file. The check calls 
 The comparison supplies initial object storage, an empty download catalogue, memory streams and runtime calls. It sums full 512-byte stream buffers in Python. The original sums the last buffer and compares each result with the header. It checks the pixels and arguments passed to `CreateDIBitmap` and substitutes a successful bitmap handle. It does not start the Windows application or test adoption and play there.
 
 The [authored checks](../../tests/babyz/test_save_layout.py) exercise different caches, nonempty lists, branching ancestry, a dependent, malformed counts, truncation and a misleading portrait marker inside text. With `BABYZ_GAME_DIR` set, the [instruction checks](../../tests/babyz/test_installed_save_layout.py) read only `Babyz.exe` to compare the calls in both directions, the markers, counts and record widths. These checks do not establish that the original game accepts a newly written file.
+
+## Bugs
+
+- [A house transfer marked its baby as unadopted](bugs/port/adoption-transfer-flag.md)
