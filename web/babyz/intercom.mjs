@@ -3416,7 +3416,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   if (chest || scene.querySelector('.movable-toy [data-toy-kind="watering-can"]')) {
     inRoom("babyz-toy-pour", event => {
       const {toy: other, rect: [l, t, r, b], under} = event.detail;
-      if (other === toy || away || svg.getAttribute("display") === "none") return;
+      // GetHostList(0) visits only the room's own sprites. A seated toy belongs to its host.
+      if (other === toy || away || supported() || babyHolds() || toy.dataset.tubSlot !== undefined ||
+          toy.dataset.cabinetSlot !== undefined || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
       if (left < r && top < b && l < right && t < bottom) under.push(toy);
     });

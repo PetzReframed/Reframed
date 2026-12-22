@@ -862,6 +862,26 @@ test("the travelling chest restores both a player and a separate coloured disc f
   assert.deepEqual(again.chestItems(), ["player"]);
 });
 
+test("water reaches a loaded Record Player and a loose Record but skips the disc on the deck and stored records", () => {
+  const [one, two, three] = familyRoom().files;
+  const places = {player: one, chest: [[two, 0]], floor: [[three, -150, -35, "Nursery"]]};
+  const memory = new Map([[RECORDS_KEY, JSON.stringify(places)]]);
+  const room = familyRoom({house: true, travel: true, memory});
+  function under(scene, rect) {
+    const detail = {rect, under: []};
+    scene.dispatchEvent(new CustomEvent("babyz-toy-pour", {detail}));
+    return detail.under.map(node => node.dataset.record ?? node.id);
+  }
+  assert.deepEqual(under(room.scene, [0, 0, 400, 300]), [room.player.id]);
+  assert.deepEqual(under(room.scene, [120, 150, 140, 210]), []);
+  assert.deepEqual(under(room.scene, [119, 150, 140, 210]), [room.player.id]);
+  // The resting disc is at (140,261) to (160,269) in the Nursery.
+  room.visit(room.other);
+  assert.deepEqual(under(room.other, [125, 250, 140, 262]), []);
+  assert.deepEqual(under(room.other, [125, 250, 141, 262]), [room.records[2].dataset.record]);
+  assert.deepEqual(room.audios, []);
+});
+
 test("refused player and record slots stay free on a quick reload without losing a loose record", () => {
   const [one, two, three] = familyRoom().files;
   const floor = [[three, -150, -35, "Nursery"]];

@@ -1711,6 +1711,29 @@ function bottleHouse(records, nursery = null, chest = true) {
   return withChest(k);
 }
 
+test("the Watering Can reaches only loose Spoons and the current food frame in the same room", () => {
+  const records = openFrog();
+  records.set("babyz:Kitchen:foods", JSON.stringify([
+    {id: "banana-food-jar", rect: [100, 170, 120, 200]},
+    {id: "spoon", room: [{at: [240, 200], area: "Nursery"}, {tray: 1}, {chest: 0}]},
+  ]));
+  const k = bottleHouse(records, {});
+  const under = (scene, rect) => bottleTargets(scene, rect).under.map(toy => toy.id);
+  // The first dip leaves a shorter resting frame. Its new top edge only touches the same patch of water.
+  const rim = [119, 160, 130, 174];
+  assert.deepEqual(under(k.scene, rim), [k.jar.id]);
+  k.jar.dataset.taken = "1";
+  k.jar.dispatchEvent(new CustomEvent("babyz-food-dip", {detail: {portion: true}}));
+  k.settle();
+  assert.equal(k.jarFrame(), "resting-1");
+  assert.deepEqual(under(k.scene, rim), []);
+  assert.deepEqual(under(k.scene, [119, 160, 130, 175]), [k.jar.id]);
+  // The Spoon in the Nursery covers (235,190) to (245,220). The Kitchen copies belong to the tray and chest.
+  assert.deepEqual(under(k.scene, [50, 50, 600, 300]), [k.jar.id]);
+  assert.deepEqual(under(k.nursery, [245, 210, 260, 230]), []);
+  assert.deepEqual(under(k.nursery, [244, 210, 260, 230]), [k.spoon.id]);
+});
+
 function moveBottle(bottle, point) {
   const hit = bottle.querySelector("rect");
   if (!bottle.dataset.held) trayPointer(hit, "pointerdown", placeOf(bottle));

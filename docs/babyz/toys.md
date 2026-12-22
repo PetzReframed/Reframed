@@ -713,6 +713,7 @@ These deviations follow from what the page has:
 
 - The page checks each visible baby's draw rectangle and the room's shown movable toys. It skips fixed props. Whether any of them can start a pour is not established.
 - A [Milk Bottle](feeding.md#the-milk-bottle-on-the-floor) in the Nursery or Kitchen can start a pour or keep it going. The can tests the bottle's current drawing. Its room list uses flag 0 (`0x6aab3e`), so it skips bottles on the high chair's tray. A bottle on a refrigerator shelf or back in the food closet is also out of reach.
+- Carry the can to the Kitchen or Family Room. Hold the spout over a loose Spoon, food jar, bowl, Record or Record Player to start the stream. The water follows the current frame, so a dip that lowers the food can put the top edge out of reach. Toys on trays, in cribs or in the bath, toys a baby holds and records on a player stay out of the room's list. The player itself can still start the pour.
 - The travelling chest can start a pour on its own. Its contents stay out of the water. During a pour the page compares the chest and baby layers. When the chest draws on top, it blocks the tickle if the uncovered width and height are each less than 50 pixels. The stream continues. The [installation checks](../../tests/babyz/test_installed_garden.py) follow the host lists and all three chests. The [garden tests](../../tests/babyz/garden.test.mjs) cover the order and both 50-pixel boundaries.
 - The can remembers one baby at a time. It clears its target at `0x6aaa0c` and replaces it after each eligible hit at `0x6ab05d` before continuing the scan at `0x6ab2b5`. With overlapping playmates the page uses the last exposed baby in drawing order. Only that baby answers the water with a [tickle](autonomous-play.md#tickling). `BabySprite::WhichBallBeingPet` and `HandleTickling` ask `IsPouringOnTopOfHead`. Event 14 has no case of its own in the baby's `HandleEvents`.
 - A toy under the water keeps no mark. Adjective 14 is not kept on the pages, where nothing reads it.
@@ -1363,6 +1364,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ### Port
 
+- [The Watering Can missed loose room toys](bugs/port/watering-can-room-toys.md)
 - [A toy a baby accepted could reappear in the chest](bugs/port/chest-offer-save.md)
 - [Babies missed a chance to name an offered toy](bugs/port/offer-speech.md)
 - [Babies reached past an offered toy](bugs/port/reach-arm.md)

@@ -80,6 +80,17 @@ function splat(model, {portion, step, width, height}) {
   portion.setAttribute("transform", `translate(${x} ${y})`);
 }
 
+const translationOf = node => /^translate\((\S+) (\S+)\)$/.exec(node.getAttribute("transform")).slice(1).map(Number);
+function foodRect(food) {
+  // Sprite_Food_Container::RunUpdate copies the draw rectangle into the food rectangle each update (SetFoodRect,
+  // VA 0x69dc47): the frame the food shows.
+  const frame = Array.from(food.querySelectorAll("[data-food-frame]")).find(node => node.getAttribute("display") === null);
+  if (!frame) return null;
+  const [x, y] = translationOf(food);
+  const [fx, fy, fw, fh] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
+  return [x + fx, y + fy, x + fx + fw, y + fy + fh];
+}
+
 export function bindSpoon(doc, clock = globalThis) {
   const food = doc.getElementById("food-blob-live");
   if (food) {
@@ -98,6 +109,21 @@ export function bindSpoon(doc, clock = globalThis) {
   const chest = doc.getElementById("babyz-chest");
   const frame = chest && doc.getElementById("chest-picture-spoon")?.firstElementChild;
   const rooms = frame ? Array.from(doc.querySelectorAll(".scene")) : [scene];
+  // The Watering Can's GetHostList(0) sees loose Spoons and food containers. The same food frame
+  // that accepts a dip also determines where water lands, even after a meal travels to another room.
+  for (const room of rooms) room.addEventListener("babyz-toy-pour", ({detail: {rect: [l, t, r, b], under}}) => {
+    for (const toy of room.querySelectorAll("[data-mouth-ball], [data-capacity]")) {
+      if (toy.getAttribute("display") === "none" || toy.dataset.held || toy.dataset.babyHolder ||
+          toy.dataset.chairSlot !== undefined || toy.dataset.chestSlot !== undefined) continue;
+      if (toy.dataset.mouthBall) {
+        const [x, y] = translationOf(toy), [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
+        if (x + left < r && y + top < b && l < x + right && t < y + bottom) under.push(toy);
+      } else {
+        const box = foodRect(toy);
+        if (box && box[0] < r && box[1] < b && l < box[2] && t < box[3]) under.push(toy);
+      }
+    }
+  });
   let count = 0;
   function makeSpoon(take, target = scene) {
     // InitToyExtraCode clears the food before it checks whether the Spoon is new (Spoon RVA 0x1149).
@@ -174,7 +200,6 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
   let hand = null, handTick = -1, previousHand = null;
   let updateHand = null, flavor = 13;
   let aim = null, drawn = null, mouth = null, pointTransform;
-  const translationOf = node => /^translate\((\S+) (\S+)\)$/.exec(node.getAttribute("transform")).slice(1).map(Number);
   const place = ([x, y]) => spoon.setAttribute("transform", `translate(${x} ${y})`);
   function pose() {
     // SetFood shows the four food balls in the food's color (VA 0x63e221), the bite hides balls 5 to 18 until
@@ -218,15 +243,6 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     point.y = event.clientY;
     const local = point.matrixTransform(matrix.inverse());
     return [Math.floor(local.x), Math.floor(local.y)];
-  }
-  function foodRect(food) {
-    // Sprite_Food_Container::RunUpdate copies the draw rectangle into the food rectangle each update (SetFoodRect,
-    // VA 0x69dc47): the frame the food shows.
-    const frame = Array.from(food.querySelectorAll("[data-food-frame]")).find(node => node.getAttribute("display") === null);
-    if (!frame) return null;
-    const [x, y] = translationOf(food);
-    const [fx, fy, fw, fh] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
-    return [x + fx, y + fy, x + fx + fw, y + fy + fh];
   }
   function dipPoint() {
     const [x, y] = translationOf(spoon), [bx, by] = pair("dipBall");

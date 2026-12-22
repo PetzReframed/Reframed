@@ -686,6 +686,16 @@ export function bindRecords(doc, clock = globalThis) {
     grab(record, event, point, "cabinet");
   }
   for (const scene of rooms) {
+    // The Record Player hosts its own disc. Only loose discs and the body are direct room toys.
+    scene.addEventListener("babyz-toy-pour", ({detail: {rect: [l, t, r, b], under}}) => {
+      if (body.where === "floor" && playerHere(scene) &&
+          player[0] < r && player[1] < b && l < player[2] && t < player[3]) under.push(playerNode);
+      for (const record of records) {
+        if (record.where !== "floor" || roomOf(record) !== scene) continue;
+        const [left, top, right, bottom] = drawnRect(record);
+        if (left < r && top < b && l < right && t < bottom) under.push(record.node);
+      }
+    });
     scene.addEventListener("pointerdown", event => press(scene, event));
     scene.addEventListener("pointermove", event => {
       if (held === null || event.pointerId !== pointer) return;

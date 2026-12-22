@@ -313,6 +313,25 @@ test("the Watering Can pours over a toy of the room that its water overlaps, edg
   assert.deepEqual([sounds.at(-1), sounds.length, shown(can)], ["babyz-watering-can-pour-end", 3, ["PourC 0"]]);
 });
 
+test("a Ducky inside another host cannot start the Watering Can until it returns to the floor", () => {
+  const sounds = [];
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const page = garden(sounds);
+  const ducky = page.add("ducky", "ducky", BOX, [100, 100]);
+  const can = page.add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(ducky, clock);
+  bindNurseryToy(can, clock);
+  press(can, 220, 180);
+  for (const key of ["chairSlot", "cribX", "tubSlot", "babyHolder"]) {
+    ducky.dataset[key] = "1";
+    advance();
+    assert.deepEqual(shown(can), ["GrabbedA 0"], key);
+    delete ducky.dataset[key];
+  }
+  advance();
+  assert.deepEqual([sounds.at(-1), shown(can)], ["babyz-watering-can-pour", ["PourA 0"]]);
+});
+
 test("the chest carries a rose box to the Back Yard and a picked flower back indoors across reloads", () => {
   const records = new Map(), flowerFrame = element();
   const boxId = "attic-rose-seeds-closet-1", seedId = "attic-rose-seed-closet-1";
