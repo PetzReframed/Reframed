@@ -8241,7 +8241,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function toyThere(toy) {
     if (toy?.nonGrabbableFlyingSprite) return Boolean(toy.rect);
-    if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) return false;
+    if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) {
+      const goal = goals.active();
+      return goal.id === 36 && goal.sprite === toy && !goal.lesson.offered &&
+        peerLessonToys(goal.lesson.concept).includes(toy);
+    }
     if (utensil(toy) || toy?.dataset?.foodKind) {
       if (doc.getElementById(toy.id) !== toy) return false;
       if (toy === carried || toy === flight?.toy || (inChair() && toy.dataset.chairSlot !== undefined)) return true;
@@ -8270,10 +8274,25 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                   worn <= 49 || percentChance(100 - worn)];
     return !fine.includes(false);
   }
+  function peerLessonToys(concept) {
+    // GetAllToys includes a character's possessions (0x5d7043). IsSpriteInContainer1
+    // exempts a toy in a baby's hand (0x5d6528). Only the lesson can use it.
+    const toys = [];
+    for (const [pose, peer] of hands) {
+      if (pose === roomPose || !peer.inArea() || !inView(pose)) continue;
+      const toy = peer.heldToy();
+      if (toy && !inHand(toy) && inView(toy) && wantConcept(toy) === concept) toys.push(toy);
+    }
+    return toys;
+  }
   function lessonTarget(concept) {
     // The toy word search (0x59a4bc) can find a butterfly or the Back Yard
     // bunny. They have live rectangles but cannot join the pickup after a lesson.
-    if (concept !== 101 && concept !== 102) return findWant(concept);
+    if (concept !== 101 && concept !== 102) {
+      const free = findWant(concept);
+      const held = peerLessonToys(concept);
+      return held.length ? nearestToy(free ? [free, ...held] : held) : free;
+    }
     const detail = {sprites: []};
     scene.dispatchEvent?.(new CustomEvent("babyz-lesson-visitors", {detail}));
     return nearestToy(detail.sprites.filter(sprite => sprite.concept === concept && sprite.rect));
@@ -11796,6 +11815,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // Read the current seat at release so another baby can skip an occupied ledge.
   hands.set(roomPose, {seat: () => seat, peer: drawRect, baby, hitByThrow,
     inArea: () => !inChair() && !inTub(),
+    heldToy: () => carried?.dataset.babyHolder === actor ? carried : null,
     holding: toy => carried === toy,
     greeting: pose => goals.active().id === 10 && goals.active().sprite === pose,
     playingInstrument: toy => goals.active().id === 22 && interactorToy === toy,

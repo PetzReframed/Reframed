@@ -375,7 +375,7 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
                    stored = null, music = false, instrument = false, book = false, toyLanding = false, bowl = null,
                    suckle = false, blocks = false, offerPose = 0, foodPortion = null, reduced = false,
                    glance = false, seeking = false, sleep = false, dictionary = null, standing = false,
-                   greetings = false, shared = null, carry = false, tickle = false, investigate = false} = {}) {
+                   greetings = false, shared = null, prefix = "", carry = false, tickle = false, investigate = false} = {}) {
   const handlers = shared?.handlers ?? {};
   const scene = shared?.scene ?? {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -802,7 +802,8 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
     Date: {now},
   };
   const events = [], {hear: hearLook, looks} = lookList();
-  const doc = {getElementById: id => nodes[id] ?? null,
+  if (prefix) for (const [id, node] of Object.entries(nodes)) node.id ??= prefix + id;
+  const doc = {prefix, getElementById: id => nodes[id] ?? null,
                addEventListener: (type, handler) => { docHandlers[type] = handler; },
                ...(live ? {dispatchEvent(event) {
                  // Every garment goes on.
@@ -1546,7 +1547,7 @@ test("after a hit the other baby must have thrown more recently and over ten who
 });
 
 function giftPair({sizes = [], speech = false, busy = false, strength = 75, carry = false, stage = 0,
-                   foods = [], dictionary = lesson, choice = 0}) {
+                   foods = [], dictionary = lesson, choice = 0, prefix = ""}) {
   let seconds = 142;
   const toys = [];
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
@@ -1554,7 +1555,7 @@ function giftPair({sizes = [], speech = false, busy = false, strength = 75, carr
                    voice: speech, dictionary: speech ? dictionary : null};
   const stored = value => ({development: `${stage},7,0,0`, wordStrengths: JSON.stringify([[0, [0, 1], value], [1, [1], 0]])});
   const left = idleBaby({...options, stored: stored(strength), words: Array(800).fill(0)});
-  const right = idleBaby({...options, stored: stored(75), words: Array(800).fill(0), shared: left});
+  const right = idleBaby({...options, stored: stored(75), words: Array(800).fill(0), shared: left, prefix});
   for (const [baby, partner, y] of [[left, right, 650], [right, left, 715]]) {
     unmindful(baby.state);
     baby.state.emotions = null;
@@ -7830,6 +7831,45 @@ const lessonFeedback = {concepts: [...lesson.concepts,
   {concept: 3, entries: [{words: [[2, "yes"]], talk: []}]},
   {concept: 4, entries: [{words: [[3, "no"]], talk: []}]},
 ]};
+
+function playmateLesson(kind) {
+  const foods = kind === "bottle" ? [kitchenGift(kind)] : [];
+  const dictionary = foods.length ? {concepts: [
+    {...lessonFeedback.concepts[0], concept: 108}, ...lessonFeedback.concepts.slice(1),
+  ]} : lessonFeedback;
+  const {left, right} = giftPair({sizes: foods.length ? [] : [40], foods, speech: true, dictionary,
+                                  carry: true, stage: 1, prefix: "playmate1-"});
+  const toy = foods[0] ?? left.nodes["toy-40"];
+  for (let i = 0; i < 32 && !left.heldBall(); ++i) left.update();
+  assert.equal(left.heldBall(), "119");
+  toy.dataset.babyHolder = "main";
+  right.words.fill(180);
+  right.hear(foods.length ? 108 : 93, 0, true);
+  right.updates(45);
+  assert.equal(right.resumes().at(-1), "teach", right.resumes().join(", "));
+  assert.equal(right.sent("lesson-turn").at(-1).turn, "ready");
+  return {left, right, toy};
+}
+
+test("a baby can learn a word from a doll or Milk Bottle still in a playmate's hand", () => {
+  for (const kind of ["doll", "bottle"]) {
+    const {left, right} = playmateLesson(kind);
+    right.hear(3, 2);
+    right.updates(10);
+    assert.equal(right.sent("word-strength").length, 1);
+    right.updates(100);
+    assert.deepEqual(right.sent("toy-baby-hold"), []);
+    assert.equal(left.heldBall(), "119");
+  }
+});
+
+test("a lesson ends when the playmate and the only matching toy leave the room", () => {
+  const {left, right} = playmateLesson("doll");
+  left.room.setAttribute("display", "none");
+  right.updates(12);
+  assert.equal(right.sent("lesson-turn").at(-1).turn, "");
+  assert.deepEqual(right.sent("word-strength"), []);
+});
 
 function groupLesson(wait = 45) {
   const audience = Object.assign(new EventTarget(), {dataset: {lead: "other"}, value: ""});

@@ -991,6 +991,21 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "dword ptr [ecx + 0x20], 1"), ("call", "dword ptr [eax + 0x5d0]"),
                           ("push", "0x19"), ("push", "0x16"), ("call", "0x4f9033")])
 
+    def test_a_teaching_search_includes_the_toys_of_visible_characters(self):
+        # GenericFindDesktopConceptMatch asks GetAllToys for the room. It follows
+        # the room search with a loop over each character's host at +0x3b50.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x488), 0x5d7043)
+        self.assertEqual(self.at(0x594bba, 0x594bcc, 0x5d721d, 0x5d7221, 0x5d727b, 0x5d7348,
+                                 0x5d7395, 0x5d73ba, 0x5d73c0, 0x5d73c5),
+                         [("push", "0"), ("call", "dword ptr [edx + 0x488]"),
+                          ("cmp", "dword ptr [ebp + 0xc], 0"), ("jne", "0x5d73e0"), ("call", "0x5401e0"),
+                          ("call", "0x5dbf40"), ("jge", "0x5d73c7"), ("add", "ecx, 0x3b50"),
+                          ("call", "0x5e458f"), ("jmp", "0x5d737a")])
+        # Plan 40 rejects contained toys, but a character is exempt.
+        self.assertEqual(self.at(0x5d655b, 0x5d6565, 0x5d6567, 0x5d6569),
+                         [("call", "dword ptr [edx + 0x18]"), ("je", "0x5d656e"),
+                          ("xor", "al, al"), ("jmp", "0x5d6640")])
+
     def test_plan_40_can_teach_the_food_on_an_offered_spoon(self):
         # SetFood copies the jar's concept. ReactToVoiceInterpretation gives a
         # matching offer at +0x5430 precedence over the ordinary desktop search.
