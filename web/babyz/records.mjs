@@ -373,14 +373,14 @@ export function bindRecords(doc, clock = globalThis) {
       shown(disc.node, true);
       putOnPlayer(disc, false);
     }
-    if (Number.isInteger(slot)) restoreSlot(body, slot);
+    let rejected = false;
+    if (body.picture && Number.isInteger(slot) && !restoreSlot(body, slot)) rejected = true;
     for (const entry of Array.isArray(saved?.chest) ? saved.chest : []) {
       if (!Array.isArray(entry) || entry.length !== 2) continue;
       const record = byNode.get(byFile.get(entry[0]));
-      if (record?.where === "cabinet") restoreSlot(record, entry[1]);
+      if (record?.where === "cabinet" && record.picture && !restoreSlot(record, entry[1])) rejected = true;
     }
-    if (!Array.isArray(saved?.floor)) return;
-    for (const entry of saved.floor) {
+    for (const entry of Array.isArray(saved?.floor) ? saved.floor : []) {
       if (!Array.isArray(entry) || (entry.length !== 3 && entry.length !== 4)) continue;
       const [file, x, y, area] = entry;
       const scene = entry.length === 3 ? home : roomNamed(area), record = byNode.get(byFile.get(file));
@@ -393,6 +393,8 @@ export function bindRecords(doc, clock = globalThis) {
       show(record, groups.resting[0]);
       shown(record.node, true);
     }
+    // Wait for the whole cabinet and floor before forgetting an occupied or missing slot.
+    if (rejected) savePlaces();
   }
   // The player hosts its own record (MoveAlpoInside, 0x639a12). Only loose records belong to the room.
   for (const scene of rooms) scene.addEventListener("babyz-clean-up-room", ({detail}) => {

@@ -449,15 +449,21 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     delete spoon.dataset.chestSlot;
     spoon.removeAttribute("display");
     const {width, height} = svg.viewBox.baseVal;
-    place([Math.trunc(width / 2), Math.trunc(height / 2)]);
+    const x = Math.trunc(width / 2);
+    place([x, Math.trunc(height / 2)]);
     fall(0, 0);
+    // The chest can restore before the room has bound toy motion.
+    if (!motion) place([x, height - rect[3]]);
   }
   function restoreSlot() {
     const detail = {toy: spoon, frame, slot: Number(spoon.dataset.chestSlot), accepted: false};
     spoon.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
     // The chest announces itself after it binds when the Kitchen was prepared first.
     if (detail.accepted || chest.dataset.ready === undefined) store(detail.slot);
-    else returnToRoom();
+    else {
+      returnToRoom();
+      scene.dispatchEvent(new Event("babyz-spoon-placed"));
+    }
   }
   if (frame) {
     spoon.addEventListener("babyz-chest-sync", restoreSlot);

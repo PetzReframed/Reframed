@@ -862,6 +862,35 @@ test("the travelling chest restores both a player and a separate coloured disc f
   assert.deepEqual(again.chestItems(), ["player"]);
 });
 
+test("refused player and record slots stay free on a quick reload without losing a loose record", () => {
+  const [one, two, three] = familyRoom().files;
+  const floor = [[three, -150, -35, "Nursery"]];
+  const memory = new Map([[RECORDS_KEY, JSON.stringify({player: one, deck: {chest: 1}, chest: [[two, 0]], floor})]]);
+  const first = familyRoom({house: true, travel: true, occupied: [0, 1], memory});
+  assert.deepEqual(first.chestItems(), ["ball", "ball"]);
+  assert.deepEqual(JSON.parse(memory.get(RECORDS_KEY)), {player: one, floor});
+  const next = familyRoom({house: true, travel: true, memory});
+  assert.deepEqual(next.chestItems(), []);
+  assert.equal(next.shown(next.player), true);
+  assert.equal(next.shown(next.records[0]), true);
+  assert.equal(next.shown(next.slots[1]), true);
+  assert.equal(next.records[2].closest(".scene"), next.other);
+  assert.deepEqual(next.audios, []);
+});
+
+test("a smaller chest drops only the unavailable record claim in either binding order", () => {
+  const [one, two, three] = familyRoom().files;
+  for (const lateChest of [false, true]) {
+    const kept = {player: one, deck: {chest: 0}, floor: []};
+    const memory = new Map([[RECORDS_KEY, JSON.stringify({...kept, chest: [[two, 3], [three, 1]]})]]);
+    const room = familyRoom({house: true, travel: true, memory, lateChest});
+    assert.equal(room.chestItems().length, 2);
+    assert.deepEqual(JSON.parse(memory.get(RECORDS_KEY)), {...kept, chest: [[three, 1]]});
+    assert.equal(room.shown(room.slots[1]), true);
+    assert.deepEqual(room.audios, []);
+  }
+});
+
 test("the travelling chest refuses occupied slots without losing the player, mounted disc or other toys", () => {
   const full = familyRoom({house: true, travel: true, occupied: [0, 1]});
   packPlayer(full);

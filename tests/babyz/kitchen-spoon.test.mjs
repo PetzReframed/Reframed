@@ -1971,6 +1971,27 @@ test("a tray accepts a travelling Nursery bottle once and the baby can pick it u
   assert.equal(tray.dataset.chairSlot, undefined);
 });
 
+test("a rejected Spoon slot is forgotten even before the room starts running toy motion", () => {
+  for (const order of ["first", "last"]) {
+    const records = openFrog(), key = "babyz:Kitchen:foods";
+    const milk = {id: "milk-bottle", slots: [0], room: [{tray: 1}]};
+    records.set(key, JSON.stringify([milk, {id: "spoon", room: [{chest: 0}, {chest: 0}, {at: [240, 200]}]}]));
+    const k = bottleHouse(records, null, order);
+    assert.equal(k.slots.children.length, 1);
+    const saved = JSON.parse(records.get(key));
+    assert.deepEqual(saved.find(item => item.id === "milk-bottle"), milk);
+    const spoons = saved.find(item => item.id === "spoon").room;
+    assert.deepEqual(spoons, [{chest: 0}, {at: [300, 280]}, {at: [240, 200]}]);
+
+    // Remove the first Spoon from the saved inventory. The second must not reclaim the free slot.
+    spoons.shift();
+    records.set(key, JSON.stringify(saved));
+    const next = bottleHouse(records, null, order);
+    assert.equal(next.slots.children.length, 0);
+    assert.deepEqual(next.scene.querySelectorAll("[data-mouth-ball]").map(placeOf), [[300, 280], [240, 200]]);
+  }
+});
+
 test("a rejected Milk Bottle slot returns only that bottle to the floor in either binding order", () => {
   for (const order of ["first", "last"]) {
     const records = openFrog();
