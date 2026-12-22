@@ -298,7 +298,7 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
    const shown=await api(`/api/rehoming/pets/${row.id}/preview`),live=runtime();let rgba=null;try{if(typeof shown?.picture==='string'&&shown.picture.length<=PICTURE_TEXT)rgba=browserRehomingPicture(decode(shown.picture),shown.portraitMask===undefined?null:decodePetPortraitMask(shown.portraitMask));}catch{}
    const words=live?await Promise.resolve(live.describe({species:shown?.species,breed:shown?.breed,facts:shown?.facts})).catch(()=>null):null,rows=Array.isArray(words?.rows)?[...words.rows]:[];
    if(rows.length&&Number.isInteger(shown?.since)&&shown.since>0)rows.push([t('rehome.waitingSince'),new Date(shown.since*1000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})]);return{rgba,rows};},LISTED_WAIT,results);
-  if(doc().activeElement===p.dialog)box.children[0].focus();
+  if(doc().activeElement===p.dialog)box.children[0].focus({preventScroll:true});
  }
  const duration=()=>visitSeconds===60?t('rehome.minute'):visitSeconds>60&&visitSeconds%60===0?t('rehome.minutes',{count:visitSeconds/60}):t('rehome.seconds',{count:visitSeconds});
  function review(p,pet,breeds){

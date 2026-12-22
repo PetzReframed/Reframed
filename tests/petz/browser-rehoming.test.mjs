@@ -148,7 +148,7 @@ test('deployment keys: no button when both uses are hidden, an inert one when ne
  assert.deepEqual(press({disabled:['adoption.rehome','adoption.looking_for_home']},true),[],'neither can be used');
  assert.deepEqual(press({disabled:['adoption.looking_for_home'],hidden:['adoption.rehome']},true),[]);
 });
-// The adoption list over a stand-in document (elements keep their style, attributes, children and listeners).
+// The page's chooser over a stand-in document (elements keep their style, attributes, children and listeners).
 function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,playerSetting=null,attachments=null,handlers={},post=null}={}){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,tabIndex:0,textContent:'',className:'',parentElement:null,classList:{add(){}},
