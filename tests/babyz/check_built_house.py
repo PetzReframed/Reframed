@@ -882,7 +882,7 @@ def check_native_export(page):
 
 
 def download_twin(page):
-    """Take the fed twin alone and check that the same household refuses its occupied name."""
+    """Take the fed twin alone and decline a numbered copy in the same household."""
     roster = page.locator("#babyz-stock-list")
     name = baby_name("two")
     source, count = roster.input_value(), roster.locator("option").count()
@@ -897,11 +897,19 @@ def download_twin(page):
     for private in (source, baby_name("first twin"), TWIN_CODE):
         assert private.encode() not in data
     upload = {"name": file.suggested_filename, "mimeType": "application/json", "buffer": data}
-    # Stop the next tick from replacing the refusal with a routine message about saved care.
+    questions = []
+
+    def decline(dialog):
+        questions.append(dialog.message)
+        dialog.dismiss()
+
+    # Stop the next tick from replacing the cancellation with a routine message about saved care.
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     page.clock.pause_at(now + timedelta(seconds=1))
+    page.once("dialog", decline)
     page.locator("#babyz-stock-file").set_input_files(upload)
-    expect(page.locator("#babyz-storage-status")).to_contain_text("separate Baby Book")
+    expect(page.locator("#babyz-storage-status")).to_contain_text("Import cancelled")
+    assert name in questions[0] and name[:10] + " 2" in questions[0]
     expect(roster).to_have_value(source)
     expect(roster.locator("option")).to_have_count(count)
     page.clock.resume()
@@ -1349,7 +1357,8 @@ def check_touch(browser, house, adoption):
     page.locator("#house-fit").tap()
     expect(scene).to_have_js_property("inert", False)
     assert scene.bounding_box() == initial
-    name_baby(page, "touch")
+    # The independent household already uses the incoming twin's name.
+    name_baby(page, "two")
     pose = page.locator("#room-entry-pose")
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     expect(scene).to_have_css("touch-action", "none")
@@ -1424,19 +1433,28 @@ def check_touch(browser, house, adoption):
 
 
 def import_twin(page, file, source, stamp):
-    """Bring the one download into the independent phone household."""
+    """Accept the proposed name and keep both babies in the phone household."""
     roster = page.locator("#babyz-stock-list")
     previous = roster.input_value()
-    page.once("dialog", lambda dialog: dialog.accept())
+    name = baby_name("two")
+    proposed = name[:10] + " 2"
+    questions = []
+
+    def accept(dialog):
+        questions.append(dialog.message)
+        dialog.accept()
+
+    page.once("dialog", accept)
     open_menu(page, "babies")
     with page.expect_file_chooser() as picker:
         page.locator("#babyz-stock-import").tap()
     with page.expect_navigation(timeout=60000):
         picker.value.set_files(file)
+    assert name in questions[0] and proposed in questions[0]
     expect(roster.locator("option")).to_have_count(2)
-    assert set(roster.locator("option").all_text_contents()) == {baby_name("touch"), baby_name("two")}
+    assert set(roster.locator("option").all_text_contents()) == {name, proposed}
     assert roster.input_value() not in (previous, source)
-    expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("two"))
+    expect(page.locator("#babyz-stock-name")).to_have_value(proposed)
     expect(page.locator("#house-room")).to_have_text("Nursery")
     expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
     live = page.locator("#baby-live")

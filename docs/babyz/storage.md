@@ -116,7 +116,9 @@ In the stock house, switch to the baby you want to take with you and choose **Do
 
 The Babyz Reframed file contains the baby's name, appearance, voice choice, care, development, clothes, food and toy preferences, familiar toy classes and learned word scores. The name is visible in the filename and file. The file leaves the adoption code, pledge, other babies, relationships, Baby Books, photos, recordings and household settings behind. Use **Back Up** for the whole household. The original game cannot open this format.
 
-The [reader and writer](../../web/babyz/house-import.mjs) check the version 1 fields, garments and speech dictionary and limit the file to 64 KiB. A download keeps the appearance seed and the part of the identifier that determines toy preferences. Its remaining digits are new, so two first babies can live in one house. The house refuses a file already added, even after a rename. If the name belongs to another baby or book, choose a different name before transferring. Import checks all records before writing and rolls back new keys if a write fails.
+If another baby or Baby Book already has that name, **Import baby...** and **File Manager** offer a numbered name. This includes babies at Grandma's House. Confirm to keep the incoming baby under the new name or cancel to leave the house unchanged. The other baby and book keep their names and contents. If another tab claims the proposed name while you decide, import stops.
+
+The [reader and writer](../../web/babyz/house-import.mjs) check the version 1 fields, garments and speech dictionary and limit the file to 64 KiB. A download keeps the appearance seed and the part of the identifier that determines toy preferences. Its remaining digits are new, so two first babies can live in one house. Import keeps the identifier in the file even when you accept a numbered name. The house refuses a file already added, even after a rename. Import checks all records before writing and rolls back new keys if a write fails.
 
 ### Export an adoption for the original game
 
@@ -222,7 +224,7 @@ Use **Back Up** to keep room settings, the baby's clothes, diaper status, illnes
 
 ## Back Up
 
-If browser storage fills up during play, choose **Back Up** before closing the game. Keep the ZIP outside the browser. It includes pending changes for the babies playing together, even a first outfit or newly learned words. **Download adoption** and **File Manager** can also save a copy of one baby. The browser still needs space to keep the changes locally. Free space and try again while the visit is open, or restore the ZIP later.
+If browser storage fills up during play, choose **Back Up** before closing the game. Keep the ZIP outside the browser. It includes pending changes for the babies playing together, even a first outfit or newly learned words. **Download adoption** and **File Manager** can also save a copy of one baby. The experimental **Export .baby...** can include unsaved changes when the adoption already has a permanent identity. For an older starter missing that identity, free enough space for the browser to save it first. The browser still needs space to keep the changes locally. Free space and try again while the visit is open, or restore the ZIP later.
 
 The house dates the selected baby and playing guests in the ZIP at the moment of backup. Their last meal times and local care timestamps stay intact. A baby outside the playing group keeps the time of the last save. Restoring the ZIP later counts time away from each baby's saved time.
 

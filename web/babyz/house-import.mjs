@@ -109,17 +109,32 @@ export function adoptionFile(storage, source, id, catalog, matches, day, savedTi
   return file;
 }
 
-export async function readAdoptionFile(file, catalog, matches) {
+// Both imports need a separate Baby Book, even when the other baby is at Grandma's.
+function importName(storage, base) {
+  const taken = new Set(bookNames(storage, [...bookOwners(storage).values()]).map(value => value.toLowerCase()));
+  // Keep room for the suffix in a name the original game can still take from the filename.
+  const limit = validBabyStem(base) ? BABY_STEM_LIMIT : BOOK_NAME_LIMIT;
+  let choice = base;
+  for (let i = 2; taken.has(choice.toLowerCase()); i++) {
+    const suffix = " " + i;
+    // A Reframed name may contain a character that uses two UTF-16 units.
+    choice = base.slice(0, limit - suffix.length).replace(/[\ud800-\udbff]$/, "") + suffix;
+  }
+  return choice;
+}
+
+export async function readAdoptionFile(file, storage, catalog, matches) {
   if (!file.size || file.size > LIMIT) throw new Error("Choose a Babyz Reframed adoption file up to 64 KiB.");
   const bytes = await file.arrayBuffer();
   if (bytes.byteLength !== file.size) throw new Error("The whole adoption file could not be read.");
   const data = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
   checkAdoption(data, catalog, matches);
-  const {id, baby} = data, additions = [[ADOPTION_PREFIX + id, JSON.stringify(baby)]];
+  const {id, baby} = data, name = importName(storage, baby.name);
+  const additions = [[ADOPTION_PREFIX + id, JSON.stringify({...baby, name})]];
   for (const [field, keyOf] of Object.entries(fields)) {
     if (Object.hasOwn(data, field)) additions.push([keyOf(id), JSON.stringify(data[field])]);
   }
-  return {id, name: baby.name, additions};
+  return {id, name, originalName: baby.name, additions};
 }
 
 export function portraitNotice(save) {
@@ -139,14 +154,7 @@ export async function importHouseBaby(file, storage, selected, confirm, catalog)
   }
   const base = typedBookName(name);
   if (!base) throw new Error("The saved baby's name cannot be used for a Baby Book.");
-  const taken = new Set(bookNames(storage, [...bookOwners(storage).values()]).map(value => value.toLowerCase()));
-  // Keep room for the suffix in a name the original game can still take from the filename.
-  const limit = validBabyStem(base) ? BABY_STEM_LIMIT : BOOK_NAME_LIMIT;
-  let choice = base;
-  for (let i = 2; taken.has(choice.toLowerCase()); i++) {
-    const suffix = " " + i;
-    choice = base.slice(0, limit - suffix.length) + suffix;
-  }
+  const choice = importName(storage, base);
   const layout = savedBabyLayout(save);
   const form = savedBabyAppearance(save, layout);
   const appearance = form ?? selected;

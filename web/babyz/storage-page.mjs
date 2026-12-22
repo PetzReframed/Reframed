@@ -1253,7 +1253,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           "The original game takes the name from the filename.\n\n" +
           "Only this baby travels. For another Reframed house, choose Download adoption instead.")) return;
         currentBaby();
-        flushProgress();
+        // An older starter's first export still needs space for its permanent identity.
+        let notice = "";
+        if (nativeId()) notice = flushForDownload();
+        else flushProgress();
         currentBaby();
         const savedTime = now();
         const id = nativeId() ?? freshIdentity(first);
@@ -1288,7 +1291,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           section.relations.uuid = hex(adoptionUuid(id));
         }
         download(file);
-        show("Downloading " + file.name + ". Keep this experimental copy separate from your saved babies." + note);
+        show("Downloading " + file.name + ". Keep this experimental copy separate from your saved babies." + note + notice);
       } catch (error) {
         show("Could not export this baby. " + error.message);
       }
@@ -1300,18 +1303,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       try {
         let id, name, additions;
         if (/\.babyz\.json$/i.test(file.name)) {
-          ({id, name, additions} = await readAdoptionFile(file, catalog, speech?.matches));
+          let originalName;
+          ({id, name, originalName, additions} = await readAdoptionFile(file, storage, catalog, speech?.matches));
           function available() {
             currentBaby();
             const keys = [ADOPTION_PREFIX + id, babyzBabyKey(id), ...babyzBabySettingsKeys(id)];
-            if (id === first || keys.some(key => storage.getItem(key) !== null)) {
+            if (id === first || id === readHouseRecord(storage, first)?.nativeId || keys.some(key => storage.getItem(key) !== null)) {
               throw new Error("This browser already has this adoption or its progress.");
             }
             uniqueName(true, name);
           }
           available();
           const ask = switchToBaby ? " and switch to this baby?" : " to this house?";
-          if (!confirm("Add " + name + ask + " This Babyz Reframed adoption brings the baby's " +
+          const offer = name === originalName ? "Add " + name :
+            "A baby or Baby Book already uses the name " + originalName + ". Add this baby as " + name;
+          if (!confirm(offer + ask + " This Babyz Reframed adoption brings the baby's " +
                        "appearance, care, development, clothes, favorite things and learned words.")) return null;
           available();
         } else {

@@ -681,7 +681,11 @@ test("a starter whose export identity cannot be kept stays playable without down
   assert.equal(files.length, 0);
   assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
   const page = open();
-  const save = storage.setItem;
+  const save = fullStore(storage);
+  page.feed({fullness: 60});
+  page.exportBaby.click();
+  assert.equal(files.length, 0);
+  assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
   storage.setItem = (key, value) => {
     if (key === "babyz:adoption:" + first && JSON.parse(value).nativeId) throw new Error("Storage full");
     save(key, value);
@@ -690,10 +694,64 @@ test("a starter whose export identity cannot be kept stays playable without down
   assert.match(page.status(), /Storage full/);
   assert.equal(files.length, 0);
   storage.setItem = save;
-  page.feed({fullness: 60});
   page.exportBaby.click();
   assert.equal(files.length, 1, page.status());
   assert.equal(readCareFields(new Uint8Array(await files[0].arrayBuffer())).fullness, 60);
+});
+
+test("quota rescue exports a named starter's pending meal and clothes with the same native identity", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  let time = 1_000_000_000;
+  const open = () => exportHouse(first, storage, {now: () => time, confirm: () => true, download: file => files.push(file)});
+  const start = open();
+  start.appearance.value = "AB";
+  start.rename(BABY_NAMES.source);
+  const page = open(), key = "babyz:adoption:" + first;
+  const uuid = adoptionUuid(JSON.parse(storage.getItem(key)).nativeId);
+  const outfit = {worn: ["White Diaper"], diaper: "White Diaper", socks: ""};
+  const before = [...storage.values], write = fullStore(storage);
+  const lastMealTime = time;
+  page.feed({fullness: 78, lastMealTime});
+  page.clothes(outfit);
+  time += 60;
+  page.exportBaby.click();
+  assert.equal(files.length, 1, page.status());
+  assert.match(page.status(), /storage.*full/i);
+  assert.deepEqual([...storage.values], before);
+  const bytes = new Uint8Array(await files[0].arrayBuffer());
+  assert.deepEqual(bytes.slice(0x320, 0x330), uuid);
+  const care = readCareFields(bytes);
+  assert.deepEqual([care.fullness, care.lastMealTime, care.savedTime], [78, lastMealTime, time]);
+  const {spotLists, wardrobeAt} = savedBabyLayout(bytes);
+  const catalog = JSON.parse(page.nodes["babyz-wardrobe"].textContent);
+  assert.deepEqual(nativeWardrobe(bytes, spotLists, String(wardrobeAt), catalog).read(bytes), outfit);
+  storage.setItem = write;
+  page.exportBaby.click();
+  assert.equal(files.length, 2, page.status());
+  assert.doesNotMatch(page.status(), /storage.*full/i);
+  assert.deepEqual(new Uint8Array(await files[1].arrayBuffer()).slice(0x320, 0x330), uuid);
+  assert.equal(JSON.parse(storage.getItem(key)).care.fullness, 78);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(first))), outfit);
+});
+
+test("native adoption export stops for other write failures and a newer visit by a playmate", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const start = exportHouse(first, storage);
+  start.appearance.value = "AB";
+  start.add(BABY_NAMES.source);
+  const guest = roomPage("Playroom");
+  const page = exportHouse(first, storage, {confirm: () => true, download: file => files.push(file),
+    bindPlaymates(doc, {bind}) { return bind(guest.doc, first); }});
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Write denied"); };
+  page.feed({fullness: 78});
+  page.exportBaby.click();
+  assert.match(page.status(), /Write denied/);
+  fullStore(storage);
+  write(babyzFavoriteFoodKey(first), "110");
+  page.exportBaby.click();
+  assert.match(page.status(), /Another tab/);
+  assert.equal(files.length, 0);
 });
 
 test("a solo export dates the copy at download without changing the adoption's last local save", async () => {
@@ -1206,11 +1264,84 @@ test("a Babyz Reframed adoption rejects unrelated data and invalid progress befo
   assert.equal(prompts, 0);
 });
 
-test("a Babyz Reframed adoption refuses a taken name, cancellation, incomplete writes and stale tabs", async () => {
+test("a Reframed adoption keeps its identity under a confirmed name separate from visitors and books", async () => {
   const {open, first, file} = await portableAdoption();
-  for (const mode of ["book", "cancel", "write", "selection", "stale"]) {
+  const {id, baby, clothes} = JSON.parse(await file.text()), storage = memoryStorage();
+  open(storage).add(baby.name.toUpperCase());
+  const visitor = open(storage), away = visitor.list.value;
+  visitor.send.click();
+  const book = baby.name.toUpperCase() + " 2", name = baby.name + " 3";
+  const pages = [{photo: null, caption: "Left at home"}];
+  keepBook(storage, book, pages);
+  const prompts = [], page = open(storage, {confirm(message) { prompts.push(message); return true; }});
+  assert.equal(page.list.value, first);
+  const kept = storage.getItem("babyz:adoption:" + away);
+  await page.importBaby(file);
+  assert.equal(prompts.length, 1);
+  assert.ok(prompts[0].includes(baby.name) && prompts[0].includes(name));
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), id, page.status());
+  assert.deepEqual(JSON.parse(storage.getItem("babyz:adoption:" + id)), {...baby, name});
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), clothes);
+  assert.equal(storage.getItem("babyz:adoption:" + away), kept);
+  assert.deepEqual(loadBook(storage, book), pages);
+  assert.equal(storage.getItem(bookKey(name)), null);
+  const again = open(storage, {confirm: assert.fail});
+  await again.importBaby(file);
+  assert.match(again.status(), /already has/);
+});
+
+test("File Manager shortens a numbered Reframed name without splitting a character or claiming a book", async () => {
+  const {first, file} = await portableAdoption();
+  const data = JSON.parse(await file.text()), stem = BABY_NAMES.source.repeat(3);
+  const long = BABY_NAMES.source.repeat(63);
+  for (const [name, prefix] of [[stem, stem.slice(0, 10)], [long + "\u{1f427}" + stem[0], long]]) {
+    const storage = memoryStorage(), page = fileManagerHouse(first, storage);
+    const book = name.toUpperCase(), text = keepBook(storage, book, []);
+    data.baby.name = name;
+    const added = await page.files.add(new File([JSON.stringify(data)], file.name));
+    assert.deepEqual(added, {id: data.id, name: prefix + " 2"});
+    assert.equal(page.list.value, first);
+    assert.equal(storage.getItem(bookKey(book)), text);
+  }
+});
+
+test("a numbered adoption rechecks the exact name and identity after confirmation", async () => {
+  const {open, file} = await portableAdoption();
+  const {id, baby} = JSON.parse(await file.text());
+  for (const mode of ["book", "progress"]) {
+    const storage = memoryStorage();
+    keepBook(storage, baby.name, []);
+    let before;
+    const page = open(storage, {confirm() {
+      if (mode === "book") keepBook(storage, baby.name + " 2", []);
+      else storage.setItem(babyzFavoriteFoodKey(id), "110");
+      before = [...storage.values];
+      return true;
+    }});
+    await page.importBaby(file);
+    assert.match(page.status(), mode === "book" ? /separate Baby Book/ : /already has/);
+    assert.deepEqual([...storage.values], before);
+  }
+});
+
+test("a Reframed adoption cannot take the starter's roster or native identity", async () => {
+  const {open, first, file} = await portableAdoption();
+  const data = JSON.parse(await file.text()), storage = memoryStorage();
+  open(storage).rename(data.baby.name);
+  const page = open(storage, {confirm: assert.fail});
+  const before = [...storage.values];
+  for (const id of [first, JSON.parse(storage.getItem("babyz:adoption:" + first)).nativeId]) {
+    await page.importBaby(new File([JSON.stringify({...data, id})], file.name));
+    assert.match(page.status(), /already has/);
+    assert.deepEqual([...storage.values], before);
+  }
+});
+
+test("a Babyz Reframed adoption handles cancellation, incomplete writes and stale tabs", async () => {
+  const {open, first, file} = await portableAdoption();
+  for (const mode of ["cancel", "write", "selection", "stale"]) {
     const storage = memoryStorage(), page = open(storage, {confirm: () => mode !== "cancel"});
-    if (mode === "book") keepBook(storage, BABY_NAMES.other, [{photo: null, caption: ""}]);
+    keepBook(storage, BABY_NAMES.other, [{photo: null, caption: ""}]);
     if (mode === "stale") open(storage).feed({fullness: 92});
     const before = [...storage.values];
     const set = storage.setItem;
@@ -1221,8 +1352,7 @@ test("a Babyz Reframed adoption refuses a taken name, cancellation, incomplete w
       set(key, value);
     };
     await page.importBaby(file);
-    assert.match(page.status(), mode === "cancel" ? /cancelled/ : mode === "book" ? /separate Baby Book/
-      : mode === "stale" ? /Another tab/ : /quota/);
+    assert.match(page.status(), mode === "cancel" ? /cancelled/ : mode === "stale" ? /Another tab/ : /quota/);
     assert.deepEqual([...storage.values], before);
     assert.equal(open(storage).list.value, first);
   }
