@@ -4031,6 +4031,53 @@ test("house help follows the baby's actual skills through the fifth minute and p
   assert.equal(card.open, true);
 });
 
+for (const layout of ["missing", "unrecognized"]) {
+  test("browser growth survives reload and Restore with " + layout + " native stages", async () => {
+    const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+    const save = layout === "missing" ? authoredBaby({role: "other"}) : fullBaby({role: "other", dependent: true,
+      development: {stages: [11, 1, 0, 4], minutes: 6, days: 2}});
+    const slots = savedBabyLayout(save)?.spotLists;
+    assert.equal(slots === undefined, layout === "missing");
+    assert.equal(readSavedCare(save, slots)?.development ?? null, null);
+    const open = (target = storage, options) => fileManagerHouse(first, target, {
+      download: file => downloads.push(file), ...options});
+    const progress = page => {
+      const {development, minutesOut, daysOut, age} = page.nodes["babyz-storage"].dataset;
+      return [development, minutesOut, daysOut, age];
+    };
+    await open().importBaby(new File([save], readBabySave(save) + ".baby"));
+    const page = open(), id = page.list.value;
+    assert.notEqual(id, first);
+    assert.deepEqual(progress(page), ["0,0,0,0", "0", "0", "12"]);
+    page.develop({stages: [1, 1, 6, 4], minutes: 5, days: 2});
+    page.age();
+    page.feed({fullness: 73});
+    page.take.click();
+    assert.match(page.status(), /Back Up.*skills/i);
+    const expected = ["1,1,6,4", "5", "2", "18"];
+    const copy = new Uint8Array(await downloads[0].arrayBuffer());
+    assert.deepEqual(copy, editCareFields(save, {fullness: 73}, slots, {age: 18, visits: 4}));
+    const reloaded = open();
+    assert.deepEqual(progress(reloaded), expected);
+    reloaded.feed({fullness: 35});
+    const chooser = reloaded.nodes["babyz-restore-file"];
+    chooser.files = [downloads[0]];
+    await chooser.change();
+    assert.equal(reloaded.reloads, 1, reloaded.status());
+    assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 73);
+    assert.deepEqual(progress(open()), expected);
+    const {file} = await exportBabyzBackup({storage}), fresh = memoryStorage();
+    await restoreBabyzBackup({file, storage: fresh, houseFirst: first});
+    assert.deepEqual(progress(open(fresh)), expected);
+    const tomorrow = open(fresh, {now: () => 1_000_086_400, random: () => 396});
+    assert.deepEqual(progress(tomorrow), ["1,1,6,4", "0", "2", "24"]);
+    tomorrow.switch(first);
+    const {files} = open(fresh);
+    assert.match(files.read(files.list().find(member => member.id === id)).done, /Back Up.*skills/i);
+  });
+}
+
 test("the first visit keeps a save's minutes and only a different day of launch resets them", async () => {
   const start = {minutes: 4, days: 1, stages: [0, 0, 0, 1]};
   const next = {minutes: 5, days: 2, stages: [1, 1, 0, 4]};
