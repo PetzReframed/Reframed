@@ -1491,6 +1491,7 @@ def check(url):
                 if request.url.startswith(house) and not request.url.startswith(house + "icons/"):
                     fetched.append(request.url)
             page.on("request", note_asset)
+            print("Babyz: Open the house from the chooser", flush=True)
             page.goto(urljoin(house, "/games/"))
             page.remove_listener("request", note_asset)
             tile = page.locator('a[data-game="babyz"]')
@@ -1514,14 +1515,18 @@ def check(url):
             assert [(f["x"], f["y"]) for f in hands] == [(14, 20), (14, 20), (12, 18), (12, 18)]
             assert len({f["src"] for f in hands if f["src"].startswith("./assets/")}) == 4
             try:
+                print("Babyz: Check Help, entry and development", flush=True)
                 check_menu_bar(page)
                 check_entry_scripts(page)
                 check_progress(page)
+                print("Babyz: Import, adopt and export babies", flush=True)
                 check_import(page)
                 check_code_adoption(page)
+                print("Babyz: Play in the Nursery and save a twin", flush=True)
                 check_nursery_bottle(page)
                 check_native_export(page)
                 adoption = download_twin(page)
+                print("Babyz: Frame a photo, stow a ball and back up", flush=True)
                 check_framed_photo(page)
                 move_ball(page, stow=True)
                 archive = back_up(page)
@@ -1530,14 +1535,18 @@ def check(url):
                 raise RuntimeError(f"House check failed. Storage reported {status!r}. Load errors {errors[:5]}") from error
             for room in ("Clothes Closet", "Back Yard", "Attic", "Family Room", "Playroom"):
                 visit(page, room)
+            print("Babyz: Play records, carry a spoon and build with blocks", flush=True)
             check_records(page)
             check_spoon_travel(page)
             check_block_bucket(page)
             if errors:
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
             page.close()
+            print("Babyz: Restore the gallery", flush=True)
             check_gallery_restore(browser, house, archive)
+            print("Babyz: Use touch controls", flush=True)
             check_touch(browser, house, adoption)
+            print("Babyz: Play with three babies", flush=True)
             check_playmates(browser, house, visit=visit, name_baby=name_baby)
         finally:
             browser.close()

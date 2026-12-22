@@ -163,7 +163,7 @@ def check_playmates(browser, house, *, visit, name_baby):
         # Exercise the same per-baby event that carries a passing request. Keep the
         # reads and the clear together so a live decision cannot change between them.
         assert page.evaluate("""() => {
-            const target = window.guestRequest;
+            const target = window.guestDocument;
             const name = target.getElementById("babyz-storage").dataset.adoptionName;
             const cards = [...document.querySelectorAll("#babyz-progress details[open]")];
             const send = concept => target.dispatchEvent(new CustomEvent("babyz-request", {detail: {concept}}));
