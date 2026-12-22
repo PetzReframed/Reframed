@@ -14,8 +14,42 @@ const SAVED_TIME = 0x480; // POD field 0x50: BabySprite::SavePetzInfo stores tim
 const BRAINS = 0xde8;
 const BRAIN_COUNT = 9;
 // Energy, fullness and fatness, which locomotion and a meal change, and values 3 to 6, which the illness changes
-// (babyz/illness.md). The age (value 8) changes only in a validated development record. Value 7 is read only.
+// (babyz/illness.md). The age (value 8) changes only in a validated development record. Only play can lower value 7.
 const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medicine: 4, illness: 5, chickenPox: 6};
+
+// GotPlayedWith (0x560c66) updates two clocks. Only the first interaction after
+// at least a day lowers brain 7, by one step even after several days away.
+const PLAY_STEP = 0x457, LAST_PLAY = 0x468, LAST_CONTACT = 0x47c, NEGLECT = BRAINS + 7 * 4;
+const DAY_SECONDS = 86400;
+
+function playRecord(view) {
+  const at = view.getInt32(LAST_PLAY, true), last = view.getInt32(LAST_CONTACT, true);
+  const step = view.getInt32(PLAY_STEP, true), score = view.getInt32(NEGLECT, true);
+  if (at < 0 || (last !== 0 && last !== at && last !== at + 1) || step <= 0 || step > 100 || !validStrength(score)) return;
+  return {at, last, step, score};
+}
+
+function setPlay(view, at, last, score) {
+  view.setInt32(LAST_PLAY, at, true);
+  view.setInt32(LAST_CONTACT, last, true);
+  view.setInt32(NEGLECT, score, true);
+}
+
+// A download can predate the current visit. In either direction the newer record
+// needs paired clocks. Each decrease needs a full day between two interactions.
+// Shorter gaps can move both clocks many times without changing the score.
+function replayPlay(save, copy) {
+  const view = new DataView(save.buffer, save.byteOffset, save.byteLength);
+  const source = playRecord(view), target = playRecord(new DataView(copy.buffer, copy.byteOffset, copy.byteLength));
+  if (!source || !target || source.step !== target.step) return;
+  const [first, next] = source.at <= target.at ? [source, target] : [target, source];
+  if (next.at !== next.last || next.at <= Math.max(first.at, first.last) || next.score > first.score) return;
+  const steps = Math.ceil((first.score - next.score) / first.step);
+  if (next.at - first.at < steps * DAY_SECONDS || Math.max(0, first.score - steps * first.step) !== next.score) return;
+  const end = checkedBody(save);
+  setPlay(view, target.at, target.last, target.score);
+  finishCopy(save, end);
+}
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
 // care writer can reproduce it from that save, including both checksums and every portrait byte.
@@ -30,6 +64,7 @@ export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writa
   }
   const care = readSavedCare(copy, spotLists);
   let save = editCareFields(original, fields, spotLists, care ?? {});
+  if (care) replayPlay(save, copy);
   // Reproduce just the strengths at the original offsets. The final comparison also checks every
   // token id, count and phoneme, even when this room has no dictionary.
   if (memory?.length) save = memory.write(save, memory.read(copy), writableWords);
@@ -418,7 +453,7 @@ export function adoptionFields(care) {
 // savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
 // SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
 export function editCareFields(bytes, changes, spotLists,
-                               {illness, diaper, diaperClock, favoriteFood, favoriteToy, development, age, visits} = {}) {
+                               {illness, diaper, diaperClock, favoriteFood, favoriteToy, development, age, visits, playedAt} = {}) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -429,6 +464,13 @@ export function editCareFields(bytes, changes, spotLists,
     view.setInt32(at, value, true);
   }
   const at = spotLists === undefined ? null : careOffsets(view, bodyEnd, spotLists);
+  if (at && Number.isInteger(playedAt) && playedAt <= 0x7fffffff) {
+    const prior = playRecord(view);
+    if (prior && playedAt > Math.max(prior.at, prior.last)) {
+      const credit = playedAt - prior.at >= DAY_SECONDS ? prior.step : 0;
+      setPlay(view, playedAt, playedAt, Math.max(0, prior.score - credit));
+    }
+  }
   if (at && age != null && validAge(view.getInt32(BRAINS + 8 * 4, true))) {
     if (!validAge(age)) throw new Error("Invalid saved age.");
     view.setInt32(BRAINS + 8 * 4, age, true);

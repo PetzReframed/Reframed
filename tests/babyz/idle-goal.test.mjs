@@ -2177,7 +2177,9 @@ test("a matching cry lets the baby respond to a released toy after all comfort d
     baby.moveTo(500, 640);
     baby.entered();
     baby.words.push(0, ...Array(50).fill(300));
+    const count = baby.sent("played").length;
     baby.binding.pushed({event: 3, toy, fromHand: true});
+    assert.equal(baby.sent("played").length, count + 1, kind);
     baby.update();
     assert.equal(baby.resumes().includes("playWithSprite"), reacts, kind);
     assert.equal(state.voice.cry.sub, 3);
@@ -2513,6 +2515,7 @@ test("familiar music, a hand press, the baby's own hit or a hidden musician make
       {musician: source === "self" ? listener.room : player.room})});
     listener.update();
     assert.equal(listener.resumes().at(-1), "playMusic", source);
+    assert.equal(listener.sent("played").length, Number(source === "hand"), source);
     assert.equal(listener.state.relations.size, source === "known" ? 1 : 0);
     assert.equal(player.state.relations.size, 0);
   }

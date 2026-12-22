@@ -448,8 +448,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // A browser can keep a time beyond the signed 32-bit range. Keep the two toy fields together.
   const transferFields = () => ({illness, diaper, diaperClock: diaperClock(), favoriteFood, development, age, visits,
     favoriteToy: favoriteToy?.time <= 0x7fffffff ? favoriteToy : null});
-  function saveNative(changes) {
-    if (changes) baby.save = editCareFields(baby.save, changes, spotLists, transferFields());
+  function saveNative(changes, playedAt) {
+    if (changes) baby.save = editCareFields(baby.save, changes, spotLists, {...transferFields(), playedAt});
     if (kept) write(recordKey, babyRecord({room, save: baby.save}));
   }
   // The browser's last change takes precedence over an explicit Nursery --diaper-status. Otherwise
@@ -843,6 +843,22 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (baby && typeof sick === "boolean" && (spots === null || SPOTS.test(spots))) keepIllness({sick, spots});
   });
   const show = text => { status.textContent = text; };
+  // The clocks belong to the individual baby, including a guest. Multiple
+  // contacts in one second produce one write, even during a run of piano notes.
+  if (savedCare) {
+    let playedAt;
+    doc.addEventListener("babyz-played", () => {
+      if (companion && !kept) return;
+      const time = now();
+      if (time === playedAt) return;
+      try {
+        saveNative({savedTime: time}, time);
+        playedAt = time;
+      } catch (error) {
+        show(error.message);
+      }
+    });
+  }
   doc.addEventListener("babyz-care-fields", event => {
     if (!baby || (companion && !kept)) return;
     try {

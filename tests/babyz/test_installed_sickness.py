@@ -305,6 +305,18 @@ class InstalledSicknessTests(unittest.TestCase):
 
     def test_play_lowers_value_7_loading_the_pets_raises_it_and_a_pet_runs_away_when_it_grows(self):
         self.same([
+            # A successful tickle and events with the cursor second, except 19 and 8.
+            (0x55b978, "call", "dword ptr [edx + 0x8cc]"),
+            (0x57fef9, "mov", "eax, dword ptr [0x7c71a0]"), (0x57ff15, "call", "dword ptr [edx + 0x410]"),
+            (0x53100e, "cmp", "ecx, dword ptr [0x7c71a0]"), (0x531014, "jne", "0x531036"),
+            (0x531016, "cmp", "dword ptr [ebp - 0x2c], 0x13"), (0x53101a, "je", "0x531036"),
+            (0x53101c, "cmp", "dword ptr [ebp - 0x2c], 8"), (0x531020, "je", "0x531036"),
+            (0x531030, "call", "dword ptr [eax + 0x8cc]"),
+            # GotPlayedWith tests whole days since field 0x38, and dates both fields even for a short visit.
+            (0x560c8c, "mov", "eax, dword ptr [edx + 0x38]"), (0x560c94, "call", "dword ptr [0x6c8420]"),
+            (0x560c9d, "fdiv", "qword ptr [0x6c8b50]"), (0x560caf, "jle", "0x560d13"),
+            (0x560d15, "call", "dword ptr [0x6c841c]"), (0x560d33, "mov", "dword ptr [ecx + 0x38], eax"),
+            (0x560d38, "call", "dword ptr [0x6c841c]"), (0x560d56, "mov", "dword ptr [edx + 0x4c], ecx"),
             # GotPlayedWith lowers value 7 by PetzInfo field 0x20 (XBrain::Decrement) and prints it.
             (0x560ccc, "mov", "ecx, dword ptr [eax + 0x20]"), (0x560cd0, "mov", "edx, 7"),
             (0x560cee, "call", "dword ptr [eax + 0x18]"), (0x560d06, "push", "0x791a8c"),

@@ -4083,6 +4083,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (!blocksLive || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id) return;
     }
     if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
+    if ((fromHand || playedByHand) && event !== 19 && event !== 8) onFeeding?.("played");
     searchAndAdd(eventGoalsHere(event, sprite, {fromHand}));
   }
   // The glance (babyz/live-drawing.md#the-glance), on a page that draws where the baby looks. `cursor` is the pointer's
@@ -10269,7 +10270,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (petBall), no goal has priority 100, and the toy allows it: the brush only while it brushes the top of the head,
     // the can only while it pours on the baby, the Rag and the Towel always (VA 0x55b78c-0x55b85f). The touch keeps
     // the frame at 0x7454. A crying baby only sets byte 0x536c. Any other is rewarded and played with
-    // (HandleRewarded, GotPlayedWith), which the page leaves out, lets go of what it holds (DetachSprites(-1, 666)),
+    // (HandleRewarded, GotPlayedWith), lets go of what it holds (DetachSprites(-1, 666)),
     // clears the modes, keeps the rest of the shown action (ResetStack(0, 5)) and enters state 49 through
     // PetRegionSwitch.
     if (!ticklePlays || seat.play?.practice) return;
@@ -10285,6 +10286,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           (kind !== "watering-can" || canOnBaby)) {
         baby.touchedAt = activeTicks();
         if (!voice?.cry) {
+          onFeeding?.("played"); // GotPlayedWith before the baby lets go (0x55b978).
           letGo();
           petModes = Array(40).fill(0);
           keepRest();
@@ -10805,10 +10807,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the glance sent about the toy in the hand (attend). For event 20 it keeps the rest of the shown action of an
     // active goal 19, the pause, or 17, the look around at the toys
     // (ResetStack(0, 5), 0x5304df-0x53053d), and searches the goals of context 0 with the event (0x531036-0x531062,
-    // searchEventGoals). The page takes fields 0x4788, 0x46b8 and 0x4744, whose tests come first, as clear, and leaves
-    // out the rest of the routine's work for the event before the search (0x530543-0x531030), GotPlayedWith among it,
-    // which the cursor as the event's second sprite calls (slot +0x8cc). It plays the search on the floor, where the
-    // suckle plays.
+    // searchEventGoals). The page takes fields 0x4788, 0x46b8 and 0x4744, whose tests come first, as clear.
+    // With the cursor second, events 20 and 21 count as play. Event 19 does not (0x53100b–0x531030).
     if (seat?.greetings) {
       for (const {pose, event, toy} of seat.greetings) {
         if (event === 26) receiveGift(pose, toy);
@@ -10820,6 +10820,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const {toy, event, peer} = glance;
     glance = null;
     if (peer) return meet(peer);
+    if (event === 20 || event === 21) onFeeding?.("played");
     if (seat?.state !== "floor" || seat.play?.eating || toy === carried) return;
     if (seat.floorFed) {
       if (event === 20) offerNextBite(toy);

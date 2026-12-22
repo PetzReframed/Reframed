@@ -130,7 +130,7 @@ State 46 pushes action 62 behind the transitions from state 24 to state 16, look
 The page differs from the original here:
 
 - The baby [turns toward the hand](live-drawing.md#turning-toward-the-hand) while taking medicine. The dropper itself stays upright. The original turns it toward the nearest mouth or Medicine Bottle (`FindClosetSpriteToAimAt`) and ties it to the baby.
-- The page sends event 20 only about a toy that can suckle and searches it only on the floor of a page that plays the suckle. It takes the fields `0x4788`, `0x46b8` and `0x4744`, which `HandleEvents` tests first, as clear, and leaves out the rest of the routine's work before the search, `GotPlayedWith` among it. Goals 4, 20 and 21 make their draws and refuse, as for the Record Player's events, and goal 22 refuses the dropper, whose adjective 34 no initializer sets. Goal 7 checks comfort before ruling out the dropper because it is inedible. Goals 32 and 35 give no answer, and [goal 39](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can answer for a baby that wants something. When only goals 23 and 34 answer, goal 23 takes 27 of the draw's 561 values and adds nothing.
+- For the dropper the page searches event 20 on the floor of a page that plays the suckle. It takes the fields `0x4788`, `0x46b8` and `0x4744`, which `HandleEvents` tests first, as clear. The cursor event [counts as play](bugs/port/saved-play-time.md). Goals 4, 20 and 21 make their draws and refuse, as for the Record Player's events, and goal 22 refuses the dropper, whose adjective 34 no initializer sets. Goal 7 checks comfort before ruling out the dropper because it is inedible. Goals 32 and 35 give no answer, and [goal 39](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can answer for a baby that wants something. When only goals 23 and 34 answer, goal 23 takes 27 of the draw's 561 values and adds nothing.
 - Goal 34's byte `0x15d` and the plan's test of a dropper in a container are left out.
 - The exit of state 46 runs before the plan takes the state's status, where the original runs it as the next state starts.
 - The plan's 5 seconds and the glance's 70 updates count the page's updates of 30 milliseconds as the original's updates, as the other plans do.
@@ -175,6 +175,7 @@ The page differs from the original here:
 
 | Bug | Summary |
 | --- | --- |
+| [Playing with a baby left the old contact time in the save](bugs/port/saved-play-time.md) | Compatible files keep the time a baby was tickled or noticed a toy in the player's hand. |
 | [The Medicine Dropper stayed upright](bugs/port/medicine-dropper-aim.md) | The tip follows the baby's mouth until the player pulls the dropper away. |
 | [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | A baby taking medicine follows the dropper's grip on the floor and in the high chair. |
 | [Carrying a baby paused care](bugs/port/carrying-paused-care.md) | Illness, spots, age and the diaper countdown keep advancing in the hand and during the fall and landing. |

@@ -178,6 +178,7 @@ test("a bare hand pressed beside the baby and drawn over the head tickles withou
   baby.move(500, 565);
   assert.deepEqual(baby.update(), ["planner-1"]);
   assert.equal(baby.tickles, 1);
+  assert.equal(baby.kinds("played").length, 1);
   assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[24]]);
   assert.equal(baby.state.touchedAt, activeFrame(baby));
   assert.deepEqual(baby.updates(5), [["reach-24-3-0"], ["tickle-3-69-0"], ["tickle-686-0"], ["tickle-686-1"],
@@ -604,6 +605,7 @@ test("a touch of a crying baby starts no tickle and hurries the cry", () => {
   assert.equal(frames.some(id => id.startsWith("tickle-") || id.startsWith("reach-")), false);
   assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 1]);
   assert.deepEqual(baby.kinds("baby-voice"), []);
+  assert.equal(baby.kinds("played").length, 0);
   // The byte stays set while the hand holds the Rag, so the touch is not counted again. An empty hand clears it.
   const touched = baby.state.touchedAt;
   baby.update();

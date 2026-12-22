@@ -309,6 +309,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md)
 - [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md)
 - [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md)
+- [Playing with a baby left the old contact time in the save](bugs/port/saved-play-time.md)
 - [Bringing a baby home played the ordinary room entrance](bugs/port/visitor-landing.md)
 - [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md)
 - [Babies disappeared on the way to Grandma's House](bugs/port/grandma-departure.md)

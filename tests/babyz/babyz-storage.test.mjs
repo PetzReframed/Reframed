@@ -281,6 +281,7 @@ function roomPage(room, save, id) {
     addEventListener: (type, handler) => { listeners[type] = handler; }};
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
     feed: detail => listeners["babyz-care-fields"]({detail}),
+    play: () => listeners["babyz-played"](),
     develop: detail => listeners["babyz-development"]({detail}),
     learn: changes => listeners["babyz-word-strength"]?.({detail: {changes}}),
     age: () => listeners["babyz-age"](),
@@ -4029,6 +4030,72 @@ test("house help follows the baby's actual skills through the fifth minute and p
   assert.equal(help.children.length, 1);
   assert.equal(help.children[0], card);
   assert.equal(card.open, true);
+});
+
+const playStart = 1_000_000_000;
+function playedBaby(seconds, last, score, step = 10) {
+  return fullBaby({role: "source", dependent: true, editBody(body) {
+    const view = new DataView(body.buffer);
+    // PetzInfoPOD packed after its nine-byte marker. Both copies of the care time
+    // and the brain follow the same layout in the main and dependent records.
+    view.setInt32(9 + 25, step, true);
+    view.setInt32(9 + 42, seconds, true);
+    view.setInt32(9 + 62, last, true);
+    view.setInt32(9 + 74 + 0x960 + 4 * 7, score, true);
+    return body;
+  }});
+}
+
+test("play updates both clocks and credits one whole day only to the baby receiving it", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  const save = playedBaby(playStart - 86400, 0, 17), slots = savedBabyLayout(save).spotLists;
+  let second = playStart;
+  const open = target => fileManagerHouse(first, target, {now: () => second, download: file => downloads.push(file)});
+  await open(storage).importBaby(new File([save], readBabySave(save) + ".baby"));
+  const page = open(storage), id = page.list.value;
+  page.play();
+  const copy = time => editCareFields(playedBaby(time, time, 7), {savedTime: time}, slots, {visits: 4});
+  assert.deepEqual(readKeptBaby(storage, id).save, copy(second));
+  page.take.click();
+  assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), copy(second));
+  second++;
+  page.play();
+  assert.deepEqual(readKeptBaby(storage, id).save, copy(second));
+  const {file} = await exportBabyzBackup({storage}), fresh = memoryStorage();
+  await restoreBabyzBackup({file, storage: fresh, houseFirst: first});
+  assert.deepEqual(readKeptBaby(fresh, id).save, copy(second));
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = [downloads[0]];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(readKeptBaby(storage, id).save, copy(playStart));
+});
+
+test("the play credit ignores short visits, clamps at zero and preserves unrecognized numbers", () => {
+  const day = 86400;
+  const play = (save, time) => editCareFields(save, {}, savedBabyLayout(save).spotLists, {playedAt: time});
+  for (const [elapsed, left] of [[day - 1, 7], [day, 0], [day * 3, 0]]) {
+    const before = playedBaby(playStart, 0, 7);
+    const now = playStart + elapsed, after = play(before, now);
+    assert.deepEqual(after, playedBaby(now, now, left));
+    assert.deepEqual(play(after, now - 1), after);
+  }
+  for (const [score, amount] of [[101, 10], [10, -1], [20, 105]]) {
+    const save = playedBaby(playStart, 0, score, amount);
+    assert.deepEqual(play(save, playStart + day), save);
+  }
+  const before = playedBaby(playStart, 0, 42), after = play(before, playStart + 4 * day);
+  assert.deepEqual(after, playedBaby(playStart + 4 * day, playStart + 4 * day, 32));
+  const time = playStart + day, slots = savedBabyLayout(before).spotLists;
+  const twice = play(play(before, time), time + day);
+  assert.deepEqual(twice, playedBaby(time + day, time + day, 22));
+  checkBabyCopy(before, twice, slots);
+  checkBabyCopy(twice, before, slots);
+  assert.throws(() => checkBabyCopy(before, twice), /other edits/);
+  for (const forged of [playedBaby(time, time - 1, 32), playedBaby(time, time, 22), playedBaby(time, time, 33)]) {
+    assert.throws(() => checkBabyCopy(before, forged, slots), /other edits/);
+  }
 });
 
 for (const layout of ["missing", "unrecognized"]) {

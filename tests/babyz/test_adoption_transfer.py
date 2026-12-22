@@ -80,7 +80,7 @@ keepBaby(house, id, {room: baby.room, save: imported.save});
 const kept = readKeptBaby(house, id).save;
 const care = readCareFields(kept), now = care.savedTime + 120;
 const meal = babyJustAteSomething(care, 5, () => 199, now);
-let changed = editCareFields(kept, {...meal, savedTime: now});
+let changed = editCareFields(kept, {...meal, savedTime: now}, savedBabyLayout(kept).spotLists, {playedAt: now});
 if (!words.length) {
   changed = transferFirstWords(changed, savedBabyLayout(changed), [[7, [3, 5], 40]], HOUSE_SAVE_BYTES);
 } else {
@@ -209,6 +209,8 @@ class TransferChecks:
         fed = read_care_fields(copy)
         self.assertEqual((fed.brains[1], fed.brains[2]), (care["fullness"] + 4, care["fatness"] + 1))
         self.assertEqual((fed.last_meal_time, fed.saved_time), (care["savedTime"] + 120,) * 2)
+        for field in (0x38, 0x4c):
+            self.assertEqual(struct.unpack_from("<i", copy, pod_offset(field))[0], fed.saved_time)
         after = save_layout(copy)
         self.assertEqual(copy[after["words"]], word_bytes if words else struct.pack("<6i", 1, 7, 40, 2, 3, 5))
         # A greeting and a hit each carry a count and a 24-byte record, before both garment names.
