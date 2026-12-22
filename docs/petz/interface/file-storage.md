@@ -247,16 +247,13 @@ committed.
   ([when a picture is written](#pictures-kept-as-jpeg-xl)); a tab closed
   inside that window has not stored it. Open item: write the plain bytes at
   once and exchange them later, as Editor playscenes do.
-- **Adopting a rehomed visitor.** The server accepts the adoption first; Adopt
-  Now then writes the pet's file. A page that ends between the two has the pet
-  neither on the server's list nor in this browser. The window is the time of
-  one pet write, longer if that write fails into the retry dialog. Returning a
-  shared pet uploads before it deletes, so an interruption there leaves a copy
-  on both sides, not a loss. Open item, server side: complete the adoption only
-  after the browser confirms its write, or keep the pet recoverable by its
-  claim for a time.
-- **A visitor's claim** is released by a `keepalive` request sent as the page
-  goes; if it does not arrive, the claim lasts until the server lets it lapse.
+- **Adopting a rehomed visitor.** The server accepts the adoption before
+  Adopt Now writes the pet's file. If the page exits or that write fails,
+  the server operator can [recover the offered files during the configured retention period](../../setup/deployment-settings.md#recovering-an-adopted-pet).
+  A failed save can leave a pet in memory. Try **File > Save Petz** before closing.
+- **A visitor's claim** is released by a `keepalive` request when the page
+  closes unless adoption confirmation is in progress. A claim that reaches
+  expiry without acceptance or release goes back on the list.
 - **A General Options change in the worker runtime** reaches the page's
   storage by a posted message; a page closed in the same instant can lose that
   one change.
