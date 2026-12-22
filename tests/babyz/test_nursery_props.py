@@ -530,6 +530,9 @@ class NurseryPropTests(unittest.TestCase):
         self.assertEqual((group.get("id"), group.get("transform"), group.get("data-toy-size"),
                           group.get("data-placement"), group.get("data-friction"), group.get("data-elasticity")),
                          ("rattle-9", "translate(111 220)", "50", "100,200,122,240,40,50", "40", "50"))
+        model = json.loads(group.attrib["data-rattle-model"])
+        self.assertEqual((model["name"], model["roll"], len(model["balls"])), ("Rattle", -64, 3))
+        self.assertTrue(model["outline"])
         # A rectangle of the resting frame's size keeps its place, as the other saved toys do, and an inverted one is
         # refused.
         placement = placement._replace(rect=(300, 100, 340, 122))

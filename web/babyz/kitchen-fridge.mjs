@@ -352,17 +352,41 @@ function bindMicrowave(doc, oven, steam, clock) {
   };
 }
 
-// Kitchen::SetAdjRegion (RVA 0x5310). A food blob has to fit in the rectangles of one row.
-const STAIN_WALL = [[303, 228, 400, 360], [443, 228, 545, 347], [594, 223, 762, 336], [810, 215, 887, 331],
-                    [924, 210, 1012, 343], [96, 15, 238, 362], [239, 205, 274, 364], [747, 92, 806, 160],
-                    [296, 0, 497, 127], [545, 0, 674, 124], [856, 0, 1023, 126]];
-const STAIN_FLOOR = [[16, 423, 1011, 753], [297, 395, 991, 423], [679, 370, 921, 395]];
+// SetAdjRegion rows 10 and 11 of the current Area (0x626ea7, 0x627138). A food blob
+// must fit in a single row. The Back Yard's ground belongs to a different row.
+const STAIN_REGIONS = {
+  Kitchen: {
+    walls: [[303, 228, 400, 360], [443, 228, 545, 347], [594, 223, 762, 336], [810, 215, 887, 331],
+            [924, 210, 1012, 343], [96, 15, 238, 362], [239, 205, 274, 364], [747, 92, 806, 160],
+            [296, 0, 497, 127], [545, 0, 674, 124], [856, 0, 1023, 126]],
+    floors: [[16, 423, 1011, 753], [297, 395, 991, 423], [679, 370, 921, 395]],
+  },
+  Nursery: {
+    walls: [[548, 0, 992, 138], [134, 0, 533, 240], [0, 0, 102, 311]],
+    floors: [[16, 484, 1003, 753], [85, 404, 528, 463]],
+  },
+  Playroom: {
+    walls: [[0, 0, 420, 336], [700, 0, 1023, 322]],
+    floors: [[0, 376, 935, 767], [935, 408, 1023, 767]],
+  },
+  "Family Room": {
+    walls: [[417, 0, 1023, 89], [495, 90, 1023, 257], [857, 258, 1023, 366]],
+    floors: [[0, 510, 1023, 767], [307, 385, 1023, 509], [200, 417, 306, 509]],
+  },
+  "Clothes Closet": {
+    walls: [[0, 0, 233, 145], [814, 0, 901, 327], [943, 80, 996, 344]],
+    // The second rectangle in the original has its top below its bottom and covers no pixels.
+    floors: [[22, 445, 996, 746], [291, 867, 341, 444]],
+  },
+  "Back Yard": {walls: [[355, 176, 533, 273], [534, 227, 834, 298], [927, 181, 1023, 302], [143, 297, 258, 371]], floors: []},
+  Attic: {walls: [], floors: [[35, 467, 970, 728]]},
+};
 
-function kitchenStains(doc, scene, fridge, doors, draw, clock) {
-  const layer = doc.getElementById("kitchen-stains");
-  if (!layer) return null;
-  const pictures = JSON.parse(doc.getElementById("food-stain-frames").textContent);
-  const key = "babyz:Kitchen:stains", marks = new Map();
+function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
+  const {walls, floors} = STAIN_REGIONS[scene.dataset.room];
+  // A seated baby aims at the same Area row 10 before testing whether the serving fits.
+  scene.babyzFoodWalls = walls;
+  const key = "babyz:" + scene.dataset.room + ":stains", marks = new Map();
   const timers = scene.babyzTimers ?? clock;
   function save() {
     if (doc.getElementById("babyz-storage")?.dataset.roomsRestored === "true") return;
@@ -374,11 +398,18 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
   }
   // Area::point_is_over_transitional_background_sprite excludes open fixtures. Their state change
   // also hides and reveals the marks already on the shut door or pane (0x685550, 0x65930b).
-  const covers = doors.map(({container, state}) => ({rect: container, open: () => fridge.dataset[state] === "true"}));
-  const closet = doc.getElementById("kitchen-closet"), oven = fridge.querySelector("[data-microwave]");
-  if (closet) covers.push({rect: rects(closet.dataset.drop)[0], open: () => closet.dataset.open === "true"});
-  // Kitchen_Microwave keeps its open byte separate. State 1 is heating (RVAs 0x3c5f, 0x3d9b).
-  if (oven) covers.push({rect: rects(oven.dataset.microwave)[0], open: () => oven.dataset.mode === "on"});
+  const covers = [];
+  if (scene === fridge.closest(".scene")) {
+    for (const {container, state} of doors) covers.push({rect: container, open: () => fridge.dataset[state] === "true"});
+    const closet = doc.getElementById("kitchen-closet"), oven = fridge.querySelector("[data-microwave]");
+    if (closet) covers.push({rect: rects(closet.dataset.drop)[0], open: () => closet.dataset.open === "true"});
+    // Kitchen_Microwave keeps its open byte separate. State 1 is heating (RVAs 0x3c5f, 0x3d9b).
+    if (oven) covers.push({rect: rects(oven.dataset.microwave)[0], open: () => oven.dataset.mode === "on"});
+    doc.addEventListener("babyz-fridge-door", refresh);
+    doc.addEventListener("babyz-microwave", refresh);
+    scene.addEventListener("babyz-closet-door-open", refresh);
+    scene.addEventListener("babyz-closet-door-close", refresh);
+  }
   for (const pane of scene.querySelectorAll("[data-stain-area]")) {
     covers.push({rect: rects(pane.dataset.stainArea)[0], open: () => pane.checked});
     pane.addEventListener("change", refresh);
@@ -387,10 +418,6 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
   function refresh() {
     for (const [mark, record] of marks) shown(mark, !covered(record.point));
   }
-  doc.addEventListener("babyz-fridge-door", refresh);
-  doc.addEventListener("babyz-microwave", refresh);
-  scene.addEventListener("babyz-closet-door-open", refresh);
-  scene.addEventListener("babyz-closet-door-close", refresh);
 
   // Only the embedded and hosted PNG forms produced by the page writers belong here.
   const png = /^(?:data:image\/png;base64,[A-Za-z0-9+/]+={0,2}|\.\/assets\/[a-f0-9]{64}\.png)$/;
@@ -412,7 +439,7 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
       else mark.removeAttribute("href");
       record.point = [x + l + Math.trunc(w / 2), y + t + Math.trunc(h / 2)];
       mark.dataset.foodStain = record.point.join(",");
-      if (index + 1 < frames.length) timer = timers.setTimeout(() => show(index + 1), 1000 / 14);
+      if (index + 1 < frames.length) timer = timers.setTimeout(() => show(index + 1), 30);
       else if (index && !restoring) save();
     }
     mark.addEventListener("babyz-wipe", () => {
@@ -428,14 +455,21 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
     layer.append(mark);
   }
 
+  // A stored empty list means the last mark was wiped away after the room was imported.
+  let savedMarks;
+  try {
+    savedMarks = clock.localStorage?.getItem(key);
+  } catch {
+    // A room can still open with its original marks when storage is unavailable.
+  }
   let kept;
   try {
-    kept = JSON.parse(clock.localStorage?.getItem(key) ?? "null");
+    kept = JSON.parse(savedMarks ?? scene.dataset.savedStains ?? "null");
   } catch {
-    // The first Kitchen has no marks.
+    // Ignore a broken list without bringing back cleaned marks.
   }
   if (Array.isArray(kept)) {
-    const {width, height} = fridge.viewBox.baseVal;
+    const {width, height} = layer.viewBox.baseVal;
     for (const saved of kept.slice(0, 20)) {
       const {color, floor, variant, point} = saved ?? {};
       if (!Number.isInteger(color) || !Object.hasOwn(pictures, color) || typeof floor !== "boolean" ||
@@ -445,12 +479,12 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
       place({color, floor, variant, point}, true);
     }
     refresh();
-    // A standalone Kitchen restores its window checkboxes after the refrigerator binds.
+    // Window and food closet settings can load after the refrigerator binds.
     doc.addEventListener("DOMContentLoaded", refresh, {once: true});
   }
   return (color, rect, point, coversRow) => {
-    const wall = coversRow(rect, STAIN_WALL) && !covered(point);
-    if (!wall && !coversRow(rect, STAIN_FLOOR)) return false;
+    const wall = coversRow(rect, walls) && !covered(point);
+    if (!wall && !coversRow(rect, floors)) return false;
     if (marks.size >= 20) return false;
     place({color: Number(color), floor: !wall, variant: draw(wall ? 9 : 2), point}, false);
     save();
@@ -462,6 +496,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
   const scene = fridge.closest(".scene");
+  const chest = doc.getElementById("babyz-chest");
+  const rooms = chest ? Array.from(doc.querySelectorAll(".scene")) : [scene];
   // FixRects (0x62df45-0x62e132) gives each chair's three places from left to right, relative to the tray's
   // left and bottom. Keep the first three saved slot numbers and give the reversed chair the next three.
   const tray = scene.dataset.chairTray?.split(",").map(Number);
@@ -530,24 +566,54 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   if (oven) contents.push(null);
   for (const stored of fridge.querySelectorAll("[data-stored]")) contents[Number(stored.dataset.slot)] = stored;
   const {width, height} = fridge.viewBox.baseVal;
+  // Restore before placing the door's stains. The left cabinet cannot be opened or shut
+  // in a narrow shell (Kitchen RVA 0x2bfa). Keep the saved choice for the wider layout.
+  for (const door of doors) {
+    if (door.name === "left" && width <= 950) continue;
+    let open = false;
+    try {
+      open = clock.localStorage?.getItem("babyz:Kitchen:door:" + door.name) === "1";
+    } catch {
+      // Without storage each cabinet starts shut.
+    }
+    if (open) drawDoor(true, door);
+  }
   // (rand() >> 2) % count, as the food modules draw.
   const draw = count => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % count;
   const timers = scene.babyzTimers ?? clock;
-  const kitchenStain = kitchenStains(doc, scene, fridge, doors, draw, clock);
-  function roomPoint(event) {
-    const matrix = fridge.getScreenCTM();
+  const stains = new Map(), frames = doc.getElementById("food-stain-frames");
+  if (frames) {
+    const pictures = JSON.parse(frames.textContent);
+    for (const room of rooms) {
+      const layer = room.querySelector(".food-stains");
+      if (layer && Object.hasOwn(STAIN_REGIONS, room.dataset.room)) {
+        stains.set(room, roomStains(doc, room, layer, pictures, fridge, doors, draw, clock));
+      }
+    }
+  }
+  function roomPoint(event, view = fridge) {
+    const matrix = view.getScreenCTM();
     if (!matrix) return null;
-    const point = fridge.createSVGPoint();
+    const point = view.createSVGPoint();
     point.x = event.clientX;
     point.y = event.clientY;
     const local = point.matrixTransform(matrix.inverse());
     return [Math.floor(local.x), Math.floor(local.y)];
   }
-  function setOpen(open, {name, state}) {
+  function drawDoor(open, {name, state}) {
     fridge.dataset[state] = String(open);
     // A refrigerator magnet disappears with the door it sticks to (Sprite_Kitchen_Magnet::Draw, VA 0x633422).
     for (const node of doc.querySelectorAll(`[data-${name}-shown]`)) {
       shown(node, node.dataset[name + "Shown"] === (open ? "open" : "shut"));
+    }
+  }
+  function setOpen(open, door) {
+    drawDoor(open, door);
+    const {name} = door;
+    try {
+      clock.localStorage?.setItem("babyz:Kitchen:door:" + name, open ? "1" : "0");
+    } catch {
+      // A full store still allows the player to use each cabinet.
     }
     // The wall doors share the food closet's list. Both cold doors use Sounds_Area_Kitchen_Fridge.
     if (name === "left" || name === "middle") {
@@ -601,10 +667,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     room.append(view);
     return portion;
   }
-  function serve(detail, food, flavor) {
+  function serve(detail, food, flavor, room = detail.scene) {
     const actor = detail.actor || "main";
     if (heldPortions.has(actor)) return;
-    const portion = makePortion(food, flavor, detail.scene);
+    const portion = makePortion(food, flavor, room);
     if (!portion) return;
     portion.dataset.babyHolder = actor;
     heldPortions.set(actor, portion);
@@ -613,7 +679,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   }
   function scoop(container, detail) {
     const {foodKind, taken, capacity, flavor} = container.dataset;
-    if (!(Number(taken) < Number(capacity)) || !serve(detail, foodKind, flavor)) return;
+    if (!(Number(taken) < Number(capacity)) || !serve(detail, foodKind, flavor, container.closest(".scene"))) return;
     // The tray calls SetUsed before on_grab_food. State 18 on the floor calls on_grab_food
     // directly (0x533d40), without the extra drop sound.
     if (!detail.floor) container.dispatchEvent(new Event("babyz-chair-tap"));
@@ -633,9 +699,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     if (portion) throwPortion(portion, detail);
   });
   doc.addEventListener("babyz-food-hand", ({detail}) => serve(detail, detail.food, detail.flavor));
+  doc.addEventListener("babyz-food-take", ({detail}) => {
+    // MakeFoodBlob reads flavor 13 after clearing the Spoon (0x63d67e–0x63d70a).
+    detail.portion = makePortion(detail.food, 13, detail.scene);
+  });
   doc.addEventListener("babyz-food-fling", event => {
     const {food, flavor, point} = event.detail;
-    const portion = makePortion(food, flavor, event.detail.scene);
+    const portion = event.detail.portion ?? makePortion(food, flavor, event.detail.scene);
     if (!portion) return;
     event.preventDefault();
     throwPortion(portion, event.detail, point);
@@ -646,7 +716,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     // The Kitchen supplies the drawing even when a Spoon has travelled to another room.
     const room = toy.closest(".scene");
     const servingTimers = room === scene ? timers : room.babyzTimers ?? clock;
-    const stain = room === scene && kitchenStain;
+    const stain = stains.get(room);
     const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
     if (point) {
       const x = point[0] - Math.trunc((left + right) / 2), y = point[1] - Math.trunc((top + bottom) / 2);
@@ -690,14 +760,14 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         doc.dispatchEvent(new CustomEvent("babyz-food-frame", {detail: {portion: toy, step, width, height}}));
       }
       step++;
-      timer = servingTimers.setTimeout(settle, stain ? 1000 / 14 : 30);
+      timer = servingTimers.setTimeout(settle, 30);
     }
     const motion = {
       toy, scene: room, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
       bounds: () => ({left, top, right, bottom}),
       collide: stain ? collide : undefined,
       contact() {},
-      rest() { timer = servingTimers.setTimeout(() => { if (!motion.checkHit?.()) settle(); }, stain ? 1000 / 14 : 30); },
+      rest() { timer = servingTimers.setTimeout(() => { if (!motion.checkHit?.()) settle(); }, 30); },
     };
     toy.addEventListener("babyz-food-lift", () => {
       motion.stop?.();
@@ -711,6 +781,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   }
   function bindFood(toy) {
     const stored = fridge.querySelector(`[data-food="${toy.id}"]`);
+    const away = chest && doc.getElementById("chest-picture-" + toy.dataset.foodKind)?.firstElementChild;
+    const view = away && toy.closest("svg");
+    const toyTimers = away && scene.babyzTimers?.forToy?.();
+    const timers = toyTimers ?? scene.babyzTimers ?? clock;
+    let room = scene;
     const magic = toy.dataset.holdMagic.split(",").map(Number);
     const hit = toy.querySelector("rect");
     const rest = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
@@ -780,7 +855,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       handTick = -1;
       hand = previousHand = null;
       sample(pointerEvent, point);
-      scene.dataset.heldToy = toy.id;
+      room.dataset.heldToy = toy.id;
       toy.dataset.held = "true";
       shown(toy, true);
       // The rectangle, which takes pointer events itself, holds the capture, as the bottle's does.
@@ -804,6 +879,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       shown(toy, false);
       steam?.remove(toy);
       toy.dataset.putAway = "";
+      travel(scene);
     }
     function clip([x, y]) {
       // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
@@ -816,7 +892,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     // 0x1450-0x151e, VA 0x643e18). The Kitchen keeps the place again when the motion ends.
     function fall(dx, dy) {
       const request = {
-        toy, scene, width, height, dx, dy, elasticity, friction: () => friction,
+        toy, scene: room, width, height, dx, dy, elasticity, friction: () => friction,
         contact: () => event("babyz-fridge-food-contact"),
         bounds() {
           const [x, y, w, h] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
@@ -830,10 +906,62 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
       motion = request.stop ? request : null;
     }
+    function travel(target) {
+      if (!target || room === target) return;
+      room = target;
+      room.append(view);
+      toyTimers?.moveTo(room);
+    }
+    function storeInChest(slot) {
+      toy.dataset.chestSlot = String(slot);
+      timers.clearTimeout(timer);
+      timer = null;
+      shown(toy, false);
+      steam?.remove(toy);
+    }
+    function spill() {
+      delete toy.dataset.chestSlot;
+      shown(toy, true);
+      show(resting());
+      const x = Math.trunc((width - rest[0] - rest[2]) / 2);
+      place([x, Math.trunc((height - rest[1] - rest[3]) / 2)]);
+      fall(0, 0);
+      if (!motion) place([x, height - rest[3]]);
+    }
+    function restoreSlot(slot) {
+      const detail = {toy, frame: away, slot, accepted: false};
+      toy.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
+      // When the chest binds after the Kitchen it asks again once its slots are ready.
+      if (detail.accepted || chest.dataset.ready === undefined) storeInChest(slot);
+      else {
+        spill();
+        saveFoods();
+      }
+    }
+    if (away) {
+      toy.addEventListener("babyz-chest-sync", () => restoreSlot(Number(toy.dataset.chestSlot)));
+      toy.addEventListener("babyz-chest-transfer", ({detail}) => {
+        if (detail.slot !== null) storeInChest(detail.slot);
+        else {
+          travel(detail.scene);
+          spill();
+        }
+        saveFoods();
+      });
+      toy.addEventListener("babyz-chest-take", ({detail}) => {
+        if (pointer !== null || toy.dataset.chestSlot === undefined) return;
+        travel(detail.scene);
+        const point = roomPoint(detail.pointer, view);
+        if (!point) return;
+        // Cancellation can still return this exact container to its original slot.
+        grab(detail.pointer, point, null);
+        detail.taken = true;
+      });
+    }
     function release(pointerEvent, cancel) {
       if (pointerEvent.pointerId !== pointer) return;
       pointer = null;
-      delete scene.dataset.heldToy;
+      delete room.dataset.heldToy;
       delete toy.dataset.held;
       drop(pointerEvent, cancel);
       // The Kitchen keeps where its foods are once the hand lets go (restoreFoods).
@@ -842,7 +970,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     function drop(pointerEvent, cancel) {
       if (cancel) {
         // A cancelled hold puts the food back where it was taken.
-        if (from === "closet") putAway();
+        if (toy.dataset.chestSlot !== undefined) restoreSlot(Number(toy.dataset.chestSlot));
+        else if (from === "closet") putAway();
         else if (from !== null && !contents[from]) store(from);
         else {
           place(previous ?? translation());
@@ -854,7 +983,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         return;
       }
       motion = null;
-      const point = roomPoint(pointerEvent) ?? hand;
+      const point = roomPoint(pointerEvent, view || fridge) ?? hand;
+      delete toy.dataset.chestSlot;
       delete toy.dataset.chairSlot;
       // RunClicks takes the hand's move since the previous update as the food's velocity (VA 0x640873).
       const before = sample(pointerEvent, point);
@@ -866,7 +996,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
       const [fx, fy, fw, fh] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
       const drawPoint = [Math.trunc((2 * (x + fx) + fw) / 2), Math.trunc((2 * (y + fy) + fh) / 2)];
-      const slot = slow ? foodSlot(point, drawPoint) : -1;
+      if (slow && away) {
+        const drop = {toy, frame: away, point: drawPoint, hand: point, slot: null};
+        toy.dispatchEvent(new CustomEvent("babyz-chest-drop", {bubbles: true, detail: drop}));
+        if (drop.slot !== null) return storeInChest(drop.slot);
+      }
+      const slot = slow && room === scene ? foodSlot(point, drawPoint) : -1;
       if (slot >= 0 && !contents[slot]) {
         store(slot);
         if (slot !== ovenSlot) event("babyz-fridge-food-drop");
@@ -876,13 +1011,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // MoveAlpoInside deletes the food and plays its slow drop (VA 0x6615c1).
       const detail = {kind: toy.dataset.foodKind, point: drawPoint, scene};
       const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
-      if (slow) toy.dispatchEvent(ask);
+      if (slow && room === scene) toy.dispatchEvent(ask);
       if (ask.defaultPrevented) {
         putAway();
         event("babyz-fridge-food-drop");
         return;
       }
-      const seated = slow && onTray(toy, drawPoint);
+      const seated = slow && room === scene && onTray(toy, drawPoint);
       if (!seated) place(clip([x, y]));
       // The base drop handler plays the drop below 30 (0x641230-0x64124f), then Dropped0 and Resting0 show
       // (ToySprite::RunClicksDropped, VA 0x679dc1).
@@ -912,16 +1047,16 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     });
     toy.addEventListener("pointerdown", pointerEvent => {
       // One hand: a food on the floor cannot be taken while the baby or another toy is held.
-      if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
+      if (pointer !== null || room.dataset.heldToy || room.querySelector('[data-held="true"]') ||
           !pointerEvent.isPrimary || pointerEvent.button !== 0) return;
-      const point = roomPoint(pointerEvent);
+      const point = roomPoint(pointerEvent, view || fridge);
       if (!point) return;
       previous = translation();
       grab(pointerEvent, point, null);
     });
     toy.addEventListener("pointermove", pointerEvent => {
       if (pointerEvent.pointerId !== pointer) return;
-      const point = roomPoint(pointerEvent);
+      const point = roomPoint(pointerEvent, view || fridge);
       if (!point) return;
       sample(pointerEvent, point);
       place([point[0] - magic[0], point[1] - magic[1]]);
@@ -946,6 +1081,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }, entry() {
       // The Kitchen keeps the shelf or tray place, or the resting rectangle on the floor. A food put away is gone.
       if (toy.dataset.putAway !== undefined) return null;
+      if (toy.dataset.chestSlot !== undefined) return {id: toy.id, chest: Number(toy.dataset.chestSlot)};
       if (oven && contents[ovenSlot] === stored) return {id: toy.id, microwave: true};
       if (contents.includes(stored)) return {id: toy.id, slot: contents.indexOf(stored)};
       if (toy.getAttribute("display") === "none") return null;
@@ -953,7 +1089,9 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // The resting frame can reach beyond the frame the food showed where its motion clipped it, so the kept
       // rectangle is the resting frame's inside the room, where a reload shows it.
       const [x, y] = clip(translation());
-      return {id: toy.id, rect: [x + rest[0], y + rest[1], x + rest[2], y + rest[3]]};
+      const entry = {id: toy.id, rect: [x + rest[0], y + rest[1], x + rest[2], y + rest[3]]};
+      if (room !== scene) entry.area = room.dataset.room;
+      return entry;
     }, restore(entry) {
       // The food leaves its slot for the closet, then takes the kept slot, if empty, or the kept place on the floor,
       // with nothing taken from it.
@@ -961,7 +1099,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       shown(stored, false);
       putAway();
       const {slot, rect} = entry ?? {};
-      if (entry?.microwave === true && oven && !contents[ovenSlot]) {
+      if (away && Number.isInteger(entry?.chest) && entry.chest >= 0) {
+        delete toy.dataset.putAway;
+        restoreSlot(entry.chest);
+      } else if (entry?.microwave === true && oven && !contents[ovenSlot]) {
         delete toy.dataset.putAway;
         store(ovenSlot);
       } else if (Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length && !contents[slot]) {
@@ -976,12 +1117,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
                  rect[2] - rect[0] === rest[2] - rest[0] && rect[3] - rect[1] === rest[3] - rest[1] &&
                  rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height) {
         delete toy.dataset.putAway;
+        if (away && entry.area) travel(rooms.find(target => target.dataset.room === entry.area));
         place([rect[0] - rest[0], rect[1] - rest[1]]);
         shown(toy, true);
         show(resting());
       }
     }};
   }
+  // Keep the originals available to the food closet even after a jar travels to another room.
+  const templates = new Map(Array.from(scene.querySelectorAll("[data-food-kind]"), toy => [toy.dataset.foodKind, toy]));
   // A model is never carried itself: the food closet copies it.
   const foods = new Map(Array.from(doc.querySelectorAll("[data-hold-magic]"))
     .filter(toy => toy.dataset.foodModel === undefined).map(toy => [toy.id, bindFood(toy)]));
@@ -1020,21 +1164,22 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
   });
   // Wait until a stored bottle has left the room's drawing to count the bottles still outside.
-  if (bottle) scene.addEventListener("babyz-milk-bottle-placed", saveFoods);
-  // The Kitchen still owns the records for Spoons carried to other rooms.
-  const spoonRooms = doc.getElementById("chest-picture-spoon") ? Array.from(doc.querySelectorAll(".scene")) : [scene];
-  for (const room of spoonRooms) {
+  if (bottle) scene.addEventListener("babyz-milk-bottle-placed", ({detail}) => {
+    // ToySprite::on_add_to_toy_chest removes the steam immediately (0x679580).
+    if (detail?.dataset.chestSlot !== undefined) steam?.remove(detail);
+    saveFoods();
+  });
+  // Foods and utensils keep their records here even when the chest takes them to another room.
+  for (const room of rooms) {
     room.addEventListener("babyz-spoon-placed", saveFoods);
-    if (room !== scene) room.addEventListener("babyz-clean-up-room", cleanUp);
+    room.addEventListener("babyz-clean-up-room", cleanUp);
   }
   // CleanUpPlaypen asks for the room's own sprites (0x6836a4–0x6836ba). A stored jar or bowl
   // hides its room drawing. Stored utensils have only their cabinet or microwave drawing.
-  scene.addEventListener("babyz-clean-up-room", cleanUp);
   function cleanUp({detail}) {
     const room = detail.scene ?? scene;
     const before = detail.count;
-    const selector = room === scene ? "[data-hold-magic], [data-nipple-ball], [data-mouth-ball]" : "[data-mouth-ball]";
-    for (const toy of room.querySelectorAll(selector)) {
+    for (const toy of room.querySelectorAll("[data-hold-magic], [data-nipple-ball], [data-mouth-ball]")) {
       if (toy.getAttribute("display") === "none" || toy.dataset.chairSlot !== undefined ||
           toy.dataset.babyHolder || toy.dataset.held) continue;
       steam?.remove(toy);
@@ -1089,10 +1234,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const toy = template.cloneNode(true), copied = view.cloneNode(false);
     toy.id = id ?? `${kind}-closet-${number}`;
     delete toy.dataset.foodModel;
+    delete toy.dataset.chestSlot;
     if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
     delete toy.dataset.chairSlot;
     copied.append(toy);
-    view.after(copied);
+    if (view.closest(".scene") === scene) view.after(copied);
+    else scene.append(copied);
     const stored = scene.querySelector(`[data-food="${template.id}"]`).cloneNode(true);
     // A new copy from the food closet starts cold even if the template is steaming.
     toy.querySelector("[data-steam-frame]")?.remove();
@@ -1113,28 +1260,42 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     if (toy.dataset.chairSlot !== undefined) return {tray: Number(toy.dataset.chairSlot)};
     return {at: /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number)};
   }
+  function utensilPlaces(selector) {
+    const places = [];
+    for (const room of rooms) {
+      for (const toy of room.querySelectorAll(selector)) {
+        // Nursery bottles keep their original placement key until they join a Kitchen shelf or tray.
+        if (toy.dataset.nurseryBottle !== undefined) continue;
+        if (toy.dataset.chestSlot !== undefined) places.push({chest: Number(toy.dataset.chestSlot)});
+        else if (toy.getAttribute("display") !== "none") {
+          const place = roomPlace(toy);
+          if (room !== scene) place.area = room.dataset.room;
+          places.push(place);
+        }
+      }
+    }
+    return places;
+  }
+  let restoring = true, saveAfterRestore = false;
   function saveFoods() {
+    // A rejected chest slot can return a bottle to the floor while the other bottles,
+    // Spoons and cabinet items are still being restored. Save their complete inventory.
+    if (restoring) {
+      saveAfterRestore = true;
+      return;
+    }
+    if (doc.getElementById("babyz-storage")?.dataset.roomsRestored === "true") return;
     try {
       const entries = Array.from(foods.values(), food => food.entry()).filter(Boolean);
       if (bottle) {
-        const room = Array.from(scene.querySelectorAll("[data-nipple-ball]"), roomPlace);
+        const room = utensilPlaces("[data-nipple-ball]");
         const slots = contents.flatMap((item, slot) =>
           slot !== ovenSlot && item?.dataset.stored === "milk-bottle" ? [slot] : []);
         const milk = {id: "milk-bottle", slots, room};
         if (contents[ovenSlot]?.dataset.stored === "milk-bottle") milk.microwave = true;
         entries.push(milk);
       }
-      const spoons = [];
-      for (const room of spoonRooms) {
-        for (const toy of room.querySelectorAll("[data-mouth-ball]")) {
-          if (toy.dataset.chestSlot !== undefined) spoons.push({chest: Number(toy.dataset.chestSlot)});
-          else if (toy.getAttribute("display") !== "none") {
-            const place = roomPlace(toy);
-            if (room !== scene) place.area = room.dataset.room;
-            spoons.push(place);
-          }
-        }
-      }
+      const spoons = utensilPlaces("[data-mouth-ball]");
       if (spoons.length) entries.push({id: "spoon", room: spoons});
       if (caseable.size) {
         const items = contents.flatMap((item, slot) => item?.dataset.caseable ? [{kind: item.dataset.caseable, slot}] : []);
@@ -1175,8 +1336,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const entries = new Map(kept.filter(entry => typeof entry?.id === "string").map(entry => [entry.id, entry]));
     for (const id of entries.keys()) {
       const kind = /^(.+)-closet-\d+$/.exec(id)?.[1];
-      const template = Array.from(scene.querySelectorAll("[data-food-kind]"))
-        .find(node => node.dataset.foodKind === kind);
+      const template = templates.get(kind);
       if (template && !foods.has(id)) copy(template, id);
       if (foods.has(id) || id === "milk-bottle" || id === "spoon") {
         const toy = doc.getElementById(id), entry = entries.get(id);
@@ -1209,12 +1369,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   } else {
     for (const door of doors) if (door.first) storeToy(door.first, door.slot);
   }
+  restoring = false;
+  if (saveAfterRestore) saveFoods();
   doc.addEventListener("babyz-closet-take", event => {
     // The food closet makes a new toy of the slot's module in the hand (SpriteCloset::check_run_clicks_on_rect,
     // VA 0x660ec8): a food it took back before, or a copy of the room's first food of that kind.
+    const template = templates.get(event.detail.toy);
+    if (!template) return;
     const kinds = Array.from(scene.querySelectorAll(`[data-food-kind="${event.detail.toy}"]`));
-    if (!kinds.length) return;
-    const toy = kinds.find(node => node.dataset.putAway !== undefined) ?? copy(kinds[0]);
+    const toy = kinds.find(node => node.dataset.putAway !== undefined) ?? copy(template);
     foods.get(toy.id).fromCloset(event.detail.pointer, event.detail.point);
   });
   scene.addEventListener("pointerdown", event => {

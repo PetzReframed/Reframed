@@ -5,7 +5,8 @@
 // authored forms of the kind tools/babyz/baby_model.py live_frames prepares.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {afterTilt, drawBallModel, drawEye} from "../../web/babyz/ball-model-drawing.mjs";
+import {afterTilt, drawBallModel, drawEye, eyeBasis, projectBallModel} from "../../web/babyz/ball-model-drawing.mjs";
+import {dressedForm} from "../../web/babyz/clothing.mjs";
 import {createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
 import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pathCovers, pictureMarkup, playableDollFrame, runPath,
         turnShift, unpackFrame} from "../../web/babyz/live-models.mjs";
@@ -133,6 +134,25 @@ test("a carried doll turns around its hand grip with chained attachments in the 
   }
 });
 
+test("a doll projects its hidden baby grip separately from the player's visible grip", () => {
+  const bytes = Buffer.alloc(18 * 9);
+  bytes.writeInt16LE(6, 2 * 9);
+  bytes.writeInt16LE(4, 6 * 9 + 2);
+  const model = form({balls: Array.from({length: 18}, () => ball()).concat(ball({shown: false})),
+                      attached: [[2, -20, 0, 0]], frames: {10: bytes.toString("base64")}});
+  const doc = {createElementNS: () => ({setAttribute(key, value) { this[key] = value; }})};
+  const data = {models: {doll: model}, palette: PALETTE, actions: {16: [10]}};
+  for (const [yaw, roll] of [[0, 0], [64, 0], [-23, 32]]) {
+    const {frame} = playableDollFrame(doc, data, {name: "doll", action: 16, yaw, roll});
+    const pose = {...model, frame: model.frames[10], yaw, roll};
+    const {bounds: [left, top], points} = projectBallModel(pose);
+    const grip = ([x, y]) => [x + Number(frame.x) - left, y + Number(frame.y) - top].join(",");
+    assert.equal(frame["data-baby-hold"], grip(points[18]));
+    assert.equal(frame["data-hold"], grip(points[6]));
+    assert.ok(!drawBallModel(pose).balls.some(([id]) => id === 18));
+  }
+});
+
 test("an added ball lies at its offset from its base ball, turned by that ball's frame angles", () => {
   // A quarter turn about the upright axis takes the offset (6, 0, 0) to (0, 0, -6).
   const baby = form({balls: [ball(), ball({fill: 90}), ball({fill: 120, diameter: 4}), ball({shown: false})],
@@ -214,6 +234,14 @@ test("the page works out a group's data from its frame's ball points as the pose
   assert.deepEqual(liveFrameAttributes(baby, 10, {"data-glue-ball": 0, "data-paws": [1, 0, 1]}), {
     "data-hit-balls": "[[1,1,2,5],[0,-3,2,5]]", "data-hold-center": "-1,2", "data-glue-ball": "-3,2",
     "data-paws": "1,2 -3,2 1,2"});
+});
+
+test("the hand ball carries its frame angles for a Rattle independently of the baby's turn", () => {
+  const baby = form();
+  baby.frames[10].frame[1].splice(3, 3, 105, -87, 30);
+  const attributes = liveFrameAttributes(baby, 10, {"data-hand-ball": 1}, 64);
+  assert.equal(attributes["data-hand-ball"], "10,0");
+  assert.equal(attributes["data-hand-angles"], "105,-87,30");
 });
 
 test("the high chair's mouth point follows the turn without becoming a drawn or hittable ball", () => {
@@ -668,6 +696,131 @@ test("a look turns the head with each frame shown, about the neck, and the frame
   assert.deepEqual(show("sit-1", 16).head, [-16, 0, 0]);
 });
 
+test("the torso turns after the head and carries the arm and eye axes but leaves the foot planted", () => {
+  const frame = Array.from({length: 93}, () => [10, 0, 0, 0, 0, 0]);
+  frame[4] = [10, 0, 5, 0, 0, 0]; // Belly
+  frame[81] = [10, -20, 5, 0, 0, 0]; // Neck
+  frame[63] = [10, -20, -5, 0, 0, 0];
+  frame[91] = [10, -4, -15, 0, 0, 0];
+  frame[92] = [10, -4, 25, 0, 0, 0];
+  frame[5] = [10, 18, -15, 0, 0, 0];
+  const model = form({frame, baseBallCount: frame.length, balls: frame.map(() => ball()),
+    head: {neck: 81, balls: [63]}, eyes: [{eye: 63}, {eye: 63}], headTurn: [0, 64, 0], torsoTurn: [64, 0, 0]});
+  const {actor, points} = projectBallModel(model);
+  // A nod first puts the head at the neck's depth. The following turn keeps it there.
+  assert.deepEqual(points[63], [10, -30, 5]);
+  assert.deepEqual(points[91], [-10, -4, 5]);
+  assert.deepEqual(points[92], [30, -4, 5]);
+  assert.deepEqual(points[4], [10, 0, 5]);
+  assert.deepEqual(points[5], [10, 18, -15]);
+  assert.deepEqual(eyeBasis(model, actor), [[-256, 0, 0], [0, 0, -256]]);
+});
+
+test("the reach arm turns about the right shoulder before the torso and carries both grips", () => {
+  const frame = Array.from({length: 122}, () => [10, 0, -25, 0, 0, 0]);
+  frame[4][2] = 5;
+  frame[95][2] = -5;
+  const model = form({frame, baseBallCount: 120, balls: frame.map(() => ball()),
+    armTurn: [64, 0, 0], torsoTurn: [64, 0, 0]});
+  const {points} = projectBallModel(model);
+  for (const index of [48, 91, 119, 120, 121]) assert.deepEqual(points[index], [0, 0, 25]);
+  assert.deepEqual(points[95], [0, 0, 5]);
+  assert.deepEqual(points[90], [-20, 0, 5]);
+});
+
+test("paint and texture on a sleeve follow the reach arm before the torso", () => {
+  const frame = Array.from({length: 120}, () => [0, 0, 0, 0, 0, 0]);
+  const texture = {width: 16, height: 16, colors: PALETTE.map((_, i) => i),
+    pixels: Buffer.from([...PALETTE.keys()]).toString("base64")};
+  const mark = {ball: 48, size: 30, direction: [0, 0, -1], project: false, fill: 215, fuzz: 0, texture: -1};
+  const balls = frame.map((_, i) => ball({shown: i === 48, diameter: 30}));
+  for (const textured of [false, true]) {
+    const sleeve = {kind: 6, balls: [[48, 21, -1, 0, -1, 0, textured ? 0 : -1]], paintBalls: textured ? [] : [mark]};
+    const model = dressedForm(form({frame, balls, baseBallCount: 120,
+      clothing: {worn: ["sleeve"], garments: {sleeve}, textures: [texture]}}));
+    // With coincident pivots, pitch then yaw matches a combined turn of the same ball.
+    const combined = drawBallModel({...model, armTurn: [0, 10, 0], torsoTurn: [25, 0, 0]}).data;
+    assert.deepEqual(combined, drawBallModel({...model, head: {neck: 1, balls: [48]}, headTurn: [25, 10, 0]}).data);
+    assert.notDeepEqual(combined, drawBallModel({...model, torsoTurn: [25, 0, 0]}).data);
+  }
+});
+
+test("paint and texture directions follow a torso turn after a head nod", () => {
+  // Coincident pivots isolate the surface. A head nod followed by a torso yaw
+  // has the same order as those two angles on a single head turn.
+  const frame = Array.from({length: 5}, () => [0, 0, 0, 0, 0, 0]);
+  const texture = {width: 16, height: 16, colors: PALETTE.map((_, i) => i),
+    pixels: Buffer.from([...PALETTE.keys()]).toString("base64")};
+  const mark = {ball: 0, size: 30, direction: [0, 0, -1], project: false, fill: 215, fuzz: 0, texture: null};
+  for (const textured of [false, true]) {
+    const balls = frame.map((_, i) => ball({shown: i === 0, diameter: 30, texture: textured ? 0 : null}));
+    const model = form({frame, balls, head: {neck: 1, balls: [0]}, baseBallCount: 5,
+      textures: [texture], paintBalls: textured ? [] : [mark]});
+    const picture = (headTurn, torsoTurn) => drawBallModel({...model, headTurn, torsoTurn}).data;
+    const combined = picture([0, 10, 0], [25, 0, 0]);
+    assert.deepEqual(combined, picture([25, 10, 0]));
+    assert.notDeepEqual(combined, picture([0, 10, 0]));
+  }
+});
+
+test("a repeated suckle frame updates its drawing, mouth and hit areas with the torso alone", () => {
+  const frame = [[10, -5, 0], [10, -20, -32], [10, 10, 0], [10, 12, 0], [10, 0, 0]]
+    .map(point => [...point, 0, 0, 0]);
+  const baby = form({frames: {10: {frame}}, groups: [["sip", 10, {}]], baseBallCount: 5,
+    balls: frame.map(() => ball()), ballPoints: {"data-suckle-ball": 1, "data-grab-center": 0},
+    head: {neck: 0, balls: [1], yaw: [-35, 35], pitch: [-20, 25]}});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  place.attributes.href = "#sip";
+  const show = torsoTarget => listeners["babyz-baby-frame"]({detail: {place, torsoTarget}});
+  show();
+  const group = elements.sip, straight = group.innerHTML;
+  assert.equal(group.dataset.suckleBall, "10,-20");
+  // Belly at (110, 200). At yaw 2 and 6 the mouth moves left by 2 and 5 pixels.
+  for (const x of [8, 5]) {
+    show([30, 200]);
+    assert.equal(group.dataset.suckleBall, x + ",-20");
+    assert.deepEqual(JSON.parse(group.dataset.hitBalls).find(([ball]) => ball === 1), [1, x, -20, 5]);
+    assert.notEqual(group.innerHTML, straight);
+  }
+  for (let i = 0; i < 12; i++) show();
+  assert.equal(group.dataset.suckleBall, "10,-20");
+  assert.equal(group.innerHTML, straight);
+});
+
+test("a repeated reach arm pose moves the hit area and both the displayed and read-ahead grips", () => {
+  const frame = Array.from({length: 120}, () => [0, 0, 0, 0, 0, 0]);
+  frame[91][2] = frame[119][2] = -64;
+  const baby = form({frames: {10: {frame}}, groups: [["reach", 10, {}], ["grab", 10, {}]], baseBallCount: 120,
+    balls: Array.from({length: 122}, (_, i) => ball({shown: i === 91})), addedGroups: [0, 0],
+    attached: {120: [119, 0, 0, -10], 121: [119, 0, 0, 0]},
+    ballPoints: {"data-hand-ball": 91, "data-pivots": [119, 120, 121]},
+    head: {neck: 81, balls: [63], yaw: [-35, 35], pitch: [-20, 25]}});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  place.attributes.href = "#reach";
+  const show = armTarget => listeners["babyz-baby-frame"]({detail: {place, armTarget}});
+  show();
+  const group = elements.reach, straight = group.innerHTML;
+  assert.equal(group.dataset.rightShoulder, "0,0");
+  show({at: [40, 230], yaw: 0, pitch: 0, roll: 0});
+  const {handBall, hitBalls, pivots} = group.dataset;
+  assert.notEqual(handBall, "0,0");
+  assert.notEqual(group.innerHTML, straight);
+  assert.deepEqual(JSON.parse(hitBalls), [[91, ...handBall.split(",").map(Number), 5]]);
+  assert.equal(pivots.split(" ")[0], handBall);
+  assert.equal(pivots.split(" ")[2], handBall);
+  listeners["babyz-baby-frame"]({detail: {place, read: "grab"}});
+  assert.equal(elements.grab.dataset.pivots, pivots);
+  for (let i = 0; i < 10; i++) show({roll: 0});
+  assert.equal(group.dataset.handBall, "0,0");
+  assert.equal(group.innerHTML, straight);
+});
+
 test("a high chair frame keeps both foreground groups as the hand passes the tray", () => {
   const chair = {dataset: {liveFrame: "10", trayBall: "1"}, innerHTML: "", setAttribute() {}};
   const {place, listeners} = shownPlace({"entry-reference-0": {dataset: {}}, "chair-449-0": chair,
@@ -694,7 +847,7 @@ test("a high chair frame keeps both foreground groups as the hand passes the tra
   assert.ok(chair.innerHTML.includes(tray));
 });
 
-test("live drawing only uses local frame names and numeric held ball references", () => {
+test("live drawing only uses local frame names and numeric held and tray ball references", () => {
   const frame = {dataset: {liveFrame: "10"}, innerHTML: "", setAttribute() {}};
   const other = {...frame};
   const invalid = 'pose" title="extra';
@@ -709,6 +862,13 @@ test("live drawing only uses local frame names and numeric held ball references"
   show("pose", "0.0");
   assert.doesNotMatch(frame.innerHTML, /over-toy|id="undefined"/);
   show("pose", "0");
+  assert.match(frame.innerHTML, /id="pose-over-toy"/);
+  frame.dataset.trayBall = "1";
+  show("pose", "0");
+  assert.match(frame.innerHTML, /id="pose-over-tray"/);
+  frame.dataset.trayBall = "1.0";
+  show("pose", "0");
+  assert.doesNotMatch(frame.innerHTML, /over-tray|id="undefined"/);
   assert.match(frame.innerHTML, /id="pose-over-toy"/);
 });
 

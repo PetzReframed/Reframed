@@ -65,7 +65,8 @@ again unlocks them immediately. File Manager can still turn them off.
 
 [The inventory](../../../web/petz/browser-cheat-inventory.js) saves the checkbox
 in **Keep Default Toyz Unlocked** and one bit per toy ID in **Case Toy Locks**.
-Both options share the Case list's checkpoint. The
+Toy IDs above 32767 use **Case Toy Locks 32768** and **Case Toy Locks 49152**
+so each bitmap fits in a 2048-byte option. All share the Case list's checkpoint. The
 [Case search](../../../web/petz/browser-case-search.js) filters the same rows for
 drawing, scrolling and pickup, even when the search button is hidden. The
 original Case list retains its ordering, thumbnail references and live toy IDs.

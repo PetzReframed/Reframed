@@ -26,8 +26,8 @@ from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, STORAGE_MODULE, module_script
 from tools.babyz.pose_preview import holds_frames
-from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PLEDGE, PLEDGE_FILE, SUPPORT_HAND,
-                                 block_string, hand_path, hand_resource)
+from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PETTING_HAND, PLEDGE, PLEDGE_FILE,
+                                 SUPPORT_HAND, block_string, hand_path, hand_resource)
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 from tools.babyz.voice_words import voice_words
@@ -96,6 +96,9 @@ body { padding:0 }
 #house-toolbar { display:flex; align-items:center; justify-content:space-between; position:sticky; top:0;
   z-index:2; height:var(--bar-height); background:#eee9de; box-shadow:inset 0 -1px #bcaf9a }
 #house-toolbar nav { display:flex; height:100% }
+#babyz-progress summary { cursor:pointer; font-weight:bold; padding:.5rem 0; overflow-wrap:anywhere }
+#babyz-progress ul { padding-left:1.25rem }
+#babyz-progress li { margin:.25rem 0 }
 #house-toolbar button, .house-menu { color:inherit; font:.92rem system-ui,sans-serif }
 #house-toolbar button, #house-files button, #house-settings button {
   padding:0 .7rem; margin:0; background:transparent; border:0; text-align:left; cursor:pointer }
@@ -118,7 +121,12 @@ body { padding:0 }
 #house-files button:disabled, #house-settings button:disabled { color:#716d66; cursor:default }
 #babyz-stock-form { display:grid; grid-template-columns:1fr 1fr; gap:.4rem }
 #babyz-stock-form label { display:grid; grid-column:1/-1; grid-template-columns:6rem minmax(0,1fr); align-items:center }
-#babyz-stock-switch, #babyz-stock-form button[type=submit] { grid-column:1/-1 }
+#babyz-stock-choice, #babyz-stock-form button[type=submit] { grid-column:1/-1 }
+#babyz-stock-choice { display:grid; grid-template-columns:auto minmax(0,1fr); row-gap:.4rem }
+#babyz-stock-portrait { grid-row:1/3; width:min(6rem, 26vw); align-self:center; margin-right:.4rem;
+  background:#e9dfca; border:1px solid #bcaf9a }
+#babyz-stock-choice label, #babyz-stock-switch { grid-column:2 }
+#babyz-stock-choice label { grid-template-columns:auto minmax(0,1fr); gap:.4rem }
 .house-menu :is(details, fieldset) { min-width:0; margin:.45rem 0 0 }
 .house-menu summary { padding:.45rem 0; border-top:1px solid #bcaf9a; font-weight:600 }
 .house-menu fieldset label:not([hidden]) { display:block }
@@ -127,6 +135,7 @@ body { padding:0 }
 #house-speech p { margin:.25rem 0 }
 #house-speech :is(button, select) { margin:.2rem 0 }
 #house-speech #babyz-say-word { width:100% }
+#babyz-say-progress { white-space:pre-line; overflow-wrap:anywhere }
 #babyz-house #babyz-storage { margin:.25rem 0 }
 #babyz-house :is(#babyz-storage, #house-cleanup-status, #baby-touch) { overflow-wrap:anywhere }
 @media (max-width:30rem), (max-height:24rem) {
@@ -144,9 +153,10 @@ VOICE_LINE = ('<p id="babyz-say" hidden>Say to <span id="babyz-say-one">the baby
               '<button type="button" id="babyz-say-yes" hidden>Yes</button> '
               '<button type="button" id="babyz-say-no" hidden>No</button> '
               '<button type="button" id="babyz-say-shh" hidden>Shh</button> '
-              '<select id="babyz-say-word" aria-label="Word to say" hidden></select> '
+              '<select id="babyz-say-word" aria-label="Word to say" aria-describedby="babyz-say-progress" hidden></select> '
               '<button type="button" id="babyz-say-go" hidden>Say</button> '
               '<button type="button" id="babyz-teach" hidden>Teach with toy</button> '
+              '<output id="babyz-say-progress" aria-live="polite"></output>'
               '<output id="babyz-lesson" aria-live="polite"></output></p>'
               '<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
               '<button type="button" id="babyz-voice-options">Voice Rec…</button> '
@@ -304,8 +314,24 @@ def adoption_certificate(game_dir: Path) -> str:
 </dialog>"""
 
 
+def pickup_hands(library: PeFile, colors: list[str]) -> str:
+    """The two hands closing and opening around a baby, shared by all the rooms."""
+    if not any(r.kind == "FLH" and r.name == "HAND_X1" for r in library.resources):
+        return ""
+    frames = frames_of(library, "HAND_X1")
+    strips = {}
+    for name in ("RBLH", "RBRH", "RBLHBwd", "RBRHBwd"):
+        first = named_frame(frames, "HAND_X1", name)
+        group = frames[first:first + 14]
+        if len(group) != 14 or any(frame["name"] for frame in group[1:]):
+            raise AssetError("Incomplete Babyz pickup hand sequence")
+        strips[name] = [{"src": frame_source(frame, colors), "width": frame["width"], "height": frame["height"]}
+                        for frame in group]
+    return f'<script type="application/json" id="babyz-pickup-hands">{json.dumps(strips)}</script>'
+
+
 def support_hand(game_dir: Path) -> str:
-    """Keep the original hotspot with each frame as the hand closes around a baby's hand."""
+    """Keep each frame's hotspot while helping a baby stand or stroking a baby."""
     original = game_dir / EXECUTABLE
     program = PeFile(original) if original.is_file() else None
     if program:
@@ -313,8 +339,7 @@ def support_hand(game_dir: Path) -> str:
             return ""
     elif not (game_dir / hand_path(SUPPORT_HAND.start)).is_file():
         return ""
-    frames = []
-    for number in SUPPORT_HAND:
+    def cursor(number):
         if program:
             member = hand_resource(program.get("12", str(number)))
             raw = program.get("1", str(member))
@@ -322,8 +347,12 @@ def support_hand(game_dir: Path) -> str:
             raw = (game_dir / hand_path(number)).read_bytes()
         frame = decode_cursor(raw)
         src = image_source(sprite_png(frame, ["000000", "ffffff"]))
-        frames.append({"src": src, "x": frame["hotspotX"], "y": frame["hotspotY"]})
-    return f'<script type="application/json" id="babyz-support-hand">{json.dumps(frames)}</script>'
+        return {"src": src, "x": frame["hotspotX"], "y": frame["hotspotY"]}
+
+    support = [cursor(n) for n in SUPPORT_HAND]
+    petting = {n: cursor(n) for n in PETTING_HAND}
+    return (f'<script type="application/json" id="babyz-support-hand">{json.dumps(support)}</script>'
+            f'<script type="application/json" id="babyz-petting-hand">{json.dumps(petting)}</script>')
 
 
 def house_banner(library: PeFile, colors: list[str], width: int, height: int, *, voice: bool) -> str:
@@ -467,6 +496,7 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
     controls = (f'<div class="house-controls" id="house-controls" hidden data-size="{width},{height}" '
                 f'data-first-room="{FIRST_ROOM}" data-corner="{layout["orientation"]}">{bar_html}{house_html}'
                 f'{house_banner(library, colors, width, height, voice=voice)}'
+                f'{pickup_hands(library, colors)}'
                 f'<script type="application/json" id="house-bar-corners">{json.dumps(corners)}</script></div>')
     # The bar's and the house's handlers play slot 0 of their sound lists (AlpoSprite::PlaySoundIndex through slot
     # +0x380 at VA 0x652d8d and 0x66b665). The camera plays its shutter.
@@ -476,6 +506,7 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
                                          ("house", "SOUNDS_HOUSENAV", {"press": [0]}),
                                          ("camera", "SOUNDS_GLOBAL", {"shutter": [CAMERA_SOUND]}))}
     sounds["intercom"] = sound_bank(library, library, language, "SOUNDS_CURSOR", INTERCOM_SOUNDS)
+    sounds["petting"] = sound_bank(library, library, language, "SOUNDS_CURSOR", {"stroke": range(10, 14)})
     return controls, sounds
 
 
@@ -582,6 +613,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
 <h2 id="house-help-title">Playing in the <span id="house-help-room"></span></h2>
 <p id="house-help-hints"></p>
+<div id="babyz-progress"></div>
 <p>Drag the baby to pick them up. To tickle, press an empty spot in the room and stroke the baby.
 Hold a toy near the baby to offer it.</p>
 <p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>
@@ -645,6 +677,8 @@ document.addEventListener("babyz-chest-sound", event =>
   playFoley(houseSounds.chest?.[event.detail.name] ?? {{}}, event.detail.sound, event.detail.index));
 document.addEventListener("babyz-crib-intercom", event =>
   playFoley(houseSounds.intercom, event.detail.sound, event.detail.index));
+document.addEventListener("babyz-petting-sound", event =>
+  playFoley(houseSounds.petting, "stroke", event.detail.index));
 {lines}
 </script>{scripts}"""
     # The voice module comes last: it binds the bar that the travel has put into the room.

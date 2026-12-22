@@ -9,8 +9,7 @@ export function validFamiliarToys(values) {
     Number.isInteger(id) && id !== 0 && id >= -32768 && id <= 32767) && new Set(values).size === values.length;
 }
 
-// Only this exact shape is expandable. Older keys retain their own timestamps.
-export function neutralToyMatrix(uuid, familiar, times) {
+function neutralToyMatrix(uuid, familiar, times) {
   if (!validId(uuid) || !validFamiliarToys(familiar) || familiar.includes(100) ||
       !Array.isArray(times) || times.length !== familiar.length + 2 || ![...times].every(validTime)) return null;
   // InitBabySprite learns self, then cursor (0x584d09, 0x584eb4). The third call

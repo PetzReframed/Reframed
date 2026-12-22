@@ -983,6 +983,7 @@ test("the pose view binds the baby of every room and moves it with the player's 
   // Reduced motion keeps the entry from playing, so the timers are the update that starts the shown baby's goals and
   // the arrival's.
   const clock = {...other.clock, matchMedia: () => ({matches: true})};
+  other.words.unshift(...Array(151).fill(0)); // The baby's script table and its starting position.
   bindEntryPlayback(doc, clock);
   assert.equal(other.timers.length, 1);
   listeners["babyz-baby-arrive"]({detail: {baby: other.room, room: "Kitchen"}});
@@ -1009,7 +1010,7 @@ test("the pose view gives the baby of every room one voice, which one listener o
     dispatchEvent() {},
   };
   // The voice draws its talk wait and the baby's own sound (words 0, 0 and 0) once, not once for each room.
-  first.words.push(0, 0, 0);
+  first.words.push(...Array(151).fill(0), 0, 0, 0);
   bindEntryPlayback(doc, {...first.clock, matchMedia: () => ({matches: true})});
   assert.deepEqual(first.words, []);
   assert.equal(listeners["babyz-voice-word"].length, 1);
@@ -1034,7 +1035,7 @@ test("a baby drawn live enters at a drawn turn, and Play entry draws another", (
       dispatchEvent(event) { if (event.type === "babyz-baby-frame") event.detail.shift = [3, -2]; },
     };
     // Word 160 draws rand2(-32, 32) as 8, and word 0 as -32.
-    first.words.push(160, 0);
+    first.words.push(...Array(151).fill(0), 160, 0);
     bindEntryPlayback(doc, {...first.clock, matchMedia: () => ({matches: true})});
     return {first, other, play};
   };
@@ -1073,6 +1074,7 @@ test("Play entry starts the shown baby over from its entry, and a frame the slid
   };
   // The entry's two frames, then the update after them, which ends goal 8 and draws the next goal: the idle goal for
   // word 804, whose action 10 the pose view does not hold.
+  shown.words.push(...Array(151).fill(0));
   bindEntryPlayback(doc, shown.clock);
   shown.words.push(804);
   tick();

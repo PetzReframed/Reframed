@@ -188,6 +188,12 @@ test("an eye's pixels are the ones the original draws", () => {
   }
 });
 
+test("an iris saved without an outline draws with just the fill color", () => {
+  const {width, data} = drawEye(9, {x: 0, y: 0, radius: 4, color: "#123456"}, []);
+  const center = (9 * width + 9) * 4;
+  assert.deepEqual([...data.subarray(center, center + 4)], [18, 52, 86, 255]);
+});
+
 test("closed lids cover the whole eye, and an eye that faces the player has no lid at its side", () => {
   const eye = {half: 10, left: true, up: [0, 255, 0], across: [255, 0, 0], iris: [0, 0]};
   const circle = eyelidHeightRows(20, 20, 0).map(({start, end}, row) => [start - 10, row - 10, end - start]);

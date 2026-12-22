@@ -1,0 +1,22 @@
+# One missing garment hid the rest of an imported outfit
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+A saved baby wearing a familiar diaper and hat could arrive without either
+if a third garment was unavailable. The house required the whole outfit to
+pass the native writer's checks before it could show any of it.
+
+The original `Clothing::LoadClothingSpec` tries slots 1 through 20. After
+reporting an unavailable garment, it continues with the next slot
+(`0x4417c4–0x4417f4`). The [house](../../../../web/babyz/storage-page.mjs)
+can now display the [recognized garments](../../../../web/babyz/care-fields.mjs)
+without treating that partial outfit as a replacement for the saved one.
+
+The [storage regression](../../../../tests/babyz/babyz-storage.test.mjs)
+imports a generated baby with unavailable socks between a diaper and a hat.
+It checks both visible pieces, a change of clothes, a care restore and
+rejection of an edited unknown slot. Download preserves all slots, remembered
+names and both portraits. A ZIP keeps the changed clothes, while File Manager
+can still download the original outfit. The
+[installed comparison](../../../../tests/babyz/test_installed_clothing.py)
+checks the loader call, error report and jump back to the slot increment.

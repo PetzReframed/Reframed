@@ -228,6 +228,7 @@ VTABLES = {
                  0x238: "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z", 0x23c: "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z",
                  0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ", 0x2b0: "?GetFalling@AlpoSprite@@UBE_NXZ",
                  0x2d4: "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ", 0x334: "?GetRooted@AlpoSprite@@UAE_NXZ",
+                 0x21c: "?GetPhysicsMode@AlpoSprite@@UBE?AW4PhysicsMode@@XZ", 0x360: "?GetAngle@AlpoSprite@@UAENXZ",
                  0x354: "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x370: "?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U2@@Z",
                  0x378: "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z",
                  0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
@@ -252,6 +253,17 @@ MODULE_IMPORTS = {0x10005270: "?NonTestingKeyIsPressed@XSystem@@SA_NH@Z",
                   0x100054a0: "?RunClicksDropped@ToySprite@@UAEXPBD0@Z", 0x100054d8: "sprintf", 0x100054e0: "rand"}
 # Babyz.exe, by virtual address.
 EXE_CODE = (
+    # Sprite_Block_X1::RunUpdate asks the room, then checks speed, holder, physics mode and full draw
+    # rectangle. Mode 1 must match the base row. The push reads GetSpeed and GetAngle independently.
+    (0x616d4b, "6a00"), (0x616d6e, "e82ccdfcff"), (0x616e9a, "ff9058030000dc1de8ae6c00"),
+    (0x616ecc, "ff928c02000085c0"), (0x616ef8, "ff921c02000083f803"), (0x616f25, "ff5238"),
+    (0x616fb3, "ff921c02000083e801f7d81bc040"), (0x616fd5, "3bc17405e965feffff"),
+    (0x617035, "ff9258030000"), (0x617061, "ff9260030000"), (0x617096, "ff9078030000"),
+    # The car inherits mode (+0x44a0) and angle (+0x4468). It starts in mode 1 at angle zero.
+    # The end of a roll clears speed (+0x4460) and skips ahead to the motion remainders.
+    (0x40f07a, "8b80a0440000"), (0x4111ea, "dd8068440000"), (0x63f839, "c781a044000001000000"),
+    (0x63f76e, "c7826844000000000000c7826c44000000000000"), (0x642e0c, "c782a044000001000000"),
+    (0x6485f8, "c7826044000000000000c78264440000000000008b85ccf9ffffc7807844000000000000"),
     # MoveCase puts g_Case in the current room through MoveAlpoToHere and AddAlpo. Its size adjective
     # is 100, so BumpLove can stop on the chest but cannot push it or call SetUsed on it.
     (0x5f3d12, "a15c907c008945f46aff8b4df4518b4de4e84bfdffff"),
@@ -388,6 +400,7 @@ class InstalledToyCarTests(unittest.TestCase):
             self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
         for address, text in EXE_STRINGS.items():
             self.assertEqual(exe.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0", hex(address))
+        self.assertEqual(struct.unpack("<d", exe.get_data(0x6caee8 - base, 8)), (1.0,))
         self.assertEqual(struct.unpack("<d", exe.get_data(0x6daa08 - base, 8)), (30.0,))
         imports = {item.address: item.name for entry in exe.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
         self.assertEqual((imports[0x6c83b4], imports[0x6c83bc]), (b"cos", b"sin"))

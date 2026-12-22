@@ -13,7 +13,7 @@ function nursery(records = new Map(), importedPage = null) {
   const clock = {
     Math: {random: () => 0}, localStorage: {getItem: key => records.get(key) ?? null,
       setItem: (key, value) => records.set(key, value), removeItem: key => records.delete(key)},
-    setTimeout(fn, delay) { assert.equal(delay, 1000 / 14); timers.add(fn); return fn; },
+    setTimeout(fn, delay) { assert.equal(delay, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
   function tick() {

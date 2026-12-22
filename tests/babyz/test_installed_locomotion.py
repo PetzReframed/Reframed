@@ -288,6 +288,12 @@ class InstalledLocomotionTests(unittest.TestCase):
                           ("cmp", "eax, 0x19"), ("cmp", "dword ptr [ebp - 0x14], 4"), ("jl", "0x5503fa"),
                           ("cmp", "edx, 0x32"), ("je", "0x550401"), ("push", "7"), ("call", "0x453851"),
                           ("cmp", "edx, dword ptr [ebp - 0x74]"), ("mov", "dword ptr [eax + 0x44], 0x2a")])
+        # Even on a running step the plan sets automatic speech off and look mode 1 before dispatch.
+        self.assertEqual([struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0] for slot in (0x524, 0x514)],
+                         [0x5db168, 0x5db136])
+        self.assertEqual(self.at(0x57982e, 0x57983a, 0x579844, 0x57984a, 0x579854, 0x579878),
+                         [("jne", "0x57983a"), ("push", "0"), ("call", "dword ptr [eax + 0x524]"),
+                          ("push", "1"), ("call", "dword ptr [edx + 0x514]"), ("jmp", "dword ptr [edx*4 + 0x579a5f]")])
         self.assertEqual([self.read(0x579a77 + step, 1)[0] for step in (0, 3, 4, 6, 7, 72)], [0, 1, 2, 3, 3, 4])
         self.assertEqual(struct.unpack("<6I", self.read(0x579a5f, 24)),
                          (0x57987f, 0x579892, 0x579901, 0x579914, 0x579983, 0x5799df))
@@ -333,6 +339,17 @@ class InstalledLocomotionTests(unittest.TestCase):
                          [("mov", "dword ptr [ebp - 0x24], 6"), ("cmp", "edx, 0x50"), ("cmp", "edx, 0x1e"),
                           ("cmp", "edx, 0x19"), ("push", "7"), ("push", "2"), ("push", "0x1f"),
                           ("call", "dword ptr [edx + 0x5a0]")])
+
+    def test_standing_practice_marks_and_counts_shell_frames(self):
+        # State 51 marks variable 7 after its opening action. SetJustOccured takes the shell frame.
+        self.assertEqual(self.at(0x59c6f7, 0x59c6fc, 0x59c702, 0x453567, 0x45356d),
+                         [("push", "7"), ("add", "ecx, 0x75c8"), ("call", "0x453870"),
+                          ("mov", "edx, dword ptr [0x7c4858]"), ("add", "edx, 0x67c")])
+        # The goal's urgency counts a mark only while elapsed shell frames < 14 * seconds.
+        self.assertEqual(self.at(0x550401, 0x55040c, 0x45374a, 0x453752, 0x453758, 0x453761, 0x453764, 0x453766),
+                         [("push", "7"), ("call", "0x453851"), ("mov", "eax, dword ptr [0x7c4858]"),
+                          ("mov", "eax, dword ptr [eax + 0x67c]"), ("sub", "eax, dword ptr [edx + ecx*4]"),
+                          ("imul", "edx, edx, 0xe"), ("cmp", "eax, edx"), ("jge", "0x453771")])
 
     def test_help_tracks_a_hand_and_draws_the_look_period_on_each_supported_update(self):
         # Both update routines call HandleBeingHelpedToStand before checking for the end of the action.

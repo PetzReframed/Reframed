@@ -14,8 +14,9 @@ from server.petz.assets import AssetError, PeFile
 from tests.babyz.test_care_fields import authored_save
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, single_pose
-from tests.babyz.test_room_inventory import catalogue
+from tests.babyz.test_room_inventory import catalogue, saved
 from tests.petz.fixtures.resource_pe import resource_pe
+from tools.babyz.chest import chest_pictures
 from tools.babyz.kitchen_browser import saved_foods, write_kitchen_page
 from tools.babyz.nursery_browser import saved_toy_placements
 from tools.babyz.kitchen_closet import catalogue_order, closet_view
@@ -78,6 +79,23 @@ SPOON = {(10, 1003): catalogue(("Sprite_Spoon_X1", 10071, 0x8003)), (6, 63): str
          **filmstrip("SPOON_X1_AWAY", (("AwayA", (0, 0, 4, 6), 80), ("", (1, 0, 5, 7), 81), ("", (2, 0, 6, 8), 82)))}
 # The installed right cabinet door's rectangle is (681, 210)-(923, 358). The authored one is smaller.
 RIGHT_CABINET = filmstrip("KITCHEN_R_CAB", (("R_Cab_State1", (0, 20, 140, 120), 1),))
+
+
+def write_cookie_jar(toys):
+    # A Cookie Jar the food closet lists: its catalogue record, string 1002, DroppedA of two frames, GrabbedA,
+    # FloorLidOpen and RestingA, each group ending on its flag 4, its away filmstrip, its cookie's filmstrip and its
+    # twelve recordings, eight drops and four pickups.
+    rows = ["Sounds root path=.", *(f"j{slot}.wav" for slot in range(12))]
+    (toys / "Cookie Jar.toy").write_bytes(resource_pe({
+        (10, 1003): catalogue(("Sprite_Cookie_Jar_X1", 10016, 0x8083)), (6, 63): string_block("Cookie_Jar_X1"),
+        **filmstrip("COOKIE_JAR_X1", (("DroppedA", (0, 2, 8, 8), 120), ("", (0, 2, 8, 8), 121, 4),
+                                      ("GrabbedA", (0, 2, 8, 8), 122, 4), ("FloorLidOpen", (0, 0, 8, 8), 123, 4),
+                                      ("RestingA", (0, 2, 8, 8), 124, 4))),
+        **filmstrip("COOKIE_JAR_X1_AWAY", (("AwayA", (0, 0, 4, 6), 125, 4),)),
+        **filmstrip("COOKIE_X1", (("DroppedA", (0, 0, 4, 4), 130, 4), ("GrabbedA", (0, 0, 4, 4), 131, 4),
+                                  ("RestingA", (0, 0, 4, 2), 132, 4))),
+        ("TXT", "SOUNDS_COOKIE_JAR_X1"): "\r\n".join(rows).encode(),
+        **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 5])) for slot in range(12)}})[0])
 
 
 class KitchenSceneTests(unittest.TestCase):
@@ -580,6 +598,26 @@ class KitchenSceneTests(unittest.TestCase):
             ("TXT", "SOUNDS_JAR_X1"): "\r\n".join(rows).encode(),
             **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 7])) for slot in range(13)}})[0])
 
+    def test_kitchen_restores_a_train_and_jar_even_without_a_food_closet(self):
+        self.write_toys()
+        write_cookie_jar(self.toys)
+        module(self.toys / "Train.toy",
+               {"TRAIN_X1": [(group, (0, 0, 6, 4), n, 4)
+                             for n, group in enumerate(("RestingA", "GrabbedA", "DroppedA"), 1)]})
+        surface = surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8, "lowest": [0] * 8})
+        self.room({("BMP", "KITCHEN"): bitmap(64, 48, [bytes(64)] * 48), ("SRF", "KITCHEN"): surface})
+        host = self.root / "kitchen.lkv"
+        host.write_bytes(saved(r"\Resource\Toyz\Train.toy", "Train", 42, (8, 30, 14, 34)) +
+                         saved(r"\Resource\Toyz\Cookie Jar.toy", "Cookie Jar", 9, (23, 34, 31, 40)))
+        with patch("tools.babyz.kitchen_browser.entry_pose_view", return_value=""):
+            rooms = []
+            write_kitchen_page(self.root, None, toy_placements=host, house=rooms)
+        room = rooms[0].parts
+        self.assertIn('id="kitchen-train-42"', room.scene)
+        self.assertIn('id="kitchen-cookie-jar-9"', room.scene)
+        self.assertIn('id="kitchen-cookie" data-toy-kind="cookie"', room.scene)
+        self.assertEqual(room.lines.count('"babyz-cookie-jar-pickup"'), 1)
+
     def test_saved_yellow_flowers_plants_leave_the_counter_and_keep_separate_physics(self):
         self.write_toys()
         surface = surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8, "lowest": [0] * 8})
@@ -765,6 +803,9 @@ class KitchenSceneTests(unittest.TestCase):
                              ("Bib", {(10, 1003): catalogue(("Sprite_Clot_Bib", 15020, 0x8001))})):
             (self.toys / f"{toy}.toy").write_bytes(resource_pe(entries)[0])
         self.assertEqual(catalogue_order(self.root), ["Spoon", "Sponge", "Milk Bottle", "Cookie Jar"])
+        # The travelling chest uses the first AwayA frame. The refrigerator uses the later frames.
+        self.assertIn('id="chest-picture-milk-bottle"><image x="0" y="0" width="4" height="6"',
+                      chest_pictures(self.root, COLORS))
         room = self.room(RIGHT_CABINET)
         closet = next(layer for layer in kitchen_layers(self.root, room, COLORS, 400, 300, False)
                       if layer["name"] == "KITCHEN_CLOSET")
@@ -905,6 +946,8 @@ class KitchenSceneTests(unittest.TestCase):
             write_kitchen_page(self.root, page)
         html = page.read_text(encoding="utf-8")
         scene = re.search(r'<div class="scene"[^>]*>(.*?)</div>', html, re.S)[1]
+        self.assertIn('id="chest-picture-peas-food-jar"><image x="0" y="0" width="6" height="6"',
+                      chest_pictures(self.root, COLORS))
         # The closet gives the jar from its slot and takes it back, as it does the Spoon.
         self.assertIn('<use data-closet-item="peas-food-jar" data-slot="1" data-entry="1" data-takes="peas-food-jar"',
                       scene)
@@ -1061,6 +1104,17 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn("Take the rag from the food closet too, and hold it over the baby to give the baby a wipe.", html)
         self.assertNotIn("Drag the sponge", html)
 
+    def test_chest_uses_the_box_and_jar_away_pictures_without_offering_loose_treats(self):
+        for name, strip in (("Cracker Box", "Cracker_Box_X1"), ("Cookie Jar", "Cookie_Jar_X1")):
+            (self.toys / f"{name}.toy").write_bytes(resource_pe({
+                (6, 63): string_block(strip),
+                **filmstrip(strip.upper() + "_AWAY", (("AwayA", (0, 0, 4, 6), 125, 4),))})[0])
+        pictures = chest_pictures(self.root, COLORS)
+        for kind in ("cracker-box", "cookie-jar"):
+            self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="4" height="6"', pictures)
+        self.assertNotIn('id="chest-picture-cracker"', pictures)
+        self.assertNotIn('id="chest-picture-cookie"', pictures)
+
     def test_page_carries_the_first_fill_cracker_box_with_its_crackers_and_sounds(self):
         self.write_toys()
         (self.toys / "Spoon.toy").write_bytes(resource_pe(SPOON)[0])
@@ -1154,20 +1208,7 @@ class KitchenSceneTests(unittest.TestCase):
     def test_page_carries_the_cookie_jar_with_its_lid_and_cookie_as_hidden_models(self):
         self.write_toys()
         (self.toys / "Spoon.toy").write_bytes(resource_pe(SPOON)[0])
-        # A Cookie Jar the food closet lists: its catalogue record, string 1002, DroppedA of two frames, GrabbedA,
-        # FloorLidOpen and RestingA, each group ending on its flag 4, its away filmstrip, its cookie's filmstrip and its
-        # twelve recordings, eight drops and four pickups.
-        rows = ["Sounds root path=.", *(f"j{slot}.wav" for slot in range(12))]
-        (self.toys / "Cookie Jar.toy").write_bytes(resource_pe({
-            (10, 1003): catalogue(("Sprite_Cookie_Jar_X1", 10016, 0x8083)), (6, 63): string_block("Cookie_Jar_X1"),
-            **filmstrip("COOKIE_JAR_X1", (("DroppedA", (0, 2, 8, 8), 120), ("", (0, 2, 8, 8), 121, 4),
-                                          ("GrabbedA", (0, 2, 8, 8), 122, 4), ("FloorLidOpen", (0, 0, 8, 8), 123, 4),
-                                          ("RestingA", (0, 2, 8, 8), 124, 4))),
-            **filmstrip("COOKIE_JAR_X1_AWAY", (("AwayA", (0, 0, 4, 6), 125, 4),)),
-            **filmstrip("COOKIE_X1", (("DroppedA", (0, 0, 4, 4), 130, 4), ("GrabbedA", (0, 0, 4, 4), 131, 4),
-                                      ("RestingA", (0, 0, 4, 2), 132, 4))),
-            ("TXT", "SOUNDS_COOKIE_JAR_X1"): "\r\n".join(rows).encode(),
-            **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 5])) for slot in range(12)}})[0])
+        write_cookie_jar(self.toys)
         surface = surface_map({"cellSize": 8, "materials": ["0" * 50], "horizon": [300] * 50, "lowest": [0] * 50})
         self.room({("BMP", "KITCHEN"): bitmap(400, 410, [bytes(400)] * 410), ("SRF", "KITCHEN"): surface,
                    **RIGHT_CABINET})

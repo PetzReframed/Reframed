@@ -1,6 +1,6 @@
 // PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
 // Only a complete walk of both babies can authorize edits to variable-length records.
-import {neutralToyMatrix} from "./adoption-tail.mjs";
+import {validFamiliarToys} from "./adoption-tail.mjs";
 import {hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 
 const encoder = new TextEncoder();
@@ -9,37 +9,88 @@ const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0
 
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
-function savedMaterials(cache) {
-  const balls = [], lids = [], names = [];
-  let rows;
-  for (const raw of new TextDecoder("windows-1252").decode(cache).split(/[\r\n]+/)) {
+function savedMaterials(cache, colors, view) {
+  const balls = [], lids = [], names = [], paint = [], added = [];
+  const forms = [];
+  let rows, formSections = 0;
+  const text = cache && new TextDecoder("windows-1252").decode(cache);
+  for (const raw of text?.split(/[\r\n]+/) ?? []) {
     const line = raw.split(/;|\/\//, 1)[0].trim();
     if (line.startsWith("[")) {
       const section = line.toLowerCase();
       rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
-        section === "[texture list]" ? names : null;
+        section === "[texture list]" ? names : section === "[paint ballz]" ? paint :
+        section === "[add ball]" ? added : section === "[little one]" ? forms : null;
+      if (rows === forms) formSections++;
+    } else if (line && rows === forms) {
+      if (forms.length < 2) forms.push(line);
     } else if (line && rows === names) {
       if (names.length >= 256) continue;
       const [file, mode, width = "256", height = "256"] = line.split(/[,\s]+/, 5);
       const stem = file.split(/[\\/]/).pop().replace(/\.bmp$/i, "");
       names.push(/^0+$/.test(mode) && width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem)
         ? stem.toUpperCase() : null);
-    } else if (line && rows && rows.length <= (rows === balls ? 120 : 1)) {
-      const values = line.split(/[,\s]+/, 9);
+    } else if (line && rows === paint) {
+      if (paint.length > 64) continue;
+      const fields = line.split(/[,\s]+/, 13);
+      paint.push(fields.every((text, i) => i >= 2 && i <= 4 ?
+        /^[+-]?(?:\d{1,8}(?:\.\d{0,12})?|\.\d{1,12})(?:e[+-]?\d{1,2})?$/i.test(text) :
+        /^[+-]?\d{1,6}$/.test(text)) ? fields.map(Number) : []);
+    } else if (line && rows && rows.length <= (rows === balls ? 120 : rows === added ? 64 : 1)) {
+      const values = line.split(/[,\s]+/, rows === added ? 16 : 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
     }
   }
   const result = {};
+  // The stock cache names its own small form. Never follow a path from a save.
+  if (formSections === 1 && forms.length === 1 && /^[a-z]{2,4}\.lnz$/i.test(forms[0])) {
+    result.form = forms[0].slice(0, -4).toUpperCase();
+  }
   // Keep the stock section if even one ball has invalid or excessive drawing parameters.
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
       row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&
       Math.abs(row[5]) <= 32 && row[7] >= -1)) result.balls = balls;
-  if (result.balls && names.length) result.textureNames = names;
-  if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
-    const index = lids[0][0];
-    result.lid = ({0: 244, 255: 245, 8: 248, 9: 7})[index] ?? index;
+  // PaintBallInfo::Parse (0x4c32da) also accepts a final projection flag.
+  // Keep all seventeen dormant marks together so illness indices cannot shift.
+  if (paint.length <= 64 && paint.filter(row => row[1] < 0).length === 17 &&
+      paint.every(row => (row.length === 11 || row.length === 12) && row[0] >= 0 &&
+        row[1] !== 0 && Math.abs(row[1]) <= 100 && Math.hypot(row[2], row[3], row[4]) > 0 &&
+        row[5] >= 0 && row[5] <= 255 && row[7] >= 0 && row[7] <= 8 && row[8] === -1 &&
+        row[10] >= -1 && row[10] < 256)) result.paint = paint;
+  if (added.length && added.length <= 64 && added.every(row => row.length === 14 || row.length === 15)) {
+    result.added = added;
   }
-  if (result.balls || result.lid !== undefined) return result;
+  if ((result.balls || result.paint || result.added) && names.length) result.textureNames = names;
+  // Linez translates four reserved indices on input. The binary overrides below
+  // already contain palette indices and do not go through that translation.
+  const aliases = {0: 244, 255: 245, 8: 248, 9: 7};
+  const color = value => aliases[value] ?? value;
+  for (const row of result.balls ?? []) [row[0], row[1]] = [color(row[0]), color(row[1])];
+  for (const row of result.added ?? []) [row[4], row[5]] = [color(row[4]), color(row[5])];
+  for (const row of result.paint ?? []) row[5] = color(row[5]);
+  if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
+    result.lid = color(lids[0][0]);
+  }
+  // UpdateLinezFileStuff applies these binary colors after averaging both forms
+  // (0x58bf48). They remain usable even when neither text cache can stand for both.
+  if (view.getUint8(colors.flags) && !view.getUint8(colors.flags + 1)) {
+    const lid = view.getInt32(colors.flags + 2, true);
+    if (lid >= 0 && lid <= 255) result.lid = lid;
+    const fills = [];
+    for (let i = 0; i < 645; i++) {
+      if (!view.getUint8(colors.mask + i)) continue;
+      const fill = view.getInt32(colors.balls + 4 * i, true);
+      if (fill >= 0 && fill <= 255) fills[i] = fill;
+    }
+    if (fills.length) result.fills = fills;
+    for (const row of result.paint ?? []) {
+      const group = row[9];
+      if (group < 0 || group >= 15) continue;
+      const fill = view.getInt32(colors.groups + 4 * group, true);
+      if (fill >= 0 && fill <= 255) row[5] = fill;
+    }
+  }
+  if (Object.keys(result).length) return result;
 }
 
 // Keep the validated range private. A copied set of offsets or a different save
@@ -49,13 +100,28 @@ const relationshipTable = Symbol("relationships");
 export function savedBabyRelations(bytes, layout) {
   const table = layout?.[relationshipTable];
   if (!table || table.bytes !== bytes) return null;
+  const reader = meetingReader(table);
+  return reader && {uuid: reader.uuid, lookup: peer => reader.find(peer)?.entry};
+}
+
+// Only the primary baby's two complete, counted lists can travel in a copy.
+export function savedPlaymates(bytes) {
+  return readLayout(bytes, ({relationships: table}) => {
+    const reader = meetingReader(table), start = table.start - 4;
+    return reader && {...reader, start, split: table.end - start, end: table.throwsEnd,
+      data: bytes.subarray(start, table.throwsEnd)};
+  });
+}
+
+function meetingReader(table) {
+  const {bytes} = table;
   // SetLoadInfo copies the four DWORDs from LoadInfo +0x320 to +0x4130
   // (0x63ffad-0x63ffcf). Use their raw order for both sides of UuidEqual.
   const id = bytes.subarray(0x320, 0x330);
   if (!id.some(Boolean)) return null;
   const uuid = Array.from(id, byte => byte.toString(16).padStart(2, "0")).join("");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  function lookup(peer) {
+  function find(peer) {
     if (typeof peer !== "string" || peer === uuid || !/^[0-9a-f]{32}$/.test(peer) || /^0+$/.test(peer)) return;
     const key = Uint8Array.from({length: 16}, (_, i) => parseInt(peer.slice(i * 2, i * 2 + 2), 16));
     // Scan for just the other baby. Never allocate a map from a count in a file.
@@ -65,54 +131,110 @@ export function savedBabyRelations(bytes, layout) {
         yield at;
       }
     }
-    let found;
+    let found, offset;
     for (const at of matches(table.start, table.end)) {
       const lastInteraction = view.getInt32(at + 16, true), value = view.getInt32(at + 20, true);
       if (found || lastInteraction < 0 || value < 0 || value > 100) return;
       found = {value, lastInteraction};
+      offset = at;
     }
-    if (!found) return;
     // A hit appends a row, including for an existing target. GenerateNewGoal
     // reads the last matching timestamp (0x453dd1–0x453eb9). Zero is significant.
+    let invalidThrow = false;
     for (const at of matches(table.throws, table.throwsEnd)) {
+      if (!found) return; // An orphan throw cannot be assigned to a fresh introduction.
       const lastThrow = view.getInt32(at + 16, true);
       if (lastThrow >= 0) found.lastThrow = lastThrow;
-      else delete found.lastThrow;
+      else {
+        delete found.lastThrow;
+        invalidThrow = true;
+      }
     }
-    return found;
+    return {key, entry: found, offset, invalidThrow};
   }
-  return {uuid, lookup};
+  return {uuid, find};
 }
 
 export function savedBabyLayout(bytes) {
-  return readLayout(bytes, false);
+  return readLayout(bytes);
 }
 
-// Re-read the file being edited. The house's averaged preferences cannot identify the
-// original key order, timestamps, missing entries, duplicate keys or other goals.
+// Compare both resolved Linez caches and the seed, stopping before the garment
+// slots and extra list. Only the primary baby's empty pair of counts can grow.
+export function emptySpotLists(bytes, record) {
+  return readLayout(bytes, ({records, spotLists}) => {
+    if (!records?.cache || bytes.subarray(spotLists, spotLists + 8).some(Boolean)) return null;
+    const stock = record.subarray(0, record.length - 21 * 196 - 4);
+    if (records.slots - records.first !== stock.length ||
+        !stock.every((value, i) => value === bytes[records.first + i]) ||
+        !bytes.subarray(0x484, 0x488).every((value, i) => value === bytes[records.slots - 4 + i])) return null;
+    return spotLists;
+  });
+}
+
+// Self and cursor, then up to 512 further introductions.
+export const MAX_SPRITE_KEYS = 514;
+
+// Work from the checked keys, never the rounded scores used in play. Every
+// association must belong to exactly one sprite and one goal, with a strength
+// and timestamp. Keep the original order, including any other goals.
 export function savedToyMatrix(bytes) {
   let matrix;
   try {
-    matrix = readLayout(bytes, true);
+    matrix = readLayout(bytes, ({matrix}) => matrix);
   } catch {
     return null;
   }
   if (!matrix) return null;
-  const {keys, end, times, events} = matrix;
+  const {keys, end, values, times, events} = matrix;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const start = keys - 4, count = view.getUint32(start, true);
-  if (count < 2 || count > 514 || end - keys !== count * 26 || events - times !== 4 + count * 4) return null;
+  const start = keys - 4, count = view.getUint32(start, true), links = view.getUint32(values - 4, true);
+  if (count < 2 || count > MAX_SPRITE_KEYS || links < count || view.getUint32(times - 4, true) !== links) return null;
   const uuid = bytes.subarray(0x320, 0x330);
-  const toys = Array.from({length: count - 2}, (_, i) => view.getInt16(keys + (i + 2) * 26 + 24, true));
-  const stamps = Array.from({length: count}, (_, i) => view.getInt32(times + i * 4, true));
-  // Reproduce every byte including self, cursor, all indices, neutral scores and the empty event list.
-  const expected = neutralToyMatrix(uuid, toys, stamps);
-  const data = bytes.subarray(start, events);
-  if (!expected || expected.length !== data.length || !expected.every((value, i) => value === data[i])) return null;
-  return {start, end: events, data, uuid, toys, stamps};
+  if (!uuid.some(Boolean)) return null;
+  const toys = [], babies = new Set(), sprites = new Map(), goals = new Set();
+  let introduction;
+  for (let at = keys, row = 0; at < end; row++) {
+    const size = view.getUint32(at, true), id = at + 4 + size * 4;
+    const kind = view.getInt16(id + 16, true);
+    if (!size || !kind) return null;
+    const identity = bytes.subarray(id, id + 16);
+    if (row === 0 && !uuid.every((byte, i) => identity[i] === byte)) return null;
+    if ((row === 1) !== (kind === 100)) return null;
+    if (identity.some(Boolean)) {
+      // Known babies share class -1. A toy with that class has no UUID.
+      const key = identity.join();
+      if (kind !== -1 || babies.has(key)) return null;
+      babies.add(key);
+    } else if (row > 1) toys.push(kind);
+    for (let pos = at + 4; pos < id; pos += 4) {
+      const index = view.getUint32(pos, true);
+      if (index >= links || sprites.has(index) || Math.abs(view.getInt32(values + index * 4, true)) > 100 ||
+          view.getInt32(times + index * 4, true) < 0) return null;
+      sprites.set(index, row);
+    }
+    at = id + 18;
+  }
+  if (sprites.size !== links || !validFamiliarToys(toys)) return null;
+  for (let at = end + 4; at < values - 4;) {
+    const size = view.getUint32(at, true), id = at + 4 + size * 4;
+    const goal = view.getInt16(id, true), rows = new Set();
+    if (!size || goals.has(goal)) return null;
+    goals.add(goal);
+    for (let pos = at + 4; pos < id; pos += 4) {
+      const index = view.getUint32(pos, true), row = sprites.get(index);
+      if (row === undefined || rows.has(row)) return null;
+      rows.add(row);
+      sprites.delete(index);
+    }
+    if (goal === 20000 && rows.has(0) && rows.has(1)) introduction = {at, id, size};
+    at = id + 2;
+  }
+  if (!introduction || sprites.size) return null;
+  return {start, end: events, data: bytes.subarray(start, events), count, toys, links, goalsAt: end, introduction, values, times};
 }
 
-function readLayout(bytes, matrixOnly) {
+function readLayout(bytes, select) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const body = bytes.subarray(0, bodyEnd);
@@ -152,21 +274,22 @@ function readLayout(bytes, matrixOnly) {
     expect(cacheEnd);
   }
   function appearance() {
-    // LnzInfo::StreamOut (0x5e89b9) can write different caches. Only a matching
-    // pair fits the page's wardrobe, even when the rest of the save is readable.
+    // LnzInfo::StreamIn reads each cache separately. LoadClothes (0x5e933b)
+    // uses the single wardrobe after both, even when the forms differ.
     const first = at;
     cache();
     const second = at;
     cache();
-    const paired = at - second === second - first && matches(first, textures) &&
-      matches(second, body.subarray(first, second));
+    const known = matches(first, textures) && matches(second, textures);
+    const paired = at - second === second - first && matches(second, body.subarray(first, second));
     take(4);
     const slots = take(21 * 196);
     for (let n = count(); n > 0; n--) {
       take(2);
       array(1);
     }
-    return paired ? {slots, cache: body.subarray(first, second - cacheEnd.length)} : null;
+    if (!known) return null;
+    return {first, slots, cache: paired ? body.subarray(first, second - cacheEnd.length) : null};
   }
   function genome() {
     for (let i = 0; i < 2; i++) {
@@ -192,10 +315,8 @@ function readLayout(bytes, matrixOnly) {
   function pet() {
     expect(marker);
     take(74 + 0x960 + 9 * 4); // POD and nine brain values
-    take(4 + 6);
-    array(1, 645);
-    array(4, 15);
-    array(4, 645);
+    take(4);
+    const colors = {flags: take(6), mask: array(1, 645), groups: array(4, 15), balls: array(4, 645)};
     take(4);
     expect(marker);
     const records = appearance();
@@ -267,7 +388,7 @@ function readLayout(bytes, matrixOnly) {
       array(1);
       take(4);
     }
-    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent: flag()};
+    return {spotLists, wordsAt, records, colors, names, sprites, goals, matrix, relationships, preferences, dependent: flag()};
   }
   // An ordinary toy uses a zero UUID and a signed class ID. The first key for
   // that class gives indices into the value and time lists (0x5b7a47–0x5b7b67).
@@ -298,7 +419,8 @@ function readLayout(bytes, matrixOnly) {
     for (let i = 0; i < 3; i++) array(24);
   }
   try {
-    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent} = pet();
+    const primary = pet();
+    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent} = primary;
     if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
     if (dependent) {
       if (pet().dependent) return null;
@@ -306,7 +428,9 @@ function readLayout(bytes, matrixOnly) {
     }
     tail();
     if (at !== bodyEnd) return null;
-    if (matrixOnly) return dependent ? null : matrix;
+    // Primary records can change length only after the dependent, both tails
+    // and the number of portraits agree. The entire suffix moves together.
+    if (select) return select(primary);
 
     const layout = {spotLists, wordsAt, ...preferences};
     Object.defineProperty(layout, relationshipTable, {value: relationships});
@@ -315,7 +439,7 @@ function readLayout(bytes, matrixOnly) {
     if (variationSeed) layout.variationSeed = variationSeed;
     if (records) {
       layout.wardrobeAt = [records.slots, names];
-      const materials = savedMaterials(records.cache);
+      const materials = savedMaterials(records.cache, primary.colors, view);
       if (materials) layout.materials = materials;
     }
     // One DataValue per behavioral attitude. The mask flag follows the value and

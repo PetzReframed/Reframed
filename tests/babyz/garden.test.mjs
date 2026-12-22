@@ -313,8 +313,27 @@ test("the Watering Can pours over a toy of the room that its water overlaps, edg
   assert.deepEqual([sounds.at(-1), sounds.length, shown(can)], ["babyz-watering-can-pour-end", 3, ["PourC 0"]]);
 });
 
-test("the chest carries a rose box from the Attic and its seeds sprout in the Back Yard across a reload", () => {
-  const records = new Map();
+test("a Ducky inside another host cannot start the Watering Can until it returns to the floor", () => {
+  const sounds = [];
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const page = garden(sounds);
+  const ducky = page.add("ducky", "ducky", BOX, [100, 100]);
+  const can = page.add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(ducky, clock);
+  bindNurseryToy(can, clock);
+  press(can, 220, 180);
+  for (const key of ["chairSlot", "cribX", "tubSlot", "babyHolder"]) {
+    ducky.dataset[key] = "1";
+    advance();
+    assert.deepEqual(shown(can), ["GrabbedA 0"], key);
+    delete ducky.dataset[key];
+  }
+  advance();
+  assert.deepEqual([sounds.at(-1), shown(can)], ["babyz-watering-can-pour", ["PourA 0"]]);
+});
+
+test("the chest carries a rose box to the Back Yard and a picked flower back indoors across reloads", () => {
+  const records = new Map(), flowerFrame = element();
   const boxId = "attic-rose-seeds-closet-1", seedId = "attic-rose-seed-closet-1";
   const saved = id => JSON.parse(records.get("babyz:Attic:toy:" + id));
   const open = box => box.listeners.pointerdown({...HAND, target: box, clientX: 110, clientY: 110});
@@ -325,7 +344,8 @@ test("the chest carries a rose box from the Attic and its seeds sprout in the Ba
     const {scene: yard} = garden([], {ground: "150,100,256,240"});
     const models = [add("attic-rose-seeds", "rose-seeds", BOX), add("attic-rose-seed", "rose-seed", SEED)];
     const find = doc.getElementById;
-    doc.getElementById = id => id === "chest-picture-rose-seeds" ? {} : find(id);
+    doc.getElementById = id => id === "chest-picture-rose-seeds" ? {} :
+      id === "chest-picture-rose-seed" ? {firstElementChild: flowerFrame} : find(id);
     doc.querySelectorAll = selector => {
       if (selector === "section.house-room") return [attic, yard].map(scene => ({
         dataset: scene.dataset, querySelector: () => scene,
@@ -374,6 +394,35 @@ test("the chest carries a rose box from the Attic and its seeds sprout in the Ba
   letGo(second, 228, 190);
   assert.equal(next.doc.getElementById(second.id), null);
   assert.equal(next.doc.getElementById(seedId), growing);
+  // A bloom can be picked and taken back indoors. The chest uses the picked flower's own AwayA picture.
+  next.run(5 * 896);
+  assert.deepEqual(shown(growing), ["BloomAA 0"]);
+  next.yard.addEventListener("babyz-chest-drop", ({detail}) => {
+    assert.equal(detail.frame, flowerFrame);
+    detail.slot = 2;
+  });
+  press(growing, 318, 190);
+  assert.deepEqual(shown(growing), ["GrabbedB 0"]);
+  letGo(growing, 298, 200);
+  assert.equal(saved(seedId).chest, 2);
+  assert.equal(saved(seedId).phase, "dead");
+  assert.equal(growing.ownerSVGElement.getAttribute("display"), "none");
+  const inside = house();
+  const picked = inside.doc.getElementById(seedId);
+  assert.equal(picked.dataset.chestSlot, "2");
+  const unpack = {scene: inside.attic, pointer};
+  picked.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: unpack}));
+  assert.ok(unpack.taken);
+  assert.deepEqual(shown(picked), ["GrabbedB 0"]);
+  letGo(picked, 228, 190);
+  inside.run(2);
+  inside.pagehide();
+  assert.equal(saved(seedId).chest, undefined);
+  assert.equal(saved(seedId).destination, undefined);
+  const last = house();
+  const indoors = last.doc.getElementById(seedId);
+  assert.equal(indoors.scene, last.attic);
+  assert.deepEqual(shown(indoors), ["RestingB 0"]);
 });
 
 test("a seed box gives a seed from its top, the seed grows on the ground, and only its bloom is picked", () => {
@@ -513,6 +562,43 @@ function growingPlant(record) {
 
 const growing = {rect: [190, 100, 226, 136], friction: 30, elasticity: 20, size: 14, variety: 1, phase: "live",
                  stage: 2, wait: 10};
+
+test("a picked flower can rest in the crib or on the high chair tray, but a loose seed stays on the floor", () => {
+  for (const destination of ["Nursery", "Kitchen"]) for (const phase of ["seed", "dead"]) {
+    const records = new Map([[SEED_KEY, JSON.stringify({...growing, phase, stage: phase === "seed" ? 5 : 0, destination})]]);
+    function visit() {
+      const {doc, add, scene: home} = garden([], {chest: {dataset: {}}});
+      const {scene} = garden([], {room: destination});
+      if (destination === "Nursery") scene.dataset.cribDrop = "120,20,250,230";
+      else {
+        scene.dataset.chairTray = "100,100,250,160";
+        scene.addEventListener("babyz-chair-drop", ({detail}) => { detail.toy.dataset.chairSlot = "0"; });
+      }
+      doc.querySelectorAll = () => [{dataset: scene.dataset, querySelector: () => scene}];
+      const toy = add(SEED_ID, "tulip-seed", SEED);
+      const time = clockWith(records, () => 0);
+      bindNurseryToy(toy, time.clock);
+      assert.equal(toy.scene, scene);
+      return {toy, home, ...time};
+    }
+    const {toy, home, run, pagehide} = visit();
+    press(toy, 318, 190);
+    letGo(toy, 318, 190);
+    run(2);
+    pagehide();
+    if (destination === "Kitchen" && phase === "dead") {
+      let taps = 0;
+      home.addEventListener("babyz-tulip-seed-drop", () => taps++);
+      toy.dispatchEvent(new Event("babyz-chair-tap"));
+      assert.equal(taps, 1);
+    }
+    const expected = phase === "dead" ? destination === "Nursery" ? "208" : "0" : undefined;
+    for (const copy of [toy, visit().toy]) {
+      assert.equal(copy.dataset.cribX ?? copy.dataset.chairSlot, expected, destination + " " + phase);
+      assert.deepEqual(shown(copy), [phase === "dead" ? "RestingB 0" : "RestingA 0"]);
+    }
+  }
+});
 
 test("Clean Up Toyz keeps a rooted plant growing and puts away loose seeds and picked flowers", () => {
   for (const phase of ["seed", "dead", "live"]) {

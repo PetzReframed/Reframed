@@ -544,6 +544,47 @@ test("a camera press plays the shutter and opens the photo dialog, and Save keep
   assert.deepEqual((await gallery.items()).map(item => [item.name, item.room]), [["babyz0.jxl", "Nursery"]]);
 });
 
+async function pressSpace(page, options = {}) {
+  const event = {type: "keydown", key: " ", target: page.doc.body, defaultPrevented: false,
+    preventDefault() { this.defaultPrevented = true; }, ...options};
+  await page.doc.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+test("Space takes a photo with a toy in hand and repeats the open preview's take button", async () => {
+  const {indexedDB} = browserDatabases(), page = housePage();
+  const scene = page.doc.querySelector("section.house-room:not([hidden])").querySelector(".scene");
+  scene.dataset.heldToy = "ball";
+  const capture = (...args) => ({...page.capture(...args), count: 2});
+  bindBabyzCamera(page.doc, {storage: memoryStorage(), indexedDB, say: page.say, load, capture});
+  assert.ok(await pressSpace(page));
+  assert.equal(scene.dataset.heldToy, "ball");
+  assert.equal(page.dialog().open, true);
+  assert.deepEqual(page.events, ["keydown", "babyz-camera-shutter"]);
+  await page.part("Take Other Babyz Photos").fire("click");
+  await pressSpace(page);
+  await page.part("Cancel").fire("click");
+  await pressSpace(page);
+  assert.deepEqual(page.captures.map(item => item.kind), [ANOTHER, OTHER, OTHER, ANOTHER]);
+});
+
+test("Space leaves controls and menus alone and holding it down takes just one photo", async () => {
+  const {indexedDB} = browserDatabases(), page = housePage();
+  bindBabyzCamera(page.doc, {storage: memoryStorage(), indexedDB, say: page.say, load, capture: page.capture});
+  for (const options of [{key: "Enter"}, {ctrlKey: true}, {altKey: true}, {shiftKey: true}, {metaKey: true},
+    {isComposing: true}, {target: element("textarea")}, {target: element("input")}, {target: element("g")},
+    {target: page.cameraButton}]) assert.equal(await pressSpace(page, options), false);
+  await pressSpace(page, {defaultPrevented: true});
+  const query = page.doc.querySelector;
+  page.doc.querySelector = selector => query(selector) ?? element("dialog");
+  assert.equal(await pressSpace(page), false);
+  page.doc.querySelector = query;
+  assert.equal(page.captures.length, 0);
+  await pressSpace(page);
+  assert.ok(await pressSpace(page, {repeat: true}));
+  assert.equal(page.captures.length, 1);
+});
+
 test("a press while the dialog is open takes the next photo into it, and Cancel keeps nothing", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage();

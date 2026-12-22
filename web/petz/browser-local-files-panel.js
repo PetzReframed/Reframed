@@ -156,6 +156,10 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // A content ID changes on replacement. Never infer a game's version from
   // the displayed name, which can be identical in two releases.
   const identities=new Map();
+  function itemDescription({source,id,behavior},fallback,ending=''){
+   return source+' · ID '+id+(behavior?t('localFiles.note.itemBehavior',{toy:behavior}):'')+
+    (fallback?.length?'.'+t('localFiles.note.itemFallback'):ending);
+  }
   async function itemIdentities(rows){
    const keys=new Set();
    for(const row of rows){
@@ -163,14 +167,14 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     keys.add(row.key);
     if(identities.get(row.key)?.digest===row.id)continue;
     const mounted=p.game?.mounted?.find(file=>file.key===row.key&&file.id===row.id&&file.source);
-    if(mounted)identities.set(row.key,{digest:row.id,source:mounted.source,id:mounted.itemId,fallback:mounted.fallback});
+    if(mounted)identities.set(row.key,{digest:row.id,source:mounted.source,id:mounted.itemId,behavior:mounted.behavior,fallback:mounted.fallback});
     else{
      identities.delete(row.key);
      try{
       const file=await p.store.read(row.key);
       if(!file||file.id!==row.id)continue;
-      const {source,id}=(await loadLocalBreedTools()).items.inspectItemFile(file.name,file.bytes,true);
-      identities.set(row.key,{digest:row.id,source,id});
+      const {source,id,behavior}=(await loadLocalBreedTools()).items.inspectItemFile(file.name,file.bytes,true);
+      identities.set(row.key,{digest:row.id,source,id,behavior});
      }catch{} // A failed file must still be listed for removal.
     }
    }
@@ -527,13 +531,13 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    }
    let about='';
    if(localFileFolder(found.folder)?.item){
-    const {id,source}=found.info,key=localFileKey(found.folder,found.name);
+    const {id}=found.info,key=localFileKey(found.folder,found.name);
     await itemIdentities(await p.store.list());
     for(const [other,item] of identities)if(other!==key&&item.id===id)throw new LocalFileError('item-id',String(id));
     const owner=game(),checked=await owner?.sync?.({folder:found.folder,name:found.name,checkItem:found.bytes});
     if(checked?.verified===false)throw new LocalFileError('item',checked.reason);
     if(owner?.sync&&!checked?.verified)throw new LocalFileError('busy');
-    about=' '+source+' · ID '+id+'.'+(checked?.fallback?.length?t('localFiles.note.itemFallback'):'');
+    about=' '+itemDescription(found.info,checked?.fallback,'.');
    }else if(PETZ_SPECIES.some(s=>s.animal===found.kind)){
     const tools=await loadLocalBreedTools(),others=[],d=found.info,parent=String(d.parent).replace(/\.(cat|dog)$/i,'');
     for(const r of (await p.store.list()).filter(r=>PETZ_SPECIES.some(s=>s.key===r.folder)&&r.key!==localFileKey(found.folder,found.name))){const other=await p.store.read(r.key);if(other)others.push(tools.inspect(other.name,other.bytes));}
@@ -820,7 +824,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // Choosing a breed the loader left out says why, in its words; one whose palette is not here says which to add.
   function explain(entry){
    if(entry.item){
-    message(entry.item.source+' · ID '+entry.item.id+(entry.item.fallback?.length?t('localFiles.note.itemFallback'):''));
+    message(itemDescription(entry.item,entry.item.fallback));
     return;
    }
    const told=entry.waiting?null:entry.breed;if(!told)return;delete status.dataset.code;

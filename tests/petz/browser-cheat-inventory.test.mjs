@@ -15,7 +15,7 @@ const ansi=s=>new TextEncoder().encode(s+'\0');
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const namespace='cheat-test';
 function durable(){const values=new Map();return{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};}
-function setup(storage=durable(),mode=0){
+function setup(storage=durable(),mode=0,customIds=[]){
  const checkpoint=createBrowserOptionCheckpoint({storage,namespace}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field278:mode,flag2c4:0,field38:'C:\\Petz',flag2c:1,field30:1},loads=[];
  const registry=createBrowserOptionPlatform({storage:checkpoint.storage,namespace}),files=createBrowserOptionFilePlatform({storage:checkpoint.storage,namespace:namespace+'-files',keysDirectory:'C:\\Petz\\Resource\\Keys'});
  const world={...heap.hostServices,...registry.hostServices,...files.hostServices,nextRandom:()=>0,mapNativeLoadInfoId:n=>n,getNativeCaseOptionsStackBytes:n=>new Uint8Array(n),getShlGlobals:()=>shell,getNativeModulePathBuffer:()=>new Uint8Array(260),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),loadNativeCaseFilmstripDownload:(type,path,selector)=>{assert.equal(type,3);const strip={path:text(path),selector};loads.push(strip);return strip;},castNativeCaseFilmstripDownload:value=>value};
@@ -23,9 +23,13 @@ function setup(storage=durable(),mode=0){
  const actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));world.global66ab54=actor;
  const names=[...NATIVE_CASE_DEFAULT_TOYS[0],'\\Resource\\Toyz\\Blue Dog Brush.toy','\\Resource\\Toyz\\White Pillow.toy','\\Resource\\Toyz\\Not Implemented.toy','\\Resource\\Toyz\\Flowers.toy','\\Resource\\Toyz\\Sponge.toy','\\Resource\\Toyz\\Towel.toy'];
  if(mode!==0)names.push('\\Resource\\Toyz\\Tennis Ball.toy');
+ for(const id of customIds)names.push('\\Resource\\Toyz\\Custom '+id+'.toy');
  world.global66a348=world.allocateNativePetConstruction(names.length*0x430);world.global66a34c=names.length;const ctor=createNativeBreedLoadInfo(world),rows=nativeLoadInfoRows(world.global66a348);
  names.forEach((name,i)=>{const row=ctor.construct(rows[i],100+i);row.field314=2;row.field308=0;row.field202.set(ansi(name));});
  rows[10].field308=1;rows[11].field314=1;rows[12].field0=15000;
+ if(customIds.length)world.localCaseToys=new Set(customIds.map((id,i)=>{
+  const row=rows[names.length-customIds.length+i];row.field0=id;return row.field0;
+ }));
  const frame=new Uint8Array(24),d=new DataView(frame.buffer);d.setUint16(10,200,true);d.setUint16(8,100,true);actor.execution.field3c24={fieldc:1,field112:0,field148:{field88:1,field84:[{field10:'ToyzA',field14:0,field1c:1,field18:frame}]}};
  createNativeCaseOptions(world).load(actor);checkpoint.commit();
  world.nextRandom=()=>{throw Error('Unlock must not use RNG');};const api=createBrowserCheatInventory(world);return{storage,checkpoint,heap,world,actor,rows,loads,api};
@@ -164,6 +168,25 @@ test('Case locks combine with name search and File Manager filters, including an
  assert.equal(search.view(f.actor).count,8,'bulk unlock keeps the File Manager filter');
 });
 
+test('custom toy locks survive reload across both halves of the high ID range',()=>{
+ const ids=[14999,32768,40324,49151,49152,61061,63327,65534],storage=durable();
+ const open=()=>setup(storage,0,ids);
+ const f=open();
+ assert.equal(f.api.snapshot().toys.available,7+ids.length);
+ assert.equal(f.api.apply({action:'lock-toys'}).toys.available,7);
+ f.checkpoint.commit();
+ const again=open(),search=again.world.nativeCaseSearch=createNativeCaseSearch(again.world);
+ assert.equal(search.view(again.actor).count,7);
+ const toy=again.api.snapshot().items.find(item=>item.name==='Custom 49152');
+ again.api.apply({action:'set-toy-lock',toyId:toy.id,locked:false});
+ again.checkpoint.commit();
+ const next=open();
+ assert.deepEqual(next.api.snapshot().items.filter(item=>item.unlocked&&!item.starter).map(item=>item.id),[toy.id]);
+ next.api.apply({action:'unlock-toys'});
+ next.checkpoint.commit();
+ assert.equal(open().api.snapshot().toys.available,9+ids.length);
+});
+
 test('a custom Case toy uses its catalog name and saved ID, and a removed selection is refused',()=>{
  const f=setup(),row=f.rows[9];row.field0=14999;row.field102.set(ansi('Custom Ball'));
  f.world.localCaseToys=new Set([row.field0]);
@@ -180,7 +203,7 @@ test('a custom Case toy uses its catalog name and saved ID, and a removed select
 });
 
 test('repeat unlock is idempotent and does not allocate thumbnails or dirty durable options',()=>{const f=setup();f.api.apply({action:'unlock-toys'});f.checkpoint.commit();const count=f.loads.length,allocations=f.heap.diagnostics().allocations;assert.match(f.api.apply({action:'unlock-toys'}).message,/already unlocked/);assert.equal(f.loads.length,count);assert.equal(f.heap.diagnostics().allocations,allocations);assert.equal(f.checkpoint.dirty,false);});
-test('unpublished paths, secondary actors, native non-Case flags and high IDs never become unlock candidates',()=>{const f=setup();f.rows[7].field202.fill(0);f.rows[7].field202.set(ansi('\\Resource\\Toyz\\Unpublished Candidate.toy'));assert.deepEqual(f.api.snapshot().toys,{available:7,total:8});f.api.apply({action:'unlock-toys'});assert.equal(f.actor.execution.field3dcc,8);});
+test('unpublished paths, secondary actors, native non-Case flags and clothing IDs never become unlock candidates',()=>{const f=setup();f.rows[7].field202.fill(0);f.rows[7].field202.set(ansi('\\Resource\\Toyz\\Unpublished Candidate.toy'));assert.deepEqual(f.api.snapshot().toys,{available:7,total:8});f.api.apply({action:'unlock-toys'});assert.equal(f.actor.execution.field3dcc,8);});
 // The Hermit Crab has no Case picture and the Case refuses it (petz/world/bugs/original/case-takes-a-hermit-crab-and-crashes.md), so Unlock never lists it.
 test('the Hermit Crab is never an unlock candidate',()=>{const f=setup();f.rows[7].field202.fill(0);f.rows[7].field202.set(ansi('\\Resource\\Toyz\\Hermit Crab.toy'));assert.deepEqual(f.api.snapshot().toys,{available:7,total:8});f.api.apply({action:'unlock-toys'});assert.equal(f.actor.execution.field3dcc,8);assert.ok(!persisted(f).some(n=>n.endsWith('Hermit Crab.toy')));});
 test('the toy inventory does not read the room catalog',()=>{

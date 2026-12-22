@@ -322,9 +322,9 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("push", "1"), ("call", "dword ptr [eax + 0x524]"), ("push", "0x29a"), ("push", "-1"),
                           ("call", "dword ptr [eax + 0x4a8]")])
         # Cue 4 turns the head to the instrument and cue 6 sounds it (ScriptSprite::IsCued, VA 0x4d4774,
-        # Sprite_Piano::HitPiano, VA 0x633b97). A pop that completes the script ends the step with status 3 after more
-        # than 420 updates at a percent draw below 3, which ends the update, and otherwise, without a jam,
-        # PickNextSoloMusicalScript runs and the state pushes and pops the metascript at field 0x5420.
+        # Sprite_Piano::HitPiano, VA 0x633b97). A completed solo script ends the step with status 3 after more than
+        # 420 updates at a percent draw below 3. Otherwise PickNextSoloMusicalScript runs and the state pushes and
+        # pops the metascript at field 0x5420.
         self.assertEqual(self.at(0x6064b0, 0x6064b5, 0x60651f, 0x606525, 0x60652a, 0x60665d, 0x606675, 0x606683,
                                  0x60668d, 0x60668f, 0x6066a2, 0x6066b1, 0x6066c7, 0x6066ca, 0x6066cf, 0x6066e0,
                                  0x6066e9, 0x6066f8, 0x60670a),
@@ -447,6 +447,30 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("cmp", "dword ptr [ecx + 0x54e8], 1"), ("cmp", "edx, 0x19"), ("push", "3"),
                           ("call", "dword ptr [eax + 0x710]")])
 
+    def test_a_jam_pops_a_due_strike_before_cues_and_skips_the_solo_timeout(self):
+        # State 39 saves whether a jam is active. It checks the cues after the jam step, then tests the same
+        # byte to skip the entire solo tail, including the 420-update check, the next script and the pop.
+        self.assertEqual(self.at(0x6062ce, 0x6062d5, 0x6062d8, 0x6062e6, 0x606408, 0x60641b, 0x6064b0, 0x606525,
+                                 0x606662, 0x60666c, 0x606675, 0x606683),
+                         [("cmp", "dword ptr [eax + 0x54e8], 0"), ("setg", "cl"),
+                          ("mov", "byte ptr [ebp - 0x1c], cl"), ("je", "0x6064b0"),
+                          ("call", "dword ptr [edx + 0x70c]"), ("jne", "0x6064b0"), ("push", "4"), ("push", "6"),
+                          ("mov", "eax, dword ptr [ebp - 0x1c]"), ("jne", "0x606710"), ("and", "ecx, 1"),
+                          ("cmp", "dword ptr [edx + 0x7564], 0x1a4")])
+        # PickNextJamMusicalScript keeps the completion bit. A due strike pushes, advances and pops only if
+        # the last action finished. A rest just pushes and returns. With no beats left a follower that finished
+        # its action pushes GetNearestActionForCorePose(0).
+        self.assertEqual(self.at(0x608c21, 0x608c24, 0x608c62, 0x608e71, 0x608e86, 0x608e8c, 0x608e96, 0x608ea4,
+                                 0x608eac, 0x608eb7, 0x608f06, 0x608f0c),
+                         [("and", "eax, 1"), ("mov", "byte ptr [ebp - 8], al"), ("jne", "0x608eac"),
+                          ("call", "dword ptr [edx + 0x8e8]"), ("mov", "dword ptr [edx + 0x743c], ecx"),
+                          ("mov", "eax, dword ptr [ebp - 8]"), ("je", "0x608eaa"),
+                          ("call", "dword ptr [eax + 0x578]"), ("mov", "ecx, dword ptr [ebp - 8]"),
+                          ("je", "0x608f0c"), ("call", "dword ptr [eax + 0x8e8]"), ("mov", "al, 1")])
+        self.assertEqual(self.at(0x60642b, 0x606485, 0x60648a, 0x60648f, 0x606491, 0x60649b, 0x6064aa),
+                         [("jne", "0x606487"), ("jmp", "0x6064b0"), ("and", "ecx, 1"), ("je", "0x6064b0"),
+                          ("push", "0"), ("call", "dword ptr [eax + 0x994]"), ("call", "dword ptr [edx + 0x8e8]")])
+
     def test_the_drum_docks_and_attaches_at_universal_ball_24_and_beats_on_the_strike_frames(self):
         self.assertEqual(self.at(0x6067c0, 0x6067ea, 0x60680f, 0x606819, 0x60684e,
                                  0x60685b, 0x60687b, 0x6068a0, 0x605881, 0x60588b, 0x6058a1),
@@ -456,6 +480,15 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("push", "3"), ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"),
                           ("call", "dword ptr [edx + 0x49c]")])
         self.assertEqual(int.from_bytes(self.read(0x794694 + 24 * 4, 4), "little"), 122)
+        # InitBabySprite sets controller 0x34 to 100. UpdateFudgers subtracts
+        # 0x33 to select group one, then calls MorphAddedBallz for that group.
+        self.assertEqual(self.at(0x5837d0, 0x5837d2, 0x5837d7, 0x5837e3, 0x5837ea,
+                                 0x4e6f16, 0x4e6f35, 0x4e6f56, 0x4e6f9e, 0x4e7023),
+                         [("push", "0x64"), ("mov", "eax, 0x34"), ("imul", "eax, eax, 0xb8"),
+                          ("lea", "ecx, [ecx + eax + 0x1d0]"), ("call", "0x4ae3f7"),
+                          ("mov", "dword ptr [ebp - 4], 0x34"), ("sub", "ecx, 0x33"),
+                          ("mov", "eax, dword ptr [edx + ecx*4 + 0xb9c]"),
+                          ("lea", "ecx, [eax + edx + 0x1d0]"), ("call", "0x48488c")])
         self.assertEqual(self.at(0x6059d5, 0x6059da, 0x6059df, 0x605a48, 0x606562, 0x6074ce, 0x6074d3, 0x607507),
                          [("push", "0x212"), ("push", "0x210"), ("call", "0x4f8f5f"),
                           ("add", "ecx, 0x221"), ("call", "0x626008"), ("push", "0x212"),

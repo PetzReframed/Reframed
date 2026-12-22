@@ -254,7 +254,7 @@ jobs:
           # server, the browser code, its release and their compressed forms, nothing else; no original installation or
           # source tree, no .env, nothing of local/, build/ or Git; and no player file in the data folder.
           docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git']); top = sorted(p.name for p in Path('/app').iterdir()); assert top == ['LICENSE', 'asset-compression', 'asset-compression-brotli-verified', 'assets', 'deploy', 'server', 'web', 'web-compression', 'web-release'], top; assert not list(Path('/app').rglob('.env')); assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]"
-      - name: Start the image and verify Oddballz and HTTP readiness
+      - name: Verify the chooser, Babyz, Oddballz and HTTP readiness
         id: ready
         run: |
           start_image() {
@@ -273,7 +273,8 @@ jobs:
           grep -q 'id="babyz-soon"' "$READY_WORK/chooser.html"
           docker rm -f "$READY_CONTAINER"
           start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=true
-          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
+          # Allow the same four minutes for the full house as the stock rebuild in browser-tests.yml.
+          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 4m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
           timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
           failed=0
           for browser in chromium firefox; do

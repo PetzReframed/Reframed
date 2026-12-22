@@ -183,6 +183,11 @@ export function bindBunny(scene, rand15) {
   const {width, height} = node.ownerSVGElement.viewBox.baseVal;
   const floor = scene.querySelector("[data-room-floors]").dataset, floors = floor.roomFloors.split(",").map(Number);
   let hand = null, bunny = null;
+  scene.addEventListener("babyz-lesson-visitors", ({detail}) => {
+    if (!bunny?.sprite.rect || scene.closest("[hidden]")) return;
+    const [left, top, right, bottom] = bunny.sprite.rect;
+    if (left < width && top < height && right > 0 && bottom > 0) detail.sprites.push(bunny.sprite);
+  });
   scene.addEventListener("pointermove", event => {
     const box = scene.getBoundingClientRect(), scale = width / box.width;
     hand = [Math.round((event.clientX - box.left) * scale), Math.round((event.clientY - box.top) * scale)];

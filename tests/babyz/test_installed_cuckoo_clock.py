@@ -248,11 +248,38 @@ class RebuiltCuckooClockTests(unittest.TestCase):
         rva, expected = ROOM_WALLS
         self.assertEqual(room.get_data(rva, len(expected) // 2).hex(), expected)
         # The rectangles the code builds, each from the four values it pushes last to first, are the page's walls.
-        self.assertEqual(WALLS, {"Family Room": ((0x19a, -100, 0x2f8, 0x66), (0x2f9, -100, 0x3ff, 0x109),
-                                                 (0x359, 0x10a, 0x3ff, 0x16e))})
+        self.assertEqual(WALLS["Family Room"], ((0x19a, -100, 0x2f8, 0x66), (0x2f9, -100, 0x3ff, 0x109),
+                                                (0x359, 0x10a, 0x3ff, 0x16e)))
         # The first fill of the larger layout hangs the clock inside them.
         point = dict(ROOMS["Family Room"].larger)["Cuckoo Clock"]
         self.assertEqual(point, (930, 48))
+
+    def test_wall_regions_for_clocks_and_pictures_carried_to_other_rooms(self):
+        # SetAdjRegion adds 3 * 0x2c to the area region pointer, then calls XRegion::RealAppend.
+        # Read each rectangle at its four immediates. Back Yard pushes the edges in reverse order.
+        # The other two modules write them into the stack rectangle. Playroom takes zero from ebx.
+        rows = {
+            "Back Yard": [(0x1ac0, 0x1ac6, (0x1aa8, 0x1aa3, 0x1a9e, 0x1a99)),
+                          (0x1af0, 0x1af6, (0x1ad8, 0x1ad3, 0x1ace, 0x1ac9)),
+                          (0x1b20, 0x1b26, (0x1b08, 0x1b03, 0x1afe, 0x1af9))],
+            "Clothes Closet": [(0x2a78, 0x2a9e, (0x2a82, 0x2a8a, 0x2a92, 0x2a9a)),
+                               (0x2aab, 0x2ad1, (0x2ab5, 0x2abd, 0x2ac5, 0x2acd))],
+            "Playroom": [(0x15ac, 0x15c6, (0x15a1, None, 0x15ba, 0x15c2)),
+                         (0x15d3, 0x15f5, (0x15dd, None, 0x15e9, 0x15f1))],
+        }
+        for name, entries in rows.items():
+            with self.subTest(room=name):
+                room = pefile.PE(str(Path(GAME_DIR) / "Resource/Area" / f"{name}.env"), fast_load=True)
+                if name == "Playroom":
+                    self.assertEqual(room.get_data(0x14e2, 2).hex(), "33db")
+                    for top in (0x15b2, 0x15e1):
+                        self.assertEqual(room.get_data(top, 4).hex(), "895c2414")
+                walls = []
+                for add, append, edges in entries:
+                    self.assertEqual(room.get_data(add, 6).hex(), "81c184000000")
+                    self.assertEqual(room.get_data(append, 2).hex(), "ffd7")
+                    walls.append(tuple(room.get_dword_at_rva(rva) if rva is not None else 0 for rva in edges))
+                self.assertEqual(WALLS.get(name), tuple(walls))
 
     @patch("tools.babyz.closet.closet_names", attic_names)
     def test_cuckoo_clock_catalogue_filmstrip_and_sounds(self):

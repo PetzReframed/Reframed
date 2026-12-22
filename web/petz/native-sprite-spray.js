@@ -4,6 +4,10 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
 import {createNativeHostInitialization} from './native-host-initialization.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
+import {nativeToyDispenserPath,nativeToySprayEffect} from './native-breed-load-info.js';
+import {activeRoomPetz} from './native-active-room-pets.js';
+import {createNativePetDiscipline} from './native-pet-discipline.js';
+import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
@@ -66,6 +70,8 @@ export const NATIVE_SPRITE_SPRAY_MODULES=Object.freeze(Object.keys(MODULES));
 // RunClicksDropped 4a3a80 and the module factory +2ec 100015e0.
 export const NATIVE_SPRITE_SPRAY_SLOTS=Object.freeze([0x6c,0x19c,0x2ec]);
 const films=new WeakMap();
+// The bottle reuses its mist. A release starts a fresh projectile.
+const shots=new WeakMap();
 // Mist +2e0 builds its Petz5Filmstrip with module-local tables (destructor only).
 export function nativeMistFilmstripTables(module){nativeFamilyRoomToyTables(module,true);if(!films.has(module)){const[root,member]=MODULES[module.container].films;films.set(module,Object.freeze({root:Object.freeze({module,rva:root}),member:Object.freeze({module,rva:member})}));}return films.get(module);}
 export const isNativeMistFilmstripTable=table=>!!table?.module&&films.get(table.module)?.root===table;
@@ -87,7 +93,10 @@ export function createNativeSpriteSpray(world,invokeVirtual){
  function constructMist(actor){const s=actor.execution;s.flag3665=0;s.flag3667=0;s.flag3669=0;s.flag366a=0;s.field3c68=null;s.field3c6c=null;s.field3c70=0;s.field3c74=0;return actor;}
  const setAdjective=(s,index,value)=>{s[`field${(0x3ac4+Math.imul(index,4)).toString(16)}`]=value|0;}; //+190 4206d0
  function write(actor,rows,first){const s=actor.execution;if(!(Number(first)&255))return;for(const row of rows)setAdjective(s,row[0],row.length===2?row[1]:row[1]+(random()%row[2]));}
- const adjectives=(actor,first)=>write(actor,module(actor,'spra').bottle,first);
+ function adjectives(actor,first){
+  write(actor,module(actor,'spra').bottle,first);
+  if(nativeToySprayEffect(actor))setAdjective(actor.execution,18,0); // Rays are not discipline toys.
+ }
  function mistAdjectives(actor,first){const data=module(actor,'mist'),s=actor.execution;write(actor,data.mist,first);[s.field3c70,s.field3c74]=data.offset;}
  // Mist +2e0 10001110: one filmstrip; no sound list or banners.
  function mistResources(actor){
@@ -102,7 +111,7 @@ export function createNativeSpriteSpray(world,invokeVirtual){
  }
  // Module +2ec 100015e0: DLLNew(2, own path, 1) cast from XDownload to ToySprite.
  function dispense(actor){
-  const path=`\\Resource\\${actor.execution.field0.module.container.replaceAll('/','\\')}`,heap=nativeRuntimeMemoryFor(actor);
+  const path=nativeToyDispenserPath(actor),heap=nativeRuntimeMemoryFor(actor);
   const value=use('loadNativeHostToyDownload',(type,p,selector)=>createNativeDownloadLoading(world,heap).load(type,p,selector),2,path,1);
   if(nil(value))return null;if(world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(value?.execution?.field0??value?.field0))return value; //__RTDynamicCast XDownload->ToySprite of a known toy class
   return call('castNativeHostToyDownload',value,'XDownload','ToySprite');
@@ -127,9 +136,12 @@ export function createNativeSpriteSpray(world,invokeVirtual){
  function dropped(actor,first,second){
   const s=actor.execution;createNativeToyPickup(world,dispatch).release(actor,first,second);
   if(nil(s.field3c68))return;
+  const effect=nativeToySprayEffect(actor),thrower=s.field3c48;
+  if(effect&&(nil(thrower)||thrower!==world.global66a338&&
+    (effect==='playerCase'||!activeRoomPetz(world).includes(thrower))))return;
   const bytes=nativeRuntimeMemoryFor(actor).bytes(actor),speed=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getFloat64(0x3bd0,true); //+27c 420b50
   if(!(speed<30)&&!Number.isNaN(speed))virtual(actor,0x2a8,1,-1);
-  const thrower=s.field3c48,heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(24)),views=createNativeHeapRecordViews(heap,raw);
+  const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(24)),views=createNativeHeapRecordViews(heap,raw);
   try{
    const point=virtual(actor,0x34,views.record(0,8)),x=point.field0,y=point.field4,mist=s.field3c68,m=mist.execution;
    use('addNativeMistToCurrent4cdec0',(manager,a,index)=>createNativeSceneMembership(world).addToCurrent(manager,a,index),world.global66a810,mist,-1);
@@ -137,13 +149,15 @@ export function createNativeSpriteSpray(world,invokeVirtual){
    const bounds=createNativeFilmstripFrames(world).namedRectangle(m.field3c24,views.record(8,16),'UsedA');
    createNativeAlpoDrawPoint(mist,world).setDrawRect(bounds);
    dispatch(mist,m.field0,0x38,views.record(0,8),(x+m.field3c70)|0,(y+m.field3c74)|0);
+   if(effect)shots.set(mist,{effect,hits:new WeakSet()});
    m.field3c6c=thrower;heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  // Sprite_Mist Host::RunUpdate 4a31f0, after AlpoSprite::RunUpdate (base). The
  // Love Potion's own update (module 100012f0) is the same body apart from the
  // romance step after a pet hit and its bowl test without the adjective 7 gate.
- function mistUpdate(actor,base){
+ function mistUpdate(actor,base){return runNativeSynchronousTask(mistUpdateTask(actor,base));}
+ function* mistUpdateTask(actor,base){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(44)),views=createNativeHeapRecordViews(heap,raw);
   for(const n of[0,12,16,20])views.pointers.add(n);
   const vector=views.record(0,12),predicate=views.record(12,16),output=createNativeWorldFrameOutput(world);let predicated=false;
@@ -155,16 +169,36 @@ export function createNativeSpriteSpray(world,invokeVirtual){
    heap.bytes(allocation).fill(0);vector.field0=allocation;
    base(actor);
    const stack=s.field3c24.field114;
-   // An exhausted queue parks the mist in the Crib; it is not deleted and the update continues.
-   if((stack.field90|0)<=(stack.field98|0)){
+   // An exhausted queue parks the mist in the Crib and the update continues.
+   const finished=(stack.field90|0)<=(stack.field98|0);
+   if(finished){
     s.field3c6c=null;
     const crib=world.findNativeArea4ced30===undefined?createNativeAreaLookup(world).find(world.global66a810,'Crib'):call('findNativeArea4ced30',world.global66a810,'Crib',-1);
     use('moveNativeMistToArea4cdf00',(manager,a,scene,index)=>createNativeSceneMembership(world).moveToArea(manager,a,scene,index),world.global66a810,actor,crib,-1);
    }
-   if((s.field3c24.field112&65535)===2)contacts(actor,vector,predicate,output,()=>{predicated=true;},()=>{predicated=false;});
+   const shot=shots.get(actor);
+   if(shot){
+    if(finished)shots.delete(actor);
+    yield* rayContacts(actor,shot);
+   }else if((s.field3c24.field112&65535)===2)contacts(actor,vector,predicate,output,()=>{predicated=true;},()=>{predicated=false;});
    virtual(actor,0x1f8);
    release();
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(predicated)output.destroyPredicate(predicate);release();}throw error;}
+ }
+ // A ray moves through seven frames. The Sleep Ray is only 30 pixels
+ // wide, so the water spray's 30-pixel inset would remove its whole width.
+ function* rayContacts(actor,shot){
+  const contact=drawRect(actor),shell=world.getShlGlobals();
+  if(shell?.flag2b||contact.field8<=contact.field0||contact.fieldc<=contact.field4)return;
+  for(const target of activeRoomPetz(world)){
+   const pet=target.execution;
+   if(shot.hits.has(target)||pet.field3b64!==world.global66a820||!nil(pet.field3c38)||
+      target===shell?.field2c8||(pet.field4900&65535)!==65535||pet.field4b64?.flag5bbb2||
+      !overlap(contact,drawRect(target))||!exposed(actor,target))continue;
+   shot.hits.add(target);
+   if(shot.effect==='sleep')yield* createNativePetDiscipline(world).sleepRayTask(target);
+   else createNativeActorRemoval(world).invoke(target,pet.field0,0x6c,1);
+  }
  }
  function contacts(actor,vector,predicate,output,constructed,destroyed){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),own=drawRect(actor);
@@ -186,8 +220,8 @@ export function createNativeSpriteSpray(world,invokeVirtual){
  }
  // A pet partly behind the Case stays eligible while at least 50 pixels of its
  // width or height are uncovered; the hit test itself uses its full rectangle.
- function pet(actor,target,contact,love){
-  const s=actor.execution,references=createNativePetStartupWorldReferences(world),heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(32)),views=createNativeHeapRecordViews(heap,raw);
+ function exposed(actor,target){
+  const references=createNativePetStartupWorldReferences(world),heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(32)),views=createNativeHeapRecordViews(heap,raw);
   for(const n of[0,4,8,12,16,20,24,28])views.pointers.add(n);
   const temporary=ref=>{const next=ref.field4;ref.field0={address:0x5a76ac};if(next!==ref){next.field8=ref.field8;ref.field8.field4=ref.field4;ref.field8=ref;ref.field4=ref;}};
   let eligible=true;
@@ -203,7 +237,10 @@ export function createNativeSpriteSpray(world,invokeVirtual){
    }
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
-  const hit=overlap(contact,drawRect(target))&&eligible,thrower=nil(s.field3c6c)?world.global66a338:s.field3c6c; //4ba5a0 when +3c6c is null
+  return eligible;
+ }
+ function pet(actor,target,contact,love){
+  const s=actor.execution,hit=exposed(actor,target)&&overlap(contact,drawRect(target)),thrower=nil(s.field3c6c)?world.global66a338:s.field3c6c; //4ba5a0 when +3c6c is null
   createNativePetEventInsertion(world).invoke(target,target.execution.field0,0x790,hit?14:13,s.field3c68,thrower);
   if(hit&&love)romance(target);
  }
@@ -267,5 +304,5 @@ export function createNativeSpriteSpray(world,invokeVirtual){
   if(kind==='spra'&&slot===0x2ec)return dispense(actor);
   fail(`recovered slot 0x${slot.toString(16)}`);
  }
- return{construct,constructMist,adjectives,mistAdjectives,mistResources,dispense,hostStuff,setDeleted,dropped,mistUpdate,invoke};
+ return{construct,constructMist,adjectives,mistAdjectives,mistResources,dispense,hostStuff,setDeleted,dropped,mistUpdate,mistUpdateTask,invoke};
 }

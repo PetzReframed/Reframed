@@ -27,11 +27,12 @@ import {randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {BABY_NAMES, memoryStorage} from "./tests/babyz/kept-baby-fixture.mjs";
 import assert from "node:assert/strict";
-import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
+import {savedBabyLayout, savedToyMatrix} from "./web/babyz/save-layout.mjs";
+import {adoptionUuid, frameBabySave, readBabySaveParts} from "./web/babyz/save-copy.mjs";
 import {adoptionSave} from "./web/babyz/adoption-save.mjs";
 import {writeGameDib} from "./web/babyz/game-dib.mjs";
 import {babyJustAteSomething} from "./web/babyz/meals.mjs";
-import {editCareFields, readCareFields, transferFamiliarToys, transferFirstWords} from "./web/babyz/care-fields.mjs";
+import {editCareFields, readCareFields, transferFamiliarToys, transferFirstWords, transferPlaymates} from "./web/babyz/care-fields.mjs";
 import {adoptionFile, importHouseBaby} from "./web/babyz/house-import.mjs";
 import {HOUSE_SAVE_BYTES, keepBaby, readKeptBaby, ADOPTION_PREFIX, babyzClothesKey, babyzDevelopmentKey,
   babyzDiaperKey, babyzFamiliarKey, babyzFavoriteFoodKey,
@@ -79,9 +80,41 @@ keepBaby(house, id, {room: baby.room, save: imported.save});
 const kept = readKeptBaby(house, id).save;
 const care = readCareFields(kept), now = care.savedTime + 120;
 const meal = babyJustAteSomething(care, 5, () => 199, now);
-let changed = editCareFields(kept, {...meal, savedTime: now});
-if (!words.length) changed = transferFirstWords(changed, savedBabyLayout(changed), [[7, [3, 5], 40]], HOUSE_SAVE_BYTES);
+let changed = editCareFields(kept, {...meal, savedTime: now}, savedBabyLayout(kept).spotLists, {playedAt: now});
+if (!words.length) {
+  changed = transferFirstWords(changed, savedBabyLayout(changed), [[7, [3, 5], 40]], HOUSE_SAVE_BYTES);
+} else {
+  // Give the first toy a prior preference. The next introduction must leave it alone.
+  const scores = savedToyMatrix(changed).values;
+  const body = changed.slice(0x435, readBabySaveParts(changed).bodyEnd);
+  const view = new DataView(body.buffer);
+  view.setInt32(scores - 0x435 + 8, -42, true);
+  // A saved color change on the first ball, a paint group and the upper lid.
+  // The next ball has a value but no change marker.
+  const at = 0xe10 - 0x435;
+  body.set([1, 0], at);
+  view.setInt32(at + 2, 8, true);
+  body[at + 10] = 1;
+  const groups = at + 10 + 645 + 4;
+  body.fill(255, groups, groups + 15 * 4);
+  view.setInt32(groups + 14 * 4, 9, true);
+  view.setInt32(groups + 15 * 4 + 4, 22, true);
+  view.setInt32(groups + 15 * 4 + 8, 35, true);
+  const sessionId = new DataView(changed.buffer).getUint16(0, true);
+  changed = frameBabySave({id, baby, sessionId, body, portrait});
+}
 changed = transferFamiliarToys(changed, [...progress.familiar, 142], HOUSE_SAVE_BYTES);
+if (words.length) {
+  const {materials} = savedBabyLayout(changed);
+  assert.equal(materials.lid, 8);
+  assert.deepEqual(materials.fills, [22]);
+}
+const peer = randomBytes(32).toString("hex");
+const uuid = Buffer.from(adoptionUuid(peer)).toString("hex");
+const encounters = new Map([[peer, {value: 72, lastInteraction: now, lastThrow: 0}]]);
+const played = transferPlaymates(changed, new Map([[uuid, peer]]), encounters, HOUSE_SAVE_BYTES);
+assert.equal(played.partial, false);
+changed = played.bytes;
 assert.deepEqual(readKeptBaby(house, id).save, save);
 process.stdout.write(JSON.stringify([baby.name, ...[save, changed].map(bytes => Buffer.from(bytes).toString("base64"))]));
 """
@@ -176,12 +209,24 @@ class TransferChecks:
         fed = read_care_fields(copy)
         self.assertEqual((fed.brains[1], fed.brains[2]), (care["fullness"] + 4, care["fatness"] + 1))
         self.assertEqual((fed.last_meal_time, fed.saved_time), (care["savedTime"] + 120,) * 2)
+        for field in (0x38, 0x4c):
+            self.assertEqual(struct.unpack_from("<i", copy, pod_offset(field))[0], fed.saved_time)
         after = save_layout(copy)
         self.assertEqual(copy[after["words"]], word_bytes if words else struct.pack("<6i", 1, 7, 40, 2, 3, 5))
+        # A greeting and a hit each carry a count and a 24-byte record, before both garment names.
+        played = copy[after["careAndPreferences"]]
+        self.assertEqual(len(played), len(record) + 48)
+        first, peer, when, value, second, hit, *rest = struct.unpack_from("<I16siiI16sii", played, len(played) - 312)
+        self.assertEqual((first, second, when, value, rest), (1, 1, fed.saved_time, 72, [0, 0]))
+        self.assertNotEqual(peer, bytes(16))
+        self.assertEqual(peer, hit)
+        self.assertEqual(played[-256:], record[-256:])
         learned = copy[after["associations"]]
         count = 3 + len(progress["familiar"])
         self.assertEqual(struct.unpack_from("<I", learned)[0], count)
         self.assertEqual(struct.unpack_from("<ii16sh", learned, 4 + (count - 1) * 26), (1, count - 1, bytes(16), 142))
+        scores_at = 4 + count * 26 + 8 + count * 4 + 2
+        self.assertEqual(struct.unpack_from("<6i", learned, scores_at), (5, 0, 0, -42 if words else 0, 0, 0))
         self.assertEqual(copy[after["portraits"]], save[layout["portraits"]])
         return save, copy
 
