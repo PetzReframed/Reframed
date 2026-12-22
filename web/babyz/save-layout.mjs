@@ -21,18 +21,19 @@ function savedEyelashes(rows) {
 
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
-function savedMaterials(cache, colors, view) {
+function savedLinez(cache, formOnly = false) {
   const balls = [], lids = [], names = [], paint = [], added = [];
   const forms = [], lines = [], lashes = [], thinFat = [];
   let rows, formSections = 0, lineSections = 0, lashSections = 0, sizeSections = 0;
-  const text = cache && new TextDecoder("windows-1252").decode(cache);
-  for (const raw of text?.split(/[\r\n]+/) ?? []) {
+  const text = new TextDecoder("windows-1252").decode(cache);
+  for (const raw of text.split(/[\r\n]+/)) {
     const line = raw.split(/;|\/\//, 1)[0].trim();
     if (line.startsWith("[")) {
       const section = line.toLowerCase();
-      rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
+      rows = section === "[little one]" ? forms : formOnly ? null :
+        section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
         section === "[texture list]" ? names : section === "[paint ballz]" ? paint :
-        section === "[add ball]" ? added : section === "[little one]" ? forms :
+        section === "[add ball]" ? added :
         section === "[linez]" ? lines : section === "[eyelash info]" ? lashes :
         section === "[thin/fat]" ? thinFat : null;
       if (rows === forms) formSections++;
@@ -67,6 +68,7 @@ function savedMaterials(cache, colors, view) {
   if (formSections === 1 && forms.length === 1 && /^[a-z]{2,4}\.lnz$/i.test(forms[0])) {
     result.form = forms[0].slice(0, -4).toUpperCase();
   }
+  if (formOnly) return result;
   // Keep the stock section if even one ball has invalid or excessive drawing parameters.
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
       row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&
@@ -109,6 +111,17 @@ function savedMaterials(cache, colors, view) {
   for (const row of result.paint ?? []) row[5] = color(row[5]);
   if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
     result.lid = color(lids[0][0]);
+  }
+  return result;
+}
+
+function savedMaterials({cache, differing}, colors, view) {
+  const result = cache ? savedLinez(cache) : {};
+  // GetOneStrVal (0x4b9b68) stores the Little one name separately. Agreement
+  // on that name identifies a stock model, never a common set of drawing rows.
+  if (differing) {
+    const {form} = savedLinez(differing[0], true);
+    if (form && savedLinez(differing[1], true).form === form) result.form = form;
   }
   // UpdateLinezFileStuff applies these binary colors after averaging both forms
   // (0x58bf48). They remain usable even when neither text cache can stand for both.
@@ -348,6 +361,7 @@ function readLayout(bytes, select) {
     cache();
     const second = at;
     cache();
+    const end = at;
     const known = matches(first, textures) && matches(second, textures);
     const paired = at - second === second - first && matches(second, body.subarray(first, second));
     take(4);
@@ -357,7 +371,9 @@ function readLayout(bytes, select) {
       array(1);
     }
     if (!known) return null;
-    return {first, slots, cache: paired ? body.subarray(first, second - cacheEnd.length) : null};
+    const left = body.subarray(first, second - cacheEnd.length);
+    return {first, slots, cache: paired ? left : null,
+      differing: paired ? null : [left, body.subarray(second, end - cacheEnd.length)]};
   }
   function genome() {
     for (let i = 0; i < 2; i++) {
@@ -507,7 +523,7 @@ function readLayout(bytes, select) {
     if (variationSeed) layout.variationSeed = variationSeed;
     if (records) {
       layout.wardrobeAt = [records.slots, names];
-      const materials = savedMaterials(records.cache, primary.colors, view);
+      const materials = savedMaterials(records, primary.colors, view);
       if (materials) layout.materials = materials;
     }
     // One DataValue per behavioral attitude. The mask flag follows the value and

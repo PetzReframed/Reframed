@@ -1416,20 +1416,66 @@ test("two matching caches can identify the stock form of an import without an ad
   assert.equal(changed.nodes["baby-live"].savedMaterials, undefined);
 });
 
-test("an appearance hint needs one stock filename in agreeing caches and cannot override the adoption code", async () => {
+test("different appearance records can agree on a stock form without sharing drawing rows", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), restored = memoryStorage();
+  const messages = [], files = [];
+  const bytes = fullBaby({role: "other", code: "", savedSeed: 20, matchingCaches: false,
+    cacheText: "[Little one]\nAB.LNZ\n[256 Eyelid Color]\n51\n[Thin/Fat]\n5 -6 12\n",
+    editBody(body) {
+      const data = Buffer.from(body), colors = 0xe10 - 0x435;
+      data.write("ab.lnz\n[256 Eyelid Color]\n73\n", data.lastIndexOf("AB.LNZ"));
+      data[colors] = 1;
+      data.writeInt32LE(76, colors + 2);
+      data[colors + 10] = 1;
+      data.writeInt32LE(37, colors + 10 + 645 + 4 + 15 * 4 + 4);
+      return data;
+    }});
+  const home = fileManagerHouse(first, storage, {confirm(message) { messages.push(message); return true; }});
+  home.appearance.value = "AGX";
+  const {id} = await home.files.add(new File([bytes], readBabySave(bytes) + ".baby"));
+  assert.match(messages[0], /the AB model/);
+  const member = home.files.list().find(row => row.id === id);
+  assert.deepEqual(new Uint8Array(await home.files.read(member).file.arrayBuffer()), bytes);
+  home.files.play(member);
+  function check(page) {
+    const live = page.nodes["baby-live"];
+    assert.equal(page.appearance.value, "AB");
+    assert.equal(live.dataset.seed, "20");
+    assert.deepEqual(live.savedMaterials, {form: "AB", lid: 76, fills: [37]});
+  }
+  check(fileManagerHouse(first, storage));
+  const {file} = await exportBabyzBackup({storage});
+  await restoreBabyzBackup({file, storage: restored});
+  const again = fileManagerHouse(first, restored, {download: value => files.push(value)});
+  check(again);
+  again.take.click();
+  const copy = new Uint8Array(await files[0].arrayBuffer()), end = savedBabyLayout(bytes).wardrobeAt[0];
+  assert.equal(savedBabyCode(copy), null);
+  assert.deepEqual(copy.slice(0xe10, end), bytes.slice(0xe10, end));
+});
+
+test("each appearance record needs one matching stock filename and cannot override the adoption code", async () => {
   const first = await sha256(authoredBaby());
-  for (const [hint, matchingCaches = true, code = ""] of [
+  for (const [hint, second = hint, code = ""] of [
     ["other.lnz"], ["folder/AB.LNZ"], ["..\\BRBX.lnz"], ["AB.LNZ\nBB.LNZ"], ["AB.LNZ\n[Little one]"],
-    ["AB.LNZ", false], ["AB.LNZ", true, "9-jdbc-daem-dgd"],
+    ["AB.LNZ", ""], ["AG.LNZ", "AB.LNZ"], ["AB.LNZ", "folder/AB.LNZ"], ["ZZ.lnz", "zz.LNZ"],
+    ["AB.LNZ", "AB.LNZ\nAB.LNZ"], ["AB.LNZ", "AB.LNZ\n[Little one]\nAB.LNZ"],
+    ["AB.LNZ", "AB.LNZ", "9-jdbc-daem-dgd"], ["AB.LNZ", "ab.lnz", "9-jdbc-daem-dgd"],
   ]) {
     const storage = memoryStorage(), open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});
-    const bytes = fullBaby({role: "other", code, matchingCaches, savedSeed: 20,
-      cacheText: "[Little one]\n" + hint + "\n[256 Eyelid Color]\n51\n"});
+    const bytes = fullBaby({role: "other", code, savedSeed: 20,
+      cacheText: "[Little one]\n" + hint + "\n[256 Eyelid Color]\n51\n",
+      editBody(body) {
+        if (hint === second) return body;
+        const at = Buffer.from(body).lastIndexOf(hint);
+        return Buffer.concat([body.subarray(0, at), Buffer.from(second), body.subarray(at + hint.length)]);
+      }});
     const page = open();
     page.appearance.value = "AGX";
     await page.importBaby(new File([bytes], readBabySaveParts(bytes).name + ".baby"));
     const loaded = open();
-    assert.equal(loaded.appearance.value, code ? "BRB" : "AGX", hint);
+    assert.equal(loaded.appearance.value, code ? "BRB" : "AGX", [hint, second].join(" / "));
     if (!code) assert.equal(loaded.nodes["baby-live"].savedMaterials, undefined);
   }
 });
@@ -4903,7 +4949,9 @@ test("matching recolored appearances add only the two spot lists and checksums t
     materials.added[0][4]], [23, 9, 101, 120, 65]);
   assert.notEqual(wardrobeAt[0], layout.wardrobeAt[0]);
   const transfer = save => transferNewSpots(save, stock, spots, HOUSE_SAVE_BYTES);
-  assert.equal(transfer(pair(colors, text)), null);
+  const different = pair(colors, text);
+  assert.deepEqual(savedBabyLayout(different).materials, {form: "AB"});
+  assert.equal(transfer(different), null);
   for (const offset of [0x484, wardrobeAt[0] - 4]) {
     const bad = source.slice();
     bad[offset] ^= 1;

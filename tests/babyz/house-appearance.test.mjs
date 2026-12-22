@@ -4,6 +4,7 @@ import test from "node:test";
 import {adoptionPortrait, babyHeadshot, drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
 
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {savedBabyAppearance} from "../../web/babyz/save-copy.mjs";
 import {newBabyTraits} from "../../web/babyz/storage.mjs";
 import {fullBaby, portraitHouse} from "./kept-baby-fixture.mjs";
 
@@ -269,12 +270,12 @@ test("saved color changes follow the marked balls, connecting lines, paint group
   source.appearances.textureNames = ["B_BLOND1"];
   source.appearances.textures = ["hair"];
   const before = structuredClone(source);
-  const cacheText = ["B_Blond1.bmp 0", "[Ballz Info]", "61 0 -1 0 1 0 8 0", "8 255 -1 0 1 0 8 -1",
+  const cacheText = ["B_Blond1.bmp 0", "[Little one]", "AB.LNZ", "[Ballz Info]", "61 0 -1 0 1 0 8 0", "8 255 -1 0 1 0 8 -1",
     "[256 Eyelid Color]", "9", "[Linez]", ...[71, -1, -2].map(fill => "0 1 0 " + fill + " -1 -1 100 100 -1 1"),
     "[Paint Ballz]", "1 20 0 1 0 9 -1 0 -1 14 -1",
     ...Array(17).fill("0 -8 0 0 1 226 -1 0 -1 -1 -1"), ""].join("\n");
   function shown(active, legacy, fill = 0, lid = 8, matchingCaches = true) {
-    const bytes = fullBaby({cacheText, dependent: true, matchingCaches, editBody(body) {
+    const bytes = fullBaby({cacheText, code: "", dependent: true, matchingCaches, editBody(body) {
       const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
       const at = 0xe10 - 0x435;
       body.set([active, legacy], at);
@@ -286,7 +287,8 @@ test("saved color changes follow the marked balls, connecting lines, paint group
       view.setInt32(groups + 15 * 4 + 4, fill, true);
       return body;
     }});
-    return houseAppearance(source, "AB", savedBabyLayout(bytes).materials);
+    const layout = savedBabyLayout(bytes);
+    return houseAppearance(source, savedBabyAppearance(bytes, layout), layout.materials);
   }
   const changed = shown(1, 0);
   assert.deepEqual(changed.balls.map(b => [b.fill, b.outlineColor, b.texture]), [[0, 244, null], [248, 245, null]]);
