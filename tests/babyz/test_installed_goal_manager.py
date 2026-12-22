@@ -1150,6 +1150,26 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("cmp", "ecx, dword ptr [eax + 0x7648]"), ("jl", "0x568174"),
                           ("push", "0x13"), ("call", "dword ptr [edx + 0x8e8]")])
 
+    def test_return_checks_the_arrival_point_and_starts_a_timed_pickup_emotion(self):
+        # Check a second baby's rectangle, then match toy type 30 (the high chair).
+        # When blocked, use the greater of the horizon and 200 above the bottom.
+        self.assertEqual(self.at(0x567480, 0x56759e, 0x5675a0, 0x5675a2, 0x5675aa, 0x567751,
+                                 0x5677ca, 0x5677d2, 0x5677d8, 0x5677e7, 0x5677ed, 0x56781a),
+                         [("call", "dword ptr [edx + 0x38]"), ("push", "0x1e"), ("push", "0"), ("push", "2"),
+                          ("call", "0x4087e0"), ("call", "dword ptr [edx + 0x38]"), ("je", "0x56781d"),
+                          ("mov", "edx, dword ptr [ecx + 0x5cc]"), ("sub", "edx, 0xc8"),
+                          ("cmp", "eax, dword ptr [ebp - 0xb8]"), ("jle", "0x5677fa"), ("mov", "dword ptr [ebp - 0x38], edx")])
+        # Both hands. Half the draws give 2–4 seconds and half give 3–10.
+        # Emotion 0 about the player has priority 75 and strength 25–75.
+        self.assertEqual(self.at(0x56792f, 0x56794b, 0x567964, 0x567973, 0x567975, 0x567987, 0x567989,
+                                 0x5679a3, 0x5679a7, 0x5679a9, 0x5679ab, 0x5679b4, 0x5679ee,
+                                 0x567a00, 0x567a0c, 0x567a42),
+                         [("call", "dword ptr [eax + 0x3c8]"), ("call", "dword ptr [eax + 0x3c8]"),
+                          ("cmp", "edx, 0x32"), ("push", "4"), ("push", "2"), ("push", "0xa"), ("push", "3"),
+                          ("imul", "ecx, ecx, 0xe"), ("push", "0x4b"), ("push", "0x19"), ("call", "0x4f9165"),
+                          ("push", "0x4b"), ("mov", "edx, dword ptr [0x7c71a0]"), ("push", "0"),
+                          ("call", "0x5a24f0"), ("call", "dword ptr [eax + 0x10]")])
+
     def test_coming_home_from_grandma_can_ask_to_be_held_before_the_goal_draw(self):
         # InitBabySprite can enter state 22 after the shell's first frame. Its class is
         # BabyStateGrandmaReturn. The request happens once at the start of the landing.

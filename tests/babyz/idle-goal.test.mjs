@@ -6537,6 +6537,50 @@ test("leaving for Grandma skips an absent baby or reduced motion and releases an
   assert.equal(baby.timers.length, 0);
 });
 
+test("a visible high chair at the arrival point moves a returning visitor down when needed", () => {
+  for (const [chair, visible, bottom, y] of [
+    ["250,600,330,740", true, 900, 700],
+    ["170,400,251,601", true, 900, 700],
+    ["170,400,250,601", true, 900, 600],
+    ["170,400,251,600", true, 900, 600],
+    ["250,600,330,740", false, 900, 600],
+    ["250,600,330,740", true, 768, 600],
+  ]) {
+    const baby = returningBaby();
+    baby.scene.dataset.secondChairRect = chair;
+    baby.nodes["second-chair"] = {getAttribute: () => visible ? null : "none"};
+    baby.room.ownerSVGElement.viewBox.baseVal.height = bottom;
+    assert.ok(baby.binding.bringHome());
+    assert.equal(baby.at(), "translate(-250 " + (y - 55) + ")", chair);
+    baby.updates(30);
+    assert.equal(baby.at(), "translate(300 " + (y + 45) + ")", chair);
+  }
+});
+
+test("a playmate at the arrival point moves the visitor down only while in the room", () => {
+  for (const visible of [true, false]) {
+    const baby = returningBaby();
+    const other = idleBaby({shared: baby, entry: "24,24", crawl: true, live: true, words: Array(80).fill(0)});
+    other.moveTo(250, 600);
+    if (!visible) other.room.setAttribute("display", "none");
+    baby.room.ownerSVGElement.viewBox.baseVal.height = 900;
+    assert.ok(baby.binding.bringHome());
+    assert.equal(baby.at(), visible ? "translate(-250 645)" : "translate(-250 545)");
+  }
+});
+
+test("a returning baby greets the player with a temporary happy expression", () => {
+  for (const [draws, strength, seconds] of [[[0, 0, 0], 25, 2], [[200, 28, 200], 75, 10]]) {
+    const baby = returningBaby();
+    baby.words.unshift(...draws);
+    baby.state.emotions = [];
+    assert.ok(baby.binding.bringHome());
+    assert.deepEqual(baby.state.emotions, [{emotion: 0, about: "player", strength, priority: 75, updates: 14 * seconds}]);
+    baby.updates(28);
+    assert.equal(baby.state.emotions.length, seconds === 2 ? 0 : 1);
+  }
+});
+
 test("a visitor glides in from the left for 30 updates and greets the player on landing", () => {
   const baby = returningBaby();
   assert.ok(baby.binding.bringHome());

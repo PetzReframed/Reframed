@@ -107,7 +107,7 @@ If the chosen baby is playing in the room, the hands carry that baby out to the 
 
 A visit sets `babyz:grandma:<id>` to `1` before the hands appear, so closing the tab during the ride keeps the visit. Only the list for play changes. The baby's name, care, clothes, file and Baby Book stay in this browser. **Back Up** includes visitors. **Restore** checks that each visitor has a record and that the active baby is at home. The stock house counts visiting adoptions with the rest of the family in its restore notice.
 
-A returning baby comes in from the left and can [call to the player and ask to be held](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). **Bring Home** and opening a visitor in File Manager put the selected identifier in this tab's `sessionStorage` under `babyz:grandma-return` after the switch succeeds. The next stock house removes it and uses it only for that baby, with a known visit count. If the browser blocks session storage the baby still comes home. A backup carries no pending greeting.
+A returning baby can [smile as the hands bring them home](bugs/port/visitor-landing.md) and can [call to the player and ask to be held](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). **Bring Home** and opening a visitor in File Manager put the selected identifier in this tab's `sessionStorage` under `babyz:grandma-return` after the switch succeeds. The next stock house removes it and uses it only for that baby, with a known visit count. If the browser blocks session storage the baby still comes home. A backup carries no pending greeting.
 
 ### Download an adoption
 

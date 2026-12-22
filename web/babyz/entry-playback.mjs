@@ -3613,12 +3613,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!baby.fromGrandma || !seeksLive || !floors || !doc.getElementById("held-reference-0") ||
         !doc.getElementById("held-still-0") || !doc.getElementById("landing-0")) return false;
     // BabyStateGrandmaReturn (0x56733a–0x567905) brings universal ball 17 in from the left.
-    // The solo visitor checks the floor at x 250, then lands 50 pixels below that horizon.
-    const left = roomPose.ownerSVGElement.viewBox.baseVal.x, horizon = floorAt(250);
+    // BabyMatch and the type-30 match test (250, horizon), including the top
+    // and left edges. Obstructions can lower the path, never raise it (0x5677cc).
+    const [left, , , bottom] = shellRect(), floor = floorAt(250);
+    const covers = ([l, t, r, b]) => l <= 250 && 250 < r && t <= floor && floor < b;
+    const chairs = [scene.dataset?.chairRect];
+    if (scene.dataset?.secondChairRect && doc.getElementById("second-chair")?.getAttribute("display") === null) {
+      chairs.push(scene.dataset.secondChairRect);
+    }
+    const blocked = chairs.some(rect => rect && covers(rect.split(",").map(Number))) ||
+      [...hands].some(([pose, other]) => pose !== roomPose && areaBaby(pose, other.seat()) && covers(other.peer()));
+    const horizon = blocked ? Math.max(floor, bottom - 200) : floor;
     const start = [left - 250, horizon - 50], target = [left + 300, horizon + 50];
     const motion = {release: [0, 0], glide: descentPositions(start, target, 30)};
     enter();
     turn = -64;
+    // The homecoming emotion about the player starts before the pickup (0x567951–0x567a42).
+    pickupEmotion();
     let step = 0, group = "held-reference-", frame = 0;
     function carry() {
       descentTimer = null;
@@ -11546,6 +11557,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roomPose.setAttribute("transform", `translate(${Math.floor(room.x)-cx} ${Math.floor(room.y)-cy})`);
     grip.place();
   }
+  function pickupEmotion() {
+    if (!baby.emotions) return;
+    const seconds = aWhile();
+    feel(0, rand2(25, 75, random), {seconds, about: "player"});
+  }
   function holdAsleep() {
     // DoHeldAsleepPose (VA 0x53ee5e) closes the eyes and gives the baby emotion 10 of strength 100 for the last one.
     unfeel(heldSleep.emotion);
@@ -11807,10 +11823,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     rotation.target = turn < 1 ? -64 : 64;
     // An awake baby gets emotion 0 about the player for a while (0x53a51a-0x53a58d).
     if (heldSleep?.level === 100) holdAsleep();
-    else if (baby.emotions) {
-      const seconds = aWhile();
-      feel(0, rand2(25, 75, random), {seconds, about: "player"});
-    }
+    else pickupEmotion();
     heldPointer = event.pointerId;
     lifted = true;
     roomPose.dataset.held = "true";
