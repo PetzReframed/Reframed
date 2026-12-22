@@ -603,10 +603,11 @@ class RebuiltTravelTests(unittest.TestCase):
         # Each selectable chest has its own bank, unlike the controls below.
         self.assertEqual({name: len(bank["clips"]) for name, bank in sounds.pop("chest").items()},
                          {"Chest": 13, "Hippo": 26, "Frog": 21})
-        # The bar and the house each have their press, and the camera its shutter.
+        # Button presses, camera shutter and the four cursor recordings for petting.
         self.assertEqual({key: ({action: slots for action, slots in bank.items() if action != "clips"},
                                 len(bank["clips"])) for key, bank in sounds.items()},
-                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1)})
+                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1),
+                          "petting": ({"stroke": [0, 1, 2, 3]}, 4)})
         # The Baby Book's bitmaps at the executable's sizes: the missing photo, the background, the cover, a button and
         # the page line's background.
         sizes = {int(attrs["data-book-bitmap"]): (int(attrs["width"]), int(attrs["height"]))
