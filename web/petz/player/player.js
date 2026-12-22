@@ -1,4 +1,7 @@
+import { chooseGoalRequest } from "../goal-selection.js";
 import { createPlayerActor } from "./scene.js";
+import { createPlayerBall } from "./ball.js";
+import { nativeMouthDistance } from "../native-toy-mouth-distance.js";
 import { headingTo, turnPlan, walkYaws } from "./heading.js";
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../motion.js";
 
@@ -19,7 +22,7 @@ export async function play(root, { data, toys, wallpaper, hand: cursor }) {
   const stream = new Blob([bytes(data)]).stream().pipeThrough(new DecompressionStream("gzip"));
   const actor = createPlayerActor(await new Response(stream).json());
   const glove = await decode(cursor.image);
-  const icons = await Promise.all(toys.map(decode));
+  const icons = await Promise.all(toys.map(url => url && decode(url)));
   const scene = wallpaper && await decode(wallpaper);
   return mountPlayer(root, actor, { glove, icons, scene, cursor });
 }
@@ -36,16 +39,13 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   const ctx = stage.getContext("2d", { willReadFrequently: true });
   ctx.scale(2, 2);
   const bar = document.createElement("div");
-  Object.assign(bar.style, { display: "flex", position: "absolute", bottom: "3%", left: "50%",
-    transform: "translateX(-50%)", gap: "4px", padding: "5px", background: "#ece9d8",
-    border: "2px outset #f9f7ed", borderRadius: "3px", boxShadow: "1px 2px 3px #0d36733d" });
+  Object.assign(bar.style, { position: "absolute", inset: "0", pointerEvents: "none" });
   Object.assign(root.style, { position: "relative", background: "linear-gradient(#b7d7fe, #f2f8ff)" });
   root.replaceChildren(stage, bar);
 
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
   const within = x => clamp(x, margin, 400 - margin);
-  const floor = y => clamp(y, 193, 314);
-  const buttons = [];
+  const buttons = [], items = [];
   let x = 200, y = 265, yaw = -32, action = "idle", tick = 0;
   let route, turn, toy, drag, pointer, paused = false, previous, animation;
   let wait = 56, energy = 0.4, curiosity = 0;
@@ -53,6 +53,13 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   let presented, drewDrag = false;
   let view = actor.pose("idle", 0, yaw, 0, null, -yaw);
   const ground = view.bottom;
+  const topEdge = Math.ceil((ground - view.top) * fit) + 8;
+  const floor = y => clamp(y, topEdge, 384);
+  // Each enabled toy has one persistent place in the room, including
+  // while the pet is resting, being held or playing with another toy.
+  if (icons[0]) items[0] = ball(0, 65, 332);
+  if (icons[1]) items[1] = ball(1, 324, 302);
+  if (icons[2]) items[2] = { index: 2, milk: true, x: 300, y: 166 };
   function change(next) {
     action = next;
     tick = 0;
@@ -70,18 +77,32 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   }
   function arrive() {
     if (!toy) return change("idle");
-    face(-64 * toy.side, () => change(toy.milk ? "drink" : "play"));
+    const next = toy.milk ? "drink" : toy.held ? "give" : toy.fetch ? "fetch" : "play";
+    if (toy.speed) {
+      const target = toy.predict(clips[next].contact);
+      if (Math.hypot(target.x - toy.goal.x, target.y - toy.goal.y) > 25) return change("idle");
+    }
+    face(-64 * toy.side, () => change(next));
   }
   function chooseActivity() {
     if (pointer && curiosity > 0 && Math.abs(pointer.x - x) > 55 && Math.random() < 0.7) {
       curiosity = 0;
-      walk(pointer.x, pointer.y + 36);
-    } else if (Math.random() > energy) {
+      return walk(pointer.x, pointer.y + 36);
+    }
+    // Use Reframed's weighted goal draw with the objects in this pen.
+    // Moving balls attract attention. Tired pets take a break first.
+    const balls = items.filter(item => item && !item.milk);
+    const choices = balls.map(item => item.speed ? 100 : Math.round(65 * energy));
+    const { index } = chooseGoalRequest([Math.round(90 * (1 - energy)), 40, ...choices],
+      () => Math.floor(Math.random() * 32768));
+    if (energy < 0.1 || index === 0) {
       energy = 1;
       change("rest");
-    } else {
+    } else if (index === 1) {
       const target = x > 200 ? margin + Math.random() * 75 : 400 - margin - Math.random() * 75;
-      walk(target, 211 + Math.random() * 98);
+      walk(target, topEdge + Math.random() * (382 - topEdge));
+    } else {
+      notice(balls[index - 2]);
     }
   }
   function walk(tx, ty) {
@@ -89,9 +110,17 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     ty = floor(ty);
     const target = headingTo(tx - x, ty - y);
     function start() {
-      const dx = tx - x, dy = ty - y, length = Math.hypot(dx, dy);
+      let dx = tx - x, dy = ty - y;
+      const length = Math.hypot(dx, dy);
       if (length < 4) return arrive();
       const { frames, progress } = walkFrames(clips.walk, length / fit);
+      // After turning, use the actual stride duration to intercept a
+      // moving ball, including ricochets before the paw reaches it.
+      if (toy?.speed) {
+        const goal = approach(frames.length - 1 + (toy.fetch ? clips.fetch : clips.play).contact);
+        dx = goal.x - x;
+        dy = goal.y - y;
+      }
       const yaws = walkYaws(yaw, headingTo(dx, dy), frames.length);
       // Approach a toy with the last steps already facing its contact point.
       if (toy) {
@@ -134,19 +163,104 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     const rect = stage.getBoundingClientRect();
     return { x: (event.clientX - rect.left) * 400 / rect.width, y: (event.clientY - rect.top) * 400 / rect.height };
   }
+  function approach(ticks) {
+    const goal = toy.milk ? toy : toy.predict(ticks);
+    const reach = toy.milk ? clips.drink.reach * fit : toy.fetch ? clips.fetch.reach * fit : clips.play.reach * fit + 9;
+    toy.goal = { x: goal.x, y: goal.y };
+    toy.side = goal.x < x ? -1 : 1;
+    if (goal.x + reach > 400 - margin || goal.x - reach < margin) toy.side = goal.x > 200 ? 1 : -1;
+    return { x: within(goal.x - reach * toy.side), y: floor(goal.y) };
+  }
+  function pursue() {
+    const goal = approach(40);
+    walk(goal.x, goal.y);
+  }
+  function ball(index, tx, ty, vx = 0, vy = 0) {
+    return createPlayerBall(index, Math.round(clamp(tx, 22, 378)), Math.round(floor(ty)), vx, vy, topEdge);
+  }
+  function notice(item) {
+    toy = item;
+    toy.held = false;
+    toy.fetch = species === "dog" && toy.index === 0;
+    toy.home = x;
+    curiosity = 0;
+    change("idle");
+  }
   function offer(index, target) {
-    const milk = index === 2;
-    const tx = clamp(target?.x ?? (x > 200 ? 80 : 320), 25, 375);
-    const ty = floor(target?.y ?? 240 + Math.random() * 65);
-    const sign = tx < x ? -1 : 1;
-    const pose = clips[milk ? "drink" : "play"];
-    const reach = (pose.reach * fit + (milk ? 0 : 9)) * sign;
-    const goal = within(clamp(tx - reach, 23 - reach, 377 - reach));
-    toy = { index, x: goal + reach, y: ty, time: 0, milk, side: sign,
-      from: target ? tx : 200, flight: milk || target ? 0 : index === 0 ? 0.7 : 1 };
-    walk(goal, ty);
+    const item = items[index];
+    if (index === 2) {
+      const tx = target ? clamp(target.x, 20, 380) : item.x;
+      const ty = target ? floor(target.y + icons[2].height * fit / 2) : item.y;
+      items[index] = { index, milk: true, x: tx, y: ty };
+    } else if (target) {
+      items[index] = ball(index, target.x, target.y + 16, target.vx, target.vy);
+    } else {
+      const speed = index === 0 ? 11 : 8;
+      items[index] = ball(index, item.x, item.y, item.x > 200 ? -speed : speed, item.y > 230 ? -4 : 4);
+    }
+    notice(items[index]);
+  }
+  function mouth() {
+    const [mx, my] = view.points[actor.tongue];
+    return { x: x + mx * fit, y: y + (my - ground) * fit };
+  }
+  function grabToy(index, event, element) {
+    if (paused || hand || drag || !event.isPrimary || action === "drop") return;
+    element.setPointerCapture(event.pointerId);
+    toy = null;
+    drag = { index, milk: index === 2, id: event.pointerId, ...point(event),
+      start: point(event), at: event.timeStamp, vx: 0, vy: 0, original: items[index] };
+    items[index] = null;
+    change("idle");
+  }
+  function moveToy(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    const p = point(event), dt = Math.max(16, event.timeStamp - drag.at);
+    if (Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 4) drag.moved = true;
+    drag.vx = clamp(50 * (p.x - drag.x) / dt, -16, 16);
+    drag.vy = clamp(50 * (p.y - drag.y) / dt, -16, 16);
+    Object.assign(drag, p, { at: event.timeStamp });
+  }
+  function releaseToy(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    const held = drag;
+    drag = null;
+    if (event.type !== "pointerup") {
+      items[held.index] = held.original;
+      change("idle");
+      return;
+    }
+    Object.assign(held, point(event));
+    if (event.timeStamp - held.at > 100) held.vx = held.vy = 0;
+    if (!held.moved && !held.fed) {
+      items[held.index] = held.original;
+      offer(held.index);
+    } else if (held.fed) {
+      if (action === "drink" && species === "cat") {
+        toy = items[2] = { index: 2, milk: true, x: clamp(held.x, 20, 380), y, side: held.side };
+        change("nurse");
+      } else {
+        items[2] = { index: 2, milk: true, x: clamp(held.x, 20, 380), y: floor(held.y + 24) };
+        change("idle");
+      }
+    } else offer(held.index, held);
+  }
+  function feed() {
+    // Plan 94 offers the nipple every fifth tick. State 67 measures
+    // the hand from the animated drink ball while the pet is latched.
+    const tip = mouth();
+    const distance = nativeMouthDistance({ x: Math.round((tip.x - drag.x) / fit),
+      y: Math.round((tip.y - drag.y) / fit) }, { x: 0, y: 0 });
+    if ((action === "drink" || action === "pull") && distance > 100) change("idle");
+    else if (action === "drink" && distance > 75) change("pull");
+    else if ((action === "idle" || action === "walk") && tick % 5 === 0 && distance < icons[2].height + 20) {
+      drag.fed = true;
+      drag.side = drag.x < tip.x ? -1 : 1;
+      change("drink");
+    }
   }
   function pause() {
+    if (drag) releaseToy({ pointerId: drag.id });
     release();
     paused = !paused;
     buttons[3].textContent = paused ? "▶" : "Ⅱ";
@@ -162,40 +276,28 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     button.setAttribute("aria-label", text);
   }
   for (const [index, title] of ["Throw the rubber star ball", "Roll the yarn ball", "Offer milk", "Pause"].entries()) {
+    if (index !== 3 && !icons[index]) continue;
     const button = document.createElement("button");
     button.type = "button";
     label(button, title);
-    Object.assign(button.style, { background: "linear-gradient(white, #e4e2d6)", border: "1px solid #636d80", padding: "0", borderRadius: "4px",
-      color: "#11489a", display: "grid", placeItems: "center", font: "bold 18px sans-serif",
-      cursor: "pointer", minWidth: "0", width: "42px", height: "42px", touchAction: "none" });
+    Object.assign(button.style, { position: "absolute", padding: "0", minWidth: "0", boxShadow: "none", cursor: "grab",
+      borderRadius: "4px", touchAction: "none", pointerEvents: "auto" });
     if (index === 3) {
+      Object.assign(button.style, { background: "linear-gradient(white, #e4e2d6)", border: "1px solid #636d80",
+        color: "#11489a", font: "bold 16px sans-serif", width: "30px", height: "30px", cursor: "pointer",
+        right: "2%", top: "2%", boxShadow: "1px 2px 3px #0d36733d" });
       button.textContent = "Ⅱ";
       button.onclick = pause;
     } else {
-      const icon = document.createElement("canvas");
-      icon.width = icon.height = 40;
-      icon.getContext("2d").drawImage(icons[index], 20 - icons[index].width / 2, 20 - icons[index].height / 2);
-      button.append(icon);
-      button.onpointerdown = event => {
-        if (paused || hand || !event.isPrimary) return;
-        button.setPointerCapture(event.pointerId);
-        drag = { index, ...point(event) };
-      };
-      button.onpointermove = event => {
-        if (drag && button.hasPointerCapture(event.pointerId)) Object.assign(drag, point(event));
-      };
-      button.onpointercancel = () => { drag = null; };
-      button.onpointerup = event => {
-        if (!drag) return;
-        const p = point(event);
-        drag = null;
-        if (!paused) offer(index, p.y < 330 ? p : null);
-      };
-      button.onclick = event => { if (!paused && !hand && event.detail === 0) offer(index); };
+      // Keep keyboard focus and the touch target over the actual toy.
+      Object.assign(button.style, { width: "10%", height: "10%", transform: "translate(-50%, -50%)",
+        background: "transparent", border: "none" });
+      button.onpointerdown = event => grabToy(index, event, button);
+      button.onpointermove = moveToy;
+      button.onpointercancel = button.onlostpointercapture = button.onpointerup = releaseToy;
+      button.onclick = event => { if (!paused && !hand && !drag && event.detail === 0) offer(index); };
     }
-    button.onpointerenter = () => { button.style.boxShadow = "inset 0 0 0 2px #ffc75f"; };
-    button.onpointerleave = () => { button.style.boxShadow = "none"; };
-    buttons.push(button);
+    buttons[index] = button;
     bar.append(button);
   }
   function lift() {
@@ -216,7 +318,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     x = clamp(hand.x - sx * fit, -view.left * fit, 400 - view.right * fit);
     const top = clamp(hand.y - view.gripY * fit, -view.top * fit, 400 - view.bottom * fit);
     y = top + ground * fit;
-    hand.ground = Math.max(floor(hand.origin + hand.y - hand.startY), Math.min(314, top + view.bottom * fit + 12));
+    hand.ground = Math.max(floor(hand.origin + hand.y - hand.startY), Math.min(384, top + view.bottom * fit + 12));
     hand.gripX = x + sx * fit;
     hand.gripY = top + view.gripY * fit;
   }
@@ -241,6 +343,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   }
   stage.onpointermove = event => {
     if (!event.isPrimary || paused) return;
+    if (drag) return moveToy(event);
     const p = point(event);
     pointer = p;
     if (!hand) {
@@ -265,11 +368,14 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   };
   stage.onpointerleave = () => { pointer = null; };
   stage.oncontextmenu = event => event.preventDefault();
-  stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = release;
+  stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = event => drag ? releaseToy(event) : release(event);
   stage.onblur = () => release();
   stage.onpointerdown = event => {
-    if (paused || hand || !event.isPrimary) return;
+    if (paused || hand || drag || !event.isPrimary) return;
     const p = point(event);
+    const item = items.findLast(item => item && (!behind(item) || !overPet(p)) &&
+      Math.hypot(item.screenX - p.x, item.screenY - p.y) < 23);
+    if (item && event.button === 0) return grabToy(item.index, event, stage);
     if (overPet(p)) {
       stage.setPointerCapture(event.pointerId);
       hand = { id: event.pointerId, ...p, cx: event.clientX, cy: event.clientY, startY: p.y,
@@ -277,14 +383,13 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
       if (event.button === 2) lift();
       else pet();
     } else if (event.button === 2) return;
-    else if (toy && Math.hypot(toy.x - p.x, toy.y - 15 - p.y) < 30) offer(toy.index);
     else {
       toy = null;
       walk(p.x, p.y);
     }
   };
   stage.onkeydown = event => {
-    if (paused || hand) return;
+    if (paused || hand || drag) return;
     if (event.key === " " || event.key === "Enter") pet();
     else if (event.key.startsWith("Arrow")) {
       toy = null;
@@ -299,10 +404,11 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     if (action === "carry") return tick < clip.entry ? tick : clip.entry + (tick - clip.entry) % (clip.exit - clip.entry);
     if (action === "drop") return landing.start + (landing.quick ? -tick : tick);
     if (action === "walk") return route.frames[Math.min(tick, route.frames.length - 1)];
-    if (action === "drink") {
-      const lift = species === "cat" ? 8 : 6;
-      if (tick >= lift + 32) return tick - 32;
-      if (tick >= lift) return lift + (tick - lift) % 8;
+    if (action === "drink" || action === "nurse") {
+      const lift = action === "nurse" ? 15 : species === "cat" ? 8 : 6;
+      const length = action === "nurse" ? 12 : 8;
+      if (!drag && tick >= lift + 2 * length) return tick - 2 * length;
+      if (tick >= lift) return lift + (tick - lift) % length;
     }
     return tick % clip.count;
   }
@@ -315,6 +421,12 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     } else if (action === "walk") {
       yaw = route.yaws[Math.min(tick, route.yaws.length - 1)];
       lead = normalizePetzAngle(route.yaws[Math.min(tick + 4, route.yaws.length - 1)] - yaw);
+      const target = drag ?? (toy?.held ? null : toy);
+      if (target) {
+        const direction = headingTo(target.x - x, target.y - y);
+        lead = clamp(normalizePetzAngle(direction - yaw), -26, 26);
+        watch = { y: clamp((target.y - y + 40) * 0.25, -22, 22) };
+      }
     } else if (action === "carry") {
       yaw = hand.yaws[Math.min(tick, hand.yaws.length - 1)];
       const input = setNativeFudgerSwing(swing, -Math.round(hand.x), false, 147, 0.2);
@@ -324,12 +436,12 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
       if (landing.quick) yaw = landing.yaws[index];
       pitch = Math.round(landing.pitch * (1 - tick / landing.ticks));
     } else if (action === "idle") {
-      const attention = drag ?? (curiosity > 0 ? pointer : null);
+      const attention = drag ?? toy ?? (curiosity > 0 ? pointer : null);
       if (attention) {
         const [nx, ny] = view.points[actor.scruff];
         watch = {
-          x: Math.round(clamp((attention.x - x - nx * fit) * 0.5, -86, 86)),
-          y: Math.round(clamp((attention.y - y + (ground - ny) * fit) * 0.3, -32, 32)),
+          x: clamp((attention.x - x - nx * fit) * 0.5, -86, 86),
+          y: clamp((attention.y - y + (ground - ny) * fit) * 0.3, -32, 32),
         };
       }
     } else if (action === "pet") lead = -yaw;
@@ -345,7 +457,8 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
       hand.rubbing--;
       if (action !== "carry" && hand.still && hand.held >= 10) lift();
     }
-    if (toy) toy.time += 0.05;
+    for (const item of items) if (item?.speed) item.step();
+    if (drag?.milk) feed();
     if (action === "drop") {
       if (tick >= landing.ticks) {
         x = within(landing.x);
@@ -355,35 +468,43 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     } else if (action.startsWith("turn")) {
       if (tick >= turn.yaws.length) turn.next();
     } else if (action === "walk") {
-      if (tick >= route.frames.length - 1 && (!toy || toy.time >= toy.flight)) {
+      if (tick >= route.frames.length - 1) {
         x = route.x + route.dx;
         y = route.y + route.dy;
         energy = Math.max(0, energy - 0.35);
         arrive();
       }
     } else if (action === "idle") {
-      if (!drag && !hand) {
-        if (tick >= 24 && Math.abs(yaw) > 80) face(x > 200 ? 32 : -32, () => change("idle"));
+      if (drag && tick >= 10 && Math.hypot(drag.x - x, drag.y - y + 40) > 115) {
+        walk(drag.x - Math.sign(drag.x - x) * 55, drag.y + 38);
+      } else if (!drag && !hand) {
+        if (toy && tick >= 5) pursue();
+        else if (tick >= 24 && Math.abs(yaw) > 80) face(x > 200 ? 32 : -32, () => change("idle"));
         else if (tick >= wait) chooseActivity();
       }
     } else if (action !== "carry") {
       const clip = clips[action];
-      if (action === "play" && !toy.hit) {
-        if (toy.time < toy.flight) tick = 0;
-        if (tick === clip.contact) {
-          toy.from = toy.x;
-          toy.x = toy.side < 0 ? -24 : 424;
-          toy.time = 0;
-          toy.flight = Math.min(0.6, Math.abs(toy.x - toy.from) / 240);
-          toy.hit = true;
+      if (action === "drink" && drag) return;
+      if (tick === clip.contact) {
+        if (action === "play") {
+          const speed = toy.index === 0 ? 9 : 7;
+          toy = items[toy.index] = ball(toy.index, toy.x, toy.y, toy.side * speed, Math.round(Math.random() * 8 - 4));
+        } else if (action === "fetch") {
+          toy = items[toy.index] = { ...ball(toy.index, toy.x, toy.y), held: true, home: toy.home };
+        } else if (action === "give") {
+          toy = items[toy.index] = ball(toy.index, x + toy.side * clip.reach * fit, y, toy.side * 2);
         }
       }
-      const extra = action === "drink" ? 32 : action === "pet" && species === "dog" ? clip.count : 0;
+      const extra = action === "drink" ? 16 : action === "nurse" ? 24 : action === "pet" && species === "dog" ? clip.count : 0;
       if (tick >= clip.count + extra) {
         if (action === "pet" && hand?.rubbing > 0) change("pet");
-        else {
-          if (action === "play") energy = 0.15;
-          if (action === "drink") energy = 0.9;
+        else if (action === "play" && energy > 0.3 && Math.random() < 0.65) notice(toy);
+        else if (action === "fetch") {
+          toy.side = toy.home < x ? -1 : 1;
+          walk(toy.home, floor(y + 40));
+        } else {
+          if (action === "play" || action === "give") energy = 0.15;
+          if (action === "drink" || action === "nurse") energy = 0.9;
           toy = null;
           change("idle");
         }
@@ -407,6 +528,12 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   }
   function drawToy(item, tx, ty, angle) {
     const icon = icons[item.index];
+    item.screenX = tx;
+    item.screenY = ty;
+    const button = buttons[item.index];
+    button.style.left = tx / 4 + "%";
+    button.style.top = ty / 4 + "%";
+    button.style.pointerEvents = behind(item) ? "none" : "auto";
     ctx.save();
     ctx.translate(tx, ty);
     ctx.rotate(angle);
@@ -414,12 +541,47 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     ctx.drawImage(icon, -icon.width / 2, -icon.height / 2);
     ctx.restore();
   }
+  function behind(item) {
+    return item !== drag && !(item === toy && (item.held || action === "drink" || action === "nurse")) &&
+      item.y < y - 8;
+  }
+  function drawBottle(item) {
+    const tip = mouth(), half = icons[2].height * fit / 2;
+    if (item === drag) {
+      const attached = action === "drink" || action === "pull";
+      // Keep the base outside the muzzle as it reaches past the hand.
+      const dx = attached ? drag.side * Math.max(half, drag.side * (drag.x - tip.x)) : drag.x - tip.x;
+      const angle = Math.atan2(-dx, drag.y - tip.y);
+      const length = attached ? half : -half;
+      const base = attached ? tip : drag;
+      drawToy(item, base.x - length * Math.sin(angle), base.y + length * Math.cos(angle), angle);
+      return;
+    }
+    const drinking = item === toy && (action === "drink" || action === "nurse");
+    const i = frameIndex();
+    const lift = drinking ? Math.min(1, action === "nurse" ? 1 : i / 5, (clips[action].count - 1 - i) / 5) : 0;
+    const angle = drinking ? -item.side * 2.2 * lift : 0;
+    drawToy(item, item.x + (tip.x - item.x - half * Math.sin(angle)) * lift,
+      (item.y - half) * (1 - lift) + (tip.y + half * Math.cos(angle)) * lift, angle);
+  }
+  function drawItem(item) {
+    if (item.milk) return drawBottle(item);
+    if (item === toy && item.held) {
+      const [mx, my] = view.points[actor.mouth];
+      item.x = clamp(x + mx * fit, 18, 382);
+      item.y = floor(y + (my - ground) * fit + 16);
+      return drawToy(item, item.x, item.y - 16, item.angle);
+    }
+    const next = item.predict(1), t = remainder / 50;
+    drawToy(item, item.x + (next.x - item.x) * t, item.y - 16 + (next.y - item.y) * t,
+      item.angle + (next.angle - item.angle) * t);
+  }
   function frame(now) {
     remainder += Math.min(150, now - (previous ?? now));
     previous = now;
     // High-refresh screens can request many identical frames per game
     // tick. Only interpolate movement between poses. Input draws at once.
-    const moving = action === "walk" || action === "drop" || (toy && toy.time < toy.flight);
+    const moving = action === "walk" || action === "drop" || items.some(item => item?.speed);
     if (!dirty && remainder < 50 && !hand && !drag && !drewDrag && (!moving || now - presented < 15)) {
       animation = requestAnimationFrame(frame);
       return;
@@ -445,6 +607,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     if (scene) ctx.drawImage(scene, 0, 0, 400, 400);
     ctx.imageSmoothingEnabled = false;
 
+    for (const item of items) if (item && behind(item)) drawItem(item);
     const feet = y + (view.bottom - ground) * fit;
     const floorY = action === "carry" ? Math.max(hand.ground, feet + 10) :
       action === "drop" ? Math.max(landing.floor, feet) : y;
@@ -464,20 +627,9 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
       ctx.font = "26px sans-serif";
       ctx.fillText("♥", (hand?.rubbing > 0 ? hand.x : x) - 8, top + view.top * fit - 6 - 5 * Math.sin(tick / 4));
     }
-    if (toy?.milk) {
-      const [mx, my] = view.points[actor.tongue];
-      const i = frameIndex();
-      const lift = action === "drink" ? Math.min(1, i / 5, (clips.drink.count - 1 - i) / 5) : 0;
-      const angle = -toy.side * 2.2 * lift;
-      const bottle = (icons[2].height / 2 + 2) * fit;
-      drawToy(toy, toy.x + (x + mx * fit - toy.x - bottle * Math.sin(angle)) * lift,
-        (toy.y - bottle) * (1 - lift) + (top + my * fit + bottle * Math.cos(angle)) * lift, angle);
-    } else if (toy) {
-      const t = toy.flight ? Math.min(1, (toy.time + remainder / 1000) / toy.flight) : 1;
-      const bounce = toy.index === 0 ? Math.abs(Math.sin(t * Math.PI * 2)) * (toy.hit ? 50 : 110) * (1 - t) : 0;
-      drawToy(toy, toy.from + (toy.x - toy.from) * t, toy.y - 16 - bounce, t * (toy.x - toy.from) / 17);
-    }
-    if (drag) drawToy(drag, drag.x, drag.y, 0);
+    for (const item of items) if (item && !behind(item)) drawItem(item);
+    if (drag?.milk) drawBottle(drag);
+    else if (drag) drawToy(drag, drag.x, drag.y, 0);
     animation = requestAnimationFrame(frame);
   }
   frame(performance.now());

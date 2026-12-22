@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { chooseGoalRequest } from "../../web/petz/goal-selection.js";
 import { mountPlayer } from "../../web/petz/player/player.js";
+import { createPlayerBall } from "../../web/petz/player/ball.js";
+import { nativeMouthDistance } from "../../web/petz/native-toy-mouth-distance.js";
 import { headingTo, turnPlan, walkYaws } from "../../web/petz/player/heading.js";
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../../web/petz/motion.js";
 import { runInNewContext } from "node:vm";
@@ -43,47 +46,157 @@ test("only compressed program and media strings and numeric cursor offsets enter
   }
 });
 
-function widget(alpha = 255) {
+test("disabled toys leave no picture in the offline player or its toolbar", () => {
+  const media = fixture();
+  media.toys = [null, image, null];
+  const { html } = playerPackage(media, null, 400);
+  assert.equal(html.split(image).length - 1, 2);
+  assert.match(html, /"toys":\[null,"data:image\/png;base64,AA==",null\]/);
+  const { buttons } = widget(0, media.toys);
+  assert.deepEqual(buttons.map(b => b.title), ["Roll the yarn ball", "Pause"]);
+  buttons[1].onclick();
+  assert.equal(buttons[1].title, "Resume");
+  buttons[1].onclick();
+  assert.equal(buttons[1].title, "Pause");
+  assert.deepEqual(widget(0, [null, null, null]).buttons.map(b => b.title), ["Pause"]);
+});
+
+test("Playpen motion predicts the actual path across all four edges and preserves a placed ball", () => {
+  for (const [i, x, y, vx, vy] of [[0, 370, 365, 11, 10], [1, 23, 122, -12, -10], [0, 150, 141, 0, 0]]) {
+    const ball = createPlayerBall(i, x, y, vx, vy, 120);
+    const forecast = ball.predict(15);
+    assert.deepEqual([ball.x, ball.y], [x, y]);
+    const path = [];
+    for (let tick = 1; tick <= 180; tick++) {
+      ball.step();
+      const { x, y, angle, speed } = ball;
+      assert.ok(x >= 10 && x <= 390 && y >= 110 && y <= 394);
+      path.push({ x, y, angle, speed });
+    }
+    const { x: tx, y: ty, speed, angle } = forecast;
+    assert.deepEqual(path[14], { x: tx, y: ty, speed, angle });
+    assert.equal(ball.speed, 0);
+    if (vx) assert.ok(path.some(p => (p.x - x) * vx < 0 && (p.y - y) * vy < 0));
+    else assert.deepEqual([ball.x, ball.y], [x, y]);
+  }
+});
+
+function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "cat") {
   const poses = [], grips = [], glove = {};
+  const buttons = [], toys = [];
+  const icons = selection.map((src, index) => src && ({ index, width: 32, height: 32 }));
   const actor = {
-    fit: 1.6, margin: 80, species: "cat", scruff: 36, hit: () => alpha > 48,
+    fit: 1.6, margin: 80, species, scruff: 36, tongue: 55, mouth: 51, hit: () => alpha > 48,
     clips: { idle: { count: 21 }, rest: { count: 44 }, pet: { count: 40 },
+      play: { count: 18, reach: 56, contact: 6 }, drink: { count: 22, reach: 45 },
+      nurse: { count: 36 }, pull: { count: 14 },
+      fetch: { count: 13, reach: 54, contact: 6 }, give: { count: 18, reach: 54, contact: 8 },
       walk: { count: 8, travel: [0, 2, 6, 10, 20, 26, 29, 30], entry: 2, exit: 5 },
       carry: { count: 8, entry: 2, exit: 5 },
       turn37: { count: 10 }, turn38: { count: 13 }, turn39: { count: 10 }, turn40: { count: 13 } },
     pose(key, index, yaw, pitch, watch) {
       const points = Array.from({ length: 67 }, () => [0, 0, 0]);
       points[36] = [index, -45, 0];
+      points[55] = [26, -39, 0];
+      points[51] = [Math.round(-yaw * 54 / 64), -24, 0];
       points[50] = [Math.round(yaw / 8), 0, 0];
       return { points, gripY: -50, bottom: 0, left: -30, right: 30, top: -70, anchor: 30, baseline: 70,
         image: { width: 60, height: 70, key, index, yaw, pitch, watch } };
     },
   };
+  let position;
   const ctx = {
+    save() {}, restore() {}, rotate() {}, translate(x, y) { position = { x, y }; },
     scale() {}, clearRect() {}, fillText() {}, beginPath() {}, ellipse() {}, fill() {},
     drawImage(picture, x, y) {
       if (picture === glove) grips.push([x + 13, y + 25]);
+      else if (position && icons.includes(picture)) toys.push({ index: picture.index, ...position });
       else if (picture.key) poses.push({ ...picture, center: x + 48, y: y + 112 });
     },
   };
   let stage, frame;
   const root = { style: {}, replaceChildren(canvas) { stage = canvas; } };
   runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
-    root, actor, media: { glove, icons: [image, image, image], cursor: fixture().hand },
+    root, actor, media: { glove, icons, cursor: fixture().hand }, createPlayerBall, nativeMouthDistance, chooseGoalRequest,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     document: { querySelector: () => root, createElement: () => ({
-      style: {}, setAttribute() {}, append() {}, getContext: () => ctx, setPointerCapture() {},
+      style: {}, setAttribute() {}, append(child) { if (child.type === "button") buttons.push(child); },
+      getContext: () => ctx, setPointerCapture() {}, hasPointerCapture: () => true,
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 }),
     }) },
-    performance: { now: () => 0 }, requestAnimationFrame(callback) { frame = callback; },
+    performance: { now: () => 0 }, requestAnimationFrame(callback) { frame = callback; }, cancelAnimationFrame() {},
   });
   let now = 0;
   function advance(ms) {
     for (let time = 0; time < ms; time += 25) frame(now += 25);
   }
-  return { stage, poses, grips, advance };
+  return { stage, poses, grips, advance, toys, buttons };
 }
+
+const pointer = (clientX, clientY, timeStamp = 0) => ({ pointerId: 1, isPrimary: true, button: 0,
+  type: "pointerup", clientX, clientY, timeStamp });
+
+test("a chased ball stays in play and can be picked up and tossed again", () => {
+  const { stage, poses, advance, toys, buttons } = widget(255, [image, null, null]);
+  buttons[0].onclick({ detail: 0 });
+  advance(7000);
+  assert.ok(poses.some(p => p.key === "play" && p.index === 6));
+  assert.ok(poses.some(p => p.watch));
+  assert.ok(toys.length > 100 && toys.at(-1).index === 0);
+  const { x, y } = toys.at(-1);
+  stage.onpointerdown(pointer(x, y));
+  stage.onpointermove(pointer(125, 130, 90));
+  advance(50);
+  assert.deepEqual(toys.at(-1), { index: 0, x: 125, y: 130 });
+  stage.onpointerup(pointer(125, 130, 260));
+  advance(400);
+  assert.equal(toys.at(-1).x, 125);
+  assert.equal(toys.at(-1).y, 130);
+});
+
+test("toys share a persistent room and a dog retrieves the star ball", () => {
+  const { buttons, poses, advance, toys } = widget(0, undefined, "dog");
+  const start = toys.slice(-3);
+  assert.deepEqual(start.map(t => t.index), [2, 0, 1]);
+  buttons[0].onclick({ detail: 0 });
+  advance(8200);
+  assert.ok(poses.some(p => p.key === "fetch" && p.index === 6));
+  assert.ok(poses.some(p => p.key === "give" && p.index === 8));
+  for (const item of start.filter(t => t.index !== 0)) {
+    assert.deepEqual(toys.findLast(t => t.index === item.index), item);
+  }
+});
+
+test("a pet can find a loose ball by itself and follow a toy across the pen", () => {
+  const { buttons, poses, advance, toys } = widget(0);
+  advance(5100);
+  assert.ok(poses.some(p => p.key === "play"));
+  const ball = buttons[0], at = toys.findLast(t => t.index === 0);
+  ball.onpointerdown(pointer(at.x, at.y));
+  ball.onpointermove(pointer(50, 102, 100));
+  advance(2600);
+  assert.ok(poses.some(p => p.key === "walk" && p.y < 180));
+  ball.onpointercancel({ ...pointer(50, 102), type: "pointercancel" });
+  advance(100);
+  assert.deepEqual(toys.findLast(t => t.index === 0), at);
+});
+
+test("holding milk at the mouth sustains a drink, with a hands-free finish for a cat", () => {
+  for (const species of ["cat", "dog"]) {
+    const { buttons, poses, advance } = widget(0, undefined, species);
+    const bottle = buttons[2];
+    bottle.onpointerdown(pointer(215, 360));
+    bottle.onpointermove(pointer(274, 196, 80));
+    advance(3600);
+    assert.equal(poses.at(-1).key, "drink");
+    bottle.onpointerup(pointer(274, 196, 3700));
+    advance(500);
+    assert.equal(poses.at(-1).key, species === "cat" ? "nurse" : "idle");
+    advance(3500);
+    assert.ok(poses.at(-1).key !== "drink" && poses.at(-1).key !== "nurse");
+  }
+});
 
 test("a stationary player only paints new poses and responds immediately to a press", () => {
   const { stage, poses, advance } = widget();

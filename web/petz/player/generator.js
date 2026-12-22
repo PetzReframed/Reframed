@@ -7,17 +7,22 @@ const drop = byId("drop"), status = byId("status"), result = byId("result");
 const copy = byId("copy"), download = byId("download"), code = document.querySelector("textarea");
 const details = byId("embed");
 const size = () => Number(document.querySelector('input[name="size"]:checked').value);
+const toyOptions = [...byId("toys").querySelectorAll("input")];
 const progress = { idle: "Looking around", walk: "Walking", turn: "Turning", rest: "Relaxing",
-  pet: "Petting", play: "Playing", drink: "Drinking", carry: "Picking up", package: "Packing Reframed" };
+  pet: "Petting", play: "Playing", fetch: "Fetching", give: "Returning the ball",
+  drink: "Drinking", nurse: "Drinking", pull: "Drinking", carry: "Picking up", package: "Packing Reframed" };
 let pet, timer, task, rendered, dispose, wallpaper, output, revision = 0;
 
 function message(text, error = false) {
   status.textContent = text;
   status.classList.toggle("error", error);
 }
+function selectedMedia() {
+  return { ...rendered, toys: toyOptions.map(input => input.checked ? rendered.toys[input.value] : null) };
+}
 function updateExport() {
   byId("dimensions").textContent = size() + " × " + size();
-  output = dispose ? playerPackage(rendered, wallpaper, size()) : null;
+  output = dispose ? playerPackage(selectedMedia(), wallpaper, size()) : null;
   copy.disabled = download.disabled = details.hidden = !output;
   result.textContent = output ? Math.ceil(output.block.length / 1024) + " KB" : "";
   if (output) message("Your player is ready.");
@@ -37,7 +42,7 @@ async function preview() {
   resetPreview();
   const id = revision;
   const host = document.createElement("div");
-  const stop = await play(host, { ...rendered, wallpaper });
+  const stop = await play(host, { ...selectedMedia(), wallpaper });
   if (id !== revision) return stop();
   byId("empty").hidden = true;
   byId("player").replaceChildren(host);
@@ -47,6 +52,9 @@ async function preview() {
     byId("notice").hidden = false;
   }
   updateExport();
+}
+function refreshPreview() {
+  preview().catch(() => message("Couldn’t open the preview in this browser.", true));
 }
 function rebuild() {
   if (!pet) return;
@@ -78,7 +86,7 @@ function draw() {
     task = null;
     if (error) return message(error, true);
     rendered = media;
-    preview().catch(() => message("Couldn’t open the preview in this browser.", true));
+    refreshPreview();
   };
   worker.postMessage({ file: pet, options: {
     breed: byId("breed").files[0], palette: byId("palette").files[0], textures: [...byId("textures").files],
@@ -101,7 +109,12 @@ drop.ondrop = event => {
   drop.classList.remove("over");
   selectPet(event.dataTransfer.files[0]);
 };
-document.querySelector("fieldset").onchange = updateExport;
+byId("size").onchange = updateExport;
+byId("toys").onchange = () => {
+  byId("toy-hint").hidden = !toyOptions.some(input => input.checked);
+  byId("milk-hint").hidden = !toyOptions[2].checked;
+  refreshPreview();
+};
 
 const hex = byId("hex"), resetHex = byId("reset-hex");
 const hexRows = [...hex.querySelectorAll(".file")].map(row => {

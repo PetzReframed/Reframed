@@ -15,7 +15,7 @@ export function playerPackage({ data, program, toys, hand }, wallpaper, size) {
       ![hand.hotspotX, hand.hotspotY].every(Number.isSafeInteger)) {
     throw new Error("Invalid player package.");
   }
-  const media = { data, toys: [picture(toys[0]), picture(toys[1]), picture(toys[2])],
+  const media = { data, toys: [0, 1, 2].map(index => toys[index] === null ? null : picture(toys[index])),
     hand: { image: picture(hand.image), hotspotX: hand.hotspotX, hotspotY: hand.hotspotY },
     wallpaper: wallpaper ? picture(wallpaper) : null };
   const html = `<!doctype html>

@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { rotationBasis } from "../../web/shared/texture-orientation.js";
-import { createPlayerLook, turnHead } from "../../web/petz/player/look.js";
+import { blinkAmount, createPlayerLook, pupilOffset, turnHead } from "../../web/petz/player/look.js";
+
+test("a moving skull keeps the same gaze relative to the eyes", () => {
+  const at = x => pupilOffset([[x, 20, 31], [x + 2, 19, 25]], { ball: 0, iris: 1 },
+    [32, 0, 0], { yaw: -32, pitch: 0, roll: 0, tilt: 0 });
+  for (let x = -10; x <= 10; x++) assert.deepEqual(at(x), [2, -1]);
+});
+
+test("lids pass through partial closure on both sides of a blink", () => {
+  const steps = [2, 1, 0, 48, 47];
+  let value = 0;
+  assert.deepEqual(steps.map(countdown => {
+    value = blinkAmount(value, { countdown, closed: countdown <= 2 });
+    return Math.round(value * 100);
+  }), [60, 100, 50, 20, 0]);
+});
 
 test("eyes lead, the head accelerates and a fixed target settles without twitching", () => {
   const look = createPlayerLook(0);
@@ -20,9 +35,29 @@ test("when the pointer reverses the eyes switch first and the neck slows before 
   const move = x => look("idle", 0, { x, y: 24 }, 0, 0);
   const start = Array.from({ length: 5 }, () => move(80)).at(-1);
   const next = move(-80);
-  assert.ok(next.gaze.x < 0 && next.head[0] < start.head[0]);
+  assert.ok(next.gaze.x < start.gaze.x && next.head[0] < start.head[0]);
+  assert.ok(start.gaze.x - next.gaze.x <= 2);
+  assert.ok(move(-80).gaze.x < 0);
   const end = Array.from({ length: 23 }, () => move(-80)).at(-1);
   assert.ok(end.head[0] > 30 && end.head[1] < 0 && end.head[2] < 0);
+});
+
+test("a slow sweep moves smoothly through the center of the screen", () => {
+  const look = createPlayerLook(0);
+  const yaw = Array.from({ length: 36 }, (_, x) => look("idle", 0, { x: x * 2, y: 0 }, 0, 0).head[0]);
+  assert.ok(yaw[4] < 0);
+  for (let i = 1; i < yaw.length; i++) {
+    assert.ok(yaw[i] <= yaw[i - 1] && yaw[i] >= yaw[i - 1] - 2);
+    if (i > 4) assert.ok(yaw[i] < yaw[i - 2]);
+  }
+});
+
+test("a quick idle glance can move just the pupils", () => {
+  const look = createPlayerLook(-32, () => 0.15);
+  const poses = Array.from({ length: 28 }, () => look("idle", -32, null, 0, 0));
+  assert.ok(poses.some(p => p.gaze.x < 0));
+  assert.ok(poses.every(p => p.head[0] === 32 && p.head[1] === 0 && p.head[2] === 0));
+  assert.equal(poses.at(-1).gaze.x, 0);
 });
 
 test("idle glances hold a point over the clip seam then return to the viewer", () => {

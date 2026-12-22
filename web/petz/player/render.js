@@ -13,9 +13,9 @@ import { scan } from "../browser-item-sprites.js";
 // State 6's actions 37–40 use distinct small and large stepping turns.
 const actions = {
   cat: { idle: 0, walk: 384, turn37: 230, turn38: 231, turn39: 232, turn40: 233,
-    rest: 91, pet: 191, play: 442, drink: 312, carry: 243 },
+    rest: 91, pet: 191, play: 442, drink: 312, nurse: 315, pull: 316, carry: 243 },
   dog: { idle: 0, walk: 390, turn37: 280, turn38: 281, turn39: 282, turn40: 283,
-    rest: 427, pet: 61, play: 377, drink: 338, carry: 294 },
+    rest: 427, pet: 61, play: 377, fetch: 246, give: 146, drink: 338, pull: 339, carry: 294 },
 };
 const toys = [
   ["Rubber Star Ball", "BALL_S1", "RestingA"],

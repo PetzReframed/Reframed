@@ -22,7 +22,11 @@
     },
     {
       "type": "tweak",
-      "message": "In Petz Player, pets glance around between rests and follow your pointer up and down. Their eyes lead the way as they turn their heads."
+      "message": "In Petz Player, pets follow your hand more smoothly, blink gradually and sometimes glance around with just their eyes."
+    },
+    {
+      "type": "add",
+      "message": "Choose which Toyz appear in your Petz Player pen. Toss a ball, watch your pet chase it or hold the milk bottle by its mouth. Dogs can fetch the star ball and cats can finish a drink on their own."
     }
   ]
 }

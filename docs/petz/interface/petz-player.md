@@ -9,10 +9,12 @@ roll a yarn ball or offer milk.
 
 1. Choose or drop a save in the browser. The page needs a connection to load Reframed's game resources.
 2. Pick a 400, 500 or 600 pixel square. The player shrinks to fit narrower pages.
+   Under **Toyz in the scene**, uncheck any toys you want to leave out. Uncheck all three for an empty pen.
    An optional JPEG, PNG or WebP wallpaper is cropped to a square and included in the player.
 3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
    Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
-   Tap a toy or drag it into the scene.
+   Tap a ball to send it rolling. Drag and release to throw it, or hold it still before letting go to place it.
+   Hold the milk bottle near the pet's mouth to feed it. Pull the bottle away to stop.
    With keyboard focus on the scene, use arrow keys to move and Space or Enter to pet. Tab reaches the toys and pause button.
 4. **Copy HTML** gives one block to paste into a custom HTML area. **View HTML** lets you select it yourself.
    The site must allow a sandboxed iframe with `srcdoc`, inline scripts and JavaScript modules loaded from `blob:` URLs.
@@ -47,7 +49,7 @@ The [HTML packager](../../../web/petz/player/package.js) includes a small [playe
 and the [Reframed modules it imports](../../../web/petz/player/modules.js). The browser unpacks the code and
 drawing data locally. The [appearance data](../../../web/petz/player/appearance.js) describes the pet's
 shape at its current age, markings, palette, sampled texture tiles and poses for the selected actions.
-The pictures include the toys, hand and optional wallpaper.
+The pictures include the selected toys, hand and optional wallpaper.
 
 The HTML leaves out the original files, breed definitions, genealogy, personality, pet name and source filenames.
 Visitors can copy the player, inspect its appearance data or recreate a similar pet. Only publish a look and
@@ -76,13 +78,25 @@ repeat the dangling poses while the pet swings. The hand follows the scruff in e
 edge of the player. If the head covers the scruff, the fingertips rest on the visible fur above it.
 A short lift reverses on release.
 
-The [head and eye controller](../../../web/petz/player/look.js) keeps its aiming speed between updates.
-Eyes lead the head toward the pointer, and idle glances pause on a point before returning to the viewer.
+The [head and eye controller](../../../web/petz/player/look.js) keeps fractional angles between updates.
+Eyes lead the head toward the pointer. Some short glances move just the eyes.
+Blinking closes and opens the lids over the current expression.
 During a stepping turn the controller accounts for the head rotation already in the animation.
 
-The player uses its own small set of behavior rules. A pet can look toward a moving pointer or approach it,
-explore the scene, stretch or wag its tail. It is more likely to rest after chasing a ball and explore after milk.
-These choices last only until the page closes. Generate a fresh block or file to update an existing player.
+## Play in the pen
+
+Each selected toy starts on the ground and stays in the pen between activities.
+The [balls](../../../web/petz/player/ball.js) use Reframed's [Playpen](../world/playpen.md)
+[2D movement](../../../web/petz/native-alpo-physics-motion.js). They roll in any direction and bounce off
+the four edges. Yarn slows sooner than rubber. Pets can follow a held toy and aim for a rolling ball's
+predicted position. They swat balls, and dogs can pick up the star ball and bring it back.
+The [mouth distance](../../../web/petz/native-toy-mouth-distance.js) controls feeding.
+Cats can finish a drink on their own after you let go.
+
+The player uses Reframed's [weighted goal selection](../../../web/petz/goal-selection.js) with a small set of
+choices for one pet. A pet can approach the pointer, explore, rest or return to a ball without a click.
+The full game's plans, saved traits and relationships are omitted. The pen resets when the page reloads.
+Generate a fresh block or file to update an existing player.
 
 Clothes and sound are omitted. Salon dye groups and texture changes can look different. An unknown breed uses the
 stock Calico or Scottie resources for its species, and a missing coat texture leaves the underlying color visible.
@@ -90,7 +104,7 @@ The preview warns about substitutions. Some nonstandard definitions cannot be dr
 
 [Save layout checks](../../../tests/petz/browser-export-target.test.mjs) cover both versions and damaged checksums.
 [Player checks](../../../tests/petz/petz-player.test.mjs) cover companion files, the shared document, markup escaping,
-exclusion of extra data, walks, strokes and picking up. Other tests check the
+exclusion of extra data, walks, strokes, picking up, toy selection, ball movement and feeding. Other tests check the
 [drawing data](../../../tests/petz/petz-player-appearance.test.mjs),
 [head movement](../../../tests/petz/petz-player-look.test.mjs), [turns](../../../tests/petz/petz-player-heading.test.mjs)
 and [offline modules](../../../tests/petz/petz-player-modules.test.mjs).

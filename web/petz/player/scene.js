@@ -5,8 +5,8 @@ import { prepareNativeLiveHeadRotationModel } from "../native-live-head-rotation
 import { remapIndividualTexture } from "../individual-surface.js";
 import { NativeSurfaceLookups } from "../../shared/line-surface.js";
 import { NativeRandom } from "../../shared/native-random.js";
-import { eyelidAimTrace, eyelidExpressionTargets, stepBlink } from "../eyelids.js";
-import { createPlayerLook, turnHead } from "./look.js";
+import { eyelidAimTrace, eyelidExpressionTargets, irisGazeOffset, stepBlink } from "../eyelids.js";
+import { blinkAmount, createPlayerLook, pupilOffset, turnHead } from "./look.js";
 import { PosePixels } from "./pixels.js";
 
 // When the head obscures the scruff, bring the fingertips up to the
@@ -49,6 +49,14 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
   play.reach = Math.max(1, ...(cat ? [22, 23] : [13, 37]).map(id =>
     -play.frames[play.contact][id][2] + play.frameRadii[play.contact][id]));
   drink.reach = Math.max(1, -drink.frames[0][tongue][2]);
+  const mouth = cat ? 7 : 51;
+  if (!cat) {
+    // DOG246 lowers the jaw at cue 2. DOG146 sets the ball down at cue 3.
+    for (const [clip, contact] of [[clips.fetch, 6], [clips.give, 8]]) {
+      clip.contact = contact;
+      clip.reach = Math.max(1, -clip.frames[contact][mouth][2]);
+    }
+  }
 
   let extent = 1, span = 1;
   for (const clip of [idle, walk, clips.rest, carry]) {
@@ -66,7 +74,8 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
   }
   const fit = Math.min(1.6, 101 / extent, 150 / span, 140 / play.reach);
   const normal = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
-  let blink = { ...normal, countdown: 24, savedClosure: 20, closed: false, special: false };
+  let blink = { ...normal, countdown: 18 + Math.floor(Math.random() * 48), savedClosure: 20, closed: false, special: false };
+  let closure = 0;
   const needs = { shellField30: 1, asleep: false, fullness: 50, fatness: 50 };
   let look, eyes = normal, lastKey, lastPose;
   let shading;
@@ -84,7 +93,9 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     const expression = (happy || relaxed) && index < clip.count - 3 ?
       eyelidExpressionTargets(normal, happy ? "pleased" : "closed") : normal;
     eyes = eyelidAimTrace(eyes, expression, 1)[0].eyes;
-    const eyelids = blink.closed ? { ...eyes, leftClosure: 100, rightClosure: 100 } : eyes;
+    closure = blinkAmount(closure, blink);
+    const eyelids = { ...eyes };
+    for (const key of ["leftClosure", "rightClosure"]) eyelids[key] += Math.round((100 - eyes[key]) * closure);
     const key = [action, index, yaw, pitch, ...head, gaze.mode, gaze.x, gaze.y, ...Object.values(eyelids)].join("/");
     if (key === lastKey) return lastPose;
 
@@ -106,6 +117,13 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     if (pixels.size > 64) for (const key of pixels.keys()) if (!requests.has(key)) pixels.delete(key);
     const renderer = new BaseTexturePreview(prepared, pixels, { ...surfaces, paintballs: true, nativeWhiskers: true,
       eyelids, gaze, texturedIrises, transparentIndex: enableTransparency ? 253 : null });
+    for (const side of ["left", "right"]) {
+      const eye = model.eyes[side];
+      if (body.headRotationBalls?.includes(eye.ball) && body.headRotationBalls.includes(eye.iris)) {
+        const offset = pupilOffset(clip.frames[index], eye, head, actorRotations[0]);
+        renderer.eyelids.offsets[0][side] = irisGazeOffset(offset, gaze);
+      }
+    }
     const anchor = 8 - left, baseline = 8 - top;
     try {
       const width = right - left + 16, height = bottom - top + 16;
@@ -133,5 +151,5 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     buffer = null;
     image.width = image.height = 0;
   }
-  return { pose, hit, dispose, species: model.species, fit, margin: extent * fit, clips, scruff, tongue };
+  return { pose, hit, dispose, species: model.species, fit, margin: extent * fit, clips, scruff, tongue, mouth };
 }
