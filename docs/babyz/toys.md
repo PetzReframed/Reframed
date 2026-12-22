@@ -1118,7 +1118,7 @@ The page follows the goal, plan 27 with its move to the point, the metascript st
 These deviations follow from what the page has:
 
 - A baby who [can crawl](autonomous-play.md#the-development-stages) can [turn in place](autonomous-play.md#turning-in-place) with a toy to throw it at the hand. In the house, action 384 also lets the baby carry the toy to plan 27's point or to the hand. A baby at movement stage 0 and one on a page without that stride need the target already within reach and range.
-- Hold the primary button or a finger on a movable toy the baby holds. After ten updates the hand takes it and the baby [may cry for it](autonomous-play.md#the-crying-stage). Moving off the toy pauses the count. Letting go early or the baby dropping the toy cancels the tug. The original moves the cursor to the toy after each successful tug. The browser follows the grip until the pointer moves again. Keyboard pickup still works immediately, as do the Kitchen's separate utensil controls.
+- Hold the primary button or a finger on a movable toy the baby holds, including a [Spoon or Milk Bottle](feeding.md#reaching-for-the-tray). After ten updates the hand takes it and the baby [may cry for it](autonomous-play.md#the-crying-stage). Moving off the toy pauses the count. Letting go early or the baby dropping the toy cancels the tug. The original moves the cursor to the toy after each successful tug. The browser follows the grip until the pointer moves again. Keyboard pickup still works immediately.
 - A baby that the hand lifts lets go of its toy, as the held state's entry does.
 - Cue 4 looks at nothing for a toy that the baby holds. It looks at the mirror in [the reaction to clothes](clothing.md#the-reaction-on-the-pages). No metascript of the pages carries cue 5 with a sprite to look at.
 - The held toy stays a toy of the room. In the original it moves to the baby's host. The page draws it at ball 119 between the parts of the baby, as the original does ([the draw order on the pages](rooms.md#the-draw-order-on-the-pages)).
@@ -1394,6 +1394,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 - [A toy a baby accepted could reappear in the chest](bugs/port/chest-offer-save.md)
 - [Babies missed a chance to name an offered toy](bugs/port/offer-speech.md)
 - [A baby brought toys to the player in silence](bugs/port/bringing-a-toy-to-the-hand.md)
+- [Tugging a bottle or Spoon from a baby](bugs/port/tugging-a-bottle-or-spoon.md)
 - [Babies reached past an offered toy](bugs/port/reach-arm.md)
 - [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md)
 - [A tap on a Rag or Towel brought from another room made no sound](bugs/port/first-tap-after-toy-travel.md)

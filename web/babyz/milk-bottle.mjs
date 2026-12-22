@@ -63,8 +63,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
   function place([x, y]) {
     toy.setAttribute("transform", `translate(${x} ${y})`);
   }
-  function hand(event) {
-    const {svg} = bodies.get(toy);
+  function hand(event, bottle = toy) {
+    const {svg} = bodies.get(bottle);
     const matrix = svg.getScreenCTM();
     if (!matrix) return null;
     const point = svg.createSVGPoint();
@@ -416,6 +416,16 @@ export function bindMilkBottle(doc, clock = globalThis) {
       const {scene} = body;
       if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
           !event.isPrimary || event.button !== 0) return;
+      if (bottle.dataset.babyHolder) {
+        doc.dispatchEvent(new CustomEvent("babyz-utensil-tug", {detail: {
+          toy: bottle, hit, event, point: press => hand(press, bottle),
+          take(press) {
+            grab(bottle, press, false);
+            return true;
+          },
+        }}));
+        return;
+      }
       grab(bottle, event, false);
     });
     hit.addEventListener("pointermove", move);

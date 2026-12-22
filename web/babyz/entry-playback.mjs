@@ -11959,8 +11959,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function press(event) {
     if (scene.dataset?.heldToy) trackHand(event);
-    // A quick take and release between updates still transfers the utensil to the player's hand.
-    if (utensil(carried) && scene.dataset.heldToy === carried.id) carry(null);
     // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
     // on the diaper genie is the genie's (diaper-genie.mjs).
     if (heldPointer !== null || scene.dataset?.heldToy || !event.isPrimary || (event.button !== 0 && event.button !== 2) ||

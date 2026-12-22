@@ -696,6 +696,50 @@ export function toyTurns({rotation, resting, freeAim = []}, draw) {
 // A ZIP with room settings replaces the house before the old page finishes closing.
 const roomsRestored = doc => doc?.getElementById?.("babyz-storage")?.dataset?.roomsRestored === "true";
 
+const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
+
+// HandleUserTugging (0x55b0f9) tests the baby's control sprite, including a Spoon or Milk Bottle.
+// The hand is reserved, but the baby moves the toy until the tenth update gives it to the player.
+function bindTug(toy, hit, handPoint, drawRect, gone, take) {
+  let tug = null;
+  function inside(event) {
+    const at = handPoint(event);
+    return at && within(at, drawRect());
+  }
+  function start(event) {
+    if (tug || !inside(event)) return;
+    hit.setPointerCapture(event.pointerId);
+    toy.dataset.held = "true";
+    tug = {press: event, count: 0, moved: false};
+  }
+  function move(event) {
+    if (!tug || event.pointerId !== tug.press.pointerId) return false;
+    tug.press = event;
+    tug.moved = true;
+    return true;
+  }
+  function end(event, keepCapture = false) {
+    if (!tug || (event && event.pointerId !== tug.press.pointerId)) return;
+    const {pointerId} = tug.press;
+    tug = null;
+    delete toy.dataset.held;
+    if (!keepCapture && hit.hasPointerCapture?.(pointerId)) hit.releasePointerCapture(pointerId);
+  }
+  toy.addEventListener("babyz-toy-tug", ({detail}) => {
+    if (!tug || detail.actor !== toy.dataset.babyHolder) return;
+    if (detail.cancel || gone()) return end();
+    // The browser cannot move the pointer. Follow the grip until the player moves it.
+    // Outside the rectangle the count pauses while the button stays down.
+    if (tug.moved && !inside(tug.press)) return;
+    tug.moved = false;
+    if (++tug.count < 10) return;
+    const {press} = tug;
+    end(null, true);
+    if (take(press)) detail.taken = true;
+  });
+  return {start, move, end};
+}
+
 // The Kitchen's Milk Bottle, Spoon and foods are bound by their own modules and fall, rebound and roll by the same
 // physics (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Such a module asks for a motion with a babyz-toy-motion
 // event on the document, whose detail gives
@@ -711,6 +755,18 @@ const roomsRestored = doc => doc?.getElementById?.("babyz-storage")?.dataset?.ro
 // When an update is to come the listener gives the detail `stop`, which holds the motion as a grab does, and `resume`,
 // which lets a held motion go on. While the toy moves, a car can also add to its velocity through addVelocity.
 export function bindToyMotion(doc, clock = globalThis) {
+  // The Kitchen modules own the rectangle that captures the pointer and the grab after a tug.
+  // Copies can appear in any room after this listener starts. Bind each on its first tug.
+  const tugs = new WeakMap();
+  doc.addEventListener("babyz-utensil-tug", ({detail: {toy, hit, event, point, take}}) => {
+    if (!tugs.has(toy)) {
+      const tug = bindTug(toy, hit, point, () => shownRect(toy), () => toy.closest("[hidden]"), take);
+      hit.addEventListener("pointermove", tug.move);
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(type, tug.end);
+      tugs.set(toy, tug);
+    }
+    tugs.get(toy).start(event);
+  });
   // The motions under way, each as the function that runs its next update, and the 3D toys that have bounced.
   const moving = new Set(), bouncedToys = new WeakSet();
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
@@ -792,6 +848,7 @@ export function bindToyMotion(doc, clock = globalThis) {
   });
   // A page that closes runs each motion to its end at once, so the Kitchen keeps the place where the toy comes to rest.
   clock.addEventListener?.("pagehide", () => {
+    for (const toy of doc.querySelectorAll?.('[data-held="true"]') ?? []) tugs.get(toy)?.end();
     if (roomsRestored(doc)) return;
     for (const run of [...moving]) while (moving.has(run)) run();
   });
@@ -1341,7 +1398,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // A toy put back in a closet keeps no place.
   let away = false;
   const babyHolds = () => Boolean(toy.dataset?.babyHolder);
-  let tug = null;
+  const tug = bindTug(toy, toy, handPoint, drawRect, () => scene.closest?.("[hidden]") || away, press => {
+    if (!pick(press.pointerId)) return false;
+    handId = null;
+    move(press);
+    return true;
+  });
   // The Rattle's roll and its fudger, its speed and whether it has bounced, the point the hand holds it by, its last
   // draw point, and its state before a grab that may be cancelled.
   const restRoll = turning ? Number(rest.getAttribute("data-roll")) : 0;
@@ -1424,7 +1486,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // A page that closes runs the toy's motion to its end at once, so the room keeps the place where the toy comes to
   // rest, as the Kitchen keeps its toys', and not a place in the air.
   clock.addEventListener?.("pagehide", () => {
-    endTug();
+    tug.end();
     if (roomsRestored(toy.ownerDocument)) return;
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
       timers.clearTimeout(motion.id);
@@ -1714,11 +1776,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (at) sampleHand(event, at);
   }, {capture: true, passive: true});
   function move(event) {
-    if (tug && event.pointerId === tug.press.pointerId) {
-      tug.press = event;
-      tug.moved = true;
-      return;
-    }
+    if (tug.move(event)) return;
     if (event.pointerId === keysPointer) keysAt = handPoint(event) ?? keysAt;
     if (event.pointerId !== pointer) return;
     const at = handPoint(event);
@@ -1916,7 +1974,6 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (index + 1 < sequence.length) liftTimer = timers.setTimeout(() => lift(index + 1, sequence), updateMs);
     else if (pillow || bowl) liftTimer = timers.setTimeout(() => lift(0), 30);
   }
-  const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
   function drawRect() {
     const [x, y] = translation(), {left, top, right, bottom} = frameBounds(current);
     return [x + left, y + top, x + right, y + bottom];
@@ -2976,43 +3033,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     putAway(true);
     detail.count++;
   });
-  // HandleUserTugging (0x55b0f9) follows the baby's toy with the cursor for the
-  // first nine updates. Keep the pointer captured and reserve the hand, but let
-  // the baby move the toy until its tenth update actually gives it to the hand.
-  function endTug(keepCapture = false) {
-    if (!tug) return;
-    const {pointerId} = tug.press;
-    tug = null;
-    delete toy.dataset.held;
-    if (!keepCapture && toy.hasPointerCapture?.(pointerId)) toy.releasePointerCapture(pointerId);
-  }
-  toy.addEventListener("babyz-toy-tug", ({detail}) => {
-    if (!tug || detail.actor !== toy.dataset.babyHolder) return;
-    if (detail.cancel || scene.closest?.("[hidden]") || away) return endTug();
-    // A browser cannot warp the pointer. Follow the grip until the player moves
-    // it. Outside the rectangle the count pauses while the button stays down.
-    if (tug.moved) {
-      const at = handPoint(tug.press);
-      if (!at || !within(at, drawRect())) return;
-      tug.moved = false;
-    }
-    if (++tug.count < 10) return;
-    const {press} = tug;
-    endTug(true);
-    if (!pick(press.pointerId)) return;
-    detail.taken = true;
-    handId = null;
-    move(press);
-  });
   toy.addEventListener("pointerdown", event => {
     if (!event.isPrimary || event.button !== 0) return;
     if (babyHolds()) {
-      const at = handPoint(event);
-      if (tug || pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
-          scene.querySelector('[data-held="true"]') || !at || !within(at, drawRect())) return;
-      toy.setPointerCapture(event.pointerId);
-      toy.dataset.held = "true";
-      tug = {press: event, count: 0, moved: false};
+      if (pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
+          scene.querySelector('[data-held="true"]')) return;
+      tug.start(event);
       return;
     }
     let key = 0, beating = false;
@@ -3122,7 +3148,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   });
   toy.addEventListener("pointermove", move);
   toy.addEventListener("pointerup", event => {
-    if (tug?.press.pointerId === event.pointerId) endTug();
+    tug.end(event);
     releaseKeys(event.pointerId);
     if (pointer !== event.pointerId) return;
     // Measure and clip the loose Rattle in the same frame its release will show.
@@ -3266,7 +3292,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
     toy.addEventListener(type, event => {
-      if (tug?.press.pointerId === event.pointerId) endTug();
+      tug.end(event);
       releaseKeys(event.pointerId);
       release(event.pointerId, true);
     });
@@ -3493,7 +3519,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     toy.ownerDocument.addEventListener("babyz-treat-eaten", event => {
       if (!named(event) || heldByAnother(event)) return;
       away = true;
-      endTug();
+      tug.end();
       delete toy.dataset.babyHolder;
       if (pointer !== null) release(pointer, false);
       putAway();
@@ -3616,7 +3642,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const accepted = !heldByAnother(event) && (!event.detail.actor || babyHolds());
     if (event.detail.actor) event.detail.accepted = accepted;
     if (!accepted) return;
-    endTug();
+    tug.end();
     delete toy.dataset.babyHolder;
     if (pointer !== null) return;
     releaseRattlePose();

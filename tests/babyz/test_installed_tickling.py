@@ -80,6 +80,25 @@ class InstalledTicklingTests(unittest.TestCase):
         for name in names:
             self.assertTrue(library.get("WAV", name[:-4]))
 
+    def test_a_spoon_or_milk_bottle_carried_from_the_tray_or_floor_uses_the_tug_check(self):
+        # State 36 attaches the toy with argument seven true. AttachSprite converts that to
+        # shift mode zero. SetControlSprite then writes the grip that HandleUserTugging tests.
+        for offset, target in ((0x49c, 0x5d7cea), (0x170, 0x4d5f6d)):
+            self.assertEqual(self.read(BABY_VTABLE + offset, 4), struct.pack("<I", target), hex(offset))
+        self.same(0x55ca5b, "6a006a016a006aff6a006a006a14")
+        self.same(0x55ca87, "ff909c040000")
+        self.same(0x5d80bc, "8b452025ff000000f7d81bc0f7d84850")
+        self.same(0x5d80d8, "ff9070010000")
+        self.same(0x4d6003, "8b450c8945d0837dd000740f")
+        self.same(0x4d603c, "8b4dd481c1f0390000894dec")
+        self.same(0x4d6072, "8b4dec8b550889510c")
+        # Both toys answer false to the character check and continue to the grip at +0x39fc.
+        for table in (0x6da504, 0x6ec2d4):  # Sprite_Spoon, Sprite_Milk
+            self.assertEqual(self.read(table + 0x18, 4), struct.pack("<I", 0x419810), hex(table))
+        self.same(0x419817, "32c0")
+        self.same(0x55b148, "ff521825ff00000085c07415")
+        self.same(0x55b16f, "8b91fc390000899560ffffff83bd60ffffff007505")
+
     def test_tugging_a_toy_from_the_baby_takes_ten_updates_and_can_start_a_cry(self):
         for offset, target in ((0x698, 0x55b0f9), (0x174, 0x42d760), (0x420, 0x5d5961), (0x430, 0x5d5d69),
                                (0x4a8, 0x5d8114), (0x5b8, 0x434d05), (0x878, 0x52ec68)):

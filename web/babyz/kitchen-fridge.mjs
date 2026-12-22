@@ -1227,7 +1227,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     doc.addEventListener("babyz-toy-baby-drop", ({detail}) => {
       const toy = utensil(detail.toy);
       if (!toy) return;
-      const accepted = !toy.dataset.held && toy.dataset.babyHolder === (detail.actor || "main");
+      const actor = detail.actor || "main";
+      if (toy.dataset.babyHolder === actor && toy.dataset.held) {
+        toy.dispatchEvent(new CustomEvent("babyz-toy-tug", {detail: {actor, cancel: true}}));
+      }
+      const accepted = !toy.dataset.held && toy.dataset.babyHolder === actor;
       if (detail.actor) detail.accepted = accepted;
       if (!accepted) return;
       delete toy.dataset.babyHolder;

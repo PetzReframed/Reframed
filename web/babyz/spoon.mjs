@@ -685,14 +685,25 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     follow(event);
     return true;
   }
+  function takeSpoon(event, point = roomPoint(event)) {
+    if (!point) return false;
+    previous = translationOf(spoon);
+    grab(event, point);
+    return true;
+  }
   hit.addEventListener("pointerdown", event => {
     // One hand: the spoon cannot be taken while the baby or another toy is held.
     if (pointer !== null || spoon.getAttribute("display") === "none" || scene.dataset.heldToy ||
         scene.querySelector('[data-held="true"]') || !event.isPrimary || event.button !== 0) return;
+    if (spoon.dataset.babyHolder) {
+      doc.dispatchEvent(new CustomEvent("babyz-utensil-tug", {detail: {
+        toy: spoon, hit, event, point: roomPoint, take: takeSpoon,
+      }}));
+      return;
+    }
     const point = roomPoint(event);
     if (!point || (onFood(point) && takeServing(event, point))) return;
-    previous = translationOf(spoon);
-    grab(event, point);
+    takeSpoon(event, point);
   });
   hit.addEventListener("pointermove", move);
   hit.addEventListener("pointerup", event => {

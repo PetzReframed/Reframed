@@ -1492,6 +1492,12 @@ function trayPointer(node, type, [clientX, clientY], timeStamp = 0) {
                       bubbles: true});
 }
 
+function tugUtensil(toy, actor = "main", cancel = false) {
+  const detail = {actor, cancel};
+  toy.dispatchEvent(new CustomEvent("babyz-toy-tug", {detail}));
+  return Boolean(detail.taken);
+}
+
 test("the baby frees a tray place, returns a bottle or spoon to another place and can throw it", () => {
   for (const id of ["spoon", "milk-bottle"]) {
     const records = new Map();
@@ -1568,6 +1574,15 @@ test("a visiting baby claims a tray utensil until its own release or the player 
     k.scene.addEventListener("babyz-toy-taken", event => taken.push(event.detail));
     const hit = toy.querySelector("rect");
     trayPointer(hit, "pointerdown", [160, 125]);
+    assert.equal(hit.captured, 1);
+    assert.equal(toy.dataset.held, "true");
+    assert.equal(k.scene.dataset.heldToy, undefined);
+    assert.equal(tugUtensil(toy, "playmate1-"), false);
+    for (let i = 0; i < 9; i++) assert.equal(tugUtensil(toy, "playmate2-"), false);
+    assert.deepEqual(taken, []);
+    assert.equal(toy.dataset.babyHolder, "playmate2-");
+    assert.equal(toy.dataset.hand, undefined);
+    assert.equal(tugUtensil(toy, "playmate2-"), true);
     assert.deepEqual(taken, [{toy, actor: "playmate2-"}]);
     assert.equal(toy.dataset.babyHolder, undefined);
     assert.equal(k.held(), toy);
@@ -1576,6 +1591,88 @@ test("a visiting baby claims a tray utensil until its own release or the player 
     assert.equal(toy.dataset.chairSlot, "0");
     assert.equal(act("drop", "playmate2-"), false);
     assert.equal(toy.dataset.chairSlot, "0");
+  }
+});
+
+test("a short tug leaves a Spoon or Milk Bottle with the baby and a drop ends the tug", () => {
+  for (const id of ["spoon", "milk-bottle"]) {
+    const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{tray: 0}]}]);
+    const toy = k.scene.querySelector('[data-chair-slot="0"]'), hit = toy.querySelector("rect");
+    const at = placeOf(toy);
+    const act = (action, actor = "main") => {
+      const detail = {toy: toy.id, actor, tray: true};
+      k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-" + action, {detail}));
+      return detail.accepted;
+    };
+    assert.equal(act("hold"), true);
+    for (const stop of ["pointerup", "pointercancel", "lostpointercapture", "cancel", "pagehide"]) {
+      trayPointer(hit, "pointerdown", at);
+      for (let i = 0; i < 9; i++) assert.equal(tugUtensil(toy), false, stop);
+      assert.equal(toy.dataset.held, "true");
+      if (stop === "cancel") tugUtensil(toy, "main", true);
+      else if (stop === "pagehide") k.close();
+      else trayPointer(hit, stop, at);
+      assert.equal(tugUtensil(toy), false);
+      assert.equal(toy.dataset.held, undefined);
+      assert.equal(toy.dataset.babyHolder, "main");
+      assert.equal(k.scene.dataset.heldToy, undefined);
+      assert.deepEqual(placeOf(toy), at);
+    }
+    trayPointer(hit, "pointerdown", at);
+    assert.equal(tugUtensil(toy), false);
+    assert.equal(act("drop", "other"), false);
+    assert.equal(toy.dataset.held, "true");
+    assert.equal(act("drop"), true);
+    assert.equal(toy.dataset.held, undefined);
+    assert.equal(toy.dataset.chairSlot, "0");
+    assert.equal(tugUtensil(toy), false);
+    trayPointer(hit, "pointerdown", at);
+    assert.equal(k.held(), toy);
+    trayPointer(hit, "pointerup", at);
+  }
+});
+
+test("a floor utensil pauses a tug outside the moving grip and can feed the baby after the tenth pull", () => {
+  for (const id of ["spoon", "milk-bottle"]) {
+    const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{at: [210, 200]}]}]);
+    const toy = k.scene.querySelector(id === "spoon" ? "[data-mouth-ball]" : "[data-nipple-ball]");
+    const hit = toy.querySelector("rect");
+    if (id === "spoon") toy.dispatchEvent(new CustomEvent("babyz-spoon-fill", {cancelable: true,
+      detail: {serving: "banana-food-jar", flavor: 13}}));
+    k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: toy.id}}));
+    // Both test drawings have bounds [-5, -10, 5, 20]. The right and bottom edges miss.
+    trayPointer(hit, "pointerdown", [215, 200]);
+    assert.equal(toy.dataset.held, undefined);
+    trayPointer(hit, "pointerdown", [205, 190]);
+    for (let i = 0; i < 5; i++) assert.equal(tugUtensil(toy), false);
+    toy.setAttribute("transform", "translate(260 210)");
+    trayPointer(hit, "pointermove", [260, 230]);
+    for (let i = 0; i < 10; i++) assert.equal(tugUtensil(toy), false);
+    assert.deepEqual(placeOf(toy), [260, 210]);
+    assert.equal(k.scene.dataset.heldToy, undefined);
+    if (id === "spoon") assert.equal(toy.dataset.food, "banana-food-jar");
+    trayPointer(hit, "pointermove", [255, 200]);
+    for (let i = 0; i < 4; i++) assert.equal(tugUtensil(toy), false);
+    assert.equal(tugUtensil(toy), true);
+    assert.equal(k.held(), toy);
+    assert.equal(toy.dataset.hand, "255,200");
+    assert.equal(toy.dataset.babyHolder, undefined);
+    assert.equal(tugUtensil(toy), false);
+    trayPointer(hit, "pointermove", [150, 90]);
+    if (id === "spoon") {
+      assert.equal(toy.dataset.food, "banana-food-jar");
+      k.doc.dispatchEvent(new Event("babyz-spoon-bite"));
+      assert.equal(toy.dataset.food, "");
+      k.doc.dispatchEvent(new Event("babyz-spoon-restore"));
+    } else {
+      k.doc.dispatchEvent(new Event("babyz-suckle-start"));
+      k.doc.dispatchEvent(new CustomEvent("babyz-suckle-mouth", {detail: [154, 82]}));
+      assert.deepEqual(placeOf(toy), [150, 88]);
+      k.doc.dispatchEvent(new Event("babyz-suckle-end"));
+    }
+    assert.deepEqual(placeOf(toy), [150, 90]);
+    trayPointer(hit, "pointerup", [150, 90]);
+    assert.equal(k.scene.dataset.heldToy, undefined);
   }
 });
 

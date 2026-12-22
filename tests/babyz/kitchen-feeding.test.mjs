@@ -1129,17 +1129,37 @@ test("a spoonful and a bottle each have a one percent tray reach and follow the 
   }
 });
 
-test("taking the spoon from a seated baby detaches it even on a click between two frames", () => {
-  const baby = holdingFromTray("spoon");
-  baby.scene.dataset.heldToy = baby.toy.id;
-  baby.press(154, 103);
-  assert.equal(baby.room.dataset.heldBall, undefined);
-  delete baby.scene.dataset.heldToy;
-  baby.toy.position = "translate(20 60)";
-  baby.draw(50, 30, 89, 75);
-  baby.tick();
-  assert.equal(baby.toy.position, "translate(20 60)");
-  assert.equal(baby.events.some(([kind]) => kind === "toy-baby-drop"), false);
+test("a seated baby keeps the Spoon or Milk Bottle until the hand completes a tug", () => {
+  for (const kind of ["spoon", "milk-bottle"]) {
+    const baby = holdingFromTray(kind);
+    const {toy} = baby;
+    Object.assign(toy.dataset, {held: "true", babyHolder: "main"});
+    let count = 0;
+    toy.addEventListener("babyz-toy-tug", ({detail}) => {
+      assert.equal(detail.actor, "main");
+      if (++count !== 10) return;
+      // The utensil module transfers the grip synchronously before the baby's update continues.
+      delete toy.dataset.babyHolder;
+      baby.handlers["babyz-toy-taken"]({detail: {toy, actor: detail.actor}});
+      baby.scene.dataset.heldToy = toy.id;
+      toy.position = "translate(20 60)";
+      detail.taken = true;
+    });
+    baby.draw(...Array(80).fill(74)); // Keep choosing 449 while the hand tugs.
+    for (let i = 1; i <= 9; i++) {
+      baby.tick();
+      assert.equal(count, i);
+      assert.equal(baby.room.dataset.heldBall, "119");
+    }
+    baby.tick();
+    assert.equal(baby.room.dataset.heldBall, undefined);
+    delete baby.scene.dataset.heldToy;
+    delete toy.dataset.held;
+    baby.tick();
+    assert.equal(count, 10);
+    assert.equal(toy.position, "translate(20 60)");
+    assert.equal(baby.events.some(([type]) => type === "toy-baby-drop"), false);
+  }
 });
 
 test("a seated baby can eat its own cookie with 451 and finish chewing through later chair actions", () => {
