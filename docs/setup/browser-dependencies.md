@@ -151,7 +151,7 @@ cover hosts that cannot load or compile WebAssembly.
 
 [spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16 (Apache-2.0) is a development
 dependency, pinned in `package.json` and installed by `npm ci`. `tools/babyz/render_songs.mjs` uses it to render the
-Babyz songs, the MIDI files of an installation's `Resource\Songz`, to FLAC for the Family Room's Record Player
+[Babyz arrangements](../babyz/songs.md#reframed-arrangements) to FLAC for the Family Room's Record Player
 ([rendering the songs](../babyz/songs.md#rendering-the-songs)). The project's own encoder,
 `web/shared/browser-sound-flac.js`, writes the FLAC. The package brings fflate and stb-vorbis (Apache-2.0), a
 WebAssembly build of the stb_vorbis decoder, with it. The instruments come from the

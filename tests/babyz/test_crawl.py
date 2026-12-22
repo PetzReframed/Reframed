@@ -16,10 +16,10 @@ from server.petz.scp import Action, Instruction, Script
 from tests.babyz.test_goal_planner import baby_frames
 from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
-                                        PICK_ACTIONS, candidate_poses, crawl_groups, frame_poses, held_motion_prefix,
-                                        hold_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
-                                        walk_groups)
+from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, GRAB_GROUPS, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
+                                        PICK_ACTIONS, block_groups, candidate_poses, chair_frames, crawl_groups, drum_groups, frame_poses,
+                                        held_motion_prefix, hold_groups, piano_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
+                                        standing_script, target_crawl_groups, walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -190,6 +190,37 @@ def walk_master():
 
 
 class WalkGroupTests(unittest.TestCase):
+    def test_a_standing_attempt_keeps_the_chance_and_layered_sound_at_their_frames(self):
+        trial = script(0, ("startBlockChance1", (50,)), ("setFudgerTarget2", (16, 100)), ("endBlock0", ()),
+                       ("sequence2", (10, 11)), ("cueCode1", (24,)), ("playAction2", (512, 1)), ("frame", (12,)))
+        frames, before = standing_script(trial)
+        self.assertEqual(frames, [(10, 0, False, ()), (11, 0, False, ()), (12, 1 << 24, False, ())])
+        self.assertEqual(before, {0: [["startBlockChance1", 50], ["setFudgerTarget2", 16, 100], ["endBlock0"]],
+                                  2: [["playAction2", 512, 1]]})
+        for action in (("playAction2", (4, 1)), ("startBlockChance1", (50,))):
+            self.assertEqual(standing_script(script(0, action, ("frame", (3,)))), ([], {}))
+
+
+    def test_the_target_crawls_keep_both_scuffles_and_the_long_stride(self):
+        master = crawl_master()
+        scuffle = (("startBlockChance1", (50,)), ("soundPlay4", (2445, 2446, 2447, 2448)), ("endBlock0", ()),
+                   ("startBlockElse0", ()), ("soundPlay3", (2449, 2450, 2451)), ("endBlock0", ()))
+        master.actions[71] = Action(71, 5, 5, (0, 0, 0), (5, 6))
+        master.actions[72] = Action(72, 5, 5, (0, 0, 0), (7,))
+        for index in (5, 6):
+            master.scripts[index] = script(index, ("frame", (index,)), *scuffle, ("frame", (index + 10,)))
+        master.scripts[7] = script(7, ("enableFudgeAim1", (0,)), ("frame", (30,)),
+                                   ("cueCode1", (24,)), ("frame", (31,)))
+        sources = [("BABY", master)]
+        groups, variants = target_crawl_groups(sources, master)
+        self.assertEqual(variants, {"71": ["crawl-71-0-", "crawl-71-1-"], "72": ["crawl-72-"]})
+        self.assertEqual([frames for *_, frames in groups],
+                         [[(5, 0, False, ()), (15, 0, True, ())], [(6, 0, False, ()), (16, 0, True, ())],
+                          [(30, 0, False, ()), (31, 1 << 24, False, ())]])
+        # An unsupported command in the second variant must not leave an incomplete choice.
+        master.scripts[6] = script(6, ("frame", (6,)), ("lookAtUser0", ()))
+        self.assertEqual(target_crawl_groups(sources, master), ([], {}))
+
     def test_the_walk_plays_each_script_of_action_432_behind_the_transitions_through_state_23(self):
         master = walk_master()
         groups, scripts = walk_groups([("BABY", master)], master)
@@ -355,6 +386,106 @@ def hold_master():
 
 
 class HoldGroupTests(unittest.TestCase):
+    def test_a_piano_solo_needs_both_transitions_and_a_key_cue_on_every_hit(self):
+        master = SimpleNamespace(header_words=(0,), actions={}, scripts={})
+
+        def add(action, start, end, *ops):
+            master.actions[action] = Action(action, start, end, (0, 0, 1), (action,))
+            master.scripts[action] = script(action, *ops)
+
+        for action, start, end in ((515, 4, 53), (519, 53, 4), (516, 53, 53)):
+            add(action, start, end, ("frame", (1,)))
+        for action in (505, 517, 518):
+            add(action, 53, 53, ("frame", (2,)), ("startBlockChance1", (50,)),
+                ("cueCode1", (24,)), ("endBlock0", ()), ("cueCode1", (6,)), ("frame", (3,)))
+        for action in range(545, 549):
+            add(action, 0, 0, ("playAction2", (505, 1)))
+        args = [("BABY", master)], master
+        groups, scripts, names, commands = piano_groups(*args)
+        self.assertEqual(set(scripts), {"545", "546", "547", "548"})
+        self.assertEqual(names["516"], "piano-516-")
+        self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
+                         [(3, 64)] * 3)
+        self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
+        for action in (515, 519, 505, 517, 518, 548):
+            with self.subTest(action=action):
+                previous = master.scripts[action]
+                master.scripts[action] = script(action, ("frame", (1,))) if action in (505, 517, 518) else script(action)
+                self.assertEqual(piano_groups(*args), ([], {}, {}, {}))
+                master.scripts[action] = previous
+        add(517, 53, 53, ("startBlockChance1", (50,)), ("cueCode1", (6,)), ("frame", (2,)))
+        self.assertEqual(piano_groups(*args), ([], {}, {}, {}))
+
+    def test_only_a_complete_drum_approach_can_start_the_strikes(self):
+        master = SimpleNamespace(header_words=(0,), actions={}, scripts={})
+        for n in (537, 540, 544, 546, 547):
+            master.actions[n] = Action(n, 0, 0, (0, 0, 1), (n,))
+            master.scripts[n] = script(n, ("playAction2", (528, 1)))
+        for n in (528, 529, 530):
+            master.actions[n] = Action(n, 55, 55, (0, 0, 1), (n,))
+            master.scripts[n] = script(n, ("cueCode1", (6,)), ("frame", (n,)))
+        master.actions[539] = Action(539, 4, 3, (0, 0, 1), (539,))
+        args = [("BABY", master)], master
+        aim = ("enableFudgeAim1", (0,))
+        align = ("alignBallToPtGo0", ())
+        after = ("frame", (3,))
+        for tail in ((), (aim,), (align, after), (aim, align), (aim, after, align)):
+            master.scripts[539] = script(539, ("frame", (2,)), *tail)
+            self.assertEqual(drum_groups(*args), ([], {}, {}, None))
+        master.scripts[539] = script(539, ("frame", (2,)), aim, align, after)
+        groups, scripts, names, at = drum_groups(*args)
+        self.assertEqual((at, groups[-1][:3]), (1, ("drum-dock-", 4, 3)))
+        self.assertEqual(names["530"], "drum-530-")
+        self.assertIn("544", scripts)
+        master.scripts[528] = script(528, after)
+        self.assertEqual(drum_groups(*args), ([], {}, {}, None))
+
+    def test_a_tower_needs_every_hand_transfer_and_reuses_the_music_transitions(self):
+        master = SimpleNamespace(header_words=(0,), actions={}, scripts={})
+
+        def add(action, start, end, *ops):
+            master.actions[action] = Action(action, start, end, (0, 0, 1), (action,))
+            master.scripts[action] = script(action, *ops)
+
+        for action in (552, 553, 554, 556, 557, 558, 281):
+            add(action, 22 if action == 281 else 2, 9, ("cueCode1", (2,)), ("frame", (1,)))
+        for action in (559, 560, 561, 563, 564, 565):
+            add(action, 9, 2, ("cueCode1", (3,)), ("frame", (2,)))
+        for action, start, end in ((551, 2, 2), (268, 22, 22), (267, 2, 22), (269, 22, 2)):
+            add(action, start, end, ("frame", (3,)))
+        for action in (618, 619, 620):
+            add(action, 0, 0, ("playAction2", (551, 3)))
+        args = [("BABY", master)], master
+        groups, actions, scripts = block_groups(*args)
+        self.assertEqual(actions["281"], "block-281-")
+        self.assertEqual(scripts["620"], [[["playAction2", 551, 3]]])
+        transitions = {"music-2-22-", "music-22-2-"}
+        self.assertEqual({row[0] for row in groups}, set(actions.values()) | transitions)
+        self.assertEqual({row[0] for row in block_groups(*args, transitions)[0]}, set(actions.values()))
+        for action in (281, 558, 565, 618, 269):
+            with self.subTest(action=action):
+                previous = master.scripts[action]
+                master.scripts[action] = script(action, ("frame", (4,)))
+                if action == 269:
+                    master.scripts[action] = script(action)
+                self.assertEqual(block_groups(*args), ([], {}, {}))
+                master.scripts[action] = previous
+
+    def test_the_grab_plays_cue_two_and_needs_each_transition_from_its_end_state(self):
+        master = hold_master()
+        master.actions[374] = Action(374, 30, 35, (0, 0, 1), (374,))
+        master.scripts[374] = script(374, ("frame", (10,)), ("cueCode1", (2,)), ("frame", (11,)))
+        for end in (3, 7, 9, 30):
+            master.actions[800 + end] = Action(800 + end, 35, end, (0, 0, 1), (800 + end,))
+            master.scripts[800 + end] = script(800 + end, ("frame", (30 + end,)))
+        groups = chair_frames([("BABY", master)], master, GRAB_GROUPS, cues=(2,))
+        self.assertEqual([(prefix, start, end) for prefix, start, end, _ in groups],
+                         [("grab-", 30, 35), ("grab-35-3-", 35, 3), ("grab-35-7-", 35, 7),
+                          ("grab-35-9-", 35, 9), ("grab-35-30-", 35, 30)])
+        self.assertEqual([(frame, mask) for frame, mask, *_ in groups[0][3]], [(10, 0), (11, 4)])
+        del master.actions[807]
+        self.assertEqual(chair_frames([("BABY", master)], master, GRAB_GROUPS, cues=(2,)), [])
+
     def test_the_held_toy_s_groups_are_the_transitions_the_played_actions_and_the_drops(self):
         master = hold_master()
         pick_scripts = pick_groups([("BABY", master)], master)[1]
@@ -469,8 +600,11 @@ class NurseryPageTests(unittest.TestCase):
                     form.reset_mock()
                     form.side_effect = refusal
                     with self.subTest(options=options, refusal=refusal), self.assertRaises(AssetError):
-                        entry_pose_view(root, [], 0, 0, 0, **{**page, **options})
+                        entry_pose_view(root, [], 0, 0, 0, blocks=True, **{**page, **options})
                     self.assertIs(read.call_args.kwargs["include_crawl"], crawl)
+                    # Both a new and a saved baby can learn to grasp during a live visit.
+                    self.assertIs(read.call_args.kwargs["include_grab"], crawl)
+                    self.assertIs(read.call_args.kwargs["include_blocks"], crawl and options.get("live", True))
                     # The converter is asked about a saved appearance only, with the sections the baby is drawn from
                     # and no pose.
                     if "saved_appearance" in options:

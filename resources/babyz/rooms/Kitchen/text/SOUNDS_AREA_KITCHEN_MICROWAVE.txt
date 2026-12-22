@@ -1,0 +1,10 @@
+Sounds root path=.
+Art\Sprites\Area\Kitchen\Sounds\microwavebeep1.wav
+Art\Sprites\Area\Kitchen\Sounds\microwaveclose1.wav
+Art\Sprites\Area\Kitchen\Sounds\microwaveclose2.wav
+Art\Sprites\Area\Kitchen\Sounds\microwavehum.wav
+Art\Sprites\Area\Kitchen\Sounds\microwaveoff1.wav
+Art\Sprites\Area\Kitchen\Sounds\microwaveon1.wav
+Art\Sprites\Area\Kitchen\Sounds\microwaveopen1.wav
+Art\Sprites\Area\Kitchen\Sounds\microwaveopen2.wav
+Art\Sprites\Area\Kitchen\Sounds\microwaveopen3.wav

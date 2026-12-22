@@ -45,6 +45,38 @@ Python environment, the asset tree and the sibling editor repository beside it, 
   its web root through `Path.resolve()`, so a junctioned server folder serves the junction target's `web`; give each
   served tree its own copy.
 
+## Measuring large households
+
+Select `family-50` or `family-100` in [Measure Petz room performance](../../../.github/workflows/petz-room-performance.yml).
+The worker runs at 20 presentation FPS in the Family Room. It brings out 2, 10, 20 and 50 pets.
+The larger run continues to 80 and 100. Each count settles for 16 updates in the first run and
+8 in the larger one. The measurement stops at 80 updates or 200 seconds in the first run and
+40 updates or 240 seconds in the larger one. Read the actual sample size in each row.
+
+Use `family-sustained` to spend more time with 50 and 100 pets active. This run measures
+2, 50 and 100 pets, giving each group 20 updates to settle. It samples up to 180 updates
+or 360 seconds per group, then profiles the largest group separately. These counts apply
+only to the generated test household.
+
+The worker CPU profile follows the largest measurement and uses the same time and update limits.
+`cpuProfileTicks` records how many updates the profile captured. After profiling, the browser moves
+the pointer 12 times at offsets spread across the measured median tick interval. Each `pointerResponse` sample runs from the browser event timestamp
+to the first update that reads the changed cursor position. This excludes the time it takes
+to display the corresponding frame. When drawing workers are available, the table shows
+how many of their results were accepted out of all calls to the draw scheduler. The browser's
+private memory includes the simulation and its drawing workers.
+
+Supply a baseline commit to reuse one saved household across two builds. The game checks every saved pet file on close. If a run stops
+early, check `measure.json` for the last count reached and completed rows. Reaching a count alone
+does not show how well the game runs at that count.
+
+Use `worker-20-crowded-abba` to check how much the result varies with run order. Provide a
+baseline commit for this workload. It measures 2, 10, 20 and 50 pets at 20 presentation
+FPS in four fresh browser contexts, in baseline, candidate, candidate, baseline order.
+Each count settles for 40 updates and runs for 180 updates or 180 seconds. The worker
+runs release code without the profiler or pointer probe. The household is fixed across
+the four runs. The pets still choose their own actions.
+
 ## Repeating a ten-pet Family Room comparison
 
 Select `worker-20-abba` in [Measure Petz room performance](../../../.github/workflows/petz-room-performance.yml)

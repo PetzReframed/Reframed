@@ -1,8 +1,7 @@
-"""Compare the falling tears of a Babyz page's crying baby with a supplied Babyz installation.
+"""Compare the crying baby's tears with the stock filmstrip.
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_falling_tears`. The cases read the bytes
-at the addresses that `shedTears` and `fallTears` of `web/babyz/entry-playback.mjs` and the section The falling tears of
-`babyz/live-drawing.md` cite, and compare the prepared drawings with the installed filmstrip.
+Set BABYZ_GAME_DIR to rebuilt files or an installation. With Babyz.exe present the installation checks
+also read the instructions cited in docs/babyz/live-drawing.md under "The falling tears".
 """
 import os
 from pathlib import Path
@@ -21,12 +20,12 @@ BABY_VTABLE = 0x6ce744
 TEARS_VTABLE = 0x6cf954
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the falling tears.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation to compare the falling tears.")
 class InstalledFallingTearsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
-        cls.module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
 
     def read(self, address, size):
         offset = self.exe.rva_offset(address - IMAGE_BASE, size)
@@ -105,11 +104,15 @@ class InstalledFallingTearsTests(unittest.TestCase):
         self.same(0x5c21ff, "f7d9" "1bc9" "83c102")
         self.same(0x5c2218, "898218440000")
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltFallingTearsTests(unittest.TestCase):
     def test_the_drawings_are_the_filmstrips_frames(self):
-        strip = (self.module.get(kind, "TEARS_X1") for kind in ("FLH", "FLM"))
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        strip = (module.get(kind, "TEARS_X1") for kind in ("FLH", "FLM"))
         frames = decode_legacy_filmstrip(*strip)["frames"]
         colors = [f"#{index:06x}" for index in range(256)]
-        drawings = re.split(r'(?=<(?:path|g) id=)', falling_tears(self.module, colors))[1:]
+        drawings = re.split(r'(?=<(?:path|g) id=)', falling_tears(module, colors))[1:]
         self.assertEqual(len(drawings), len(frames))
         for at, (frame, drawing) in enumerate(zip(frames, drawings)):
             with self.subTest(frame=at):

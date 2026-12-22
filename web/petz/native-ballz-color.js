@@ -1,3 +1,5 @@
+import {isCustomToyColor,toyPaintIndex} from './toy-paint-color.js';
+import {readPetPaint,savePetPaint} from './pet-paint-storage.js';
 import {createNativeTextureOwnership} from './native-texture-ownership.js';
 import {nativeLnzClothingPointerView as pointerView} from './native-lnz-clothing-construction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
@@ -47,17 +49,29 @@ export function createNativeBallzColor(actor,world){
  }
  function setGroupColor(node,group,color){
   if(group===-1)return;
-  const groupColor=color<0?-1:(Math.imul(color,10)+12)|0;
+  // The pet always carries palette values that the original games can read.
+  // An exact color stays with the pet's Reframed settings.
+  const custom=isCustomToyColor(color),groupColor=color<0?-1:toyPaintIndex(world,color);
+  const start=groupColor-groupColor%10;
   node.field7aec[group]=groupColor;
   const count=()=>{const root=node.fieldc.field184;return(root.field8+root.fieldc)|0;};
   for(let index=0;index<count();index++){
    const own=node.field184;if(own.fieldf7d4[index]!==group)continue;
    let value=-1;
-   if(color>=0){const original=own.fielddfd4[index],shade=original>=10&&original<150?(original-10)%10:2;value=(Math.imul(color,10)+10+shade)|0;}
+   if(color>=0){const original=own.fielddfd4[index],shade=original>=10&&original<150?(original-10)%10:2;value=Math.max(start,Math.min(start+9,groupColor+shade-2));}
    setBallColor(node,index,value);
   }
   const own=node.field184;
   if(group===own.field35c8)own.field35c0=groupColor<0?own.field35c4:groupColor;
+  if(custom||world.nativePetPaint?.size){
+   const colors=readPetPaint(world,actor);
+   if((colors?.[group]??null)!==(custom?color:null)){
+    const next={...colors};
+    if(custom)next[group]=color;else delete next[group];
+    savePetPaint(world,actor,next);
+    if(custom&&!world.nativePetPalettes)world.bindPaintPalettes?.();
+   }
+  }
  }
  function setGroupBallColor(node,index,color){const group=node.field184.fieldf7d4[index];if(group>=0)setGroupColor(node,group,color);}
  //4580c0: actual Cartesian ball pick, then frontmost matching PaintBall region.

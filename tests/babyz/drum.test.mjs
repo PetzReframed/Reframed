@@ -17,7 +17,7 @@ const FRAMES = [["RestingA", "RestingA", REST], ["GrabbedA", "GrabbedA", [245, 2
 // A drum at (0, 0) in a 640 by 480 room whose floor lies at 342 in each of ten 64-pixel columns. At rest it covers
 // (245, 280)-(311, 342): its grab rectangle starts at row 300, a third of its 62 rows down, and its head ends above
 // row 314, a third of the grab rectangle's 42 rows further. `sounds` keeps the types of the events it raises, and
-// `events` those it sends to every character, [event, id, sprite].
+// `events` those it sends to every character, [event, id, sprite, playedByHand, musician].
 function drumToy(sounds = [], events = []) {
   const surface = {dataset: {floorCell: "64", roomFloors: Array(10).fill(342).join(","),
                              roomMaterials: Array(8).fill("d".repeat(10)).join(",")}};
@@ -31,8 +31,9 @@ function drumToy(sounds = [], events = []) {
             setAttribute: (key, value) => { attributes[key] = String(value); },
             removeAttribute: key => { delete attributes[key]; }};
   });
+  const values = Object.assign(Array(39).fill(-1), {0: 6, 2: 25, 6: 0, 7: 8, 8: 100, 21: 50, 22: 0, 34: 100, 38: 0});
   return {
-    id: "playroom-drum", dataset: {toyKind: "drum", room: "Playroom"}, frames,
+    id: "playroom-drum", dataset: {toyKind: "drum", room: "Playroom", toyAdjectives: values.join()}, frames,
     transform: "translate(0 0)", ownerDocument: {addEventListener() {}}, closest: () => scene,
     ownerSVGElement: {viewBox: {baseVal: {width: 640, height: 480}}, getScreenCTM: () => ({inverse() {}}),
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
@@ -41,7 +42,8 @@ function drumToy(sounds = [], events = []) {
     setPointerCapture() {},
     dispatchEvent(event) {
       if (event.type === "babyz-event-to-all") {
-        events.push([event.detail.event, event.detail.toy.id, event.detail.sprite]);
+        const {toy, sprite, playedByHand, musician} = event.detail;
+        events.push([event.detail.event, toy.id, sprite, Boolean(playedByHand), musician]);
       } else sounds.push(event.type);
     },
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
@@ -72,6 +74,84 @@ function keptIn(records) {
 }
 
 const noDraw = () => assert.fail("the drum drew its physics again");
+
+test("the six Drum draws reach the baby's toy match in order, and a saved Drum keeps its own values", () => {
+  const records = new Map();
+  const open = words => {
+    const drum = drumToy();
+    bindNurseryToy(drum, clockWith(keptIn(records), () => {
+      assert.ok(words.length);
+      return words.shift() * 4 / 32768;
+    }).clock);
+    assert.deepEqual(words, []);
+    const values = drum.dataset.toyAdjectives.split(",").map(Number);
+    return [9, 10, 19, 23, 24, 26].map(index => values[index]);
+  };
+  assert.deepEqual(open([10, 9, 3, 4, 5, 6]), [70, 64, 53, 19, 25, 56]);
+  const older = {rect: REST, friction: 61, elasticity: 54};
+  records.set(KEY, JSON.stringify(older));
+  assert.deepEqual(open([1, 2, 3, 4]), [61, 61, 52, 18, 24, 54]);
+  records.set(KEY, JSON.stringify({...older, adjectives: [65, 61, 15, "25"]}));
+  assert.deepEqual(open([0, 10]), [65, 61, 50, 15, 30, 54]);
+
+  const imported = drumToy();
+  const data = imported.dataset.toyAdjectives.split(",");
+  [data[9], data[10], data[19], data[23], data[24], data[26]] = [62, 63, 60, 25, 30, 55];
+  Object.assign(imported.dataset, {placement: "245,280,311,342,63,55", friction: "63", elasticity: "55",
+                                   toyAdjectives: data.join()});
+  bindNurseryToy(imported, clockWith(keptIn(records), noDraw).clock);
+  assert.equal(imported.dataset.toyAdjectives, data.join());
+});
+
+test("a baby's beat uses the drum's frames and sounds and restarts an unfinished beat", () => {
+  const sounds = [], events = [], drum = drumToy(sounds, events);
+  const {clock, advance} = clockWith(keptIn(new Map()));
+  bindNurseryToy(drum, clock);
+  const musician = {};
+  for (let index = 0; index < 3; ++index) {
+    drum["babyz-drum-hit"]({detail: {musician}});
+    assert.equal(events[index][4], musician);
+    assert.equal(events[index][3], false);
+    assert.deepEqual(shown(drum), ["Beats 0"]);
+    advance();
+    assert.deepEqual(shown(drum), ["Beats 1"]);
+  }
+  assert.deepEqual(sounds, Array(3).fill("babyz-drum-beat"));
+  assert.deepEqual(events.map(([event]) => event), [13, 13, 17]);
+});
+
+test("1 beats the focused drum and its count loses one beat every 28 updates", () => {
+  const sounds = [], events = [], drum = drumToy(sounds, events);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()));
+  let now = 0;
+  clock.performance = {now: () => now};
+  bindNurseryToy(drum, clock);
+  assert.equal(drum["aria-keyshortcuts"], "1");
+  const ignored = {key: "1", preventDefault() { assert.fail("unavailable shortcut"); }};
+  drum.keydown(ignored);
+  drum.ownerDocument.activeElement = drum;
+  drum.keydown({...ignored, key: "2"});
+  drum.keydown({...ignored, repeat: true});
+  drum.keydown({...ignored, altKey: true});
+  let prevented = 0;
+  const beat = () => drum.keydown({key: "1", preventDefault() { ++prevented; }});
+  beat();
+  now = 28 * 30 - 1;
+  drum["babyz-drum-hit"]();
+  now = 28 * 30;
+  beat();
+  beat();
+  assert.equal(prevented, 3);
+  assert.deepEqual(sounds, Array(4).fill("babyz-drum-beat"));
+  assert.deepEqual(events.map(([event]) => event), [13, 13, 13, 17]);
+  assert.deepEqual(events.map(entry => entry[3]), [true, false, true, true]);
+  assert.equal(pending(), 1);
+  for (let frame = 0; frame < 4; ++frame) {
+    assert.deepEqual(shown(drum), ["Beats " + frame]);
+    advance();
+  }
+  assert.equal(pending(), 0);
+});
 
 test("a press on its top beats the drum: a beat's frames show once, one in each update, and the last stays", () => {
   const records = new Map(), sounds = [];
@@ -117,7 +197,7 @@ test("each beat sends event 13 to every character about the drum, and every thir
   // Each event carries the drum as its sprite for the baby's goal 22: toy type 25, adjective 0 of 6 and adjective 34
   // of 100.
   const sprite = {type: 25, kind: 6, noisy: 100, toy: drum};
-  assert.deepEqual(events, [13, 13, 17, 13].map(event => [event, "playroom-drum", sprite]));
+  assert.deepEqual(events, [13, 13, 17, 13].map(event => [event, "playroom-drum", sprite, true, undefined]));
 });
 
 test("rows 280 to 299 of the resting drum beat it, rows 300 to 313 beat and lift it, and lower rows lift it", () => {
@@ -156,10 +236,12 @@ test("let go, the drum settles through its dropped frames and keeps its place, w
   assert.equal(drum.transform, "translate(-2 30)");
   assert.deepEqual(sounds, ["babyz-drum-pickup", "babyz-drum-drop"]);
   // The initializer draws the friction from 60 to 64 and the bounce from 50 to 60, as the Intercom's does.
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [243, 310, 309, 372], friction: 61, elasticity: 54});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [243, 310, 309, 372], friction: 61, elasticity: 54,
+                                                 adjectives: [64, 54, 19, 24]});
   const reopened = drumToy();
   bindNurseryToy(reopened, clockWith(keptIn(records), noDraw).clock);
   assert.equal(reopened.transform, "translate(-2 30)");
+  assert.equal(reopened.dataset.toyAdjectives, drum.dataset.toyAdjectives);
 });
 
 test("a press on the top of a settling drum cuts its dropped frames, and its head follows the frame it shows", () => {
@@ -185,5 +267,6 @@ test("a press on the top of a settling drum cuts its dropped frames, and its hea
   assert.equal(pending(), 0);
   assert.equal(drum.transform, "translate(-22 20)");
   assert.deepEqual(sounds, ["babyz-drum-pickup", "babyz-drum-drop", "babyz-drum-beat"]);
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [223, 300, 289, 362], friction: 61, elasticity: 54});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [223, 300, 289, 362], friction: 61, elasticity: 54,
+                                                 adjectives: [64, 54, 19, 24]});
 });

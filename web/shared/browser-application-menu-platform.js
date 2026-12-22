@@ -43,13 +43,8 @@ export const BROWSER_LOCAL_FILES_COMMAND=Object.freeze({id:61403,text:'File Mana
 // it asks the page for its window through optionsPanels.pictureGallery and never reaches the window procedure.
 export const BROWSER_PICTURE_GALLERY_COMMAND=Object.freeze({id:61404,text:'Picture Gallery...',parent:'menu.file'});
 export const browserPictureGalleryKeys=()=>[BROWSER_PICTURE_GALLERY_COMMAND.parent,menuControlKey(BROWSER_PICTURE_GALLERY_COMMAND.parent,BROWSER_PICTURE_GALLERY_COMMAND.text),'command.'+BROWSER_PICTURE_GALLERY_COMMAND.id];
-// Port addition: a Tools menu after Options on the main window's bar, with Breed... (command 61208,
-// petz/browser-breed-panel.js) and Editor... (BROWSER_PET_EDITOR_COMMAND below). The menu is the port's own: it has no
-// native menu behind it, and its rows ask the page for their windows through optionsPanels.breed and .editor, so a game
-// that gives neither (Oddballz) has no Tools menu. The Breed window took
-// the place of Cheat Options' Love and Make pregnant buttons: a deployment that names either of their keys (earlier)
-// in a list restricts Breed... the same way, as before. Only those two exact keys count: Cheat Options as a whole
-// does not restrict the Tools menu.
+// Tools is a page menu on the main bar. It appears when at least one tool is available.
+// Breed replaces the Love and Make pregnant buttons. Only their exact keys restrict Breed.
 export const BROWSER_BREED_COMMAND=Object.freeze({id:61208,text:'Breed...',parent:'menu.tools',earlier:Object.freeze(['menu.options.cheat_options.love','menu.options.cheat_options.make_pregnant'])});
 export const browserBreedKeys=()=>[BROWSER_BREED_COMMAND.parent,menuControlKey(BROWSER_BREED_COMMAND.parent,BROWSER_BREED_COMMAND.text),'command.'+BROWSER_BREED_COMMAND.id];
 // policy: createUiAvailability(configuration). {hidden, allowed} of Breed... for that deployment.
@@ -57,7 +52,22 @@ export function browserBreedState(policy,configuration={}){
  const named=list=>BROWSER_BREED_COMMAND.earlier.some(key=>(configuration[list]??[]).includes(key)),keys=browserBreedKeys(),hidden=keys.some(policy.hidden)||named('hidden');
  return{hidden,allowed:!hidden&&keys.every(policy.allowed)&&!named('disabled')};
 }
-// Port addition: Tools > Editor... (command 61209, petz/browser-pet-editor-panel.js), under Breed...: the pet editor's
+// Pet Manager uses the existing pet actions. Preserve restrictions on their former window.
+export const BROWSER_PET_MANAGER_COMMAND=Object.freeze({id:61230,text:'Pet Manager...',parent:'menu.tools'});
+export function browserPetManagerState(policy){
+ const {parent,text,id}=BROWSER_PET_MANAGER_COMMAND;
+ const keys=[menuControlKey(parent,text),'command.'+id,'menu.options.cheat_options','command.61202'];
+ return{hidden:keys.some(policy.hidden),allowed:keys.every(policy.allowed)};
+}
+// Toy Case keeps the former Cheat Options command and deployment restrictions.
+export const BROWSER_TOY_CASE_COMMAND=Object.freeze({id:61202,text:'Toy Case...',parent:'menu.tools'});
+export function browserToyCaseState(policy){
+ const {parent,text,id}=BROWSER_TOY_CASE_COMMAND;
+ const keys=[menuControlKey(parent,text),'command.'+id,'menu.options.cheat_options'];
+ return{hidden:keys.some(policy.hidden),allowed:keys.every(policy.allowed)};
+}
+// Keep the original command text for the menu.tools.editor deployment key. The catalog supplies the visible label.
+// Port addition: Tools > Basic Petz Editor... (command 61209, petz/browser-pet-editor-panel.js), the pet editor's
 // chooser, which the row asks the page for through optionsPanels.editor. The editor opens on the game's save (File >
 // Save Petz, petz/browser-pet-editor-session.js), so a deployment that disables that save disables the row too.
 export const BROWSER_PET_EDITOR_COMMAND=Object.freeze({id:61209,text:'Editor...',parent:'menu.tools'});
@@ -69,8 +79,8 @@ export function browserPetEditorState(policy){
 // Port addition: a Scene menu after Tools on the main window's bar, with the settings of the room the game is in. Like
 // Tools it is the port's own and has no native menu behind it. The game gives it through sceneMenu: rows() answers the
 // room's settings, each {kind, checked, toggle()} with kind one of BROWSER_SCENE_ROWS, and subscribe(listener) tells when
-// that list changes. Effect rows instead give a room, selection and select(mode). In a room without a setting the menu is greyed
-// out. A game that gives no sceneMenu (Oddballz) has no Scene menu.
+// that list changes. Effect rows give a selection and select(mode). Room Items opens a dialog for the current room.
+// An empty menu is greyed out. A game that gives no sceneMenu (Oddballz) has no Scene menu.
 // - mouse-holes, Mouse Holes Closed (command 61220): the original's option, which was a box of General Options; in a
 //   room with mouse holes.
 // - ants, Disable Ants (61221): in the room the ants visit.
@@ -81,8 +91,15 @@ export function browserPetEditorState(policy){
 export const BROWSER_SCENE_MENU='menu.scene';
 export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'},{kind:'mosquito',id:61224,text:'Disable Mosquito',caption:'menu.scene.disableMosquito'},{kind:'ship',id:61225,text:'Disable Ship',caption:'menu.scene.disableShip'},{kind:'waves',id:61226,text:'Disable Waves',caption:'menu.scene.disableWaves'},
  {kind:'weather',id:61227,text:'Weather Effects',caption:'menu.scene.weather',choices:Object.freeze(['default','enabled','disabled'])},
- {kind:'lighting',id:61228,text:'Day-Night Effects',caption:'menu.scene.lighting',choices:Object.freeze(['default','compressed','real-time','night','day'])}].map(Object.freeze));
-export const browserSceneRowKeys=kind=>{const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);return row?[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id]:[];};
+ {kind:'lighting',id:61228,text:'Day-Night Effects',caption:'menu.scene.lighting',choices:Object.freeze(['default','compressed','real-time','night','day'])},
+ {kind:'room-items',id:61229,text:'Room Items',caption:'menu.scene.roomItems'}].map(Object.freeze));
+export const browserSceneRowKeys=kind=>{
+ const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);if(!row)return [];
+ const keys=[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id];
+ // Keep existing restrictions on Bring when the command moves to Scene.
+ if(kind==='room-items')keys.push('menu.options.cheat_options.room_item','menu.options.cheat_options','command.61202');
+ return keys;
+};
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,'menu.file.local_files','command.'+BROWSER_LOCAL_FILES_COMMAND.id];
 export const browserPlayerFileCaption=(kind,t)=>t('action.'+kind)+(kind==='save'?'':'...');
@@ -156,11 +173,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const editorFile=editorFileMenu&&index===2&&original.children&&label(original.text)==='Save',item=editorFile?{...original,text:'File'}:original,row=state(item,'menu');
    if(!row.hidden)headers.push({index,item,row,text:editorFile?i18n.t('editor.file'):item.displayText??label(nativeLabel(item,{menu:handle,index,parentPath:'menu'}))});
   }
-  // The Tools menu (BROWSER_BREED_COMMAND, BROWSER_PET_EDITOR_COMMAND): on the main bar, where the page gives the Breed or
-  // the Editor window and a deployment does not hide its row.
   const breedRow=typeof optionsPanels?.breed==='function'&&!browserBreedState(policy,uiConfiguration).hidden;
+  const managerRow=typeof optionsPanels?.petManager==='function'&&!browserPetManagerState(policy).hidden;
+  const toyCaseRow=typeof optionsPanels?.cheat==='function'&&!browserToyCaseState(policy).hidden;
   const editorRow=typeof optionsPanels?.editor==='function'&&!browserPetEditorState(policy).hidden;
-  const toolsText=main&&(breedRow||editorRow)?i18n.t('menu.tools.title'):null;
+  const toolsText=main&&(breedRow||managerRow||toyCaseRow||editorRow)?i18n.t('menu.tools.title'):null;
   // The Scene menu (BROWSER_SCENE_ROWS): on the main bar, where the game gives its rows and a deployment does not hide it.
   // sceneRows(): the rows of the room the game is in now, without those a deployment hides.
   const sceneText=main&&typeof sceneMenu?.rows==='function'&&!policy.hidden(BROWSER_SCENE_MENU)?i18n.t('menu.scene.title'):null;
@@ -200,7 +217,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mutation',61211,'Mutation Options...'],['hex',61214,'Hex Options...'],['mods',61205,'Mods...'],['online',61210,'Online Options...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mutation',61211,'Mutation Options...'],['hex',61214,'Hex Options...'],['mods',61205,'Mods...'],['online',61210,'Online Options...']]){
     const key=menuControlKey(path,text),command='command.'+id;
     if(kind==='online'&&(originalOrder||editorFileMenu))continue;
     const keys=kind==='online'?[path,key,...onlineKeys]:[path,key,command];
@@ -212,7 +229,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function toolsRows(parent,anchor){
    for(const [shown,{id,parent:toolsMenu,text},state,kind,caption]of [[breedRow,BROWSER_BREED_COMMAND,()=>browserBreedState(policy,uiConfiguration),'breed','menu.tools.breed'],
-    [editorRow,BROWSER_PET_EDITOR_COMMAND,()=>browserPetEditorState(policy),'editor','menu.tools.editor']]){
+    [managerRow,BROWSER_PET_MANAGER_COMMAND,()=>browserPetManagerState(policy),'petManager','menu.tools.petManager'],
+    [toyCaseRow,BROWSER_TOY_CASE_COMMAND,()=>browserToyCaseState(policy),'cheat','menu.tools.toyCase'],
+    [editorRow,BROWSER_PET_EDITOR_COMMAND,()=>browserPetEditorState(policy),'editor','menu.tools.editor'],
+    [editorRow&&uiConfiguration?.desktopBuild&&uiConfiguration.desktopAssetEditor&&typeof optionsPanels.assetEditor==='function',
+     {id:61219,parent:'menu.tools',text:'AI Asset Editor...'},()=>browserPetEditorState(policy),'assetEditor','menu.tools.assetEditor']]){
     if(!shown||state().hidden)continue;
     const item=button({displayText:i18n.t(caption),id,flags:0},{key:menuControlKey(toolsMenu,text),allowed:state().allowed});item.dataset.portCommand=kind;
     item.addEventListener('click',()=>{if(item.disabled||!state().allowed)return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);
@@ -248,9 +269,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     item.dataset.portCommand='scene-'+kind;parent.appendChild(item);
     const current=()=>sceneRows().find(row=>row.kind===kind&&row.room===room);
     if(!choices){
-     sceneMark(item,checked===true,'menuitemcheckbox');
+     const dialog=kind==='room-items';
+     if(dialog){item.style.paddingLeft='22px';item.setAttribute('aria-haspopup','dialog');}
+     else sceneMark(item,checked===true,'menuitemcheckbox');
      item.addEventListener('pointerenter',hideSide);
-     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();current()?.toggle();});
+     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();if(dialog)current()?.open();else current()?.toggle();});
      continue;
     }
     item.setAttribute('aria-haspopup','menu');item.setAttribute('aria-expanded','false');
@@ -323,7 +346,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const groups=[
     ['general_options','hosts_options','sound_options','voice_commands','behavior_options','mutation_options','hex_options','keybind_options','online_options'],
     ['screen_saver_options'],
-    ['mods','cheat_options','debug_options'],
+    ['mods','debug_options'],
     ['cleanup','put_all_petz_away','cleanup_toy_closet','cleanup_clothes_closet'],
    ].map(keys=>keys.flatMap(key=>{const row=items.find(node=>node.dataset.uiControl===path+'.'+key);if(!row)return [];placed.add(row);return [row];}));
    groups[0].push(...items.filter(row=>!placed.has(row)));

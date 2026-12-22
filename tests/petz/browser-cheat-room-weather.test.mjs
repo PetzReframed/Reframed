@@ -6,6 +6,7 @@ import {createNativeAreaStorage} from '../../web/petz/native-area-construction.j
 import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
 import {createNativeAreaWeather} from '../../web/petz/native-area-weather.js';
 import {createNativeSandstorm} from '../../web/petz/native-sandstorm.js';
+import {createNativeRareWeather} from '../../web/petz/native-rare-weather.js';
 import {createNativeWeatherSpriteConstruction} from '../../web/petz/native-weather-sprite-construction.js';
 import {createNativeWeatherParticles} from '../../web/petz/native-weather-particles.js';
 
@@ -94,6 +95,52 @@ test('the weather results, reasons and refusals carry the record of their catalo
 test('failed storage leaves policy and native effect unchanged; corrupt stored data is ignored',()=>{
  const f=fixture();f.api.apply({mode:'rain'});const before=f.a.raw.slice();f.storage.setItem=()=>{throw Error('quota');};assert.throws(()=>f.api.apply({mode:'snow'}),/quota/);assert.deepEqual(f.a.raw,before);assert.equal(f.api.snapshot().mode,'rain');
  const api=createBrowserCheatRoomWeather(f.world,{storage:{getItem:()=>'{broken'}});assert.equal(api.snapshot().mode,'natural');
+});
+
+test('thunderstorms and fog use the outdoor rain controller and persist per room',()=>{
+ const f=fixture(),yard=f.room('backYard'),snow=f.room('snowScene');
+ f.world.nativeRareWeather=createNativeRareWeather(f.world,{thunder:{stop(){}}});
+ f.shell.field368=1;
+ f.world.global66a810.field4.fieldc=yard.area;
+ assert.deepEqual(f.api.snapshot().choices.slice(-2),[{value:'thunderstorm',label:'Thunderstorm'},{value:'fog',label:'Fog'}]);
+ assert.deepEqual(f.api.apply({mode:'thunderstorm'}).said.message,{key:'cheats.result.weather.thunderstorm',values:{}});
+ assert.equal(yard.raw[0xc],1);
+ yard.native.update(yard.raw,yard.area);
+ assert.equal(f.api.snapshot().active,'thunderstorm');
+ f.world.global66a810.field4.fieldc=snow.area;
+ assert.equal(f.api.snapshot().active,'clear');
+ assert.throws(()=>f.api.apply({mode:'thunderstorm'}),/supported/);
+ f.api.apply({mode:'rain'});
+ assert.deepEqual(f.api.apply({mode:'fog'}).said.message,{key:'cheats.result.weather.fog',values:{}});
+ assert.equal(snow.raw[0xc]|snow.raw[0xd],0);
+ snow.native.update(snow.raw,snow.area);
+ const reload=createBrowserCheatRoomWeather(f.world,{storage:f.storage});
+ assert.equal(reload.snapshot().active,'fog');
+ assert.equal(reload.modeForController(snow.raw),'fog');
+ f.shell.field4f8=0;
+ assert.equal(reload.modeForController(snow.raw),null);
+ snow.native.update(snow.raw,snow.area);
+ assert.equal(reload.snapshot().active,'clear');
+ assert.throws(()=>reload.apply({mode:'fog'}),/Weather Effects/);
+ reload.apply({mode:'natural'});
+ assert.deepEqual(JSON.parse(f.saved.get(BROWSER_ROOM_WEATHER_KEY)).rooms,{backYard:'thunderstorm'});
+ f.shell.field4f8=1;
+ f.world.global66a810.field4.fieldc=yard.area;
+ assert.equal(reload.modeForController(yard.raw),'thunderstorm');
+});
+
+test('saved outdoor effects stay unavailable indoors or without a live rain maker',()=>{
+ const f=fixture(),yard=f.room('backYard');
+ f.world.global66a810.field4.fieldc=yard.area;
+ f.api.apply({mode:'fog'});
+ const noMaker=f.room('backYard');
+ noMaker.record.field4=null;
+ for(const room of [noMaker,f.room('backYard',{indoor:true}),f.room('backYard',{rain:false})]){
+  f.world.global66a810.field4.fieldc=room.area;
+  assert.equal(f.api.snapshot().mode,'natural');
+  assert.equal(f.api.modeForController(room.raw),null);
+  for(const mode of ['thunderstorm','fog'])assert.throws(()=>f.api.apply({mode}),/supported/);
+ }
 });
 
 test('Wild West offers sandstorms without allocating rain or snow makers and saves the room override',()=>{

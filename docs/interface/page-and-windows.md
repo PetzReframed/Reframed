@@ -335,16 +335,14 @@ yellow frame of the site icon: **Petz Reframed** (the paw), **Oddballz Reframed*
 **Babyz Reframed** (the icon of `Babyz.exe`, a rattle). The Oddballz and Babyz
 icons keep their own pixels, enlarged by whole factors.
 
-- Under each playable game, **Download** links to its Windows x64 installer, universal macOS disk image, and Linux x64 Debian package on GitHub Releases.
+- Petz and Oddballz each have **Download** links to their Windows x64 installer, universal macOS disk image and Linux x64 Debian package on GitHub Releases.
 - Each playable game's tile is a plain link, so the page works without its script and with the
   keyboard: Tab reaches the tiles in order with a yellow focus ring, Enter opens
   one. The tiles are a list inside a navigation region named by the heading.
-- Babyz Reframed is greyed until the game is ready for public testing: its tile
-  and icon without colour, its name muted, and a **Coming soon** label in place
-  of the play button. The card is no link and has no downloads, so neither the
-  keyboard nor a tap can open it; it is a group marked `aria-disabled="true"` and
-  named by its name and label. A comment in `web/games/index.html` says what
-  makes it playable: a link to `/babyz/`, the play label and its downloads.
+- Babyz Reframed defaults to a grey **Coming soon** card marked `aria-disabled="true"`.
+  With a [stock house](../babyz/assets.md#offer-the-house-in-the-game-chooser) mounted
+  through `BABYZ_HOUSE_DIR`, the server gives it a **Play in browser** link to `/babyz/`.
+  The preview has no desktop downloads.
 - On a wide screen the three cards stand in one row; at a phone's width (640
   pixels or less) they are stacked, with nothing to scroll sideways. A longer
   name such as Oddballz Reframed wraps inside its card.
@@ -750,13 +748,9 @@ Welcome page is on top again and has the focus. So is the Picture Gallery that
 Select a Picture's Picture Gallery... button opens: it stays above that box,
 whose answer it gives.
 
-A port window's own questions are not the game's dialogs: Cheat Options'
-confirmation (Neglect) is drawn by the panel and leaves it as it
-is. The rule does not depend on what made the game open its dialog: one that a
-port window's own action led to covers that window too, until it is answered.
-Cheat Options' Neglect goes further and steps aside, hidden, while the game's
-Runaway Petz dialog it leads to is open (see
-[Options > Cheat Options](../petz/interface/menus.md#native-page-menus-go-to-and-options)).
+[File Manager](local-files.md#file--file-manager) draws its own Neglect confirmation.
+It stays visible until the player chooses Yes, then steps aside while the
+game shows its Runaway Petz dialog. Cancelling the confirmation keeps the file in place.
 
 **Phones.** The phone layout scales the game area with a transform, which makes
 the game area a layer of its own. The windows inside it (every port window but

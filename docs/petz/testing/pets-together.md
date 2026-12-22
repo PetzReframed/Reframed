@@ -229,8 +229,8 @@ the file and from the environment), malformed or oversized values refused,
 and the two lines of `.env.example` loading as written. `tests/petz/browser-pet-limit-setting.test.mjs` covers the cap in the
 browser preference. A stored choice above the cap gives the cap, and a new save above
 the cap is refused. `tests/petz/ui-availability.test.mjs` checks the deployment cap
-and default together. `tests/petz/browser-cheat-panel.test.mjs` checks the selectable limits in
-Cheat Options and never saves an altered value outside them. The Case's own
+and default together. `tests/petz/browser-general-options-extension.test.mjs` checks the selectable limits in
+General Options and never saves an altered value outside them. The Case's own
 list goes up to 1000 (the pet IDs), and `tests/petz/native-case-slots.test.mjs` adds three
 large-count tests with light stand-ins for the slot pets: at 1000 slots one
 allocation of 998 references, the list growing one ready slot at a time to the
@@ -253,7 +253,7 @@ Center's Pick A Pet command makes), presses Adopt Now (again when a pet in
 front of the button took the press) and names both. With real input except
 where noted it then checks that:
 
-- Cheat Options lists 2 to 40 and keeps the chosen limit for the next game
+- General Options lists 2 to 40 and keeps the chosen limit for the next game
   while the running game keeps its two slots;
 - after Save Petz, a clean native Close (no heap, stack, window, timer or
   message left) and a reload, the limit applies;

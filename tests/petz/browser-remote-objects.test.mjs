@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {runInNewContext} from 'node:vm';
 import {browserForegroundWindowIndex} from '../../web/petz/browser-native-application-host.js';
 import assert from 'node:assert/strict';
 import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../../web/petz/browser-remote-objects.js';
@@ -6,12 +7,25 @@ import {createBrowserApplicationInputPlatform} from '../../web/petz/browser-appl
 
 // The two halves joined in one thread: worker calls reach the page handler
 // directly; page calls into worker functions are nested while serving.
-function pair({serving=true}={}){
+function pair({serving=true,view,canvasFactory}={}){
  let worker,page,depth=0,requests=0;const posted=[],awaited=[];
- page=createBrowserRemotePageObjects({nested:message=>worker.invoke(message),isServing:()=>serving&&depth>0,post:message=>posted.push(message),awaitEvent:(sequence,timeout)=>{awaited.push([sequence,timeout]);return true;}});
- worker=createBrowserRemoteWorkerObjects({call:message=>{depth++;requests++;try{return JSON.parse(JSON.stringify(page.handle(JSON.parse(JSON.stringify(message)))));}finally{depth--;}}});
+ page=createBrowserRemotePageObjects({view,nested:message=>worker.invoke(message),isServing:()=>serving&&depth>0,post:message=>posted.push(message),awaitEvent:(sequence,timeout)=>{awaited.push([sequence,timeout]);return true;}});
+ worker=createBrowserRemoteWorkerObjects({canvasFactory,call:message=>{depth++;requests++;try{return JSON.parse(JSON.stringify(page.handle(JSON.parse(JSON.stringify(message)))));}finally{depth--;}}});
  return {worker,page,posted,awaited,requests:()=>requests,remote:value=>worker.proxy(page.register(value),{f:typeof value==='function'?1:undefined})};
 }
+
+test('copied records preserve special own keys without changing the prototype in either direction',()=>{
+ const {worker,page}=pair();
+ const input=JSON.parse('{"nested":{"__proto__":{"flag":true},"constructor":"value"}}');
+ const encoded=worker.encode(input);
+ assert.equal(Object.hasOwn(encoded.v.nested.v,'__proto__'),true);
+ for(const decode of [worker.decode,page.decode]){
+  const copy=decode(JSON.parse(JSON.stringify(encoded)));
+  assert.deepEqual(copy,input);
+  assert.equal(Object.getPrototypeOf(copy.nested),Object.prototype);
+  assert.equal(copy.nested.flag,undefined);
+ }
+});
 
 test('reads, method calls and constructors act on the live page object',()=>{
  const {remote}=pair();
@@ -22,6 +36,31 @@ test('reads, method calls and constructors act on the live page object',()=>{
  assert.equal(r.nested.a,1,'objects cross by handle');assert.equal(r.nested,r.nested,'one proxy per page object');
  const box=new r.Box(9);assert.equal(box.v,9);
  assert.deepEqual([...remote([5,6])],[5,6]);assert.ok('add' in r);assert.ok(!('nope' in r));
+});
+
+test('an embedded game uses its own canvas, geometry and event constructors and both windows’ typed arrays',()=>{
+ const view=runInNewContext(`({
+  HTMLCanvasElement:class {},
+  DOMRectReadOnly:class {},
+  Event:class {constructor(type){this.type=type;this.cancelable=true;}preventDefault(){this.defaultPrevented=true;}},
+  Uint8ClampedArray
+ })`);
+ const canvas={},bridge=pair({view,serving:false,canvasFactory:()=>canvas});
+ const bounds={x:1,y:2,width:3,height:4,top:2,right:4,bottom:6,left:1};
+ const pageObject=bridge.remote({
+  canvas:new view.HTMLCanvasElement(),bounds:Object.assign(new view.DOMRectReadOnly(),bounds),
+  pixels:view.Uint8ClampedArray.of(24,63,12,255),samples:Uint8ClampedArray.of(1,2)
+ });
+ assert.equal(pageObject.canvas,canvas);
+ assert.deepEqual(pageObject.bounds,bounds);
+ assert.deepEqual(pageObject.pixels,Uint8ClampedArray.of(24,63,12,255));
+ assert.deepEqual(pageObject.samples,Uint8ClampedArray.of(1,2));
+ const listener=bridge.page.decode({$:'w',i:1}),wheel=new view.Event('wheel');
+ listener.call(view,wheel);
+ assert.equal(wheel.defaultPrevented,true);
+ assert.equal(bridge.awaited.length,0);
+ listener.call(view,new view.Event('pointerdown'));
+ assert.equal(bridge.awaited.length,1);
 });
 
 test('a foreground query flushes pending writes and samples current page focus in one call',()=>{

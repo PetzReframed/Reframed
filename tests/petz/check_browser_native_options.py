@@ -106,17 +106,74 @@ def scene_effect(page, kind, mode):
     page.get_by_role('menuitemradio', name=label, exact=True).click()
 
 
+def open_toy_case(page):
+    page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
+    page.get_by_role('menuitem', name='Toy Case...', exact=True).click()
+    panel = page.locator('[data-browser-options="cheat"]')
+    tool_ready(panel)
+    return panel
+
+
 def unlock_supported_toys(panel, **click):
-    """Cheat Options' "Unlock supported toys" on an open panel. The panel opens on its Pets tab and the button is on
-    the Toys tab, so that tab is chosen first and must be the selected one; `click` goes to the button's click."""
-    tab = panel.get_by_role('tab', name='Toys', exact=True)
-    tab.click(); assert tab.get_attribute('aria-selected') == 'true', tab.get_attribute('aria-selected')
-    panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(**click)
+    """Press Unlock All on an open Toy Case panel."""
+    panel.get_by_role('button', name='Unlock All', exact=True).click(**click)
+
+
+def open_pet_manager(page):
+    page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
+    page.get_by_role('menuitem', name='Pet Manager...', exact=True).click()
+    panel = page.locator('[data-browser-options="pet-manager"]')
+    tool_ready(panel)
+    return panel
+
+
+def tool_ready(panel, timeout=60000):
+    panel.locator('[role="dialog"][aria-busy="false"]').wait_for(state='visible', timeout=timeout)
+    alert = panel.locator('[role="alert"]').inner_text()
+    assert not alert, alert
+
+
+def open_pregnancy(page, pet_id=None):
+    """Use the live pet ID on the Pregnancy tab without selecting a breeding pair."""
+    page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
+    page.get_by_role('menuitem', name='Breed...', exact=True).click()
+    panel = page.locator('[data-browser-options="breed"]')
+    tool_ready(panel)
+    tab = panel.get_by_role('tab', name='Pregnancy', exact=True)
+    tab.click()
+    assert tab.get_attribute('aria-selected') == 'true'
+    tool_ready(panel)
+    if pet_id is not None:
+        panel.get_by_label('Pet', exact=True).select_option(str(pet_id))
+    return panel
+
+
+def pregnancy_action(panel, label):
+    panel.get_by_role('button', name=label, exact=True).click()
+    tool_ready(panel)
 
 
 def open_general(page):
     menu(page, r'^General Options')
     page.locator(DIALOG).wait_for(state='visible', timeout=60000)
+
+
+def set_pet_limit(page, value, cap):
+    """Commit the next game's limit through General Options without resizing the current Case."""
+    before = page.evaluate("()=>entryModule.applicationSession.snapshot().petLimit")
+    open_general(page)
+    select = page.locator(DIALOG).get_by_role('combobox', name='Maximum Pets Out', exact=True)
+    select.wait_for(state='visible')
+    offered = select.evaluate("e=>[...e.options].map(o=>Number(o.value))")
+    assert offered == list(range(2, cap + 1)), offered
+    assert select.input_value() == str(before['next']), before
+    select.select_option(str(value))
+    control(page, 1).click()
+    page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+    page.wait_for_function("n=>entryModule.applicationSession.snapshot().petLimit.next===n", arg=value)
+    after = page.evaluate("()=>entryModule.applicationSession.snapshot().petLimit")
+    assert after == {'current': before['current'], 'next': value, 'pending': value != before['current']}, after
+    return after
 
 
 def close_general(page):
@@ -187,7 +244,10 @@ def run(browser, origin, runtime):
         assert live['bytes']['3f1'] == 1 - before['bytes']['3f1'] and live['bytes']['4f8'] == 1 - before['bytes']['4f8'] and live['mode'] == 3 and live['modal'] == 1, out
         assert all(live['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3f1', '4f8')), out
         if live['controller'] is not None: assert live['controller'] == 5, out
-        # The Cancel button puts all three back.
+        # Cancel restores the live options and discards the pending pet limit.
+        limit = dialog.get_by_role('combobox', name='Maximum Pets Out', exact=True)
+        saved_limit = limit.input_value()
+        limit.select_option('3' if saved_limit == '2' else '2')
         control(page, 2).click()
         dialog.wait_for(state='detached', timeout=60000)
         wait_ticks(10)
@@ -196,6 +256,7 @@ def run(browser, origin, runtime):
         if cancelled['controller'] is not None: assert cancelled['controller'] == before['controller'], out
         # Again, and Escape, which keeps them (IDOK for this dialog in the port).
         open_general(page)
+        assert limit.input_value() == saved_limit
         out['mirroredAfterCancel'] = mirrored(page, cancelled)
         assert all(out['mirroredAfterCancel'].values()), out
         control(page, 0x3FD).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()

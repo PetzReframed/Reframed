@@ -48,9 +48,17 @@ export function createNativeTextureLoading(world) {
           throw error;
         }
       }
-      bitmaps.load(bitmap, path, 1, 1, 1, world.localTexturePath?.(path));
+      const trial = world.trialTexturePath;
+      bitmaps.load(bitmap, path, 1, 1, 1, trial ? trial(path) : world.localTexturePath?.(path), Boolean(trial));
       const area = {};
       bitmaps.rectangle(bitmap, area);
+      // Cropping an entirely transparent pattern leaves no tile. Let the
+      // texture-list probe skip it through the usual bitmap error path.
+      if (area.field8 === area.field0 && area.fieldc === area.field4) {
+        const state = record(call("getRawMemoryErrorState"));
+        state.code = 9; state.parameter = "(Empty texture)";
+        throw Object.assign(new Error(state.parameter), { nativeCode: state.code });
+      }
       const size = Math.imul(difference(data.field1c, data.field14), signed(data.field20));
       const source = record(data.field134);
       if (world?.allocateRawMemory === undefined && source.field0 === NATIVE_RAW_MEMORY_VTABLE) {

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/TieDye TShirt.clo",
+  "origin": "installation",
+  "size": 177335,
+  "sha256": "7075c4fd5f7b4179b2ef1d8e19106cff3d4227b86fea3c733749bee17f2a3acf",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 90112,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 122880,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 126976,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 88448
+    },
+    "sha256": {
+      "pe/headers.bin": "b4585349dcba372bc4ceb5b770dc99af2f25eb34eca34b5e7a142f7d465f67ec",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "9bc3b413e27ecb8d13ff0ab802174b5c6295ca1da41c007d94c7ed2ee71d55bb",
+      "pe/.data.bin": "84e5a2def29a9ca07950e5017665ecf63ee22bb31d3d695b75811f3ead2c36c9",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "49569d55b988eae6356b8aba9df24de910625a0300e29a115a2f2f793dfded07"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_TSHIRTTIEDYE", "language": 1033, "codepage": 0, "rva": 33712, "size": 800, "sha256": "566ca8f8e5c90206c70d83bc79e24a99a4a9ca89678e1e3c30514faca96c9ad3", "kind": "lnz", "file": "lnz/CLOT_TSHIRTTIEDYE.clz"},
+    {"type": "FLH", "name": "CLOT_TSHIRTTIEDYE", "language": 1033, "codepage": 0, "rva": 34512, "size": 452, "sha256": "7947bcfe4439beb86ccfc31f92b3f779f6072a3b488444168ec80c6677e8b1f1", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTTIEDYE.flh", "note": {"label": "TieDye TShirt"}},
+    {"type": "FLH", "name": "CLOT_TSHIRTTIEDYE_AWAY", "language": 1033, "codepage": 0, "rva": 34968, "size": 52, "sha256": "6ce88fc5955ee43f444220f185275aa9e96d66868ab4d105374adf70f0f87b5b", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTTIEDYE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_TSHIRTTIEDYE", "language": 1033, "codepage": 0, "rva": 35024, "size": 78568, "sha256": "3f7788dacfde8cb947594cd75e25dc66d45534df904e9fee1c1961e5840ada99", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTTIEDYE.jxl", "note": {"frames": "filmstrips/CLOT_TSHIRTTIEDYE.flh", "palette": "game", "label": "TieDye TShirt"}, "picture": {"sha256": "ea24ebc1e730f387c6f19237a67c016a35e072c8bb21ff7d219c8d1bec8b25b1", "size": 85410, "width": 116, "height": 727, "bits": 8, "head": "424da24d010000000000360400002800000074000000d702000001000800000000006c49010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_TSHIRTTIEDYE_AWAY", "language": 1033, "codepage": 0, "rva": 113592, "size": 7296, "sha256": "5db4c0add6207bcb91e975047192396f1c9327b738a62707be2c4ea12d8a95ff", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTTIEDYE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_TSHIRTTIEDYE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "501312b91ecb6b2f16f668649bb532604d9ffbb7bcf3c9150b0f5c8417270977", "size": 8374, "width": 76, "height": 96, "bits": 8, "head": "424db62000000000000036040000280000004c000000600000000100080000000000801c000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_TSHIRTTIEDYE", "language": 1033, "codepage": 0, "rva": 120888, "size": 54, "sha256": "b90155e6c16c589609fb8e5b84031c0f63edc9e9c18a917fe414984ba0508f61", "kind": "text", "file": "text/BEVENT_CLOT_TSHIRTTIEDYE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_TSHIRTTIEDYE", "language": 1033, "codepage": 0, "rva": 120944, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_TSHIRTTIEDYE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 121016, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 121096, "size": 118, "sha256": "1f66a442c0095d5de1ec1f5f76499fb32a42710343d12aa75d6d918a0076d4ac", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "fdbd2a60c4ffc19b4e962df9bbd941c2ca4d3fae8ea72722711cfb2908f38e11", "kind": "load info", "file": "load info.json"}
+  ]
+}

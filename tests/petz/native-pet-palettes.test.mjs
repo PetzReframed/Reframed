@@ -154,7 +154,15 @@ test('the Addballz palette affects only extra balls and their connections on a l
  assert.deepEqual(draw(),[2,3,2,3]);
  items.set('addballz/toyz/tug toy.toy','');
  assert.deepEqual(draw(),[2,1,2,1]);
+ const key='toyz/tug toy.toy',blue=new Uint8Array(1024).fill(5);
+ const restore=tables.trialItems(new Map([[key,{palette:blue}]]));
+ assert.deepEqual(draw(),[5,5,5,5]);
+ restore();
+ const restoreExtra=tables.trialItems(new Map([[key,{addballz:blue}]]));
+ assert.deepEqual(draw(),[2,5,2,5]);
  world.nativeHexOptions={enablePaletteSwaps:false};
+ assert.deepEqual(draw(),[1,5,1,5]);
+ restoreExtra();
  assert.deepEqual(draw(),[1,1,1,1]);
  assert.equal(world.global662cd8,game);
 });
@@ -198,6 +206,17 @@ test('a flat sweater colors inherited lines while a worn accessory uses its own 
   createNativeBallzLineDrawing(world).lines(pet,ballz,{},null,frame,alloc(512),18,{field0:0,field4:0});
   assert.deepEqual(pens,[2]);
  },ballz);
+ const draw=()=>tables.around(pet,()=>{
+  const {balls,lines,base}=tables.parts;
+  return [base,balls[18],lines[0],balls[62],lines[4]].map(table=>table[0]);
+ },ballz);
+ const restore=tables.trialItems(new Map([
+  ['clothes/gray sweater.clo',{palette:null}],
+  ['clothes/antlers.clo',{addballz:new Uint8Array(1024).fill(5)}]
+ ]));
+ assert.deepEqual(draw(),[7,1,1,5,5]);
+ restore();
+ assert.deepEqual(draw(),[7,2,2,3,3]);
  assert.equal(world.global662cd8,game);
  assert.equal(tables.parts,null);
 });

@@ -1,0 +1,7 @@
+{
+ "CKHOOK1": {"file": "sounds/CKHOOK1.flac", "label": "ckhook1", "format": "PCM 16-bit, 22050 Hz, mono, 0.128 s", "lists": {"Toyz/Cuckoo Clock.toy SOUNDS_CLOC_C1": [1]}},
+ "CKHOOK2": {"file": "sounds/CKHOOK2.flac", "label": "ckhook2", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Cuckoo Clock.toy SOUNDS_CLOC_C1": [2]}},
+ "CKHOOK3": {"file": "sounds/CKHOOK3.flac", "label": "ckhook3", "format": "PCM 16-bit, 22050 Hz, mono, 0.134 s", "lists": {"Toyz/Cuckoo Clock.toy SOUNDS_CLOC_C1": [3]}},
+ "CUCKOO1": {"file": "sounds/CUCKOO1.flac", "label": "cuckoo1", "format": "PCM 16-bit, 22050 Hz, mono, 0.566 s", "lists": {"Toyz/Cuckoo Clock.toy SOUNDS_CLOC_C1": [0]}},
+ "TICK": {"file": "sounds/TICK.wav", "label": "tick", "format": "IMA ADPCM, 22050 Hz, mono, 0.782 s", "lists": {"Toyz/Cuckoo Clock.toy SOUNDS_CLOC_C1": [4]}}
+}

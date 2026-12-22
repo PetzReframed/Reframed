@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Pants.clo",
+  "origin": "installation",
+  "size": 148588,
+  "sha256": "93f09bd874e5d03f1f7d83137f545a8094f6026d45d81090f9ec3ccbfcf11c54",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 94208,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 98304,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 59816
+    },
+    "sha256": {
+      "pe/headers.bin": "830cfaddab77b9e2e91509a155b1fd836082e0d9650f5739e1a1450ee0e75be1",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "80e99039dc4b537c6486882596bfbcfd852feaa5cff96260baa9cd56ac99790d",
+      "pe/.data.bin": "0b5fbb1e5c362469a52f19f4a5bb0f3a0d3a3aa7848010bd24f7407b07d33f99",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "6fa6c06e2cc77448d016d33565035f5f126860cd7b53c9602db7a3ebeadce997"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSBLUE", "language": 1033, "codepage": 0, "rva": 33680, "size": 892, "sha256": "96cc878efde31a25d19cb4ee8294627d624821b79f533d070fba3caf86821cc0", "kind": "lnz", "file": "lnz/CLOT_PANTSBLUE.clz"},
+    {"type": "FLH", "name": "CLOT_PANTSBLUE", "language": 1033, "codepage": 0, "rva": 34576, "size": 412, "sha256": "10f64935c3961cea173909cf824c414cff6f01ad48890b5aafcc7eaa07337547", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSBLUE.flh", "note": {"label": "Blue Pants"}},
+    {"type": "FLH", "name": "CLOT_PANTSBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 34992, "size": 52, "sha256": "772082f79c225428ba4ae015b5a59b7b28ed1376abb442c2e9fa6a67b2da4472", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSBLUE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_PANTSBLUE", "language": 1033, "codepage": 0, "rva": 35048, "size": 50796, "sha256": "9d441e51da337c0cd4c393cf3ed5f6ceb2bb368850d50aa03a1d796479b2285f", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSBLUE.jxl", "note": {"frames": "filmstrips/CLOT_PANTSBLUE.flh", "palette": "game", "label": "Blue Pants"}, "picture": {"sha256": "a375c933625b89ca5e8f3dcafcee4564a13850c4f21f06d2e35c6fda48564d55", "size": 54598, "width": 80, "height": 669, "bits": 8, "head": "424d46d50000000000003604000028000000500000009d020000010008000000000010d1000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_PANTSBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 85848, "size": 6420, "sha256": "cafba96c3935dc4a52f3202f04c3d848082e83ba3a4f02c79d4f971e84426b0e", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSBLUE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_PANTSBLUE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "b3cb228a0130553ad4880d53eba72198d03891ab44cac70e110873d5bba24a23", "size": 7498, "width": 60, "height": 107, "bits": 8, "head": "424d4a1d00000000000036040000280000003c0000006b00000001000800000000001419000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSBLUE", "language": 1033, "codepage": 0, "rva": 92272, "size": 49, "sha256": "8fa00f2907c5c8d179d8c1c3b0aca5726c7106f01f555b38c64b9bf10d403bc1", "kind": "text", "file": "text/BEVENT_CLOT_PANTSBLUE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSBLUE", "language": 1033, "codepage": 0, "rva": 92328, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSBLUE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 92400, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 92480, "size": 100, "sha256": "88967ad511546b1245afc2253b4eaa0703ab8f775bd862d77f2d1e24ead94bcc", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33600, "size": 76, "sha256": "8b2ca50b49dcfd2dbcae59ecc4b2552816d60509c3f50b359cc7649c0b76ff9a", "kind": "load info", "file": "load info.json"}
+  ]
+}

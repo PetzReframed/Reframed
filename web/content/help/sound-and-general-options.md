@@ -14,6 +14,8 @@ You hear each change at once. Click OK or the X in the title bar, or press Esc, 
 
 Gameplay comes first. Its first control, Room set, starts at Petz 4. Select Petz 5 and close the window to switch to its rooms. In Gameplay, tick Draw name tags on petz to show each pet’s name above its head. Mouse Holes Closed is in the Scene menu, which this page tells about below.
 
+**Maximum Pets Out** sets how many pets you can bring out together. Choose a number and click **OK**. Save your pets and restart the game for the limit to take effect. A lower limit keeps all your adopted pets.
+
 In Gameplay, use the Game Speed slider to pause or choose a speed from 0.5× to 3× in half steps. Close General Options to start playing at that speed, or choose Cancel to discard the change. Each new game session starts at 1× (Normal).
 
 Under Backups, you can turn automatic saving for active pets on or off, choose how often they are saved and set backup reminders. Presentation FPS is under Display.
@@ -30,6 +32,10 @@ Under Gameplay, tick **Widescreen playrooms** for extra space in restored Petz 4
 
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.
 
+## Toy Case buttons
+
+Right-click the Toy Case to hide its Search button or Menu Bar button. Right-click the Case again and clear a checkmark to bring a button back. Hiding Search clears the search box. You can still press **M** to show or hide the menu bar.
+
 ## The Scene menu
 
 The Scene menu on the menu bar has the settings of the room you are in. In a room that has none, the menu is greyed out.
@@ -39,5 +45,6 @@ The Scene menu on the menu bar has the settings of the room you are in. In a roo
 - Disable Cockroaches keeps the cockroaches out of the Kitchen.
 - Disable Mosquito keeps the Mosquito away from South Seas.
 - Disable Ship keeps the pirate ship away from South Seas.
+- **Weather Effects** lets you choose the weather for this room. With **Natural Weather**, you may occasionally see fog or a thunderstorm in the Adoption Center, Back Yard, Beach and South Seas. Fog can also roll into the Snow Scene. To see an effect now, choose it from the list. Choose **Natural Weather** again to let the weather change on its own.
 
 Click on a setting to turn it on. A tick shows that it is on. Click on it again to turn it off. A setting stays the way you left it when you go to another room and when you start the game again.

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pink Triangle Onesie.clo",
+  "origin": "installation",
+  "size": 177414,
+  "sha256": "685af06d3649a3737b2b2b19b8f0b00caf415fba91fa68518315cbf276e3f7df",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 90112,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 122880,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 126976,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 87624
+    },
+    "sha256": {
+      "pe/headers.bin": "1a47230a04df9353c84132d8e738358b93e289b35d659cff6c458992228a3c00",
+      "pe/.text.bin": "6668e260b086979a495cd30731d7ffcc9a6a76fa948544f4d5c57d73cb0cf00b",
+      "pe/.rdata.bin": "666e08272117ae8e3f9fef50efef4a680e69c332e03b40198d9dea4ba3112b36",
+      "pe/.data.bin": "1addd02dcc4904d51937c19ec4b62bd1ad13bc6cf5294141146febd4fa6c6588",
+      "pe/.reloc.bin": "deff6a45bff5774e3e3557588d870adf4fbd2f7dd3151bf3078025d6199b2c9e",
+      "pe/debug.bin": "7ea8f7bcbeaf1999538c11b6e34abbe68f8c8d4cd33a15fd9a6fa69522202c4c"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Polka Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Polka Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_ONESIETRIANGLEP", "language": 1033, "codepage": 0, "rva": 33728, "size": 1079, "sha256": "bee8e16202c65e8620867c5516df15587e877d0a3ee77c6b8660dd406d1be264", "kind": "lnz", "file": "lnz/CLOT_ONESIETRIANGLEP.clz"},
+    {"type": "FLH", "name": "CLOT_ONESIETRIANGLEP", "language": 1033, "codepage": 0, "rva": 34808, "size": 452, "sha256": "bd6f999288dcddc45d28acbe97703a350f157066d93cc2ec5d6df7c79fc7c852", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIETRIANGLEP.flh", "note": {"label": "Pink Triangle Onesie"}},
+    {"type": "FLH", "name": "CLOT_ONESIETRIANGLEP_AWAY", "language": 1033, "codepage": 0, "rva": 35264, "size": 52, "sha256": "a3d7488eb4ddcfe6c9702a49697d5da1dc0c56b5911f9d2c48304b7257e31776", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIETRIANGLEP_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_ONESIETRIANGLEP", "language": 1033, "codepage": 0, "rva": 35320, "size": 77764, "sha256": "99ea3e7d9bf9fd0da9526290bb3737bdfd2b932b0b8171d85c94ebd364221f50", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIETRIANGLEP.jxl", "note": {"frames": "filmstrips/CLOT_ONESIETRIANGLEP.flh", "palette": "game", "label": "Pink Triangle Onesie"}, "picture": {"sha256": "56f16945cd9986a2cb08b2de2a0722f6a0c9a50184111ba9f4f7c75fdd620020", "size": 84670, "width": 108, "height": 774, "bits": 8, "head": "424dbe4a01000000000036040000280000006c0000000603000001000800000000008846010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_ONESIETRIANGLEP_AWAY", "language": 1033, "codepage": 0, "rva": 113088, "size": 6936, "sha256": "31ccf145b04dbe44b8ac57b8e4adf49d64f9342b665450ac36f2849e5ad6c0f2", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIETRIANGLEP_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_ONESIETRIANGLEP_AWAY.flh", "palette": "game"}, "picture": {"sha256": "af2a3a8d19df44bd634d1021bd908cd6074313d4e31ddfe684591f805173c58a", "size": 8014, "width": 68, "height": 102, "bits": 8, "head": "424d4e1f000000000000360400002800000044000000660000000100080000000000181b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_ONESIETRIANGLEP", "language": 1033, "codepage": 0, "rva": 120024, "size": 60, "sha256": "bb2e5d9d4acbd8525c107aa3b56a4536cabc28001d9489eeec58b53060e79b1a", "kind": "text", "file": "text/BEVENT_CLOT_ONESIETRIANGLEP.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_ONESIETRIANGLEP", "language": 1033, "codepage": 0, "rva": 120088, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_ONESIETRIANGLEP.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 120160, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 120240, "size": 152, "sha256": "d92fb6dcbe6b6fe85ea67ae76e41191162a0054fdf895f27cac3ff574b6613f7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33648, "size": 76, "sha256": "ba5fcca7007fb7a5fc1e825078078a57b2ccf0a465efe90a59b0800b30998f02", "kind": "load info", "file": "load info.json"}
+  ]
+}

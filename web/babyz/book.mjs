@@ -5,15 +5,15 @@
 // dialogs of the page that leave the game running. What a page and an item of the File menu do is book-plan.mjs's; a
 // page's photo is one of the Picture Gallery's (photos.mjs), decoded from its JPEG XL file there. The book exists only
 // where the page keeps photos (storage-page.mjs binds it then).
-import {addPage, BOOK_MENU, BOOK_NAME_LIMIT, BOOK_PAGES, BOOK_WINDOW, bookNames, bookTitle, BOX_CAPTIONS,
+import {addPage, appendBookPhoto, BOOK_MENU, BOOK_NAME_LIMIT, BOOK_PAGES, BOOK_WINDOW, bookNames, bookTitle, BOX_CAPTIONS,
   buttonStates, CAPTION_LIMIT, changePhoto, CHOOSE_BOOK, COVER, DELETE_PAGE, deletePage, deletePhoto, firstPage,
-  fullBook, fullMove, inDragStrip, insertPage, keepBook, lastPage, loadBook, MESSAGE, MOVE_PAGE, movePage, moveTargets,
-  NAME_BOOK, nextPage, openBookKey, openingPage, pageLine, pagePhoto, pageState, photoPlace, PICK_PHOTO, PICK_PROMPTS,
+  fullBook, fullMove, GROUP_PHOTO, inDragStrip, insertPage, keepBook, lastPage, loadBook, MESSAGE, MOVE_PAGE, movePage,
+  moveTargets, NAME_BOOK, NEW_CAPTION, nextPage, openBookKey, openingPage, pageLine, pagePhoto, pageState, photoPlace,
+  PICK_PHOTO, PICK_PROMPTS, picturedBooks,
   previousPage, setCaption, typedBookName} from "./book-plan.mjs";
 import {dialogPixels} from "./camera-plan.mjs";
 import {createBabyzPhotoGallery, loadShared} from "./photos.mjs";
-import {readBabySaveParts} from "./save-copy.mjs";
-import {keptBabies} from "./storage.mjs";
+import {bookOwners} from "./storage.mjs";
 
 const IDS = Object.freeze({art: "babyz-book-art", open: "babyz-book-open", window: "babyz-book",
   photos: "babyz-photos-open"});
@@ -31,6 +31,7 @@ const placed = ([left, top, right, bottom]) => ({position: "absolute", left: `${
 // chosen first), buttons (the template's buttons to show), initial (the button that has the focus). Answers a promise
 // of {button, index, value}: the button pressed, the list's chosen line and the edit box's text.
 function askBox(doc, template, {caption = template.caption, text, items = [], chosen = 0, buttons, initial}) {
+  const multiple = template === GROUP_PHOTO;
   const dialog = doc.createElement("dialog");
   dialog.setAttribute("aria-label", caption);
   Object.assign(dialog.style, {position: "fixed", top: "6rem", left: "0", right: "0", margin: "0 auto", padding: "0",
@@ -48,20 +49,28 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
     const {name, rect} = control;
     if ((name === "ok" || name === "cancel" || name === "yes" || name === "no") && !buttons.includes(name)) continue;
     let node;
-    if (name === "text") {
+    if (name === "text" || name === "prompt") {
       node = doc.createElement("p");
       node.textContent = text ?? control.text;
       Object.assign(node.style, {whiteSpace: "pre-line", overflowWrap: "anywhere"});
     } else if (name === "list") {
       node = doc.createElement("select");
-      node.size = 2;
+      node.multiple = multiple;
+      node.size = multiple ? 3 : 2;
       node.setAttribute("aria-label", caption);
       for (const item of items) {
         const option = doc.createElement("option");
         option.textContent = item;
         node.append(option);
+        if (multiple) option.selected = true;
       }
-      node.selectedIndex = items.length ? chosen : -1;
+      if (!multiple) node.selectedIndex = items.length ? chosen : -1;
+    } else if (name === "caption") {
+      node = doc.createElement("textarea");
+      node.setAttribute("aria-label", "Photo caption");
+      node.maxLength = CAPTION_LIMIT;
+      node.value = NEW_CAPTION;
+      Object.assign(node.style, {font: "inherit", resize: "none"});
     } else if (name === "edit") {
       node = doc.createElement("input");
       node.type = "text";
@@ -81,7 +90,25 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
   }
   doc.body.append(dialog);
   return new Promise(resolve => {
+    // Dialog 201 starts with every book selected. Add to all only restores
+    // the selection. Add Photo is disabled with no selection (0x503342).
+    const selection = () => Array.from(parts.list.children).flatMap((item, i) => item.selected ? [i] : []);
+    if (multiple) {
+      parts.list.addEventListener("change", () => { parts.ok.disabled = !selection().length; });
+      parts.all.addEventListener("click", () => {
+        for (const item of parts.list.children) item.selected = true;
+        parts.ok.disabled = false;
+      });
+    }
     function finish(button) {
+      if (multiple) {
+        const indices = selection();
+        if (button === "ok" && !indices.length) return;
+        dialog.close();
+        dialog.remove();
+        resolve({button, indices, caption: parts.caption.value});
+        return;
+      }
       // OK answers a chosen line where the box has a list (the original's OK does nothing without one).
       if (button === "ok" && parts.list && parts.list.selectedIndex < 0) return;
       if (button === "ok" && parts.edit && parts.ok.disabled) return;
@@ -110,7 +137,7 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
 
 // options: storage, the page's localStorage; indexedDB; say(text), the page's status line; load(name), a module of the
 // game's server's /shared/ (photos.mjs); download(file), the page's download; babyName(), the name of the page's baby,
-// or null. Answers null where the page carries no book artwork, otherwise {open, putPhoto}.
+// or null. Answers null where the page carries no book artwork, otherwise the book controls.
 export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, download, babyName = () => null}) {
   const art = doc.getElementById(IDS.art);
   if (!art) return null;
@@ -136,13 +163,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
   function babyNames() {
     const names = new Set();
     try {
-      for (const baby of keptBabies(storage).babies) {
-        try {
-          names.add(readBabySaveParts(baby.save).name);
-        } catch {
-          // A kept baby whose name cannot be read has no book in the list.
-        }
-      }
+      for (const owner of bookOwners(storage).values()) names.add(owner);
     } catch {
       // Without the page's storage only the page's baby is listed.
     }
@@ -280,10 +301,13 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       images.forEach((image, index) => { image.hidden = index !== states[button]; });
     }
   }
-  function render() {
-    const shown = state();
+  function title() {
     view.dialog.setAttribute("aria-label", bookTitle(name));
     view.title.textContent = bookTitle(name);
+  }
+  function render() {
+    const shown = state();
+    title();
     view.line.textContent = pageLine(pages.length, at);
     view.cover.hidden = at >= 0;
     view.page.hidden = view.photo.hidden = at < 0;
@@ -513,30 +537,50 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     if (answer.button === "ok") return show(names[answer.index]);
   }
 
-  // Put in Babybook: the photo goes on a new last page of the book of the page's baby, named by the player for a baby
-  // the page knows by no name. keep() keeps the photo in the gallery and answers what the gallery's save answers, or
-  // null when it kept nothing. A book that is open stays at the page it shows; a closed one opens at the new page.
-  async function putPhoto(keepPhoto) {
+  // A portrait goes straight to its baby's book. A group photo offers the pictured
+  // babies' books (dialog 201). Keep a book already open at the page the player chose.
+  async function putPhoto(keepPhoto, adoptions) {
     if (busy) return say("The Baby Book is waiting for an answer in its own box.");
     busy = true;
     try {
-      let owner = babyName() || typed;
-      if (!owner) {
+      const pictured = adoptions && picturedBooks(storage, adoptions);
+      let owners = pictured ?? [babyName() || typed], caption = NEW_CAPTION;
+      if (owners.length > 1) {
+        const items = owners.slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+        const answer = await askBox(doc, GROUP_PHOTO, {items, buttons: ["ok", "cancel"]});
+        if (answer.button !== "ok") return;
+        owners = answer.indices.map(index => items[index]);
+        caption = answer.caption;
+      } else if (!owners[0]) {
         const answer = await askBox(doc, NAME_BOOK, {buttons: ["ok", "cancel"]});
         if (answer.button !== "ok") return;
-        owner = typed = typedBookName(answer.value);
+        typed = typedBookName(answer.value);
+        owners = [typed];
       }
-      const before = loadBook(storage, owner);
-      if (before.length >= BOOK_PAGES) return await warn(fullBook(owner), BOX_CAPTIONS.add);
+      function checkNames() {
+        if (pictured && picturedBooks(storage, adoptions).some((owner, index) => owner !== pictured[index])) {
+          throw new Error("A baby in this photo was renamed. Choose the books again.");
+        }
+      }
+      const ready = [];
+      for (const owner of owners) {
+        if (loadBook(storage, owner).length >= BOOK_PAGES) await warn(fullBook(owner), BOX_CAPTIONS.add);
+        else ready.push(owner);
+      }
+      if (!ready.length) return;
+      checkNames();
       const saved = await keepPhoto();
       if (!saved) return;
-      const result = addPage(loadBook(storage, owner), {key: saved.key, id: saved.id, own: true});
-      if (result.full) return await warn(fullBook(owner), BOX_CAPTIONS.add);
-      if (!keep(result, owner)) return;
-      say(`The photo is kept in the Picture Gallery as ${saved.name} and is the last page of ${owner}'s Baby Book.`);
-      if (!view?.dialog.open) return show(owner, result.at);
-      if (owner === name) {
-        pages = result.pages;
+      checkNames();
+      const changes = appendBookPhoto(storage, ready, saved, caption);
+      const last = ready.at(-1);
+      say(ready.length === 1 ?
+        `The photo is kept in the Picture Gallery as ${saved.name} and is the last page of ${last}'s Baby Book.` :
+        `The photo is kept in the Picture Gallery as ${saved.name} and in ${ready.length} Baby Books.`);
+      if (!view?.dialog.open) return show(last);
+      const open = changes.find(change => change.name.toLowerCase() === name.toLowerCase());
+      if (open) {
+        pages = open.result.pages;
         render();
       }
     } catch (error) {
@@ -560,5 +604,10 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     event.preventDefault();
     run(open);
   });
-  return {open: () => run(open), putPhoto};
+  function renamed(before, after) {
+    if (!view?.dialog.open || name.toLowerCase() !== before.toLowerCase()) return;
+    name = after;
+    title();
+  }
+  return {open: () => run(open), putPhoto, get busy() { return busy; }, renamed};
 }

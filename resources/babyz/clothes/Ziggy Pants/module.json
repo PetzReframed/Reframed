@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Ziggy Pants.clo",
+  "origin": "installation",
+  "size": 148613,
+  "sha256": "abff961d431404b7b01b73fc8c7b4c99c74a81ed3ab37535f267d34a1e417894",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 94208,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 98304,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 59624
+    },
+    "sha256": {
+      "pe/headers.bin": "597ae121b2bf14bcd92deb311925fa6978743e3e41bc63465e2b828b059d1607",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "9becc2e3d2fae1397b989e38dab502a1a9587cfdb6038e51b02b1fa0af14b53c",
+      "pe/.data.bin": "c24e8b5e4e4fab70c450f983520e14120ec175d98ed544e10d778a54a580c6fc",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "0610cf6a8106196ada3bb99a7234a07b060f801c25725f7660fbbf7b8691e5ce"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSZIGGY", "language": 1033, "codepage": 0, "rva": 33696, "size": 928, "sha256": "5f75e0fa2fe4ab8a5fae3a7eaeb79ccf3edb1813ab2dab02b68cb11881fd7855", "kind": "lnz", "file": "lnz/CLOT_PANTSZIGGY.clz"},
+    {"type": "FLH", "name": "CLOT_PANTSZIGGY", "language": 1033, "codepage": 0, "rva": 34624, "size": 412, "sha256": "a349e7b90a8964d021ca62becaa655869f1a37933eb8297ba847077af6c3c23b", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSZIGGY.flh", "note": {"label": "Ziggy Pants"}},
+    {"type": "FLH", "name": "CLOT_PANTSZIGGY_AWAY", "language": 1033, "codepage": 0, "rva": 35040, "size": 52, "sha256": "772082f79c225428ba4ae015b5a59b7b28ed1376abb442c2e9fa6a67b2da4472", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSZIGGY_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_PANTSZIGGY", "language": 1033, "codepage": 0, "rva": 35096, "size": 50552, "sha256": "da32eb9c02a4f16a6c25c6d501750524aa83ce05476af951e59c7054f04271be", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSZIGGY.jxl", "note": {"frames": "filmstrips/CLOT_PANTSZIGGY.flh", "palette": "game", "label": "Ziggy Pants"}, "picture": {"sha256": "3914f64f9e3ea7c8904473badb4df378ae307201ab191aa86ea899a751db7857", "size": 54598, "width": 80, "height": 669, "bits": 8, "head": "424d46d50000000000003604000028000000500000009d020000010008000000000010d1000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_PANTSZIGGY_AWAY", "language": 1033, "codepage": 0, "rva": 85648, "size": 6420, "sha256": "e70d055b610cf0574902968ca8d9af24faf492f0ef6a54e980b6e637f9eb8209", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSZIGGY_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_PANTSZIGGY_AWAY.flh", "palette": "game"}, "picture": {"sha256": "25eb57f95eb3782873e23c35a9a218145af73c2747fef04e0ab82f1631de8eec", "size": 7498, "width": 60, "height": 107, "bits": 8, "head": "424d4a1d00000000000036040000280000003c0000006b00000001000800000000001419000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSZIGGY", "language": 1033, "codepage": 0, "rva": 92072, "size": 50, "sha256": "5d7b32ca436647c6c393db1d1b78cbb772c149be7d8f7823528c3791720c1952", "kind": "text", "file": "text/BEVENT_CLOT_PANTSZIGGY.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSZIGGY", "language": 1033, "codepage": 0, "rva": 92128, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSZIGGY.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 92200, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 92280, "size": 106, "sha256": "c2419eeb536ec11bcf1c7a73d82c0466a166f3bd8489e221e82efd5750513684", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "389a13841124ffe2fd36b7cae446900dfca5e743c5b9b58314a6d7f243e705c8", "kind": "load info", "file": "load info.json"}
+  ]
+}

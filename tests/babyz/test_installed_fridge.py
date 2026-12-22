@@ -1,20 +1,24 @@
-"""Compare the prepared Kitchen's refrigerator with a supplied Babyz installation
+"""Compare the prepared Kitchen's four cabinets with a supplied Babyz installation
 (babyz/kitchen.md#the-refrigerator)."""
 
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
 import struct
+from tempfile import TemporaryDirectory
 import unittest
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import write_room_keys
+from tools.babyz.kitchen_browser import saved_foods
 from tools.babyz.kitchen_fridge import (CABINET, COLUMNS, DOOR, DOOR_SOUNDS, FILMSTRIPS, FIRST_CONTENTS, FOOD_GROUPS,
-                                        FOODS, HOLD_MAGIC, ROW_FRAMES, SLOT_EDGES, away_place, bounds, door_regions,
-                                        fridge_view, frames_of, slot_rects)
+                                        FOODS, FREEZER, FREEZER_SLOT_EDGES, HOLD_MAGIC, ROW_FRAMES, SLOT_EDGES,
+                                        away_place, bounds, door_regions, fridge_view, frames_of, slot_rects)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, kitchen_layers
 from tools.babyz.nursery_browser import filmstrip_group, room_grounds
 from tools.babyz.nursery_preview import named_frame
@@ -31,6 +35,53 @@ FINGERPRINTS = {
     TOYS["Carrot Food Jar"]: "d47cf81a803a0c84d225352e2c7e5f5cf77f6d358a58e1e3b42e40d6c650c243",
 }
 CODE = (
+    # The wall doors use the cabinet list. The left alone requires a shell wider than 950.
+    (KITCHEN_MODULE, 0x10006007, "68003a011068e4390110"),
+    (KITCHEN_MODULE, 0x10006094, "68003a011068c8390110"),
+    (KITCHEN_MODULE, 0x10002b38, "bfb60300008b0839b9c80500007f60"),
+    (KITCHEN_MODULE, 0x10002bfa, "39b8c80500000f8ea7020000"),
+    # Closed, test the full rectangle. Open, take one seventh at either edge. Play type 1 to close and 0 to open.
+    (KITCHEN_MODULE, 0x10002df4, "3bca0f8cb10000003b48080f8da80000008b7f048b48043bf90f8c9a0000003b780c0f8d91000000"),
+    (KITCHEN_MODULE, 0x10002944, "3bca7c7a3b48087d758b7f048b48043bf97c6b3b780c7d66"),
+    *((KITCHEN_MODULE, address, "b893244992f7ed03d5b893244992c1fa028bcac1e91f03d18bcb03d78bea8b5424182bca")
+      for address in (0x100027c6, 0x10002c76)),
+    *((KITCHEN_MODULE, address, "8b166aff6a018bceff9284030000") for address in (0x100028b9, 0x10002d69)),
+    *((KITCHEN_MODULE, address, "8b166aff6a008bceff9284030000") for address in (0x10002997, 0x10002e57)),
+    # Each cabinet's row offset and its slot edges, relative to EntireArea.
+    (KITCHEN_MODULE, 0x1000680f, "c744242402000000c744243028000000c74424381a000000c744241c6e000000c744242080000000"),
+    (KITCHEN_MODULE, 0x10006917, "c744242c02000000c744242878000000c744242437000000c7442438de000000c74424307d000000"),
+    # GetCaseable reads +0x3dcd. Each of the other Kitchen toys with a shelf drawing sets that byte.
+    (EXE, 0x63c6d0, "c680cd3d000001"),
+    (EXE, 0x6a9fed, "c680cd3d000001"),
+    ("Resource/Toyz/Medicine Bottle.toy", 0x1000114c, "bb01000000"),
+    ("Resource/Toyz/Medicine Bottle.toy", 0x100011ce, "889ecd3d0000"),
+    ("Resource/Toyz/Sponge.toy", 0x100016dc, "b001"),
+    ("Resource/Toyz/Sponge.toy", 0x100016ef, "8886cd3d0000"),
+    ("Resource/Toyz/Rag.toy", 0x100017bc, "b001"),
+    ("Resource/Toyz/Rag.toy", 0x100017cf, "8886cd3d0000"),
+    # InitTempAlpo binds the freezer (Area +0xa50) to the same sound list as the lower door.
+    (KITCHEN_MODULE, 0x10005733, "68803b011068643b01105168e8030000ff15c49600108b8d500a000083c40450ff97c80300008b8d50"
+                                 "0a000068803b0110ff15d4940010"),
+    # Kitchen_Freezer::RunClicks checks for a free hand, enabled clicks, a wide shell and a new press.
+    (KITCHEN_MODULE, 0x10001d0b, "8b0d709400108b410c85c00f85000300008b156c9400108b420c85c00f85ef0200008a83550a000084"
+                                 "c00f84e1020000a1689400108b0039b8c80500000f8ece0200008a88f605000084c90f84c00200008a"
+                                 "88f705000084c90f85b20200008b168bceff92d403000083e8000f84a9010000"),
+    # To close, narrow both edge strips to a seventh of the width, set state 0 and play type 1.
+    (KITCHEN_MODULE, 0x10001dc2, "b893244992f7ed03d5c1fa028bc2c1e81f03d0b89324499203d78bea8b5424142bcaf7e903d18b4424"
+                                 "1cc1fa028bcac1e91f03d12bc2"),
+    (KITCHEN_MODULE, 0x10001e81, "8d4424128bce50c783c009000000000000c644241601ff15609400108b166a018bceff52588b0d983c"
+                                 "01106a018b01ff50588b166aff6a018bceff9284030000"),
+    # To open, start at right + 4 * (left - right) / 5, toggle the state and play type 0.
+    (KITCHEN_MODULE, 0x10001f26, "8b068bceff50388bd08b028b6a048b4a082bc18b520cc1e002895424308bd0b867666666f7ead1fa8b"
+                                 "c2c1e81f03d0a16894001003d18b0005140600008b383bfa0f8caf0000003bf90f8da70000008b4004"
+                                 "3bc50f8c9c0000003b4424300f8d92000000"),
+    (KITCHEN_MODULE, 0x10001f8a, "8b83c009000033c985c00f94c18d542413898bc0090000528bcec644241701ff15609400108b066a01"
+                                 "8bceff50588b0d983c01106a018b11ff52588b066aff6a008bceff9084030000"),
+    # SpriteCabinet's constructor receives three columns and one row, category -1, justification 1, the freezer
+    # door and the row offset from stack +0x1c.
+    (KITCHEN_MODULE, 0x100064ad, "8b95500a00008d4c241c6a01516aff6a018d442423528d4c242c508d9424bc000000518d84249c0000"
+                                 "00528d8c24e8000000508d94248c000000515268003a01108d44245468143901108d4c245450518bce"
+                                 "885c244fc7442454ffffffffc744246001000000c744245c03000000ff15bc960010"),
     # Kitchen_Fridge's constructor names the prop Fridge and passes no callback, no linked props, true for the click
     # flag (seventh argument, byte 0x45a5) and true for the saved state (twelfth argument, byte 0x45a6).
     (KITCHEN_MODULE, 0x10002099, "83c8ff5168a83c0110894424288944241068a83c0110518d442430518d54241c50526a0168a83c0110"
@@ -214,6 +265,12 @@ LITERALS = {
           0x7b36b0: "Eating%d"},
     KITCHEN_MODULE: {0x100135a8: "Fridge", 0x10013b48: r"Kitchen\Kitchen_Fridge.flm",
                      0x10013b80: r"\Art\Sprites\Area\Kitchen\Sounds_Area_Kitchen_Fridge.txt",
+                     0x10013b64: r"Kitchen\Kitchen_Freezer.flm",
+                     0x10013a00: r"\Art\Sprites\Area\Kitchen\Sounds_Area_Kitchen_Cabinet.txt",
+                     0x100139e4: r"Kitchen\Kitchen_L_Cab.flm", 0x100139c8: r"Kitchen\Kitchen_M_Cab.flm",
+                     0x100138ac: r"\Art\Sprites\Area\Kitchen\Kitchen_L_Cabinet.flm",
+                     0x1001387c: r"\Art\Sprites\Area\Kitchen\Kitchen_M_Cabinet.flm",
+                     0x10013914: r"\Art\Sprites\Area\Kitchen\Kitchen_Freezer_Cabinet.flm",
                      0x100138dc: r"\Art\Sprites\Area\Kitchen\Kitchen_Fridge_Cabinet.flm"},
 }
 EXPORTS = {
@@ -237,12 +294,12 @@ EXPORTS = {
 CABINET_VTABLE = {0x3e4: "?get_away_frame_offset@SpriteContainer@@UBEHABH@Z",
                   0x3e8: "?check_run_clicks_on_rect@SpriteCabinet@@UAE_NABHAAU?$XTPoint@H@@AA_N@Z",
                   0x260: "?GetDropTest@SpriteContainer@@UBE?AW4EDrop@@ABVAlpoSprite@@@Z"}
-# The refrigerator door's Host vtable runs its own click routine, and its XSound vtable takes the shared foley, state
-# and rectangle.
-FRIDGE_VTABLES = {0x1000a4a8: {0x0: 0x10002190},
-                  0x1000a4e0: {0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
-                               0x384: "?PlayFoleySound@Sprite_Bi_State_Alpo@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
-                               0x3d4: "?GetState@Sprite_Bi_State_Alpo@@UBEHXZ"}}
+# The doors' Host vtables run separate click routines. The XSound vtables share foley, state and rectangle.
+DOOR_METHODS = {0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
+                0x384: "?PlayFoleySound@Sprite_Bi_State_Alpo@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+                0x3d4: "?GetState@Sprite_Bi_State_Alpo@@UBEHXZ"}
+FRIDGE_VTABLES = {0x1000a4a8: {0x0: 0x10002190}, 0x1000a4e0: DOOR_METHODS,
+                  0x1000a064: {0x0: 0x10001c10}, 0x1000a09c: DOOR_METHODS}
 # How each of the Kitchen's toys falls (babyz/kitchen.md#the-fall-of-the-kitchens-toys): its module's vtable, its
 # RunClicksDropped, and the instructions of InitToyExtraCode that give a new toy its friction, adjective 10, and its
 # bounce, adjective 26. The bottle and the Spoon push the friction 40. Every other value is the lowest of its range plus
@@ -306,7 +363,8 @@ def string_1002(module: PeFile) -> str:
     raise AssertionError("String 1002 is missing")
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledFridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -358,6 +416,28 @@ class InstalledFridgeTests(unittest.TestCase):
         # The constructor call's setup loads 3 for both grid references.
         self.assertEqual(pe.get_data(0x6747, 5), b"\xb8\x03\x00\x00\x00")
         self.assertEqual(COLUMNS, 3)
+
+    def test_freezer_is_a_single_row_and_uses_away_a(self):
+        pe = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
+        # InitTempAlpo sets esi to 3. After pushing the allocation size, its slot arrays start at 0x6c,
+        # 0xcc, 0x84 and 0xa8. The row offset at 0x20 is ebx, zero.
+        self.assertEqual(pe.get_data(0x6406, 5), b"\xbe\x03\x00\x00\x00")
+        self.assertEqual(pe.get_data(0x641d, 0x648e - 0x641d).hex(),
+                         "b84d00000068b4470000895c2420c744246c43000000c744247082000000c7442474c900000089b424cc000000"
+                         "89b424d000000089b424d4000000c784248400000081000000c7842488000000c8000000c784248c0000000b01"
+                         "0000898424a8000000898424ac000000898424b0000000")
+        self.assertEqual(FREEZER_SLOT_EDGES, ((67, 3, 129, 77), (130, 3, 200, 77), (201, 3, 267, 77)))
+        frames = frames_of(self.room, FREEZER)
+        area = frames[named_frame(frames, FREEZER, "EntireArea")]
+        door = frames_of(self.room, "KITCHEN_FREEZER")
+        self.assertEqual(bounds(door[named_frame(door, "KITCHEN_FREEZER", "Freezer_State1")]), bounds(area))
+        self.assertEqual(door_regions(bounds(area), freezer=True),
+                         ((60, 0, 293, 86), ((1, 0, 42, 86), (252, 0, 293, 86))))
+        slots = slot_rects(area, FREEZER_SLOT_EDGES)
+        self.assertEqual(slots, [(68, 3, 130, 77), (131, 3, 201, 77), (202, 3, 268, 77)])
+        for toy, name in FILMSTRIPS.items():
+            away = frames_of(PeFile(GAME / TOYS[toy]), name + "_AWAY")
+            self.assertEqual([away_place(away, slot, rect)[0] for slot, rect in enumerate(slots, 9)], [0, 0, 0], toy)
 
     def test_food_modules(self):
         for toy, name in FILMSTRIPS.items():
@@ -432,6 +512,13 @@ class InstalledFridgeTests(unittest.TestCase):
             self.assertEqual(imports[0x3028], b"?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z", toy)
         self.assertEqual((list(room_grounds(GAME, "Kitchen")), list(room_grounds(GAME, "Back Yard"))), ([], ["sandy"]))
 
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltFridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.room = PeFile(GAME / KITCHEN_MODULE)
+
     def test_first_contents_stand_on_the_shelves(self):
         frames = frames_of(self.room, CABINET)
         area = frames[named_frame(frames, CABINET, "EntireArea")]
@@ -447,11 +534,16 @@ class InstalledFridgeTests(unittest.TestCase):
             left, top, right, bottom = bounds(away[index])
             drawn[toy] = (index, (left + dx, top + dy, right + dx, bottom + dy))
         self.assertEqual(drawn, STORED)
-        # The reference saved refrigerator holds the first contents slot by slot, and the stored foods' flavors are
-        # the page's.
-        saved = saved_keys(GAME)["containers"]["Kitchen_Fridge_Cabinet.flm"]
+        # The saved slots and their food flavors must also restore the same page state as a first visit.
+        with TemporaryDirectory() as folder:
+            keys = write_room_keys(Path(folder))
+            cabinets = saved_keys(Path(folder))["containers"]
+            data = (keys / "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv").read_bytes()
+            freezer = (keys / "C Kitchen_Freezer_Cabinet.flm's Sprites.lkv").read_bytes()
+        self.assertEqual(cabinets["Kitchen_Freezer_Cabinet.flm"], [None] * 3)
+        self.assertEqual(saved_foods(None, data, freezer), saved_foods(None, None))
+        saved = cabinets["Kitchen_Fridge_Cabinet.flm"]
         self.assertEqual({slot: record["name"] for slot, record in enumerate(saved) if record}, dict(FIRST_CONTENTS))
-        data = (GAME / "Resource/Keys/C Kitchen_Fridge_Cabinet.flm's Sprites.lkv").read_bytes()
         flavors = {saved[slot]["name"]: struct.unpack_from("<i", data, 736 * slot + 0x220 + 4 * 7)[0]
                    for slot, toy in FIRST_CONTENTS if toy in FOODS}
         self.assertEqual(flavors, {toy: flavor for toy, (_, flavor) in FOODS.items() if toy in flavors})
@@ -485,7 +577,26 @@ class InstalledFridgeTests(unittest.TestCase):
         layers = kitchen_layers(GAME, self.room, colors, width, height, True)
         cabinet = next(layer for layer in layers if layer["name"] == CABINET)
         language = next(r.language for r in self.room.resources if (r.kind, r.name) == ("BMP", "KITCHEN"))
-        parts = fridge_view(GAME, self.room, colors, width, height, language, cabinet)
+        freezer = next(layer for layer in layers if layer["name"] == FREEZER)
+        walls = [next(layer for layer in layers if layer["name"] == f"KITCHEN_{letter}_CABINET") for letter in "LM"]
+        toys = ("Medicine Bottle", "Sponge", "Rag", "Cracker Box", "Cookie Jar", "Spoon")
+        parts = fridge_view(GAME, self.room, colors, width, height, language, cabinet, freezer,
+                            walls=walls, caseable=toys)
+        self.assertIn('data-left-container="305,217,431,380" data-left-opening="305,217,431,380" '
+                      'data-left-closing="305,217,323,380;413,217,431,380" data-left-slots="345,243,415,345" '
+                      'data-left-first="medicine-bottle"', parts["images"])
+        self.assertIn('data-middle-container="431,214,679,375" data-middle-opening="431,214,679,375" '
+                      'data-middle-closing="431,214,466,375;644,214,679,375" data-middle-slots="551,269,653,339" '
+                      'data-middle-first="sponge"', parts["images"])
+        self.assertEqual(parts["slots"][12:], [(345, 243, 415, 345), (551, 269, 653, 339)])
+        models = dict(re.findall(r'data-caseable="([\w-]+)" data-places="([^"]+)"', parts["images"]))
+        self.assertEqual(set(models), {"medicine-bottle", "sponge", "rag", "cracker-box", "cookie-jar", "spoon"})
+        self.assertEqual([json.loads(models[name])[12][0] for name in ("medicine-bottle", "sponge", "cracker-box")],
+                         [0, 2, 1])
+        self.assertIn('data-freezer-container="1,0,293,86" data-freezer-opening="60,0,293,86" '
+                      'data-freezer-closing="1,0,42,86;252,0,293,86" '
+                      'data-freezer-slots="68,3,130,77;131,3,201,77;202,3,268,77"', parts["images"])
+        self.assertEqual(parts["images"].count('data-away-frame="0" display="none"'), len(FIRST_CONTENTS))
         self.assertIn('data-container="0,85,298,448" data-opening="75,85,298,448" '
                       'data-closing="0,85,42,448;256,85,298,448" data-slots="76,105,136,177;137,105,206,176;',
                       parts["images"])

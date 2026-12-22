@@ -6,7 +6,7 @@ the Adoption Center: each round goes there (the scene request a Go To row makes;
 or dog breed in both preview slots through 4ddfe0 (the call the Adoption Center's Pick A Pet command 3000+row makes),
 presses Adopt Now and answers the naming dialogs and the Petz Care Alert. With --pets N (default 20; real input except
 where noted):
-- Cheat Options lists 2..cap ("Maximum pets out (2-cap)") and saves N; the running game keeps the original two slots;
+- General Options lists 2..cap for Maximum Pets Out and saves N; the running game keeps the original two slots;
 - N pets are adopted; Save Petz, close the game (a clean native Close) and reload: the limit applies;
 - pets come out until N are out: all but the last through the WM_COMMAND a Pick A Pet row posts (pet IDs 3000..3999 to
   the main window, with the Case's selected slot +3dc0 at the ready slot, as Pick A Pet 4e3420 sets it; noted), the
@@ -18,7 +18,7 @@ where noted):
   by its handle clear of the pets, as a player does (check_browser_native_case_camera_bar's method; both recorded);
 - Go To the Kitchen and back with every pet, then Go To the Adoption Center (the pets stay out of it) and back;
 - Save Petz, close and reload: the same roster, every pet file loads and every pet comes out again;
-- Cheat Options lowers the limit to 4; after Save Petz, close and reload all adopted pets are kept (roster and files)
+- General Options lowers the limit to 4; after Save Petz, close and reload all adopted pets are kept (roster and files)
   and the Case has four slots.
 --measure 2,10,20,50,80 is a separate mode: it adopts the largest count (the server default and cap are then that count,
 at most 100). Each runtime and --fps choice (20, 40 or 60) starts from the same saved household in fresh storage.
@@ -40,11 +40,11 @@ import argparse, json, os, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.shared.runtime_config import load_runtime_config
-from tests.petz.native_application_context import application_worker, native
+from tests.petz.native_application_context import application_worker, native, wait_native
 from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, SNAPSHOT, travel
 from tests.petz.check_browser_native_max_pets import STATE
-from tests.petz.check_browser_native_options import DIALOG, close_general, menu, open_general
+from tests.petz.check_browser_native_options import DIALOG, close_general, open_general, set_pet_limit
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 
 PLAYING = "()=>{const s=entryModule.applicationSession?.snapshot();return s?.phase==='playing'&&s.application.tick>=20;}"
@@ -69,7 +69,17 @@ FILES = """async()=>{const {openBrowserNativePetStorage}=await import('/petz/bro
 # Update timing: 402f30 runs through world.updateNativeApplication402f30Task when it is defined (native-shell-timer.js).
 TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){
  const m=await import('/petz/native-application-update.js'),u=m.createNativeApplicationUpdate(w);
- const sample=G.__manyPets={d:[],s:[],frames:[]};
+ const sample=G.__manyPets={d:[],s:[],frames:[],drawCalls:0,workerDraws:0};
+ const helpers=w.nativeBallzDraws;
+ if(helpers){
+  const draw=helpers.draw;
+  helpers.draw=function(...args){
+   const used=draw.apply(this,args);
+   sample.drawCalls++;
+   if(used)sample.workerDraws++;
+   return used;
+  };
+ }
  const {createNativeWorldFramePublication}=await import('/petz/native-world-frame-publication.js');
  const publish=w.publishWorldFrameOutput??(output=>createNativeWorldFramePublication(w).hostServices.publishWorldFrameOutput(output));
  let frameMs=0;
@@ -83,7 +93,8 @@ TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){
   yield* u.updateNativeApplication402f30Task(app);
   sample.d.push(performance.now()-t);sample.frames.push(frameMs);
  };}
- G.__manyPets.d.length=0;G.__manyPets.s.length=0;G.__manyPets.frames.length=0;return true;}"""
+ G.__manyPets.d.length=0;G.__manyPets.s.length=0;G.__manyPets.frames.length=0;
+ G.__manyPets.drawCalls=G.__manyPets.workerDraws=0;return true;}"""
 MEMORY = """async()=>{let timer;
  try{const r=await Promise.race([performance.measureUserAgentSpecificMemory(),
   new Promise(resolve=>{timer=setTimeout(()=>resolve(null),5000);})]);
@@ -92,6 +103,7 @@ MEMORY = """async()=>{let timer;
 TIMES = """(R,C,G)=>{const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.length?Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]*10)/10:null;};
  const d=G.__manyPets.d,s=G.__manyPets.s,iv=s.slice(1).map((x,i)=>x-s[i]),h=R.owners.heap.diagnostics();
  return{durations:d,publication:G.__manyPets.frames,updates:d.length,overBudgetUpdates:d.filter(ms=>ms>50).length,updateMin:q(d,0),updateMedian:q(d,0.5),updateP95:q(d,0.95),updateMax:q(d,1),intervalMedian:q(iv,0.5),intervalP95:q(iv,0.95),
+  drawCalls:G.__manyPets.drawCalls,workerDraws:G.__manyPets.workerDraws,cores:navigator.hardwareConcurrency,
   nativeHeapMB:Math.round(h.allocatedBytes/1048576*10)/10,nativeAllocations:h.heapAllocations,actors:R.owners.manager.actorCount};}"""
 
 
@@ -269,13 +281,15 @@ class Game:
         self.wait(5); self.help_boxes()
 
     def adopt(self, count, breeds, named=0, insert=INSERT):
-        """Rounds of two Adoption Center pets each until `count` more pets are adopted; returns the names used.
+        """Rounds of up to two Adoption Center pets until `count` more pets are adopted; returns the names used.
         `insert` puts a preview pet in a slot (INSERT, or a caller's variant of it with the same arguments)."""
         names = []
         while len(names) < count:
             if self.area() != 'Adoption Center': self.request('Adoption Center')
             self.help_boxes()
-            for slot in (0, 1):
+            # If just one preview was adopted in an earlier round, the
+            # last round needs one slot to reach the exact household size.
+            for slot in range(min(2, count - len(names))):
                 self.native(insert, [slot, breeds[(named + len(names) + slot) % len(breeds)]])
             self.wait(10); self.help_boxes()
             # Adopt Now (Sprite_Adpt button 2). A preview pet or a walk-in stray standing in front of the button takes
@@ -363,17 +377,6 @@ class Game:
             self.check(); self.help_boxes(); self.page.wait_for_timeout(100)
         return {**reach, 'slot': empty}
 
-    def cheat_limit(self, value, cap):
-        menu(self.page, '^Cheat Options'); p = self.page.locator('[data-browser-options=cheat]'); p.wait_for(state='visible')
-        self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        select = p.get_by_label(f'Maximum Pets Out (2–{cap})', exact=True)
-        offered = select.evaluate("e=>[...e.options].map(o=>Number(o.value))"); assert offered == list(range(2, cap + 1)), offered
-        select.select_option(str(value)); p.get_by_role('button', name='Save Pet Limit', exact=True).click()
-        self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        text = next((line for line in p.inner_text().splitlines() if line.startswith('Current game:')), None)
-        assert text and f'Next game: {value}.' in text, p.inner_text()
-        p.get_by_role('button', name='Close window', exact=True).click(); p.wait_for(state='detached'); return text
-
     def save_close_reload(self):
         save_petz(self.page); self.page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=600000)
         self.reloading = True; closed = close_game(self.page, self.poll)  # a native Close ends the worker
@@ -424,9 +427,9 @@ def check(browser, origin, runtime, pets, cap, log):
     try:
         g = Game(browser, context, origin, runtime, log)
         assert g.area() == 'Adoption Center', g.area()
-        # The deployment default (2) applies; Cheat Options offers 2..cap and keeps the choice for the next game.
+        # The deployment default (2) applies; General Options offers 2..cap and keeps the choice for the next game.
         assert g.page.evaluate("()=>entryModule.applicationSession.snapshot().petLimit") == {'current': 2, 'next': 2, 'pending': False}
-        out['limitSaved'] = g.cheat_limit(pets, cap); assert g.state()['arrows'] is None
+        out['limitSaved'] = set_pet_limit(g.page, pets, cap); assert g.state()['arrows'] is None
         breeds = g.native(BREEDS); t = time.monotonic()
         names = g.adopt(pets, breeds); out['adopted'] = {'names': len(names), 'seconds': round(time.monotonic() - t)}
         roster = sorted(g.state()['roster']); assert len(roster) == pets, roster
@@ -471,7 +474,7 @@ def check(browser, origin, runtime, pets, cap, log):
             if pet not in g.out(): g.admit(pet)
         assert sorted(g.out()) == roster; g.wait(20); out['outAgain'] = len(g.out())
         # A lower limit keeps every adopted pet.
-        out['lowered'] = g.cheat_limit(4, cap)
+        out['lowered'] = set_pet_limit(g.page, 4, cap)
         out['thirdReload'] = g.save_close_reload(); s = g.state()
         assert len(s['slots']) == 4 and sorted(s['roster']) == roster and g.page.evaluate(FILES) == files, (s, files)
         assert not g.errors, g.errors
@@ -498,6 +501,66 @@ RESTORE = """async({household,fps,roomSet})=>{const {openBrowserNativePetStorage
   if(roomSet)localStorage.setItem('petz-port.room-set',roomSet);
   return (await store.loadFiles()).map(f=>f.id);
  }finally{store.close();}}"""
+
+
+def measure_pointer_response(game, interval_ms):
+    """Time real browser moves to the worker's first input sample, outside the throughput and CPU samples."""
+    game.page.mouse.move(180, 150)
+    game.wait(2)
+    game.native("""(R,C,G)=>{
+      const w=R.owners.world,read=w.getCursorPos,initial={};
+      if(!read.call(w,initial))throw Error('No initial cursor position');
+      const probe=G.__roomPointer={read,x:initial.x,samples:[]};
+      w.getCursorPos=function(point){
+        const ok=read.call(this,point);
+        if(ok&&point.backing&&point.x!==probe.x){
+          probe.x=point.x;
+          probe.samples.push(performance.timeOrigin+performance.now());
+        }
+        return ok;
+      };
+    }""")
+    try:
+        events = game.page.evaluate_handle("""()=>{
+          const times=[],move=e=>times.push(performance.timeOrigin+e.timeStamp);
+          window.addEventListener('pointermove',move,true);
+          return ()=>{window.removeEventListener('pointermove',move,true);return times;};
+        }""")
+        try:
+            for i in range(12):
+                # Spread moves across a typical tick, even when each tick takes over a second.
+                game.page.wait_for_timeout(interval_ms * ((5 * i) % 12 + .5) / 12)
+                game.page.mouse.move(220 + 40 * i, 150)
+                game.wait(2)
+                # The page can publish two ticks before the worker has read
+                # this position. A second move would overwrite the first.
+                wait_native(game.page, '(R,C,G,n)=>G.__roomPointer.samples.length>=n', i + 1)
+        finally:
+            starts = events.evaluate("finish=>finish()")
+            events.dispose()
+    finally:
+        ends = game.native("""(R,C,G)=>{
+          const probe=G.__roomPointer;
+          R.owners.world.getCursorPos=probe.read;
+          delete G.__roomPointer;
+          return probe.samples;
+        }""")
+    assert len(starts) == len(ends) == 12, ('unexpected pointer moves', starts, ends)
+    delays = [round(end - start, 1) for start, end in zip(starts, ends)]
+    assert min(delays) >= 0 and all(end <= start for end, start in zip(ends, starts[1:])), delays
+    return {'samplesMs': delays, 'medianMs': sorted(delays)[len(delays) // 2], 'maxMs': max(delays)}
+
+
+def sample_cpu_ticks(game, updates, seconds):
+    """A slow room can reach the CPU sample's time limit before its update limit."""
+    start = game.tick()
+    deadline = time.monotonic() + seconds
+    while True:
+        ticks = game.check()['tick'] - start
+        if ticks >= updates or time.monotonic() >= deadline:
+            assert ticks > 0, 'no updates during CPU profile'
+            return ticks
+        game.page.wait_for_timeout(50)
 
 
 def profile_room(game, path, updates, seconds, *, allocation_lane=None):
@@ -528,7 +591,7 @@ def profile_room(game, path, updates, seconds, *, allocation_lane=None):
         cleanup_preserving_error(session.detach, 'CPU profiler detach')
         raise
     try:
-        game.wait(updates, timeout=seconds)
+        return sample_cpu_ticks(game, updates, seconds)
     finally:
         cleanup_preserving_error(lambda: save_cpu_profile(session, path), 'Room CPU profile')
 
@@ -689,11 +752,14 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                     profiling = profile_main if runtime == 'main' else profile_worker
                     if profiling and n == counts[-1] and fps == rates[-1]:
                         artifact = f'{runtime}-room.cpuprofile'
-                        profile_room(g, out_dir / artifact, updates, seconds)
+                        row['cpuProfileTicks'] = profile_room(g, out_dir / artifact, updates, seconds)
                         row['cpuProfile'] = artifact
                         record()
                     if allocation_profile == runtime and n == counts[-1] and fps == max(rates):
                         record_room_allocations(g, out_dir, row, room, workload, updates, seconds, log)
+                        record()
+                    if profile_worker and runtime == 'worker' and n == counts[-1] and n >= 50 and fps == rates[-1]:
+                        row['pointerResponse'] = measure_pointer_response(g, row['intervalMedian'] or 50)
                         record()
                     if n == counts[0] and n < len(roster):
                         out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
@@ -728,7 +794,7 @@ def main():
     parser.add_argument('--allocation-profile', choices=('main','worker'), help='sample V8 allocations after this runtime’s largest, highest-FPS room measurement')
     parser.add_argument('--motion-census', action='store_true', help='sample motion bytes separately after the largest high-rate room lane')
     parser.add_argument('--baseline-origin', help='compare a second loopback game server using one newly adopted household')
-    parser.add_argument('--repeat-worker-20', action='store_true', help='compare two and ten pets on the worker in A1/B1/B2/A2 order')
+    parser.add_argument('--repeat-worker-20', action='store_true', help='compare Family Room counts on the worker at 20 FPS in A1/B1/B2/A2 order')
     parser.add_argument('--repeat-main-20', action='store_true', help='measure eight pets at 20 FPS in release main in A1/B1/B2/A2 order, profiling B2 and A2 after timing')
     parser.add_argument('--release', action='store_true', help='serve and verify the release-transformed game modules')
     parser.add_argument('--workload', choices=['family', 'back-yard-rain', 'restored-yard'], default='family', help='room measurement workload')
@@ -753,8 +819,9 @@ def main():
         if not counts or not a.out or url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port or url.username or url.password or url.path or url.query or url.fragment:
             parser.error('--baseline-origin requires --measure, --out and an http://127.0.0.1:PORT origin')
     if a.repeat_worker_20 and not (a.baseline_origin and a.workload == 'family' and runtimes == ['worker']
-                                   and counts == [2, 10] and (a.fps or [20]) == [20] and not a.profile_worker and not a.allocation_profile):
-        parser.error('--repeat-worker-20 requires a baseline and unprofiled worker runs with 2,10 pets at 20 FPS in Family Room')
+                                   and counts in ([2, 10], [2, 10, 20, 50]) and (a.fps or [20]) == [20]
+                                   and not a.profile_worker and not a.allocation_profile):
+        parser.error('--repeat-worker-20 requires a baseline and unprofiled worker runs with 2,10 or 2,10,20,50 pets at 20 FPS in Family Room')
     repeat = a.repeat_main_20 or a.repeat_worker_20
     if a.repeat_main_20 and not (a.baseline_origin and a.release and a.workload == 'family' and runtimes == ['main']
                                  and counts == [8] and (a.fps or [20]) == [20] and not a.profile_worker):

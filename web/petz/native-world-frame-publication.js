@@ -143,8 +143,9 @@ export function createNativeWorldFramePublication(world) {
           }
         }
       }
+      const shadeWeather=world.nativeRareWeather?.beginDraw(state.fieldc,()=>{state.flag11=1;},rectangle(shell(),0x2ac));
       world.updateWideRoomAnimation?.(rect=>{add(current,rect);add(background,rect);},
-        (state.fieldb8>>>0)===0x3f800000?state.fieldc:null);
+        (state.fieldb8>>>0)===0x3f800000?state.fieldc:null,shadeWeather);
       if (count(current) !== 0 && !nil(state.field8)) {
         for (let i = 0; i < count(background); i++) {
           const rect = at(background, i);
@@ -186,6 +187,7 @@ export function createNativeWorldFramePublication(world) {
           else if (!nil(state.field4) && state.flagb4 === 0)
             call('drawNativeFramePublicationBackground', renderer, state.fieldc, rect);
           else virtual(state.fieldc, 0x18, rect, state.fieldb0);
+          shadeWeather?.(rect);
         }
         // Port addition: the part of each of the Case's port controls that this frame shows (browser-case-controls.js).
         const caseControls = world.nativeCaseControls;
@@ -197,7 +199,7 @@ export function createNativeWorldFramePublication(world) {
         const tumbleweeds=world.nativeSandstorm?.beginDraw(state.fieldc);
         for (let i = 0; i < vector.field4; i++) {
           const actor = entry(vector, i);
-          if (actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending);}
+          if (actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending, shadeWeather);}
         }
         ants?.finish();tumbleweeds?.finish();
         // Port addition (Fast weather): the AfterDraw each parked weather particle missed here.

@@ -294,11 +294,11 @@ export function createNativeRehomingOperations(world,{manager,filesystem,run}){
    const type=f.born?1:0;let text=h.readPointer(world.global66a948,(species==='cat'?8:0)+type*4);
    if(index>=0){const flags=new DataView(row(index).buffer,row(index).byteOffset,0x430).getUint32(0x314,true);if((flags&8)||!(flags&1)||(flags&16)){const own=h.readPointer(createNativeCaseIconCache(world).get(world.global66a920,row(index)),8+type*4);if(bytes(own)[0]!==0)text=own;}}
    const words=latin(bytes(text)).split(/[\x09-\x0d ]+/).filter(Boolean),category=f.age>=0&&f.age<=5?0:f.age>=6&&f.age<=11?1:f.age>29?3:2;
-   const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,f.date,true);const tm=call('localtime',time),t=nil(tm)?null:bytes(tm),td=t&&new DataView(t.buffer,t.byteOffset,t.length),month=td?td.getInt32(16,true):-1;
-   const date=month>=0&&month<12?`${MONTHS[month]} ${td.getInt32(12,true)}, ${td.getInt32(20,true)+1900}`:'';
+   const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,f.date,true);const tm=f.date?call('localtime',time):null,t=nil(tm)?null:bytes(tm),td=t&&new DataView(t.buffer,t.byteOffset,t.length),month=td?td.getInt32(16,true):-1;
+   const date=month>=0&&month<12?ansi0(0x400,`${MONTHS[month]} ${td.getInt32(12,true)}, ${td.getInt32(20,true)+1900}`):load(0x1c02,0x400);
    const blank=ansi0(0x100,' '),pregnant=f.female&&!f.noPregnancyLine;
    const out=at(0x1400,0x1000);out.fill(0);
-   call('sprintf',out,load(0x1bdd,0xa00,0x200),blank,f.purebred?ansi0(0x200,breed):load(0x1be3,0x200),load(f.female?0x1be4:0x1be5,0x300),load(f.born?0x1be0:0x1bdf,0x340),ansi0(0x400,date),ansi0(0x500,words[category]??''),load(f.female?0x1be1:0x1be2,0x380),load(f.fixed?0x1be6:0x1be7,0x3c0),blank,pregnant?load(0x1be8,0x600):blank,pregnant?load(f.pregnant?0x1be6:0x1be7,0x640):blank,blank,0,0,0,0,0,0,0,0,0,0);
+   call('sprintf',out,load(0x1bdd,0xa00,0x200),blank,f.purebred?ansi0(0x200,breed):load(0x1be3,0x200),load(f.female?0x1be4:0x1be5,0x300),load(f.born?0x1be0:0x1bdf,0x340),date,ansi0(0x500,words[category]??''),load(f.female?0x1be1:0x1be2,0x380),load(f.fixed?0x1be6:0x1be7,0x3c0),blank,pregnant?load(0x1be8,0x600):blank,pregnant?load(f.pregnant?0x1be6:0x1be7,0x640):blank,blank,0,0,0,0,0,0,0,0,0,0);
    const lines=latin(out).split('\r\n'),rows=[];for(const n of [1,2,3,4,5,7]){const m=/^\s*(.*?)\s*\t+\s*(.*?)\s*$/.exec(lines[n]??'');if(m&&m[1]&&m[2])rows.push([m[1],m[2]]);}
    return{rows};
   }finally{h.releaseStackStorage(raw);}

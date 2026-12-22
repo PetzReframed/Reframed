@@ -20,6 +20,7 @@ from tools.babyz.clothing import WHITE_DIAPER, dressed_sections, read_garments
 from tools.babyz.entry_animation import candidate_poses, entry_animation
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.pose_tears import attached_position
+from tools.babyz.program import script_source
 
 COLORS = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
 # The authored baby's balls as x, y, z, the two frame words and the skeleton size. The points scale halves the
@@ -137,7 +138,7 @@ def converted_entry(game_dir: Path, colors: list[str]) -> tuple[dict, int, int]:
     of the first. The page enters the baby as adopted index 0 with load type 0 and shows its entry action's first
     variant (babyz/poses-and-saves.md)."""
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0)
+    entry = entry_animation(module, script_source(game_dir), 0, 0, pose_variant=0)
     candidate = entry["candidates"][0]
     sections, worn = baby_sections(module, colors), [*read_garments(game_dir, [WHITE_DIAPER]).values()]
     if worn:

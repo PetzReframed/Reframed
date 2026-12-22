@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
-import {bindKitchenFridge, gentle, inside} from "../../web/babyz/kitchen-fridge.mjs";
+import {bindSpoon} from "../../web/babyz/spoon.mjs";
+import {bindCompressor, bindKitchenFridge, gentle, inside} from "../../web/babyz/kitchen-fridge.mjs";
 
 test("rectangles take their left and top edges, and a release is gentle below 30", () => {
   for (const [point, expected] of [[[10, 20], true], [[29, 39], true], [[30, 25], false], [[15, 40], false],
@@ -29,6 +31,11 @@ class FakeNode {
       for (const listener of node.listeners[event.type] ?? []) listener(event);
     }
     return true;
+  }
+  append(child) {
+    if (child.parent) child.parent.children.splice(child.parent.children.indexOf(child), 1);
+    child.parent = this;
+    this.children.push(child);
   }
   descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
   matches(selector) {
@@ -59,19 +66,28 @@ const image = (dataset, [x, y, width, height], display) =>
 // the browser's storage the page keeps its foods in, if any. `materials` gives the room the rows of materials of its
 // surface map, which the real page has and with which a toy rebounds and rolls. `words` are the random words a food
 // draws its friction and bounce from.
-function kitchen(localStorage = undefined, {materials, words} = {}) {
+function kitchen(localStorage = undefined, {materials, words, placement, freezer = false, stains = false, house = false} = {}) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
+  if (freezer) places.push([0, -30, 0], [0, 0, 0], [0, 30, 0]);
+  const awayZero = image({awayFrame: "0"}, [170, 45, 10, 10], "none");
   const awayOne = image({awayFrame: "1"}, [170, 60, 10, 10]), awayTwo = image({awayFrame: "2"}, [170, 90, 12, 10], "none");
   const jarStored = new FakeNode("g", {dataset: {stored: "banana-food-jar", slot: "2", food: "banana-food-jar",
                                              places: JSON.stringify(places)},
-                                   attributes: {transform: "translate(-70 -40)"}, children: [awayOne, awayTwo]});
+                                   attributes: {transform: "translate(-70 -40)"}, children: [awayZero, awayOne, awayTwo]});
   const bottleStored = new FakeNode("g", {dataset: {stored: "milk-bottle", slot: "0"}, attributes: {transform: "translate(1 2)"}});
   const contents = new FakeNode("g", {dataset: {fridgeShown: "open"}, attributes: {display: "none"},
                                   children: [bottleStored, jarStored]});
   const fridge = new FakeNode("svg", {id: "kitchen-fridge", dataset: {
     open: "false", container: "10,20,80,120", opening: "28,20,80,120", closing: "10,20,20,120;70,20,80,120",
     slots: "30,30,45,60;46,30,60,60;61,30,75,60;30,70,45,100;46,70,60,100;61,70,75,100"}, children: [contents]});
-  fridge.viewBox = {baseVal: {width: 400, height: 300}};
+  const topShelf = new FakeNode("g", {dataset: {freezerShown: "open"}, attributes: {display: "none"}});
+  if (freezer) {
+    fridge.append(topShelf);
+    Object.assign(fridge.dataset, {freezerOpen: "false", freezerContainer: "100,0,240,90",
+      freezerOpening: "128,0,240,90", freezerClosing: "100,0,120,90;220,0,240,90",
+      freezerSlots: "130,20,160,80;160,20,190,80;190,20,220,80"});
+  }
+  fridge.viewBox = {baseVal: {width: 400, height: stains ? 768 : 300}};
   fridge.getScreenCTM = () => ({inverse: () => ({})});
   fridge.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
   const shut = new FakeNode("img", {dataset: {fridgeShown: "shut"}});
@@ -92,9 +108,24 @@ function kitchen(localStorage = undefined, {materials, words} = {}) {
   const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, fridge, magnets, pose, carried]});
   const doc = new FakeNode("document", {children: [scene]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
+  if (stains) {
+    const pictures = new FakeNode("script", {id: "food-stain-frames"});
+    const groups = Array.from({length: 11}, (_, n) => [[0, 0, 12, 8, String(n)]]);
+    groups[0].unshift([0, 0, 12, 4, "drip"]);
+    pictures.textContent = JSON.stringify({184: groups});
+    scene.append(pictures);
+    scene.append(new FakeNode("svg", {id: "kitchen-stains"}));
+    scene.append(new FakeNode("input", {dataset: {stainArea: "295,0,522,143"}}));
+    scene.append(portionTemplate(scene, "treat"));
+    doc.createElementNS = (_, tag) => {
+      const node = new FakeNode(tag);
+      node.remove = () => node.parent.children.splice(node.parent.children.indexOf(node), 1);
+      return node;
+    };
+  }
   const timers = [];
   const clock = {
-    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
+    setTimeout(callback, delay) { assert.equal(delay, stains ? 1000 / 14 : 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     localStorage,
   };
@@ -106,6 +137,15 @@ function kitchen(localStorage = undefined, {materials, words} = {}) {
                       "babyz-fridge-food-contact"]) {
     doc.addEventListener(type, event => events.push([type.replace("babyz-fridge-", ""), event.detail]));
   }
+  const rooms = house && createHouseTimers(clock);
+  if (rooms) {
+    scene.babyzTimers = rooms.forScene(scene);
+    rooms.enter(scene);
+    scene.dataset.chairTray = "100,100,290,160";
+    jar.style = {};
+    for (let i = 0; i < 12; i++) scene.append(image({chairFrame: String(i)}, [130, 125, 160, 60], i < 11 ? "none" : null));
+  }
+  if (placement) scene.dataset.kitchenFoods = JSON.stringify(placement);
   bindKitchenFridge(doc, clock);
   // The page's module of the movable toys runs the motion that a food asks for with babyz-toy-motion.
   bindToyMotion(doc, clock);
@@ -113,8 +153,8 @@ function kitchen(localStorage = undefined, {materials, words} = {}) {
     ({type, clientX, clientY, timeStamp, target, pointerId: 1, isPrimary: true, button: 0, bubbles: true});
   const at = (node, type, point, timeStamp) => node.dispatchEvent(pointer(type, point, timeStamp, node));
   return {
-    fridge, contents, jarStored, bottleStored, awayOne, awayTwo, shut, opened, magnets, jar, hit, frames, scene,
-    carried, timers, events,
+    doc, fridge, contents, jarStored, bottleStored, awayOne, awayTwo, shut, opened, magnets, jar, hit, frames, scene,
+    carried, timers, events, topShelf, awayZero, clock, rooms,
     press: (point, time = 0) => at(scene, "pointerdown", point, time),
     pressOn: (node, point) => at(node, "pointerdown", point, 0),
     pressJar: (point, time = 0) => at(jar, "pointerdown", point, time),
@@ -125,6 +165,545 @@ function kitchen(localStorage = undefined, {materials, words} = {}) {
     visibleFrames: () => frames.filter(frame => frame.getAttribute("display") === null).map(frame => frame.dataset.foodFrame),
   };
 }
+
+function portionTemplate(scene, foodPortion, color = 184) {
+  const model = new FakeNode("template", {dataset: {foodPortion}});
+  model.content = {firstElementChild: {cloneNode() {
+    const portion = new FakeNode("g", {dataset: {toyKind: "food-blob", foodColor: String(color), drawRect: "-6,-7,6,7"},
+      attributes: {transform: "translate(150 100)"}});
+    const view = new FakeNode("svg", {children: [portion]});
+    view.remove = () => view.parent.children.splice(view.parent.children.indexOf(view), 1);
+    portion.ownerSVGElement = view;
+    view.firstElementChild = portion;
+    return view;
+  }}};
+  return model;
+}
+
+test("a spoon can fling food while the baby holds a different serving", () => {
+  const {scene, jar, doc, timers, tick} = kitchen();
+  const fling = () => {
+    const event = new CustomEvent("babyz-food-fling", {cancelable: true,
+      detail: {point: [134, 76], food: jar.dataset.foodKind, flavor: 0, dx: 20, dy: -7}});
+    doc.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(fling(), false);
+  scene.append(portionTemplate(scene, "treat"));
+  scene.append(portionTemplate(scene, jar.dataset.foodKind));
+  const hand = {food: "cookie", flavor: 2};
+  doc.dispatchEvent({type: "babyz-food-hand", detail: hand});
+  assert.equal(hand.portion.dataset.flavor, "2");
+  const second = {...hand, portion: null};
+  doc.dispatchEvent({type: "babyz-food-hand", detail: second});
+  assert.equal(second.portion, null);
+  let flight;
+  doc.addEventListener("babyz-toy-motion", ({detail}) => { flight = detail; });
+  assert.equal(fling(), true);
+  assert.deepEqual([flight.dx, flight.dy, flight.toy.getAttribute("transform")], [20, -7, "translate(134 76)"]);
+  assert.notEqual(flight.toy.id, hand.portion.id);
+  assert.equal(flight.toy.dataset.toyKind, undefined);
+  for (let i = 0; timers.length && i < 100; i++) tick();
+  assert.equal(doc.getElementById(flight.toy.id), null);
+  assert.equal(doc.getElementById(hand.portion.id), hand.portion);
+  assert.equal(jar.dataset.taken, undefined);
+  doc.dispatchEvent({type: "babyz-treat-eaten", detail: {toy: hand.portion.id}});
+  assert.equal(doc.getElementById(hand.portion.id), null);
+});
+
+test("a bite taken back or spat out after travel stays in the room where the Spoon is used", () => {
+  const {scene, doc, tick, timers} = kitchen();
+  scene.append(portionTemplate(scene, "treat"));
+  const floor = new FakeNode("use", {dataset: {roomFloors: "220,220,220", floorCell: "200"}});
+  const nursery = new FakeNode("div", {attributes: {class: "scene"}, children: [floor]});
+  doc.append(nursery);
+  const hand = {scene: nursery, food: "cookie", flavor: 2};
+  doc.dispatchEvent({type: "babyz-food-hand", detail: hand});
+  assert.equal(hand.portion.closest(".scene"), nursery);
+  doc.dispatchEvent({type: "babyz-treat-eaten", detail: {toy: hand.portion.id}});
+  let motion;
+  doc.addEventListener("babyz-toy-motion", event => { motion = event.detail; });
+  doc.dispatchEvent(new CustomEvent("babyz-food-fling", {cancelable: true,
+    detail: {scene: nursery, point: [134, 76], food: "cookie", flavor: 2, dx: 20, dy: -7}}));
+  assert.equal(motion.scene, nursery);
+  assert.equal(motion.toy.closest(".scene"), nursery);
+  assert.equal(scene.querySelector("[data-loose-serving]"), null);
+  for (let i = 0; timers.length && i < 100; i++) tick();
+  assert.equal(nursery.querySelector("[data-loose-serving]"), null);
+});
+
+test("three babies can keep separate servings and only the holder can eat or throw one", () => {
+  const {jar, scene, doc, tick, timers} = kitchen();
+  Object.assign(jar.dataset, {capacity: "10", taken: "8"});
+  scene.append(portionTemplate(scene, "treat"));
+  scene.append(portionTemplate(scene, jar.dataset.foodKind));
+  const hand = actor => {
+    const detail = {actor, food: "cookie", flavor: 2};
+    doc.dispatchEvent({type: "babyz-food-hand", detail});
+    return detail.portion;
+  };
+  const scoop = actor => {
+    const detail = {actor, portion: null};
+    jar.dispatchEvent({type: "babyz-food-scoop", detail});
+    return detail.portion;
+  };
+  const home = hand("main"), first = scoop("playmate1-"), second = hand("playmate2-");
+  assert.equal(new Set([home.id, first.id, second.id]).size, 3);
+  assert.equal(first.dataset.babyHolder, "playmate1-");
+  assert.equal(scoop("playmate2-"), null);
+  assert.equal(jar.dataset.taken, "9");
+  const release = (type, actor, portion) => doc.dispatchEvent({type: "babyz-" + type, detail: {actor, toy: portion.id}});
+  release("treat-eaten", "main", first);
+  release("toy-baby-drop", "playmate1-", second);
+  assert.equal(doc.getElementById(first.id), first);
+  assert.equal(second.dataset.babyHolder, "playmate2-");
+  release("treat-eaten", "playmate1-", first);
+  assert.equal(doc.getElementById(first.id), null);
+  release("toy-baby-drop", "playmate2-", second);
+  assert.equal(second.dataset.babyHolder, undefined);
+  const last = scoop("playmate2-");
+  assert.equal(jar.dataset.taken, "10");
+  assert.notEqual(last.id, second.id);
+  for (let i = 0; timers.length && i < 100; i++) tick();
+  assert.equal(doc.getElementById(second.id), null);
+  assert.equal(doc.getElementById(last.id), last);
+  assert.equal(doc.getElementById(home.id), home);
+});
+
+test("a floor scoop takes the last portion for the right baby without a tray tap", () => {
+  const {jar, scene, doc, events} = kitchen();
+  Object.assign(jar.dataset, {capacity: "10", taken: "9"});
+  scene.append(portionTemplate(scene, jar.dataset.foodKind));
+  const detail = {actor: "playmate1-", floor: true, portion: null};
+  jar.dispatchEvent({type: "babyz-food-scoop", detail});
+  assert.equal(detail.portion.dataset.babyHolder, detail.actor);
+  assert.equal(detail.portion.dataset.serving, jar.dataset.foodKind);
+  assert.equal(jar.dataset.taken, "10");
+  assert.ok(!events.some(([type]) => type === "food-drop"));
+  doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {actor: detail.actor, toy: detail.portion.id, dx: 20, dy: -5}});
+  assert.equal(detail.portion.dataset.looseServing, "");
+  const empty = {floor: true, portion: null};
+  jar.dispatchEvent({type: "babyz-food-scoop", detail: empty});
+  assert.equal(empty.portion, null);
+});
+
+test("a jar gives its flavor to a serving that can be eaten or thrown without moving the jar", () => {
+  const {jar, scene, doc, events, tick, timers} = kitchen();
+  Object.assign(jar.dataset, {capacity: "10", taken: "8"});
+  const model = portionTemplate(scene, jar.dataset.foodKind);
+  const take = () => {
+    const detail = {portion: null};
+    jar.dispatchEvent({type: "babyz-food-scoop", detail});
+    return detail.portion;
+  };
+  assert.equal(take(), null);  // no drawing available
+  scene.append(model);
+  const first = take();
+  assert.equal(first.dataset.flavor, "0");
+  assert.equal(jar.dataset.taken, "9");
+  assert.equal(take(), null);
+  doc.dispatchEvent({type: "babyz-treat-eaten", detail: {toy: first.id}});
+  assert.equal(doc.getElementById(first.id), null);
+  const last = take();
+  assert.equal(jar.dataset.taken, "10");
+  let sounds = 0;
+  doc.addEventListener("babyz-food-splat", () => sounds++);
+  doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {toy: last.id, dx: 15, dy: -8}});
+  assert.equal(take(), null);
+  for (let i = 0; timers.length && i < 100; i++) tick();
+  assert.equal(sounds, 1);
+  assert.equal(doc.getElementById(last.id), null);
+  assert.equal(events.filter(([type]) => type === "food-drop").length, 2);
+});
+
+function stainKitchen(records) {
+  const {scene, doc, tick, timers, clock} = kitchen(records && storage(records), {stains: true});
+  const words = [], splats = [];
+  clock.Math = {random() { assert.ok(words.length, "unexpected stain draw"); return words.shift() * 4 / 32768; }};
+  doc.addEventListener("babyz-food-splat", () => splats.push("splat"));
+  function fling(point, draws, detail = {}) {
+    words.push(...draws);
+    doc.dispatchEvent(new CustomEvent("babyz-food-fling", {cancelable: true, detail: {food: "cookie", point, ...detail}}));
+    tick();
+  }
+  return {scene, doc, fling, tick, timers, words, splats, marks: () => scene.querySelectorAll("[data-food-stain]")};
+}
+
+test("a wall drip grows from its fixed origin and a wipe stops the remaining frames", () => {
+  const {scene, fling, tick, timers, marks, splats} = stainKitchen();
+  fling([145, 200], [19, 0]);
+  const [mark] = marks();
+  assert.equal(scene.querySelector("[data-loose-serving]"), null);
+  assert.equal(mark.getAttribute("href"), "drip");
+  assert.equal(mark.dataset.foodStain, "145,198");
+  tick();
+  assert.equal(mark.getAttribute("href"), "0");
+  assert.equal(mark.dataset.foodStain, "145,200");
+  assert.equal(timers.length, 0);
+  fling([151, 200], [0, 0]);
+  marks()[1].dispatchEvent(new Event("babyz-wipe"));
+  assert.deepEqual(marks(), [mark]);
+  assert.deepEqual(splats, ["splat", "splat"]);
+  assert.equal(timers.length, 0);
+});
+
+test("a reloaded drip uses its saved centre and final frame, and the Sponge clears the saved mark", () => {
+  const records = new Map();
+  const first = stainKitchen(records);
+  first.fling([333, 423], [0, 1]);
+  first.fling([145, 200], [0, 0]);
+  const second = stainKitchen(records);
+  assert.deepEqual(second.marks().map(mark => [mark.dataset.foodStain, mark.getAttribute("href")]),
+                   [["333,423", "10"], ["145,198", "0"]]);
+  assert.deepEqual(second.splats, []);
+  assert.equal(second.timers.length, 0);
+  second.marks()[1].dispatchEvent(new Event("babyz-wipe"));
+  const third = stainKitchen(records);
+  assert.deepEqual(third.marks().map(mark => mark.dataset.foodStain), ["333,423"]);
+  third.marks()[0].dispatchEvent(new Event("babyz-wipe"));
+  assert.deepEqual(stainKitchen(records).marks(), []);
+});
+
+test("a restored stain follows the restored pane and cannot overwrite a newer backup", () => {
+  const records = new Map();
+  const first = stainKitchen(records);
+  first.fling([345, 60], [0, 0]);
+  first.tick();
+  const {scene, doc, marks} = stainKitchen(records);
+  const pane = scene.querySelector("[data-stain-area]"), [mark] = marks();
+  assert.equal(mark.dataset.foodStain, "345,60");
+  pane.checked = true;
+  doc.dispatchEvent(new Event("DOMContentLoaded"));
+  assert.equal(mark.getAttribute("display"), "none");
+  pane.checked = false;
+  pane.dispatchEvent(new Event("change"));
+  assert.equal(mark.getAttribute("display"), null);
+  doc.append(new FakeNode("section", {id: "babyz-storage", dataset: {roomsRestored: "true"}}));
+  mark.dispatchEvent(new Event("babyz-wipe"));
+  assert.equal(stainKitchen(records).marks().length, 1);
+});
+
+test("only in-room stain records using a prepared palette and matching variant can reload", () => {
+  const saved = {color: 184, floor: false, variant: 4, point: [145, 200]};
+  const read = json => stainKitchen(new Map([["babyz:Kitchen:stains", json]])).marks();
+  assert.deepEqual(read("broken"), []);
+  assert.deepEqual(read("{}"), []);
+  const restored = read(JSON.stringify([null, {...saved, color: "184"}, {...saved, color: 183},
+    {...saved, variant: 9}, {...saved, variant: -1}, {...saved, variant: 1.5}, {...saved, floor: true},
+    {...saved, floor: 0}, {...saved, point: [-1, 200]}, {...saved, point: [400, 200]},
+    {...saved, point: [145, 768]}, {...saved, point: [145]}, {...saved, point: [145, 200.5]}, saved]));
+  assert.deepEqual(restored.map(mark => mark.getAttribute("href")), ["4"]);
+  assert.equal(read(JSON.stringify(Array(21).fill(saved))).length, 20);
+});
+
+test("the stain chance, full coverage and twenty-mark limit leave ordinary misses to spread", () => {
+  const {scene, fling, tick, timers, marks, splats, words} = stainKitchen();
+  function miss(point, draw) {
+    fling(point, [draw]);
+    assert.ok(scene.querySelector("[data-loose-serving]"));
+    for (let i = 0; i < 6; i++) tick();
+    assert.equal(timers.length, 0);
+  }
+  miss([145, 200], 20);
+  // The left edge of the serving is 95. The wall starts at 96.
+  miss([101, 200], 0);
+  fling([102, 200], [0, 8]);
+  assert.equal(marks()[0].getAttribute("href"), "8");
+  // Two floor rectangles together cover the serving across row 423.
+  for (let i = 0; i < 19; i++) fling([333 + i, 423], [0, i % 2]);
+  assert.equal(marks()[1].getAttribute("href"), "9");
+  assert.equal(marks()[2].getAttribute("href"), "10");
+  miss([145, 200], 0);
+  assert.equal(marks().length, 20);
+  assert.equal(splats.length, 23);
+  assert.deepEqual(words, []);
+});
+
+test("an open pane hides existing stains and blocks new ones, and a thrown serving checks its target first", () => {
+  const {scene, fling, tick, timers, marks, splats} = stainKitchen();
+  const pane = scene.querySelector("[data-stain-area]");
+  fling([345, 60], [6], {aimed: true});
+  const [mark] = marks();
+  assert.equal(mark.getAttribute("href"), "6");
+  pane.checked = true;
+  pane.dispatchEvent(new Event("change"));
+  assert.equal(mark.getAttribute("display"), "none");
+  fling([345, 60], [0], {dx: 1});
+  assert.equal(marks().length, 1);
+  scene.querySelector("[data-loose-serving]").dispatchEvent(new Event("babyz-food-lift"));
+  assert.equal(timers.length, 0);
+  pane.checked = false;
+  pane.dispatchEvent(new Event("change"));
+  assert.equal(mark.getAttribute("display"), null);
+  const thrower = {}, partner = {}, hits = [];
+  scene.addEventListener("babyz-draw-order", ({detail}) => {
+    assert.equal(detail.food, true);
+    detail.babies = new Map([[thrower, {rect: [0, 0, 400, 300], foodHit: () => assert.fail("hit thrower")}],
+      [partner, {rect: [320, 20, 360, 75], foodHit: view => hits.push(view)}],
+      [{}, {rect: [320, 20, 360, 75], foodHit: () => assert.fail("hit another overlapping baby")}]]);
+  });
+  fling([345, 60], [], {aimed: true, thrower});
+  assert.deepEqual(hits, [thrower]);
+  assert.equal(marks().length, 1);
+  for (let i = 0; i < 6; i++) tick();
+  assert.equal(timers.length, 0);
+  fling([370, 60], [4], {aimed: true, thrower});
+  assert.equal(hits.length, 1);
+  assert.equal(marks().length, 2);
+  assert.equal(splats.length, 3);
+});
+
+test("the delay counts moving updates before a serving can hit the wall", () => {
+  const {tick, fling, marks, words, timers} = stainKitchen();
+  fling([345, 60], [0, 7], {delay: 2, dx: 2});
+  assert.equal(marks().length, 0);
+  assert.deepEqual(words, [0, 7]);
+  tick();
+  assert.equal(marks()[0].getAttribute("href"), "7");
+  assert.equal(timers.length, 0);
+});
+
+test("a portion dropped without motion spreads its balls and shrinks them before it disappears", () => {
+  const {doc, scene, tick, timers} = kitchen();
+  const live = new FakeNode("script", {id: "food-blob-live"});
+  // Two balls 32 units apart, with the Food Blob's default scales and an authored palette.
+  const frame = [-16, 16].map(x => [x, 0, 0, 0, 0, 0]);
+  live.textContent = JSON.stringify({
+    frame, roll: 0, tilt: 0, scales: {points: 55, balls: 80},
+    balls: frame.map(() => ({diameter: 40, shown: true, fill: 80, outline: -1, outlineColor: -1, fuzz: 0, texture: null})),
+    palette: Array.from({length: 256}, (_, i) => "#" + i.toString(16).padStart(2, "0").repeat(3)),
+    lines: [], paintBalls: [], textures: [], drawLinesBeforeBalls: true,
+  });
+  scene.append(live);
+  bindSpoon(doc);
+  scene.append(portionTemplate(scene, "treat"));
+  scene.append(portionTemplate(scene, "banana-food-jar", 100));
+  const sounds = [];
+  for (const type of ["grab", "splat"]) doc.addEventListener("babyz-food-" + type, () => sounds.push(type));
+  function drop(food, x) {
+    doc.dispatchEvent(new CustomEvent("babyz-food-fling", {detail: {food, point: [x, 200]}}));
+    return scene.querySelector("[data-loose-serving]");
+  }
+  const serving = drop("cookie", 145);
+  assert.deepEqual(sounds, []);
+  tick();
+  assert.deepEqual(sounds, ["splat"]);
+  tick();
+  assert.equal(serving.dataset.drawRect, "-6,-7,6,7");
+  // Fudgers set after a pop take effect at the next pop. All four sizes keep the middle of the rectangle.
+  for (const rect of ["-31,-9,32,9", "-40,-9,41,9", "-48,-8,49,8", "-57,-7,58,7"]) {
+    tick();
+    assert.equal(serving.dataset.drawRect, rect);
+    assert.equal(serving.getAttribute("transform"), "translate(145 200)");
+    assert.match(serving.innerHTML, /#b8b8b8/);
+  }
+  tick();
+  assert.equal(doc.getElementById(serving.id), null);
+  assert.equal(timers.length, 0);
+  // At the left edge, the spreading drawing stays in the room. A scoop cancels the remaining frames.
+  const other = drop("banana-food-jar", 8);
+  for (let i = 0; i < 3; i++) tick();
+  assert.match(other.innerHTML, /#646464/);
+  assert.equal(other.getAttribute("transform"), "translate(31 200)");
+  other.dispatchEvent(new Event("babyz-food-lift"));
+  assert.equal(doc.getElementById(other.id), null);
+  assert.deepEqual(sounds, ["splat", "splat", "grab"]);
+  assert.equal(timers.length, 0);
+});
+
+test("travel holds a tray tap and a jar's dropped frames until the Kitchen returns", () => {
+  const k = kitchen(undefined, {house: true});
+  k.press([40, 50]);
+  k.press([62, 40], 1000);
+  k.move([171, 140], 1100);
+  k.release([171, 140], 1200);
+  assert.equal(k.jar.dataset.chairSlot, "0");
+  const tray = k.scene.querySelectorAll("[data-chair-frame]");
+  k.doc.dispatchEvent(new Event("babyz-chair-tray"));
+  k.rooms.enter({});
+  assert.equal(k.timers.length, 0);
+  assert.equal(k.frames[2].getAttribute("display"), null);
+  assert.equal(tray[0].getAttribute("display"), null);
+
+  k.rooms.enter(k.scene);
+  assert.equal(k.timers.length, 2);
+  k.tick();
+  k.tick();
+  assert.equal(k.frames[3].getAttribute("display"), null);
+  assert.equal(tray[1].getAttribute("display"), null);
+  for (let i = 0; i < 12; i++) k.tick();
+  assert.deepEqual(k.visibleFrames(), ["resting"]);
+  assert.equal(tray[11].getAttribute("display"), null);
+  assert.equal(k.jar.style.translate, "");
+  assert.equal(k.timers.length, 0);
+});
+
+test("a landed serving waits for the Kitchen before sounding and a scoop cancels its remaining frames", () => {
+  const k = kitchen(undefined, {house: true});
+  k.scene.append(portionTemplate(k.scene, "treat"));
+  let splats = 0;
+  k.doc.addEventListener("babyz-food-splat", () => splats++);
+  k.doc.dispatchEvent(new CustomEvent("babyz-food-fling", {detail: {food: "cookie", point: [145, 200]}}));
+  const serving = k.scene.querySelector("[data-loose-serving]");
+  k.rooms.enter({});
+  assert.deepEqual([k.timers.length, splats], [0, 0]);
+  k.rooms.enter(k.scene);
+  k.tick();
+  assert.equal(splats, 1);
+  k.rooms.enter({});
+  assert.equal(k.timers.length, 0);
+  k.rooms.enter(k.scene);
+  serving.dispatchEvent(new Event("babyz-food-lift"));
+  assert.equal(k.timers.length, 0);
+  assert.equal(k.doc.getElementById(serving.id), null);
+});
+
+test("picking up a loose portion stops its flight or the five-update wait after landing", () => {
+  for (const landed of [false, true]) {
+    const {doc, scene, tick, timers} = kitchen();
+    scene.append(portionTemplate(scene, "treat"));
+    const sounds = [];
+    for (const type of ["grab", "splat"]) doc.addEventListener("babyz-food-" + type, () => sounds.push(type));
+    doc.dispatchEvent(new CustomEvent("babyz-food-fling", {detail: {
+      food: "cookie", flavor: -1, point: [145, 125], dx: 10, dy: 0}}));
+    const serving = scene.querySelector("[data-loose-serving]");
+    assert.equal(serving.dataset.serving, "cookie");
+    if (landed) for (let i = 0; !sounds.length && i < 100; i++) tick();
+    serving.dispatchEvent(new Event("babyz-food-lift"));
+    assert.equal(doc.getElementById(serving.id), null);
+    assert.deepEqual(sounds, landed ? ["splat", "grab"] : ["grab"]);
+    assert.equal(timers.length, 0);
+  }
+});
+
+function compressor({house = false} = {}) {
+  const k = kitchen(undefined, {freezer: true}), doc = k.scene.parent;
+  const section = house ? {hidden: true} : null;
+  const closest = k.fridge.closest.bind(k.fridge);
+  k.fridge.closest = selector => selector === "section.house-room" ? section : closest(selector);
+  const sounds = {clips: ["on", "running", "off"]}, actions = [], gains = [];
+  let now = 0, timer = null, changed, draw, draws = 0, loop;
+  const clock = {
+    Math: {random() { draws++; return (draw * 4 + 3) / 32768; }},
+    performance: {now: () => now},
+    MutationObserver: class {
+      constructor(callback) { changed = callback; }
+      observe(node) { assert.equal(node, section); }
+    },
+    setTimeout(callback, delay) {
+      assert.equal(timer, null);
+      assert.equal(delay, 420 - now % 420);
+      return timer = () => { now += delay; callback(); };
+    },
+    clearTimeout(callback) {
+      assert.equal(callback, timer);
+      timer = null;
+    },
+    AudioContext: class {
+      resume() {}
+      createMediaElementSource() { return {connect: node => node, disconnect() {}}; }
+      createChannelMerger(count) { assert.equal(count, 2); return {connect() {}}; }
+      createGain() { return {gain: {}, connect() { gains.push(this.gain.value); }}; }
+    },
+    playFoley(bank, action, index, group) {
+      assert.equal(group, "area");
+      assert.equal(bank, sounds);
+      assert.equal(index, 0);
+      actions.push(action);
+      const audio = new FakeNode("audio");
+      audio.pause = () => { audio.paused = true; audio.dispatchEvent({type: "pause"}); };
+      if (action === "hum") loop = audio;
+      return audio;
+    },
+  };
+  bindCompressor(doc, sounds, clock);
+  doc.dispatchEvent({type: "pointerup"});
+  return {
+    ...k, actions, gains, get loop() { return loop; }, get now() { return now; },
+    visit(here, elapsed = 0) {
+      now += elapsed;
+      section.hidden = !here;
+      changed();
+      assert.equal(Boolean(timer), here);
+    },
+    wait(checks, word) {
+      draw = word;
+      const before = draws;
+      for (let i = 0; i < checks; i++) {
+        const callback = timer;
+        timer = null;
+        if (callback) callback();
+        else now += 420;
+      }
+      assert.equal(draws - before, section?.hidden ? 0 : checks);
+    },
+  };
+}
+
+test("either cold door raises the compressor chance after 350 frames and the motor runs at least 140 frames", () => {
+  for (const door of [[28, 119], [128, 10]]) {
+    const k = compressor();
+    k.press(door);
+    k.wait(25, 0);
+    k.wait(1, 25);
+    assert.deepEqual(k.actions, []);
+    k.wait(1, 24);
+    const started = k.now;
+    k.wait(2, 99);
+    assert.deepEqual(k.actions, ["start"]);
+    k.wait(1, 99);
+    assert.equal(k.now - started, 1260);
+    assert.equal(k.loop.loop, true);
+    k.wait(6, 95);
+    k.wait(1, 94);
+    assert.equal(k.now - started, 4200);
+    assert.deepEqual(k.actions, ["start", "hum"]);
+    k.wait(1, 95);
+    assert.deepEqual(k.actions, ["start", "hum", "stop"]);
+    assert.equal(k.loop.paused, true);
+    assert.deepEqual(k.gains, Array(3).fill(10 ** (-640 / 2000)));
+    // Time to restart counts from switching on, even if the motor ran for eleven checks.
+    k.wait(14, 0);
+    assert.equal(k.actions.length, 3);
+    k.wait(1, 0);
+    assert.equal(k.actions.at(-1), "start");
+  }
+});
+
+test("with both cold doors shut the first two percent chance comes after 2,520 frames", () => {
+  const k = compressor();
+  k.fridge.dataset.middleOpen = "true";
+  k.wait(180, 0);
+  k.wait(1, 2);
+  assert.equal(k.now, 76020);
+  assert.deepEqual(k.actions, []);
+  k.wait(1, 1);
+  assert.deepEqual(k.actions, ["start"]);
+});
+
+test("leaving stops checks and the loop, and returning can sound a pending hum only once", () => {
+  const k = compressor({house: true});
+  k.wait(25);
+  // Return between two checks. A room visit keeps the game's frame count.
+  k.visit(true, 137);
+  k.press([28, 119]);
+  k.wait(1, 0);
+  assert.equal(k.now, 10920);
+  k.visit(false);
+  k.wait(3);
+  assert.deepEqual(k.actions, ["start"]);
+  k.visit(true);
+  k.wait(1, 0);
+  assert.equal(k.loop.loop, true);
+  k.visit(false);
+  assert.equal(k.loop.paused, true);
+  k.wait(10);
+  k.visit(true);
+  k.wait(1, 95);
+  assert.deepEqual(k.actions, ["start", "hum", "stop"]);
+  k.wait(11, 0);
+  assert.deepEqual(k.actions, ["start", "hum", "stop", "start"]);
+});
 
 test("a press on the shut door's opening region opens it and one on a strip of the open door shuts it", () => {
   const k = kitchen();
@@ -272,6 +851,67 @@ test("a cancelled hold returns the food to its slot while a bottle without a car
 
 // A model of the browser's storage over the records of `records`, a Map.
 const storage = records => ({getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, String(value))});
+
+test("the hand can move a jar between cabinets and the freezer keeps its own shelf across a reload", () => {
+  const records = new Map();
+  let k = kitchen(storage(records), {freezer: true});
+  k.press([40, 50]);
+  k.press([145, 50]);
+  assert.deepEqual(k.events, [["door", {open: true}], ["door", {open: true}]]);
+  k.press([62, 40], 100);
+  k.move([145, 50], 200);
+  k.release([145, 50], 300);
+  assert.equal(k.jarStored.parent, k.topShelf);
+  assert.equal(k.jarStored.getAttribute("transform"), "translate(-30 0)");
+  assert.deepEqual([k.awayZero, k.awayOne, k.awayTwo].map(frame => frame.getAttribute("display")), [null, "none", "none"]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")), [{id: "banana-food-jar", slot: 6}]);
+  k.press([220, 50]);
+  assert.equal(k.topShelf.getAttribute("display"), "none");
+  assert.equal(k.contents.getAttribute("display"), null);
+  assert.deepEqual(k.events.at(-1), ["door", {open: false}]);
+
+  k = kitchen(storage(records), {freezer: true});
+  assert.equal(k.jarStored.parent, k.topShelf);
+  assert.equal(k.topShelf.getAttribute("display"), "none");
+  k.press([145, 50]);
+  assert.equal(k.jar.dataset.held, undefined);
+  assert.equal(k.topShelf.getAttribute("display"), null);
+  k.press([145, 50], 400);
+  assert.equal(k.jar.dataset.held, "true");
+  k.cancel(450);
+  assert.equal(k.jarStored.dataset.slot, "6");
+  assert.equal(k.jarStored.getAttribute("display"), null);
+  k.press([40, 50]);
+  k.press([145, 50], 500);
+  k.move([50, 80], 600);
+  k.release([50, 80], 700);
+  assert.equal(k.jarStored.parent, k.contents);
+  assert.equal(k.jarStored.dataset.slot, "4");
+  assert.equal(k.awayZero.getAttribute("display"), "none");
+  assert.equal(k.awayTwo.getAttribute("display"), null);
+  assert.equal(k.topShelf.children.length, 0);
+});
+
+test("a closed freezer accepts no food even with the refrigerator open", () => {
+  const k = kitchen(undefined, {freezer: true});
+  k.press([40, 50]);
+  k.press([62, 40], 100);
+  k.move([145, 50], 200);
+  k.release([145, 50], 300);
+  assert.deepEqual(k.visibleFrames(), ["dropped"]);
+  assert.equal(k.topShelf.children.length, 0);
+});
+
+test("the Kitchen uses prepared food positions only until the first browser save", () => {
+  const placement = [{id: "banana-food-jar", center: [138, 113]}];
+  const first = kitchen(undefined, {placement});
+  assert.equal(first.jar.getAttribute("transform"), "translate(-150 -200)");
+  assert.deepEqual(first.visibleFrames(), ["resting"]);
+  const empty = kitchen({getItem: () => "[]"}, {placement});
+  assert.equal(empty.jar.getAttribute("display"), "none");
+  const blocked = kitchen({getItem() { throw new Error("unavailable"); }}, {placement});
+  assert.equal(blocked.jar.getAttribute("transform"), "translate(-150 -200)");
+});
 
 test("a reload puts the food back in its slot or where it came to rest, or keeps it in the closet", () => {
   const records = new Map();

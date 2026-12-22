@@ -10,7 +10,7 @@ from tests.petz.check_browser_case_search import STATE as CASE_SEARCH_STATE
 from tests.petz.check_browser_native_back_yard_selected_hole import debug
 from tests.petz.check_browser_native_goto import AREA,travel,press
 from tests.petz.check_browser_native_cleanup import CASE
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.check_browser_native_pig_environment import strict_close
@@ -57,9 +57,9 @@ def child(a):
     s.wait(15);s.rest();debug(s,'Pause')
     call=lambda method,*args:native(s.page,CALL,{'method':method,'args':list(args)})
     e['setup']=call('prepare');save('controlled-original-factory');debug(s,'Resume')
-    menu(s.page,'^Cheat Options');panel=s.page.locator('[data-browser-options=cheat]')
+    panel=open_toy_case(s.page)
     idle="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-    s.page.wait_for_function(idle);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();s.page.wait_for_function(idle)
+    s.page.wait_for_function(idle);unlock_supported_toys(panel);s.page.wait_for_function(idle)
     assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click();s.wait(8)
     case=native(s.page,CASE)
     if case['size']!=1:press(s.page,s.poll,s.tick,'global66ab54',0x3cc4);s.wait(8)

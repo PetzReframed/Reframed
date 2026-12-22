@@ -1,0 +1,19 @@
+[Flat Clothing] ; White Hearts Shirt		
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\hearts3.bmp		0
+\art\AutoBuild\longjohn.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	85     215     0      1       1         0       0
+10      85     51      0     -1       1         0       0
+11      85     51      0     -1       1         0       0
+30      15     51      0     -1       1         0       1
+31      15     51      0     -1       1         0       1
+94      85     51      0     -1       1         0       0
+95      85     51      0     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

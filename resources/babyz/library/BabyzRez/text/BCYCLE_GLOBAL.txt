@@ -1,0 +1,47 @@
+To pick up your Babyz, click and hold down the right mouse button.					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+To pick up your Babyz, click and hold down the right mouse button.					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+To tickle your Babyz, click and hold down the left mouse button.					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+To tickle your Babyz, click and hold down the left mouse button.					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+Click on the House button on the Button Bar to go to different rooms!				X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+To adopt more Babyz, click on the blue Stork button on the Button Bar.				X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+You can send your Babyz off to Grandma's House for babysitting using the menu.		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+Try holding a small toy in front of your Babyz and see if they will grab it!		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+You turn on the Microphone by clicking the yellow button on the Button Bar.			X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+Place toyz in the Toy Chest to carry toyz from room to room!						X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+If the Microphone is on, the Volume Meter on the Button Bar will animate when you talk.		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+When speaking to Babyz, try to use single words instead of phrases or sentences.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+To teach Babyz a word, try repeating it over and over to them.						X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+The more you talk to your Babyz, the more words they will learn.					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+Babyz talk back to you in their own Baby Talk language -- try to learn it!			X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+To retrieve toyz from off-screen, select "Clean Up Toyz" from the Options menu.		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	200	0
+Try teaching your Babyz to say "mommy" or "daddy"!									X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Try teaching your Babyz to say "mommy" or "daddy"!									X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Take pictures of your Babyz by pressing the green Camera button!					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Show off your adopted Babyz in the Screen Saver Showcase!							X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Capture the moment when your Babyz do cute things by taking a picture.				X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+The Babyz Screen Saver also offers password protection.								X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Discipline your Babyz by saying "no" or "stop it" when they are naughty.			X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+You can test your Microphone using the Voice Recognition Practice Mode menu option.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Online Help provides answers to your questions about Babyz.							X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Try teaching your Babyz the names of food, like "bottle," "cookie" or "peas".		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Over time you can watch your Babyz learn to walk and talk!							X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+View the pictures you take of your Babyz in the Screen Saver Slide Show.			X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Be sure to feed your Babyz a well-balanced diet of milk, food and snackz.			X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Crying Babyz?  Maybe it's time for a nap, feeding or diaper change.					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Place Babyz at musical instruments and teach them to play!							X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Try teaching your Babyz the names of toyz, like "ball," "truck" or "teddy bear".	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+To retrieve toyz from off-screen, select "Clean Up Toyz" from the Options menu.		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Click the House button on the Button Bar to go to different rooms!					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+It is safe to leave Babyz in the Nursery Crib while you go to other rooms.			X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Place intercoms in each room to hear Babyz that have been left in the Crib.			X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Place Babyz at a Bucket of Blocks and watch them build!								X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Take pictures of your Babyz by pressing the green Camera button!					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+You can rock your Babyz to sleep when you hold them.								X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Go to www.babyz.net to download more Babyz!  Just click the purple World button.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Remember those special moments by putting photos in the Baby Book.					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Talk with your Babyz -- and they just might talk back!								X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Crying Babyz?  Maybe it's time for a nap, feeding or diaper change.					X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+You can try soothing upset Babyz with some comforting lullaby music.				X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+If your Babyz try to walk, you can hold their hand with the left mouse button!		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Place Babyz in front of a Picture Book and read to them!							X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0
+Right click on any Picture Frame to insert your own photos or pictures into them.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	3	200	0

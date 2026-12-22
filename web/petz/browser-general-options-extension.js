@@ -4,6 +4,7 @@ import {browserMobileDevice} from '../shared/browser-picture-codec-slots.js';
 import {BROWSER_GAME_SPEED_STEPS,browserGameSpeedLabel} from '../shared/browser-game-speed-slider.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
 import {BROWSER_LOCALES,createBrowserI18n} from '../shared/browser-i18n.js';
+import {BROWSER_PET_LIMIT_CONTROL} from '../shared/browser-pet-limit-setting.js';
 import {BROWSER_PET_AUTOSAVE_INTERVALS} from './browser-pet-autosave-settings.js';
 export const BROWSER_LANGUAGE_CONTROL='menu.options.general_options.language';
 export const BROWSER_ROOM_SET_KEY='petz-port.room-set';
@@ -225,7 +226,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
  const rates=[20,40,60].filter(n=>!policy.hidden(rateCommand(n)));
  const shown={fps:!policy.hidden(FPS_CONTROL)&&rates.length>0,overlay:!policy.hidden(BROWSER_FPS_OVERLAY_CONTROL),gpu:!policy.hidden(BROWSER_GPU_DRAWING_CONTROL),
   feedback:!browserVoiceFeedbackHidden(policy),autosave:!policy.hidden(BROWSER_PET_AUTOSAVE_CONTROL),interval:!policy.hidden(BROWSER_PET_AUTOSAVE_INTERVAL_CONTROL),
-  tags:!policy.hidden(BROWSER_NAME_TAGS_CONTROL),skipIntro:!policy.hidden(BROWSER_SKIP_INTRO_CONTROL),locale:!policy.hidden(BROWSER_LANGUAGE_CONTROL),
+  petLimit:!policy.hidden(BROWSER_PET_LIMIT_CONTROL),tags:!policy.hidden(BROWSER_NAME_TAGS_CONTROL),skipIntro:!policy.hidden(BROWSER_SKIP_INTRO_CONTROL),locale:!policy.hidden(BROWSER_LANGUAGE_CONTROL),
   reminders:!policy.hidden(BROWSER_BACKUP_REMINDERS_CONTROL),roomBox:Boolean(roomDownloads)&&!policy.hidden(roomBackgroundKey),roomButton:Boolean(roomDownloads)&&!policy.hidden(roomDownloadKey)};
  for(const toggle of generalToggles)shown['gameplay.'+toggle.key]=!policy.hidden(toggle.control);
  const places=new Map(),put=(key,x,y,width,height)=>places.set(key,[x,y,width,height]),high=rows=>13*rows+13;
@@ -242,7 +243,7 @@ function generalOptionsPlan(policy,roomDownloads,roomSet,gameSpeed){
   }
   return y;
  };
- const gameplayRows=['roomSet','widescreen','speed','tags',...generalToggles.map(toggle=>'gameplay.'+toggle.key)];
+ const gameplayRows=['roomSet','widescreen','speed','petLimit','tags',...generalToggles.map(toggle=>'gameplay.'+toggle.key)];
  const left=column(4,[['gameplay',gameplayRows],['Supply Case',[0x404]],['Help',[0x3fd,'feedback']],['Startup',[0x3ff,0x400]],['Warnings and Confirmations',[0x473]]]);
  const right=column(182,[['display',['fps','overlay','gpu']],[0x527,[0x40b]],[0x528,[0x4f8,0x4f9,0x4fa,0x4fb]],['intro',['skipIntro']],['language',['locale']],['backups',['reminders','autosave','interval']]]);
  const [x,y]=places.get(0x473);put('Turn All Warnings && Confirmations On',x+32,y+3,122,11);
@@ -267,7 +268,7 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
   return at?move(c,at):c;
  })};
 }
-export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,gameSpeed=null,frameRate=null,rateOverlay=null,gpuDrawing=null,widescreenPlayrooms=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
+export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptionsRequest=null,gameSpeed=null,frameRate=null,rateOverlay=null,gpuDrawing=null,widescreenPlayrooms=null,nameTags=null,skipIntro=null,gameplay=null,voiceFeedback=null,backupReminders=null,petLimit=null,petAutosave=null,language=null,roomDownloads=null,i18n=createBrowserI18n()}={}){
  const policy=createUiAvailability(uiConfiguration);
  return function extension(doc,{units={x:n=>n,y:n=>n}}={}){
   // The places come from the deployment's keys alone, as the native controls' do (generalOptionsPlan): a service not
@@ -281,7 +282,8 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
   const roomBox=shown.roomBox,roomButton=shown.roomButton;
   const toggles=generalToggles.filter(toggle=>gameplay?.[toggle.key]&&shown['gameplay.'+toggle.key]);
   const widescreen=widescreenPlayrooms&&shown.widescreen;
-  if(!widescreen&&!shown.speed&&!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
+  const limit=petLimit&&shown.petLimit;
+  if(!limit&&!widescreen&&!shown.speed&&!roomSet&&!roomBox&&!roomButton&&!reminders&&!tags&&!intro&&!showLanguage&&!fps&&!overlay&&!gpu&&!feedback&&!autosave&&!autosaveInterval&&!toggles.length)return null;
   const node=doc.createElement('div'),controls=[],snapshots=[],unsubscribers=[];
   node.dataset.portGeneralOptions='true';node.dataset.nativeDialogClient='true';
   Object.assign(node.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'1'});
@@ -331,6 +333,19 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    };
    preview();slider.addEventListener('input',preview);slider.addEventListener('change',preview);
    commitSpeed=()=>{if(!slider.disabled&&selected!==opening&&allowed(selected))gameSpeed.choose(selected);};
+  }
+  let commitPetLimit=null;
+  if(limit){
+   const select=doc.createElement('select'),label=i18n.t('petLimit.label'),cap=petLimit.cap,opening=petLimit.snapshot().next;
+   select.className='nd-combo';select.setAttribute('aria-label',label);select.disabled=!policy.allowed(BROWSER_PET_LIMIT_CONTROL);
+   for(let n=2;n<=cap;n++){const option=doc.createElement('option');option.value=String(n);option.textContent=String(n);select.appendChild(option);}
+   select.value=String(opening);select.title=i18n.t('petLimit.help',{max:cap});
+   const text=row(select,label,'gameplay','petLimit'),note=doc.createElement('span');
+   text.title=select.title;note.textContent=i18n.t('petLimit.note');text.appendChild(note);
+   commitPetLimit=()=>{
+    const value=select.value,n=Number(value);
+    if(!select.disabled&&policy.allowed(BROWSER_PET_LIMIT_CONTROL)&&String(n)===value&&Number.isInteger(n)&&n>=2&&n<=cap&&n!==opening)petLimit.set(n);
+   };
   }
   if(tags)check(nameTags,BROWSER_NAME_TAGS_CONTROL,i18n.t('general.nameTags'),'gameplay','tags');
   for(const toggle of toggles){
@@ -419,7 +434,7 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    if(!name)return;const tell=()=>bar.setAttribute('aria-valuetext',name.textContent);tell();
    const Watch=doc.defaultView?.MutationObserver;if(typeof Watch==='function'){const watch=new Watch(tell);watch.observe(name,{childList:true,characterData:true,subtree:true});unsubscribers.push(()=>watch.disconnect());}
   };
-  node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error){for(const restore of snapshots)restore();}else{commitRoomPreference?.();commitSpeed?.();commitRoomSet?.();}};
+  node.finish=(_result,error,{commandId=null}={})=>{if(finished)return;finished=true;for(const stop of unsubscribers)stop();if(commandId!==1||error){for(const restore of snapshots)restore();}else{commitRoomPreference?.();commitSpeed?.();commitPetLimit?.();commitRoomSet?.();}};
   return node;
  };
 }

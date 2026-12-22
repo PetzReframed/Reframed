@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, scene_effect
+from tests.petz.check_browser_native_options import start, open_toy_case, scene_effect
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_application_context import native
@@ -28,7 +28,7 @@ def run(browser,origin,runtime,out):
     page.wait_for_timeout(100)
    raise AssertionError({'timedOut':value})
   def panel():
-   menu(page,'^Cheat Options');p=page.locator('[data-browser-options="cheat"]');p.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");p.get_by_role('tab',name='Rooms',exact=True).click();return p
+   p=open_toy_case(page);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert p.get_by_role('tab',name='Rooms',exact=True).count()==0;return p
   p=panel()
   for label in ('Weather','Time Of Day'):
    assert p.get_by_label(label,exact=True).count()==0
@@ -46,8 +46,17 @@ def run(browser,origin,runtime,out):
   for mode in ('rain','snow','clear'):
    set_mode('weather',mode);value=wait_for(lambda v:v['rain']==int(mode=='rain') and v['snow']==int(mode=='snow') and (v['backdrop']>=2)==(mode!='clear'))
    poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+60);record('outdoor-'+mode,observe())
+  for mode in ('thunderstorm','fog'):
+   set_mode('weather',mode)
+   wait_for(lambda v:v['cheats']['room']['weather']['active']==mode)
+   # Allow the first glow and its delayed thunder to run in the worker.
+   poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+(85 if mode=='thunderstorm' else 20))
+   value=observe()
+   assert value['cheats']['room']['weather']['active']==mode and value['rain']==int(mode=='thunderstorm') and not value['snow'],value
+   record('outdoor-'+mode,value)
   set_mode('weather','natural');record('outdoor-natural',observe())
   set_mode('time','night');record('outdoor-night',wait_for(lambda v:v['night']==1 and v['backdrop']%2==1))
+  set_mode('weather','fog');record('outdoor-night-fog',wait_for(lambda v:v['cheats']['room']['weather']['active']=='fog' and v['night']==1))
   set_mode('weather','rain');go('Family Room');value=observe();assert value['cheats']['room']['weather']['mode']=='natural',value;assert value['cheats']['room']['time']['mode']=='default',value
   set_mode('time','day');set_mode('weather','snow');value=wait_for(lambda v:v['snow']==1 and v['backdrop']==2 and v['night']==0);assert value['snowMaker']['suppressed'],value;record('indoor-snow-day',value)
   go('Back Yard');value=wait_for(lambda v:v['night']==1 and v['rain']==1 and v['backdrop']==3);record('outdoor-return',value)

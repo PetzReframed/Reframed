@@ -4,8 +4,7 @@ import {createNativeApplicationHelp} from './native-application-help.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeApplicationSettingsSave} from './native-application-settings-save.js';
 import {createNativeOpenDib} from './native-open-dib.js';
-import {invokeNativePlaypenArea} from './native-playpen-area.js';
-import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
+import {reloadNativePlaypenWallpaper} from './native-playpen-area.js';
 // Options > General Options (command 0x4e2a): DoGeneralDialog 40a890..40a90b,
 // its dialog 128 procedure 40b0b0..40bdda, the wallpaper preview 40a910..40aa51,
 // the startup-shortcut helper 40aa60 (its CoCreateInstance failure exit,
@@ -108,12 +107,8 @@ export function createNativeGeneralOptions(world){
  function applyMode(mode){const cell=int32(shell(),0x4fc);opening().mode??=cell.getInt32(0,true);cell.setInt32(0,mode,true);write('Day-Night Mode',0x4fc,4);}
  // A wallpaper row's name without its ending: LoadBackground 4ae1b0 looks for "<name>.bmp".
  const stem=name=>name.replace(/\.bmp$/i,'');
- // The current Area's +fc (UsesBackground) and then +9c (LoadBackground), as IDOK calls them (40bad4..40baee). The game's
- // own Area classes answer +fc false (4b2670 in the exe's Area tables); the port's Playpen answers true.
- function reload(){
-  const area=world.global66a820;if(nil(area)||!isNativePlaypenAreaTable(area.field0)||!invokeNativePlaypenArea(world,area,0xfc))return;
-  if(world.loadNativePlaypenBackground4ae1b0===undefined)invokeNativePlaypenArea(world,area,0x9c);else call('loadNativePlaypenBackground4ae1b0',area);
- }
+ const reload=()=>reloadNativePlaypenWallpaper(world);
+ const disabled=name=>world.nativeContentSwitch?.has('wallpapers',name);
  // Port addition (above): a scroll that changes the row stores the wallpaper at once, as IDOK would (Shell +3f4, then its
  // stored option "Playpen Wallpaper"), and the Playpen shows it at once when the game is there.
  function applyWallpaper(){
@@ -143,17 +138,17 @@ export function createNativeGeneralOptions(world){
   // "%s\Resource\Wallpaper\*.bmp", 60e3c0; Petz 5's searches logo.bmp only), passing over Logo.bmp in both passes: the
   // last row, "Logo", is that picture.
   world.global658f88=1;
-  const path=m.bytes(raw,0x270,0x100),found=m.bytes(raw,0x370,0x140),name=()=>text(found.subarray(0x2c,0x2c+260)),logo=()=>name().toLowerCase()==='logo.bmp';
+  const path=m.bytes(raw,0x270,0x100),found=m.bytes(raw,0x370,0x140),name=()=>text(found.subarray(0x2c,0x2c+260)),skip=()=>name().toLowerCase()==='logo.bmp'||disabled(name());
   put(path,`${text(heap().bytes(shell(),0x38,ROW))}\\Resource\\Wallpaper\\*.bmp`);
   let search=call('findFirstFileA',path,found);
-  if(search!==-1)do{if(!logo())world.global658f88=(world.global658f88+1)|0;}while(call('findNextFileA',search,found));
+  if(search!==-1)do{if(!skip())world.global658f88=(world.global658f88+1)|0;}while(call('findNextFileA',search,found));
   call('findClose',search);
   const count=world.global658f88,names=call('globalLock',call('globalAlloc',0x42,Math.imul(count,ROW)));
   world.global659530=names??0;
   if(nil(names)){close(h,0);return 0;}
   world.global658fac=(count-1)|0;
   let last=-1;search=call('findFirstFileA',path,found);
-  if(search!==-1)do{if(logo())continue;last++;put(row(last),name());}while(call('findNextFileA',search,found));
+  if(search!==-1)do{if(skip())continue;last++;put(row(last),name());}while(call('findNextFileA',search,found));
   call('findClose',search);last++;
   // qsort(names, last, 0x104, 40b090 = _stricmp)
   const fold=s=>s.replace(/[A-Z]/g,c=>c.toLowerCase()),sorted=Array.from({length:last},(_,i)=>text(row(i))).sort((a,b)=>{a=fold(a);b=fold(b);return a<b?-1:a>b?1:0;});
@@ -182,7 +177,9 @@ export function createNativeGeneralOptions(world){
   write('Day-Night Mode',0x4fc,4);
   disableWindowsStartup(h);
   const chosen=zero('global658fac'),opened=zero('global658f40');
-  put(heap().bytes(shell(),0x3f4,ROW),stem(text(row(chosen)))); //port: without its ".bmp", which 4ae1b0 adds
+  // When Logo stands in for a disabled selection, accepting other settings keeps the original name.
+  const cell=heap().bytes(shell(),0x3f4,ROW);
+  if(chosen!==opened||!disabled(text(cell)+'.bmp'))put(cell,stem(text(row(chosen))));
   // 40b9d0..40bab3: a changed row other than "Logo" is opened (OpenDIB 43c990) and must be a one-plane 8-bit bitmap
   // (DibInfo 43ce10), or ErrorMessage 0x1b ("not at least 8-Bit") puts the opening row back. Every wallpaper the game
   // ships is one, so that message stays a boundary until players can add wallpapers of their own.

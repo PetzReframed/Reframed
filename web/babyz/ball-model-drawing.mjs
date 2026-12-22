@@ -344,9 +344,11 @@ export function eyelashLines({lengths, angle, spacing}, left, [x, y], half, {edg
 // before the lines drawn after the ball (VA 0x48dbf4-0x48dc37): the high chair of a seated baby, which draws its tray
 // (babyz/kitchen.md#high-chairs). Without such a ball `over` is null. With `inPlace` a ball that the picture leaves out
 // parts it too: the sprite held at an omitted ball comes where that ball lies in the draw order (VA 0x48d4bd-0x48d4fe),
-// before everything that belongs to the next drawn ball. A ball the model lacks parts nothing. A model with `outline`
-// set, the form of a sprite whose ball state asks for an outline, is drawn with it: the pixels outlineEdges marks take
-// palette color 244, and no iris shows on them. A model that carries `eyelashes`, its form's [Eyelash Info]
+// before everything that belongs to the next drawn ball. With [held ball, tray ball], both split the drawing in
+// depth order. The first split names its ball and holds the second as `next`. A ball the model lacks has no effect.
+// With `outline` set, the pixels outlineEdges marks take palette color 244, and no iris shows on them.
+// A save portrait requests the mask as well so the DIB writer can distinguish the outline from other blacks.
+// A model that carries `eyelashes`, its form's [Eyelash Info]
 // (eyelashLines), and `lids`, the lids' channels, is drawn with the lashes where DisplayBallzFrame draws them, in their
 // color: what is drawn after them covers them, the outline goes round them, and no iris shows on them, so they lie
 // over the lids that a page draws on an iris's pixels (web/babyz/live-models.mjs).
@@ -360,13 +362,26 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   // The drawing that last covered each pixel, so that an iris shows only where nothing drawn after it covers its eye.
   const owner = new Int32Array(width * height).fill(-1);
   let drawing = 0;
-  // The number of drawings made when `overBall` and what comes with it were drawn, and a mask of the pixels drawn by
-  // then: null until then.
-  let split = null, under = null;
-  const part = () => {
-    split = drawing;
-    under = owner.map(last => last >= 0);
-  };
+  const [held, tray] = Array.isArray(overBall) ? overBall : [overBall];
+  const splits = [], edges = new Uint8Array(width * height);
+  // XBallz::HandleOutlineDraw copies each part with an outline where the earlier parts have not drawn (VA 0x48c1db).
+  // Keep the covered pixels at each split, before a later drawing can hide them.
+  let under = null;
+  function outline(middle = false) {
+    if (!model.outline || palette.length <= OUTLINE) return;
+    const start = splits.at(-1)?.at ?? 0, drawn = new Uint8Array(owner.length);
+    for (let i = 0; i < owner.length; i++) if (owner[i] >= start) drawn[i] = 1;
+    // At the second sprite the game copies the middle part into the mask before outlining that same part
+    // (0x48c323-0x48c398). The last part keeps this combined mask.
+    if (middle) for (let i = 0; i < drawn.length; i++) if (drawn[i]) under[i] = 1;
+    const boundary = outlineEdges(drawn, width, height, under);
+    for (let i = 0; i < edges.length; i++) if (drawn[i]) edges[i] = boundary[i];
+    under ??= drawn;
+  }
+  function part(ball) {
+    outline(splits.length === 1);
+    splits.push({ball, at: drawing});
+  }
   // Lays a surface placed relative to (x, y) on the picture, adding the pixels it covers to `covered` when given one.
   const put = (surface, x, y, covered = null) => {
     const source = surface.data;
@@ -447,8 +462,8 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   };
   const shownIrises = [];
   // The drawn balls that come before an omitted ball in whose place the picture parts.
-  const before = inPlace && balls[overBall] && !drawn(overBall)
-    ? new Set(order.slice(0, order.indexOf(overBall)).filter(index => drawn(index) && !irises.has(index))) : null;
+  let before = inPlace && balls[held] && !drawn(held)
+    ? new Set(order.slice(0, order.indexOf(held)).filter(index => drawn(index) && !irises.has(index))) : null;
   // The lashes of a form with [Eyelash Info], drawn when the model carries the lids' channels, `model.lids`
   // (web/babyz/eyes.mjs createEyes), whose upper lids they follow: the left eye's, of the second ball of [Eyes], then
   // the right eye's, each side with the balls its brow list marks, the number of balls the list names and how many of
@@ -509,7 +524,10 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   for (const shape of sequence) {
     const opens = !(shape.kind === "line" && shape.line.drawAfter);
     if (opens) close();
-    if (before?.size === 0 && split === null && opens) part();
+    if (before?.size === 0 && opens) {
+      part(held);
+      before = null;
+    }
     if (shape.kind === "line") {
       drawPinned(shape.line.drawAfter ? shape.line.row : -1);
       drawLine(shape.line);
@@ -567,38 +585,29 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
         y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
       if (surface) put(surface, 0, 0);
     }
-    if (index === overBall) part();
+    if (index === held || index === tray) part(index);
     before?.delete(index);
     pending = pinned[index];
     open = index;
   }
   close();
-  if (before && split === null) part();
+  if (before) part(held);
   for (const side of lashes) if (!side.done) drawLashes(side);
-  let over = null;
-  if (split !== null) {
-    const pixels = new Uint8Array(width * height);
-    for (let pixel = 0; pixel < pixels.length; pixel++) if (owner[pixel] >= split) pixels[pixel] = 1;
-    // An eye's iris is noted after the eye and its paint balls, so the eyes drawn later were noted after the split.
-    over = {pixels, eyes: shownIrises.filter(iris => iris.after > split).map(iris => iris.eye)};
-  }
-  // A sprite whose ball state asks for an outline is drawn in a port of its own, which XBallz::HandleOutlineDraw copies
-  // to the screen with the outline's color on the pixels outlineEdges marks (VA 0x48c1db). It copies a drawing parted
-  // at `overBall` in two: what was drawn before with an outline of its own, then the rest with its outline where the
-  // first part is not. A palette without the outline's color, as an authored one of a few colors, gives no outline.
-  const edges = new Uint8Array(width * height);
-  if (model.outline && palette.length > OUTLINE) {
-    const first = outlineEdges(under ?? owner.map(last => last >= 0), width, height);
-    const second = over && outlineEdges(over.pixels, width, height, under);
+  outline();
+  if (under) {
     const color = rgbColor(palette[OUTLINE]);
-    for (let pixel = 0; pixel < edges.length; pixel++) {
-      if (over?.pixels[pixel] ? second[pixel] : first[pixel]) {
-        edges[pixel] = 1;
-        data.set(color, pixel * 4);
-      }
-    }
+    for (let pixel = 0; pixel < edges.length; pixel++) if (edges[pixel]) data.set(color, pixel * 4);
+  }
+  let over = null;
+  for (const {ball, at} of splits.reverse()) {
+    const pixels = new Uint8Array(width * height);
+    for (let pixel = 0; pixel < pixels.length; pixel++) if (owner[pixel] >= at) pixels[pixel] = 1;
+    // An eye's iris is noted after the eye and its paint balls, so the eyes drawn later were noted after the split.
+    const eyes = shownIrises.filter(iris => iris.after > at).map(iris => iris.eye);
+    over = {ball, pixels, eyes, next: over};
   }
   return {bounds, width, height, data,
+    ...(model.keepOutlineMask ? {outlineMask: edges} : {}),
     balls: order.filter(drawn).map(index => [index, points[index][0], points[index][1], halves[index]]),
     irises: shownIrises.map(({after, covered, ...iris}) => {
       const clip = new Uint8Array(width * height);

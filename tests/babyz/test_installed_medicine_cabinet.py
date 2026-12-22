@@ -13,9 +13,11 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from server.petz.assets import PeFile, lnz_sections, numbers
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names
 from tools.babyz.closet import CLOSETS, closet_buttons, closet_entries, door_closets, door_regions, scroll_limit
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_preview import named_frame
@@ -30,6 +32,7 @@ FRAMES = {"CabClosed": (37, 249, 265, 327), "EntireArea": (37, 249, 290, 327), "
 # Each toy's LoadInfo ID and flags, which hold the cabinet's category 0x4000, its filmstrip and its resting frame.
 TOYS = {"Towel": (10073, 0x4003, "TOWEL_X1", "RestingA"), "Thermometer": (10072, 0x4003, "THERMOMETER_X1", "RestingA"),
         "Medicine Bottle": (10042, 0x4003, "MEDBOTTLE_X1", "RestingCapOn"),
+        "Intercom": (10037, 0x4003, "INTERCOM_X1", "OnResting"),
         "Blue Brush": (10010, 0x4003, "BRUS_D1", "RestingA")}
 # The Medicine Bottle's module, by RVA.
 BOTTLE_CODE = (
@@ -212,8 +215,7 @@ DROPPER_EXE_CODE = (
 DROPPER_BALLS = [(68, 244), (68, 244), (63, 244), (54, 244), (1, 244), (54, 244), (1, 244), (67, 244)]
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the medicine cabinet.")
-class InstalledMedicineCabinetTests(unittest.TestCase):
+class MedicineCabinetInputs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.game = Path(GAME_DIR)
@@ -224,6 +226,74 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
         offset = module.rva_offset(rva, size)
         return module.data[offset:offset + size]
 
+
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
+class InstalledMedicineCabinetTests(MedicineCabinetInputs):
+    def test_head_ball_for_brushing(self):
+        # Entry 11 of the table that MapFromUBall reads (VA 0x794694), the ball over the top of the baby's head that
+        # Sprite_Brus::IsBrushingTopOfHead asks for, is ball 35.
+        exe = PeFile(self.game / "Babyz.exe")
+        self.assertEqual(struct.unpack("<i", self.code(exe, 0x794694 + 4 * 11 - EXE_BASE, 4)), (35,))
+
+    def test_medicine_dropper(self):
+        import pefile
+        path = self.game / "Resource/Toyz/Medicine Dropper.toy"
+        dropper, base = PeFile(path), 0x10000000
+        record, = catalogue(dropper)
+        self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_Dropper_X1", 10029, 0x1004001))
+        frames = decode_legacy_filmstrip(dropper.get("FLH", "DROPPER_X1"), dropper.get("FLM", "DROPPER_X1"))["frames"]
+        self.assertEqual([named_frame(frames, "DROPPER_X1", f"InShelf{letter}") for letter in "ABCD"], [0, 1, 2, 3])
+        bottle = PeFile(self.game / "Resource/Toyz/Medicine Bottle.toy")
+        self.assertEqual(dropper.get("TXT", "BEVENT_DROPPER_X1"), bottle.get("TXT", "BEVENT_MEDBOTTLE_X1"))
+        # The sound list's root and the module's own recordings, one for each slot of the list.
+        listing = next(r for r in dropper.resources if (r.kind, r.name) == ("TXT", "SOUNDS_DROPPER_X1"))
+        root, rows = sound_paths(dropper, listing)
+        self.assertEqual(root, "Art\\Sprites\\Toyz\\Dropper_X1\\Sounds")
+        self.assertEqual(sorted(r.name for r in dropper.resources if r.kind == "WAV"),
+                         sorted(PureWindowsPath(row.strip()).stem.upper() for row in rows))
+        # The ball model that InitToyExtraCode loads, with its colours, and its origin ball left out.
+        self.assertEqual(self.code(dropper, 0x7308, 8), b"Dropper\0")
+        model = lnz_sections(PeFile(self.game / "Resource/BabyzRez.dll").get("LNZ", "DROPPER"))
+        self.assertEqual([tuple(int(value) for value in numbers(row)[:2]) for row in model["ballz info"]],
+                         DROPPER_BALLS)
+        self.assertEqual(model["omissions"][0].split()[0], "7")
+        for rva, expected in DROPPER_CODE:
+            with self.subTest(rva=hex(rva)):
+                self.assertEqual(self.code(dropper, rva, len(expected) // 2).hex(), expected)
+        self.assertEqual([value - base for value in struct.unpack("<8I", self.code(dropper, 0x1344, 32))],
+                         DROPPER_FOLEY)
+        for slot, rva in DROPPER_SLOTS.items():
+            self.assertEqual(struct.unpack("<I", self.code(dropper, 0x25f0 + slot, 4))[0] - base, rva, hex(slot))
+        imports = {item.address: item.name.decode() for entry in pefile.PE(str(path)).DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual({address: imports.get(address) for address in DROPPER_IMPORTS}, DROPPER_IMPORTS)
+        # Babyz.exe exports the constructor, its tables and the routines that the module's slots jump to.
+        exe_path = self.game / "Babyz.exe"
+        image = pefile.PE(str(exe_path), fast_load=True)
+        image.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        exports = {item.name.decode(): EXE_BASE + item.address for item in image.DIRECTORY_ENTRY_EXPORT.symbols
+                   if item.name}
+        self.assertEqual(exports["??0Sprite_Dropper@@QAE@XZ"], 0x6242d8)
+        self.assertEqual({name: exports[name] for name, _ in DROPPER_TABLES.values()}, dict(DROPPER_TABLES.values()))
+        exe = PeFile(exe_path)
+        for (table, slot), (name, address) in DROPPER_IMPORTED.items():
+            with self.subTest(table=hex(table), slot=hex(slot)):
+                thunk = struct.unpack("<I", self.code(dropper, table + slot, 4))[0] - base
+                jump = self.code(dropper, thunk, 6)
+                self.assertEqual(jump[:2].hex(), "ff25")
+                self.assertEqual(imports[struct.unpack_from("<I", jump, 2)[0]], name)
+                self.assertEqual(exports[name], address)
+                own = DROPPER_TABLES[table][1] + slot
+                self.assertEqual(struct.unpack("<I", self.code(exe, own - EXE_BASE, 4))[0], address)
+        for address, expected in DROPPER_EXE_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(self.code(exe, address - EXE_BASE, len(expected) // 2).hex(), expected)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltMedicineCabinetTests(MedicineCabinetInputs):
     def test_thermometer_reading(self):
         import pefile
         path = self.game / "Resource/Toyz/Thermometer.toy"
@@ -291,10 +361,6 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
                 self.assertEqual(self.code(bottle, rva, len(expected) + 1), expected.encode("ascii") + b"\0")
         frames = decode_legacy_filmstrip(bottle.get("FLH", "MEDBOTTLE_X1"), bottle.get("FLM", "MEDBOTTLE_X1"))["frames"]
         self.assertEqual(bounds(frames[named_frame(frames, "MEDBOTTLE_X1", "RestingCapOn")]), (275, 278, 310, 359))
-        # Entry 11 of the table that MapFromUBall reads (VA 0x794694), the ball over the top of the baby's head that
-        # Sprite_Brus::IsBrushingTopOfHead asks for, is ball 35.
-        exe = PeFile(self.game / "Babyz.exe")
-        self.assertEqual(struct.unpack("<i", self.code(exe, 0x794694 + 4 * 11 - EXE_BASE, 4)), (35,))
 
     def test_medicine_bottle_makes_the_dropper(self):
         import pefile
@@ -312,60 +378,6 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
         self.assertEqual({address: imports.get(address) for address in BOTTLE_IMPORTS}, BOTTLE_IMPORTS)
         self.assertTrue(bottle.get("TXT", "BEVENT_MEDBOTTLE_X1").startswith(MEDICINE_TIP.encode("ascii")))
 
-    def test_medicine_dropper(self):
-        import pefile
-        path = self.game / "Resource/Toyz/Medicine Dropper.toy"
-        dropper, base = PeFile(path), 0x10000000
-        record, = catalogue(dropper)
-        self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_Dropper_X1", 10029, 0x1004001))
-        frames = decode_legacy_filmstrip(dropper.get("FLH", "DROPPER_X1"), dropper.get("FLM", "DROPPER_X1"))["frames"]
-        self.assertEqual([named_frame(frames, "DROPPER_X1", f"InShelf{letter}") for letter in "ABCD"], [0, 1, 2, 3])
-        bottle = PeFile(self.game / "Resource/Toyz/Medicine Bottle.toy")
-        self.assertEqual(dropper.get("TXT", "BEVENT_DROPPER_X1"), bottle.get("TXT", "BEVENT_MEDBOTTLE_X1"))
-        # The sound list's root and the module's own recordings, one for each slot of the list.
-        listing = next(r for r in dropper.resources if (r.kind, r.name) == ("TXT", "SOUNDS_DROPPER_X1"))
-        root, rows = sound_paths(dropper, listing)
-        self.assertEqual(root, "Art\\Sprites\\Toyz\\Dropper_X1\\Sounds")
-        self.assertEqual(sorted(r.name for r in dropper.resources if r.kind == "WAV"),
-                         sorted(PureWindowsPath(row.strip()).stem.upper() for row in rows))
-        # The ball model that InitToyExtraCode loads, with its colours, and its origin ball left out.
-        self.assertEqual(self.code(dropper, 0x7308, 8), b"Dropper\0")
-        model = lnz_sections(PeFile(self.game / "Resource/BabyzRez.dll").get("LNZ", "DROPPER"))
-        self.assertEqual([tuple(int(value) for value in numbers(row)[:2]) for row in model["ballz info"]],
-                         DROPPER_BALLS)
-        self.assertEqual(model["omissions"][0].split()[0], "7")
-        for rva, expected in DROPPER_CODE:
-            with self.subTest(rva=hex(rva)):
-                self.assertEqual(self.code(dropper, rva, len(expected) // 2).hex(), expected)
-        self.assertEqual([value - base for value in struct.unpack("<8I", self.code(dropper, 0x1344, 32))],
-                         DROPPER_FOLEY)
-        for slot, rva in DROPPER_SLOTS.items():
-            self.assertEqual(struct.unpack("<I", self.code(dropper, 0x25f0 + slot, 4))[0] - base, rva, hex(slot))
-        imports = {item.address: item.name.decode() for entry in pefile.PE(str(path)).DIRECTORY_ENTRY_IMPORT
-                   for item in entry.imports if item.name}
-        self.assertEqual({address: imports.get(address) for address in DROPPER_IMPORTS}, DROPPER_IMPORTS)
-        # Babyz.exe exports the constructor, its tables and the routines that the module's slots jump to.
-        exe_path = self.game / "Babyz.exe"
-        image = pefile.PE(str(exe_path), fast_load=True)
-        image.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
-        exports = {item.name.decode(): EXE_BASE + item.address for item in image.DIRECTORY_ENTRY_EXPORT.symbols
-                   if item.name}
-        self.assertEqual(exports["??0Sprite_Dropper@@QAE@XZ"], 0x6242d8)
-        self.assertEqual({name: exports[name] for name, _ in DROPPER_TABLES.values()}, dict(DROPPER_TABLES.values()))
-        exe = PeFile(exe_path)
-        for (table, slot), (name, address) in DROPPER_IMPORTED.items():
-            with self.subTest(table=hex(table), slot=hex(slot)):
-                thunk = struct.unpack("<I", self.code(dropper, table + slot, 4))[0] - base
-                jump = self.code(dropper, thunk, 6)
-                self.assertEqual(jump[:2].hex(), "ff25")
-                self.assertEqual(imports[struct.unpack_from("<I", jump, 2)[0]], name)
-                self.assertEqual(exports[name], address)
-                own = DROPPER_TABLES[table][1] + slot
-                self.assertEqual(struct.unpack("<I", self.code(exe, own - EXE_BASE, 4))[0], address)
-        for address, expected in DROPPER_EXE_CODE:
-            with self.subTest(address=hex(address)):
-                self.assertEqual(self.code(exe, address - EXE_BASE, len(expected) // 2).hex(), expected)
-
     def test_clothes_closet_page(self):
         with TemporaryDirectory() as temp:
             page = Path(temp) / "clothes-closet.html"
@@ -379,18 +391,19 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
                           'data-closing="37,249,73,327;254,249,290,327"',
                           'data-slots="71,255,128,308;128,254,185,307;185,253,242,305"', 'data-columns="1"',
                           'data-limit="5"',
-                          'data-keeps="blue-brush,ducky,medicine-bottle,medicine-dropper,rag,thermometer,towel"',
+                          'data-keeps="blue-brush,ducky,intercom,medicine-bottle,medicine-dropper,rag,thermometer,towel"',
                           'data-drop="37,249,290,327"'):
             with self.subTest(attribute=attribute):
                 self.assertIn(attribute, cabinet)
         self.assertEqual(cabinet.count('data-door-shown="shut"'), 1)
         self.assertEqual(cabinet.count('data-door-shown="open" display="none"'), 2)
         # Its slots give the hand each toy the page carries.
-        self.assertLessEqual({"towel", "thermometer", "medicine-bottle", "blue-brush"},
+        self.assertLessEqual({"towel", "thermometer", "medicine-bottle", "intercom", "blue-brush"},
                              set(re.findall(r'data-takes="([^"]+)"', cabinet)))
         # The page carries each toy with the groups the hand shows, and the hidden model of the bottle's dropper.
         groups = {"towel": ["RestingA", "GrabbedA", "DroppedA", "Scrubbing"],
                   "blue-brush": ["RestingA", "GrabbedA", "DroppedA", "UsedA"],
+                  "intercom": ["OnResting", "OnGrabbed", "OnDropped"],
                   "thermometer": ["RestingA", "Off", "DroppedA", *(f"On{step}" for step in range(1, 8))],
                   "medicine-bottle": ["RestingCapOn", "GrabbedCapOn", "DroppedCapOn", "RestingCapOff",
                                       "GrabbedCapOff", "DroppedCapOff"],
@@ -412,7 +425,8 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
         # The dropper's contacts, its foley type 5, in, and its type 7, out (Medicine Dropper RVA 0x1270).
         self.assertEqual((sounds["dropper"]["contact"], sounds["dropper"]["in"], sounds["dropper"]["out"]),
                          ([0, 1, 2], [3, 4], [5, 6]))
-        for event in ("towel-scrub", "blue-brush-stroke", "thermometer-pickup", "thermometer-beep",
+        for event in ("intercom-pickup", "intercom-drop", "intercom-contact",
+                      "towel-scrub", "blue-brush-stroke", "thermometer-pickup", "thermometer-beep",
                       "medicine-bottle-pickup", "medicine-dropper-in", "medicine-dropper-out", "closet-door-open",
                       "closet-door-close"):
             with self.subTest(event=event):

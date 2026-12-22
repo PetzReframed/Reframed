@@ -1,4 +1,4 @@
-"""Cheat Options > Rooms > Room items on the production page: the list of each room and Bring, through the public panel.
+"""Scene > Room Items lists the items for each room and brings them into play.
 
 Its own server on a free port with skipPregame (a fresh profile starts in the Adoption Center); no pet is needed. Every
 browser is launched headless with --disable-gpu.
@@ -20,13 +20,12 @@ browser is launched headless with --disable-gpu.
   West) and a second Hermit Crab (Beach) while the first is there (the brought one, or one the room made by its own
   draw on this visit, which is recorded); a second gift asked for at once, while the first one's host is coming in (Arabia); a
   butterfly once two are in the Back Yard.
-  A host that came by itself before the gift was asked for is sent back first (Hosts > Send back), which is recorded.
+  A host that came by itself before the gift was asked for is sent back first (Hosts Options > Send back), which is recorded.
 - Phone sizes, in a touch context (Chromium emulation: is_mobile, has_touch; no physical phone) at 390x844 and 844x390:
   the drop-down and Bring are at least 44 pixels high and lie inside the game frame (the stage below the game's menu
   bar), and a touch on Bring brings the chosen item.
-- The policy key menu.options.cheat_options.room_item, on two more servers whose keys come from a .env through
-  server.shared.runtime_config: disabled, the group shows with the drop-down and Bring off and "Disabled for this game.";
-  hidden, there is no Room items group. The game refuses the request in both.
+- Two servers read menu.options.cheat_options.room_item from a .env file. Disabling the key greys out
+  Room Items in the Scene menu. Hiding it removes the row. The game refuses Bring in both cases.
 Evidence (evidence.json, policy-evidence.json) and screenshots go to --out/<runtime> (default
 local/room-items-cheat/check). --runtime main|worker (default worker)."""
 import sys
@@ -42,7 +41,7 @@ from tests.petz.check_browser_native_options import start, menu
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_application_context import native, application_worker
-PANEL = '[data-browser-options="cheat"]'
+PANEL = '[data-browser-options="room-items"]'
 KEY = 'menu.options.cheat_options.room_item'
 GEMS = ['Ruby', 'Diamond', 'Emerald', 'Sapphire']
 # room: (the game side's room id, the drop-down's list in order, the items to bring)
@@ -102,20 +101,24 @@ def policy(line):
 
 
 class Panel:
-    """The Cheat Options panel's Rooms tab and its Room items group."""
+    """The Room Items window opened from Scene."""
     def __init__(self, page, poll, tick):
         self.page, self.poll, self.tick = page, poll, tick; self.panel = page.locator(PANEL)
         self.group = self.panel.locator('fieldset').filter(has=page.locator('legend', has_text='Room Items'))
-        self.hosts = self.panel.locator('fieldset').filter(has=page.locator('legend', has_text='Hosts'))
         self.select = self.group.get_by_label('Item', exact=True); self.bring = self.group.get_by_role('button', name='Bring', exact=True)
-    def settled(self): self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-    def open(self, group=True):
-        if not self.panel.count():
-            menu(self.page, '^Cheat Options'); self.panel.wait_for(state='visible', timeout=60000)
-        self.settled(); tab = self.panel.get_by_role('tab', name='Rooms', exact=True); tab.click(); assert tab.get_attribute('aria-selected') == 'true'
-        if group: self.group.wait_for(state='visible')
+    def settled(self): self.poll("()=>document.querySelector('[data-browser-options=room-items] [role=dialog]')?.getAttribute('aria-busy')==='false'")
+    def menu_item(self):
+        self.page.get_by_role('menubar').get_by_role('menuitem', name='Scene', exact=True).click()
+        self.page.locator('[data-port-command^="scene-"]').first.wait_for(state='visible')
+        return self.page.locator('[data-port-command="scene-room-items"]')
+    def open(self):
+        self.menu_item().click()
+        self.panel.wait_for(state='visible', timeout=60000)
+        self.settled()
+        self.group.wait_for(state='visible')
+        assert self.panel.get_by_role('tab').count() == 0
     def close(self):
-        if self.panel.count(): self.panel.get_by_role('button', name='Close window', exact=True).last.click(); self.panel.wait_for(state='detached')
+        if self.panel.count(): self.panel.get_by_role('button', name='Close', exact=True).click(); self.panel.wait_for(state='detached')
     def options(self): return self.select.evaluate("e=>[...e.options].map(o=>[o.value,o.textContent])")
     def why(self): return self.page.locator('#cheat-room-item-reason').inner_text()
     def alert(self): return self.panel.locator('[role=alert]').inner_text()
@@ -174,13 +177,23 @@ def refused(page, panel, item, sentence, record):
 
 
 def send_host_back(page, panel, result):
-    """A host that came by itself is sent back (Hosts > Send back, pressed again if the walk stops short) and awaited."""
-    line = panel.hosts.locator('p[role=status]'); send = panel.hosts.get_by_role('button', name='Send Back', exact=True); presses = 0; until = time.monotonic() + 300
+    """A host that came by itself is sent back (Hosts Options > Send back, pressed again if the walk stops short) and awaited."""
+    panel.close(); menu(page, '^Hosts Options')
+    hosts = page.locator('[data-browser-options="hosts"]')
+    group = hosts.get_by_role('group', name='Hosts', exact=True)
+    line = group.locator('p[role=status]'); send = group.get_by_role('button', name='Send Back', exact=True)
+    hosts.locator('[data-host-room-name]').wait_for(state='visible')
+    line.wait_for(state='visible')
+    presses = 0; until = time.monotonic() + 300
     while line.inner_text() != 'No host is here.':
         assert time.monotonic() < until, ('the host did not leave', line.inner_text())
-        if send.is_enabled() and line.inner_text().endswith(' is here.') and presses < 5: send.click(); panel.settled(); presses += 1
+        if send.is_enabled() and line.inner_text().endswith(' is here.') and presses < 5:
+            send.click(); presses += 1
+            panel.poll("()=>document.querySelector('[data-browser-options=hosts] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         page.wait_for_timeout(500)
     result.setdefault('hostsSentBack', []).append(presses)
+    hosts.get_by_role('button', name='Close', exact=True).click(); hosts.wait_for(state='detached')
+    panel.open()
 
 
 def gift(page, panel, item, record, result):
@@ -307,19 +320,21 @@ def run_phone(browser, origin, runtime, out):
 
 
 def run_policy(browser, origin, runtime, out, mode, result):
-    """room_item disabled: the group shows with its controls off and the reason; hidden: no group. The game refuses."""
+    """The legacy policy key controls both the Scene command and the game action."""
     context = browser.new_context(viewport={'width': 1200, 'height': 900}); row = result[mode] = {}
     try:
-        page, errors, poll, tick = start(context, origin, runtime); panel = Panel(page, poll, tick); panel.open(group=False)
-        panel.hosts.wait_for(state='visible')
-        row['group'] = panel.group.count()
-        if mode == 'disabled': row['state'] = panel.state()
+        page, errors, poll, tick = start(context, origin, runtime)
+        panel = Panel(page, poll, tick)
+        command = panel.menu_item()
+        row['commands'] = command.count()
+        if mode == 'disabled':
+            assert row['commands'] == 1 and command.is_visible() and command.is_disabled(), row
+        else:
+            assert row['commands'] == 0, row
         page.screenshot(path=str(out / f'policy-{mode}.png'))
         row['refusal'] = native(page, "async(R,C,G,request)=>{try{await R.cheatOptions.apply(request);return null;}catch(e){return String(e.message);}}", {'action': 'bring-room-item', 'roomId': 'adoptionCenter', 'itemId': 'Coconut'})
         assert row['refusal'] == 'This cheat is disabled for this game.', row
-        if mode == 'disabled': assert row['group'] == 1 and row['state']['selectDisabled'] and row['state']['bringDisabled'] and row['state']['why'] == 'Disabled for this game.', row
-        else: assert row['group'] == 0 and panel.panel.get_by_role('button', name='Bring', exact=True).count() == 0, row
-        panel.close(); assert not errors, errors
+        assert not panel.panel.count() and not errors, errors
     finally: context.close()
 
 

@@ -5,16 +5,17 @@
 // it only in bloom and stays a picked plant from then on.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {SEED_STAGES, bindNurseryToy, bloomGroup, inRegion, seedWait} from "../../web/babyz/intercom.mjs";
+import {SEED_STAGES, bindNurseryToy, bloomGroup, inRegion, restoreMembership, seedWait, takeFromCloset}
+  from "../../web/babyz/intercom.mjs";
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 0, clientY: 0};
-const ROOM = {room: "Back Yard"};
 // One frame of each group of the hand, and two of each of the can's pours.
 const CAN = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["PourA", 2], ["PourB", 2], ["PourC", 2]];
 const BOX = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1]];
-// A seed's groups and a picked plant's, two frames of each stage of each variety and one of each bloom.
+// The authored seed includes even the two Planted groups that the original's table misspells.
 const SEED = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["RestingB", 1], ["GrabbedB", 1], ["DroppedB", 1],
-              ...Array.from("ABC").flatMap(variety => Array.from("BCDEF", stage => ["Used" + variety + stage, 2])),
+              ...Array.from("ABC").flatMap(variety => Array.from("ABCDEF", stage => ["Used" + variety + stage, 2])),
+              ...Array.from("ABC").flatMap(variety => Array.from("ABCDEF", stage => ["Planted" + variety + stage, 1])),
               ...Array.from("ABC", variety => ["Bloom" + variety + "A", 1])];
 const SEED_ID = "back-yard-tulip-seed-closet-1";
 const SEED_KEY = "babyz:Back Yard:toy:" + SEED_ID;
@@ -31,19 +32,26 @@ function element(attributes = {}) {
 // takes the events but the can's question to the room's toys. With `baby` the room shows a baby whose frame has one
 // ball of radius 20 at (200, 100): its draw rectangle, its balls plus 5 pixels, is (175, 75)-(225, 125). `ground` are
 // the rectangles a seed sprouts on.
-function garden(sounds, {ground = null, baby = false} = {}) {
+function garden(sounds, {room = "Back Yard", ground = null, baby = false, chest = null} = {}) {
   const toys = [], heard = {};
   const pose = baby ? element({href: "#entry-reference-3", transform: "translate(200 100)"}) : null;
   const babyFrame = {dataset: {hitBalls: "[[0,0,0,20]]"}};
-  const doc = {addEventListener() {},
-               getElementById: id => id === "entry-reference-3" ? babyFrame : toys.find(toy => toy.id === id) ?? null};
+  const doc = new EventTarget();
+  doc.getElementById = id => id === "entry-reference-3" ? babyFrame : id === "babyz-chest" ? chest :
+    toys.find(toy => toy.id === id) ?? null;
   const surface = {dataset: {floorCell: "64", roomFloors: "90,90,90,90", roomMaterials: "dddd,ddd1,dddd,dddd"}};
   const scene = {
-    dataset: ground ? {seedGround: ground} : {},
+    dataset: {room, ...(ground ? {seedGround: ground} : {})},
     addEventListener(type, fn) { (heard[type] ??= []).push(fn); },
+    removeEventListener(type, fn) { heard[type] = heard[type].filter(item => item !== fn); },
+    append(view) { view.querySelector().scene = this; },
+    bubble(event) { for (const fn of heard[event.type] ?? []) fn(event); },
+    dispatchEvent(event) { this.bubble(event); },
     querySelector(selector) {
       if (selector === "[data-room-floors]") return surface;
       if (selector === "#room-entry-pose") return pose;
+      if (selector === "#babyz-chest") return chest;
+      if (selector === ":scope > svg.entry-centers") return {style: {zIndex: "9"}};
       const [, kind] = /^\.movable-toy \[data-toy-kind="([\w-]+)"\]$/.exec(selector) ?? [];
       return toys.find(toy => toy.dataset.toyKind === kind) ?? null;
     },
@@ -59,13 +67,13 @@ function garden(sounds, {ground = null, baby = false} = {}) {
                   ...(group === groups[0][0] ? {} : {display: "none"})})})));
     const listeners = {};
     const toy = {
-      ...element({transform: `translate(${at[0]} ${at[1]})`}), id, dataset: {toyKind: kind, ...ROOM}, frames, listeners,
-      ownerDocument: doc, closest: () => scene, setPointerCapture() {},
+      ...element({transform: `translate(${at[0]} ${at[1]})`}), id, dataset: {toyKind: kind, room}, frames, listeners,
+      ownerDocument: doc, scene, closest() { return this.scene; }, setPointerCapture() {},
       addEventListener(type, fn) { listeners[type] = fn; },
       dispatchEvent(event) {
         if (event.type !== "babyz-toy-pour") sounds.push(event.type);
         listeners[event.type]?.(event);
-        for (const fn of heard[event.type] ?? []) fn(event);
+        this.scene.bubble(event);
       },
       querySelectorAll(selector) {
         const [, key, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
@@ -211,6 +219,78 @@ test("the Watering Can pours while the hand holds it over the baby, and ends its
                    {rect: [167, 80, 203, 116], friction: 28, elasticity: 15});
 });
 
+test("the chest starts a pour on its own and a hidden chest does not", () => {
+  const chest = {...element(), dataset: {drawRect: "100,100,136,136"}};
+  const sounds = [], page = garden(sounds, {chest});
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const can = page.add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(can, clock);
+  chest.setAttribute("display", "none");
+  press(can, 220, 180);
+  advance();
+  assert.deepEqual(shown(can), ["GrabbedA 0"]);
+  chest.removeAttribute("display");
+  advance();
+  assert.deepEqual(shown(can), ["PourA 0"]);
+  assert.equal(sounds.at(-1), "babyz-watering-can-pour");
+});
+
+test("a chest in front can shield the baby from a tickle while the water continues", () => {
+  // The baby covers (175, 75) to (225, 125). Cover just one pixel in both directions.
+  const chest = {...element(), dataset: {drawRect: "224,124,390,245"}, style: {zIndex: "10"}};
+  const sounds = [], page = garden(sounds, {baby: true, chest});
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const can = page.add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(can, clock);
+  const hits = [];
+  page.scene.addEventListener("babyz-toy-pour", ({detail}) => hits.push(detail.under.includes(null)));
+  press(can, 295, 170);
+  advance();
+  advance();
+  advance();
+  assert.deepEqual(shown(can), ["PourB 0"]);
+  chest.style.zIndex = "8";
+  advance();
+  chest.style.zIndex = "10";
+  chest.dataset.drawRect = "225,75,390,245";
+  advance();
+  chest.dataset.drawRect = "175,125,390,245";
+  advance();
+  assert.deepEqual(hits, [true, false, false, true, true, true]);
+  assert.deepEqual(sounds, ["babyz-watering-can-pickup", "babyz-watering-can-pour"]);
+});
+
+test("the can can start on a playmate and remembers only the last exposed baby in drawing order", () => {
+  const chest = {...element(), dataset: {drawRect: "224,124,390,245"}, style: {zIndex: "10"}};
+  const sounds = [], {scene, add} = garden(sounds, {chest});
+  const front = {style: {zIndex: "11"}}, back = {style: {zIndex: "9"}};
+  const near = [175, 75, 225, 125], far = [50, 20, 100, 70];
+  const babies = new Map([[front, {rect: far}], [back, {rect: near}]]);
+  scene.dispatchEvent = event => {
+    if (event.type === "babyz-draw-order") event.detail.babies = babies;
+  };
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const can = add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(can, clock);
+  const hits = [];
+  scene.addEventListener("babyz-toy-pour", ({detail}) => hits.push(detail.under));
+  press(can, 295, 170);
+  advance(); // Even a covered baby starts the water before the coverage check.
+  advance();
+  advance();
+  assert.deepEqual(shown(can), ["PourB 0"]);
+  babies.get(front).rect = near;
+  advance();
+  chest.style.zIndex = "8";
+  advance();
+  back.style.zIndex = "12";
+  advance();
+  babies.delete(back);
+  advance();
+  assert.deepEqual(hits, [[back], [], [], [front], [front], [back], [front]]);
+  assert.deepEqual(sounds, ["babyz-watering-can-pickup", "babyz-watering-can-pour"]);
+});
+
 test("the Watering Can pours over a toy of the room that its water overlaps, edges apart", () => {
   const sounds = [];
   const {clock, advance} = clockWith(new Map(), () => 0);
@@ -231,6 +311,69 @@ test("the Watering Can pours over a toy of the room that its water overlaps, edg
   advance();
   advance();
   assert.deepEqual([sounds.at(-1), sounds.length, shown(can)], ["babyz-watering-can-pour-end", 3, ["PourC 0"]]);
+});
+
+test("the chest carries a rose box from the Attic and its seeds sprout in the Back Yard across a reload", () => {
+  const records = new Map();
+  const boxId = "attic-rose-seeds-closet-1", seedId = "attic-rose-seed-closet-1";
+  const saved = id => JSON.parse(records.get("babyz:Attic:toy:" + id));
+  const open = box => box.listeners.pointerdown({...HAND, target: box, clientX: 110, clientY: 110});
+  function house() {
+    const chest = {dataset: {}};
+    const {clock, run, pagehide} = clockWith(records, () => 0);
+    const {doc, scene: attic, add} = garden([], {room: "Attic", chest});
+    const {scene: yard} = garden([], {ground: "150,100,256,240"});
+    const models = [add("attic-rose-seeds", "rose-seeds", BOX), add("attic-rose-seed", "rose-seed", SEED)];
+    const find = doc.getElementById;
+    doc.getElementById = id => id === "chest-picture-rose-seeds" ? {} : find(id);
+    doc.querySelectorAll = selector => {
+      if (selector === "section.house-room") return [attic, yard].map(scene => ({
+        dataset: scene.dataset, querySelector: () => scene,
+      }));
+      return selector === ".movable-toy [role=button]" ? models : attic.querySelectorAll(selector);
+    };
+    for (const model of models) {
+      model.ownerSVGElement.setAttribute("display", "none");
+      bindNurseryToy(model, clock);
+    }
+    restoreMembership(doc, clock);
+    return {clock, run, pagehide, doc, attic, yard};
+  }
+  const first = house();
+  const pointer = {...HAND, target: {closest: () => first.attic}, clientX: 148, clientY: 190};
+  assert.ok(takeFromCloset(first.doc, {toy: "rose-seeds", pointer}, first.clock));
+  const box = first.doc.getElementById(boxId);
+  first.attic.addEventListener("babyz-chest-drop", ({detail}) => { detail.slot = 1; });
+  letGo(box, 228, 190);
+  assert.equal(saved(boxId).chest, 1);
+  const take = {scene: first.yard, pointer};
+  box.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: take}));
+  assert.ok(take.taken);
+  letGo(box, 228, 190);
+  first.run(2);
+  assert.equal(saved(boxId).destination, "Back Yard");
+  open(box);
+  const seed = first.doc.getElementById(seedId);
+  assert.equal(first.yard.dataset.heldToy, seedId);
+  assert.equal(first.attic.dataset.heldToy, undefined);
+  first.yard.addEventListener("babyz-chest-drop", () => assert.fail("a loose seed cannot go in the chest"));
+  letGo(seed, 318, 190);
+  first.run(3);
+  first.pagehide();
+  assert.equal(saved(seedId).destination, "Back Yard");
+  assert.equal(saved(seedId).wait, 893);
+  const next = house();
+  const growing = next.doc.getElementById(seedId);
+  assert.equal(growing.scene, next.yard);
+  next.run(893);
+  assert.deepEqual(shown(growing), ["UsedAF 0"]);
+  // The box still uses the Attic model after reload and accepts the next seed back in the yard.
+  open(next.doc.getElementById(boxId));
+  const second = next.doc.getElementById("attic-rose-seed-closet-2");
+  assert.equal(second.scene, next.yard);
+  letGo(second, 228, 190);
+  assert.equal(next.doc.getElementById(second.id), null);
+  assert.equal(next.doc.getElementById(seedId), growing);
 });
 
 test("a seed box gives a seed from its top, the seed grows on the ground, and only its bloom is picked", () => {
@@ -351,6 +494,89 @@ test("a seed waits off the ground until it is dropped on it, and never grows in 
   quiet.run(2);
   assert.deepEqual([shown(other), quiet.idle()], [["RestingA 0"], true]);
   assert.equal(idle(), false);
+});
+
+function growingPlant(record) {
+  const sounds = [], records = new Map([[SEED_KEY, JSON.stringify(record)]]);
+  const {page} = yard(sounds, {ground: "150,100,256,240"});
+  const plant = page.add(SEED_ID, "tulip-seed", SEED);
+  // At rest after a touch the artwork can be narrower than the last frame of growth.
+  for (const frame of plant.frames) if (frame.name.startsWith("Planted")) {
+    frame.setAttribute("x", "2");
+    frame.setAttribute("width", "32");
+  }
+  const time = clockWith(records, () => 0);
+  bindNurseryToy(plant, time.clock);
+  const touch = () => page.doc.dispatchEvent(new CustomEvent("babyz-toy-used", {detail: {toy: SEED_ID, room: true}}));
+  return {...time, plant, sounds, touch, saved: () => records.has(SEED_KEY) ? JSON.parse(records.get(SEED_KEY)) : undefined};
+}
+
+const growing = {rect: [190, 100, 226, 136], friction: 30, elasticity: 20, size: 14, variety: 1, phase: "live",
+                 stage: 2, wait: 10};
+
+test("Clean Up Toyz keeps a rooted plant growing and puts away loose seeds and picked flowers", () => {
+  for (const phase of ["seed", "dead", "live"]) {
+    const {plant, advance, pagehide, idle, saved} = growingPlant({...growing, phase});
+    const detail = {scene: plant.closest(".scene"), count: 0};
+    plant.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+    advance();
+    pagehide();
+    assert.equal(detail.count, phase === "live" ? 0 : 1);
+    assert.equal(idle(), phase !== "live");
+    if (phase === "live") assert.equal(saved().wait, 9);
+    else assert.equal(saved(), undefined);
+  }
+});
+
+test("a crawl through a live plant stirs its leaves and it settles in place through a reload", () => {
+  const garden = growingPlant(growing);
+  garden.touch();
+  assert.deepEqual([shown(garden.plant), garden.sounds], [["UsedBC 0"], []]);
+  // A second touch during the motion sounds the slow drop and leaves the sequence alone.
+  garden.touch();
+  assert.deepEqual(garden.sounds, ["babyz-surface-sandy", "babyz-tulip-seed-drop"]);
+  garden.advance();
+  assert.deepEqual(shown(garden.plant), ["UsedBC 1"]);
+  garden.advance();
+  assert.deepEqual(shown(garden.plant), ["PlantedBC 0"]);
+  garden.pagehide();
+  assert.deepEqual(garden.saved(), {...growing, rect: [192, 100, 224, 136], wait: 8, planted: true});
+  const again = growingPlant(garden.saved());
+  assert.deepEqual([shown(again.plant), again.plant.attributes.transform], [["PlantedBC 0"], "translate(190 100)"]);
+  again.run(9);
+  assert.deepEqual(shown(again.plant), ["UsedBB 1"]);
+  assert.equal(again.saved().planted, undefined);
+});
+
+test("a bloom moves on a touch and the two missing rests leave the early plant on its last frame", () => {
+  const flower = growingPlant({...growing, stage: 0});
+  assert.deepEqual(shown(flower.plant), ["BloomBA 0"]);
+  flower.touch();
+  assert.deepEqual(shown(flower.plant), ["UsedBA 0"]);
+  flower.run(2);
+  assert.deepEqual([shown(flower.plant), flower.idle()], [["PlantedBA 0"], true]);
+  press(flower.plant, 200, 110);
+  assert.deepEqual(shown(flower.plant), ["GrabbedB 0"]);
+  flower.plant.listeners.pointercancel(HAND);
+  assert.deepEqual(shown(flower.plant), ["PlantedBA 0"]);
+  for (const [stage, group] of [[4, "UsedAE"], [5, "UsedAF"]]) {
+    const early = growingPlant({...growing, variety: 0, stage});
+    early.touch();
+    assert.deepEqual(shown(early.plant), [group + " 0"]);
+    early.run(2);
+    assert.deepEqual([shown(early.plant), early.saved().planted], [[group + " 1"], undefined]);
+  }
+});
+
+test("growth that falls during a touch follows its last frame without restarting either sequence", () => {
+  const garden = growingPlant({...growing, wait: 1});
+  garden.touch();
+  for (const frame of ["UsedBC 1", "PlantedBC 0", "UsedBB 0", "UsedBB 1"]) {
+    garden.advance();
+    assert.deepEqual(shown(garden.plant), [frame]);
+  }
+  assert.equal(garden.saved().stage, 1);
+  assert.equal(garden.saved().planted, undefined);
 });
 
 test("a reload brings a plant back at the stage and the wait its record keeps", () => {

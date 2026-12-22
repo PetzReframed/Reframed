@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {drawBallModel, eyelashLines} from "../../web/babyz/ball-model-drawing.mjs";
 import {createEyes} from "../../web/babyz/eyes.mjs";
-import {bindLiveModels, drawBabyFrame, pictureMarkup, turnShift} from "../../web/babyz/live-models.mjs";
+import {adoptionPortrait, bindLiveModels, drawBabyFrame, pictureMarkup, turnShift} from "../../web/babyz/live-models.mjs";
 
 // A gray palette: index i is #iiiiii, so a pixel's red value is its palette index.
 const PALETTE = Array.from({length: 256}, (_, index) => `#${index.toString(16).padStart(2, "0").repeat(3)}`);
@@ -202,12 +202,29 @@ function lashedPage(form) {
           }};
 }
 
-test("a live frame is drawn with its lashes, and drawn again as it was shown whenever the lids move", () => {
-  const form = lashed({
+function lashedForm() {
+  return lashed({
     balls: [ball(), ball({diameter: 4, fill: 200}), ball(), ball({diameter: 4, fill: 200})], baseBallCount: 4,
     addedGroups: [], attached: {}, tears: [], origin: [0, 0],
     frames: {10: {frame: [at(-14, 0, 12), at(-14, 0, 11), at(14, 0, 10), at(14, 0, 9)]}},
     eyelashes: {lengths: [4, 6, 5], angle: 16, spacing: 50, color: LASH, brows: [[2], [0]]}});
+}
+
+test("both certificate portraits draw lashes at the resting angle of the live model", () => {
+  const form = lashedForm();
+  const {frames, palette, ...appearance} = form;
+  const choice = {form: appearance, lids: {skin: palette[40], upper: palette[41], left: 2}};
+  const model = {frames, palette, appearances: {forms: {WGX: choice}, layers: {}, positions: {}}};
+  const expected = drawBabyFrame({...form, lids: createEyes(() => 0).lids}, 10);
+  assert.ok([...pixels(expected).values()].includes(LASH));
+  for (let twin = 0; twin < 2; twin++) {
+    const picture = adoptionPortrait(model, 10, {appearance: "WGX", seed: 20});
+    assert.deepEqual(picture.data, expected.data);
+  }
+});
+
+test("a live frame is drawn with its lashes, and drawn again as it was shown whenever the lids move", () => {
+  const form = lashedForm();
   const page = lashedPage(form);
   // The page's eyes, stepped with the module's: the clock's draws are 16384 of 32768.
   const own = createEyes(() => 16384);

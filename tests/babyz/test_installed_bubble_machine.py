@@ -12,17 +12,18 @@ import os
 from pathlib import Path, PureWindowsPath
 import re
 import struct
-from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names, playroom_toy_pages
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import named_frame
-from tools.babyz.room_browser import BUBBLE_INSTRUCTIONS, write_room_page
+from tools.babyz.room_browser import BUBBLE_INSTRUCTIONS
 from tools.babyz.room_inventory import catalogue, sound_paths
 from tools.babyz.room_preview import room_module
 
@@ -63,6 +64,17 @@ MODULE_DOUBLES = {0x10003590: math.pi, 0x10003598: math.pi / 2, 0x100035a0: 2 * 
                   0x100035b0: 1 / 180, 0x100035b8: 256.0, 0x100035c0: 1 / 256, 0x10003a50: 0.1}
 # Babyz.exe, by virtual address at its image base 0x400000.
 EXE_CODE = (
+    # CShlGlobals defaults Turn off bubbles to false and loads and saves byte 0x6af by name.
+    (0x4cafe6, "c681af06000000"),
+    (0x4cc6c6, "81c1af0600005168f4497800"),
+    (0x4cd1d1, "05af0600005068f84d7800"),
+    # General Options reads that byte into control 0x3f9 on opening and copies it back on OK.
+    (0x45b9f9, "8a91af0600005268f90300008b450850ff1500876c00"),
+    (0x45bf23, "68f90300008b4d0851ff15fc866c0085c00f95c2a158487c008890af060000"),
+    # The shell's other gate starts at zero and samples the update count at +0x688 against timeGetTime / 17.
+    (0x4caf04, "c7808c06000000000000"),
+    (0x6116e2, "8b828806000083c0018b0d58487c00898188060000ff1510876c0033d2b911000000f7f1"),
+    (0x611736, "2b8a8406000083c13c8b1558487c008b82880600006bc03c6bc00a33d2f7f18b0d58487c0089818c060000"),
     # Sprite_Bubble::AnyLeft answers no while byte 0x6af of the shell's globals is set, and otherwise whether the
     # count of bubbles at 0x7c8780 is below 40, or below 10 while the dword at 0x68c of the globals is below 150.
     (0x65ab55, "558bec83ec10833d58487c00007415a158487c0033c98a88af06000085c9740432c0eb53c745fc280000008b1558487c0081"
@@ -125,21 +137,13 @@ def sound_names(module: PeFile, name: str) -> list[str]:
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the Bubble Machine.")
 class InstalledBubbleMachineTests(unittest.TestCase):
-    def test_bubble_machine_module(self):
-        module = pefile.PE(str(Path(GAME_DIR) / MODULE))
-        base = module.OPTIONAL_HEADER.ImageBase
-        self.assertEqual(base, 0x10000000)
-        for address, expected in MODULE_CODE:
-            self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
-        address, size, digest = MODULE_UPDATE
-        self.assertEqual(hashlib.sha256(module.get_data(address - base, size)).hexdigest(), digest)
-        for address, value in MODULE_DOUBLES.items():
-            self.assertEqual(struct.unpack("<d", module.get_data(address - base, 8)), (value,), hex(address))
-
     def test_bubble_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase
         self.assertEqual(base, 0x400000)
+        for address in (0x7849f4, 0x784df8):
+            self.assertEqual(exe.get_string_at_rva(address - base), b"Turn off bubbles")
+        self.assertEqual(exe.get_string_at_rva(exe.get_dword_at_rva(0x6c8710 - base) + 2), b"timeGetTime")
         for address, expected in EXE_CODE:
             self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
         for address, size, digest in EXE_ROUTINES:
@@ -148,52 +152,15 @@ class InstalledBubbleMachineTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<10I", exe.get_data(address - base, 40)), classes)
         self.assertEqual(struct.unpack("<d", exe.get_data(0x6caee8 - base, 8)), (1.0,))
 
-    def test_bubble_machine_catalogue_filmstrips_and_sounds(self):
-        game = Path(GAME_DIR)
-        toy = PeFile(game / MODULE)
-        # Its LoadInfo flags hold the Playroom closet's category, 0x1000, and the closet lists it.
-        record, = catalogue(toy)
-        self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_BMachine_X1", 10007, 0x1003))
-        self.assertEqual(record["flags"] & CLOSETS["playroom-closet"].category, 0x1000)
-        self.assertIn("Bubble Machine",
-                      [entry.path.stem for entry in closet_entries(game, CLOSETS["playroom-closet"])])
-        self.assertIn("Bubble Machine", closet_toys(game, "Playroom", room_module(game, "Playroom")))
-        frames = decode_legacy_filmstrip(toy.get("FLH", FILM), toy.get("FLM", FILM))["frames"]
-        self.assertEqual(len(frames), 14)
-        self.assertEqual({group: (named_frame(frames, FILM, group),
-                                  len(filmstrip_group(frames, named_frame(frames, FILM, group)))) for group in GROUPS},
-                         GROUPS)
-        for group, rect in (("RestingA", RESTING), ("GrabbedA", GRABBED)):
-            frame = frames[named_frame(frames, FILM, group)]
-            self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, group)
-        self.assertEqual(sound_names(toy, f"SOUNDS_{FILM}"), SOUNDS)
-        self.assertEqual(sorted(r.name for r in toy.resources if r.kind == "WAV"), sorted(SOUNDS))
-        # A bubble's filmstrip and list come from BabyzRez.dll, and its recordings from BabyzSnd.dll.
-        rez = PeFile(game / "Resource/BabyzRez.dll")
-        frames = decode_legacy_filmstrip(rez.get("FLH", "BUBBLE"), rez.get("FLM", "BUBBLE"))["frames"]
-        self.assertEqual(len(frames), 24)
-        for letter, rect in BUBBLE_RECTS.items():
-            for group, count in BUBBLE_GROUPS.items():
-                first = named_frame(frames, "BUBBLE", group + letter)
-                self.assertEqual(len(filmstrip_group(frames, first)), count, group + letter)
-            frame = frames[named_frame(frames, "BUBBLE", "Resting" + letter)]
-            self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, letter)
-            self.assertEqual((rect[0] + rect[2], rect[1] + rect[3]), (256, 178), letter)
-        self.assertEqual(sound_names(rez, "SOUNDS_BUBBLE"), BUBBLE_SOUNDS)
-        waves = {r.name.upper() for r in PeFile(game / "Resource/BabyzSnd.dll").resources if r.kind == "WAV"}
-        self.assertLessEqual(set(BUBBLE_SOUNDS), waves)
 
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltBubbleMachineTests(unittest.TestCase):
     def test_playroom_pages_carry_the_bubble_machine_from_the_closet(self):
         game = Path(GAME_DIR)
         driver = (Path(__file__).resolve().parents[2] / "web/babyz/bubbles.mjs").read_text(encoding="utf-8")
         expected = [group for group in ("RestingA", "GrabbedA", "DroppedA", "UsedA") for _ in range(GROUPS[group][1])]
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"playroom-{layout}.html"
-                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
+        for layout, html in playroom_toy_pages(game):
             with self.subTest(layout=layout):
                 start = html.index('id="playroom-bubble-machine"')
                 element = html[start:html.index("</svg>", start)]
@@ -241,6 +208,52 @@ class InstalledBubbleMachineTests(unittest.TestCase):
                 self.assertEqual(html.count("export function bindBubbleMachines"), 1)
                 self.assertIn(BUBBLE_INSTRUCTIONS, html)
                 self.assertRegex(html, r"Drag [^.]*\bthe bubble machine\b[^.]* out of the closet to take one\.")
+
+    def test_bubble_machine_module(self):
+        module = pefile.PE(str(Path(GAME_DIR) / MODULE))
+        base = module.OPTIONAL_HEADER.ImageBase
+        self.assertEqual(base, 0x10000000)
+        for address, expected in MODULE_CODE:
+            self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+        address, size, digest = MODULE_UPDATE
+        self.assertEqual(hashlib.sha256(module.get_data(address - base, size)).hexdigest(), digest)
+        for address, value in MODULE_DOUBLES.items():
+            self.assertEqual(struct.unpack("<d", module.get_data(address - base, 8)), (value,), hex(address))
+
+    def test_bubble_machine_catalogue_filmstrips_and_sounds(self):
+        game = Path(GAME_DIR)
+        toy = PeFile(game / MODULE)
+        # Its LoadInfo flags hold the Playroom closet's category, 0x1000, and the closet lists it.
+        record, = catalogue(toy)
+        self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_BMachine_X1", 10007, 0x1003))
+        self.assertEqual(record["flags"] & CLOSETS["playroom-closet"].category, 0x1000)
+        self.assertIn("Bubble Machine",
+                      [entry.path.stem for entry in closet_entries(game, CLOSETS["playroom-closet"])])
+        self.assertIn("Bubble Machine", closet_toys(game, "Playroom", room_module(game, "Playroom")))
+        frames = decode_legacy_filmstrip(toy.get("FLH", FILM), toy.get("FLM", FILM))["frames"]
+        self.assertEqual(len(frames), 14)
+        self.assertEqual({group: (named_frame(frames, FILM, group),
+                                  len(filmstrip_group(frames, named_frame(frames, FILM, group)))) for group in GROUPS},
+                         GROUPS)
+        for group, rect in (("RestingA", RESTING), ("GrabbedA", GRABBED)):
+            frame = frames[named_frame(frames, FILM, group)]
+            self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, group)
+        self.assertEqual(sound_names(toy, f"SOUNDS_{FILM}"), SOUNDS)
+        self.assertEqual(sorted(r.name for r in toy.resources if r.kind == "WAV"), sorted(SOUNDS))
+        # A bubble's filmstrip and list come from BabyzRez.dll, and its recordings from BabyzSnd.dll.
+        rez = PeFile(game / "Resource/BabyzRez.dll")
+        frames = decode_legacy_filmstrip(rez.get("FLH", "BUBBLE"), rez.get("FLM", "BUBBLE"))["frames"]
+        self.assertEqual(len(frames), 24)
+        for letter, rect in BUBBLE_RECTS.items():
+            for group, count in BUBBLE_GROUPS.items():
+                first = named_frame(frames, "BUBBLE", group + letter)
+                self.assertEqual(len(filmstrip_group(frames, first)), count, group + letter)
+            frame = frames[named_frame(frames, "BUBBLE", "Resting" + letter)]
+            self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, letter)
+            self.assertEqual((rect[0] + rect[2], rect[1] + rect[3]), (256, 178), letter)
+        self.assertEqual(sound_names(rez, "SOUNDS_BUBBLE"), BUBBLE_SOUNDS)
+        waves = {r.name.upper() for r in PeFile(game / "Resource/BabyzSnd.dll").resources if r.kind == "WAV"}
+        self.assertLessEqual(set(BUBBLE_SOUNDS), waves)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,8 @@ import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-fr
 import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
 const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 const applicationSource=read('browser-native-application.js'),hostSource=read('browser-native-application-host.js');
-const closeBody=applicationSource.slice(applicationSource.indexOf('function closeReady('),applicationSource.indexOf('// The requested (else current) scene name'));
+const closeBody=applicationSource.match(/^function closeReady\([^]*?^\}/m)?.[0];
+assert.ok(closeBody,'Expected the application close routine');
 
 // The production close body runs against inert native/platform boundaries. This
 // tests confirmed-close ownership, not native initialization or native cleanup.
@@ -15,7 +16,7 @@ function closeFixture(ownsPresenter,{cleanupError=null,poseCapture=false,motionC
  const dependencies={
   ownsPresenter,wideRoom:owner('wide-room'),debugGeometry:owner('geometry'),presenter:{dispose(){disposed++;events.push('presenter');}},unsubscribeFrameRate:()=>{unsubscribed++;events.push('unsubscribe');},
   messages:{pendingCloseContinuation:()=>null,dispose:()=>events.push('messages')},persistence:{save:async()=>events.push('saved')},
-  saveBoundary:{run:body=>body()},runBrowserNativeCloseConfirmation:async()=>confirmed,world:{nativeSandstorm:owner('sandstorm'),nativeBackyardAnts:owner('ants'),nativeNeglectProtection:{close:()=>events.push('neglect')}},app:{},errorDialog:{},
+  saveBoundary:{run:body=>body()},runBrowserNativeCloseConfirmation:async()=>confirmed,world:{nativeRareWeather:{reset:()=>events.push('weather')},nativeSandstorm:owner('sandstorm'),nativeBackyardAnts:owner('ants'),nativeNeglectProtection:{close:()=>events.push('neglect')}},app:{},errorDialog:{},
   petAutosaveController:null,neglectSubscriptions:[],optionCheckpoint:{transactionAsync:body=>body(),commit:()=>events.push('committed')},
   watchPlatform:owner('watch'),worldCheckpoint:{duringConfirmedClose:body=>body()},createNativeApplicationCleanup:()=>({cleanup(){events.push('native');if(cleanupError)throw cleanupError;return{};}}),
   exits:[],pictures:null,photos:null,uploadsKept:null,hostAbout:owner('about'),clientInput:owner('client'),input:owner('input'),loop:owner('loop'),soundOutput:owner('sound'),jukebox:owner('jukebox'),icons:owner('icons'),cursorUrls:[],URL:{revokeObjectURL(){assert.fail('no URLs in fixture');}},
@@ -54,6 +55,8 @@ for(const owned of[true,false])test(`confirmed native Close releases frame-rate 
  const f=closeFixture(owned);
  assert.equal(await f.closeReady(),false);assert.equal(f.state(),'initialized');assert.equal(f.unsubscribed,0);assert.equal(f.disposed,0);assert.deepEqual(f.events,[]);
  f.setConfirmed(true);assert.equal(await f.closeReady(),true);assert.equal(f.state(),'closed');assert.equal(f.unsubscribed,1);assert.equal(f.disposed,Number(owned));
+ assert.equal(f.events.filter(event=>event==='weather').length,1,'confirmed Close stops thunder exactly once');
+ assert.ok(f.events.indexOf('weather')<f.events.indexOf('sound'));
  assert.equal(f.events.filter(event=>event==='sandstorm').length,1,'confirmed Close releases the storm pool exactly once');
  assert.ok(f.events.indexOf('sandstorm')<f.events.indexOf('native'),'weather stops before native scene storage is destroyed');
  assert.ok(f.events.indexOf('native')<f.events.indexOf('unbind'));

@@ -4,10 +4,11 @@
 // the JPEG XL codec runs in Node without its worker (babyz/photos-and-baby-book.md, babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
+import {keepBook, loadBook, pagePhoto} from "../../web/babyz/book-plan.mjs";
 import {exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {BABYZ_PHOTO_LIMIT, babyzPhotoStore, bindBabyzPhotoLibrary, createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
-import {BABYZ_GALLERY_DATABASE, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {BABYZ_GALLERY_DATABASE, IMPORT_PREFIX, babyzEntries, houseBabies, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {ODDBALLZ_GALLERY_DATABASE} from "../../web/oddballz/storage.js";
 import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
 import * as gameGallery from "../../web/shared/browser-game-photo-gallery.js";
@@ -19,7 +20,7 @@ import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
 import {encodePhotoPng} from "../../web/shared/browser-photo-encoding.js";
 import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
 import {unzipSync} from "../../web/vendor/fflate.js";
-import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+import {authoredBaby, BABY_NAMES, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
 const OTHERS = [["petz-port.language", "en"], ["oddballz.sound-output", "{}"]];
@@ -132,6 +133,155 @@ test("a backup carries the photos as their files, and Restore adds them to anoth
   assert.deepEqual(await restoreBabyzBackup({file: made.file, storage: target.storage, photos: target.photos}),
     {babies: 1, settings: 1, photos: 0});
   assert.deepEqual(await names(restored), ["babyz0.jxl", "babyz1.jxl"]);
+});
+
+test("restoring over a different photo keeps both pictures and repairs the incoming book and frame", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser(), album = await source.gallery();
+  const {key, id} = await album.save(RED);
+  const second = await album.save(BLUE);
+  keepBook(source.storage, BABY_NAMES.kept, [
+    {caption: "On the wall", photo: {key, id, own: true}},
+    {caption: "Already removed", photo: {key, id: "a".repeat(64), own: false}},
+  ]);
+  const toy = "babyz:Nursery:toy:nursery-camera-frame-closet-1";
+  const frame = {rect: [100, 20, 236, 96], physical: false, photo: {key, id}};
+  source.storage.setItem(toy, JSON.stringify(frame));
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  const target = await browser(), gallery = await target.gallery();
+  const original = await gallery.save(BLUE);
+  assert.equal(original.key, key);
+  assert.notEqual(original.id, id);
+  for (const expected of [2, 0]) {
+    const result = await restoreBabyzBackup({file, storage: target.storage, photos: target.photos});
+    assert.equal(result.photos, expected);
+    const items = await gallery.items(), [page, missing] = loadBook(target.storage, BABY_NAMES.kept);
+    assert.equal(items.length, 3);
+    assert.equal(items.find(item => item.key === key).id, original.id);
+    assert.equal(items.find(item => item.key === second.key).id, second.id);
+    assert.equal(pagePhoto(page, items).id, id);
+    assert.equal(page.photo.own, true);
+    assert.equal(page.photo.key, "babyz2.jxl");
+    assert.equal(missing.photo.key, key);
+    assert.deepEqual(JSON.parse(target.storage.getItem(toy)), {...frame, photo: {key: page.photo.key, id}});
+  }
+});
+
+test("a full gallery or a photo added by another tab stops Restore before writing the rooms", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser(), album = await source.gallery();
+  await album.save(RED);
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  const target = await browser(), gallery = await target.gallery();
+  const original = await gallery.save(BLUE);
+  const window = "babyz:Nursery:window:NURSERY_L_WIND";
+  target.storage.setItem(window, "0");
+  const full = Array.from({length: BABYZ_PHOTO_LIMIT}, (_, index) => ({key: "babyz" + index + ".jxl", id: original.id}));
+  // An empty snapshot simulates another tab taking the name by the time the transaction begins.
+  for (const [snapshot, message] of [[full, /Gallery is full/], [[], /Gallery changed/]]) {
+    const photos = {...target.photos, async open(options) {
+      const store = await target.photos.open(options);
+      return {...store, async catalog() { return snapshot; }};
+    }};
+    await assert.rejects(restoreBabyzBackup({file, storage: target.storage, photos}), message);
+    assert.equal(target.storage.getItem(window), "0");
+    const items = await gallery.items();
+    assert.equal(items.length, 1);
+    assert.equal(items[0].id, original.id);
+  }
+});
+
+test("a room write refused by the browser rolls back the new photos and keeps the existing gallery", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser(), album = await source.gallery();
+  await album.save(RED);
+  await album.save(BLUE);
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  const target = await browser(), existing = await target.gallery();
+  await existing.save(BLUE);
+  const before = await existing.items();
+  const window = "babyz:Nursery:window:NURSERY_L_WIND";
+  target.storage.setItem(window, "0");
+  const original = [...target.storage.values].sort(), write = target.storage.setItem;
+  target.storage.setItem = (key, value) => {
+    if (key === window && value === "1") throw new Error("Room storage is full.");
+    write(key, value);
+  };
+  await assert.rejects(restoreBabyzBackup({file, storage: target.storage, photos: target.photos}), /Room storage is full/);
+  assert.deepEqual([...target.storage.values].sort(), original);
+  assert.deepEqual(await existing.items(), before);
+});
+
+test("a failed gallery commit puts the previous room and baby records back", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser();
+  await (await source.gallery()).save(RED);
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  const target = await browser(), window = "babyz:Nursery:window:NURSERY_L_WIND";
+  target.storage.setItem(window, "0");
+  const before = [...target.storage.values].sort();
+  const photos = {...target.photos, open: async () => ({
+    async catalog() { return []; },
+    restoreFiles(_entries, {beforeCommit}) {
+      beforeCommit();
+      assert.equal(target.storage.getItem(window), "1");
+      throw new Error("Gallery storage is full.");
+    },
+    close() {},
+  })};
+  await assert.rejects(restoreBabyzBackup({file, storage: target.storage, photos}), /Gallery storage is full/);
+  assert.deepEqual([...target.storage.values].sort(), before);
+});
+
+test("a failing gallery commit leaves a later save intact", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser();
+  await (await source.gallery()).save(RED);
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  const target = await browser(), window = "babyz:Nursery:window:NURSERY_L_WIND";
+  const id = await sha256(authoredBaby()), newer = authoredBaby({lastMeal: 75});
+  target.storage.setItem(window, "0");
+  const photos = {...target.photos, open: async () => ({
+    async catalog() { return []; },
+    restoreFiles(_entries, {beforeCommit}) {
+      beforeCommit();
+      keepBaby(target.storage, id, {room: "Kitchen", save: newer});
+      throw new Error("Gallery storage is full.");
+    },
+    close() {},
+  })};
+  await assert.rejects(restoreBabyzBackup({file, storage: target.storage, photos}), /Gallery storage is full/);
+  const expected = await browser();
+  expected.storage.setItem(window, "0");
+  keepBaby(expected.storage, id, {room: "Kitchen", save: newer});
+  assert.deepEqual([...target.storage.values].sort(), [...expected.storage.values].sort());
+});
+
+test("a new import saved during a failed gallery commit keeps its file and roster entry together", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser();
+  await (await source.gallery()).save(RED);
+  const save = authoredBaby({role: "other"}), id = await sha256(save);
+  keepBaby(source.storage, id, {room: "Kitchen", save});
+  source.storage.setItem(IMPORT_PREFIX + id, "AG");
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  for (const changePreview of [false, true]) {
+    const target = await browser(), storage = target.storage;
+    const photos = {...target.photos, open: async () => ({
+      async catalog() { return []; },
+      restoreFiles(_entries, {beforeCommit}) {
+        beforeCommit();
+        if (changePreview) storage.setItem(IMPORT_PREFIX + id, "AB");
+        else keepBaby(storage, id, {room: "Nursery", save});
+        throw new Error("Gallery storage is full.");
+      },
+      close() {},
+    })};
+    await assert.rejects(restoreBabyzBackup({file, storage, photos}), /Gallery storage is full/);
+    assert.ok(houseBabies(storage).has(id));
+    assert.equal(storage.getItem(IMPORT_PREFIX + id), changePreview ? "AB" : "AG");
+    await exportBabyzBackup({storage});
+  }
 });
 
 test("Restore refuses a photo the store refuses, and a browser without photos backs up none", async () => {

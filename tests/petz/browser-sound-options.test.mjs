@@ -84,8 +84,14 @@ test('Mute when the game is in the background silences a page gain stage while h
  const mute=createBrowserBackgroundMute({view,storage:rows}),wrapped=mute.attach(ctx),stage=wrapped.destination;
  assert.notEqual(stage,destination);assert.equal(stage.to,destination,'the stage feeds the real destination');assert.equal(wrapped.sampleRate,22050);assert.equal(wrapped.createBuffer(),ctx,'methods run on the real context');
  assert.equal(mute.enabled,false);view.fire('blur');assert.equal(stage.gain.value,1,'off: no change');assert.equal(rows.rows.size,0);view.fire('focus');
+ mute.setTransientMute(true);view.fire('blur');view.fire('focus');
+ assert.equal(stage.gain.value,0,'a temporary mute survives focus changes');
+ assert.equal(mute.enabled,false);assert.equal(rows.rows.size,0);
+ mute.setTransientMute(false);assert.equal(stage.gain.value,1);
  mute.set(true);assert.equal(rows.rows.get(BROWSER_BACKGROUND_MUTE_KEY),'true');assert.equal(stage.gain.value,1,'in front: audible');
- view.fire('blur');assert.equal(stage.gain.value,0,'window lost focus');view.fire('focus');assert.equal(stage.gain.value,1);
+ view.fire('blur');assert.equal(stage.gain.value,0,'window lost focus');
+ mute.setTransientMute(true);mute.setTransientMute(false);
+ assert.equal(stage.gain.value,0,'unmuting the pen respects background mute');view.fire('focus');assert.equal(stage.gain.value,1);
  doc.visibilityState='hidden';doc.fire('visibilitychange');assert.equal(stage.gain.value,0,'page hidden');doc.visibilityState='visible';doc.fire('visibilitychange');assert.equal(stage.gain.value,1);
  view.fire('blur');mute.set(false);assert.equal(stage.gain.value,1,'switching it off restores sound at once');assert.equal(rows.rows.get(BROWSER_BACKGROUND_MUTE_KEY),'false');
  assert.equal(createBrowserBackgroundMute({view,storage:rows}).enabled,false);rows.setItem(BROWSER_BACKGROUND_MUTE_KEY,'true');assert.equal(createBrowserBackgroundMute({view,storage:rows}).enabled,true,'a new page reads the stored choice');

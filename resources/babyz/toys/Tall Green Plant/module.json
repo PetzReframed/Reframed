@@ -1,0 +1,67 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Tall Green Plant.toy",
+  "origin": "installation",
+  "size": 428662,
+  "sha256": "74793490f0abe3cfdd7bbdeb9cc6e00188c01c6f62bcb0000f20f38142ba8f12",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 339968,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 372736,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 376832,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 339808
+    },
+    "sha256": {
+      "pe/headers.bin": "624ff92f2ce5aafc0bc66a52179c33f104cb2bfb52f9ea22513fa66e8128ca0d",
+      "pe/.text.bin": "b7e9a96e85dcb93d9f55d1ab50b05b9193cc9e8af4bf4a28991252b9ef4d8513",
+      "pe/.rdata.bin": "84a8c03e5f078ab1327a92a759b5c820836db6a914cbb3f59de9dc007705fe71",
+      "pe/.data.bin": "f154374663f311e2725b747dc791b37f079ee0a124ec921bc0bce8a34e223069",
+      "pe/.reloc.bin": "453f71195b384224110a7d715126a9be384fd2653408b377df9b18d2cea39608",
+      "pe/debug.bin": "ee2a94305487af7d413d7bf6b3e5f74a3c3668c342518a53b2c10f9180cd4794"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "PLANT_X1", "language": 1033, "codepage": 0, "rva": 33440, "size": 372, "sha256": "1f9bd8c38a19e3a0f2a22652bd5996b224d9ef89c29067abcf7cd14509ef340b", "kind": "filmstrips", "file": "filmstrips/PLANT_X1.flh", "note": {"label": "Tall Green Plant"}},
+    {"type": "FLM", "name": "PLANT_X1", "language": 1033, "codepage": 0, "rva": 33816, "size": 338452, "sha256": "0bab38207979e77053ac036c9353986578c6600c5e59eb66ed1dd8b3291454c0", "kind": "filmstrips", "file": "filmstrips/PLANT_X1.jxl", "note": {"frames": "filmstrips/PLANT_X1.flh", "palette": "game", "label": "Tall Green Plant"}, "picture": {"sha256": "bbf4bf16bc177e7e530c9817bb5b8b958a385e7c576b4944336367a44c5d1b35", "size": 347470, "width": 136, "height": 2547, "bits": 8, "head": "424d4e4d050000000000360400002800000088000000f309000001000800000000001849050000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_PLANT_X1", "language": 1033, "codepage": 0, "rva": 372272, "size": 44, "sha256": "b6a363ec3af6e29ee54f299dc8ba5cf47d74461ca216268e38ab0c36b921eb05", "kind": "text", "file": "text/BEVENT_PLANT_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_PLANT_X1", "language": 1033, "codepage": 0, "rva": 372320, "size": 61, "sha256": "53711d52dfb8070c67ead4476cb2fe5bc8583f7b484981c19b83271642f7062d", "kind": "text", "file": "text/SOUNDS_PLANT_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 372384, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 372464, "size": 112, "sha256": "aaf7f20ec4c19be03485a3c593aba8e317d190e7dacef8585d6214bd5ac5589c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33360, "size": 76, "sha256": "80a3c76480f634d577e1a75111b81f44e181478eaad17c20ee7f0a59e31c5933", "kind": "load info", "file": "load info.json"}
+  ]
+}

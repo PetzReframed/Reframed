@@ -1,0 +1,27 @@
+Sounds root path=Art\Sprites\Toychestz\Hippo\Sounds
+HippoOpen1.wav
+HippoOpen2.wav
+HippoOpen3.wav
+HippoOpen4.wav
+HippoOpen5.wav
+HippoOpen6.wav
+HippoClose1.wav
+HippoClose2.wav
+HippoClose3.wav
+HippoClose4.wav
+HippoClose5.wav
+HippoChomp1.wav
+HippoChomp2.wav
+HippoChomp3.wav
+HippoChomp4.wav
+HippoChomp5.wav
+HippoChomp6.wav
+HippoNoise1.wav
+HippoNoise2.wav
+HippoNoise3.wav
+HippoNoise4.wav
+HippoNoise5.wav
+HippoNoise6.wav
+HippoNoise7.wav
+HippoNoise8.wav
+HippoNoise9.wav

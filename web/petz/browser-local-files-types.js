@@ -24,9 +24,8 @@
 //   Breed and palette files are prepared: the breed loader takes them from the store as a game starts
 //   (native-custom-breeds.js) and puts the breeds it accepts in their folders; the start-up mount leaves them alone.
 //   Their two modules are fetched only when such a file is added, stored or checked (loadLocalBreedTools).
-// - Toys, clothes, pig and bunny breeds and the game's own playscenes are listed but cannot be added: the port has
-//   no loader for a module whose bytes are not one of the game's own (see LOCAL_FILE_FOLDERS). They are refused with
-//   a reason, as is anything else. The room hosts are listed too, and no file is a host.
+// - Toys and clothes contribute validated appearance data to the live catalog.
+//   The matching built-in template still supplies their behavior.
 // A new kind needs a row in KINDS (its folder, ending and check) and a folder that accepts it; the store, the
 // start-up mount, the window and the backup read this table.
 import {readBrowserPetSoundFolder} from './browser-pet-sounds.js';
@@ -57,20 +56,27 @@ const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 // its LnZ resource) and nothing can be added. Its boxes switch off the offer of a visit (offer).
 export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'petz',path:'C:\\Petz\\Adopted Petz',accepts:'pet',external:true,pets:true,switch:true},
- {id:'returned',unsupported:'returned',path:'C:\\Petz\\Returned Petz',external:true,pets:true},
+ {id:'returned',parent:'petz',unsupported:'returned',path:'C:\\Petz\\Returned Petz',external:true,pets:true},
+ {id:'runaway',parent:'petz',unsupported:'runaway',path:'C:\\Petz\\RunAway Petz',uploads:false,external:true,pets:true},
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
  {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:true,switch:true},
  {id:'sounds',path:'C:\\Petz\\Resource\\Sounds',backup:'Resource\\Sounds',accepts:'sound',live:true},
- // The species' folders (species.js): an engine's own takes breed files, one with a single breed of its own has its box.
- ...PETZ_SPECIES.map(s=>s.breed?{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,unsupported:'breed-'+s.animal,pigsBunnies:s.breed+s.extension}
-  :{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,accepts:s.animal,live:true,prepared:true,offer:true}),
+ ...PETZ_SPECIES.map(s=>({id:s.key,parent:'breeds',path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,
+  accepts:s.animal,live:true,prepared:true,offer:true,...(s.breed?{pigsBunnies:s.breed+s.extension}:{})})),
  {id:'palettes',path:'C:\\Petz\\Resource\\palettes',backup:'Resource\\palettes',accepts:'palette',live:true,prepared:true,switch:true},
  {id:'textures',path:'C:\\Petz\\Resource\\Textures',backup:'Resource\\Textures',accepts:'texture',live:true,switch:true},
- {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',unsupported:'toy',offer:true},
- {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',unsupported:'clothes',offer:true},
+ {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',backup:'Resource\\Toyz',accepts:'toy',item:true,offer:true,live:true},
+ {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',backup:'Resource\\Clothes',accepts:'clothes',item:true,offer:true,live:true},
  {id:'area',path:'C:\\Petz\\Resource\\Area',accepts:'playscene',external:true,offer:true},
+ {id:'wallpapers',path:'C:\\Petz\\Resource\\Wallpaper',unsupported:'wallpapers',editorKind:'wallpaper',offer:true,fixed:true,uploads:false},
  {id:'hostz',path:'C:\\Petz\\Resource\\Area',unsupported:'host',offer:true,hosts:true},
 ].map(Object.freeze));
+// An editor kind can have drafts even where the game only lists bundled files.
+export const editorFileCategory=kind=>LOCAL_FILE_FOLDERS.find(folder=>(folder.accepts??folder.editorKind)===kind)?.id;
+export function editorFileType(t,kind){
+ const type=editorFileCategory(kind);
+ return type?t('localFiles.type.'+type):kind;
+}
 export const localFileFolder=id=>LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)??null;
 // Content the player switched off (a folder with switch: its files, the game's own included, each have a check box in
 // the window). The choice is a list of "folder\name" in lower case; a starting game leaves those files out of the
@@ -81,8 +87,15 @@ export const localFileFolder=id=>LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)
 // Center (where a pet is adopted), the Family Room (where every game begins) and the Nursery (never in Go To).
 // A folder with offer is switched the other way: its files stay where they are and only the game's offer of their
 // content goes (native-content-switch.js); the list and its rules are the same.
-export const localFilesOff=value=>localFilesOffOf(value,id=>{const folder=localFileFolder(id);return folder?.switch===true||folder?.offer===true;});
+export function localFilesOff(value){
+ const off=localFilesOffOf(value,id=>{const folder=localFileFolder(id);return folder?.switch===true||folder?.offer===true;});
+ // The stock Pig and Bunny have dedicated adoption switches. Custom
+ // breeds of either species use their own checkboxes.
+ for(const f of LOCAL_FILE_FOLDERS)if(f.pigsBunnies)off.delete(f.id+'\\'+f.pigsBunnies.toLowerCase());
+ return off;
+}
 const KEPT=Object.freeze({songz:Object.freeze({'tyenchbx_jingle.wav':'toy-tune','tyenchbx_jingle2.wav':'toy-tune','tyhbox_tune.wav':'toy-tune'}),
+ wallpapers:Object.freeze({'logo.bmp':'needed'}),
  area:Object.freeze({'adoption center.env':'needed','family room.env':'needed','nursery.env':'needed'})});
 export const localFileKept=(folder,name)=>KEPT[folder]?.[String(name).toLowerCase()]??null;
 // A playscene saved in the Editor begins with 0x05000000 and this text (native-runtime-area-file-filter.js).
@@ -119,7 +132,9 @@ export const LOCAL_FILE_KINDS=Object.freeze({
  sound:Object.freeze({folder:'sounds',extension:'.pzsound'}),
  music:Object.freeze({folder:'songz',extension:'.wav'}),
  playscene:Object.freeze({folder:'area',extension:'.env'}),
- ...Object.fromEntries(PETZ_SPECIES.filter(s=>!s.breed).map(s=>[s.animal,Object.freeze({folder:s.key,extension:s.extension})])), //cat, dog
+ toy:Object.freeze({folder:'toyz',extension:'.toy'}),
+ clothes:Object.freeze({folder:'clothes',extension:'.clo'}),
+ ...Object.fromEntries(PETZ_SPECIES.map(s=>[s.animal,Object.freeze({folder:s.key,extension:s.extension})])),
  palette:Object.freeze({folder:'palettes',extension:'.bmp'}),
  texture:Object.freeze({folder:'textures',extension:'.bmp'}),
 });
@@ -128,25 +143,35 @@ export const LOCAL_FILE_KINDS=Object.freeze({
 // loadLocalBreedTools() first (the window before it identifies such a file, the store before it checks one).
 let breedTools=null;
 export async function loadLocalBreedTools(){
- if(breedTools===null){const [breed,palette]=await Promise.all([import('./custom-breed-file.js'),import('../shared/browser-palette-file.js')]);breedTools=Object.freeze({inspect:breed.inspectCustomBreedFile,clash:breed.customBreedClash,BreedError:breed.CustomBreedError,paletteName:palette.paletteFileName,readPalette:palette.readPaletteFile,PaletteError:palette.PaletteFileError});}
+ if(breedTools===null){const [breed,palette,items]=await Promise.all([import('./custom-breed-file.js'),import('../shared/browser-palette-file.js'),import('./browser-item-file.js')]);breedTools=Object.freeze({items,inspect:breed.inspectCustomBreedFile,clash:breed.customBreedClash,BreedError:breed.CustomBreedError,paletteName:palette.paletteFileName,readPalette:palette.readPaletteFile,PaletteError:palette.PaletteFileError});}
  return breedTools;
 }
 const paletteBitmap=bytes=>ascii(bytes,0,'BM')&&bytes.length>=30&&view(bytes).getUint32(14,true)===40&&view(bytes).getUint16(28,true)===8;
 // Whether a file given to the window, or a stored file of this folder, is one the breed tools decide about.
-export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&paletteBitmap(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog)$/i.test(String(name)));
-export const localFolderNeedsBreedTools=folder=>localFileFolder(folder)?.prepared===true;
+export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&paletteBitmap(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|toyz?|clo)$/i.test(String(name)));
+export const localFolderNeedsBreedTools=folder=>localFileFolder(folder)?.prepared===true||localFileFolder(folder)?.item===true;
 const tools=()=>breedTools??reject('breed-tools');
 const passed=(error,owner)=>{if(error instanceof owner.BreedError||error instanceof owner.PaletteError)reject('breed:'+error.code,error.detail);throw error;};
 // A breed module. exact: the name must already be the breed's own (a stored file, a rename); otherwise a file whose
 // only fault is its name is taken under the breed's own name.
 function breed(name,ending,bytes,exact){
- const owner=tools(),kind=ending==='.cat'?'cat':'dog';let fileName=localFileName(name,kind),description,renamed=false;
+ const owner=tools(),kind=PETZ_SPECIES.find(s=>s.extension===ending).animal;let fileName=localFileName(name,kind),description,renamed=false;
  try{description=owner.inspect(fileName,bytes);}
  catch(error){
   if(exact||!(error instanceof owner.BreedError)||error.code!=='name-mismatch')passed(error,owner);
   try{fileName=localFileName(error.detail+ending,kind);description=owner.inspect(fileName,bytes);renamed=true;}catch(again){passed(again,owner);}
  }
- return{kind,name:fileName,bytes,info:description,renamed};
+ return{kind:description.animal,name:description.fileName,bytes,info:description,renamed:renamed||description.fileName!==fileName};
+}
+function item(name,bytes,exact){
+ const {inspectItemFile,ItemFileError}=tools().items;
+ try{
+  const info=inspectItemFile(name,bytes,exact);
+  return{kind:info.kind,name:info.name,bytes,info,renamed:info.name!==name};
+ }catch(error){
+  if(error instanceof ItemFileError)reject('item',error.message);
+  throw error;
+ }
 }
 function palette(name,bytes){
  const owner=tools(),fileName=localFileName(name,'palette');
@@ -161,8 +186,6 @@ export function localFileName(name,kind){
  if(kind==='playscene')try{editorPlaysceneFileName(fileName);}catch(error){reject('name',error?.detail==='length'?'playscene-length':'playscene');}
  return fileName;
 }
-// A program module by its name's ending: its kind and the folder it belongs in (the refusal names both).
-const MODULES=Object.freeze({...Object.fromEntries(PETZ_SPECIES.filter(s=>s.breed).map(s=>[s.extension,['breed',s.key]])),'.toy':['toy','toyz'],'.clo':['clothes','clothes'],'.env':['playscene','area']});
 // The texture codec reads pixels immediately after the header and optional 256-colour table.
 // Check the same layout before a lazy worker mount as on import.
 function textureHeader(head,size){
@@ -175,13 +198,14 @@ function textureHeader(head,size){
     size!==start+Math.ceil(width*bits/32)*4*height)reject('texture-format');
  return {width,height,bits};
 }
-// Legacy hex packs put a pet and loose textures beside a ptzfiles or Resource voice.
-// Only infer destinations for that tree. Ordinary BMPs can be skins or palettes.
+// Indexed BMPs can also be palettes. Route explicit texture folders even without
+// a voice. Only infer loose textures for legacy ptzfiles or Resource voice packs.
 export function preparePetFolders(rows){
  const key=(row,path=row.path)=>JSON.stringify([row.archive,path]).toLowerCase();
  const roots=new Set(),sets=new Set(),lists=new Map();
  for(const row of rows){
   const {file,path}=row;
+  if(/\.bmp$/i.test(file.name)&&/^(?:resource\/)?textures$/i.test(path.join('/')))row.folder??='textures';
   if(/snd\.txt$/i.test(file.name))lists.set(key(row),path);
   if(/(?:\.wav|snd\.txt)$/i.test(file.name)&&/^(?:ptzfiles\/(?:cat|dog)|resource\/(?:cat|dog)z)$/i.test(path.slice(-3,-1).join('/'))){
    sets.add(key(row));
@@ -199,7 +223,7 @@ export function preparePetFolders(rows){
   }
   const here=key(row);
   if(sets.has(here)&&/(?:\.wav|snd\.txt)$/i.test(row.file.name))row.soundSet=row.path.at(-1);
-  if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder='textures';
+  if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder??='textures';
  }
  // Load dependencies before the running game's legacy pet import.
  rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));
@@ -233,7 +257,14 @@ export function identifyLocalFile(name,bytes,{exact=false,folder=null}={}){
  else if(ascii(bytes,0,'BM')){kind='skin';result=skin(bytes);}
  else if(ascii(bytes,0,'\x89PNG\r\n\x1a\n')){kind='skin';result=png(bytes);}
  else if(localWaveFile(bytes)){kind='music';result=wave(bytes);}
- else if(ascii(bytes,0,'MZ')){if(ending==='.cat'||ending==='.dog'){result=breed(name,ending,bytes,exact);kind=result.kind;}else{if(MODULES[ending])reject(MODULES[ending][0]+'-unsupported',MODULES[ending][1]);reject('program');}}
+ else if(ascii(bytes,0,'MZ')){
+  if(PETZ_SPECIES.some(s=>s.extension===ending))result=breed(name,ending,bytes,exact);
+  else if(!exact&&ending==='.toyz')result=item(name.slice(0,-1),bytes,false);
+  else if(ending==='.toy'||ending==='.clo')result=item(name,bytes,exact);
+  else if(ending==='.env')reject('playscene-unsupported','area');
+  else reject('program');
+  kind=result.kind;
+ }
  else if(d.byteLength>=8&&d.getUint32(0,true)===0x05000000&&ascii(bytes,8,EDITOR_PLAYSCENE)){kind='playscene';result=playscene(bytes);}
  else if(bytes.length>=0x330&&d.getUint32(0x318,true)===0x0acb0003)reject('pet');
  else if(ascii(bytes,0,'PK\x03\x04')||ascii(bytes,0,'PK\x05\x06'))reject(ending==='.petzmod'?'mod-pack':'archive');

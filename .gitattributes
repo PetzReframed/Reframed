@@ -12,6 +12,10 @@ resources/petz/** -whitespace
 resources/oddballz/** -text
 resources/oddballz/** -whitespace
 
+# Babyz modules rebuild from the same byte-exact asset formats.
+resources/babyz/** -text
+resources/babyz/** -whitespace
+
 # The vendored JPEG XL codec and its notices keep the exact bytes their recorded SHA-256 values describe.
 web/vendor/jxl* -text
 

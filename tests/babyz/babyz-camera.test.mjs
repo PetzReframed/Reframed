@@ -5,7 +5,7 @@
 // (babyz/photos-and-baby-book.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindBabyzCamera} from "../../web/babyz/camera.mjs";
+import {bindBabyzCamera, capturePhoto} from "../../web/babyz/camera.mjs";
 import {AUTO_SAVE_HINT, autoSaveFull, clipShapes, covered, dialogPixels, drawingText, keepPlace, keptKind, multiply,
   NO_BABY, paintItems, paintRuns, PHOTO_DIALOG, PHOTO_KINDS, photoLayers, photoMatrix, photoNote, photoRect,
   photoSubjects, previewPlace, referencedIds, rgbOf, roomBox, saveFull,
@@ -18,7 +18,7 @@ import * as nativePhotos from "../../web/shared/browser-native-photo-storage.js"
 import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.js";
 import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
 import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
-import {memoryStorage} from "./kept-baby-fixture.mjs";
+import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
 const {another: ANOTHER, other: OTHER, all: ALL} = PHOTO_KINDS;
@@ -72,6 +72,121 @@ function svgNode(localName, attributes = {}, children = []) {
   for (const child of children) child.parentNode = node;
   return node;
 }
+
+// The SVG operations the camera uses to snapshot a pose from outside the room.
+function photoNode(name, attributes = {}, children = []) {
+  const node = svgNode(name, attributes, children);
+  const contents = root => root.children.flatMap(child => [child, ...contents(child)]);
+  for (const child of children) if (name === "svg") child.ownerSVGElement = node;
+  return Object.assign(node, {
+    id: attributes.id, style: {},
+    hasAttribute: key => Object.hasOwn(attributes, key),
+    append(child) { children.push(child); },
+    prepend(child) { children.unshift(child); },
+    remove() { this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1); },
+    cloneNode() { return photoNode(name, attributes, children.map(child => child.cloneNode(true))); },
+    querySelectorAll(selector) {
+      const all = contents(node);
+      if (selector === "*") return all;
+      if (selector === "[id]") return all.filter(child => child.id);
+      assert.equal(selector, "use[data-baby-toy], use[data-baby-over-toy]");
+      return all.filter(child => child.hasAttribute("data-baby-toy") || child.hasAttribute("data-baby-over-toy"));
+    },
+  });
+}
+
+test("portraits keep each baby's own toy and the group photo follows both live poses in drawing order", async () => {
+  const box = (left, top, right, bottom) => () => ({left, top, right, bottom, width: right - left, height: bottom - top});
+  const primaryId = await sha256(authoredBaby()), guestId = await sha256(authoredBaby({role: "other"}));
+  const ids = {"babyz-storage": {dataset: {adoptionId: primaryId}}};
+  function actor(prefix, level, body, toy) {
+    const id = prefix + "crawl-0", over = id + "-over-toy", held = prefix + "ball";
+    ids[over] = photoNode("g", {id: over}, [photoNode("path")]);
+    ids[id] = photoNode("g", {id}, [photoNode("path"), ids[over]]);
+    const source = ids[held] = photoNode("g", {id: held}, [photoNode("circle")]);
+    const original = photoNode("svg", {opacity: "0"}, [source]);
+    const pose = photoNode("use", {href: "#" + id, "data-house-baby": prefix,
+      ...prefix && {"data-playmate": prefix, "data-adoption-id": guestId}});
+    const grip = photoNode("use", {href: "#" + held, "data-baby-toy": ""});
+    const hand = photoNode("use", {href: "#" + over, "data-baby-over-toy": ""});
+    pose.getBoundingClientRect = hand.getBoundingClientRect = body;
+    grip.getBoundingClientRect = source.getBoundingClientRect = toy;
+    const view = photoNode("svg", {}, [pose, grip, hand]);
+    view.style.zIndex = String(level);
+    return {view, pose, source, original};
+  }
+  // The first baby is in front. Its held toy lies beyond its body. The other toy
+  // crosses the first baby's right edge but belongs only to the second portrait.
+  const first = actor("", 2, box(12, 10, 28, 38), box(5, 24, 10, 30));
+  const next = actor("playmate1-", 1, box(21, 14, 37, 34), box(25, 27, 48, 32));
+  const scene = {
+    children: [first.view, next.view, first.original, next.original],
+    getBoundingClientRect: box(0, 0, 100, 70),
+    querySelector: selector => selector === "img[data-crib-front]" ?
+      scene.children.find(node => node.hasAttribute("data-crib-front")) ?? null : null,
+    querySelectorAll: selector => selector === "use[data-house-baby]" ? [first.pose, next.pose] :
+      selector.startsWith("svg.movable-toy") ? [first.source, next.source] : [],
+  };
+  // Read the actual SVG snapshots in the order the camera sends them to the canvas.
+  const doc = {
+    getElementById: id => ids[id], createElementNS: (_, name) => photoNode(name),
+    defaultView: {
+      getComputedStyle: () => ({imageRendering: "pixelated", shapeRendering: "crispEdges"}),
+      Blob, URL: {createObjectURL: blob => blob, revokeObjectURL() {}},
+      Image: class { async decode() { this.text = await this.src.text(); } },
+    },
+    createElement() {
+      const images = [];
+      return {images, getContext: () => ({fillRect() {}, drawImage(image) { images.push(image.text); }})};
+    },
+  };
+  async function take(kind, last = null, background = false) {
+    const shot = capturePhoto(doc, scene, [100, 70], {kind, last, background});
+    assert.equal(shot.count, 2);
+    const {width, height, images} = await shot.canvas;
+    return {subject: shot.subject, adoptions: shot.adoptions, size: [width, height], images};
+  }
+  const one = await take(ANOTHER);
+  assert.equal(one.subject, first.pose);
+  assert.equal(one.adoptions, null);
+  assert.deepEqual(one.size, [23, 28]);
+  assert.equal(one.images.length, 1);
+  assert.doesNotMatch(one.images[0], /playmate1-/);
+  const other = await take(OTHER, one.subject);
+  assert.equal(other.subject, next.pose);
+  assert.deepEqual(other.adoptions, [guestId]);
+  assert.deepEqual(other.size, [27, 20]);
+  assert.equal(other.images.length, 1);
+  assert.match(other.images[0], /id="playmate1-crawl-0"/);
+  assert.match(other.images[0], /href="#playmate1-ball"/);
+  assert.match(other.images[0], /href="#playmate1-crawl-0-over-toy"/);
+  assert.equal(other.images[0].match(/id="playmate1-crawl-0-over-toy"/g).length, 1);
+  const all = await take(ALL, other.subject);
+  assert.deepEqual(all.size, [43, 28]);
+  assert.deepEqual(all.adoptions, [primaryId, guestId]);
+  assert.deepEqual(all.images, [...other.images, ...one.images]);
+  const room = await take(ANOTHER, one.subject, true);
+  assert.deepEqual(room.size, one.size);
+  assert.deepEqual(room.images, all.images);
+
+  const crib = photoNode("img", {"data-crib-front": ""});
+  crib.getBoundingClientRect = box(25, 2, 58, 49);
+  crib.text = "crib front";
+  crib.style.zIndex = "3";
+  scene.children.push(crib);
+  // The held toy extends left to x 5. The crib takes the right edge to 58, rounded to 60.
+  const nursery = await take(ANOTHER, one.subject, true);
+  assert.deepEqual(nursery.size, [55, 47]);
+  assert.deepEqual(nursery.images, [...room.images, "crib front"]);
+  const portrait = await take(ANOTHER, one.subject);
+  assert.deepEqual(portrait.size, one.size);
+  assert.deepEqual(portrait.images, one.images);
+  crib.hidden = true;
+  assert.deepEqual((await take(ANOTHER, one.subject, true)).size, room.size);
+  crib.hidden = false;
+  crib.getBoundingClientRect = box(28, 2, 58, 49);
+  assert.deepEqual((await take(ANOTHER, one.subject, true)).size, room.size);
+});
 
 test("a drawing paints its pictures one by one and its shapes in runs between them, in the page's order", () => {
   const picture = svgNode("image", {href: "./assets/toy.png", width: "4", height: "4"});
@@ -213,6 +328,7 @@ function element(localName) {
     addEventListener(type, handler) { (node.listeners[type] ??= []).push(handler); },
     fire(type, event = {}) { return Promise.all((node.listeners[type] ?? []).map(handler => handler(event))); },
     show() { node.open = true; },
+    showModal() { node.open = true; },
     close() { node.open = false; },
     descendants() { return node.children.flatMap(child => [child, ...child.descendants()]); },
   };
@@ -228,7 +344,7 @@ function photoCanvas() {
 
 // The house page in the Nursery with its camera button and the Picture Gallery button. capture answers a photo while
 // the room has its baby.
-function housePage({baby = true} = {}) {
+function housePage({baby = true, frame = false} = {}) {
   const cameraButton = element("button"), controls = element("div"), opener = element("button"), panel = element("p");
   cameraButton.hidden = true;
   controls.dataset.size = "1024,768";
@@ -238,6 +354,7 @@ function housePage({baby = true} = {}) {
   section.querySelector = selector => selector === ".scene" ? scene : null;
   const listeners = {}, events = [], said = [], captures = [];
   const ids = {"house-camera-button": cameraButton, "house-controls": controls, "babyz-photos-open": opener};
+  if (frame) ids["babyz-photo-frame"] = element("template");
   const doc = {
     body: element("body"),
     getElementById: id => ids[id] ?? null,
@@ -271,6 +388,110 @@ const settle = async until => {
   for (let turn = 0; turn < 200 && !until(); turn++) await new Promise(resolve => setImmediate(resolve));
 };
 
+test("a frame centres a small photo and leaves six pixels per edge when scaling a larger one", async () => {
+  const {framePlace} = await import("../../web/babyz/camera-plan.mjs");
+  assert.deepEqual(framePlace(31, 43, 100, 70), [35, 14, 31, 43]);
+  assert.deepEqual(framePlace(300, 100, 100, 70), [6, 21, 88, 29]);
+  assert.deepEqual(framePlace(100, 300, 100, 70), [41, 6, 19, 58]);
+});
+
+test("removing a gallery photo clears its frames and cancels a pending draw even when its name is reused", async () => {
+  const page = housePage({frame: true});
+  const {doc} = page;
+  const reference = {key: "photo", id: "first"};
+  const shown = [], revoked = [], loading = [];
+  let changed, items = [reference];
+  const shelf = {
+    watch(listener) { changed = listener; },
+    items: async () => items,
+    pixels: async () => ({width: 1, height: 1, rgba: new Uint8ClampedArray(4)}),
+  };
+  doc.defaultView = {URL: {createObjectURL: () => "blob:frame", revokeObjectURL: url => revoked.push(url)}};
+  const get = doc.getElementById;
+  doc.getElementById = id => id === "babyz-photo-palette" ?
+    {dataset: {palette: Array(256).fill("#222222").join(",")}} : get(id);
+  doc.createElement = name => name === "canvas" ? {
+    getContext: () => ({createImageData: () => ({data: new Uint8ClampedArray(20 * 20 * 4)}), putImageData() {}}),
+    toBlob: done => loading.push(done),
+  } : element(name);
+  doc.querySelectorAll = () => shown;
+  bindBabyzCamera(doc, {storage: memoryStorage(), say: page.say,
+    load: name => name === "browser-game-photo-gallery.js" ? {createGamePhotoGallery: () => shelf} : load(name)});
+  const frame = () => {
+    const image = element("image");
+    image.isConnected = true;
+    image.getAttribute = name => image.attributes.get(name);
+    image.removeAttribute = name => image.attributes.delete(name);
+    shown.push(image);
+    return doc.dispatchEvent(new CustomEvent("babyz-frame-inset",
+      {detail: {image, photo: reference, width: 20, height: 20}}));
+  };
+  const first = frame();
+  await settle(() => loading.length);
+  loading.shift()({});
+  await first;
+  assert.equal(shown[0].getAttribute("href"), "blob:frame");
+  const next = frame();
+  await settle(() => loading.length);
+  items = [{key: reference.key, id: "second"}];
+  await changed();
+  loading.shift()({});
+  await next;
+  assert.deepEqual(shown.map(image => image.getAttribute("href")), [undefined, undefined]);
+  assert.deepEqual(revoked, ["blob:frame"]);
+  assert.deepEqual(page.said, []);
+});
+
+test("only confirming General Options can change whether snapshots open a preview", async () => {
+  const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage();
+  const form = element("form"), field = element("div"), get = page.doc.getElementById;
+  page.doc.getElementById = id => id === "house-options-form" ? form : id === "house-options-camera" ? field : get(id);
+  bindBabyzCamera(page.doc, {storage, indexedDB, say: page.say, load, capture: page.capture});
+  const box = field.descendants().find(node => node.id === "babyz-auto-save");
+  await settle(() => !box.disabled);
+  await form.fire("babyz-options-open");
+  box.checked = true;
+  await box.fire("change");
+  await form.fire("babyz-options-open");
+  assert.equal(box.checked, false);
+  box.checked = true;
+  await form.fire("submit");
+  assert.equal(storage.getItem("babyz:petz-port.photo-auto-save"), "true");
+  box.checked = false;
+  await form.fire("submit");
+  await page.press();
+  assert.equal(page.dialog().open, true);
+  assert.match(page.box("Auto Save Photos").parent.title, /General Options/);
+});
+
+test("putting a photo in a new frame keeps both options and places the saved gallery item in the current room", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage({frame: true});
+  const frames = [];
+  page.doc.addEventListener("babyz-frame-photo", ({detail}) => {
+    frames.push(detail);
+    detail.placed = true;
+  });
+  bindBabyzCamera(page.doc, {storage, indexedDB, say: page.say, load, capture: page.capture});
+  await page.press();
+  const frame = page.part("Put in new picture frame");
+  assert.equal(frame.disabled, false);
+  const background = page.box("Include background");
+  background.checked = true;
+  page.box("Auto Save Photos").checked = true;
+  await frame.fire("click");
+  assert.equal(page.dialog().open, false);
+  assert.equal(storage.getItem("babyz:petz-port.photo-background"), "true");
+  assert.equal(storage.getItem("babyz:petz-port.photo-auto-save"), "true");
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].scene, page.doc.querySelector("section.house-room:not([hidden])").querySelector(".scene"));
+  const gallery = await createBabyzPhotoGallery({indexedDB, load});
+  const [item] = await gallery.items();
+  assert.deepEqual(frames[0].photo, {key: item.key, id: item.id});
+  assert.equal(item.name, "babyz0.jxl");
+  gallery.close();
+});
+
 test("a camera press plays the shutter and opens the photo dialog, and Save keeps the photo and its room", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage();
@@ -287,13 +508,23 @@ test("a camera press plays the shutter and opens the photo dialog, and Save keep
   assert.equal(dialog.attributes.get("aria-label"), "Babyz Photo Shoot");
   const note = dialog.descendants().find(node => node.attributes.get("role") === "status");
   assert.equal(note.textContent, photoNote(2, 1));
-  // One baby: Take Another Photo only; without the page's Baby Book, Put in Babybook is off, and the new picture frame
-  // and Help are not available.
+  // Help works even on a page without the Baby Book or the Red Picture Frame.
   const disabled = text => page.part(text).disabled;
   assert.deepEqual(["Take Another Photo", "Take Other Babyz Photos", "Take All Babyz Photos"].map(disabled),
     [false, true, true]);
   assert.deepEqual(["Put in Babybook", "Put in new picture frame", "Help", "Save", "Cancel"].map(disabled),
-    [true, true, true, false, false]);
+    [true, true, false, false, false]);
+  await page.part("Help").fire("click");
+  const help = page.doc.body.descendants().find(node => node.id === "babyz-camera-help");
+  assert.equal(help.open, true);
+  await page.press();
+  assert.equal(page.captures.length, 1);
+  assert.ok(help.children.some(node => node.textContent.includes("Take All Babyz Photos")));
+  assert.ok(help.children.every(node => !/Put in Babybook|new picture frame/.test(node.textContent)));
+  await help.children.find(node => node.textContent === "Back to photo").fire("click");
+  assert.equal(help.open, false);
+  assert.equal(dialog.open, true);
+  assert.equal(page.captures.length, 1);
   // The Auto Save box names the page's own box in its tooltip.
   assert.equal(page.box("Auto Save Photos").parent.title, AUTO_SAVE_HINT);
   // The background box applies to the next photo at once, and is kept.
@@ -374,6 +605,31 @@ test("with the page's Baby Book, Put in Babybook keeps the photo for the book an
   assert.deepEqual(Object.keys(kept[0]).sort(), ["file", "id", "key", "name"]);
   assert.equal(kept[0].key, "babyz0.jxl");
   assert.equal(page.dialog().open, false);
+});
+
+test("a press during the book chooser leaves the pictured group and its preview in place", async () => {
+  const {indexedDB} = browserDatabases(), page = housePage();
+  const adoptions = [await sha256(authoredBaby()), await sha256(authoredBaby({role: "other"}))];
+  let cancel, chosen;
+  const book = {putPhoto(keep, ids) {
+    chosen = ids;
+    return new Promise(resolve => { cancel = resolve; });
+  }};
+  const capture = (...args) => ({...page.capture(...args), count: 2,
+    adoptions: args.at(-1).kind === ALL ? adoptions : null});
+  bindBabyzCamera(page.doc, {storage: memoryStorage(), indexedDB, say: page.say, load, capture, book});
+  await page.press();
+  await page.part("Take All Babyz Photos").fire("click");
+  const choosing = page.part("Put in Babybook").fire("click");
+  assert.deepEqual(chosen, adoptions);
+  await page.press();
+  await page.part("Take Other Babyz Photos").fire("click");
+  assert.deepEqual(page.captures.map(item => item.kind), [ANOTHER, ALL]);
+  cancel();
+  await choosing;
+  assert.equal(page.dialog().open, true);
+  await page.press();
+  assert.deepEqual(page.captures.map(item => item.kind), [ANOTHER, ALL, ALL]);
 });
 
 test("without a baby in the room the camera says so and plays no shutter", async () => {

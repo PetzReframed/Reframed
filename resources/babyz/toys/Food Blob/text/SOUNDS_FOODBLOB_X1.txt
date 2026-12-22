@@ -1,0 +1,10 @@
+Sounds root path=Art\Sprites\Toyz\Foodblob_X1\Sounds
+grab1.wav
+grab2.wav
+grab3.wav
+foodsplat1.wav
+foodsplat2.wav
+foodsplat3.wav
+foodsplat4.wav
+foodsplat5.wav
+foodsplat6.wav

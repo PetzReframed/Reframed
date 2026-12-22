@@ -1,0 +1,22 @@
+[Flat Clothing] ; blue triangle Onesie		
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Onesie
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\trianglesBlue.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	99     106     1      1       1         0       0
+10      99     86     1     -1       1         0       0
+11      99     86     1     -1       1         0       0
+30      99     106     1      0       1         0       0
+31      99     106     1     -2       1         0       0
+94      99     86     1     -1       1         0       0
+95      99     86     1     -1       1         0       0
+;diaper
+66      99     106     1      0       1         0       0
+67      99     106     1      0       1         0       0
+70      99     86     1     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

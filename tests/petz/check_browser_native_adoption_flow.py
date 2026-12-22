@@ -25,6 +25,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import adoption_rows, choose_adoption
 from tests.petz.native_application_context import native
 from tests.petz.native_dialog_geometry import check_dialog_geometry
 from tests.petz.built_pets import names
@@ -136,15 +137,10 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
             assert chosen >= 0, 'No free Adoption Center slot for Pick A Pet'
             press(chosen)
             poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-            menu = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent])")
+            menu = adoption_rows(page)
             assert len(menu) == 31 and menu[0] == [0xef01, 'Random'] and menu[1] == [3000, 'Bulldog'] and [3015, 'Alley Cat'] in menu and 'Pig' not in [m[1] for m in menu], menu
             command = next(c for c, label in menu if label == breed)
-            page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
-            if breed == 'Alley Cat':
-                choices = page.locator('[data-native-submenu-panel] [role=menuitem]')
-                choices.first.wait_for()
-                assert choices.all_text_contents() == ['Original', 'Mostly Flealess']
-                choices.nth(1 if mostly_flealess else 0).click()
+            choose_adoption(page, command, mostly_flealess=mostly_flealess)
             poll(occupied, chosen, where='native')
             if breed == 'Alley Cat':
                 genes = native(page, """(R,C,G,i)=>{

@@ -1,4 +1,4 @@
-"""Compare the voice recognition, photo, Baby Book, song and doll model pages with a supplied Babyz installation
+"""Compare media with the original program and the record player with either installation or rebuilt resources
 (babyz/voice-recognition.md, babyz/photos-and-baby-book.md, babyz/songs.md, babyz/doll-models.md)."""
 
 from hashlib import sha256
@@ -122,6 +122,7 @@ EXPORTS = {
     "?s_Self@VoiceRec@@2PAV1@A": 0x7c5930,
     "?s_AdoptedPetLoadInfo@PetzInfo@@2V?$pfvector_unsafe@VLoadInfo@@@@A": 0x7c75c8,
     "?HandleEvents@BabySprite@@UAEXXZ": 0x53012b,
+    "?EventCamera@BabySprite@@UAEXAAVEventToken@@H@Z": 0x532313,
     PHRASE: 0x598d2a,
     PUSH_PHRASE: 0x598e45,
     "?LoadAll@DownloadInfo@@SAXXZ": 0x5df2a3,
@@ -266,6 +267,9 @@ EXPORTS = {
     "?get_unique_photo_filename_for_baby@ChooseBabyBookToAddPhotoDialog@@AAEXPAD00@Z": 0x502d0c,
     "?initialize_list_box@ChooseBabyBookToAddPhotoDialog@@AAEXXZ": 0x502a91,
     "?on_multiple_babies_add_photo_button_pressed@ChooseBabyBookToAddPhotoDialog@@AAEXXZ": 0x503141,
+    "?on_multiple_babies_cancel_button_pressed@ChooseBabyBookToAddPhotoDialog@@AAEXXZ": 0x50312a,
+    "?choose_all_baby_books@ChooseBabyBookToAddPhotoDialog@@AAEXXZ": 0x503383,
+    "?update_dialog_box_state@ChooseBabyBookToAddPhotoDialog@@AAEXXZ": 0x503342,
     BOOK_CONSTRUCTOR: 0x5014ca, BOOK_INIT: 0x4fefe5, GET_DIB: 0x523daf, PAINT_DIB: 0x524a10, GOTO_PAGE: 0x4fd08f,
     "?load_baby_book@BabyBook@@AAEXPAD@Z": 0x4fd293,
     "?update_background@BabyBook@@AAEXPAUHDC__@@@Z": 0x4fd3c1,
@@ -379,6 +383,7 @@ EXPORTS = {
 # placement, and a doll's adjective setter, loader, word concept and drawing.
 VTABLES = {
     "??_7BabySprite@@6BXSound@@@": {
+        0x8b0: "?EventCamera@BabySprite@@UAEXAAVEventToken@@H@Z",
         0x44c: "?GetSecondsSinceFrame@CharacterSprite@@UBEHJ@Z",
         0x7b4: "?InCustomListeningContext@BabySprite@@UAE_NXZ",
         0x7a0: "?ReactToVoiceInterpretation@BabySprite@@UAEXW4WordConceptIndex@@@Z",
@@ -722,6 +727,9 @@ CODE = (
     (0x4caf54, "c682a0060000008b85ecfeffffc680a106000000"),
     # BabyPhotos::DoPhotoDialog draws the picture between OpenScreenDrawPort and CloseScreenDrawPort and pushes event
     # 38 to every character.
+    # HandleEvents dispatches event 38 to the baby's empty EventCamera.
+    (0x530ed5, "837dd426752b6a648b45f06bc0288b8dc8fdffff8b915854000003d0528b85c8fdffff8b108b8dc8fdffffff92b0080000"),
+    (0x532313, "558bec51894dfc8be55dc20800"),
     (0x505c54, "e82f2cf7ff8b0d58487c0081c1a1060000518d55e4528d85d0feffff508b0d484c7c00e87f0affff8b8dbcfdffff8901e820"
                "2df7ff8b1560487c00c74230000000006a00a1a0717c00508b0d108c7c00516a26e8baef0e00"),
     # BabyPhotos::GetPhotoRectAndList: a sprite that GetPhotable (+0x1f4) refuses stays out, and one of toy type 19
@@ -827,6 +835,19 @@ CODE = (
                "6a018b95ecfcffff8b8220a8060050683c9b78008d8d7cfeffff518d9500ffffff528d857cfdffff508b8decfcffffe80603"
                "000025ff00000085c0745568800000008d8df0fcffff5168bc1e00008b1558487c008b82c807000050ff15c8866c006a008d"
                "8df0fcffff518d957cfdffff528b8decfcffffe8eadbffff8b8decfcffffe816c1ffff8b8decfcffffe8fadaffff8be55dc3"),
+    # Put in Babybook passes single=true for take kind 0. Take Other keeps 0, Take All keeps 2.
+    # The multiple route opens dialog 201 and puts string 7868 in the edit control 1230.
+    (0x504b13, "837a34000f94c0"), (0x504beb, "c7403400000000"), (0x504c82, "c7403402000000"),
+    (0x502e55, "85c0740a8b4dfc"), (0x502e8b, "68c9000000"), (0x502ed9, "68bc1e0000"), (0x502ef7, "68ce040000"),
+    # Add Photo checks LB_GETSELCOUNT on list 1240, returns on zero, takes up to ten indices and
+    # one caption in a 4096-byte buffer, and asks for the text at each selected index (LB_GETTEXT).
+    (0x503158, "689001000068d8040000"), (0x503174, "837dfc000f84c0010000"), (0x503185, "6a0a689101000068d8040000"),
+    (0x5031a0, "68001000008d95fcefffff5268ce040000"), (0x5031ff, "688901000068d8040000"),
+    (0x4feb7e, "83b908040000647d16"),  # A full book warns instead of taking page 101.
+    # Selection count > 0 enables Add Photo. Add to all baby books selects the whole list
+    # (LB_SELITEMRANGE). The button dispatch tests 1232, 1233 and 1234 in that order.
+    (0x50336a, "837dfc000f9fc25268d1040000"), (0x5033b9, "6a01689b01000068d8040000"),
+    (0x503572, "817ddcd00400007414817ddcd10400007415817ddcd20400007416"),
     # add_single_baby_photo saves the photo under the baby's next free name in its book's folder, closes the photo
     # dialog, adds a page with the caption string 7868 and opens the book at its last page when no book or chooser
     # is open.
@@ -1193,6 +1214,19 @@ CALLS = {
     0x502f7e: "?get_unique_photo_filename_for_baby@ChooseBabyBookToAddPhotoDialog@@AAEXPAD00@Z", 0x502fac: SAVE_PHOTO,
     0x50302e: "?add_new_page_to_end_of_particular_baby_book@BabyBook@@QAEXPAD00_N@Z",
     0x503094: "?open_baby_book_at_last_page@BabyBook@@QAEXPAD@Z",
+    0x504b45: "?start_add_to_baby_book_dialog@ChooseBabyBookToAddPhotoDialog@@QAEXPAXAB_N@Z",
+    0x502e5c: "?add_single_baby_photo@ChooseBabyBookToAddPhotoDialog@@AAEXXZ",
+    0x502ec8: "?initialize_list_box@ChooseBabyBookToAddPhotoDialog@@AAEXXZ",
+    0x502c74: "?choose_all_baby_books@ChooseBabyBookToAddPhotoDialog@@AAEXXZ",
+    0x503544: "?update_dialog_box_state@ChooseBabyBookToAddPhotoDialog@@AAEXXZ",
+    0x503554: "?on_multiple_babies_add_photo_button_pressed@ChooseBabyBookToAddPhotoDialog@@AAEXXZ",
+    0x503592: "?on_multiple_babies_cancel_button_pressed@ChooseBabyBookToAddPhotoDialog@@AAEXXZ",
+    0x50359c: "?on_multiple_babies_add_photo_button_pressed@ChooseBabyBookToAddPhotoDialog@@AAEXXZ",
+    0x5035a6: "?choose_all_baby_books@ChooseBabyBookToAddPhotoDialog@@AAEXXZ",
+    0x503233: "?get_unique_photo_filename_for_baby@ChooseBabyBookToAddPhotoDialog@@AAEXPAD00@Z",
+    0x503260: SAVE_PHOTO,
+    0x503291: "?add_new_page_to_end_of_particular_baby_book@BabyBook@@QAEXPAD00_N@Z",
+    0x503339: "?open_baby_book_at_last_page@BabyBook@@QAEXPAD@Z",
     0x4febe7: "?save_current_page_to_memory@BabyBook@@AAEXXZ",
     # Move Page and Insert Page turn to a page through goto_baby_book_page, the photo is painted with
     # PaintDIBToDlgItemHANDLE, and the chooser's single book is opened with its OK routine.
@@ -1267,6 +1301,10 @@ IMPORT_CALLS = {0x506b66: "EnableMenuItem", 0x50caa0: "RegOpenKeyExA", 0x50cb30:
                 0x50cd39: "ShellExecuteA", 0x51d40f: "DialogBoxParamA", 0x4fd253: "DialogBoxParamA",
                 0x503d09: "CreateDirectoryA", 0x4fcf19: "fscanf", 0x4fd020: "fprintf", 0x5013f8: "DestroyWindow",
                 0x502fd9: "DestroyWindow", 0x63950f: "PlaySoundA", 0x674b42: "rand", 0x674b5e: "rand",
+                0x502e9c: "DialogBoxParamA", 0x502eea: "LoadStringA", 0x502f05: "SetDlgItemTextA",
+                0x50316b: "SendDlgItemMessageA", 0x50319a: "SendDlgItemMessageA", 0x5031ba: "GetDlgItemTextA",
+                0x503212: "SendDlgItemMessageA", 0x5033cb: "SendDlgItemMessageA",
+                0x503137: "DestroyWindow", 0x5032c3: "DestroyWindow", 0x5032d2: "DestroyWindow",
                 0x4fd180: "fopen", 0x4fd1a2: "fopen", 0x505f72: "CreateDialogParamA", 0x69c7dd: "sprintf",
                 0x69c7f7: "sprintf", 0x69c816: "sprintf", 0x4812c8: "sprintf", 0x481f21: "sprintf",
                 0x48227e: "strncmp", 0x47e4e0: "FindResourceA", 0x47e52b: "FindResourceA", 0x47e5a3: "FindResourceA",
@@ -1645,7 +1683,8 @@ def module_bytes(module: pefile.PE, address: int, size: int) -> bytes:
     return module.get_data(address - module.OPTIONAL_HEADER.ImageBase, size)
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledMediaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1777,10 +1816,13 @@ class InstalledMediaTests(unittest.TestCase):
         for command, name in BOOK_HANDLERS.items():
             case, = struct.unpack("<I", self.code(MENU_TABLE + 4 * (command - FIRST_COMMAND), 4))
             self.assertEqual(self.called(case + self.code(case, 16).index(b"\xe8")), self.exports[name], command)
-        # The book's two small dialogs take their sizes, texts and places from dialogs 203 and 204, its File menu the
-        # texts of menu 200, and its boxes their captions and prompts from the string table.
+        # Dialog 201 has an alphabetically sorted extended-selection list and a multiline caption.
+        controls = {c["id"]: c for c in dialogs.decode(pe.get("5", "201"))["controls"]}
+        self.assertEqual(int(controls[1240]["style"], 16) & 0x102, 0x102)
+        self.assertEqual(int(controls[1230]["style"], 16) & 4, 4)
+        # The book's small dialogs take their sizes, texts and places from the original templates.
         book = BOOK_PLAN.read_text(encoding="utf-8")
-        for name, number in (("CHOOSE_BOOK", 203), ("MOVE_PAGE", 204)):
+        for name, number in (("GROUP_PHOTO", 201), ("CHOOSE_BOOK", 203), ("MOVE_PAGE", 204)):
             with self.subTest(dialog=name):
                 block = book[book.index(f"export const {name} = "):]
                 block = block[:block.index("])});")]
@@ -1950,37 +1992,10 @@ class InstalledMediaTests(unittest.TestCase):
         self.assertEqual({row["name"]: [text for entry in row["entries"] for _, text in entry["words"]]
                           for row in converted["concepts"] if row["name"] in GLOBAL_WORDS}, GLOBAL_WORDS)
 
-    def test_camera_songs_records_and_player(self):
-        library = PeFile(GAME / LIBRARY)
-        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
-        self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][CAMERA_SLOT].strip()).name.lower(),
-                         "camera.wav")
-        cases = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CASE"))
-        self.assertEqual(PureWindowsPath(sound_paths(library, cases)[1][CASE_SLOT].strip()).name.lower(), CASE_SOUND)
-        songz = GAME / "Resource/Songz"
-        self.assertEqual(sorted(path.name for path in songz.iterdir()), list(SONGS))
-        for name in SONGS:
-            self.assertEqual((songz / name).read_bytes()[:4], b"MThd", name)
+    def test_the_record_colour_table(self):
         colours = [self.data_string(struct.unpack("<I", self.code(COLOUR_TABLE + 4 * index, 4))[0])
                    for index in range(len(COLOURS))]
         self.assertEqual(colours, list(COLOURS))
-        record, player = PeFile(GAME / RECORD), PeFile(GAME / PLAYER)
-        self.assertEqual(string(record, 1002), "RECORD_X1")
-        filmstrips = {r.name for r in record.resources if r.kind == "FLH"}
-        self.assertLessEqual({colour.upper() + form for colour in COLOURS for form in ("", "_AWAY")}, filmstrips)
-        self.assertIn(NEEDLE, {r.name for r in player.resources if r.kind == "FLH"})
-        for path, (name, banner) in BANNERS.items():
-            module = record if path == RECORD else player
-            self.assertEqual(module.get("TXT", name).decode("cp1252").split("\t")[0], banner, path)
-        listing = next(r for r in player.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_PLAYER_X1"))
-        self.assertEqual([row.strip().lower() for row in sound_paths(player, listing)[1] if row.strip()], SCRATCHES)
-        recordings = {r.name for r in player.resources if r.kind == "WAV"}
-        self.assertLessEqual({PureWindowsPath(name).stem.upper() for name in SCRATCHES}, recordings)
-        # The record module is unique (LoadInfo flag 0x20) and carries the record cabinet's category bit, 0x20000.
-        self.assertEqual(catalogue(record), RECORD_INFO)
-        listing = next(r for r in record.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_X1"))
-        self.assertEqual([row.strip().lower() for row in sound_paths(record, listing)[1] if row.strip()], RECORD_LIST)
-        self.assertEqual({r.name for r in record.resources if r.kind == "WAV"}, {"RECORD_DROP"})
 
     def test_doll_modules_load_their_models(self):
         importing = set()
@@ -2118,6 +2133,39 @@ class InstalledMediaTests(unittest.TestCase):
             self.assertEqual(indexed_bitmap(module.get("BMP", backdrop))[3], colours, room)
         # XStage::DrawPicture fills a photo without the background with index 245, white.
         self.assertEqual(colours[245].lower(), "#ffffff")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltMediaTests(unittest.TestCase):
+    def test_camera_songs_records_and_player(self):
+        library = PeFile(GAME / LIBRARY)
+        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
+        self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][CAMERA_SLOT].strip()).name.lower(),
+                         "camera.wav")
+        cases = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CASE"))
+        self.assertEqual(PureWindowsPath(sound_paths(library, cases)[1][CASE_SLOT].strip()).name.lower(), CASE_SOUND)
+        # The rebuilt house uses its own arrangements under the same fifteen MIDI names.
+        songz = GAME / "Resource/Songz"
+        self.assertEqual(sorted(path.name for path in songz.iterdir()), list(SONGS))
+        for name in SONGS:
+            self.assertEqual((songz / name).read_bytes()[:4], b"MThd", name)
+        record, player = PeFile(GAME / RECORD), PeFile(GAME / PLAYER)
+        self.assertEqual(string(record, 1002), "RECORD_X1")
+        filmstrips = {r.name for r in record.resources if r.kind == "FLH"}
+        self.assertLessEqual({colour.upper() + form for colour in COLOURS for form in ("", "_AWAY")}, filmstrips)
+        self.assertIn(NEEDLE, {r.name for r in player.resources if r.kind == "FLH"})
+        for path, (name, banner) in BANNERS.items():
+            module = record if path == RECORD else player
+            self.assertEqual(module.get("TXT", name).decode("cp1252").split("\t")[0], banner, path)
+        listing = next(r for r in player.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_PLAYER_X1"))
+        self.assertEqual([row.strip().lower() for row in sound_paths(player, listing)[1] if row.strip()], SCRATCHES)
+        recordings = {r.name for r in player.resources if r.kind == "WAV"}
+        self.assertLessEqual({PureWindowsPath(name).stem.upper() for name in SCRATCHES}, recordings)
+        # The record module is unique (LoadInfo flag 0x20) and carries the record cabinet's category bit, 0x20000.
+        self.assertEqual(catalogue(record), RECORD_INFO)
+        listing = next(r for r in record.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_X1"))
+        self.assertEqual([row.strip().lower() for row in sound_paths(record, listing)[1] if row.strip()], RECORD_LIST)
+        self.assertEqual({r.name for r in record.resources if r.kind == "WAV"}, {"RECORD_DROP"})
 
 
 if __name__ == "__main__":

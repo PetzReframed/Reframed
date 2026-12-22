@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bubble Hat 2.clo",
+  "origin": "installation",
+  "size": 102762,
+  "sha256": "47eda09a52ed7d1b54907f48281c63ca36d0593a69d17836e3f5c8d5ea10d3ba",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 12200
+    },
+    "sha256": {
+      "pe/headers.bin": "c8b3e645a399a50a287d7b03dee5832ba3e610c3c8ad40b20211f379482029e5",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "3763f99c2d5de69dd3688a952475829b24784b9645830c5d112ced9b17cc2483",
+      "pe/.data.bin": "c91f701693adc2d0868d4bfc9c92c65c7f45565a8b6ff19add85d2bd38b74d64",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "a9c47730ad38daa7020ccccabdc1785167523c8cdc24d74ccced32dfb67e6a75"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_BUBBLEHAT2", "language": 1033, "codepage": 0, "rva": 33600, "size": 998, "sha256": "68fd7dfc7757c7bd6d0fcb2763a98f54519d9f9ad1e8225add8dcde1dee6beb3", "kind": "lnz", "file": "lnz/CLOT_BUBBLEHAT2.clz"},
+    {"type": "FLH", "name": "CLOT_BUBBLEHAT2_AWAY", "language": 1033, "codepage": 0, "rva": 34600, "size": 52, "sha256": "1c4cfea16a93f5964142aa266e9aec4b024be10e2bfe0becee980e97fa91c099", "kind": "filmstrips", "file": "filmstrips/CLOT_BUBBLEHAT2_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_BUBBLEHAT2_AWAY", "language": 1033, "codepage": 0, "rva": 34656, "size": 10000, "sha256": "a36c7dbb51b6441d370eb4d2f21ea97529a678faa2f653183c3a6931f2f943bd", "kind": "filmstrips", "file": "filmstrips/CLOT_BUBBLEHAT2_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_BUBBLEHAT2_AWAY.flh", "palette": "game"}, "picture": {"sha256": "9b627ef3a2388e7e6cb808ad93b886e9a15cbccf442adff81196eb45ed20542e", "size": 11078, "width": 80, "height": 125, "bits": 8, "head": "424d462b0000000000003604000028000000500000007d00000001000800000000001027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_BUBBLEHAT2", "language": 1033, "codepage": 0, "rva": 44656, "size": 55, "sha256": "eb20cac547d215fae58e12e96ed84a3b32bf4b449457353b5abaca7a7ee42886", "kind": "text", "file": "text/BEVENT_CLOT_BUBBLEHAT2.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_BUBBLEHAT2", "language": 1033, "codepage": 0, "rva": 44712, "size": 64, "sha256": "662ea9cfbe1df172171d3ecd1239579f477b28a8d0c29fe2d8a6e670309e3e78", "kind": "text", "file": "text/SOUNDS_CLOT_BUBBLEHAT2.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 44776, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 44856, "size": 110, "sha256": "8445aade8cae8b971d5ac4570b368da5654a73a37b0c8ae14d6d29db4e13ecf1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33520, "size": 76, "sha256": "a0864ec8339b117fa068caf71c8c3bcc4d31fcd8a35f9468c6c74a9ea6a159bb", "kind": "load info", "file": "load info.json"}
+  ]
+}

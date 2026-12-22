@@ -342,8 +342,24 @@ that game itself.
 | Choice | Backup makes | Local Files' Download gives |
 | --- | --- | --- |
 | **Reframed**, the default | the player backup, `petz-player-backup-<timestamp>.zip`, the one download Restore reads ([backing up and restoring](../../interface/backup-and-restore.md#backing-up-and-restoring)) | the file as this game holds it |
-| **Petz 5** | the files for the original Petz 5, `petz-5-files-<timestamp>.zip` ([below](#files-for-the-original-petz-5)) | the file as this game holds it, which is the original's own form already |
+| **Petz 5** | the files for the original Petz 5, `petz-5-files-<timestamp>.zip` ([below](#files-for-the-original-petz-5)) | the stored file with the original breed path for pigs and bunnies |
 | **Petz 4** | the files for Petz 4, `petz-4-files-<timestamp>.zip` ([below](#files-for-petz-4)) | a pet in Petz 4's form, a song as it is, and for any other kind a refusal with its reason |
+
+**Custom paint.** The Paint Can's **Classic** preview shows the nearest of 180
+paint shades shared by Petz 4 and Petz 5. [Colour matching](../../../web/petz/toy-paint-color.js)
+compares squared RGB distances across palette entries 10 through 189. The pet's
+saved paint uses that shade and keeps lighter and darker parts within its
+ten-shade band. Custom paint adds no export restriction.
+
+[Reframed keeps the exact RGB values](../../../web/petz/pet-paint-storage.js)
+with the pet's ID and painted groups in browser settings. A Reframed backup
+includes those settings. A standalone `.pet` taken to a fresh installation
+carries only the classic shades. When the same pet comes back to this browser,
+a saved RGB value applies only if the group's classic shade still matches.
+
+**Pigs and bunnies.** File Manager and Backup keep the `.pet` filename. For either original game,
+the exported copy points to `\Resource\Dogz\Pig.dog` or `\Resource\Catz\Bunny.cat`. Both games
+include those breeds. Reframed keeps its own paths in the saved pet and in Reframed backups.
 
 The default keeps no key. That is also how the default was kept when the choice was *Petz 5* / *Petz 4*, *Petz 5* then
 being the name of this same backup: a browser that has stored nothing has Reframed, and one that stored `petz4` still
@@ -368,7 +384,7 @@ backup, and Restore does not take it.
 
 | Member | From | Form |
 | --- | --- | --- |
-| `Adopted Petz/<name>.pet`, and the same in `RunAway Petz`, `Returned Petz`, `Invalid Petz II Petz` and `Petz Missing Breedz` | every stored pet, in its folder | the stored file, byte for byte: the game writes the original's own pet file |
+| `Adopted Petz/<name>.pet`, and the same in `RunAway Petz`, `Returned Petz`, `Invalid Petz II Petz` and `Petz Missing Breedz` | every stored pet, in its folder | the stored file with the original breed path and a new header checksum for pigs and bunnies |
 | `PetzPix/<name>.bmp` | every photo and postcard | a BMP photo byte for byte, a JPEG XL, PNG or GIF photo as the Picture Gallery's BMP of it (below) |
 | `Resource/Area/<name>.env` | every playscene saved in the Editor | the file itself |
 | `Resource/Playscene Editor/<name>` | every sound added with the Editor's Add Sound Files... | the WAV itself |
@@ -378,8 +394,7 @@ backup, and Restore does not take it.
 
 Every store gives its files in their original form already: a JPEG XL package, a sound package or a container's form
 is rebuilt and checked against the file's SHA-256 ([pictures kept as JPEG XL](#pictures-kept-as-jpeg-xl), [sounds kept
-as sound packages](#sounds-kept-as-sound-packages), [containers kept as forms](#containers-kept-as-forms)). So only a
-photo that is no BMP is converted.
+as sound packages](#sounds-kept-as-sound-packages), [containers kept as forms](#containers-kept-as-forms)). The export also converts photos in other formats to BMP.
 
 **Photos.** The original writes `PetzPix\petz%d.bmp`, a 24-bit bottom-up bitmap, and its Postcards open BMP files
 ([Petz Photo](petz-photo.md#petz-photo-the-case-camera)). A BMP photo is given as it is, with the 5,024 zero bytes after
@@ -395,7 +410,7 @@ Left out, each named or counted in the window with its reason:
 
 | Left out | Why |
 | --- | --- |
-| a pig or a bunny whose file names its breed in `\Resource\Pigz` or `\Resource\Bunnyz`, named | the adoptable pigs and bunnies are this game's ([`native-pigs-bunnies.js`](../../../web/petz/native-pigs-bunnies.js)): the original keeps `Pig.dog` and `Bunny.cat` hidden in Dogz and Catz, has no such folder and adopts neither |
+| a pet whose Pigz or Bunnyz reference cannot be converted | the saved header is invalid or the breed path has no stock equivalent |
 | a breed file made from a Petz 4 breed (the breed loader's inspection says `petz4`: the store's `breedInventory`) | its program is Petz 4's and imports from `Petz 4.exe`, which a Petz 5 installation does not have. This game never runs a breed's program and gives such a file the code of the Petz 5 breed of its name ([players' breed files](#players-breed-files)) |
 | palettes | only this game draws a breed with a palette of its own ([players' breed files](#players-breed-files), Breed palettes) |
 | files in `C:\Uploads` (the Editor's Load Bitmap, Postcards' Browse For Picture, Import From) | the page's file boxes keep them, and the original opens such a file where it is on the computer |
@@ -470,10 +485,10 @@ in the three places Petz 5's own reader branches on
 | 64 bytes before the care bytes: the mini-game scores (`PetzInfo+5bc44`, 40 bytes) and the runaway record (`+5bc6c`, 24 bytes) | none: `PetzInfo::StreamOut` of Petz 4.exe, `0x4d65d0` |
 
 The writer takes those three spans out, sets the version, recomputes the payload
-checksum (`+31e`) and the header checksum (`+31c`), and copies every other byte,
+checksum (`+31e`) and the header checksum (`+31c`), and keeps the remaining data,
 the picture included (both programs read it with the same routine,
 `BitmapFromDibWithRemap`: Petz 4 `0x434d70`, Petz 5 `0x43d290`). A file that is
-already version `0x0acb0002` is checked and given as it is.
+already version `0x0acb0002` is checked and needs only the breed path conversion for pigs and bunnies.
 
 Petz 4 reads every version but Petz II's in its own layout and then compares the
 sum of what it would write back with `+31e` (`PetzInfo::LoadAPet`, `0x4d35f0`), so
@@ -482,7 +497,7 @@ could not hold as it is is left out and named:
 
 | Left out | Why |
 | --- | --- |
-| a pet whose breed file is not one of Petz 4's 22 (11 cats, 11 dogs; Petz 5 has five more of each), a player's or a pack's breed, or a pig or bunny kept in `Pigz` / `Bunnyz` | Petz 4 has no such breed file |
+| a pet whose breed file is not one of Petz 4's 22 (11 cats, 11 dogs; Petz 5 has five more of each), including a player's or a pack's breed without a stock equivalent | Petz 4 has no such breed file |
 | a pregnant pet whose unborn's father is of such a breed | the same |
 | a pet wearing a garment Petz 4 could not put on (below); the window names the garments | Petz 4 has no such clothes file, has it with another clothing text, or lacks the slot |
 | a pet carrying more than one | a Petz 4 file holds one unborn |
@@ -1320,4 +1335,7 @@ among them), game settings, room contents and Case toys. **Debug > Reset game** 
 
 ## Bugs
 
+- [A replacement could be deleted instead of the archived file](bugs/port/recycle-bin-file-replacement.md) (port)
+
+- [Pig and bunny exports for the original games](bugs/port/pig-bunny-exports.md) (port)
 - [Go To after deleting a playscene stopped the game](bugs/port/go-to-after-deleting-a-playscene-stopped-the-game.md) (port): The window place that the deleted room empties was not kept.

@@ -43,11 +43,11 @@ export function swingRoll(fudger, x) {
 
 // ScriptSprite::InitScriptSprite gives the roll fudger the angle mode and SetDefaultAimRate(1000, 3, 90, 0): a top
 // speed of 10 units, reached in 3 updates, kept at 90 percent after each (VA 0x4d0fa3-0x4d0fe4, 0x4ae569-0x4ae5f2).
-const AIM_TOP = 10, AIM_STEP = 10 / 3, AIM_KEEP = 0.9;
+const AIM_TOP = 10, AIM_KEEP = 0.9;
 // The Rattle swings on ScriptSprite's default length of 147 with a damping of 0.2 (VA 0x4cf750-0x4cf771).
 const SWING_LENGTH = 147, SWING_DAMPING = 0.2;
 
-function aimStep(fudger, roll) {
+function aimStep(fudger, roll, top = fudger.top ?? AIM_TOP, gain = top / 3) {
   // Fudger::DoFudgeModeAim (VA 0x4ae85b) with no lead: it speeds up toward the target, the shorter way round, until
   // the distance it would take to stop reaches the target, then slows down. The bounds compare the plain values.
   const {target} = fudger;
@@ -56,18 +56,18 @@ function aimStep(fudger, roll) {
     let step = speed, count = 0;
     do {
       stopping += step;
-      step += speed > 0 ? -AIM_STEP : AIM_STEP;
+      step += speed > 0 ? -gain : gain;
     } while ((speed > 0) === (step > 0) && ++count < 10000);
   }
   let way = target;
   while (way < roll) way += 256;
   way -= roll;
   if (way > 128) way -= 256;
-  if (speed > AIM_STEP || speed < -AIM_STEP || target < roll + speed - AIM_STEP || roll + speed + AIM_STEP < target) {
+  if (speed > gain || speed < -gain || target < roll + speed - gain || roll + speed + gain < target) {
     if ((roll <= target && target <= roll + stopping) || (target <= roll && roll + stopping <= target)) {
-      speed -= speed <= 0 ? -AIM_STEP : AIM_STEP;
-    } else speed += way < 1 ? -AIM_STEP : AIM_STEP;
-    speed = Math.max(-AIM_TOP, Math.min(AIM_TOP, speed));
+      speed -= speed <= 0 ? -gain : gain;
+    } else speed += way < 1 ? -gain : gain;
+    speed = Math.max(-top, Math.min(top, speed));
     next = roundAway(roll + speed);
   } else {
     speed = 0;
@@ -247,23 +247,36 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
   if (!own) return null;
   const rects = [];
   if (scene.dataset?.chairRect) rects.push(scene.dataset.chairRect.split(",").map(Number));
-  // The baby's playback answers the draw order's question with the baby's rectangle and the toy it holds.
-  const baby = {};
-  scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail: baby}));
-  const babyLevel = level(scene.querySelector?.(":scope > svg.entry-centers"));
-  if (baby.rect && babyLevel && babyLevel < own) rects.push(baby.rect);
+  const second = scene.dataset?.secondChairRect && scene.querySelector("#second-chair");
+  if (second && second.getAttribute("display") !== "none") rects.push(scene.dataset.secondChairRect.split(",").map(Number));
+  // Each baby behind this toy contributes its own rectangle. A toy in a baby's hands is part of that drawing.
+  const detail = {}, held = new Set();
+  scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail}));
+  for (const [view, baby] of detail.babies ?? [[scene.querySelector?.(":scope > svg.entry-centers"), detail]]) {
+    const at = level(view);
+    if (baby.rect && at && at < own) rects.push(baby.rect);
+    if (baby.holds) held.add(baby.holds);
+  }
   // GetRooted (slot +0x334) answers yes for a live plant only (Sprite_Seed).
   const rooted = other => /-seed$/.test(other.dataset.toyKind ?? "") &&
     Array.from(other.querySelectorAll?.("[data-toy-frame]") ?? []).some(frame =>
-      frame.getAttribute("display") !== "none" && /^(Used|Bloom)[ABC][A-F]$/.test(frame.dataset.toyFrame));
+      frame.getAttribute("display") !== "none" && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(frame.dataset.toyFrame));
   for (const view of scene.querySelectorAll?.(":scope > svg") ?? []) {
     const other = view.firstElementChild, at = level(view);
-    if (!view.matches?.(".movable-toy, .nursery-prop") || !other?.id || other === toy || other === baby.holds ||
+    if (view.id === "babyz-chest") {
+      // Kind 4 participates even though it is not a movable toy (0x644f27).
+      if (at && at < own && view.dataset.drawRect && scene.dataset?.heldToy !== view.id &&
+          view.getAttribute("display") !== "none") rects.push(view.dataset.drawRect.split(",").map(Number));
+      continue;
+    }
+    if (!view.matches?.(".movable-toy, .nursery-prop") || !other?.id || other === toy || held.has(other) ||
         !at || at >= own || [view, other].some(node => node.getAttribute("display") === "none")) continue;
     const {dataset} = other;
     if (dataset.moving !== undefined || dataset.held || scene.dataset?.heldToy === other.id ||
         dataset.chairSlot !== undefined || /-pillow$|^toy-car$/.test(dataset.toyKind ?? "") || rooted(other)) continue;
-    const drawn = shownRect(other);
+    // GetLevitateRect (+0x2c4 at 0x644ff2 and 0x6450a1) includes the whole tower once, on its host.
+    if (dataset.blockStructure === "member") continue;
+    const drawn = detail.blocks?.get(other)?.rect ?? shownRect(other);
     if (drawn) rects.push(drawn);
   }
   let union = null;
@@ -280,6 +293,17 @@ function materialAt(materials, cell, x, y) {
   return row[Math.min(row.length - 1, Math.max(0, Math.floor(x / cell)))];
 }
 
+function floorUnder(body, left, right) {
+  const {horizons, cell} = body;
+  const column = value => Math.max(0, Math.min(horizons.length - 1, Math.floor(value / cell)));
+  const first = column(left), last = column(right);
+  let floor = horizons[first];
+  for (let i = first + 1; i <= last; i++) floor = Math.max(floor, horizons[i]);
+  // A block falling from a structure keeps the structure's floor line as a lower bound.
+  return Math.min(body.height - 4, (body.stacker?.()?.horizon(floor) ?? floor) +
+    Number(body.toy.dataset?.floorOffset ?? 0));
+}
+
 // AlpoSprite::DoDefaultPhysics for a toy that nothing holds (VA 0x644b0c, babyz/nursery.md#first-entry-toy-placement,
 // babyz/toys.md#the-hand-and-a-toy): the flight, the rebound, the landing roll, the floor travel and the playpen
 // clipping, one update every 30 ms, from the place `origin` with the velocity (dx, dy) of the hand's last move or of a
@@ -292,13 +316,13 @@ function materialAt(materials, cell, x, y) {
 // - bounds(), the rectangle of the frame the toy shows about its place, as {left, top, right, bottom},
 // - position(), its place, or nothing while it has none, drawRect(), its drawn rectangle in the room, and
 //   place([x, y]), which moves it,
-// - contact(), which plays a floor contact, rest(), which the motion calls when it ends, next(update), which runs
-//   `update` at the next update, and draw(range), which draws as (rand() >> 2) % range,
+// - contact(), which plays a floor contact, rest(), which the motion calls when it ends, next(update, addVelocity),
+//   which schedules the next step and keeps its push for a car bump, and draw(range) for (rand() >> 2) % range,
 // - stacker(), a block's rules, if any, roll(vx, vy), a ball's frames, moved(speed) and bounced(), which tell a 3D toy
 //   its speed after an update and that it met the floor. A body may leave these four out.
 // A toy that the motion does not move keeps its place: no update is to come and rest() is not called. While an update
 // is to come and the toy moves at 1 or faster, it carries data-moving, which keeps it out of the other toys' case.
-export function startMotion(body, origin, dx, dy) {
+export function startMotion(body, origin, dx, dy, fromRest = false) {
   const {toy, scene, horizons, materials, cell, width, height} = body;
   if (toy.dataset) {
     delete toy.dataset.fall;
@@ -307,16 +331,12 @@ export function startMotion(body, origin, dx, dy) {
   if (!horizons?.length || !(cell > 0)) return;
   const rebound = Math.max(0, body.elasticity) / 100;
   const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
-  const floorOffset = Number(toy.dataset?.floorOffset ?? 0);
-  // The physics look for a ledge only for a sprite whose flag 0x3dd5 is set, which the pillow's constructor clears
-  // (VA 0x645741, 0x64642f, Sprite_Pill VA 0x6a5758).
+  // Both ledge checks require byte 0x3dd5 (VA 0x645741, 0x64642f). The pillow and car constructors clear it
+  // (Sprite_Pill VA 0x6a584e, Red Toy Car RVA 0x121b).
   const ledges = body.landsOnLedges === false ? [] : body.ledges ?? [];
   const stacker = () => body.stacker?.();
   function horizon(x, {left, right}) {
-    const column = value => Math.max(0, Math.min(horizons.length - 1, Math.floor(value / cell)));
-    const floor = Math.max(...horizons.slice(column(x + left), column(x + right) + 1));
-    // The ground under a block that falls from a structure lies no higher than the structure's floor line.
-    return Math.min(height - 4, (stacker()?.horizon(floor) ?? floor) + floorOffset);
+    return floorUnder(body, x + left, x + right);
   }
   // A toy that moves out of the hand tells the room's block structures, which a moving sprite knocks apart
   // (Sprite_Block_X1::RunUpdate, VA 0x6168d0, web/babyz/blocks.mjs).
@@ -325,14 +345,30 @@ export function startMotion(body, origin, dx, dy) {
     scene.dispatchEvent(new CustomEvent("babyz-block-bump", {detail: {toy, rect: body.drawRect(), vx, vy, rolling}}));
   }
   let [x, y] = origin;
-  const scale = Math.min(1, 200 / Math.hypot(dx, dy));
+  // The Big Teddy Bear's own RunUpdate caps its speed at 40 (module RVA 0x12d0).
+  const scale = Math.min(1, (toy.dataset?.toyKind === "big-teddy-bear" ? 40 : 200) / Math.hypot(dx, dy));
   let vx = dx * scale;
   let vy = dy * scale;
+  let remainderX = 0, remainderY = 0;
   // The case of the other toys leaves out a sprite that moves at 1 or faster (GetSpeed, VA 0x411190).
-  function next(update) {
-    if (toy.dataset && Math.hypot(vx, vy) >= 1) toy.dataset.moving = "";
+  function moving(speed) {
+    if (toy.dataset && speed >= 1) toy.dataset.moving = "";
     else if (toy.dataset) delete toy.dataset.moving;
-    body.next(update);
+  }
+  // AlpoSprite::AddVelocity adds the car's push to the current velocity. SetVelocity clears the
+  // fractional travel at +0x4470 without restarting the fall, ledge slide or roll (VA 0x643620, 0x643379).
+  function addVelocity(dx, dy) {
+    vx += dx;
+    vy += dy;
+    remainderX = remainderY = 0;
+    const speed = Math.hypot(vx, vy);
+    moving(speed);
+    body.moved?.(speed);
+    return speed;
+  }
+  function next(update) {
+    moving(Math.hypot(vx, vy));
+    body.next(update, addVelocity);
   }
   function rest() {
     if (toy.dataset) delete toy.dataset.moving;
@@ -382,7 +418,7 @@ export function startMotion(body, origin, dx, dy) {
     contactSound = false;
   }
   function startRoll(immediate) {
-    let remainderX = 0, remainderY = 0;
+    remainderX = remainderY = 0;
     function roll() {
       const drag = ((100 - body.friction()) | 0) / 100;
       const rect = body.bounds();
@@ -599,6 +635,9 @@ export function startMotion(body, origin, dx, dy) {
       depthStep = -1;
       deepen(initialRect);
     }
+  } else if (fromRest) {
+    // An unsupported rest resumes flight directly. Only a release snaps to a nearby ledge.
+    return next(step);
   } else if (Math.hypot(vx, vy) < 15 && caseInFront(x, y, initialRect)) {
     // A toy let go slowly in the air in front of the case falls in front of it (VA 0x6456f3-0x64571a).
     levitating = true;
@@ -651,6 +690,9 @@ export function toyTurns({rotation, resting, freeAim = []}, draw) {
   };
 }
 
+// A ZIP with room settings replaces the house before the old page finishes closing.
+const roomsRestored = doc => doc?.getElementById?.("babyz-storage")?.dataset?.roomsRestored === "true";
+
 // The Kitchen's Milk Bottle, Spoon and foods are bound by their own modules and fall, rebound and roll by the same
 // physics (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Such a module asks for a motion with a babyz-toy-motion
 // event on the document, whose detail gives
@@ -664,27 +706,32 @@ export function toyTurns({rotation, resting, freeAim = []}, draw) {
 //   `moving` and the bottom of that rectangle once it lies still. The listener goes on turning the toy after the motion
 //   ends until each rotation has reached its aim, and calls rest() then.
 // When an update is to come the listener gives the detail `stop`, which holds the motion as a grab does, and `resume`,
-// which lets a held motion go on. Without them the toy stays where it is.
+// which lets a held motion go on. While the toy moves, a car can also add to its velocity through addVelocity.
 export function bindToyMotion(doc, clock = globalThis) {
   // The motions under way, each as the function that runs its next update, and the 3D toys that have bounced.
   const moving = new Set(), bouncedToys = new WeakSet();
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
   doc.addEventListener("babyz-toy-motion", ({detail}) => {
     const {toy, scene, dx, dy} = detail;
+    const timers = scene.babyzTimers ?? clock;
     let timer = null, waiting = null;
     function run() {
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       moving.delete(run);
       const update = waiting;
       waiting = null;
-      update();
+      if (!roomsRestored(doc) && !detail.checkHit?.()) update();
     }
-    function next(update) {
+    function next(update, addVelocity) {
       waiting = update;
+      detail.addVelocity = addVelocity;
       moving.add(run);
-      timer = clock.setTimeout(run, 30);
+      timer = timers.setTimeout(run, detail.collide ? 1000 / 14 : 30);
     }
     const position = () => /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
+    // A portion can stick to rows 10 or 11 between moves, including on the update it comes to rest.
+    // Those rows use the same full-rectangle coverage test as a mounted clock (0x626e9e–0x627280).
+    if (detail.collide) detail.checkHit = () => detail.collide(position(), onWall);
     // ToySprite3D::RunClicksDropped rests a toy let go at a speed of 30 or less and tosses a faster one (VA
     // 0x67b00a-0x67b02c). After the physics of each update ToySprite3D::RunUpdate rests a tossed toy that has slowed to
     // 30 and tosses a faster one that has bounced (VA 0x67ac1e-0x67ac8c). Rest sets friction 40 and Toss friction 3 (VA
@@ -734,22 +781,42 @@ export function bindToyMotion(doc, clock = globalThis) {
     }, position(), dx, dy);
     if (!waiting) return;
     detail.stop = () => {
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       moving.delete(run);
       delete toy.dataset?.moving;
     };
-    detail.resume = () => next(waiting);
+    detail.resume = () => next(waiting, detail.addVelocity);
   });
   // A page that closes runs each motion to its end at once, so the Kitchen keeps the place where the toy comes to rest.
   clock.addEventListener?.("pagehide", () => {
+    if (roomsRestored(doc)) return;
     for (const run of [...moving]) while (moving.has(run)) run();
   });
 }
 
+// Sprite_BathTub_X1::SloshToyUpAndDown (BathTub RVA 0x2da0). A toy slows as it approaches
+// either crest. From four pixels out, each update has a 5 percent chance to send it back.
+function sloshToy(float, draw) {
+  const {offset, up} = float, distance = Math.abs(offset);
+  const outward = up ? offset >= 0 : offset <= 0;
+  if (outward && distance >= 4) {
+    if (draw(100) < 5) float.up = !up;
+    return;
+  }
+  const step = distance < 2.5 ? 0.5 : (5 - distance) * 0.2;
+  float.offset += up ? step : -step;
+}
+
+// A travelling first-fill toy can also be the model for copies from its original shelf.
+const toyHomes = new WeakMap();
+
 export function bindNurseryToy(toy, clock = globalThis) {
   if (!toy) return;
   const svg = toy.ownerSVGElement;
-  const scene = toy.closest(".scene");
+  const home = toy.closest(".scene");
+  const roomTimers = home.babyzTimers?.forToy();
+  const timers = roomTimers ?? clock;
+  let scene = home;
   const kind = toy.dataset?.toyKind ?? toy.id;
   // The Rubber Duo Ball is a Sprite_Ball as the Rubber Star Ball is (babyz/toys.md#the-rubber-duo-ball), and so is the
   // Beach Ball, with its own update and release (babyz/toys.md#the-beach-ball).
@@ -759,6 +826,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const piano = kind === "floor-piano";
   // The Drum beats under a press on its top, and the hand takes it only by its lower part (babyz/toys.md#the-drum).
   const drum = kind === "drum";
+  // The Nursery's five picture books share Sprite_Picture_Book_Base (babyz/toys.md#the-picture-books).
+  const book = toy.dataset?.pictureBook !== undefined;
   // The ball, the Firetruck, the Floor Piano, the Drum, the Train and the Plane keep ToySprite's grab and release
   // handlers, and the Intercom has its own (babyz/toys.md#the-hand-and-a-toy).
   const trainOrPlane = kind === "train" || kind === "plane";
@@ -771,11 +840,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const block = kind === "block";
   // The Rubber Ducky is a Sprite_Chew, whose slots are ToySprite's but for SetUsed (babyz/toys.md#the-rubber-ducky).
   const ducky = kind === "ducky";
+  const stuffed = kind === "stuffed-man";
   // The Dogz and Catz Plush are Sprite_Chews too, with their own update and foley
   // (babyz/toys.md#the-dogz-and-catz-plush).
   const plush = Object.hasOwn(PLUSH_QUIET, kind);
   // The Sponge keeps ToySprite's grab, release and rest, with its own hold anchor and foley. Its update scrubs only
-  // stains, which the pages do not have (babyz/toys.md#the-sponge).
+  // food stains in the Kitchen (babyz/toys.md#the-sponge).
   const sponge = kind === "sponge";
   // The Rag keeps ToySprite's release and rest, and its own grab does ToySprite's twice. It has the Sponge's hold
   // anchor and foley, and its update scrubs a baby it overlaps in the hand (babyz/toys.md#the-rag).
@@ -801,8 +871,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const treatKind = BOX_TREATS[kind];
   const box = treatKind !== undefined;
   const treat = Object.values(BOX_TREATS).includes(kind);
-  // These Kitchen toys set GetBaskable's byte 0x3dcc (babyz/kitchen.md#high-chairs).
-  const tray = (box || treat || sponge || kind === "rag") && scene.dataset.chairTray;
+  // A Rag or Towel brought from the Clothes Closet sets GetBaskable too (babyz/kitchen.md#high-chairs).
+  const trayToy = box || treat || sponge || rag;
+  let tray = trayToy && scene.dataset.chairTray;
   // The Cookie Jar is a Sprite_TBox too, with a lid that its own clicks open and shut
   // (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
   const jar = kind === "cookie-jar";
@@ -823,10 +894,19 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // physics, and their own release and rest. A frame let go in a room without a wall region falls as ToySprite's toys
   // do (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
   const pictureFrame = kind.endsWith("-picture-frame");
+  const wallFrame = pictureFrame && toy.dataset.wallFrame !== undefined;
+  let photo = null, picture = null, inset = wallFrame ? toy.querySelector("[data-picture-inset]") : null;
+  // The Nursery's fitted frame starts on the wall. Camera and closet copies start on RestingA,
+  // also when reading their older records which only kept a position and optional photograph.
+  const floorFrame = wallFrame && !inset;
   // The Cuckoo Clock is a Sprite_Cloc, with ToySprite's grab, AlpoSprite's hold anchor and physics, and its own
   // release and rest: let go on a wall it hangs there, and elsewhere it falls. Its update, which swings its pendulum,
   // draws its hands and sends the cuckoo out, runs in web/babyz/cuckoo-clock.mjs (babyz/toys.md#the-cuckoo-clock).
   const cuckoo = kind === "cuckoo-clock";
+  const wallToy = cuckoo || wallFrame;
+  // Kitchen letters have two resting frames and a single hold anchor, as the clock does (babyz/kitchen.md).
+  const magnet = kind === "kitchen-magnet";
+  const attached = magnet && toy.dataset.magnet !== "loose";
   // The Red Toy Car is a ToySprite with its own grab, release, update and foley, whose groups each come in four
   // headings. Its update drives it, which web/babyz/toy-car.mjs runs (babyz/toys.md#the-red-toy-car).
   const car = kind === "toy-car";
@@ -846,15 +926,62 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // and use name groups that its filmstrip does not hold, so only its own update changes its frame: it pushes GrabbedA
   // whenever no frame is to come while the hand holds the bowl (babyz/toys.md#the-flowers-and-the-butterflies).
   const bowl = kind === "flowers";
+  // Both potted plants inherit ToySprite's grab, release and rest (babyz/toys.md#the-potted-plants).
+  const plant = kind === "tall-green-plant" || kind === "yellow-flowers-plant";
   // A seed that a box gives the hand is a new seed. The hidden model of those copies is no seed of the room.
   const sown = seed && toy.id.includes("-closet-");
-  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
+  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || stuffed || plush || sponge || rag ||
     box || treat || garment || pillow || pictureFrame || car || brush || thermometer || bottle || can || seedBox ||
-    seed || machine || bucket || block || cuckoo || bowl;
+    seed || machine || bucket || block || cuckoo || bowl || book || magnet || plant;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
+  // The prepared room still owns the record while a toy travels. Its sound bank stays there too.
+  const chest = toy.ownerDocument.getElementById?.("babyz-chest");
+  const caseable = chest && toy.ownerDocument.getElementById("chest-picture-" + kind);
+  // Sprite_SBox can enter the chest (0x6a966c). Sprite_Seed cannot (0x6a880e), but the box
+  // can give the hand a seed in another room, with the original model's storage and sounds.
+  const changesRoom = caseable || (chest && sown);
+  const awayFrame = caseable?.firstElementChild;
+  const listeners = [];
+  function inRoom(type, handle) {
+    scene.addEventListener(type, handle);
+    if (changesRoom) listeners.push([type, handle]);
+  }
+  function toySound(event) {
+    // Saving on pagehide settles even the toys left in other rooms.
+    if (scene.closest?.("[hidden]")) return;
+    (scene === home ? toy : home).dispatchEvent(new Event("babyz-" + event, {bubbles: true}));
+  }
+  const [room, entry] = toyEntry(toy);
+  const storageKey = "babyz:" + room + ":toy:" + entry;
+  let saved;
+  try {
+    saved = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
+    // First-fill toys keep their last place even when put away. Don't recreate an obsolete chest slot.
+    if (caseable && (saved?.destination || saved?.chest !== undefined) && readMembership(room, clock).away.includes(entry)) {
+      saved = null;
+    }
+  } catch {
+    // A malformed record or blocked local storage leaves the prepared room usable.
+  }
+  const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
+  // Live dolls share the Playroom's converted DOLL actions. Each copy has its own pose, turn and hand grip.
+  let doll;
+  function firstDollFrame(record) {
+    for (const frame of toy.querySelectorAll("[data-toy-frame]")) frame.remove();
+    const frame = doll.initial(record);
+    frame.removeAttribute("display");
+    toy.append(frame);
+    toy.dataset.toyHold = frame.getAttribute("data-hold");
+    return frame;
+  }
+  if (toy.dataset?.doll) {
+    const detail = {name: toy.dataset.doll, draw, normalizeAngle, aimStep};
+    toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-doll", {detail}));
+    doll = detail.doll;
+  }
   // The Rattle holds one frame for each roll, and the one it shows first is the roll it rests at
   // (babyz/toys.md#the-rattle). Of an added garment the page keeps the upright frame and draws each other one when the
   // garment turns there.
@@ -866,9 +993,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   const turns = turning ? frames("Turn") : [];
   const byRoll = new Map(turns.map(frame => [Number(frame.getAttribute("data-roll")), frame]));
+  // The preparer puts each spread's pictures on the background that the rest table names (VA 0x7b4868).
+  const pages = book ? [...frames("FrontRest"), ...frames("MiddleRest"), ...frames("BackRest")] : null;
+  let page = Number(toy.dataset?.pictureBook || 1);
   // A new bowl shows its filmstrip's first frame, the first of GrabbedA (ToySprite::InitToyResources, VA 0x6792f2).
-  let [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
-    : frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
+  let [rest] = doll ? [firstDollFrame(saved)]
+    : turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
+    : book ? [pages[page - 1]]
+    : attached ? frames("Stuck")
+    : frames(block ? "StackNeutral" : wallToy && !floorFrame ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
       : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
@@ -884,11 +1017,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Sprite_Cloc's constructor makes a new clock not physical (VA 0x6977eb): it hangs, rests on HangingA and comes to
   // it through MountedA. A clock that fell is physical and shows DroppedA and RestingA (Sprite_Cloc::RunClicksDropped,
   // VA 0x697b97, RemInHostExtraCode, VA 0x69833d).
-  let physical = false;
+  let physical = floorFrame;
   function settle(falls) {
     physical = falls;
-    [rest] = frames(falls ? "RestingA" : "HangingA");
-    dropped = frames(falls ? "DroppedA" : "MountedA");
+    [rest] = frames(falls ? "RestingA" : magnet ? "Stuck" : "HangingA");
+    dropped = magnet && !falls ? [] : frames(falls ? "DroppedA" : "MountedA");
   }
   // The bottle's byte 0x4528, whether it holds its dropper, which its constructor sets (Medicine Bottle RVA 0x1120).
   // Its SetUsed shows RestingCapOn or RestingCapOff by it and plays the bottle's foley type 1, and its grab and release
@@ -902,7 +1035,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     grabbed = frames("Grabbed" + group);
     dropped = frames("Dropped" + group);
     show(rest);
-    toy.dispatchEvent(new Event("babyz-medicine-bottle-drop", {bubbles: true}));
+    dropSound(translation());
   }
   // The dropper shows Full while it holds its dose, byte 0x4570, and Empty once a baby has taken it
   // (Sprite_Dropper::SetMedicine, VA 0x6255dc).
@@ -915,27 +1048,29 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The rectangles of the room's region row 3, its walls, and the draw rectangles of the room's toys that the page
   // draws in its image, which no clock hangs over (tools/babyz/room_browser.py).
   const rectangles = text => (text ?? "").split(";").filter(Boolean).map(rect => rect.split(",").map(Number));
-  const walls = cuckoo ? rectangles(scene.dataset.wall) : [];
-  const fixtures = cuckoo ? rectangles(scene.dataset.wallBlockers) : [];
+  let walls = wallToy ? rectangles(scene.dataset.wall) : [];
+  let fixtures = wallToy ? rectangles(scene.dataset.wallBlockers) : [];
   // A seed's variety, 0 to 2, what it is, a seed, a live plant or a picked one, the stage of a live plant, 5 down to
   // its bloom at 0, and the updates it still waits (Sprite_Seed's fields 0x4528, 0x452c, 0x452d, 0x4534 and 0x4540,
   // babyz/toys.md#the-seed-boxes-and-their-seeds).
-  let variety = 0, phase = "seed", stage = SEED_STAGES, wait = 0;
+  let variety = 0, phase = "seed", stage = SEED_STAGES, wait = 0, planted = null;
+  // SetUsed's table at 0x7b5890 spells the first variety's earliest rests PlantedDE and PlantedDF.
+  // GetCommentIndex returns -1 and the group is skipped (0x6a904f, 0x4ab117).
+  const plantedFrame = () => frames("Planted" + (!variety && stage >= 4 ? "D" : "ABC"[variety]) + "ABCDEF"[stage])[0];
   // A seed shows its A groups and a picked plant its B groups (Sprite_Seed::RunClicksGrabbed and RunClicksDropped,
-  // VA 0x6a8ecc, 0x6a8f12). A live plant keeps the last frame of the group its stage pushed.
+  // VA 0x6a8ecc, 0x6a8f12). A live plant keeps the last frame of its growth or of a touch.
   function seedLook() {
     const letter = phase === "dead" ? "B" : "A";
-    [rest] = phase === "live" ? frames(bloomGroup(variety, stage)).slice(-1) : frames("Resting" + letter);
+    rest = phase === "live" ? planted ?? frames(bloomGroup(variety, stage)).at(-1) : frames("Resting" + letter)[0];
     grabbed = frames("Grabbed" + letter);
     dropped = frames("Dropped" + letter);
   }
   // The rectangles of the room's region row 2, where a seed sprouts. Only the Back Yard fills that row
   // (babyz/rooms.md#ledges-and-adjacency-regions).
-  const soil = seed ? (scene.dataset.seedGround ?? "").split(";").filter(Boolean)
-    .map(rect => rect.split(",").map(Number)) : [];
+  let soil = sown ? rectangles(scene.dataset.seedGround) : [];
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
-  const scrubbing = rag ? frames("Scrubbing") : brush ? frames("UsedA") : [];
+  const scrubbing = rag || sponge ? frames("Scrubbing") : brush ? frames("UsedA") : [];
   const lidOpen = jar ? frames("FloorLidOpen")[0] : null;
   // A pillow that a closet gives the hand grows into it with TakeOutA, and a toy let go over a pillow presses it down
   // with UsedA (babyz/toys.md#the-white-and-blue-pillow).
@@ -947,10 +1082,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const mounted = pictureFrame || cuckoo ? frames("MountedA") : [];
   // A ball rolls through its groups UsedA to UsedH (babyz/toys.md#the-roll-of-the-balls).
   const rolls = ball ? Array.from("ABCDEFGH", letter => frames("Used" + letter)) : [];
-  const {horizons, materials, cell, ledges} = roomFloor(scene);
-  // Each room keeps its own toys, the Nursery's when the toy names no other room (babyz/toys.md#saved-effects).
-  const [room, entry] = toyEntry(toy);
-  const storageKey = "babyz:" + room + ":toy:" + entry;
+  let {horizons, materials, cell, ledges} = roomFloor(scene);
   const bounds = new WeakMap();
   function frameBounds(frame) {
     if (!bounds.has(frame)) {
@@ -960,19 +1092,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     return bounds.get(frame);
   }
-  let saved;
-  try {
-    saved = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
-  } catch {
-    // A malformed record or blocked local storage leaves the prepared room usable.
-  }
   // The car's record keeps the heading it faces, whose resting frame its rectangle fits, and the page shows that frame
   // in place of the prepared one. The original keeps no heading: a car loaded again faces SW.
   const preparedRest = rest;
   if (car && [0, 1, 2, 3].includes(saved?.heading)) face(saved.heading);
   // The clock's record keeps whether it is physical, as the original's saved data does (Sprite_Cloc's destructor and
   // InitToyExtraCode, VA 0x69783f, 0x697a60), so its rectangle fits the frame it rests on.
-  if (cuckoo && saved?.physical === true) settle(true);
+  // Sprite_Pict also saves its Physical flag separately from the picture (VA 0x6a2c71).
+  if (wallToy && typeof saved?.physical === "boolean") settle(saved.physical);
+  if (magnet) settle(typeof saved?.stuck === "boolean" ? !saved.stuck : !attached);
   // A seed's record keeps what the seed is, so its rectangle fits the frame it shows. What the original keeps of a
   // seed between visits is not established (babyz/toys.md#not-established).
   const keptSeed = sown && [0, 1, 2].includes(saved?.variety) && ["seed", "live", "dead"].includes(saved.phase) &&
@@ -980,17 +1108,27 @@ export function bindNurseryToy(toy, clock = globalThis) {
     Number.isInteger(saved.wait) && saved.wait >= 0 && saved.wait < 0x3f0;
   if (keptSeed) {
     ({variety, phase, stage, wait} = saved);
+    if (phase === "live" && saved.planted === true) planted = plantedFrame();
     seedLook();
   }
   const {left, top, right, bottom} = frameBounds(rest);
   const {width, height} = svg.viewBox.baseVal;
   const rect = saved?.rect;
-  const validRect = Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
+  const validRect = (!magnet || typeof saved?.stuck === "boolean") &&
+    Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
     rect[2] - rect[0] === right - left && rect[3] - rect[1] === bottom - top &&
     rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height;
+  // The book's registry record keeps its spread (VA 0x6a4439, 0x6a44b5). All five have the same bounds.
+  if (book && validRect && Number.isInteger(saved.page) && saved.page >= 1 && saved.page <= pages.length) {
+    page = saved.page;
+    rest = pages[page - 1];
+  }
+  // GetCurrentPageNumber (slot +0x3f0, VA 0x649e20) gives the baby the spread, also while a turn plays.
+  if (book) toy.dataset.pictureBook = String(page);
+  if (doll && saved && !validRect) rest = firstDollFrame();
   if (car && !validRect) face(1);
-  if (cuckoo && !validRect) settle(false);
-  const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
+  if (wallToy && !validRect) settle(floorFrame);
+  if (magnet && !validRect) settle(!attached);
   // Sprite_Seed's constructor draws a new seed's variety and then its first wait (VA 0x6a8718).
   if (sown && !(keptSeed && validRect)) {
     [variety, phase, stage] = [draw(3), "seed", SEED_STAGES];
@@ -1011,12 +1149,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Dropper as 55 + (rand() >> 2) % 11 (Medicine Dropper RVA 0x1120-0x126c).
   let drawnSize = null;
   const lowestSize = seed ? 10 : {"duo-ball": 35, rag: 10, "toy-car": 35, "blue-brush": 40, block: 35,
-                                  "medicine-dropper": 55}[kind];
-  if (lowestSize !== undefined && toy.dataset.toySize === undefined && toy.id.includes("-closet-")) {
+                                  "medicine-dropper": 55, "stuffed-man": 35}[kind];
+  if (lowestSize !== undefined && toy.dataset.toySize === undefined && (stuffed || toy.id.includes("-closet-"))) {
     const size = validRect ? saved.size : null;
     drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
     toy.dataset.toySize = String(drawnSize);
   }
+  // BathTub.toy GetDropTest (RVA 0x21f0) also requires GetTubbable. The Rag and Towel leave it clear.
+  const bathToy = (ducky || stuffed || ball || plush || bottle || kind === "rattle") && Number(toy.dataset?.toySize) < 100;
+  let tub = bathToy && scene.dataset.bathtubRect?.split(",").map(Number);
   // The car's constructor draws its beep, one of twelve, which its saved data never gives back (Red Toy Car RVA
   // 0x122d-0x126b, babyz/bugs/original/the-red-toy-car-forgets-its-beep.md). The page keeps it in the car's record.
   const beep = !car ? 0 : validRect && Number.isInteger(saved.beep) && saved.beep >= 0 && saved.beep < 12 ? saved.beep
@@ -1028,6 +1169,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     if (!materials) return {friction: 0, elasticity: 0};
     const stored = validRect ? saved : {};
+    if (doll) {
+      if (kind === "big-teddy-bear") return {friction: 100, elasticity: 0};
+      const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 75 && stored.elasticity <= 85;
+      return {friction: 40, elasticity: keep ? stored.elasticity : 75 + draw(11)};
+    }
     // The Beach Ball's initializer sets friction 10 and draws its bounce as 90 + (rand() >> 2) % 11 (Beach Ball RVA
     // 0x129a-0x12a2, 0x12ff-0x1316). Its release and its update change the friction while it moves.
     if (beach) {
@@ -1082,8 +1228,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
       draw(11);
       return {friction: 40, elasticity: bounce};
     }
-    // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the Drum's does
-    // (Drum RVA 0x1817-0x18c5) and the Train's and the Plane's (RVA 0x1329-0x13dc), and the Firetruck's 28 to 32 and 15
+    if (drum || trainOrPlane) {
+      // Drum RVA 0x1817-0x18ca and Train and Plane RVA 0x1329-0x13dc draw Mass, Friction, Chew,
+      // Soft, Fuzzy and Bounce in this order. Older records can already supply friction and bounce.
+      const value = (previous, low, count = 11) =>
+        Number.isInteger(previous) && previous >= low && previous < low + count ? previous : low + draw(count);
+      const old = Array.isArray(stored.adjectives) ? stored.adjectives : [];
+      const mass = value(old[0], 60), friction = value(stored.friction, 60, 5);
+      const adjectives = [mass, value(old[1], 50), value(old[2], 15), value(old[3], 20)];
+      return {friction, elasticity: value(stored.elasticity, 50), adjectives};
+    }
+    // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the picture
+    // books' does (VA 0x6a4558, 0x6a45ec), and the Firetruck's 28 to 32 and 15
     // to 25 (babyz/toys.md#the-firetruck), as the Rubber Ducky's does (RVA 0x119d-0x11b0, 0x122b-0x1240). A plush's
     // draws friction 28 to 32 and elasticity 25 to 35 (Dogz and Catz Plush RVA 0x12a6-0x12bb, 0x1336-0x134b), and the
     // Sponge's 80 to 84 and 10 to 20 (Sponge RVA 0x12ba-0x12d1, 0x132e-0x134b), as the Rag's does (Rag RVA
@@ -1098,9 +1254,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Daisy and Rose Seeds RVA 0x13ba-0x13d6, 0x1410-0x142c). The Bubble Machine's draws 21 to 25 and 25 to 35
     // (Bubble Machine RVA 0x13da-0x13f6, 0x13f7-0x1413). The Block Bucket's draws the Intercom's (VA 0x615a13,
     // babyz/toys.md#the-block-bucket), and a block's 28 to 32 and 35 to 45 (VA 0x6164cb). The Cuckoo Clock's draws 28
-    // to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240).
-    const [low, bounce] = block ? [28, 35]
-      : kind === "firetruck" || ducky || treat || pictureFrame || can || cuckoo ? [28, 15]
+    // to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240). A Kitchen Magnet draws 70 to 74 and 45 to 55 (RVAs 0x1540, 0x15b4).
+    // Both potted plants draw 70 to 74 and 5 to 15 (module RVAs 0x1234, 0x12a8).
+    const [low, bounce] = magnet ? [70, 45] : plant ? [70, 5] : block ? [28, 35]
+      : kind === "firetruck" || ducky || stuffed || treat || pictureFrame || can || cuckoo ? [28, 15]
       : plush ? [28, 25] : sponge || rag ? [80, 10] : brush ? [29, 15] : box || seedBox ? [28, 5] : pillow ? [30, 15]
         : car ? [30, 25] : machine ? [21, 25] : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
@@ -1112,29 +1269,50 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   const physics = toyPhysics();
   const {elasticity} = physics;
+  // A closet copy can start with the room toy's attributes. Use its own draws or restored values
+  // for the baby's comparison. Imported placements already supply all 39 original adjectives.
+  if (toy.dataset?.toyAdjectives && toy.dataset.placement === undefined) {
+    const values = toy.dataset.toyAdjectives.split(",");
+    if (toy.dataset.toySize !== undefined) values[8] = toy.dataset.toySize;
+    if (materials) {
+      values[10] = physics.friction;
+      values[26] = elasticity;
+      if (physics.adjectives) [values[9], values[19], values[23], values[24]] = physics.adjectives;
+    }
+    toy.dataset.toyAdjectives = values.join(",");
+  }
   // ToySprite3D::Toss and Rest change the Rattle's friction while it moves (babyz/toys.md#the-rattle). The page keeps
   // the friction it rests with.
   let {friction} = physics;
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
-  let previousSlot;
+  let previousSlot, previousFloat, floating = null, fromChest = null;
   const pending = new Map();
-  function nextTick(kind, callback) {
-    const id = clock.setTimeout(() => {
+  const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
+  const frameTime = book || (sponge && scene.querySelector("#kitchen-stains")) ? 1000 / 14 : motionTime;
+  function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime, addVelocity) {
+    // The Red Toy Car takes its physics step before it drives and only while its room is shown.
+    if (car && kind === "motion") {
+      pending.set(kind, {callback, addVelocity});
+      return;
+    }
+    const id = timers.setTimeout(() => {
       pending.delete(kind);
       callback();
-    }, 30);
-    pending.set(kind, {id, callback});
+    }, delay);
+    pending.set(kind, {id, callback, addVelocity});
   }
   let handId = null, handTick = -1, hand = null, previousHand = null;
   let lastFreePosition = null;
   let positionDirty = false;
   // A toy put back in a closet keeps no place.
   let away = false;
+  const babyHolds = () => Boolean(toy.dataset?.babyHolder);
+  let tug = null;
   // The Rattle's roll and its fudger, its speed and whether it has bounced, the point the hand holds it by, its last
   // draw point, and its state before a grab that may be cancelled.
   const restRoll = turning ? Number(rest.getAttribute("data-roll")) : 0;
   let shownRoll = restRoll, speed = 0, bounced = false, heldAt = null, drawn = null, turnTimer = null;
-  let beforeGrab = null;
+  let beforeGrab = null, rattleDropped = false;
   const fudger = {mode: "none", target: restRoll, velocity: 0, drift: 0, anchor: 0, omega: 0};
   // The grabbed frame that shows next, the Floor Piano's key that plays, 0 for none, and the press that plays its keys
   // with the point where that press is.
@@ -1144,17 +1322,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let queue = [], queueBeforeGrab = [];
   // The car's update, once web/babyz/toy-car.mjs drives it.
   let driver = null;
-  // The Bubble Machine's update, once web/babyz/bubbles.mjs runs it, and the point of the hand, which pops a bubble
-  // under it.
-  let blower = null, cursorAt = null;
+  // The Bubble Machine's update, once web/babyz/bubbles.mjs runs it.
+  let blower = null;
   // A block's rules, once web/babyz/blocks.mjs runs them.
   let stacker = null;
   // The Cuckoo Clock's update, once web/babyz/cuckoo-clock.mjs runs it.
   let timekeeper = null;
   if (validRect) toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
-  if (tray && validRect && [0, 1, 2].includes(saved.tray) && !scene.querySelector(`[data-chair-slot="${saved.tray}"]`)) {
-    toy.dataset.chairSlot = String(saved.tray);
-  }
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   }
@@ -1164,7 +1338,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function savePosition() {
     // The Medicine Dropper's constructor makes it not saveable, byte 0x3de0 (VA 0x6243ce), so the room keeps no record
     // of it.
-    if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined) return;
+    if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined ||
+        roomsRestored(toy.ownerDocument)) return;
+    if (doll && (turnTimer !== null || pointer !== null || babyHolds() || pending.has("motion"))) return;
     // Reload shows the resting artwork, which may extend beyond the last dropped frame. A car's is that of its heading,
     // and a bottle's that of its cap, which comes back with a reload.
     const {left, top, right, bottom} = frameBounds(bottle ? preparedRest : rest);
@@ -1172,11 +1348,21 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const y = Math.max(-top, Math.min(height - bottom, lastFreePosition[1]));
     const record = {rect: [x + left, y + top, x + right, y + bottom]};
     if (tray && toy.dataset.chairSlot !== undefined) record.tray = Number(toy.dataset.chairSlot);
+    if (floating) record.tub = floating.slot;
+    if (toy.dataset?.chestSlot !== undefined) record.chest = Number(toy.dataset.chestSlot);
+    else if (scene !== home) record.destination = scene.dataset.room;
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
+    if (physics.adjectives) record.adjectives = physics.adjectives;
     if (car) Object.assign(record, {heading, beep});
-    if (cuckoo) record.physical = physical;
+    if (book) record.page = page;
+    if (doll) Object.assign(record, doll.record());
+    if (wallToy) record.physical = physical;
+    if (magnet) record.stuck = !physical;
+    if (photo) record.photo = photo;
+    if (picture) record.picture = picture;
     if (sown) Object.assign(record, {variety, phase, stage, wait});
+    if (phase === "live" && planted) record.planted = true;
     // A block's record keeps the face it shows and the structure it stands in (web/babyz/blocks.mjs).
     if (stacker) Object.assign(record, stacker.record());
     try {
@@ -1189,10 +1375,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A page that closes runs the toy's motion to its end at once, so the room keeps the place where the toy comes to
   // rest, as the Kitchen keeps its toys', and not a place in the air.
   clock.addEventListener?.("pagehide", () => {
+    endTug();
+    if (roomsRestored(toy.ownerDocument)) return;
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
       motion.callback();
+    }
+    if (doll && pointer === null && !babyHolds()) {
+      while (turnTimer !== null) {
+        timers.clearTimeout(turnTimer);
+        dollTick();
+      }
     }
     savePosition();
   });
@@ -1200,6 +1394,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     current.setAttribute("display", "none");
     frame.removeAttribute("display");
     current = frame;
+    if (floating) positionInTub();
+    if (inset) positionInset();
     if (tray && toy.dataset.chairSlot !== undefined) {
       // PositionToysOnTray keeps the bottom of each dropped or resting frame at the tray place (VA 0x62c59f).
       const {left, top, right, bottom} = frameBounds(frame);
@@ -1252,20 +1448,23 @@ export function bindNurseryToy(toy, clock = globalThis) {
     beachClass = beachSpeedClass(pace);
     beachKept = beachQuarter(dx, dy);
   }
-  // A ball's foley plays the contact of the ground under its draw point before its own sound for a slow drop and a
-  // contact, foley types 1 and 4 (Rubber Star and Duo Ball RVA 0x1326-0x1366, Beach Ball RVA 0x16b7-0x16eb,
-  // XSprite::GetDrawPoint VA 0x42c6e0). Both releases and the motion place the toy at lastFreePosition before they
-  // sound, the keyboard's from the toy's transform list, so the point comes from it rather than from the attribute.
-  // The Watering Can's and a seed box's foley do the same for those two types (Watering Can RVA 0x121e-0x1227, Tulip,
-  // Daisy and Rose Seeds RVA 0x1470-0x1479), and AlpoSprite::PlayFoleySound, which a seed keeps, for a slow drop alone
-  // (VA 0x643791).
-  function groundContact(type = 1) {
-    if (!(ball || can || seedBox || machine || (seed && type === 1)) || !materials || !lastFreePosition) return;
-    const [x, y] = lastFreePosition, {left, top, right, bottom} = frameBounds(current);
+  // XSprite::GetDrawPoint (VA 0x42c6e0) uses the centre of the current drawing. A release supplies the position
+  // the hand just set, including the keyboard's transform. A toy used in place keeps its own translation.
+  function groundContact(at) {
+    if (!materials || !at) return;
+    const [x, y] = at, {left, top, right, bottom} = frameBounds(current);
     const material = materialAt(materials, cell, Math.trunc((2 * x + left + right) / 2),
                                 Math.trunc((2 * y + top + bottom) / 2));
     const sound = surfaceContact(parseInt(material, 16));
-    if (sound) toy.dispatchEvent(new Event("babyz-surface-" + sound, {bubbles: true}));
+    if (sound && !scene.closest?.("[hidden]")) toy.dispatchEvent(new Event("babyz-surface-" + sound, {bubbles: true}));
+  }
+  // AlpoSprite::PlayFoleySound plays the ground before the flavor for type 1 (VA 0x6437cf). Some toys handle
+  // that type entirely themselves. The Rattle plays its own recording before passing it on (RVA 0x12d4).
+  // A travelling toy's ground sounds in its current room, while toySound uses its original room's bank.
+  function dropSound(at) {
+    if (kind === "rattle") toySound("rattle-drop");
+    if (!(kind === "firetruck" || ducky || sponge || rag || dropper || book || doll)) groundContact(at);
+    toySound(kind === "rattle" ? "rattle-plastic" : foley + "-drop");
   }
   function handPoint(event) {
     const matrix = svg.getScreenCTM();
@@ -1280,20 +1479,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // ToySprite3D::PutToyInHand holds the toy by the ball at field 0x452c, which each frame places (VA 0x67c125): the
     // Rattle by ball 0 and the Medicine Dropper by ball 4 (VA 0x6243fc). An added garment has no such ball and hangs
     // from its middle.
-    if (turning || dropper) return frame.getAttribute("data-hold").split(",").map(Number);
+    if (turning || dropper || doll) return frame.getAttribute("data-hold").split(",").map(Number);
     // AlpoSprite's default GetHoldMagic is (128,90); Intercom overrides it with (300,300), and so do Sprite_Drum
     // (VA 0x598b90) and the Train's and the Plane's own (module RVA 0x11f0, babyz/toys.md#the-train-and-the-plane), and
     // the Rubber Ducky's (module RVA 0x1410), the Sponge's and the Rag's (module RVA 0x11f0), the Cracker Box's and
     // its crackers' (module RVA 0x25c0, 0x2540-0x25a0) and the Cookie Jar's (module RVA 0x1600). The cookie's is
     // (315, 308) (Cookie Jar RVA 0x1e90). A diaper's is Clot::GetHoldMagic, the Drum's code (VA 0x598b90), and the
-    // Block Bucket's slot holds that routine too, and a block's.
+    // Block Bucket's slot holds that routine too, a block's and a Kitchen Magnet's.
     if (kind === "cookie") return [315, 308];
     // The Towel's is (300, 350) and the Thermometer's (330, 300) (Towel RVA 0x11f0, Thermometer GetHoldMagic). The
-    // Medicine Bottle's is (300, 300) (Medicine Bottle RVA 0x1210).
+    // Medicine Bottle and both potted plants use (300, 300) (Medicine Bottle RVA 0x1210, plant modules RVA 0x1160).
     if (towel) return [300, 350];
     if (thermometer) return [330, 300];
     return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat && !garment && !bottle &&
-      !bucket && !block ? [128, 90] : [300, 300];
+      !bucket && !block && !book && !magnet && !plant ? [128, 90] : [300, 300];
   }
   function carry([x, y]) {
     const [holdX, holdY] = holdPoint(current);
@@ -1306,11 +1505,84 @@ export function bindNurseryToy(toy, clock = globalThis) {
       positionDirty = true;
     }
   }
+  function positionInset() {
+    const [x, y] = current.getAttribute("data-inset").split(",");
+    inset.setAttribute("x", x);
+    inset.setAttribute("y", y);
+  }
+  function releasePhoto() {
+    const url = photo && inset?.getAttribute("href");
+    if (url) toy.ownerDocument.defaultView.URL.revokeObjectURL(url);
+  }
+  if (inset) positionInset();
+  if (pictureFrame && !inset) {
+    const inside = current.getAttribute("data-inset");
+    const [, , w, h] = inside?.split(",").map(Number) ?? [];
+    function addInset() {
+      inset = toy.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "image");
+      inset.setAttribute("display", "none");
+      inset.setAttribute("width", w);
+      inset.setAttribute("height", h);
+      positionInset();
+      toy.append(inset);
+    }
+    function framePhoto(reference) {
+      photo = {key: reference.key, id: reference.id};
+      if (!inside) return;
+      addInset();
+      toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-frame-inset", {
+        detail: {image: inset, photo, width: w, height: h},
+      }));
+    }
+    if (validRect && typeof saved.photo?.key === "string" && typeof saved.photo.id === "string") framePhoto(saved.photo);
+    if (floorFrame && inside && svg.getAttribute("display") !== "none") {
+      if (validRect && typeof saved.picture === "string") picture = saved.picture;
+      function showPicture(url, restored) {
+        if (away) return;
+        // A slow gallery lookup may still be drawing to its own image. Replace it only after a valid BMP.
+        if (photo) {
+          releasePhoto();
+          inset.remove();
+          inset = null;
+          photo = null;
+        }
+        if (!inset) addInset();
+        inset.setAttribute("href", url);
+        inset.removeAttribute("display");
+        picture = url;
+        if (!restored) {
+          lastFreePosition ??= translation();
+          positionDirty = true;
+          if (pointer === null && !pending.has("motion")) savePosition();
+        }
+      }
+      toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-picture-frame", {
+        detail: {frame: toy, width: w, height: h, picture, show: showPicture},
+      }));
+    }
+    toy.addEventListener("babyz-camera-drop", ({detail}) => {
+      // BabyPhotos::on_add_photo_to_new_photo_frame sets the physical flag and positions the frame at
+      // (half the shell width, GetHorizonAt + 50) before loading its picture (0x5040d1-0x50417d).
+      const middle = Math.floor(width / 2);
+      const floor = horizons?.length && cell > 0 ? horizons[Math.min(horizons.length - 1, Math.floor(middle / cell))] : 0;
+      place([Math.max(-left, Math.min(width - right, middle - left - Math.floor((right - left) / 2))),
+             Math.max(-top, Math.min(height - bottom, floor + 50 - top - Math.floor((bottom - top) / 2)))]);
+      show(rest);
+      framePhoto(detail);
+      savePosition();
+    });
+  }
   // The toy as the motion needs it (startMotion). The Rattle's update reads the speed and the bounce the motion tells.
   const motionBody = {
-    toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow, width, height, elasticity, drawRect, place,
+    toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow && !car, width, height, elasticity, drawRect,
+    place(at) {
+      const before = lastFreePosition;
+      place(at);
+      if (stacker && before && (before[0] !== at[0] || before[1] !== at[1])) stacker.moved();
+    },
     draw, friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
-    position: () => lastFreePosition, rest: savePosition, next: update => nextTick("motion", update),
+    position: () => lastFreePosition, rest: savePosition,
+    next: (update, addVelocity) => nextTick("motion", update, motionTime, addVelocity),
     roll: ball ? rollFrame : undefined,
     moved(pace) {
       speed = pace;
@@ -1319,23 +1591,54 @@ export function bindNurseryToy(toy, clock = globalThis) {
       bounced = true;
     },
     contact() {
-      groundContact(4);
-      toy.dispatchEvent(new Event("babyz-" + foley + "-contact", {bubbles: true}));
+      // These modules also play the ground for a floor contact (type 4), before their own drop sound.
+      if (ball || can || box || seedBox || machine) groundContact(lastFreePosition);
+      toySound(foley + (car ? "-crash" : "-contact"));
     },
   };
-  function startToyMotion(origin, dx, dy) {
-    // The Red Toy Car's own DoPhysics runs the default physics only for a car that GetDropped calls dropped, which
-    // needs a field that nothing in Babyz sets, so a car keeps the place where the hand let it go or a push found it
-    // (Red Toy Car RVA 0x1610-0x16e2, babyz/bugs/original/the-red-toy-car-never-falls.md).
+  // After a toy has been placed, another sprite can move behind it or a changed frame can
+  // leave its feet above the floor (0x648742–0x6489aa). Leave first-entry display positions alone.
+  if (!car) toy.babyzCheckRest = (rect, behind) => {
+    // An imported placement can override the stock adjectives. Only start a passive fall
+    // that gravity and friction can bring to rest, including when pagehide drains the motion.
+    if ((!lastFreePosition && !validRect) || !materials || !horizons?.length || !(cell > 0) ||
+        !(Number(toy.dataset.gravity ?? 50) > 0) || friction <= 0 || friction > 100 || elasticity > 100 ||
+        away || pointer !== null || keysPointer !== null || turnTimer !== null || liftTimer !== null ||
+        pending.has("motion") || pending.has("filmstrip") || floating || phase === "live" ||
+        ((wallToy || magnet) && !physical) || babyHolds() || toy.dataset.held || scene.dataset.heldToy === toy.id ||
+        toy.dataset.blockStructure || toy.dataset.chestSlot !== undefined || toy.dataset.chairSlot !== undefined ||
+        toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined) return;
+    const [left, top, right, bottom] = rect, floor = floorUnder(motionBody, left, right);
+    if (bottom < floor) {
+      // The original compares only the bottom. A slide can end beyond the side of its ledge.
+      if (!pillow && ledges.some(([, y, , low]) => bottom === low || bottom === Math.max(low, y + 4))) return;
+    } else {
+      // Filter by the rectangles already measured this frame before scanning the eligible sprites.
+      if (bottom === floor || 2 * bottom - top > height || !behind.some(other => overCase(other, rect, height))) return;
+    }
+    startMotion(motionBody, translation(), 0, 0, true);
+  };
+  function startToyMotion(origin, dx, dy, moveCar = false) {
+    // Only a drop can start the Red Toy Car's physics (RVA 0x165a-0x16e2). The room clips the drawn
+    // rectangle, so a still car falls only with its bottom at or above the smooth horizon, the mean
+    // of the room's floor columns (SurfaceMap::ComputeSmoothHorizon, VA 0x609e81).
+    if (car) {
+      if (!moveCar || !horizons?.length) return;
+      if (Math.hypot(dx, dy) < 0.5) {
+        const horizon = Math.trunc(horizons.reduce((sum, y) => sum + y, 0) / horizons.length);
+        if (drawRect()[3] > horizon) return;
+        dx = dy = 0;
+      }
+    }
     // A clock that hangs is not physical and keeps its place, as the room's props do, whose flag it shares
     // (AlpoSprite's field 0x3ddf).
-    if (car || (cuckoo && !physical)) return;
+    if (floating || ((wallToy || magnet) && !physical)) return;
     startMotion(motionBody, origin, dx, dy);
   }
   function sampleHand(event, at) {
     // PrepareDrawFrame shifts the room's cursor history before polling its next position.
     // Keep the last event before this tick, including movement before a mouse grab.
-    const tick = Math.floor(event.timeStamp / 30);
+    const tick = Math.floor(event.timeStamp / motionTime);
     if (handId !== event.pointerId) previousHand = at;
     else if (tick !== handTick) previousHand = hand;
     handId = event.pointerId;
@@ -1349,6 +1652,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (at) sampleHand(event, at);
   }, {capture: true, passive: true});
   function move(event) {
+    if (tug && event.pointerId === tug.press.pointerId) {
+      tug.press = event;
+      tug.moved = true;
+      return;
+    }
     if (event.pointerId === keysPointer) keysAt = handPoint(event) ?? keysAt;
     if (event.pointerId !== pointer) return;
     const at = handPoint(event);
@@ -1371,6 +1679,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (Number(current.getAttribute("data-roll")) === roll) return;
     const frame = byRoll.get(roll) ?? garmentFrame(toy, roll), before = frameBounds(current);
     showTurn(frame);
+    if (floating) return;
     if (pointer !== null) {
       place(carry(heldAt));
       return;
@@ -1386,8 +1695,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function restTurn() {
     // ToySprite3D::Rest sets friction 40 and aims the roll at GetRestingZ, which the Rattle and the garments draw from
     // -8 to 8 (VA 0x67d3bf, 0x58b890, Rattle RVA 0x1630).
-    friction = 40;
-    aimRoll(fudger, draw(17) - 8);
+    friction = doll ? physics.friction : 40;
+    aimRoll(fudger, doll ? 0 : draw(17) - 8);
   }
   function tossTurn() {
     // ToySprite3D::Toss sets friction 3 and spins the roll by 16 to 31 units each update, either way (VA 0x67d344).
@@ -1402,12 +1711,48 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (throwSpeed <= 30) restTurn();
     else tossTurn();
   }
+  function showDoll(frame) {
+    const last = current;
+    if (last !== frame) {
+      toy.append(frame);
+      show(frame);
+      last.remove();
+    }
+    rest = frame;
+    toy.dataset.toyHold = frame.getAttribute("data-hold");
+  }
+  function nextDollFrame() {
+    if (turnTimer === null) turnTimer = timers.setTimeout(dollTick, frameTime);
+  }
+  function dollTick() {
+    turnTimer = null;
+    if (pointer === null && !babyHolds()) {
+      const pace = pending.has("motion") ? speed : 0;
+      if (pace < 20) aimRoll(fudger, 0);
+      if (pace <= 30 && friction === 3) restTurn();
+      if (pace > 30 && bounced) tossTurn();
+      bounced = false;
+    }
+    shownRoll = updateRoll(fudger, shownRoll);
+    const before = frameBounds(current), {frame, more} = doll.step(shownRoll);
+    showDoll(frame);
+    // The hand keeps ball 6 under the pointer. A baby holds the centre and positions it in entry-playback.
+    if (pointer !== null) place(carry(heldAt));
+    else if (!babyHolds()) {
+      const {left, top, right, bottom} = frameBounds(frame);
+      let [x, y] = translation();
+      if (!pending.has("motion")) y += before.bottom - bottom;
+      place([Math.max(-left, Math.min(width - right, x)), Math.max(-top, Math.min(height - bottom, y))]);
+    }
+    if (more || shownRoll || fudger.mode === "drift" || fudger.velocity) nextDollFrame();
+    else savePosition();
+  }
   function turnTick() {
     turnTimer = null;
     // While the hand holds it, the Rattle swings toward upright under the hand's moves (Rattle RVA 0x1350-0x13d8).
     // ScriptSprite::UpdateSwing, which a garment keeps, passes the hand's x with the other sign (VA 0x4dd238).
     if (pointer !== null) swingRoll(fudger, modelled ? -heldAt[0] : heldAt[0]);
-    else {
+    else if (modelled || !babyHolds()) {
       // Sprite_Rattle::RunUpdate aims the roll at the resting roll while the speed is below 20 (VA 0x6a81db), then
       // ToySprite3D::RunUpdate rests a tossed toy that slowed to 30 or tosses a faster one that has bounced
       // (VA 0x67ac1e-0x67ac8c).
@@ -1419,14 +1764,21 @@ export function bindNurseryToy(toy, clock = globalThis) {
       } else if (bounced) tossTurn();
     }
     turnTo(updateRoll(fudger, shownRoll));
+    // On the release update GetDropped still sees the previous holder. Sprite_Rattle::RunUpdate reads
+    // the roll after ToySprite3D has shown its frame and doubles the aim rate (VA 0x6a8273-0x6a82e1).
+    if (rattleDropped && pointer === null && !babyHolds()) {
+      fudger.top = 20;
+      aimRoll(fudger, shownRoll > 0 ? 64 : -64);
+    }
+    rattleDropped = false;
     // The Rattle shakes when its draw point moved more than 25 pixels since the last update (VA 0x6a82e6-0x6a843f).
     const [x, y] = translation();
     if (!modelled && roundAway(Math.hypot(x - drawn[0], y - drawn[1])) > 25) {
-      toy.dispatchEvent(new Event("babyz-" + kind + "-shake", {bubbles: true}));
+      toySound(kind + "-shake");
     }
     drawn = [x, y];
     const still = fudger.mode === "aim" && fudger.velocity === 0 && shownRoll === fudger.target;
-    if (pointer !== null || pending.has("motion") || !still) turnTimer = clock.setTimeout(turnTick, 30);
+    if (pointer !== null || pending.has("motion") || !still) turnTimer = timers.setTimeout(turnTick, 30);
     else savePosition();
   }
   function lift(index, sequence = grabbed) {
@@ -1438,14 +1790,114 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // bowl's update pushes GrabbedA in the update of the grab, which runs the clicks first (Oberon::Run, VA 0x5f3287).
     liftTimer = null;
     show(sequence[index]);
-    if (index + 1 < sequence.length) liftTimer = clock.setTimeout(() => lift(index + 1, sequence), 30);
-    else if (pillow || bowl) liftTimer = clock.setTimeout(() => lift(0), 30);
+    if (index + 1 < sequence.length) liftTimer = timers.setTimeout(() => lift(index + 1, sequence), frameTime);
+    else if (pillow || bowl) liftTimer = timers.setTimeout(() => lift(0), 30);
   }
   const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
   function drawRect() {
     const [x, y] = translation(), {left, top, right, bottom} = frameBounds(current);
     return [x + left, y + top, x + right, y + bottom];
   }
+  // FixRects gives the tub two places 65 pixels in from each side, 30 below the top (RVA 0x29ca).
+  // PositionToysInTub sets the draw point of the current frame on each update (RVA 0x2ce0).
+  function tubOrigin(frame) {
+    const {left, top, right, bottom} = frameBounds(frame);
+    return [floating.x - Math.floor((left + right) / 2), tub[1] + 30 - Math.floor((top + bottom) / 2)];
+  }
+  function positionInTub() {
+    const [x, y] = tubOrigin(current);
+    toy.setAttribute("transform", `translate(${x} ${y - Math.trunc(floating.offset)})`);
+  }
+  function floatTick() {
+    if (toy.dataset.tubSlot === undefined) return;
+    if (!scene.closest?.("[hidden]")) {
+      const before = Math.trunc(floating.offset);
+      sloshToy(floating, draw);
+      if (Math.trunc(floating.offset) !== before) positionInTub();
+    }
+    nextTick("tub", floatTick);
+  }
+  function floatAt(slot) {
+    // MoveAlpoInside refuses a busy place even if the other one is free (RVA 0x2474–0x259d).
+    if (scene.querySelector(`[data-tub-slot="${slot}"]`)) return;
+    floating = {slot, x: slot ? tub[2] - 65 : tub[0] + 65, offset: 0, up: draw(100) < 50};
+    toy.dataset.tubSlot = String(slot);
+    // Keep the resting frame at the waterline, independent of the drop animation and the current bob.
+    lastFreePosition = tubOrigin(rest);
+    positionInTub();
+    nextTick("tub", floatTick);
+  }
+  function dropInTub() {
+    const [l, t, r, b] = drawRect(), x = Math.trunc((l + r) / 2), y = Math.trunc((t + b) / 2);
+    const [left, top, right, bottom] = tub;
+    if (!within([x, y], [left, top - 10, right, bottom - 30])) return;
+    // Compare the rounded distances. A tie goes to the right (RVA 0x237e–0x2483).
+    const distance = at => Math.round(Math.hypot(x - at, y - (top + 30)));
+    floatAt(distance(left + 65) < distance(right - 65) ? 0 : 1);
+  }
+  if (changesRoom && validRect && saved.destination && svg.getAttribute("display") !== "none") {
+    const rooms = toy.ownerDocument.querySelectorAll("section.house-room");
+    const target = Array.from(rooms).find(section => section.dataset.room === saved.destination);
+    if (target) arriveIn(target.querySelector(".scene"));
+  }
+  // Restore a tray place only after the saved destination has supplied its chairs.
+  if (tray && validRect && saved.chest === undefined && Number.isInteger(saved.tray) &&
+      saved.tray >= 0 && saved.tray < 6 && !scene.querySelector(`[data-chair-slot="${saved.tray}"]`)) {
+    const second = scene.dataset.secondChairTray && toy.ownerDocument.getElementById("second-chair");
+    if (saved.tray < 3 || second) {
+      toy.dataset.chairSlot = String(saved.tray);
+      if (saved.tray >= 3) second.removeAttribute("display");
+    } else {
+      // A layout without the second chair leaves each item on the floor, as for food in kitchen-fridge.mjs.
+      const x = Math.trunc(width * (saved.tray - 2) / 4) - Math.trunc((right - left) / 2);
+      const dx = Math.max(-left, Math.min(width - right, x - left));
+      toy.setAttribute("transform", `translate(${dx} ${height - bottom})`);
+    }
+  }
+  if (tub && validRect && [0, 1].includes(saved.tub) && saved.chest === undefined) floatAt(saved.tub);
+  // Kitchen Magnet.toy, RunClicksDropped (RVA 0x1ae0). Use the centre of GrabbedA, even for a fast throw.
+  // A letter sticks only to a shut door, even when both cabinets are in reach.
+  const [freezer, refrigerator] = magnet ? rectangles(scene.dataset.magnetZones) : [];
+  const fridge = magnet ? scene.querySelector("#kitchen-fridge") : null;
+  function magnetPoint() {
+    const [left, top, right, bottom] = drawRect();
+    return [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
+  }
+  function dropMagnet() {
+    const point = magnetPoint();
+    const onFreezer = fridge.dataset.freezerOpen !== "true" && within(point, freezer);
+    const onFridge = fridge.dataset.open !== "true" && within(point, refrigerator);
+    settle(!onFreezer && !onFridge);
+    positionDirty = true;
+  }
+  function followDoor() {
+    // Draw checks the complete refrigerator door against Stuck, whose centre can differ from GrabbedA's
+    // (RVA 0x1dd0). The refrigerator toggles the display of the letters on it (kitchen-fridge.mjs).
+    const point = magnetPoint();
+    delete svg.dataset.fridgeShown;
+    delete svg.dataset.freezerShown;
+    if (physical) svg.removeAttribute("display");
+    else if (within(point, rectangles(fridge.dataset.container)[0])) svg.dataset.fridgeShown = "shut";
+    else svg.dataset.freezerShown = "shut";
+    // RunAlways lets go after three consecutive updates outside both insets (RVAs 0x13d6–0x14a5).
+    // A stuck letter stays still, so only one already outside the insets needs the countdown.
+    if (physical || within(point, freezer) || within(point, refrigerator)) return;
+    function check(left) {
+      nextTick("magnet", () => {
+        if (left > 1) return check(left - 1);
+        settle(true);
+        followDoor();
+        lastFreePosition = translation();
+        positionDirty = true;
+        playFrames([...dropped, rest]);
+        startToyMotion(lastFreePosition, 0, 0);
+        savePosition();
+      });
+    }
+    check(3);
+  }
+  if (magnet || treat || block) toy.dataset.toyHold = holdPoint(rest).join(",");
+  if (magnet) followDoor();
   // A treat box's band: its draw rectangle's top TREAT_BAND rows (Sprite_TBox::FixRects, VA 0x6aa29e). The Cookie
   // Jar's FixRects then makes its own band, which the treat takes as its grab rectangle at the next FixRects of a jar
   // that has not moved: while the lid is open, the part below the top third, 3/10 of the jar's height, and while it is
@@ -1471,7 +1923,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // again when its block leaves it, and a new block draws one of its twelve filmstrips (VA 0x615f84, 0x615cd9,
   // 0x616621). The slot +0x354 that get_new_block calls plays a sound only for a bucket that moves at 30 or faster, so
   // a bucket at rest gives its block without one (babyz/toys.md#the-block-bucket).
-  const treats = box || seedBox || bucket ? Array.from(scene.querySelectorAll(
+  // A box that travelled still dispenses copies of its own model, including after a reload.
+  const treats = box || seedBox || bucket ? Array.from(home.querySelectorAll(
     `.movable-toy [data-toy-kind="${treatKind ?? seedKind ?? "block"}"]:not([id*="-closet-"])`)) : [];
   const drawClass = () => treats.length > 1 ? draw(treats.length) : 0;
   let treatClass = drawClass();
@@ -1482,7 +1935,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!model) return false;
     giveCopy(toy.ownerDocument, model, press, clock);
     treatClass = drawClass();
-    if (box) toy.dispatchEvent(new Event("babyz-" + foley + "-drop", {bubbles: true}));
+    if (box) dropSound(translation());
     return true;
   }
   // Sprite_TBox::GetDropTest answers 2 for a toy whose draw point lies in the band when GetTBoxable allows it, as it
@@ -1492,7 +1945,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // whichever box made it (VA 0x6a970e, 0x40e640), and its MoveAlpoInside deletes a seed, type 52, that the hand
   // brings (VA 0x6a9818).
   if (box || seedBox) {
-    scene.addEventListener(box ? "babyz-treat-drop" : "babyz-seed-drop", event => {
+    inRoom(box ? "babyz-treat-drop" : "babyz-seed-drop", event => {
       if (!away && svg.getAttribute("display") !== "none" && within(event.detail.point, band())) event.preventDefault();
     });
   }
@@ -1506,14 +1959,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
       };
       next(0);
     }
-    toy.dispatchEvent(new Event("babyz-" + foley + "-drop", {bubbles: true}));
+    dropSound(translation());
   }
   // Sprite_Pill::GetDropTest (VA 0x6a5974) answers a toy let go gently when its draw rectangle, from half its height
   // down, overlaps the pillow's from a quarter of the pillow's height down, edges apart, and the pillow lies in a room.
   // It then presses the pillow (slot +0x354, SetUsed) and answers 1. AlpoSprite::RunClicks asks every sprite but the
   // toy itself (VA 0x640a0a), so a pillow offers itself, and the toy that is let go chooses (pointerup).
   if (pillow) {
-    scene.addEventListener("babyz-pillow-drop", event => {
+    inRoom("babyz-pillow-drop", event => {
       const {toy: other, rect: [l, t, r, b], onto} = event.detail;
       if (other === toy || away || pointer !== null || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
@@ -1550,22 +2003,33 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // its MoveAlpoInside marks a block that the hand brings to be deleted (slot +0x7c,
   // AlpoSprite::SetShouldIBeDeleted, VA 0x642af6).
   if (bucket) {
+    // At cue 2 the baby gets a fresh block. Leave treatClass for the hand. Both toys have the
+    // same hold anchor, so the bucket's current transform gives the new block its first free position.
+    toy.addEventListener("babyz-bucket-reach", ({detail}) => {
+      if (away || pointer !== null || babyHolds() || svg.getAttribute("display") === "none" ||
+          scene.closest?.("[hidden]")) return;
+      const model = treats[drawClass()];
+      if (model) detail.block = keptCopy(toy.ownerDocument, model, clock, undefined, toy.getAttribute("transform"));
+    });
     scene.addEventListener("babyz-bucket-drop", event => {
       const [l, t, r, b] = event.detail.rect;
       if (away || pointer !== null || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
-      if (l < right && t < bottom && left < r && top < b) event.preventDefault();
+      if (l < right && t < bottom && left < r && top < b) {
+        event.detail.bucketLevel = Math.max(event.detail.bucketLevel, drawLevel(toy));
+      }
     });
   }
   function keyUnder(at) {
     const [left, top] = drawRect();
-    return 1 + PIANO_KEYS.findIndex(([from, to]) => within(at, [left + from, top, left + to, top + PIANO_KEY_HEIGHT]));
+    const index = PIANO_KEYS.findIndex(([from, to]) => within(at, [left + from, top, left + to, top + PIANO_KEY_HEIGHT]));
+    return keyFrames[index] ? index + 1 : 0;
   }
   function cutFilmstrip() {
     // Filmstrip::JumpCut drops the frames still to come (VA 0x4ab45a).
     const filmstrip = pending.get("filmstrip");
     if (!filmstrip) return;
-    clock.clearTimeout(filmstrip.id);
+    timers.clearTimeout(filmstrip.id);
     pending.delete("filmstrip");
     if (!pending.has("motion")) savePosition();
   }
@@ -1577,27 +2041,56 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // sends itself for the baby's goal 23, which plays with a toy: toy type 23 for the Dogz Plush and 13 for the Catz
   // Plush (Dogz and Catz Plush RVA 0x124d) and adjective 0 of 6 (babyz/autonomous-play.md#other-events).
   const sprite = piano || drum ? {type: piano ? 37 : 25, kind: 6, noisy: 100, toy}
+    : book ? {type: 39, kind: 6, concept: 103, toy}
     : plush ? {type: kind === "dogz-plush" ? 23 : 13, kind: 6, toy} : null;
-  const pushEvent = event => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
-                                                                                     detail: {event, toy, sprite}}));
-  // The keys or beats the hand played, field 0x45a0 of the piano and 0x4538 of the drum, which their constructors
-  // clear. Each key or beat sends event 13 with the cursor as the second sprite, or event 17 once the count reaches 3,
-  // which starts it again (Floor Piano RVA 0x1869-0x189d, Drum RVA 0x1579-0x15c0).
-  let played = 0;
-  function pushPlayed() {
-    played = (played + 1) % 3;
-    pushEvent(played ? 13 : 17);
+  if (sprite) toy.addEventListener("babyz-toy-sprite", event => { event.detail.sprite = sprite; });
+  const pushEvent = (event, source) => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {
+    bubbles: true, detail: {event, toy, sprite, ...source},
+  }));
+  // The document's hand also sends a toy event, with the cursor as its second sprite. Playback looks up the
+  // toy's own sprite, including the Red Toy Car's moving target, when it handles the event.
+  const handEvent = event => toy.ownerDocument.dispatchEvent?.(
+    new CustomEvent("babyz-event-to-all", {detail: {event, toy, fromHand: true}}));
+  // RunUpdate lowers the count at 0x45a0 on every 14th shell update for the piano, at 0x4538 on every 28th for
+  // the drum (Floor Piano RVA 0x1464, Drum RVA 0x13b0). Estimate these boundaries from the 30 ms shell timer
+  // on a hit or room change, without waking an idle instrument or counting time in a room the player has left.
+  let played = 0, lastPeriod = null;
+  function decayPlayed() {
+    const period = Math.floor((clock.performance?.now() ?? 0) / ((piano ? 14 : 28) * 30));
+    if (lastPeriod !== null) played = Math.max(0, played - (period - lastPeriod));
+    lastPeriod = scene.closest?.("[hidden]") ? null : period;
   }
-  function playKey(key) {
+  if (piano || drum) {
+    for (const type of ["babyz-room-enter", "babyz-house-visit"]) toy.ownerDocument.addEventListener(type, decayPlayed);
+    const keys = piano ? keyFrames.flatMap((frame, i) => frame ? [i + 1] : []) : beats.length ? [1] : [];
+    if (keys.length) toy.setAttribute("aria-keyshortcuts", keys.join(" "));
+  }
+  // Each hit sends event 13, or event 17 on reaching three, which starts the count again
+  // (Floor Piano RVA 0x1869-0x189d, Drum RVA 0x1579-0x15c0).
+  // All hits count toward event 17. Only hits from the player can add the hand to a jam (0x532722).
+  // A baby's hit sends the musician as the second sprite (0x6260cb, 0x6343fa). A listener can meet that baby.
+  function pushPlayed(playedByHand, musician) {
+    decayPlayed();
+    played = (played + 1) % 3;
+    pushEvent(played ? 13 : 17, playedByHand ? {playedByHand} : musician && {musician});
+  }
+  function playKey(key, playedByHand = true, musician) {
     // play_key plays the key's recording and shows its frame, and stop_playing_keys shows the resting frame again
     // (Floor Piano RVA 0x1840-0x1afe, 0x17d0-0x183d). A piano in the hand keeps its grabbed frames.
-    playedKey = key;
-    toy.dispatchEvent(new Event("babyz-" + kind + "-key" + key, {bubbles: true}));
-    pushPlayed();
+    toySound(kind + "-key" + key);
+    pushPlayed(playedByHand, musician);
     if (pointer !== null) return;
+    playedKey = key;
     cutFilmstrip();
     show(keyFrames[key - 1]);
   }
+  // HitPiano resets the release countdown to four updates. A new hit replaces the old one.
+  function hitKey(key, playedByHand = false, musician) {
+    if (pointer !== null || keysPointer !== null || !keyFrames[key - 1]) return;
+    playKey(key, playedByHand, musician);
+    nextTick("filmstrip", stopKeys, 4 * 30);
+  }
+  if (piano) toy.addEventListener("babyz-piano-hit", ({detail}) => hitKey(detail.key, false, detail.musician));
   function stopKeys() {
     playedKey = 0;
     cutFilmstrip();
@@ -1613,27 +2106,30 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     const key = keyUnder(keysAt);
     if (key && key !== playedKey) playKey(key);
-    keysTimer = clock.setTimeout(keysTick, 30);
+    keysTimer = timers.setTimeout(keysTick, 30);
   }
   function pressKeys(id, at) {
     keysPointer = id;
     keysAt = at;
     toy.setPointerCapture(id);
-    if (playedKey) keysTimer = clock.setTimeout(keysTick, 30);
+    if (playedKey) keysTimer = timers.setTimeout(keysTick, 30);
   }
   function releaseKeys(id) {
     if (id !== keysPointer) return;
     keysPointer = null;
-    if (keysTimer !== null) clock.clearTimeout(keysTimer);
+    if (keysTimer !== null) timers.clearTimeout(keysTimer);
     keysTimer = null;
     // The update that finds the button up after a press stops a key that plays (Floor Piano RVA 0x16c8-0x16ea).
     if (playedKey) stopKeys();
   }
-  function beat() {
+  if (drum) toy.addEventListener("babyz-drum-hit", event => {
+    if (pointer === null) beat(false, event?.detail?.musician);
+  });
+  function beat(playedByHand = true, musician) {
     // A beat plays the Drum's recording, cuts to its Beats group and shows each of its frames once, one in each update,
     // keeping the last (Drum RVA 0x151a-0x1573). A drum in the hand keeps its grabbed frames.
-    toy.dispatchEvent(new Event("babyz-" + kind + "-beat", {bubbles: true}));
-    pushPlayed();
+    toySound(kind + "-beat");
+    pushPlayed(playedByHand, musician);
     if (pointer !== null) return;
     cutFilmstrip();
     function next(index) {
@@ -1646,102 +2142,200 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // spent, one of the six recordings of its own list, which sets that count again, and sends event 13 about the plush
   // with the empty sprite. Its update spends the count, one in each update (Dogz Plush RVA 0x1640-0x16d7 and
   // 0x13d6-0x13e7, babyz/toys.md#the-dogz-and-catz-plush).
-  let quietUntil = -Infinity;
-  function plushFoley() {
-    if (!plush || draw(100) >= 20) return;
-    const now = (clock.performance ?? globalThis.performance).now();
-    if (now < quietUntil) return;
-    const slot = draw(6);
-    quietUntil = now + PLUSH_QUIET[kind][slot] * 30;
-    toy.dispatchEvent(new Event("babyz-" + kind + "-own" + slot, {bubbles: true}));
+  // This timer belongs to the plush, including while it is held. A grab suspends the
+  // motion and filmstrip in pending, and a release can discard them.
+  let quietUntil = -Infinity, plushTicks = null, brushed = 0, plushTimer = null;
+  // Without a brush there is no timer. Count elapsed updates at the same rate.
+  const plushTime = () => plushTicks ?? Math.floor((clock.performance ?? globalThis.performance).now() * 14 / 1000);
+  function playPlush(slot) {
+    quietUntil = plushTime() + PLUSH_QUIET[kind][slot];
+    toySound(kind + "-own" + slot);
     pushEvent(13);
   }
-  // The baby the room shows, with the draw rectangle entry playback gives it: the balls of its frame plus five pixels
-  // about its translation (web/babyz/entry-playback.mjs). A room the baby is not in hides it.
-  function babyRect() {
+  function plushFoley() {
+    if (plush && draw(100) < 20 && plushTime() >= quietUntil) playPlush(draw(6));
+  }
+  let onBrush;
+  if (plush) {
+    const brushes = '.movable-toy:not([display]) [data-toy-kind="blue-brush"]';
+    function watchBrush() {
+      if (plushTicks !== null || away || svg.getAttribute?.("display") === "none") return;
+      plushTicks = plushTime();
+      plushTimer = timers.setTimeout(plushTick, 1000 / 14);
+    }
+    function plushTick() {
+      plushTimer = null;
+      // Restoring closet membership can hide a room's own toy after it was bound.
+      const toys = away || svg.getAttribute?.("display") === "none" ? [] : scene.querySelectorAll(brushes);
+      if (!toys.length) {
+        const remaining = quietUntil - plushTicks;
+        plushTicks = null;
+        quietUntil = plushTime() + remaining;
+        brushed = 0;
+        return;
+      }
+      plushTimer = timers.setTimeout(plushTick, 1000 / 14);
+      if (scene.closest?.("[hidden]") || plushTicks++ < quietUntil) return;
+      // RunUpdate tests the count before adding one. While the brush stays, the first
+      // update after the quiet count plays again (Dogz RVA 0x14cc, Catz 0x14d8).
+      const [left, top, right, bottom] = drawRect();
+      for (const other of toys) {
+        const rect = shownRect(other);
+        if (rect && left < rect[2] && top < rect[3] && right > rect[0] && bottom > rect[1]) {
+          if (brushed < 14) brushed++;
+          else playPlush(5);
+          return;
+        }
+      }
+      brushed = 0;
+    }
+    toy.addEventListener("babyz-brush-present", watchBrush);
+    onBrush = watchBrush;
+  }
+  function checkBrush() {
+    if ((!plush && !brush) || svg.getAttribute?.("display") === "none") return;
+    if (plush && scene.querySelector('.movable-toy:not([display]) [data-toy-kind="blue-brush"]')) {
+      onBrush();
+    }
+    if (!brush) return;
+    // A brush taken from the medicine cabinet can arrive after the plush.
+    for (const other of scene.querySelectorAll('.movable-toy:not([display]) [data-toy-kind$="-plush"]')) {
+      other.dispatchEvent(new Event("babyz-brush-present"));
+    }
+  }
+  checkBrush();
+  // A toy follows the occupants of its current room, including babies drawn by a seat. The room's character
+  // list is in drawing order. A single baby keeps the null marker used by the Watering Can.
+  function roomBabies() {
+    const drawing = {toyTargets: true, heads: brush || thermometer};
+    scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail: drawing}));
+    if (drawing.babies) {
+      const depth = view => Number(view.style?.zIndex || 0);
+      return [...drawing.babies].sort(([a], [b]) => depth(a) - depth(b));
+    }
+    if (drawing.rect) return [[null, drawing]];
+    // A stand-alone room without entry playback still has its own pose and frame.
     const pose = scene.querySelector("#room-entry-pose");
-    if (!pose || pose.getAttribute("display") === "none") return null;
-    const balls = toy.ownerDocument.getElementById(pose.getAttribute("href").slice(1))?.dataset.hitBalls;
-    if (!balls) return null;
+    if (!pose || pose.getAttribute("display") === "none") return [];
+    const page = toy.ownerDocument, text = page.getElementById(pose.getAttribute("href").slice(1))?.dataset.hitBalls;
+    if (!text) return [];
+    const balls = JSON.parse(text);
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const [, bx, by, r] of JSON.parse(balls)) {
+    for (const [, bx, by, r] of balls) {
       [left, top] = [Math.min(left, bx - r), Math.min(top, by - r)];
       [right, bottom] = [Math.max(right, bx + r), Math.max(bottom, by + r)];
     }
     const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(pose.getAttribute("transform")).map(Number);
-    return [x + left - 5, y + top - 5, x + right + 5, y + bottom + 5];
+    drawing.rect = [x + left - 5, y + top - 5, x + right + 5, y + bottom + 5];
+    drawing.bathtub = pose.dataset?.container === "bathtub";
+    if (drawing.heads) {
+      const ball = balls.find(([index]) => index === HEAD_TOP_BALL);
+      if (ball) drawing.headY = y + ball[2];
+      const values = page.getElementById("baby-energy") ?? page.getElementById("babyz-storage");
+      drawing.illness = Number(values?.dataset.brain5 ?? 0);
+    }
+    return [[null, drawing]];
   }
   // Sprite_Brus::IsBrushingTopOfHead (VA 0x6970ec): the baby's draw rectangle down to 20 rows above the point of its
-  // universal ball 11, ball 35 (BabySprite::MapFromUBall, table at VA 0x794694). A frame that does not hold the ball
-  // gives none.
-  function babyHeadRect() {
-    const pose = scene.querySelector("#room-entry-pose"), baby = babyRect();
-    if (!baby) return null;
-    const balls = JSON.parse(toy.ownerDocument.getElementById(pose.getAttribute("href").slice(1)).dataset.hitBalls);
-    const ball = balls.find(([index]) => index === HEAD_TOP_BALL);
-    if (!ball) return null;
-    const [, , y] = /^translate\((\S+) (\S+)\)$/.exec(pose.getAttribute("transform")).map(Number);
-    return [baby[0], baby[1], baby[2], y + ball[2] - 20];
+  // universal ball 11, ball 35 (BabySprite::MapFromUBall, table at VA 0x794694). A frame without that ball misses.
+  function overHead([left, top, right, bottom], {rect: [l, t, r], headY}) {
+    return headY !== undefined && left < r && top < headY - 20 && right > l && bottom > t;
   }
   // The Rag's update while the hand holds it (Rag RVA 0x1410-0x1638). ToySprite::RunUpdate shows its next frame. With
   // no frame to come, the stack's read position at 0x98 no longer below its count at 0x90 (Rag RVA 0x1435-0x144c,
   // Filmstrip::Update VA 0x4ab497), it takes each shown character of the room but its holder whose draw rectangle,
   // less 5 on each side, overlaps its own, edges apart, pushes Scrubbing and plays foley type 5, one of its six wipes.
-  // A baby in a bathtub, a sprite of type 3 at its field 0x5444, counts only its upper half (bathed). So the Rag
+  // A baby in a bathtub, a sprite of type 3 at its field 0x5444, counts only its upper half (overBody). So the Rag
   // scrubs a baby once in every ten updates, the length of its Scrubbing group.
   let scrubTimer = null, scrubQueue = [];
-  function bathed(rect) {
-    // The rectangle's bottom becomes the middle of its height (Rag RVA 0x1542-0x1563). The playback marks a baby
-    // that the tub holds on its place (web/babyz/entry-playback.mjs drawTubFront).
-    if (!rect || scene.querySelector("#room-entry-pose").dataset?.container !== "bathtub") return rect;
-    return [rect[0], rect[1], rect[2], Math.trunc((rect[1] + rect[3]) / 2)];
+  function overBody([left, top, right, bottom], {rect: [l, t, r, b], bathtub}) {
+    if (bathtub) b = Math.trunc((t + b) / 2);
+    return left < r - 5 && top < b - 5 && right > l + 5 && bottom > t + 5;
   }
   function scrubTick() {
     scrubTimer = null;
     if (scrubQueue.length) show(scrubQueue.shift());
-    const baby = scrubQueue.length || liftTimer !== null ? null : brush ? babyHeadRect() : bathed(babyRect());
-    const [left, top, right, bottom] = drawRect();
-    // Sprite_Brus::RunUpdate (VA 0x696d55) has the same test of the frames to come and the same walk of the room's
-    // characters. For a baby it asks IsBrushingTopOfHead, pushes UsedA and plays foley type 5, one of its four
-    // strokes. So the brush strokes once in every eleven updates, the length of its UsedA group.
-    const inset = brush ? 0 : 5;
-    if (baby && left < baby[2] - inset && top < baby[3] - inset && right > baby[0] + inset && bottom > baby[1] + inset) {
-      scrubQueue = [...scrubbing];
-      toy.dispatchEvent(new Event("babyz-" + kind + (brush ? "-stroke" : "-scrub"), {bubbles: true}));
+    // Sprite_Brus::RunUpdate (VA 0x696d55) makes the same walk, checking the head. Each hit appends a group
+    // and plays foley type 5. Only after all those groups end does the next walk start (Rag RVA 0x1604, Brush
+    // VA 0x69704b).
+    if (sponge) {
+      // Sponge RVA 0x142d–0x152e. A busy filmstrip delays the next wipe but each visible stain
+      // inside the inset rectangle still gets its own removal draw on every update.
+      const [l, t, r, b] = drawRect();
+      for (const stain of scene.querySelectorAll("[data-food-stain]")) {
+        if (stain.getAttribute("display") === "none" ||
+            !within(stain.dataset.foodStain.split(",").map(Number), [l + 5, t + 5, r - 5, b - 5])) continue;
+        if (!scrubQueue.length && liftTimer === null) {
+          scrubQueue.push(...scrubbing);
+          toySound("sponge-scrub");
+        }
+        if (draw(100) < 25) stain.dispatchEvent(new Event("babyz-wipe"));
+      }
+    } else if (!scrubQueue.length && liftTimer === null) {
+      const rect = drawRect();
+      for (const [, baby] of roomBabies()) {
+        if (!(brush ? overHead(rect, baby) : overBody(rect, baby))) continue;
+        scrubQueue.push(...scrubbing);
+        toySound(kind + (brush ? "-stroke" : "-scrub"));
+      }
     }
-    scrubTimer = clock.setTimeout(scrubTick, 30);
+    scrubTimer = timers.setTimeout(scrubTick, frameTime);
   }
   // Sprite_WCan::RunUpdate while the hand holds the can (VA 0x6aa9a8, babyz/toys.md#the-watering-can). The water falls
   // on the left quarter of the lower half of the can's draw rectangle, and on the left half once it pours. The first
   // sprite of the room that overlaps that part, edges apart, starts the pour: PourA, the pouring flag and foley type 7,
   // the loop of the water. While it pours, a sprite under the water pushes PourB when no frame is to come. With no
   // frame to come and none pushed, the pour ends: PourC, and foley type 6, the last of the water, once the loop has
-  // stopped. The sprites the page asks are the baby the room shows and the toys the hand can carry.
+  // stopped. The page asks the room's visible babies, the chest and the toys the hand can carry.
   let pouring = false, pourTimer = null, pourQueue = [];
+  function behindChest([l, t, r, b], [left, top, right, bottom], view) {
+    // GetIsBehind follows the actual drawing order. The chest must leave less than
+    // 50 pixels uncovered on both axes to block the tickle (0x6aad76-0x6ab04e).
+    const babyView = view ?? scene.querySelector(":scope > svg.entry-centers");
+    if (!(Number(chest.style.zIndex) > Number(babyView?.style.zIndex))) return false;
+    const w = Math.min(r, right) - Math.max(l, left), h = Math.min(b, bottom) - Math.max(t, top);
+    const overlap = w > 0 && h > 0;
+    return r - l - (overlap ? w : 0) < 50 && b - t - (overlap ? h : 0) < 50;
+  }
   function endPour() {
     if (!pouring) return;
     pouring = false;
-    toy.dispatchEvent(new Event("babyz-" + kind + "-pour-end", {bubbles: true}));
+    toySound(kind + "-pour-end");
+    if (scene !== home) scene.dispatchEvent(new CustomEvent("babyz-water-flow", {detail: false}));
   }
   function pourTick() {
     pourTimer = null;
     const [left, top, right, bottom] = drawRect();
     const rect = [left, top + Math.trunc((bottom - top) / 2), left + Math.trunc((right - left) / (pouring ? 2 : 4)),
                   bottom];
-    const under = [], baby = babyRect();
-    if (baby && baby[0] < rect[2] && baby[1] < rect[3] && rect[0] < baby[2] && rect[1] < baby[3]) under.push(null);
+    const reaches = box => box && box[0] < rect[2] && box[1] < rect[3] && rect[0] < box[2] && rect[1] < box[3];
+    const cover = chest?.dataset?.drawRect && scene.querySelector("#babyz-chest") === chest &&
+      chest.getAttribute("display") !== "none" && chest.dataset.drawRect.split(",").map(Number);
+    const under = [];
+    if (reaches(cover)) under.push(chest);
+    // The can clears its one target each update. Each exposed baby replaces it as the room is scanned
+    // (0x6aaa0c, 0x6ab05d, 0x6ab2b5). Keep the last in drawing order. A covered baby still sustains the pour.
+    let wet = false, target;
+    for (const [view, {rect: baby}] of roomBabies()) {
+      if (!reaches(baby)) continue;
+      wet = true;
+      if (pouring && cover && behindChest(baby, cover, view)) continue;
+      target = view;
+    }
+    if (target !== undefined) under.push(target);
     toy.dispatchEvent(new CustomEvent("babyz-toy-pour", {bubbles: true, detail: {toy, rect, under}}));
     if (under.length && !pouring) {
       pourQueue.push(...frames("PourA"));
       pouring = true;
-      toy.dispatchEvent(new Event("babyz-" + kind + "-pour", {bubbles: true}));
-    } else if (under.length && !pourQueue.length) pourQueue.push(...frames("PourB"));
+      toySound(kind + "-pour");
+      if (scene !== home) scene.dispatchEvent(new CustomEvent("babyz-water-flow", {detail: true}));
+    } else if ((wet || under.length) && !pourQueue.length) pourQueue.push(...frames("PourB"));
     if (!pourQueue.length && pouring) {
       pourQueue.push(...frames("PourC"));
       endPour();
     }
     if (pourQueue.length) show(pourQueue.shift());
-    pourTimer = clock.setTimeout(pourTick, 30);
+    pourTimer = timers.setTimeout(pourTick, 30);
   }
   // Sprite_Thermometer_X1::RunUpdate while the hand holds the Thermometer (Thermometer RVA 0x1410-0x1990,
   // babyz/toys.md#the-thermometer). ToySprite::RunUpdate shows the next frame first. The update counts (field 0x9d8),
@@ -1751,11 +2345,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // RVA 0x19e0), it starts at step 0, takes step 1, On1 with the beep, once the count passes 15 and then the reading
   // once it passes 15 again: GetBabyBiorhythm2(baby, 5), the illness (slot +0x84c), divided by 30, plus 4, within 4
   // to 7 (RVA 0x17f4-0x18e3). Off the head before the reading, it starts over (RVA 0x18eb-0x192c). Out of the hand it
-  // starts over too (RVA 0x1942-0x1983), which the release does. The page's one baby is the room's.
+  // starts over too (RVA 0x1942-0x1983), which the release does.
   let thermometerTimer = null, thermometerQueue = [], reading = {count: 0, step: -1, value: -1};
   function thermometerStep() {
     thermometerQueue = frames("On" + reading.step);
-    toy.dispatchEvent(new Event("babyz-thermometer-beep", {bubbles: true}));
+    toySound("thermometer-beep");
   }
   function thermometerTick() {
     thermometerTimer = null;
@@ -1765,21 +2359,23 @@ export function bindNurseryToy(toy, clock = globalThis) {
       Object.assign(reading, {step: reading.step + 1, count: 0});
       thermometerStep();
     }
-    const head = babyRect() && babyHeadRect(), [left, top, right, bottom] = drawRect();
-    if (head && left < head[2] && top < head[3] && right > head[0] && bottom > head[1]) {
-      if (reading.step < 0) Object.assign(reading, {step: 0, count: 0});
+    // Stop at the first head (RVA 0x1731, 0x17fa). Compare the target at +0x9f0 after the hit test so
+    // passing over an earlier, untouched baby cannot restart the reading on every update.
+    const babies = roomBabies(), rect = drawRect();
+    const hit = babies.find(([, baby]) => overHead(rect, baby));
+    if (hit) {
+      const [target, baby] = hit;
+      if (reading.target !== target) reading = {target, step: 0, count: 0, value: -1};
       else if (reading.step === 0 && reading.count > 15) {
         Object.assign(reading, {step: 1, count: 0});
         thermometerStep();
       } else if (reading.step === 1 && reading.count > 15) {
         // A baby that the page does not keep is a new one, whose illness is 0 (PetzInfoPOD::PetzInfoPOD, VA 0x5fb7f8).
-        const page = toy.ownerDocument;
-        const values = page.getElementById("baby-energy") ?? page.getElementById("babyz-storage");
-        const value = Math.trunc(Number(values?.dataset.brain5 ?? 0) / 30) + 4;
+        const value = Math.trunc(baby.illness / 30) + 4;
         Object.assign(reading, {value: Math.min(7, Math.max(4, value)), count: 0});
       }
-    } else if (babyRect() && reading.value < 0) reading = {count: 0, step: -1, value: -1};
-    thermometerTimer = clock.setTimeout(thermometerTick, 30);
+    } else if (babies.length && reading.value < 0) reading = {count: 0, step: -1, value: -1};
+    thermometerTimer = timers.setTimeout(thermometerTick, 30);
   }
   // Sprite_Seed::RunAlways (VA 0x6a89ae, babyz/toys.md#the-seed-boxes-and-their-seeds). A seed that lies in a room, out
   // of the hand, counts its wait down, and at 0 it sprouts once its draw point lies in the room's region row 2: it
@@ -1788,21 +2384,27 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Can's update rushes none, and no other caller of SetRush is established (babyz/toys.md#the-watering-can), so the
   // page rushes none. The page counts while it shows the room.
   let growTimer = null, phaseBeforeGrab = phase;
-  function grow(group) {
-    // Filmstrip::PushGroup shows the group's frames, one in each update, and keeps the last (VA 0x4ab297).
-    const sequence = frames(group);
-    [rest] = sequence.slice(-1);
-    const next = index => {
-      show(sequence[index]);
-      if (index + 1 < sequence.length) nextTick("filmstrip", () => next(index + 1));
+  function plantFrames(touched = false) {
+    // Filmstrip::PushGroup appends the next stage even if a touch is still playing (VA 0x4ab297).
+    const busy = queue.length;
+    const group = touched ? "Used" + "ABC"[variety] + "ABCDEF"[stage] : bloomGroup(variety, stage);
+    queue.push(...frames(group));
+    planted = touched ? plantedFrame() : null;
+    if (planted) queue.push(planted);
+    rest = queue.at(-1);
+    positionDirty = true;
+    if (busy) return;
+    const next = () => {
+      show(queue.shift());
+      if (queue.length) nextTick("filmstrip", next);
       else savePosition();
     };
-    next(0);
+    next();
   }
   function growSoon() {
     // A picked plant and a plant in bloom wait for nothing, and a seed sprouts only in a room that fills the row.
     const growing = phase === "seed" ? soil.length > 0 : phase === "live" && stage > 0;
-    if (sown && growing && !away && growTimer === null) growTimer = clock.setTimeout(growTick, 30);
+    if (sown && growing && !away && growTimer === null) growTimer = timers.setTimeout(growTick, 30);
   }
   function growTick() {
     growTimer = null;
@@ -1818,8 +2420,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         const [left, top, right, bottom] = drawRect();
         if (!wait && inRegion([Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], soil)) {
           [phase, stage, wait] = ["live", SEED_STAGES, seedWait(draw)];
-          positionDirty = true;
-          grow(bloomGroup(variety, stage));
+          plantFrames();
         }
       }
       // The update that makes a seed a plant counts the plant's first wait down once as well.
@@ -1828,8 +2429,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         if (stage && !wait) {
           stage--;
           wait = seedWait(draw);
-          positionDirty = true;
-          grow(bloomGroup(variety, stage));
+          plantFrames();
         }
       }
     }
@@ -1845,6 +2445,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Sprite_Seed::RunAlways lets the hand take a live plant only in bloom (SetGrabable, slot +0x298,
     // VA 0x6a8e60-0x6a8e86).
     if (phase === "live" && stage) return false;
+    if (piano && playedKey) stopKeys();
     // Sprite_Seed::RunClicksGrabbed makes a live plant a picked one, which shows its B groups from then on (SetDead,
     // VA 0x6a8ecc, 0x6a9285).
     phaseBeforeGrab = phase;
@@ -1853,13 +2454,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
       seedLook();
       positionDirty = true;
     }
-    for (const {id} of pending.values()) clock.clearTimeout(id);
+    for (const {id} of pending.values()) timers.clearTimeout(id);
     delete toy.dataset?.moving;
     previousFrame = current;
     previous = toy.getAttribute("transform");
     if (tray) {
       previousSlot = toy.dataset.chairSlot;
       delete toy.dataset.chairSlot;
+    }
+    previousFloat = floating;
+    if (floating) {
+      floating = null;
+      delete toy.dataset.tubSlot;
     }
     queueBeforeGrab = queue;
     queue = [];
@@ -1868,43 +2474,66 @@ export function bindNurseryToy(toy, clock = globalThis) {
     pointer = id;
     scene.dataset.heldToy = toy.id;
     toy.setAttribute("aria-pressed", "true");
-    babyHolds = false;
+    // ToySprite::RunClicksGrabbed posts event zero only once the hand has taken the toy (0x679d82).
+    if (toy.dataset.banner) {
+      toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-banner", {detail: JSON.parse(toy.dataset.banner)}));
+    }
+    // Revoke the claim before the hand moves the toy. Even a quick take and release between baby updates
+    // must end the old holder's split drawing or its aimed throw.
+    if (toy.dataset?.babyHolder) {
+      const actor = toy.dataset.babyHolder;
+      delete toy.dataset.babyHolder;
+      scene.dispatchEvent?.(new CustomEvent("babyz-toy-taken", {detail: {toy, actor}}));
+    }
     driver?.grab();
     blower?.reset();
     timekeeper?.reset();
-    if (turning) {
+    if (turning || doll) {
       // The grab keeps the Rattle's roll (ToySprite3D::RunClicksGrabbed, VA 0x67ae31). A pointer moves its ball 0 to
       // the hand. The keyboard holds it where ball 0 is.
-      beforeGrab = {shownRoll, friction, speed, drawn, fudger: {...fudger}};
+      beforeGrab = {shownRoll, friction, speed, drawn, fudger: {...fudger}, turning: turnTimer !== null};
       const [x, y] = translation(), [holdX, holdY] = holdPoint(current);
       heldAt = [x + holdX, y + holdY];
       speed = 0;
-      if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
+      if (doll) {
+        doll.grab();
+        aimRoll(fudger, 0);
+        timers.clearTimeout(turnTimer);
+        dollTick();
+      } else if (turnTimer === null) turnTimer = timers.setTimeout(turnTick, 30);
     } else if (block) {
       // A block has no grabbed group. It leaves its structure and shows one of its faces
       // (Sprite_Block_X1::SetGrabbing and RunClicksGrabbed, VA 0x619613, 0x61947e).
       stacker?.grab();
+    } else if (book && !sequence) {
+      // From the floor the book closes first (RunClicksGrabbed, VA 0x6a4617). The shelf gives the hand a closed
+      // copy through RemInHostExtraCode (VA 0x67a25d), passing GrabbedA alone.
+      lift(0, [...frames("PreGrabbed"), ...grabbed]);
     } else lift(0, sequence ?? grabbed);
-    if (rag || brush) scrubTimer = clock.setTimeout(scrubTick, 30);
-    if (can) pourTimer = clock.setTimeout(pourTick, 30);
-    if (thermometer) thermometerTimer = clock.setTimeout(thermometerTick, 30);
+    if (rag || brush || (sponge && scene.querySelector("#kitchen-stains"))) {
+      scrubTimer = timers.setTimeout(scrubTick, frameTime);
+    }
+    if (can) pourTimer = timers.setTimeout(pourTick, 30);
+    if (thermometer) thermometerTimer = timers.setTimeout(thermometerTick, 30);
     plushFoley();
-    toy.dispatchEvent(new Event("babyz-" + foley + "-" + sound, {bubbles: true}));
+    toySound(foley + "-" + sound);
+    // AlpoSprite::RunClicksGrabbed (VA 0x641201). A shelf gives its copy through RemInHostExtraCode instead.
+    if (!sequence) handEvent(2);
     return true;
   }
-  function release(id, cancel, slow = false) {
+  function release(id, cancel, slow = null) {
     if (pointer !== id) return;
-    if (liftTimer !== null) clock.clearTimeout(liftTimer);
+    if (liftTimer !== null) timers.clearTimeout(liftTimer);
     liftTimer = null;
-    if (scrubTimer !== null) clock.clearTimeout(scrubTimer);
+    if (scrubTimer !== null) timers.clearTimeout(scrubTimer);
     scrubTimer = null;
     scrubQueue = [];
     // A can that leaves the hand stops its water and plays the last of it (Sprite_WCan::RunUpdate, VA 0x6aa9a8).
-    if (pourTimer !== null) clock.clearTimeout(pourTimer);
+    if (pourTimer !== null) timers.clearTimeout(pourTimer);
     pourTimer = null;
     pourQueue = [];
     endPour();
-    if (thermometerTimer !== null) clock.clearTimeout(thermometerTimer);
+    if (thermometerTimer !== null) timers.clearTimeout(thermometerTimer);
     thermometerTimer = null;
     thermometerQueue = [];
     reading = {count: 0, step: -1, value: -1};
@@ -1914,21 +2543,40 @@ export function bindNurseryToy(toy, clock = globalThis) {
     for (const control of controls) control.disabled = false;
     controls = [];
     toy.setAttribute("aria-pressed", "false");
+    const slot = toy.dataset?.cabinetSlot;
+    delete toy.dataset?.cabinetSlot;
+    if (cancel && slot !== undefined) {
+      putAway();
+      scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail: {kind, slot: Number(slot)}}));
+      return;
+    }
     if (cancel) {
       toy.setAttribute("transform", previous);
       if (previousSlot !== undefined) toy.dataset.chairSlot = previousSlot;
+      if (previousFloat) {
+        floating = previousFloat;
+        toy.dataset.tubSlot = String(floating.slot);
+      }
       if (phase !== phaseBeforeGrab) {
         phase = phaseBeforeGrab;
         seedLook();
       }
-      if (turning) showTurn(previousFrame);
+      if (doll) {
+        doll.cancel();
+        timers.clearTimeout(turnTimer);
+        turnTimer = null;
+        showDoll(previousFrame);
+        if (beforeGrab.turning) nextDollFrame();
+      } else if (turning) showTurn(previousFrame);
       else show(previousFrame);
       queue = queueBeforeGrab;
-      if (turning) {
+      if (turning || doll) {
         ({shownRoll, friction, speed, drawn} = beforeGrab);
         Object.assign(fudger, beforeGrab.fudger);
       }
-      for (const [kind, {callback}] of pending) nextTick(kind, callback);
+      if (fromChest !== null) restoreSlot(fromChest);
+      fromChest = null;
+      for (const [kind, {callback, addVelocity}] of pending) nextTick(kind, callback, undefined, addVelocity);
       // The grab took a block out of its structure. It stands on it again where it can, and falls where it cannot.
       if (stacker && stacker.drop() !== "stack" && !pending.has("motion")) {
         lastFreePosition = translation();
@@ -1936,9 +2584,30 @@ export function bindNurseryToy(toy, clock = globalThis) {
       }
       return;
     }
+    fromChest = null;
     blower?.reset();
     timekeeper?.drop();
     pending.clear();
+    // A successful offer clears the hand while the baby keeps the toy (0x55e902, 0x55ed30).
+    if (babyHolds()) return;
+    if (toy.dataset?.chestSlot !== undefined) {
+      if (turnTimer !== null) timers.clearTimeout(turnTimer);
+      turnTimer = null;
+      if (doll) {
+        // A held transition can have a different size from the lying or seated doll on reload.
+        doll.cancel();
+        showDoll(doll.initial(doll.record()));
+        shownRoll = 0;
+        Object.assign(fudger, {mode: "none", target: 0, velocity: 0});
+      }
+      return;
+    }
+    if (doll && !away) {
+      doll.drop();
+      nextDollFrame();
+    }
+    if (magnet) dropMagnet();
+    if (tub && slow && !away) dropInTub();
     // Sprite_Seed::RunClicksDropped draws a seed's wait again (VA 0x6a8f12).
     if (sown && phase === "seed") {
       wait = seedWait(draw);
@@ -1946,15 +2615,29 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     if (slow) {
       plushFoley();
-      groundContact();
-      toy.dispatchEvent(new Event("babyz-" + foley + "-drop", {bubbles: true}));
+      dropSound(lastFreePosition);
     }
+    // RunClicksDropped sends the previous holder after a gentle drop's foley or directly on a throw
+    // (VA 0x641230-0x64128f). A return to storage or a transfer bypasses the room release.
+    if (slow !== null && !away && toy.dataset?.chairSlot === undefined) {
+      if (kind === "rattle") rattleDropped = true;
+      handEvent(slow ? 3 : 5);
+    }
+    // The car's own update shows its dropped and resting frames.
+    if (driver) driver.drop();
+    else dropFrames();
+    if (magnet) followDoor();
+    // RunClicksDropped sends event 17 after queuing the open book. The shelf takes a book without running it.
+    if (book && !away) pushEvent(17);
+    growSoon();
+  }
+  function dropFrames() {
     function advance(index) {
       // The Rattle has no dropped frames: it keeps the roll the hand left it at and turns from there. A block has
       // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows. Neither has the bowl:
       // it keeps the frame the hand left it on (Sprite_Bowl::RunClicksDropped, VA 0x696598).
       show(dropped[index] ?? (turning || block || bowl ? current : rest));
-      if (lastFreePosition && (!tray || toy.dataset.chairSlot === undefined)) {
+      if (lastFreePosition && !floating && (!tray || toy.dataset.chairSlot === undefined)) {
         const [x, y] = lastFreePosition;
         const {left, top, right, bottom} = frameBounds(current);
         const clippedX = Math.max(-left, Math.min(width - right, x));
@@ -1969,10 +2652,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       } else if (index < dropped.length) nextTick("filmstrip", () => advance(index + 1));
       else if (!pending.has("motion")) savePosition();
     }
-    // The car's own update shows its dropped and resting frames.
-    if (driver) driver.drop();
-    else advance(0);
-    growSoon();
+    advance(0);
   }
   // Sprite_Cloc::RunClicksDropped (VA 0x697b97), before the release. A clock that the hand lets go while it moves more
   // than one pixel an update falls, and so does one whose draw rectangle overlaps, edges apart, another sprite of the
@@ -1981,18 +2661,21 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // a clock whose draw rectangle the room's walls hold (onWall) stays not physical, plays foley type 5, one of its
   // three hooks, and takes ToySprite's release with MountedA and HangingA, and one that they do not hold falls.
   function hangOrFall(dx, dy) {
-    const rect = drawRect(), [left, top, right, bottom] = rect;
+    // Sprite_Pict::RunClicksDropped extends the bottom by seven pixels for both tests (VA 0x6a2e12).
+    const rect = drawRect();
+    if (wallFrame) rect[3] += 7;
+    const [left, top, right, bottom] = rect;
     const over = ([l, t, r, b]) => left < r && top < b && l < right && t < bottom;
-    const blockers = fixtures.filter(over), baby = babyRect();
-    if (baby && over(baby)) blockers.push(baby);
+    const blockers = fixtures.filter(over);
+    for (const [, baby] of roomBabies()) if (over(baby.rect)) blockers.push(baby.rect);
     scene.dispatchEvent(new CustomEvent("babyz-wall-test", {detail: {toy, rect, blockers}}));
     const hangs = Math.hypot(dx, dy) <= 1 && !blockers.length && onWall(rect, walls);
     settle(!hangs);
-    if (hangs) toy.dispatchEvent(new Event("babyz-" + kind + "-hook", {bubbles: true}));
+    if (hangs) toySound(kind + "-hook");
   }
-  // A room that carries a Cuckoo Clock holds it or its closet's model, and each of its toys answers the clock's test.
-  if (scene.querySelector('.movable-toy [data-toy-kind="cuckoo-clock"]')) {
-    scene.addEventListener("babyz-wall-test", event => {
+  // Each toy answers the wall test of a clock or a picture frame.
+  if (changesRoom || scene.dataset.wall || scene.querySelector('.movable-toy [data-toy-kind="cuckoo-clock"]')) {
+    inRoom("babyz-wall-test", event => {
       const {toy: other, rect: [l, t, r, b], blockers} = event.detail;
       if (other === toy || away || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
@@ -2011,22 +2694,25 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.dispatchEvent(ask);
     return ask.defaultPrevented;
   }
-  function putAway() {
+  function putAway(cleaning = false) {
     // SpriteCloset::MoveAlpoInside deletes the toy (VA 0x6615c1). A copy from a closet goes with its place, and the
     // room's own toy stays hidden, as the model of the closet's copies, also after a reload
     // (babyz/rooms.md#the-closets).
-    stacker?.remove();
-    for (const {id} of pending.values()) clock.clearTimeout(id);
+    stacker?.remove(cleaning);
+    blower?.stop();
+    if (plushTimer !== null) timers.clearTimeout(plushTimer);
+    for (const {id} of pending.values()) timers.clearTimeout(id);
     pending.clear();
-    clock.clearTimeout(turnTimer);
+    timers.clearTimeout(turnTimer);
     turnTimer = null;
-    clock.clearTimeout(growTimer);
+    timers.clearTimeout(growTimer);
     growTimer = null;
     if (!toy.id.includes("-closet-")) {
       svg.setAttribute("display", "none");
       changeMembership(room, clock, kept => kept.away.includes(entry) || kept.away.push(entry));
       return;
     }
+    releasePhoto();
     svg.remove();
     changeMembership(room, clock, kept => { kept.copies = kept.copies.filter(copy => copy !== entry); });
     try {
@@ -2035,8 +2721,57 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // Blocked local storage keeps nothing to remove.
     }
   }
+  // Sprite_Case::CleanUpPlaypen checks the room's toys for GetCleanable, !GetRooted and GetPhysical
+  // (VA 0x6837b8–0x683870). Both potted plants, the magnets and the Big Teddy Bear clear GetCleanable.
+  // A mounted clock or frame is not physical. Use the original closet record even when the chest brought the toy here.
+  toy.addEventListener("babyz-clean-up-toy", ({detail}) => {
+    if (detail.scene !== scene || away || svg.getAttribute("display") === "none" ||
+        pointer !== null || keysPointer !== null || babyHolds() || toy.dataset.chestSlot !== undefined ||
+        toy.dataset.chairSlot !== undefined || toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined ||
+        plant || magnet || kind === "big-teddy-bear" || phase === "live" || (wallToy && !physical)) return;
+    away = true;
+    putAway(true);
+    detail.count++;
+  });
+  // HandleUserTugging (0x55b0f9) follows the baby's toy with the cursor for the
+  // first nine updates. Keep the pointer captured and reserve the hand, but let
+  // the baby move the toy until its tenth update actually gives it to the hand.
+  function endTug(keepCapture = false) {
+    if (!tug) return;
+    const {pointerId} = tug.press;
+    tug = null;
+    delete toy.dataset.held;
+    if (!keepCapture && toy.hasPointerCapture?.(pointerId)) toy.releasePointerCapture(pointerId);
+  }
+  toy.addEventListener("babyz-toy-tug", ({detail}) => {
+    if (!tug || detail.actor !== toy.dataset.babyHolder) return;
+    if (detail.cancel || scene.closest?.("[hidden]") || away) return endTug();
+    // A browser cannot warp the pointer. Follow the grip until the player moves
+    // it. Outside the rectangle the count pauses while the button stays down.
+    if (tug.moved) {
+      const at = handPoint(tug.press);
+      if (!at || !within(at, drawRect())) return;
+      tug.moved = false;
+    }
+    if (++tug.count < 10) return;
+    const {press} = tug;
+    endTug(true);
+    if (!pick(press.pointerId)) return;
+    detail.taken = true;
+    handId = null;
+    move(press);
+  });
   toy.addEventListener("pointerdown", event => {
     if (!event.isPrimary || event.button !== 0) return;
+    if (babyHolds()) {
+      const at = handPoint(event);
+      if (tug || pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
+          scene.querySelector('[data-held="true"]') || !at || !within(at, drawRect())) return;
+      toy.setPointerCapture(event.pointerId);
+      toy.dataset.held = "true";
+      tug = {press: event, count: 0, moved: false};
+      return;
+    }
     let key = 0, beating = false;
     if (piano) {
       // Sprite_Piano::RunClicks answers a new press while the hand holds nothing. With no key playing it plays the key
@@ -2045,7 +2780,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const at = handPoint(event);
       if (!at || pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
           scene.querySelector('[data-held="true"]')) return;
-      key = playedKey ? 0 : keyUnder(at);
+      // A key played by a baby yields immediately to a new press or pickup.
+      if (playedKey) stopKeys();
+      key = keyUnder(at);
       const [left, top, right, bottom] = drawRect();
       if (!within(at, [left, top, right, top + Math.trunc((bottom - top) / 4)])) {
         if (key) playKey(key);
@@ -2065,6 +2802,29 @@ export function bindNurseryToy(toy, clock = globalThis) {
       beating = within(at, [left, top, right, grabTop + Math.trunc((bottom - grabTop) / 3)]);
       if (!within(at, [left, grabTop, right, bottom])) {
         if (beating) beat();
+        return;
+      }
+    }
+    if (book) {
+      // FixRects gives the hand the middle and each turn a whole third of the width, rounded down (VA 0x6a48e4).
+      // A new press can turn a page only with no frames left to show (RunClicks, VA 0x6a4c38).
+      const at = handPoint(event);
+      if (!at || pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]')) return;
+      const [left, top, right, bottom] = drawRect();
+      if (!within(at, [left, top, right, bottom])) return;
+      const third = Math.trunc((right - left) / 3);
+      const step = at[0] < left + third ? -1 : at[0] >= right - third ? 1 : 0;
+      if (step) {
+        if (!noFrameToCome() || page + step < 1 || page + step > pages.length) return;
+        page += step;
+        toy.dataset.pictureBook = String(page);
+        rest = pages[page - 1];
+        playFrames([...frames(step > 0 ? "ForePage" : "BackPage"), rest]);
+        toySound(foley + "-turn");
+        pushEvent(13);
+        lastFreePosition = translation();
+        positionDirty = true;
+        savePosition();
         return;
       }
     }
@@ -2119,6 +2879,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   });
   toy.addEventListener("pointermove", move);
   toy.addEventListener("pointerup", event => {
+    if (tug?.press.pointerId === event.pointerId) endTug();
     releaseKeys(event.pointerId);
     if (pointer !== event.pointerId) return;
     const at = handPoint(event);
@@ -2127,7 +2888,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const origin = carry(at);
       // Keep the resting toy reachable when the captured pointer leaves the page.
       const {width, height} = svg.viewBox.baseVal;
-      const box = key => Number(rest.getAttribute(key));
+      const box = key => Number((magnet || wallFrame ? current : rest).getAttribute(key));
       placed = [Math.max(-box("x"), Math.min(width - box("x") - box("width"), origin[0])),
                 Math.max(-box("y"), Math.min(height - box("y") - box("height"), origin[1]))];
       place(placed);
@@ -2143,6 +2904,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
     const [left, top, right, bottom] = drawRect();
     const detail = {kind, point: [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], scene};
+    if (caseable && slow && placed && stow(event.pointerId, detail.point, at)) return;
     // The Clothes Closet's diaper genie, drawn above the closets, takes a dirty diaper released in its drop rectangle.
     // Its MoveAlpoInside deletes the diaper and plays the genie's own sound, not the diaper's (Clothes Closet RVA
     // 0x16a0-0x17de, diaper-genie.mjs).
@@ -2158,22 +2920,24 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // stops at the first that answers (VA 0x6409e6-0x640a98). A bucket that a block overlaps takes it in and deletes
     // it, without a sound. A structure that the block can stand on or beside takes it in, and the block keeps its
     // place there: its release handler does not run, so no drop sounds. A block whose draw rectangle it only overlaps
-    // ends the asking, and the block falls as any toy. The page asks the buckets first and then the blocks
-    // (babyz/toys.md#the-blocks).
-    const intoBucket = new CustomEvent("babyz-bucket-drop",
-                                       {bubbles: true, cancelable: true, detail: {rect: [left, top, right, bottom]}});
-    if (block && slow && placed) toy.dispatchEvent(intoBucket);
-    if (intoBucket.defaultPrevented) {
-      away = true;
-      release(event.pointerId, false);
-      putAway();
-      return;
-    }
-    const stacked = block && slow && placed ? stacker?.drop() : null;
-    if (stacked === "stack") {
-      release(event.pointerId, false);
-      savePosition();
-      return;
+    // ends the asking, and the block falls as any toy. Only a block drawn above the frontmost overlapping bucket
+    // can answer before that bucket (babyz/toys.md#the-blocks).
+    let stacked;
+    if (block && slow && placed) {
+      const target = {rect: [left, top, right, bottom], bucketLevel: -1};
+      toy.dispatchEvent(new CustomEvent("babyz-bucket-drop", {bubbles: true, detail: target}));
+      stacked = stacker?.drop(null, target.bucketLevel);
+      if (!stacked && target.bucketLevel !== -1) {
+        away = true;
+        release(event.pointerId, false);
+        putAway();
+        return;
+      }
+      if (stacked === "stack") {
+        release(event.pointerId, false);
+        savePosition();
+        return;
+      }
     }
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     // A treat box takes a treat released in its band, and Sprite_TBox::MoveAlpoInside deletes a treat, type 55, that
@@ -2195,7 +2959,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const pillowBelow = onto.sort((a, b) => drawLevel(a.toy) - drawLevel(b.toy)).at(-1);
     pillowBelow?.press();
     if (!intoBox.defaultPrevented && !stacked && !pillowBelow && slow && placed &&
-        scene.querySelector(".closet-contents[data-keeps]")) {
+        (scene.querySelector(".closet-contents[data-keeps]") || scene.querySelector("#kitchen-fridge"))) {
+      if (room === "Kitchen") detail.hand = at;
       toy.dispatchEvent(ask);
     }
     if (ask.defaultPrevented || intoBox.defaultPrevented || dressesBaby()) {
@@ -2218,7 +2983,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       intoBottle.detail.back();
       return;
     }
-    if (cuckoo) hangOrFall(dx, dy);
+    if (wallToy) hangOrFall(dx, dy);
     if (tray && slow && placed) {
       // Keep the resting rectangle for a reload. The drop animation follows the tray through show().
       const {left, top, right, bottom} = frameBounds(rest);
@@ -2227,20 +2992,35 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (toy.dataset.chairSlot !== undefined) lastFreePosition = translation();
     }
     release(event.pointerId, false, slow);
-    if (turning) letGo(Math.hypot(dx, dy));
+    if (turning || doll) letGo(Math.hypot(dx, dy));
     if (beach) beachRelease(dx, dy);
     if (placed) savePosition();
-    if (prior && (!tray || toy.dataset.chairSlot === undefined)) startToyMotion(lastFreePosition, dx, dy);
+    if (prior && (!tray || toy.dataset.chairSlot === undefined)) startToyMotion(lastFreePosition, dx, dy, true);
     stillBall();
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
     toy.addEventListener(type, event => {
+      if (tug?.press.pointerId === event.pointerId) endTug();
       releaseKeys(event.pointerId);
       release(event.pointerId, true);
     });
   }
   toy.addEventListener("keydown", event => {
-    if (event.repeat || (event.key !== "Enter" && event.key !== " ")) return;
+    if (event.repeat) return;
+    // Port addition. Only the focused instrument takes bare number keys, with the same free hand as a press.
+    if ((piano || drum) && /^[1-7]$/.test(event.key)) {
+      const key = Number(event.key);
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          toy.ownerDocument.activeElement !== toy || away || svg.getAttribute?.("display") === "none" ||
+          scene.closest?.("[hidden]") || pointer !== null || keysPointer !== null || babyHolds() ||
+          scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
+          (piano ? !keyFrames[key - 1] : key !== 1 || !beats.length)) return;
+      event.preventDefault();
+      if (piano) hitKey(key, true);
+      else beat();
+      return;
+    }
+    if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     if (pointer === "keyboard") {
       if (toy.transform?.baseVal?.numberOfItems) {
@@ -2255,11 +3035,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
       }
       // A block that the keyboard lets go stands on a structure as one that the hand lets go gently.
       const stacked = stacker?.drop() === "stack";
-      if (cuckoo) hangOrFall(0, 0);
-      release("keyboard", false, !stacked);
-      if (turning) letGo(0);
+      if (wallToy) hangOrFall(0, 0);
+      release("keyboard", false, stacked ? null : true);
+      if (turning || doll) letGo(0);
       if (beach) beachRelease(0, 0);
-      if (lastFreePosition && !stacked) startToyMotion(lastFreePosition, 0, 0);
+      if (lastFreePosition && !stacked) startToyMotion(lastFreePosition, 0, 0, true);
       stillBall();
     } else pick("keyboard");
   });
@@ -2267,8 +3047,113 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A closet's slot puts its new toy straight into the hand: SpriteCloset::check_run_clicks_on_rect makes the toy and
   // gives it to the hand without the toy's own press handling, so no key or beat plays (Babyz.exe VA 0x660ec8,
   // babyz/rooms.md#the-closets).
+  function arriveIn(target) {
+    if (scene === target) return;
+    for (const [type, handle] of listeners) {
+      scene.removeEventListener(type, handle);
+      target.addEventListener(type, handle);
+    }
+    toyHomes.set(toy, home);
+    scene = target;
+    roomTimers?.moveTo(target);
+    scene.append(svg);
+    handId = null;
+    ({horizons, materials, cell, ledges} = roomFloor(scene));
+    Object.assign(motionBody, {scene, horizons, materials, cell, ledges});
+    tray = trayToy && scene.dataset.chairTray;
+    tub = bathToy && scene.dataset.bathtubRect?.split(",").map(Number);
+    if (sown) soil = rectangles(scene.dataset.seedGround);
+    if (wallToy) {
+      walls = rectangles(scene.dataset.wall);
+      fixtures = rectangles(scene.dataset.wallBlockers);
+    }
+  }
+  function storeInSlot(slot) {
+    blower?.stop();
+    toy.dataset.chestSlot = String(slot);
+    svg.setAttribute("display", "none");
+  }
+  function restoreSlot(slot) {
+    const detail = {toy, slot, frame: awayFrame ?? rest, accepted: false};
+    toy.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
+    if (detail.accepted || chest.dataset?.ready === undefined) storeInSlot(slot);
+    else {
+      delete toy.dataset.chestSlot;
+      svg.removeAttribute("display");
+      // A smaller chest or an occupied slot returns this toy to its room.
+      // Forget only the rejected claim, leaving any newer placement alone.
+      try {
+        const kept = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
+        if (kept?.chest === slot) {
+          delete kept.chest;
+          clock.localStorage.setItem(storageKey, JSON.stringify(kept));
+        }
+      } catch {
+        // The toy still returns to the room when storage is blocked.
+      }
+    }
+  }
+  function stow(id, point, hand) {
+    const detail = {toy, frame: awayFrame ?? (doll ? previousFrame : rest), point, hand, slot: null};
+    toy.dispatchEvent(new CustomEvent("babyz-chest-drop", {bubbles: true, detail}));
+    if (detail.slot === null) return false;
+    storeInSlot(detail.slot);
+    release(id, false);
+    savePosition();
+    return true;
+  }
+  if (caseable) {
+    if (validRect && Number.isInteger(saved.chest) && svg.getAttribute("display") !== "none") restoreSlot(saved.chest);
+    toy.addEventListener("babyz-chest-sync", () => restoreSlot(Number(toy.dataset.chestSlot)));
+    toy.addEventListener("babyz-chest-transfer", ({detail: {scene: target, slot}}) => {
+      if (slot !== null) {
+        storeInSlot(slot);
+        place(translation());
+        savePosition();
+        return;
+      }
+      // A smaller chest returns excess toys to the active room. Spread them across the floor.
+      arriveIn(target);
+      delete toy.dataset.chestSlot;
+      svg.removeAttribute("display");
+      if (wallToy) settle(true);
+      blower?.reset();
+      show(rest);
+      const {left, top, right, bottom} = frameBounds(rest);
+      const x = draw(Math.max(1, width - (right - left) + 1)) - left;
+      const y = Math.max(-top, Math.trunc(height / 2) - bottom);
+      place([x, y]);
+      savePosition();
+      checkBrush();
+      startToyMotion(lastFreePosition, 0, 0, true);
+    });
+    toy.addEventListener("babyz-chest-take", ({detail}) => {
+      const {scene: target, pointer: press} = detail;
+      if (toy.dataset.chestSlot === undefined || target.dataset.heldToy || target.querySelector('[data-held="true"]')) return;
+      arriveIn(target);
+      fromChest = Number(toy.dataset.chestSlot);
+      delete toy.dataset.chestSlot;
+      svg.removeAttribute("display");
+      if (!pick(press.pointerId)) {
+        storeInSlot(fromChest);
+        fromChest = null;
+        return;
+      }
+      detail.taken = true;
+      checkBrush();
+      toy.setPointerCapture(press.pointerId);
+      move(press);
+    });
+  }
   toy.addEventListener("babyz-closet-grab", event => {
     const press = event.detail;
+    const target = sown && chest && press.target?.closest(".scene");
+    if (target && target !== scene) {
+      arriveIn(target);
+      timers.clearTimeout(growTimer);
+      growTimer = null;
+      growSoon();
+    }
     // Sprite_Pill::RemInHostExtraCode pushes TakeOutA and then GrabbedA for a pillow the hand takes out of a closet
     // (VA 0x6a5b1a-0x6a5b95), and a picture frame shows MountedA once, keeping its last frame, as a Cuckoo Clock does.
     // The Medicine Bottle gives the hand its dropper with the dropper's foley type 5 in place of a pickup (Medicine
@@ -2287,28 +3172,30 @@ export function bindNurseryToy(toy, clock = globalThis) {
     lastFreePosition = translation();
     positionDirty = true;
     release(pointer, false);
-    if (modelled) letGo(0);
+    if (modelled || doll) letGo(0);
     startToyMotion(lastFreePosition, 0, 0);
   });
   // A baby that bites a treat from the hand deletes it, and the hand holds nothing (PossiblyChompDownOnFood,
   // VA 0x5a04c1-0x5a051c, babyz/feeding.md#a-treat-from-the-hand). The treat goes with its record.
   if (treat) {
     toy.ownerDocument.addEventListener("babyz-treat-eaten", event => {
-      if (event.detail?.toy !== toy.id || away) return;
+      if (!named(event) || heldByAnother(event)) return;
       away = true;
+      endTug();
+      delete toy.dataset.babyHolder;
       if (pointer !== null) release(pointer, false);
       putAway();
     });
   }
   // A Red Toy Car that drives into a toy of its room asks for the toy's draw rectangle (Red Toy Car RVA 0x2f7b-0x2fb7,
-  // babyz/toys.md#the-red-toy-car), and may push it. A room that carries the car holds its closet's model.
-  if (scene.querySelector('.movable-toy [data-toy-kind="toy-car"]')) {
-    scene.addEventListener("babyz-toy-bump", event => {
+  // babyz/toys.md#the-red-toy-car), and may push it. With a travelling chest any room can receive a car.
+  if (chest || scene.querySelector('.movable-toy [data-toy-kind="toy-car"]')) {
+    inRoom("babyz-toy-bump", event => {
       const {toy: other, rect: [l, t, r, b], hits} = event.detail;
       if (other === toy || away || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
       if (l < right && t < bottom && r > left && b > top) {
-        hits.push({toy, size: Number(toy.dataset?.toySize), free: pointer === null, push: pushed});
+        hits.push({toy, size: Number(toy.dataset?.toySize), free: pointer === null && !babyHolds(), push: pushed});
       }
     });
   }
@@ -2316,93 +3203,182 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // RunUpdate, VA 0x6aa9a8). A room that carries the can holds it or its closet's model. The water makes a toy wet,
   // adjective 14 at 1, which nothing on the pages reads, so the page keeps no mark of it
   // (babyz/toys.md#the-watering-can).
-  if (scene.querySelector('.movable-toy [data-toy-kind="watering-can"]')) {
-    scene.addEventListener("babyz-toy-pour", event => {
+  if (chest || scene.querySelector('.movable-toy [data-toy-kind="watering-can"]')) {
+    inRoom("babyz-toy-pour", event => {
       const {toy: other, rect: [l, t, r, b], under} = event.detail;
       if (other === toy || away || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
       if (left < r && top < b && l < right && t < bottom) under.push(toy);
     });
   }
-  // AlpoSprite::AddVelocity gives the toy the car's push (VA 0x643620), which the page starts as a throw from where the
-  // toy lies, in place of any motion it had. AlpoSprite::SetUsed then shows UsedA and RestingA when the filmstrip
-  // names UsedA and no frame is to come, and plays a slow drop. Without UsedA it plays one when the toy moves at 30 or
-  // faster (VA 0x642f7b). The pages' toys that a car can push are the balls, whose motion shows the frames they
-  // queue, the Rattle and other cars, which a push does not move (startToyMotion).
-  function pushed(dx, dy) {
+  // The car adds to a moving toy's velocity before SetUsed checks its speed (VA 0x6431a0).
+  // A baby swat supplies its own velocity and may ask for a separate use.
+  function pushed(dx, dy, swat) {
     // Sprite_Block_X1::SetUsed takes a block out of its structure as a grab does (VA 0x61952b).
     stacker?.leave();
     const motion = pending.get("motion");
-    if (motion) {
-      clock.clearTimeout(motion.id);
+    const addVelocity = !swat && motion?.addVelocity;
+    if (motion && !addVelocity) {
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
     }
     lastFreePosition = translation();
     positionDirty = true;
-    if (ball && !queue.length) queue = [...rolls[0], rest];
-    if (ball || Math.hypot(dx, dy) >= 30) {
-      groundContact();
-      toy.dispatchEvent(new Event("babyz-" + foley + "-drop", {bubbles: true}));
+    const speed = addVelocity ? addVelocity(dx, dy) : Math.hypot(dx, dy);
+    // The baby uses the toy after a hit. Its own SetUsed supplies both the filmstrip and the sound.
+    if (!swat?.use && ball && !queue.length) queue = [...rolls[0], rest];
+    if (!swat?.use && (ball || speed >= 30)) {
+      dropSound(lastFreePosition);
     }
-    if (turning) {
-      letGo(Math.hypot(dx, dy));
-      if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
+    if (addVelocity) return;
+    if (turning || doll) {
+      letGo(speed);
+      if (doll) nextDollFrame();
+      else if (turnTimer === null) turnTimer = timers.setTimeout(turnTick, 30);
     }
-    startToyMotion(lastFreePosition, dx, dy);
+    startToyMotion(lastFreePosition, dx, dy, Boolean(motion));
+    if (swat?.use) used(true, speed);
   }
   // The baby's own pick-up, let-go and swat reach the toy as document events that name its id
   // (web/babyz/entry-playback.mjs, babyz/toys.md#playing-with-the-toy). A toy the baby holds follows the baby's hand
   // ball there, so its own motion stops until the baby lets go, which leaves it where it was held with no speed
   // (DetachSprites). A swat gives it a velocity as a push does. The hand may take a toy from the baby.
-  let babyHolds = false;
+  // The claim stays on the toy through an aimed throw until the actual drop. It is separate from the player's
+  // data-held flag, so the hand can still pick up this or another toy. Untagged pages have one baby.
   const named = event => !away && event.detail?.toy === toy.id;
+  const heldByAnother = event => babyHolds() && toy.dataset.babyHolder !== (event.detail.actor || "main");
   toy.ownerDocument?.addEventListener?.("babyz-toy-baby-hold", event => {
-    if (!named(event) || pointer !== null) return;
+    if (!named(event)) return;
+    const {detail} = event;
+    const accepted = !heldByAnother(event) && (pointer !== null) === Boolean(detail.offered) &&
+      toy.dataset.chestSlot === undefined && svg.getAttribute?.("display") !== "none";
+    if (detail.actor) detail.accepted = accepted;
+    if (!accepted || babyHolds()) return;
+    toy.dataset.babyHolder = detail.actor || "main";
+    if (pointer !== null) release(pointer, false);
+    if (kind === "rattle") {
+      // RunUpdate checks the shake even in a baby's hand (0x6a82e6). End the cursor swing and leave
+      // positioning to carryToy. The roll has no resting aim until release, so turnTick keeps sampling.
+      fudger.mode = "none";
+      if (turnTimer === null) {
+        drawn = translation();
+        turnTick();
+      }
+    }
+    if (doll) {
+      doll.baby();
+      restTurn();
+      nextDollFrame();
+    }
+    if (tray && toy.dataset.chairSlot !== undefined) {
+      // A successful seated pickup frees the place even while the toy is still over the tray.
+      delete toy.dataset.chairSlot;
+      toy.style.translate = "";
+      lastFreePosition = translation();
+      positionDirty = true;
+      savePosition();
+    }
+    if (magnet) {
+      cutFilmstrip();
+      timers.clearTimeout(pending.get("magnet")?.id);
+      pending.delete("magnet");
+      settle(true);
+      followDoor();
+      show(grabbed[0]);
+    }
     stacker?.leave();
     const motion = pending.get("motion");
     if (motion) {
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
     }
-    babyHolds = true;
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-baby-drop", event => {
     if (!named(event)) return;
-    babyHolds = false;
+    const accepted = !heldByAnother(event) && (!event.detail.actor || babyHolds());
+    if (event.detail.actor) event.detail.accepted = accepted;
+    if (!accepted) return;
+    endTug();
+    delete toy.dataset.babyHolder;
     if (pointer !== null) return;
+    if (tray && event.detail.tray) {
+      const {left, top, right, bottom} = frameBounds(rest);
+      const [l, t, r, b] = drawRect();
+      const point = [Math.trunc((l + r) / 2), Math.trunc((t + b) / 2)];
+      scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true,
+        detail: {toy, point, rect: [left, top, right, bottom], fromBaby: true, chair: event.detail.chair}}));
+    }
     lastFreePosition = translation();
     positionDirty = true;
-    startToyMotion(lastFreePosition, 0, 0);
+    if (toy.dataset.chairSlot !== undefined) return savePosition();
+    if (event.detail.base && stacker?.drop(event.detail.base) === "stack") return savePosition();
+    if (doll) {
+      doll.drop();
+      letGo(Math.hypot(event.detail.dx ?? 0, event.detail.dy ?? 0));
+      nextDollFrame();
+    }
+    if (magnet) {
+      cutFilmstrip();
+      playFrames([...dropped, rest]);
+      savePosition();
+    }
+    startToyMotion(lastFreePosition, event.detail.dx ?? 0, event.detail.dy ?? 0);
     stillBall();
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {
-    if (named(event) && pointer === null) pushed(event.detail.dx, event.detail.dy);
+    if (!named(event) || babyHolds()) return;
+    const {dx, dy, offered, use} = event.detail;
+    if (pointer !== null) {
+      if (!offered || !use || Number(toy.dataset.toySize) !== 100) return;
+      // The offered toy is still in an Area. AlpoSprite::SetUsed clears the holder only
+      // without UsedA (0x64308c–0x6430c4). These overrides leave the hand in control.
+      if (piano || plush || rag || bowl || frames("UsedA").length) return used(true, Math.hypot(dx, dy));
+      const id = pointer;
+      lastFreePosition = translation();
+      if (wallToy) hangOrFall(dx, dy);
+      release(id, false);
+      if (id !== "keyboard" && toy.hasPointerCapture?.(id)) toy.releasePointerCapture(id);
+    }
+    pushed(dx, dy, event.detail);
   });
   // The crawl's nudge gives a toy in the room a velocity alone (babyz/autonomous-play.md#toys-in-the-way):
   // AlpoSprite::SetVelocity sets its speed and heading (VA 0x643285), which the page starts as a throw from where the
   // toy lies, in place of any motion it had. The use that may follow is an event of its own.
   toy.ownerDocument?.addEventListener?.("babyz-toy-nudge", event => {
-    if (!named(event) || pointer !== null) return;
+    if (!named(event) || pointer !== null || babyHolds()) return;
     const motion = pending.get("motion");
     if (motion) {
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
     }
     lastFreePosition = translation();
     positionDirty = true;
-    startToyMotion(lastFreePosition, event.detail.dx, event.detail.dy);
+    startToyMotion(lastFreePosition, event.detail.dx, event.detail.dy, Boolean(motion));
   });
   // A garment the tub takes off the baby flies out of the tub (babyz/clothing.md#the-bath-on-the-pages):
   // CreateClothingTakenOffBaby moves the new garment's draw point, the middle of its draw rectangle, to `point` and
   // sets its velocity (SetVelocity, VA 0x5988ec-0x598a03), which the page starts as the nudge's throw.
   if (garment) {
     toy.addEventListener("babyz-garment-tossed", ({detail: {point: [x, y], dx, dy}}) => {
-      // Its model lies in the room's template, where nothing binds it, so the copy shows no frame of its own yet
-      // (copyToy). It flies on its resting frame.
-      show(rest);
+      // The pickup plays even when the cursor never holds the garment (0x598891–0x5988b6).
+      // Sprite_Clot_Flat::InitToy queues DroppedA and RestingA (0x699b92–0x699c4d).
+      toySound("garment-pickup");
+      dropFrames();
       const [left, top, right, bottom] = drawRect(), [tx, ty] = translation();
       place([tx + x - Math.trunc((left + right) / 2), ty + y - Math.trunc((top + bottom) / 2)]);
+      // Only a tossed dirty diaper gets the baby as its previous holder (0x598ab1–0x598acf).
+      // Its drop selects the Dirty groups and plays type 1 below speed 30 (0x6abeb5, 0x641230).
+      if (dirtyDiaper) {
+        const slow = Math.hypot(dx, dy) < 30;
+        if (slow) dropSound(lastFreePosition);
+        pushEvent(slow ? 3 : 5);
+      }
       startToyMotion(lastFreePosition, dx, dy);
+      // SetVelocity alone leaves a model upright. A fast bounce can start its turn (0x67ac1e–0x67ac5b).
+      if (modelled && pending.has("motion")) {
+        aimRoll(fudger, shownRoll);
+        turnTick();
+      }
     });
   }
   // The baby's use of the toy it holds or, with `room`, of a toy in the room that its crawl touches (slot +0x354,
@@ -2424,13 +3400,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
     plushFoley();
     // The ground's contact is that under the toy where the baby holds it.
     lastFreePosition = translation();
-    groundContact();
-    toy.dispatchEvent(new Event("babyz-" + foley + "-drop", {bubbles: true}));
+    dropSound(lastFreePosition);
   }
   // A ball in the baby's hands is grabbed, so its update only shows its next frame, one in each update
   // (Sprite_Ball::RunUpdate, VA 0x691c93). Once the baby lets go, the updates of its motion show the rest.
   function heldBallFrame() {
-    if (!babyHolds || !queue.length) return;
+    if (!babyHolds() || !queue.length) return;
     show(queue.shift());
     nextTick("filmstrip", heldBallFrame);
   }
@@ -2439,11 +3414,28 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function stillBall() {
     if (ball && !pending.has("motion")) queue = [];
   }
-  function used(room = false) {
+  function used(room = false, speed = 0) {
     // Sprite_Brus::SetUsed only clears the brush's holder (SetGrabbing, slot +0x290, VA 0x6970cb), and
-    // Sprite_Block_X1::SetUsed moves a block only out of a structure or a bucket (VA 0x61952b). The Floor Piano's
-    // plays a key, which the pages leave out, and the Medicine Bottle's is not traced.
-    if (brush || block || piano || bottle) return;
+    // Sprite_Block_X1::SetUsed moves a block only out of a structure or a bucket (VA 0x61952b).
+    // The Medicine Bottle's is not traced.
+    if (block && room && toy.getAttribute("data-block-structure") !== null) stacker?.leave();
+    if (brush || block || bottle) return;
+    // The piano plays 1 + rand() % 7 with the full draw, then keeps the key down for four updates (RVA 0x1230).
+    if (piano) {
+      const key = 1 + Math.floor((clock.Math ?? Math).random() * 32768) % 7;
+      if (pointer === null) hitKey(key);
+      else if (keyFrames[key - 1]) playKey(key, false);
+      return;
+    }
+    if (pointer !== null) {
+      // The hand's sequence stops on release or cancellation. A pillow or bowl keeps
+      // swaying and the Bubble Machine keeps its own loop.
+      if (liftTimer === null && !machine && !rag) {
+        const sequence = plush ? frames("Chew" + "ABC"[draw(3)]) : [...frames("UsedA"), ...frames("RestingA")];
+        if (sequence.length) lift(0, sequence);
+      }
+      return slowDrop();
+    }
     if (pillow) return pressPillow();
     // Sprite_Bowl::SetUsed pushes no group of the bowl's filmstrip and plays foley type 1 at any speed, in a room too
     // (VA 0x6965cf-0x6966b2).
@@ -2451,15 +3443,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (ball) {
       if (!queue.length && !pending.has("filmstrip")) {
         queue = [...rolls[0], ...frames("RestingA")];
-        if (babyHolds) heldBallFrame();
+        if (babyHolds()) heldBallFrame();
         else stillBall();
       }
       return slowDrop();
     }
-    // Sprite_Chew::SetUsed, the Rubber Ducky's, pushes UsedA, which the Ducky's filmstrip does not name, and plays
-    // foley type 5 when no frame is to come (VA 0x69749c). Every foley type of the Ducky plays a squeak.
-    if (ducky) {
-      if (noFrameToCome()) toy.dispatchEvent(new Event("babyz-" + foley + "-drop", {bubbles: true}));
+    // Sprite_Chew::SetUsed (0x69749c) pushes UsedA with foley type 5 and no following rest.
+    // The Ducky lacks UsedA and squeaks for every foley type.
+    if (ducky || stuffed) {
+      if (noFrameToCome()) {
+        if (stuffed) playFrames(frames("UsedA"));
+        toySound(foley + (stuffed ? "-use" : "-drop"));
+      }
       return;
     }
     // A plush's own SetUsed pushes ChewA, ChewB or ChewC, by (rand() >> 2) % 3, when no frame is to come, and plays
@@ -2472,14 +3467,16 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // for a seed and for a picked plant, the only ones a baby can hold (VA 0x6a8f74). The Bubble Machine's update
     // pushes UsedA whenever no frame is to come, so its use finds one to come. The Red Toy Car's filmstrip names
     // neither group, and the Rattle has no filmstrip.
-    // On the pages only the crawl uses a live plant, which is rooted. With no frame to come Sprite_Seed::SetUsed pushes
-    // the Used and Planted groups of its stage and plays no sound (VA 0x6a8f74), which the pages leave out, as they
-    // show a plant by the last frame of its stage's growth.
-    if (seed && phase === "live" && noFrameToCome()) return;
+    // A swat or the crawl can use a rooted plant. With no frame to come Sprite_Seed::SetUsed pushes
+    // the Used and Planted groups of its stage without a sound. Otherwise it plays a slow drop (VA 0x6a8f74).
+    if (seed && phase === "live" && noFrameToCome()) return plantFrames(true);
     // A toy in a room whose filmstrip does not name UsedA plays its slow drop only when it moves at 30 or faster
     // (AlpoSprite::SetUsed, VA 0x642f7b), and the crawl's nudge gives it 15 at most.
     const usedA = frames("UsedA");
-    if (room && !usedA.length && !rag && !seed && !machine) return;
+    if (room && !usedA.length && !rag && !seed && !machine) {
+      if (speed >= 30) slowDrop();
+      return;
+    }
     if (!rag && !seed && !machine && !car && !turning && noFrameToCome()) {
       const first = usedA.length ? usedA : frames("DroppedA");
       if (first.length) playFrames([...first, ...frames("RestingA")]);
@@ -2487,26 +3484,34 @@ export function bindNurseryToy(toy, clock = globalThis) {
     slowDrop();
   }
   toy.ownerDocument?.addEventListener?.("babyz-toy-used", event => {
-    if (named(event) && pointer === null) used(event.detail.room);
+    if (named(event) && pointer === null && !heldByAnother(event)) used(event.detail.room);
   });
-  if (tray) toy.addEventListener("babyz-chair-tap", () => used());
+  // A Rag or Towel can reach a tray through the chest even when its first room has no chair.
+  if (trayToy) toy.addEventListener("babyz-chair-tap", () => used());
   // The car's own update runs in web/babyz/toy-car.mjs on this body. The page writes that module after this one, and
   // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
   if (car) {
     const body = {
-      clock, toy, scene, beep, room: [width, height], frames, bounds: frameBounds, show, translation, place,
-      savePosition, draw, babyRect, current: () => current, heading: () => heading,
+      clock: timers, toy, beep, room: [width, height], frames, bounds: frameBounds, show, translation, place,
+      // A bump asks the room the car now drives in. Its recordings stay with the room that supplied it.
+      get scene() { return scene; },
+      savePosition, draw, roomBabies, current: () => current, heading: () => heading,
       face: next => {
         face(next);
         positionDirty = true;
       },
       held: () => pointer !== null, away: () => away,
+      physics() {
+        const motion = pending.get("motion");
+        pending.delete("motion");
+        motion?.callback();
+      },
       // A room that the house page hides, and the hidden model of the closet's copies, keep the car still.
       hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
       // DownloadArea::GetHorizonAt answers the floor's horizon in the column of a point inside the room (VA 0x416420).
       horizonAt: x => horizons?.length > 0 && cell > 0
         ? horizons[Math.min(horizons.length - 1, Math.floor(Math.max(0, Math.min(width - 1, x)) / cell))] : 0,
-      dispatch: name => toy.dispatchEvent(new Event("babyz-" + kind + "-" + name, {bubbles: true})),
+      dispatch: name => toySound(kind + "-" + name),
       attach: hooks => {
         driver = hooks;
       },
@@ -2515,42 +3520,35 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.ownerDocument.addEventListener("babyz-toy-car-ready", () => driver || announce());
     announce();
   }
-  // The Bubble Machine's own update runs in web/babyz/bubbles.mjs on this body, coupled as the car's is. The bubbles
-  // are sprites of their own, which the page draws in the room's bubble layer (tools/babyz/nursery_browser.py). A
-  // bubble pops under the point of the hand, which the original reads from the mouse whether a button is down or not
-  // (Sprite_Bubble::RunUpdate, VA 0x65a31c). A touch that ends leaves no point. The point is read in the bubble layer,
-  // which stays when a machine goes back in a closet.
+  // The machine can move, but the bubbles it already blew stay in the room that received them.
   if (machine) {
-    const layer = scene.querySelector(".toy-bubbles [data-bubble-layer]"), view = layer?.ownerSVGElement;
-    const layerPoint = event => {
-      const matrix = view?.getScreenCTM();
-      if (!matrix) return null;
-      const point = view.createSVGPoint();
-      point.x = event.clientX;
-      point.y = event.clientY;
-      const local = point.matrixTransform(matrix.inverse());
-      return [Math.floor(local.x), Math.floor(local.y)];
-    };
-    for (const type of ["pointermove", "pointerdown"]) {
-      toy.ownerDocument.addEventListener(type, event => {
-        if (event.isPrimary) cursorAt = layerPoint(event);
-      }, {capture: true, passive: true});
-    }
-    for (const type of ["pointerup", "pointercancel"]) {
-      toy.ownerDocument.addEventListener(type, event => {
-        if (event.isPrimary && event.pointerType !== "mouse") cursorAt = null;
-      }, {capture: true, passive: true});
-    }
+    const layer = home.querySelector(".toy-bubbles [data-bubble-layer]");
     const body = {
-      clock, toy, scene, frames, show, drawRect, draw, layer,
-      cursor: () => cursorAt, away: () => away,
+      clock, toy, frames, show, drawRect, draw, layer,
+      get scene() { return scene; },
+      away: () => away,
+      stored: () => svg.getAttribute("display") === "none",
+      // The Playroom and tub already have a layer. Other rooms only need an empty drawing surface.
+      // Reuse the prepared bubbles and pop recordings from the original layer.
+      field() {
+        const host = scene;
+        let target = host.querySelector(".toy-bubbles [data-bubble-layer]");
+        if (!target) {
+          const view = layer.ownerSVGElement.cloneNode(false);
+          target = layer.cloneNode(false);
+          target.removeAttribute("id");
+          target.dataset.room = host.dataset.room;
+          view.append(target);
+          host.append(view);
+        }
+        return {clock, draw, scene: host, layer: target, models: layer, hidden: () => Boolean(host.closest?.("[hidden]"))};
+      },
       // Whether the baby holds the machine, which then pumps and makes no bubble.
-      held: () => babyHolds,
-      // A room that the house page hides, and the hidden model of the closet's copies, blow no bubbles.
-      hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
+      held: babyHolds,
+      hidden: () => Boolean(scene.closest?.("[hidden]")),
       // The frames of a grab or a release are still to come.
       busy: () => liftTimer !== null || pending.has("filmstrip"),
-      dispatch: name => toy.dispatchEvent(new Event("babyz-" + kind + "-" + name, {bubbles: true})),
+      dispatch: name => toySound(kind + "-" + name),
       attach: hooks => {
         blower = hooks;
       },
@@ -2565,7 +3563,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // hangs, and the path of its hands (tools/babyz/nursery_browser.py).
   if (cuckoo) {
     const body = {
-      clock, toy, frames, show,
+      clock: timers, toy, frames, show,
       swing: Array.from(toy.querySelectorAll("[data-clock-swing]")),
       hands: toy.querySelector("[data-clock-hands]"),
       // Sprite_Cloc::FixRects (VA 0x6980d3): the face of the frame the clock shows, which each frame carries.
@@ -2573,12 +3571,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // Whether the clock shows HangingA or a later frame of its filmstrip, the cuckoo's.
       hanging: () => ["HangingA", "BirdA"].includes(current.getAttribute("data-toy-frame")),
       // AlpoSprite::GetGrabbing answers the hand or the baby that holds the clock (slot +0x28c).
-      held: () => pointer !== null || babyHolds, away: () => away,
+      held: () => pointer !== null || babyHolds(), away: () => away,
       // A room that the house page hides, and the hidden model of the closet's copies, keep the clock as it is.
       hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
       // The frames of a grab or a release are still to come.
       busy: () => liftTimer !== null || pending.has("filmstrip"),
-      dispatch: name => toy.dispatchEvent(new Event("babyz-" + kind + "-" + name, {bubbles: true})),
+      // The clock can hang in a room without its own clock sound bank.
+      dispatch: name => toySound(kind + "-" + name),
       attach: hooks => {
         timekeeper = hooks;
       },
@@ -2594,7 +3593,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const stopMotion = () => {
       const motion = pending.get("motion");
       if (!motion) return;
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
     };
     const body = {
@@ -2602,6 +3601,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // The record the block was placed from, with the face and the structure it kept.
       saved: validRect ? saved : null,
       current: () => current,
+      get level() { return drawLevel(toy); },
       // The rules move a block whether or not the hand holds it.
       place: at => {
         toy.setAttribute("transform", `translate(${at[0]} ${at[1]})`);
@@ -2611,7 +3611,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       away: () => away,
       // A room that the house page hides keeps its blocks as they are.
       hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
-      held: () => pointer !== null || babyHolds,
+      held: () => pointer !== null || babyHolds(),
       moving: () => pending.has("motion"),
       // Whether frames are still to come, and Filmstrip::JumpCut, which drops them (VA 0x4ab45a).
       playing: () => pending.has("filmstrip"),
@@ -2706,21 +3706,30 @@ function drawable(doc, model) {
 
 // A copy of a room's toy under `id`, drawn above it and bound as a toy of its own. A copy of a template's model is
 // drawn above the template.
-function copyToy(model, id, clock, above = model.ownerSVGElement) {
+function copyToy(model, id, clock, above = model.ownerSVGElement, transform) {
   const view = model.ownerSVGElement.cloneNode(true), toy = view.querySelector("[role=button]");
   // The model may be the room's toy that went back in a closet.
   view.removeAttribute("display");
+  // A baby can be holding the model, with its own drawing showing the toy instead of this layer.
+  view.removeAttribute("opacity");
   toy.id = id;
+  // bindBlock records the starting position immediately, before the baby's hand takes the copy.
+  if (transform) toy.setAttribute("transform", transform);
+  delete toy.dataset.babyHolder;
   toy.removeAttribute("data-held");
   if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
   delete toy.dataset.chairSlot;
+  delete toy.dataset.tubSlot;
+  delete toy.dataset.chestSlot;
   toy.setAttribute("aria-pressed", "false");
   // The copy is a new toy at rest. The model may show the last frame of a roll, a drop or a beat, and the Rattle any
   // roll, so the copy shows only the frame its model rested on when it was bound
   // (babyz/bugs/port/a-toy-from-a-closet-kept-the-frame-the-rooms-toy-showed.md).
   for (const frame of toy.querySelectorAll("[data-toy-frame]")) frame.setAttribute("display", "none");
   for (const frame of toy.querySelectorAll("[data-toy-rest]")) frame.removeAttribute("display");
-  above.after(view);
+  const home = toyHomes.get(model);
+  if (home) home.append(view);
+  else above.after(view);
   toy.dataset.bound = "";
   bindNurseryToy(toy, clock);
   return toy;
@@ -2731,8 +3740,13 @@ function copyToy(model, id, clock, above = model.ownerSVGElement) {
 export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis) {
   const scene = pointer?.target?.closest?.(".scene"), selector = `.movable-toy [data-toy-kind="${kind}"]`;
   if (!scene) return false;
-  const template = templates(scene).find(({content}) => content.querySelector(selector));
-  const model = (template?.content ?? scene).querySelector(selector);
+  const template = templates(scene).find(({content, dataset}) => dataset?.cameraFrame === undefined &&
+    content.querySelector(selector));
+  let model = template?.content.querySelector(selector);
+  if (!model && doc.getElementById?.("babyz-chest")) {
+    model = Array.from(doc.querySelectorAll(selector)).find(toy =>
+      !toy.id.includes("-closet-") && (toyHomes.get(toy) ?? toy.closest(".scene")) === scene);
+  } else if (!model) model = scene.querySelector(selector);
   if (!model || !drawable(doc, model)) return false;
   giveCopy(doc, model, pointer, clock, template);
   return true;
@@ -2740,10 +3754,10 @@ export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis) {
 
 // A new copy of `model`, which the room keeps among its copies: a closet's toy, a box's treat or a garment the tub
 // takes off.
-function keptCopy(doc, model, clock, above) {
+function keptCopy(doc, model, clock, above, transform) {
   let copy = 1;
   while (doc.getElementById(`${model.id}-closet-${copy}`)) copy++;
-  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above);
+  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above, transform);
   const [room, entry] = toyEntry(toy);
   // A toy that is not saveable, the Medicine Dropper, goes with the visit (savePosition).
   if (toy.dataset.unsaved === undefined) changeMembership(room, clock, kept => kept.copies.push(entry));
@@ -2768,6 +3782,16 @@ export function tossGarment(doc, {scene, toy: kind, point, dx, dy}, clock = glob
   return true;
 }
 
+// The camera can give any room its own copy, including rooms whose closet holds no frames.
+export function putPhotoInFrame(doc, {scene, photo}, clock = globalThis) {
+  const template = scene?.querySelector("template[data-camera-frame]");
+  if (!template) return false;
+  const model = template.content.querySelector("[role=button]");
+  const toy = keptCopy(doc, model, clock, template);
+  toy.dispatchEvent(new CustomEvent("babyz-camera-drop", {detail: photo}));
+  return true;
+}
+
 // A reload hides the rooms' own toys that went back in a closet and brings back the copies, each at the place it keeps.
 export function restoreMembership(doc, clock = globalThis) {
   const toys = new Map(), holders = new Map();
@@ -2784,6 +3808,7 @@ export function restoreMembership(doc, clock = globalThis) {
       const toy = toys.get(room + "\n" + entry);
       if (!toy) continue;
       delete toy.dataset.chairSlot;
+      delete toy.dataset.tubSlot;
       toy.ownerSVGElement.setAttribute("display", "none");
     }
     for (const entry of copies) {
@@ -2805,6 +3830,23 @@ export function bindMovableToys(doc, clock = globalThis) {
   }
   if (doc.documentElement && !("closetToys" in doc.documentElement.dataset)) {
     doc.documentElement.dataset.closetToys = "";
+    const source = doc.getElementById("babyz-photo-frame");
+    if (source) {
+      for (const section of doc.querySelectorAll("section.house-room")) {
+        const template = source.cloneNode(true);
+        template.removeAttribute("id");
+        template.dataset.toyModels = "";
+        template.dataset.cameraFrame = "";
+        const model = template.content.querySelector("[role=button]");
+        model.dataset.room = section.dataset.room;
+        model.id = section.dataset.room.toLowerCase().replaceAll(" ", "-") + "-camera-frame";
+        model.querySelector('[data-toy-frame="RestingA"]').setAttribute("data-toy-rest", "");
+        section.querySelector(".scene").append(template);
+      }
+      doc.addEventListener("babyz-frame-photo", ({detail}) => {
+        detail.placed = putPhotoInFrame(doc, detail, clock);
+      });
+    }
     restoreMembership(doc, clock);
     doc.addEventListener("babyz-garments-ready", () => restoreMembership(doc, clock));
     doc.addEventListener("babyz-closet-take", event => takeFromCloset(doc, event.detail, clock));

@@ -27,7 +27,7 @@ const shown=rows=>rows.map(row=>[row.textContent,row.attributes['aria-checked'],
 
 test('the Scene menu rows have their commands and deployment keys',()=>{
  assert.equal(BROWSER_SCENE_MENU,'menu.scene');
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito'],['ship',61225,'Disable Ship','menu.scene.disableShip'],['waves',61226,'Disable Waves','menu.scene.disableWaves'],['weather',61227,'Weather Effects','menu.scene.weather'],['lighting',61228,'Day-Night Effects','menu.scene.lighting']]);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito'],['ship',61225,'Disable Ship','menu.scene.disableShip'],['waves',61226,'Disable Waves','menu.scene.disableWaves'],['weather',61227,'Weather Effects','menu.scene.weather'],['lighting',61228,'Day-Night Effects','menu.scene.lighting'],['room-items',61229,'Room Items','menu.scene.roomItems']]);
  assert.ok(Object.isFrozen(BROWSER_SCENE_ROWS)&&BROWSER_SCENE_ROWS.every(row=>Object.isFrozen(row)));
  assert.deepEqual(browserSceneRowKeys('mouse-holes'),['menu.scene','menu.scene.mouse_holes_closed','command.61220']);
  assert.deepEqual(browserSceneRowKeys('ants'),['menu.scene','menu.scene.disable_ants','command.61221']);
@@ -38,6 +38,21 @@ test('the Scene menu rows have their commands and deployment keys',()=>{
  assert.deepEqual(browserSceneRowKeys('weather'),['menu.scene','menu.scene.weather_effects','command.61227']);
  assert.deepEqual(browserSceneRowKeys('lighting'),['menu.scene','menu.scene.day_night_effects','command.61228']);
  assert.deepEqual(browserSceneRowKeys('unknown'),[]);
+});
+
+test('Room Items opens the current room dialog and respects Scene and earlier Bring restrictions',()=>{
+ let room='backYard',opened=0;
+ const scene={rows:()=>[{kind:'room-items',room,open:()=>opened++}]},f=bar(scene),[item]=f.open();
+ assert.deepEqual([item.textContent,item.dataset.portCommand,item.attributes.role,item.attributes['aria-haspopup']],['Room Items...','scene-room-items','menuitem','dialog']);
+ assert.equal(item.attributes['aria-checked'],undefined);
+ item.fire('click');assert.equal(opened,1);assert.ok(!f.panel());
+ const [stale]=f.open();room='kitchen';stale.fire('click');assert.equal(opened,1);
+ const keys=['menu.scene','menu.scene.room_items','command.61229','menu.options.cheat_options.room_item','menu.options.cheat_options','command.61202'];
+ assert.deepEqual(browserSceneRowKeys('room-items'),keys);
+ for(const key of keys.slice(1)){
+  assert.equal(bar(scene,{hidden:[key]}).header('Scene').disabled,true,key);
+  const [off]=bar(scene,{disabled:[key]}).open();assert.equal(off.disabled,true,key);off.fire('click');assert.equal(opened,1);
+ }
 });
 
 test('Scene stands after Tools on the main bar, and only where the game gives its rows',()=>{
@@ -143,6 +158,22 @@ test('Weather Effects separates the room switch from supported weather and check
  enabled=true;choices=open();room='beach';choices[2].fire('click');assert.equal(mode,'natural');
 });
 
+test('the outdoor weather menu labels and checks Thunderstorm and Fog independently of Rain',()=>{
+ let mode='thunderstorm';
+ const f=bar({rows:()=>[{kind:'weather',room:'beach',selected:'enabled',manual:{
+  selected:mode,choices:['natural','clear','rain','thunderstorm','fog'],select:value=>{mode=value;}
+ }}]});
+ function open(){
+  f.open()[0].fire('click');
+  return f.panel().parentElement.children.at(-1).children.slice(-3);
+ }
+ const choices=open();
+ assert.deepEqual(shown(choices),[['Rain','false',false],['Thunderstorm','true',false],['Fog','false',false]]);
+ choices[2].fire('click');
+ assert.equal(mode,'fog');
+ assert.deepEqual(shown(open()),[['Rain','false',false],['Thunderstorm','false',false],['Fog','true',false]]);
+});
+
 test('the deployment hides or disables the menu, a row by its key or its command',()=>{
  const all=['mouse-holes','ants','cockroaches'];
  assert.deepEqual(bar(rooms(all),{hidden:['menu.scene']}).names(),['File','Options','Tools','Help']);
@@ -160,7 +191,8 @@ test('the deployment hides or disables the menu, a row by its key or its command
 
 test('the game gives the Scene menu its rows and refreshes them in every world update',()=>{
  const app=source('petz/browser-native-application.js'),update=source('petz/native-world-update.js');
- assert.ok(app.includes('world.nativeSceneOptions=createNativeSceneOptions(world,{gameplay,storage:optionStorage});'));
+ assert.match(app,/world\.nativeSceneOptions=createNativeSceneOptions\(world,\{[^}]*storage:optionStorage[^}]*openRoomItems:[^}]*onOptionsRequest\('room-items'\)/);
+ assert.match(source('petz/native-application-page.js'),/kind==='room-items'\?!browserSceneRowKeys\(kind\)\.every\(availability\.allowed\)/);
  assert.ok(app.includes('createBrowserApplicationMenuPlatform(ui,{i18n:gameI18n,uiConfiguration,sceneMenu:world.nativeSceneOptions,'));
  assert.ok(app.indexOf('world.nativeSceneOptions=createNativeSceneOptions(')<app.indexOf('sceneMenu:world.nativeSceneOptions'),'made before the menu bar');
  assert.ok(update.includes('world.nativeSceneOptions?.refresh(currentScene(value));'));

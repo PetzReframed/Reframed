@@ -63,6 +63,20 @@ export function createNativeTextureCacheStorage(backing) {
   return result;
 }
 
+// The weak cache keys on path, dimensions and remap mode. A Test Pen
+// draft can reuse a live texture's name while supplying different pixels.
+// Give each trial its own lookup table and retire it after the actors.
+export function isolateTrialTextureCache(world) {
+  const previous = world.getNativeTextureCache;
+  const cache = { field0: null, field4: 0, field8: 0 };
+  world.getNativeTextureCache = () => cache;
+  return () => {
+    world.getNativeTextureCache = previous;
+    if (cache.field4) destroyNativeReferenceArray(cacheView(cache.field0), 0, cache.field4, world);
+    if (!nil(cache.field0)) (world.freeNativeTextureCache ?? world.freeNativePetConstruction).call(world, cache.field0);
+  };
+}
+
 export function createNativeTextureSources(world) {
   const links = createNativeReferenceLink(world), images = createNativeTextureImages(world);
   const call = (name, ...args) => {

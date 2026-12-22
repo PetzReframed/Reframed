@@ -330,7 +330,7 @@ have no current browser acceptance result.
 
 ## Pets and toys
 
-Pets and toys can enter the side extensions and the added floor. The native surface map supplies the horizon, bounce and footstep material from the nearest original edge, except where a restored room gives an extension its own floor horizon (see [Activity regions](#activity-regions)). Furniture and doors keep their original positions and interactions. Ledges retain their native geometry except for the restored Adoption Center's exposed walls. See [Rooms in general](rooms.md) for shared collision and room rules.
+Pets and toys can enter the side extensions and the added floor. The native surface map supplies the horizon, bounce and footstep material from the nearest original edge, except where a restored room or the Nursery supplies a floor horizon for the wider view (see [Activity regions](#activity-regions)). Furniture and doors keep their original positions and interactions. Ledges retain their native geometry except for the restored Adoption Center's exposed walls. See [Rooms in general](rooms.md) for shared collision and room rules.
 
 ### Adoption Center wall ledges
 
@@ -359,12 +359,17 @@ restores the original anchors.
 
 ## Activity regions
 
+The Nursery uses one running area across the clear floor in front of the
+crib and changing table. Its width and depth follow the visible room. The
+floor reaches the baseboard beside and between the furniture, with a step
+around the lamp. The outlet and both ledges keep their original positions.
+
 Restored Petz 4 rooms extend selected native activity regions into their added
 terrain. These regions tell gameplay where it can choose destinations for
 actions such as digging, planting and rolling. They are separate from the
 room boundary, shelf geometry and individual interaction hitboxes.
 
-The [region extension](../../../web/petz/native-wide-room-regions.js) preserves
+In restored rooms, the [region extension](../../../web/petz/native-wide-room-regions.js) preserves
 the original rectangle rows and adds terrain-appropriate rectangles around
 them. The Back Yard also completes the missing right fence panel just inside
 the original edge. It updates the native rectangle vectors, selection weights
@@ -479,6 +484,7 @@ the larger backdrop loads.
 - [Restored Wild West props kept daytime colours at night](bugs/port/restored-wild-west-daytime-props-at-night.md)
 - [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
 - [Visible joins in the wide Nursery](bugs/port/wide-nursery-visible-joins.md)
+- [The widescreen Nursery kept the Classic running area](bugs/port/wide-nursery-running-zone.md)
 - [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md)
 - [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md)
 - [Pets walked out of view in cropped widescreen rooms](bugs/port/widescreen-pets-walked-out-of-view.md)

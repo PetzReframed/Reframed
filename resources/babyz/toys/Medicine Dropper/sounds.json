@@ -1,0 +1,9 @@
+{
+ "DROPPERCONTACT1": {"file": "sounds/DROPPERCONTACT1.flac", "label": "droppercontact1", "format": "PCM 16-bit, 22050 Hz, mono, 0.256 s", "lists": {"Toyz/Medicine Dropper.toy SOUNDS_DROPPER_X1": [0]}},
+ "DROPPERCONTACT2": {"file": "sounds/DROPPERCONTACT2.flac", "label": "droppercontact2", "format": "PCM 16-bit, 22050 Hz, mono, 0.173 s", "lists": {"Toyz/Medicine Dropper.toy SOUNDS_DROPPER_X1": [1]}},
+ "DROPPERCONTACT3": {"file": "sounds/DROPPERCONTACT3.flac", "label": "droppercontact3", "format": "PCM 16-bit, 22050 Hz, mono, 0.852 s", "lists": {"Toyz/Medicine Dropper.toy SOUNDS_DROPPER_X1": [2]}},
+ "DROPPERIN1": {"file": "sounds/DROPPERIN1.flac", "label": "dropperin1", "format": "PCM 16-bit, 22050 Hz, mono, 0.222 s", "lists": {"Toyz/Medicine Dropper.toy SOUNDS_DROPPER_X1": [3]}},
+ "DROPPERIN2": {"file": "sounds/DROPPERIN2.flac", "label": "dropperin2", "format": "PCM 16-bit, 22050 Hz, mono, 0.431 s", "lists": {"Toyz/Medicine Dropper.toy SOUNDS_DROPPER_X1": [4]}},
+ "DROPPEROUT1": {"file": "sounds/DROPPEROUT1.flac", "label": "dropperout1", "format": "PCM 16-bit, 22050 Hz, mono, 0.700 s", "lists": {"Toyz/Medicine Dropper.toy SOUNDS_DROPPER_X1": [5]}},
+ "DROPPEROUT2": {"file": "sounds/DROPPEROUT2.flac", "label": "dropperout2", "format": "PCM 16-bit, 22050 Hz, mono, 0.359 s", "lists": {"Toyz/Medicine Dropper.toy SOUNDS_DROPPER_X1": [6]}}
+}

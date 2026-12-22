@@ -7,7 +7,7 @@ A port addition that lets more than two pets be out at once (`PETZ_MAX_PETS`): w
 ## More pets out (port addition)
 
 The original Case has two pet slots. Reframed lets you take up to 50 pets out by default.
-In Cheat Options you can choose any limit from 2 up to the deployment cap, normally 100.
+In General Options you can choose any limit from 2 up to the deployment cap, normally 100.
 At 2 the Case works like the original. A deployment can set a different starting limit
 with `PETZ_MAX_PETS` and a cap from 2 to 100 with `PETZ_MAX_PETS_CAP`.
 See [Deployment settings](../../setup/deployment-settings.md) and
@@ -15,18 +15,17 @@ See [Deployment settings](../../setup/deployment-settings.md) and
 take 1000 pets out: adopted pets take the IDs 3000 to 3999, the only ones Pick
 A Pet can bring out (see [At most 1000](#more-pets-out-than-two-slots-port-addition-petz_max_pets)).
 
-Cheat Options > **Pets out** offers **Maximum pets out (2–*cap*)** and **Save
-pet limit**, with every number from 2 up to the deployment's cap. The saved
-browser preference overrides the deployment default; a preference saved before
-the cap was lowered gives the cap. The panel shows the current and next game's
-limits. Use Save Petz (the save icon), close the game and reload the page to apply a different
-limit. Saving this preference does not resize the live Case, put pets away,
-delete adopted pets or save their state automatically. A failed browser-storage
-write reports an error and leaves the next limit unchanged. Resetting game
-settings clears the preference. The control follows
-`menu.options.cheat_options.max_pets` hidden/disabled policy.
+Choose **Options > General Options > Gameplay > Maximum Pets Out**. The dropdown shows
+the limit for the next game. OK, the title-bar X and Escape keep the choice. Cancel
+discards it. The saved choice overrides the deployment default and is capped if the
+deployment lowers the maximum. Use **File > Save Petz** and restart to apply the limit.
 
-Bounded actual-browser checks pass in MAIN and WORKER: capacity changes from
+Changing the preference leaves the live Case and adopted files alone. A failed storage
+write reports an error and leaves the previous limit intact. Resetting game settings
+clears the preference. The control follows `menu.options.general_options.max_pets`.
+The server also accepts the earlier `menu.options.cheat_options.max_pets` key.
+
+Earlier MAIN and WORKER checks used the old Cheat Options control. Capacity changed from
 2 to 4 after reload, three adopted pets come out, and reducing it to 2 on a
 later reload preserves all three adopted files and roster entries. The same
 sessions save and reload a selected four-offspring pregnancy and close cleanly.
@@ -69,6 +68,9 @@ In play the pets that were out before Adopt Now are no longer out afterwards,
 so none is re-slotted there.
 
 ### What to expect with many pets out
+
+See [Crowded Family Room](../performance/profiling.md#crowded-family-room) for paired
+measurements with up to 100 pets and the costs of movement, animation and drawing.
 
 Every pet out thinks, moves and is drawn in every update, and the game updates
 20 times a second, as the original does (50 ms an update). The cost of an
@@ -129,7 +131,7 @@ The original Case (`Sprite_Case`, 0x43bc bytes) has two slots: SpriteReferences
 `+3d98`/`+3da8` (type `5b6400`, targets `+3da4`/`+3db4`), roster indices
 `+3db8`/`+3dbc`, the selected slot `+3dc0` and the slot pets' leaving flags
 `+3d6e`/`+3d6f` (each pet's `+13c`, read in Case history `4e4e80`). With a
-limit above 2 (`PETZ_MAX_PETS`, or the player's Cheat Options choice up to
+limit above 2 (`PETZ_MAX_PETS`, or the player's General Options choice up to
 `PETZ_MAX_PETS_CAP`), `native-case-slots.js` adds logical slots 2..max-1:
 SpriteReferences of the same type in one extra heap allocation (made the first
 time the Case is drawn, run or asked, freed in Case destruction `4e0f60` with

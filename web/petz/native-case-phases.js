@@ -13,7 +13,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
-import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
+import {createNativeAlpoUpdatePhases,nativePointerOverPet} from './native-alpo-update-phases.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeCaseSize} from './native-case-size.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -62,7 +62,7 @@ export function createNativeCasePhases(world,updateScenePhase){
    if(slot===0x2c0)return createNativeAlpoPhysics(world).run(actor,...args); // DoPhysics4a9ac0, including Tree rejection.
    if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(0x140,16);
    if(slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
-   if(slot===0x194)return; //405ce0 RET
+   if(slot===0x194){if(world.nativeCaseOptions&&!nativePointerOverPet(world))world.nativeCaseOptions.open();return;} // Port addition: the original right press (405ce0) does nothing.
    // Case overrides the Alpo pickup/release bodies: notify pets without playing an event sound.
    // 4e2090 captures the current holder; 4e20b0 uses the previous holder and x87 unordered-or-below 30.
    if(slot===0x198)return notify(2,actor,s.field3c38,0);
@@ -150,6 +150,7 @@ export function createNativeCasePhases(world,updateScenePhase){
   try{
    if(s.field3430.field10c===0){const door=s.field3dc4;if(door!==null&&s.field3c60!==2)use('invokeNativeCaseDoorHostPhase',(a,t,slot)=>createNativeDoorUpdate(world,updateScenePhase).invoke(a,t,slot),door,door.execution.field3430.field0,0);}
    use('runNativeCaseBaseInput',a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,root).runInputPhase(),actor);
+   world.nativeCaseOptions?.input(redraw);
    if(world.nativeCaseSearch)world.nativeCaseSearch.input(actor,live); //port addition: Case name search (browser-case-search.js)
    world.nativeCaseMenuToggle?.input();
    if(world.nativeCameraOptions)world.nativeCameraOptions.input(actor); //port addition: the camera button's zone (browser-camera-options.js)
@@ -308,6 +309,8 @@ export function createNativeCasePhases(world,updateScenePhase){
    }
    s.field3dd8=0;
    use('reloadNativeCaseHistoryOptions',a=>createNativeCaseOptions(world).load(a),actor);
+   // A catalog refresh can replace rows without changing the vector size or address.
+   world.nativeCaseSearch?.invalidate?.();
    root(actor,s.field0,0x4c,1);
   }
   for(let i=0;i<s.field3e28;i++){

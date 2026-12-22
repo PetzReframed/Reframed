@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserCheatOptions,runBrowserCheatOperation,BROWSER_CHEAT_CONTROLS,browserCheatControlKey,BrowserCheatRefusal,browserCheatSaid,browserCheatText,browserCheatWords} from '../../web/petz/browser-cheat-options.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {browserPetManagerState} from '../../web/shared/browser-application-menu-platform.js';
 import {ADOPTION_NAMES} from './test-pets.js';
 function fixture(){
  const calls=[],state={state:'initialized',phase:2},rows=[{id:'pet-1',name:ADOPTION_NAMES.adopted}],gates={allowed:true,busy:false};
@@ -11,17 +13,56 @@ function fixture(){
  const api=createBrowserCheatOptions({runtimeSnapshot:()=>state,isBusy:()=>gates.busy,allowed:()=>gates.allowed,run:op=>boundary.run(op),inventory,pets,commit:()=>calls.push('commit')});
  return{api,state,rows,calls,gates,boundary,pets,inventory};
 }
+test('a single toy lock takes an explicit state and a catalog key through the inventory boundary',async()=>{
+ const f=fixture(),request={action:'set-toy-lock',toyId:'catalog-entry',locked:true};
+ const pending=f.api.apply(request);request.locked=false;await pending;
+ assert.deepEqual(f.calls,['enter',['inventory',{...request,locked:true}],'commit','leave']);
+ for(const invalid of [{toyId:''},{toyId:1},{locked:0},{locked:undefined},{petId:'p'}])assert.throws(()=>f.api.apply({...request,...invalid}),TypeError);
+ assert.equal(browserCheatControlKey(request.action),'menu.options.cheat_options.unlock_toys.single');
+});
+
+test('default Toyz protection only accepts an explicit boolean and saves with inventory changes',async()=>{
+ const f=fixture(),command={action:'set-default-toys',enabled:false};
+ assert.equal(browserCheatControlKey(command.action),'menu.options.cheat_options.unlock_toys.defaults');
+ for(const invalid of [{enabled:1},{enabled:undefined},{toyId:'entry'}])assert.throws(()=>f.api.apply({...command,...invalid}),TypeError);
+ await f.api.apply(command);
+ assert.deepEqual(f.calls,['enter',['inventory',command],'commit','leave']);
+});
+
+test('Lock All saves once through the Toy Case action without accepting a target',async()=>{
+ const f=fixture(),command={action:'lock-toys'};
+ assert.equal(browserCheatControlKey(command.action),'menu.options.cheat_options.unlock_toys.lock_all');
+ assert.throws(()=>f.api.apply({...command,toyId:'catalog-entry'}),TypeError);
+ await f.api.apply(command);
+ assert.deepEqual(f.calls,['enter',['inventory',command],'commit','leave']);
+});
+
 test('cheat snapshots are detached and do not mutate; inventory commits inside the exclusive boundary',async()=>{
  const f=fixture(),snapshot=await f.api.snapshot();snapshot.pets[0].name=ADOPTION_NAMES.secondAdopted;assert.equal(f.rows[0].name,ADOPTION_NAMES.adopted);assert.deepEqual(f.calls,['enter','leave']);
  f.calls.length=0;const result=await f.api.apply({action:'unlock-toys'});assert.equal(result.message,'Toys unlocked.');assert.deepEqual(f.calls,['enter',['inventory',{action:'unlock-toys'}],'commit','leave']);
  f.calls.length=0;await f.api.apply({action:'heal',petId:'pet-1'});assert.deepEqual(f.calls,['enter',['pet',{action:'heal',petId:'pet-1'}],'leave']);
 });
 test('deployment, busy and inactive game gates prevent mutations',async()=>{
- const f=fixture();f.gates.allowed=false;await assert.rejects(f.api.apply({action:'unlock-rooms'}),/disabled/);f.gates.allowed=true;f.gates.busy=true;await assert.rejects(f.api.snapshot(),/busy/);assert.deepEqual(f.calls,[]);
+ const f=fixture();f.gates.allowed=false;await assert.rejects(f.api.apply({action:'unlock-toys'}),/disabled/);f.gates.allowed=true;f.gates.busy=true;await assert.rejects(f.api.snapshot(),/busy/);assert.deepEqual(f.calls,[]);
  f.gates.busy=false;f.state.state='closed';const status=await f.api.snapshot();assert.equal(status.ready,false);assert.deepEqual(status.pets,[]);await assert.rejects(f.api.apply({action:'heal',petId:'pet-1'}),/Start the game/);assert.ok(!f.calls.some(Array.isArray));
 });
+test('Pet Manager restrictions block direct pet changes without disabling other tools',async()=>{
+ for(const config of [{disabled:['command.61230']},{hidden:['menu.tools.pet_manager']}]){
+  const f=fixture(),policy=createUiAvailability(config),petId=f.rows[0].id;
+  const api=createBrowserCheatOptions({runtimeSnapshot:()=>f.state,run:f.boundary.run,inventory:f.inventory,pets:f.pets,
+   petManagerAllowed:()=>browserPetManagerState(policy).allowed,actionAllowed:action=>policy.allowed(browserCheatControlKey(action)),
+   rooms:{snapshot:()=>null,apply:r=>f.calls.push(['room',r])}});
+  for(const request of [{action:'heal',petId},{action:'reset-neglect',petId},{action:'retake-pictures'}])
+   await assert.rejects(api.apply(request),/disabled/);
+  assert.deepEqual(f.calls.filter(Array.isArray),[]);
+  const other=[{action:'finish-pregnancy',petId},{action:'neglect-pet',petId},{action:'restore-pet',petId},
+   {action:'unlock-toys'},{action:'call-host',roomId:'room',hostId:'host'},{action:'bring-room-item',roomId:'room',itemId:'item'}];
+  for(const request of other)await api.apply(request);
+  assert.deepEqual(f.calls.filter(Array.isArray).map(([,request])=>request),other);
+ }
+});
 test('invalid or ambiguous action arguments never enter the runtime',()=>{
- const f=fixture();for(const request of[null,[],{}, {action:'execute'}, {action:'heal'}, {action:'heal',petId:1}, {action:'unlock-toys',petId:'pet-1'}, {action:'set-age',petId:'pet-1',value:1.5}, {action:'set-age',petId:'pet-1',value:Infinity}])assert.throws(()=>f.api.apply(request),TypeError);assert.deepEqual(f.calls,[]);
+ const f=fixture();for(const request of[null,[],{}, {action:'execute'}, {action:'unlock-rooms'}, {action:'heal'}, {action:'heal',petId:1}, {action:'unlock-toys',petId:'pet-1'}, {action:'set-age',petId:'pet-1',value:1.5}, {action:'set-age',petId:'pet-1',value:Infinity}])assert.throws(()=>f.api.apply(request),TypeError);assert.deepEqual(f.calls,[]);
 });
 test('queued requests copy their target, reject overlapping actions and recheck live readiness',async()=>{
  const f=fixture();let release;f.boundary.run=op=>new Promise(resolve=>{release=()=>resolve(op());});const request={action:'set-age',petId:'pet-1',value:10},first=f.api.apply(request);request.petId='pet-2';request.value=20;
@@ -120,6 +161,14 @@ test('a record is said in the words of the catalog given: English by default, in
  assert.equal(browserCheatWords({message:'native <b>{name}</b>'},'message',injected),'native <b>{name}</b>');assert.equal(browserCheatWords(undefined,'reason',injected),undefined);
 });
 
+test('the two Pet Manager relationship actions accept only an explicit partner, value and direction',async()=>{
+ const f=fixture(),api=createBrowserCheatOptions({runtimeSnapshot:()=>f.state,run:op=>f.boundary.run(op),inventory:f.inventory,pets:f.pets});
+ for(const action of ['set-affinity','set-relationship']){
+  const command={action,petId:'p',partnerId:'q',value:1,mutual:true};
+  for(const patch of [{partnerId:''},{value:1.5},{mutual:1},{mutual:'false'}])assert.throws(()=>api.apply({...command,...patch}),TypeError);
+  await api.apply(command);assert.deepEqual(f.calls.filter(Array.isArray).at(-1)[1],command);
+ }
+});
 // Every sentence of the Cheat Options service is an entry of the catalog and every entry is said. The English left in
 // its modules is what the window never shows: a request it checks before it asks, a guard of the deployment's keys
 // that also hide or disable the control, Love and Make pregnant (no control since Tools > Breed), a fault of the port.
@@ -131,7 +180,7 @@ test('every cheat sentence names an entry of the catalog, and the English left i
  const needs=JSON.parse(source('browser-cheat-pets.js').match(/NEED_KEYS=Object\.freeze\((\[[^\]]*\])\)/)[1].replaceAll("'",'"'));
  assert.ok(source('browser-cheat-panel.js').includes('const NEEDS='+JSON.stringify(needs).replaceAll('"',"'")+';'),'the window\'s needs');
  const completed=[...needs.map(need=>'cheats.result.need.'+need),...['infant','juvenile','puppy','kitten','piglet','baby-bunny','adult'].map(stage=>'cheats.result.grown.'+stage),
-  ...['natural','clear','rain','snow','sandstorm'].map(mode=>'cheats.result.weather.'+mode),...['nowFemale','nowMale','nowFemaleStopped','nowMaleStopped'].map(key=>'cheats.result.'+key)];
+  ...['natural','clear','rain','snow','sandstorm','thunderstorm','fog'].map(mode=>'cheats.result.weather.'+mode),...['nowFemale','nowMale','nowFemaleStopped','nowMaleStopped'].map(key=>'cheats.result.'+key)];
  assert.ok(named.length>70,'the sentences were found');
  for(const key of [...named,...completed])assert.equal(typeof(catalog[key]?.other??catalog[key]),'string',key);
  const said=new Set([...named,...completed]);

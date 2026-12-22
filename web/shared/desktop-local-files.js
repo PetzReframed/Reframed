@@ -118,7 +118,12 @@ export function createDesktopLocalFiles({kinds,limits,fetch=globalThis.fetch}){
    await request(address(file.folder,file.name),{method:'POST',headers:{'Content-Type':'application/json','If-Match':etag(file.id)},body:JSON.stringify({name})});
    return {...file,name,key:localFileKey(file.folder,name)};
   },
-  async remove(key){const row=(await list()).find(r=>r.key===key);if(!row)fail('missing');await request(address(row.folder,row.name),{method:'DELETE',headers:{'If-Match':etag(row.id)}});return true;},
+  async remove(key,expectedId){
+   const row=(await list()).find(r=>r.key===key);if(!row)fail('missing');
+   if(expectedId!==undefined&&row.id!==expectedId)fail('file-changed');
+   await request(address(row.folder,row.name),{method:'DELETE',headers:{'If-Match':etag(row.id)}});
+   return true;
+  },
   fits:async entries=>fitsRows(await list(),entries),restoreFiles,async convert(){},close(){closed=true;}
  };
 }

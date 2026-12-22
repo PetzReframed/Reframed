@@ -8,7 +8,7 @@ import { createNativeTextureCacheStorage } from "../../web/petz/native-texture-s
 import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
 
 const nativeError = code => Object.assign(new Error("native"), { nativeCode: code });
-function fixture(width = 4, height = 4, tileWidth = 2, tileHeight = 2) {
+function fixture(width = 4, height = 4, tileWidth = 2, tileHeight = 2, tilePixels = Uint8Array.of(10, 19, 20, 29)) {
   const events = [], state = { code: 0, parameter: "", previousCode: 0 };
   const cache = { field0: null, field4: 0, field8: 0 }, module = {};
   const file = Uint8Array.of(0x42, 0x4d, 1, 2, 3);
@@ -54,7 +54,7 @@ function fixture(width = 4, height = 4, tileWidth = 2, tileHeight = 2) {
       memory.unlock(input);
       bitmap.field11c.field0 = tileHeight; bitmap.field11c.field4 = tileWidth;
       bitmap.field11c.field8 = 8; bitmap.field11c.field20 = 1;
-      bitmap.field11c.fieldc = Uint8Array.of(10, 19, 20, 29);
+      bitmap.field11c.fieldc = tilePixels;
       events.push(["decode", bitmap, input]);
     },
     drawNativeBitmap(bitmap, frame, owner, area, clip, color) {
@@ -128,6 +128,23 @@ test("single-repeat offsets take diagnostic branch despite exact divisibility", 
   assert.equal(f.events.filter(e => e[0] === "diagnostic").length, 3);
 });
 
+test("a trial loads embedded textures and only opens a staged fallback on disk", () => {
+  const embedded = fixture();
+  embedded.world.trialTexturePath = () => null;
+  embedded.world.localTexturePath = assert.fail;
+  embedded.api.load(embedded.data, embedded.texture);
+  assert.ok(embedded.events.some(event => event[0] === "decode"));
+  for (const staged of [null, "C:\\Petz\\Resource\\Textures\\Coat.bmp"]) {
+    const f = fixture(), opened = [];
+    f.world.findResource = () => null;
+    f.world.localTexturePath = assert.fail;
+    f.world.trialTexturePath = () => staged;
+    f.world.fopen = path => { opened.push(path); return null; };
+    assert.throws(() => f.api.load(f.data, f.texture), error => error.nativeCode === 14);
+    assert.deepEqual(opened, staged ? [staged] : []);
+  }
+});
+
 test("draw callback mutates live area before native tile advancement", () => {
   const f = fixture(4, 2), draw = f.world.drawNativeBitmap;
   f.world.drawNativeBitmap = function (...args) {
@@ -197,6 +214,14 @@ test("native bitmap constructor failure frees unpublished receiver before source
   const bitmap = allocatedBitmap(f);
   assert.equal(bitmap.field0.address, 0x5aa31c);
   assert.equal(f.events.filter(e => e[0] === "free-object" && e[1] === bitmap).length, 1);
+});
+
+test("a fully transparent texture reports a failed load before tiling", () => {
+  const f = fixture(4, 4, 0, 0);
+  assert.throws(() => f.api.load(f.data, f.texture), error => error.nativeCode === 9);
+  assert.equal(f.state.code, 9);
+  assert.equal(f.events.some(event => event[0] === "draw"), false);
+  assert.equal(f.events.filter(event => event[0] === "free-object" && event[1] === allocatedBitmap(f)).length, 1);
 });
 
 test("zero-width tile fails explicitly rather than hanging or fabricating successful pixels", () => {
@@ -280,6 +305,23 @@ test("default indexed tile drawing writes native bottom-up pixels and retains th
   f.owners.destroy(f.texture);
   assert.equal(f.data.field134.field18, null);
   assert.equal(f.data.field154[0], null);
+  assert.equal(f.cache.field0[0].fieldc, null);
+});
+
+test("a 24-pixel garment pattern fills the partial right and bottom tiles of a 256-pixel texture", () => {
+  const tile = Uint8Array.from({ length: 24 * 24 }, (_, i) => i % 251);
+  const f = fixture(256, 256, 24, 24, tile);
+  delete f.world.drawNativeBitmap;
+  const pixels = f.owners.lockPixels(f.texture);
+  for (let y = 0; y < 256; y++) {
+    const start = (255 - y) * 256;
+    const expected = Uint8Array.from({ length: 256 }, (_, x) => tile[(y % 24) * 24 + x % 24]);
+    assert.deepEqual(pixels.subarray(start, start + 256), expected);
+  }
+  assert.deepEqual([f.data.field17c, f.data.field180], [128, 128]);
+  f.owners.unlockPixels(f.texture);
+  f.owners.destroy(f.texture);
+  assert.equal(f.data.field134.field18, null);
   assert.equal(f.cache.field0[0].fieldc, null);
 });
 

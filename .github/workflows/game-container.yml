@@ -42,11 +42,13 @@ jobs:
             server
             tools
             tests/petz
+            tests/babyz
             tests/shared
             wasm
             deploy
             resources/petz
             resources/oddballz
+            resources/babyz
             resources/restored-rooms
             resources/shared
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -203,6 +205,11 @@ jobs:
           export REQUIRED_NODE_TEST_FILES
           node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr "${suites[@]}"
+      - name: Rebuild the Babyz house from the committed assets
+        run: |
+          docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
+          "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
+          "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source" --parallel
       - name: Build and validate the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
@@ -213,7 +220,7 @@ jobs:
           JS
       - name: Export runtime assets and record the manifest digest
         run: |
-          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
+          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --babyz-house "$READY_WORK/babyz/house" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
           python - <<'PY'
           import hashlib, os
           from pathlib import Path
@@ -229,6 +236,9 @@ jobs:
       - name: Compress the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
+      - name: Verify and reuse the stock house compression
+        run: |
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz --root "$READY_WORK/context/assets/babyz" --out "$READY_WORK/context/http-compression/babyz" --cache "$READY_WORK/babyz/house/http-compression" --brotli node
       - name: Build the production image
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
@@ -258,6 +268,12 @@ jobs:
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
           start_image -e PETZ_GAME_CHOOSER=true
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/babyz/)" = 404
+          curl -fsS http://127.0.0.1:18080/games/ -o "$READY_WORK/chooser.html"
+          grep -q 'id="babyz-soon"' "$READY_WORK/chooser.html"
+          docker rm -f "$READY_CONTAINER"
+          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=true
+          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
           timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
           failed=0
           for browser in chromium firefox; do
@@ -269,7 +285,10 @@ jobs:
           done
           if (( failed )); then exit 1; fi
           docker rm -f "$READY_CONTAINER"
-          start_image -e PETZ_GAME_CHOOSER=false
+          start_image -e PETZ_GAME_CHOOSER=false -e BABYZ_ENABLED=true
+          for route in /babyz /babyz/; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
+          done
           "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
       # Each browser reports independently against the same running image.

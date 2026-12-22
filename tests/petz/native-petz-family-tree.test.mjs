@@ -5,6 +5,7 @@ import {createNativeApplicationSplashCrt} from '../../web/petz/native-applicatio
 import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
 import {createNativeFamilyTree,initializeNativeFamilyTreeGlobals,NATIVE_FAMILY_TREE_WINDOW,NATIVE_FAMILY_TREE_CLASS} from '../../web/petz/native-petz-family-tree.js';
 import {createNativePetzProfile,initializeNativePetzProfileGlobals} from '../../web/petz/native-petz-profile.js';
+import {familyTreeViewport} from '../../web/petz/browser-family-tree.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 // The Petz Profile's Family Tree window 413dc0/4137b0 and its drawing 4135b0/413260/413430 against the
 // recovered instruction order: every GDI call with its arguments, the scroll arithmetic and the loop's end.
@@ -31,7 +32,7 @@ function family(){
   getNativeApplicationGlobals:(()=>{const g=alloc(0x30);new DataView(g.buffer,g.byteOffset,0x30).setInt32(0x14,100,true);[[0x18,100],[0x1c,600],[0x20,600]].forEach(([o,v])=>new DataView(g.buffer,g.byteOffset,0x30).setInt32(o,v,true));return()=>g;})(),
   sprintf:createNativeApplicationSplashCrt().hostServices.sprintf,uuidEqual:createBrowserUuidPlatform().hostServices.uuidEqual,localtime:()=>tm,
   getNativeCasePetDisplayName4db140:i=>ansi(['Siamese','Siamese'][i]),resolveNativeSavedBreedDisplay4bb9b0:name=>name===father.fieldc?ansi('B+W Shorthair'):name,
-  loadStringA:record('loadStringA',(_m,_id,out)=>{out.set(ansi('%s\r\n%s\r\n%s\r\n%s'));return 11;}),getDC:record('getDC',DC),releaseDC:record('releaseDC',1),
+  loadStringA:record('loadStringA',(_m,id,out)=>{if(id===0x1c02){out.set(ansi('unknown'));return 7;}out.set(ansi('%s\r\n%s\r\n%s\r\n%s'));return 11;}),getDC:record('getDC',DC),releaseDC:record('releaseDC',1),
   drawTextA:record('drawTextA',(_dc,p,n,_r,flags)=>flags===0x401?64:16),loadNativeFamilyTreeBitmap43d350:record('loadBitmap',{bitmap:'unknown'}),defWindowProcA:record('defWindowProcA',0),
   beginPaint:record('beginPaint',(_h,ps)=>{heap.writePointer(ps,0,DC);new DataView(ps.buffer,ps.byteOffset,64).setInt32(4,1,true);[[8,0],[12,0],[16,476],[20,457]].forEach(([o,v])=>new DataView(ps.buffer,ps.byteOffset,64).setInt32(o,v,true));return 'dc';}),
   endPaint:record('endPaint',1),selectPalette:record('selectPalette',{palette:'old'}),realizePalette:record('realizePalette',0),getStockObject:record('getStockObject',{brush:'white'}),fillRect:record('fillRect',1),
@@ -65,6 +66,43 @@ test('WM_SIZE centres the tree once and sets both window scroll bars with SIF_AL
  assert.deepEqual([h[2],h[4]],[0,1]);assert.deepEqual([v[2],v[4]],[1,1]);
  assert.deepEqual(f.calls.map(c=>c[0]),['setScrollInfo','setScrollInfo','isIconic','getWindowRect','defWindowProcA']);
  w.global659214=7;tree.procedure('tree',5,0,(300<<16)|200);assert.equal(w.global659214,7);
+});
+test('Fit Tree centres the overview independently of the actual-size scroll position',()=>{
+ const tree={width:606,height:800};
+ const view=familyTreeViewport(tree,490,440,116,180,true);
+ assert.equal(view.left,0);assert.equal(view.top,0);
+ assert.equal(view.scale,490/606);assert.equal(view.step,440/800);
+ assert.deepEqual(familyTreeViewport(tree,490,440,116,180,false),{left:-116,top:-180,scale:1,step:1});
+ assert.deepEqual(familyTreeViewport(tree,800,900,0,0,true),{left:97,top:50,scale:1,step:1});
+ const deep={width:8*209-21,height:128*192+32};
+ const {top,step}=familyTreeViewport(deep,490,440,0,9000,true);
+ assert.equal(top,0);assert.ok((deep.height-16)*step<440);
+});
+test('the browser gets the same relatives, dates and portraits without changing the family records',()=>{
+ const f=family(),w=f.world,frames=[];
+ f.mother.field14=0;
+ w.presentFamilyTree=(hwnd,tree)=>frames.push({hwnd,...tree});
+ const tree=create(f,8),source=[f.kitten,f.mother,f.father],before=source.map(pet=>f.heap.bytes(pet,0,0x34).slice());
+ tree.procedure('tree',5,0,(438<<16)|482);
+ tree.procedure('tree',0xf,0,0);
+ const {hwnd,cards,generations,width,height}=frames[0];
+ assert.equal(hwnd,'tree');assert.equal(generations,2);
+ assert.equal(width,w.global658e04);assert.equal(height,w.global658f14);
+ assert.deepEqual(cards.map(card=>card.fields[0]),[f.kitten,f.mother,f.father].map(pet=>text(pet.field8)));
+ assert.equal(cards[1].fields[2],'unknown');
+ assert.deepEqual(cards[2].fields.slice(1),['B+W Shorthair','October 5, 2026','owner']);
+ assert.deepEqual(cards.map(card=>card.sex),source.map(pet=>pet.flag31));
+ assert.equal(cards[0].bitmap,f.heap.readPointer(f.pictures[1],0));
+ assert.equal(cards[1].bitmap,f.heap.readPointer(f.pictures[0],0));
+ assert.equal(cards[2].bitmap,null);
+ assert.deepEqual(cards.map(card=>[card.x,card.y,card.rise]),[[94,height/2,w.global658adc],[303,height/2-w.global658adc,0],[303,height/2+w.global658adc,0]]);
+ assert.equal(f.calls.some(c=>c[0]==='bitBlt'),false);
+ tree.procedure('tree',5,0,(190<<16)|210);
+ tree.procedure('tree',0x115,7,0);tree.procedure('tree',0x114,7,0);
+ assert.deepEqual([w.global6590e0,w.global659214],[width-210,height-190]);
+ tree.procedure('tree',5,0,(600<<16)|600);
+ assert.deepEqual([w.global6590e0,w.global659214],[0,0]);
+ assert.deepEqual(source.map(pet=>f.heap.bytes(pet,0,0x34).slice()),before);
 });
 test('WM_PAINT draws the kitten, the connector and both parents in the original GDI order',()=>{
  const f=family(),tree=create(f),w=f.world;tree.procedure('tree',5,0,(457<<16)|476);f.calls.length=0;

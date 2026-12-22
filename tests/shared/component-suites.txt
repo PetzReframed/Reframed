@@ -8,6 +8,11 @@ tests/petz/native-wide-room-beach-floor.test.mjs
 tests/petz/browser-native-draw-stack-registration.test.mjs
 tests/petz/native-ballz-draw-order.test.mjs
 tests/petz/native-ballz-paint.test.mjs
+tests/petz/native-ballz-color.test.mjs
+tests/petz/native-ballz-iris.test.mjs
+tests/petz/native-coal-colors.test.mjs
+tests/petz/native-filmstrip-isolated-colors.test.mjs
+tests/petz/native-paint-extra-colors.test.mjs
 tests/petz/native-import-any-petz.test.mjs
 tests/petz/native-import-legacy-petz.test.mjs
 tests/petz/native-adopted-pets-directory-update.test.mjs
@@ -151,6 +156,9 @@ tests/petz/browser-adoption-dialog-gdi.test.mjs
 tests/petz/native-adoption-dialogs.test.mjs
 tests/petz/browser-adoption-name.test.mjs
 tests/petz/browser-app-bootstrap.test.mjs
+tests/petz/browser-asset-trial.test.mjs
+tests/petz/browser-item-file.test.mjs
+tests/petz/native-custom-items.test.mjs
 tests/petz/browser-application-client-input.test.mjs
 tests/petz/browser-application-client-keys.test.mjs
 tests/petz/browser-application-dialog-menu-routing.test.mjs
@@ -221,6 +229,7 @@ tests/petz/browser-remote-objects.test.mjs
 tests/petz/browser-runtime-filesystem.test.mjs
 tests/petz/browser-sound-options.test.mjs
 tests/petz/browser-sound-routing.test.mjs
+tests/petz/browser-weather-thunder.test.mjs
 tests/petz/native-wasm-kernels.test.mjs
 tests/petz/browser-surface-display-copy.test.mjs
 tests/petz/browser-surface-platform.test.mjs
@@ -241,6 +250,7 @@ tests/petz/native-adoption-pet-icons.test.mjs
 tests/petz/native-adoption-sprite-construction.test.mjs
 tests/petz/native-adoption-starter-toy-construction.test.mjs
 tests/petz/native-alpo-physics-motion.test.mjs
+tests/petz/native-application-case-messages.test.mjs
 tests/petz/native-application-codec-check.test.mjs
 tests/petz/native-application-help.test.mjs
 tests/petz/native-application-intro-sequence.test.mjs
@@ -465,6 +475,7 @@ tests/petz/browser-cheat-pets-more.test.mjs
 tests/petz/browser-cheat-pets.test.mjs
 tests/petz/browser-cheat-room-time.test.mjs
 tests/petz/browser-cheat-room-weather.test.mjs
+tests/petz/native-rare-weather.test.mjs
 tests/petz/browser-cheat-rooms.test.mjs
 tests/petz/browser-debug-options.test.mjs
 tests/petz/browser-debug-geometry.test.mjs
@@ -688,6 +699,7 @@ tests/shared/browser-local-files-store-core.test.mjs
 tests/oddballz/oddballz-local-files.test.mjs
 tests/oddballz/oddballz-local-files-migration.test.mjs
 tests/shared/browser-file-manager-folders.test.mjs
+tests/petz/browser-local-files-editor.test.mjs
 tests/petz/browser-local-files-hex.test.mjs
 tests/petz/browser-pet-sounds.test.mjs
 tests/shared/browser-local-files-window.test.mjs
@@ -786,7 +798,6 @@ tests/oddballz/oddballz-slime-food.test.mjs
 tests/shared/desktop-local-files.test.mjs
 tests/petz/desktop-native-save-store.test.mjs
 tests/petz/native-pet-bump-set-used-routing.test.mjs
-tests/petz/browser-native-application-line-length.test.mjs
 tests/shared/browser-classic-scroll-bar.test.mjs
 tests/petz/browser-gameplay-options.test.mjs
 tests/petz/native-playpen-area.test.mjs
@@ -808,7 +819,6 @@ tests/petz/browser-frame-presenter-late-frames.test.mjs
 tests/shared/native-int-key-table.test.mjs
 tests/petz/browser-frame-writes.test.mjs
 tests/babyz/render-songs.test.mjs
-tests/babyz/babyz-installed-books.test.mjs
 tests/oddballz/oddballz-toy-options-page.test.mjs
 tests/oddballz/oddballz-atomic-ball.test.mjs
 tests/petz/native-filmstrip-loading.test.mjs

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Denim Pants.clo",
+  "origin": "installation",
+  "size": 148613,
+  "sha256": "12e04c0266cc3390a9c41faeae72a74c8ce1df28ffcdaa4638e59f932f416b8b",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 94208,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 98304,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 59976
+    },
+    "sha256": {
+      "pe/headers.bin": "cc3bb9c3beb89f07ceee75c937b1c013fdcd650f263eb0731268050e7db0ff38",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "804ca9e75e8a640ea4a75f4647ef91839e76721d262de9226c570ef12b4e82ba",
+      "pe/.data.bin": "5166608d1970cf770f7f7b4ac0de7a8a9fb8d4053416e37ff77e47e87208e286",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "80d9129c257d17de8f85ebd48979554cab1496b7715e757e364e236d7918d7bc"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 33696, "size": 947, "sha256": "d357ff47f07f33907b84bb62b71a771ed371787ba4c5e26a8fc9fd755ae87c25", "kind": "lnz", "file": "lnz/CLOT_PANTSDENIM.clz"},
+    {"type": "FLH", "name": "CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 34648, "size": 412, "sha256": "0c880466089c7943a322ef32cc9b816010ecaf7574074badbf9ecdee56635cdd", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSDENIM.flh", "note": {"label": "Denim Pants"}},
+    {"type": "FLH", "name": "CLOT_PANTSDENIM_AWAY", "language": 1033, "codepage": 0, "rva": 35064, "size": 52, "sha256": "772082f79c225428ba4ae015b5a59b7b28ed1376abb442c2e9fa6a67b2da4472", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSDENIM_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 35120, "size": 50880, "sha256": "6cba7bb9a77f92ca81335ba8918ac34bdb698cf8e646e60cceeb9a693a02fbd3", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSDENIM.jxl", "note": {"frames": "filmstrips/CLOT_PANTSDENIM.flh", "palette": "game", "label": "Denim Pants"}, "picture": {"sha256": "c370937d0eb2094e33c6216edc54daacca72e80ffebe1325350328e5eebe77d5", "size": 54598, "width": 80, "height": 669, "bits": 8, "head": "424d46d50000000000003604000028000000500000009d020000010008000000000010d1000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_PANTSDENIM_AWAY", "language": 1033, "codepage": 0, "rva": 86000, "size": 6420, "sha256": "eaac8d0b4e57481f53acf47c02a56df8cd502097dfa2563abbc5394b9b0cf5ba", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSDENIM_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_PANTSDENIM_AWAY.flh", "palette": "game"}, "picture": {"sha256": "b2aa020d16133f0d38f2dc52d83eacc6a8c0023973e4a6519d5729c98f9462a1", "size": 7498, "width": 60, "height": 107, "bits": 8, "head": "424d4a1d00000000000036040000280000003c0000006b00000001000800000000001419000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 92424, "size": 49, "sha256": "d103383f7c2ddcbb5ecc41e5955f45f3f109c7fd97fc2b21332b8205cf50f309", "kind": "text", "file": "text/BEVENT_CLOT_PANTSDENIM.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSDENIM", "language": 1033, "codepage": 0, "rva": 92480, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSDENIM.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 92552, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 92632, "size": 106, "sha256": "8a4605928005beee7cca0b67505b4b747e37af885a238bdccafb7d1d6266488d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "3cad66c22f48deb6aff4799ab32486a701eac421afd5012a1ed9dd951a3fdc35", "kind": "load info", "file": "load info.json"}
+  ]
+}

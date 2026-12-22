@@ -20,8 +20,8 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import { isNativeAdoptionSpriteTable } from "./native-adoption-sprite-construction.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativeScriptStorage } from "./native-script-storage.js";
-import { nativeActorPointers } from "./native-actor-storage.js";
-import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots } from "../shared/native-runtime-memory.js";
+import { isNativeDirectCandidate, nativeActorPointers } from "./native-actor-storage.js";
+import { canBorrowNativeSnapshot, nativeActorCollector, nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots } from "../shared/native-runtime-memory.js";
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import { nativeEditorOutlineKind } from './native-editor-outline.js';
 
@@ -123,11 +123,11 @@ export function createNativeAlpoIdAllocation(actor, world) {
     if (value !== null && (!value || typeof value !== "object")) fail("allocation or null");
     return value;
   };
-  // pure is set when the predicate only read the actor's fields (a known
-  // table's flag1c8); a callback leaves it clear.
-  let pure = false;
+  // A known predicate reads the actor's flag1c8. A callback leaves no
+  // reusable screening record and invalidates the registry slots.
+  let screened = null;
   function unavailable(target) {
-    pure = false;
+    screened = null;
     const state = record(record(target, "registered actor").execution, "registered actor.execution");
     let value;
     if (world?.isAlpoRegistryActorUnavailable !== undefined) {
@@ -139,7 +139,7 @@ export function createNativeAlpoIdAllocation(actor, world) {
       // and the live availability byte on their ordinary paths.
       if (table === NATIVE_FOOTPRINT_TABLES.root ||
           nativeWeatherParticleKind(table) || nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || nativeEditorOutlineKind(table)) { // Editor.env outlines import 4883 too
-        value = state.flag1c8; pure = true;
+        value = state.flag1c8; screened = state;
       } else value = call("isAlpoRegistryActorUnavailable", target);
     }
     return typeof value === "boolean" ? value : (integer(value, "unavailable byte", 0, 255) !== 0);
@@ -182,22 +182,39 @@ export function createNativeAlpoIdAllocation(actor, world) {
     // Footprint pass: fastSlots(array) and nativeRuntimePointerSlots(backing)
     // are kept while no code that could change them has run (until stale or
     // a reserve); within that stretch every call would return the same.
-    let liveCount = null, liveActors, actorsRead = false, slotsRead = false, liveSlots = null;
+    let liveCount = null, liveActors, actorsRead = false, slotsRead = false, liveSlots = null, collect;
     const registryCount = () => liveCount ??= integer(registry.count, "registry count");
     const registryActors = () => { if (!actorsRead) { liveActors = registry.actors; actorsRead = true; } return liveActors; };
     const registrySlots = () => { const value = registryActors(); if (!slotsRead) { liveSlots = fastSlots(value); slotsRead = true; } return liveSlots; };
-    const stale = () => { liveCount = null; actorsRead = false; slotsRead = false; backingRead = false; };
+    const stale = () => { liveCount = null; actorsRead = false; slotsRead = false; backingRead = false; collect = undefined; };
     for (let i = 0; i < registryCount(); i++) {
       bound(i);
       const registrySlot = registrySlots();
       const target = registrySlot ? registrySlot.read(fastSlot(registrySlot, i)) : readSlot(registryActors(), i);
       if (target === null || target === 0) continue;
       const skip = unavailable(target);
-      if (!pure) stale();
-      if (skip) continue;
+      if (!screened) stale();
+      // A skipped or non-direct actor can replace the registry reader
+      // from its availability getter. Recheck it on the next append.
+      if (skip) { collect = undefined; continue; }
       // The predicate may replace the live array. Capture the post-predicate
       // source slot before reserve; its value is loaded after allocation.
       const sourceSlots = registrySlots(), sourceValue = liveActors;
+      // After the first ordinary append, copy an unchanged actor token into
+      // the private snapshot. The screen reads its table and predicate from
+      // the same execution record. IDs and pointer liveness stay deferred
+      // until after the reserved-ID callback.
+      if (screened && sourceSlots && count > 0 && i < capacity) {
+        if (collect === undefined) {
+          const source = Array.isArray(sourceValue) ? sourceValue.backing : sourceValue;
+          collect = canBorrowNativeSnapshot(sourceSlots.memory, world)
+            ? nativeActorCollector(backing, source, capacity, screened, screened, isNativeDirectCandidate) : null;
+        }
+        if (collect) {
+          if (collect(i, count, target)) { count++; continue; }
+          collect = undefined;
+        }
+      }
       let sourceMemory, source, index;
       // The fast slots make the checks and choices below: a non-array is
       // its heap's direct storage, an array is its own pointer array.
@@ -239,6 +256,8 @@ export function createNativeAlpoIdAllocation(actor, world) {
         invoke("freeNativePetConstruction", backing); backing = null;
       }
       throw error;
+    } finally {
+      screened = null;
     }
   }
   function getUniqueId(start) {

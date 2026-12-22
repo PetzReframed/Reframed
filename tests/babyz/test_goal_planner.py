@@ -7,13 +7,16 @@ The rules are described in `babyz/autonomous-play.md` and `babyz/toys.md`. Run w
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, SEQUENCE, START, descriptors, fixture as script_fixture
-from tools.babyz.entry_animation import CRIB_GROUPS, entry_animation, held_motion_prefix, transition_action
+from tools.babyz.entry_animation import (CHAIR_GROUPS, CRIB_GROUPS, IDLE_GROUPS, LANDING_STATES, LIFT_STATES,
+                                         PLANNER_STATES, WALK_LIFT, WALK_STATE, entry_animation, held_motion_prefix,
+                                         transition_action)
 
 # (action, script count, start state, end state, transition flag, script). A two-script action reads the
 # script of the row after it, which the fixture also gives an unused action of its own.
@@ -74,7 +77,56 @@ def baby_frames() -> dict:
             ("BDT", "BABY1"): struct.pack("<IH", 6 + 2 * len(pose), 14) + pose * 2}
 
 
+def house_actions():
+    """Yield script state, requested pose and action from the same frame groups the house prepares."""
+    rows = list(with_crib(ACTIONS + REACH))
+    for _, action, start, end, *_ in (*IDLE_GROUPS, *CHAIR_GROUPS):
+        if action is None or not any(row[0] == action for row in rows):
+            # Each missing action gets one frame. A transition has its own ID and the transition flag.
+            rows.append((action or 3000 + len(rows), 1, start, end, int(action is None), [START, 1, END]))
+    files = {("SCP", "BABY"): baby_script(rows), **baby_frames()}
+    module = SimpleNamespace(resources=(), get=lambda kind, name: files[kind, name])
+    entries = [entry_animation(module, descriptors(), index, 0, pose_variant=0, include_held=True,
+                               include_crib=True, include_chair=True, include_reach=True) for index in range(3)]
+    for entry in entries:
+        candidate = entry["candidates"][0]
+        state = candidate["states"][1]
+        yield state, 0, entry["action"]
+        yield state, 1, candidate["initialPickupAction"]
+
+    # Entry zero sits in the same pose as the planner after landing. Its lift doubles as the
+    # pickup from the held loop or an interrupted landing.
+    first = entries[0]["candidates"][0]
+    yield PLANNER_STATES[0], 0, entries[0]["action"]
+    lifts = {prefix: action for prefix, action, _, end, *_ in (*CRIB_GROUPS, *CHAIR_GROUPS) if end == 6}
+    lifts["held-reference-"] = first["initialPickupAction"]
+    repickup = lifts[first["stateSixPickup"]]
+    for state in LANDING_STATES:
+        yield state, 1, repickup
+    for key in ("cribGroups", "chairGroups", "reachGroups"):
+        for group in first[key].values():
+            yield group["states"][1], 1, lifts[group["pickup"]]
+
+    # Other actions share these lifts while crawling, walking, playing and dancing.
+    by_state = {start: action for _, action, start, end, *_ in IDLE_GROUPS if end == 6}
+    by_state.update({3: repickup, 23: lifts[WALK_LIFT]})
+    yield WALK_STATE, 1, lifts[WALK_LIFT]
+    for state, base in LIFT_STATES.items():
+        yield state, 1, by_state[base]
+
+
 class GoalPlannerFrameTests(unittest.TestCase):
+    def test_generated_actions_match_the_core_pose_selector(self):
+        # GetNearestActionForCorePose (0x5942ad), checked independently by check_original_pickups.
+        sitting = {2: 1, 3: 2, 4: 3, 24: 2}
+        lifts = {17: (3, 6, 16, 24, 30, 52, 55, 62),
+                 18: (4, 5, 17, 18, 19, 20, 21, 28, 40, 53),
+                 54: (2, 10, 22, 29, 38, 39),
+                 290: (23, 26, 49, 61), 429: (27, 50), 442: (42,)}
+        wanted = {(state, 0, action) for state, action in sitting.items()}
+        wanted.update((state, 1, action) for action, states in lifts.items() for state in states)
+        self.assertEqual(set(house_actions()), wanted)
+
     def held(self, actions=ACTIONS, **options) -> dict:
         with TemporaryDirectory() as temp:
             path = Path(temp) / "BabyzRez.dll"

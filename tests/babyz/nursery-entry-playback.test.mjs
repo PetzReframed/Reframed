@@ -100,6 +100,31 @@ test("Nursery windows restore independently and remain usable when storage is bl
   assert.equal(enter(() => storage, "0")[0].checked, false);
 });
 
+test("house windows save by room and filmstrip and restore independently", () => {
+  // A malformed setting or the right filmstrip in another room cannot open a window.
+  const values = new Map([["babyz:Family Room:window:FAMILYROOM_WIND", "1"],
+                          ["babyz:Attic:window:ATTIC_WINDOW", "true"], ["babyz:Nursery:window:PLAYROOM_WIND", "1"]]);
+  const storage = {getItem: key => values.get(key), setItem: (key, value) => values.set(key, value)};
+  function enter() {
+    const windows = [["Nursery", "NURSERY_L_WIND"], ["Attic", "ATTIC_WINDOW"], ["Family Room", "FAMILYROOM_WIND"],
+                     ["Playroom", "PLAYROOM_WIND"]].map(([room, nurseryWindow]) => ({
+      dataset: {nurseryWindow}, closest: () => ({dataset: {room}}),
+      addEventListener(type, handler) { this[type] = handler; },
+    }));
+    restoreNurseryWindows({querySelectorAll: () => windows, addEventListener() {}}, () => storage);
+    return windows;
+  }
+  const windows = enter();
+  assert.deepEqual(windows.map(control => control.checked), [false, false, true, false]);
+  for (const index of [1, 2, 3]) {
+    windows[index].checked = !windows[index].checked;
+    windows[index].change();
+  }
+  assert.equal(values.get("babyz:Attic:window:ATTIC_WINDOW"), "1");
+  assert.equal(values.get("babyz:Playroom:window:PLAYROOM_WIND"), "1");
+  assert.deepEqual(enter().map(control => control.checked), [false, true, false, true]);
+});
+
 test("diaper movement cue draws the base slot before the status-1 chance and extra slot", () => {
   for (const [status, draws, expected] of [
     [0, [59], [["diaper", 14]]],
@@ -137,13 +162,14 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   const roomControls = [{disabled: false}, {disabled: false}, {disabled: false}, picture];
   const scene = {addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: selector => {
+                   if (selector === ".movable-toy:not([display]) [data-toy-kind]") return [];
                    assert.equal(selector, "#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled");
                    return roomControls.filter(control => !control.disabled);
                  },
                  setPointerCapture: id => assert.equal(id, 1)};
   const room = {
     dataset: {floorCell: "10", roomFloors: "100,100,100,100,100,200,200,315,315"},
-    closest: () => scene, getAttribute: () => "#" + frame,
+    closest: () => scene, getAttribute(name) { return name === "transform" ? this.translation : "#" + frame; },
     setAttribute(name, value) {
       if (name === "href") frame = value.slice(1);
       else { assert.equal(name, "transform"); this.translation = value; }
@@ -343,10 +369,10 @@ test("an elevated release plays the rest of the held action before the repeated 
   assert.deepEqual(sequence("entry-reference-0", 1), [null]);
 });
 
-function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false} = {}) {
+function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false, shared, prefix} = {}) {
   const handlers = {};
-  const scene = {addEventListener: (type, handler) => { handlers[type] = handler; },
-                 querySelectorAll: () => [], setPointerCapture() {}};
+  const scene = shared ?? {addEventListener: (type, handler) => { handlers[type] = handler; },
+                           querySelectorAll: () => [], setPointerCapture() {}};
   const nodes = {"baby-touch": {}};
   for (const id of frames) {
     nodes[id] = {dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
@@ -375,7 +401,11 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
   };
   const {hear: hearLook, looks} = lookList();
   const baby = {room, timers, resumes: 0, goals: [], words, looks};
-  const doc = {getElementById: id => nodes[id], dispatchEvent: hearLook};
+  const doc = {prefix, getElementById: id => nodes[id], dispatchEvent: hearLook};
+  if (prefix) {
+    room.href = "#" + prefix + "entry-reference-0";
+    for (const id of frames) nodes[id].id = prefix + id;
+  }
   baby.binding = bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, goal => {
     baby.resumes++;
     baby.goals.push(goal);
@@ -396,6 +426,48 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
   };
   return baby;
 }
+
+test("right drag lifts a baby and consumes just its own menu before or after release", () => {
+  for (const afterRelease of [false, true]) {
+    const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}, closest() {}});
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0"], {shared, words: [0, 40, 0]});
+    const send = (type, clientX, button = 2) => shared.dispatchEvent(Object.assign(new Event(type, {cancelable: true}),
+      {button, pointerId: 1, isPrimary: true, clientX, clientY: 110}));
+    send("pointerdown", 20);
+    assert.ok(send("contextmenu", 20));
+    send("pointerdown", 60, 1);
+    assert.equal(baby.room.href, "#entry-reference-0");
+    send("pointerdown", 60);
+    assert.equal(baby.room.href, "#held-reference-0");
+    if (!afterRelease) assert.equal(send("contextmenu", 60), false);
+    send("pointermove", 90);
+    send("pointerup", 90);
+    assert.equal(baby.room.href, "#landing-0");
+    if (afterRelease) assert.equal(send("contextmenu", 90), false);
+    send("pointerdown", 20);
+    assert.ok(send("contextmenu", 20));
+  }
+});
+
+test("overlapping babies give one pickup to the frontmost visible ball in either drawing order", () => {
+  for (const guestFirst of [false, true]) {
+    const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}});
+    const frames = ["entry-reference-0", "held-reference-0", "landing-0"];
+    const main = heldBaby(frames, {shared});
+    // Records and other room controls bind after the first baby but before guests arrive.
+    let recordPicked = false;
+    shared.addEventListener("pointerdown", () => { recordPicked = true; });
+    const guest = heldBaby(frames, {shared, prefix: "playmate1-"});
+    main.room.ownerSVGElement.style = {zIndex: guestFirst ? "2" : "5"};
+    guest.room.ownerSVGElement.style = {zIndex: guestFirst ? "5" : "2"};
+    shared.closest = () => null;
+    shared.dispatchEvent(Object.assign(new Event("pointerdown"),
+      {clientX: 60, clientY: 110, pointerId: 1, isPrimary: true, button: 0}));
+    assert.equal(recordPicked, false);
+    assert.equal(main.room.href, guestFirst ? "#entry-reference-0" : "#held-reference-0");
+    assert.equal(guest.room.href, guestFirst ? "#playmate1-held-reference-0" : "#playmate1-entry-reference-0");
+  }
+});
 
 test("a completed landing resumes the planner one update after its final frame unless the baby is grabbed again", () => {
   const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]);
@@ -554,6 +626,46 @@ test("startup draws X first then samples the inclusive Y range from that column'
     assert.deepEqual(sampleEntryPoint(487, floors, () => words.shift()), expected);
     assert.equal(words.length, 0);
   }
+});
+
+test("fresh room entry picks one of four sitting scripts once per play and keeps the chosen sequence", () => {
+  const row = dataset => ({dataset, hidden: true, setAttribute() { this.hidden = true; },
+                           removeAttribute() { this.hidden = false; }});
+  const frames = [31, 32].map(frame => row({frame}));
+  const alternate = ["21", "22"].map(alternateFrame => row({alternateFrame}));
+  const control = () => ({addEventListener(type, run) { this[type] = run; }});
+  const play = control(), slider = control(), number = {};
+  const room = {setAttribute(name, value) { if (name === "href") this.href = value; }};
+  const nodes = {"pose-play": play, "pose-frame": slider, "pose-number": number, "room-entry-pose": room,
+    "pose-variant": {}, "entry-alternate-0": {dataset: {liveFrame: "21"}}};
+  const random = [12, 0, 4, 8], pending = new Set();
+  const clock = {
+    Math: {random() { assert.ok(random.length); return random.shift() / 32768; }},
+    matchMedia: () => ({matches: false}),
+    setTimeout(run) { pending.add(run); return run; },
+    clearTimeout(run) { pending.delete(run); },
+  };
+  const strips = {"#baby-pose g[data-frame]": frames, "#baby-pose g[data-alternate-frame]": alternate};
+  const doc = {querySelectorAll: key => strips[key] ?? [], getElementById: id => nodes[id], addEventListener() {}};
+  bindEntryPlayback(doc, clock);
+  assert.equal(room.href, "#entry-alternate-0");
+  assert.equal(number.value, "21");
+  assert.equal(nodes["pose-variant"].textContent, "3");
+  assert.equal(alternate[0].hidden, false);
+  for (const tick of pending) { pending.delete(tick); tick(); }
+  assert.equal(room.href, "#entry-alternate-1");
+  assert.equal(number.value, "22");
+  for (let i = 0; i < 3; i++) {
+    play.click();
+    assert.equal(nodes["pose-variant"].textContent, String(i));
+    assert.equal(frames[0].hidden, false);
+    assert.equal(alternate[1].hidden, true);
+    assert.equal(room.href, "#entry-reference-0");
+  }
+  assert.equal(random.length, 0);
+  slider.valueAsNumber = 1;
+  slider.input();
+  assert.equal(pending.size, 0);
 });
 
 test("room entry plays the selected frame sequence once and scrubbing cancels replay", () => {

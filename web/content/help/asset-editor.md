@@ -1,0 +1,79 @@
+# AI Asset Editor
+
+Choose **Build for**, then click **Open File** to see the file types for that game. Open a .pet file to play with a copy of your pet.
+
+For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.cat or .dog). You can try supported custom toys without installing them. Some older items have only a picture available.
+
+For a .bmp file, select **Palettes**, **Skinz** or **Wallpapers** first if available. In other folders the editor opens it as a texture.
+
+**Save Draft** shows the exact numbered copy and its folder in **File Manager**. Closing the editor clears unsaved drafts.
+
+## Ask the creator first
+
+Use your own work or the built-in game assets. Get the creator's explicit permission before using anyone else's work with generative AI. This includes pets, breeds, textures and sounds. If the creator hasn't approved that use, leave the file out.
+
+Your AI app can choose from built-in breeds. To share a custom breed, use **Open File** to open its .cat or .dog file with Reframed or Petz 5 selected. Installing a breed in File Manager alone does not share it.
+
+Your AI app can read open drafts, save local copies in File Manager and send files and previews to its provider. Petz has no built-in AI model and does not train on your files. Results depend on the model you connect.
+
+## Connect your AI app
+
+1. Under **Build for**, choose Reframed, Petz 5 or Petz 4.
+2. Click **Start MCP**. Read the terms and check **I have read and agree to these terms** to continue. Choose **Cancel** to keep working without connecting.
+3. To skip this notice on future starts, check **Don't show this again on this device**. Click **Start MCP** to confirm.
+4. Click **Copy Config**. Paste the configuration into the MCP server settings of an AI app on this computer. If it asks for two separate values, use **Copy URL** and **Copy Token**.
+
+Keep the token private.
+
+## Try a first request
+
+“Make a blue Calico with green eyes. Show me the kitten and the adult. Then try a red sweater.”
+
+## Check the result
+
+Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
+
+- Choose a pet or toy under **Drafts** to play with a copy for up to five minutes. You can play with a toy on its own.
+- Choose **Case Picture** to compare a toy’s icon with how it looks in the room. Choose **Run in Game** to play with it again.
+- Click the pause icon beside **Test Pen** to freeze the action. Click the play icon to resume. The five-minute limit still applies.
+- If a connected client locks the Test Pen for a trial, click **Unlock Pen** to play with the pet or toy again. You can also end the trial.
+- Click the speaker to mute the game and recording previews. Click again to unmute. Closing the editor restores your usual sound settings.
+- Choose **Rotate View** to see the pet at game size. Drag to turn or tilt it. Hold Shift to spin it.
+- Click **Child** or **Adult** beside Zoom to compare life stages. **Saved Age** returns to the pet's actual age. These buttons end a live trial and open Rotate View. **Run in Game** starts the next trial at the selected age. They keep a preview animation playing and leave the draft unchanged.
+- Ask your AI app to play a numbered clip from the Basic Petz Editor. It can loop the clip, slow it down or hold one frame.
+- Ask your AI app to turn the head independently, aim the eyes, adjust each eyelid or apply the game's depth order and shading to a still or moving pet.
+- Ask for a pet’s size in game pixels, then resize a copy by percentage or target height. Check the same pose again at **100%**. Rounding and the game’s size limits can affect the final height.
+- Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
+- **End Trial** stops play and keeps the draft.
+
+## Try custom colors and textures
+
+Ask your AI app to “Make a sea-green palette, use it to make a scale texture with clear gaps, and apply both to my cat at both ages.”
+
+The Test Pen can try these effects without changing your settings. After installing, select the pet in **File Manager → Petz** to turn on **Enable Transparency** or **Textured Irises**. The original games may need a patch for these effects and custom palettes.
+
+## Name a breed and choose its picture
+
+For a Reframed or Petz 5 cat or dog, ask your connected app to change the breed name shown in **Pick a Pet** and **Petz Profile**. It can keep the filename and ID so your saved pets still find their breed.
+
+Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 templates can change pictures and keep their original names.
+
+## Reopen a draft
+
+You can ask your AI app to save the draft in File Manager. Each save makes a separate copy. It stays out of the game until you approve installation. Custom toys opened for a Test Pen preview stay preview-only.
+
+The app can set a toy or garment’s game traits, including color, material and weight, separately from its artwork. **Save Draft** keeps these changes. They apply to new items in the Test Pen and to approved Reframed appearances. A .toy or .clo export keeps the original game traits.
+
+When you open a breed, **Breeds** expands to show the species folders. Saving a pet keeps its breed with it under **Petz → Editor**. To keep a separate breed file, select the breed draft and choose **Save Draft**. You can also ask your connected app to save the linked breed separately.
+
+Click **Save Draft** to keep the selected version with its linked files. In **File → File Manager**, open the matching category and then **Editor**. Open **Breeds** to choose **Catz**, **Dogz**, **Pigz** or **Bunnyz**. Each has its own **Editor** folder. Look for garments in **Clothes → Editor** and Petz 4 Playpen wallpapers in **Wallpapers → Editor**. Double-click a saved draft or an installed item to open a copy. Choose **All Drafts** to see its linked files. MCP stays off until you start it.
+
+Use **Drafts → Recycle Bin** to restore a discarded working copy with its linked files. If you deleted a saved draft in File Manager, restore it from **File Manager → Recycle Bin**. Each item stays in its bin for 3 days.
+
+## Export or install
+
+- **Export** saves a copy for your chosen game. Choose **Include files** to pack linked files in a ZIP.
+- **Install** adds the draft to Reframed after you confirm. Install any linked files separately.
+- Toy and clothing appearances change during play. Select an installed appearance and click **Restore Original** to undo it. If an item is already out, put it away and take it out again.
+
+The Test Pen runs Reframed. To change **Build for**, click **Stop MCP** first. Use **Copy Config** again when you reconnect.

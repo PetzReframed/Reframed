@@ -1,0 +1,69 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Medicine Bottle.toy",
+  "origin": "installation",
+  "size": 146269,
+  "sha256": "087b82d7175606ed7040126781a41fcac959bd809fb54a40223c459b0c49b5bf",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 53248,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 90112,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 94208,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 51096
+    },
+    "sha256": {
+      "pe/headers.bin": "f9bfc3b840e3373c1e17b05dabbe77f1c2c70a4867e6c8d41dcf8ae865ad0aab",
+      "pe/.text.bin": "9961382403714deb6667481bb7ba71f847f91a43445ae386a09541d2ae723e88",
+      "pe/.rdata.bin": "47dc46b404b6715795029cfa7cb9a7c64191d5ee5368b47a07808ae6069029b5",
+      "pe/.data.bin": "63bfa9b219d77de117e18f708c4aa6a4511d9aace61b0f1448948152b31d2303",
+      "pe/.reloc.bin": "454bd6e0222d599131aa779725bc57f06bf47c8766af82dd0a5a4f32374aebed",
+      "pe/debug.bin": "8e8fa95eb8120bf86abed2739001ebcab35fc326a8ba27e4bf54bc7a455331f0"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "MEDBOTTLE_X1", "language": 1033, "codepage": 0, "rva": 37680, "size": 892, "sha256": "af191aee70fb67c93595704ce9810725e18d0410edcfdf2041c84d4c8d6da227", "kind": "filmstrips", "file": "filmstrips/MEDBOTTLE_X1.flh", "note": {"label": "Medicine Bottle"}},
+    {"type": "FLH", "name": "MEDBOTTLE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 38576, "size": 52, "sha256": "674d39e0b59cb1105b6d700734abd6d746e848d3381cad24ebd954f6ab5054c3", "kind": "filmstrips", "file": "filmstrips/MEDBOTTLE_X1_AWAY.flh"},
+    {"type": "FLM", "name": "MEDBOTTLE_X1", "language": 1033, "codepage": 0, "rva": 38632, "size": 47832, "sha256": "0dd8113058e426c85e1bb5f7b8c37dd1bec938c0c7275a60f57b08d40d2b32d0", "kind": "filmstrips", "file": "filmstrips/MEDBOTTLE_X1.jxl", "note": {"frames": "filmstrips/MEDBOTTLE_X1.flh", "palette": "game", "label": "Medicine Bottle"}, "picture": {"sha256": "924a03b9f2685ce8e650cc569b34a96fd508d238bc3667b7a9ac1307566fd6b4", "size": 51958, "width": 40, "height": 1272, "bits": 8, "head": "424df6ca000000000000360400002800000028000000f80400000100080000000000c0c6000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "MEDBOTTLE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 86464, "size": 1128, "sha256": "13a21fc5af8008b904fc694bcade542192ae64b3bfae51c604a21a239f7beab2", "kind": "filmstrips", "file": "filmstrips/MEDBOTTLE_X1_AWAY.jxl", "note": {"frames": "filmstrips/MEDBOTTLE_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "711435cea27dbe24a74d57d23daf35a1766e04cbb89de91a95db7357e9ca5b3a", "size": 2206, "width": 24, "height": 47, "bits": 8, "head": "424d9e080000000000003604000028000000180000002f00000001000800000000006804000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_MEDBOTTLE_X1", "language": 1033, "codepage": 0, "rva": 87592, "size": 105, "sha256": "1476005db5a0c66ab89a4377732233f4596788693a955fd0ab7bc69196e8e537", "kind": "text", "file": "text/BEVENT_MEDBOTTLE_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_MEDBOTTLE_X1", "language": 1033, "codepage": 0, "rva": 87704, "size": 55, "sha256": "e1dca1f9c69a307c0157b704747a369fbdf76e21100ef0364625f406451aee5c", "kind": "text", "file": "text/SOUNDS_MEDBOTTLE_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 87760, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 87840, "size": 116, "sha256": "49fdccd9836fdc81d58b8fc5ded852ac9c03ec6583681ac5a68cca263cb28b61", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 37600, "size": 76, "sha256": "ecf9d8298defa5a7ba1b7b5d250b8780cd1680e71c33a0ef6b2c696e6c11f1f3", "kind": "load info", "file": "load info.json"}
+  ]
+}

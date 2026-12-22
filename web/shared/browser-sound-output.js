@@ -67,12 +67,13 @@ export function createBrowserSoundOutput(audioContext,{storage,key,channels}={})
 export const BROWSER_BACKGROUND_MUTE_KEY='petz-port.background-mute';
 export function createBrowserBackgroundMute({view,doc=view?.document,storage=null,active=()=>true}){
  if(!doc||typeof view?.addEventListener!=='function')throw TypeError('Background mute requires a page window and document.');
- let enabled=false,focused=typeof doc.hasFocus==='function'?doc.hasFocus():true,stage=null;try{enabled=storage?.getItem(BROWSER_BACKGROUND_MUTE_KEY)==='true';}catch{}
- const background=()=>doc.visibilityState==='hidden'||!focused,silent=()=>enabled&&active()&&background();
+ let transientMute=false,enabled=false,focused=typeof doc.hasFocus==='function'?doc.hasFocus():true,stage=null;try{enabled=storage?.getItem(BROWSER_BACKGROUND_MUTE_KEY)==='true';}catch{}
+ const background=()=>doc.visibilityState==='hidden'||!focused,silent=()=>transientMute||(enabled&&active()&&background());
  const sync=()=>{if(stage)stage.gain.value=silent()?0:1;};
  doc.addEventListener('visibilitychange',sync);view.addEventListener('blur',()=>{focused=false;sync();});view.addEventListener('focus',()=>{focused=true;sync();});
  return Object.freeze({
   get enabled(){return enabled;},
+  setTransientMute(value){transientMute=value;sync();},
   set(value){value=value===true;if(value===enabled)return;enabled=value;try{storage?.setItem(BROWSER_BACKGROUND_MUTE_KEY,String(value));}catch{}sync();},
   attach(audioContext){
    stage=audioContext.createGain();stage.connect(audioContext.destination);sync();

@@ -97,10 +97,64 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
   const canvas = document.getElementById("chosen-picture" + suffix);
   const status = document.getElementById("picture-status" + suffix);
   const key = canvas.dataset.storageKey;
-  let selection = 0;
-  choose.addEventListener("click", () => input.click());
+  const frame = document.getElementById("red-picture-frame" + suffix);
+  const image = frame?.querySelector("[data-picture-inset]");
+  function display(restored) {
+    const url = image || (key && !restored) ? canvas.toDataURL("image/png") : null;
+    if (image) {
+      // The moving frame holds the picture in its own coordinates. The canvas still encodes the saved PNG.
+      image.setAttribute("href", url);
+      image.removeAttribute("display");
+    } else canvas.hidden = false;
+    if (key && !restored) {
+      try {
+        getStorage().setItem(key, url);
+      } catch {
+        // A storage quota or file-origin restriction preserves the current visit's picture.
+      }
+    }
+  }
+  const read = key && (() => getStorage().getItem(key));
+  return bindPicker({frame, choose, input, canvas, status, display, read}, decode, decodeInset);
+}
+
+// Each closet or camera copy has its own file selection and keeps the inset in its movable toy record.
+// The controls stay with the frame even if the travelling chest carries it to another room.
+export function bindPictureCopy(document, {frame, width, height, picture, show},
+                                decode = createImageBitmap, decodeInset = readInset) {
+  const tools = document.importNode(document.getElementById("picture-tools").content, true);
+  const input = tools.querySelector("input"), canvas = tools.querySelector("canvas");
+  const palette = canvas.dataset.palette.split(",");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.dataset.mat = palette[40];
+  canvas.dataset.border = palette[96];
+  const read = picture && (() => picture);
+  const display = restored => show(canvas.toDataURL("image/png"), restored);
+  return bindPicker({frame, input, canvas, status: document.getElementById("baby-touch"), display, read},
+                    decode, decodeInset);
+}
+
+function bindPicker({frame, choose, input, canvas, status, display, read}, decode, decodeInset) {
+  let selection = 0, shown = false;
+  // A copy's hidden input belongs in the document only while its file dialog is open.
+  const temporary = input.isConnected === false;
+  if (temporary) input.addEventListener("cancel", () => input.remove());
+  function choosePicture() {
+    const scene = frame?.closest(".scene");
+    if (scene?.dataset.heldToy || scene?.querySelector('[data-held="true"]')) return;
+    if (temporary) input.ownerDocument.body.append(input);
+    input.click();
+  }
+  // Sprite_Pict::RunClicksClicked opens the chooser on a right press (VA 0x64053f, 0x6a2de2).
+  frame?.addEventListener("contextmenu", event => {
+    event.preventDefault();
+    choosePicture();
+  });
+  choose?.addEventListener("click", choosePicture);
   input.addEventListener("change", async () => {
     const file = input.files[0];
+    if (temporary) input.remove();
     if (!file) return;
     const request = ++selection;
     input.value = "";
@@ -123,31 +177,25 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
       ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
       ctx.imageSmoothingEnabled = false;
       if (w && h) ctx.drawImage(bitmap, x, y, w, h);
-      canvas.hidden = false;
+      display(false);
+      shown = true;
       status.textContent = "";
-      if (key) {
-        try {
-          getStorage().setItem(key, canvas.toDataURL("image/png"));
-        } catch {
-          // A storage quota or file-origin restriction preserves the current visit's picture.
-        }
-      }
     } catch {
       if (request === selection) status.textContent = "The picture could not be read. Choose another BMP.";
     } finally {
       bitmap?.close();
     }
   });
-  if (key) return restore();
+  if (read) return restore();
 
   async function restore() {
     try {
-      const url = getStorage().getItem(key);
+      const url = read();
       if (!url?.startsWith("data:image/png;base64,")) return;
       const inset = await decodeInset(url);
-      if (!canvas.hidden || inset.width !== canvas.width || inset.height !== canvas.height) return;
+      if (shown || inset.width !== canvas.width || inset.height !== canvas.height) return;
       canvas.getContext("2d").drawImage(inset, 0, 0);
-      canvas.hidden = false;
+      display(true);
     } catch {
       // A missing or unreadable override leaves the original stock picture visible.
     }
@@ -155,6 +203,7 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
 }
 
 if (typeof document !== "undefined") {
+  document.addEventListener("babyz-picture-frame", event => bindPictureCopy(document, event.detail));
   for (const button of document.querySelectorAll("button[data-picture-frame], #choose-picture")) {
     bindPictureFrame(document, undefined, undefined, undefined, button.dataset.pictureFrame ?? "");
   }

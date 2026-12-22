@@ -14,6 +14,8 @@ import { createNativePetUtilitySprites } from '../../web/petz/native-pet-utility
 import { createNativeAdoptionStarterToyConstruction } from '../../web/petz/native-adoption-starter-toy-construction.js';
 import { createNativeAdoptionBallConstruction } from '../../web/petz/native-adoption-ball-construction.js';
 import { NATIVE_TOY_RESOURCE_INVENTORY } from '../../web/petz/native-toy-resource-inventory.js';
+import { nativeScriptActionRecords } from '../../web/petz/native-script-action-storage.js';
+import { nativeStackStorage, nativeStackWords } from '../../web/petz/native-stack-storage.js';
 const original = { skip: !process.env.PETZ_GAME_DIR };
 async function fixture(name = 'Alley Cat.cat') {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
@@ -33,6 +35,58 @@ async function fixture(name = 'Alley Cat.cat') {
   Object.assign(world, dispatch.hostServices);
   return { heap, world, actor, dispatch, shell, registry, draws: () => draws };
 }
+test('primary actions read the chosen variant without expanding the command pool', original, async () => {
+  const {world,actor}=await fixture(), allocate=world.allocateNativePetConstruction;
+  const s=actor.execution, stack=nativeStackStorage(allocate(0xa4));
+  stack.words=allocate(128); stack.field90=0; stack.field98=0; stack.field84=-1; stack.field94=32;
+  actor.stackReset.activeStack=stack;
+  s.field33a0=allocate(32); s.field33a4=1;
+  Object.assign(nativeScriptActionRecords(s.field33a0)[0], {field4:2,field8:0,fieldc:0,field1a:0,field1c:0});
+  const count=257, source=allocate(count*4), raw=new DataView(source.buffer,source.byteOffset);
+  s.field33c4=source;
+  raw.setInt32(0,count-3,true); raw.setInt32((count-1)*4,0x40000063,true);
+  world.pushTransitionToNeutralPos=()=>{
+    s.field33c4=null;
+    raw.setInt32((count-2)*4,-77,true);
+  };
+  const define=Object.defineProperty;
+  let cells=0;
+  try {
+    Object.defineProperty=(value,index,descriptor)=>{
+      if(Array.isArray(value)&&value.length===count&&typeof index==='number')cells++;
+      return define(value,index,descriptor);
+    };
+    assert.equal(world.pushStoredAction(actor,0,1,0),1);
+  } finally {Object.defineProperty=define;}
+  assert.deepEqual(stack.words.slice(0,stack.field90),[0x40000002,0,-77,0x40000003,0x40000001]);
+  assert.equal(cells,0);
+  const publicWords=world.getPrimaryActionWords(actor,source);
+  assert.equal(publicWords,nativeStackWords(source));
+  assert.equal(publicWords[count-2],-77);
+  publicWords[1]=-42;
+  assert.equal(raw.getInt32(4,true),-42);
+
+  // A transition can expose and extend a pending pool before the body reads it.
+  const short=allocate(8);
+  s.field33c4=short;
+  world.pushTransitionToNeutralPos=()=>{
+    const words=nativeStackWords(short);
+    words[1]=45;
+    words.push(0x40000063);
+  };
+  stack.field90=0;
+  assert.equal(world.pushStoredAction(actor,0,0,0),0);
+  assert.equal(stack.words[2],45);
+
+  // Freeing an unexposed source still faults at the first body read.
+  const freed=allocate(12);
+  s.field33c4=freed;
+  world.pushTransitionToNeutralPos=()=>world.freeNativePetConstruction(freed);
+  stack.field90=0;
+  assert.throws(()=>world.pushStoredAction(actor,0,0,0),/freed/);
+  assert.equal(stack.field90,2);
+});
+
 test('gaze rectangles stay distinct and live across actors using one breed', original, async () => {
   const {world,actor,dispatch}=await fixture();
   const other={execution:{field0:dispatch.vtable,field140:16}};

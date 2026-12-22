@@ -11,6 +11,7 @@ saved_clothes names the garments a saved baby wears.
 from collections.abc import Sequence
 from contextlib import suppress
 import re
+import struct
 from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
 
@@ -23,6 +24,7 @@ FLAT_KINDS = ("Diaper", "Coveralls", "Jumper", "Onesie", "Pants", "Shirt", "Sock
 KINDS = (*FLAT_KINDS, "Hat", "Hat2", "NoseThing", "NoseThing2", "Glasses", "EarringL", "EarringR", "EarringL2",
          "EarringR2", "Tail")
 SUIT_KINDS = ("Bubble1", "Bubble2", "Bubble3")
+SUIT_MODULES = ("Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants")
 # The kinds over which a baby needs no diaper (BabySprite::ForceADiaperOnIfNeeded, VA 0x5975d7). Without one of them
 # the diaper's balls have the color of ball 8 (BabySprite::CreateClothingTakenOffBaby, VA 0x598802).
 DIAPERED = range(1, 6)
@@ -162,10 +164,62 @@ def read_garments(game_dir: Path, names: list[str] | None = None) -> dict[str, G
     return garments
 
 
+def wardrobe_catalog(game_dir: Path, garments: dict[str, Garment | AddedGarment]) -> dict:
+    """The installed module and art names that fit the two paths in a ClothingSpec."""
+    from tools.babyz.closet import module_string
+
+    catalog = {}
+    for name, garment in garments.items():
+        # CreateBubbleSuit names these three modules explicitly (0x5cb4f6, 0x5cb568, 0x5cb5d1).
+        if garment.kind > len(KINDS) and name != SUIT_MODULES[garment.kind - len(KINDS) - 1]:
+            continue
+        path = game_dir / "Resource/Clothes" / f"{name}.clo"
+        if not path.is_file():
+            continue
+        with suppress(AssetError, UnicodeDecodeError, struct.error):
+            module = PeFile(path)
+            art = module_string(module, 1002)
+            # Clot::InitClot (0x698e82) uses the art name twice. Limit the transfer to plain
+            # components and ASCII names, which the browser can write as Windows-1252 bytes.
+            if (not all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_ .&'()-]*", part) for part in (name, art))
+                    or len(fr"\Resource\Clothes\{name}.clo") >= MODULE_SIZE
+                    or len(fr"\Art\Sprites\Toyz\{art}\{art}.clz") >= RECORD_SIZE - 4 - MODULE_SIZE
+                    or [entry.name for entry in module.resources if entry.kind == "CLZ"] != [art.upper()]):
+                continue
+            catalog[name] = {"kind": garment.kind, "art": art}
+    return catalog
+
+
+def adoption_clothes(names: Sequence[str], garments: dict[str, Garment | AddedGarment]) -> list[str]:
+    """Which pieces of an adoption outfit fit, in the order CreateBaby tries them."""
+    # PutOnNearestEmptySlot (0x441d49) asks IsBeingWorn (0x440afb) about the kind and the kinds
+    # it conflicts with. These are the same rules as web/babyz/clothing.mjs for dressing by hand.
+    refused = {1: DIAPERED, 2: range(2, 7), 3: range(2, 7), 4: range(2, 7),
+               5: range(2, 6), 6: (2, 3, 4, 6), 7: (3, 7)}
+    worn = {}
+    for name in names:
+        if name not in garments:
+            continue
+        kind = garments[name].kind
+        if any(other in worn for other in refused.get(kind, (kind,))):
+            continue
+        # A lower garment takes off the diaper, and a jumper also the socks (0x441e74, 0x441f2c).
+        if 2 <= kind <= 5:
+            worn.pop(1, None)
+        if kind == 3:
+            worn.pop(7, None)
+        worn[kind] = name
+    # CreateBaby finishes with ForceADiaperOnIfNeeded (0x610fa4).
+    if WHITE_DIAPER in garments and not any(kind in worn for kind in DIAPERED):
+        worn[1] = WHITE_DIAPER
+    return list(worn.values())
+
+
 def saved_clothes(body: bytes, appearance: bytes | None) -> list[str]:
     """The names of the garments a saved baby wears, from its body and its appearance cache
     (tools/babyz/nursery_browser.py matching_saved_appearance). A baby that wears no diaper and nothing else over the
-    diaper's balls gets the White Diaper, as one that arrives in a room does (VA 0x58e93a)."""
+    diaper's balls gets the White Diaper. InitBabySprite calls ForceADiaperOnIfNeeded for a loaded
+    baby, which also removes the bubble suit (0x585d01, 0x597764)."""
     worn, kinds = [], []
     if appearance:
         caches = (appearance + CACHE_END) * 2

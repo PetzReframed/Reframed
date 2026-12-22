@@ -1,0 +1,872 @@
+import {classicDialogSheet} from '../../web/shared/browser-classic-dialog-style.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
+import {editorDrafts} from './editor-drafts.js';
+import {createTrial,PEN_SIZE} from './editor-trial.js';
+import {penColorButton} from './editor-pen-color.js';
+import {penInput} from './editor-pen-input.js';
+import {editorConnection} from './editor-connection.js';
+import {createEditorTemplates} from './editor-templates.js';
+import {createWorkspace} from './editor-workspace.js';
+import {targets,targetNames} from './editor-target.js';
+import {editorLibrary} from './editor-library.js';
+import {editorInstaller,overrideKind} from './editor-install.js';
+import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
+
+// MCP placement and captures use a fixed coordinate system. A single pet in
+// Rotate View gets the whole pane, with one game pixel per canvas pixel.
+function testPen(canvas){
+ let background='#9bc8bc',zoom=1;
+ const ctx=canvas.getContext('2d'),layers=new Map();
+ function nativeView(){
+  if(layers.size===1)return layers.values().next().value.nativeView;
+ }
+ function paint(target,pet){
+  const {width,height}=target.canvas;
+  target.imageSmoothingEnabled=false;
+  target.fillStyle=background;
+  target.fillRect(0,0,width,height);
+  if(pet){
+   const w=pet.width*zoom,h=pet.height*zoom;
+   target.drawImage(pet,Math.round((width-w)/2),Math.round((height-h)/2),w,h);
+   return;
+  }
+  for(const {image,x,y,width,height} of [...layers.values()].sort((a,b)=>a.y-b.y)){
+   target.drawImage(image,x-width/2,y-height,width,height);
+  }
+ }
+ function draw(){
+  const pet=nativeView();
+  canvas.classList.toggle('native',!!pet);
+  const width=pet?canvas.clientWidth:PEN_SIZE.width,height=pet?canvas.clientHeight:PEN_SIZE.height;
+  if(!width||!height)return;
+  if(canvas.width!==width)canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  paint(ctx,pet);
+ }
+ const observer=new ResizeObserver(()=>{if(nativeView())draw();});
+ observer.observe(canvas.parentElement);
+ draw();
+ return {
+  get background(){return background;},
+  set background(color){background=color;draw();},
+  get native(){return !!nativeView();},
+  get zoom(){return zoom;},
+  set zoom(value){zoom=Math.max(1,Math.min(4,value));draw();},
+  place({assetId,x,y,size},{width,height,rgba,nativeView,canvas}){
+   const image=canvas??document.createElement('canvas');
+   if(!canvas){
+    image.width=width;image.height=height;
+    image.getContext('2d').putImageData(new ImageData(rgba,width,height),0,0);
+   }
+   const scale=size/Math.max(width,height);
+   layers.set(assetId,{image,x,y,nativeView,width:Math.round(width*scale),height:Math.round(height*scale)});
+   draw();
+  },
+  clear(id){if(id===undefined)layers.clear();else layers.delete(id);zoom=1;draw();},
+  image(){
+   if(!nativeView())return canvas.toDataURL('image/png').split(',')[1];
+   const capture=document.createElement('canvas');
+   capture.width=PEN_SIZE.width;capture.height=PEN_SIZE.height;
+   paint(capture.getContext('2d'));
+   return capture.toDataURL('image/png').split(',')[1];
+  },
+  dispose(){observer.disconnect();}
+ };
+}
+
+const styles=`
+:host{display:block;width:100%;height:100%}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+.panel,dialog.terms{font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.panel{display:flex;flex-direction:column;height:100%;padding:4px 8px 8px;gap:7px}
+.nd-window.panel{overflow:auto}
+.panel>*{flex:none}
+header.nd-caption{position:relative;flex:none}
+.panel>header.nd-caption{margin:0 -4px}
+.bar,.details{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+button,input,select{font:inherit}
+button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
+button:active{border-style:inset}
+.panel button.nd-push{height:25px;padding:0 6px}
+.panel select.nd-combo{flex:1}
+.space{flex:1}
+.pen-toggle{display:grid;place-items:center;width:28px}
+.panel button.pen-toggle{padding:0;color:#142d55}
+.panel button.pen-toggle:disabled{color:#929087}
+.panel button.pen-toggle[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.pen-toggle svg{width:16px;height:16px;fill:currentColor}
+.connection,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.connection input{grid-column:1/-1;grid-row:1;font:12px monospace;border:0;padding:5px}
+.zoom>.bar{flex:1 0 150px;flex-wrap:nowrap}
+.zoom .ages{flex-basis:168px;gap:2px}
+.panel .ages button.nd-push{padding-inline:2px}
+.ages button:last-child{flex:1.55}
+.panel .zoom .ages button.nd-push[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.recordings,.details{flex-wrap:nowrap}
+.recordings button,.details button{flex:none}
+.actions [aria-haspopup] span{display:inline-block;width:14px;height:14px;margin-right:5px;border:2px inset #eee;vertical-align:middle}
+main,section{display:flex;flex-direction:column;gap:5px}
+.panel>main{flex:1 0 auto}
+section:first-child{flex:1}
+section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
+.pen-title{flex-wrap:nowrap}
+.pen-title b{margin-right:auto}
+.hint{flex:1;text-align:center;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draft-title{justify-content:space-between}
+.draft-title span{font-size:11px;color:#444}
+.file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.panel .file-actions button.nd-push{padding-inline:1px}
+.panel [data-file-sidebar]{padding:4px;font-size:11px}
+.panel [data-file-sidebar]>button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;font-family:inherit;text-align:left}
+.panel [data-file-sidebar]>button::after{content:'▴'}
+.panel [data-file-sidebar]>button[aria-expanded=false]::after{content:'▾'}
+.panel [data-local-files-folders]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:120px;max-height:clamp(65px,100vh - 590px,120px);align-content:start;overflow:auto}
+.panel [data-local-files-folder]{padding-left:5px!important}
+.panel [data-local-files-folder][data-subfolder]{padding-left:17px!important}
+.panel [data-local-files-folder=breeds][data-expanded=true]{grid-column:1/-1}
+.panel [data-local-files-folder=breeds]::after{content:' ▸'}
+.panel [data-local-files-folder=breeds][data-expanded=true]::after{content:' ▾'}
+.drafts{flex:1 0 64px;height:0;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.drafts [data-column=name]{display:flex;gap:3px}
+.drafts [data-column=name] span{overflow:hidden;text-overflow:ellipsis}
+.drafts button{align-items:center}
+.drafts:focus-visible,.drafts button:focus-visible{outline:1px dotted currentColor;outline-offset:-2px}
+.empty{padding:8px 5px;color:#555}
+.footer button{flex:1}
+@media(max-width:940px){
+ .footer .space{display:none}
+ .panel .footer button.nd-push{padding-inline:1px}
+}
+@media(max-height:610px){
+ .panel{gap:4px;padding-bottom:4px}
+}
+@media(max-width:754px){
+ .panel [data-local-files-folders]{grid-template-columns:1fr}
+ .drafts [data-column=size]{display:none}
+ .panel .file-actions,.panel .zoom,.panel .recordings,.panel .details,.panel .status{font-size:11px}
+ .footer{display:grid;grid-template-columns:1fr 1fr}
+ .panel .actions button.nd-push{font-size:11px;padding-inline:1px}
+ .actions [aria-haspopup] span{width:10px;height:10px;margin-right:2px}
+ .panel{padding-inline:6px}
+ .panel .status{line-height:12px;height:44px;padding:3px}
+}
+.view{position:fixed;inset:0 var(--asset-trial-sidebar) 0 0;display:grid;place-items:center;container-type:size}
+canvas{width:min(100cqw,160cqh);aspect-ratio:8/5;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+canvas.native{width:100%;height:100%;max-width:4096px;max-height:4096px}
+.zoom button{flex:1}
+canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
+@media(max-width:1000px){.hint{display:none}}
+.status{padding:5px;height:42px;overflow:auto;line-height:15px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
+dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
+dialog .bar{justify-content:flex-end}
+dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;padding:3px;border:0;overflow:auto;line-height:1.45}
+dialog.terms[open]{display:flex;flex-direction:column}
+.terms .nd-scroll{min-height:6em;overflow:auto;overflow-wrap:anywhere;padding:12px 12px 0}
+.terms p{margin:3px 0 11px}
+.terms .choices{flex:none;border-top:2px groove #eee;padding:6px 12px 9px}
+.terms label{display:flex;align-items:flex-start;gap:6px;padding:3px 0}
+.terms input{flex:none;margin:3px 0 0}
+.terms .bar{margin-top:8px}
+.terms .bar button{min-width:82px;height:23px}
+`;
+function openEditor(env,templates,installer,library,snapshot){
+ const win=document.createElement('dialog');
+ const host=document.createElement('div');
+ win.append(host);
+ const game=env.application();
+ if(!game?.assetTrial)throw Error('Return to a running room to open the Test Pen.');
+ win.style.cssText='--asset-trial-sidebar:clamp(190px,35vw,640px);position:fixed;inset:0 0 0 auto;width:var(--asset-trial-sidebar);height:100%;margin:0;padding:0;border:0;z-index:20';
+ win.dataset.assetTrial='true';
+ win.setAttribute('aria-label','AI Asset Editor');
+ const root=host.attachShadow({mode:'open'});
+ function element(parent,tag,label,cls){
+  const node=document.createElement(tag);
+  if(label!==undefined)node.textContent=label;
+  if(cls)node.className=cls;
+  parent.append(node);return node;
+ }
+ const sheet=new CSSStyleSheet();
+ sheet.replaceSync(styles);
+ root.adoptedStyleSheets=[classicDialogSheet(document),sheet];
+ const panel=element(root,'div',undefined,'nd-window nd-frame3 nd-scroll panel');
+ const report=message=>{status.textContent=message;};
+ const fail=error=>report(error?.message||'Could not finish the operation.');
+ function button(parent,label,action){
+  const button=element(parent,'button',label);
+  button.type='button';
+  if(parent.closest('.nd-window'))button.className='nd-push';
+  button.onclick=async()=>{try{await action();}catch(error){fail(error);}};
+  return button;
+ }
+ const bar=parent=>element(parent,'div',undefined,'bar');
+ function caption(parent,title,close){
+  const heading=element(parent,'header',undefined,'nd-caption nd-has-close');
+  const label=element(heading,'span',title);
+  const exit=button(heading,undefined,close);
+  exit.className='nd-close';
+  exit.setAttribute('aria-label','Close');
+  return label;
+ }
+ let closing=false;
+ const close=async()=>{
+  if(closing)return;
+  closing=true;
+  closeHelp();
+  input.cancel();
+  try{
+   try{await Promise.all([server.stop(),trial.stop()]);}
+   finally{await game.assetTrial.close();}
+  }finally{win.close();}
+ };
+ win.oncancel=event=>{event.preventDefault();void close().catch(fail);};
+ caption(panel,'AI Asset Editor',close);
+ const build=element(panel,'label','Build for','bar');
+ const target=element(build,'select',undefined,'nd-combo');
+ for(const game of targets)target.add(new Option(targetNames[game],game));
+ const preference='petz.editor.target',previous=env.storage?.getItem(preference);
+ if(targets.includes(previous))target.value=previous;
+ target.title='Choose the game before starting MCP. Stop MCP to switch targets.';
+ const toolbar=bar(panel);
+ toolbar.classList.add('connection');
+ const toggle=button(toolbar,'Start MCP',toggleMcp);
+ toggle.dataset.mcpToggle='';
+ const address=element(toolbar,'input',undefined,'nd-sunken');
+ address.readOnly=true;address.placeholder='Server stopped';address.setAttribute('aria-label','MCP URL');
+ const manual=element(panel,'textarea');
+ manual.readOnly=true;manual.hidden=true;manual.style.width='100%';
+ manual.setAttribute('aria-label','Copy connection details');
+ const hideCopy=()=>{manual.hidden=true;manual.value='';};
+ manual.onblur=hideCopy;
+ const copy=async text=>{
+  const link=credentials;
+  try{
+   await navigator.clipboard.writeText(text);
+   if(link===credentials)report('Copied. Share credentials only with your chosen local client.');
+  }catch{
+   if(link!==credentials)return;
+   manual.value=text;manual.hidden=false;manual.focus();manual.select();
+   report('Copy the selected text, then click outside the box to hide it.');
+  }
+ };
+ const config=button(toolbar,'Copy Config',()=>copy(JSON.stringify({mcpServers:{petz:{type:'http',url:address.value,headers:{Authorization:'Bearer '+credentials.token}}}},null,2)));
+ const url=button(toolbar,'Copy URL',()=>copy(address.value));
+ const auth=button(toolbar,'Copy Token',()=>copy(credentials.token));
+ const body=element(panel,'main');
+ const sidebar=element(body,'section');
+ const heading=bar(sidebar);
+ heading.classList.add('draft-title');
+ element(heading,'b','Drafts');
+ const count=element(heading,'span');
+ const files=bar(sidebar);
+ files.classList.add('file-actions');
+ files.setAttribute('role','group');
+ files.setAttribute('aria-label','Draft actions');
+ const {t}=createBrowserI18n(),bin=createRecycleBin('drafts');
+ const draftHint='Select a draft or open a file to preview it.';
+ const list=editorDrafts(sidebar,count,()=>{
+  select(true,true);
+  if(!list.value)report(list.folder==='recycle'?'Choose Restore to return a draft to the workspace.':draftHint);
+ },()=>{
+  controls(!end.hidden);
+  if(list.folder!=='recycle')report(draftHint);
+ });
+ const refreshBin=()=>bin.list().then(list.setRecycled).catch(fail);
+ const layout=new ResizeObserver(list.resize);
+ layout.observe(list.element);
+ layout.observe(host);
+ const choose=element(files,'input');
+ choose.type='file';choose.hidden=true;
+ const openFile=button(files,'Open File…',()=>{
+  choose.accept=workspace.accept;
+  choose.click();
+ });
+ const canSave=asset=>asset&&(!asset.previewOnly||asset.liveTrial);
+ async function saveCopy(snapshot){
+  const savedName=await library.save(snapshot),location=list.location(snapshot.assets.at(-1).kind);
+  report('Saved '+savedName+' in '+location+'.');
+  return {savedName,location};
+ }
+ const saveDraft=button(files,'Save Draft',async()=>{
+  const snapshot=workspace.snapshot(list.value);
+  saveDraft.disabled=true;
+  try{
+   await saveCopy(snapshot);
+  }finally{saveDraft.disabled=!list.value||!canSave(workspace.get(list.value));}
+ });
+ let changingDraft=false;
+ const discard=button(files,'Discard',async()=>{
+  changingDraft=discard.disabled=true;
+  try{await workspace.drop(list.value);}
+  finally{changingDraft=false;controls(!end.hidden);}
+ });
+ const restore=button(files,t('localFiles.action.restore'),async()=>{
+  changingDraft=restore.disabled=true;
+  try{
+   const id=await bin.restore(list.recycled,async snapshot=>{
+    const id=await workspace.recover(snapshot);
+    if(closing)throw Error('The editor closed before the draft was restored.');
+    return id;
+   });
+   if(list.value!==id){list.select(id);select(true);}
+   list.focus();
+   report('Restored '+workspace.get(id).name+'.');
+  }finally{changingDraft=false;controls(!end.hidden);await refreshBin();}
+ });
+ restore.style.gridColumn='1 / -1';
+ const scene=element(body,'section');
+ const penTitle=bar(scene);
+ penTitle.classList.add('pen-title');
+ element(penTitle,'b','Test Pen');
+ const hint=element(penTitle,'span','Drag to rotate · Shift + drag to spin','hint');
+ function toggleIcon(label,alternate,off,on,action){
+  const control=button(penTitle,undefined,action);
+  control.classList.add('pen-toggle');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  svg.setAttribute('viewBox','0 0 16 16');
+  svg.setAttribute('aria-hidden','true');
+  svg.append(path);
+  control.append(svg);
+  function update(pressed){
+   control.title=pressed?alternate:label;
+   control.setAttribute('aria-label',control.title);
+   control.setAttribute('aria-pressed',String(pressed));
+   path.setAttribute('d',pressed?on:off);
+  }
+  update(false);
+  return {control,update};
+ }
+ // Pausing and MCP input locking share a shield over the room only.
+ const shield=element(root,'div',undefined,'view');
+ shield.hidden=true;
+ let paused=false,muted=false;
+ const pause=toggleIcon('Pause Test Pen','Resume Test Pen',
+  'M3 2h4v12H3zM9 2h4v12H9z','M4 2v12l10-6z',async()=>{
+   pause.control.disabled=true;
+   try{
+    await game.assetTrial.setPaused(!paused);
+    if(!live.dataset.trialReady)return;
+    paused=!paused;
+    shield.hidden=!paused&&unlock.hidden;
+    pause.update(paused);
+   }finally{pause.control.disabled=!live.dataset.trialReady;}
+  });
+ pause.control.disabled=true;
+ const speaker='M1 5h3l4-4v14l-4-4H1z';
+ const sound=toggleIcon('Mute sound','Unmute sound',
+  speaker+'M10 5q3 3 0 6l-1-1q2-2 0-4zM12 2q7 6 0 12l-1-1.3q5.5-4.7 0-9.4z',
+  speaker+'M10 5l2.5 2L15 5l1 1-2.4 2L16 10l-1 1-2.5-2-2.5 2-1-1 2.4-2L9 6z',()=>{
+   muted=!muted;
+   env.mutePen(muted);
+   if(playing)playing.muted=muted;
+   sound.update(muted);
+  });
+ const view=element(root,'div',undefined,'view');
+ const canvas=element(view,'canvas');
+ canvas.setAttribute('aria-label','Test Pen');
+ const pen=testPen(canvas);
+ view.style.background=pen.background;
+ const live=element(scene,'canvas',undefined,'trial');
+ live.setAttribute('aria-label','Live Petz Test Pen');
+ live.hidden=true; // MCP captures only. The player uses the game's actual window.
+ const actions=bar(scene);
+ actions.classList.add('actions');
+ const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=color;});
+ background.classList.add('nd-push');
+ const unlock=button(actions,'Unlock Pen',()=>{
+  setLocked(false);
+  report('Player input restored. The trial is still running.');
+ });
+ function setLocked(locked){
+  unlock.hidden=!locked;
+  background.hidden=locked;
+  shield.hidden=!paused&&!locked;
+ }
+ unlock.hidden=true;
+ const reset=button(actions,'Reset View',()=>{setZoom(1);input.reset();});
+ const zoomBar=bar(scene);
+ zoomBar.classList.add('zoom');
+ const zoom=bar(zoomBar);
+ element(zoom,'span','Zoom');
+ const smaller=button(zoom,'−',()=>setZoom(pen.zoom-1));
+ const actual=button(zoom,'100%',()=>setZoom(1));
+ const larger=button(zoom,'+',()=>setZoom(pen.zoom+1));
+ smaller.setAttribute('aria-label','Zoom out');
+ actual.setAttribute('aria-label','Actual size');
+ larger.setAttribute('aria-label','Zoom in');
+ const ages=bar(zoomBar);
+ ages.classList.add('ages');
+ ages.setAttribute('role','group');
+ ages.setAttribute('aria-label','Preview age');
+ const selectedDraft=()=>workspace.list().find(item=>item.assetId===list.value);
+ const stageButtons=[['juvenile','Child'],['adult','Adult'],['saved','Saved Age']].map(([stage,label])=>{
+  const control=button(ages,label,async()=>{
+   input.cancel();
+   const next=++selection;
+   run.disabled=true;
+   try{await workspace.place({assetId:list.value,stage},undefined,'pen_stage');}
+   finally{if(next===selection)controls(!end.hidden);}
+  });
+  control.title='Choose the age for Rotate View and Run in Game. This ends any live trial and leaves the draft unchanged.';
+  return {stage,control};
+ });
+ function showZoom(){
+  const selected=selectedDraft(),pet=selected?.kind==='pet';
+  for(const {stage,control} of stageButtons){
+   control.disabled=!pet;
+   control.setAttribute('aria-pressed',String(pet&&(trial.stage??selected.position?.stage??'saved')===stage));
+  }
+  const enabled=!view.hidden&&pen.native;
+  actual.textContent=(enabled?pen.zoom:1)*100+'%';
+  actual.disabled=!enabled;
+  smaller.disabled=!enabled||pen.zoom===1;
+  larger.disabled=!enabled||pen.zoom===4;
+ }
+ function setZoom(value){
+  pen.zoom=value;
+  showZoom();
+ }
+ canvas.onwheel=event=>{
+  if(!pen.native||event.ctrlKey||!event.deltaY)return;
+  event.preventDefault();
+  setZoom(pen.zoom-Math.sign(event.deltaY));
+ };
+ async function playDraft(){
+  input.cancel();
+  const asset=workspace.get(list.value),toy=asset.kind==='toy';
+  workspace.stopPlayback();
+  await trial.run(toy?null:workspace.trialPet(asset),toy?asset:null,new AbortController().signal,workspace.supportFor(asset));
+ }
+ const run=button(actions,'Run in Game',playDraft);
+ const rotate=button(actions,'Rotate View',()=>{
+  select(true,false,trial.stage);
+  if(list.value)report(rotate.textContent+' · '+workspace.get(list.value).name);
+ });
+ const end=button(actions,'End Trial',async()=>{
+  const stage=trial.stage;
+  await trial.stop();
+  select(true,false,stage);
+  report('Trial ended. Choose another draft or close the editor to return.');
+ });
+ end.hidden=rotate.hidden=true;
+ const gameWindow=document.querySelector('[data-petz-main-window]');
+ const gameMenu=gameWindow?.querySelector('[data-desktop-menu]');
+ const wasInert=gameMenu?.inert;
+ // A live trial exposes the 2px window frame and the space left by the Playpen's four-pixel width steps.
+ // Match the preview background without moving the client or changing pointer coordinates.
+ const gamePage=gameWindow?.closest('[data-game-view]')?.parentElement;
+ const border=gameWindow?.style.borderColor,pageColor=gamePage?.style.backgroundColor;
+ function penFrame(color){
+  if(gameWindow)gameWindow.style.borderColor=color??border;
+  if(gamePage)gamePage.style.backgroundColor=color??pageColor;
+ }
+ function trialKeys(event){
+  if(event.isComposing||document.querySelector('dialog:modal')||root.querySelector('dialog:modal'))return;
+  if(event.composedPath().includes(helpArea)&&viewer.diagnostics().open)return;
+  if(event.type==='keyup'||event.key!=='Escape'){
+   // Keep application shortcuts out of the temporary room.
+   if(!event.composedPath().includes(win))event.stopPropagation();
+   return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  if(!event.repeat){
+   if(openingHelp||helpArea.contains(viewer.element)&&viewer.diagnostics().open)closeHelp();
+   else if(end.hidden)void close().catch(fail);
+   else end.click();
+  }
+ }
+ function controls(live){
+  const asset=list.value&&workspace.get(list.value),pet=asset?.kind==='pet';
+  // Keep a view button and a trial button in the same two slots in every mode.
+  run.hidden=reset.hidden=live;
+  run.disabled=!(pet||asset?.liveTrial);
+  reset.disabled=!pet;
+  hint.style.visibility=pet&&!live?'visible':'hidden';
+  canvas.title=pet&&!live?hint.textContent:'';
+  rotate.hidden=end.hidden=!live;
+  rotate.textContent=pet?'Rotate View':'Case Picture';
+  penFrame(live?pen.background:null);
+  view.hidden=live;
+  showZoom();
+  background.disabled=live;
+  saveDraft.disabled=!canSave(asset);
+  const recycling=list.folder==='recycle';
+  openFile.hidden=saveDraft.hidden=discard.hidden=recycling;
+  restore.hidden=!recycling;
+  restore.disabled=changingDraft||!list.recycled;
+  discard.disabled=changingDraft||!asset;
+  save.disabled=live||saveDraft.disabled||!!asset.previewOnly;
+  keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
+ }
+ const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on,lockInput=false){
+  if(on&&(!win.open||closing||win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
+  controls(on);
+  setLocked(on&&lockInput);
+ },ready(on){
+  pause.control.disabled=!on;
+  paused=false;
+  if(!on)setLocked(false);
+  pause.update(false);
+ }});
+ const recordingsBar=bar(scene);
+ recordingsBar.classList.add('recordings');
+ const tracks=element(recordingsBar,'select',undefined,'nd-combo');tracks.setAttribute('aria-label','Recording');
+ button(recordingsBar,'Play Sound',playSound);
+ button(actions,'Clear Pen',()=>{list.select('');select(true);report('Test Pen cleared. Your drafts are still available.');});
+ const details=element(panel,'div',undefined,'details');
+ const active=element(details,'select',undefined,'nd-combo');active.setAttribute('aria-label','Installed appearance');
+ button(details,'Restore Original',async()=>{
+  const id=active.value||null;
+  await trial.stop();
+  const live=await installer.remove(id);
+  refresh();
+  report(live?'Original restored. Take the item out again to see it.':'Restart Petz to restore the original appearance.');
+ });
+ const status=element(panel,'div','Choose a game, then start MCP. Only install work you trust.','status');
+ status.setAttribute('role','status');
+ const bottom=bar(panel);
+ bottom.classList.add('footer');
+ async function exportDraft(asset,pack){
+  const file=await (pack?workspace.exportBundle(asset.assetId):workspace.exportFile(asset.assetId));
+  const lost=file.lost?.map(item=>item.code??item)??[];
+  if(lost.includes('itemAdjectives')&&!window.confirm('Item files omit adjective changes. Save Draft keeps them. Export the artwork anyway?'))return;
+  if(lost.some(code=>code!=='itemAdjectives')&&!window.confirm('Petz 4 cannot store mini-game scores. Export a copy without them?'))return;
+  env.download(file);
+ }
+ const save=button(bottom,'Export…',async()=>{
+  const asset=workspace.get(list.value),linked=workspace.supportFor(asset);
+  if(!linked.length)return exportDraft(asset,false);
+  const prompt=element(root,'dialog');
+  element(prompt,'b','Export '+asset.name+' for '+targetNames[target.value]);
+  element(prompt,'p','Include these linked files in a ZIP?');
+  const files=element(prompt,'ul');
+  for(const item of linked)element(files,'li',item.name);
+  const buttons=bar(prompt);
+  const choose=pack=>{prompt.close();return exportDraft(asset,pack);};
+  button(buttons,'Include files',()=>choose(true));
+  button(buttons,'File only',()=>choose(false));
+  button(buttons,'Cancel',()=>prompt.close());
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
+ });
+ const keep=button(bottom,'Install…',async()=>{
+  const asset=workspace.get(list.value);
+  const {dependencies}=await workspace.validate(asset,'reframed');
+  if(!win.open||!end.hidden||list.value!==asset.assetId)return;
+  const prompt=element(root,'dialog');
+  element(prompt,'b','Install '+asset.name+'?');
+  const action=overrideKind(asset.kind)?'Replace the appearance of '+asset.templateId+(['toy','clothes'].includes(asset.kind)?' now.':' at the next start.')+' You can restore the original here.':
+   ['cat','dog'].includes(asset.kind)?'Install this breed in File Manager. A replacement will affect every pet that uses that breed.':
+   'Keep this draft in File Manager. Existing files with the same name will be left alone.';
+  element(prompt,'p',action);
+  if(asset.adjectives)element(prompt,'p','New items will use '+Object.entries(asset.adjectives)
+   .map(([key,value])=>(/^\d+$/.test(key)?'adjective '+key:key)+' = '+value).join(', ')+'.');
+  if(dependencies.length)element(prompt,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
+  const buttons=bar(prompt);
+  button(buttons,'Install',async()=>{
+   prompt.close();
+   await trial.stop();
+   if(!win.open)return;
+   if(workspace.get(asset.assetId)!==asset)throw Error('Draft changed. Review it again.');
+   const message=await installer.install(asset);
+   try{await library.installed(asset);report(message);}
+   catch{report(message+' Could not add the shortcut to '+list.location(asset.kind)+'.');}
+   refresh();
+  });
+  button(buttons,'Cancel',()=>prompt.close()).autofocus=true;
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
+ });
+ element(bottom,'span',undefined,'space');
+ button(bottom,'Close',close);
+ // The game workspace can be scaled below the pen preview. Keep the same
+ // Help window in the editor's light DOM so it draws above both pen modes.
+ const viewer=env.helpViewer,helpArea=element(win,'div');
+ helpArea.style.cssText='position:fixed;inset:0 var(--asset-trial-sidebar) 0 0;pointer-events:none;z-index:1';
+ let helpHome,openingHelp=false;
+ function closeHelp(){
+  if(openingHelp||helpHome)viewer.quit();
+  if(helpHome){
+   viewer.element.removeEventListener('keydown',afterHelp);
+   helpHome.append(viewer.element);
+  }
+  helpHome=null;
+ }
+ const guide=button(bottom,'Help',async()=>{
+  if(openingHelp||closing)return;
+  openingHelp=true;
+  try{
+   await viewer.page('asset-editor');
+   if(closing||!win.open||!viewer.diagnostics().open)return;
+   const layer=viewer.element;
+   if(!helpHome){
+    helpHome=layer.parentElement;
+    layer.addEventListener('keydown',afterHelp);
+   }
+   helpArea.append(layer);
+   const body=layer.querySelector('[data-help-region="body"]');
+   body.tabIndex=-1;
+   body.focus({preventScroll:true});
+  }finally{openingHelp=false;}
+ });
+ function afterHelp(){
+  if(!viewer.diagnostics().open)guide.focus({preventScroll:true});
+ }
+ helpArea.addEventListener('click',afterHelp);
+ let credentials,playing,audioURL;
+ const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,async recycle(meta,snapshot){
+  await bin.add(meta,snapshot);
+  await refreshBin();
+ },change(event,id){
+  showZoom();
+  if(event==='added')list.add(workspace.get(id));
+  if(event==='removed'){
+   const selected=list.value===id;
+   list.remove(id);
+   if(selected){select(true);report('Moved to '+t('localFiles.folder.recycle')+'. '+t('localFiles.note.recycle'));}
+   return;
+  }
+  const changed=list.value!==id;
+  list.select(id);
+  if(event==='added'||changed)select(event!=='placed',openingFile);
+  const asset=workspace.get(id);
+  if(asset.previewOnly&&event!=='placed')report(asset.name+' is open for preview only. Choose an original template to edit or export.');
+  else if(event==='review')report('Review '+asset.name+' and choose Install to keep it.');
+  else if(event==='added')report('Selected '+asset.name+'.');
+  else if(event==='placed'&&changed)report('Showing '+asset.name+' in the test pen.');
+ }});
+ workspace.setTarget(target.value);
+ list.setTarget(target.value);
+ const unwatch=bin.watch(refreshBin);
+ void refreshBin();
+ target.onchange=()=>{
+  workspace.setTarget(target.value);
+  list.setTarget(target.value);
+  env.storage?.setItem(preference,target.value);
+  report('Exports use '+targetNames[target.value]+'. Install adds a copy to Reframed.');
+ };
+ const input=penInput(canvas,{
+  selected:selectedDraft,
+  place:workspace.place,fail
+ });
+ const server=editorConnection({tools:workspace.tools,invoke:async(...args)=>{
+  if(closing)throw Error('The editor is closing.');
+  if(['pen_place','pen_play','pen_stage','pen_end','pen_run','pen_clear'].includes(args[0]))input.cancel();
+  if(args[0]==='pen_run'&&workspace.list().some(item=>(item.kind==='pet'||item.liveTrial)&&item.assetId===args[1]?.assetId)){
+   list.select(args[1].assetId);
+   select();
+  }
+  report('Client requested '+args[0]+'.');
+  try{
+   const result=await workspace.invoke(...args);
+   if(args[0]==='pen_clear')showZoom();
+   return result;
+  }
+  catch(error){fail(error);throw error;}
+ },disconnected(error){
+  connected(null);
+  void trial.stop().catch(fail);
+  fail(error);
+ }});
+ function connected(info){
+  hideCopy();
+  credentials=info;
+  if(!info){workspace.stopPlayback();workspace.clearUploads();}
+  target.disabled=!!info;
+  toggle.textContent=info?'Stop MCP':'Start MCP';
+  address.value=info?.url??'';
+  url.disabled=auth.disabled=config.disabled=!info;
+ }
+ function askMcpTerms(){
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 terms');
+  caption(prompt,'Before you start MCP',()=>prompt.close()).id='mcp-terms-title';
+  prompt.setAttribute('aria-labelledby','mcp-terms-title');
+  const body=element(prompt,'div',undefined,'nd-scroll');
+  element(body,'b','Ask the creator first');
+  element(body,'p',"Use your own work or the built-in game assets. Before using someone else's pet, breed, artwork, sound or other creation with generative AI, get their explicit permission for that use.");
+  element(body,'p',"A public download or a credit isn't permission. If you're unsure, leave the file out.");
+  element(body,'b','What your AI app can see');
+  element(body,'p','Your AI app can read open drafts, save copies in File Manager and send files and previews to its provider. Check your draft list before connecting. You approve installations.');
+  element(body,'b','What affects the results');
+  element(body,'p','The editor uses Petz game data. It has no built-in AI model and does not train on your files. Results depend on the AI model you connect.');
+  const choices=element(prompt,'div',undefined,'choices');
+  function checkbox(text){
+   const label=element(choices,'label');
+   const box=element(label,'input');
+   box.type='checkbox';
+   label.append(text);
+   return box;
+  }
+  const agree=checkbox('I have read and agree to these terms.');
+  agree.required=true;
+  agree.autofocus=true;
+  const remember=checkbox("Don't show this again on this device");
+  const buttons=bar(choices);
+  const start=button(buttons,'Start MCP',()=>{
+   if(agree.checked)prompt.close(remember.checked?'remember':'once');
+  });
+  start.disabled=remember.disabled=true;
+  agree.onchange=()=>{
+   start.disabled=remember.disabled=!agree.checked;
+   if(!agree.checked)remember.checked=false;
+  };
+  button(buttons,'Cancel',()=>prompt.close());
+  return new Promise(resolve=>{
+   prompt.onclose=()=>{prompt.remove();resolve(prompt.returnValue);};
+   prompt.showModal();
+  });
+ }
+ async function toggleMcp(){
+  toggle.disabled=target.disabled=true;
+  try{
+   if(credentials){
+    connected(null);
+    await Promise.all([server.stop(),trial.stop()]);
+    report('MCP stopped. The previous token has expired.');
+   }else{
+    const terms='petz.editor.mcpTerms',version='2';
+    const approval=env.storage?.getItem(terms)===version?'saved':await askMcpTerms();
+    if(!approval||closing||!win.open)return;
+    const info=await server.start();
+    if(info){
+     connected(info);
+     report('MCP is running. Use Copy Config to connect your AI app.');
+     if(approval==='remember'){
+      try{env.storage.setItem(terms,version);}
+      catch{report('MCP is running. Petz could not save your choice, so the terms will appear next time.');}
+     }
+    }
+   }
+  }finally{toggle.disabled=false;target.disabled=!!credentials;if(win.open&&!closing)toggle.focus();}
+ }
+ function refresh(){
+  active.replaceChildren();
+  try{
+   for(const entry of installer.entries())active.add(new Option(entry.templateId,entry.templateId));
+  }catch{active.add(new Option('Unreadable appearance collection',''));}
+  details.hidden=!active.length;
+ }
+ function silence(){
+  playing?.pause();
+  if(audioURL)URL.revokeObjectURL(audioURL);
+  playing=audioURL=null;
+ }
+ let selection=0,openingFile=false;
+ function select(preview=false,live=false,stage){
+  silence();
+  const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound'||asset?.kind==='music';
+  const next=++selection;
+  controls(!end.hidden);
+  canvas.classList.toggle('turn',asset?.kind==='pet');
+  if(preview){
+   input.cancel();
+   workspace.clear();
+   showZoom();
+   void trial.stop().then(()=>{
+    if(closing||selection!==next||!asset||sound)return;
+    if(live&&asset.kind==='pet')return playDraft();
+    if(live&&asset.liveTrial)return playDraft().catch(error=>{
+     if(closing||selection!==next)return;
+     input.show({assetId:asset.assetId});
+     report('Showing a still preview. '+error.message);
+    });
+    input.show({assetId:asset.assetId,...(stage&&stage!=='saved'?{stage}:{})});
+   }).catch(fail);
+  }
+  zoomBar.hidden=sound;
+  recordingsBar.hidden=!sound;
+  tracks.replaceChildren();
+  if(sound)for(const clip of recordings(asset))tracks.add(new Option(clip.name));
+ }
+ function recordings(asset){
+  return asset.kind==='music'?[asset]:readBrowserPetSoundFolder(asset.bytes);
+ }
+ function playSound(){
+  silence();
+  const clip=recordings(workspace.get(list.value))[tracks.selectedIndex];
+  audioURL=URL.createObjectURL(new Blob([clip.bytes],{type:'audio/wav'}));
+  playing=new Audio(audioURL);
+  playing.muted=muted;
+  return playing.play();
+ }
+ choose.onchange=async()=>{
+  const file=choose.files[0];choose.value='';
+  if(!file)return;
+  try{
+   const game=target.value,folder=list.folder;
+   const pet=/\.pet$/i.test(file.name),limit=pet?1:16;
+   if(file.size>limit*1024*1024)throw Error('Select a file up to '+limit+' MiB.');
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   if(closing)return;
+   if(game!==target.value)throw Error('The game target changed. Open the file again.');
+   openingFile=true;
+   await workspace.openFile(file.name,bytes,folder);
+  }catch(error){fail(error);}finally{openingFile=false;}
+ };
+ const dispose=()=>{
+  win.onclose=null;
+  unwatch();
+  closeHelp();
+  penFrame(null);
+  if(gameMenu)gameMenu.inert=wasInert;
+  window.removeEventListener('keydown',trialKeys,true);
+  window.removeEventListener('keyup',trialKeys,true);
+  input.cancel();
+  layout.disconnect();
+  pen.dispose();
+  workspace.clear();
+  connected(null);
+  void trial.stop().catch(fail);
+  void server.stop().catch(()=>{});
+  silence();
+  if(muted)env.mutePen(false);
+  window.removeEventListener('pagehide',dispose);
+  win.remove();
+ };
+ win.onclose=dispose;
+ win.onkeydown=win.onkeyup=event=>event.stopPropagation();
+ window.addEventListener('pagehide',dispose,{once:true});
+ document.body.append(win);
+ connected(null);refresh();select();
+ if(gameMenu)gameMenu.inert=true;
+ window.addEventListener('keydown',trialKeys,true);
+ window.addEventListener('keyup',trialKeys,true);
+ win.inert=true;
+ win.show();
+ win.ready=game.assetTrial.open(pen.background).then(async()=>{
+  if(snapshot){
+   try{
+    openingFile=true;
+    await workspace.restore(snapshot);
+    target.value=snapshot.target;
+    list.setTarget(target.value,snapshot.assets.at(-1).kind);
+    report('Opened a copy. Use Save Draft to keep changes.');
+   }catch(error){
+    await close();
+    throw error;
+   }finally{openingFile=false;}
+  }
+  win.inert=false;
+  list.focus();
+ },error=>{win.close();throw error;});
+ return win;
+}
+
+globalThis.__REFRAMED_ASSET_WORKBENCH__=async env=>{
+ const templates=await createEditorTemplates(env),installer=editorInstaller(env,templates);
+ const library=editorLibrary(env,installer,templates);
+ let win;
+ return {
+  list:library.list,remove:library.remove,read:library.read,save:library.save,
+  async open(entry){
+   const snapshot=entry?await library.read(entry):null;
+   if(entry&&win?.open)throw Error('Close the open editor before starting another trial.');
+   if(!win?.open)win=openEditor(env,templates,installer,library,snapshot);
+   await win.ready;
+  },
+  overrides:installer.overrides
+ };
+};

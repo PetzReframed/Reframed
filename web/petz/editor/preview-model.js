@@ -27,8 +27,8 @@ import { PetEditorRefusal } from "./pet-editor-refusal.js";
 // through the texture's own colour table, as the game's bitmap decode reads them (previewTextureSources). The two agree
 // on a texture whose pixels are not 0 or 255 and have the palette's own colours, as the coats that test compares do.
 // Only what the editor's renderer reads is made: the script-motion fields (default glue ball; frame headings are left
-// empty) and the native passes the editor does not turn on (head rotation, frame composition, shading, actor tilt,
-// depth order) are not, nor are the checks of their rows.
+// empty), frame composition and automatic tilt are omitted. Head turns, depth order and shading read the extra
+// key balls only on request so ordinary previews still accept definitions without those keys.
 // The errors are the server's sentences, each a refusal of the catalog (pet-editor-refusal.js:
 // petEditor.refusal.model.<code>) whose English message is that sentence; the editor's error line says it in the page's
 // words. A section's name, a texture's, a file's and the numbers are values; a word the sentence is made of (a life
@@ -47,7 +47,7 @@ const numbers = line => {
 };
 const MAX_DEFINITION = 262144;
 // Body categories 1 to 20 (the original's DAT_005aaaa0 order); category 16 has no named section.
-const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left leg balls", "right hand balls",
+export const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left leg balls", "right hand balls",
   "left hand balls", "right foot balls", "left foot balls", "head balls", "right arm balls", "left arm balls",
   "right ear balls", "left ear balls", "tail balls", "whisker balls", "jowlz balls", null, "right brow balls",
   "left brow balls", "extra balls", "extra head balls"]);
@@ -264,6 +264,59 @@ function addedAnatomySpecs(sections, baseCount) {
     if (override.ball >= baseCount) result[override.ball - baseCount].sizeValue = override.size;
   }
   return result;
+}
+
+// [Key Balls] as server/petz/assets.py _key_ball_references reads them: the master's rows, replaced by the definition's
+// when it has the section; the first number of each row is a base ball, or negative for none.
+function keyBalls(master, definition, count, slots) {
+  let references = slots.map(() => -1);
+  for (const sections of [master, definition]) {
+    const rows = sections.get('key balls');
+    if (!rows) continue;
+    references = slots.map(row => {
+      if (rows.length <= row) return -1;
+      const value = numbers(rows[row])[0];
+      if (!int32(value) || value >= count) throw Error('A [Key Balls] row is neither a base ball nor a negative none.');
+      return value;
+    });
+  }
+  return references;
+}
+// The head's members as server/petz/assets.py head_rotation_specs finds them: the base head balls, each added ball of a
+// head body area (its own column, else its parent's; a head ball added takes the area of the last line neighbour of
+// another area, lines read from the last), and the whisker ends.
+function headMembers(base, definition) {
+  const count = base.baseBallCount, categories = [...NATIVE_BASE_BODY_AREAS[base.species]];
+  (definition.get('add ball') ?? []).forEach((line, index) => {
+    const values = numbers(line), area = values[11], parent = base.attachments.balls[index]?.parent;
+    if (values.length < 13 || !Number.isInteger(area) || area < 0 || area > 20) throw Error('An added ball of the head needs a body area from 0 to 20.');
+    if (!Number.isInteger(parent) || parent < 0 || parent >= count + index) throw Error('An added ball of the head needs an earlier parent ball.');
+    categories.push(area || categories[parent]);
+  });
+  const lines = [...base.lines, ...base.attachments.lines];
+  for (let ball = count; ball < categories.length; ball++) {
+    if (categories[ball] !== 8) continue;
+    let area = 8;
+    for (let at = lines.length - 1; at >= 0; at--) {
+      const { start, end } = lines[at];
+      if (start !== ball && end !== ball) continue;
+      const other = start === ball ? end : start;
+      if (categories[other] !== 1 && categories[other] !== 8) area = categories[other];
+    }
+    categories[ball] = area;
+  }
+  const members = new Set(base.head.balls);
+  for (let ball = count; ball < categories.length; ball++) if (inHead(categories[ball])) members.add(ball);
+  for (const { end } of [...base.whiskers, ...base.attachments.whiskers]) members.add(end);
+  return [...members].sort((a, b) => a - b);
+}
+
+// Read these keys only for renderers that turn the head, sort balls by depth or shade the coat.
+export function previewPassSpecs(base, definition, masterSections) {
+  const count = base.baseBallCount, order = keyBalls(masterSections, definition, count, [0, 3, 6, 4, 5]), neck = keyBalls(masterSections, definition, count, [2])[0];
+  return { depthOrder: { headBall: order[0], mouthBalls: order.slice(1) },
+    shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8]) },
+    headRotation: { pivot: neck >= 0 ? neck : null, balls: headMembers(base, definition) } };
 }
 
 // Head or feet enlargement: percentage and balance, the members (the body categories the area selects, after the
@@ -762,7 +815,8 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     const { model: base } = materializeNativeIndividualFrames(compact, resources, groups, { signal });
     const pixels = new Map(requests.map(([index, color]) =>
       [`${index}:${color}`, remapIndividualTexture(textureSources.get(index), color, palette)]));
-    return { base, pixels, textureSources, missingTextures: [...new Set([...lacking].map(index => textures[index].name))] };
+    return { base, pixels, textureSources, nativePasses: () => previewPassSpecs(base, definitions.adult, master),
+      missingTextures: [...new Set([...lacking].map(index => textures[index].name))] };
   }
   return Object.freeze({ load });
 }

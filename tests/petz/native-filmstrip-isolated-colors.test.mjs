@@ -58,6 +58,34 @@ test('recolored frames retain drawable selection and indexed pixels after repeat
  }finally{f.close();}
 });
 
+test('RGB paint follows accepted indexed literals through clipping and switches back to ordinary palette colors',()=>{
+ const f=fixture(),[first,second,untouched]=f.films,pixels=new Uint8Array(48),palette=new Uint8Array(1024);
+ for(let i=0;i<256;i++)palette.set([i,i+1,i+2,0],i*4);
+ const views={lock:()=>pixels,stride:()=>24,origin:(_s,out)=>Object.assign(out,{field0:0,field4:0}),rectangle:(_s,out)=>Object.assign(out,{field0:0,field4:0,field8:8,fieldc:2}),bitDepth:()=>24,unlock(){},palette:()=>palette};
+ const sprites=createNativeTextureSprite(f.world,views);
+ function draw(film,left=0){
+  pixels.fill(9);
+  sprites.blit(f.children(film)[0],0,{}, {field0:0,field4:0,field8:7-left,fieldc:1},{field0:left,field4:0},true);
+  return [...pixels.slice(24,24+(7-left)*3)];
+ }
+ try{
+  // The first two pixels share the same palette index, but only the second is paintable.
+  f.heap.bytes(f.originals[0].field8).set([32,32],5);
+  f.remap.toyColor(first,30,2);assert.equal(first.field148,f.shared);
+  f.remap.toyColor(first,30,0x1123456,(_s,_frame,x)=>x>0);
+  const expected=[32,33,34, 86,52,18, 26,16,5, 40,41,42, 9,9,9, 9,9,9, 60,36,13];
+  assert.deepEqual(draw(first),expected);
+  assert.deepEqual(draw(first,1),expected.slice(3));
+  f.remap.toyColor(second,30,0x100ff80);
+  assert.deepEqual(draw(second).slice(0,6),[128,255,0,128,255,0]);
+  assert.deepEqual(draw(untouched).slice(0,6),[32,33,34,32,33,34]);
+  assert.deepEqual(draw(first),expected);
+  f.remap.toyColor(first,30,17);
+  assert.deepEqual(draw(first).slice(0,6),[182,183,184,182,183,184]);
+  assert.deepEqual(draw(second).slice(0,3),[128,255,0]);
+ }finally{f.close();}
+});
+
 test('isolated recolors keep cached pixels and other film instances unchanged across repeated choices',()=>{
  const f=fixture(),[first,second,untouched]=f.films,original=f.pixels(untouched);
  f.remap.isolatedRemap(first,30,180,10);const firstPrivate=first.field148;

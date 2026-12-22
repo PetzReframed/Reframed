@@ -52,6 +52,20 @@ test('More Scenes failure unwinds native command storage without inventing dialo
 test('Exit posts close to live Shell HWND, ignores command sender and failed PostMessage result',()=>{const f=fixture(),seen=[];f.world.postMessageA=(...args)=>{seen.push(args);assert.equal(f.heap.stackDiagnostics().frames,1);return 0;};assert.equal(f.api.dispatch(f.app,{sender:true},0x4e23,99),1);assert.deepEqual(seen,[[f.target,16,0,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Exit resolves PostMessage import after Shell getter and captures target before callback',()=>{const f=fixture(),target={new:true};f.world.postMessageA=()=>assert.fail('old import');f.world.getShlGlobals=()=>{f.world.postMessageA=(h)=>{assert.equal(h,target);f.world.getShlGlobals=()=>assert.fail('extra Shell read');};return{field540:target};};assert.equal(f.api.dispatch(f.app,null,0x4e23,0),1);});
 
+import {customToyPaint,toyPaintPreview} from '../../web/petz/native-toy-color-menu.js';
+test('a full RGB paint choice is consumed once by its own target through a classic command',()=>{
+ const f=fixture(),actor={execution:{field0:{}}},shell={field510:actor},seen=[];
+ f.world.getShlGlobals=()=>shell;
+ const palette=f.world.global662cd8=new Uint8Array(1024);palette.set([48,32,16],189*4);
+ f.world.invokeNativeApplicationPaintColorVirtual=(a,t,slot,color)=>seen.push(color);
+ const rgb=[17,33,49];
+ assert.deepEqual(toyPaintPreview(f.world,rgb),[16,32,48]);
+ const id=customToyPaint(f.world,rgb);assert.equal(id,117);
+ f.api.dispatch(f.app,null,id,0);assert.equal(shell.field510,null);
+ shell.field510=actor;f.api.dispatch(f.app,null,id,0);
+ assert.deepEqual(seen,[0x1112131,17]);
+});
+
 test('Paint menu maps all eighteen commands to captured Can SetColor and clears the freshly read Shell target',()=>{
  for(let color=0;color<18;color++){
   const f=fixture(),table={},actor={execution:{field0:table}},first={field510:actor},second={field510:{replacement:true}},seen=[];let reads=0;

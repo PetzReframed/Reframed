@@ -189,8 +189,10 @@ class LayerScriptTests(unittest.TestCase):
         # web/babyz/entry-playback.mjs asks for a layer by its type, and a type the page lacks changes nothing there. An
         # expression asks for any of types 0 to 16 (tests/babyz/emotions.test.mjs).
         playback = (ROOT / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
-        asked = {int(number) for number in re.findall(r"setAnimLayer\(baby\.face, (\d+)\)", playback)}
-        self.assertEqual(asked, {3, 11, 17, 18})
+        # The seated baby uses different brows for a disliked food. Check both branches of that choice.
+        arguments = re.findall(r"setAnimLayer\(baby\.face, ([^()\n]+)\)", playback)
+        asked = {int(number) for argument in arguments for number in re.findall(r"\b\d+\b", argument)}
+        self.assertEqual(asked, {1, 3, 11, 17, 18})
         self.assertLessEqual(asked, {kind for token in FACE_LAYERS.values() for kind in token["types"]})
 
 

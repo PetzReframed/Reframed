@@ -1514,4 +1514,5 @@ not recorded original-game RNG state.
 ## Bugs
 
 - [Paint selection repeatedly tests the last paint region](bugs/original/paint-selection-retests-the-last-region.md) (original game): The paint-region search tests the last region again instead of the earlier ones.
+- [Worn clothes lost transparency after a palette change](bugs/port/worn-palette-transparency.md) (port)
 - [A colour outside the colour table stopped the game](bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md) (port): A colour outside 0 to 255 threw where the original reads the bytes beside its colour table.

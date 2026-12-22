@@ -7,15 +7,21 @@
 // and takes one back, and its Cookie Jar opens and shuts its lid and gives and takes its cookie only while open.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindMovableToys, bindNurseryToy, takeFromCloset, tossGarment} from "../../web/babyz/intercom.mjs";
+import {bindDrawOrder} from "../../web/babyz/draw-order.mjs";
+import {bindBlocks, roomBlocks} from "../../web/babyz/blocks.mjs";
+import {bindMovableToys, bindNurseryToy, restoreMembership, takeFromCloset, tossGarment} from "../../web/babyz/intercom.mjs";
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 178, clientY: 80};
 
 // A 36-pixel ball in a 256 by 240 room over four 64-pixel floor columns, as in nursery-intercom.test.mjs. `sounds`
 // keeps the types of the events it raises, and `events` those it sends to every character, [event, id, sprite].
-function ballToy(id, dataset, sounds = [], events = []) {
+function ballScene() {
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
-  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
+  return {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
+}
+
+function ballToy(id, dataset, sounds = [], events = []) {
+  const scene = ballScene();
   const frame = {getAttribute: key => ({x: 0, y: 0, width: 36, height: 36})[key], setAttribute() {}, removeAttribute() {}};
   const listeners = {};
   return {
@@ -34,18 +40,18 @@ function ballToy(id, dataset, sounds = [], events = []) {
   };
 }
 
-function clockWith(storage, random) {
+function clockWith(storage, random, interval = 30) {
   const timers = new Set(), hides = [];
   const clock = {
     Math: {random}, localStorage: storage,
     addEventListener(type, fn) { if (type === "pagehide") hides.push(fn); },
-    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
+    setTimeout(fn, ms) { assert.equal(ms, interval); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
   const advance = () => {
     for (const fn of [...timers]) { timers.delete(fn); fn(); }
   };
-  return {clock, advance, pagehide: () => hides.forEach(fn => fn())};
+  return {clock, advance, pending: () => timers.size, pagehide: () => hides.forEach(fn => fn())};
 }
 
 function keptIn(records) {
@@ -73,6 +79,548 @@ test("the Playroom's ball keeps where it was left under the Playroom's name and 
   assert.equal(reopened.transform, "translate(58 177)");
 });
 
+// Keep the real toy and its hand and motion listeners. The Frog chest accepts the drawn
+// centre in (56,68)–(80,95) and confirms a restored slot, as the chest's document listeners do.
+function travellingBall(records, acceptSlot = true) {
+  const time = clockWith(keptIn(records), () => 8 / 32768), doc = new EventTarget();
+  const ball = ballToy("playroom-star-ball", {toyKind: "star-ball", toySize: "50", room: "Playroom"});
+  const frame = ball.querySelectorAll()[0], view = ball.ownerSVGElement;
+  const home = ball.closest(), family = ballScene();
+  home.dataset.room = "Playroom";
+  home.sounds = [];
+  home.dispatchEvent = event => home.sounds.push(event.type);
+  family.dataset.room = "Family Room";
+  // Only the Family Room has a ledge here. Falling to the Playroom floor would miss it.
+  family.querySelector("[data-room-floors]").dataset.roomLedges = "72,60,160,66";
+  const toys = [], byKind = '.movable-toy [data-toy-kind="star-ball"]';
+  for (const scene of [home, family]) {
+    scene.addEventListener = scene.removeEventListener = () => {};
+    scene.append = node => { node.parentElement = scene; };
+    const find = scene.querySelector;
+    scene.querySelectorAll = selector => selector === byKind ? toys.filter(toy => toy.closest(".scene") === scene) : [];
+    scene.querySelector = selector => selector === byKind ? scene.querySelectorAll(selector)[0] ?? null : find(selector);
+  }
+  const rooms = [home, family].map(scene => ({
+    dataset: {room: scene.dataset.room}, querySelector: selector => selector === ".scene" ? scene : null,
+  }));
+  const chest = {}, picture = {};
+  doc.querySelectorAll = selector => selector === "section.house-room" ? rooms :
+    selector === byKind || selector === ".movable-toy [role=button]" ? [...toys] : [];
+  doc.getElementById = id => id === "babyz-chest" ? chest : id === "chest-picture-star-ball" ? picture :
+    toys.find(toy => toy.id === id) ?? null;
+  function model(toy) {
+    const svg = toy.ownerSVGElement;
+    toys.push(toy);
+    svg.setAttribute = (name, value) => { svg[name] = value; };
+    svg.getAttribute = name => svg[name] ?? null;
+    svg.removeAttribute = name => { delete svg[name]; };
+    svg.querySelector = () => toy;
+    svg.after = other => svg.parentElement.append(other);
+    svg.cloneNode = () => {
+      const copy = model(ballToy(toy.id, {...toy.dataset}));
+      copy.display = svg.display;
+      copy.opacity = svg.opacity;
+      return copy;
+    };
+    toy.removeAttribute = name => { delete toy[name]; };
+    toy.ownerDocument = doc;
+    toy.closest = selector => selector === ".scene" ? svg.parentElement : null;
+    toy.dispatchEvent = event => {
+      toy[event.type]?.(event);
+      if (event.bubbles) doc.dispatchEvent(event);
+      return !event.defaultPrevented;
+    };
+    return svg;
+  }
+  home.append(model(ball));
+  const drops = [], restores = [];
+  doc.addEventListener("babyz-chest-drop", ({detail}) => {
+    const {point, hand, slot} = detail, [x, y] = point;
+    drops.push([detail.toy === ball, detail.frame === frame, point, hand, slot]);
+    if (x >= 56 && x < 80 && y >= 68 && y < 95) detail.slot = 0;
+  });
+  doc.addEventListener("babyz-chest-restore", ({detail}) => {
+    restores.push([detail.toy === ball, detail.frame === frame, detail.slot, detail.accepted]);
+    detail.accepted = acceptSlot;
+  });
+  bindNurseryToy(ball, time.clock);
+  restoreMembership(doc, time.clock);
+  return {...time, ball, view, home, family, drops, restores, doc};
+}
+
+test("the Frog chest moves the same ball to another room and back, including a reload inside the chest", () => {
+  const records = new Map(), key = "babyz:Playroom:toy:playroom-star-ball";
+  const saved = () => JSON.parse(records.get(key));
+  // The ball's centre lies inside the chest while the pointer lies outside.
+  const hand = {...HAND, clientX: 178, clientY: 152};
+  const first = travellingBall(records);
+  first.ball.pointerdown(hand);
+  first.ball.pointerup(hand);
+  assert.deepEqual(first.drops, [[true, true, [68, 80], [178, 152], null]]);
+  assert.equal(first.home.dataset.heldToy, undefined);
+  assert.equal(first.ball.dataset.chestSlot, "0");
+  assert.equal(first.view.display, "none");
+  first.pagehide();
+  assert.equal(saved().chest, 0);
+
+  const second = travellingBall(records);
+  assert.deepEqual(second.restores, [[true, true, 0, false]]);
+  assert.equal(second.view.display, "none");
+  const press = {...HAND, pointerId: 2, clientX: 228, clientY: 109};
+  const take = {scene: second.family, pointer: press};
+  second.ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: take}));
+  assert.equal(take.taken, true);
+  assert.equal(second.view.parentElement, second.family);
+  assert.equal(second.view.display, undefined);
+  assert.equal(second.ball.dataset.chestSlot, undefined);
+  assert.equal(second.family.dataset.heldToy, second.ball.id);
+  assert.deepEqual(second.home.sounds, ["babyz-star-ball-pickup"]);
+  assert.equal(second.home.dataset.heldToy, undefined);
+  assert.equal(second.ball.transform, "translate(100 19)");
+  second.ball.pointerup(press);
+  second.advance();
+  second.pagehide();
+  assert.equal(second.family.dataset.heldToy, undefined);
+  assert.deepEqual(saved(), {rect: [100, 30, 136, 66], elasticity: 92, friction: 33, destination: "Family Room"});
+  assert.deepEqual([...records.keys()], [key]);
+
+  const third = travellingBall(records);
+  assert.deepEqual(third.restores, []);
+  assert.equal(third.view.parentElement, third.family);
+  assert.equal(third.ball.transform, "translate(100 30)");
+  third.ball.pointerdown(hand);
+  third.ball.pointerup(hand);
+  assert.equal(saved().chest, 0);
+  const back = {...HAND, pointerId: 3, clientX: 216, clientY: 244};
+  third.ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: {scene: third.home, pointer: back}}));
+  third.ball.pointerup(back);
+  third.pagehide();
+  assert.equal(third.view.parentElement, third.home);
+  assert.deepEqual(saved(), {rect: [88, 154, 124, 190], elasticity: 92, friction: 33});
+  assert.deepEqual([...records.keys()], [key]);
+});
+
+test("Clean Up Toyz skips the chest and both hands, then puts a visiting ball away under its original key", () => {
+  const records = new Map(), {home, family, view, ball, doc, advance, pagehide} = travellingBall(records);
+  const clean = scene => {
+    const detail = {scene, count: 0};
+    ball.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+    return detail.count;
+  };
+  const hand = {...HAND, clientY: 152};
+  ball.pointerdown(hand);
+  assert.equal(clean(home), 0);
+  ball.pointerup(hand);
+  assert.equal(ball.dataset.chestSlot, "0");
+  assert.equal(clean(home), 0);
+  const pointer = {...HAND, pointerId: 2, clientX: 228, clientY: 109};
+  ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: {scene: family, pointer}}));
+  assert.equal(view.parentElement, family);
+  ball.pointerup(pointer);
+  advance();
+  pagehide();
+  const actor = {actor: "guest", toy: ball.id};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: actor}));
+  assert.equal(ball.dataset.babyHolder, "guest");
+  assert.equal(clean(family), 0);
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail: actor}));
+  assert.equal(clean(home), 0);
+  assert.equal(clean(family), 1);
+  assert.equal(clean(family), 0);
+  assert.equal(view.display, "none");
+  advance();
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")), {away: [ball.id], copies: []});
+  assert.equal(records.has("babyz:Family Room:toys"), false);
+  const next = travellingBall(records);
+  assert.deepEqual(next.restores, []);
+  assert.equal(next.view.display, "none");
+  assert.equal(next.view.parentElement, next.home);
+});
+
+function tugUpdate(toy, actor = "main") {
+  const detail = {actor};
+  toy.dispatchEvent(new CustomEvent("babyz-toy-tug", {detail}));
+  return detail.taken;
+}
+
+test("only ten updates tug a ball from the holding baby and reserve the hand until release", () => {
+  const {ball, doc, home} = travellingBall(new Map());
+  const hand = {...HAND, clientX: 60, clientY: 30}, taken = [], tips = [];
+  const tip = {text: "Hold the ball", ticks: 70};
+  ball.dataset.banner = JSON.stringify(tip);
+  doc.addEventListener("babyz-banner", event => tips.push(event.detail));
+  ball.setAttribute("transform", "translate(50 20)");
+  home.dispatchEvent = event => {
+    if (event.type === "babyz-toy-taken") taken.push(event.detail.actor);
+  };
+  home.querySelector = s => s === '[data-held="true"]' && ball.dataset.held ? ball : null;
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: ball.id, actor: "guest"}}));
+  ball.pointerdown({...hand, clientX: 86}); // the right edge is outside
+  assert.equal(ball.dataset.held, undefined);
+  ball.pointerdown(hand);
+  assert.equal(ball.dataset.held, "true");
+  assert.equal(home.dataset.heldToy, undefined);
+  assert.equal(ball.dataset.babyHolder, "guest");
+  ball.keydown({key: "Enter", preventDefault() {}});
+  ball.pointerdown({...hand, pointerId: 2});
+  ball.pointerup({...hand, pointerId: 2});
+  tugUpdate(ball, "main");
+  for (let i = 0; i < 5; i++) tugUpdate(ball, "guest");
+  // Moving away pauses the original count. The baby's grip can also move between updates.
+  ball.pointermove({...hand, clientX: 100});
+  tugUpdate(ball, "guest");
+  ball.pointermove(hand);
+  tugUpdate(ball, "guest");
+  ball.setAttribute("transform", "translate(110 100)");
+  for (let i = 0; i < 3; i++) tugUpdate(ball, "guest");
+  assert.deepEqual(taken, []);
+  assert.equal(ball.getAttribute("transform"), "translate(110 100)");
+  assert.deepEqual(tips, []);
+  assert.equal(tugUpdate(ball, "guest"), true);
+  assert.deepEqual(tips, [tip]);
+  assert.deepEqual(taken, ["guest"]);
+  assert.equal(home.dataset.heldToy, ball.id);
+  assert.equal(ball.dataset.held, undefined);
+  assert.equal(ball.dataset.babyHolder, undefined);
+  ball.pointerup(hand);
+  assert.equal(home.dataset.heldToy, undefined);
+});
+
+test("a short tug, lost capture, a drop and leaving the page each free the hand without taking the toy", () => {
+  const {ball, doc, home, pagehide} = travellingBall(new Map());
+  const hand = {...HAND, clientX: 60, clientY: 30};
+  ball.setAttribute("transform", "translate(50 20)");
+  const detail = {toy: ball.id, actor: "main"};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+  for (const cancel of [ball.pointerup, ball.pointercancel, ball.lostpointercapture, pagehide]) {
+    ball.pointerdown(hand);
+    for (let i = 0; i < 9; i++) tugUpdate(ball);
+    cancel(hand);
+    tugUpdate(ball);
+    assert.equal(home.dataset.heldToy, undefined);
+    assert.equal(ball.dataset.held, undefined);
+    assert.equal(ball.dataset.babyHolder, "main");
+  }
+  ball.pointerdown(hand);
+  tugUpdate(ball);
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+  assert.equal(ball.dataset.held, undefined);
+  assert.equal(ball.dataset.babyHolder, undefined);
+  assert.equal(home.dataset.heldToy, undefined);
+  ball.pointerdown(hand);
+  assert.equal(home.dataset.heldToy, ball.id);
+});
+
+test("only one baby gets the offered ball and a late drop cannot move it in another baby's hands", () => {
+  const {ball, doc, home, advance} = travellingBall(new Map()), sounds = [];
+  for (const type of ["babyz-star-ball-pickup", "babyz-star-ball-drop"]) {
+    doc.addEventListener(type, () => sounds.push(type));
+  }
+  const tell = (type, actor, fields = {}) => {
+    const detail = {actor, toy: ball.id, ...fields};
+    doc.dispatchEvent(new CustomEvent("babyz-toy-" + type, {detail}));
+    return detail.accepted;
+  };
+  const hand = {...HAND, clientY: 110};
+  ball.pointerdown(hand);
+  assert.equal(tell("baby-hold", "main"), false);
+  assert.equal(tell("baby-hold", "guest", {offered: true}), true);
+  assert.equal(home.dataset.heldToy, undefined);
+  assert.equal(ball.dataset.babyHolder, "guest");
+  assert.equal(tell("baby-hold", "main", {offered: true}), false);
+  assert.equal(tell("baby-hold", "main"), false);
+  assert.equal(tell("baby-drop", "main"), false);
+  tell("used", "main");
+  for (const type of ["swat", "nudge"]) tell(type, "main", {dx: 10, dy: -20});
+  advance();
+  assert.equal(ball.transform, "translate(50 20)");
+  assert.deepEqual(sounds, ["babyz-star-ball-pickup"]);
+  // The keyboard can still take the toy and hand it to another baby before the old holder's next update.
+  const taken = [];
+  home.dispatchEvent = event => {
+    if (event.type === "babyz-toy-taken") taken.push([event.detail.toy === ball, event.detail.actor]);
+  };
+  ball.keydown({key: "Enter", preventDefault() {}});
+  assert.deepEqual(taken, [[true, "guest"]]);
+  assert.equal(ball.dataset.babyHolder, undefined);
+  assert.equal(tell("baby-hold", "main", {offered: true}), true);
+  assert.equal(tell("baby-drop", "guest"), false);
+  assert.equal(ball.dataset.babyHolder, "main");
+  assert.equal(tell("baby-drop", "main"), true);
+  assert.equal(ball.dataset.babyHolder, undefined);
+  assert.equal(tell("baby-drop", "main"), false);
+  assert.equal(tell("baby-hold", "guest", {offered: true}), false);
+  advance();
+  assert.equal(ball.transform, "translate(50 28)");
+});
+
+test("a ball rebounding off a playmate gets a single drop sound and starts moving upwards", () => {
+  const {ball, doc, advance} = travellingBall(new Map());
+  const sounds = [];
+  doc.addEventListener("babyz-star-ball-drop", () => sounds.push("drop"));
+  const detail = {actor: "guest", toy: ball.id};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+  ball.setAttribute("transform", "translate(100 48)");
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+  doc.dispatchEvent(new CustomEvent("babyz-toy-swat", {detail: {...detail, dx: 0, dy: -40}}));
+  assert.equal(ball.dataset.babyHolder, undefined);
+  advance();
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(ball.transform).map(Number);
+  assert.equal(x, 100);
+  assert.ok(y < 48);
+  assert.deepEqual(sounds, ["drop"]);
+});
+
+test("a closet copy of a ball held by a baby is visible and free for the other baby", () => {
+  const {ball, doc, home, view, clock} = travellingBall(new Map());
+  const hold = detail => doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+  hold({actor: "main", toy: ball.id});
+  view.setAttribute("opacity", "0");
+  const pointer = {...HAND, target: {closest: () => home}};
+  assert.equal(takeFromCloset(doc, {toy: "star-ball", pointer}, clock), true);
+  const copy = doc.getElementById(ball.id + "-closet-1");
+  assert.equal(home.dataset.heldToy, copy.id);
+  assert.equal(copy.ownerSVGElement.getAttribute("opacity"), null);
+  assert.equal(home.sounds.includes("babyz-toy-taken"), false);
+  hold({actor: "guest", toy: copy.id, offered: true});
+  assert.equal(copy.dataset.babyHolder, "guest");
+  assert.equal(ball.dataset.babyHolder, "main");
+  assert.equal(view.getAttribute("opacity"), "0");
+});
+
+test("a busy hand cannot take the ball from the chest and cancelling a pickup restores its slot", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball", records = new Map();
+  const {ball, view, home, family, restores, pagehide} = travellingBall(records);
+  const hand = {...HAND, clientY: 152};
+  ball.pointerdown(hand);
+  ball.pointerup(hand);
+  assert.equal(ball.dataset.chestSlot, "0");
+
+  family.dataset.heldToy = "family-room-train";
+  const busy = {scene: family, pointer: HAND, taken: false};
+  ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: busy}));
+  assert.equal(busy.taken, false);
+  assert.equal(family.dataset.heldToy, "family-room-train");
+  assert.equal(view.parentElement, home);
+  assert.equal(view.display, "none");
+  assert.equal(ball.dataset.chestSlot, "0");
+  assert.deepEqual(restores, []);
+
+  delete family.dataset.heldToy;
+  const take = {scene: family, pointer: HAND, taken: false};
+  ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: take}));
+  assert.equal(take.taken, true);
+  assert.equal(family.dataset.heldToy, ball.id);
+  ball.pointercancel(HAND);
+  ball.lostpointercapture(HAND);
+  assert.equal(family.dataset.heldToy, undefined);
+  assert.equal(view.display, "none");
+  assert.equal(ball.dataset.chestSlot, "0");
+  assert.deepEqual(restores, [[true, true, 0, false]]);
+  pagehide();
+  assert.deepEqual([...records.keys()], [key]);
+  assert.equal(JSON.parse(records.get(key)).chest, 0);
+});
+
+for (const moved of [false, true]) {
+  const where = moved ? "in the Family Room" : "inside the Frog chest";
+  test(`the Playroom shelf still gives a second ball when the original is ${where}`, () => {
+    const records = new Map();
+    const {ball, doc, home, family, clock, advance, pagehide} = travellingBall(records);
+    const hand = {...HAND, clientY: 152};
+    ball.pointerdown(hand);
+    ball.pointerup(hand);
+    assert.equal(ball.dataset.chestSlot, "0");
+    if (moved) {
+      const press = {...HAND, pointerId: 2, clientX: 228, clientY: 109};
+      ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: {scene: family, pointer: press}}));
+      ball.pointerup(press);
+      advance();
+      assert.equal(ball.closest(".scene"), family);
+    }
+
+    const pointer = {...HAND, pointerId: 3, clientX: 216, clientY: 244, target: {closest: () => home}};
+    assert.equal(takeFromCloset(doc, {toy: "star-ball", pointer}, clock), true);
+    const id = "playroom-star-ball-closet-1", copy = doc.getElementById(id);
+    assert.equal(home.dataset.heldToy, id);
+    assert.equal(family.dataset.heldToy, undefined);
+    assert.equal(copy.closest(".scene"), home);
+    assert.equal(copy.dataset.chestSlot, undefined);
+    assert.equal(copy.ownerSVGElement.display, undefined);
+    copy.pointerup(pointer);
+    advance();
+    pagehide();
+    assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")), {away: [], copies: [id]});
+    const kept = JSON.parse(records.get("babyz:Playroom:toy:" + id));
+    assert.deepEqual(kept.rect, [88, 154, 124, 190]);
+    assert.equal(kept.chest, undefined);
+    assert.equal(kept.destination, undefined);
+
+    const next = travellingBall(records);
+    const restored = next.doc.getElementById(id);
+    assert.equal(restored.closest(".scene"), next.home);
+    assert.equal(restored.transform, "translate(88 154)");
+    assert.equal(restored.dataset.chestSlot, undefined);
+    assert.equal(restored.ownerSVGElement.display, undefined);
+    assert.equal(next.view.parentElement, moved ? next.family : next.home);
+    assert.equal(next.ball.dataset.chestSlot, moved ? undefined : "0");
+    assert.equal(next.view.display, moved ? undefined : "none");
+  });
+}
+
+test("switching chests reassigns stored toys and releases excess toys into the active room", () => {
+  const records = new Map(), key = "babyz:Playroom:toy:playroom-star-ball";
+  const hand = {...HAND, clientX: 178, clientY: 152};
+  const first = travellingBall(records);
+  first.ball.pointerdown(hand);
+  first.ball.pointerup(hand);
+  const moved = travellingBall(records);
+  moved.ball.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: moved.family, slot: 3}}));
+  assert.equal(moved.ball.dataset.chestSlot, "3");
+  assert.equal(JSON.parse(records.get(key)).chest, 3);
+  const smaller = travellingBall(records);
+  smaller.ball.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: smaller.family, slot: null}}));
+  assert.equal(smaller.ball.dataset.chestSlot, undefined);
+  assert.equal(smaller.view.display, undefined);
+  assert.equal(smaller.view.parentElement, smaller.family);
+  smaller.pagehide();
+  assert.equal(JSON.parse(records.get(key)).destination, "Family Room");
+  assert.equal(JSON.parse(records.get(key)).chest, undefined);
+  const next = travellingBall(records);
+  assert.equal(next.view.parentElement, next.family);
+  assert.equal(next.ball.transform, smaller.ball.transform);
+  assert.deepEqual(next.restores, []);
+});
+
+test("a toy refused by the ready chest stays out on reload even if its old slot is free", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  const free = {rect: [100, 30, 136, 66], elasticity: 92, friction: 33};
+  const records = new Map([[key, JSON.stringify({...free, chest: 5})]]);
+  const {ball, view, doc} = travellingBall(records, false);
+  // A toy can register before the chest binds its listeners. Only a final refusal can vacate its slot.
+  assert.equal(JSON.parse(records.get(key)).chest, 5);
+  assert.equal(view.display, "none");
+  doc.getElementById("babyz-chest").dataset = {ready: ""};
+  ball.dispatchEvent(new Event("babyz-chest-sync"));
+  assert.equal(ball.dataset.chestSlot, undefined);
+  assert.equal(view.display, undefined);
+  assert.deepEqual(JSON.parse(records.get(key)), free);
+  const next = travellingBall(records);
+  assert.deepEqual(next.restores, []);
+  assert.equal(next.view.display, undefined);
+  assert.equal(next.ball.transform, ball.transform);
+});
+
+test("a rejected chest claim leaves a different slot saved in another tab alone", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  const free = {rect: [100, 30, 136, 66], elasticity: 92, friction: 33};
+  const records = new Map([[key, JSON.stringify({...free, chest: 5})]]);
+  const {ball, doc} = travellingBall(records, false);
+  records.set(key, JSON.stringify({...free, chest: 1}));
+  doc.getElementById("babyz-chest").dataset = {ready: ""};
+  ball.dispatchEvent(new Event("babyz-chest-sync"));
+  assert.equal(JSON.parse(records.get(key)).chest, 1);
+});
+
+test("an unknown chest destination keeps the ball in its prepared room", () => {
+  const records = new Map([["babyz:Playroom:toy:playroom-star-ball",
+    JSON.stringify({rect: [100, 30, 136, 66], elasticity: 92, friction: 33, destination: "Missing room"})]]);
+  const {home, view, ball, restores} = travellingBall(records);
+  assert.equal(view.parentElement, home);
+  assert.equal(view.display, undefined);
+  assert.equal(ball.dataset.chestSlot, undefined);
+  assert.deepEqual(restores, []);
+});
+
+test("a hand pickup reports its toy and a release at exactly 30 pixels per update is a throw", () => {
+  for (const [dx, dy, release] of [[18, 23, 3], [18, 24, 5], [30, 0, 5]]) {
+    const events = [], sounds = [];
+    const toy = ballToy("playroom-firetruck", {toyKind: "firetruck", room: "Playroom"}, sounds);
+    const scene = toy.closest();
+    toy.ownerDocument.dispatchEvent = ({type, detail}) => {
+      if (type !== "babyz-event-to-all") return;
+      assert.equal(detail.toy, toy);
+      assert.equal(detail.fromHand, true);
+      events.push([detail.event, scene.dataset.heldToy, sounds.at(-1)]);
+    };
+    bindNurseryToy(toy, clockWith(keptIn(new Map()), () => 0).clock);
+    const hand = {...HAND, clientX: 180, clientY: 200};
+    toy.pointerdown(hand);
+    toy.pointerup({...hand, clientX: hand.clientX + dx, clientY: hand.clientY + dy});
+    assert.deepEqual(events, [[2, toy.id, "babyz-firetruck-pickup"],
+                              [release, undefined, release === 3 ? "babyz-firetruck-drop" : "babyz-firetruck-pickup"]]);
+    // Cancelling restores the old position. Taking a copy from a shelf skips the room pickup.
+    toy.pointerdown(hand);
+    toy.pointercancel(hand);
+    toy["babyz-closet-grab"]({detail: hand});
+    toy.pointerup(hand);
+    assert.deepEqual(events.map(([event]) => event), [2, release, 2, 3]);
+    const key = {key: "Enter", preventDefault() {}};
+    toy.keydown(key);
+    toy.keydown(key);
+    assert.deepEqual(events.slice(-2).map(([event]) => event), [2, 3]);
+  }
+});
+
+test("a Train sounds the ground once on release, a Cracker Box again at each impact and a throw skips the drop", () => {
+  for (const kind of ["train", "cracker-box"]) for (const dx of [0, 30]) {
+    const sounds = [], {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+    const toy = ballToy(kind, {toyKind: kind}, sounds);
+    toy.transform = "translate(100 20)";
+    const scene = toy.closest();
+    scene.addEventListener = () => {};
+    scene.querySelector("[data-room-floors]").dataset.roomMaterials = "cccc,cccc,cccc,cccc";
+    bindNurseryToy(toy, clock);
+    const press = {...HAND, clientX: 400, clientY: 320};
+    toy.pointerdown(press);
+    toy.pointerup({...press, clientX: press.clientX + dx});
+    assert.deepEqual(sounds, ["babyz-" + kind + "-pickup",
+                             ...dx ? [] : ["babyz-surface-wet", "babyz-" + kind + "-drop"]]);
+    sounds.length = 0;
+    for (let update = 0; update < 20; update++) advance();
+    const contact = "babyz-" + kind + "-contact";
+    const impacts = sounds.filter(sound => sound === contact);
+    assert.ok(impacts.length);
+    assert.deepEqual(sounds, kind === "train" ? impacts : impacts.flatMap(hit => ["babyz-surface-wet", hit]));
+  }
+});
+
+test("the Firetruck, Rubber Ducky and Sponge handle a slow drop without adding the sound of the sand", () => {
+  for (const kind of ["firetruck", "ducky", "sponge"]) {
+    const sounds = [], {clock} = clockWith(keptIn(new Map()), () => 0);
+    const toy = ballToy(kind, {toyKind: kind}, sounds);
+    toy.closest().querySelector("[data-room-floors]").dataset.roomMaterials = "2222,2222,2222,2222";
+    bindNurseryToy(toy, clock);
+    toy.pointerdown(HAND);
+    toy.pointerup(HAND);
+    assert.deepEqual(sounds, ["babyz-" + kind + "-pickup", "babyz-" + kind + "-drop"]);
+  }
+});
+
+test("a new toy fills in its per-copy attributes and a saved room import keeps the entire original set", () => {
+  const values = Array(39).fill(-1);
+  values[2] = 2;
+  values[6] = 6;
+  values[7] = 9;
+  const toy = ballToy("playroom-duo-ball-closet-1", {toyKind: "duo-ball", room: "Playroom", toyAdjectives: values.join()});
+  const words = [12, 8, 8];
+  bindNurseryToy(toy, clockWith(keptIn(new Map()), () => words.shift() / 32768).clock);
+  values[8] = 38;
+  values[10] = 33;
+  values[26] = 92;
+  assert.equal(toy.dataset.toyAdjectives, values.join());
+  assert.deepEqual(words, []);
+
+  values[10] = 24;
+  values[19] = 58;
+  values[26] = 77;
+  const imported = ballToy("playroom-duo-ball-4", {toyKind: "duo-ball", room: "Playroom", toyAdjectives: values.join(),
+    placement: "12,26,48,62,24,77", friction: "24", elasticity: "77", toySize: "38"});
+  bindNurseryToy(imported, clockWith(keptIn(new Map()), () => assert.fail("an imported ball drew new values")).clock);
+  assert.equal(imported.dataset.toyAdjectives, values.join());
+});
+
 test("the Playroom's Firetruck hangs from the ball's anchor and keeps the friction and bounce its module draws", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
@@ -97,8 +645,11 @@ test("the Family Room's Train and Plane hang from their own (300, 300) and keep 
   for (const kind of ["train", "plane"]) {
     const records = new Map(), sounds = [];
     const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
-    const toy = ballToy("family-room-" + kind, {toyKind: kind, room: "Family Room"}, sounds);
+    const attributes = {toyKind: kind, room: "Family Room", toyAdjectives: Array(39).fill(-1).join()};
+    const toy = ballToy("family-room-" + kind, {...attributes}, sounds);
     bindNurseryToy(toy, clock);
+    const fields = toy.dataset.toyAdjectives.split(",").map(Number);
+    assert.deepEqual([9, 10, 19, 23, 24, 26].map(i => fields[i]), [60, 60, 50, 15, 20, 50]);
     toy.pointerdown({...HAND, clientX: 400, clientY: 400});
     // Their GetHoldMagic answers (300, 300), as the Drum's does, where the Firetruck keeps ToySprite's (128, 90).
     assert.equal(toy.transform, "translate(100 100)");
@@ -109,8 +660,127 @@ test("the Family Room's Train and Plane hang from their own (300, 300) and keep 
     assert.deepEqual(sounds, [`babyz-${kind}-pickup`, `babyz-${kind}-drop`]);
     // InitToyExtraCode draws friction 60 to 64 and bounce 50 to 60, the lowest with this draw.
     assert.deepEqual(JSON.parse(records.get(`babyz:Family Room:toy:family-room-${kind}`)),
-                     {rect: [100, 100, 136, 136], friction: 60, elasticity: 50});
+                     {rect: [100, 100, 136, 136], friction: 60, elasticity: 50, adjectives: [60, 50, 15, 20]});
+    const restored = ballToy(toy.id, attributes);
+    bindNurseryToy(restored, clockWith(keptIn(records), () => assert.fail("redrew the saved toy")).clock);
+    assert.equal(restored.dataset.toyAdjectives, toy.dataset.toyAdjectives);
   }
+});
+
+test("a potted plant hangs from (300, 300), sounds on pickup and keeps its own position and physics", () => {
+  for (const [room, kind] of [["Family Room", "tall-green-plant"], ["Kitchen", "yellow-flowers-plant"]]) {
+    const records = new Map(), sounds = [];
+    const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0, 1000 / 14);
+    const id = room.toLowerCase().replace(" ", "-") + "-" + kind;
+    const toy = ballToy(id, {toyKind: kind, room}, sounds);
+    bindNurseryToy(toy, clock);
+    toy.pointerdown({...HAND, clientX: 400, clientY: 400});
+    assert.equal(toy.transform, "translate(100 100)");
+    toy.pointerup({...HAND, clientX: 400, clientY: 400});
+    advance();
+    pagehide();
+    assert.deepEqual(sounds, [`babyz-${kind}-pickup`, `babyz-${kind}-drop`]);
+    assert.deepEqual(JSON.parse(records.get(`babyz:${room}:toy:${id}`)),
+                     {rect: [100, 100, 136, 136], friction: 70, elasticity: 5});
+    const restored = ballToy(id, {toyKind: kind, room});
+    bindNurseryToy(restored, clock);
+    assert.equal(restored.transform, "translate(100 100)");
+  }
+});
+
+// Watch a saved ball through the room's own sort, including updates with no change in drawing order.
+function restingBall(top, {ledge, ...dataset} = {}) {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  const records = new Map([[key, JSON.stringify({rect: [100, top, 136, top + 36], elasticity: 92, friction: 33})]]);
+  const ticks = clockWith(keptIn(records), () => 0);
+  const toy = ballToy("playroom-star-ball", {toyKind: "star-ball", room: "Playroom", ...dataset});
+  const view = toy.ownerSVGElement, scene = toy.closest();
+  if (ledge) scene.querySelector("[data-room-floors]").dataset.roomLedges = ledge;
+  bindNurseryToy(toy, ticks.clock);
+  const baby = {style: {}, matches: selector => selector === ".entry-centers"};
+  const figure = {rect: [0, 10, 50, 90], offset: 0};
+  const frame = toy.querySelectorAll()[0];
+  toy.querySelector = () => frame;
+  Object.assign(view, {firstElementChild: toy, style: {}, getAttribute: () => null,
+                       matches: selector => selector.includes(".movable-toy")});
+  scene.closest = () => scene.hidden ? scene : null;
+  scene.querySelectorAll = () => [baby, view];
+  scene.dispatchEvent = event => {
+    if (event.type === "babyz-draw-order") event.detail.babies = new Map([[baby, figure]]);
+  };
+  let draw;
+  bindDrawOrder({querySelectorAll: () => [scene]}, {setInterval(update) { draw = update; }});
+  return {...ticks, draw, scene, figure, toy, saved: () => JSON.parse(records.get(key)).rect};
+}
+
+test("a resting ball falls in front when the baby moves behind it without a re-sort", () => {
+  const ball = restingBall(100);
+  ball.draw();
+  assert.equal(ball.pending(), 0);
+  ball.figure.rect = [90, 70, 150, 145];
+  ball.draw();
+  assert.equal(ball.pending(), 0, "the baby reaches only nine pixels below the ball");
+  ball.figure.rect[3]++;
+  ball.draw();
+  assert.equal(ball.pending(), 1);
+  ball.draw();
+  assert.equal(ball.pending(), 1, "the next draw leaves the ongoing fall alone");
+  for (let i = 0; i < 30 && ball.pending(); i++) ball.advance();
+  assert.equal(ball.pending(), 0);
+  assert.ok(ball.saved()[1] > 100);
+  ball.draw();
+  assert.equal(ball.pending(), 0);
+});
+
+test("a resting toy stays on the floor line and a high chair can bring it forward below that line", () => {
+  const onFloor = restingBall(94);
+  onFloor.scene.dataset.chairRect = "90,70,150,190";
+  onFloor.draw();
+  assert.equal(onFloor.pending(), 0, "the bottom is exactly on the highest floor column");
+  const besideChair = restingBall(95);
+  besideChair.scene.dataset.chairRect = "90,70,150,190";
+  besideChair.draw();
+  assert.equal(besideChair.pending(), 1);
+  besideChair.pagehide();
+  assert.ok(besideChair.saved()[1] > 95);
+});
+
+test("only an unsupported, free ball falls again after two matching draws", () => {
+  const ball = restingBall(30);
+  assert.equal(ball.pending(), 0);
+  ball.scene.hidden = true;
+  ball.draw();
+  assert.equal(ball.pending(), 0);
+  ball.scene.hidden = false;
+  ball.draw();
+  assert.equal(ball.pending(), 0, "the first draw back has no earlier rectangle to compare");
+  ball.draw();
+  assert.equal(ball.pending(), 1);
+  ball.pagehide();
+  assert.ok(ball.saved()[3] >= 130);
+  for (const options of [{ledge: "72,60,160,66"}, {gravity: "0"}, {friction: "0", elasticity: "20"},
+                         {chestSlot: "1"}, {chairSlot: "0"},
+                         {cabinetSlot: "0"}, {babyHolder: "1"}, {blockStructure: "host"}]) {
+    const kept = restingBall(30, options);
+    kept.draw();
+    kept.draw();
+    assert.equal(kept.pending(), 0, JSON.stringify(options));
+  }
+});
+
+test("a Yellow Flowers Plant set down above the counter stays on it with the saved friction and bounce", () => {
+  const records = new Map();
+  const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0, 1000 / 14);
+  const plant = ballToy("kitchen-yellow-flowers-plant-7",
+    {toyKind: "yellow-flowers-plant", room: "Kitchen", placement: "3,4,39,40,73,12", friction: "73", elasticity: "12"});
+  plant.closest().querySelector("[data-room-floors]").dataset.roomLedges = "72,60,160,66";
+  bindNurseryToy(plant, clock);
+  plant.pointerdown({...HAND, clientX: 400, clientY: 319});
+  plant.pointerup({...HAND, clientX: 400, clientY: 319});
+  advance();
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:toy:kitchen-yellow-flowers-plant-7:3,4,39,40,73,12")),
+                   {rect: [100, 30, 136, 66], friction: 73, elasticity: 12});
 });
 
 test("the Clothes Closet's Rubber Ducky hangs from (300, 300) and keeps the friction and bounce it draws", () => {
@@ -133,6 +803,116 @@ test("the Clothes Closet's Rubber Ducky hangs from (300, 300) and keeps the fric
   const reopened = ballToy("clothes-closet-ducky", {toyKind: "ducky", room: "Clothes Closet"});
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept Ducky drew its physics again")).clock);
   assert.equal(reopened.transform, "translate(100 100)");
+});
+
+// The tub's two places are (105,80) and (213,80). Give the Ducky its actual odd width and its
+// different grabbed and resting origins, so the draw point and the pointer cannot be confused.
+function bathRoom(records = new Map(), random = () => 0) {
+  const toys = [], time = clockWith(keptIn(records), random);
+  const scene = ballToy("fixture", {}).closest();
+  scene.dataset.bathtubRect = "40,50,278,160";
+  scene.closest = () => scene.hidden ? scene : null;
+  const query = scene.querySelector;
+  scene.querySelector = selector => toys.find(t => t.dataset.tubSlot !== undefined &&
+    selector === `[data-tub-slot="${t.dataset.tubSlot}"]`) ?? query(selector);
+  function add(id, toyKind = "ducky", toySize = "35") {
+    const toy = ballToy(id, {toyKind, toySize, room: "Clothes Closet"});
+    toy.closest = () => scene;
+    toy.ownerSVGElement.viewBox.baseVal.width = 320;
+    toy.querySelectorAll = selector => [{
+      getAttribute: key => ({x: 269, y: selector.includes("Resting") ? 293 : 284, width: 45, height: 44})[key],
+      setAttribute() {}, removeAttribute() {},
+    }];
+    toys.push(toy);
+    bindNurseryToy(toy, time.clock);
+    return toy;
+  }
+  function drop(toy, x, y, speed = 0) {
+    const hand = {...HAND, clientX: x + 9, clientY: y - 6};
+    toy.pointerdown({...hand, clientX: hand.clientX - speed});
+    toy.pointerup(hand);
+  }
+  return {...time, add, drop, scene};
+}
+
+test("a Ducky floats at the waterline through a frame change, a room visit, a cancelled lift and a reload", () => {
+  const records = new Map(), bath = bathRoom(records);
+  const duck = bath.add("ducky");
+  bath.drop(duck, 40, 40); // Inclusive left and top edges of GetDropTest.
+  assert.equal(duck.dataset.tubSlot, "0");
+  assert.equal(duck.transform, "translate(-186 -226)");
+  bath.advance();
+  assert.equal(duck.transform, "translate(-186 -235)");
+  bath.advance();
+  assert.equal(duck.transform, "translate(-186 -236)");
+  bath.scene.hidden = true;
+  for (let i = 0; i < 10; i++) bath.advance();
+  assert.equal(duck.transform, "translate(-186 -236)");
+  bath.scene.hidden = false;
+  duck.pointerdown(HAND);
+  assert.equal(duck.dataset.tubSlot, undefined);
+  assert.equal(bath.pending(), 0);
+  duck.pointercancel(HAND);
+  assert.equal(duck.dataset.tubSlot, "0");
+  for (let i = 0; i < 8; i++) bath.advance();
+  assert.equal(duck.transform, "translate(-186 -239)");
+  // At four pixels the next 5 percent draw succeeds. After two inward steps the visible offset is three.
+  for (let i = 0; i < 3; i++) bath.advance();
+  assert.equal(duck.transform, "translate(-186 -238)");
+  bath.pagehide();
+  const key = "babyz:Clothes Closet:toy:ducky";
+  assert.deepEqual(JSON.parse(records.get(key)), {rect: [83, 58, 128, 102], tub: 0, friction: 28, elasticity: 15});
+  const again = bathRoom(records, () => 200 / 32768);
+  const back = again.add("ducky");
+  assert.equal(back.dataset.tubSlot, "0");
+  again.advance();
+  again.advance();
+  assert.equal(back.transform, "translate(-186 -234)");
+  again.drop(back, 100, 180);
+  assert.equal(back.dataset.tubSlot, undefined);
+  again.pagehide();
+  assert.equal(JSON.parse(records.get(key)).tub, undefined);
+});
+
+test("the tub chooses the nearer free place only, with ties on the right, and a lifted toy frees its place", () => {
+  const {add, drop} = bathRoom();
+  const right = add("ducky"), other = add("ducky-closet-1");
+  drop(right, 159, 80);
+  assert.equal(right.dataset.tubSlot, "1");
+  assert.equal(right.transform, "translate(-78 -226)");
+  drop(other, 220, 80);
+  assert.equal(other.dataset.tubSlot, undefined);
+  drop(other, 158, 80);
+  assert.equal(other.dataset.tubSlot, "0");
+  drop(right, 200, 160);
+  drop(other, 200, 80);
+  assert.equal(right.dataset.tubSlot, undefined);
+  assert.equal(other.dataset.tubSlot, "1");
+});
+
+test("a throw, a release outside the tub, a large toy or one without both flags falls normally", () => {
+  for (const [kind, size, x, y, speed] of [
+    ["ducky", "35", 100, 80, 30], ["ducky", "35", 100, 130], ["ducky", "35", 278, 80],
+    ["ducky", "100", 105, 80], ["sponge", "35", 105, 80],
+  ]) {
+    const {add, drop, advance} = bathRoom();
+    const toy = add("toy", kind, size);
+    drop(toy, x, y, speed);
+    assert.equal(toy.dataset.tubSlot, undefined);
+    advance();
+    assert.equal(toy.dataset.tubSlot, undefined);
+  }
+});
+
+test("a duplicated, invalid or unmarked bath place leaves the stored toy at its ordinary position", () => {
+  const ids = ["first", "second", "invalid", "old"];
+  const records = new Map(ids.map((id, i) => ["babyz:Clothes Closet:toy:" + id,
+    JSON.stringify({rect: [50, 150, 95, 194], tub: [0, 0, 2, undefined][i]})]));
+  const {add, pending} = bathRoom(records);
+  const toys = ids.map(id => add(id));
+  assert.deepEqual(toys.map(toy => toy.dataset.tubSlot), ["0", undefined, undefined, undefined]);
+  assert.equal(pending(), 1);
+  assert.ok(toys.slice(1).every(toy => toy.transform === "translate(-219 -143)"));
 });
 
 test("the Kitchen's Sponge from the food closet hangs from (300, 300) and keeps the friction and bounce it draws", () => {
@@ -188,8 +968,49 @@ function kitchenRag(sounds) {
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
   };
   const shown = () => frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
-  return {rag, pose, shown};
+  return {rag, pose, shown, scene};
 }
+
+test("a held Sponge wipes only visible stain centres inside its frame inset by five", () => {
+  const sounds = [], draws = [], wiped = [];
+  const {clock, advance} = clockWith(keptIn(new Map()), () => (draws.shift() ?? 0) * 4 / 32768, 1000 / 14);
+  const {rag: sponge, scene, shown} = kitchenRag(sounds);
+  sponge.id = "kitchen-sponge-closet-1";
+  sponge.dataset.toyKind = "sponge";
+  const find = scene.querySelector;
+  scene.querySelector = selector => selector === "#kitchen-stains" ? {} : find(selector);
+  const mark = (x, y, hidden = false) => ({
+    dataset: {foodStain: `${x},${y}`}, getAttribute: () => hidden ? "none" : null,
+    dispatchEvent(event) {
+      assert.equal(event.type, "babyz-wipe");
+      wiped.push([x, y]);
+      hidden = true;
+    },
+  });
+  // GrabbedA and Scrubbing here are 36 pixels square. The inset covers [105,131) on both axes.
+  const marks = [mark(104, 120), mark(131, 105), mark(105, 131), mark(120, 104), mark(117, 117, true),
+                 mark(105, 105), mark(130, 130)];
+  scene.querySelectorAll = selector => selector === "[data-food-stain]" ? marks : [];
+  bindNurseryToy(sponge, clock);
+  sponge.listeners.pointerdown({...HAND, clientX: 400, clientY: 400});
+  draws.push(25, 24);
+  advance();
+  assert.deepEqual(sounds, ["babyz-sponge-pickup", "babyz-sponge-scrub"]);
+  assert.deepEqual(wiped, [[130, 130]]);
+  assert.deepEqual(shown(), ["GrabbedA 0"]);
+  // The other mark can disappear on the next update, before the filmstrip runs out.
+  advance();
+  assert.deepEqual(wiped, [[130, 130], [105, 105]]);
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(shown(), ["Scrubbing " + i]);
+    advance();
+  }
+  assert.equal(sounds.length, 2);
+  assert.equal(wiped.length, 2);
+  sponge.listeners.pointercancel({...HAND});
+  advance();
+  assert.equal(wiped.length, 2);
+});
 
 test("the Kitchen's Rag scrubs the baby it overlaps in the hand, once each time its Scrubbing frames end", () => {
   const records = new Map(), sounds = [];
@@ -240,6 +1061,25 @@ test("the Kitchen's Rag scrubs the baby it overlaps in the hand, once each time 
                    {rect: [190, 100, 226, 136], friction: 80, elasticity: 10, size: 10});
 });
 
+test("the Rag queues one wipe per overlapping baby before checking again", () => {
+  const sounds = [], {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+  const {rag, scene, shown} = kitchenRag(sounds);
+  const babies = new Map([[{}, {rect: [175, 75, 225, 125]}], [{}, {rect: [75, 75, 125, 125]}],
+                          [{}, {rect: [90, 90, 140, 140]}]]);
+  scene.dispatchEvent = ({detail}) => { if (detail?.toyTargets) detail.babies = babies; };
+  bindNurseryToy(rag, clock);
+  rag.listeners.pointerdown({...HAND, clientX: 400, clientY: 400});
+  advance();
+  assert.deepEqual(sounds, ["babyz-rag-pickup", "babyz-rag-scrub", "babyz-rag-scrub"]);
+  for (let i = 0; i < 5; i++) {
+    advance();
+    assert.deepEqual(shown(), ["Scrubbing " + (i % 3)]);
+    assert.equal(sounds.length, 3);
+  }
+  advance();
+  assert.equal(sounds.length, 5);
+});
+
 test("a plush plays its own recordings now and then, each with event 13, and keeps quiet as the recording asks", () => {
   // Slot 0 keeps the Dogz Plush quiet for 65 updates and the Catz Plush for 50.
   for (const [kind, quiet] of [["dogz-plush", 65], ["catz-plush", 50]]) {
@@ -247,21 +1087,22 @@ test("a plush plays its own recordings now and then, each with event 13, and kee
     // Each value gives (rand() >> 2) the value named: friction 0 of 5 and bounce 10 of 11, then the plays below.
     const draws = [0, 10, 19, 0, 0, 20, 5, 5].map(value => value * 4 / 32768);
     let now = 1000;
-    const {clock, advance, pagehide} = clockWith(keptIn(records), () => draws.shift());
+    const {clock, advance, pending, pagehide} = clockWith(keptIn(records), () => draws.shift());
     clock.performance = {now: () => now};
     const events = [];
     const toy = ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom"}, sounds, events);
     bindNurseryToy(toy, clock);
-    // A pickup within the 20 percent chance plays slot 0, whose count keeps the plush quiet for that many updates of
-    // 30 ms.
+    // No Blue Brush shares the room, so the quiet count takes no timer.
+    assert.equal(pending(), 0);
+    // A pickup within the 20 percent chance plays slot 0 and starts its quiet count at 14 Hz.
     toy.pointerdown({...HAND, clientX: 216, clientY: 244});
     // ToySprite's hold anchor, (128, 90).
     assert.equal(toy.transform, "translate(88 154)");
-    now += quiet * 30 - 1;
+    now += quiet * 1000 / 14 - 1;
     // A slow drop inside the chance but before the count is spent plays only flavor 10's drop.
     toy.pointerup({...HAND, clientX: 216, clientY: 244});
     advance();
-    now += 1;
+    now += 2;
     // Outside the chance a pickup plays nothing of its own, and the next slow drop plays slot 5.
     toy.pointerdown({...HAND, clientX: 216, clientY: 244});
     toy.pointerup({...HAND, clientX: 216, clientY: 244});
@@ -272,10 +1113,63 @@ test("a plush plays its own recordings now and then, each with event 13, and kee
     // sprite: toy type 23 for the Dogz Plush and 13 for the Catz Plush, and adjective 0 of 6.
     const sprite = {type: kind === "dogz-plush" ? 23 : 13, kind: 6, toy};
     assert.deepEqual(events, [[13, "playroom-" + kind, sprite], [13, "playroom-" + kind, sprite]]);
+    const look = {detail: {}};
+    toy["babyz-toy-sprite"](look);
+    assert.equal(look.detail.sprite, events[0][2]);
     assert.equal(draws.length, 0);
     // InitToyExtraCode draws friction 28 to 32 and bounce 25 to 35.
     assert.deepEqual(JSON.parse(records.get(`babyz:Playroom:toy:playroom-${kind}`)),
                      {rect: [88, 154, 124, 190], friction: 28, elasticity: 35});
+  }
+});
+
+test("a Blue Brush sounds each plush on update 15 and again after that plush's quiet count", () => {
+  for (const [kind, quiet] of [["dogz-plush", 45], ["catz-plush", 20]]) {
+    const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0, 1000 / 14);
+    const sounds = [], events = [];
+    const toy = ballToy(kind, {toyKind: kind, room: "Playroom"}, sounds, events);
+    toy.transform = "translate(100 20)";
+    const brush = ballToy("brush", {toyKind: "blue-brush", room: "Playroom", drawRect: "0,0,30,12"});
+    brush.transform = "translate(135 20)";
+    const scene = toy.closest(), query = scene.querySelector;
+    const brushes = kind === "dogz-plush" ? [brush] : [];
+    let hidden = false;
+    scene.closest = selector => selector === "[hidden]" && hidden ? scene : null;
+    scene.querySelector = selector => selector.includes("blue-brush") ? brushes[0] : query(selector);
+    scene.querySelectorAll = selector => selector.includes("blue-brush") ? brushes :
+      selector.includes("-plush") ? [toy] : [];
+    bindNurseryToy(toy, clock);
+    if (!brushes.length) {
+      // A brush taken out after the plush also starts the count.
+      assert.equal(pending(), 0);
+      const send = toy.dispatchEvent;
+      toy.dispatchEvent = event => event.type === "babyz-brush-present" ? toy[event.type](event) : send(event);
+      brush.closest = () => scene;
+      brushes.push(brush);
+      bindNurseryToy(brush, clock);
+    }
+    assert.equal(pending(), 1);
+    const run = count => { for (let i = 0; i < count; i++) advance(); };
+    run(14);
+    // Touching edges breaks contact just before the sound.
+    brush.transform = "translate(136 20)";
+    advance();
+    brush.transform = "translate(135 20)";
+    run(14);
+    assert.deepEqual(sounds, []);
+    advance();
+    assert.deepEqual(sounds, [`babyz-${kind}-own5`]);
+    hidden = true;
+    run(quiet + 1);
+    hidden = false;
+    run(quiet);
+    assert.equal(events.length, 1);
+    advance();
+    assert.deepEqual(sounds, Array(2).fill(`babyz-${kind}-own5`));
+    assert.deepEqual(events.map(([event, id, sprite]) => [event, id, sprite.toy]), [[13, kind, toy], [13, kind, toy]]);
+    brushes.pop();
+    advance();
+    assert.equal(pending(), 0);
   }
 });
 
@@ -308,6 +1202,10 @@ test("a gentle release over a closet that keeps the toy puts it back, and a copy
     const sounds = [], asked = [];
     const {clock, advance, pagehide} = clockWith(store, () => 0);
     const truck = ballToy(id, {toyKind: "firetruck", room: "Playroom"}, sounds);
+    const events = [];
+    truck.ownerDocument.dispatchEvent = ({type, detail}) => {
+      if (type === "babyz-event-to-all") events.push(detail.event);
+    };
     // The room holds a closet that keeps toys, and this one takes the toy: it cancels the toy's question.
     const scene = truck.closest(), floors = scene.querySelector("[data-room-floors]");
     scene.querySelector = s => s === "[data-room-floors]" ? floors : s === ".closet-contents[data-keeps]" ? {} : null;
@@ -328,6 +1226,7 @@ test("a gentle release over a closet that keeps the toy puts it back, and a copy
     // The closet takes the draw point, the middle of the drawn rectangle (88, 154)-(124, 190), and the toy plays its
     // slow drop. It keeps no place: the room's own toy is hidden and a copy goes with its record.
     assert.deepEqual(asked, [["firetruck", [106, 172], true]]);
+    assert.deepEqual(events, [2]);
     assert.deepEqual(sounds, ["babyz-firetruck-pickup", "babyz-closet-drop", "babyz-firetruck-drop"]);
     if (id === "playroom-firetruck") {
       assert.deepEqual([view.display, view.removed, records.get("babyz:Playroom:toy:" + id)],
@@ -346,7 +1245,8 @@ function playroomPage(kind = "firetruck", garment, drawn) {
     documentElement: {dataset: {}}, listeners,
     addEventListener(type, listener) { listeners[type] = listener; },
     dispatchEvent(event) {
-      if (event.type === "babyz-garment-frame" && drawn.ready) event.detail.frame = upright();
+      if (event.type === "babyz-garment-frame" && drawn.ready) event.detail.frame = turn(event.detail.roll);
+      listeners[event.type]?.(event);
     },
     getElementById: id => toys.find(toy => toy.id === id) ?? null,
     querySelectorAll: selector => selector === "template[data-toy-models]" ? (garment ? [template] : [])
@@ -360,11 +1260,22 @@ function playroomPage(kind = "firetruck", garment, drawn) {
     toy.removeAttribute = key => { delete toy[key]; };
     if (drawn) {
       const frames = [];
-      Object.assign(toy, {transform: "translate(128 120)", dispatchEvent: event => doc.dispatchEvent(event),
-                          querySelectorAll: () => frames, append: frame => frames.push(frame)});
+      Object.assign(toy, {
+        transform: "translate(128 120)",
+        dispatchEvent(event) {
+          toy[event.type]?.(event);
+          if (event.bubbles) doc.dispatchEvent(event);
+        },
+        querySelectorAll: selector => selector === '[data-toy-frame="Turn"]' ? frames : [],
+        append(frame) {
+          frame.remove = () => frames.splice(frames.indexOf(frame), 1);
+          frames.push(frame);
+        },
+      });
     }
     Object.assign(toy.ownerSVGElement, {
       querySelector: () => toy,
+      getAttribute(key) { return this[key] ?? null; },
       setAttribute(key, value) { this[key] = value; },
       removeAttribute(key) { delete this[key]; },
       cloneNode() {
@@ -376,9 +1287,9 @@ function playroomPage(kind = "firetruck", garment, drawn) {
     });
     return toy;
   }
-  const upright = () => {
-    const attributes = {"data-toy-frame": "Turn", "data-roll": "0", "data-hold": "0,0", x: "-18", y: "-18", width: "36",
-                        height: "36", display: "none"};
+  const turn = roll => {
+    const attributes = {"data-toy-frame": "Turn", "data-roll": String(roll), "data-hold": "0,0", x: "-18", y: "-18",
+                        width: "36", height: "36", display: "none"};
     return {getAttribute: key => attributes[key] ?? null, removeAttribute: key => { delete attributes[key]; },
             setAttribute: (key, value) => { attributes[key] = value; }};
   };
@@ -408,13 +1319,51 @@ test("a closet's toy that the first fill does not place is copied from a hidden 
   pagehide();
   assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")), {away: [], copies: ["playroom-train-closet-1"]});
   assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:playroom-train-closet-1")),
-                   {rect: [100, 100, 136, 136], friction: 60, elasticity: 50});
+                   {rect: [100, 100, 136, 136], friction: 60, elasticity: 50, adjectives: [60, 50, 15, 20]});
   // After a reload the copy comes back after the hidden model, at its place.
   const second = playroomPage("train");
   second.own.ownerSVGElement.display = "none";
   bindMovableToys(second.doc, clockWith(store, () => 0).clock);
   assert.deepEqual(second.toys.map(toy => [toy.id, toy.ownerSVGElement.display, toy.transform]),
                    [["playroom-train", "none", undefined], ["playroom-train-closet-1", undefined, "translate(100 100)"]]);
+});
+
+test("Clean Up Toyz removes a lost closet copy and keeps its hidden model available", () => {
+  const records = new Map(), store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const {clock, advance, pagehide} = clockWith(store, () => 0);
+  const page = playroomPage("train");
+  page.own.ownerSVGElement.display = "none";
+  bindMovableToys(page.doc, clock);
+  const copy = takeCopy(page, clock);
+  const pointer = {...HAND, clientX: 400, clientY: 400};
+  copy.pointerdown(pointer);
+  copy.pointerup(pointer);
+  advance();
+  pagehide();
+  const key = "babyz:Playroom:toy:" + copy.id;
+  assert.ok(records.has(key));
+  copy.setAttribute("transform", "translate(-600 120)");
+  for (const toy of [...page.toys]) toy["babyz-clean-up-toy"]({detail: {scene: toy.closest(".scene"), count: 0}});
+  pagehide();
+  assert.deepEqual(page.toys, [page.own]);
+  assert.equal(records.has(key), false);
+  assert.equal(records.has("babyz:Playroom:toys"), false);
+  assert.ok(takeCopy(page, clock));
+});
+
+test("Clean Up Toyz leaves potted plants and toys resting on the tray or floating in the tub", () => {
+  for (const [kind, host] of [["tall-green-plant", {}], ["yellow-flowers-plant", {}],
+                              ["rag", {chairSlot: "0"}], ["ducky", {tubSlot: "1"}]]) {
+    const records = new Map(), {clock} = clockWith(keptIn(records), () => 0);
+    const {own, doc} = playroomPage(kind);
+    bindMovableToys(doc, clock);
+    Object.assign(own.dataset, host);
+    const detail = {scene: own.closest(".scene"), count: 0};
+    own["babyz-clean-up-toy"]({detail});
+    assert.equal(detail.count, 0);
+    assert.equal(own.ownerSVGElement.display, undefined);
+    assert.equal(records.has("babyz:Playroom:toys"), false);
+  }
 });
 
 test("a garment is copied from its model in the room's template, also on the next page", () => {
@@ -482,6 +1431,58 @@ function putBack(toy, clock, advance) {
   advance();
 }
 
+test("moving a plush keeps its brush count through a cancel and a drop, and putting it away stops its timer", () => {
+  const records = new Map(), timers = new Map(), sounds = [];
+  const clock = {
+    localStorage: {...keptIn(records), removeItem: key => records.delete(key)},
+    Math: {random: () => 0.5},  // No pickup or drop plays a recording of its own.
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout: fn => timers.delete(fn),
+  };
+  const advance = (ms = 30) => {
+    for (const [fn, delay] of [...timers]) if (delay === ms) { timers.delete(fn); fn(); }
+  };
+  const watching = () => [...timers.values()].filter(delay => delay === 1000 / 14).length;
+  const run = count => { for (let i = 0; i < count; i++) advance(1000 / 14); };
+  const brush = {dataset: {hitRect: "100,160,130,175"}};
+  function withBrush(view) {
+    const toy = view.querySelector("[role=button]"), scene = toy.closest(), query = scene.querySelector;
+    view.getAttribute = name => view[name] ?? null;
+    scene.querySelector = selector => selector.includes("blue-brush") ? brush : query(selector);
+    scene.querySelectorAll = selector => selector.includes("blue-brush") ? [brush] : [];
+    toy.transform = "translate(88 154)";
+    toy.dispatchEvent = event => { if (event.type === "babyz-dogz-plush-own5") sounds.push(toy.id); };
+    return view;
+  }
+  const page = playroomPage("dogz-plush"), toy = page.own;
+  const view = withBrush(toy.ownerSVGElement), clone = view.cloneNode;
+  view.cloneNode = () => withBrush(clone());
+  const pointer = {...HAND, clientX: 216, clientY: 244, target: {closest: () => ({querySelector: () => toy})}};
+  bindMovableToys(page.doc, clock);
+  run(4);
+  toy.pointerdown(pointer);
+  run(5);
+  toy.pointercancel(pointer);
+  assert.equal(watching(), 1);
+  toy.pointerdown(pointer);
+  run(5);
+  toy.pointerup(pointer);
+  advance();
+  assert.deepEqual(sounds, []);
+  run(1);
+  assert.deepEqual(sounds, [toy.id]);
+  putBack(toy, clock, advance);
+  assert.equal(watching(), 0);
+  assert.equal(view.display, "none");
+  assert.ok(takeFromCloset(page.doc, {toy: "dogz-plush", pointer}, clock));
+  const copy = page.toys[1];
+  assert.equal(watching(), 1);
+  run(15);
+  assert.deepEqual(sounds, [toy.id, copy.id]);
+  putBack(copy, clock, advance);
+  assert.equal(watching(), 0);
+});
+
 test("a reload keeps a closet's copy where it was left and a toy put back in the closet", () => {
   const records = new Map();
   const store = {...keptIn(records), removeItem: key => records.delete(key)};
@@ -523,7 +1524,9 @@ test("a reload keeps a closet's copy where it was left and a toy put back in the
 // it as the browser clones it, with its dataset, its attributes and every frame's attributes, and puts the clone after
 // itself. `shown` names the frames of a toy that are not hidden.
 function framedPlayroom(kind, frames, shows) {
-  const toys = [];
+  const toys = [], events = [];
+  const doc = new EventTarget();
+  doc.getElementById = id => toys.find(toy => toy.id === id) ?? null;
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
                  querySelectorAll: () => []};
@@ -534,9 +1537,9 @@ function framedPlayroom(kind, frames, shows) {
   function view(id, dataset, attributes, frames) {
     const listeners = {};
     const toy = {
-      ...element(attributes), id, dataset, frames, listeners, ownerDocument: {addEventListener() {}},
+      ...element(attributes), id, dataset, frames, listeners, ownerDocument: doc,
       closest: () => scene, setPointerCapture() {}, addEventListener(type, fn) { listeners[type] = fn; },
-      dispatchEvent(event) { listeners[event.type]?.(event); },
+      dispatchEvent(event) { events.push(event); listeners[event.type]?.(event); },
       // The frames that carry the attribute, with the value given if any.
       querySelectorAll(selector) {
         const [, key, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
@@ -552,14 +1555,17 @@ function framedPlayroom(kind, frames, shows) {
     };
     return toy;
   }
-  const own = view("playroom-" + kind, {toyKind: kind, room: "Playroom"}, {transform: "translate(100 154)"},
-                   frames.map(([name, attributes]) => frame(name, {x: "0", y: "0", width: "36", height: "36",
-                                                                  ...attributes,
-                                                                  ...(name === shows ? {} : {display: "none"})})));
-  toys.push(own);
-  const doc = {getElementById: id => toys.find(toy => toy.id === id) ?? null};
+  function add(id, toyKind, groups, visible) {
+    const toy = view(id, {toyKind, room: "Playroom"}, {transform: "translate(100 154)"},
+                     groups.map(([name, attributes]) => frame(name, {x: "0", y: "0", width: "36", height: "36",
+                                                                     ...attributes,
+                                                                     ...(name === visible ? {} : {display: "none"})})));
+    toys.push(toy);
+    return toy;
+  }
+  const own = add("playroom-" + kind, kind, frames, shows);
   const shown = toy => toy.frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
-  return {doc, own, shown};
+  return {doc, own, shown, events, add};
 }
 
 // The closet's slot copies the room's toy into the hand at (400, 400).
@@ -571,6 +1577,135 @@ function takeCopy({doc, own}, clock) {
 
 const toyGroups = (...groups) => groups.flatMap(([group, count]) =>
   Array.from({length: count}, (_, index) => [group + " " + index, {"data-toy-frame": group}]));
+
+function blockBucket(records) {
+  const {doc, own: bucket, add} = framedPlayroom("block-bucket", toyGroups(["RestingA", 1]), "RestingA 0");
+  const scene = bucket.closest(".scene"), draws = [];
+  const {clock} = clockWith(keptIn(records), () => (draws.shift() ?? 0) / 32768);
+  const models = [1, 2].map(n => {
+    const frames = toyGroups(["StackNeutral", 1], ["ShortRollB29", 1]);
+    frames[1][1]["data-neutral"] = "";
+    const model = add("playroom-block-" + n, "block", frames, "StackNeutral 0");
+    model.ownerSVGElement.setAttribute("display", "none");
+    return model;
+  });
+  scene.addEventListener = () => {};
+  scene.querySelectorAll = selector => selector.includes('[data-toy-kind="block"]') ? models : [];
+  doc.querySelectorAll = selector => selector === ".movable-toy [role=button]" ? [bucket, ...models] : [];
+  bindBlocks(doc);
+  for (const toy of [bucket, ...models]) bindNurseryToy(toy, clock);
+  restoreMembership(doc, clock);
+  function reach() {
+    const detail = {block: null};
+    bucket.dispatchEvent(new CustomEvent("babyz-bucket-reach", {detail}));
+    return detail.block;
+  }
+  return {bucket, scene, doc, draws, reach};
+}
+
+test("a baby's reach gives a fresh loose block without taking the Block Bucket's next block for the hand", () => {
+  const records = new Map();
+  const {bucket, scene, doc, draws, reach} = blockBucket(records);
+  // The hand's block is class 1. Both reaches draw class 2 independently, after the bucket moves.
+  bucket.setAttribute("transform", "translate(50 110)");
+  draws.push(4, 8);
+  const piece = reach();
+  assert.equal(piece?.id, "playroom-block-2-closet-1");
+  assert.equal(piece.dataset.toySize, "37");
+  assert.equal(piece.ownerSVGElement.getAttribute("display"), null);
+  assert.equal(scene.dataset.heldToy, undefined);
+  const hold = {toy: piece.id, actor: "playmate1-"};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: hold}));
+  assert.equal(hold.accepted, true);
+  assert.equal(piece.dataset.babyHolder, hold.actor);
+  draws.push(4);
+  const other = reach();
+  assert.equal(other.id, "playroom-block-2-closet-2");
+  assert.deepEqual(roomBlocks(scene).map(block => block.body.toy.id), [piece.id, other.id]);
+  bucket.listeners.pointerdown({...HAND, clientX: 55, clientY: 115});
+  assert.equal(scene.dataset.heldToy, "playroom-block-1-closet-1");
+});
+
+test("a block taken from the Block Bucket reloads at the bucket's last position while its model stays hidden", () => {
+  const records = new Map(), page = blockBucket(records);
+  page.bucket.setAttribute("transform", "translate(60 120)");
+  const piece = page.reach();
+  assert.equal(piece?.id, "playroom-block-1-closet-1");
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")).copies, [piece.id]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:" + piece.id)).rect, [60, 120, 96, 156]);
+  const {scene, doc, bucket, reach} = blockBucket(records);
+  const restored = doc.getElementById(piece.id);
+  assert.equal(restored.getAttribute("transform"), "translate(60 120)");
+  assert.equal(restored.dataset.toySize, piece.dataset.toySize);
+  assert.equal(doc.getElementById("playroom-block-1").ownerSVGElement.getAttribute("display"), "none");
+  bucket.ownerSVGElement.setAttribute("display", "none");
+  assert.equal(reach(), null);
+  assert.deepEqual(roomBlocks(scene).map(block => block.body.toy.id), [piece.id]);
+});
+
+test("the medicine cabinet gives a separate Intercom and accepts its return without moving the Nursery toy", () => {
+  const key = "babyz:Nursery:toy:intercom", original = JSON.stringify({rect: [40, 90, 76, 126], friction: 62, elasticity: 54});
+  const records = new Map([[key, original]]);
+  const store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const {clock, advance, pagehide} = clockWith(store, () => 0);
+  const page = playroomPage("intercom");
+  page.own.id = "clothes-closet-intercom";
+  page.own.dataset.room = "Clothes Closet";
+  page.own.ownerSVGElement.display = "none";
+  bindMovableToys(page.doc, clock);
+  const pointer = {...HAND, clientX: 400, clientY: 400, target: {closest: () => ({querySelector: () => page.own})}};
+  assert.equal(takeFromCloset(page.doc, {toy: "intercom", pointer}, clock), true);
+  const copy = page.doc.getElementById("clothes-closet-intercom-closet-1");
+  copy["babyz-closet-grab"]({detail: pointer});
+  assert.deepEqual([page.own.ownerSVGElement.display, copy.transform], ["none", "translate(100 100)"]);
+  copy.pointerup(pointer);
+  advance();
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Clothes Closet:toys")), {away: [], copies: [copy.id]});
+  assert.equal(records.get(key), original);
+  putBack(copy, clock, advance);
+  assert.deepEqual(page.toys, [page.own]);
+  assert.deepEqual([...records], [[key, original]]);
+});
+
+test("a Beach Ball from the Playroom closet keeps its bounce and goes back without moving the Back Yard's ball", () => {
+  const yard = "babyz:Back Yard:toy:back-yard-beach-ball";
+  const saved = JSON.stringify({rect: [12, 26, 48, 62], friction: 10, elasticity: 98});
+  const records = new Map([[yard, saved]]);
+  const store = {...keptIn(records), removeItem: key => records.delete(key)};
+  let word = 0;
+  const {clock, pagehide} = clockWith(store, () => word / 32768);
+  const frames = toyGroups(["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["UsedG", 2], ["UsedH", 1], ["UsedA", 1]);
+  const page = framedPlayroom("beach-ball", frames, "RestingA 0");
+  page.own.ownerSVGElement.setAttribute("display", "none");
+  const initial = {toySize: "100", gravity: "30", toyAdjectives: Array(39).fill(-1).join()};
+  Object.assign(page.own.dataset, initial);
+  bindNurseryToy(page.own, clock);
+  word = 8;
+  const copy = takeCopy(page, clock);
+  assert.equal(page.own.dataset.toyAdjectives.split(",")[26], "90");
+  assert.equal(copy.dataset.toyAdjectives.split(",")[26], "92");
+  assert.deepEqual(page.shown(copy), ["GrabbedA 0"]);
+  assert.deepEqual([copy.dataset.toySize, copy.dataset.gravity], ["100", "30"]);
+  const hand = {...HAND, clientX: 216, clientY: 244};
+  copy.listeners.pointermove(hand);
+  copy.listeners.pointerup({...hand, timeStamp: 31});
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")), {away: [], copies: [copy.id]});
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:" + copy.id)),
+                   {rect: [88, 154, 124, 190], friction: 10, elasticity: 92});
+
+  const second = playroomPage("beach-ball"), reload = clockWith(store, () => 0);
+  second.own.ownerSVGElement.display = "none";
+  Object.assign(second.own.dataset, initial);
+  bindMovableToys(second.doc, reload.clock);
+  const restored = second.doc.getElementById(copy.id);
+  assert.equal(restored.dataset.toyAdjectives, copy.dataset.toyAdjectives);
+  assert.equal(restored.transform, "translate(88 154)");
+  putBack(restored, reload.clock, reload.advance);
+  assert.deepEqual(second.toys, [second.own]);
+  assert.deepEqual([...records], [[yard, saved]]);
+});
 
 test("a toy from the closet shows only its own frames, whatever frame the room's toy was left on", () => {
   // A gentle drop on the floor leaves the room's ball on DroppedA, and a beat leaves the Drum on its last Beats frame.
@@ -614,21 +1749,60 @@ test("a Rattle from the closet starts at the resting roll the page prepared, not
   assert.deepEqual([page.shown(copy), page.shown(page.own)], [[-64], [-63]]);
 });
 
-test("a garment the tub tosses out is a copy of the template's model and flies on its resting frame", () => {
-  // The preparer keeps the White Diaper's model, every frame hidden, in a template of the room, where nothing binds it.
-  const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
-  const page = framedPlayroom("white-diaper", toyGroups(["DroppedA", 2], ["GrabbedA", 1], ["RestingA", 1]), null);
+// Each template holds only the groups used by that copy. The model itself has no visible frame.
+function tossDiaper(dirty, dy, y = 50) {
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
+  const toy = dirty ? "dirty-white-diaper" : "white-diaper", suffix = dirty ? "Dirty" : "A";
+  const page = framedPlayroom(toy, toyGroups(["Dropped" + suffix, 2], ["Grabbed" + suffix, 1],
+                                           ["Resting" + suffix, 1]), null);
   page.own.dataset.garment = "White Diaper";
   const template = {content: {querySelector: () => page.own}, after: view => page.own.ownerSVGElement.after(view)};
   const scene = {querySelectorAll: selector => selector === "template[data-toy-models]" ? [template] : []};
-  assert.equal(tossGarment(page.doc, {scene, toy: "white-diaper", point: [150, 120], dx: 0, dy: 25}, clock), true);
-  // The copy's draw point, the middle of its 36-pixel frame, lies at the point, and it shows its resting frame.
-  const copy = page.doc.getElementById("playroom-white-diaper-closet-1");
-  assert.deepEqual([copy.attributes.transform, page.shown(copy), page.shown(page.own)],
-                   ["translate(132 102)", ["RestingA 0"], []]);
-  // It flies and comes to rest on that frame.
-  for (let update = 0; update < 20; update++) advance();
-  assert.deepEqual([copy.attributes.transform, page.shown(copy)], ["translate(132 163)", ["RestingA 0"]]);
+  assert.equal(tossGarment(page.doc, {scene, toy, point: [150, y], dx: 0, dy}, clock), true);
+  const copy = page.doc.getElementById(page.own.id + "-closet-1");
+  assert.deepEqual(page.shown(page.own), []);
+  const sounds = () => page.events.map(event => event.type).filter(type => /-(pickup|drop|contact)$/.test(type));
+  const releases = () => page.events.filter(event => event.type === "babyz-event-to-all").map(event => event.detail.event);
+  return {copy, advance, pending, sounds, releases, shown: () => page.shown(copy)};
+}
+
+test("the tub plays the pickup and the flat garment's drop frames without a hand release", () => {
+  const {copy, advance, pending, sounds, releases, shown} = tossDiaper(false, 25, 120);
+  assert.deepEqual([copy.attributes.transform, shown()], ["translate(132 102)", ["DroppedA 0"]]);
+  advance();
+  assert.deepEqual(shown(), ["DroppedA 1"]);
+  for (let update = 1; update < 20; update++) advance();
+  assert.deepEqual([copy.attributes.transform, shown(), pending()], ["translate(132 163)", ["RestingA 0"], 0]);
+  assert.deepEqual([sounds(), releases()], [["babyz-garment-pickup"], []]);
+});
+
+test("a dirty diaper from the tub plays its dirty frames and only a slow release adds a drop sound", () => {
+  for (const speed of [29, 30]) {
+    const {advance, sounds, releases, shown} = tossDiaper(true, speed);
+    const start = speed < 30 ? ["babyz-garment-pickup", "babyz-garment-drop"] : ["babyz-garment-pickup"];
+    assert.deepEqual([shown(), sounds(), releases()], [["DroppedDirty 0"], start, [speed < 30 ? 3 : 5]]);
+    advance();
+    assert.deepEqual(shown(), ["DroppedDirty 1"]);
+    advance();
+    assert.deepEqual(shown(), ["RestingDirty 0"]);
+    advance();
+    assert.deepEqual(sounds(), [...start, "babyz-garment-contact"]);
+  }
+});
+
+test("a model the tub tosses out starts upright and turns on a fast bounce", () => {
+  const page = playroomPage("hat", "Hat", {ready: true}), sounds = [];
+  page.doc.addEventListener("babyz-garment-pickup", event => sounds.push(event.type));
+  const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+  const scene = {querySelectorAll: page.doc.querySelectorAll};
+  assert.equal(tossGarment(page.doc, {scene, toy: "hat", point: [168, 50], dx: 38, dy: 25}, clock), true);
+  const roll = () => page.toys[0].querySelectorAll('[data-toy-frame="Turn"]')
+    .filter(frame => !frame.getAttribute("display")).map(frame => Number(frame.getAttribute("data-roll")));
+  assert.deepEqual([roll(), sounds], [[0], ["babyz-garment-pickup"]]);
+  advance();
+  assert.deepEqual(roll(), [0]);
+  advance();
+  assert.deepEqual(roll(), [-16]);
 });
 
 test("the module's copies on one page bind each movable toy once", () => {

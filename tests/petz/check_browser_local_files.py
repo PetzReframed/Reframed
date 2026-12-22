@@ -63,6 +63,7 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import adoption_rows, choose_adoption
 from tests.petz.check_browser_native_salon_towel import activated_start as start
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_scene_soak import Session
@@ -128,7 +129,7 @@ WATCHED = r"""()=>{const s=window.__stall;clearInterval(s.timer);return Math.rou
 DROP = r"""({name,bytes,fill})=>{const body=new Uint8Array(bytes.length+fill);body.set(bytes);const data=new DataTransfer();data.items.add(new File([body],name,{type:'image/bmp'}));const target=document.querySelector('[data-browser-options=local-files]');
 target.dispatchEvent(new DragEvent('dragenter',{dataTransfer:data,bubbles:true,cancelable:true}));target.dispatchEvent(new DragEvent('dragover',{dataTransfer:data,bubbles:true,cancelable:true}));return target.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));}"""
 REFUSED = {'Small.bmp': 'skin-size', 'Float.wav': 'wave-compressed', 'Fast.wav': 'wave-rate', 'Broken.wav': 'wave-damaged', 'Mystery.cat': 'breed:module',
-           'Ball.toy': 'toy-unsupported', 'Hat.clo': 'clothes-unsupported', 'Garden.env': 'playscene-unsupported', 'Mine.env': 'playscene-damaged', 'tool.exe': 'program',
+           'Ball.toy': 'item', 'Hat.clo': 'item', 'Garden.env': 'playscene-unsupported', 'Mine.env': 'playscene-damaged', 'tool.exe': 'program',
            'pack.zip': 'archive', 'pack.petzmod': 'mod-pack', 'song.mp3': 'wave-compressed', 'notes.txt': 'unknown', 'Huge.bmp': 'too-large', 'Friend.pet': 'pet-damaged'}
 ADDED = {'Sunset.bmp': ('skinz', 'true'), 'Meadow.bmp': ('skinz', 'true'), 'Rain Song.wav': ('songz', 'true'), 'Stereo Tune.wav': ('songz', 'true'), 'LoveLocal.wav': ('songz', 'true')}
 sha = lambda data: hashlib.sha256(data).hexdigest()
@@ -194,6 +195,10 @@ class Game:
         if toggle.is_visible() and toggle.get_attribute('aria-expanded') == 'false':
             (toggle.tap if tap else toggle.click)()
         target = self.panel.locator(f'[data-local-files-folder={key}]')
+        if key in ('catz', 'dogz', 'pigz', 'bunnyz') and not target.count():
+            self.folder('breeds', tap=tap)
+            if toggle.is_visible() and toggle.get_attribute('aria-expanded') == 'false':
+                (toggle.tap if tap else toggle.click)()
         (target.tap if tap else target.click)()
         self.page.wait_for_timeout(150)
 
@@ -249,7 +254,7 @@ class Game:
         return {r['name']: r for r in self.page.evaluate("()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-results] [data-result]')].map(r=>({name:r.dataset.name,kind:r.dataset.result,code:r.dataset.code??null,folder:r.dataset.folder??null,ready:r.dataset.ready??null,text:r.textContent}))")}
 
     def upload(self, paths, timeout=180000):
-        self.panel.locator('input[type=file]').set_input_files([str(p) for p in paths])
+        self.panel.locator('input[type=file]:not([webkitdirectory])').set_input_files([str(p) for p in paths])
         self.page.wait_for_function("()=>document.querySelector('[data-browser-options=local-files] [data-local-files-results]').children.length>0||document.querySelector('[data-browser-options=local-files] [data-local-files-confirm]').style.display!=='none'", timeout=timeout)
         self.settle(timeout)
         return self.results()
@@ -416,11 +421,11 @@ def pick_a_pet(game, choose=None):
             if attempt == 5:
                 raise
             game.wait(20)
-    rows = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup=true] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent.trim(),e.disabled])")
+    rows = adoption_rows(page, with_disabled=True)
     if choose is None:
         page.keyboard.press('Escape')
     else:
-        page.locator(f'[data-native-popup="true"] [data-command-id="{next(r[0] for r in rows if r[1] == choose)}"]').click()
+        choose_adoption(page, next(r[0] for r in rows if r[1] == choose))
     poll("()=>document.querySelector('[data-native-popup=true]')===null")
     game.wait(6)
     return rows if choose is None else (rows, free)
@@ -486,7 +491,7 @@ def run(browser, origin, runtime, out, fixtures, served):
 
         g.open()
         folders = [t.strip() for t in panel.locator('[data-local-files-folder]').all_inner_texts()]
-        assert folders == ['Petz', 'Returned Petz', 'Skinz', 'Songz', 'Sounds', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Textures', 'Toyz', 'Clothes', 'Playscenes', 'Hosts', 'Voice Commands Engine'], folders
+        assert folders == ['Petz', 'Returned', 'Runaway', 'Skinz', 'Songz', 'Sounds', 'Breeds', 'Palettes', 'Textures', 'Toyz', 'Clothes', 'Playscenes', 'Wallpapers', 'Hosts', 'Voice Commands Engine', 'Recycle Bin'], folders
         g.close()
         page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
         file_rows = [t.strip() for t in page.get_by_role('menubar').get_by_role('menu').get_by_role('menuitem').all_inner_texts()]
@@ -527,36 +532,35 @@ def run(browser, origin, runtime, out, fixtures, served):
             page.keyboard.press(key)
             assert 'cannot be renamed, deleted or downloaded' in g.status() and g.question() == '' and not panel.locator('[data-local-files-rename]').is_visible(), (key, g.status())
         page.screenshot(path=str(out / 'desktop-game-files.png'))
-        unsupported, shapes, rowsOf = {}, {'songz with a status line': g.geometry()}, {}
-        for key, word in [('catz', 'breed'), ('dogz', 'breed'), ('pigz', 'breed'), ('bunnyz', 'breed'), ('toyz', 'toy'), ('clothes', 'clothes')]:
+        stock, shapes, rowsOf = {}, {'songz with a status line': g.geometry()}, {}
+        for key, extension in [('catz', '.cat'), ('dogz', '.dog'), ('pigz', '.pig'), ('bunnyz', '.bunny'),
+                               ('toyz', '.toy'), ('clothes', '.clo')]:
             g.base(key)
             note = panel.locator('[data-local-files-note]')
-            # Cat and dog breeds can be added; pig and bunny breeds, toys and clothes cannot. Every one of them has its box.
+            assert note.get_attribute('data-supported') == 'true' and extension in note.inner_text(), (key, note.inner_text())
             if key in ('catz', 'dogz'):
-                assert note.get_attribute('data-supported') == 'true' and note.inner_text().startswith(('Cat breeds', 'Dog breeds')) and 'stop the Adoption Center offering it' in note.inner_text(), note.inner_text()
-            else:
-                assert note.get_attribute('data-supported') == 'false' and 'cannot be added yet' in note.inner_text() and word in note.inner_text().lower(), note.inner_text()
-            unsupported[key] = len(g.rows())
+                assert note.inner_text().startswith(('Cat breeds', 'Dog breeds')) and 'stop the Adoption Center offering it' in note.inner_text(), note.inner_text()
+            stock[key] = len(g.rows())
             # Every row has its box; the pig's and the bunny's is the adoptable pigs and bunnies choice, off here.
             assert all(r['status'] == 'original' and r['ticked'] == ('false' if key in ('pigz', 'bunnyz') else 'true') for r in g.rows()), g.rows()
             shapes[key], rowsOf[key] = g.geometry(), g.lines()
-        assert unsupported['catz'] > 0 and unsupported['dogz'] > 0 and unsupported['toyz'] > 0 and unsupported['clothes'] > 0, unsupported
+        assert all(count > 0 for count in stock.values()), stock
         # With pigs and bunnies off (the default here) the game keeps the pig as Dogz\Pig.dog and the bunny as Catz\Bunny.cat;
         # the window lists them in Breeds: Pigz and Breeds: Bunnyz all the same, one row each, and not in Dogz or Catz.
-        assert unsupported['pigz'] == 1 and unsupported['bunnyz'] == 1 and {'Pig.dog', 'Bunny.cat'} <= set(native(page, FOLDER, 'C:\\Petz\\Resource\\Dogz') + native(page, FOLDER, 'C:\\Petz\\Resource\\Catz')), unsupported
+        assert stock['pigz'] == 1 and stock['bunnyz'] == 1 and {'Pig.dog', 'Bunny.cat'} <= set(native(page, FOLDER, 'C:\\Petz\\Resource\\Dogz') + native(page, FOLDER, 'C:\\Petz\\Resource\\Catz')), stock
         g.base('dogz')
         assert g.row('Pig.dog').count() == 0
         g.base('catz')
         assert g.row('Bunny.cat').count() == 0
         g.base('pigz')
-        assert [(r['name'], r['ticked'], r['cells'][3]) for r in g.rows()] == [('Pig.pig', 'false', 'Game file')] and 'while you have a pig' in panel.locator('[data-local-files-note]').inner_text(), g.rows()
+        assert [(r['name'], r['ticked'], r['cells'][3]) for r in g.rows()] == [('Pig.pig', 'false', 'Game file')], g.rows()
         # Each animal has its own box, applied immediately: ticking the pig leaves the bunny as it is; the bunny is
         # ticked with Space and unticked again, then the pig.
         g.row('Pig.pig').locator('[data-column=check]').click()
         page.wait_for_timeout(250)
         assert 'Pigs are adoptable.' in g.status() and g.rows()[0]['cells'][3] == 'Game file' and g.banner() == '' and page.evaluate(PIGS_KEYS) == ['true', None], (g.status(), g.rows())
         g.base('bunnyz')
-        assert [(r['name'], r['ticked'], r['cells'][3]) for r in g.rows()] == [('Bunny.bunny', 'false', 'Game file')] and 'while you have a bunny' in panel.locator('[data-local-files-note]').inner_text(), g.rows()
+        assert [(r['name'], r['ticked'], r['cells'][3]) for r in g.rows()] == [('Bunny.bunny', 'false', 'Game file')], g.rows()
         g.row('Bunny.bunny').click()
         page.keyboard.press('Space')
         page.wait_for_timeout(250)
@@ -572,7 +576,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         g.base('area')
         note = panel.locator('[data-local-files-note]')
         assert note.get_attribute('data-supported') == 'true' and 'Go To > Custom Scenes at once' in note.inner_text(), note.inner_text()
-        unsupported['area'] = len(g.rows())
+        stock['area'] = len(g.rows())
         shapes['area'], rowsOf['area'] = g.geometry(), g.lines()
         for key in ['songz', 'skinz', 'textures', 'palettes']:
             (g.folder if key in ('palettes', 'textures') else g.base)(key)
@@ -584,7 +588,7 @@ def run(browser, origin, runtime, out, fixtures, served):
             assert len(seen['heights']) <= 1 and (not seen['heights'] or seen['heights'][0] <= 16) and not seen['cut'] and not seen['wrapped'], (key, seen)
             assert seen['first'] is None or seen['header'] == seen['first'], (key, seen)
         g.base('area')
-        assert unsupported['area'] >= 16 and all(r['status'] == 'original' and r['cells'][1] == 'Playscene' for r in g.rows()), g.rows()
+        assert stock['area'] >= 16 and all(r['status'] == 'original' and r['cells'][1] == 'Playscene' for r in g.rows()), g.rows()
         # Keyboard: the folder list and the file list with the arrow keys, Tab inside the window, Escape closes.
         panel.locator('[data-local-files-folder=skinz]').click()
         page.keyboard.press('ArrowDown')
@@ -606,7 +610,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert page.evaluate(LAYOUT)['active'] != 'outside', 'Tab stays inside the window'
         page.keyboard.press('Escape')
         assert panel.count() == 0 and g.flag() is None and g.store() == []
-        save('window-and-game-files', folders=folders, gameFiles=unsupported, served=local_modules(), window=shapes['skinz'], rowHeights={k: v['heights'] for k, v in rowsOf.items()})
+        save('window-and-game-files', folders=folders, gameFiles=stock, served=local_modules(), window=shapes['skinz'], rowHeights={k: v['heights'] for k, v in rowsOf.items()})
 
         # 2. Many files at once.
         g.open()

@@ -65,7 +65,8 @@ function shown(node, visible) {
 export function bindRecords(doc, clock = globalThis) {
   const svg = doc.getElementById("family-room-records"), source = doc.getElementById("family-room-record-data");
   if (!svg || !source) return;
-  const scene = svg.closest(".scene");
+  const scene = svg.closest(".scene"), section = svg.closest("section.house-room");
+  const timers = scene.babyzTimers ?? clock;
   const data = JSON.parse(source.textContent);
   const {rects, groups, onPlayer, needle, cabinet, slots, columns, scroll, limit, player, holdMagic} = data;
   const files = data.songs.map(song => song.file);
@@ -96,14 +97,14 @@ export function bindRecords(doc, clock = globalThis) {
   // for a slot whose count is 1 (VA 0x660cd4). The cabinet starts at the middle of its positions
   // (SpriteRecordCloset::LoadToyzData, VA 0x675cce).
   const closet = bindCloset(doc, svg, {
-    slots, columns, limit: limit ?? 0, position: scroll, refresh: () => refreshCabinet(),
+    slots, columns, limit: limit ?? 0, position: scroll, isOpen: () => !section?.hidden, refresh: () => refreshCabinet(),
     refill: () => dispatch("babyz-record-cabinet")}, clock);
   const songAt = slot => records[closet.entryAt(slot)];
   const needleNode = svg.querySelector("[data-needle]"), needleUse = needleNode.querySelector("use");
   const {width, height} = svg.viewBox.baseVal;
   const [restX, restY, restWidth, restHeight] = rects[groups.resting[0]];
   const rest = [restX, restY, restX + restWidth, restY + restHeight];
-  let needleTimer = null, audio = null, onTurntable = null;
+  let needleTimer = null, audio = null, onTurntable = null, nextTurn = null;
   let held = null, pointer = null, from = null, previous = null, handTick = -1, hand = null, previousHand = null;
 
   function roomPoint(event) {
@@ -155,18 +156,19 @@ export function bindRecords(doc, clock = globalThis) {
   }
   function play(record, frames, then) {
     // One frame each update, then the next group.
-    clock.clearTimeout(record.timer);
+    timers.clearTimeout(record.timer);
     record.timer = null;
     let index = 0;
     const step = () => {
       if (index < frames.length) {
         show(record, frames[index++]);
-        record.timer = clock.setTimeout(step, UPDATE);
+        record.timer = timers.setTimeout(step, UPDATE);
       } else {
         record.timer = null;
         then?.();
       }
     };
+    if (record === onTurntable) nextTurn = step;
     step();
   }
   function showNeedle([index, x, y]) {
@@ -182,7 +184,7 @@ export function bindRecords(doc, clock = globalThis) {
   // slot +0x3f4, VA 0x639f25) and the music style of the record on it, null without one (GetRecordOnPlayer, slot
   // +0x3f0, VA 0x554cd0, and the record's GetMusicStyle, slot +0x3f0).
   const playerPoint = [Math.trunc((player[0] + player[2]) / 2), Math.trunc((player[1] + player[3]) / 2)];
-  const sprite = {type: 47, rect: player, playing, style: () => onTurntable ? musicStyle(onTurntable.file) : null};
+  const sprite = {type: 47, concept: 104, rect: player, playing, style: () => onTurntable ? musicStyle(onTurntable.file) : null};
   const push = event => svg.dispatchEvent(new CustomEvent("babyz-event-to-all", {
     bubbles: true, detail: {event, at: playerPoint, sprite}}));
   // Sprite_Record_Player_X1::RunUpdate sends event 13 while the song plays, in each update whose number the game's
@@ -215,6 +217,7 @@ export function bindRecords(doc, clock = globalThis) {
     dispatch("babyz-record-scratch");
     audio?.pause();
     audio = new clock.Audio(onTurntable.audio);
+    doc.dispatchEvent(new CustomEvent("babyz-audio", {detail: {audio, group: "music"}}));
     audio.play().catch(error => console.warn("Family Room song:", error));
     needlePlays();
     // It then sends event 17 about the player (VA 0x639615-0x639627).
@@ -232,6 +235,21 @@ export function bindRecords(doc, clock = globalThis) {
     needleTimer = updateTimer = null;
     showNeedle(needle.resting[0]);
   }
+  // Area::RealExitArea calls FixSound on each sprite (VA 0x687fd9, slot +0x26c). The player's
+  // FixSound stops the song and rests the needle (VA 0x63917e). The record stays on the player.
+  // Only its spin resumes on return. Observe the room even when the baby stayed in the Nursery.
+  if (section && clock.MutationObserver) {
+    new clock.MutationObserver(() => {
+      if (!onTurntable) return;
+      if (section.hidden) {
+        stopPlaying();
+        timers.clearTimeout(onTurntable.timer);
+        onTurntable.timer = null;
+      } else if (onTurntable.timer === null) {
+        onTurntable.timer = timers.setTimeout(nextTurn, UPDATE);
+      }
+    }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
+  }
   function putOnPlayer(record) {
     // The record shows Resting for an update, then spins through Play for as long as it stays on the player, after
     // the song's end too (Sprite_Record_X1::RunUpdate, VA 0x63b3b3).
@@ -245,11 +263,21 @@ export function bindRecords(doc, clock = globalThis) {
   function putAway(record) {
     // SpriteCloset::MoveAlpoInside removes the record, and its slot draws it again.
     record.where = "cabinet";
-    clock.clearTimeout(record.timer);
+    timers.clearTimeout(record.timer);
     record.timer = null;
     shown(record.node, false);
     refreshCabinet();
   }
+  // The player hosts its own record (MoveAlpoInside, 0x639a12). Only loose records belong to the room.
+  scene.addEventListener("babyz-clean-up-room", ({detail}) => {
+    for (const record of records) {
+      if (record.where !== "floor") continue;
+      record.motion?.stop();
+      record.motion = null;
+      putAway(record);
+      detail.count++;
+    }
+  });
   function clip([x, y]) {
     // ClipToPlaypen keeps the rectangle inside the room (VA 0x6428a6-0x642996).
     return [Math.max(-rest[0], Math.min(width - rest[2], x)), Math.max(-rest[1], Math.min(height - rest[3], y))];
@@ -295,7 +323,7 @@ export function bindRecords(doc, clock = globalThis) {
     record.title.textContent = "";
     scene.dataset.heldToy = "record";
     record.node.dataset.held = "true";
-    clock.clearTimeout(record.timer);
+    timers.clearTimeout(record.timer);
     record.timer = null;
     // The hand holds the record at its hold magic (AlpoSprite::GetHoldPoint, VA 0x642140), in GrabbedS
     // (Sprite_Record_X1::RunClicksGrabbed, VA 0x63bb2e).
@@ -359,7 +387,7 @@ export function bindRecords(doc, clock = globalThis) {
       if ((record.where === "floor" || record.where === "player") && inside(drawnRect(record), point)) {
         const origin = record.where;
         if (origin === "player") {
-          onTurntable = null;
+          onTurntable = nextTurn = null;
           stopPlaying();
         }
         grab(record, event, point, origin);

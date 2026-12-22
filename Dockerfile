@@ -16,6 +16,12 @@ RUN npm run build:web -- --out /build/web-release
 # Brotli comes from Node (Python has none): made and decoded back here, listed by the compression stage.
 RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli
 
+# The opt-in Babyz house uses the engine build's locked MIDI tools on the CI host.
+FROM scratch AS record-tools
+COPY --from=web-build /build/node_modules/spessasynth_core/ /spessasynth_core/
+COPY --from=web-build /build/node_modules/stb-vorbis/ /stb-vorbis/
+COPY --from=web-build /build/node_modules/fflate/ /fflate/
+
 FROM python:3.15-slim-bookworm AS web-compression
 WORKDIR /build
 COPY tools/shared/prepare_http_compression.py tools/shared/prepare_http_compression.py
@@ -73,6 +79,7 @@ RUN --mount=type=bind,from=runtime_assets,source=/assets,target=/check/assets \
     && node tools/shared/http_brotli.mjs --root /check/assets/help --out /check/http-compression/help --verify \
     && node tools/shared/http_brotli.mjs --root /check/assets/backyard-ants --out /check/http-compression/backyard-ants --verify \
     && if [ -d /check/http-compression/oddballz ]; then node tools/shared/http_brotli.mjs --root /check/assets/oddballz/bundle --out /check/http-compression/oddballz --verify; fi \
+    && if [ -d /check/assets/babyz ]; then node tools/shared/http_brotli.mjs --root /check/assets/babyz --out /check/http-compression/babyz --verify; fi \
     && echo verified > /check/brotli-verified
 
 # Prepared original resources enter only through an explicitly supplied context.
@@ -81,6 +88,7 @@ COPY --link --from=runtime_assets /assets/ /app/assets/
 COPY --link --from=runtime_assets /http-compression/ /app/asset-compression/
 COPY --from=asset-brotli-check /check/brotli-verified /app/asset-compression-brotli-verified
 RUN python -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; from deploy.compression import CompressionIndex; load_runtime_assets(Path('/app/assets')); CompressionIndex(Path('/app/assets/native-application'), Path('/app/asset-compression'), 'bundle'); CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help'); CompressionIndex(Path('/app/assets/backyard-ants'), Path('/app/asset-compression/backyard-ants'), 'ant-model'); odd=Path('/app/asset-compression/oddballz'); CompressionIndex(Path('/app/assets/oddballz/bundle'), odd, 'oddballz') if odd.exists() else None"
+RUN python -c "from pathlib import Path; from deploy.compression import CompressionIndex; house=Path('/app/assets/babyz'); CompressionIndex(house, Path('/app/asset-compression/babyz'), 'babyz') if house.exists() else None"
 CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-release-dir", "/app/web-release", "--engine-compression-dir", "/app/web-compression", "--release-cache-dir", "/data/engine-releases", "--asset-compression-dir", "/app/asset-compression", "--bind", "0.0.0.0", "--port", "8081"]
 
 # The published game includes its validated runtime assets.

@@ -134,7 +134,7 @@ class InstalledCryCauseTests(unittest.TestCase):
                    (0x56dd31, "mov", "byte ptr [ecx + 0x8c], 1"), (0x56dd64, "cmp", "eax, -1"),
                    (0x56dd88, "call", "dword ptr [edx + 0x9d0]"), (0x56dd97, "and", "eax, 0x1e"),
                    (0x56dd9a, "add", "eax, 0x14"), (0x56ddff, "call", CRY)])
-        # The tug of the hand and the seek for a wanted sprite, which the pages leave out.
+        # The tug of the hand and the seek for a wanted sprite.
         self.same([(0x55b33a, "call", "dword ptr [edx + 0x5b8]"), (0x55b37e, "call", CRY), (0x57a866, "call", CRY)])
 
 

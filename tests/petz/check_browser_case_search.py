@@ -5,7 +5,7 @@ name contains the text (ignoring case); it clears each time the Case closes and 
 saved. Owner redesign (same day): a magnifier button in the Case's own button style opens
 a search field just above the Case (below it when the Case is at the top of the game area),
 as wide as the shelves. Real input on the production page, empty
-roster, isolated storage: Go To the Family Room and Cheat Options "Unlock supported toys", then
+roster, isolated storage: Go To the Family Room and Toy Case "Unlock supported toys", then
 - the button shows in the open Case, in line with the Go To row in the yellow right margin,
   inside the Case and over none of its controls (Go To, its arrows, Pick a Pet, the door
   picture, the shelves, the slider), drawn in the Case's picture with the drawn Go To
@@ -37,7 +37,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_options import start, menu
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
 
@@ -129,9 +129,9 @@ def run(browser, origin, runtime, config):
             result['ui'] = u; assert not errors, errors
             print(json.dumps(result), flush=True)
             return result
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        poll(busy); panel.get_by_role('tab', name='Toys', exact=True).click(); panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(); poll(busy)
+        poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()
         wait(10)
         s = state(); assert s['open'] == 1 and len(s['paths']) > 40, s['open']
@@ -162,6 +162,29 @@ def run(browser, origin, runtime, config):
         near = lambda p, q: all(abs(x - y) <= 3 for x, y in zip(p, q))
         assert drawn['fill'] == ours['fill'] and near(drawn['edge'], ours['edge']) and near(drawn['edge'], ours['side']), (drawn, ours)
         result['button'] = {'rect': b, 'goTo': go, 'drawn': drawn, 'ours': ours}; progress('button', **result['button'])
+
+        # Windows can request a context menu on the newly opened popup at release.
+        # Exercise that order even where the browser sends contextmenu on press.
+        def choose(key, checked):
+            choice = page.locator(f'[data-case-option="{key}"]')
+            assert choice.get_attribute('aria-checked') == checked
+            assert choice.evaluate("""row => !row.dispatchEvent(new MouseEvent('contextmenu',
+                {button: 2, bubbles: true, cancelable: true}))""")
+            choice.click()
+
+        # Hide both buttons, then reopen the menu from the handle to get them back.
+        gear = page.locator('[data-case-menu] > [data-petz-menu-toggle]')
+        for key, control in [('search', button), ('menu', gear)]:
+            control.click(button='right')
+            choose(key, 'false')
+            control.wait_for(state='hidden')
+        for key, control in [('menu', gear), ('search', button)]:
+            to((r[0] + r[2]) // 2, r[1] + 12)
+            page.mouse.down(button='right'); wait(3); page.mouse.up(button='right')
+            choose(key, 'true')
+            control.wait_for(state='visible')
+        assert state()['rect'] == r
+        placed(s, ui())
 
         # The button shows the field above the Case, with the keyboard.
         button.click(); wait(4)

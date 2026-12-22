@@ -1,4 +1,4 @@
-// Options > Behavior Options (port addition): the window. Four tabs with the tab row Cheat Options has, one list
+// Options > Behavior Options (port addition): the window. Four tabs share the Breed tab control, one list
 // of Goals a tab, locked goals ticked and greyed, the switches that were General Options' (Cats hunt and eat mice in the
 // Catz list, Extra Options below the tabs), the "(Reframed)" mark of the port's own lines, a change applied at once, no
 // OK, Cancel restoring changes, X and Escape keeping them, and the "?" of every line.
@@ -310,7 +310,7 @@ test('Reset Game removes the stored choice and Back Up carries it, like the othe
  assert.deepEqual([...map],[['unrelated','kept']]);assert.equal(reloaded,1);assert.equal(browserSettingsBackupKey(BROWSER_BEHAVIOR_OPTIONS_KEY),true);
 });
 test('the window is wired: menu row 61207 with the options rows, the page panel, the worker commands, the reset key and the served files',()=>{
- const menu=source('shared/browser-application-menu-platform.js'),page=source('petz/native-application-page.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),reset=source('petz/browser-game-reset.js'),cheat=source('petz/browser-cheat-panel.js'),panel=source('petz/browser-behavior-panel.js');
+ const menu=source('shared/browser-application-menu-platform.js'),page=source('petz/native-application-page.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),reset=source('petz/browser-game-reset.js');
  assert.match(menu,/\['hosts',61204,'Hosts Options\.\.\.'\],\['behavior',61207,'Behavior Options\.\.\.'\]/);assert.match(menu,/\['general_options','hosts_options','sound_options','voice_commands','behavior_options','mutation_options','hex_options','keybind_options','online_options'\]/);
  assert.match(page,/'hosts','behavior','keybind'/);assert.match(page,/behavior:61207/);assert.match(page,/application\.behaviorOptions\.apply\(value\)/);
  assert.match(worker,/behaviorSnapshot:\(\)=>application\.behaviorOptions\.snapshot\(\)/);assert.match(worker,/behaviorApply:value=>application\.behaviorOptions\.apply\(value\)/);assert.match(host,/behaviorOptions:\{snapshot:\(\)=>command\('behaviorSnapshot'\),apply:value=>command\('behaviorApply',value\)\}/);
@@ -318,7 +318,11 @@ test('the window is wired: menu row 61207 with the options rows, the page panel,
  // The source server answers every file of web/petz at the address of its own path (web_files in server/shared/server.py).
  for(const name of ['native-behavior-options.js','browser-behavior-options.js','browser-behavior-panel.js'])assert.ok(existsSync(new URL('../../web/petz/'+name,import.meta.url)),name);
  // One tab control: both windows call the shared helper, and neither builds a tab row of its own.
- for(const text of [cheat,panel]){assert.match(text,/classicTabs\(node,p\.body,\{name:'(cheat|behavior)'/);assert.doesNotMatch(text,/setAttribute\('role','tab(list|panel)?'\)/);}
+ for(const name of ['breed','behavior']){
+  const panel=source(`petz/browser-${name}-panel.js`);
+  assert.ok(panel.includes(`classicTabs(node,p.body,{name:'${name}'`),name);
+  assert.doesNotMatch(panel,/setAttribute\('role','tab(list|panel)?'\)/);
+ }
  assert.match(source('shared/browser-classic-dialog-style.js'),/export function classicTabs\(node,parent,\{name,label,keys,text\}\)/);
  const messages=JSON.parse(source('content/ui-en.json'));assert.equal(messages['menu.options.behavior'],'Behavior Options...');assert.equal(messages['behavior.title'],'Behavior Options');assert.match(messages['behavior.note'],/no longer starts it by itself/);
 });

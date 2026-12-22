@@ -18,24 +18,26 @@
 //
 // Restore checks the whole archive before it writes: backup.json's shape, every member against its entry (size and
 // SHA-256), every baby with the save reader's checks, every photo with the photo store's checks and every key; a member
-// backup.json does not list refuses the backup, as does one it lists that is missing. It then adds the photos to the
-// gallery's store, each whole or not at all, a name the gallery holds already kept as it is. Last it replaces this
-// browser's Babyz names as one set: the backup's babies, or the ones kept here when the backup has none, and the
-// backup's room states, or the ones kept here when it has none. A failed write (the browser's storage quota) puts the
-// previous names back; the photos added before stay.
+// backup.json does not list refuses the backup, as does one it lists that is missing. Existing photos stay.
+// The browser replaces the included sections while the photo transaction can still be aborted.
 import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browser-file-backup.js";
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
+import {bookName} from "./book-plan.mjs";
+import {BABYZ_PHOTO_PREFIX, BABYZ_PHOTO_LIMIT} from "./photos.mjs";
+import {readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {BABYZ_ROOMS, babyRecord, babyzBabyKey, babyzRoomStateKey, babyzStorageKey, keptBabies} from "./storage.mjs";
+import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
+  babyzEntries, babyzRoomStateKey, babyzStorageKey, houseBaby, keptBabies, readAdoption,
+  HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, validAppearance} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
 export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ_BACKUP_SETTINGS_FORMAT = "babyz-browser-settings";
 // photoBytes is the photo store's own bound on a photo (browser-native-photo-storage.js BROWSER_PHOTO_MAX_BYTES).
 // settingsBytes holds the Baby Books with the rooms: two full books of long captions pass 1 MiB, and 16 MiB hold more
 // than ten full books of the longest captions.
-export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: 16, babyBytes: 1048576, settingsKeys: 256, settingsBytes: 16 * 1048576,
-  photos: 256, photoBytes: 64 * 1024 * 1024});
+export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: HOUSE_SAVE_COUNT, babyBytes: HOUSE_SAVE_BYTES, settingsKeys: 256, settingsBytes: 16 * 1048576,
+  photos: BABYZ_PHOTO_LIMIT, photoBytes: 64 * 1024 * 1024});
 const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json|Babyz\/Photos\/[^/\\\x00-\x1f]+)$/;
 const ID = /^[0-9a-f]{64}$/;
 const babyMember = id => "Babyz/Babies/" + id + ".baby";
@@ -63,22 +65,70 @@ async function keptPhotos(photos) {
   }
 }
 
+// Only a house baby can be selected in the public house. A prepared code adoption needs
+// its own page. Check the pointer against this ZIP, never against the receiving browser.
+function checkAdoptions(settings, babies) {
+  const ids = [];
+  const selected = settings.find(([key]) => key === HOUSE_BABY_KEY)?.[1];
+  const visiting = new Set();
+  for (const [key, value] of settings) {
+    if (!key.startsWith(GRANDMA_PREFIX)) continue;
+    const id = key.slice(GRANDMA_PREFIX.length);
+    if (value !== "1" || id === selected) throw new Error("Invalid visit to Grandma's House.");
+    visiting.add(id);
+  }
+  let included = false;
+  for (const [key, value] of settings) {
+    if (key.startsWith(IMPORT_PREFIX)) {
+      const id = key.slice(IMPORT_PREFIX.length);
+      const source = babies.find(baby => baby.id === id);
+      if (!source || (value !== "" && !validAppearance(value)) ||
+          settings.some(([key]) => key === ADOPTION_PREFIX + id)) {
+        throw new Error("The imported baby is missing or has invalid settings.");
+      }
+      readCareFields(source.save);
+      visiting.delete(id);
+      if (selected === id) included = true;
+    }
+    if (!key.startsWith(ADOPTION_PREFIX)) continue;
+    const record = readAdoption(key, value);
+    const id = key.slice(ADOPTION_PREFIX.length);
+    if (babies.some(baby => baby.id === id)) throw new Error("Two babies share a save identifier.");
+    ids.push(id);
+    if (record.house && selected === id) included = true;
+    // The first house baby is active when there is no explicit selection.
+    if (record.house || selected !== undefined) visiting.delete(id);
+  }
+  if (visiting.size) throw new Error("A baby visiting Grandma's House is missing or still active.");
+  if (selected !== undefined && !included) throw new Error("The selected house baby is missing from the backup.");
+  return ids;
+}
+
+// Apply the backup limits to the merged settings too. Keeping later imports can put
+// the browser over a limit even when the ZIP and existing settings each fit.
+function checkedSettingsBytes(settings) {
+  const bytes = settings.length ? backupSettingsBytes(BABYZ_BACKUP_SETTINGS_FORMAT, settings) : null;
+  if (settings.length > BABYZ_BACKUP_LIMITS.settingsKeys || bytes?.length > BABYZ_BACKUP_LIMITS.settingsBytes) {
+    throw new Error("The rooms and Baby Books of this browser are more than a backup carries.");
+  }
+  return bytes;
+}
+
 // Back Up. photos: as above. Answers {file, babies, settings, photos, leftOut}: the ZIP and the number of babies,
 // room-state names and photos it holds; leftOut counts the babyz:baby: names that cannot be read, which stay in this
 // browser as they are.
 export async function exportBabyzBackup({storage, photos = null}) {
   const {babies, unreadable} = keptBabies(storage);
   const settings = createBackupSettingsStore(storage, babyzRoomStateKey).loadEntries();
+  checkAdoptions(settings, babies);
+  if (babies.some(baby => baby.save.length > BABYZ_BACKUP_LIMITS.babyBytes)) {
+    throw new Error("Back Up stopped because a saved baby exceeds the 1 MiB limit for Restore.");
+  }
   const photoFiles = await keptPhotos(photos);
   if (!babies.length && !settings.length && !photoFiles.length) throw new Error("This browser keeps nothing of Babyz to back up.");
   if (babies.length > BABYZ_BACKUP_LIMITS.babies) throw new Error("This browser keeps more babies than a backup carries.");
   if (photoFiles.length > BABYZ_BACKUP_LIMITS.photos) throw new Error("This browser keeps more photos than a backup carries.");
-  const settingBytes = settings.length ? backupSettingsBytes(BABYZ_BACKUP_SETTINGS_FORMAT, settings) : null;
-  // Restore takes no more room states than these bounds, so Back Up makes no larger backup. The Baby Books are the
-  // largest of them (book-plan.mjs).
-  if (settings.length > BABYZ_BACKUP_LIMITS.settingsKeys || settingBytes?.length > BABYZ_BACKUP_LIMITS.settingsBytes) {
-    throw new Error("The rooms and Baby Books of this browser are more than a backup carries.");
-  }
+  const settingBytes = checkedSettingsBytes(settings);
   const listed = [];
   for (const baby of babies) {
     listed.push({key: baby.id, id: await digest(baby.save), size: baby.save.length, room: baby.room});
@@ -122,9 +172,118 @@ function listedPhotos(list) {
   });
 }
 
+// Books use the baby's name. Keep the exact key and pages of a baby left in place.
+// The chooser compares names without case. A shared name cannot safely identify a book to replace.
+function keepBabyBooks(storage, current, next, babies, houseFirst) {
+  const books = new Map();
+  for (const [key, value] of current) {
+    const name = bookName(key)?.toLowerCase();
+    if (name) books.set(name, {key, value, owners: 0, retained: false, conflict: books.has(name)});
+  }
+  // A book arriving from another house must not attach to a namesake who
+  // never had a page here. It can be installed if its own baby is the only one.
+  for (const key of next.keys()) {
+    const name = bookName(key)?.toLowerCase();
+    if (name && !books.has(name)) books.set(name, {owners: 0, conflict: true});
+  }
+  if (!books.size && ![...next.keys()].some(key => key.startsWith(ADOPTION_PREFIX) || key.startsWith(IMPORT_PREFIX))) return;
+  // House babies also appear in the chooser before their first page. Count only
+  // the final roster, including visitors at Grandma's and excluding private saves.
+  const roster = new Set();
+  const inHouse = (key, record) => record.house || key === ADOPTION_PREFIX + houseFirst;
+  function owner(name, retained, inRoster) {
+    const folded = name.toLowerCase();
+    if (inRoster) {
+      if (!retained && roster.has(folded)) {
+        throw new Error("Two babies would share the Baby Book for " + name + ". Rename one baby and try restoring again.");
+      }
+      roster.add(folded);
+    }
+    const book = books.get(folded);
+    if (!book) return;
+    book.owners++;
+    book.retained ||= retained;
+  }
+  for (const [key, value] of current) {
+    if (!key.startsWith(ADOPTION_PREFIX)) continue;
+    try {
+      const record = readAdoption(key, value), retained = !next.has(key);
+      owner(record.name, retained, retained && inHouse(key, record));
+    } catch {
+      // An unreadable adoption supplies no name to the chooser.
+    }
+  }
+  for (const {id, save} of keptBabies(storage).babies) {
+    const imported = storage.getItem(IMPORT_PREFIX + id) !== null;
+    const retained = !babies || (imported && !next.has(babyzBabyKey(id)));
+    owner(readBabySaveParts(save).name, retained, retained && imported);
+  }
+  for (const {id, save} of babies ?? []) owner(readBabySaveParts(save).name, false, next.has(IMPORT_PREFIX + id));
+  for (const [key, value] of next) {
+    if (key.startsWith(ADOPTION_PREFIX)) {
+      const record = readAdoption(key, value);
+      owner(record.name, false, inHouse(key, record));
+    }
+    const book = books.get(bookName(key)?.toLowerCase());
+    if (book && (book.key !== key || book.value !== value)) book.conflict = true;
+  }
+  for (const book of books.values()) {
+    if (!book.retained) continue;
+    if (book.owners > 1 || book.conflict) {
+      throw new Error("Restore stopped because a Baby Book has a conflicting name or different pages. No book was replaced.");
+    }
+    next.set(book.key, book.value);
+  }
+}
+
+// Cameras in different households both start at zero. Keep the existing photographs and reserve
+// every incoming name before finding another number for a conflict. Repeated restores reuse
+// the identical file already added under that number.
+function placePhotos(entries, catalog, records) {
+  const current = new Map(catalog.map(item => [item.key, item]));
+  const reserved = new Set(entries.map(entry => entry.key));
+  const used = new Set([...current.keys(), ...reserved]);
+  const moved = new Map();
+  for (const entry of entries) {
+    const previous = current.get(entry.key);
+    if (!previous || previous.id === entry.id) continue;
+    const extension = entry.key.slice(entry.key.lastIndexOf("."));
+    let key = catalog.find(item => !reserved.has(item.key) && item.id === entry.id &&
+      item.key.endsWith(extension) && !item.damaged)?.key;
+    for (let n = 0; !key && n < BABYZ_PHOTO_LIMIT; n++) {
+      const name = BABYZ_PHOTO_PREFIX + n + extension;
+      if (!used.has(name)) key = name;
+    }
+    if (!key) throw new Error("The Picture Gallery is full. Free space before restoring these photos.");
+    moved.set(entry.key, {id: entry.id, key});
+    reserved.add(key);
+    used.add(key);
+    entry.key = entry.name = key;
+  }
+  if (used.size > BABYZ_PHOTO_LIMIT) throw new Error("The Picture Gallery is full. Free space before restoring these photos.");
+  if (!moved.size) return;
+  // Only adjust the incoming links. A deleted picture's number can belong to another photo now.
+  for (const pair of records) {
+    const book = bookName(pair[0]);
+    if (!book && !pair[0].includes(":toy:")) continue;
+    let record;
+    try { record = JSON.parse(pair[1]); } catch { continue; }
+    let changed = false;
+    for (const page of book && Array.isArray(record?.pages) ? record.pages : [record]) {
+      const replacement = moved.get(page?.photo?.key);
+      if (replacement && page.photo.id === replacement.id) {
+        page.photo.key = replacement.key;
+        changed = true;
+      }
+    }
+    if (changed) pair[1] = JSON.stringify(record);
+  }
+}
+
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
-// settings, photos}: the number of babies and room-state names it wrote from the backup and of photos it added.
-export async function restoreBabyzBackup({file, storage, photos = null}) {
+// settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
+export async function restoreBabyzBackup({file, storage, photos = null, houseFirst, savedHere, confirm,
+  atStart = new Map(babyzEntries(storage)), liveVisits = new Map()}) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
   const withPhotos = Object.hasOwn(manifest, "photos");
@@ -172,21 +331,153 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
   const settings = withSettings ? readBackupSettingsMember(manifest.settings, bytesOf.get(BABYZ_BACKUP_SETTINGS_MEMBER),
     ids.get(BABYZ_BACKUP_SETTINGS_MEMBER), {format: BABYZ_BACKUP_SETTINGS_FORMAT, accepts: babyzRoomStateKey}) : null;
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
-  // Nothing was written so far. The photos are added first, in one transaction of their store.
-  let added = 0;
+  // Code adoptions are small care records in settings, separate from the native saves.
+  const adoptions = checkAdoptions(settings ?? [], babies ?? []);
+  // The starter shares a storage key across houses. Two individually exported starters
+  // have separate identities even when both households chose the same name.
+  for (const [key, value] of settings ?? []) {
+    if (!key.startsWith(ADOPTION_PREFIX) || !atStart.has(key)) continue;
+    const incoming = readAdoption(key, value);
+    if (!incoming.nativeId) continue;
+    let local;
+    try {
+      local = readAdoption(key, atStart.get(key));
+    } catch {
+      continue; // An unreadable local record can be recovered from the backup.
+    }
+    if (local.nativeId && incoming.nativeId !== local.nativeId &&
+        confirm?.("This backup contains a different first baby. Replace " + local.name + " and their progress with " +
+          incoming.name + " from the backup? Cancel to back up this house first.") !== true) {
+      throw new Error("Restore cancelled. Your first baby is still here.");
+    }
+  }
+  // The last synchronous step of the photo transaction writes the baby's and rooms' records. A localStorage
+  // exception aborts the transaction. If IndexedDB then fails to commit, put the previous records back.
+  const records = [...(babies ?? []).map(baby => [babyzBabyKey(baby.id), babyRecord(baby)]), ...(settings ?? [])];
+  let rollback, added = 0;
+  function replaceRecords(result) {
+    // A different tab can take a reserved name while a picture is being packed.
+    if (result?.kept) throw new Error("The Picture Gallery changed. Try restoring again.");
+    if (result?.skipped?.length) throw new Error("Could not restore the photo " + result.skipped[0] + ".");
+    const next = new Map(records), visits = new Map();
+    // Include a retained baby's visit in the same write and rollback, even when
+    // its section is absent. A native section replaces private prepared saves.
+    for (const [key, read] of liveVisits) {
+      if (next.has(key)) continue;
+      const id = babyzBabyId(key);
+      if (withBabies && id && storage.getItem(IMPORT_PREFIX + id) === null) continue;
+      const visit = read();
+      if (visit) visits.set(...visit);
+    }
+    if (!records.length && !visits.size) return;
+    const included = key => babyzStorageKey(key) && (visits.has(key) || (babyzRoomStateKey(key) ? withSettings : withBabies));
+    const store = createBackupSettingsStore(storage, included);
+    const current = store.loadEntries();
+    // An id also identifies wardrobe, development and preferences. Do not
+    // merge different kinds of saves into one set of settings.
+    const conflict = "A saved baby already uses this identifier for another kind of save.";
+    for (const id of adoptions) {
+      if (storage.getItem(babyzBabyKey(id)) !== null) throw new Error(conflict);
+    }
+    for (const {id} of babies ?? []) {
+      const imported = storage.getItem(IMPORT_PREFIX + id) !== null;
+      if (storage.getItem(ADOPTION_PREFIX + id) !== null ||
+          (storage.getItem(babyzBabyKey(id)) !== null && imported !== next.has(IMPORT_PREFIX + id))) {
+        throw new Error(conflict);
+      }
+    }
+    if (withSettings) keepBabyBooks(storage, current, next, babies, houseFirst);
+    // Care that has no place in the native save lives among the settings. Keep
+    // it with any baby left in place by a restore of another house.
+    function keepSettings(id) {
+      for (const name of babyzBabySettingsKeys(id)) {
+        const kept = storage.getItem(name);
+        if (kept === null) next.delete(name);
+        else next.set(name, kept);
+      }
+    }
+    let firstAway = false;
+    for (const [key, value] of current) {
+      if (!key.startsWith(ADOPTION_PREFIX) || next.has(key)) continue;
+      next.set(key, value);
+      const id = key.slice(ADOPTION_PREFIX.length);
+      keepSettings(id);
+      if (next.has(GRANDMA_PREFIX + id) && !readAdoption(key, value).house) firstAway = true;
+    }
+    // Like a later adoption, a house import absent from an older backup stays
+    // playable with its own settings. Private prepared saves keep their replacement rules.
+    if (withBabies) {
+      for (const [key, value] of current) {
+        const id = babyzBabyId(key);
+        if (!id || next.has(key) || storage.getItem(IMPORT_PREFIX + id) === null) continue;
+        next.set(key, value);
+        if (withSettings) keepSettings(id);
+      }
+      if ([...next.keys()].filter(babyzBabyId).length > BABYZ_BACKUP_LIMITS.babies) {
+        throw new Error("Restoring this backup would exceed the saved baby limit.");
+      }
+    }
+    if (withSettings && !withBabies) {
+      for (let i = 0; i < storage.length; i++) {
+        const id = babyzBabyId(storage.key(i));
+        if (id !== null) keepSettings(id);
+      }
+    }
+    // Only a ZIP containing the stock first baby can select it by omitting the key.
+    // An adoption prepared for a separate page also has no house flag or selection.
+    if (withSettings && !next.has(HOUSE_BABY_KEY) && !adoptions.includes(houseFirst)) {
+      const active = houseBaby(storage, null);
+      if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
+      else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");
+    }
+    for (const [key, value] of visits) next.set(key, value);
+    if (withSettings) checkedSettingsBytes([...next].filter(([key]) => babyzRoomStateKey(key)));
+    // The ZIP and photos are read asynchronously. An intentional restore may replace the
+    // active page’s automatic care updates. Another tab’s newer values still take precedence.
+    const before = new Map(current);
+    const affected = new Set([...atStart.keys(), ...before.keys(), ...next.keys()]);
+    for (const key of affected) {
+      if (!included(key)) continue;
+      const expected = savedHere?.has(key) ? savedHere.get(key) : atStart.get(key);
+      if (before.get(key) !== expected && next.get(key) !== before.get(key)) {
+        throw new Error("Babyz changed while the backup was being checked. Review the latest progress and try again.");
+      }
+    }
+    store.restoreEntries(next);
+    rollback = () => {
+      // A different tab can save between the last gallery request and its commit.
+      const undo = new Map(store.loadEntries());
+      // A concurrent save keeps the whole baby together. Reverting just its
+      // import setting could strand the file outside the house roster.
+      const keep = new Set();
+      for (const key of new Set([...affected, ...undo.keys()])) {
+        const id = babyzBabyId(key) ?? (key.startsWith(ADOPTION_PREFIX) ? key.slice(ADOPTION_PREFIX.length) : null);
+        if (!id) continue;
+        const group = [key, ...babyzBabySettingsKeys(id)];
+        if (group.some(name => undo.get(name) !== next.get(name))) {
+          for (const name of group) keep.add(name);
+        }
+      }
+      for (const key of affected) {
+        if (keep.has(key) || undo.get(key) !== next.get(key)) continue;
+        if (before.has(key)) undo.set(key, before.get(key));
+        else undo.delete(key);
+      }
+      store.restoreEntries(undo);
+    };
+  }
   if (photoEntries.length) {
     const album = await photos.open({create: true});
     try {
-      added = (await album.restoreFiles(photoEntries)).imported;
+      placePhotos(photoEntries, await album.catalog(), records);
+      added = (await album.restoreFiles(photoEntries, {beforeCommit: replaceRecords})).imported;
+    } catch (error) {
+      rollback?.();
+      throw error;
     } finally {
       album.close();
     }
-  }
-  // The Babyz names are now replaced as one set.
-  const store = createBackupSettingsStore(storage, babyzStorageKey);
-  const current = store.loadEntries();
-  store.restoreEntries([
-    ...(babies ? babies.map(baby => [babyzBabyKey(baby.id), babyRecord(baby)]) : current.filter(([key]) => !babyzRoomStateKey(key))),
-    ...(settings ?? current.filter(([key]) => babyzRoomStateKey(key)))]);
-  return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added};
+  } else replaceRecords();
+  return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added,
+          ...(adoptions.length ? {adoptions} : {})};
 }

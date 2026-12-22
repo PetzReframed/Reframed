@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindPictureFrame, pictureRect, pictureWithRoomPalette } from "../../tools/babyz/picture_frame.mjs";
+import { bindPictureCopy, bindPictureFrame, pictureRect, pictureWithRoomPalette } from "../../tools/babyz/picture_frame.mjs";
 
 function bitmapFile(bits, compression = 0, planes = 1) {
   const data = new ArrayBuffer(54);
@@ -14,6 +14,58 @@ function bitmapFile(bits, compression = 0, planes = 1) {
   view.setUint32(30, compression, true);
   return new Blob([data]);
 }
+
+test("a frame taken from the Attic opens its own BMP picker in the room where the hand left it", async () => {
+  const palette = Array(256).fill("#000000");
+  palette[40] = "#444444";
+  palette[96] = "#eeeeee";
+  const shown = [], painted = [], status = {};
+  const scenes = [{dataset: {heldToy: "rattle"}}, {dataset: {}}];
+  let scene = scenes[0];
+  const frame = {closest: () => scene, addEventListener(type, fn) { this[type] = fn; }};
+  const input = {isConnected: false, ownerDocument: {body: {append(node) { node.isConnected = true; }}},
+                 click() { assert.ok(this.isConnected); this.opened = true; }, remove() { this.isConnected = false; },
+                 addEventListener(type, fn) { this[type] = fn; }};
+  const ctx = {fillRect() { painted.push(this.fillStyle); }, drawImage() {}};
+  const canvas = {dataset: {palette: palette.join(",")}, getContext: () => ctx,
+                  toDataURL: () => "data:image/png;base64,chosen"};
+  const doc = {getElementById: id => id === "baby-touch" ? status : {content: {}},
+               importNode: () => ({querySelector: tag => ({input, canvas})[tag]})};
+  const options = {frame, width: 40, height: 30, picture: "data:image/png;base64,old",
+                   show: (...args) => shown.push(args)};
+  const decode = async () => ({width: 10, height: 8, close() {}});
+  await bindPictureCopy(doc, options, decode, async () => ({width: 30, height: 40}));
+  assert.deepEqual(shown, []); // Ignore a saved inset with the wrong dimensions.
+  const menu = new Event("contextmenu", {cancelable: true});
+  frame.contextmenu(menu);
+  assert.ok(menu.defaultPrevented && !input.opened);
+  scene = scenes[1];
+  scene.querySelector = () => null;
+  frame.contextmenu(menu);
+  assert.ok(input.opened);
+  input.cancel();
+  assert.equal(input.isConnected, false);
+  frame.contextmenu(menu);
+  input.files = [bitmapFile(24)];
+  await input.change();
+  assert.equal(input.isConnected, false);
+  assert.match(status.textContent, /8-bit BMP/);
+  assert.deepEqual(shown, []);
+  frame.contextmenu(menu);
+  const bytes = new Uint8Array(58);
+  bytes.set(new Uint8Array(await bitmapFile(8).arrayBuffer()));
+  const header = new DataView(bytes.buffer);
+  header.setUint32(10, 58, true);
+  header.setUint32(46, 1, true);
+  input.files = [new Blob([bytes])];
+  await input.change();
+  assert.deepEqual([canvas.width, canvas.height], [40, 30]);
+  assert.deepEqual(painted, [palette[40], palette[96]]);
+  assert.equal(status.textContent, "");
+  assert.deepEqual(shown, [["data:image/png;base64,chosen", false]]);
+  await bindPictureCopy(doc, {...options, picture: shown[0][0]}, decode, async () => ({width: 40, height: 30}));
+  assert.deepEqual(shown[1], ["data:image/png;base64,chosen", true]);
+});
 
 test("the Nursery frame keeps its selected picture when an extended Windows DIB is chosen", async () => {
   function picture(headerSize) {
@@ -154,6 +206,31 @@ test("two imported picture frames select, reject and restore photos independentl
   await a.input.change();
   await Promise.all([bind("-21").restored, bind("-21-2").restored]);
   for (const suffix of ["-21", "-21-2"]) assert.equal(draws.get(suffix).url, "data:image/png;base64," + suffix);
+});
+
+test("right-clicking a moving Nursery frame opens its chooser and old pictures restore inside the frame", async () => {
+  const key = "babyz:Nursery:picture:red-19", png = "data:image/png;base64,saved";
+  const image = {display: "none", setAttribute(name, value) { this[name] = value; },
+                 removeAttribute(name) { delete this[name]; }};
+  const input = {addEventListener() {}, click() { this.opened = true; }};
+  const canvas = {hidden: true, dataset: {storageKey: key}, width: 40, height: 30,
+    getContext: () => ({drawImage() {}}), toDataURL: () => png};
+  const scene = {dataset: {heldToy: "rattle"}, querySelector: () => null};
+  const frame = {querySelector: () => image, closest: () => scene,
+                 addEventListener(type, fn) { this[type] = fn; }};
+  const nodes = {"red-picture-frame-19": frame, "picture-file-19": input, "chosen-picture-19": canvas,
+    "picture-status-19": {}, "choose-picture-19": {addEventListener() {}}};
+  await bindPictureFrame({getElementById: id => nodes[id]}, null,
+    () => ({getItem: name => name === key ? png : null}), async () => ({width: 40, height: 30}), "-19");
+  assert.equal(image.href, png);
+  assert.equal(image.display, undefined);
+  assert.equal(canvas.hidden, true);
+  const event = new Event("contextmenu", {cancelable: true});
+  frame.contextmenu(event);
+  assert.ok(event.defaultPrevented && !input.opened);
+  delete scene.dataset.heldToy;
+  frame.contextmenu(event);
+  assert.ok(input.opened);
 });
 
 test("choosing a picture updates only the inset and cancel or a rejected bitmap preserves it", async () => {

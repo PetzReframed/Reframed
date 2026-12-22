@@ -11,6 +11,7 @@ from unittest.mock import patch
 from server.petz.assets import PeFile
 from tests.babyz.test_installed_rooms import ENTRY_TOYS, FIRST_FILL, LEDGE_LIST, LEDGES
 from tests.babyz.test_kitchen_scene import filmstrip, module
+from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import DOLL, bitmap, doll_skeleton
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, START, descriptors, fixture as script_fixture
@@ -165,6 +166,23 @@ class RoomSceneTests(unittest.TestCase):
         # The first SloshSmall frame lies 15 below the tub's top-left, whatever its own bounds.
         self.assertEqual([at(490, 594), at(490, 608), at(490, 609), at(509, 617)], [30, 0, 32, 32])
 
+    def test_saved_still_toys_are_clipped_and_sorted_without_repeating_the_entry_furniture(self):
+        module(self.toys / "Tall Green Plant.toy", {"PLANT_X1": (("RestingA", (0, 0, 10, 20), 21),)})
+        module(self.toys / "Record Player.toy", {
+            "RECORD_PLAYER_X1": (("RestingA", (0, 0, 20, 10), 25),),
+            "RECORD_PLAYER_NEEDLE_X1": (("RestingA", (0, 0, 6, 4), 26),)})
+        room = self.room("Family Room", FAMILY_ROOM)
+        # The smaller layout has no plant. Restore both copies around its Record Player, a saved point and a
+        # full rectangle, and keep the player even when the room file is empty.
+        saved = [("Tall Green Plant", (1023, 760), (1023, 760, 1023, 760)),
+                 ("Tall Green Plant", (12, 110), (7, 100, 17, 120))]
+        layers = room_layers(self.root, "Family Room", room, COLORS, 1024, 768, False, saved=saved)
+        self.assertEqual(self.drawn(layers)[3:], [("Tall Green Plant", (7, 100, 17, 120)),
+                                                 ("Record Player", (435, 434, 455, 444)),
+                                                 ("Tall Green Plant", (1014, 748, 1024, 768))])
+        empty = room_layers(self.root, "Family Room", room, COLORS, 1024, 768, True, saved=[])
+        self.assertEqual(self.drawn(empty)[3:], [("Record Player", (619, 485, 639, 495))])
+
     def test_dolls_rest_through_the_shared_renderer_with_their_own_models(self):
         script = script_fixture([[START, 1, 2, END]])
         struct.pack_into("<I", script, 82, 4)
@@ -207,11 +225,16 @@ class RoomSceneTests(unittest.TestCase):
         with patch("tools.babyz.room_browser.entry_pose_view",
                    return_value='<section id="pose"></section>') as pose_view:
             write_room_page(self.root, "Back Yard", page)
+            pose_view.return_value = ('<script type="application/json" id="baby-live">'
+                                      '{"groups":[["slide-down-0",6135,{}]]}</script>')
             write_room_page(self.root, "Back Yard", site, hosted=True)
         html = page.read_text(encoding="utf-8")
         # Only the Clothes Closet's pose view holds the changing table.
         self.assertFalse(pose_view.call_args.kwargs["table"])
+        self.assertTrue(pose_view.call_args.kwargs["slide"])
+        self.assertTrue(pose_view.call_args.kwargs["reach"])
         self.assertIn('<div class="scene" data-room="Back Yard">', html)
+        self.assertNotIn("top of the dinosaur slide", html)
         self.assertIn("<title>Babyz Back Yard</title>", html)
         self.assertIn("<h1>Back Yard</h1>", html)
         self.assertIn("in the smaller window layout", html)
@@ -227,10 +250,62 @@ class RoomSceneTests(unittest.TestCase):
         self.assertIn('<script type="application/json" id="held-audio" data-diaper-status="0">{}</script>', html)
         self.assertIn('console.warn("Back Yard audio:", error)', html)
         hosted = (site / "index.html").read_text(encoding="utf-8")
+        self.assertIn(' data-slide="150,100,325,225,250,220,-26"', hosted)
+        self.assertIn("top of the dinosaur slide", hosted)
         backdrop = re.search(r'<img class="backdrop"[^>]*src="\./assets/([0-9a-f]{64})\.png"', hosted)
         self.assertIsNotNone(backdrop)
         self.assertTrue((site / "assets" / f"{backdrop[1]}.png").is_file())
         self.assertNotIn("data:image/png", hosted)
+
+    def test_the_family_room_offers_its_three_couch_seats_only_with_their_actions(self):
+        surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
+        backdrop = ROOMS["Family Room"].backdrop
+        self.room("Family Room", FAMILY_ROOM, {
+            ("BMP", backdrop): bitmap(16, 8, [bytes(16)] * 8), ("SRF", backdrop): surface})
+        ledges = "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"
+        for ready in (False, True):
+            page = self.root / f"couch-{ready}.html"
+            pose = '<section id="pose">' + ('<g id="couch-actions"></g>' if ready else '') + '</section>'
+            with patch("tools.babyz.room_browser.entry_pose_view", return_value=pose) as prepare:
+                write_room_page(self.root, "Family Room", page)
+            self.assertTrue(prepare.call_args.kwargs["couch"])
+            self.assertTrue(prepare.call_args.kwargs["reach"])
+            html = page.read_text(encoding="utf-8")
+            self.assertEqual(f' data-couch="{ledges}"' in html, ready)
+            self.assertEqual("over the couch" in html, ready)
+
+    def test_each_window_swaps_its_two_frames_at_the_open_rectangle_and_plays_its_own_sounds(self):
+        surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
+        frames = FAMILY_ROOM["FAMILYROOM_WIND"]
+        for room, name, films in (
+            ("Family Room", "FAMILYROOM_WIND", FAMILY_ROOM),
+            ("Attic", "ATTIC_WINDOW", {"ATTIC_WINDOW": frames}),
+            ("Playroom", "PLAYROOM_WIND", {"PLAYROOM_WIND": frames,
+                                          "PLAYROOM_STATIC_WINDOW": (("Static_Wind", (8, 0, 12, 4), 3),)}),
+        ):
+            with self.subTest(room=room):
+                backdrop = ROOMS[room].backdrop
+                rows = ["Sounds root path=."] + ["open.wav"] * 4 + ["close.wav"] * 3
+                self.room(room, films, {
+                    ("BMP", backdrop): bitmap(16, 8, [bytes(16)] * 8), ("SRF", backdrop): surface,
+                    ("TXT", f"SOUNDS_AREA_{backdrop}_WINDOW"): "\r\n".join(rows).encode(),
+                    ("WAV", "OPEN"): pcm_clip(bytes([1, 2])), ("WAV", "CLOSE"): pcm_clip(bytes([2, 1])),
+                })
+                page = self.root / f"{backdrop}.html"
+                with patch("tools.babyz.room_browser.entry_pose_view", return_value='<section id="pose"></section>'):
+                    write_room_page(self.root, room, page)
+                html = page.read_text(encoding="utf-8")
+                self.assertEqual(html.count('data-nursery-window="'), 1)
+                hit = 'style="left:0.0%;top:0.0%;width:25.0%;height:100.0%"'
+                audio = f"{backdrop}-window-audio"
+                control = (f'<input type="checkbox" aria-label="{room} window" data-nursery-window="{name}" '
+                           f'data-window-audio="{audio}" {hit}>')
+                images = re.findall(f'<img {hit} src="([^"]+)"', html.split(control)[1])
+                self.assertEqual(len(set(images)), 2)
+                sounds = json.loads(re.search(f'id="{audio}">(.*?)</script>', html)[1])
+                self.assertEqual((sounds["open"], sounds["close"]), ([0] * 4, [1] * 3))
+                self.assertIn("Press the window to open or close it.", html)
+                self.assertIn("restoreNurseryWindows(document", html)
 
     def test_attic_page_flies_the_flowers_butterflies_behind_its_props(self):
         surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
@@ -252,11 +327,11 @@ class RoomSceneTests(unittest.TestCase):
                          "158,90,313,110;433,161,580,181;818,225,867,245")
         for text in ('class="butterflies"', "babyz/butterflies.mjs", sentence):
             self.assertNotIn(text, bare)
-        # Each kind's filmstrip: a resting group, which a shut window never shows, then FlyA's two frames and FlyB's
-        # one, each frame in its own color.
+        # Each kind's two resting groups, FlyA's two frames and FlyB's one, each frame in its own color.
         films = {}
         for kind, color in (("BFLY_O1", 40), ("BFLY_Y1", 50)):
-            films.update(filmstrip(kind, (("RestingA", (0, 0, 3, 5), color, 6), ("FlyA", (1, 2, 5, 6), color + 1, 2),
+            films.update(filmstrip(kind, (("RestingA", (0, 0, 3, 5), color, 6), ("RestingB", (2, 2, 6, 6), color + 4, 6),
+                                          ("FlyA", (1, 2, 5, 6), color + 1, 2),
                                           ("", (0, 2, 6, 6), color + 2, 4), ("FlyB", (0, 1, 8, 4), color + 3, 6))))
         (self.toys / "Flowers.toy").write_bytes(resource_pe(films)[0])
         html = page("Attic", "attic.html")
@@ -266,26 +341,53 @@ class RoomSceneTests(unittest.TestCase):
                            'data-butterfly-layer="" data-room="Attic" data-window="395,18,631,180" '
                            'data-sill="465,176 512,176 565,176">')
         self.assertLess(html.index('<img class="backdrop"'), layer)
-        self.assertLess(layer, html.index('<img style="inset:0;width:100%;height:100%"'))
+        control = html.index('data-nursery-window="ATTIC_WINDOW"')
+        self.assertLess(layer, control)
+        self.assertLess(control, html.index('<img style="inset:0;width:100%;height:100%"'))
         models = re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', html)
         self.assertEqual([variety for variety, _ in models], ["0", "1"])
         frame = re.compile(r'<image data-butterfly-frame="(\w+)" display="none" x="(\d+)" y="(\d+)" width="(\d+)" '
                            r'height="(\d+)" href="([^"]+)"/>')
         kinds = [frame.findall(images) for _, images in models]
         for images in kinds:
-            # FlyA's frames, then FlyB's, each hidden at its own rectangle.
+            # Both flight and resting groups are hidden at their own rectangles.
             self.assertEqual([image[:5] for image in images],
-                             [("FlyA", "1", "2", "4", "4"), ("FlyA", "0", "2", "6", "4"), ("FlyB", "0", "1", "8", "3")])
+                             [("FlyA", "1", "2", "4", "4"), ("FlyA", "0", "2", "6", "4"), ("FlyB", "0", "1", "8", "3"),
+                              ("RestingA", "0", "0", "3", "5"), ("RestingB", "2", "2", "4", "4")])
         # Each kind draws its own pictures.
         self.assertTrue({image[5] for image in kinds[0]}.isdisjoint(image[5] for image in kinds[1]))
         self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
         imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html)[1])["imports"]
         self.assertLessEqual({"babyz-module/babyz/butterflies.mjs", "babyz-module/babyz/bubbles.mjs"}, set(imports))
         self.assertIn(sentence, html)
-        # The pages carry the butterflies only to the Attic's window.
+        # A room with an edge window has just one sill point. The Playroom's static window has no visitor.
+        for room, name, films, rect, sill in (
+            ("Family Room", "FAMILYROOM_WIND", FAMILY_ROOM, "-50,49,91,176", "43,176"),
+            ("Playroom", "PLAYROOM_WIND", {
+                "PLAYROOM_WIND": FAMILY_ROOM["FAMILYROOM_WIND"],
+                "PLAYROOM_STATIC_WINDOW": (("Static_Wind", (8, 0, 12, 4), 3),)}, "927,47,1075,192", "976,192"),
+        ):
+            with self.subTest(room=room):
+                backdrop = ROOMS[room].backdrop
+                self.room(room, films, {("BMP", backdrop): bitmap(16, 8, [bytes(16)] * 8), ("SRF", backdrop): surface})
+                html = page(room, f"{backdrop}.html")
+                self.assertEqual(html.count(' data-butterfly-layer=""'), 1)
+                layer = html.index(f'data-room="{room}" data-window="{rect}" data-sill="{sill}"')
+                self.assertLess(html.index('<img class="backdrop"'), layer)
+                self.assertLess(layer, html.index(f'data-nursery-window="{name}"'))
+                self.assertEqual(re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', html), models)
+                self.assertIn(sentence, html)
+                self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
+        # The yard starts its visitors in the foreground without a window or sill. It uses both kinds of the
+        # same butterfly and the same script.
         back_yard = page("Back Yard", "back-yard.html")
-        self.assertNotIn('class="butterflies"', back_yard)
-        self.assertNotIn("babyz/butterflies.mjs", back_yard)
+        self.assertIn('<svg class="butterflies" data-butterfly-foreground viewBox="0 0 16 8" aria-hidden="true">'
+                      '<g id="back-yard-butterflies" data-butterfly-layer="" data-room="Back Yard">', back_yard)
+        self.assertNotIn("data-sill=", back_yard)
+        self.assertEqual(re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', back_yard), models)
+        self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', back_yard)
+        self.assertIn("Once in a while a butterfly flies into the yard.", back_yard)
+        self.assertNotIn(sentence, back_yard)
 
 
 if __name__ == "__main__":

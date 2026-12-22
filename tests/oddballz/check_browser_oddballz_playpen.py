@@ -2522,6 +2522,64 @@ def verify_walret_grub_reward(before, after, again=False):
     return dict(event=event, response=response, before=weight, after=new[2])
 
 
+def walret_ready_for_grub(data):
+    # After chasing a favorite (14), Walret can keep targeting it during
+    # navigation (7). The food poll ignores another Grub until that clears.
+    # A loose eye (27) or an existing trick (41) also owns the response.
+    state, local = data['states'].split(',')
+    return bool(data['creature']) and state not in ('7', '14', '27', '28', '41') and local != '92'
+
+
+def approach_walret_jar(move, jar, until):
+    # A returning Walret can still be following the hand (14,25). It
+    # cannot reach a hand parked over the shelf. Wait over the hatch spot
+    # and recheck readiness after moving to the Jar, before pressing it.
+    entered = walking_since = None
+
+    def ready(data):
+        nonlocal entered, walking_since
+        tick = int(data['updates'])
+        # BeginLocomotion (24) and Locomotion (25) belong to the same walk.
+        # A skid or a navigation search interrupts it. Only pick up during 25.
+        walking = data['creature'] and data['states'] in ('14,24', '14,25') and data.get('cursor') == '1000'
+        if not walking:
+            walking_since = None
+        if not walret_ready_for_grub(data):
+            if entered is not None:
+                move(500, 360)
+                entered = None
+            # A fresh hatch can keep walking even with the hand on the floor.
+            # Leave time to return it through the funnel without pressing the Jar.
+            if walking:
+                if walking_since is None:
+                    walking_since = tick
+                return data['states'] == '14,25' and tick - walking_since >= 160
+            return False
+        if entered is None:
+            move(*jar)
+            entered = tick
+        return tick >= entered + 2
+
+    state = until(ready, 'Walret ready for a new Grub offer')
+    return state if entered is not None else None
+
+
+def walret_return_interrupted(until):
+    # A favorite Grub can start a new approach (14) even during the descent
+    # (37). Only that interruption warrants another pickup with the free hand.
+    descending = False
+
+    def finished(data):
+        nonlocal descending
+        state = data['states']
+        if descending and state in ('14,24', '14,25'):
+            return data['egg'] == 'WA' and data['creature'] and data['cursor'] == '1000'
+        descending = state.endswith(',37')
+        return state == '28,84' and not data['creature'] and not data['egg']
+
+    return until(finished, 'funnel return')['states'] != '28,84'
+
+
 def walret_offer_point(data, after_update, width, height):
     """Find a point near the visible Cat while the hand holds an object."""
     if int(data['updates']) <= after_update or data['cursor'] != '1004' or not data.get('frame'):
@@ -2688,14 +2746,11 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                 # What the creature did from the hand's release of the Grub to its own return, as the waits and the
                 # pickup attempts saw it (verify_walret_grub_reward: a second reward of the trick).
                 seen_from, pickup_states = len(history), []
+                before_jar = None
                 if day == 19:
-                    move(sx + jar_middle[0], sy + jar_middle[1]); page.clock.run_for(80)
-                    # A returning creature can still be finishing an earlier food response.
-                    # Observe it settle before attributing a new response to the Jar.
-                    before_jar = until(lambda d: d['states'].split(',')[0] not in ('14', '41'),
-                                       'Walret ready for a new Grub offer')
-                    assert before_jar['cursor'] != '1004' and before_jar['states'].split(',')[0] not in ('14', '41'), (
-                        'a Grub response or holding hand was already active before pressing the Jar', before_jar)
+                    before_jar = approach_walret_jar(move, (sx + jar_middle[0], sy + jar_middle[1]), until)
+                if before_jar is not None:
+                    assert before_jar['cursor'] != '1004', ('already holding something before pressing the Jar', before_jar)
                     pressed_at = int(before_jar['updates'])
                     page.mouse.down()
                     held = until(lambda d: walret_offer_point(d, pressed_at, width, height),
@@ -2743,7 +2798,8 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                     hint.dispose()
                     verify_funnel_hint(before_hint, held_hint)
                 move(sx + 40, sy - 80); page.clock.run_for(80); page.mouse.up(button='right')
-                until(lambda d: d['states'] == '28,84' and not d['creature'] and not d['egg'], 'funnel return')
+                if walret_return_interrupted(until):
+                    return_visible_creature(page, move, lambda: page.clock.run_for(80), (sx + 40, sy - 80), 'WA')
                 naming = page.locator('#egg-name-dialog')
                 if day == 18:
                     naming.wait_for(state='visible', timeout=10000)
@@ -2771,9 +2827,9 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                         raise AssertionError((*error.args, dict(statesAfterRelease=after_release[-40:]))) from error
                     break
                 if day == 18: break
-                assert saved['tricks'] == previous['tricks'], ('favorite Grub changed trick weights', saved)
+                assert saved['tricks'] == previous['tricks'], ('trick weights changed without a training reward', saved)
             else:
-                raise AssertionError('The Jar supplied only favorite Grubs in six Walret visits')
+                raise AssertionError('No Grub training reward in six Walret visits')
             assert not problems, problems
             if day == 18:
                 first_book = open_walret_info(expected_name, 'Just Hatched')

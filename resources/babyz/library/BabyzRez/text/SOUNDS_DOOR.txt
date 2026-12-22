@@ -1,0 +1,27 @@
+Sounds root path=Art\Sprites\Door\Sounds
+DoorBump01.wav
+DoorBump02.wav
+DoorBump03.wav
+DoorBump04.wav
+DoorBump05.wav
+DoorBump06.wav
+DoorBump07.wav
+DoorBump08.wav
+DoorOpen01.wav
+DoorOpen02.wav
+DoorOpen03.wav
+DoorOpen04.wav
+DoorOpen05.wav
+DoorOpen06.wav
+DoorOpen07.wav
+DoorOpen08.wav
+DoorSwat01.wav
+DoorSwat02.wav
+DoorSwat03.wav
+DoorSwat04.wav
+LockOpen01.wav
+LockOpen02.wav
+LockOpen03.wav
+LockShut01.wav
+LockShut02.wav
+LockShut03.wav

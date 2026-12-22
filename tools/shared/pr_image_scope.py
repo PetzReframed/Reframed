@@ -15,16 +15,7 @@ IMAGE_WORKFLOW = '.github/workflows/game-container.yml'
 # Changed files that cannot reach the image job. Everything else outside tests/ can.
 UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md', 'README.md', 'start.ps1',
              'tools/shared/browser_test_scope.py', 'tools/shared/test_migration_inventory.py', 'tools/shared/ci_unittest.py',
-             'tools/shared/node-component-skips.mjs', 'tools/shared/required-node-test.mjs',
-             'tools/babyz/base_pose.py', 'tools/babyz/milk_materials.py', 'tools/babyz/nursery_browser.py',
-             'tools/babyz/nursery_inventory.py', 'tools/babyz/nursery_preview.py', 'tools/babyz/picture_frame.mjs',
-             'tools/babyz/entry_animation.py', 'tools/babyz/hosted_nursery.py', 'tools/babyz/pose_preview.py',
-             'tools/babyz/kitchen_feeding.py', 'tools/babyz/kitchen_fridge.py', 'tools/babyz/kitchen_closet.py',
-             'tools/babyz/pose_lines.py', 'tools/babyz/pose_tears.py', 'tools/babyz/rename_save.py',
-             'tools/babyz/room_inventory.py', 'tools/babyz/care_fields.py', 'tools/babyz/ball_raster.py',
-             'tools/babyz/nursery_picture.py', 'tools/babyz/kitchen_preview.py', 'tools/babyz/kitchen_browser.py',
-             'tools/babyz/page_modules.py', 'tools/babyz/room_preview.py', 'tools/babyz/room_browser.py',
-             'tools/babyz/diaper_genie.py')
+             'tools/shared/node-component-skips.mjs', 'tools/shared/required-node-test.mjs')
 # Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/browser-tests.yml',
@@ -75,6 +66,11 @@ def image_tests(root=ROOT, changed_tests=frozenset()):
     workflow = (root / IMAGE_WORKFLOW).read_text(encoding='utf-8')
     pending = [name.replace('.', '/') + '.py' for name in re.findall(r'\b(?:deploy|tests)(?:\.\w+)+', workflow)]
     pending += re.findall(r'\b(?:deploy|tests)(?:/[\w.-]+)+\.(?:py|[cm]?js)\b', workflow)
+    # check_rebuilt uses unittest discovery, so there is no import for each comparison module.
+    if 'tests/babyz/check_rebuilt.py' in pending:
+        pattern = 'tests/babyz/test_installed_*.py'
+        pending.extend(path.relative_to(root).as_posix() for path in root.glob(pattern))
+        pending.extend(path for path in changed_tests if Path(path).match(pattern))
     found = set()
     while pending:
         path = pending.pop()

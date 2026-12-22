@@ -11,7 +11,7 @@ species draw is the game's own. Stages:
     large as with another folder shown and every row is one line.
  2. one host off: Arabia's Siamese is unticked. It applies at once (no restart notice), the choice is the stored list
     and the running game's. Arabia is entered six times: every host its own visits bring is the Mutt.
-    Cheat Options' Call offers only the Mutt.
+    Call in Hosts Options offers only the Mutt.
  3. both off: the Mutt is unticked too. Arabia's own visits bring no host, and Call says the room's hosts are
     switched off in Local Files.
  4. on again: both are ticked while the player is in Arabia; a host comes again. A box is not refused while a host is

@@ -257,7 +257,9 @@ export const browserPictureKeeper=()=>shared??=createBrowserPictureKeeper();
 // Pack missing backup files outside IndexedDB. Recheck every unprepared name
 // inside the same transaction that will publish the files. Another tab can
 // remove or replace a previously stored picture while the codec is running.
-export async function restoreBrowserPictureFiles(entries,transaction,record,prepare){
+// beforeCommit runs synchronously inside the final write transaction so a refused settings write
+// can abort the picture changes too. It never runs on a preparation pass.
+export async function restoreBrowserPictureFiles(entries,transaction,record,prepare,beforeCommit){
  const prepared=new Map();
  for(;;){
   const missing=[];
@@ -278,7 +280,9 @@ export async function restoreBrowserPictureFiles(entries,transaction,record,prep
    }
    function merge(){
     if(write===entries.length){
-     done({imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})});
+     const result={imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})};
+     beforeCommit?.(result);
+     done(result);
      return;
     }
     const entry=entries[write++];

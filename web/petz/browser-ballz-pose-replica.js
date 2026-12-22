@@ -208,6 +208,8 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch,gamep
   getNativeFilledCircleStackBytes:allocateNativeAutomaticBytes,
   getNativeThinCircleStackBytes:allocateNativeAutomaticBytes,
   getNativeThickCircleStackBytes:allocateNativeAutomaticBytes,
+  getNativeCircleTextureStackBytes:allocateNativeAutomaticBytes,
+  getNativeClippedCircleStackBytes:allocateNativeAutomaticBytes,
  };
  Object.setPrototypeOf(world,new Proxy(Object.create(null),{get(_target,key,receiver){
   if(typeof key!=='string')return undefined;

@@ -1,8 +1,8 @@
-// The Kitchen's refrigerator (babyz/kitchen.md#the-refrigerator). A press on the shut door's opening region opens it
-// and a press on one of the open door's strips shuts it (Kitchen_Fridge::RunClicks, Kitchen RVA 0x2190). A press on
-// a filled slot of the open refrigerator puts that food in the hand (SpriteCabinet::check_run_clicks_on_rect,
-// Babyz.exe VA 0x65c7ca), which holds it at its hold magic. A gentle release over an empty slot of the open
-// refrigerator puts it back (AlpoSprite::RunClicks, SpriteContainer::GetDropTest, SpriteCabinet::MoveAlpoInside), and
+// The Kitchen's four cabinets (babyz/kitchen.md#food-closet-and-cabinets). A press on the shut door's opening
+// region opens it and a press on one of the open door's strips shuts it (RunClicks, Kitchen RVAs 0x2190, 0x1c10,
+// 0x2b20 and 0x26f0). A filled slot of an open cabinet puts its toy
+// in the hand at its hold magic (SpriteCabinet::check_run_clicks_on_rect, Babyz.exe VA 0x65c7ca). A gentle release
+// over an empty slot puts it back (AlpoSprite::RunClicks, SpriteContainer::GetDropTest, SpriteCabinet::MoveAlpoInside), and
 // a gentle release over the high chair can set it on the tray. The food closet's slots give the hand a new food, and a
 // gentle release over the open food closet puts a food away (kitchen-closet.mjs). A food let go anywhere else falls,
 // rebounds and rolls by the default physics of the movable toys, which it asks for with babyz-toy-motion
@@ -37,17 +37,19 @@ function shown(node, visible) {
   else node.setAttribute("display", "none");
 }
 
-function bindTrayMotion(doc, scene, clock) {
-  const frames = Array.from(scene.querySelectorAll("[data-chair-frame]"));
+function bindTrayMotion(doc, scene, clock, chair) {
+  const frames = Array.from(scene.querySelectorAll(chair ? "[data-second-chair-frame]" : "[data-chair-frame]"));
   if (frames.length !== 12) return;
+  const timers = scene.babyzTimers ?? clock;
   // PositionToysOnTray (0x62c59f) keeps one offset per place. Each occupied place moves half the time,
   // by a pixel in each axis with the signs chosen independently. The inactive tray clears both offsets.
   const half = () => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100 < 50;
   const offsets = [[0, 0], [0, 0], [0, 0]];
+  const here = toy => Math.floor(Number(toy.dataset.chairSlot) / 3) === chair;
   let visible = frames.at(-1), shifted = [], timer = null;
   function advance(index) {
     // A separate translation leaves the saved position and the toy's own changing frames alone.
-    for (const toy of shifted) toy.style.translate = "";
+    for (const toy of shifted) if (here(toy)) toy.style.translate = "";
     shifted = [];
     if (index === frames.length) {
       for (const pair of offsets) pair.fill(0);
@@ -57,72 +59,478 @@ function bindTrayMotion(doc, scene, clock) {
     shown(visible, false);
     visible = frames[index];
     shown(visible, true);
-    shifted = Array.from(scene.querySelectorAll("[data-chair-slot]")).filter(toy => !toy.dataset.held)
+    shifted = Array.from(scene.querySelectorAll("[data-chair-slot]")).filter(toy => here(toy) && !toy.dataset.held)
       .sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot));
     for (const toy of shifted) {
-      const pair = offsets[toy.dataset.chairSlot];
+      const pair = offsets[Number(toy.dataset.chairSlot) % 3];
       if (half()) {
         for (let axis = 0; axis < 2; axis++) pair[axis] = Math.max(-3, Math.min(3, pair[axis] + (half() ? 1 : -1)));
       }
       toy.style.translate = `${pair[0]}px ${pair[1]}px`;
     }
-    timer = clock.setTimeout(() => advance(index + 1), 30);
+    timer = timers.setTimeout(() => advance(index + 1), 30);
   }
-  scene.addEventListener("pointerdown", event => {
+  if (!chair) scene.addEventListener("pointerdown", event => {
     const toy = event.target.closest?.("[data-chair-slot]");
     if (toy) toy.style.translate = "";
   }, {capture: true});
-  doc.addEventListener("babyz-chair-tray", () => {
+  doc.addEventListener("babyz-chair-tray", ({detail}) => {
+    if ((detail?.chair ?? 0) !== chair) return;
     // SetUsed resets the frame counter, even during an earlier tap (0x62c297, 0x62e794-0x62e865).
-    if (timer !== null) clock.clearTimeout(timer);
+    if (timer !== null) timers.clearTimeout(timer);
     advance(0);
   });
+}
+
+// Area_Kitchen::RunUpdate (Kitchen RVAs 0x4540–0x4735) checks the two cold doors once every 14 updates.
+// The compressor and its last start belong to the room for the whole game, even between visits.
+export function bindCompressor(doc, sounds, clock = globalThis) {
+  if (!sounds?.clips?.length) return;
+  const fridge = doc.getElementById("kitchen-fridge");
+  const section = fridge.closest("section.house-room");
+  let context = null, hum = null, running = false, started = 0, due = -1, timer = null;
+
+  // A browser can start room audio after the first gesture. At volume 100 and pan −40 the right channel
+  // loses 640 hundredths of a decibel (XSound::XSoundPlay, VA 0x4f2c87, as in back-yard.mjs).
+  function unlock() {
+    if (clock.AudioContext) (context ??= new clock.AudioContext()).resume();
+  }
+  doc.addEventListener("pointerup", unlock, {capture: true});
+  doc.addEventListener("keydown", unlock, {capture: true});
+  function play(action) {
+    if (clock.AudioContext && !context) return;
+    const audio = clock.playFoley(sounds, action, 0, "area");
+    if (!audio || !context) return audio;
+    const source = context.createMediaElementSource(audio), right = context.createGain();
+    const merger = context.createChannelMerger(2);
+    right.gain.value = 10 ** (-640 / 2000);
+    source.connect(merger, 0, 0);
+    source.connect(right).connect(merger, 0, 1);
+    merger.connect(context.destination);
+    audio.addEventListener("pause", () => source.disconnect(), {once: true});
+    return audio;
+  }
+
+  function update(now) {
+    const draw = (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100;
+    if (!running) {
+      const open = fridge.dataset.open === "true" || fridge.dataset.freezerOpen === "true";
+      if (draw >= (open ? 25 : 2) || now <= started + (open ? 350 : 2520)) return;
+      running = true;
+      started = now;
+      due = now + 35;
+      play("start");
+      return;
+    }
+    if (due !== -1 && now > due) {
+      due = -1;
+      hum = play("hum");
+      if (hum) hum.loop = true;
+    }
+    if (draw >= 95 && now >= started + 140) {
+      running = false;
+      play("stop");
+      hum?.pause();
+      hum = null;
+    }
+  }
+
+  // The shell's count advances in other rooms too. Resume checks at the next multiple of 14 frames.
+  // RealExitArea stops the room's recordings without rearming an already played hum.
+  const interval = 14 * 30;
+  const origin = clock.performance.now();
+  let last = 0;
+  function schedule() {
+    const elapsed = Math.floor(clock.performance.now() - origin);
+    const check = Math.max(last + 1, Math.floor(elapsed / interval) + 1);
+    timer = clock.setTimeout(() => {
+      if (section?.hidden) return;
+      last = check;
+      update(check * 14);
+      schedule();
+    }, check * interval - elapsed);
+  }
+  if (!section?.hidden) schedule();
+  if (section) {
+    new clock.MutationObserver(() => {
+      clock.clearTimeout(timer);
+      timer = null;
+      if (!section.hidden) return schedule();
+      hum?.pause();
+      hum = null;
+    }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
+  }
+}
+
+// The microwave and its food each get RunAlways on every active room frame (babyz/kitchen.md#microwave).
+const MICROWAVE_UPDATE = 30;
+
+// Each hot food owns its own SteamSprite. The page keeps the temperature while switching between
+// the shelf drawing in the oven and the food the player carries (babyz/feeding.md#temperature).
+function kitchenSteam(lines, clock) {
+  if (!lines) return null;
+  const frames = name => Array.from(lines.querySelectorAll(`[data-steam-frame="${name}"]`));
+  const start = frames("Start"), loop = frames("Loop"), stop = frames("Stop");
+  const bottom = Number(start[0].getAttribute("y")) + Number(start[0].getAttribute("height"));
+  const active = new Map();
+  let timer = null;
+  function draw(item, state) {
+    state.image?.remove();
+    state.image = null;
+    const source = state.group?.[state.index];
+    if (!source) return;
+    // FixRects centres each frame on the top edge and applies the change in bottom from Start.
+    // Bottles turn in the hand. Jars and bowls can change frame while carried or resting.
+    let center, top;
+    if (item.dataset.drawRect) {
+      const [left, y, right] = item.dataset.drawRect.split(",").map(Number);
+      center = Math.trunc((left + right) / 2);
+      top = y;
+    } else {
+      const frame = Array.from(item.querySelectorAll("[data-away-frame],[data-food-frame]"))
+        .find(node => node.getAttribute("display") !== "none");
+      if (!frame) return;
+      center = Math.trunc(Number(frame.getAttribute("x")) + Number(frame.getAttribute("width")) / 2);
+      top = Number(frame.getAttribute("y"));
+    }
+    const image = state.image = source.cloneNode(false);
+    image.setAttribute("x", center - Math.trunc(Number(source.getAttribute("width")) / 2));
+    image.setAttribute("y", top + Number(source.getAttribute("y")) - bottom);
+    item.append(image);
+  }
+  function remove(item) {
+    active.get(item)?.image?.remove();
+    active.delete(item);
+    if (!active.size) {
+      clock.clearTimeout(timer);
+      timer = null;
+    }
+  }
+  function update() {
+    for (const [item, state] of active) {
+      if (!item.closest(".scene")) {
+        remove(item);
+        continue;
+      }
+      // ToySprite::alter_temperature adds one each update during heating. Once taken, a draw below
+      // 20 subtracts one. Crossing 50 queues Start or Stop (Babyz.exe VAs 0x67983a–0x679963).
+      const before = state.temperature;
+      if (state.heating) state.temperature = Math.min(100, before + 1);
+      else if ((Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100 < 20) {
+        state.temperature = Math.max(0, before - 1);
+      }
+      if (before < 50 && state.temperature >= 50) {
+        state.group = start;
+        state.index = 0;
+      } else if (state.group && ++state.index === state.group.length) {
+        // Finish the current group before showing Stop. At 50 or warmer refill the queue with Loop.
+        state.group = state.group === stop ? null : state.temperature >= 50 ? loop : stop;
+        state.index = 0;
+      }
+      draw(item, state);
+      if (!state.heating && !state.temperature && !state.group) remove(item);
+    }
+    timer = active.size ? clock.setTimeout(update, MICROWAVE_UPDATE) : null;
+  }
+  return {
+    heat(item) {
+      const old = active.get(item);
+      old?.image?.remove();
+      active.set(item, {heating: true, temperature: old?.temperature ?? 0});
+      if (timer === null) timer = clock.setTimeout(update, MICROWAVE_UPDATE);
+    },
+    move(from, to, taken = false) {
+      const state = active.get(from);
+      if (!state) return;
+      active.delete(from);
+      active.set(to, state);
+      if (taken) state.heating = false;
+      draw(to, state);
+    },
+    remove,
+    leave() { for (const item of active.keys()) remove(item); },
+  };
+}
+
+// Kitchen_Microwave holds one edible toy. RunClicks uses the whole appliance as the switch, except
+// for a press on the toy behind an open door (Kitchen RVAs 0x3ea7–0x4317, babyz/kitchen.md#microwave).
+function bindMicrowave(doc, oven, steam, clock) {
+  if (!oven) return null;
+  const [box] = rects(oven.dataset.microwave);
+  const section = oven.closest("section.house-room");
+  const chamber = oven.querySelector("[data-oven-food]");
+  let food, takeRect, start = 0, remaining = 0, hum = null, timer = null;
+
+  function play(action, count = 1) {
+    // The door draws rand() % 3 to open and rand() % 2 to shut (no right shift).
+    const index = count === 1 ? 0 : Math.floor((clock.Math ?? Math).random() * 32768) % count;
+    const detail = {action, index};
+    doc.dispatchEvent(new CustomEvent("babyz-microwave", {detail}));
+    return detail.recording;
+  }
+  function show(mode) {
+    oven.dataset.mode = mode;
+    shown(oven.querySelector('[data-oven-frame="On"]'), mode === "on");
+    shown(oven.querySelector('[data-oven-frame="Open"]'), mode === "open");
+    shown(oven.querySelector('[data-oven-frame="Closed"]'), mode !== "open");
+  }
+  function interrupt() {
+    clock.clearTimeout(timer);
+    timer = null;
+    start = remaining = 0;
+    hum?.pause();
+    hum = null;
+  }
+  if (section) {
+    new clock.MutationObserver(() => {
+      if (!section.hidden) return;
+      interrupt();
+      steam?.leave();
+      show("off");
+    }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
+  }
+  // RunAlways tests both counts before decrementing. The hum repeats every 26 updates, without looping
+  // a recording. At 1 the room plays both the door's closing sound and the switch-off (0x3058–0x3218).
+  function update() {
+    if (start === 30) play("beep");
+    if (start === 12) {
+      steam?.heat(food);
+      play("on");
+      remaining = start + 104;
+    }
+    if (remaining > 0 && remaining % 26 === 0) hum = play("hum");
+    if (remaining === 1) {
+      show("off");
+      play("close", 2);
+      play("off");
+      hum = null;
+    }
+    start = Math.max(0, start - 1);
+    remaining = Math.max(0, remaining - 1);
+    timer = start || remaining ? clock.setTimeout(update, MICROWAVE_UPDATE) : null;
+  }
+
+  return {
+    box,
+    accepts: point => oven.dataset.mode === "open" && inside(box, point),
+    put(stored) {
+      // Draw uses the second AwayA frame when available (0x3674–0x36c4). The click rectangle always
+      // uses the first (0x3ef9–0x3f21). Each has its bottom 15 above MWave_Entire's and its middle centred.
+      const frames = Array.from(stored.querySelectorAll("[data-away-frame]"));
+      const position = frame => {
+        const [x, y, w, h] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
+        const dx = Math.trunc((box[0] + box[2]) / 2) - Math.trunc((2 * x + w) / 2);
+        return {dx, dy: box[3] - 15 - y - h, rect: [x + dx, box[3] - 15 - h, x + dx + w, box[3] - 15]};
+      };
+      const drawing = frames[1] ?? frames[0];
+      takeRect = position(frames[0]).rect;
+      const {dx, dy} = position(drawing);
+      for (const frame of frames) shown(frame, frame === drawing);
+      food = stored;
+      chamber.append(stored);
+      stored.setAttribute("transform", `translate(${dx} ${dy})`);
+      delete stored.dataset.slot;
+      shown(stored, true);
+    },
+    take(point, filled) {
+      if (oven.dataset.mode !== "open") {
+        interrupt();
+        show("open");
+        play("open", 3);
+      } else if (filled && inside(takeRect, point)) {
+        return true;
+      } else {
+        show(filled ? "on" : "off");
+        play("close", 2);
+        if (filled) {
+          start = 40;
+          timer = clock.setTimeout(update, MICROWAVE_UPDATE);
+        }
+      }
+      return false;
+    },
+  };
+}
+
+// Kitchen::SetAdjRegion (RVA 0x5310). A food blob has to fit in the rectangles of one row.
+const STAIN_WALL = [[303, 228, 400, 360], [443, 228, 545, 347], [594, 223, 762, 336], [810, 215, 887, 331],
+                    [924, 210, 1012, 343], [96, 15, 238, 362], [239, 205, 274, 364], [747, 92, 806, 160],
+                    [296, 0, 497, 127], [545, 0, 674, 124], [856, 0, 1023, 126]];
+const STAIN_FLOOR = [[16, 423, 1011, 753], [297, 395, 991, 423], [679, 370, 921, 395]];
+
+function kitchenStains(doc, scene, fridge, doors, draw, clock) {
+  const layer = doc.getElementById("kitchen-stains");
+  if (!layer) return null;
+  const pictures = JSON.parse(doc.getElementById("food-stain-frames").textContent);
+  const key = "babyz:Kitchen:stains", marks = new Map();
+  const timers = scene.babyzTimers ?? clock;
+  function save() {
+    if (doc.getElementById("babyz-storage")?.dataset.roomsRestored === "true") return;
+    try {
+      clock.localStorage?.setItem(key, JSON.stringify([...marks.values()]));
+    } catch {
+      // A full store or a file origin without storage still allows sponging.
+    }
+  }
+  // Area::point_is_over_transitional_background_sprite excludes open fixtures. Their state change
+  // also hides and reveals the marks already on the shut door or pane (0x685550, 0x65930b).
+  const covers = doors.map(({container, state}) => ({rect: container, open: () => fridge.dataset[state] === "true"}));
+  const closet = doc.getElementById("kitchen-closet"), oven = fridge.querySelector("[data-microwave]");
+  if (closet) covers.push({rect: rects(closet.dataset.drop)[0], open: () => closet.dataset.open === "true"});
+  // Kitchen_Microwave keeps its open byte separate. State 1 is heating (RVAs 0x3c5f, 0x3d9b).
+  if (oven) covers.push({rect: rects(oven.dataset.microwave)[0], open: () => oven.dataset.mode === "on"});
+  for (const pane of scene.querySelectorAll("[data-stain-area]")) {
+    covers.push({rect: rects(pane.dataset.stainArea)[0], open: () => pane.checked});
+    pane.addEventListener("change", refresh);
+  }
+  const covered = point => covers.some(({rect, open}) => open() && inside(rect, point));
+  function refresh() {
+    for (const [mark, record] of marks) shown(mark, !covered(record.point));
+  }
+  doc.addEventListener("babyz-fridge-door", refresh);
+  doc.addEventListener("babyz-microwave", refresh);
+  scene.addEventListener("babyz-closet-door-open", refresh);
+  scene.addEventListener("babyz-closet-door-close", refresh);
+
+  function place(record, restoring) {
+    const {color, floor, variant, point} = record;
+    const frames = pictures[color][(floor ? 9 : 0) + variant];
+    // InitStain sets the final bounds before SetDrawPoint. The earlier drip frames share that origin.
+    const [left, top, width, height] = frames.at(-1);
+    const x = point[0] - left - Math.trunc(width / 2), y = point[1] - top - Math.trunc(height / 2);
+    const mark = doc.createElementNS("http://www.w3.org/2000/svg", "image");
+    let timer;
+    function show(index) {
+      const [l, t, w, h, src] = frames[index];
+      mark.setAttribute("x", x + l);
+      mark.setAttribute("y", y + t);
+      mark.setAttribute("width", w);
+      mark.setAttribute("height", h);
+      mark.setAttribute("href", src);
+      record.point = [x + l + Math.trunc(w / 2), y + t + Math.trunc(h / 2)];
+      mark.dataset.foodStain = record.point.join(",");
+      if (index + 1 < frames.length) timer = timers.setTimeout(() => show(index + 1), 1000 / 14);
+      else if (index && !restoring) save();
+    }
+    mark.addEventListener("babyz-wipe", () => {
+      if (timer !== undefined) timers.clearTimeout(timer);
+      marks.delete(mark);
+      mark.remove();
+      save();
+    });
+    marks.set(mark, record);
+    // Host restores the saved draw centre and passes InitStain its existing variant. Only a
+    // new mark gets the extra drip script (0x5e5195–0x5e5240, 0x62801c–0x628031).
+    show(restoring ? frames.length - 1 : 0);
+    layer.append(mark);
+  }
+
+  let kept;
+  try {
+    kept = JSON.parse(clock.localStorage?.getItem(key) ?? "null");
+  } catch {
+    // The first Kitchen has no marks.
+  }
+  if (Array.isArray(kept)) {
+    const {width, height} = fridge.viewBox.baseVal;
+    for (const saved of kept.slice(0, 20)) {
+      const {color, floor, variant, point} = saved ?? {};
+      if (!Number.isInteger(color) || !Object.hasOwn(pictures, color) || typeof floor !== "boolean" ||
+          !Number.isInteger(variant) || variant < 0 || variant >= (floor ? 2 : 9) ||
+          !Array.isArray(point) || point.length !== 2 || !point.every(Number.isInteger) ||
+          !inside([0, 0, width, height], point)) continue;
+      place({color, floor, variant, point}, true);
+    }
+    refresh();
+    // A standalone Kitchen restores its window checkboxes after the refrigerator binds.
+    doc.addEventListener("DOMContentLoaded", refresh, {once: true});
+  }
+  return (color, rect, point, coversRow) => {
+    const wall = coversRow(rect, STAIN_WALL) && !covered(point);
+    if (!wall && !coversRow(rect, STAIN_FLOOR)) return false;
+    if (marks.size >= 20) return false;
+    place({color: Number(color), floor: !wall, variant: draw(wall ? 9 : 2), point}, false);
+    save();
+    return true;
+  };
 }
 
 export function bindKitchenFridge(doc, clock = globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
   const scene = fridge.closest(".scene");
-  // Sprite_HighChair_X1::FixRects gives the first chair's three points relative to the tray's left and bottom
-  // (VA 0x62e0a8-0x62e132). The Milk Bottle, Spoon and food containers all set GetBaskable's byte 0x3dcc.
+  // FixRects (0x62df45-0x62e132) gives each chair's three places from left to right, relative to the tray's
+  // left and bottom. Keep the first three saved slot numbers and give the reversed chair the next three.
   const tray = scene.dataset.chairTray?.split(",").map(Number);
-  if (tray) bindTrayMotion(doc, scene, clock);
-  const places = tray && [[60, -20], [100, -15], [135, -10]].map(([x, y]) => [tray[0] + x, tray[3] + y]);
-  function trayFree(slot) {
-    return places && Number.isSafeInteger(slot) && places[slot] && !scene.querySelector(`[data-chair-slot="${slot}"]`);
+  const second = scene.dataset.secondChairTray && doc.getElementById("second-chair");
+  const trays = tray ? [tray] : [];
+  if (second) {
+    trays.push(scene.dataset.secondChairTray.split(",").map(Number));
+    doc.addEventListener("babyz-bind-playmate", () => shown(second, true));
+    if (scene.querySelector("[data-playmate]")) shown(second, true);
   }
-  function onTray(toy, point) {
+  for (const chair of trays.keys()) bindTrayMotion(doc, scene, clock, chair);
+  const places = trays.flatMap(([left, , , bottom], chair) => {
+    const offsets = chair ? [[20, -10], [60, -15], [100, -20]] : [[60, -20], [100, -15], [135, -10]];
+    return offsets.map(([x, y]) => [left + x, bottom + y]);
+  });
+  function trayFree(slot) {
+    return Number.isSafeInteger(slot) && places[slot] && !scene.querySelector(`[data-chair-slot="${slot}"]`);
+  }
+  function onTray(toy, point, fromBaby = false, chair = 0) {
     // GetDropTest takes the draw point. MoveAlpoInside rounds each distance and chooses the middle on a tie,
     // then the right before the left. An occupied nearest place refuses the toy (VA 0x62cefa, 0x62d004).
-    if (!tray || !inside(tray, point)) return false;
-    const [left, middle, right] = places.map(([x, y]) => Math.round(Math.hypot(point[0] - x, point[1] - y)));
-    const slot = middle <= Math.min(left, right) ? 1 : left < right ? 0 : 2;
+    // Action 450 calls MoveAlpoInside directly, without the player's GetDropTest (0x5c630d-0x5c6333).
+    if (!fromBaby) chair = trays.findIndex(rect => inside(rect, point));
+    if (!trays[chair] || (chair === 1 && second.getAttribute("display") === "none")) return false;
+    const first = chair * 3;
+    const [left, middle, right] = places.slice(first, first + 3)
+      .map(([x, y]) => Math.round(Math.hypot(point[0] - x, point[1] - y)));
+    const slot = first + (middle <= Math.min(left, right) ? 1 : left < right ? 0 : 2);
     if (!trayFree(slot)) return false;
     toy.dataset.chairSlot = String(slot);
     return true;
   }
   function positionOnTray(toy, [left, top, right, bottom]) {
     // PositionToysOnTray sets the draw point half the current frame's height above its place (VA 0x62c59f).
+    // A saved tray item must remain accessible if the house opens with just one baby.
+    if (Number(toy.dataset.chairSlot) >= 3) shown(second, true);
     const [x, y] = places[toy.dataset.chairSlot];
     const dx = x - left - Math.trunc((right - left) / 2);
     const dy = y - top - 2 * Math.trunc((bottom - top) / 2);
     toy.setAttribute("transform", `translate(${dx} ${dy})`);
   }
   if (tray) scene.addEventListener("babyz-chair-drop", event => {
-    const {toy, point, rect} = event.detail;
-    if (!onTray(toy, point)) return;
+    const {toy, point, rect, fromBaby, chair} = event.detail;
+    if (!onTray(toy, point, fromBaby, chair)) return;
     positionOnTray(toy, rect);
     event.preventDefault();
   });
   if (tray) scene.addEventListener("babyz-chair-position", ({detail}) => positionOnTray(detail.toy, detail.rect));
-  const [container] = rects(fridge.dataset.container), [opening] = rects(fridge.dataset.opening);
-  const closing = rects(fridge.dataset.closing), slots = rects(fridge.dataset.slots);
+  // Append shelves in saved order. Each door controls only its own clipped drawing and its own slots.
+  const doors = [], slots = [];
+  for (const name of ["fridge", "freezer", "left", "middle"]) {
+    const key = field => name === "fridge" ? field : name + field[0].toUpperCase() + field.slice(1);
+    const [container] = rects(fridge.dataset[key("container")]);
+    if (!container) continue;
+    const door = {name, container, state: key("open"), opening: rects(fridge.dataset[key("opening")])[0],
+                  closing: rects(fridge.dataset[key("closing")]), first: fridge.dataset[key("first")],
+                  slot: slots.length};
+    doors.push(door);
+    for (const rect of rects(fridge.dataset[key("slots")])) slots.push({door, rect});
+  }
+  const steam = kitchenSteam(fridge.querySelector("[data-steam-lines]"), clock);
+  const oven = bindMicrowave(doc, fridge.querySelector("[data-microwave]"), steam, clock);
+  // Only a jar, bowl or Milk Bottle uses this extra place. It has no cabinet slot number in storage.
+  const ovenSlot = slots.length;
   const contents = slots.map(() => null);
+  if (oven) contents.push(null);
   for (const stored of fridge.querySelectorAll("[data-stored]")) contents[Number(stored.dataset.slot)] = stored;
   const {width, height} = fridge.viewBox.baseVal;
   // (rand() >> 2) % count, as the food modules draw.
   const draw = count => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % count;
-  let open = false;
+  const timers = scene.babyzTimers ?? clock;
+  const kitchenStain = kitchenStains(doc, scene, fridge, doors, draw, clock);
   function roomPoint(event) {
     const matrix = fridge.getScreenCTM();
     if (!matrix) return null;
@@ -132,26 +540,171 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const local = point.matrixTransform(matrix.inverse());
     return [Math.floor(local.x), Math.floor(local.y)];
   }
-  function setOpen(next) {
-    open = next;
-    fridge.dataset.open = String(open);
-    // Shut, the cabinet shows CabClosed and the magnets on the door draw. Open, it shows EntireArea and its stored
-    // toys, and the magnets do not draw (SpriteCabinet::Draw, VA 0x65cd76; Sprite_Kitchen_Magnet::Draw, 0x633422).
-    for (const node of doc.querySelectorAll("[data-fridge-shown]")) {
-      shown(node, node.dataset.fridgeShown === (open ? "open" : "shut"));
+  function setOpen(open, {name, state}) {
+    fridge.dataset[state] = String(open);
+    // A refrigerator magnet disappears with the door it sticks to (Sprite_Kitchen_Magnet::Draw, VA 0x633422).
+    for (const node of doc.querySelectorAll(`[data-${name}-shown]`)) {
+      shown(node, node.dataset[name + "Shown"] === (open ? "open" : "shut"));
     }
-    doc.dispatchEvent(new CustomEvent("babyz-fridge-door", {detail: {open}}));
+    // The wall doors share the food closet's list. Both cold doors use Sounds_Area_Kitchen_Fridge.
+    if (name === "left" || name === "middle") {
+      scene.dispatchEvent(new Event(open ? "babyz-closet-door-open" : "babyz-closet-door-close"));
+    } else doc.dispatchEvent(new CustomEvent("babyz-fridge-door", {detail: {open}}));
   }
-  function putOnShelf(stored, slot) {
+  function openSlot(hand, point) {
+    // The hand selects a slot, but the toy's draw point has to be inside the same open cabinet.
+    return slots.findIndex(({door, rect}) => inside(rect, hand) && fridge.dataset[door.state] === "true" &&
+      inside(door.container, point));
+  }
+  function foodSlot(hand, point) {
+    return oven?.accepts(point) ? ovenSlot : openSlot(hand, point);
+  }
+  function putOnShelf(stored, slot, toy) {
+    if (slot === ovenSlot) {
+      oven.put(stored);
+      steam?.move(toy, stored);
+      contents[slot] = stored;
+      return;
+    }
+    // Entering a cabinet immediately removes steam (ToySprite::on_add_to_toy_chest, VA 0x679580).
+    steam?.remove(toy);
     // MoveAlpoInside keeps the toy in the slot (VA 0x65ccdf-0x65cd2a). Draw uses the row's away frame.
     const [index, dx, dy] = JSON.parse(stored.dataset.places)[slot];
     for (const image of stored.querySelectorAll("[data-away-frame]")) {
       shown(image, Number(image.dataset.awayFrame) === index);
     }
+    const shelf = `[data-${slots[slot].door.name}-shown="open"]`;
+    if (!stored.closest(shelf)) fridge.querySelector(shelf).append(stored);
     stored.setAttribute("transform", `translate(${dx} ${dy})`);
     stored.dataset.slot = String(slot);
     contents[slot] = stored;
     shown(stored, true);
+  }
+  // State 34 takes a single serving, never the container. Each baby can hold one portion, including
+  // a bite taken back out of its mouth. A thrown portion keeps its drawing until it hits the floor.
+  const heldPortions = new Map();
+  function makePortion(food, flavor, room = scene) {
+    const kind = food === "cookie" || food === "cracker" ? "treat" : food;
+    const model = Array.from(scene.querySelectorAll("[data-food-portion]"))
+      .find(item => item.dataset.foodPortion === kind);
+    if (!model) return;
+    const view = model.content.firstElementChild.cloneNode(true);
+    const portion = view.firstElementChild;
+    let index = 1;
+    while (doc.getElementById("food-blob-" + index)) index++;
+    portion.id = "food-blob-" + index;
+    portion.dataset.flavor = String(flavor);
+    portion.dataset.serving = food;
+    room.append(view);
+    return portion;
+  }
+  function serve(detail, food, flavor) {
+    const actor = detail.actor || "main";
+    if (heldPortions.has(actor)) return;
+    const portion = makePortion(food, flavor, detail.scene);
+    if (!portion) return;
+    portion.dataset.babyHolder = actor;
+    heldPortions.set(actor, portion);
+    detail.portion = portion;
+    return portion;
+  }
+  function scoop(container, detail) {
+    const {foodKind, taken, capacity, flavor} = container.dataset;
+    if (!(Number(taken) < Number(capacity)) || !serve(detail, foodKind, flavor)) return;
+    // The tray calls SetUsed before on_grab_food. State 18 on the floor calls on_grab_food
+    // directly (0x533d40), without the extra drop sound.
+    if (!detail.floor) container.dispatchEvent(new Event("babyz-chair-tap"));
+    container.dataset.taken = String(Number(taken) + 1);
+    container.dispatchEvent(new CustomEvent("babyz-food-dip", {detail: {portion: true}}));
+  }
+  function releasePortion({actor = "main", toy}) {
+    const portion = heldPortions.get(actor);
+    if (!portion || portion.id !== toy) return;
+    heldPortions.delete(actor);
+    delete portion.dataset.babyHolder;
+    return portion;
+  }
+  doc.addEventListener("babyz-treat-eaten", ({detail}) => releasePortion(detail)?.ownerSVGElement.remove());
+  doc.addEventListener("babyz-toy-baby-drop", ({detail}) => {
+    const portion = releasePortion(detail);
+    if (portion) throwPortion(portion, detail);
+  });
+  doc.addEventListener("babyz-food-hand", ({detail}) => serve(detail, detail.food, detail.flavor));
+  doc.addEventListener("babyz-food-fling", event => {
+    const {food, flavor, point} = event.detail;
+    const portion = makePortion(food, flavor, event.detail.scene);
+    if (!portion) return;
+    event.preventDefault();
+    throwPortion(portion, event.detail, point);
+  });
+  function throwPortion(toy, detail, point) {
+    // Once released, a portion is in flight, outside the set of toys available for pickup.
+    delete toy.dataset.toyKind;
+    // The Kitchen supplies the drawing even when a Spoon has travelled to another room.
+    const room = toy.closest(".scene");
+    const servingTimers = room === scene ? timers : room.babyzTimers ?? clock;
+    const stain = room === scene && kitchenStain;
+    const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
+    if (point) {
+      const x = point[0] - Math.trunc((left + right) / 2), y = point[1] - Math.trunc((top + bottom) / 2);
+      toy.setAttribute("transform", `translate(${x} ${y})`);
+    }
+    toy.dataset.looseServing = "";
+    let timer, step = 0;
+    // Sprite_FoodBlob::HandleBabyCollisions (0x626857–0x626927). An aimed throw gets the first
+    // three checks without a percentage draw. Only such a throw can hit another baby (0x557821).
+    let delay = detail.delay ?? 0, guaranteed = detail.aimed ? 3 : 0;
+    function collide([x, y], coversRow) {
+      if (delay > 0 && --delay > 0) return false;
+      if (guaranteed) guaranteed--;
+      else if (draw(100) >= 20) return false;
+      const center = [x + Math.trunc((left + right) / 2), y + Math.trunc((top + bottom) / 2)];
+      if (detail.aimed) {
+        const drawing = {toyTargets: true, food: true};
+        room.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: drawing}));
+        const hit = drawing.babies && [...drawing.babies].find(([view, baby]) =>
+          view !== detail.thrower && inside(baby.rect, center));
+        if (hit) {
+          hit[1].foodHit?.(detail.thrower);
+          settle();
+          return true;
+        }
+      }
+      if (!stain(toy.dataset.foodColor, [x + left, y + top, x + right, y + bottom], center, coversRow)) return false;
+      doc.dispatchEvent(new Event("babyz-food-splat"));
+      toy.ownerSVGElement.remove();
+      return true;
+    }
+    function settle() {
+      // RunUpdate sounds the stationary blob and sets five updates left (0x62670a–0x6267b5).
+      // PopScriptOnHoldPoint precedes the two SetFudgerNow calls, so each new scale shows on
+      // the next update. The fifth frame draws before the sprite is deleted (0x5f331b, 0x5f34bb).
+      if (step === 0) doc.dispatchEvent(new Event("babyz-food-splat"));
+      else if (step === 6) {
+        toy.ownerSVGElement.remove();
+        return;
+      } else if (step >= 2) {
+        doc.dispatchEvent(new CustomEvent("babyz-food-frame", {detail: {portion: toy, step, width, height}}));
+      }
+      step++;
+      timer = servingTimers.setTimeout(settle, stain ? 1000 / 14 : 30);
+    }
+    const motion = {
+      toy, scene: room, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
+      bounds: () => ({left, top, right, bottom}),
+      collide: stain ? collide : undefined,
+      contact() {},
+      rest() { timer = servingTimers.setTimeout(() => { if (!motion.checkHit?.()) settle(); }, stain ? 1000 / 14 : 30); },
+    };
+    toy.addEventListener("babyz-food-lift", () => {
+      motion.stop?.();
+      if (timer !== undefined) servingTimers.clearTimeout(timer);
+      doc.dispatchEvent(new Event("babyz-food-grab"));
+      toy.ownerSVGElement.remove();
+    }, {once: true});
+    doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: motion}));
+    // A portion already on the floor may have no movement and no scheduled rest callback.
+    if (!motion.stop && timer === undefined) motion.rest();
   }
   function bindFood(toy) {
     const stored = fridge.querySelector(`[data-food="${toy.id}"]`);
@@ -191,13 +744,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     function play(frames, then) {
       // One frame each update, then the next group.
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
       let index = 0;
       const step = () => {
         if (index < frames.length) {
           show(frames[index++]);
-          timer = clock.setTimeout(step, 30);
+          timer = timers.setTimeout(step, 30);
         } else {
           timer = null;
           then?.();
@@ -236,16 +789,17 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       event("babyz-fridge-food-pickup");
     }
     function store(slot) {
-      putOnShelf(stored, slot);
-      clock.clearTimeout(timer);
+      putOnShelf(stored, slot, toy);
+      timers.clearTimeout(timer);
       timer = null;
       shown(toy, false);
     }
     function putAway() {
       // The page keeps the food hidden for the food closet to give again as a new food.
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
       shown(toy, false);
+      steam?.remove(toy);
       toy.dataset.putAway = "";
     }
     function clip([x, y]) {
@@ -289,7 +843,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         else if (from !== null && !contents[from]) store(from);
         else {
           place(previous ?? translation());
-          clock.clearTimeout(timer);
+          timers.clearTimeout(timer);
           show(resting());
           // A motion that the grab held goes on.
           motion?.resume();
@@ -309,10 +863,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
       const [fx, fy, fw, fh] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
       const drawPoint = [Math.trunc((2 * (x + fx) + fw) / 2), Math.trunc((2 * (y + fy) + fh) / 2)];
-      const slot = slots.findIndex(rect => inside(rect, point));
-      if (slow && open && inside(container, drawPoint) && slot >= 0 && !contents[slot]) {
+      const slot = slow ? foodSlot(point, drawPoint) : -1;
+      if (slot >= 0 && !contents[slot]) {
         store(slot);
-        event("babyz-fridge-food-drop");
+        if (slot !== ovenSlot) event("babyz-fridge-food-drop");
         return;
       }
       // Then the food closet's drop test, which the closet module answers (SpriteCloset::GetDropTest, VA 0x6618b3).
@@ -334,6 +888,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // A food that the tray did not take falls from where the hand let it go.
       if (!seated) fall(point[0] - before[0], point[1] - before[1]);
     }
+    toy.addEventListener("babyz-clean-up-toy", () => {
+      motion?.stop();
+      motion = null;
+      putAway();
+    });
+    toy.addEventListener("babyz-food-scoop", ({detail}) => scoop(toy, detail));
     toy.addEventListener("babyz-chair-tap", () => {
       // Sprite_Food_Container::SetUsed plays the current level's drop and rest when its filmstrip is free.
       // It always requests the drop sound (VA 0x69dfe9-0x69e12b).
@@ -341,8 +901,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       event("babyz-fridge-food-drop");
     });
     toy.addEventListener("babyz-food-dip", dip => {
-      // A portion taken with the spoon pushes the Eating group of the level below, then the new level's Resting group
-      // (on_new_food_level, VA 0x69de46). The spoon module raises the taken count.
+      // The spoon or hand raises the taken count, then the container plays the previous level's Eating
+      // group and the new level's Resting group (on_new_food_level, VA 0x69de46).
       if (!dip.detail?.portion) return;
       const taken = Number(toy.dataset.taken ?? 0), at = foodLevel(taken);
       play(taken > 0 && taken < 10 && at ? framesNamed(`eating-${at - 1}`) : [], () => show(resting()));
@@ -383,6 +943,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }, entry() {
       // The Kitchen keeps the shelf or tray place, or the resting rectangle on the floor. A food put away is gone.
       if (toy.dataset.putAway !== undefined) return null;
+      if (oven && contents[ovenSlot] === stored) return {id: toy.id, microwave: true};
       if (contents.includes(stored)) return {id: toy.id, slot: contents.indexOf(stored)};
       if (toy.getAttribute("display") === "none") return null;
       if (toy.dataset.chairSlot !== undefined) return {id: toy.id, tray: Number(toy.dataset.chairSlot)};
@@ -397,7 +958,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       shown(stored, false);
       putAway();
       const {slot, rect} = entry ?? {};
-      if (Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length && !contents[slot]) {
+      if (entry?.microwave === true && oven && !contents[ovenSlot]) {
+        delete toy.dataset.putAway;
+        store(ovenSlot);
+      } else if (Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length && !contents[slot]) {
         delete toy.dataset.putAway;
         store(slot);
       } else if (trayFree(entry?.tray)) {
@@ -420,23 +984,100 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     .filter(toy => toy.dataset.foodModel === undefined).map(toy => [toy.id, bindFood(toy)]));
   const shelves = fridge.querySelector('[data-fridge-shown="open"]');
   const bottle = contents.find(item => item?.dataset.stored === "milk-bottle" && item.dataset.places);
-  function storeBottle(slot) {
-    const stored = bottle.cloneNode(true);
-    shelves.append(stored);
+  // Intercom and Spoon already supply the room models and the hand. The cabinet keeps a separate Away drawing.
+  const caseable = new Map(Array.from(fridge.querySelectorAll("[data-caseable]"), item => [item.dataset.caseable, item]));
+  function storeToy(kind, slot) {
+    if (!caseable.has(kind) || !Number.isSafeInteger(slot) || !slots[slot] || contents[slot]) return false;
+    const stored = caseable.get(kind).cloneNode(true);
+    stored.dataset.stored = kind;
     putOnShelf(stored, slot);
+    return true;
+  }
+  scene.addEventListener("babyz-closet-drop", event => {
+    const {kind, hand, point} = event.detail;
+    if (hand && storeToy(kind, openSlot(hand, point))) {
+      event.preventDefault();
+      saveFoods();
+    }
+  });
+  scene.addEventListener("babyz-cabinet-cancel", ({detail}) => {
+    if (storeToy(detail.kind, detail.slot)) saveFoods();
+  });
+  function storeBottle(slot, toy) {
+    putOnShelf(bottle.cloneNode(true), slot, toy);
   }
   if (bottle) scene.addEventListener("babyz-fridge-bottle-drop", event => {
     // As for a jar, test the draw point against the cabinet but use the hand to choose a free slot.
     const {from, cancel, hand, point} = event.detail;
-    const slot = cancel ? from : open && hand && inside(container, point) ? slots.findIndex(r => inside(r, hand)) : -1;
+    const slot = cancel ? from : hand ? foodSlot(hand, point) : -1;
     if (slot >= 0 && !contents[slot]) {
-      storeBottle(slot);
+      storeBottle(slot, event.detail.toy);
+      if (slot === ovenSlot) event.detail.microwave = true;
       event.preventDefault();
     }
   });
   // Wait until a stored bottle has left the room's drawing to count the bottles still outside.
   if (bottle) scene.addEventListener("babyz-milk-bottle-placed", saveFoods);
-  scene.addEventListener("babyz-spoon-placed", saveFoods);
+  // The Kitchen still owns the records for Spoons carried to other rooms.
+  const spoonRooms = doc.getElementById("chest-picture-spoon") ? Array.from(doc.querySelectorAll(".scene")) : [scene];
+  for (const room of spoonRooms) {
+    room.addEventListener("babyz-spoon-placed", saveFoods);
+    if (room !== scene) room.addEventListener("babyz-clean-up-room", cleanUp);
+  }
+  // CleanUpPlaypen asks for the room's own sprites (0x6836a4–0x6836ba). A stored jar or bowl
+  // hides its room drawing. Stored utensils have only their cabinet or microwave drawing.
+  scene.addEventListener("babyz-clean-up-room", cleanUp);
+  function cleanUp({detail}) {
+    const room = detail.scene ?? scene;
+    const before = detail.count;
+    const selector = room === scene ? "[data-hold-magic], [data-nipple-ball], [data-mouth-ball]" : "[data-mouth-ball]";
+    for (const toy of room.querySelectorAll(selector)) {
+      if (toy.getAttribute("display") === "none" || toy.dataset.chairSlot !== undefined ||
+          toy.dataset.babyHolder || toy.dataset.held) continue;
+      steam?.remove(toy);
+      toy.dispatchEvent(new Event("babyz-clean-up-toy"));
+      detail.count++;
+    }
+    if (detail.count !== before) saveFoods();
+  }
+  if (tray) {
+    // The Spoon and Milk Bottle live outside the ordinary movable toy list. Free the tray slot at
+    // pickup, then let the same copy fall if the baby throws it or its nearest place is occupied.
+    const utensil = id => {
+      const toy = doc.getElementById(id);
+      return toy?.dataset.mouthBall || toy?.dataset.nippleBall ? toy : null;
+    };
+    doc.addEventListener("babyz-toy-baby-hold", ({detail}) => {
+      const toy = utensil(detail.toy);
+      if (!toy) return;
+      const accepted = !toy.dataset.held && !toy.dataset.babyHolder && toy.dataset.chairSlot !== undefined;
+      if (detail.actor) detail.accepted = accepted;
+      if (!accepted) return;
+      toy.dataset.babyHolder = detail.actor || "main";
+      delete toy.dataset.chairSlot;
+      toy.style.translate = "";
+      saveFoods();
+    });
+    doc.addEventListener("babyz-toy-baby-drop", ({detail}) => {
+      const toy = utensil(detail.toy);
+      if (!toy) return;
+      const accepted = !toy.dataset.held && toy.dataset.babyHolder === (detail.actor || "main");
+      if (detail.actor) detail.accepted = accepted;
+      if (!accepted) return;
+      delete toy.dataset.babyHolder;
+      if (detail.tray) {
+        const rect = toy.dataset.drawRect.split(",").map(Number);
+        const [x, y] = roomPlace(toy).at;
+        const point = [Math.trunc((2 * x + rect[0] + rect[2]) / 2), Math.trunc((2 * y + rect[1] + rect[3]) / 2)];
+        if (onTray(toy, point, true, detail.chair)) {
+          positionOnTray(toy, rect);
+          saveFoods();
+          return;
+        }
+      }
+      toy.dispatchEvent(new CustomEvent("babyz-chair-fall", {detail}));
+    });
+  }
   function copy(template, id = null) {
     // A food of the template's kind with an id of its own, drawn after it, and its stored frames on the shelves.
     const kind = template.dataset.foodKind, view = template.closest("svg");
@@ -450,6 +1091,9 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     copied.append(toy);
     view.after(copied);
     const stored = scene.querySelector(`[data-food="${template.id}"]`).cloneNode(true);
+    // A new copy from the food closet starts cold even if the template is steaming.
+    toy.querySelector("[data-steam-frame]")?.remove();
+    stored.querySelector("[data-steam-frame]")?.remove();
     stored.dataset.food = toy.id;
     delete stored.dataset.stored;
     delete stored.dataset.slot;
@@ -471,16 +1115,47 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       const entries = Array.from(foods.values(), food => food.entry()).filter(Boolean);
       if (bottle) {
         const room = Array.from(scene.querySelectorAll("[data-nipple-ball]"), roomPlace);
-        const slots = contents.flatMap((item, slot) => item?.dataset.stored === "milk-bottle" ? [slot] : []);
-        entries.push({id: "milk-bottle", slots, room});
+        const slots = contents.flatMap((item, slot) =>
+          slot !== ovenSlot && item?.dataset.stored === "milk-bottle" ? [slot] : []);
+        const milk = {id: "milk-bottle", slots, room};
+        if (contents[ovenSlot]?.dataset.stored === "milk-bottle") milk.microwave = true;
+        entries.push(milk);
       }
-      const spoons = Array.from(scene.querySelectorAll("[data-mouth-ball]"))
-        .filter(toy => toy.getAttribute("display") !== "none");
-      if (spoons.length) entries.push({id: "spoon", room: spoons.map(roomPlace)});
+      const spoons = [];
+      for (const room of spoonRooms) {
+        for (const toy of room.querySelectorAll("[data-mouth-ball]")) {
+          if (toy.dataset.chestSlot !== undefined) spoons.push({chest: Number(toy.dataset.chestSlot)});
+          else if (toy.getAttribute("display") !== "none") {
+            const place = roomPlace(toy);
+            if (room !== scene) place.area = room.dataset.room;
+            spoons.push(place);
+          }
+        }
+      }
+      if (spoons.length) entries.push({id: "spoon", room: spoons});
+      if (caseable.size) {
+        const items = contents.flatMap((item, slot) => item?.dataset.caseable ? [{kind: item.dataset.caseable, slot}] : []);
+        entries.push({id: "cabinet-toys", items});
+      }
       clock.localStorage?.setItem(FOODS_KEY, JSON.stringify(entries));
     } catch {
       // Storage quotas and file-origin restrictions do not affect the current visit.
     }
+  }
+  // Original room records give the draw point of the saved pose. A turned bottle or spoon
+  // can have a different resting size. Centre the new drawing on that point and clip it
+  // to the room just as the first update does, then use the usual browser restore path.
+  function roomPosition(entry, toy, prepared) {
+    // If this layout lacks the second chair, space its three saved items along the bottom of the floor.
+    // Keep the same positions for ordinary tray toys (intercom.mjs).
+    const center = !second && [3, 4, 5].includes(entry?.tray)
+      ? [Math.trunc(width * (entry.tray - 2) / 4), height] : prepared && entry?.center;
+    if (!center || !toy) return entry;
+    const hit = toy.querySelector("rect");
+    const [dx, dy, w, h] = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
+    const x = Math.max(0, Math.min(width - w, center[0] - Math.floor(w / 2)));
+    const y = Math.max(0, Math.min(height - h, center[1] - Math.floor(h / 2)));
+    return {rect: [x, y, x + w, y + h], at: [x - dx, y - dy]};
   }
   function restoreFoods() {
     let kept = null;
@@ -489,13 +1164,22 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     } catch {
       // A malformed record or blocked local storage leaves the refrigerator's first contents.
     }
-    if (!Array.isArray(kept)) return;
+    const prepared = !Array.isArray(kept);
+    if (prepared) {
+      if (!scene.dataset.kitchenFoods) return;
+      kept = JSON.parse(scene.dataset.kitchenFoods);
+    }
     const entries = new Map(kept.filter(entry => typeof entry?.id === "string").map(entry => [entry.id, entry]));
     for (const id of entries.keys()) {
       const kind = /^(.+)-closet-\d+$/.exec(id)?.[1];
       const template = Array.from(scene.querySelectorAll("[data-food-kind]"))
         .find(node => node.dataset.foodKind === kind);
       if (template && !foods.has(id)) copy(template, id);
+      if (foods.has(id) || id === "milk-bottle" || id === "spoon") {
+        const toy = doc.getElementById(id), entry = entries.get(id);
+        if (Array.isArray(entry.room)) entry.room = entry.room.map(place => roomPosition(place, toy, prepared));
+        else entries.set(id, roomPosition(entry, toy, prepared));
+      }
     }
     // A reload brings every food back full: the container's constructor zeroes its taken count and no record keeps it
     // (Sprite_Food_Container, VA 0x69d868).
@@ -507,13 +1191,21 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       contents[contents.indexOf(bottle)] = null;
       bottle.remove();
       for (const slot of new Set(milk.slots)) storeBottle(slot);
+      if (oven && milk.microwave === true) storeBottle(ovenSlot);
       if (Array.isArray(milk.room)) scene.dispatchEvent(new CustomEvent("babyz-bottles-restore", {detail: milk.room}));
     }
     for (const [id, entry] of entries) foods.get(id)?.restore(entry);
     const spoons = entries.get("spoon")?.room;
     if (Array.isArray(spoons)) scene.dispatchEvent(new CustomEvent("babyz-spoons-restore", {detail: spoons}));
+    return entries.get("cabinet-toys")?.items;
   }
-  restoreFoods();
+  // Old food saves have no wall records. Only an explicit list, including an empty one, replaces the first fill.
+  const items = restoreFoods();
+  if (Array.isArray(items)) {
+    for (const item of items) storeToy(item?.kind, item?.slot);
+  } else {
+    for (const door of doors) if (door.first) storeToy(door.first, door.slot);
+  }
   doc.addEventListener("babyz-closet-take", event => {
     // The food closet makes a new toy of the slot's module in the hand (SpriteCloset::check_run_clicks_on_rect,
     // VA 0x660ec8): a food it took back before, or a copy of the room's first food of that kind.
@@ -528,15 +1220,21 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         scene.dataset.heldToy || scene.querySelector('[data-held="true"]')) return;
     const point = roomPoint(event);
     if (!point) return;
-    if (!open) {
-      if (inside(opening, point)) setOpen(true);
+    // The cabinets share row 85. The refrigerator, drawn last, gets that row.
+    const door = doors.find(({container}) => inside(container, point));
+    // The left cabinet ignores presses in a shell at most 950 pixels wide (Kitchen RVA 0x2bfa).
+    const atOven = oven && inside(oven.box, point);
+    if (atOven) {
+      if (!oven.take(point, Boolean(contents[ovenSlot]))) return;
+    } else if (!door || (door.name === "left" && width <= 950)) return;
+    else if (fridge.dataset[door.state] !== "true") {
+      if (inside(door.opening, point)) setOpen(true, door);
       return;
     }
     // SpriteContainer::RunClicks asks the slots in turn for a press inside the cabinet's rectangle (VA 0x664d8c), and
     // the door's routine then looks at its strips.
-    const slot = inside(container, point)
-      ? slots.findIndex((rect, index) => contents[index] && inside(rect, point)) : -1;
-    if (slot >= 0) {
+    const slot = atOven ? ovenSlot : openSlot(point, point);
+    if (slot >= 0 && contents[slot]) {
       const stored = contents[slot];
       if (bottle && stored.dataset.stored === "milk-bottle") {
         const take = new CustomEvent("babyz-fridge-bottle-take", {cancelable: true, detail: {pointer: event, slot}});
@@ -545,10 +1243,21 @@ export function bindKitchenFridge(doc, clock = globalThis) {
           contents[slot] = null;
           stored.remove();
         }
+      } else if (stored.dataset.caseable) {
+        const detail = {toy: stored.dataset.caseable, pointer: event, point};
+        doc.dispatchEvent(new CustomEvent("babyz-closet-take", {detail}));
+        const held = scene.dataset.heldToy && doc.getElementById(scene.dataset.heldToy);
+        if (held) {
+          held.dataset.cabinetSlot = String(slot);
+          contents[slot] = null;
+          stored.remove();
+          saveFoods();
+        }
       } else foods.get(stored.dataset.food)?.take(event, point, slot);
+      if (atOven && !contents[slot]) steam?.move(stored, doc.getElementById(scene.dataset.heldToy), true);
       return;
     }
-    if (closing.some(rect => inside(rect, point))) setOpen(false);
+    if (door.closing.some(rect => inside(rect, point))) setOpen(false, door);
   });
 }
 

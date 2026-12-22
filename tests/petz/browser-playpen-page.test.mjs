@@ -65,6 +65,35 @@ test("at Petz 4's smallest window the Playpen is one to one; a smaller page show
   assert.deepEqual([layout.snapshot().width,layout.snapshot().height],[560*scale,414*scale]);
  }finally{layout.dispose();}
 });
+test('the Test Pen uses the menu rows and restores the original Playpen menu on exit',()=>{
+ for(const hidden of [false,true]){
+  const p=fakePage(),display=hidden?'none':'flex';
+  p.menuBar.style={display};
+  p.page.ownerDocument.querySelector=()=>({getBoundingClientRect:()=>({width:300})});
+  const layout=p.layout();
+  try{
+   p.hideMenu(hidden);
+   const home=stage(layout);
+   layout.setPlaypen(home);
+   const enter=()=>{
+    const {right:width,bottom:height}=layout.playpenStage(true);
+    layout.setPlaypen({mode:'trial',width,height});
+    assert.equal(p.menuBar.style.display,'none');
+    assert.equal(p.menuBar.dataset.roomMenuHidden,String(hidden));
+    assert.equal(shown(p).marginTop,'-48px');
+    assert.equal(layout.snapshot().height,p.view.innerHeight);
+   };
+   enter();
+   assert.equal(shown(p).width,'980px');
+   p.resize(960,640);
+   enter();
+   layout.setPlaypen(stage(layout));
+   assert.equal(p.menuBar.style.display,display);
+   assert.equal(shown(p).marginTop,hidden?'-48px':'-26px');
+   assert.deepEqual(p.requests,[]);
+  }finally{layout.dispose();}
+ }
+});
 test('with the menu bar hidden the stage is 22 rows taller for the same page',()=>{
  const p=fakePage({width:1280,height:720}),layout=p.layout();
  try{

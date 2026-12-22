@@ -2,6 +2,9 @@
 
 Reframed is a fan project that lets you play PF.Magic’s virtual pet games in your browser or on your desktop.
 
+> [!NOTE]
+> We use generative AI to write and debug Reframed’s code and to create automated tests.
+
 | Game | Browser | Desktop |
 | --- | --- | --- |
 | <img src="web/icons/icon-192.png" width="24" height="24" alt=""> **Petz Reframed** | [Play Petz](https://reframed.petzonline.party/petz/) | [Windows][petz-win] · [macOS][petz-mac] · [Linux (.deb)][petz-linux] |
@@ -53,6 +56,8 @@ The [mod catalog](https://github.com/PetzReframed/Reframed-Mods), [Rehome bot](h
 ## Licence
 
 The [MIT licence](LICENSE) covers Reframed’s code and documentation. The original games, artwork, sounds and other game content belong to their respective rights holders.
+
+The 15 [Babyz MIDI arrangements](docs/babyz/songs.md#reframed-arrangements) created for Reframed are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 [petz-win]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-windows-x64.exe
 [petz-mac]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-macos-universal.dmg

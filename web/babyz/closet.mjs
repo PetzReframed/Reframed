@@ -77,6 +77,7 @@ function handFree(scene) {
 // sound. The result keeps the counts and the position and takes a slot.
 export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   const scene = svg.closest(".scene");
+  const timers = scene.babyzTimers ?? clock;
   const slots = options.slots ?? rects(svg.dataset.slots);
   const columns = options.columns ?? Number(svg.dataset.columns ?? 1);
   const limit = options.limit ?? Number(svg.dataset.limit ?? 0);
@@ -89,9 +90,17 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     frames: Array.from(node.querySelectorAll("[data-button-state]"))}));
   let countTimer = null, buttonTimer = null, pointer = null, at = null;
   const closet = {position: start, counts: slots.map(() => 0), slots, columns, isOpen};
+  // SpriteCloset::toy_can_be_instantiated (VA 0x6605f7) checks the unique flag for both drawing and pickup.
+  // A book can be in another room or hidden inside the Frog. Hidden models and returned books have no slot.
+  function available(item) {
+    if (item.dataset.unique === undefined) return true;
+    const copies = doc.querySelectorAll(`[data-toy-kind="${item.dataset.takes}"]`);
+    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined ||
+                                      toy.ownerSVGElement.getAttribute("display") !== "none");
+  }
   closet.entryAt = slot => slot + closet.position * columns;
   closet.itemAt = slot => items.find(item => Number(item.dataset.slot) === slot &&
-                                     Number(item.dataset.entry) === closet.entryAt(slot));
+                                     Number(item.dataset.entry) === closet.entryAt(slot) && available(item));
   function drawButtons() {
     // A button draws only while its closet's door is open or the closet has none (VA 0x677c56).
     for (const {frames, state} of buttons) {
@@ -104,7 +113,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
       // A slot shows the entry at its place from the position on while its count is 0.
       for (const item of items) {
         const slot = Number(item.dataset.slot);
-        shown(item, Number(item.dataset.entry) === closet.entryAt(slot) && !closet.counts[slot]);
+        shown(item, Number(item.dataset.entry) === closet.entryAt(slot) && !closet.counts[slot] && available(item));
       }
     }
     drawButtons();
@@ -119,11 +128,11 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
       closet.counts[slot] = Math.max(count - 1, 0);
     });
     closet.refresh();
-    if (closet.counts.some(Boolean)) countTimer = clock.setTimeout(countDown, UPDATE);
+    if (closet.counts.some(Boolean)) countTimer = timers.setTimeout(countDown, UPDATE);
   }
   closet.resume = () => {
-    clock.clearTimeout(countTimer);
-    countTimer = isOpen() && closet.counts.some(Boolean) ? clock.setTimeout(countDown, UPDATE) : null;
+    timers.clearTimeout(countTimer);
+    countTimer = isOpen() && closet.counts.some(Boolean) ? timers.setTimeout(countDown, UPDATE) : null;
   };
   // The first slot that holds the point and whose count is 0, or -1.
   closet.claim = point => slots.findIndex((rect, slot) => inside(rect, point) && !closet.counts[slot]);
@@ -163,12 +172,12 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   }
   function held() {
     update("held");
-    buttonTimer = clock.setTimeout(held, UPDATE);
+    buttonTimer = timers.setTimeout(held, UPDATE);
   }
   function release(event) {
     if (event.pointerId !== pointer) return;
     pointer = null;
-    clock.clearTimeout(buttonTimer);
+    timers.clearTimeout(buttonTimer);
     buttonTimer = null;
     update("up");
   }
@@ -183,7 +192,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
       at = roomPoint(svg, event) ?? at;
       pointer = event.pointerId;
       update("new");
-      buttonTimer = clock.setTimeout(held, UPDATE);
+      buttonTimer = timers.setTimeout(held, UPDATE);
     });
     // The document hears a release anywhere on the page, where the scene hears only one inside it, so a held button
     // stops when the press ends outside the room
@@ -196,8 +205,20 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   const section = svg.closest("section.house-room");
   if (section && clock.MutationObserver) {
     new clock.MutationObserver(() => {
-      if (!section.hidden) closet.reset();
+      if (!section.hidden) return closet.reset();
+      // A new closet on entry has neither a pending refill sound nor a held scroll button.
+      timers.clearTimeout(countTimer);
+      timers.clearTimeout(buttonTimer);
+      countTimer = buttonTimer = pointer = null;
     }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
+  }
+  if (items.some(item => item.dataset.unique !== undefined)) {
+    // The house may restore saved copies after this module binds. Returning a toy hides or removes it only
+    // after its synchronous drop test, so refresh once that handler has finished.
+    doc.addEventListener("DOMContentLoaded", closet.refresh, {once: true});
+    doc.addEventListener("babyz-closet-drop", () => queueMicrotask(closet.refresh));
+    // Room cleanup announces completion after all the loose copies have left the room.
+    doc.addEventListener("babyz-toys-cleaned", closet.refresh);
   }
   // A closet with its own drawing draws itself once it is bound.
   if (!options.refresh) closet.refresh();

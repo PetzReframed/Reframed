@@ -32,7 +32,7 @@ Each playscene has its own props, hosts and activities. These pages describe how
 | [Pets and toys](toy-interactions.md) | What happens between a pet and a toy outside the toy's own class: holes, scratching posts, chew toys, carrying, nosing a toy away, swatting, the sled and toy modules that register behaviours. |
 | [Toy classes in the port](toys-in-the-port.md) | The port's implementation of individual toy classes: bowls, treat boxes, food, mugs, spray bottles, feeding toys, the Auto-Rolling Ball, the Music Box, the garden toys and the plush toys. |
 | [Toy modules](toys.md) | A native analysis of the original `.toy` modules: how a module is built, how toys are spawned at run time, garments, the reconstruction order, Cleanup slots, the toy soak and the limits of what was verified. |
-| [Fast weather](weather.md) | A port addition and deliberate deviation that shortens the original weather waits. The page gives the original timing and what the option changes. |
+| [Weather Effects](weather.md) | Room choices, rare thunderstorms and fog, Wild West sandstorms and how rain and snow particles sleep between showers. |
 
 ## Bugs
 
@@ -122,6 +122,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [Pets walked out of view in cropped widescreen rooms](bugs/port/widescreen-pets-walked-out-of-view.md)
 - [Items fell from widescreen ledges after room travel](bugs/port/widescreen-ledge-items-fell-after-travel.md)
 - [Visible joins in the wide Nursery](bugs/port/wide-nursery-visible-joins.md)
+- [The widescreen Nursery kept the Classic running area](bugs/port/wide-nursery-running-zone.md)
 - [The widescreen Beach's left floor began at the umbrella's foot](bugs/port/widescreen-beach-left-floor.md)
 - [The floor ran up the walls in the widescreen Arabia room's added sides](bugs/port/widescreen-arabia-wall-floor.md)
 - [The dishwasher's top was not a ledge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-dishwasher-top-no-ledge.md)
@@ -155,6 +156,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [Visible frame edges in the widescreen Gypsy Circus travel scene](bugs/port/widescreen-circus-travel-scene-frame-outline.md)
 - [A darker first column and last row outlined the old frame in the widescreen South Seas Island](bugs/port/widescreen-south-seas-frame-outline.md)
 - [Clipped stones and a palm seam in the widescreen South Seas Island](bugs/port/widescreen-south-seas-clipped-rocks-and-palms.md)
+- [Water footprints appeared on dry sand in the wide South Seas room](bugs/port/wide-south-seas-water-steps.md)
 - [South Seas fell back to Classic when loading its wave](bugs/port/widescreen-south-seas-wave-resource-fallback.md)
 - [The original's last row and outer columns outlined the old frame in the widescreen South Seas Island travel scene](bugs/port/widescreen-south-seas-travel-scene-frame-outline.md)
 - [A darker line in the sky marked the old right edge of the widescreen Snow Scene](bugs/port/widescreen-snow-scene-sky-line.md)

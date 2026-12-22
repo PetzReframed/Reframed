@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Doll_T2\Sounds
+bigteddy01.wav
+bigteddy02.wav
+bigteddy03.wav
+bigteddy04.wav
+bigteddy05.wav
+bigteddy06.wav
+bigteddy07.wav

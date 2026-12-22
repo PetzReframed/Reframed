@@ -4,6 +4,7 @@ import {createNativePetIdentityInfo} from './native-pet-identity-info.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {createNativeLoadInfoReading} from './native-load-info-reading.js';
 import {createNativeApplicationSplashBitmap} from './native-application-splash-bitmap.js';
+import {nativeAnsiText} from './native-ansi-text.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 // The Petz Profile's Family Tree window: 413dc0..413f61 (a 28000..28999 row of
 // popup 413000; 4140d0 passes the pet 658a94 and the row minus 27999), its
@@ -69,13 +70,16 @@ export function createNativeFamilyTree(world){
  }
  // GetWindowOrgEx and the PAINTSTRUCT rcPaint in logical coordinates.
  function paintRect(ps){const memory=heap(),dc=memory.readPointer(ps,0),r=memory.bytes(ps,8,16);return frame(8,at=>{call('getWindowOrgEx',dc,at(0,8));const p=at(0,8);return{dc,left:int(r,0)+int(p,0),top:int(r,4)+int(p,4),right:int(r,8)+int(p,0),bottom:int(r,12)+int(p,4)};});}
+ function portrait(index){
+  const picture=heap().readPointer(info(index),0x1404);
+  return nil(picture)?null:heap().readPointer(picture,0); // XDib::GetBitmap 46d940
+ }
  // 413260(roster index or -1, PAINTSTRUCT, x, y, text, sex, unknown-pet bitmap).
  function drawNode(index,ps,x,y,value,sex,unknown){
   const r=paintRect(ps),dc=r.dc,left=x-0x3b,top=y-0x2d;
   if(left>=r.right||top>=r.bottom||left+0x76<=r.left||top+Math.imul(global('global658adc'),2)<=r.top)return;
-  let bitmap=unknown,draw=true;
-  if(index>=0){const picture=heap().readPointer(info(index),0x1404);if(nil(picture))draw=false;else bitmap=heap().readPointer(picture,0);} //XDib::GetBitmap 46d940
-  if(draw&&!nil(bitmap)){frame(0x18,at=>call('getObjectA',bitmap,0x18,at(0,0x18)));bitmapBlt(dc,x-0x36,y-0x28,bitmap,0xcc0020,0,false);}
+  const bitmap=index<0?unknown:portrait(index);
+  if(!nil(bitmap)){frame(0x18,at=>call('getObjectA',bitmap,0x18,at(0,0x18)));bitmapBlt(dc,x-0x36,y-0x28,bitmap,0xcc0020,0,false);}
   const old=call('selectObject',dc,call('createPen',0,2,sex?0x02b79ef0:0x02ffca82)); //PALETTERGB: pink for a female, light blue for a male
   call('moveToEx',dc,left,top,null);call('lineTo',dc,left+0x76,top);call('lineTo',dc,left+0x76,top+0x5a);call('lineTo',dc,left,top+0x5a);call('lineTo',dc,left,top);
   call('deleteObject',call('selectObject',dc,old));
@@ -93,22 +97,30 @@ export function createNativeFamilyTree(world){
  // 4135b0(AncestryInfo, PAINTSTRUCT, x, y, depth, format, unknown-pet bitmap). Frame 0x240: time +0, status +4,
  // date +c (0x34), text +40 (0x200). A node in the roster (LoadInfo +320 = AncestryInfo +1c) shows its LoadInfo
  // name, breed, date and PetzInfo owner; any other its AncestryInfo name, breed (4bb9b0), date and adopter.
- function drawTree(node,ps,x,y,depth,format,unknown){
+ function drawTree(node,ps,x,y,depth,format,unknown,cards){
   if(nil(node))fail('a parent AncestryInfo for each drawn node');
+  const parents=depth>0&&(!nil(node.field0)||!nil(node.field4));
+  const rise=parents?Math.imul(1<<((depth-1)&31),global('global658adc')):0;
   frame(0x240,at=>{
    const count=global('global66aa04');let i=0;
    for(;i<count;i++)if(call('uuidEqual',row(i).subarray(0x320,0x330),node.field1c,at(4,4)))break;
-   const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,node.field14||node.field18,true);
-   const tm=call('localtime',time);if(nil(tm))fail('localtime result');const date=at(0xc,0x34);strftime(date,tm);
+   const date=at(0xc,0x34),stamp=node.field14||node.field18;
+   if(!stamp)call('loadStringA',shell().field518,0x1c02,date,date.length);
+   else{
+    const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,stamp,true);
+    const tm=call('localtime',time);if(nil(tm))fail('localtime result');strftime(date,tm);
+   }
    const out=at(0x40,0x200);
    if(i===count){call('sprintf',out,format,text(node.field8),breed(node.fieldc),date,text(node.field10));i=-1;}
    else{const owner=identity.getText(info(i).field5bbb8);call('sprintf',out,format,row(i).subarray(2),displayName(i),date,owner);}
-   drawNode(i,ps,x,y,out,node.flag31,unknown);
+   // Copy the labels while the native frame is live. The browser centres the whole card, including its text.
+   if(cards)cards.push({x,y:y+40,rise,depth,sex:node.flag31,bitmap:i<0?null:portrait(i),fields:nativeAnsiText(out.subarray(0,length(out))).split(/\r\n?|\n/)});
+   else drawNode(i,ps,x,y,out,node.flag31,unknown);
   });
-  if((!nil(node.field0)||!nil(node.field4))&&depth>0){
-   drawLinks(ps,x,y,depth);const next=x+0xd1,d=depth-1,k=1<<(d&31);
-   drawTree(node.field0,ps,next,y-Math.imul(k,global('global658adc')),d,format,unknown);
-   drawTree(node.field4,ps,next,Math.imul(k,global('global658adc'))+y,d,format,unknown);
+  if(parents){
+   if(!cards)drawLinks(ps,x,y,depth);
+   drawTree(node.field0,ps,x+0xd1,y-rise,depth-1,format,unknown,cards);
+   drawTree(node.field4,ps,x+0xd1,y+rise,depth-1,format,unknown,cards);
   }
  }
  // WM_QUIT for the 413dc0 loop: the first PostQuitMessage ends it after the current dispatch.
@@ -160,11 +172,14 @@ export function createNativeFamilyTree(world){
    const ps=memory.bytes(raw,0x100,0x40);call('beginPaint',h,ps);let palette=null;const dc=()=>memory.readPointer(ps,0);
    if(!nil(world.global6626a8)){palette=call('selectPalette',dc(),world.global6626a8,0);call('realizePalette',dc());}
    const y=(Math.trunc(global('global658f14')/2)-0x28)|0;
-   if(int(ps,4)!==0){const brush=call('getStockObject',0);call('fillRect',dc(),memory.bytes(raw,0x108,16),brush);}
-   call('setWindowOrgEx',dc(),global('global6590e0'),global('global659214'),null);
-   drawTree(info(global('global658f2c')).field5bbb4,ps,0x5e,y,(global('global658ae0')-1)|0,global('global658a98'),global('global659548'));
+   const cards=world.presentFamilyTree?[]:null;
+   if(!cards&&int(ps,4)!==0){const brush=call('getStockObject',0);call('fillRect',dc(),memory.bytes(raw,0x108,16),brush);}
+   if(!cards)call('setWindowOrgEx',dc(),global('global6590e0'),global('global659214'),null);
+   drawTree(info(global('global658f2c')).field5bbb4,ps,0x5e,y,(global('global658ae0')-1)|0,global('global658a98'),global('global659548'),cards);
    if(!nil(palette))call('selectPalette',dc(),palette,0);
-   call('endPaint',h,ps);return 0;
+   call('endPaint',h,ps);
+   if(cards)call('presentFamilyTree',h,{cards,generations:global('global658ae0'),width:global('global658e04'),height:global('global658f14')});
+   return 0;
   }
   if(message===1){
    const create=memory.readPointer(lp,0),value=new DataView(memory.bytes(create,0,4).buffer,memory.bytes(create,0,4).byteOffset,4).getUint32(0,true);
@@ -176,15 +191,21 @@ export function createNativeFamilyTree(world){
    const rect=memory.bytes(raw,0x164,16),d=new DataView(rect.buffer,rect.byteOffset,16);[0,0,1000,1000].forEach((v,i)=>d.setInt32(i*4,v,true));
    const height=call('drawTextA',dc,measure,length(measure),rect,0x401); //DT_CALCRECT | DT_CENTER in the window DC's default font
    world.global63b470=(height+0x14)|0;world.global658adc=Math.trunc((world.global63b470+0x5a)/2);
-   world.global659548=world.loadNativeFamilyTreeBitmap43d350===undefined?createNativeApplicationSplashBitmap(world).load(shell().field518,0x1fd,world.global6626a8):call('loadNativeFamilyTreeBitmap43d350',shell().field518,0x1fd,world.global6626a8);
+   // Browser cards have a fixed 192-pixel row and use initials for absent portraits.
+   if(world.presentFamilyTree){world.global658adc=96;world.global659548=null;}
+   else world.global659548=world.loadNativeFamilyTreeBitmap43d350===undefined?createNativeApplicationSplashBitmap(world).load(shell().field518,0x1fd,world.global6626a8):call('loadNativeFamilyTreeBitmap43d350',shell().field518,0x1fd,world.global6626a8);
    world.global6590e0=-1;const g=global('global658ae0');
-   world.global658e04=(Math.imul(g,0xd1)-0x15)|0;world.global658f14=(Math.imul(Math.imul(1<<((g-1)&31),global('global658adc')),2)+0x78)|0;
+   world.global658e04=(Math.imul(g,0xd1)-0x15)|0;world.global658f14=(Math.imul(Math.imul(1<<((g-1)&31),global('global658adc')),2)+(world.presentFamilyTree?32:0x78))|0;
    call('releaseDC',h,dc);
   }else if(message===2){if(!nil(global('global659548')))call('deleteObject',world.global659548);postQuit();}
   else if(message===3){if(!call('isIconic',h))call('getWindowRect',h,memory.bytes(dlg(),0x14,16));}
   else if(message===5){
    world.global659210=lp&65535;world.global658f9c=(global('global658e04')-world.global659210)|0;world.global658f18=lp>>>16;world.global658a8c=(global('global658f14')-world.global658f18)|0;
    if(global('global6590e0')===-1){world.global659214=Math.trunc(world.global658a8c/2);world.global6590e0=0;}
+   if(world.presentFamilyTree){
+    world.global6590e0=Math.max(0,Math.min(world.global6590e0,world.global658f9c));
+    world.global659214=Math.max(0,Math.min(world.global659214,world.global658a8c));
+   }
    // SCROLLINFO: cbSize 0x1c, SIF_ALL | SIF_DISABLENOSCROLL, nMin 0, nMax, nPage, nPos (nTrackPos is not written).
    const si=memory.bytes(raw,0x140,0x1c),d=new DataView(si.buffer,si.byteOffset,0x1c);
    for(const [o,v] of [[0xc,global('global658e04')],[0,0x1c],[4,0x1f],[8,0],[0x10,global('global659210')],[0x14,global('global6590e0')]])d.setInt32(o,v,true);

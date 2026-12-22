@@ -102,6 +102,7 @@ class ImageInputsTests(unittest.TestCase):
         for path in ('web/petz/scene.js', 'tests/petz/check_browser_room_cheats.py',
                      'resources/restored-rooms/rooms.json', 'resources/petz/index.json'):
             self.assertEqual(affected_games([path]), (True, False), path)
+        self.assertEqual(affected_games(['desktop/src/asset-editor.js']), (True, False))
         self.assertEqual(affected_games(['tests/oddballz/check_browser_oddballz_playpen.py']), (False, True))
         self.assertEqual(affected_games(['web/babyz/index.html']), (False, False))
         self.assertEqual(affected_games(['web/petz/a.js', 'web/oddballz/b.js']), (True, True))
@@ -198,6 +199,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertTrue({'ready', 'runtime_assets', 'web-build', 'web-compression', 'runtime', 'asset-brotli-check'} <= dependencies('default'))
         self.assertNotIn('runtime_assets', dependencies('runtime'))
         self.assertNotIn('web-build', dependencies('asset-brotli-check'))
+        self.assertIn('web-build', dependencies('record-tools'))
+        self.assertNotIn('record-tools', dependencies('default'))
         check = (ROOT / 'Dockerfile').read_text().split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
         self.assertIn('COPY tools/shared/http_brotli.mjs tools/shared/', check)
         self.assertNotIn('COPY --from=runtime_assets', check)
@@ -428,7 +431,8 @@ class ImageInputsTests(unittest.TestCase):
     def test_pull_request_scope_skips_the_image_job_only_for_paths_that_cannot_reach_it(self):
         needed = pr_image_scope.image_tests()
         # What the image job runs, and what those files import (also the launch guard the tests package installs).
-        for path in ('tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
+        for path in ('tests/babyz/test_installed_picture_frames.py', 'tests/babyz/room_fixture.py',
+                     'tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
                      'tests/petz/browser_packet_cache_probe.py', 'tests/petz/native_manual_close.py',
                      'tests/shared/test_help_resources.py', 'tests/petz/browser-help-find.test.mjs',
                      'tests/petz/browser-local-files.test.mjs', 'tests/petz/browser-container-form.test.mjs',
@@ -470,6 +474,7 @@ class ImageInputsTests(unittest.TestCase):
             workflow = root / pr_image_scope.IMAGE_WORKFLOW
             workflow.parent.mkdir(parents=True)
             workflow.write_text('run: python -m unittest tests.entry tests.removed deploy.test_direct\n'
+                                'run: python -m tests.babyz.check_rebuilt\n'
                                 'run: python deploy/probe.py\n'
                                 'run: node --test tests/fixture.js\n', encoding='utf-8')
             tests = root / 'tests'
@@ -482,7 +487,7 @@ class ImageInputsTests(unittest.TestCase):
             (deploy / 'probe.py').write_text('from .helper import probe\n', encoding='utf-8')
             (deploy / 'helper.py').write_text('from deploy.test_support import sample\n', encoding='utf-8')
             removed = {'tests/removed.py', 'tests/removed_dependency.py', 'tests/removed-fixture.js',
-                       'deploy/test_direct.py', 'deploy/test_support.py'}
+                       'deploy/test_direct.py', 'deploy/test_support.py', 'tests/babyz/test_installed_removed.py'}
             changes = removed | {'tests/unrelated.py', 'deploy/test_unrelated.py'}
             needed = pr_image_scope.image_tests(root, changes)
             self.assertEqual(changes & needed, removed)
@@ -547,9 +552,10 @@ class ImageInputsTests(unittest.TestCase):
                 change = ('tools/shared/' + tool).encode() + b'\0'
                 self.assertEqual(answer(request, change)[0], 'image=false\n')
                 self.assertEqual(answer(request, change + b'tools/shared/http_brotli.mjs\0')[0], 'image=true\n')
-            self.assertEqual(answer(request, nursery)[0], 'image=false\n')
-            for runtime in (b'tools/babyz/build_bundle.py', b'server/babyz/assets.py', b'web/babyz/app.js'):
-                self.assertEqual(answer(request, nursery + runtime + b'\0')[0], 'image=true\n')
+            self.assertEqual(answer(request, nursery)[0], 'image=true\n')
+            for runtime in (b'tools/babyz/assets/build.py', b'resources/babyz/index.json', b'web/babyz/house-travel.mjs',
+                            b'tests/babyz/check_built_house.py'):
+                self.assertEqual(answer(request, runtime + b'\0')[0], 'image=true\n')
             text, git = answer(request, b'tests/shared/test_changelog.py\0.github/dependabot.yml\0')
             self.assertEqual(text, 'image=false\n')
             self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-only', '--no-renames', '-z', base + '...' + head, '--'])
@@ -684,6 +690,20 @@ class ImageInputsTests(unittest.TestCase):
         self.assertEqual(len(versions), 1, 'The image and the workflows use different Python versions; change them together: '
                          + '; '.join(f'{name}: {", ".join(listed)}' for name, listed in found.items() if listed))
 
+    def test_container_plays_the_exported_house_without_a_source_mount(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
+        export = workflow.index('--babyz-house "$READY_WORK/babyz/house"')
+        build = workflow.index(self.step_running(workflow, 'docker buildx build', '--build-context'))
+        self.assertLess(export, build)
+        run = workflow[build:workflow.index('docker push')]
+        self.assertNotIn('BABYZ_HOUSE_DIR=', run)
+        self.assertNotIn('src=$READY_WORK/babyz/', run)
+        enabled = run.index('PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=true')
+        self.assertIn('babyz-soon', run[:enabled])
+        play = run.index('-m tests.babyz.check_built_house --url')
+        self.assertLess(enabled, play)
+        self.assertLess(play, run.index('PETZ_GAME_CHOOSER=false -e BABYZ_ENABLED=true'))
+
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
@@ -754,7 +774,7 @@ class ImageInputsTests(unittest.TestCase):
         # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it. The voice
         # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.shared.prepare_http_compression' in line]
-        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz'])
+        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz', 'babyz'])
         self.assertNotIn('resources/petz/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
@@ -846,7 +866,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
         self.assertIn('--kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli', docker)
         check = docker.split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
-        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz')):
+        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz'), ('babyz', '/babyz')):
             self.assertIn(f'--root /check/assets/{source} --out /check/http-compression{sidecars} --verify', check)
         self.assertNotIn('voice', docker)
         self.assertTrue((ROOT / 'server' / 'petz' / 'voice_engine_files.py').is_file() and allowed('server/petz/voice_engine_files.py'))

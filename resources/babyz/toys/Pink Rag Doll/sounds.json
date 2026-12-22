@@ -1,0 +1,9 @@
+{
+ "DOLL5_01": {"file": "sounds/DOLL5_01.wav", "label": "doll5_01", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Pink Rag Doll.toy SOUNDS_DOLL_T5": [0]}},
+ "DOLL5_02": {"file": "sounds/DOLL5_02.wav", "label": "doll5_02", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Pink Rag Doll.toy SOUNDS_DOLL_T5": [1]}},
+ "DOLL5_03": {"file": "sounds/DOLL5_03.wav", "label": "doll5_03", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Pink Rag Doll.toy SOUNDS_DOLL_T5": [2]}},
+ "DOLL5_04": {"file": "sounds/DOLL5_04.wav", "label": "doll5_04", "format": "IMA ADPCM, 22050 Hz, mono, 0.461 s", "lists": {"Toyz/Pink Rag Doll.toy SOUNDS_DOLL_T5": [3]}},
+ "DOLL5_05": {"file": "sounds/DOLL5_05.wav", "label": "doll5_05", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Pink Rag Doll.toy SOUNDS_DOLL_T5": [4]}},
+ "DOLL5_06": {"file": "sounds/DOLL5_06.wav", "label": "doll5_06", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Pink Rag Doll.toy SOUNDS_DOLL_T5": [5]}},
+ "DOLL5_07": {"file": "sounds/DOLL5_07.wav", "label": "doll5_07", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Pink Rag Doll.toy SOUNDS_DOLL_T5": [6]}}
+}

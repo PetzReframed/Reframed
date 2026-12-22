@@ -113,10 +113,12 @@ class GardenPageTests(unittest.TestCase):
             'data-room="Back Yard" transform="translate('), view[:300])
         groups = re.findall(r'data-toy-frame="([^"]+)"', view)
         self.assertEqual(groups, [group for group in SEED_GROUPS for _ in range(2 if group == "UsedAB" else 1)])
-        self.assertEqual(len(SEED_GROUPS), 24)
-        self.assertEqual((SEED_GROUPS[:6], SEED_GROUPS[6], SEED_GROUPS[20], SEED_GROUPS[21:]),
-                         (("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "DroppedB"), "UsedAB", "UsedCF",
-                          ("BloomAA", "BloomBA", "BloomCA")))
+        self.assertEqual(SEED_GROUPS[:6], ("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "DroppedB"))
+        # A touch has a Used sequence even in bloom. Only the first variety's two earliest stages have no rest.
+        stages = [v + s for v in "ABC" for s in "ABCDEF"]
+        self.assertEqual(SEED_GROUPS[6:24], tuple("Used" + tag for tag in stages))
+        self.assertEqual(SEED_GROUPS[24:27], ("BloomAA", "BloomBA", "BloomCA"))
+        self.assertEqual(SEED_GROUPS[27:], tuple("Planted" + tag for tag in stages if tag not in ("AE", "AF")))
         # Both toys draw apart from the room's image, the model after them and all before the baby.
         self.assertLess(html.index('id="back-yard-tulip-seeds"'), html.index('id="back-yard-tulip-seed"'))
         self.assertLess(html.index('id="back-yard-tulip-seed"'), html.index('aria-label="Baby in the Back Yard"'))

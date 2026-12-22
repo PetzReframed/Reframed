@@ -427,6 +427,9 @@ export function nativeActorCollector(destination, source, count, scene, filter, 
   const list = NativeRuntimeView.owner(scene), rule = NativeRuntimeView.owner(filter);
   if (list === to || rule === to || list?.memory !== from.memory || rule?.memory !== from.memory) return null;
   return (i, j, child) => {
+    // Screening may replace the slot reader and restore the actor's own
+    // fields before the direct-actor check runs.
+    if (ownValue(from.slots, 'read') !== from.nonemptySlots) return false;
     const token = from.dataView.getUint32(i * 4, true), record = registered.get(child);
     if (!record || record.freed || record === to || record.memory !== from.memory ||
         record.token0 !== token || !directActor(record.raw, child)) return false;

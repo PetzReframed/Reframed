@@ -280,6 +280,84 @@ Smaller items of the record layer, measured in the same profile:
 - The payload's 274 MB copy of the files packet (`native-application-loader.js` restore, then
   `browser-runtime-filesystem.js` copies it again with `slice()`) costs nothing per update. It costs 274 MB of
   memory and a copy at start-up, about 0.17–0.25 s in a Node microbenchmark of 2,000 file-sized slices.
+
+## Crowded Family Room
+
+A 20 Hz simulation has 50 ms for an update, including drawing. When work takes longer, the
+next input sample and the next visible frame both wait. With 100 active pets, one pet checking
+each of the others means up to 9,900 ordered pairs per pass. Footprints add more work even
+after their last visible frame. The [large household measurements](../testing/performance.md#measuring-large-households)
+run the same saved pets in the same order on both revisions. A live room can still choose different
+actions on each run. Compare builds within a job, since runner speed varies.
+
+### Live room results
+
+Each cell shows the baseline followed by the candidate. Both used Chromium with the
+simulation worker and 20 presentation FPS. Visible gaps measure time between displayed
+frames. Pointer delays cover 12 moves from the browser event to the first game input
+sample. Only the largest count in each job has a pointer sample.
+
+| Run | Pets | TPS | Median update (ms) | p95 update (ms) | p95 visible gap (ms) | Median pointer delay (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Sustained, release](https://github.com/PetzReframed/Reframed/actions/runs/50819051567) | 50 | 3.16 → 3.04 | 286 → 303 | 431 → 377 | 450 → 383 | — |
+| Same run | 100 | 0.77 → 0.86 | 1,241 → 1,061 | 1,623 → 1,432 | 2,283 → 2,167 | 1,056 → 565 |
+| [Sustained, source](https://github.com/PetzReframed/Reframed/actions/runs/50797362126) | 50 | 2.98 → 2.97 | 310 → 319 | 396 → 373 | 400 → 383 | — |
+| Same run | 100 | 0.58 → 0.92 | 1,610 → 1,020 | 2,536 → 1,231 | 2,917 → 1,950 | 957 → 446 |
+| [Short, release](https://github.com/PetzReframed/Reframed/actions/runs/50808875860) | 20 | 10.96 → 9.86 | 88 → 96 | 104 → 121 | 117 → 133 | — |
+| Same run | 50 | 2.99 → 3.66 | 323 → 258 | 380 → 308 | 433 → 333 | 192 → 193 |
+| [Six counts, release](https://github.com/PetzReframed/Reframed/actions/runs/50813272405) | 20 | 6.47 → 6.08 | 147 → 161 | 188 → 192 | 233 → 200 | — |
+| Same run | 50 | 2.09 → 1.94 | 437 → 479 | 515 → 553 | 617 → 1,217 | — |
+| Same run | 80 | 0.97 → 1.12 | 935 → 812 | 1,279 → 1,035 | 1,983 → 1,750 | — |
+| Same run | 100 | 0.50 → 0.70 | 1,834 → 1,327 | 2,318 → 1,614 | 2,633 → 2,400 | 1,091 → 1,072 |
+
+Both sustained comparisons recorded 181 updates per build at each crowded count. The
+short run recorded 82 per build at 50 pets and the six-count run recorded 41. At 100 pets,
+all three comparisons showed higher throughput. At 50, throughput varied in both directions.
+Every measured update at 50 and 100 pets exceeded 50 ms. The two-pet checks in both
+sustained runs held close to 20 TPS. In a [four-run comparison](https://github.com/PetzReframed/Reframed/actions/runs/50811278298)
+at ten pets, the baseline delivered 19.10 and 19.53 TPS and the candidate 16.27 and 19.62.
+
+In the sustained 100-pet release profiles, the share of samples in animation cache touches
+fell from 13.5% to 0.3% and in pet target removal from 15.5% to 6.1%. Frame publication
+still accounted for 19.4% and social awareness for 15.1%. These are inclusive shares of
+worker samples with positive intervals up to 2.5 ms. The two rooms ended their timing
+samples with 540 and 613 actors including the pets. Both saved all 100 pets on close.
+
+A separate [fixed release replay](https://github.com/PetzReframed/Reframed/actions/runs/50804622793)
+used 12 pets in the restored Back Yard. All 60 measured updates matched on actor state,
+random draws and display pixels, and the saved pet files matched. Worker timings were
+mixed. This checks a repeatable sequence of actions at a smaller household size.
+
+### Work repeated in a crowded room
+
+* A disappearing sprite sends an event to each pet. Forced goal removal used to look through
+  every available pet to find a holder, even when the result would be discarded. The
+  [target removal routine](../../../web/petz/native-pet-target-removal.js) now asks for only
+  the first match on a private, flat room search. It still checks the cursor and builds the
+  first result. An empty result and a nonempty result issue different
+  [pointer numbers](native-records.md#pointer-token-numbering). A custom scratch provider,
+  a custom weather check, an overridden virtual, or a pet attached to another sprite
+  retains the full search.
+* When choosing an ID for a footprint, the [registry scan](../../../web/petz/native-alpo-id-allocation.js)
+  copies existing actor pointer words into its private snapshot when both arrays and the
+  screened actor are ordinary heap records. It reads IDs after the reserved-ID callback.
+* The shared 2 MiB [animation cache](../../../web/petz/native-raw-frame-groups.js) keeps evicted
+  groups linked. The next eviction can pass over the contiguous empty tail. A locked group
+  stops the shortcut. Refilling a group, moving an alias, destroying a group or changing a memory handler
+  can invalidate it.
+  Reloading a group still applies the current body, head, Move and Project rules. The packed
+  frame routines read coordinates directly and reuse one rotation vector per Move pass.
+* [Textured and clipped circles](../../../web/petz/native-ballz-draw-kernel.js) can reuse cleared
+  scratch bytes within one draw. Storage that a callback can retain stays out of the pool.
+
+### Drawing worker capacity
+
+In a [separate comparison](https://github.com/PetzReframed/Reframed/actions/runs/50793795513),
+expanding the two drawing workers from 10 to 24 slots cut median frame publication time from
+85.8 to 80.6 ms at 50 pets. Median total update time rose from 322.0 to 335.1 ms and private
+browser memory from 2,595 to 2,700 MiB. The game keeps ten slots. A pet without a worker result
+is still drawn synchronously at its original place in the frame.
+
 ## Presentation at 60 FPS
 
 Measurements with presentation set to 60 FPS in the test browser's storage (the default and the native 20 Hz update

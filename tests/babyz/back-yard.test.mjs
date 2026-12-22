@@ -176,6 +176,7 @@ test("now and then the wind blows in the middle, or insects, frogs or a plane so
 // asks for is answered with a model of a playing one.
 function backYardPage({house = false, draws = []} = {}) {
   const events = [], timers = new Set(), recordings = [];
+  let elapsed = 0;
   const section = {hidden: false};
   const scene = {
     closest: selector => selector === "[hidden]" && house && section.hidden ? section : null,
@@ -196,15 +197,15 @@ function backYardPage({house = false, draws = []} = {}) {
     Math: {random: () => roll(draws.length ? draws.shift() : 99)},
     setTimeout(listener, ms) {
       assert.equal(ms, 30);
-      timers.add(listener);
-      return listener;
+      const timer = () => { elapsed += ms; listener(); };
+      timers.add(timer);
+      return timer;
     },
   };
   const yard = bindBackYard(scene, clock);
   let update = 0;
   return {
-    yard, events, draws, recordings,
-    // The updates up to update `last`, one every 30 ms.
+    yard, events, draws, recordings, get elapsed() { return elapsed; },
     advanceTo(last) {
       for (; update < last; update++) {
         for (const listener of [...timers]) {
@@ -233,6 +234,7 @@ test("the page draws the yard as it opens and plays a machine at its first look,
   page.advanceTo(13);
   assert.deepEqual([page.events, page.draws], [[], [99, 0]]);
   page.advanceTo(14);
+  assert.equal(page.elapsed, 420);
   assert.deepEqual([page.events, page.draws, page.yard.sprinkler.next], [[SPRINKLER], [], 126]);
   const [left, right] = SPRINKLER[2];
   assert.ok(near(left, 10 ** -0.625) && right === 1);
@@ -241,11 +243,13 @@ test("the page draws the yard as it opens and plays a machine at its first look,
 test("a recording that plays at the same pan plays on, and one that has ended or stopped plays again", () => {
   const page = backYardPage({draws: [...OPENING, 99, 0]});
   page.advanceTo(14);
+  const started = page.elapsed;
   page.events.splice(0);
   // At update 140 the sprinkler's update, 126, has passed and it stays on at 0, but its recording still plays.
   page.advanceTo(139);
   page.draws.push(99, 0);
   page.advanceTo(140);
+  assert.equal(page.elapsed - started, 3780);
   assert.deepEqual([page.events, page.draws, page.yard.sprinkler.next], [[], [], 252]);
   // At update 252 its update holds, and at 266 the ended recording plays again.
   page.recordings[0].ended = true;
@@ -292,5 +296,6 @@ test("leaving the Back Yard on the house page stops its recordings, and the yard
   page.advanceTo(209);
   assert.deepEqual([page.events, page.draws], [[], [99, 0]]);
   page.advanceTo(210);
+  assert.equal(page.elapsed, 6300);
   assert.deepEqual([page.events, page.draws, page.yard.sprinkler.next], [[SPRINKLER], [], 322]);
 });

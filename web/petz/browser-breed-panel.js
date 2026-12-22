@@ -1,4 +1,7 @@
 import {BROWSER_BREED_LIMITS,BROWSER_BREED_SEXES,BROWSER_BREED_KINDS,browserBreedMother} from './browser-breed-options.js';
+import {classicTabs} from '../shared/browser-classic-dialog-style.js';
+import {browserCheatControlKey,browserCheatWords} from './browser-cheat-options.js';
+const STEPS=[[3600,'hour1'],[21600,'hour6'],[43200,'hour12'],[86400,'day1']];
 const lastBreedKey='petz-port.last-breed';
 const sessionChoices=new WeakMap();
 function lastBreed(doc){
@@ -29,22 +32,28 @@ function rememberedParent(rows,identity){
 // One line says what the window does; what each choice does is in its Help page (web/content/help/breed-tool.md),
 // which the Help button opens. The caption's X and Escape close the window.
 // breed: {snapshot(), apply(request)} (browser-breed-options.js).
-export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,i18n}){
+export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,cheats,i18n}){
  const {t}=i18n,{count:COUNT,age:AGE,generations:GENERATIONS}=BROWSER_BREED_LIMITS;
  const doc=p.body.ownerDocument;let previous=lastBreed(doc);
+ // An existing pregnancy belongs to one live pet. Never take its target from the remembered pair.
+ const gate=key=>cheats?.control?.(key)??{hidden:false,allowed:true};
+ const [finish,stop,speed]=['finish-pregnancy','stop-pregnancy','speed-up-pregnancy'].map(action=>gate(browserCheatControlKey(action)));
+ const pregnancy=cheats&&gate('menu.options.cheat_options').allowed&&gate('command.61202').allowed&&!(finish.hidden&&stop.hidden&&speed.hidden);
+ const pages=pregnancy?classicTabs(node,p.body,{name:'breed',label:t('breed.title'),keys:['breed','pregnancy'],text:key=>t(key==='breed'?'breed.title':'cheats.pregnancy')}):null;
+ const body=pages?.panels.breed??p.body;
  const add=(parent,element)=>{parent.appendChild(element);return element;};
- const section=label=>{const e=node('fieldset');e.style.margin='8px 0';e.appendChild(node('legend',label));return add(p.body,e);};
+ const section=(label,parent=body)=>{const e=node('fieldset');e.style.margin='8px 0';e.appendChild(node('legend',label));return add(parent,e);};
  const line=parent=>{const e=node('div');Object.assign(e.style,{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'6px',margin:'6px 0'});return add(parent,e);};
  const note=(parent,text)=>{const e=node('p',text);e.style.margin='2px 0 8px';return add(parent,e);};
  const ready=()=>Boolean(p.status?.ready);
  const changed=()=>{refill();enabled(p);};
- const combo=(parent,label,name,allowed,shown=true)=>{const wrap=node('label',shown?label+' ':''),e=node('select');e.setAttribute('aria-label',label);e.className='nd-combo';e.style.maxWidth='100%';e.dataset.breed=name;wrap.appendChild(e);parent.appendChild(wrap);p.controls.push({element:e,allowed});e.addEventListener('change',changed);return e;};
+ const combo=(parent,label,name,allowed,shown=true,change=changed)=>{const wrap=node('label',shown?label+' ':''),e=node('select');e.setAttribute('aria-label',label);e.className='nd-combo';e.style.maxWidth='100%';e.dataset.breed=name;wrap.appendChild(e);parent.appendChild(wrap);p.controls.push({element:e,allowed});e.addEventListener('change',change);return e;};
  // A row [value, text, greyed]: a greyed one can still be chosen, so the line under the lists can say why it may not.
  const options=(select,rows,previous=select.value)=>{for(const child of [...select.children])child.remove();for(const [value,text,greyed=false]of rows){const o=node('option',text);o.value=String(value);if(greyed){o.className='nd-disabled';o.dataset.breedBlocked='true';}select.appendChild(o);}select.value=rows.some(([value])=>String(value)===previous)?previous:String(rows[0]?.[0]??'');};
  const number=(parent,label,name,[low,high],value,allowed,shown=true)=>{const wrap=node('label',shown?label+' ':''),e=node('input');e.type='number';e.className='nd-edit nd-sunken';Object.assign(e.style,{font:'inherit',height:'21px',width:'60px'});e.min=String(low);e.max=String(high);e.step='1';e.value=String(value);e.setAttribute('aria-label',label);e.dataset.breed=name;wrap.appendChild(e);parent.appendChild(wrap);p.controls.push({element:e,allowed});e.addEventListener('input',changed);return e;};
  const whole=(e,[low,high])=>/^[0-9]+$/.test(e.value.trim())&&Number(e.value)>=low&&Number(e.value)<=high;
  const box=(parent,label,name)=>{const e=input(p,label,'checkbox',parent);e.dataset.breed=name;p.controls.at(-1).allowed=ready;e.addEventListener('change',changed);return e;};
- note(p.body,t('breed.note'));
+ note(body,t('breed.note'));
  const parents=section(t('breed.parents')),pets=()=>(p.status?.pets??[]).filter(row=>row.species);
  const first=combo(line(parents),t('breed.first'),'first',()=>ready()&&pets().length>0),second=combo(line(parents),t('breed.second'),'second',()=>ready()&&Boolean(firstRow()));
  const firstRow=()=>pets().find(row=>String(row.id)===first.value),secondRow=()=>pets().find(row=>String(row.id)===second.value&&row.id!==firstRow()?.id);
@@ -91,14 +100,14 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
   }
   if(saved.destination==='room')destination.value='room';
  }
- const made=add(p.body,button(p,t('breed.make'),async()=>{
+ const made=add(body,button(p,t('breed.make'),async()=>{
   const asked=request(),{count,age,sex,tree,destination}=asked;
   const choices={first:parentIdentity(firstRow()),second:parentIdentity(secondRow()),count,age,sex,tree,destination};
   const state=await breed.apply(asked);
   if(state.result?.made?.length)keepBreed(doc,choices);
   show(state,asked);
  },complete));made.dataset.breed='make';
- const status=add(p.body,node('p'));status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.dataset.breed='status';
+ const status=add(body,node('p'));status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.dataset.breed='status';
  function report(state,asked){
   if(state.busy)return t('breed.busy');
   if(state.refused)return reason(state.refused);
@@ -111,7 +120,65 @@ export async function buildBrowserBreedPanel(p,{node,button,input,run,enabled,fo
  const show=(state,asked=null)=>{if(!isActive())return;p.status=state;
   if(state.ready&&previous){restoreKids(previous);refill(previous);previous=null;}else refill();
   status.textContent=report(state,asked);};
- const refresh=async()=>show(await breed.snapshot());
+ let active='breed';
+ const refresh={breed:async()=>show(await breed.snapshot())};
+ if(pages){
+  const panel=pages.panels.pregnancy;
+  // Keep the tabs and footer in place when switching to the shorter page.
+  Object.assign(p.body.style,{display:'flex',flexDirection:'column'});
+  body.style.flex=panel.style.flex='1 0 auto';pages.tabs.style.flex='none';
+  note(panel,t('breed.pregnancyNote'));
+  const group=section(t('cheats.pregnancy'),panel);
+  let rows=[];
+  const pet=combo(line(group),t('cheats.pet'),'pet',()=>rows.length>0,true,changedPet);
+  const selected=()=>rows.find(row=>String(row.id)===pet.value);
+  const pregnancyDetails=add(group,node('p')),actions=line(group);
+  const canFinish=()=>Boolean(selected()?.canFinishPregnancy);
+  if(!finish.hidden)add(actions,button(p,t('cheats.finishPregnancy'),()=>apply('finish-pregnancy'),()=>finish.allowed&&canFinish()));
+  if(!stop.hidden)add(actions,button(p,t('cheats.stopPregnancy'),()=>apply('stop-pregnancy'),()=>stop.allowed&&Boolean(selected()?.canStopPregnancy)));
+  if(!speed.hidden){
+   const advance=line(group),step=combo(advance,t('cheats.advanceBy'),'step',()=>speed.allowed&&canFinish(),true,()=>enabled(p));
+   options(step,STEPS.map(([value,id])=>[value,t('cheats.step.'+id)]));
+   add(advance,button(p,t('cheats.speedPregnancy'),()=>apply('speed-up-pregnancy',{seconds:Number(step.value)}),()=>{
+    const time=selected()?.pregnancy;
+    return speed.allowed&&canFinish()&&time?.elapsedSeconds>=0&&time.elapsedSeconds+Number(step.value)<time.dueSeconds;
+   }));
+  }
+  const result=add(panel,node('p'));result.setAttribute('role','status');result.setAttribute('aria-live','polite');
+  note(panel,t('cheats.saveNote'));
+  function changedPet(){
+   const row=selected(),time=row?.pregnancy;
+   pregnancyDetails.textContent=time?t('cheats.pregnancyProgress',{elapsed:Math.floor(time.elapsedSeconds/3600),due:time.dueSeconds/3600}):
+    row?t(row.pregnant?'cheats.incompletePregnancy':'cheats.notPregnant'):'';
+   result.textContent='';enabled(p);
+  }
+  async function update(request){
+   let state;
+   try{state=await (request?cheats.apply(request):cheats.snapshot());}
+   catch(error){
+    if(isActive()&&!request){rows=[];options(pet,[]);changedPet();}
+    throw error?.said?.message?Error(browserCheatWords(error,'message',i18n),{cause:error}):error;
+   }
+   if(!isActive())return;
+   rows=state.ready?state.pets.filter(row=>!row.away):[];
+   options(pet,[['',t(rows.length?'cheats.choosePet':'cheats.noPets')],...rows.map(row=>[row.id,row.name])]);
+   changedPet();
+   result.textContent=browserCheatWords(state,'message',i18n)||browserCheatWords(state,'reason',i18n)||'';
+  }
+  function apply(action,values={}){
+   const row=selected();if(row)return update({action,petId:row.id,...values});
+  }
+  refresh.pregnancy=()=>update();
+  pages.select(active);
+  function switchTab(){
+   const next=panel.hidden?'breed':'pregnancy';
+   if(next===active)return;
+   if(p.busy){pages.select(active);return;}
+   active=next;void run(p,refresh[active]);
+  }
+  for(const tab of Object.values(pages.buttons))for(const type of ['click','keydown'])tab.addEventListener(type,switchTab);
+ }
  // Refresh is on the window's last row of buttons, and Help at that row's right end (footer's row).
- const last=node('div');Object.assign(last.style,{display:'flex',gap:'6px'});last.appendChild(button(p,t('breed.refresh'),refresh));footer(p,{help:'breed-tool',row:last});await run(p,refresh);
+ const last=node('div');Object.assign(last.style,{display:'flex',gap:'6px'});last.appendChild(button(p,t('breed.refresh'),()=>refresh[active]()));footer(p,{help:'breed-tool',row:last});await run(p,refresh[active]);
+ if(pages&&isActive()&&p.dialog.offsetHeight)p.dialog.style.height=p.dialog.offsetHeight+'px';
 }

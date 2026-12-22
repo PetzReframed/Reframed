@@ -21,9 +21,10 @@ import threading
 from urllib.parse import urlsplit
 
 from deploy.compression import CompressionIndex, negotiate_encoding
-from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases
+from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases, cached_house_asset, retain_house_assets
 from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
+from server.shared.babyz_house import ASSET_TYPES, HOUSE_MARKER, referenced_assets, stock_page_digest
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
 from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
 from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
@@ -199,10 +200,6 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
 
 def load_babyz_nursery(directory):
     """Load only files referenced by the privately prepared Nursery page."""
-    # A JSON module (the language catalog of the shared backup code, babyz/storage.md) needs its own media type, and so
-    # does a rendered song of the Family Room (babyz/songs.md).
-    types = {'js': 'text/javascript', 'mjs': 'text/javascript', 'css': 'text/css',
-             'png': 'image/png', 'wav': 'audio/wav', 'json': 'application/json', 'flac': 'audio/flac'}
     root = directory.resolve(strict=True)
     index = root / 'index.html'
     if index.resolve(strict=True) != index:
@@ -211,10 +208,7 @@ def load_babyz_nursery(directory):
     # Each route: the body, its media type, its ETag and the file, by which the server finds its prepared gzip and
     # brotli (babyz_compression).
     routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"', index)}
-    names = set(re.findall(r'"\./assets/([^"]+)"', page.decode('utf-8')))
-    for name in names:
-        if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav|json|flac)', name):
-            raise ValueError(f'Invalid Nursery resource name: {name}')
+    for name in referenced_assets(page):
         path = root / 'assets' / name
         if path.resolve(strict=True) != path:
             raise ValueError(f'Linked Nursery resource: {name}')
@@ -222,7 +216,7 @@ def load_babyz_nursery(directory):
         digest, extension = name.split('.')
         if hashlib.sha256(body).hexdigest() != digest:
             raise ValueError(f'Nursery resource hash mismatch: {name}')
-        routes[f'/babyz/assets/{name}'] = (body, types[extension], f'"{digest}"', path)
+        routes[f'/babyz/assets/{name}'] = (body, ASSET_TYPES[extension], f'"{digest}"', path)
     return routes
 
 
@@ -249,10 +243,64 @@ def requested_part(header, size):
     return (start, end) if start <= end else None
 
 
-def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None):
+def load_stock_house(directory):
+    """Only the stock build marks its finished page. Private Nursery and saved-baby pages stay separate."""
+    routes = load_babyz_nursery(directory)
+    marker = directory / HOUSE_MARKER
+    if not marker.is_file() or marker.resolve() != directory.resolve() / HOUSE_MARKER:
+        raise ValueError('Expected the stock house from the Babyz asset build')
+    stock_page_digest(routes['/babyz/'][0], marker.read_bytes())
+    return routes
+
+
+def packaged_babyz_house(prepared, chooser, setting):
+    """The image can carry the stock house while still serving a two-game site."""
+    value = setting.strip().lower()
+    if value not in ('true', 'false'):
+        raise ValueError('BABYZ_ENABLED must be true or false')
+    if not chooser or value == 'false':
+        return None
+    if prepared is None or prepared.babyz_house_root is None:
+        raise ValueError('BABYZ_ENABLED needs an image built with the stock Babyz house')
+    return prepared.babyz_house_root
+
+
+def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None,
+                       babyz_house_dir=None, babyz_cache=None):
+    if babyz_house_dir and babyz_nursery is not None:
+        raise ValueError('Choose one Babyz directory, either the stock house or a prepared Nursery')
+    if babyz_house_dir and base.game_chooser:
+        babyz_nursery = load_stock_house(babyz_house_dir)
+        compression = (*compression, *babyz_compression(babyz_house_dir))
+        if babyz_cache is not None:
+            current = {file.name: body for route, (body, _, _, file) in babyz_nursery.items() if route != '/babyz/'}
+            previous = retain_house_assets(babyz_cache, babyz_nursery['/babyz/'][2].strip('"'), current)
+            for name, file in previous.items():
+                digest, suffix = name.split('.')
+                babyz_nursery['/babyz/assets/' + name] = (None, ASSET_TYPES[suffix], f'"{digest}"', file)
+
     class Handler(base):
         # The SHA-256 of a response body that was verified when the server started (send_verified_file).
         prepared_etag = None
+
+        def entry_page(self, raw):
+            page = super().entry_page(raw)
+            if not babyz_house_dir or not self.game_chooser or urlsplit(self.path).path != GAMES_PAGE:
+                return page
+            opening, closing = b'<!-- babyz-card -->', b'<!-- /babyz-card -->'
+            if page.count(opening) != 1 or page.count(closing) != 1:
+                return page
+            before, _, rest = page.partition(opening)
+            _, end, after = rest.partition(closing)
+            if not end:
+                return page
+            # Keep the chooser a plain link even before the language catalogue loads.
+            card = (b'<li><a href="/babyz/" data-game="babyz"><span class="tile">'
+                    b'<img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span>'
+                    b'<span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span>'
+                    b'<span class="play"><span data-i18n="chooser.play">Play in browser</span>'
+                    b'<span aria-hidden="true">&#8599;</span></span></span></a></li>')
+            return before + card + after
 
         def is_voice_worker_response(self):
             return (super().is_voice_worker_response() or
@@ -313,13 +361,18 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 return self.send_prepared_file(path, raw, 'text/html; charset=utf-8')
             self.send_revalidated(page, 'text/html; charset=utf-8')
 
-        def send_verified_file(self, path, content_type):
+        def send_verified_file(self, path, content_type, *, snapshot=None):
             """A file whose bytes and representations were hashed when the server started (the content-addressed
             bundle files, the help packet): served from that verification, without hashing it on every request."""
-            index, _, encoding = self.negotiate(path)
+            index, accepted, encoding = self.negotiate(path)
             prepared = index.verified_body(path, encoding) if index is not None and encoding is not None else None
             if prepared is None:
-                # Not prepared, changed since the start, or nothing acceptable: the general path decides.
+                if snapshot is not None:
+                    # The Babyz route table and ETags belong to the house loaded at startup. A replacement
+                    # index can already name files the running server does not have.
+                    if negotiate_encoding(accepted, False) is None:
+                        return self.send_data(406, b'{"error":"No acceptable content encoding"}', 'application/json', vary='Accept-Encoding')
+                    return self.send_data(200, snapshot, content_type, vary='Accept-Encoding')
                 return self.send_prepared_file(path, path.read_bytes(), content_type)
             self.prepared_etag = '"' + prepared[1] + '"'
             try:
@@ -413,8 +466,13 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                     body, content_type, _, file = babyz_nursery[path]
                     # The page and its text files go as the bundle files do: brotli or gzip from the startup check
                     # of the prepared directory's http-compression/, else plain.
-                    if any(index.codings(file) for index in compression):
-                        self.send_verified_file(file, content_type)
+                    if body is None:
+                        body = cached_house_asset(file)
+                        if body is None:
+                            self.send_json(404, {'error': 'Not found'})
+                            return
+                    elif any(index.codings(file) for index in compression):
+                        self.send_verified_file(file, content_type, snapshot=body)
                         return
                     # Safari plays a song from an audio element only when the server answers its byte ranges.
                     part = requested_part(self.headers.get('Range'), len(body)) if content_type.startswith('audio/') else None
@@ -542,6 +600,8 @@ def main():
     parser.add_argument('--engine-compression-dir', type=Path, help='Verified offline engine gzip directory')
     parser.add_argument('--asset-compression-dir', type=Path, help='Verified offline application packet gzip/brotli directory (its help/ folder: the help packet)')
     parser.add_argument('--web-release-dir', type=Path, help='Validated versioned browser build')
+    parser.add_argument('--babyz-house-dir', type=Path, default=os.environ.get('BABYZ_HOUSE_DIR') or None,
+                        help='Offer the rebuilt stock Babyz house through the game chooser')
     parser.add_argument('--babyz-nursery-dir', type=Path, default=os.environ.get('BABYZ_NURSERY_DIR') or None,
                         help='Opt in to /babyz/ with a prepared Nursery directory')
     parser.add_argument('--release-cache-dir', type=Path, help='Persistent directory retaining up to three browser releases')
@@ -581,6 +641,12 @@ def main():
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))
+        packaged = packaged_babyz_house(prepared, load_game_chooser(), os.environ.get('BABYZ_ENABLED', 'false'))
+        if packaged:
+            if args.babyz_house_dir or args.babyz_nursery_dir:
+                raise ValueError('Choose BABYZ_ENABLED or a mounted Babyz directory')
+            if args.asset_compression_dir:
+                compression.append(CompressionIndex(packaged, args.asset_compression_dir / 'babyz', 'babyz'))
         if args.babyz_nursery_dir:
             compression.extend(babyz_compression(args.babyz_nursery_dir))
         voice_dir = load_voice_engine_dir() or (None if prepared is not None else args.assets_dir / 'voice')
@@ -595,6 +661,9 @@ def main():
                                voice_root=args.assets_dir / 'voice', kept_voice_root=voice_dir)
         server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases,
                                                                     help_packet=args.assets_dir / 'help' / 'petz5-help.json',
+                                                                    babyz_house_dir=packaged or args.babyz_house_dir,
+                                                                    babyz_cache=(args.release_cache_dir / 'babyz'
+                                                                                 if packaged and args.release_cache_dir else None),
                                                                     babyz_nursery=load_babyz_nursery(args.babyz_nursery_dir) if args.babyz_nursery_dir else None))
     except (OSError, ValueError, KeyError, TypeError) as error:
         logging.error('Cannot start game backend: %s', error)

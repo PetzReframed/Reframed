@@ -2,6 +2,32 @@
 
 The Family Room's Record Player plays the songs of the game's `Resource\Songz` folder, one coloured record for each song, and a baby who hears it may dance, sing or listen. This page traces how `Babyz.exe` lists the songs and colours their records, how the record cabinet hands the records out, how the player plays them and how the baby hears them, then how the prepared Family Room renders the songs and plays them. The original's songs need DirectX 6.1's DirectMusic and a sound card.
 
+## Reframed arrangements
+
+The [15 MIDI files](../../resources/babyz/songs/) are new instrumental arrangements of public-domain tunes. The [CC0 1.0 dedication](../../resources/babyz/songs/LICENSE.txt) applies to the arrangements and their MIDI sequences. The original game's files and the GeneralUser GS instrument set have their own terms.
+
+The Record Player identifies records by filename. Keeping the names preserves the colours saved for the cabinet and the baby's responses to particular songs. Each score has new accompaniment, dynamics and instrument parts. For example, the voices enter in turn in *Row, Row, Row Your Boat* and a short percussion accent marks the pop in *Pop Goes the Weasel*.
+
+The references below identify the tunes and particular historical variants. The folk tunes vary between editions. The arrangements take liberties with keys, phrasing, repeats and endings.
+
+| Record | Tune and source |
+| --- | --- |
+| `Bingo.mid` | The Derbyshire tune in [Gomme, *The Traditional Games of England, Scotland, and Ireland*, vol. I, p. 29](https://www.gutenberg.org/cache/epub/41727/pg41727-images.html#GameI_48) |
+| `Brahms.mid` | Brahms, *Wiegenlied*, Op. 49 No. 4, [first edition, p. 11](https://brahmsinstitut.de/Archiv/web/bihl_digital/jb_erstdrucke/op_049_s_011.jpg) |
+| `Good Fellow.mid` | *For He's a Jolly Good Fellow* combines the [Malbrough tune in Grove](https://en.wikisource.org/wiki/A_Dictionary_of_Music_and_Musicians/Malbrough) with the [Remick folio, no. 26, p. 14](https://s9.imslp.org/files/imglnks/usimg/a/a5/IMSLP729142-PMLP1160522-remickfolioofmov00newy.pdf#page=16) |
+| `London Bridge.mid` | [Bancroft, *Games for the Playground, Home, School and Gymnasium*, p. 278](https://www.gutenberg.org/files/25660/25660-h/25660-h.htm#Page_278) |
+| `Mary Had.mid` | *Mary Had a Little Lamb* uses the familiar *Merrily We Roll Along* refrain from [*Good-Night, Ladies*, no. 38](https://commons.wikimedia.org/wiki/File:38_Good-Night,_Ladies.png) |
+| `Minuet G.mid` | Beethoven, [Minuet in G, WoO 10 No. 2, Breitkopf & Härtel, p. 106](https://ks15.imslp.org/files/imglnks/usimg/6/63/IMSLP58214-PMLP30934-Beethoven_Werke_Breitkopf_Serie_18_No_194_WoO_10.pdf#page=2) |
+| `Old MacDonald.mid` | *Old MacDonald Had a Farm*, a folk variant of [*Ohio* in Nettleingham, *Tommy's Tunes*, no. 89](https://urresearch.rochester.edu/fileDownloadForInstitutionalItem.action?itemFileId=65495&itemId=19700#page=84) |
+| `Polly Wolly.mid` | *Polly Wolly Doodle* from the [*Northwestern University Song Book*, p. 93](https://archive.org/details/northwesternuniv00robe/page/93/mode/1up) |
+| `Pop Goes.mid` | *Pop Goes the Weasel*, [J. W. Porter edition, Library of Congress](https://tile.loc.gov/storage-services/public/music/mussm2-sm1853-220280/mussm2-sm1853-220280.pdf) |
+| `Rockabye.mid` | The lullaby chorus of [Effie I. Canning, *Rock-a-Bye Baby*, p. 4](https://levysheetmusic.mse.jhu.edu/sites/default/files/collection-images/106-143-002.jpg) |
+| `Row Row.mid` | [*Row, Row, Row Your Boat*, no. 28 in *I Hear America Singing*](https://commons.wikimedia.org/wiki/File:28_Row_Row_Row_Your_Boat.png) |
+| `Skip To.mid` | *Skip to My Lou*, [Wolford, *The Play-Party in Indiana*, p. 89](https://archive.org/details/playpartyinindia00wolfiala/page/89/mode/1up) |
+| `Sonatina.mid` | Moderato, [Sonatina in G, Anh. 5 No. 1, Breitkopf & Härtel, p. 183](https://ks15.imslp.org/files/imglnks/usimg/e/ee/IMSLP51816-PMLP96125-Beethoven_Werke_Breitkopf_Serie_16_No_160_Zwei_Leichte_Sonaten_No_1_in_G.pdf#page=1), attributed to Beethoven |
+| `This Old Man.mid` | [Baring-Gould and Sharp, *English Folk-Songs for Schools*, no. 46, p. 94](https://archive.org/details/englishfolksongs00bari/page/94/mode/1up) |
+| `Twinkle.mid` | *Twinkle, Twinkle, Little Star* uses the traditional *Ah, vous dirai-je maman* tune heard in the [theme of Mozart's variations, K. 265](https://www.bach-cantatas.com/Uni/Mozart_12_Variations_K.265.pdf#page=1) |
+
 ## The songs
 
 The installation's `Resource\Songz` folder holds fifteen MIDI files: `Bingo.mid`, `Brahms.mid`, `Good Fellow.mid`, `London Bridge.mid`, `Mary Had.mid`, `Minuet G.mid`, `Old MacDonald.mid`, `Polly Wolly.mid`, `Pop Goes.mid`, `Rockabye.mid`, `Row Row.mid`, `Skip To.mid`, `Sonatina.mid`, `This Old Man.mid` and `Twinkle.mid`. It holds no instrument set: DirectMusic supplies the instruments.
@@ -81,11 +107,18 @@ The plan walks the baby to the player. A baby that does not cry dances to a song
 
 ## Rendering the songs
 
-A browser has no MIDI synthesizer of its own: the Web MIDI API passes MIDI to a device and plays nothing itself. The project gives every original format a converted form, so each song is rendered to audio once, before a Family Room page is prepared.
+The [stock house build](assets.md#try-the-house) renders all fifteen Reframed arrangements with [instruments generated in memory](../../tools/babyz/record_instruments.mjs). The melodic instruments use a short loop tuned to A3, with different harmonics and volume envelopes for each instrument family. The percussion uses short, unlooped strikes. The house build ignores private SoundFont settings. The browser plays the finished recordings.
 
-[`render_songs.mjs`](../../tools/babyz/render_songs.mjs) renders every `*.mid` file of the installation's `Resource\Songz` with [spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16 and the [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins. It writes `<song>.flac` for each `<song>.mid`, 16-bit stereo at 22,050 Hz, with the project's own FLAC encoder (`encodeBrowserFlac` in [`browser-sound-flac.js`](../../web/shared/browser-sound-flac.js)). A render starts at the file's start, as the original's playback does, so any silence before the first note stays, and it ends two seconds after the file's last event, for the last notes' release and the reverb.
+[`render_songs.mjs`](../../tools/babyz/render_songs.mjs) renders the Reframed scores with [spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16. For a private render you can also use the [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins. It writes `<song>.flac` for each `<song>.mid`, 16-bit stereo at 22,050 Hz, with the project's own FLAC encoder (`encodeBrowserFlac` in [`browser-sound-flac.js`](../../web/shared/browser-sound-flac.js)). A render starts at the file's start, as the original's playback does, so any silence before the first note stays, and it ends two seconds after the file's last event, for the last notes' release and the reverb.
 
-After `npm ci`, run `node tools/babyz/render_songs.mjs <folder>`. `BABYZ_SOUNDFONT` or `--soundfont` names `GeneralUser-GS.sf2`, which the tool accepts only with the SHA-256 `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`, and `BABYZ_GAME_DIR` or `--game-dir` names the installation. Without either the tool stops with one sentence that names the variable. The instrument set is not in the repository and is not shipped, and the package is a development dependency ([browser dependencies](../setup/browser-dependencies.md#build-tools-development-only)). The rendered songs come from the installation, so they stay in local storage like the other files made from it.
+To prepare a separate page, run `npm ci --ignore-scripts`, render into a fresh folder and point the page at the songs. For GeneralUser GS, omit `--builtin` and set `BABYZ_SOUNDFONT` to the [pinned file](../setup/browser-dependencies.md#build-tools-development-only).
+
+```sh
+node tools/babyz/render_songs.mjs local/reframed-songs --builtin
+python -m tools.babyz.house_browser house.html --voice --songs local/reframed-songs
+```
+
+The renderer always starts with the Reframed scores, even if `BABYZ_GAME_DIR` is set. To render a private collection instead, pass `--game-dir "<installation>"` to the renderer. It reads the MIDI files in that installation's `Resource/Songz`. Keep those renders in a separate private folder and use the same game directory to prepare the house.
 
 ## The prepared Family Room
 
@@ -98,7 +131,7 @@ Add `--songs <folder>`, the folder the songs were rendered into, to the room too
 - **Taking it off.** A press on the record on the player takes it into the hand, stops the song and rests the needle.
 - **Putting it back or down.** Released gently over the cabinet, the record goes back and its slot shows it again. Released anywhere else it shows `DroppedS` and then `RestingS` and falls from where the hand let it go, with the hand's move since the previous update, by the default physics that the [movable toy module](../../web/babyz/intercom.mjs) runs for it (`bindToyMotion`). A gentle release plays a plastic drop, and so does each contact with the floor. The hand can catch a falling record. A cancelled drag puts the record back where the hand took it: into the cabinet, onto the floor or into the air, where its fall goes on, or onto the player, which plays the song from its start.
 - **Banners and drawing.** A record on the floor has its banner as its tooltip, and a record in the hand or on the player has none. The records draw above the room's image, which holds the props and the Record Player, the needle above the record on the player, and the baby above them all. The loose records draw in the order of the songs, where the original sorts sprites by the bottoms of their rectangles ([the prepared rooms' toys](rooms.md#toys)).
-- **Pages.** A page opened from disk holds every song as a data URL, so it grows by the size of the rendered songs. A hosted page stores each song as a `.flac` file named by its SHA-256, which the browser fetches when the song first plays, and the production server serves it as `audio/flac`. It answers a request for one byte range of a song with that part, which Safari requires before an audio element plays. This was not tried in Safari. On the house page a song keeps playing when the player goes to another room, until it ends.
+- **Pages.** A page opened from disk holds every song as a data URL, so it grows by the size of the rendered songs. A hosted page stores each song as a `.flac` file named by its SHA-256, which the browser fetches when the song first plays, and the production server serves it as `audio/flac`. It answers a request for one byte range of a song with that part, which Safari requires before an audio element plays. This was not tried in Safari. Leaving the Family Room stops the music and rests the needle. The record stays on the player. Right-click the player on return to hear the song from the start. `Area::RealExitArea` calls the sprite sound hook at `0x687fd9`. The Record Player's hook at `0x63917e` calls `stop_playing`.
 
 What the page leaves out:
 
@@ -114,9 +147,9 @@ What the page leaves out:
 - [`test_record_player.py`](../../tests/babyz/test_record_player.py) builds an authored record module, Record Player, Family Room and three songs. It checks the banners, the scroll step, the scroll limit, the slots, the order of the songs, the data and the drawing the page gets, the refusal of colour filmstrips that do not match, the player drawn without its needle, the page and the hosted page with their `.flac` files, and that only the Family Room takes `--songs`. Run it with `python -m unittest tests.babyz.test_record_player`.
 - [`records.test.mjs`](../../tests/babyz/records.test.mjs) runs `records.mjs` on a document model of the page: the colour pick and the song table, the kept colours, taking a record, its fall with its rebound, contacts and a catch in the air, putting it on the player with its scratch, song and needle, the right press, taking it off, a busy player, a fast release that throws it, a cancelled drag, the presses it leaves to a held or carried toy, the context menu over the player and the player's events 17 and 13 with the player as their sprite, which a hidden room and an ended song do not send, and the music style of each song. Run it with `node --test tests/babyz/records.test.mjs`.
 - The checks of the baby's reaction are listed with [reacting to music](autonomous-play.md#reacting-to-music).
-- [`render-songs.test.mjs`](../../tests/babyz/render-songs.test.mjs) checks the 16-bit samples, the order of the songs, the sentence without `BABYZ_SOUNDFONT` and the refusal of another instrument set. With `BABYZ_SOUNDFONT` set it also renders an authored one-note song and decodes its FLAC, and without it that case skips with the sentence. Run it with `node --test tests/babyz/render-songs.test.mjs`.
+- [`render-songs.test.mjs`](../../tests/babyz/render-songs.test.mjs) checks the 16-bit samples, the order of the songs, the sentence without `BABYZ_SOUNDFONT` and the refusal of another instrument set. It generates a one-note song, renders it with the built-in instruments and checks the decoded FLAC against both PCM channels. Run it with `node --test tests/babyz/render-songs.test.mjs`.
 - [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) checks that a hosted page stores a record's song as a `.flac` file named by its SHA-256, and the server test [`deploy/test_server.py`](../../deploy/test_server.py) that the production server serves it as `audio/flac`. Run them with `python -m unittest tests.babyz.test_hosted_nursery deploy.test_server`.
-- No song was played in the running original game, and no browser played a rendered song: the page's checks run on a document model.
+- The [house browser check](../../tests/babyz/check_built_house.py) looks for fifteen distinct FLAC files, puts a record on the player, waits for the audio clock to advance, changes rooms, replays it and lifts it to check that playback stops. It does not compare the sound with the original game.
 
 ## Not established
 
@@ -127,10 +160,11 @@ What the page leaves out:
 - How the game decides that it has been bought.
 - Whether the host list that `toy_can_be_instantiated` walks holds a record in the hand or on the player. The prepared page leaves a slot empty while its record is anywhere out of the cabinet.
 - Whether the Family Room's mask prop, `Record_Closet_Mask.flm`, draws above the cabinet's records, and which sound, if any, a record makes when it goes on the player.
-- Whether the song stops when the player leaves the Family Room.
 - Which routine, if any, plays `Record.toy`'s own sound list and its `RECORD_DROP` recording.
 - How close a rendered song sounds to the original's DirectMusic playback.
 
 ## Bugs
+
+- [A record could keep playing outside the Family Room](bugs/port/record-on-exit.md)
 
 - [The record player accepted text as a needle frame](bugs/port/record-player-needle-frame.md)

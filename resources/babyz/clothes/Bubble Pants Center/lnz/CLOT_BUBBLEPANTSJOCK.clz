@@ -1,0 +1,27 @@
+[Add Clothing] ; Bubble Pants Jock
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Bubble2
+; textures                           isremapable    width height (optional)
+\art\autobuild\Soapbubwhite.bmp             1
+\art\autobuild\Soapbubwhite.bmp             0
+\art\autobuild\Soapbubblue.bmp             0
+end ; textures
+; petscale  ballscale  baseBallSize 
+  100        100        55           
+;bBall    offset    color   outCol  fuzz  colGroup  outType  size  texture
+-70	0, 0, 0		88     50      0     0          1       80    -1
+##
+0     0,   10, -50       88      50     0     0         1       85    1
+0     70, -55, -50       88      50     0     0         1       85    1
+0     35, -10, -50       65      50     0     0         1       65    2
+0     30,  50, -50       88      50     0     0         1       45    1
+0    -30,  45, -50       65      50     0     0         1       50    2
+0    -45, -20, -50       65      50     0     0         1       65    1
+0    -75, -55,  15       88      50     0     0         1       75    2
+0     -5,  60, 0	 65	 50	0     0		1	75    2
+0      5,  -40, -10      65      50     0     0         1       55    1
+end ; add balls
+;start end  fuzz  col  lfCol  rtCol sThck eThick fulloutline
+;0      1    0     160   -1     -1    100    97    1
+
+end ; linez

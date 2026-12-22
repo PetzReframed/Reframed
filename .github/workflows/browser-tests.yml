@@ -2,6 +2,10 @@ name: Browser tests
 on:
   workflow_dispatch:
     inputs:
+      rebuilt_house:
+        description: Run only the rebuilt Babyz resource and browser checks
+        type: boolean
+        default: false
       authored_egg_aging:
         description: Run only the authored Egg Profiles import and next-day aging check in Chromium
         type: boolean
@@ -24,6 +28,7 @@ on:
       - '.github/workflows/browser-tests.yml'
       - '.gitattributes'
       - 'deploy/**'
+      - 'desktop/src/**'
       - 'package*.json'
       - 'resources/**'
       - 'server/**'
@@ -102,6 +107,7 @@ jobs:
             wasm
             tools
             web
+            ${{ inputs.rebuilt_house && 'resources/babyz' || '' }}
       - name: Check out the comparison runtime
         if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom && inputs.authored_baseline != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -122,15 +128,31 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Install browser and test dependencies
         id: setup
         run: |
           python -m pip install -r tests/shared/requirements.txt
           python -m playwright install --with-deps --only-shell chromium
+      - name: Rebuild the stock house
+        if: &stock_house github.event_name == 'workflow_dispatch' && inputs.rebuilt_house
+        timeout-minutes: 6
+        run: |
+          npm ci --ignore-scripts
+          python -m tools.babyz.assets build --out "$RUNNER_TEMP/babyz"
+      - name: Check rebuilt resources
+        if: *stock_house
+        timeout-minutes: 16
+        run: python -m tests.babyz.check_rebuilt "$RUNNER_TEMP/babyz/source" --parallel
+      - name: Play through the stock house in Chromium
+        if: *stock_house
+        timeout-minutes: 4
+        run: python -m tests.babyz.check_built_house --house "$RUNNER_TEMP/babyz/house"
       - name: Verify file library and backup transactions in Chromium
         if: &browser_checks >-
           !cancelled() && steps.setup.outcome == 'success' &&
-          (github.event_name != 'workflow_dispatch' || (!inputs.authored_egg_aging && !inputs.authored_zoom))
+          (github.event_name != 'workflow_dispatch' || (!inputs.authored_egg_aging && !inputs.authored_zoom && !inputs.rebuilt_house))
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_file_backup
       - name: Verify native pet storage rollback, moves and concurrent saves
@@ -209,7 +231,7 @@ jobs:
       - name: Check authored egg age and visit records in browser IndexedDB
         if: >-
           !cancelled() && steps.setup.outcome == 'success' &&
-          (github.event_name != 'workflow_dispatch' || !inputs.authored_zoom || inputs.authored_egg_aging)
+          (github.event_name != 'workflow_dispatch' || (!inputs.rebuilt_house && (!inputs.authored_zoom || inputs.authored_egg_aging)))
         timeout-minutes: 3
         run: python -m tests.oddballz.check_browser_authored_playpen --egg-aging
       - name: Measure the moving Toy Shelf at both zoom levels
@@ -245,7 +267,7 @@ jobs:
     needs: scope
     if: >-
       !cancelled() && (needs.scope.outputs.petz == 'true' ||
-      (github.event_name == 'workflow_dispatch' && !inputs.authored_egg_aging && !inputs.authored_zoom))
+      (github.event_name == 'workflow_dispatch' && !inputs.authored_egg_aging && !inputs.authored_zoom && !inputs.rebuilt_house))
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -257,6 +279,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             docs
+            desktop/src
             resources/petz
             resources/shared
             resources/restored-rooms
@@ -310,11 +333,36 @@ jobs:
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
             "${suites[@]}"
+      - name: Exercise the desktop bundle with isolated workers
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: |
+          node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/payload"
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/asset-editor"
+          timeout --kill-after=10s 7m python -u -m tests.petz.check_browser_asset_editor \
+            --bundle "$RUNNER_TEMP/payload/__desktop_editor/editor.js" --out "$RUNNER_TEMP/asset-editor" \
+            2>&1 | tee "$RUNNER_TEMP/asset-editor/check.log"
+      - name: Keep preview frames and worker diagnostics
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: petz-preview-frames
+          path: ${{ runner.temp }}/asset-editor/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Load the module worker over HTTP
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: python -m tests.petz.check_browser_native_worker_import
       - name: Verify Scene weather and lighting in the worker runtime
         run: timeout --kill-after=10s 4m python -u -m tests.petz.check_browser_room_cheats --out "$RUNNER_TEMP/scene-effects"
+      - name: Keep the outdoor weather previews
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: petz-outdoor-weather
+          path: ${{ runner.temp }}/scene-effects/worker/outdoor-*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Switch room sets live and visit restored rooms in the worker runtime
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
@@ -343,7 +391,7 @@ jobs:
     needs: scope
     if: >-
       !cancelled() && (needs.scope.outputs.oddballz == 'true' ||
-      (github.event_name == 'workflow_dispatch' && !inputs.authored_egg_aging && !inputs.authored_zoom))
+      (github.event_name == 'workflow_dispatch' && !inputs.authored_egg_aging && !inputs.authored_zoom && !inputs.rebuilt_house))
     runs-on: ubuntu-24.04
     timeout-minutes: 42
     steps:

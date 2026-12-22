@@ -1,0 +1,20 @@
+[Flat Clothing] ; Denim Shorts
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Pants
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\denim.bmp             0
+\art\AutoBuild\denimwashed.bmp             0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;diaper
+66      83     86     0      -1       1         0       0
+67      83     86     0      -1       1         0       0
+70      83     86     0      -1       1         0       0
+;pants (include diapers above)
+71      83     111     0     -2       1         0       0
+72      83     111     0      0       1         0       0
+0      	83     86     1     -1       1         0       1
+1      	83     86     1     -1       1         0       1
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

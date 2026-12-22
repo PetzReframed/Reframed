@@ -52,9 +52,8 @@ PNG are each refused with the picker's message (Use picture stays disabled)
 and the frame keeps its picture. The 32×24 picture as the PNG the game's photo
 encoder writes (`encodePhotoPng` of the same DIB) then gives exactly the
 native frame state the BMP gave (file, type, size, depth and pixel SHA-256)
-and the same single stored picture, and the refresh keeps it. The check opens
-the Cheat Options Toys tab before Unlock supported toys when the panel has
-tabs.
+and the same single stored picture, and the refresh keeps it. The check uses
+**Cheat Options > Unlock Supported Toys** to fill the Case.
 Both runtimes passed this. One worker run stopped
 after the refresh because the floor Brown frame came back at a different
 rectangle; the repeated run passed, so that floor-position check can be
@@ -359,6 +358,14 @@ call and fresh Shell read, failure cleanup, actual Shell pointer storage,
 owner-drawn resource rows and ten-shade BGR swatches. The original command branch
 and complete owner-draw body are pinned in the source checks.
 
+The popup checks also open **Custom Color...**, compare the classic preview
+with the command destination and exercise cancellation. The Ballz checks
+cover per-group RGB paint, shading and eyelids. The pet persistence checks
+in `tests/petz/browser-native-pet-persistence.test.mjs` save a painted pet,
+export it for both Petz 4 and Petz 5, and read back its classic paint indices.
+This checks file contents. Opening those exports in the original games remains
+unverified.
+
 `tests/petz/native-paint-extra-colors.test.mjs` covers the additional bands through
 actual Can and Brush sprite remapping, contained Brush propagation, native option
 save/readback, saved-ID reassignment and contact that writes Ballz colour storage.
@@ -530,8 +537,8 @@ Checks run again after the change, on both runtimes unless noted:
   `native-family-room-background-phases.js` `sound`, called from
   `native-case-phases.js` for `native-plan-bounce-off-shelf.js`). None of
   those files is touched by this change and the check presses no right button;
-- `check_browser_native_marble_vase_flowers` (its Cheat Options step now
-  opens the Toys tab first): plant passed on the worker and vase on main (all
+- For `check_browser_native_marble_vase_flowers`, the plant passed on the
+  worker and the vase on main (all
   nine flowers in the Vase, carried, kept through an abrupt refresh, Close with
   zero owners). The worker vase phase stopped twice at its first watering,
   which requires the plant's rush to rise: the Daisy had already reached full

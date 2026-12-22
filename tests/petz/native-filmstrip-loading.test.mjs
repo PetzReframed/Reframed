@@ -61,6 +61,30 @@ test('cache path comparison is case-sensitive and null paths retain an unloaded 
   f.api.load(first, 'Icon.spr'); f.api.load(f.construct(), 'icon.spr');
   assert.equal(getNativeFilmstripCache(f.world).field4, 2);
 });
+test('imported items keep separate frames under the same SPR name as their template', () => {
+  const f = fixture(packet()), stock = {bytes: packet()}, first = {importedItem: true, bytes: packet()};
+  const second = {importedItem: true, bytes: packet()};
+  first.bytes[45] = 8;
+  second.bytes[45] = 9;
+  Object.assign(f.world, {
+    getRawMemoryLibrary: library => library,
+    getRawMemoryLibraryHandles: library => [library.module, null],
+    deleteRawMemoryLibrary() {},
+    findResource: module => module
+  });
+  function load(module) {
+    const film = f.construct();
+    film.field4 = {module};
+    assert.equal(f.api.load(film, 'Icon.spr'), true);
+    return film.field148;
+  }
+  for (const module of [first, stock, second]) {
+    const entry = load(module);
+    assert.equal(f.memory.bytes(entry.field84[0].field8)[0], module.bytes[45]);
+    assert.equal(load(module), entry);
+  }
+  assert.equal(getNativeFilmstripCache(f.world).field4, 3);
+});
 test('parked room owners keep their frames across live switches, including bare Circus filenames', () => {
   const f = fixture(packet()), original = packet(), restored = packet();
   restored[45] = 9;

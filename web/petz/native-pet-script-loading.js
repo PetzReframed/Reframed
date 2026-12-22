@@ -5,7 +5,7 @@ import { createNativeMemoryLoading } from "./native-memory-loading.js";
 import { createNativeScriptStorage } from "./native-script-storage.js";
 import { nativeScriptActionRecords as actions } from "./native-script-action-storage.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
-import { nativeBallzDwords } from "./native-ballz-storage.js";
+import { nativeBallzDwordAccessor, nativeBallzDwords } from "./native-ballz-storage.js";
 import { createNativeStackReset } from "./native-stack-reset.js";
 import { createNativeAlpoInitialization } from "./native-alpo-initialization.js";
 import { clearNativeReferenceTarget } from "./native-reference-link.js";
@@ -169,9 +169,9 @@ export function createNativePetScriptLoading(actor, world) {
       }
       if (!nil(s.field33c4)) { call("freeNativePetConstruction", s.field33c4); s.field33c4 = null; }
       s.field33c4 = allocate(((primaryWords + overlayWords) << 2) >>> 0);
-      const pool = nativeBallzDwords(s.field33c4), start = 86 + primaryCount * 32, extraStart = 86 + overlayCount * 32;
-      for (let i = 0; i < primaryWords; i++) word(pool, i, p.getInt32(start + i * 4, true));
-      if (overlayData) for (let i = 0; i < overlayWords; i++) word(pool, primaryWords + i, overlayData.getInt32(extraStart + i * 4, true));
+      const pool = nativeBallzDwordAccessor(s.field33c4, word), start = 86 + primaryCount * 32, extraStart = 86 + overlayCount * 32;
+      for (let i = 0; i < primaryWords; i++) pool(i, p.getInt32(start + i * 4, true));
+      if (overlayData) for (let i = 0; i < overlayWords; i++) pool(primaryWords + i, overlayData.getInt32(extraStart + i * 4, true));
       check(p, start + primaryWords * 4, primaryPath, 0x4a1);
       if (overlayData) check(overlayData, extraStart + overlayWords * 4, overlayPath, 0x4a7);
       raw.unlock(primary); if (!nil(primary)) { destroy(primary); primary = null; }
@@ -185,14 +185,14 @@ export function createNativePetScriptLoading(actor, world) {
       raise();
     }
     for (let i = 0; i < s.field339c; i++) action(i).field1a = 0;
-    const pool = nativeBallzDwords(s.field33c4);
+    const pool = nativeBallzDwordAccessor(s.field33c4, word);
     for (let i = 0; i < s.field339c; i++) {
       let at = action(i).field1c;
       for (let j = 0; j < action(i).field4; j++) {
-        if (word(pool, at + 1) !== 0x40000000) {
+        if (pool(at + 1) !== 0x40000000) {
           call("reportRawMemoryDiagnostic", 0x6437d4, i, j); error(primaryPath, 0x4cc, 9);
         }
-        at = (at + word(pool, at)) | 0;
+        at = (at + pool(at)) | 0;
       }
     }
     for (let i = 0; i < s.field339c; i++) {

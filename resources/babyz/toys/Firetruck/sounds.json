@@ -1,0 +1,14 @@
+{
+ "CAR_DROP00": {"file": "sounds/CAR_DROP00.wav", "label": "car_drop00", "format": "IMA ADPCM, 22050 Hz, mono, 0.356 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [0], "Toyz/Red Toy Car.toy SOUNDS_AUTO_R1": [5]}},
+ "CAR_DROP01": {"file": "sounds/CAR_DROP01.wav", "label": "car_drop01", "format": "IMA ADPCM, 22050 Hz, mono, 0.414 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [1], "Toyz/Red Toy Car.toy SOUNDS_AUTO_R1": [6]}},
+ "CAR_DROP02": {"file": "sounds/CAR_DROP02.wav", "label": "car_drop02", "format": "IMA ADPCM, 22050 Hz, mono, 0.400 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [2], "Toyz/Red Toy Car.toy SOUNDS_AUTO_R1": [7]}},
+ "CAR_DROP03": {"file": "sounds/CAR_DROP03.wav", "label": "car_drop03", "format": "IMA ADPCM, 22050 Hz, mono, 0.402 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [3], "Toyz/Red Toy Car.toy SOUNDS_AUTO_R1": [8]}},
+ "CAR_DROP04": {"file": "sounds/CAR_DROP04.wav", "label": "car_drop04", "format": "IMA ADPCM, 22050 Hz, mono, 0.293 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [4], "Toyz/Red Toy Car.toy SOUNDS_AUTO_R1": [9]}},
+ "CAR_PIKUP00": {"file": "sounds/CAR_PIKUP00.wav", "label": "car_pikup00", "format": "IMA ADPCM, 22050 Hz, mono, 0.235 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [5], "Toyz/Red Toy Car.toy SOUNDS_AUTO_R1": [0]}},
+ "CAR_PIKUP01": {"file": "sounds/CAR_PIKUP01.wav", "label": "car_pikup01", "format": "IMA ADPCM, 22050 Hz, mono, 0.222 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [6]}},
+ "CAR_PIKUP02": {"file": "sounds/CAR_PIKUP02.wav", "label": "car_pikup02", "format": "IMA ADPCM, 22050 Hz, mono, 0.195 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [7]}},
+ "CAR_PIKUP03": {"file": "sounds/CAR_PIKUP03.wav", "label": "car_pikup03", "format": "IMA ADPCM, 22050 Hz, mono, 0.232 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [8]}},
+ "CAR_PIKUP04": {"file": "sounds/CAR_PIKUP04.wav", "label": "car_pikup04", "format": "IMA ADPCM, 22050 Hz, mono, 0.278 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [9], "Toyz/Red Toy Car.toy SOUNDS_AUTO_R1": [1]}},
+ "HORN1": {"file": "sounds/HORN1.flac", "label": "horn1", "format": "PCM 16-bit, 22050 Hz, mono, 1.130 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [10]}},
+ "HORN2": {"file": "sounds/HORN2.flac", "label": "horn2", "format": "PCM 16-bit, 22050 Hz, mono, 0.647 s", "lists": {"Toyz/Firetruck.toy SOUNDS_TRUK_F1": [11]}}
+}

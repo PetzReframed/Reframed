@@ -1,8 +1,7 @@
-"""Compare the bath on the pages with a supplied Babyz installation (babyz/clothing.md#the-bath-on-the-pages).
+"""Compare stock bath modules, actions, effects and audio (babyz/clothing.md#the-bath-on-the-pages).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_bath`. The cases compare the bytes at the
-addresses the page cites, so a different build fails instead of passing silently, and read the BathTub's module, the
-Clothes Closet's module, the baby scripts, the bubble suit's filmstrip and the tub's drip's.
+Set BABYZ_GAME_DIR to rebuilt files or an installation. The installation also supports comparisons
+with the original Babyz.exe routines.
 """
 import json
 import os
@@ -22,6 +21,7 @@ from tools.babyz.entry_animation import (BATH_CUES, BATH_GROUPS, BATH_METASCRIPT
                                          transition_action)
 from tools.babyz.nursery_browser import BUBBLE_SOUNDS, filmstrip_group
 from tools.babyz.nursery_preview import named_frame, toy_filmstrip
+from tools.babyz.program import script_source
 from tools.babyz.room_inventory import coff_symbols
 from tools.babyz.room_preview import BATHTUB_FRONT, RESTING_FILMSTRIPS, ROOMS, room_layers, room_module
 
@@ -47,6 +47,7 @@ EXPORTS = {
     "?GetChairNearby@CharacterSprite@@UAEPAVAlpoSprite@@XZ": 0x5d9911,
     "?Execute@BabyStateDroppedIntoChairTub@@UAEXAAVCharacterSprite@@_N1@Z": 0x5c3c45,
     "?Execute@BabyGoalBathtub@@UAEXAAVCharacterSprite@@AAVGoalToken@@@Z": 0x5432a6,
+    "?GetTubbable@AlpoSprite@@UBE_NXZ": 0x40e680, "?GetBaskable@AlpoSprite@@UBE_NXZ": 0x40e580,
     "?Execute@BabyPlanBathtub@@UAEXAAVCharacterSprite@@AAVPlanToken@@@Z": 0x568e7d,
     "?Bathtub1@BabySprite@@UAEXPAVAlpoSprite@@@Z": 0x52bae8,
     "?Execute@BabyStateBathtub@@UAEXAAVCharacterSprite@@_N1@Z": 0x5c913d,
@@ -70,6 +71,13 @@ SLOTS = {
     0x720: "?WhichBallBeingPet@BabySprite@@UAEHXZ", 0x154: "?MapFromUBall@BabySprite@@UAEHW4UBall@@@Z",
 }
 CODE = (
+    # GetTubbable and GetBaskable. The constructors of Sprite_Chew (the Ducky and plushes), Sprite_Ball
+    # and Sprite_Rattle set both bytes. Sprite_Dropper clears the second.
+    (0x40e68a, "8a80d33d0000"), (0x40e58a, "8a80cc3d0000"),
+    (0x69746e, "c680d33d000001"), (0x697446, "c682cc3d000001"),
+    (0x691c4e, "c680d33d000001"), (0x691c26, "c682cc3d000001"),
+    (0x6a810e, "c680d33d000001"), (0x6a80e6, "c682cc3d000001"),
+    (0x6243d8, "c681d33d000001"), (0x6243a6, "c682cc3d000000"),
     # BabyStateHeld lets a baby go into the sprite that GetChairNearby (slot +0x4e0) finds when its toy type,
     # adjective 2 (slot +0x238), is 30, the high chair's, or 3, the tub's ...
     (0x53a976, "8b45e88b108b4de8ff92e00400008985c8fcffff83bdc8fcffff000f84420100006a028b85c8fcffff8b108b8dc8fcffffff"
@@ -329,6 +337,11 @@ TUB_TABLE, TUB_HOST = "??_7Sprite_BathTub_X1@@6BXSound@@@", "??_7Sprite_BathTub_
 DRIP_HOST, TUB_BUBBLE = "??_7Sprite_Big_Drip@@6BHost@@@", "??_SSprite_Bubble@@6BXSound@@@"
 TUB_SYMBOLS = {
     "?GetSitAlignAngle@Sprite_BathTub_X1@@UAEHXZ": 0x16f0,
+    "?GetMoreRoom@Sprite_BathTub_X1@@UBE_NXZ": 0x16b0,
+    "?GetDropTest@Sprite_BathTub_X1@@UBE?AW4EDrop@@ABVAlpoSprite@@@Z": 0x21f0,
+    "?FixRects@Sprite_BathTub_X1@@UAEX_N@Z": 0x28a0,
+    "?PositionToysInTub@Sprite_BathTub_X1@@UAEXXZ": 0x2ce0,
+    "?SloshToyUpAndDown@Sprite_BathTub_X1@@UAEXAAU?$XTPoint@H@@AANAA_N@Z": 0x2da0,
     "?MoveAlpoInside@Sprite_BathTub_X1@@UAE_NAAVAlpoSprite@@PAV2@@Z": 0x22c0,
     "?GetSitAlignPoint@Sprite_BathTub_X1@@UAE?AU?$XTPoint@H@@XZ": 0x2b40,
     "?Draw@Sprite_BathTub_X1@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x2ef0,
@@ -345,6 +358,8 @@ TUB_SYMBOLS = {
     TUB_TABLE: 0x5ad4, TUB_HOST: 0x5a9c, DRIP_HOST: 0x563c, TUB_BUBBLE: 0x5f54,
 }
 TUB_SLOTS = {(TUB_TABLE, 0x400): 0x2b40, (TUB_TABLE, 0x404): 0x16f0, (TUB_TABLE, 0x84): 0x2ef0,
+             (TUB_TABLE, 0x260): 0x21f0, (TUB_TABLE, 0x264): 0x16b0, (TUB_TABLE, 0x268): 0x28a0,
+             (TUB_TABLE, 0x408): 0x2ce0, (TUB_TABLE, 0x40c): 0x2da0,
              (TUB_TABLE, 0x414): 0x2040, (TUB_TABLE, 0x418): 0x2080, (TUB_TABLE, 0x41c): 0x20f0,
              (TUB_HOST, 0x18): 0x22c0, (TUB_TABLE, 0x250): 0x1fa0, (TUB_TABLE, 0x254): 0x1ff0,
              (TUB_TABLE, 0x354): 0x2160, (TUB_TABLE, 0x410): 0x2b70, (TUB_HOST, 0x4): 0x1f40, (TUB_HOST, 0x8): 0x1cb0,
@@ -365,6 +380,36 @@ TUB_CODE = (
     # ... and PlayWaterMoveSound slot 4 + (rand() >> 2) % 5.
     (0x20f0, "83ec1456576a008bf16a006a648b3e6a00ff1558550010c1f80299b905000000f7f98bce83c204528d54241c52ff97800300"
              "005f5e83c414c3"),
+    # FixRects subtracts 10 and 30 from the drop rectangle's top and bottom. Each place is 65 in and 30 down.
+    (0x29ca, "8b168bceff52388bd88b038b4b048be98b530883c5f68b5b0c89862c450000899634450000898e30450000899e38450000"
+             "8b9e3845000083c04183c3e289865c4500008d411e83c2bf89ae30450000899e38450000898660450000899674450000898678450000"),
+    # GetDropTest checks GetTubbable, the draw point, GetBaskable, GetMoreRoom (always true) and size below 100.
+    (0x16b0, "b001c3"),
+    (0x21fb, "8bcf8b07ff90e001000084c00f84a90000008b178d442408508bcfff52408b088b962c4500003bca0f8c8d000000"
+             "3b8e344500000f8d810000008b40048b8e304500003bc17c743b86384500007d6c"),
+    (0x226f, "8b178bcfff92c001000084c0742c8b068bceff906402000084c0741e8b176a088bcfff923802000083f8647d0d5fb802000000"),
+    # MoveAlpoInside compares the two rounded distances, favoring the right on a tie, refuses a busy
+    # place and otherwise clears the displacement and draws the direction at 50 percent.
+    (0x237e, "8b178d442410508bcfff52408b288b178bcf8b5804ff52388b8e0c0a00008b96100a0000"),
+    (0x23fc, "d9fadc15285f0010dfe0f6c4417527d9c0e8021100008bc8894c241cdb44241cd8e9dc1d205f0010dfe0f6c401ddd8753f"),
+    (0x2474, "8b54241033c93bd00f9dc18bc185c00f85880000008b86f809000085c0740c"),
+    (0x24e8, "33c08d8eb0c4ffff8986180a000089861c0a00008b016a32ff90940300008886200a0000"),
+    (0x2511, "83f8010f85830000008b86080a000085c0740c"),
+    (0x2579, "33c08d8eb0c4ffff8986300a00008986340a00008b016a32ff90940300008886380a0000"),
+    # RunUpdate calls PositionToysInTub, which sloshes each occupied place (+0x40c) and sets the
+    # toy's draw point (+0x44). Draw draws the contents before the front.
+    (0x1d88, "8b168bceff9208040000"),
+    (0x2ce6, "8b8e4845000085c974508b01ff50388b8e5c4500008b9660450000"),
+    (0x2d11, "518d96684500008d4c240852518bceff900c040000"),
+    (0x2d3d, "ff52448b8e5845000085c974508b11ff52388b8674450000"),
+    (0x2d61, "8d8688450000894c2408508d8e804500008d44240851508bceff920c040000"), (0x2d97, "ff5244"),
+    (0x2f96, "8b44241055538b0cb88b11ff92800000008b442414473bf87ce6"),
+    # A 5 percent chance to reverse at four pixels, truncation for the drawn y, then the two step sizes.
+    (0x2df6, "dc1548630010dfe0f6c40175648b016a05ddd8ff909403000084c07408803e000f94c1880e"),
+    (0x2e4a, "dd1fdd078b742414e8bd0600008b4e045f2bc8894e045e83c408c20c00"),
+    (0x2e67, "dd0540630010d8e1d9c1dc1d38630010dfe0f6c401740addd8dc05205f0010"),
+    (0x2e88, "dc0d30630010dec1"),
+    (0x2e92, "dc1538630010dfe0f6c401740bdc25205f0010e975ffffffdd0540630010d8e1dc0d30630010dee9e960ffffff"),
     # MoveAlpoInside, for a sprite that answers its slot +0x1c, as the baby's GetIsAlpo does, starts a slosh of state
     # rand2(1, 2) when none plays (fields 0xa3c and 0xa40 of the Host part).
     (0x22dd, "8bcf8b07ff501c84c00f8482000000"),
@@ -399,7 +444,11 @@ TUB_CODE = (
     # plays ...
     (0x1cdd, "8b87b0c4ffff8db7b0c4ffff8bceff90fc03000084c00f94c1888f8d0200008bcfff159c540010"),
     (0x1d04, "8b873c0a000085c07c1f8b1e6a018bceff5338508bceff53548b168d8710c6ffff6a01508bceff5250"),
-    # ... makes a bubble (slot +0x410) at percentChance(3) while the count is 0 or less, 50 while it is 1 to 9 and 20
+    # ... all three branches rejoin at PositionToysInTub (0x1d88). The bubble draw comes before the
+    # occupancy test at 0x1dce, so an empty tub makes bubbles too.
+    (0x1d2d, "8b879009000085c07451"), (0x1d4c, "3bd17f38"), (0x1d6f, "6685c07c14"),
+    (0x1d82, "ff157c540010"),
+    # The tub makes a bubble (slot +0x410) at percentChance(3) while the count is 0 or less, 50 while it is 1 to 9 and 20
     # later, and in the fifth update with a sprite inside, counted in field 0xa54, which MoveAlpoInside clears,
     # splashes (slot +0x418) at percentChance(50) and otherwise plays a sound of moving water (slot +0x41c).
     (0x1d92, "8b873c0a0000b90300000085c07e0a83f80a7d0ab93200000083f80a7c05b9140000008b06518bceff909403000084c0740a"
@@ -529,7 +578,8 @@ SCRUB_ACTIONS = {64: (13, 13, 1), 46: (13, 13, 2)}
 SCRUB_TRANSITIONS = {(3, 13): 45, (13, 3): 47}
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledBathTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -560,6 +610,9 @@ class InstalledBathTests(unittest.TestCase):
         load = self.code(SHELL_LOAD, 6)
         self.assertEqual((load[:2].hex(), struct.unpack_from("<I", load, 2)[0]), ("8b15", self.exports[SHELL]))
         self.assertEqual(self.imports[RAND_SLOT], "rand")
+        libraries = {item.address: entry.dll.decode() for entry in self.exe.DIRECTORY_ENTRY_IMPORT
+                     for item in entry.imports}
+        self.assertEqual(libraries[RAND_SLOT], "MSVCRT.dll")
         for state, action in LIFTS.items():
             case = self.code(0x59450a + state - 2, 1)[0]
             target, = struct.unpack("<I", self.code(0x5944d2 + 4 * case, 4))
@@ -578,6 +631,11 @@ class InstalledBathTests(unittest.TestCase):
             self.assertEqual(self.called(address), self.exports[name], f"{address:#x}")
         for address, text in SUIT_STRINGS.items():
             self.assertEqual(self.code(address, len(text) + 1), text.encode() + b"\0", f"{address:#x}")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltBathTests(unittest.TestCase):
+    def test_the_bubble_suit_stain_filmstrip(self):
         library = PeFile(GAME / LIBRARY)
         frames = decode_legacy_filmstrip(library.get("FLH", "STAIN_X1"), library.get("FLM", "STAIN_X1"))["frames"]
         self.assertEqual([(frame["name"], (frame["left"], frame["top"], frame["right"], frame["bottom"]))
@@ -594,6 +652,8 @@ class InstalledBathTests(unittest.TestCase):
         for rva, expected in TUB_CODE:
             self.assertEqual(tub.get_data(rva, len(expected) // 2).hex(), expected, f"{rva:#x}")
         self.assertIn(f"83c1{SEAT_DROP:02x}", dict(TUB_CODE)[0x2b40])
+        self.assertEqual(struct.unpack("<2d", tub.get_data(0x5f20, 16)), (0.5, 0.0))
+        self.assertEqual(struct.unpack("<4d", tub.get_data(0x6330, 32)), (0.2, 2.5, 5.0, 4.0))
         imports = {item.address: (entry.dll.decode(), item.name.decode()) for entry in tub.DIRECTORY_ENTRY_IMPORT
                    for item in entry.imports if item.name}
         self.assertEqual(imports[TUB_RAND2], (EXE, RAND2))
@@ -621,9 +681,6 @@ class InstalledBathTests(unittest.TestCase):
                           for frame in backs], BACK)
         # The tub's rand and the game's are the one generator of MSVCRT.
         self.assertEqual(imports[TUB_RAND], ("MSVCRT.dll", "rand"))
-        libraries = {item.address: entry.dll.decode() for entry in self.exe.DIRECTORY_ENTRY_IMPORT
-                     for item in entry.imports}
-        self.assertEqual(libraries[RAND_SLOT], "MSVCRT.dll")
         # The prepared scene names the sit point, the slosh groups' lengths, the tub's draw rectangle and the drip's
         # frames, the page draws the front again and plays the tub's list, where the pose view holds the bath's frames.
         module = room_module(GAME, CLOSET)
@@ -675,7 +732,7 @@ class InstalledBathTests(unittest.TestCase):
 
     def test_the_bath_actions_and_groups(self):
         library = PeFile(GAME / LIBRARY)
-        commands = command_table((GAME / EXE).read_bytes())
+        commands = command_table(script_source(GAME))
         master = ScpFile(library.get("SCP", "BABY"), commands)
         sources = [("BABY", master), ("CU", ScpFile(library.get("SCP", "CU"), commands))]
         for number, (start, end, count) in ACTIONS.items():

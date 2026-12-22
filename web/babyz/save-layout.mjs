@@ -1,0 +1,348 @@
+// PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
+// Only a complete walk of both babies can authorize edits to variable-length records.
+import {neutralToyMatrix} from "./adoption-tail.mjs";
+import {hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
+
+const encoder = new TextEncoder();
+const marker = encoder.encode("pfmagic1\0"), comments = encoder.encode("pfmagic3\0");
+const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0xaa, 0xcc, 0xbb, 3);
+
+// Keep original slot numbers, even for textures the house cannot draw. Only a
+// resource name is used to match a converted stock tile. Never open a saved path.
+function savedMaterials(cache) {
+  const balls = [], lids = [], names = [];
+  let rows;
+  for (const raw of new TextDecoder("windows-1252").decode(cache).split(/[\r\n]+/)) {
+    const line = raw.split(/;|\/\//, 1)[0].trim();
+    if (line.startsWith("[")) {
+      const section = line.toLowerCase();
+      rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
+        section === "[texture list]" ? names : null;
+    } else if (line && rows === names) {
+      if (names.length >= 256) continue;
+      const [file, mode, width = "256", height = "256"] = line.split(/[,\s]+/, 5);
+      const stem = file.split(/[\\/]/).pop().replace(/\.bmp$/i, "");
+      names.push(/^0+$/.test(mode) && width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem)
+        ? stem.toUpperCase() : null);
+    } else if (line && rows && rows.length <= (rows === balls ? 120 : 1)) {
+      const values = line.split(/[,\s]+/, 9);
+      rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
+    }
+  }
+  const result = {};
+  // Keep the stock section if even one ball has invalid or excessive drawing parameters.
+  if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
+      row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&
+      Math.abs(row[5]) <= 32 && row[7] >= -1)) result.balls = balls;
+  if (result.balls && names.length) result.textureNames = names;
+  if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
+    const index = lids[0][0];
+    result.lid = ({0: 244, 255: 245, 8: 248, 9: 7})[index] ?? index;
+  }
+  if (result.balls || result.lid !== undefined) return result;
+}
+
+// Keep the validated range private. A copied set of offsets or a different save
+// cannot authorize a lookup in the original baby's relationship list.
+const relationshipTable = Symbol("relationships");
+
+export function savedBabyRelations(bytes, layout) {
+  const table = layout?.[relationshipTable];
+  if (!table || table.bytes !== bytes) return null;
+  // SetLoadInfo copies the four DWORDs from LoadInfo +0x320 to +0x4130
+  // (0x63ffad-0x63ffcf). Use their raw order for both sides of UuidEqual.
+  const id = bytes.subarray(0x320, 0x330);
+  if (!id.some(Boolean)) return null;
+  const uuid = Array.from(id, byte => byte.toString(16).padStart(2, "0")).join("");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function lookup(peer) {
+    if (typeof peer !== "string" || peer === uuid || !/^[0-9a-f]{32}$/.test(peer) || /^0+$/.test(peer)) return;
+    const key = Uint8Array.from({length: 16}, (_, i) => parseInt(peer.slice(i * 2, i * 2 + 2), 16));
+    // Scan for just the other baby. Never allocate a map from a count in a file.
+    function* matches(start, end) {
+      rows: for (let at = start; at < end; at += 24) {
+        for (let i = 0; i < 16; i++) if (bytes[at + i] !== key[i]) continue rows;
+        yield at;
+      }
+    }
+    let found;
+    for (const at of matches(table.start, table.end)) {
+      const lastInteraction = view.getInt32(at + 16, true), value = view.getInt32(at + 20, true);
+      if (found || lastInteraction < 0 || value < 0 || value > 100) return;
+      found = {value, lastInteraction};
+    }
+    if (!found) return;
+    // A hit appends a row, including for an existing target. GenerateNewGoal
+    // reads the last matching timestamp (0x453dd1–0x453eb9). Zero is significant.
+    for (const at of matches(table.throws, table.throwsEnd)) {
+      const lastThrow = view.getInt32(at + 16, true);
+      if (lastThrow >= 0) found.lastThrow = lastThrow;
+      else delete found.lastThrow;
+    }
+    return found;
+  }
+  return {uuid, lookup};
+}
+
+export function savedBabyLayout(bytes) {
+  return readLayout(bytes, false);
+}
+
+// Re-read the file being edited. The house's averaged preferences cannot identify the
+// original key order, timestamps, missing entries, duplicate keys or other goals.
+export function savedToyMatrix(bytes) {
+  let matrix;
+  try {
+    matrix = readLayout(bytes, true);
+  } catch {
+    return null;
+  }
+  if (!matrix) return null;
+  const {keys, end, times, events} = matrix;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = keys - 4, count = view.getUint32(start, true);
+  if (count < 2 || count > 514 || end - keys !== count * 26 || events - times !== 4 + count * 4) return null;
+  const uuid = bytes.subarray(0x320, 0x330);
+  const toys = Array.from({length: count - 2}, (_, i) => view.getInt16(keys + (i + 2) * 26 + 24, true));
+  const stamps = Array.from({length: count}, (_, i) => view.getInt32(times + i * 4, true));
+  // Reproduce every byte including self, cursor, all indices, neutral scores and the empty event list.
+  const expected = neutralToyMatrix(uuid, toys, stamps);
+  const data = bytes.subarray(start, events);
+  if (!expected || expected.length !== data.length || !expected.every((value, i) => value === data[i])) return null;
+  return {start, end: events, data, uuid, toys, stamps};
+}
+
+function readLayout(bytes, matrixOnly) {
+  const {bodyEnd} = readBabySaveParts(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const body = bytes.subarray(0, bodyEnd);
+  const invalid = new Error("Unrecognized Babyz save layout.");
+  let at = 0x435;
+  function take(size) {
+    if (size > bodyEnd - at) throw invalid;
+    const start = at;
+    at += size;
+    return start;
+  }
+  function matches(start, data) {
+    return data.every((byte, i) => body[start + i] === byte);
+  }
+  function expect(data) {
+    if (!matches(take(data.length), data)) throw invalid;
+  }
+  function flag() {
+    const value = body[take(1)];
+    if (value > 1) throw invalid;
+    return value === 1;
+  }
+  // Every entry takes at least one byte. Never allocate storage from a file count.
+  function count() {
+    const n = view.getUint32(take(4), true);
+    if (n > bodyEnd - at) throw invalid;
+    return n;
+  }
+  function array(width, expected) {
+    const n = count();
+    if (expected !== undefined && n !== expected) throw invalid;
+    return take(n * width);
+  }
+  function cache() {
+    at = body.indexOf(0, at);
+    if (at < 0) throw invalid;
+    expect(cacheEnd);
+  }
+  function appearance() {
+    // LnzInfo::StreamOut (0x5e89b9) can write different caches. Only a matching
+    // pair fits the page's wardrobe, even when the rest of the save is readable.
+    const first = at;
+    cache();
+    const second = at;
+    cache();
+    const paired = at - second === second - first && matches(first, textures) &&
+      matches(second, body.subarray(first, second));
+    take(4);
+    const slots = take(21 * 196);
+    for (let n = count(); n > 0; n--) {
+      take(2);
+      array(1);
+    }
+    return paired ? {slots, cache: body.subarray(first, second - cacheEnd.length)} : null;
+  }
+  function genome() {
+    for (let i = 0; i < 2; i++) {
+      for (const alleles of [43, 10, 25]) array(15, alleles);
+    }
+  }
+  function ancestry() {
+    // AncestryInfo (0x60ca73) stores an unconditional root, then two optional
+    // branches per node. Walk pending branches without recursing on input.
+    function node() {
+      take(16);
+      for (let i = 0; i < 3; i++) array(1);
+      take(13);
+    }
+    node();
+    for (let pending = 2; pending > 0; pending--) {
+      if (flag()) {
+        node();
+        pending += 2;
+      }
+    }
+  }
+  function pet() {
+    expect(marker);
+    take(74 + 0x960 + 9 * 4); // POD and nine brain values
+    take(4 + 6);
+    array(1, 645);
+    array(4, 15);
+    array(4, 645);
+    take(4);
+    expect(marker);
+    const records = appearance();
+    const wordsAt = at;
+    for (let n = count(); n > 0; n--) {
+      take(8);
+      array(4);
+    }
+    take(16 + 9); // development stages and diaper
+    const spotLists = at;
+    array(4);
+    array(4);
+    const initialFatness = view.getInt32(take(33) + 5, true);
+    const preferences = {};
+    if (initialFatness >= 0 && initialFatness <= 100) preferences.initialFatness = initialFatness;
+    // GetAFavoriteConcept draws by index. Repeated favorites carry extra weight,
+    // while a dislike only answers a membership check.
+    function concepts(key, low, high, unique = false) {
+      const values = [];
+      for (let row = array(4); row < at; row += 4) {
+        const value = view.getInt32(row, true);
+        if (value >= low && value <= high) values.push(value);
+      }
+      if (values.length) preferences[key] = unique ? [...new Set(values)].sort((a, b) => a - b) : values;
+    }
+    concepts("favoriteToys", 88, 107);
+    concepts("favoriteFoods", 108, 116);
+    concepts("dislikedToys", 88, 107, true);
+    concepts("dislikedFoods", 108, 116, true);
+    // PetzInfo +0x954d0, before the next 24-byte list (0x6016e0-0x601738).
+    const relationships = {bytes, start: array(24), end: at, throws: array(24), throwsEnd: at};
+    const names = take(256);
+
+    expect(marker);
+    take(3);
+    const extra = flag();
+    for (let n = count(); n > 0; n--) { // veterinary history
+      take(8);
+      array(4);
+      array(4);
+    }
+    array(40);
+    genome();
+    if (extra) {
+      genome();
+      appearance();
+      ancestry();
+      take(5);
+    }
+    expect(marker);
+    const sprites = array(23, 43), goals = array(23, 10);
+    const keys = at + 4;
+    for (let n = count(); n > 0; n--) {
+      array(4);
+      take(18);
+    }
+    const end = at;
+    for (let n = count(); n > 0; n--) {
+      array(4);
+      take(2);
+    }
+    const matrix = {keys, end, values: array(4), times: array(4), events: array(33)};
+    expect(comments);
+    take(4);
+    array(1);
+    array(1);
+    take(4);
+    for (let n = count(); n > 0; n--) {
+      array(1);
+      take(4);
+    }
+    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent: flag()};
+  }
+  // An ordinary toy uses a zero UUID and a signed class ID. The first key for
+  // that class gives indices into the value and time lists (0x5b7a47–0x5b7b67).
+  function toyAssociations({keys, end, values, times, events}) {
+    const result = new Map();
+    const limit = Math.min(times - values - 4, events - times - 4) / 4;
+    for (let pos = keys; pos < end;) {
+      const length = view.getUint32(pos, true), indices = pos + 4;
+      const uuid = indices + length * 4;
+      pos = uuid + 18;
+      const kind = view.getInt16(uuid + 16, true);
+      if (!kind || !length || result.has(kind) || body.subarray(uuid, uuid + 16).some(Boolean)) continue;
+      let total = 0, used = 0;
+      for (let i = 0; i < length; i++) {
+        const index = view.getUint32(indices + i * 4, true);
+        if (index >= limit) break;
+        const value = view.getInt32(values + index * 4, true);
+        if (Math.abs(value) > 100) break;
+        total += value;
+        used++;
+      }
+      if (used === length) result.set(kind, Math.trunc(total / length) || 0);
+    }
+    return result;
+  }
+  function tail() {
+    take(13);
+    for (let i = 0; i < 3; i++) array(24);
+  }
+  try {
+    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent} = pet();
+    if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
+    if (dependent) {
+      if (pet().dependent) return null;
+      tail();
+    }
+    tail();
+    if (at !== bodyEnd) return null;
+    if (matrixOnly) return dependent ? null : matrix;
+
+    const layout = {spotLists, wordsAt, ...preferences};
+    Object.defineProperty(layout, relationshipTable, {value: relationships});
+    // PetzInfoPOD +0x54 follows the save time. A zero asks Linez for a fresh draw (0x4bc279).
+    const variationSeed = view.getUint32(0x484, true);
+    if (variationSeed) layout.variationSeed = variationSeed;
+    if (records) {
+      layout.wardrobeAt = [records.slots, names];
+      const materials = savedMaterials(records.cache);
+      if (materials) layout.materials = materials;
+    }
+    // One DataValue per behavioral attitude. The mask flag follows the value and
+    // range (0x5e1ec2, 0x5e1ed4). A mask never decays and -1 is the unknown value.
+    function attitude(row) {
+      const value = view.getInt32(row, true), range = view.getInt32(row + 4, true), mask = body[row + 8];
+      const drift = view.getInt32(row + 15, true), rate = view.getInt32(row + 19, true);
+      if (mask > 1 || Math.abs(drift) > 100) return;
+      if (!mask && (value < -1 || value > 100 || range < 0 || range > 100 ||
+          (drift && (rate <= 0 || rate * 60 > 0xffffffff)))) return;
+      return {value, range, mask: Boolean(mask), drift, rate: mask || !drift ? 0 : rate};
+    }
+    const goalRows = Array.from({length: 10}, (_, i) => attitude(goals + i * 23));
+    const spriteRows = [];
+    for (let i = 0; i < 43; i++) {
+      const row = sprites + 23 * i;
+      const weight = view.getInt32(row + 9, true);
+      if (!weight) continue;
+      const saved = attitude(row);
+      if (saved && saved.value !== -1) spriteRows[i] = {...saved, weight, mode: body[row + 13]};
+    }
+    layout.attitudes = {goals: goalRows, sprites: spriteRows, associations: toyAssociations(matrix)};
+    const first = goalRows[0];
+    if (first && first.value >= 0 && first.value <= 100) layout.traitZero = [first.value, first.drift, first.rate];
+    return layout;
+  } catch (error) {
+    if (error !== invalid) throw error;
+    return null;
+  }
+}

@@ -6,15 +6,19 @@ the addresses the pages cite, so a different build fails instead of passing sile
 import os
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from server.petz.assets import PeFile
+from tests.babyz.room_fixture import write_room_keys
 from tools.babyz.closet import (CLOSETS, ROOM_CLOSETS, TOY_KINDS, closet_buttons, closet_entries, closet_keeps,
-                                scroll_limit)
+                                module_string, scroll_limit)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.record_player import CABINET_CLOSET
-from tools.babyz.room_inventory import closet_names
+from tools.babyz.room_inventory import catalogue, closet_names
+from tools.babyz.room_preview import room_module
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -32,6 +36,26 @@ EXE_CODE = (
     (0x66080a, "8a889047000085c90f84ac04"), (0x660886, "68986b7a00"), (0x6609e9, "689c6b7a00"),
     # RunAlways reloads the catalogue while byte 0x47f8 is set, and plays a slot whose count is 1.
     (0x660d0b, "83f801"), (0x660e30, "833c8201"),
+    # toy_can_be_instantiated tests flag 0x20 on the entry and the toy, comparing names at +2. The
+    # additional name check at +0x4508 applies to records. Both Draw and check_run_clicks_on_rect call it.
+    (0x660619, "8b45088b881403000083e12085c90f84a4010000"),
+    (0x660708, "8b4dd481c1103e0000894dd08b55d08b821403000083e02085c0744a8b4d0883c102518b55d083c20252e89548050083c40885c07530"),
+    (0x66073e, "8b45d483b8084500000074208b4d0c518b55d48b820845000050e86f48050083c40885c07504c645f000eb04c645f000"),
+    (0x66289d, "8b91d447000003d0528b8df0feffffe846ddffff25ff00000085c00f84e30200"),
+    (0x660fce, "8b91d447000003d0528b8d70ffffffe815f6ffff25ff00000085c00f840f040000"),
+    # LoadInfo::ExtraToyDllItem increments the class number and sets the extra entry's own flags.
+    (0x5ebbf9, "8b55fc8b820803000083c0018b4dfc8981080300008b55fc8b4510898214030000"),
+    # LoadToyzData and check_run_clicks_on_rect both read that number from the selected entry. The former
+    # asks DLLNew for a filmstrip (3), the latter for the sprite (2).
+    (0x66219d, "8b55e869d2380500008b85dcfdffff8b88d44700008b941108030000"),
+    (0x6621ef, "8b8d24feffff518b9528feffff526a03e89edbe3ff"),
+    (0x660fef, "8b45fc69c0380500008b8d70ffffff8b91d44700008b840208030000"),
+    (0x66103b, "8b5598528b459c506a02e858ede3ff"),
+    # GetFilmstripFromDLL skips "Sprite_" and passes the rest twice to the Away path format.
+    (0x4a0a23, "8b450883c0078985e4feffff"), (0x4a0a4e, "8b95e4feffff528b85e4feffff5068c035780068d4357800"),
+    # Draw looks up AwayA on the selected filmstrip, then adds the offset from slot +0x3e4.
+    (0x6628cd, "68c46b7a008b8df0feffff8b91c84700008b45d48b0c82e88a87e4ff0fbff08d4ddc518b95f0feffff8b028b8df0feffff"
+               "ff90e403000003f0"),
     # SpriteContainer::get_away_frame_offset: the row table at 0x4550 at slot / columns, or that quotient.
     (0x664d3d, "558bec83ec0856894df88b45f883b8504500000074238b4d088b75f88b0199f7be744500008945fc8b55f88b82504500008b"
                "4dfc8b0488eb0f8b55088b4df88b0299f7b9744500005e8be55dc20400"),
@@ -145,7 +169,8 @@ ROOMS = {"nursery-bookshelf": "Nursery", "attic-closet": "Attic", "playroom-clos
          "kitchen-closet": "Kitchen", **{key: "Clothes Closet" for key in ROOM_CLOSETS["Clothes Closet"]}}
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the closets.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledClosetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -172,6 +197,29 @@ class InstalledClosetTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<5i", self.code(self.exe, 0x7abb04 - IMAGE_BASE, 20)),
                          CLOSETS["misc-closet"].away)
 
+    def test_multi_record_modules_use_the_catalogue_sprite_table(self):
+        self.assertEqual(self.code(self.exe, 0x7835d4 - IMAGE_BASE, 17), b"%s%s\\%s_Away.flm\0")
+        self.assertEqual(self.code(self.exe, 0x7a6bc4 - IMAGE_BASE, 6), b"AwayA\0")
+        # RVAs of GetFilmstrip and GetSprite's class-number load in all seven multi-record modules.
+        for name, film, sprite in (("Cookie Jar", 0x1f10, 0x1cdc), ("Cracker Box", 0x2720, 0x2289),
+                                   ("Daisy Seeds", 0x1790, 0x1531), ("Rose Seeds", 0x1790, 0x1531),
+                                   ("Tulip Seeds", 0x1790, 0x1531), ("Flowers", 0x3340, 0x3258),
+                                   ("Surprise", 0x1850, 0x15be)):
+            with self.subTest(module=name):
+                module = PeFile(self.game / "Resource/Toyz" / f"{name}.toy")
+                records = catalogue(module)
+                self.assertEqual(self.code(module, sprite + 2, 4), struct.pack("<I", 0x308))
+                self.assertEqual(self.code(module, film, 18).hex(), "8b4c24048b442408508b91080300008b0495")
+                table, = struct.unpack("<I", self.code(module, film + 18, 4))
+                for index, record in enumerate(records):
+                    address, = struct.unpack("<I", self.code(module, table - 0x10000000 + 4 * index, 4))
+                    expected = record["name"].encode("ascii") + b"\0"
+                    self.assertEqual(self.code(module, address - 0x10000000, len(expected)), expected)
+                    if index:
+                        self.assertEqual(record["flags"], 1)
+                    else:
+                        self.assertEqual(record["name"][7:].upper(), module_string(module, 1002).upper())
+
     def test_putting_a_toy_back(self):
         for address, expected in DROP_CODE:
             with self.subTest(address=hex(address)):
@@ -189,14 +237,16 @@ class InstalledClosetTests(unittest.TestCase):
         # boxes, the Cuckoo Clock and the Flowers (babyz/toys.md#the-white-and-blue-pillow,
         # babyz/toys.md#the-yellow-red-and-blue-picture-frame, babyz/toys.md#the-watering-can,
         # babyz/toys.md#the-seed-boxes-and-their-seeds, babyz/toys.md#the-cuckoo-clock,
-        # babyz/toys.md#the-flowers-and-the-butterflies). The Nursery's bookshelf keeps none of them.
+        # babyz/toys.md#the-flowers-and-the-butterflies). The Nursery's shelf takes all five picture books.
         for key, takes, expected in (
                 ("playroom-closet", TOY_KINDS,
-                 ' data-keeps="block-bucket,bubble-machine,catz-plush,dogz-plush,drum,duo-ball,firetruck,floor-piano,'
-                 'plane,rattle,star-ball,toy-car,train" '
+                 ' data-keeps="beach-ball,block-bucket,brown-rag-doll,bubble-machine,catz-plush,clown-doll,'
+                 'dogz-plush,drum,duo-ball,firetruck,floor-piano,panda-bear,pink-rag-doll,plane,rattle,'
+                 'star-ball,teddy-bear,toy-car,train" '
                  'data-drop="411,0,697,352"'),
                 ("kitchen-closet", {"Spoon": "spoon"}, ' data-keeps="spoon" data-drop="681,210,923,358"'),
-                ("nursery-bookshelf", TOY_KINDS, ""),
+                ("nursery-bookshelf", TOY_KINDS,
+                 ' data-keeps="alphabet-book,color-book,number-book,shape-book,toy-book" data-drop="153,276,513,379"'),
                 ("attic-closet", TOY_KINDS,
                  ' data-keeps="blue-picture-frame,blue-pillow,cuckoo-clock,daisy-seeds,flowers,red-picture-frame,'
                  'rose-seeds,tulip-seeds,'
@@ -213,12 +263,20 @@ class InstalledClosetTests(unittest.TestCase):
             with self.subTest(room=room, rva=hex(rva)):
                 self.assertEqual(self.code(self.room(room), rva, len(expected) // 2).hex(), expected)
 
-    def test_catalogues_limits_and_buttons(self):
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltClosetTests(unittest.TestCase):
+    @patch("tools.babyz.closet.closet_names")
+    def test_catalogues_limits_and_buttons(self, names):
+        game = Path(GAME_DIR)
+        with TemporaryDirectory() as folder:
+            write_room_keys(Path(folder))
+            names.return_value = closet_names(Path(folder))
         for key, (count, limit) in CATALOGUES.items():
             with self.subTest(closet=key):
                 closet = CLOSETS[key]
-                self.assertEqual((len(closet_entries(self.game, closet)), scroll_limit(count, closet)), (count, limit))
-                room = self.room(ROOMS[key])
+                self.assertEqual((len(closet_entries(game, closet)), scroll_limit(count, closet)), (count, limit))
+                room = room_module(game, ROOMS[key])
                 frames = frames_of(room, closet.filmstrip)
                 self.assertIsNotNone(bounds(frames[named_frame(frames, closet.filmstrip, "EntireArea")]))
                 buttons = closet_buttons(room, ["#000000"] * 256, closet)
@@ -227,14 +285,17 @@ class InstalledClosetTests(unittest.TestCase):
                     self.assertIn(f'<g data-closet-button="{name}" data-hit="{",".join(map(str, rect))}">', buttons)
                 self.assertEqual(buttons.count("data-closet-button="), len(expected))
         # The record cabinet's buttons.
-        buttons = closet_buttons(self.room("Family Room"), ["#000000"] * 256, CABINET_CLOSET)
+        buttons = closet_buttons(room_module(game, "Family Room"), ["#000000"] * 256, CABINET_CLOSET)
         self.assertIn('<g data-closet-button="up" data-hit="380,65,399,84">', buttons)
         self.assertIn('<g data-closet-button="down" data-hit="380,84,399,103">', buttons)
         # The saved names hold only the Attic's modules, so every closet shows its catalogue by ID.
-        attic = closet_entries(self.game, CLOSETS["attic-closet"])
-        self.assertEqual(sorted(closet_names(self.game)[1]), sorted(entry.native for entry in attic))
+        books = closet_entries(game, CLOSETS["nursery-bookshelf"])
+        self.assertEqual({entry.path.stem for entry in books if entry.flags & 0x20},
+                         {"Alphabet Book", "Color Book", "Number Book", "Shape Book", "Toy Book"})
+        attic = closet_entries(game, CLOSETS["attic-closet"])
+        self.assertEqual(sorted(names.return_value[1]), sorted(entry.native for entry in attic))
         self.assertEqual([entry.id for entry in attic], sorted((entry.id for entry in attic), reverse=True))
-        self.assertEqual([entry.path.stem for entry in closet_entries(self.game, CLOSETS["playroom-closet"])][:6],
+        self.assertEqual([entry.path.stem for entry in closet_entries(game, CLOSETS["playroom-closet"])][:6],
                          ["Firetruck", "Train", "Rattle", "Plane", "Floor Piano", "Drum"])
 
 

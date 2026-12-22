@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Pants.clo",
+  "origin": "installation",
+  "size": 152659,
+  "sha256": "037712357e6f151a10c156861539cb3be3b4cdaa1857ea0c6cc536bdacd2ec57",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 98304,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 102400,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 64080
+    },
+    "sha256": {
+      "pe/headers.bin": "2e7136fbe90008124322f08239a52c32336f7fd2bb02dd201e105c2384c57144",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "76d1fb18e68cf6a05533b9ef140f5c57f3d9e7a1c02cabe7ea23a0c2901a7a0b",
+      "pe/.data.bin": "01d9a625d7abc12ff2d3fdc49543483558b0d1627ea3dab0bc988b2cc81a3286",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "780c73bf1aedabbef4e033740af78078601f47e67c18090bc0a283ff5006ba14"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSRED", "language": 1033, "codepage": 0, "rva": 33680, "size": 904, "sha256": "853dc07a2189e5a0b206d7d20c59d937aa631906e799ab3d6fb582b886a22b17", "kind": "lnz", "file": "lnz/CLOT_PANTSRED.clz"},
+    {"type": "FLH", "name": "CLOT_PANTSRED", "language": 1033, "codepage": 0, "rva": 34584, "size": 452, "sha256": "83cba853322df8df7833177c1d7d0bbf7f605cf023c4b886fad8400a475ed663", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSRED.flh", "note": {"label": "Red Pants"}},
+    {"type": "FLH", "name": "CLOT_PANTSRED_AWAY", "language": 1033, "codepage": 0, "rva": 35040, "size": 52, "sha256": "73578900bac994dead673325bcf2a6ed9ffed2f317b6dc75b7e2b51ddf8afc8c", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSRED_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_PANTSRED", "language": 1033, "codepage": 0, "rva": 35096, "size": 55032, "sha256": "b5629f7aed40b6ac89cd3db051d04ecce66faf1894a7adf6ee643b471f86ab61", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSRED.jxl", "note": {"frames": "filmstrips/CLOT_PANTSRED.flh", "palette": "game", "label": "Red Pants"}, "picture": {"sha256": "d570032ff52e54210e6c021287d877f63ce89a43966fe917250870be8348d19e", "size": 59078, "width": 80, "height": 725, "bits": 8, "head": "424dc6e6000000000000360400002800000050000000d5020000010008000000000090e2000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_PANTSRED_AWAY", "language": 1033, "codepage": 0, "rva": 90128, "size": 6420, "sha256": "bdde18b20c5dabf47f075453f3c3d08834de09c45b13dea3bf8b4e511fe6423b", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSRED_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_PANTSRED_AWAY.flh", "palette": "game"}, "picture": {"sha256": "584ccf0c3e64e51bdce05a2de64385ac5220cc482b399c241a58772447bc9ca8", "size": 7498, "width": 60, "height": 107, "bits": 8, "head": "424d4a1d00000000000036040000280000003c0000006b00000001000800000000001419000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSRED", "language": 1033, "codepage": 0, "rva": 96552, "size": 48, "sha256": "74f179a3dbb347adde6493fc3289a69eb6d17679ae94700b56ce674c9be501a0", "kind": "text", "file": "text/BEVENT_CLOT_PANTSRED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSRED", "language": 1033, "codepage": 0, "rva": 96600, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSRED.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 96672, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 96752, "size": 94, "sha256": "44627e5e3e9bdeff020dedd1356bc6c574e1b6c2d62ce970c8c41f0fbd16093f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33600, "size": 76, "sha256": "293857f3ecf0acb92159475ab368895f88ff4eb94f91e29a222047be552cb2d3", "kind": "load info", "file": "load info.json"}
+  ]
+}

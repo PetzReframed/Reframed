@@ -43,15 +43,22 @@ if (yaw || headTurn || !form.origin) {
 }
 const [x, y] = form.origin;
 let carried = null;
-process.stdout.write(JSON.stringify(numbers.map(number => {
-  const fresh = drawBabyFrame(form, number, null, yaw, trayBall, layers, headTurn);
+// Two laps need two depth orders, but the independent picture and hit data are identical.
+const pictures = Object.create(null), orders = [];
+for (const number of numbers) {
+  if (!pictures[number]) {
+    const fresh = drawBabyFrame(form, number, null, yaw, trayBall, layers, headTurn);
+    pictures[number] = {
+      markup: pictureMarkup(fresh, {dx: -x, dy: -y, clipId: `live-eye-${number}`,
+                                    overId: `live-${number}-over-tray`}),
+      hits: fresh.balls.map(([ball, bx, by, half]) => [ball, bx - x, by - y, half]),
+      attributes: liveFrameAttributes(form, number, form.ballPoints ?? {}, yaw, layers, headTurn),
+    };
+  }
   carried = drawBabyFrame(form, number, carried?.depthOrder, yaw, null, layers, headTurn);
-  return {markup: pictureMarkup(fresh, {dx: -x, dy: -y, clipId: `live-eye-${number}`,
-                                        overId: `live-${number}-over-tray`}),
-          hits: fresh.balls.map(([ball, bx, by, half]) => [ball, bx - x, by - y, half]),
-          attributes: liveFrameAttributes(form, number, form.ballPoints ?? {}, yaw, layers, headTurn),
-          order: carried.balls.map(([ball]) => ball)};
-})));
+  orders.push(carried.balls.map(([ball]) => ball));
+}
+process.stdout.write(JSON.stringify({pictures, orders}));
 """
 # The data of a group that depends on where its frame's balls lie, which the page works out for a group it makes.
 COMPUTED = ("data-hit-balls", "data-hold-center", "data-landing-ball", "data-frame-height", "data-grab-center",
@@ -122,7 +129,9 @@ def live_drawings(form: dict, numbers: list[str], yaw: int = 0, tray_ball: int |
                           input=json.dumps({"form": form, "numbers": numbers, "yaw": yaw, "trayBall": tray_ball,
                                             "layers": layers, "headTurn": head_turn}),
                           cwd=ROOT, capture_output=True, text=True, check=True, timeout=600)
-    return json.loads(done.stdout)
+    result = json.loads(done.stdout)
+    return [{**result["pictures"][str(number)], "order": order}
+            for number, order in zip(numbers, result["orders"], strict=True)]
 
 
 def compare_frame(test: unittest.TestCase, drawing: dict, group: ET.Element) -> None:
@@ -224,6 +233,31 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertEqual(form["ballPoints"]["data-suckle-ball"], 14)
         drawing = live_drawings(form, ["0", "1"], yaw=30)[1]
         compare_frame(self, drawing, frames_of(turned)["chair-drop-0"])
+
+    def test_the_standalone_live_chair_keeps_the_hands_pivot_and_nonvocal_throw_event(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            entry = chair_entry(root)
+            candidate = entry["candidates"][0]
+            candidate["chairScripts"] = {"variants": {"446": ["chair-446-"]}, "actions": {}}
+            candidate["frameEvents"] = {"452-0": [(4, "action", 109, ("rand2", 0, 1))]}
+            options = {"room_pose": True, "interactive": True, "chair": True}
+            # Ball 1 of this small form stands for the hand, 14 for the mouth. There are no floor actions.
+            with (patch("tools.babyz.pose_preview.entry_animation", return_value=entry) as prepare,
+                  patch("tools.babyz.pose_preview.SUCKLE_BALL", 14), patch("tools.babyz.pose_preview.HOLD_BALL", 1)):
+                prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+                self.assertTrue(prepare.call_args.kwargs["include_tray"])
+                live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+                self.assertTrue(prepare.call_args.kwargs["include_tray"])
+        form = live_form(self, prepared, live)
+        self.assertEqual(live_frame_numbers(self, prepared, live, form)["chair-drop-0"], "1")
+        self.assertEqual(form["ballPoints"]["data-pivots"], [1])
+        self.assertRegex(frames_of(prepared)["chair-drop-0"].get("data-pivots"), r"^-?\d+,-?\d+$")
+        groups = frames_of(live)
+        chair = json.loads(groups["chair-scripts"].get("data-scripts"))
+        self.assertEqual((chair["holdBall"], chair["pivotBalls"]), (1, [1]))
+        self.assertEqual(groups["events-452-0"][0].attrib,
+                         {"data-at": "4", "data-layered-action": "109", "data-count": "0,1"})
 
     def test_a_chair_frame_ends_with_what_it_draws_after_the_ball_the_tray_follows(self):
         with TemporaryDirectory() as folder:

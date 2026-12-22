@@ -1,4 +1,4 @@
-"""Compare the resting 3D toys with a supplied Babyz installation (babyz/nursery.md)."""
+"""Compare the resting 3D toys and generated placements with rebuilt or installed Babyz files (babyz/nursery.md)."""
 
 from hashlib import sha256
 import os
@@ -7,6 +7,7 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 import pefile
@@ -14,11 +15,14 @@ import pefile
 from server.petz.assets import PeFile, lnz_sections, numbers
 from server.petz.scp import ScpFile, command_table, motion_frames
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names, room_records
+from tests.babyz.test_room_inventory import saved as toy_record
 from tools.babyz.ball_raster import TEXTURE_SHADES, run_pixels
 from tools.babyz.nursery_browser import saved_toy_placements, write_browser_preview
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_picture import room_mapping
 from tools.babyz.nursery_preview import centering_offset, first_fill_points, posed_3d_toys, resting_3d_toy
+from tools.babyz.program import script_source
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
 EXE, MILK, RATTLE = "Babyz.exe", "Resource/Toyz/Milk Bottle.toy", "Resource/Toyz/Rattle.toy"
@@ -258,14 +262,20 @@ IMPORTS = {(doll, 0x1000202c): "?InitToyExtraCode@Sprite_Doll@@UAEX_NPAVHost@@@Z
 
 
 # A toy of the Nursery's page: its id, name and translation, in the page's drawing order.
-PAGE_TOY = re.compile(r'<svg class="(?:movable-toy|nursery-prop)"[^>]*><g id="([^"]+)"[^>]*aria-label="([^"]+)"[^>]*'
+PAGE_TOY = re.compile(r'<svg class="(?:movable-toy|nursery-prop)"(?! display="none")[^>]*><g id="([^"]+)"[^>]*aria-label="([^"]+)"[^>]*'
                       r'transform="translate\((-?\d+) (-?\d+)\)"')
 
 
+@patch("tools.babyz.closet.closet_names", attic_names)
+@patch("tools.babyz.nursery_browser.TOY_ROLLS", [-64])  # Only the resting frame sets the Rattle’s centre.
+@patch("tools.babyz.nursery_browser.movable_dolls", lambda *args: "")
+@patch("tools.babyz.nursery_browser.sound_bank", lambda *args, **kwargs: {})
+@patch("tools.babyz.nursery_browser.held_audio", lambda *args, **kwargs: {})
 def page_toys(**options):
     with TemporaryDirectory() as folder:
         page = Path(folder) / "nursery.html"
-        write_browser_preview(GAME, page, **options)
+        # Placement uses the room and toy models. Omit the sound and action libraries.
+        write_browser_preview(GAME, page, pose_view="", **options)
         return PAGE_TOY.findall(page.read_text(encoding="utf-8"))
 
 
@@ -277,7 +287,8 @@ def drawn(colors, name, width, height):
             for group in ET.fromstring(f"<g>{toy['shapes']}</g>")]
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledNurseryPropTests(unittest.TestCase):
     def test_original_code_behind_the_resting_toys(self):
         for name, digest in FINGERPRINTS.items():
@@ -292,16 +303,6 @@ class InstalledNurseryPropTests(unittest.TestCase):
         self.assertEqual({name: exports[name] for name in EXPORTS}, EXPORTS)
         # The single-color texture shade table that CreateRemap reads.
         self.assertEqual(exe.get_data(0x789364 - exe.OPTIONAL_HEADER.ImageBase, 100), TEXTURE_SHADES)
-
-    def test_stock_models_leave_depth_shading_off(self):
-        module = PeFile(GAME / "Resource/BabyzRez.dll")
-        # No toy declares [Key Balls], so ZOrder never computes a depth shade for them.
-        for model in ("MILK", "RATTLE", "PANDA", "DOLLY"):
-            self.assertNotIn("key balls", lnz_sections(module.get("LNZ", model)), model)
-        # BABYMASTER names the chest as key ball 1 but leaves key ball 8 at -1, under a slope of 100.
-        master = lnz_sections(module.get("LNZ", "BABYMASTER"))
-        self.assertEqual([numbers(master["key balls"][row])[0] for row in (1, 8)], [10, -1])
-        self.assertEqual(master["z shade slope"], ["100"])
 
     def test_toy_vtables_route_the_resting_methods(self):
         for (name, vtable), slots in VTABLES.items():
@@ -320,6 +321,19 @@ class InstalledNurseryPropTests(unittest.TestCase):
             imports = {item.address: item.name.decode() for entry in pe.DIRECTORY_ENTRY_IMPORT
                        for item in entry.imports if item.name}
             self.assertEqual(imports[address], expected, f"{name} {address:#x}")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltNurseryPropTests(unittest.TestCase):
+    def test_stock_models_leave_depth_shading_off(self):
+        module = PeFile(GAME / "Resource/BabyzRez.dll")
+        # No toy declares [Key Balls], so ZOrder never computes a depth shade for them.
+        for model in ("MILK", "RATTLE", "PANDA", "DOLLY"):
+            self.assertNotIn("key balls", lnz_sections(module.get("LNZ", model)), model)
+        # BABYMASTER names the chest as key ball 1 but leaves key ball 8 at -1, under a slope of 100.
+        master = lnz_sections(module.get("LNZ", "BABYMASTER"))
+        self.assertEqual([numbers(master["key balls"][row])[0] for row in (1, 8)], [10, -1])
+        self.assertEqual(master["z shade slope"], ["100"])
 
     def test_resting_rectangles_shapes_and_fills_in_both_layouts(self):
         width, height, _, colors = indexed_bitmap(PeFile(GAME / NURSERY_MODULE).get("BMP", "NURSERY"))
@@ -367,7 +381,7 @@ class InstalledNurseryPropTests(unittest.TestCase):
 
     def test_resting_dolls_in_both_layouts(self):
         module = PeFile(GAME / "Resource/BabyzRez.dll")
-        script = ScpFile(module.get("SCP", "DOLL"), command_table((GAME / EXE).read_bytes()))
+        script = ScpFile(module.get("SCP", "DOLL"), command_table(script_source(GAME)))
         resting = script.actions[4]
         self.assertEqual((script.start_state, resting.start_state, resting.end_state, len(resting.scripts)), (1, 3, 3, 1))
         self.assertEqual(motion_frames(script.scripts[resting.scripts[0]]), [297, 297, 297])
@@ -416,14 +430,52 @@ class InstalledNurseryPropTests(unittest.TestCase):
                 self.assertTrue(used <= allowed)
                 self.assertGreaterEqual(len(used), len(allowed) - 2)
 
+    def test_generated_nursery_preserves_every_toy_and_the_order_of_equal_depths(self):
+        # Save the seven large-layout points, shift the dolls together and put
+        # a second bottle level with the first one in reverse session order.
+        first = dict(first_fill_points(1024, 768))
+        fresh = {name: (key, int(x), int(y)) for key, name, x, y in page_toys(play_nursery=True)}
+        placements = [("Milk Bottle", 85, 0, 0), ("Milk Bottle", 12, 90, 0),
+                      ("Red Picture Frame", 21, 0, 0), ("Intercom", 22, 0, 0), ("Rubber Star Ball", 23, 0, 0),
+                      ("Panda Bear", 31, 40, -10), ("Pink Rag Doll", 32, 40, -10), ("Rattle", 33, 0, 0)]
+        rows = []
+        expected = {}
+        for name, session, dx, dy in placements:
+            x, y = first[name]
+            rows.append(toy_record(fr"\Resource\Toyz\{name}.toy", name, session, (x + dx, y + dy) * 2))
+            key, left, top = fresh[name]
+            expected[f"{key}-{session}"] = (name, left + dx, top + dy)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "placement.lkv"
+            path.write_bytes(b"".join(rows))
+            loaded = page_toys(toy_placements=path)
+        self.assertEqual(len(loaded), len(expected))
+        self.assertEqual({key: (name, int(x), int(y)) for key, name, x, y in loaded}, expected)
+        self.assertEqual([key for key, name, *_ in loaded if name == "Milk Bottle"],
+                         [fresh["Milk Bottle"][0] + suffix for suffix in ("-85", "-12")])
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltNurseryPlacementTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # The measured starting sizes in babyz/nursery.md differ from the later resting poses.
+        # Centre each rectangle independently of the renderer. The three 2D toys keep their draw points.
+        sizes = {"Milk Bottle": (38, 76), "Rattle": (46, 88), "Panda Bear": (83, 107), "Pink Rag Doll": (89, 110)}
+        points = dict(first_fill_points(1024, 768))
+        rectangles = {}
+        for name, (width, height) in sizes.items():
+            x, y = points[name]
+            left, top = x - width // 2, y - height // 2
+            rectangles[name] = (left, top, left + width, top + height)
+        cls.data = room_records("Nursery", rectangles=rectangles)
+        cls.records = saved_toy_placements(cls.data)
 
     def test_the_saved_toys_have_the_rectangles_of_the_tilted_frames(self):
-        # The reference saved Nursery keeps each toy's live draw rectangle (babyz/nursery.md).
         # With the after-tilt every 3D toy of the first fill draws its saved rectangle about its first-fill point: the
         # Milk Bottle at its resting roll, the Rattle upright at any roll from -7 to 6 of GetRestingZ's draw from -8 to
         # 8, and both dolls in frame 297 at a roll of 7 of the same draw.
         _, _, _, colors = indexed_bitmap(PeFile(GAME / NURSERY_MODULE).get("BMP", "NURSERY"))
-        records = saved_toy_placements((GAME / "Resource/Keys/Host Nursery's AlpoInfo.lkv").read_bytes())
         points = dict(first_fill_points(1024, 768))
         for name, rolls in (("Milk Bottle", [64]), ("Rattle", range(-7, 7)), ("Panda Bear", [7]),
                             ("Pink Rag Doll", [7])):
@@ -432,26 +484,28 @@ class InstalledNurseryPropTests(unittest.TestCase):
                 size = {"left": 0, "top": 0, "right": right - left, "bottom": bottom - top}
                 x, y = centering_offset(size, points[name])
                 with self.subTest(toy=name, roll=roll):
-                    self.assertEqual((x, y, x + right - left, y + bottom - top), records[name][0].rect)
+                    self.assertEqual((x, y, x + right - left, y + bottom - top), self.records[name][0].rect)
 
     def test_saved_nursery_places_its_first_fill_where_a_fresh_one_does(self):
-        # The reference saved Nursery holds the larger first fill (babyz/rooms.md#saved-room-records). Its records
-        # place every toy where a fresh Nursery does and in the same order, and each toy's id carries its record's
-        # session ID.
-        saved = GAME / "Resource/Keys/Host Nursery's AlpoInfo.lkv"
+        # The starting rolls change when the toys settle. Their centres, stacking order and session IDs must survive.
         fresh = page_toys(play_nursery=True)
-        self.assertEqual([name for _, name, *_ in fresh], ["Milk Bottle", "Rubber Star Ball", "Intercom",
-                                                           "Pink Rag Doll", "Rattle", "Panda Bear"])
-        records = saved_toy_placements(saved.read_bytes())
-        self.assertEqual([(f"{toy}-{records[name][0].session_id}", name, x, y) for toy, name, x, y in fresh],
-                         page_toys(toy_placements=saved))
+        self.assertEqual([name for _, name, *_ in fresh], ["Red Picture Frame", "Milk Bottle", "Rubber Star Ball",
+                                                           "Intercom", "Pink Rag Doll", "Rattle", "Panda Bear"])
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "placement.lkv"
+            path.write_bytes(self.data)
+            loaded = page_toys(toy_placements=path)
+        self.assertEqual([(f"{toy}-{self.records[name][0].session_id}", name, x, y) for toy, name, x, y in fresh],
+                         loaded)
         # The smaller layout leaves out the Panda Bear and puts the Pink Rag Doll and the Rattle elsewhere, which
         # changes their order.
         smaller = page_toys(play_nursery=True, smaller_layout=True)
-        self.assertEqual([name for _, name, *_ in smaller], ["Milk Bottle", "Rubber Star Ball", "Intercom", "Rattle",
-                                                             "Pink Rag Doll"])
-        self.assertEqual(smaller[:3], fresh[:3])
-        self.assertEqual(smaller[4][2:], ("493", "459"))
+        self.assertEqual([name for _, name, *_ in smaller], ["Red Picture Frame", "Milk Bottle", "Rubber Star Ball",
+                                                             "Intercom", "Rattle", "Pink Rag Doll"])
+        self.assertEqual(smaller[:4], fresh[:4])
+        self.assertEqual(smaller[0][2:], ("511", "-63"))
+        # The live doll is placed by its centre. The resting raster origin (493, 459) is checked separately.
+        self.assertEqual(smaller[5][2:], ("491", "419"))
 
 
 if __name__ == "__main__":

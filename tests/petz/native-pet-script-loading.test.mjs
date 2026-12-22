@@ -8,6 +8,7 @@ import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js
 import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
 import { createNativePetScriptLoading } from "../../web/petz/native-pet-script-loading.js";
 import { createNativeRawMemory } from "../../web/petz/native-raw-memory.js";
+import { nativeStackWords } from "../../web/petz/native-stack-storage.js";
 import { nativeBallzDwords } from "../../web/petz/native-ballz-storage.js";
 const digest = value => createHash("sha256").update(value).digest("hex");
 function fixture() {
@@ -57,6 +58,44 @@ test("binary SCP overlay replaces IDs, appends new actions, rebases pools and pr
   assert.equal(f.heap.diagnostics().globalAllocations, 0);
   assert.equal(f.heap.readPointer(s.backing, 0x33b8), f.actor.stackReset.baseActions);
 });
+test("script loading keeps command words packed until an array is requested", () => {
+  const f = fixture(), words = Array.from({length: 257}, (_, i) => i === 0 ? 2 : i === 1 ? 0x40000000 : -i);
+  const input = scp([[0,1,0,0,0,0,0,0]], words);
+  let cells = 0;
+  const define = Object.defineProperty;
+  try {
+    Object.defineProperty = (target, index, descriptor) => {
+      if (Array.isArray(target) && target.length === words.length && typeof index === "number") cells++;
+      return define(target, index, descriptor);
+    };
+    f.load("base", null, input, input.length);
+  } finally { Object.defineProperty = define; }
+  assert.equal(cells, 0);
+  const raw = f.actor.execution.field33c4, playback = nativeStackWords(raw);
+  assert.deepEqual(playback, words);
+  playback[256] = -123;
+  const exposed = nativeBallzDwords(raw);
+  assert.equal(exposed[256], -123);
+  assert.equal(nativeBallzDwords(raw), exposed);
+  assert.ok(Object.hasOwn(exposed, 0));
+  exposed[2] = 0x7fffffff;
+  assert.equal(playback[2], 0x7fffffff);
+  f.world.freeNativePetConstruction(raw);
+  assert.throws(() => exposed[0], /freed/);
+});
+
+test("script validation still sees extended slots on a command array exposed during cleanup", () => {
+  const f = fixture(), input = scp([[0,1,0,0,0,0,0,0]], [2]);
+  const free = f.world.freeNativePetConstruction;
+  f.world.freeNativePetConstruction = value => {
+    const pool = f.actor.execution.field33c4;
+    if (pool) nativeBallzDwords(pool)[1] = 0x40000000;
+    return free(value);
+  };
+  f.load("base", null, input, input.length);
+  assert.deepEqual(nativeBallzDwords(f.actor.execution.field33c4), [2,0x40000000]);
+});
+
 test("bad trailing sentinel retains published actions/pool, destroys only native temporaries", () => {
   const f = fixture(), input = scp([[0,0,0,0,0,0,0,0]]); input[input.length - 2] ^= 1;
   assert.throws(() => f.load("bad", null, input, input.length), e => e.nativeCode === 10);

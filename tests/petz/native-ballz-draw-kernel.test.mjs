@@ -1047,6 +1047,60 @@ for(const shared of [false,true])test('painting a resized parent preserves paint
   assert.deepEqual(kernel,reference,'shared row coordinates retain every original read in order');
  }else assert.ok(reference.length-kernel.length>=4);
 });
+test('textured clipped circles reuse only clean, private frames after completed draws',async()=>{
+ const source=localSource('native-ballz-draw-kernel.js');
+ const {clipped,createNativeBallzDrawKernel}=await import(moduleUrl(source+'\nexport {clipped};'));
+ const f=fixture('kernel');scene(f,()=>0.6);
+ const {heap,world,surface}=f,pen=record(f,64),parent=record(f,64);
+ Object.assign(pen,{field20:24,field24:25,field28:38,field2c:39,field1c:-1,field4:2});
+ Object.assign(parent,{field20:28,field24:22,field28:50,field2c:44,field1c:-1});
+ heap.writePointer(pen,0x3c,parent);heap.writePointer(pen,0x10,f.list[0]);
+ const initial=f.pixels.slice();
+ assert.equal(createNativeClippedCircle(world).draw(surface,pen),true);
+ const expected=f.pixels.slice();assert.notDeepEqual(expected,initial);
+ const stack=heap.registerStackStorage(new Uint8Array(0x294));
+ try{
+  const k=createNativeBallzDrawKernel(world,heap,f.ballz,f.frame,surface,stack);
+  const draw=()=>clipped(k,surface,pen,nativeRuntimeSpan(pen));
+  const visible=()=>{f.pixels.set(initial);assert.equal(draw(),true);assert.deepEqual(f.pixels,expected);};
+  const ordinary=()=>{world.getNativeClippedCircleStackBytes=world.getNativeCircleTextureStackBytes=allocateNativeAutomaticBytes;};
+  ordinary();visible();
+  const clip=k.releasedClippedCircle,window=k.releasedCircleTexture;
+  clip.bytes.fill(0xa5);window.bytes.fill(0xa5);
+  parent.field20=60;parent.field28=82;
+  assert.equal(draw(),false);assert.equal(k.releasedClippedCircle,clip);assert.equal(clip.bytes[0],0);
+  parent.field20=28;parent.field28=50;
+  visible();assert.equal(k.releasedClippedCircle,clip);assert.equal(k.releasedCircleTexture,window);assert.equal(window.bytes[0],0);
+  const custom=[];
+  world.getNativeClippedCircleStackBytes=world.getNativeCircleTextureStackBytes=function(n){
+   assert.equal(this,world);const raw=new Uint8Array(n).fill(0xa5);custom.push(raw);return raw;
+  };
+  visible();visible();
+  assert.deepEqual(custom.map(raw=>raw.length),[0x60,0x24,0x60,0x24]);assert.ok(custom.every(raw=>raw[0]===0xa5));
+  ordinary();
+  const native=createNativeTextureSurfaceVirtuals(world);
+  let nested=false,rectangle;
+  world.invokeNativeTextureSurfaceVirtual=function hook(texture,table,slot,...args){
+   if(!nested){
+    nested=true;delete world.invokeNativeTextureSurfaceVirtual;
+    assert.equal(draw(),true);
+    assert.notEqual(k.releasedClippedCircle,clip);assert.notEqual(k.releasedCircleTexture,window);
+    world.invokeNativeTextureSurfaceVirtual=hook;
+   }
+   if(slot===0xc)rectangle=heap.owner(args[0]);
+   return native.invoke(texture,table,slot,...args);
+  };
+  visible();delete world.invokeNativeTextureSurfaceVirtual;
+  assert.equal(rectangle,window.bytes);
+  const saved=rectangle.slice();visible();
+  assert.notEqual(k.releasedCircleTexture.bytes,rectangle);assert.deepEqual(rectangle,saved);
+  world.invokeNativeTextureSurfaceVirtual=()=>{throw Object.assign(Error('texture interrupted'),{nativeCode:1});};
+  assert.throws(draw,/texture interrupted/);delete world.invokeNativeTextureSurfaceVirtual;
+  assert.equal(k.releasedClippedCircle,undefined);assert.equal(k.releasedCircleTexture,undefined);
+  visible();
+ }finally{heap.releaseStackStorage(stack);}
+});
+
 test('a textured clipped circle keeps its scanline start across a nested palette draw',async()=>{
  const source=localSource('native-ballz-draw-kernel.js').replace('clipStart=offset>0?offset:0;',
   'clipStart=offset>0?offset:0;world.observeClipStart(clipStart);');
@@ -1060,11 +1114,13 @@ test('a textured clipped circle keeps its scanline start across a nested palette
  f.heap.writePointer(outer,0x3c,makePen(28,22,22));f.heap.writePointer(inner,0x3c,makePen(55,20,25));
  f.heap.writePointer(outer,0x10,f.list[0]);
  const texture=f.alloc(4096);texture.fill(45);
- f.world.prepareNativeFilledCircleTexture4643d0=(_surface,_pen,_size,out)=>{out.field0=32;return texture;};
+ let exposed;
+ f.world.prepareNativeFilledCircleTexture4643d0=(_surface,_pen,_size,out)=>{exposed=f.heap.owner(out);out.field0=32;return texture;};
  f.world.invokeNativeClippedCircleTextureVirtual=()=>{};
  const initial=f.pixels.slice(),checked=createNativeClippedCircle(f.world);
  assert.equal(checked.draw(f.surface,outer),true);assert.equal(checked.draw(f.surface,inner),true);
  const expected=f.pixels.slice();f.pixels.set(initial);
+ f.world.getNativeClippedCircleStackBytes=allocateNativeAutomaticBytes;
  const stack=f.heap.registerStackStorage(new Uint8Array(0x294));
  try{
   const k=createNativeBallzDrawKernel(f.world,f.heap,f.ballz,f.frame,f.surface,stack);
@@ -1083,6 +1139,9 @@ test('a textured clipped circle keeps its scanline start across a nested palette
   }});
   assert.equal(clipped(k,f.surface,outer,nativeRuntimeSpan(outer)),true);
   assert.equal(entries,1);assert.deepEqual(f.pixels,expected);
+  const saved=exposed.slice();
+  assert.notEqual(k.releasedClippedCircle.bytes,exposed);
+  assert.equal(clipped(k,f.surface,inner,nativeRuntimeSpan(inner)),true);assert.deepEqual(exposed,saved);
  }finally{f.heap.releaseStackStorage(stack);}
 });
 
