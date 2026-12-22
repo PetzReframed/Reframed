@@ -1210,6 +1210,10 @@ class InstalledClothingTests(unittest.TestCase):
         self.assertEqual(self.code(0x4415d2, 3), bytes.fromhex("83c004"))
         self.assertEqual(self.code(0x4415ff, 3), bytes.fromhex("83c044"))
         self.assertEqual(self.called(0x441603), 0x43cd2b)
+        # The array loader reports a failed garment and returns to the slot increment.
+        self.assertEqual(self.called(0x4417c4), 0x4415bb)
+        self.assertEqual(self.called(0x4417e8), 0x443330)
+        self.assertEqual(self.code(0x4417f4, 5), bytes.fromhex("e97cffffff"))  # jmp 0x441775
 
     def test_the_bath_suit_is_saved_as_garments_and_removed_on_load_and_room_arrival(self):
         table = self.exports["??_7BabySprite@@6BXSound@@@"]

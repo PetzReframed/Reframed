@@ -247,6 +247,52 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "dword ptr [ebp - 0x28], ecx"), ("add", "ecx, 0x954dc"),
                           ("call", "dword ptr [eax + 0x768]")])
 
+    def test_a_floor_hit_replaces_ordinary_goals_with_the_throw_reaction(self):
+        # RunUpdate checks the thrower, priority, sleep, food fight and GetShouldIDoHorizon.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x68), 0x58cc15)
+        self.assertEqual(self.at(0x587dcf, 0x587de2, 0x587e07, 0x587e0b, 0x587e34, 0x587e41,
+                                 0x587e64, 0x587e68, 0x587e86, 0x587e90),
+                         [("mov", "edx, dword ptr [ecx + 0x1678]"), ("je", "0x588062"),
+                          ("cmp", "dword ptr [eax + 0x38], 0x64"), ("setl", "cl"),
+                          ("call", "dword ptr [eax + 0x418]"), ("jne", "0x588062"),
+                          ("cmp", "dword ptr [eax + 4], 0xb"), ("je", "0x588062"),
+                          ("call", "dword ptr [edx + 0x68]"), ("je", "0x588062")])
+        # DeleteAllGoalsBeyondIndex(-1, 0), then goal 37 with the projectile, thrower and value 1.
+        self.assertEqual(self.at(0x587e96, 0x587e98, 0x587eb4, 0x587ebb, 0x587ec3, 0x587ef8, 0x587f15, 0x587f17, 0x587f65),
+                         [("push", "0"), ("push", "-1"), ("call", "dword ptr [edx + 0x34]"), ("push", "1"),
+                          ("add", "eax, 0x166c"), ("add", "edx, 0x167c"), ("push", "0x64"), ("push", "0x25"),
+                          ("call", "dword ptr [eax + 0x10]")])
+        # A nonzero value goes to plan 41 step 36. Detach, then draw duration before strength.
+        self.assertEqual(self.at(0x54f89a, 0x54f8c2, 0x54f8cf, 0x54f8d2, 0x5788cd, 0x5788d3, 0x5788ed),
+                         [("cmp", "dword ptr [eax + 0x28], 0"), ("mov", "dword ptr [ecx + 0x44], 0x29"),
+                          ("mov", "ecx, dword ptr [eax + 0x28]"), ("mov", "dword ptr [edx + 0x68], ecx"),
+                          ("cmp", "dword ptr [eax + 0x28], 0"), ("push", "0x24"), ("call", "dword ptr [eax + 0x68]")])
+        self.assertEqual(self.at(0x57934e, 0x579358, 0x579362, 0x579364, 0x579366, 0x57936e,
+                                 0x579372, 0x579374, 0x579376, 0x57937f, 0x5793ce),
+                         [("push", "0x32"), ("call", "dword ptr [eax + 0x4a8]"), ("push", "0xa"), ("push", "3"),
+                          ("call", "0x4f9165"), ("imul", "eax, eax, 0xe"), ("push", "0x4b"), ("push", "1"),
+                          ("call", "0x4f9165"), ("push", "0x4b"), ("push", "2")])
+        # DetachSprites(50, 666) sets the held toy's speed, then its angle from -128 to 127.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x4a8), 0x5d8114)
+        self.assertEqual(self.at(0x579349, 0x5d827c, 0x5d828d, 0x5d8295, 0x5d82a4, 0x5d82a7, 0x5d82b5, 0x5d82df),
+                         [("push", "0x29a"), ("fild", "dword ptr [ebp + 8]"), ("call", "dword ptr [edx + 0x35c]"),
+                          ("cmp", "dword ptr [ebp + 0xc], 0x29a"), ("sar", "eax, 2"), ("and", "eax, 0x800000ff"),
+                          ("sub", "eax, 0x80"), ("call", "dword ptr [edx + 0x364]")])
+        # Only food (28) draws to skip action 672. The other path keeps the action and looks at the thrower.
+        self.assertEqual(self.slot(BABY_VTABLE, 0xf0), 0x4db72f)
+        self.assertEqual(self.at(0x5794d5, 0x5794d8, 0x5794ed, 0x5794f0, 0x5794fa, 0x5794fe, 0x579516,
+                                 0x579524, 0x579550, 0x57955d, 0x57956a, 0x5795c7, 0x5795fd, 0x57960c),
+                         [("cmp", "eax, 0x1c"), ("jne", "0x5794fc"), ("cmp", "edx, 0x32"), ("setl", "al"),
+                          ("je", "0x579568"), ("push", "2"), ("call", "dword ptr [edx + 0xd4]"),
+                          ("call", "dword ptr [edx + 0xf0]"), ("push", "0x2a0"), ("call", "dword ptr [edx + 0x814]"),
+                          ("push", "0"), ("call", "dword ptr [eax + 0x7f4]"), ("call", "dword ptr [edx + 0x994]"),
+                          ("call", "dword ptr [edx + 0x814]")])
+
+        # The throw and the reaction reward the active goal's sprite before reporting success.
+        self.assertEqual(self.at(0x5792da, 0x5792f7, 0x57930f, 0x579645, 0x57965d),
+                         [("call", "dword ptr [edx + 0xc]"), ("push", "1"), ("call", "dword ptr [edx + 0x8dc]"),
+                          ("push", "1"), ("call", "dword ptr [edx + 0x8dc]")])
+
     def test_step_status_success_and_failure_update_the_goals(self):
         self.assertEqual(self.at(0x5ac31f), [("call", "dword ptr [eax + 0x14]")])
         for ended, status in ((0x5ac37a, "3"), (0x5ac3e3, "4")):
@@ -436,6 +482,10 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("call", "0x4f9165"), ("call", "dword ptr [edx + 0x614]"), ("push", "4")])
 
     def test_pickup_can_call_for_the_player_or_burp_after_a_meal(self):
+        # Answering a request for the player clears the want and marks search variable 5.
+        self.assertEqual(self.at(0x539d7f, 0x539d85, 0x539d8a, 0x539d90),
+                         [("call", "dword ptr [edx + 0x610]"), ("push", "5"),
+                          ("add", "ecx, 0x75c8"), ("call", "0x453870")])
         # All diaper and bubble suit branches lead to IncrementSoothed(2).
         self.assertEqual(self.slot(BABY_VTABLE, 0x87c), 0x52f68f)
         self.assertEqual(self.at(0x539da6, 0x539e15, 0x539e3c, 0x539e46, 0x539e4c, 0x539e56),
@@ -566,6 +616,10 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("call", "dword ptr [edx + 0x5c4]"), ("push", "0"), ("push", "0"),
                           ("call", "dword ptr [edx + 0x5a0]"), ("add", "ecx, 0x7514"), ("call", "0x5992e4"),
                           ("mov", "dword ptr [ecx + 0x753c], edx")])
+        # MapPhonemeToScript forces tone 3 while the baby is crying, before the phoneme dispatch.
+        self.assertEqual(self.at(0x435900, 0x435907, 0x435909, 0x43591f),
+                         [("cmp", "dword ptr [edx + 0x5490], -1"), ("je", "0x435910"),
+                          ("mov", "dword ptr [ebp + 0x10], 3"), ("cmp", "dword ptr [ebp - 0x14], 0x15")])
         self.assertEqual(self.at(0x434193, 0x434299, 0x43433e),
                          [("jne", "0x4341a8"), ("mov", "byte ptr [ecx + 0x54b8], 0"),
                           ("mov", "byte ptr [ecx + 0x54b8], 0")])
@@ -652,11 +706,22 @@ class InstalledGoalManagerTests(unittest.TestCase):
         self.assertEqual(self.at(0x62d01b, 0x62d025, 0x62d0da, 0x62d6c4, 0x5e5fa0),
                          [("call", "dword ptr [edx + 0x1c]"), ("je", "0x62d0df"), ("jmp", "0x62d692"),
                           ("call", "0x5e5f80"), ("call", "0x5f3c95")])
+
+    def test_the_toy_lesson_and_no_response_skip_ordinary_voice_reactions(self):
         # Both words and sounds check InCustomListeningContext for goal 36 or plan 31.
         self.assertEqual(self.slot(BABY_VTABLE, 0x7b4), 0x59ba18)
         self.assertEqual(self.at(0x599bc7, 0x599c53, 0x59ba48, 0x59ba55),
                          [("call", "dword ptr [edx + 0x7b4]"), ("call", "dword ptr [edx + 0x7b4]"),
                           ("cmp", "dword ptr [eax + 4], 0x24"), ("cmp", "dword ptr [ecx + 0x44], 0x1f")])
+
+        self.assertEqual(self.at(0x59ba4e, 0x59ba5b, 0x59ba5f),
+                         [("mov", "al, 1"), ("mov", "al, 1"), ("xor", "al, al")])
+        # Keep the heard phrase for the lesson but mark it handled without calling
+        # ReactToVoiceInterpretation. The loud-sound path also skips that call.
+        self.assertEqual(self.at(0x599bd4, 0x599c0c, 0x599c25, 0x599c60, 0x599c62, 0x599c6c, 0x599c72),
+                         [("jne", "0x599c16"), ("call", "dword ptr [eax + 0x7a0]"),
+                          ("mov", "byte ptr [eax + ecx + 0xc], 1"), ("jne", "0x599c72"),
+                          ("push", "-2"), ("call", "dword ptr [edx + 0x7a0]"), ("mov", "esp, ebp")])
 
     def test_hearing_no_can_add_goal_28_at_the_active_priority_or_98(self):
         # Concept 4 uses the feedback handler. Discipline runs even when the current goal, priority
@@ -881,6 +946,29 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "dword ptr [edx + 0x20], 1"), ("cmp", "dword ptr [ebp + 0xc], 0x4b"),
                           ("push", "0x32"), ("mov", "dword ptr [eax + 0x20], 4")])
 
+    def test_a_toy_lesson_addresses_following_words_to_the_learner(self):
+        # ReactToUserTeaching rejects concept 2 before setting the listener at 0x7c710c + 12.
+        # The shell frame goes beside it before the comparison with the taught concept.
+        self.assertEqual(self.at(0x59b01d, 0x59b042, 0x59b04a, 0x59b04e, 0x59b06a, 0x59b077, 0x59b07a),
+                         [("mov", "dword ptr [ebp - 0x4c], ecx"), ("call", "0x44e3cd"),
+                          ("cmp", "dword ptr [ebp - 0x14], 2"), ("jne", "0x59b06a"),
+                          ("mov", "dword ptr [ebp - 0x38], 0x7c710c"), ("cmp", "ecx, dword ptr [eax + 0xc]"),
+                          ("je", "0x59b0d3")])
+        self.assertEqual(self.at(0x59b09f, 0x59b0a2, 0x59b0d8, 0x59b0de, 0x59b0e7),
+                         [("mov", "eax, dword ptr [ebp - 0x4c]"), ("mov", "dword ptr [edx + 0xc], eax"),
+                          ("mov", "ecx, dword ptr [eax + 0x67c]"), ("mov", "dword ptr [0x7c711c], ecx"),
+                          ("cmp", "edx, dword ptr [ebp + 8]")])
+        # ReactToVoiceInterpretation keeps the same pointer, permits one's own name and
+        # returns before the switch if a different baby is addressed.
+        self.assertEqual(self.at(0x599ed2, 0x599ed8, 0x599ed9, 0x599ede, 0x611eff, 0x611f02, 0x599eef),
+                         [("mov", "eax, dword ptr [ebp - 0x548]"), ("push", "eax"), ("mov", "ecx, 0x7c710c"),
+                          ("call", "0x611ef0"), ("cmp", "ecx, dword ptr [eax + 0xc]"), ("je", "0x611f9f"),
+                          ("mov", "dword ptr [0x7c711c], edx")])
+        self.assertEqual(self.at(0x599ef5, 0x599ef9, 0x599f09, 0x599f23, 0x599f2b, 0x599f61, 0x599ff4),
+                         [("cmp", "dword ptr [ebp + 8], 1"), ("je", "0x599ff9"), ("mov", "eax, dword ptr [0x7c7118]"),
+                          ("mov", "edx, dword ptr [0x7c7118]"), ("cmp", "edx, dword ptr [ebp - 0x548]"),
+                          ("je", "0x599ff9"), ("jmp", "0x59ab55")])
+
     def test_praise_reinforces_the_word_and_correction_can_suggest_another_one(self):
         self.assertEqual(self.slot(BABY_VTABLE, 0x7a8), 0x59b002)
         self.assertEqual(self.at(0x59b04a, 0x59b050, 0x59b0e7, 0x59b0ec, 0x59b0f2, 0x59b10c, 0x44ef58, 0x44ef5d),
@@ -902,6 +990,26 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("mov", "dword ptr [edx + 4], 0x75"), ("push", "0x32"),
                           ("mov", "dword ptr [ecx + 0x20], 1"), ("call", "dword ptr [eax + 0x5d0]"),
                           ("push", "0x19"), ("push", "0x16"), ("call", "0x4f9033")])
+
+    def test_plan_40_can_teach_the_food_on_an_offered_spoon(self):
+        # SetFood copies the jar's concept. ReactToVoiceInterpretation gives a
+        # matching offer at +0x5430 precedence over the ordinary desktop search.
+        self.assertEqual(self.at(0x63cad9, 0x63e251, 0x63e25d, 0x59a46a, 0x59a484, 0x59a493, 0x59a4a8, 0x59a4bc),
+                         [("call", "dword ptr [edx + 0x240]"), ("mov", "eax, dword ptr [ebp + 0x14]"),
+                          ("call", "dword ptr [edx + 0x244]"), ("mov", "eax, dword ptr [edx + 0x5430]"),
+                          ("call", "dword ptr [edx + 0x240]"), ("jne", "0x59a4a4"), ("jne", "0x59a4c5"),
+                          ("call", "dword ptr [edx + 0x9e8]")])
+        # Plan 40 rejects a contained, unrooted sprite. The cursor is the grabber.
+        # IsSpriteInContainer1 checks the actual host before returning false for a loose sprite.
+        self.assertEqual(self.at(0x5782b7, 0x5782c4, 0x5782ec, 0x5782f9, 0x57830f),
+                         [("call", "dword ptr [eax + 0x460]"), ("je", "0x578325"),
+                          ("call", "dword ptr [edx + 0x334]"), ("jne", "0x578325"),
+                          ("call", "dword ptr [edx + 0x58]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x460), 0x5d6528)
+        self.assertEqual(self.at(0x5d6542, 0x649bf6, 0x5d6571, 0x5d65b6, 0x5d661e, 0x5d662d),
+                         [("call", "0x649b88"), ("cmp", "eax, dword ptr [0x7c71a0]"),
+                          ("mov", "ecx, dword ptr [eax + 0x43f0]"), ("je", "0x5d6616"),
+                          ("call", "dword ptr [edx + 0x334]"), ("mov", "dword ptr [ebp - 0x28], 0")])
 
     def test_plan_40_approaches_the_named_sprite_and_can_go_back_to_it(self):
         self.assertEqual([self.slot(0x6ce5cc, off) for off in (4, 8)], [0x5777b6, 0x5787ff])
@@ -950,9 +1058,27 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("call", "dword ptr [edx + 0x5a8]"), ("mov", "dword ptr [ecx + 0x78], 0x1c"),
                           ("cmp", "dword ptr [ebp - 0x10], 1"), ("cmp", "edx, dword ptr [ecx + 0x44]"),
                           ("cmp", "dword ptr [eax + 0x78], 0"), ("call", "dword ptr [eax + 0x7a8]")])
-        self.assertEqual(self.at(0x5785d4, 0x5785d6, 0x5785d8, 0x5785f9, 0x578641, 0x578673),
-                         [("push", "8"), ("push", "5"), ("call", "0x4f9165"), ("push", "8"),
-                          ("cmp", "dword ptr [ecx + 0x759c], 0x6f"), ("mov", "dword ptr [eax + 0x75b8], 1")])
+        # ReactToUserTeaching returns false for another name. The plan then goes to step 8.
+        self.assertEqual(self.at(0x5785d1, 0x5785d4, 0x5785d6, 0x5785d8, 0x5785ec, 0x5785f5, 0x5785f7, 0x5785f9),
+                         [("mov", "byte ptr [ebp - 0x58], cl"), ("push", "8"), ("push", "5"), ("call", "0x4f9165"),
+                          ("mov", "edx, dword ptr [ebp - 0x58]"), ("test", "edx, edx"), ("jne", "0x578629"), ("push", "8")])
+        self.assertEqual(self.at(0x578641, 0x578673),
+                         [("cmp", "dword ptr [ecx + 0x759c], 0x6f"), ("mov", "dword ptr [eax + 0x75b8], 1")])
+
+    def test_run_update_lowers_discipline_and_soothing_every_420_shell_frames(self):
+        # RunUpdate uses the AlpoSprite subobject at +0x3b50. The two counts are at +0x7448 and +0x744c.
+        self.assertEqual(self.at(0x5879ed, 0x5879f2, 0x5879f9, 0x5879fe, 0x587a00, 0x587a02),
+                         [("mov", "eax, dword ptr [0x7c4858]"), ("mov", "eax, dword ptr [eax + 0x67c]"),
+                          ("mov", "ecx, 0x1a4"), ("idiv", "ecx"), ("test", "edx, edx"), ("jne", "0x587a8b")])
+        self.assertEqual(self.at(0x587a38, 0x587a3f, 0x587a4d, 0x587a56, 0x587a62, 0x587a69),
+                         [("cmp", "dword ptr [eax + 0x38f8], 0"), ("jle", "0x587a5c"), ("sub", "edx, 1"),
+                          ("mov", "dword ptr [eax + 0x38f8], edx"), ("cmp", "dword ptr [ecx + 0x38fc], 0"),
+                          ("jle", "0x587a8b")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x880), 0x52f6ce)
+        self.assertEqual(self.at(0x587a6b, 0x587a73, 0x587a85, 0x52f6e6, 0x52f6ec, 0x52f70e),
+                         [("push", "1"), ("sub", "ecx, 0x3b50"), ("call", "dword ptr [eax + 0x880]"),
+                          ("sub", "ecx, dword ptr [ebp + 8]"), ("mov", "dword ptr [edx + 0x744c], ecx"),
+                          ("mov", "dword ptr [edx + 0x7450], 0")])
 
     def test_a_no_starts_a_cry_and_the_crying_voice_and_soothing(self):
         for offset, target in CRY_SLOTS:
@@ -976,6 +1102,73 @@ class InstalledGoalManagerTests(unittest.TestCase):
         self.assertEqual(self.at(0x5874cf, 0x5874d5, 0x5874de),
                          [("mov", "ecx, dword ptr [eax + 0xb78]"), ("add", "ecx, 1"),
                           ("mov", "dword ptr [edx + 0xb78], ecx")])
+
+    def test_leaving_for_grandma_lifts_the_baby_until_the_left_edge_or_deadline(self):
+        # FlyOffToGrandmasHouse enters state 21. Aim at +64 and carry universal ball 17
+        # toward (shell left - 1000, draw y - 200), starting at its current point.
+        self.assertEqual(self.slot(BABY_VTABLE, 0xa28), 0x598b42)
+        self.assertEqual(self.at(0x598b70, 0x598b75, 0x5668a3, 0x566a3a, 0x566a53, 0x566a65, 0x566a73,
+                                 0x566a7d, 0x566aac),
+                         [("push", "0x15"), ("call", "0x5885da"), ("mov", "dword ptr [ecx + 0x7620], 0x40"),
+                          ("call", "dword ptr [edx + 0x40]"), ("sub", "ecx, 0x3e8"), ("sub", "eax, 0xc8"),
+                          ("push", "0x11"), ("call", "dword ptr [eax + 0x154]"), ("call", "dword ptr [eax + 0x16c]")])
+        self.assertEqual(self.at(0x566af0, 0x566af9, 0x566afe, 0x566b15, 0x566b34, 0x566b48, 0x566b51,
+                                 0x566d94, 0x566d97, 0x566d99, 0x566da9, 0x566daf, 0x566f55),
+                         [("sub", "ecx, dword ptr [eax + 0x745c]"), ("mov", "ecx, 0xf"), ("idiv", "ecx"),
+                          ("neg", "edx"), ("mov", "dword ptr [ecx + 0x7474], edx"),
+                          ("add", "ecx, dword ptr [edx + 0x7474]"), ("mov", "dword ptr [eax + 0x7648], ecx"),
+                          ("mov", "edx, dword ptr [eax + 8]"), ("cmp", "edx, dword ptr [ecx]"), ("jle", "0x566db5"),
+                          ("cmp", "edx, dword ptr [ecx + 0x7648]"), ("jl", "0x566f67"), ("call", "0x5175ff")])
+        # Pickup for core pose 1, the first empty stack's request for concept 32,
+        # the still hold (19) and the two hand cursors.
+        self.assertEqual(self.at(0x566b8a, 0x566b94, 0x566f6a, 0x566f8b, 0x566fa5, 0x566fa7, 0x566fb5, 0x566fbb,
+                                 0x566fc9, 0x56708a, 0x567094, 0x5670a6),
+                         [("push", "1"), ("call", "dword ptr [edx + 0x994]"), ("and", "eax, 1"),
+                          ("mov", "byte ptr [eax + 0x7568], 1"), ("push", "-1"), ("push", "0x20"),
+                          ("call", "dword ptr [eax + 0x5a0]"), ("push", "1"), ("call", "dword ptr [eax + 0x5a8]"),
+                          ("push", "0x13"), ("call", "dword ptr [eax + 0x8e8]"), ("call", "dword ptr [edx + 0x670]")])
+
+    def test_a_visitors_pickup_and_hold_cross_the_left_edge_in_thirty_updates(self):
+        # The solo visitor checks the horizon at x 250, starts 250 left of the play area
+        # and ends 300 inside it, 100 pixels below the start. Universal ball 17 follows the glide.
+        self.assertEqual(self.at(0x56733a, 0x56734d, 0x56736b, 0x56736e, 0x567822, 0x567828, 0x567834,
+                                 0x56785f, 0x567868, 0x567871, 0x567877, 0x56787d, 0x567887, 0x567890),
+                         [("mov", "dword ptr [ebp - 0x3c], 0xfa"), ("lea", "eax, [ebp - 0x3c]"),
+                          ("call", "dword ptr [eax + 0x78]"), ("mov", "dword ptr [ebp - 0x34], eax"),
+                          ("mov", "ecx, dword ptr [eax + 0x5c0]"), ("sub", "ecx, 0xfa"), ("sub", "edx, 0x32"),
+                          ("add", "ecx, 0x12c"), ("mov", "dword ptr [edx + 0x745c], ecx"), ("add", "eax, 0x64"),
+                          ("mov", "dword ptr [ecx + 0x7460], eax"), ("push", "0x11"),
+                          ("call", "dword ptr [eax + 0x154]"), ("mov", "dword ptr [ecx + 0x7464], eax")])
+        # The state starts turned to -64. GetNearestActionForCorePose(1) supplies
+        # the pickup. The empty stack pushes 19 until the scheduled landing.
+        self.assertEqual(self.at(0x5678d2, 0x5678df, 0x567905, 0x567a97, 0x567aa0, 0x567ad9, 0x567ae3,
+                                 0x567af2, 0x567db7, 0x567dbd, 0x5685e5, 0x5685ef),
+                         [("mov", "dword ptr [ecx + 0x7474], 0x1e"), ("mov", "dword ptr [edx + 0x7620], 0xffffffc0"),
+                          ("call", "0x4ae3f7"), ("add", "ecx, dword ptr [edx + 0x7474]"),
+                          ("mov", "dword ptr [eax + 0x7648], ecx"), ("push", "1"),
+                          ("call", "dword ptr [edx + 0x994]"), ("call", "dword ptr [edx + 0x8e8]"),
+                          ("cmp", "ecx, dword ptr [eax + 0x7648]"), ("jl", "0x568174"),
+                          ("push", "0x13"), ("call", "dword ptr [edx + 0x8e8]")])
+
+    def test_return_checks_the_arrival_point_and_starts_a_timed_pickup_emotion(self):
+        # Check a second baby's rectangle, then match toy type 30 (the high chair).
+        # When blocked, use the greater of the horizon and 200 above the bottom.
+        self.assertEqual(self.at(0x567480, 0x56759e, 0x5675a0, 0x5675a2, 0x5675aa, 0x567751,
+                                 0x5677ca, 0x5677d2, 0x5677d8, 0x5677e7, 0x5677ed, 0x56781a),
+                         [("call", "dword ptr [edx + 0x38]"), ("push", "0x1e"), ("push", "0"), ("push", "2"),
+                          ("call", "0x4087e0"), ("call", "dword ptr [edx + 0x38]"), ("je", "0x56781d"),
+                          ("mov", "edx, dword ptr [ecx + 0x5cc]"), ("sub", "edx, 0xc8"),
+                          ("cmp", "eax, dword ptr [ebp - 0xb8]"), ("jle", "0x5677fa"), ("mov", "dword ptr [ebp - 0x38], edx")])
+        # Both hands. Half the draws give 2–4 seconds and half give 3–10.
+        # Emotion 0 about the player has priority 75 and strength 25–75.
+        self.assertEqual(self.at(0x56792f, 0x56794b, 0x567964, 0x567973, 0x567975, 0x567987, 0x567989,
+                                 0x5679a3, 0x5679a7, 0x5679a9, 0x5679ab, 0x5679b4, 0x5679ee,
+                                 0x567a00, 0x567a0c, 0x567a42),
+                         [("call", "dword ptr [eax + 0x3c8]"), ("call", "dword ptr [eax + 0x3c8]"),
+                          ("cmp", "edx, 0x32"), ("push", "4"), ("push", "2"), ("push", "0xa"), ("push", "3"),
+                          ("imul", "ecx, ecx, 0xe"), ("push", "0x4b"), ("push", "0x19"), ("call", "0x4f9165"),
+                          ("push", "0x4b"), ("mov", "edx, dword ptr [0x7c71a0]"), ("push", "0"),
+                          ("call", "0x5a24f0"), ("call", "dword ptr [eax + 0x10]")])
 
     def test_coming_home_from_grandma_can_ask_to_be_held_before_the_goal_draw(self):
         # InitBabySprite can enter state 22 after the shell's first frame. Its class is
@@ -1028,6 +1221,27 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in WANT_PLAN:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_the_want_clock_and_periodic_hiccups_and_words_continue_in_the_hand(self):
+        # SetWhatICurrentlyWant stores the shell frame. HandleBiorhythms uses GetSecondsSinceFrame,
+        # including while the held state pauses the planner. Less than ten seconds skips the loss draw.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x44c), 0x5d69f0)
+        self.assertEqual(self.at(0x52fbf2, 0x52fbf8, 0x52fbfe, 0x55aabc, 0x55aad1, 0x55aad7, 0x55aada),
+                         [("mov", "edx, dword ptr [0x7c4858]"), ("mov", "eax, dword ptr [edx + 0x67c]"),
+                          ("mov", "dword ptr [ecx + 0x74d4], eax"), ("mov", "edx, dword ptr [ecx + 0x74d4]"),
+                          ("call", "dword ptr [edx + 0x44c]"), ("cmp", "eax, 0xa"), ("jl", "0x55ab64")])
+        # All branches through the periodic goal calls continue to the hiccup check. Its three
+        # failures join at the word check. No held-state test skips these or the final want draw.
+        start, end = 0x55aaa3, 0x55ada6
+        steps = list(self.decoder.disasm(self.read(start, end - start), start))
+        self.assertEqual(steps[-1].address + steps[-1].size, end)
+        targets = [0x55ab64, 0x55ab64, 0x55ab15, 0x55ab1e, 0x55ab64, 0x55abb8, 0x55abb8, 0x55abc2, 0x55ac09,
+                   0x55ac7e, 0x55ac7e, 0x55ac7e, 0x55ad3a, 0x55ad3a, 0x55acf8, 0x55ad3a, 0x55ad3a, 0x55ada6, 0x55ada6]
+        self.assertEqual([s.op_str for s in steps if s.mnemonic.startswith(("j", "ret"))],
+                         [hex(target) for target in targets])
+        self.assertEqual(self.at(0x55abf3, 0x55ac33, 0x55ac52, 0x55ac6f, 0x55ad3a, 0x55ad48, 0x55ad71, 0x55ada0),
+                         [("je", "0x55ac09"), ("je", "0x55ac7e"), ("je", "0x55ac7e"), ("jne", "0x55ac7e"),
+                          ("push", "4"), ("call", "0x453851"), ("push", "0x14"), ("call", "dword ptr [edx + 0x604]")])
+
     def test_biorhythms_can_draw_another_goal_before_the_hiccup_check(self):
         # SearchAndAddGoal(1), then 15 percent (25 if shell byte 0x2b is set) to GenerateNewGoal.
         self.assertEqual(self.at(0x55ab75, 0x55ab91, 0x55aba5, 0x55abaa, 0x55abb8, 0x55abd1, 0x55abd4,
@@ -1043,6 +1257,40 @@ class InstalledGoalManagerTests(unittest.TestCase):
             ("mov", "cl, byte ptr [eax + 0x2b]"), ("je", "0x453c7c"), ("jmp", "0x454221"),
             ("call", "dword ptr [edx + 0x928]"), ("je", "0x45417b"), ("mov", "cl, byte ptr [eax + 0x19]"),
             ("jne", "0x4541ab"), ("push", "3"), ("call", "dword ptr [eax + 0x3c]")])
+
+    def test_a_full_meal_or_room_chance_can_shorten_the_diaper_countdown(self):
+        # BabyMatch, a zero-flag GetHostList on the Area. The direct list screens each sprite
+        # through Match::ScreenAlpo, BabyMatch::Test and the sprite's slot +0x1c.
+        self.assertEqual(self.at(0x55a6c7, 0x55a6e2, 0x55a6ee, 0x55a6f0, 0x55a704, 0x4544ab),
+                         [("mov", "dword ptr [ebp - 0x5c], 0x6c8840"), ("mov", "ecx, dword ptr [0x7c7420]"),
+                          ("push", "0"), ("push", "0"), ("call", "0x4543f0"), ("call", "0x5e3a9f")])
+        self.assertEqual(self.at(0x5e3f8b, 0x5e3f90, 0x5e410a, 0x5e423d, 0x5ebf71, 0x4118cf),
+                         [("and", "edx, 8"), ("je", "0x5e40ec"), ("je", "0x5e41ef"),
+                          ("call", "dword ptr [edx + 0xc]"), ("call", "dword ptr [eax + 0x14]"),
+                          ("call", "dword ptr [edx + 0x1c]")])
+        self.assertEqual((self.slot(0x6c8840, 0xc), self.slot(0x6c8840, 0x14)), (0x5ebf18, 0x4118c0))
+        # The minima start high. Both must still exceed their limits to draw the five percent.
+        self.assertEqual(self.at(0x55a767, 0x55a76e, 0x55a7c8, 0x55a7dc, 0x55a7e2, 0x55a7f0, 0x55a813, 0x55a822),
+                         [("mov", "dword ptr [ebp - 0x24], 0x3e8"), ("mov", "dword ptr [ebp - 0x44], 0x2710"),
+                          ("mov", "eax, dword ptr [edx + 0x95460]"), ("fdiv", "qword ptr [0x6c8b40]"),
+                          ("call", "0x6b4fe4"), ("jle", "0x55a7f8"), ("mov", "eax, dword ptr [edx + 0x95458]"),
+                          ("jle", "0x55a82a")])
+        self.assertEqual(self.at(0x55a82f, 0x55a833, 0x55a835, 0x55a83c, 0x55a83e, 0x55a84e, 0x55a87c, 0x55a880),
+                         [("cmp", "dword ptr [ebp - 0x24], 0xa"), ("jle", "0x55a869"),
+                          ("cmp", "dword ptr [ebp - 0x44], 0x690"), ("jle", "0x55a869"), ("push", "5"),
+                          ("call", "dword ptr [edx + 0x394]"), ("cmp", "dword ptr [ebp - 0x40], 0x50"),
+                          ("jg", "0x55a893")])
+        # Fullness above 80 or the chance still needs this baby's countdown, RunUpdate count
+        # and own whole minutes since the last dirty diaper. Only the countdown changes.
+        self.assertEqual(struct.unpack("<d", self.read(0x6c8b40, 8))[0], 60)
+        self.assertEqual(self.at(0x55a8ab, 0x55a8b5, 0x55a8c1, 0x55a8f7, 0x55a90b, 0x55a911, 0x55a91c),
+                         [("cmp", "dword ptr [ecx + 0x95458], 0x690"), ("jle", "0x55a952"),
+                          ("cmp", "dword ptr [edx + 0x46c8], 0x9d8"), ("mov", "eax, dword ptr [edx + 0x95460]"),
+                          ("fdiv", "qword ptr [0x6c8b40]"), ("call", "0x6b4fe4"),
+                          ("cmp", "dword ptr [ebp - 0xc0], 0x1e")])
+        self.assertEqual(self.at(0x55a937, 0x55a939, 0x55a93b, 0x55a943, 0x55a94c),
+                         [("push", "0x78"), ("push", "0xf"), ("call", "0x4f9165"), ("imul", "eax, eax, 0xe"),
+                          ("mov", "dword ptr [ecx + 0x95458], eax")])
 
     def test_the_poop_plan_its_filter_and_the_diaper(self):
         for offset, target in POOP_SLOTS:
@@ -1307,7 +1555,14 @@ CONTINUING_CODE = (
     # 150 draws, filled by InitScriptSprite, from an index LoadScripts draws.
     (0x4d8cbe, ("cmp", "dword ptr [ebp + 0xc], -1")), (0x4d8cc7, ("call", "0x4d2126")),
     (0x4d8d23, ("idiv", "dword ptr [ecx + 4]")), (0x4d0de6, ("cmp", "dword ptr [ebp - 0x10], 0x96")),
-    (0x4d2130, ("cmp", "dword ptr [eax + 0x3458], 0x96")), (0x4d2dc5, ("mov", "ecx, 0x96")),
+    (0x4d0def, ("call", "dword ptr [0x6c842c]")), (0x4d0df5, ("sar", "eax, 2")),
+    (0x4d2dbb, ("call", "dword ptr [0x6c842c]")), (0x4d2dc1, ("sar", "eax, 2")),
+    (0x4d2dc5, ("mov", "ecx, 0x96")), (0x4d2dca, ("idiv", "ecx")),
+    (0x4d2dd2, ("mov", "dword ptr [eax + 0x3458], edx")),
+    (0x4d2130, ("cmp", "dword ptr [eax + 0x3458], 0x96")), (0x4d213a, ("jl", "0x4d2149")),
+    (0x4d213f, ("mov", "dword ptr [ecx + 0x3458], 0")),
+    (0x4d2155, ("mov", "edx, dword ptr [ecx + 0x3b14]")), (0x4d215b, ("mov", "eax, dword ptr [edx + eax*4]")),
+    (0x4d2167, ("add", "edx, 1")), (0x4d216d, ("mov", "dword ptr [ecx + 0x3458], edx")),
     # Stack::ResolveRand: the span is high less low plus 1, a negative span draws modulo its negation, and a span below
     # 1 counts as 1.
     (0x4f451c, ("add", "ecx, 1")), (0x4f4522, ("cmp", "dword ptr [ebp - 8], 0")), (0x4f452b, ("neg", "esi")),
@@ -1452,6 +1707,9 @@ HEARD_WORD = (
     (0x5755e5, ("mov", "dword ptr [edx + 4], 1")), (0x5755ec, ("push", "8")), (0x5755ee, ("push", "5")),
     (0x5755f0, ("call", "0x4f9165")), (0x5755fb, ("add", "eax, dword ptr [ecx + 0x3c]")),
     (0x575601, ("mov", "dword ptr [edx + 0x54], eax")),
+    # The other branch includes names (1 and 2). Replace the reply at +0x7598 with a generic vocalization.
+    (0x575670, ("push", "0")), (0x575672, ("push", "0")), (0x575674, ("push", "-1")), (0x575676, ("push", "0")),
+    (0x57567b, ("add", "edx, 0x7598")), (0x575681, ("push", "edx")), (0x57568a, ("call", "dword ptr [edx + 0x5a0]")),
 )
 
 REACT_TO_SOUND_PLAN = (
@@ -1874,10 +2132,13 @@ WANT_PLAN = (
     (0x57a4f3, ("sub", "ecx, 0x96")), (0x57a548, ("call", "dword ptr [edx + 0x7e8]")),
     (0x57a556, ("cmp", "dword ptr [eax + 0x40], 5")), (0x57a5b6, ("push", "5")),
     (0x57a5c1, ("call", "0x453870")), (0x57a5da, ("call", "dword ptr [edx + 0x58]")),
-    # Every tenth frame after the initial request, GetAllToys and GetWordConceptIndex supply
-    # candidates. Only a smaller distance replaces the first match. Mark variable 5 on success.
+    # Skip the player. Every tenth shell frame after the initial request, GetAllToys and
+    # GetWordConceptIndex supply candidates. Only a closer match replaces the first.
     (0x57a610, ("cmp", "dword ptr [ecx + 0x74cc], -1")), (0x57a638, ("cmp", "dword ptr [ecx + 0x38], 8")),
-    (0x57a65e, ("mov", "ecx, 0xa")), (0x57a67f, ("call", "dword ptr [edx + 0x9e8]")),
+    (0x57a645, ("cmp", "dword ptr [edx + 0x74cc], 0x1f")), (0x57a64c, ("je", "0x57a86c")),
+    (0x57a652, ("mov", "eax, dword ptr [0x7c4858]")), (0x57a657, ("mov", "eax, dword ptr [eax + 0x67c]")),
+    (0x57a65e, ("mov", "ecx, 0xa")), (0x57a663, ("idiv", "ecx")), (0x57a665, ("test", "edx, edx")),
+    (0x57a67f, ("call", "dword ptr [edx + 0x9e8]")),
     (0x594bcc, ("call", "dword ptr [edx + 0x488]")), (0x594c56, ("call", "dword ptr [edx + 0x240]")),
     (0x594e12, ("call", "0x492cb0")), (0x594e20, ("cmp", "edx, dword ptr [ebp - 0x3c]")),
     (0x594e23, ("jge", "0x594e31")), (0x57a77a, ("push", "5")), (0x57a785, ("call", "0x453870")),

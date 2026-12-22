@@ -63,7 +63,7 @@ process.stdout.write(JSON.stringify({pictures, orders}));
 # The data of a group that depends on where its frame's balls lie, which the page works out for a group it makes.
 COMPUTED = ("data-hit-balls", "data-hold-center", "data-landing-ball", "data-frame-height", "data-grab-center",
             "data-head-ball", "data-hand-ball", "data-glue-ball", "data-paws", "data-pivots", "data-suckle-ball",
-            "data-eye-basis")
+            "data-hand-angles", "data-eye-basis")
 
 
 def frames_of(html: str) -> dict[str, ET.Element]:
@@ -210,6 +210,36 @@ def carried_orders(form: dict, numbers: list[str], drawn: list[set[int]]) -> lis
 
 @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
 class AuthoredLiveBabyTests(unittest.TestCase):
+    def test_a_hidden_group_one_point_can_dock_at_a_drum_and_land_at_a_book(self):
+        # Use the small form's first added ball as universal ball 24. Like the stock
+        # baby's ball 122 it is omitted from the picture, but keeps its rotated offset.
+        master = MASTER.replace(b"[Omissions]\n", b"[Omissions]\n13\n") + HEAD
+        with TemporaryDirectory() as folder, patch("tests.babyz.test_baby_drawing.MASTER", master):
+            root = Path(folder)
+            write_baby(root)
+            module = PeFile(root / "Resource/BabyzRez.dll")
+
+            def landing(*args, **kwargs):
+                entry = entry_animation(module, (root / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0)
+                entry["candidates"][0].update(crawl=True, scripts={
+                    "pivotBalls": [1], "drum": {"align": 1}, "toyLanding": {"cue": 1}})
+                return entry
+
+            with (patch("tools.babyz.pose_preview.entry_animation", landing),
+                  patch("tools.babyz.pose_preview.TOY_LANDING_BALL", 13),
+                  patch("tools.babyz.baby_model.TOY_LANDING_BALL", 13),
+                  patch("tools.babyz.pose_preview.PAW_BALLS", (6, 7, 8, 9))):
+                prepared = entry_pose_view(root, COLORS, 0, 0, 0, room_pose=True, interactive=True)
+                live = entry_pose_view(root, COLORS, 0, 0, 0, room_pose=True, interactive=True, live=True)
+        form = live_form(self, prepared, live)
+        self.assertEqual(form["ballPoints"]["data-pivots"], [1, 13])
+        self.assertEqual(form["attached"]["13"], [1, 0, 30, -60])
+        self.assertFalse(form["balls"][13]["shown"])
+        for view in (prepared, live):
+            scripts = json.loads(frames_of(view)["baby-scripts"].get("data-scripts"))
+            self.assertEqual([scripts[key]["ball"] for key in ("drum", "toyLanding")], [13, 13])
+        compare_frame(self, live_drawings(form, ["0"])[0], frames_of(prepared)["entry-reference-0"])
+
     def test_a_chair_frame_projects_the_textured_mouth_at_the_babys_turn(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

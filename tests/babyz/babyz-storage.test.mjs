@@ -3,12 +3,15 @@
 // The page in Chromium is tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
-import {savedBabyLayout, savedToyMatrix} from "../../web/babyz/save-layout.mjs";
-import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, savedBabyCode}
+import {checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare, transferNewSpots, transferPlaymates}
+  from "../../web/babyz/care-fields.mjs";
+import {adoptionLinez} from "../../web/babyz/adoption-cache.mjs";
+import {savedBabyLayout, savedBabyRelations, savedToyMatrix} from "../../web/babyz/save-layout.mjs";
+import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, replaceBabyPortrait, savedBabyCode}
   from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
-import {createBabyState} from "../../web/babyz/entry-playback.mjs";
+import {createBabyState, createGoalManager} from "../../web/babyz/entry-playback.mjs";
+import {practiceWord, topicWord} from "../../web/babyz/speech.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
 import {HOUSE_BABY_KEY, IMPORT_PREFIX, HOUSE_SAVE_BYTES, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
   babyzDevelopmentKey, babyzFamiliarKey, babyzIllnessKey, babyzRelationsKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readAdoption, readKeptBaby, resetBabyzStorage}
@@ -278,12 +281,14 @@ function roomPage(room, save, id) {
     addEventListener: (type, handler) => { listeners[type] = handler; }};
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
     feed: detail => listeners["babyz-care-fields"]({detail}),
+    play: () => listeners["babyz-played"](),
     develop: detail => listeners["babyz-development"]({detail}),
     learn: changes => listeners["babyz-word-strength"]?.({detail: {changes}}),
     age: () => listeners["babyz-age"](),
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
     visit: room => listeners["babyz-house-visit"]({detail: {room, babyRoom: "Nursery"}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
+    request: concept => listeners["babyz-request"]({detail: {concept}}),
     favorite: concept => listeners["babyz-favorite-food"]({detail: {concept}}),
     toy: (concept, time) => listeners["babyz-favorite-toy"]({detail: {concept, time}}),
     clothes: detail => listeners["babyz-clothes"]({detail}),
@@ -318,6 +323,11 @@ function stockHouse(id) {
     options: [], replaceChildren() { this.options.length = 0; }, append(option) { this.options.push(option); },
   };
   const listen = node => Object.assign(node, {addEventListener(type, handler) { this[type] = handler; }});
+  page.home = page.nodes["babyz-grandma-home"] = listen({...page.list, options: []});
+  page.doc.defaultView = {addEventListener() {}, confirm(message) {
+    assert.match(message, /Grandma/);
+    return true;
+  }};
   page.send = page.nodes["babyz-grandma-send"] = listen({});
   page.bring = page.nodes["babyz-grandma-bring"] = listen({});
   page.away = page.nodes["babyz-grandma-list"] = {...page.list, options: []};
@@ -345,6 +355,7 @@ function stockHouse(id) {
     twin.value = other;
     adoption.submit({preventDefault() {}});
   };
+  page.retake = page.nodes["babyz-download-portrait"] = listen({hidden: true, disabled: true});
   page.take = page.nodes["babyz-download-baby"] = listen({hidden: true, disabled: true});
   page.exportBaby = page.nodes["babyz-export-baby"] = listen({hidden: true, disabled: true});
   page.transfer = page.nodes["babyz-download-adoption"] = listen({disabled: true});
@@ -378,6 +389,7 @@ function stockHouse(id) {
 
 function exportHouse(first, storage, options) {
   const page = stockHouse(first), model = portraitHouse();
+  model.clothing.garments["White Diaper"] = {...model.clothing.garments.Top, kind: 1};
   page.nodes["baby-live"].textContent = JSON.stringify(model);
   page.nodes["babyz-wardrobe"].textContent = JSON.stringify({"White Diaper": {kind: 1, art: "Clot_DiaperWhite"}});
   page.nodes["babyz-adoption-cache"] = {textContent: JSON.stringify({
@@ -388,6 +400,51 @@ function exportHouse(first, storage, options) {
   })};
   return bound(page, storage, {reload() {}, random: () => 4, ...options});
 }
+
+test("Save protects the first baby from another house's backup before any .baby export", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
+  const open = storage => bound(stockHouse(first), storage, {reload() {}});
+  for (const appearance of ["", "WGX"]) {
+    const source = memoryStorage(), target = memoryStorage();
+    for (const storage of [source, target]) {
+      const page = open(storage);
+      page.feed({fullness: storage === target ? 71 : 82});
+      assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
+      page.appearance.value = appearance;
+      page.rename(BABY_NAMES.source);
+    }
+    const {file} = await exportBabyzBackup({storage: source}), before = babyzEntries(target);
+    await assert.rejects(restoreBabyzBackup({file, storage: target, houseFirst: first}), /cancelled/i);
+    assert.deepEqual(babyzEntries(target), before);
+    const {nativeId} = JSON.parse(source.getItem(key));
+    assert.equal(nativeId.slice(0, 8), first.slice(0, 8));
+    assert.notEqual(JSON.parse(target.getItem(key)).nativeId, nativeId);
+    await restoreBabyzBackup({file, storage: target, houseFirst: first, confirm: () => true});
+    const restored = open(target);
+    assert.equal(restored.appearance.value, appearance);
+    assert.equal(restored.nodes["baby-care"].dataset.fullness, "82");
+    restored.rename(BABY_NAMES.other);
+    assert.equal(JSON.parse(target.getItem(key)).nativeId, nativeId);
+    await restoreBabyzBackup({file, storage: target, houseFirst: first});
+    assert.equal(JSON.parse(target.getItem(key)).name, BABY_NAMES.source);
+  }
+});
+
+test("a refused first Save cannot commit an identity during a later meal", async () => {
+  const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first, storage = memoryStorage();
+  const page = bound(stockHouse(first), storage), start = JSON.parse(storage.getItem(key));
+  const write = fullStore(storage);
+  page.rename(BABY_NAMES.source);
+  storage.setItem = write;
+  page.feed({fullness: 72});
+  const retry = JSON.parse(storage.getItem(key));
+  assert.equal(retry.name, start.name);
+  assert.equal(retry.nativeId, undefined);
+  assert.equal(retry.care.fullness, 72);
+  page.rename(start.name);
+  assert.ok(JSON.parse(storage.getItem(key)).nativeId);
+});
 
 test("two named starters keep distinct .baby identities across rename, reloading and a full backup", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
@@ -410,10 +467,12 @@ test("two named starters keep distinct .baby identities across rename, reloading
   }
   const storage = memoryStorage();
   starter(storage);
+  const saved = JSON.parse(storage.getItem(key)).nativeId;
+  assert.ok(saved);
   const cancelled = open(storage, () => false);
   cancelled.exportBaby.click();
   assert.equal(downloads.length, 0);
-  assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
+  assert.equal(JSON.parse(storage.getItem(key)).nativeId, saved);
   const page = open(storage);
   page.feed({fullness: 69});
   const bytes = await take(page), uuid = bytes.slice(0x320, 0x330);
@@ -421,6 +480,7 @@ test("two named starters keep distinct .baby identities across rename, reloading
   assert.equal(readCareFields(bytes).fullness, 69);
   assert.equal(page.list.value, first);
   const record = JSON.parse(storage.getItem(key)), {nativeId} = record;
+  assert.equal(nativeId, saved);
   for (const bad of [{nativeId: first}, {nativeId: null}, {nativeId: "0"}, {house: true},
                      {nativeId: (first[0] === "1" ? "2" : "1") + nativeId.slice(1)}]) {
     assert.throws(() => readAdoption(key, JSON.stringify({...record, ...bad})), /Invalid starter identity/);
@@ -477,12 +537,149 @@ test("two named starters keep distinct .baby identities across rename, reloading
   assert.equal(JSON.parse(second.getItem(key)).name, BABY_NAMES.other);
 });
 
+function namedStarterHouse(first) {
+  const storage = memoryStorage();
+  const open = () => exportHouse(first, storage, {confirm: () => true, download() {}});
+  const start = open();
+  start.appearance.value = "AB";
+  start.rename(BABY_NAMES.source);
+  open().exportBaby.click();
+  const {nativeId} = JSON.parse(storage.getItem("babyz:adoption:" + first));
+  assert.ok(nativeId);
+  return {storage, nativeId, open};
+}
+
+test("an unidentified first baby needs consent to replace a saved starter and its meetings", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
+  const source = memoryStorage(), incoming = fileManagerHouse(first, source);
+  incoming.feed({fullness: 82});
+  incoming.add(BABY_NAMES.source);
+  const partner = source.getItem(HOUSE_BABY_KEY);
+  assert.ok(partner && partner !== first);
+  const hit = {value: 0, lastInteraction: 24, lastThrow: 0};
+  createBabyState(fileManagerHouse(first, source).doc).relations.set({houseId: first}, hit);
+  assert.deepEqual(JSON.parse(source.getItem(babyzRelationsKey(partner))), {[first]: hit});
+  assert.equal(JSON.parse(source.getItem(key)).nativeId, undefined);
+  const {file} = await exportBabyzBackup({storage: source});
+  const fresh = memoryStorage();
+  fileManagerHouse(first, fresh);
+  await restoreBabyzBackup({storage: fresh, file, houseFirst: first});
+  assert.equal(fresh.getItem(key), source.getItem(key));
+
+  const {storage, open} = namedStarterHouse(first);
+  open().add(BABY_NAMES.other);
+  const guest = storage.getItem(HOUSE_BABY_KEY), other = "3".repeat(64);
+  storage.setItem(babyzRelationsKey(guest), JSON.stringify({[first]: hit, [other]: hit}));
+  const questions = [];
+  let accept = false;
+  const page = fileManagerHouse(first, storage, {confirm(message) { questions.push(message); return accept; }});
+  const before = babyzEntries(storage), chooser = page.nodes["babyz-restore-file"];
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(questions.length, 1);
+  assert.match(questions[0], /same first baby/i);
+  assert.match(questions[0], /memories/i);
+  assert.match(page.status(), /cancelled/i);
+  assert.equal(page.reloads, 0);
+  assert.deepEqual(babyzEntries(storage), before);
+  await assert.rejects(restoreBabyzBackup({file, storage, houseFirst: first}), /cancelled/i);
+  assert.deepEqual(babyzEntries(storage), before);
+  accept = true;
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.equal(storage.getItem(key), source.getItem(key));
+  assert.deepEqual(JSON.parse(storage.getItem(babyzRelationsKey(guest))), {[other]: hit});
+  assert.deepEqual(JSON.parse(storage.getItem(babyzRelationsKey(partner))), {[first]: hit});
+});
+
+test("a different starter does not inherit a retained adoption's pending meetings or throws", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), {storage, open} = namedStarterHouse(first);
+  const original = await exportBabyzBackup({storage});
+  open().add(BABY_NAMES.other);
+  const guest = storage.getItem(HOUSE_BABY_KEY), key = babyzRelationsKey(guest);
+  const meeting = {value: 0, lastInteraction: 23, lastThrow: 0};
+  createBabyState(open().doc).relations.set({houseId: first}, meeting);
+  await restoreBabyzBackup({storage, file: original.file, houseFirst: first});
+  assert.deepEqual(JSON.parse(storage.getItem(key)), {[first]: meeting});
+  open().switch(guest);
+
+  const incoming = namedStarterHouse(first);
+  incoming.open().add(BABY_NAMES.kept);
+  const partner = incoming.storage.getItem(HOUSE_BABY_KEY);
+  createBabyState(incoming.open().doc).relations.set({houseId: first}, meeting);
+  const {file} = await exportBabyzBackup({storage: incoming.storage});
+  const page = fileManagerHouse(first, storage), state = createBabyState(page.doc);
+  const other = {houseId: "3".repeat(64)}, later = {...meeting, lastInteraction: 42};
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Storage full"); };
+  state.relations.set(other, later);
+  state.relations.set({houseId: first}, later);
+  storage.setItem = write;
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(JSON.parse(storage.getItem(key)), {[other.houseId]: later});
+  assert.deepEqual(JSON.parse(storage.getItem(babyzRelationsKey(partner))), {[first]: meeting});
+});
+
+test("a different starter cannot acquire an earlier hit in a retained import's next .baby download", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), {storage, nativeId} = namedStarterHouse(first);
+  const incoming = namedStarterHouse(first);
+  const {file} = await exportBabyzBackup({storage: incoming.storage});
+  const open = () => fileManagerHouse(first, storage);
+  const save = fullBaby({role: "other", uuid: new Uint8Array(16).fill(42), relations: []});
+  const guest = await open().files.add(new File([save], readBabySave(save) + ".baby"));
+  const key = babyzRelationsKey(guest.id);
+  const hit = {value: 0, lastInteraction: 100, lastThrow: 0};
+  storage.setItem(key, JSON.stringify({[first]: hit}));
+  async function downloadedMeeting(id) {
+    const page = open(), member = page.files.list().find(item => item.id === guest.id);
+    const bytes = new Uint8Array(await page.files.read(member).file.arrayBuffer());
+    return savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(Buffer.from(adoptionUuid(id)).toString("hex"));
+  }
+  assert.deepEqual(await downloadedMeeting(nativeId), hit);
+  assert.deepEqual(readKeptBaby(storage, guest.id).save, save);
+  open().switch(guest.id);
+  const downloads = [], playing = fileManagerHouse(first, storage, {download: file => downloads.push(file)});
+  // Opening the guest counts a visit. Neither download nor Restore can change that saved copy.
+  const visiting = readKeptBaby(storage, guest.id).save;
+  async function directMeeting(id) {
+    playing.take.click();
+    const bytes = new Uint8Array(await downloads.shift().arrayBuffer());
+    return savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(Buffer.from(adoptionUuid(id)).toString("hex"));
+  }
+  assert.deepEqual(await directMeeting(nativeId), hit);
+  const restore = confirm => restoreBabyzBackup({file, storage, houseFirst: first, confirm});
+  await assert.rejects(restore(() => false), /cancelled/i);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), {[first]: hit});
+  await restore(() => true);
+  assert.equal(await downloadedMeeting(incoming.nativeId), undefined);
+  // The tab left open for the guest can still make a copy after the other tab restores.
+  assert.equal(await directMeeting(incoming.nativeId), undefined);
+  assert.match(playing.status(), /playmate memories/);
+  assert.deepEqual(createBabyState(playing.doc).relations.get({houseId: first}), hit);
+  assert.deepEqual(readKeptBaby(storage, guest.id).save, visiting);
+});
+
 test("a starter whose export identity cannot be kept stays playable without downloading an orphan copy", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
   const open = () => exportHouse(first, storage, {confirm: () => true, download: file => files.push(file)});
   const start = open();
   start.appearance.value = "AB";
   start.rename(BABY_NAMES.source);
+  // Earlier houses could name the first baby without allocating a separate identity.
+  const key = "babyz:adoption:" + first, legacy = JSON.parse(storage.getItem(key));
+  delete legacy.nativeId;
+  storage.setItem(key, JSON.stringify(legacy));
+  const cancelled = exportHouse(first, storage, {confirm: () => false, download: file => files.push(file)});
+  cancelled.exportBaby.click();
+  assert.equal(files.length, 0);
+  assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
   const page = open();
   const save = storage.setItem;
   storage.setItem = (key, value) => {
@@ -624,6 +821,101 @@ test("an experimental solo transfer needs consent and the current adoption, and 
   assert.equal(downloads[1].name, readBabySave(copy) + ".baby");
 });
 
+test("retaking only the first portrait leaves both babies, checksums and the dependent picture intact", async () => {
+  const {babyHeadshot} = await import("../../web/babyz/live-models.mjs");
+  const source = fullBaby({dependent: true}), dib = babyHeadshot(portraitHouse());
+  const start = readBabySaveParts(source).bodyEnd + 9;
+  const untouched = source.slice(), picture = new Uint8Array(source.length + 12).subarray(12);
+  picture.set(source);
+  const result = replaceBabyPortrait(picture, dib, HOUSE_SAVE_BYTES);
+  assert.deepEqual(result.slice(0, start), source.slice(0, start));
+  assert.equal(new DataView(result.buffer).getUint32(start, true), dib.length);
+  assert.deepEqual(result.slice(start + 4, start + 4 + dib.length), dib);
+  assert.deepEqual(result.slice(start + 4 + dib.length), source.slice(start + 4 + 3));
+  assert.deepEqual(readBabySaveParts(result), readBabySaveParts(source));
+  assert.deepEqual(picture, untouched);
+  assert.throws(() => replaceBabyPortrait(source, dib.subarray(1), HOUSE_SAVE_BYTES), /portrait/);
+  assert.throws(() => replaceBabyPortrait(source, dib, result.length - 1), /large/);
+});
+
+test("the Babyz menu previews one baby at a time in the current outfit without starting another visit", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const firstHouse = exportHouse(first, storage);
+  firstHouse.appearance.value = "AB";
+  firstHouse.add(BABY_NAMES.source);
+  const active = storage.getItem(HOUSE_BABY_KEY);
+  const page = stockHouse(first), model = portraitHouse();
+  const canvas = page.nodes["babyz-stock-portrait"] = {hidden: true, getContext: () => context};
+  const frames = [];
+  const context = {
+    createImageData: (width, height) => ({width, height, data: new Uint8ClampedArray(width * height * 4)}),
+    putImageData: frame => frames.push(frame),
+  };
+  const menu = page.nodes["house-babies"] = {matches: () => false, addEventListener(type, handler) { this[type] = handler; }};
+  page.list.addEventListener = menu.addEventListener;
+  page.nodes["baby-live"].textContent = JSON.stringify(model);
+  page.nodes["baby-eyes"] = {dataset: model.lidColors};
+  bound(page, storage);
+  assert.equal(frames.length, 0);
+  menu.beforetoggle({newState: "open"});
+  assert.equal(canvas.hidden, false);
+  assert.deepEqual([frames[0].width, frames[0].height], [200, 150]);
+  menu.beforetoggle({newState: "closed"});
+  page.clothes({worn: ["Top"], diaper: "", socks: ""});
+  assert.equal(frames.length, 1);
+  menu.beforetoggle({newState: "open"});
+  assert.ok(frames[1].data.some((value, i) => !(i % 4) && value === 80));
+  assert.notDeepEqual(frames[0].data, frames[1].data);
+  const before = babyzEntries(storage);
+  page.list.value = first;
+  page.list.change();
+  assert.equal(frames.length, 3);
+  assert.notDeepEqual(frames[2].data, frames[1].data);
+  page.list.value = active;
+  page.list.change();
+  assert.deepEqual(frames[3].data, frames[1].data);
+  assert.deepEqual(babyzEntries(storage), before);
+  // A second tab can move or remove a baby between opening the menu and picking a name.
+  storage.removeItem("babyz:adoption:" + first);
+  page.list.value = first;
+  page.list.change();
+  assert.equal(canvas.hidden, true);
+  assert.equal(frames.length, 4);
+});
+
+test("a matching import can download a new portrait without changing the kept picture or the regular copy", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  const open = (confirm = () => true) => exportHouse(first, storage, {confirm, download: file => downloads.push(file)});
+  const house = open();
+  assert.equal(house.retake.hidden, true);
+  house.appearance.value = "AB";
+  house.add(BABY_NAMES.source);
+  open().exportBaby.click();
+  const source = new Uint8Array(await downloads[0].arrayBuffer());
+  const start = readBabySaveParts(source).bodyEnd + 9 + 4;
+  source.fill(72, start + 1064);
+  await open().importBaby(new File([source], downloads[0].name));
+  const cancel = open(message => {
+    assert.match(message, /new picture/);
+    return false;
+  });
+  assert.equal(cancel.retake.hidden, false);
+  cancel.retake.click();
+  assert.equal(downloads.length, 1);
+  const room = open();
+  room.feed({fatness: 100});
+  room.retake.click();
+  assert.equal(downloads.length, 2, room.status());
+  const fresh = new Uint8Array(await downloads[1].arrayBuffer());
+  const photo = bytes => bytes.subarray(readBabySaveParts(bytes).bodyEnd + 9 + 4);
+  assert.equal(readCareFields(fresh).fatness, 100);
+  assert.ok(photo(fresh).subarray(1064).includes(80));
+  open().take.click();
+  const kept = new Uint8Array(await downloads[2].arrayBuffer());
+  assert.deepEqual(photo(kept), photo(source));
+  assert.equal(readBabySave(kept), readBabySave(fresh));
+});
+
 test("a second long stock name keeps a free twelve-byte download name without claiming another book", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
   const open = () => exportHouse(first, storage, {confirm: () => true, download: file => downloads.push(file)});
@@ -675,8 +967,10 @@ async function portableAdoption(kind = "code") {
   return {open, from, page, first, file: downloads[0], id};
 }
 
-function fileManagerHouse(first, storage, options = {}) {
+function fileManagerHouse(first, storage, {adoptionCache, dictionary, ...options} = {}) {
   const page = withSpeech(stockHouse(first));
+  if (dictionary) page.nodes["babyz-voice-words"].textContent = JSON.stringify(dictionary);
+  if (adoptionCache) page.nodes["babyz-adoption-cache"] = {textContent: JSON.stringify(adoptionCache)};
   page.doc.location = {protocol: "https:"};
   page.reloads = 0;
   return bound(page, storage, {getIndexedDB: () => ({}), bindFiles(doc, {house}) { page.files = house; },
@@ -804,6 +1098,50 @@ test("a Babyz Reframed adoption carries just one baby into an occupied house", a
   }
 });
 
+function fullStore(storage) {
+  const write = storage.setItem;
+  storage.setItem = () => { throw new DOMException("No space", "QuotaExceededError"); };
+  return write;
+}
+
+test("quota rescue downloads the latest adoption and keeps the browser save retryable", async () => {
+  const {open, first} = await portableAdoption();
+  const storage = memoryStorage(), downloads = [];
+  const page = open(storage, {download: item => downloads.push(item)});
+  const before = [...storage.values], write = fullStore(storage);
+  page.feed({fullness: 78});
+  page.clothes({worn: ["White Diaper", "Hat"], diaper: "White Diaper", socks: "Socks"});
+  page.develop(speechStage);
+  page.learn(learned);
+  page.transfer.click();
+  assert.equal(downloads.length, 1, page.status());
+  assert.match(page.status(), /storage.*full/i);
+  const copy = JSON.parse(await downloads[0].text());
+  assert.equal(copy.baby.care.fullness, 78);
+  assert.deepEqual(copy.clothes.worn, ["White Diaper", "Hat"]);
+  assert.deepEqual(copy.words, scores);
+  assert.deepEqual([...storage.values], before);
+  storage.setItem = write;
+  page.transfer.click();
+  assert.equal(downloads.length, 2, page.status());
+  assert.equal(JSON.parse(storage.getItem("babyz:adoption:" + first)).care.fullness, 78);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(first))), copy.clothes);
+});
+
+test("quota rescue in File Manager rechecks the selected baby before downloading", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  fileManagerHouse(first, storage).add(BABY_NAMES.other);
+  const page = fileManagerHouse(first, storage);
+  const member = page.files.list().find(row => row.current);
+  const write = fullStore(storage);
+  page.feed({fullness: 74});
+  const {file, done} = page.files.read(member);
+  assert.match(done, /storage.*full/i);
+  assert.equal(JSON.parse(await file.text()).baby.care.fullness, 74);
+  write(HOUSE_BABY_KEY, first);
+  assert.throws(() => page.files.read(member), /Another tab/);
+});
+
 test("a Babyz Reframed adoption retries an unsaved meal and rechecks the selected baby at confirmation", async () => {
   const {open, first, file} = await portableAdoption();
   const storage = memoryStorage(), downloads = [];
@@ -887,6 +1225,55 @@ test("a Babyz Reframed adoption refuses a taken name, cancellation, incomplete w
       : mode === "stale" ? /Another tab/ : /quota/);
     assert.deepEqual([...storage.values], before);
     assert.equal(open(storage).list.value, first);
+  }
+});
+
+test("two matching caches can identify the stock form of an import without an adoption code", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), restored = memoryStorage(), files = [];
+  const messages = [];
+  const open = target => bound(stockHouse(first), target, {reload() {},
+    confirm(message) { messages.push(message); return true; }, download: value => files.push(value)});
+  const bytes = fullBaby({role: "other", code: "", savedSeed: 20,
+    cacheText: "[Little one]\r\nbrbx.lnz ; form\r\n[256 Eyelid Color]\r\n51\r\n"});
+  const name = readBabySaveParts(bytes).name;
+  await open(storage).importBaby(new File([bytes], name + ".baby"));
+  assert.match(messages[0], /the BRBX model/);
+  assert.deepEqual(readKeptBaby(storage, storage.getItem(HOUSE_BABY_KEY)).save, bytes);
+  const loaded = open(storage);
+  assert.equal(loaded.appearance.value, "BRBX");
+  assert.equal(loaded.nodes["baby-live"].dataset.seed, "20");
+  assert.equal(loaded.nodes["baby-live"].savedMaterials.lid, 51);
+  loaded.take.click();
+  const copy = new Uint8Array(await files[0].arrayBuffer());
+  assert.equal(savedBabyCode(copy), null);
+  assert.equal(readBabySaveParts(copy).name, name);
+  const {file} = await exportBabyzBackup({storage});
+  await restoreBabyzBackup({file, storage: restored});
+  const again = open(restored);
+  assert.equal(again.nodes["baby-live"].savedMaterials.lid, 51);
+  again.appearance.value = "AGX";
+  again.rename(name);
+  const changed = open(restored);
+  assert.equal(changed.nodes["baby-live"].dataset.seed, undefined);
+  assert.equal(changed.nodes["baby-live"].savedMaterials, undefined);
+});
+
+test("an appearance hint needs one stock filename in agreeing caches and cannot override the adoption code", async () => {
+  const first = await sha256(authoredBaby());
+  for (const [hint, matchingCaches = true, code = ""] of [
+    ["other.lnz"], ["folder/AB.LNZ"], ["..\\BRBX.lnz"], ["AB.LNZ\nBB.LNZ"], ["AB.LNZ\n[Little one]"],
+    ["AB.LNZ", false], ["AB.LNZ", true, "9-jdbc-daem-dgd"],
+  ]) {
+    const storage = memoryStorage(), open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});
+    const bytes = fullBaby({role: "other", code, matchingCaches, savedSeed: 20,
+      cacheText: "[Little one]\n" + hint + "\n[256 Eyelid Color]\n51\n"});
+    const page = open();
+    page.appearance.value = "AGX";
+    await page.importBaby(new File([bytes], readBabySaveParts(bytes).name + ".baby"));
+    const loaded = open();
+    assert.equal(loaded.appearance.value, code ? "BRB" : "AGX", hint);
+    if (!code) assert.equal(loaded.nodes["baby-live"].savedMaterials, undefined);
   }
 });
 
@@ -1209,6 +1596,115 @@ for (const imported of [false, true]) {
   });
 }
 
+for (const action of ["Back Up", "Restore", "Switch Baby"]) {
+  test(action + " dates only the babies in the current visit", async () => {
+    const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+    const start = 1_000_000_000, lastMealTime = start - 60;
+    let time = start, reloads = 0;
+    const open = (target, options) => bound(stockHouse(first), target, {
+      now: () => time, confirm: () => true, download: file => downloads.push(file), reload() { reloads++; }, ...options,
+    });
+    const home = open(storage);
+    home.feed({energy: 31, medicine: 14, lastMealTime});
+    home.add(BABY_NAMES.other);
+    const later = open(storage), inactive = later.list.value;
+    const save = fullBaby({role: "source"});
+    await later.importBaby(new File([save], readBabySave(save) + ".baby"));
+    const selected = open(storage), id = selected.list.value;
+    selected.feed({energy: 27, medicine: 18, lastMealTime});
+
+    // A short return can cross the 181-minute threshold while both babies are still playing.
+    time += 180 * 60;
+    const guest = roomPage("Playroom");
+    const page = open(storage, {bindPlaymates(doc, {bind}) { return bind(guest.doc, first); }});
+    const progress = {stages: [0, 1, 6, 4], minutes: 7, days: 2};
+    page.develop(progress);
+    guest.develop(progress);
+    time += 60;
+    const target = action === "Back Up" ? memoryStorage() : storage;
+    if (action === "Switch Baby") {
+      const before = reloads;
+      page.switch(inactive);
+      assert.equal(reloads, before + 1, page.status());
+    } else if (action === "Restore") {
+      const {file} = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+      const chooser = page.nodes["babyz-restore-file"], before = reloads;
+      chooser.files = [file];
+      await chooser.change();
+      assert.equal(reloads, before + 1, page.status());
+    } else {
+      const before = new Map(storage.values);
+      await page.nodes["babyz-back-up"].click();
+      assert.equal(downloads.length, 1, page.status());
+      assert.deepEqual(storage.values, before, "dating the ZIP leaves the local saves intact");
+      await restoreBabyzBackup({file: downloads[0], storage: target, houseFirst: first});
+    }
+    const care = key => JSON.parse(target.getItem("babyz:adoption:" + key)).care;
+    const active = readCareFields(readKeptBaby(target, id).save);
+    assert.deepEqual([active.savedTime, care(first).savedTime, care(inactive).savedTime], [time, time, start]);
+    assert.deepEqual([active.lastMealTime, care(first).lastMealTime], [lastMealTime, lastMealTime]);
+    if (action === "Switch Baby") open(target).switch(id);
+    const friend = roomPage("Playroom");
+    friend.nodes["baby-energy"] = {dataset: {}};
+    const next = open(target, {bindPlaymates(doc, {bind}) { return bind(friend.doc, first); }});
+    const health = actor => [actor.nodes["baby-energy"].dataset.energy, actor.nodes["baby-energy"].dataset.brain4];
+    assert.deepEqual([health(next), health(friend)], [["27", "18"], ["31", "14"]]);
+  });
+}
+
+test("ZIP transfer refuses an out-of-range save time before replacing a retained adoption", async () => {
+  const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {file} = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  let time = 1_000_000_000, reloads = 0;
+  const page = bound(stockHouse(first), storage, {now: () => time, reload() { reloads++; }});
+  const chooser = page.nodes["babyz-restore-file"], before = new Map(storage.values);
+  time = 2 ** 31;
+  chooser.files = [file];
+  await chooser.change();
+  assert.match(page.status(), /save time/);
+  assert.equal(reloads, 0);
+  assert.deepEqual(storage.values, before);
+});
+
+test("ZIP transfer retries pending care and clothes only for retained babies that still match", async () => {
+  const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {file} = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+  const {storage, first, second, selected, record, actors, play} = await playmateHouse();
+  let reloads = 0;
+  const page = play({reload() { reloads++; }});
+  const [{page: one}, {page: two}] = actors;
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Storage full"); };
+  page.feed({fullness: 73});
+  one.feed({fullness: 64});
+  one.clothes({worn: ["Socks"]});
+  one.clothes({worn: ["Hat"]});
+  two.feed({fullness: 89});
+  // A different tab saved the second guest before this visit could retry.
+  const latest = record(second);
+  latest.care.fullness = 58;
+  write("babyz:adoption:" + second, JSON.stringify(latest));
+  const chooser = page.nodes["babyz-restore-file"], before = new Map(storage.values);
+  storage.setItem = (key, value) => {
+    if (key === babyzClothesKey(first)) throw new Error("Storage full");
+    write(key, value);
+  };
+  chooser.files = [file];
+  await chooser.change();
+  assert.match(page.status(), /Storage full/);
+  assert.equal(reloads, 0);
+  assert.deepEqual(storage.values, before);
+  storage.setItem = write;
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(reloads, 1, page.status());
+  assert.equal(storage.getItem("babyz:area"), "Kitchen");
+  assert.deepEqual([selected, first, second].map(id => record(id).care.fullness), [73, 64, 58]);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(first))), {worn: ["Hat"]});
+});
+
 test("a ZIP refuses a namesake before either Baby Book exists and keeps both books after a rename", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), source = memoryStorage(), storage = memoryStorage();
@@ -1375,6 +1871,103 @@ test("leaving a baby in the crib keeps the player's next entry room through relo
     home.bring.click();
     assert.equal(open(restored).nodes["babyz-storage"].dataset.room, "Attic");
   }
+});
+
+test("sending a different baby to Grandma asks by name and keeps the current baby in its room", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), questions = [];
+  let accepted = false, reloads = 0;
+  const open = () => bound(stockHouse(first), storage, {
+    confirm(message) { questions.push(message); return accepted; },
+    reload() { reloads++; },
+  });
+  const name = readBabySaveParts(authoredBaby({role: "other"})).name;
+  open().add(name);
+  const other = storage.getItem(HOUSE_BABY_KEY);
+  open().switch(first);
+  const page = open();
+  page.travel("Kitchen");
+  page.feed({fullness: 83, lastMealTime: 111});
+  assert.deepEqual(page.home.options.map(option => option.value), [first, other]);
+  assert.equal(page.home.value, first);
+  page.home.value = other;
+  page.home.change();
+  const before = [...storage.values];
+  reloads = 0;
+  page.send.click();
+  assert.equal(questions.length, 1);
+  assert.ok(questions[0].includes(name));
+  assert.deepEqual([...storage.values], before);
+  assert.equal(reloads, 0);
+  accepted = true;
+  page.send.click();
+  assert.equal(reloads, 1);
+  const next = open();
+  assert.equal(next.list.value, first);
+  assert.equal(next.nodes["babyz-storage"].dataset.room, "Kitchen");
+  assert.equal(next.nodes["baby-care"].dataset.fullness, "83");
+  assert.deepEqual(next.away.options.map(option => option.value), [other]);
+  assert.equal(next.home.disabled, true);
+  assert.equal(next.send.disabled, true);
+});
+
+test("Grandma saves the visit before the hands carry the selected baby out and reloads after departure", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  bound(stockHouse(first), storage, {reload() {}}).add(readBabySaveParts(authoredBaby({role: "other"})).name);
+  const other = storage.getItem(HOUSE_BABY_KEY);
+  const page = stockHouse(first);
+  let finish, reloads = 0;
+  const menu = page.nodes["house-babies"] = {open: true, matches() { return this.open; }, hidePopover() { this.open = false; }};
+  page.doc.dispatchEvent = event => {
+    if (event.type === "babyz-grandma-depart") {
+      finish = event.detail.done;
+      event.preventDefault();
+    }
+    return !event.defaultPrevented;
+  };
+  bound(page, storage, {reload() { reloads++; }});
+  assert.equal(page.home.value, other);
+  page.send.click();
+  assert.equal(reloads, 0);
+  assert.equal(menu.open, false);
+  assert.equal(page.send.disabled, true);
+  const next = bound(stockHouse(first), storage);
+  assert.equal(next.list.value, first);
+  assert.equal(next.away.options[0].value, other);
+  page.send.click();
+  assert.equal(reloads, 0);
+  finish();
+  assert.equal(reloads, 1);
+});
+
+test("Grandma cannot take a dependent or a baby changed in another tab during confirmation", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = (confirm = () => true) => bound(stockHouse(first), storage, {reload() {}, confirm});
+  const bytes = fullBaby({role: "other", dependent: true});
+  await open().importBaby(new File([bytes], readBabySave(bytes) + ".baby"));
+  const other = storage.getItem(HOUSE_BABY_KEY);
+  const active = open();
+  assert.equal(active.home.disabled, false);
+  assert.equal(active.send.disabled, true);
+  assert.equal(active.home.options.find(option => option.value === other).disabled, true);
+  active.home.value = first;
+  active.home.change();
+  assert.equal(active.send.disabled, false);
+  const stale = open(() => {
+    open().switch(first);
+    return true;
+  });
+  stale.home.value = first;
+  stale.home.change();
+  stale.send.click();
+  assert.match(stale.status(), /another tab/i);
+  assert.equal(open().away.options.length, 0);
+  const page = open(() => assert.fail("a baby with a dependent cannot leave"));
+  page.home.value = other;
+  page.home.change();
+  assert.equal(page.send.disabled, true);
+  page.send.disabled = false;
+  page.send.click();
+  assert.equal(open().away.options.length, 0);
 });
 
 test("a visit to Grandma keeps the baby's care and book across a backup and leaves someone home", async () => {
@@ -1659,6 +2252,74 @@ test("an unreadable meeting record does not displace other playmates or overwrit
   assert.deepEqual(JSON.parse(storage.getItem(key)), {[second]: entry});
 });
 
+test("Back Up carries a household with more than 256 care, book and room keys", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = target => bound(withSpeech(stockHouse(first)), target, {reload() {}, random: () => 4});
+  let page = open(storage);
+  for (let n = 1; n <= 24; n++) {
+    page.add(BABY_NAMES.other + n);
+    page = open(storage);
+    const state = createBabyState(page.doc);
+    state.relations.set({houseId: first}, {value: n, lastInteraction: n});
+    state.rememberToy(138);
+    page.favorite(112);
+    page.toy(92, 333);
+    page.diaper(1);
+    page.illness({sick: true, spots: visible});
+    page.clothes({worn: ["Socks"]});
+    page.develop(speechStage);
+    page.learn(learned);
+    keepBook(storage, page.nodes["babyz-stock-name"].value, [{photo: null, caption: String(n)}]);
+  }
+  assert.equal(page.list.options.length, 25);
+  assert.ok(storage.length > 256);
+  const {file, settings} = await exportBabyzBackup({storage});
+  assert.equal(settings, storage.length);
+  assert.ok(file.size < 128 * 1024);
+  const target = memoryStorage();
+  await restoreBabyzBackup({storage: target, file, houseFirst: first});
+  assert.deepEqual(babyzEntries(target), babyzEntries(storage));
+  assert.equal(open(target).list.options.length, 25);
+});
+
+test("quota rescue backs up all live playmates and rejects changes from another tab", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {storage, first, second, selected, record, actors, play} = await playmateHouse();
+  const files = [], main = play({download: file => files.push(file)});
+  const [{page: one}, {page: two}] = actors;
+  const before = [...storage.values], write = fullStore(storage);
+  main.feed({fullness: 51});
+  one.feed({fullness: 62});
+  one.clothes({worn: ["Socks"]});
+  two.develop(speechStage);
+  two.learn(learned);
+  two.clock = {countdown: 100, time: 999_999_998};
+  two.feed({fullness: 73});
+  await main.nodes["babyz-back-up"].click();
+  assert.equal(files.length, 1, main.status());
+  assert.match(main.status(), /storage.*full/i);
+  assert.deepEqual([...storage.values], before);
+  const restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file: files[0], houseFirst: first});
+  assert.equal(restored.getItem(HOUSE_BABY_KEY), selected);
+  for (const [id, fullness] of [[first, 62], [second, 73], [selected, 51]]) {
+    assert.equal(JSON.parse(restored.getItem("babyz:adoption:" + id)).care.fullness, fullness);
+  }
+  assert.deepEqual(JSON.parse(restored.getItem(babyzClothesKey(first))), {worn: ["Socks"]});
+  assert.deepEqual(JSON.parse(restored.getItem("babyz:words:" + second)), scores);
+  assert.deepEqual(JSON.parse(restored.getItem(babyzDevelopmentKey(second))).diaperClock, two.clock);
+
+  // The first guest still fails to write. That must not mask a newer visit by the main baby.
+  const changed = record(selected);
+  changed.care.fullness = 12;
+  write("babyz:adoption:" + selected, JSON.stringify(changed));
+  await main.nodes["babyz-back-up"].click();
+  assert.match(main.status(), /Another tab/);
+  assert.equal(files.length, 1);
+  assert.deepEqual(record(selected), changed);
+});
+
 test("Back Up retries each playmate's care and keeps their own rooms and progress in the ZIP", async () => {
   const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const {storage, first, second, selected, record, actors, play} = await playmateHouse();
@@ -1923,6 +2584,153 @@ test("imported playmates recognize a saved partner and keep newer meetings out o
   const [again, back] = visit();
   assert.deepEqual(again.relations.get(back), recent);
   assert.equal(back.relations.has(again), false);
+});
+
+test("a .baby download carries playmate meetings and hits without changing the kept file or its dependent", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => fileManagerHouse(first, storage, {download: file => files.push(file)});
+  const uuid = Uint8Array.from({length: 16}, (_, i) => i + 1);
+  const partner = fullBaby({role: "other", uuid, relations: []});
+  const guest = await open().files.add(new File([partner], readBabySave(partner) + ".baby"));
+  const source = fullBaby({role: "source", uuid: uuid.slice().reverse(), ancestry: true, dependent: true,
+    relations: [{uuid, value: 65, lastInteraction: 123}], throws: [{uuid, lastThrow: 120}]});
+  await open().importBaby(new File([source], readBabySave(source) + ".baby"));
+  const page = open(), id = page.list.value, peer = {houseId: guest.id};
+  const meeting = {value: 65, lastInteraction: 1_000_000_000, lastThrow: 0};
+  createBabyState(page.doc).relations.set(peer, meeting);
+  page.feed({fullness: 82});
+  const kept = readKeptBaby(storage, id).save;
+  page.take.click();
+  assert.equal(files.length, 1, page.status());
+  const bytes = new Uint8Array(await files[0].arrayBuffer());
+  assert.equal(bytes.length, kept.length + 24);
+  const key = savedBabyRelations(partner, savedBabyLayout(partner)).uuid;
+  assert.deepEqual(savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(key), meeting);
+  assert.deepEqual(readKeptBaby(storage, id).save, kept);
+  page.switch(first);
+  const other = open(), member = other.files.list().find(item => item.id === id);
+  assert.deepEqual(new Uint8Array(await other.files.read(member).file.arrayBuffer()), bytes);
+  const unchanged = other.files.read(other.files.list().find(item => item.id === guest.id)).file;
+  assert.deepEqual(new Uint8Array(await unchanged.arrayBuffer()), partner);
+  const fresh = memoryStorage(), play = () => fileManagerHouse(first, fresh);
+  const again = await play().files.add(unchanged);
+  await play().importBaby(files[0]);
+  const guestState = {houseId: again.id, relations: {uuid: key}};
+  assert.deepEqual(createBabyState(play().doc).relations.get(guestState), meeting);
+  other.switch(id);
+  const later = open(), chooser = later.nodes["babyz-restore-file"];
+  createBabyState(later.doc).relations.set(peer, {...meeting, lastInteraction: meeting.lastInteraction + 1});
+  chooser.files = files;
+  await chooser.change();
+  assert.equal(later.reloads, 1, later.status());
+  assert.deepEqual(createBabyState(open().doc).relations.get(peer), meeting);
+  assert.equal(readKeptBaby(storage, id).save.length, kept.length);
+});
+
+test("a stock .baby export carries a playmate with a known UUID and leaves anonymous meetings in Back Up", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => exportHouse(first, storage, {confirm: () => true, download: file => files.push(file)});
+  const start = open();
+  start.appearance.value = "AB";
+  start.rename(BABY_NAMES.source);
+  const partner = fullBaby({role: "other", uuid: new Uint8Array(16).fill(42), relations: []});
+  await open().importBaby(new File([partner], readBabySave(partner) + ".baby"));
+  const guest = storage.getItem(HOUSE_BABY_KEY);
+  open().switch(first);
+  const page = open(), state = createBabyState(page.doc);
+  const entry = {value: 0, lastInteraction: 100};
+  state.relations.set({houseId: guest}, entry);
+  state.relations.set({houseId: "4".repeat(64)}, entry);
+  page.exportBaby.click();
+  assert.equal(files.length, 1, page.status());
+  const bytes = new Uint8Array(await files[0].arrayBuffer());
+  const saved = savedBabyRelations(bytes, savedBabyLayout(bytes));
+  assert.deepEqual(saved.lookup(savedBabyRelations(partner, savedBabyLayout(partner)).uuid), entry);
+  assert.equal(saved.lookup("4".repeat(32)), undefined);
+  assert.equal(Object.keys(JSON.parse(storage.getItem(babyzRelationsKey(first)))).length, 2);
+});
+
+test("restoring playmate memory permits a known introduction but protects original rows and unknown identities", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => fileManagerHouse(first, storage);
+  const uuid = new Uint8Array(16).fill(19);
+  const partner = fullBaby({role: "other", uuid, relations: []});
+  const guest = await open().files.add(new File([partner], readBabySave(partner) + ".baby"));
+  const old = {uuid: new Uint8Array(16).fill(71), value: 65, lastInteraction: 123};
+  const hit = {uuid: old.uuid, lastThrow: 80};
+  const source = (relations, hits = [hit], initialFatness) => fullBaby({role: "source", relations, throws: hits, initialFatness});
+  const original = source([old]), name = readBabySave(original) + ".baby";
+  await open().importBaby(new File([original], name));
+  const page = open(), chooser = page.nodes["babyz-restore-file"], id = page.list.value;
+  const before = new Map(storage.values), meeting = {uuid, value: 100, lastInteraction: 1000};
+  const rows = [old, meeting];
+  for (const bad of [source([{...old, lastInteraction: 456}, meeting]), source([{...old, value: 1}, meeting]),
+    source(rows, [{...hit, lastThrow: 17}]), source(rows, [hit, {uuid, lastThrow: 500}]),
+    source([old, {...meeting, uuid: new Uint8Array(16).fill(72)}]), source([old, {...meeting, value: 101}]),
+    source([...rows, meeting]), source([old, {...meeting, lastInteraction: -1}]), source(rows, [hit], 83)]) {
+    chooser.files = [new File([bad], name)];
+    await chooser.change();
+    assert.equal(page.reloads, 0, page.status());
+    assert.deepEqual(storage.values, before);
+  }
+  chooser.files = [new File([source(rows)], name)];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(JSON.parse(storage.getItem(babyzRelationsKey(id))),
+    {[guest.id]: {value: 100, lastInteraction: 1000}});
+  assert.deepEqual(readKeptBaby(storage, id).save, original);
+});
+
+test("restoring playmate memory keeps other meetings, refuses ambiguous identities and leaves an unchanged list alone", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => fileManagerHouse(first, storage);
+  const uuid = new Uint8Array(16).fill(9), partner = fullBaby({role: "other", uuid, relations: []});
+  const add = () => open().files.add(new File([partner], readBabySave(partner) + ".baby"));
+  const guest = await add();
+  const source = (lastInteraction, value = 65) => fullBaby({role: "source", relations: [{uuid, value, lastInteraction}]});
+  const original = source(10), file = bytes => new File([bytes], readBabySave(bytes) + ".baby");
+  await open().importBaby(file(original));
+  const id = storage.getItem(HOUSE_BABY_KEY), key = babyzRelationsKey(id);
+  const entry = lastInteraction => ({value: 65, lastInteraction});
+  const meetings = time => ({[guest.id]: entry(time), [first]: entry(99)});
+  const reply = JSON.stringify({[id]: entry(85)});
+  storage.setItem(key, JSON.stringify(meetings(77)));
+  storage.setItem(babyzRelationsKey(guest.id), reply);
+  async function restore(bytes, expected) {
+    const page = open(), chooser = page.nodes["babyz-restore-file"];
+    chooser.files = [file(bytes)];
+    await chooser.change();
+    assert.equal(page.reloads, expected, page.status());
+    assert.equal(storage.getItem(babyzRelationsKey(guest.id)), reply);
+  }
+  await restore(original, 1);
+  await restore(source(80, 66), 0);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), meetings(77));
+  await restore(source(80), 1);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), meetings(80));
+  await add();
+  await restore(source(81), 0);
+  const page = open(), {file: copy, done} = page.files.read(page.files.list().find(item => item.id === id));
+  assert.match(done, /playmate.*Back Up/);
+  const bytes = new Uint8Array(await copy.arrayBuffer());
+  assert.deepEqual(savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup("09".repeat(16)), entry(10));
+  assert.deepEqual(JSON.parse(storage.getItem(key)), meetings(80));
+});
+
+test("a .baby download carries playmate changes only when both lists and the size limit allow it", () => {
+  const uuid = new Uint8Array(16).fill(6), key = Buffer.from(uuid).toString("hex");
+  const ids = new Map([[key, "peer"]]), entry = {lastInteraction: 15, value: 100, lastThrow: 0};
+  const record = {uuid, value: 100, lastInteraction: 9};
+  const copy = (bytes, extra, changes = entry) =>
+    transferPlaymates(bytes, ids, new Map([["peer", changes]]), bytes.length + extra);
+  const blank = fullBaby({relations: []});
+  assert.deepEqual(copy(blank, 47), {bytes: blank, partial: true});
+  assert.deepEqual(copy(blank, 48), {bytes: fullBaby({relations: [{uuid, ...entry}], throws: [{uuid, lastThrow: 0}]}), partial: false});
+  assert.deepEqual(copy(blank, 48, {...entry, lastInteraction: 0x80000000}), {bytes: blank, partial: true});
+  for (const bytes of [fullBaby({relations: [record, record]}), fullBaby({relations: [{...record, value: -1}]}),
+    fullBaby({relations: [], throws: [{uuid, lastThrow: 4}]}), fullBaby({relations: [record], throws: [{uuid, lastThrow: -1}]})]) {
+    assert.deepEqual(copy(bytes, 48), {bytes, partial: true});
+  }
 });
 
 test("an imported baby recognizes one exported twin across a backup but never the shared starter", async () => {
@@ -2623,6 +3431,74 @@ test("Back Up retries a refused care change and keeps the latest value of each s
   }
 });
 
+test("quota rescue keeps unsaved care inside a restored native file", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];
+  const page = illnessPage(save, id, storage, {download: file => downloads.push(file)});
+  const before = [...storage.values];
+  fullStore(storage);
+  page.favorite(116);
+  page.illness({sick: true, spots: hidden});
+  await page.nodes["babyz-back-up"].click();
+  assert.equal(downloads.length, 1, page.status());
+  assert.deepEqual([...storage.values], before);
+  const target = memoryStorage();
+  await restoreBabyzBackup({file: downloads[0], storage: target});
+  const care = readSavedCare(readKeptBaby(target, id).save, SPOT_LISTS);
+  assert.equal(care.favoriteFood, 116);
+  assert.deepEqual(care.illness, {sick: true, spots: hidden});
+  assert.equal(target.getItem(babyzFavoriteFoodKey(id)), "116");
+});
+
+test("quota rescue keeps the native baby's launch day with age and today's play time", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const start = {minutes: 4, days: 1, stages: [0, 0, 0, 1]};
+  const save = illnessSave({development: start}), id = await sha256(save), storage = memoryStorage(), downloads = [];
+  const midnight = Math.trunc(new Date(2001, 2, 2).getTime() / 1000);
+  const today = {now: () => midnight + 300, random: () => 396};
+  illnessPage(save, id, storage, {now: () => midnight - 300, random: () => 396});
+  const before = [...storage.values], write = fullStore(storage);
+  const page = illnessPage(save, id, storage, {...today, download: file => downloads.push(file)});
+  const data = page.nodes["babyz-storage"].dataset;
+  assert.deepEqual([data.age, data.minutesOut], ["15", "0"]);
+  page.develop({...start, minutes: 5, days: 2});
+  await page.nodes["babyz-back-up"].click();
+  assert.equal(downloads.length, 1, page.status());
+  assert.deepEqual([...storage.values], before);
+  const target = memoryStorage();
+  await restoreBabyzBackup({file: downloads[0], storage: target});
+  storage.setItem = write;
+  page.feed({fullness: 72});
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 72);
+  for (const house of [target, storage]) {
+    const again = illnessPage(save, id, house, today).nodes["babyz-storage"].dataset;
+    assert.deepEqual([again.age, again.minutesOut, again.daysOut], ["15", "5", "2"]);
+  }
+});
+
+test("a refused launch day or native write leaves both records at the previous visit", async () => {
+  const midnight = Math.trunc(new Date(2001, 2, 2).getTime() / 1000);
+  const save = illnessSave({saved: midnight - 300}), id = await sha256(save);
+  const day = babyzDevelopmentKey(id), file = babyzBabyKey(id);
+  for (const blocked of [day, file]) {
+    const storage = memoryStorage();
+    illnessPage(save, id, storage, {now: () => midnight - 300});
+    const before = [...storage.values], write = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === blocked) throw new DOMException("No space", "QuotaExceededError");
+      write(key, value);
+    };
+    const today = {now: () => midnight + 300};
+    const page = illnessPage(save, id, storage, today);
+    assert.match(page.status(), /No space/);
+    assert.deepEqual([...storage.values], before);
+    storage.setItem = write;
+    page.feed({fullness: 72});
+    assert.equal(readCareFields(readKeptBaby(storage, id).save).age, 15);
+    assert.equal(illnessPage(save, id, storage, today).nodes["babyz-storage"].dataset.age, "15");
+  }
+});
+
 test("Back Up retries the diaper, illness and favorites together after a refused native save", async () => {
   const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];
@@ -3164,6 +4040,288 @@ test("a code adoption starts at age zero and carries its next age and visit thro
   assert.deepEqual([again.age, again.visits], ["9", "3"]);
 });
 
+function helpPanel() {
+  const help = {
+    children: [], append(...nodes) { this.children.push(...nodes); },
+    ownerDocument: {createElement(tag) { return {tag, children: [], append: help.append}; }},
+  };
+  return help;
+}
+
+test("Help keeps a passing request separate from each baby's favorites and from saved data", async () => {
+  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage();
+  function open() {
+    const page = adoptionPage(id, save);
+    const help = page.nodes["babyz-progress"] = helpPanel();
+    bound(page, storage);
+    const [card] = help.children;
+    card.open = true;
+    const [, request, favorites] = card.children;
+    return {page, card, request, favorites};
+  }
+  const {page, card, request, favorites} = open();
+  page.favorite(112);
+  page.toy(90, 100);
+  assert.match(favorites.textContent, /rattle/i);
+  assert.match(favorites.textContent, /peas/i);
+  assert.ok(request.hidden);
+  page.request(31);
+  assert.equal(request.hidden, false);
+  assert.match(request.textContent, /pick.*up/i);
+  page.request(88);
+  assert.match(request.textContent, /ball/i);
+  page.request(-1);
+  assert.ok(request.hidden);
+  assert.match(favorites.textContent, /rattle/i);
+  assert.equal(card.open, true);
+  page.request(108);
+  assert.match(request.textContent, /milk/i);
+  const again = open();
+  assert.ok(again.request.hidden);
+  assert.equal(again.favorites.textContent, favorites.textContent);
+  again.page.favorite(-1);
+  again.page.toy(-1, 101);
+  assert.ok(again.favorites.hidden);
+  assert.equal(request.hidden, false);
+});
+
+test("house help follows the baby's actual skills through the fifth minute and practice", async () => {
+  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage();
+  const help = helpPanel();
+  const page = adoptionPage(id, save);
+  page.nodes["babyz-progress"] = help;
+  bound(page, storage);
+  assert.equal(help.children.length, 1);
+  const [card] = help.children;
+  const [title, , , time, skills] = card.children;
+  assert.equal(title.textContent, "What can " + readBabySaveParts(save).name + " do?");
+  assert.match(time.textContent, /0 of 5 minutes/);
+  const text = () => skills.children.map(item => item.textContent).join(" ");
+  assert.match(text(), /within reach/);
+  assert.match(text(), /babbling/);
+  card.open = true;
+  page.develop({minutes: 4, days: 1, stages: [0, 0, 0, 1]});
+  assert.match(time.textContent, /4 of 5 minutes/);
+  assert.match(text(), /fumble/);
+  page.develop({minutes: 5, days: 2, stages: [1, 1, 0, 4]});
+  assert.match(time.textContent, /5 minutes.*count/);
+  assert.match(text(), /crawl/);
+  assert.match(text(), /tray/);
+  assert.match(text(), /syllable/);
+  page.develop({minutes: 7, days: 9, stages: [4, 7, 4, 7]});
+  assert.match(text(), /stand/);
+  assert.match(text(), /solo/);
+  assert.doesNotMatch(text(), /babbling/);
+  page.develop({minutes: 7, days: 9, stages: [6, 7, 7, 7]});
+  assert.match(text(), /steps/);
+  assert.match(text(), /duet/);
+  assert.equal(help.children.length, 1);
+  assert.equal(help.children[0], card);
+  assert.equal(card.open, true);
+});
+
+const playStart = 1_000_000_000;
+function playedBaby(seconds, last, score, step = 10) {
+  return fullBaby({role: "source", dependent: true, editBody(body) {
+    const view = new DataView(body.buffer);
+    // PetzInfoPOD packed after its nine-byte marker. Both copies of the care time
+    // and the brain follow the same layout in the main and dependent records.
+    view.setInt32(9 + 25, step, true);
+    view.setInt32(9 + 42, seconds, true);
+    view.setInt32(9 + 62, last, true);
+    view.setInt32(9 + 74 + 0x960 + 4 * 7, score, true);
+    return body;
+  }});
+}
+
+test("play updates both clocks and credits one whole day only to the baby receiving it", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  const save = playedBaby(playStart - 86400, 0, 17), slots = savedBabyLayout(save).spotLists;
+  let second = playStart;
+  const open = target => fileManagerHouse(first, target, {now: () => second, download: file => downloads.push(file)});
+  await open(storage).importBaby(new File([save], readBabySave(save) + ".baby"));
+  const page = open(storage), id = page.list.value;
+  page.play();
+  const copy = time => editCareFields(playedBaby(time, time, 7), {savedTime: time}, slots, {visits: 4});
+  assert.deepEqual(readKeptBaby(storage, id).save, copy(second));
+  page.take.click();
+  assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), copy(second));
+  second++;
+  page.play();
+  assert.deepEqual(readKeptBaby(storage, id).save, copy(second));
+  const {file} = await exportBabyzBackup({storage}), fresh = memoryStorage();
+  await restoreBabyzBackup({file, storage: fresh, houseFirst: first});
+  assert.deepEqual(readKeptBaby(fresh, id).save, copy(second));
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = [downloads[0]];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(readKeptBaby(storage, id).save, copy(playStart));
+});
+
+test("the play credit ignores short visits, clamps at zero and preserves unrecognized numbers", () => {
+  const day = 86400;
+  const play = (save, time) => editCareFields(save, {}, savedBabyLayout(save).spotLists, {playedAt: time});
+  for (const [elapsed, left] of [[day - 1, 7], [day, 0], [day * 3, 0]]) {
+    const before = playedBaby(playStart, 0, 7);
+    const now = playStart + elapsed, after = play(before, now);
+    assert.deepEqual(after, playedBaby(now, now, left));
+    assert.deepEqual(play(after, now - 1), after);
+  }
+  for (const [score, amount] of [[101, 10], [10, -1], [20, 105]]) {
+    const save = playedBaby(playStart, 0, score, amount);
+    assert.deepEqual(play(save, playStart + day), save);
+  }
+  const before = playedBaby(playStart, 0, 42), after = play(before, playStart + 4 * day);
+  assert.deepEqual(after, playedBaby(playStart + 4 * day, playStart + 4 * day, 32));
+  const time = playStart + day, slots = savedBabyLayout(before).spotLists;
+  const twice = play(play(before, time), time + day);
+  assert.deepEqual(twice, playedBaby(time + day, time + day, 22));
+  checkBabyCopy(before, twice, slots);
+  checkBabyCopy(twice, before, slots);
+  assert.throws(() => checkBabyCopy(before, twice), /other edits/);
+  for (const forged of [playedBaby(time, time - 1, 32), playedBaby(time, time, 22), playedBaby(time, time, 33)]) {
+    assert.throws(() => checkBabyCopy(before, forged, slots), /other edits/);
+  }
+});
+
+for (const layout of ["missing", "negative"]) {
+  test("browser visits follow an imported baby with a " + layout + " visit count through Grandma and Restore", async () => {
+    const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage(), downloads = [];
+    const save = layout === "missing" ? authoredBaby({role: "other"}) : fullBaby({role: "other"});
+    if (layout === "negative") {
+      // Two counted lists of 17 spots precede the visit count.
+      const {spotLists} = savedBabyLayout(save), {bodyEnd} = readBabySaveParts(save);
+      new DataView(save.buffer).setInt32(spotLists + 2 * 18 * 4, -1, true);
+      withChecksums(save, bodyEnd);
+      assert.equal(readSavedCare(save, spotLists).visits, null);
+    }
+    const open = (target = storage, options) => fileManagerHouse(first, target, {
+      session, download: file => downloads.push(file), ...options});
+    const data = page => page.nodes["babyz-storage"].dataset;
+    await open().importBaby(new File([save], readBabySave(save) + ".baby"));
+    const visit = open(), id = visit.list.value;
+    assert.notEqual(id, first);
+    assert.equal(data(visit).visits, "1");
+    visit.send.click();
+    const home = open(), away = home.files.list().find(member => member.id === id);
+    assert.equal(away.away, true);
+    assert.match(home.files.read(away).done, /Back Up.*visit/i);
+    home.files.play(away);
+    const returned = open();
+    assert.equal(data(returned).fromGrandma, "true");
+    assert.equal(data(returned).visits, "2");
+    assert.equal(data(open()).fromGrandma, undefined);
+    returned.take.click();
+    assert.match(returned.status(), /Back Up.*visit/i);
+    assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), save);
+    const chooser = returned.nodes["babyz-restore-file"];
+    chooser.files = [downloads[0]];
+    await chooser.change();
+    assert.equal(returned.reloads, 1, returned.status());
+    const third = open();
+    assert.equal(data(third).visits, "3");
+    third.switch(first);
+    const guest = roomPage("Nursery");
+    const host = open(storage, {bindPlaymates(doc, {bind}) { return bind(guest.doc, id); }});
+    assert.equal(data(guest).visits, "4");
+    host.switch(id);
+    const {file} = await exportBabyzBackup({storage}), fresh = memoryStorage();
+    await restoreBabyzBackup({file, storage: fresh, houseFirst: first});
+    assert.equal(data(open(fresh)).visits, "5");
+  });
+}
+
+test("browser visits count a quiet exit once and ignore a late exit in another tab", async () => {
+  const first = await sha256(authoredBaby()), save = authoredBaby({role: "other"}), storage = memoryStorage();
+  await fileManagerHouse(first, storage).importBaby(new File([save], readBabySave(save) + ".baby"));
+  const open = () => bound(withDiaperClock(stockHouse(first)), storage);
+  const key = babyzDevelopmentKey(open().list.value);
+  const count = () => JSON.parse(storage.getItem(key)).visits;
+  const quiet = open(), stale = open();
+  assert.equal(count(), 1);
+  quiet.hide();
+  assert.equal(count(), 2);
+  open().feed({fullness: 68});
+  assert.equal(count(), 3);
+  const latest = [...storage.values];
+  stale.hide();
+  assert.deepEqual([...storage.values], latest);
+});
+
+test("browser visits survive a full store through Back Up without advancing the kept copy", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), save = authoredBaby({role: "other"});
+  const storage = memoryStorage(), downloads = [];
+  const open = (target = storage) => bound(stockHouse(first), target, {confirm: () => true, reload() {},
+    download: file => downloads.push(file)});
+  await open().importBaby(new File([save], readBabySave(save) + ".baby"));
+  const firstVisit = open();
+  firstVisit.feed({fullness: 66});
+  const before = [...storage.values];
+  fullStore(storage);
+  const next = open();
+  assert.equal(next.nodes["babyz-storage"].dataset.visits, "2");
+  next.feed({fullness: 78});
+  await next.nodes["babyz-back-up"].click();
+  assert.equal(downloads.length, 1, next.status());
+  assert.deepEqual([...storage.values], before);
+  const fresh = memoryStorage();
+  await restoreBabyzBackup({file: downloads[0], storage: fresh, houseFirst: first});
+  const again = open(fresh);
+  assert.equal(again.nodes["babyz-storage"].dataset.visits, "3");
+  assert.equal(again.nodes["baby-care"].dataset.fullness, "78");
+});
+
+for (const layout of ["missing", "unrecognized"]) {
+  test("browser growth survives reload and Restore with " + layout + " native stages", async () => {
+    const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+    const save = layout === "missing" ? authoredBaby({role: "other"}) : fullBaby({role: "other", dependent: true,
+      development: {stages: [11, 1, 0, 4], minutes: 6, days: 2}});
+    const slots = savedBabyLayout(save)?.spotLists;
+    assert.equal(slots === undefined, layout === "missing");
+    assert.equal(readSavedCare(save, slots)?.development ?? null, null);
+    const open = (target = storage, options) => fileManagerHouse(first, target, {
+      download: file => downloads.push(file), ...options});
+    const progress = page => {
+      const {development, minutesOut, daysOut, age} = page.nodes["babyz-storage"].dataset;
+      return [development, minutesOut, daysOut, age];
+    };
+    await open().importBaby(new File([save], readBabySave(save) + ".baby"));
+    const page = open(), id = page.list.value;
+    assert.notEqual(id, first);
+    assert.deepEqual(progress(page), ["0,0,0,0", "0", "0", "12"]);
+    page.develop({stages: [1, 1, 6, 4], minutes: 5, days: 2});
+    page.age();
+    page.feed({fullness: 73});
+    page.take.click();
+    assert.match(page.status(), /Back Up.*skills/i);
+    const expected = ["1,1,6,4", "5", "2", "18"];
+    const copy = new Uint8Array(await downloads[0].arrayBuffer());
+    assert.deepEqual(copy, editCareFields(save, {fullness: 73}, slots, {age: 18, visits: 4}));
+    const reloaded = open();
+    assert.deepEqual(progress(reloaded), expected);
+    reloaded.feed({fullness: 35});
+    const chooser = reloaded.nodes["babyz-restore-file"];
+    chooser.files = [downloads[0]];
+    await chooser.change();
+    assert.equal(reloaded.reloads, 1, reloaded.status());
+    assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 73);
+    assert.deepEqual(progress(open()), expected);
+    const {file} = await exportBabyzBackup({storage}), fresh = memoryStorage();
+    await restoreBabyzBackup({file, storage: fresh, houseFirst: first});
+    assert.deepEqual(progress(open(fresh)), expected);
+    const tomorrow = open(fresh, {now: () => 1_000_086_400, random: () => 396});
+    assert.deepEqual(progress(tomorrow), ["1,1,6,4", "0", "2", "24"]);
+    tomorrow.switch(first);
+    const {files} = open(fresh);
+    assert.match(files.read(files.list().find(member => member.id === id)).done, /Back Up.*skills/i);
+  });
+}
+
 test("the first visit keeps a save's minutes and only a different day of launch resets them", async () => {
   const start = {minutes: 4, days: 1, stages: [0, 0, 0, 1]};
   const next = {minutes: 5, days: 2, stages: [1, 1, 0, 4]};
@@ -3273,6 +4431,184 @@ test("malformed original word lists stay intact while the baby can still gain a 
   }
 });
 
+function withChecksums(bytes, end) {
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0x31e, bytes.subarray(0x435, end).reduce((a, b) => a + b, 0), true);
+  view.setUint16(0x31c, babySaveHeaderSum(bytes), true);
+  return bytes;
+}
+
+async function stockWithSpots() {
+  const first = await sha256(authoredBaby()), source = memoryStorage(), files = [];
+  const options = {confirm: () => true, download: file => files.push(file)};
+  const home = exportHouse(first, source, options);
+  home.appearance.value = "AB";
+  home.add(BABY_NAMES.source);
+  const birth = exportHouse(first, source, options);
+  const node = birth.nodes["babyz-adoption-cache"], cache = JSON.parse(node.textContent);
+  // An ordinary paint before the spots shifts every index. The zero ends the search.
+  const sizes = range(2, 17).map(n => -n);
+  const rows = [12, ...sizes, 0, -23].map(d => cache.rows.push("0 " + d + " 0 0 1 110 -1 0 -1 0 -1") - 1);
+  cache.master["paint ballz"] = [cache.runs.push(rows) - 1];
+  node.textContent = JSON.stringify(cache);
+  birth.exportBaby.click();
+  assert.equal(files.length, 1, birth.status());
+  return {first, cache, files, options, sizes, rows};
+}
+
+test("a dependent keeps its own body and both portraits when the primary learns toys and gets spots", async () => {
+  const {first, cache, files, options} = await stockWithSpots();
+  const primary = new Uint8Array(await files[0].arrayBuffer());
+  const child = fullBaby({ancestry: true, role: "other"});
+  const end = readBabySaveParts(primary).bodyEnd, childEnd = readBabySaveParts(child).bodyEnd;
+  // The dependent flag precedes 13 bytes and three empty lists in a new adoption.
+  const flag = end - 26, portrait = primary.slice(end + 9);
+  portrait[portrait.length - 1] ^= 1;
+  const bodyEnd = end + childEnd - 0x435;
+  const paired = withChecksums(Uint8Array.from(Buffer.concat([
+    primary.subarray(0, flag), Uint8Array.of(1), child.subarray(0x435, childEnd),
+    primary.subarray(flag + 1), portrait,
+  ])), bodyEnd);
+  assert.ok(savedBabyLayout(paired));
+  const storage = memoryStorage(), open = () => fileManagerHouse(first, storage, {adoptionCache: cache, ...options});
+  await open().importBaby(new File([paired], files[0].name));
+  const page = open(), spots = "1" + hidden.slice(1);
+  page.feed({chickenPox: 12});
+  page.illness({sick: false, spots});
+  createBabyState(page.doc).rememberToy(-19);
+  page.take.click();
+  const copy = new Uint8Array(await files[1].arrayBuffer()), after = readBabySaveParts(copy).bodyEnd;
+  assert.equal(after, bodyEnd + 136 + 38, page.status());
+  assert.deepEqual(copy.slice(flag + after - bodyEnd), paired.slice(flag));
+  assert.deepEqual(savedToyMatrix(copy).toys, [-19]);
+  assert.equal(readSavedCare(copy, savedBabyLayout(copy).spotLists).illness.spots, spots);
+
+  const chooser = page.nodes["babyz-restore-file"];
+  page.illness({sick: false, spots: hidden});
+  createBabyState(page.doc).rememberToy(22);
+  const tampered = copy.slice();
+  tampered[flag + after - bodyEnd + 1 + CARE_OFFSETS.brains - 0x435] ^= 1;
+  chooser.files = [new File([withChecksums(tampered, after)], files[1].name)];
+  await chooser.change();
+  assert.equal(page.reloads, 0);
+  chooser.files = [files[1]];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  const next = open();
+  assert.equal(next.nodes["baby-energy"].dataset.spots, spots);
+  assert.deepEqual([...next.nodes["babyz-storage"].familiarToys], [-19]);
+});
+
+test("a stock import carries new chicken pox spots through Download, File Manager and Restore", async () => {
+  const {first, cache, files, options, sizes, rows} = await stockWithSpots();
+
+  const storage = memoryStorage();
+  const open = (target = storage, extra) => fileManagerHouse(first, target, {adoptionCache: cache, ...options, ...extra});
+  await open().importBaby(files[0]);
+  const page = open(), id = page.list.value, spots = "10" + "0".repeat(14) + "1";
+  page.feed({chickenPox: 12});
+  page.illness({sick: false, spots});
+  const stored = () => readKeptBaby(storage, id).save;
+  const before = stored(), at = savedBabyLayout(before).spotLists;
+  assert.deepEqual(before.slice(at, at + 8), new Uint8Array(8));
+  page.take.click();
+  const copy = async file => new Uint8Array(await file.arrayBuffer());
+  const expanded = await copy(files[1]);
+  assert.equal(expanded.length, before.length + 136, page.status());
+  assert.doesNotMatch(page.status(), /cannot store.*spots/);
+  assert.deepEqual(stored(), before);
+  const view = new DataView(expanded.buffer);
+  const expected = [17, ...sizes.map((n, i) => spots[i] === "1" ? -n : n), 17, ...range(1, 17)];
+  assert.deepEqual(expected.map((_, i) => view.getInt32(at + i * 4, true)), expected);
+  assert.deepEqual(expanded.slice(at + 144), before.slice(at + 8));
+  assert.equal(readSavedCare(expanded, at).illness.spots, spots);
+
+  function changedCopy(save, offset, value) {
+    const bytes = save.slice(), end = readBabySaveParts(save).bodyEnd;
+    bytes[at + offset] = value;
+    return withChecksums(bytes, end);
+  }
+  const stock = adoptionLinez(cache, "AB", savedBabyCode(before).seed);
+  assert.ok(!transferNewSpots(before, stock, spots, expanded.length - 1));
+  assert.ok(!transferNewSpots(expanded, stock, spots, HOUSE_SAVE_BYTES));
+  assert.ok(!transferNewSpots(changedCopy(before, 12, 2), stock, spots, HOUSE_SAVE_BYTES));
+  const allHidden = transferNewSpots(before, stock, hidden, expanded.length);
+  assert.equal(readSavedCare(allHidden, at).illness.spots, hidden);
+
+  page.learn(learned);
+  createBabyState(page.doc).rememberToy(-19);
+  page.switch(first);
+  const other = open();
+  const {file} = other.files.read(other.files.list().find(row => row.id === id));
+  const target = memoryStorage();
+  await open(target).importBaby(file);
+  const next = open(target);
+  assert.equal(next.nodes["baby-energy"].dataset.spots, spots);
+  assert.deepEqual(JSON.parse(next.nodes["babyz-storage"].dataset.wordStrengths), [...scores, [10, [5], 20]]);
+  assert.equal(createBabyState(next.doc).spriteAssociations.get(-19), 0);
+
+  other.switch(id);
+  const current = open(), chooser = current.nodes["babyz-restore-file"];
+  current.illness({sick: true, spots: hidden});
+  const unchanged = new Map(storage.values);
+  // Keep the lists plausible and the checksums valid while changing a size or an index.
+  for (const [offset, value] of [[4, 3], [76, 0]]) {
+    const bytes = changedCopy(expanded, offset, value);
+    chooser.files = [new File([bytes], files[1].name)];
+    await chooser.change();
+    assert.equal(current.reloads, 0, current.status());
+    assert.deepEqual(storage.values, unchanged);
+  }
+  const write = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === babyzBabyKey(id)) throw new Error("Storage full");
+    write(key, value);
+  };
+  chooser.files = [files[1]];
+  await chooser.change();
+  assert.match(current.status(), /Storage full/);
+  assert.equal(current.reloads, 0);
+  assert.deepEqual(storage.values, unchanged);
+  storage.setItem = write;
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(current.reloads, 1, current.status());
+  assert.equal(open().nodes["baby-energy"].dataset.spots, spots);
+  assert.deepEqual(stored().slice(at, at + 8), new Uint8Array(8));
+
+  // A zero prefix requested a draw, and even a nonzero prefix can differ from the saved seed.
+  for (const prefix of [0, 41]) {
+    const bytes = await copy(files[0]);
+    bytes.fill(0, 0x330, 0x430);
+    bytes.set(new TextEncoder().encode(prefix + "-bbaa-aaaq-gbd"), 0x330);
+    new DataView(bytes.buffer).setUint16(0x31c, babySaveHeaderSum(bytes), true);
+    assert.equal(savedBabyCode(bytes).seed, prefix);
+    const fresh = memoryStorage();
+    await open(fresh).importBaby(new File([bytes], files[0].name));
+    const live = open(fresh);
+    live.feed({chickenPox: 12});
+    live.illness({sick: false, spots});
+    live.take.click();
+    const result = files.at(-1);
+    assert.equal(readSavedCare(await copy(result), at).illness.spots, spots, live.status());
+    live.illness({sick: true, spots: hidden});
+    const restore = live.nodes["babyz-restore-file"];
+    restore.files = [result];
+    await restore.change();
+    assert.equal(live.reloads, 1, live.status());
+    assert.equal(open(fresh).nodes["baby-energy"].dataset.spots, spots);
+  }
+
+  // A different stock cache with the same number and sizes of spots cannot authorize an insertion.
+  const different = structuredClone(cache);
+  different.rows[rows[0]] = different.rows[rows[0]].replace("110", "111");
+  const unsupported = open(storage, {adoptionCache: different});
+  unsupported.take.click();
+  assert.match(unsupported.status(), /cannot store.*spots/);
+  const original = await copy(files.at(-1));
+  assert.equal(readSavedCare(original, savedBabyLayout(original).spotLists).illness.spots, null);
+});
+
 test("an imported solo baby takes new toy memories and first words through Download, File Manager and Restore", async () => {
   const first = await sha256(authoredBaby()), source = memoryStorage(), files = [];
   const adopt = () => exportHouse(first, source, {random: () => 4, confirm: () => true, download: file => files.push(file)});
@@ -3340,6 +4676,197 @@ test("an imported solo baby takes new toy memories and first words through Downl
   const next = fileManagerHouse(first, fresh);
   assert.equal(createBabyState(next.doc).spriteAssociations.get(-19), 0);
   assert.deepEqual(JSON.parse(next.nodes["babyz-storage"].dataset.wordStrengths), [...scores, [10, [5], 20]]);
+});
+
+const toyDictionary = {concepts: [
+  {concept: 88, entries: [{talk: [[9, [3]], [7, [3, 5]]], words: [[0, "ball"]]},
+                          {talk: [[10, [5]]], words: [[1, "ball"]]}]},
+  {concept: 89, entries: [{talk: [[11, [4]]], words: [[2, "bear"]]}]},
+]};
+// One recognized sound, a duplicate with another score, then a sound outside the dictionary.
+const partialWords = [3, 17, 40, 2, 3, 5, 18, 65, 2, 3, 5, 12, 4, 1, 9];
+
+test("restoring one import retries browser-only practice and clothes before reloading", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => fileManagerHouse(first, storage, {dictionary: toyDictionary, download: file => files.push(file)});
+  const bytes = authoredBaby({role: "other"});
+  await open().importBaby(new File([bytes], readBabySave(bytes) + ".baby"));
+  const page = open(), id = page.list.value, chooser = page.nodes["babyz-restore-file"];
+  page.take.click();
+  page.nodes["baby-voice"] = {dataset: {babble: "103"}};
+  const phrase = createBabyState(page.doc, () => 0).voice.words.heard.get(0);
+  const write = fullStore(storage);
+  page.learn(practiceWord(phrase, 1));
+  page.clothes({worn: ["Hat"]});
+  page.feed({fullness: 70});
+  const before = babyzEntries(storage);
+  storage.setItem = (key, value) => {
+    if (key === babyzClothesKey(id)) throw new Error("Storage full");
+    write(key, value);
+  };
+  chooser.files = [files[0]];
+  await chooser.change();
+  assert.match(page.status(), /Storage full/);
+  assert.equal(page.reloads, 0);
+  assert.deepEqual(babyzEntries(storage), before);
+  storage.setItem = write;
+  chooser.files = [files[0]];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(readKeptBaby(storage, id).save, new Uint8Array(await files[0].arrayBuffer()));
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), {worn: ["Hat"]});
+  const next = open();
+  next.nodes["baby-voice"] = {dataset: {babble: "103"}};
+  assert.equal(createBabyState(next.doc, () => 0).voice.words.heard.get(0).alternatives[0].strength, 20);
+});
+
+for (const list of ["unlocated", "unreadable"]) {
+  test("imported word practice survives an " + list + " word list without changing the file", async () => {
+    const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+    const open = (target = storage, options) => fileManagerHouse(first, target, {
+      dictionary: toyDictionary, download: file => files.push(file), ...options});
+    const bytes = list === "unlocated" ? authoredBaby({role: "other"}) :
+      fullBaby({role: "other", wordMemory: [1, 9, 101, 1, 3]});
+    assert.equal(Boolean(savedBabyLayout(bytes)), list === "unreadable");
+    await open().importBaby(new File([bytes], readBabySave(bytes) + ".baby"));
+    const page = open(), id = page.list.value;
+    const phrase = visit => {
+      visit.nodes["baby-voice"] = {dataset: {babble: "103"}};
+      return createBabyState(visit.doc, () => 0).voice.words.heard.get(0);
+    };
+    page.develop(speechStage);
+    const before = readKeptBaby(storage, id).save;
+    page.learn(practiceWord(phrase(page), 1));
+    page.learn([{id: 9, phonemes: [5], strength: 100}]);
+    assert.equal(phrase(open()).alternatives[0].strength, 20);
+    page.take.click();
+    assert.match(page.status(), /Back Up.*word/i);
+    assert.deepEqual(new Uint8Array(await files[0].arrayBuffer()), before);
+    const later = open(), chooser = later.nodes["babyz-restore-file"];
+    later.learn(practiceWord(phrase(later), 1));
+    chooser.files = [files[0]];
+    await chooser.change();
+    assert.equal(later.reloads, 1, later.status());
+    assert.equal(phrase(open()).alternatives[0].strength, 40);
+    open().switch(first);
+    const {files: manager} = open();
+    assert.match(manager.read(manager.list().find(member => member.id === id)).done, /Back Up.*word/i);
+    const guest = roomPage("Nursery");
+    guest.nodes["babyz-voice-words"] = {textContent: JSON.stringify(toyDictionary)};
+    const host = open(storage, {bindPlaymates(doc, {bind}) { return bind(guest.doc, id); }});
+    assert.equal(phrase(host).alternatives[0].strength, 0);
+    guest.learn(practiceWord(phrase(guest), 1));
+    const {file} = await exportBabyzBackup({storage}), restored = memoryStorage();
+    await restoreBabyzBackup({file, storage: restored, houseFirst: first});
+    open(restored).switch(id);
+    assert.equal(phrase(open(restored)).alternatives[0].strength, 50);
+  });
+}
+
+test("a toy goal adds only that object's missing words to partial memory across visits, backups and downloads", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = (store = storage) => fileManagerHouse(first, store, {dictionary: toyDictionary, download: f => files.push(f)});
+  const bytes = fullBaby({role: "other", wordMemory: partialWords, dependent: true, ancestry: true});
+  await open().importBaby(new File([bytes], readBabySave(bytes) + ".baby"));
+  const page = open(), id = page.list.value;
+  const memory = page => {
+    page.nodes["baby-voice"] = {dataset: {babble: "103"}};
+    return createBabyState(page.doc, () => 0).voice.words;
+  };
+  const spoken = memory(page), phrase = spoken.heard.get(0);
+  const goals = createGoalManager({asleep: () => false, objectWord: spoken.objectWord});
+  const ball = {dataset: {toyKind: "star-ball"}};
+  goals.addGoal({id: 16, priority: 0, sprite: ball});
+  assert.equal(topicWord(spoken, 88), null);
+  goals.addGoal({id: 16, priority: 75, sprite: {toy: ball}});
+  assert.deepEqual(phrase.alternatives.map(w => [w.id, w.strength]), [[9, 0], [7, 40], [10, 0]]);
+  assert.equal(spoken.heard.get(1).alternatives, phrase.alternatives);
+  assert.equal(topicWord(spoken, 88).id, 7);
+  assert.equal(topicWord(spoken, 89, 0), null);
+  page.learn(practiceWord(phrase, 2));
+  goals.addGoal({id: 23, priority: 98, sprite: ball});
+  const {file} = await exportBabyzBackup({storage});
+  const restored = memoryStorage();
+  await restoreBabyzBackup({file, storage: restored});
+  const expected = [[9, 20], [7, 35], [10, 0]];
+  for (const store of [restored, storage]) {
+    const next = memory(open(store));
+    assert.deepEqual(next.heard.get(0).alternatives.map(w => [w.id, w.strength]), expected);
+    assert.equal(topicWord(next, 89, 0), null);
+  }
+  const next = open();
+  next.feed({fullness: 82}); // Record this visit before comparing the bytes after the list.
+  const stored = readKeptBaby(storage, id).save;
+  assert.equal(stored.length, bytes.length);
+  next.nodes["babyz-download-baby"].click();
+  const copy = async file => new Uint8Array(await file.arrayBuffer());
+  const expanded = await copy(files[0]), {wordsAt: at, spotLists} = savedBabyLayout(stored);
+  const list = [...partialWords.with(0, 5).with(2, 35), 9, 20, 1, 3, 10, 0, 1, 5];
+  assert.deepEqual(list.map((_, i) => new DataView(expanded.buffer).getInt32(at + 4 * i, true)), list);
+  assert.deepEqual(expanded.slice(at + 4 * list.length), stored.slice(spotLists - 25));
+  next.switch(first);
+  const other = open();
+  assert.deepEqual(await copy(other.files.read(other.files.list().find(row => row.id === id)).file), expanded);
+  other.switch(id);
+  const later = open();
+  later.learn(practiceWord(memory(later).heard.get(0), 2));
+  const chooser = later.nodes["babyz-restore-file"];
+  chooser.files = files;
+  await chooser.change();
+  assert.equal(later.reloads, 1, later.status());
+  const fresh = memoryStorage();
+  await open(fresh).importBaby(files[0]);
+  for (const store of [storage, fresh]) {
+    assert.deepEqual(memory(open(store)).heard.get(0).alternatives.map(w => [w.id, w.strength]), expected);
+  }
+});
+
+test("an earlier word list also replaces a new toy word that did not fit in storage", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => fileManagerHouse(first, storage, {dictionary: toyDictionary});
+  const bytes = fullBaby({role: "other", wordMemory: partialWords});
+  const original = new File([bytes], readBabySave(bytes) + ".baby");
+  await open().importBaby(original);
+  const page = open(), chooser = page.nodes["babyz-restore-file"];
+  page.nodes["baby-voice"] = {dataset: {babble: "103"}};
+  const spoken = createBabyState(page.doc, () => 0).voice.words;
+  const write = fullStore(storage);
+  assert.equal(spoken.objectWord(88), true);
+  page.learn(practiceWord(spoken.heard.get(0), 2));
+  storage.setItem = write;
+  chooser.files = [original];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(JSON.parse(open().nodes["babyz-storage"].dataset.wordStrengths), [[7, [3, 5], 40]]);
+});
+
+test("restoring partial memory protects unknown and duplicate scores, existing words and whole object batches", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => fileManagerHouse(first, storage, {dictionary: toyDictionary});
+  const source = (wordMemory, initialFatness) => fullBaby({role: "other", wordMemory, initialFatness});
+  const original = source(partialWords), name = readBabySave(original) + ".baby";
+  await open().importBaby(new File([original], name));
+  const page = open(), before = new Map(storage.values), chooser = page.nodes["babyz-restore-file"];
+  const full = [...partialWords.with(0, 5), 9, 20, 1, 3, 10, 0, 1, 5];
+  for (const [list, weight] of [[partialWords.with(12, 6)], [partialWords.with(7, 50)], [full.with(1, 7)],
+    [full.with(12, 6)], [full.with(7, 50)], [full.with(15, 7)], [full.with(18, 5)], [full.with(20, 101)],
+    [full.slice(0, -4).with(0, 4)], [full, 10]]) {
+    chooser.files = [new File([source(list, weight)], name)];
+    await chooser.change();
+    assert.equal(page.reloads, 0, page.status());
+    assert.match(page.status(), /other edits|word list|strength/);
+    assert.deepEqual(storage.values, before);
+  }
+  chooser.files = [new File([source(full)], name)];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  const earlier = open(), restore = earlier.nodes["babyz-restore-file"];
+  restore.files = [new File([source(partialWords.with(2, 50))], name)];
+  await restore.change();
+  assert.equal(earlier.reloads, 1, earlier.status());
+  assert.deepEqual(JSON.parse(open().nodes["babyz-storage"].dataset.wordStrengths), [[7, [3, 5], 50]]);
 });
 
 test("a house download fills an empty word list with learned and untouched words for just this baby", async () => {
@@ -3876,6 +5403,127 @@ test("a playmate's adoption file uses that baby's live wardrobe only while playi
   }});
   assert.deepEqual(await outfit(page), live);
   assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), bare);
+});
+
+test("a missing garment leaves the rest of an imported .baby outfit playable and the original slots intact", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const source = fullBaby({role: "source", dependent: true, code: "0-bbaa-aaaq-gbd"});
+  const {spotLists, wardrobeAt} = savedBabyLayout(source);
+  const extra = {...catalog, Stripes: {kind: 7, art: "Clot_Stripes"}};
+  const wardrobe = nativeWardrobe(source, spotLists, String(wardrobeAt), extra);
+  const original = wardrobe.dress(source, {worn: ["Blue Diaper", "Stripes", "Hat"], diaper: "Blue Diaper", socks: "Stripes"});
+  const prompts = [], files = [];
+  const open = target => {
+    const page = stockHouse(first);
+    page.nodes["babyz-wardrobe"].textContent = JSON.stringify(catalog);
+    return bound(page, target, {confirm(message) { prompts.push(message); return true; },
+      reload() {}, download: file => files.push(file)});
+  };
+  await open(storage).importBaby(new File([original], readBabySave(original) + ".baby"));
+  assert.match(prompts[0], /some clothes.*original outfit/i);
+  const page = open(storage), id = page.list.value, live = page.nodes["baby-live"].dataset;
+  assert.deepEqual(JSON.parse(live.clothes ?? "null"), {worn: ["Blue Diaper", "Hat"], diaper: "Blue Diaper", socks: ""});
+  assert.equal(page.retake.hidden, true);
+  const changed = {worn: ["White Diaper", "Socks"], diaper: "White Diaper", socks: "Socks"};
+  page.clothes(changed);
+  page.feed({fullness: 73});
+  page.take.click();
+  assert.match(page.status(), /keeps the original outfit.*Back Up/);
+  const copy = new Uint8Array(await files[0].arrayBuffer());
+  const {bodyEnd} = readBabySaveParts(original), [slots, names] = wardrobeAt;
+  assert.equal(readCareFields(copy).fullness, 73);
+  assert.deepEqual(copy.slice(slots, slots + 21 * 196), original.slice(slots, slots + 21 * 196));
+  assert.deepEqual(copy.slice(names, names + 256), original.slice(names, names + 256));
+  assert.deepEqual(copy.slice(bodyEnd), original.slice(bodyEnd));
+  const chooser = page.nodes["babyz-restore-file"];
+  page.feed({fullness: 31});
+  const altered = copy.slice(), before = babyzEntries(storage);
+  altered[slots + 7 * 196 + 20] ^= 1;
+  chooser.files = [new File([withChecksums(altered, bodyEnd)], files[0].name)];
+  await chooser.change();
+  assert.match(page.status(), /other edits/);
+  assert.deepEqual(babyzEntries(storage), before);
+  assert.equal(prompts.length, 1);
+  chooser.files = [files[0]];
+  await chooser.change();
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 73);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), changed);
+
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {file} = await exportBabyzBackup({storage}), restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file, houseFirst: first});
+  const home = open(restored);
+  assert.deepEqual(JSON.parse(home.nodes["baby-live"].dataset.clothes), changed);
+  assert.deepEqual(wardrobe.read(readKeptBaby(restored, id).save), wardrobe.read(original));
+  home.switch(first);
+  const {files: manager} = fileManagerHouse(first, restored);
+  const download = manager.read(manager.list().find(member => member.id === id));
+  assert.match(download.done, /keeps the original outfit/);
+  assert.deepEqual(new Uint8Array(await download.file.arrayBuffer()), readKeptBaby(restored, id).save);
+});
+
+test("different appearance caches keep the imported outfit and independent colors through play and Restore", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const source = fullBaby({role: "source", dependent: true, ancestry: true, code: "0-bbaa-aaaq-gbd",
+    cacheText: "[Little one]\nAB.lnz\n[256 Eyelid Color]\n51\n"});
+  const {spotLists, wardrobeAt} = savedBabyLayout(source);
+  const wardrobe = nativeWardrobe(source, spotLists, String(wardrobeAt), catalog);
+  const before = {worn: ["White Diaper", "Hat"], diaper: "White Diaper", socks: ""};
+  const after = {worn: ["Blue Diaper", "Socks"], diaper: "Blue Diaper", socks: "Socks"};
+  const bytes = wardrobe.dress(source, before), end = readBabySaveParts(bytes).bodyEnd;
+  const text = Buffer.from(bytes), second = text.indexOf("AB.lnz", text.indexOf("AB.lnz") + 1);
+  bytes[second] = 66; // BB.lnz in the second cache. Neither text cache can now select colors.
+  bytes[0xe10] = 1;
+  new DataView(bytes.buffer).setInt32(0xe12, 74, true);
+  const downloads = [];
+  function open() {
+    const page = stockHouse(first);
+    page.nodes["babyz-wardrobe"].textContent = JSON.stringify(catalog);
+    return bound(page, storage, {confirm: () => true, reload() {}, download: file => downloads.push(file)});
+  }
+  await open().importBaby(new File([withChecksums(bytes, end)], readBabySave(source) + ".baby"));
+  const page = open(), live = page.nodes["baby-live"];
+  assert.deepEqual(JSON.parse(live.dataset.clothes ?? "null"), before);
+  assert.deepEqual(live.savedMaterials, {lid: 74});
+  page.clothes(after);
+  page.take.click();
+  const copy = new Uint8Array(await downloads[0].arrayBuffer());
+  assert.deepEqual(wardrobe.read(copy), after);
+  assert.deepEqual(copy.slice(0xe10, wardrobeAt[0]), bytes.slice(0xe10, wardrobeAt[0]));
+  assert.deepEqual(copy.slice(wardrobeAt[1] + 256), bytes.slice(wardrobeAt[1] + 256));
+  page.clothes(before);
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = downloads;
+  await chooser.change();
+  assert.deepEqual(JSON.parse(open().nodes["baby-live"].dataset.clothes), after);
+});
+
+test("an imported playmate downloads in the diaper given on arrival until the table takes it off", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const source = fullBaby({role: "source"}), {spotLists, wardrobeAt} = savedBabyLayout(source);
+  const wardrobe = nativeWardrobe(source, spotLists, String(wardrobeAt), catalog);
+  const bare = {worn: [], diaper: "White Diaper", socks: ""};
+  const bytes = wardrobe.dress(source, bare);
+  const lobby = fileManagerHouse(first, storage);
+  const {id} = await lobby.files.add(new File([bytes], readBabySave(bytes) + ".baby"));
+  const member = lobby.files.list().find(row => row.id === id);
+  const outfit = async page => wardrobe.read(new Uint8Array(await page.files.read(member).file.arrayBuffer()));
+  assert.deepEqual(await outfit(lobby), bare);
+  const guest = roomPage("Playroom");
+  guest.nodes["baby-live"] = {dataset: {}};
+  guest.nodes["babyz-wardrobe"] = {textContent: JSON.stringify(catalog)};
+  const page = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) {
+    const actor = bind(guest.doc, id);
+    return {flushProgress: actor.flushProgress, currentFile: target => target === id && actor.currentFile()};
+  }});
+  let live = {...bare, worn: ["White Diaper"]};
+  guest.doc.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-baby-clothes") detail.state = live;
+  };
+  assert.deepEqual(await outfit(page), live);
+  assert.deepEqual(wardrobe.read(readKeptBaby(storage, id).save), bare);
+  live = bare;
+  assert.deepEqual(await outfit(page), bare);
 });
 
 test("File Manager downloads the imported playmate's live outfit and leaves an unopened suit intact", async () => {

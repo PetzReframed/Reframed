@@ -27,6 +27,7 @@ from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import TRAY_BALL, added_ball
 from tools.babyz.program import EXECUTABLE, script_source
+from tools.babyz.room_inventory import at_rva
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -221,6 +222,29 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5a0adf, "push", "0x50"), (0x5a0b3f, "mov", "dword ptr [eax + 0x7618], 0xf")])
         for address in (0x7959d0, 0x7959f0):
             self.assertEqual(self.literal(address), "\\Resource\\Toyz\\Food Blob.toy")
+
+    def test_food_on_a_spoon_can_go_to_the_cursor_and_back_to_another_spoon(self):
+        # RunClicks checks the filled flag, XBallz::HitTest's strict edges and a ball number above 18.
+        self.same([(0x63d405, "mov", "cl, byte ptr [eax + 0xa20]"), (0x63d40d, "je", "0x63d661"),
+                   (0x63d539, "call", "0x489ff5"), (0x48a11c, "jle", "0x48a14f"), (0x48a129, "jge", "0x48a14f"),
+                   (0x48a137, "jle", "0x48a14f"), (0x48a145, "jge", "0x48a14f"),
+                   (0x63d541, "cmp", "dword ptr [ebp - 0x14], 0x13"), (0x63d545, "jl", "0x63d661"),
+                   (0x63d613, "call", "dword ptr [edx + 0x450]"), (0x63d632, "call", "dword ptr [edx + 0x290]")])
+        # MakeFoodBlob clears the Spoon before reading its flavor. It keeps the color and concept.
+        self.assertEqual([self.slot(SPOON_VTABLE, at) for at in (0x444, 0x448, 0x44c, 0x450)],
+                         [0x63e1cc, 0x58b7f0, 0x63e221, 0x63d66d])
+        self.same([(0x63d67e, "call", "dword ptr [edx + 0x444]"), (0x63e20b, "push", "0xd"),
+                   (0x63d6d6, "mov", "edx, dword ptr [ecx + 0x3e08]"), (0x63d6dd, "push", "7"),
+                   (0x63d6e7, "call", "dword ptr [edx + 0x238]"), (0x63d6f1, "mov", "ecx, dword ptr [eax + 0x3da4]"),
+                   (0x63d70a, "call", "dword ptr [edx + 0x440]")])
+        # RunClicksDropped looks for a BowlMatch (8) first, then an empty SpoonMatch (50), then drops as usual.
+        self.assertEqual(self.slot(0x6d3fd4, 0x254), 0x6276a0)
+        self.same([(0x411af9, "cmp", "eax, 8"), (0x62773d, "call", "0x506140"),
+                   (0x6277b4, "call", "dword ptr [edx + 0x40]"), (0x6277d3, "call", "dword ptr [eax + 0x38]"),
+                   (0x62785c, "call", "dword ptr [edx + 0x7c]"), (0x411bd9, "cmp", "eax, 0x32"),
+                   (0x6278d1, "call", "0x506140"), (0x627a09, "call", "dword ptr [eax + 0x448]"),
+                   (0x627a82, "call", "dword ptr [edx + 0x44c]"), (0x627a98, "call", "dword ptr [edx + 0x7c]"),
+                   (0x627b2d, "call", "0x67af23")])
 
     def test_a_stopped_food_blob_spreads_its_balls_before_deletion(self):
         # Sprite_FoodBlob::RunUpdate pops first, then checks the draw point against both copies
@@ -1031,6 +1055,14 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x62c620, "mov", "ecx, dword ptr [eax + 0x4570]"), (0x62c626, "mov", "edx, dword ptr [eax + 0x4574]"),
                    (0x62c63b, "sar", "eax, 1"), (0x62c640, "sub", "ecx, eax"), (0x62c88e, "call", "dword ptr [eax + 0x44]")])
 
+    def test_play_toy_constructors_set_the_high_chair_flag(self):
+        # Block Bucket, Block, Drum, Piano, Ball, Bowl, Brush, Chew, Clock, Doll, Rattle and Seed Box.
+        for address, register in [(0x615983, "eax"), (0x61641b, "edx"), (0x6259e6, "edx"), (0x633afb, "ecx"),
+                                  (0x691c26, "edx"), (0x696386, "edx"), (0x696d16, "edx"), (0x697446, "edx"),
+                                  (0x6977b6, "edx"), (0x69c638, "eax"), (0x6a80e6, "edx"), (0x6a9662, "edx")]:
+            with self.subTest(address=hex(address)):
+                self.same([(address, "mov", f"byte ptr [{register} + 0x3dcc], 1")])
+
     def test_the_treat_container_sets_the_tray_flag(self):
         self.same([(0x6a9fe3, "mov", "byte ptr [edx + 0x3dcc], 1")])
 
@@ -1131,6 +1163,45 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5c697f, "add", "eax, 0x32"), (0x5c6983, "push", "0x80"), (0x5c6988, "push", "0x60"),
                    (0x5c698a, "call", "0x4f9165"), (0x5c69aa, "setle", "cl"), (0x5c69bc, "call", "0x4f8da1"),
                    (0x5c69db, "call", "dword ptr [edx + 0x374]")])
+
+    def test_high_chair_food_fight_aims_at_a_playmate_then_tries_the_wall(self):
+        # Cue 3 sends only a Food Blob to FindABabyOrWallToThrowAt with the third argument false.
+        # Success skips the ordinary velocity. Failure sets the five-update collision delay.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x718), 0x5cb874)
+        self.same([(0x5c68a1, "push", "2"), (0x5c68ab, "call", "dword ptr [edx + 0x238]"),
+                   (0x5c68b1, "cmp", "eax, 0x1c"), (0x5c68b4, "jne", "0x5c6951"),
+                   (0x5c68e8, "push", "0"), (0x5c68fa, "call", "dword ptr [eax + 0x718]"),
+                   (0x5c690e, "jne", "0x5c691d"), (0x5c6913, "mov", "dword ptr [edx + 0x3db0], 5"),
+                   (0x5c695b, "jne", "0x5c69e1")])
+        # The shared head/belly and facing checks are covered in test_installed_toys. For food
+        # another 50 percent draw decides whether to start a flight to that ball. Keep searching.
+        self.same([(0x5cbc43, "jne", "0x5cbc68"), (0x5cbc45, "push", "0x32"),
+                   (0x5cbc55, "call", "dword ptr [eax + 0x394]"), (0x5cbc62, "je", "0x5cc203"),
+                   (0x5cbd3f, "mov", "dword ptr [ecx + 0x7480], edx"),
+                   (0x5cbd48, "mov", "dword ptr [ecx + 0x7484], eax"),
+                   (0x5cbe3a, "call", "0x492cb0"), (0x5cbe43, "mov", "ecx, 0x32"), (0x5cbe48, "idiv", "ecx"),
+                   (0x5cbe6b, "mov", "dword ptr [ecx + 0x7494], 2"),
+                   (0x5cc0c7, "call", "dword ptr [edx + 0x7f4]"), (0x5cc0cd, "push", "0"),
+                   (0x5cc0d7, "call", "dword ptr [edx + 0x200]"), (0x5cc0e0, "add", "eax, 0x3db8"),
+                   (0x5cc1e5, "mov", "dword ptr [ecx + 0x3db0], eax"), (0x5cc1f7, "add", "edx, 3"),
+                   (0x5cc1fd, "mov", "dword ptr [eax + 0x3db4], edx"), (0x5cc203, "jmp", "0x5cbaf7")])
+        # Only a miss tries Area row 10. The right edge must be below x + 150 for the second
+        # rand2, whose low bound then exceeds its high bound. The y draw runs even on a miss.
+        self.same([(0x5cc291, "jne", "0x5cc88c"), (0x5cc2ad, "push", "0xa"),
+                   (0x5cc2c9, "call", "dword ptr [edx + 0x54]"), (0x5cc2e2, "jle", "0x5cc88c"),
+                   (0x5cc2e8, "push", "0x32"), (0x5cc2f8, "call", "dword ptr [eax + 0x394]"),
+                   (0x5cc305, "je", "0x5cc88c"), (0x5cc30b, "mov", "dword ptr [ebp - 0x58], 0x96"),
+                   (0x5cc324, "cmp", "dword ptr [ebp - 0x54], 0xa"), (0x5cc328, "jge", "0x5cc88c"),
+                   (0x5cc351, "sar", "eax, 2"), (0x5cc355, "idiv", "dword ptr [ebp - 0x13c]"),
+                   (0x5cc3ac, "jge", "0x5cc3c6"), (0x5cc3b9, "call", "0x4f9165"),
+                   (0x5cc3d8, "cmp", "dword ptr [ebp - 0x68], ecx"), (0x5cc3db, "jge", "0x5cc3f3"),
+                   (0x5cc3e8, "call", "0x4f9165"), (0x5cc3fb, "call", "0x4f9165"),
+                   (0x5cc40d, "je", "0x5cc887"), (0x5cc420, "mov", "byte ptr [ebp - 0x10], 1"),
+                   (0x5cc61c, "mov", "dword ptr [ecx + 0x7494], 2"),
+                   (0x5cc744, "mov", "dword ptr [ebp - 0x17c], 0"), (0x5cc84a, "push", "0"),
+                   (0x5cc854, "call", "dword ptr [edx + 0x200]"),
+                   (0x5cc869, "mov", "dword ptr [eax + 0x3db0], edx"), (0x5cc87b, "add", "ecx, 3"),
+                   (0x5cc881, "mov", "dword ptr [edx + 0x3db4], ecx")])
 
     def test_high_chair_tap_draws_twelve_frames_and_moves_each_occupied_place(self):
         # SetUsed resets the draw counter. The first chair takes Banging plus the counter, then rests after 12.
@@ -1667,6 +1738,22 @@ class RebuiltFeedingTests(unittest.TestCase):
                     "457": ["chair-457-0-", "chair-457-1-", "chair-457-1-"]})
                 self.assertEqual(events, {f"{action}-0": [(at, "action", 109, ("rand2", 0, 1))]
                                           for action, at in ((452, 4), (453, 6), (454, 5))})
+
+    def test_play_toy_modules_set_the_high_chair_flag_but_the_big_teddy_clears_it(self):
+        for name, load, store in [("Train", 0x114c, 0x11c8), ("Plane", 0x114c, 0x11c8), ("Firetruck", 0x114c, 0x11c8),
+                                  ("Medicine Bottle", 0x114c, 0x11c8), ("Bubble Machine", 0x114c, 0x11c8),
+                                  ("Drum", 0x114d, 0x11d1), ("Block Bucket", 0x114d, 0x11db),
+                                  ("Intercom", 0x114d, 0x11c9), ("Thermometer", 0x114d, 0x11db)]:
+            module = PeFile(self.game / f"Resource/Toyz/{name}.toy")
+            with self.subTest(toy=name):
+                # Load one into EBX and store BL at this+0x3dcc.
+                self.assertEqual(at_rva(module, load, 5), bytes.fromhex("bb01000000"))
+                self.assertEqual(at_rva(module, store, 6), bytes.fromhex("889ecc3d0000"))
+        for name, store, value in [("Floor Piano", 0x11ee, 1), ("Red Toy Car", 0x1206, 1),
+                                   ("Block", 0x11ef, 1), ("Big Teddy Bear", 0x1245, 0)]:
+            module = PeFile(self.game / f"Resource/Toyz/{name}.toy")
+            with self.subTest(toy=name):
+                self.assertEqual(at_rva(module, store, 7), bytes.fromhex("c686cc3d0000") + bytes([value]))
 
     def test_kitchen_treats_sponge_and_rag_set_the_tray_flag(self):
         for name, offsets in [("Cracker Box", (0x120b, 0x15db, 0x19ab, 0x1d7b)), ("Cookie Jar", (0x120b,)),

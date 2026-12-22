@@ -413,6 +413,24 @@ class InstalledGardenTests(unittest.TestCase):
                 self.assertEqual(module.get_data(routine, 2), b"\xff\x25", name)
                 self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected, name)
 
+    def test_spoon_meals_and_music_player_answer_the_watering_cans_toy_test(self):
+        # GetSprite installs the table for the actual toy. The player's needle has a separate table.
+        for name, constructor, table in (
+            ("Spoon", 0x1381, 0x2600), ("Record", 0x244d, 0x3664), ("Record Player", 0x2a2c, 0x4aa4),
+            ("Banana Food Jar", 0x162b, 0x35c0), ("Carrot Food Jar", 0x162b, 0x35c0),
+            ("Peas Food Jar", 0x162b, 0x35c0), ("Bowl of Meat With Gravy", 0x162b, 0x35c0),
+            ("Oatmeal Food Bowl", 0x162b, 0x35c0), ("Veggies Food Bowl", 0x162b, 0x35c0),
+        ):
+            module = pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy"))
+            base = module.OPTIONAL_HEADER.ImageBase
+            self.assertEqual(module.get_dword_at_rva(constructor), base + table, name)
+            imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+            for slot, expected in ((0x30, b"?GetIsToyz@ToySprite@@UBE_NXZ"),
+                                   (0x38, b"?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ")):
+                routine = module.get_dword_at_rva(table + slot) - base
+                self.assertEqual(module.get_data(routine, 2), b"\xff\x25", name)
+                self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected, name)
+
     def test_garden_updates_follow_the_room_timer(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase

@@ -186,6 +186,8 @@ The prepared page shares one set of DOLL action sequences, including the transit
 
 On first use, [the live drawing](../../web/babyz/live-models.mjs) unpacks the pose and places each added ball in file order. Several Clown Doll parts attach to earlier additions. Each inherits the parent's angles and adds the rotated offset to the parent's new position. The drawing applies the current turn and roll, centers the picture on its bounds and reports the new position of ball 6 as the player's grip. The cache holds the unturned records so the same pose can face a different way on every update.
 
+The five dolls a baby can lift also have a hidden grip. Their first added ball, number 18, attaches to ball 2 at (−20, 0, 0). Each appearance lists it in `[Omissions]`. The [renderer](../../web/babyz/ball-model-drawing.mjs) returns its projected point from the same pass that draws the pose. The point contributes no pixels or hit area. [The doll controller and the hand](toys.md#the-dolls) use it to keep the doll attached while either pose changes. The Big Teddy Bear has no such point and its size of 100 already rules out pickup by a baby.
+
 The live drawing does not draw:
 
 - The eyelashes of `[Eyelash Info]` (`DrawEyelashes`, VA `0x48fa56`), which no doll declares and for which Petz 5 has no routine ([compared with Petz 5](#compared-with-petz-5)). They are drawn for a baby whose appearance has them ([the lashes](live-drawing.md#the-lashes)), and so are the faces of `[Polygons]`, which no doll declares either ([faces](live-drawing.md#faces)).
@@ -211,6 +213,7 @@ On the 1024 by 768 Nursery the two dolls' prepared shapes would take 43,331 byte
 
 ## Bugs
 
+- [Dolls slipped in a baby's hands](bugs/port/dolls-slip-in-a-babys-hands.md)
 - [Dolls turned too fast when picked up](bugs/port/doll-turn-speed.md)
 
 ## Not established

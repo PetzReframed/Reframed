@@ -157,6 +157,120 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("saved color changes follow the marked balls, connecting lines, paint groups and eyelids", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  choice.headBall = 0;
+  choice.sizeDifferences = [0, 0];
+  choice.form.lines = [68, -1, -2].map(fill => ({start: 0, end: 1, fill}));
+  source.appearances.textureNames = ["B_BLOND1"];
+  source.appearances.textures = ["hair"];
+  const before = structuredClone(source);
+  const cacheText = ["B_Blond1.bmp 0", "[Ballz Info]", "61 0 -1 0 1 0 8 0", "8 255 -1 0 1 0 8 -1",
+    "[256 Eyelid Color]", "9", "[Paint Ballz]", "1 20 0 1 0 9 -1 0 -1 14 -1",
+    ...Array(17).fill("0 -8 0 0 1 226 -1 0 -1 -1 -1"), ""].join("\n");
+  function shown(active, legacy, fill = 0, lid = 8, matchingCaches = true) {
+    const bytes = fullBaby({cacheText, dependent: true, matchingCaches, editBody(body) {
+      const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      const at = 0xe10 - 0x435;
+      body.set([active, legacy], at);
+      view.setInt32(at + 2, lid, true);
+      body[at + 10] = 1;
+      const groups = at + 10 + 645 + 4;
+      body.fill(255, groups, groups + 15 * 4);
+      view.setInt32(groups + 14 * 4, 9, true);
+      view.setInt32(groups + 15 * 4 + 4, fill, true);
+      return body;
+    }});
+    return houseAppearance(source, "AB", savedBabyLayout(bytes).materials);
+  }
+  const changed = shown(1, 0);
+  assert.deepEqual(changed.balls.map(b => [b.fill, b.outlineColor, b.texture]), [[0, 244, null], [248, 245, null]]);
+  assert.deepEqual(changed.lines.map(line => line.fill), [-2, -1, -2]);
+  assert.deepEqual(changed.lidColors, {skin: source.palette[0], upper: source.palette[8], left: 3});
+  assert.equal(changed.paintBalls[0].fill, 9);
+  assert.equal(changed.spots[0].fill, 226);
+  const original = shown(0, 0);
+  assert.deepEqual(original.balls.map(b => [b.fill, b.texture]), [[61, 0], [248, null]]);
+  assert.equal(original.lines[0].fill, 68);
+  assert.equal(original.paintBalls[0].fill, 7);
+  assert.equal(original.lidColors.upper, source.palette[7]);
+  assert.deepEqual(shown(1, 1), original);
+  // Binary overrides are separate from both text caches. Never borrow a
+  // texture, outline or paint group from just one of two different forms.
+  const separate = shown(1, 0, 234, 8, false);
+  assert.deepEqual(separate.balls.map(b => [b.fill, b.outlineColor]), [[234, -1], [20, -1]]);
+  assert.deepEqual(separate.lidColors, {skin: source.palette[234], upper: source.palette[8], left: 3});
+  assert.deepEqual(separate.paintBalls, []);
+  assert.deepEqual(shown(1, 1, 234, 8, false), houseAppearance(source, "AB"));
+  assert.deepEqual(shown(0, 0, 234, 8, false), houseAppearance(source, "AB"));
+  assert.equal(shown(1, 0, 256, -1).balls[0].fill, 61);
+  assert.equal(shown(1, 0, 22, -1).lidColors.upper, source.palette[7]);
+  assert.equal(shown(1, 0, 22, 999).lidColors.upper, source.palette[7]);
+  assert.deepEqual(source, before);
+});
+
+test("a matching saved hairstyle keeps its offset, diameter and color without moving hidden attachments", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.balls.push({...ball(6, 30), shown: false}, ball(15, 55));
+  form.addedGroups = [0, 0];
+  form.attached = {2: [0, 0, 20, -140], 3: [1, 0, -65, 0]};
+  source.appearances.textureNames = ["B_BLOND1"];
+  source.appearances.textures = ["hair"];
+  const before = structuredClone(source);
+  const landing = "0 0 0 0 10 244 0 1 0 -1 10 0 0 -1 -1";
+  const curl = "1 12 -60 2 17 244 0 1 0 -1 20 8 0 0";
+  function read(...rows) {
+    const cacheText = ["B_Blond1.bmp 0", "[Add Ball]", ...rows, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
+  }
+  const saved = read(landing, curl);
+  assert.deepEqual(saved.attached, {2: form.attached[2], 3: [1, 12, -60, 2]});
+  assert.deepEqual(saved.balls[3], {...ball(20, 17), outlineColor: 244, texture: 0, fuzz: 1});
+  assert.deepEqual(saved.balls[2], form.balls[2]);
+  assert.equal(saved.textures[0], "hair");
+  for (const row of [curl.replace("-60", "-90000"), curl.replace("20 8", "2000 8"),
+    curl.replace(/^1 /, "0 "), curl.replace(/0$/, "2"), curl + " 1", ""]) {
+    const other = read(landing, row);
+    assert.deepEqual(other.attached, form.attached);
+    assert.deepEqual(other.balls, form.balls);
+  }
+  assert.deepEqual(source, before);
+});
+
+test("paired saves keep painted details and the order of dormant chicken pox spots", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.paintBalls = [{ball: 1, fill: 42}];
+  form.spots = Array.from({length: 17}, () => ({at: 0, ball: 0, fill: 225}));
+  source.appearances.textureNames = ["B_BLOND1"];
+  source.appearances.textures = ["hair"];
+  const before = structuredClone(source);
+  const positive = "0 60 -0.75 1 0 10 -1 4 -1 -1 0 0";
+  const spot = "1 -8 0 0 1 226 -1 0 -1 -1 -1";
+  const marks = Array(17).fill(spot);
+  function read(rows, matchingCaches = true) {
+    const cacheText = ["B_Blond1.bmp 0", "[Paint Ballz]", ...rows, ""].join("\n");
+    const {materials} = savedBabyLayout(fullBaby({cacheText, matchingCaches}));
+    return houseAppearance(source, "AB", materials);
+  }
+  const selected = read([positive, ...marks]);
+  assert.deepEqual(selected.paintBalls, [{ball: 0, size: 60, direction: [-0.6, 0.8, 0], fill: 10,
+    texture: 0, fuzz: 4, project: false}]);
+  assert.equal(selected.textures[0], "hair");
+  assert.equal(selected.spots.length, 17);
+  assert.deepEqual(selected.spots[16], {at: 1, ball: 1, size: 8, direction: [0, 0, 1],
+    fill: 226, texture: null, fuzz: 0, project: true});
+  assert.deepEqual(read([positive, ...marks], false).paintBalls, form.paintBalls);
+  for (const rows of [[positive, spot], [positive, ...marks, spot], [positive.replace("60", "NaN"), ...marks],
+    [positive.replace("0 60", "9 60"), ...marks], [positive.replace("-0.75 1", "0 0"), ...marks],
+    [positive.replace("4 -1", "99 -1"), ...marks], [positive.replace(/0 0$/, "1 0"), ...marks],
+    [...Array(100).fill(positive), ...marks]]) {
+    const other = read(rows);
+    assert.deepEqual(other.paintBalls, form.paintBalls);
+    assert.deepEqual(other.spots, form.spots);
+  }
+  assert.deepEqual(source, before);
+});
+
 test("named stock textures from a paired save override seeded brows without changing the stock form", () => {
   const source = house(), choice = source.appearances.forms.AB;
   const empty = {balls: [], attached: {}, groups: [], head: [], lines: []};
@@ -208,7 +322,8 @@ test("an unsupported saved section leaves that part of the selected house form i
 test("loading a renderer for the toys waits for storage before reading the baby", async t => {
   // A doll, Spoon or bottle imports the shared renderer before the house has chosen a baby.
   const reads = [];
-  globalThis.document = {getElementById(id) { reads.push(id); return null; }};
+  globalThis.document = new EventTarget();
+  document.getElementById = id => { reads.push(id); return null; };
   t.after(() => { delete globalThis.document; });
   await import("../../web/babyz/live-models.mjs?before-storage");
   assert.deepEqual(reads, []);

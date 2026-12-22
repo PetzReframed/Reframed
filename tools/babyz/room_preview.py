@@ -147,9 +147,8 @@ def first_fill_points(room: str, larger: bool) -> list[tuple[str, tuple[int, int
 
 
 def toy_layer(game_dir: Path, colors: list[str], toy: str, point: tuple[int, int], width: int,
-              height: int, *, with_needle: bool = True, saved_rect=None) -> dict | None:
-    """One toy leaving Limbo at its point: its drawn rectangle, sort key and drawing calls. Without `with_needle` the
-    Record Player leaves its needle to the page that moves it (record_player.py)."""
+              height: int, *, saved_rect=None) -> dict | None:
+    """One toy leaving Limbo at its point: its drawn rectangle, sort key and drawing calls."""
     # Host::InitFillToyz creates no toy whose module is missing (VA 0x5e3709).
     if not (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file():
         return None
@@ -174,7 +173,7 @@ def toy_layer(game_dir: Path, colors: list[str], toy: str, point: tuple[int, int
         front = fronts[named_frame(fronts, BATHTUB_FRONT, "SloshSmall")]
         left, top = layer["rect"][:2]
         layer["draws"].append((draw_frame, (front, left - front["left"], top + BATHTUB_FRONT_DROP - front["top"])))
-    if toy == "Record Player" and with_needle:
+    if toy == "Record Player":
         needles = toy_filmstrip(game_dir, toy, NEEDLE_FILMSTRIP)
         needle = needles[named_frame(needles, NEEDLE_FILMSTRIP, "RestingA")]
         left, top, right, bottom = layer["rect"]

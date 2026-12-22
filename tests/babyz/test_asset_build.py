@@ -32,11 +32,12 @@ class AssetBuildTests(unittest.TestCase):
             pledge = "A pledge for %s"
             strings = bytes(11 * 2) + pack("<H", len(pledge)) + pledge.encode("utf-16-le") + bytes(4 * 2)
             resources = {(2, 227): image[14:], (2, 511): image[14:], (6, 492): strings}
-            for index in range(4):
-                member = 9 - index
+            numbers = (*range(1240, 1244), 1000, 1002, 1006, *range(1120, 1124), *range(1140, 1147), 1200, 1204)
+            for index, number in enumerate(numbers):
+                member = len(numbers) - index
                 data = pack("<HH", index, index + 3) + mono_cursor()[4:]
                 resources[1, member] = data
-                resources[12, 1240 + index] = pack("<7HIH", 0, 2, 1, 32, 64, 1, 1, len(data), member)
+                resources[12, number] = pack("<7HIH", 0, 2, 1, 32, 64, 1, 1, len(data), member)
             rows = []
             for name, folder, data in (
                 ("Babyz.exe", "program", resource_pe(resources)[0] + descriptors()),
@@ -78,6 +79,12 @@ class AssetBuildTests(unittest.TestCase):
                 frames = json.loads(hand.split(">", 1)[1].split("<", 1)[0])
                 self.assertEqual([(f["x"], f["y"]) for f in frames], [(i, i + 3) for i in range(4)])
                 self.assertTrue(all(f["src"].startswith("data:image/png;base64,") for f in frames))
+                petting = json.loads(hand.split('id="babyz-petting-hand">')[1].split("<", 1)[0])
+                self.assertEqual(set(map(int, petting)), set(numbers[4:]))
+                for index, number in enumerate(numbers[4:], 4):
+                    frame = petting[str(number)]
+                    self.assertEqual((frame["x"], frame["y"]), (index, index + 3))
+                    self.assertTrue(frame["src"].startswith("data:image/png;base64,"))
                 review = adoption_certificate(game)
                 self.assertIn(pledge, review)
                 self.assertIn('src="data:image/png;base64,', review)

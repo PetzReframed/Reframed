@@ -63,6 +63,14 @@ function butterfliesInRoom(room) {
   const butterflies = [];
   let tick, next = LOADED;
 
+  room.scene?.addEventListener("babyz-lesson-visitors", ({detail}) => {
+    if (room.hidden()) return;
+    // The visit starts one update before the first frame. A frame behind the glass counts too.
+    for (const fly of butterflies) {
+      if (fly.frame && fly.rect && visible(fly.rect)) detail.sprites.push(fly);
+    }
+  });
+
   // Sprite_BFly_X1's constructor draws the kind, the life (1680 to 2519) and the wait (210 to 419)
   // (0x1000120e-0x10001254). InitToyResources loads the kind's filmstrip and asks for FlyA or FlyB
   // (0x10001464-0x100014a6). InitToyExtraCode takes a window of the room and one of its points (ChooseWindow,
@@ -91,7 +99,8 @@ function butterfliesInRoom(room) {
       y = windowTop + draw(windowBottom - windowTop + 1);
     }
     return {view, rect: [x, y, x, y], frame: null, queue, rest: [0, 0], speed: 0, angle: 0, pull: 0, wait, life,
-            type: 5, kind: 6, flies: 10, concept: 101, grabable: false, nonGrabbableFlyingSprite: true,
+            type: 5, kind: 6, flies: 10, concept: 101, toyClass: room.toyClass, grabable: false,
+            nonGrabbableFlyingSprite: true,
             pane, point, aim: null, perch: null, resting: null, inside: false, leaving: false};
   }
 
@@ -337,15 +346,16 @@ function layerRoom(layer, clock) {
 
   // A butterfly aims halfway across and a quarter down the target (0x1000209e-0x100020ee).
   function perch(toy) {
-    if (!toy.isConnected || toy.closest('[display="none"]') || toy.dataset.held || toy.dataset.babyHolder ||
-        scene.dataset.heldToy === toy.id || Number(toy.dataset.fall)) return null;
+    // A butterfly keeps its target while its room is hidden. The chest may have carried that toy elsewhere.
+    if (!toy.isConnected || toy.closest(".scene") !== scene || toy.closest('[display="none"]') ||
+        toy.dataset.held || toy.dataset.babyHolder || scene.dataset.heldToy === toy.id || Number(toy.dataset.fall)) return null;
     const box = scene.getBoundingClientRect(), scale = width / box.width, rect = toy.getBoundingClientRect();
     return [Math.round((rect.left - box.left) * scale) + Math.trunc(rect.width * scale / 2),
             Math.round((rect.top - box.top) * scale) + Math.trunc(rect.height * scale / 4)];
   }
 
   return {
-    width, height, windows,
+    scene, width, height, windows, toyClass: Number(layer.getAttribute("data-toy-class")),
     event: (event, sprite) => layer.dispatchEvent(new CustomEvent("babyz-event-to-all", {
       bubbles: true, detail: {event, sprite}})),
     startled(x, y) {

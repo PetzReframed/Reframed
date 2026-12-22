@@ -13,8 +13,8 @@ A fresh Nursery enters the baby as adopted index 0, which plays action 2 of `SCP
 For the pages, `live_frames` converts every frame that a pose view shows into one form: the fields the frames share once, the number of base balls, each added ball's group, which the order needs ([added balls](#added-balls)), and its place, and each frame's records of the base balls by the frame's number. A frame whose size changes give a ball another diameter than the first frame's carries its diameters too, as 65 of the house page's 2,661 frames do. Action 2 changes no size.
 
 - **The pose.** Species 3's `BabyModifyRawBallzData` moves the balls by the appearance's `[Move]` rows and then projects them by `[Project Ball]` (VA `0x47fad7–0x47fafe`, [pickup and landing](poses-and-saves.md#pickup-and-landing)). The converter does so at preparation, with the Python code of the prepared pictures, as for the dolls. A ball's diameter is its skeleton size plus its `[Ballz Info]` difference and the frame's size change (`DoDynamicBallSizeMods`, VA `0x488bd4–0x488c59`).
-- **The added balls.** `CU` adds 18 balls, 120 to 137. An added ball lies at its base ball, by the offset of its row turned by that ball's frame angles, so a frame holds no record of it. The form's `attached` names the base ball and the offset of each ball that has a place, and the page puts the ball there (`babyFrameModel` in [`live-models.mjs`](../../web/babyz/live-models.mjs)). These are the balls of group 0 and the tears. Of group 0, 130 and 131 are drawn, `BABYMASTER` omits 120 and 121, and ball 123 shows no pixel of its texture, but food and drink are measured from it. The tears 132 to 137, in groups 4 and 5, are drawn while a cry has them up ([the tears](#the-tears)). Ball 122 and the teeth 124 to 129 are in groups 1 to 3 and have no place ([added balls](#added-balls)).
-- **The lines.** `CU`'s 75 `[Linez]` rows, all of draw mode −1 or 0. Three of them join teeth, which have no place, so they are not drawn, and four join the tears and are drawn with them. The form keeps each line's draw mode, and the drawing places the modes 2 and 3 of a saved appearance too ([a saved appearance](#a-saved-appearance)). The converter leaves out a line of another outline mode than −1, 0 and 1, which draws nothing.
+- **The added balls.** `CU` adds 18 balls, 120 to 137. An added ball lies at its base ball, by the offset of its row turned by that ball's frame angles, so a frame holds no record of it. The form's `attached` names the base ball and the offset of each ball that has a place, and the page puts the ball there (`babyFrameModel` in [`live-models.mjs`](../../web/babyz/live-models.mjs)). These are the balls of group 0 and the tears. Of group 0, 130 and 131 are drawn, `BABYMASTER` omits 120 and 121, and ball 123 shows no pixel of its texture, but food and drink are measured from it. The tears 132 to 137, in groups 4 and 5, are drawn while a cry has them up ([the tears](#the-tears)). The hidden landing point 122 follows ball 4. The pages leave out the teeth 124 to 129 ([added balls](#added-balls)).
+- **The lines.** `CU`'s 75 `[Linez]` rows, all of draw mode −1 or 0. Three of them join teeth the pages leave out, so they are not drawn, and four join the tears and are drawn with them. The form keeps each line's draw mode, and the drawing places the modes 2 and 3 of a saved appearance too ([a saved appearance](#a-saved-appearance)). The converter leaves out a line of another outline mode than −1, 0 and 1, which draws nothing.
 - **The faces and the eyes.** The five faces of the mouth, on balls 73 to 78 and 110 to 115, of palette index 49. `BABYMASTER`'s `[Eyes]` pairs the eyes 36 and 35 with the irises 69 and 68.
 - **The fields.** `BABYMASTER`'s scales are 100 and 100, and its `[Draw Linez Before Ballz]` is 0. It has no `[Draw Small Balls]`, so a small ball is drawn.
 
@@ -73,6 +73,8 @@ A frame drawn alone is sorted at threshold 0 from ball order, as the first drawi
 ### Added balls
 
 `InitAddedBallz` gives group 0 the level 100 and groups 1 to 15 the level −1, then sets the level of each group that an added ball names to 0 and gives that group's balls no offset and no diameter. It then morphs group 0 to 100 and sets the fatness 50. `MorphAddedBallz` scales a group's offsets, and the diameters of its balls without a size reference, by the group's level over 100. A ball of a group whose level is not above 0 is inactive, and `GetCartesianCoordinates` parks it (VA `0x487a00–0x487a1f`). `ScriptSprite::UpdateFudgers` (VA `0x4e5b6b`) carries the level of each of groups 1 to 15 through fudgers `0x34` to `0x42` and morphs the group to the fudger's value. In a fresh baby group 0 is active, with `CU`'s balls 120, 121, 123, 130 and 131.
+
+`InitBabySprite` also sets controller `0x34` to 100 at `0x5837d0`. This activates group 1 on the controller update. The stock model keeps ball 122 in that group as the landing point for [action 538](poses-and-saves.md). Its omission from the picture does not remove its position.
 
 ### Body size
 
@@ -155,7 +157,7 @@ Sixteen instructions call `PushLayeredScript`. Fifteen name their slot with a co
 | 0 | The tickle's giggles | `0x5cd59e`, `0x5cd5c1`, `0x5cd5e6` |
 | 0 | Action 351 (`PossiblyVomitOrThrowFood`) | `0x5a10c3` |
 | 1 and 2 | The mouth's and the brows' scripts (`PerformAnimLayering`) | `0x405024` |
-| 3 | Action 277, in the state that reaches out for a sprite the cursor holds | `0x55e732` |
+| 3 | The right hand flexes during a [reach](#reaching-for-a-toy), action 277 | `0x55e732` |
 | 4 | The bites: action 343 from a spoon and action 344 from the hand (`PossiblyChompDownOnFood`), and action 344 in the state that eats a sprite and in the high chair's state | `0x5a01ef`, `0x5a031e`, `0x5a1e8d`, `0x5c642a` |
 
 Of the 83 `playLayeredAction3` and `playLayeredVocalAction3` commands in `SCP/BABY`, 77 name slot 0. The other six, in the scripts of actions 32 and 292, put scripts of the mouth on slot 1 and the brows' loop 245 on slot 2. The children's scripts hold no such command. [The sounds of feeding](feeding.md#sounds) and [the vocal actions](autonomous-play.md#vocal-actions) describe the actions of slots 0 and 4 and call a slot a layer.
@@ -255,14 +257,14 @@ A page that draws the baby live shows the mouth's and the brows' frames and the 
 - **What a page carries.** With the live frames, [`pose_preview.py`](../../tools/babyz/pose_preview.py) writes three more fields into `#baby-live` (`layer_form` in [`baby_model.py`](../../tools/babyz/baby_model.py)). `layerScripts` holds each script of the pose view's layered groups as its reference frame and its frames, `"4672:4672,4673,…"`. `face` holds the mouth's and the brows' types with the type each rests on, and their scripts in the same form. `layers` holds the moves of every frame of those scripts that moves a ball, by `"<reference>:<frame>"`: four bytes for each ball it moves, the ball and its move along X, Y and Z as signed bytes, in base64.
 - **What the preparer follows.** `layer_poses` in [`entry_animation.py`](../../tools/babyz/entry_animation.py) reads a script's frames and its `sequence2` runs, passes over its sounds and takes a `setLayeredBaseFrame2` that stands before the first frame and names the script's own slot. A script with another command is not followed: the pose view's layered groups then carry no frames, or the page carries no face. `layer_frames` converts both frames of a pair with the appearance's moves and projections, as `GenerateDiffFrame` reads them, and refuses a frame that changes a size, and a page whose layer frames do not convert carries no layers. With the reference installation every script is followed for each of the three children and every frame converts.
 - **The tokens.** When [`live-models.mjs`](../../web/babyz/live-models.mjs) starts, it writes each layered group's scripts on its `layered-` group as `data-poses` and makes a group `#baby-face` that carries `face`. The playback keeps the mouth's and the brows' tokens with the baby (`createFace` in [`entry-playback.mjs`](../../web/babyz/entry-playback.mjs)), so on the house page they go with it from room to room. It asks for a type where the original does: 18 and the brows' 3 when the mouth opens for food (brows 1 for a [disliked food](feeding.md#the-spoon-in-the-browser)), 17 at the bite, 11 at the swallow, for a spoon 201 or more away and where the hand-fed state ends, and those of [the baby's expression](#the-emotions) when it changes. A baby lifted while it chews keeps the bite's mouth until it [swallows](feeding.md#the-spoon-in-the-browser). In each update, also in the hand, in a fall and during the entry, it gives a token whose script has run out its next script, as `PerformAnimLayering` does, and shows one frame of each.
-- **The layers of a frame.** The playback writes the pairs that the layered action, the mouth and the brows show on the baby's place as `data-layers`, before it shows a frame of its queue and again at the end of each update. `live-models.mjs` follows that attribute beside `href`. It draws a live frame with the layers its place names: `layeredRecords` unpacks a pair's moves the first time they are asked for, turns each move by the ball's frame angles and adds it in 16-bit words, and the added balls follow their base balls, the mouth's point, ball 123, among them. The name `tears` among the layers shows [the tears](#the-tears). The group's data that comes from the balls is worked out with the same layers, the hit list and the mouth's point among it. When the layers change while a frame is shown, the frame is drawn again on the order that its last drawing left. `turnShift` takes the layers that the frame before was shown with ([the turn](#the-turn)).
+- **The layers of a frame.** The playback writes the pairs that the layered action, the mouth, the brows and the right hand show on the baby's place as `data-layers`, before it shows a frame of its queue and again at the end of each update. `live-models.mjs` follows that attribute beside `href`. It draws a live frame with the layers its place names: `layeredRecords` unpacks a pair's moves the first time they are asked for, turns each move by the ball's frame angles and adds it in 16-bit words, and the added balls follow their base balls, the mouth's point, ball 123, among them. The name `tears` among the layers shows [the tears](#the-tears). The group's data that comes from the balls is worked out with the same layers, the hit list and the mouth's point among it. When the layers change while a frame is shown, the frame is drawn again on the order that its last drawing left. `turnShift` takes the layers that the frame before was shown with ([the turn](#the-turn)).
 - **Compared with Petz 5.** Petz 5's port composes the same difference frames in [`native-raw-frame-composition.js`](../../web/petz/native-raw-frame-composition.js), on the memory of the running game ([the native Cartesian cache and composition](../petz/engine/raw-frames-and-pose-composition.md#native-cartesian-cache-and-composition)). The Babyz pages hold no such memory, and their frames are converted when a page is prepared. So the preparer works the moves out, and the page turns them with `rotateRawOffset` of [`texture-orientation.js`](../../web/shared/texture-orientation.js), which that module turns its moves with, and adds them.
-- **The size.** Read with the reference installation, the three fields take 181.3 KB on the house page, 39.4 KB with gzip: 42 layered groups with 481 scripts, and 572 pairs with moves, 136 of them the face's, whose scripts and moves take 27 KB. The largest pair moves 58 balls, 312 characters. These are the sizes of the fields by themselves, as the preparer's functions give them for the pose view, and the gzip sizes are of that text compressed alone.
-- **The cost.** A frame with layers costs a copy of the frame's records and at most three pairs of moves. A frame whose layers change is drawn again even when the action shows the same frame, and its group's data is worked out again, as it is for a turned baby ([the cost of a frame](#the-cost-of-a-frame)). The mouth's and the brows' loops show the same pair in every frame, so a baby at rest causes neither. On a house page prepared from the reference installation a baby left alone in the Playroom took 0.14 seconds of main-thread time for each second with the layers and 0.13 without them, over 20 seconds in headless Chromium, two runs each. The runs of one page differ by as much, because the baby draws its own actions. The time of a single update with changing layers was not measured.
+- **The size.** Before the hand flex was added, a measurement of the three fields on the reference installation gave 181.3 KB on the house page, 39.4 KB with gzip: 42 layered groups with 481 scripts, and 572 pairs with moves, 136 of them the face's, whose scripts and moves take 27 KB. The largest pair moves 58 balls, 312 characters. These are the sizes of the fields by themselves, as the preparer's functions give them for the pose view, and the gzip sizes are of that text compressed alone.
+- **The cost.** A frame with layers costs a copy of the frame's records and at most four pairs of moves. A frame whose layers change is drawn again even when the action shows the same frame, and its group's data is worked out again, as it is for a turned baby ([the cost of a frame](#the-cost-of-a-frame)). The mouth's and the brows' loops show the same pair in every frame, so a baby at rest causes neither. On a house page prepared from the reference installation a baby left alone in the Playroom took 0.14 seconds of main-thread time for each second with the layers and 0.13 without them, over 20 seconds in headless Chromium, two runs each. The runs of one page differ by as much, because the baby draws its own actions. The time of a single update with changing layers was not measured.
 
 The pages leave these parts out:
 
-- **Other slots.** The pages play no action on slot 3, and not the six commands of actions 32 and 292 that name slots 1 and 2.
+- **Other commands.** The six commands in actions 32 and 292 that name slots 1 and 2 remain unplayed.
 - **Blending.** The pages blend no frame.
 - **The first drawing.** When a page starts, the module draws the frame its place shows before the playback has named the rest face, and draws it again with it. Balls of equal depth can keep the order of that first drawing, which the original never made.
 
@@ -578,9 +580,64 @@ A frame that the page shows from a prepared picture keeps its head ahead, and it
 
 **Checked by hand.** The original's `SetHeadTarget` was run by itself in an emulator for 3,000 places of the neck and the target and turns of the body, and `headTargetFromScreen` gives the same aims for every one. No tracked check runs an emulator.
 
-The pages leave these parts out:
+### Turning toward the hand
 
-- **The arms and the torso**, which have fudgers of their own.
+A baby drinking from the [Milk Bottle](feeding.md#bottle-feeding) or taking
+[medicine](illness.md#the-medicine-on-the-pages) turns its upper body toward the hand.
+This works on the floor and in the high chair. The head can still turn on its own.
+
+State 46 calls `SetTorsoTracking` with the cursor and rate 400 at `0x58aeba`.
+[Entry playback](../../web/babyz/entry-playback.mjs) uses the grip it already measures
+to decide when to let go. [The look controls](../../web/babyz/look.mjs) aim from the
+previous frame's belly, key ball 9, toward that point. `SetTorsoTarget` (`0x4d9b8f`)
+takes the distance truncated to at most 64 pixels, splits it into horizontal and
+vertical components and subtracts the baby's turn from the horizontal aim.
+Coincident points give two zero aims. The turn stops at ±30 and the nod at ±5.
+Both channels accelerate by two units per update up to four, with 90 percent
+velocity retained. On release, `TorsoForward` (`0x4dbbd5`) aims back at zero at
+the usual rate of seven units per update.
+
+[The drawing](../../web/babyz/ball-model-drawing.mjs) turns the head about the neck,
+then the torso about ball 4, before scaling and turning the whole baby
+(`XBallz::GetCartesianCoordinates`, `0x487475`). The torso includes the head and its
+attachments, the arm areas, the two grip points and balls 10, 11, 94, 95 and 122.
+The same order of turns applies to eye axes, paint and textures, without translating
+those directions to a pivot. The hand and mouth positions and hit areas come from
+the turned frame.
+
+### Reaching for a toy
+
+When the baby [reaches](toys.md#the-offer-and-the-reach-on-the-pages), the head
+watches the toy and the right arm aims at the middle of its drawing. The torso
+follows the cursor at rate 400, except during the crawling reach, action 366
+(`0x55f04e–0x55f070`). A baby waiting for a block has no target sprite, so its
+arm aims at the cursor too.
+
+State 40 measures from the previous frame's right shoulder, key ball 11,
+using the same 64-pixel limit as the torso (`0x55e372–0x55e4dc`). Each update
+gives yaw and pitch independent 5 percent chances to replace an offset with
+a value from −5 to 5. Otherwise a 20 percent chance adds −2 to 2 to that
+offset. The arm subtracts the torso's previous yaw and pitch and adds 30 to
+the pitch. A third draw gives the roll a 20 percent chance to take a new
+value from −5 to 5 (`0x55e4dd–0x55e6e6`). The three channels accelerate by
+5/3 up to five units per update. Their limits are −20 to 64, ±35 and ±10.
+
+After drawing those offsets, the baby has a 25 percent chance to flex its
+right hand if [slot 3](#the-layered-slots) has no frames left
+(`0x55e6eb–0x55e732`). Action 277 plays once. Its script runs from frame
+4615 through 4635, with the first frame as the reference. The 19 middle
+frames move up to 11 balls in the hand, including ball 91 used for contact.
+The last frame returns the hand to rest. Speech can play throughout. Picking
+up the baby leaves the hand moving, while a room change clears the layer
+with `ResetCharacter` (`0x58e391–0x58e39b`).
+
+The drawing turns body areas 4 and 9 around shoulder ball 95 before the
+torso turns. This carries the sleeve's paint and texture, the hand used for
+contact (91) and the two grips (120 and 121). A grab ends torso tracking and
+aims arm yaw and pitch back at zero. Arm roll stays until state 40 ends
+(`0x55ec3c–0x55ec8f`, `0x55e241–0x55e275`). Grip 121 has zero offset from
+119 in every stock appearance, so the attached toy stays on the same point
+through the grab's cue 2.
 
 ## A saved appearance
 
@@ -688,7 +745,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 ## What the drawing leaves out
 
 - **A gaze target.** A pose view prepared with a gaze target ([irises](poses-and-saves.md#pickup-and-landing)) keeps its prepared frames. The looks that the pages play, and those that they leave out, are under [the turn of the head](#the-turn-of-the-head). The turns are under [fresh entry](autonomous-play.md#fresh-entry), [the turn in the hand](autonomous-play.md#the-turn-in-the-hand), [turning back into the room](autonomous-play.md#turning-back-into-the-room) and [turning in place](autonomous-play.md#turning-in-place).
-- **The teeth and ball 122.** They need the levels of groups 1 to 3 in each frame, which fudgers `0x34` to `0x36` give ([added balls](#added-balls)).
+- **The teeth.** The pages leave out the three pairs in groups 1 to 3. The stock omissions include the pair in group 1.
 - **Frames of other actions.** The house page carries 3,187 of the baby's 7,444 frames, those of the actions that the pages play. All of them would take about 11 MB packed, so a page that played many more actions would fetch the frames of an animation group, about 18 frames, when its script first reaches the group.
 
 ## Checks
@@ -711,7 +768,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 - [`test_live_models.py`](../../tests/babyz/test_live_models.py) and [`test_saved_appearance.py`](../../tests/babyz/test_saved_appearance.py) also draw an authored baby with its head at its limits and between them, on an unturned and on a turned body, and compare each picture with the one that the preparer draws with the head turned so. With `BABYZ_GAME_DIR` set, [`test_installed_live_baby.py`](../../tests/babyz/test_installed_live_baby.py) does the same with the 19 frames of the entry at six turns of the head and the body. [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs), [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs), [`kitchen-feeding.test.mjs`](../../tests/babyz/kitchen-feeding.test.mjs), [`tickling.test.mjs`](../../tests/babyz/tickling.test.mjs) and [`toy-offer.test.mjs`](../../tests/babyz/toy-offer.test.mjs) check that the playback asks for the looks of [the table](#the-looks-on-the-pages) where its states do.
 - [`baby-appearance.test.mjs`](../../tests/babyz/baby-appearance.test.mjs) draws authored models with the live module for [a saved appearance](#a-saved-appearance): a line of draw mode 2 drawn right after its first ball and one of mode 3 right after its second, such lines among the lines that follow their ball from the last row, a transparent texture pixel left out of a paint ball and of a line, an iris with a ring of one and of two pixels, one that its ring fills and the modes that give none with the circle's stroke in the markup, and a form's textures read again for another palette. Run it with `node --test tests/babyz/baby-appearance.test.mjs`.
 - [`test_saved_appearance.py`](../../tests/babyz/test_saved_appearance.py) gives the authored baby of `test_baby_drawing.py` an appearance text as a save holds one: a texture that recolours and one with transparent pixels, textured base balls and added balls, paint balls on a base ball and on an added ball, lines of every draw mode and irises with a ring. It checks which sections [`baby_appearance.py`](../../tools/babyz/baby_appearance.py) takes in place of the stock ones and which it leaves, the textures, added balls and paint balls that the pages draw from them, the layer frames' moves after the text's own moves and projections, a baby that keeps its prepared frames because the converter refuses its appearance, and a text of which no section reads, which draws the stock baby. It then builds the pose view of that baby and compares each frame that the page draws live with its prepared group pixel for pixel, irises and rings included, unturned and at turn 30. No saved baby file is read. Run it with `python -m unittest tests.babyz.test_saved_appearance`.
-- The [rebuilt house checks](assets.md#check-the-rebuilt-house) include [`test_installed_live_baby.py`](../../tests/babyz/test_installed_live_baby.py). It builds the Nursery's pose view with the crib and the reach, 1,327 frames, and the Kitchen's with the high chair, the crib, the reach and the changing table, 2,396 frames, from the game resources. It compares every group with its prepared frame pixel for pixel, drawn from ball order, with the data the page works out for it. It draws a high chair frame with ball 4, as the page does, so that the frame carries the outlines of its two parts, and also compares the part that the page draws after that ball with the group of the prepared frame. It checks the order carried over two laps of the frames against a sort that keeps balls of equal depth in the previous frame's order, and that the carried order differs from ball order. It also draws the entry's frames at the turns −32, −9, 16 and 32 and compares each with the frame the preparer draws at that turn and its after-tilt, and with the tears at the turns 0, −32 and 32 against the frames prepared at tear level 10. For this comparison alone, set `BABYZ_GAME_DIR` to the rebuilt source directory and run `python -m unittest tests.babyz.test_installed_live_baby`. [`test_installed_crib.py`](../../tests/babyz/test_installed_crib.py) reads the crib's sitting group from the list.
+- The [rebuilt house checks](assets.md#check-the-rebuilt-house) include [`test_installed_live_baby.py`](../../tests/babyz/test_installed_live_baby.py). It builds the Nursery's pose view with the crib and the reach, 1,362 frames including both crawls after waking on the tummy, and the Kitchen's with the high chair, the crib, the reach and the changing table, 2,396 frames, from the game resources. It compares every group with its prepared frame pixel for pixel, drawn from ball order, with the data the page works out for it. It draws a high chair frame with ball 4, as the page does, so that the frame carries the outlines of its two parts, and also compares the part that the page draws after that ball with the group of the prepared frame. It checks the order carried over two laps of the frames against a sort that keeps balls of equal depth in the previous frame's order, and that the carried order differs from ball order. It also draws the entry's frames at the turns −32, −9, 16 and 32 and compares each with the frame the preparer draws at that turn and its after-tilt, and with the tears at the turns 0, −32 and 32 against the frames prepared at tear level 10. For this comparison alone, set `BABYZ_GAME_DIR` to the rebuilt source directory and run `python -m unittest tests.babyz.test_installed_live_baby`. [`test_installed_crib.py`](../../tests/babyz/test_installed_crib.py) reads the crib's sitting group from the list.
 - With `BABYZ_GAME_DIR` set, [`test_installed_crawl.py`](../../tests/babyz/test_installed_crawl.py) builds the Nursery's pose view with the crawl, as the playable Nursery holds it, and compares each of its 2,438 frames, including the four gestures asking to be picked up, with its prepared frame pixel for pixel, with the glue ball and the paws among the data the page works out. It also draws every one of those frames at the turns 128, 64 and −64 and compares each with the frame the preparer draws at that turn. A further case builds the house page's pose view, in the Kitchen's palette with the high chair, the crib, the reach, the changing table and the crawl, and checks that its 3,432 frames, its groups and its layers combine the Nursery's with the crawl, the Kitchen's without it and the reaction to clothes, each with the same record and data, with the mouth's point from the high chair ([the layers on the pages](#the-layers-on-the-pages)). Run it with `python -m unittest tests.babyz.test_installed_crawl`.
 - [`face-layers.test.mjs`](../../tests/babyz/face-layers.test.mjs) checks the layers on authored scripts and forms. For the tokens it checks a script's pairs, the start on the loops of the rest types, a type that waits for the script that plays and then plays its intro, loop and outro, and an intro that goes on with another type's loop. With an authored seated baby it follows the layers that the baby's place names through a spoonful, the bite, the chews and the swallow among them, a vocal action's frames in updates that show no new frame, a baby lifted out of the chair with its mouth open or while it chews, and a page without layer frames. For the drawing it checks a packed pair read back, each ball moved by its move turned by its own frame angles with the added ball and the mouth's point following, the move of the origin at a new turn with the layers of the frame before, and the binding: the scripts and the face handed to the playback, a live frame drawn with the layers its place names and drawn again when they change, and a page without layers left as it is. Run it with `node --test tests/babyz/face-layers.test.mjs`.
 - [`test_face_layers.py`](../../tests/babyz/test_face_layers.py) checks the preparer's part on authored scripts and frames: the frame a script is measured from and the frames it shows, a script with a command that is not followed, a child's definition in place of the master's, the face's scripts and the cases that leave the face out, that the playback asks only for types the pages carry, the packed form of a pair, a pair's moves as the difference after the appearance's moves and projections, a frame that changes a size or is missing refused, and the fields as a page carries them. Run it with `python -m unittest tests.babyz.test_face_layers`.
@@ -723,7 +780,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 ## Not established
 
-- Which levels fudgers `0x34` to `0x42` give groups 1 to 15 in a fresh baby's first frame, and so whether the original draws ball 122 or the teeth there. Both pictures draw group 0 only.
+- When the original changes the levels and omissions of the teeth in groups 1 to 3.
 - Whether a press on ball 123, which draws nothing, reaches the baby in the original. Both hit lists leave it out.
 - What the original draws for a line to an iris. Both pictures leave it out.
 - Which size a newly created baby uses before the first biorhythm update in a running original game.
@@ -765,6 +822,11 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 | Bug | Summary |
 | --- | --- |
+| [Drawing an iris without a ring could stop a portrait](bugs/port/iris-without-a-ring.md) | An iris with no outline now uses just its fill colour. |
+| [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | The upper body follows the hand while the baby drinks and returns to rest on release. |
+| [Babies reached past an offered toy](bugs/port/reach-arm.md) | The right arm follows the toy and the moving hand determines contact. |
+| [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | The hand can flex while the arm tracks a toy and the baby speaks. |
+| [The stock baby missed landings at a book or instrument](bugs/port/hidden-landing-point.md) | The landing point follows the baby even when omitted from the drawing. |
 | [The baby and the 3D toys were drawn without the after-tilt](bugs/port/the-baby-and-the-3d-toys-were-drawn-without-the-after-tilt.md) | The pages turned the balls of the baby and the 3D toys without the tilt that the original gives every ball model by its turn. |
 | [The baby's face never moved](bugs/port/the-babys-face-never-moved.md) | A baby drawn in the browser kept the mouth and the brows of its action's frames, so its mouth never opened for food and its chews and its voice moved nothing. |
 | [The baby and the dolls were drawn without their outline](bugs/port/the-baby-and-the-dolls-were-drawn-without-their-outline.md) | The pages drew the baby and the dolls without the outline of one pixel that the original puts around their whole shape. |

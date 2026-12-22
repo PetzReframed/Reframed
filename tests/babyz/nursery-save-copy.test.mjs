@@ -74,8 +74,13 @@ test("the complete record walk locates only the first baby's care, speech, wardr
     }
   }
   const different = savedBabyLayout(fullBaby({matchingCaches: false}));
-  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero, attitudes,
-    initialFatness: 50, dislikedFoods: [112]});
+  // An extra CR in the second cache shifts the slots and remembered names by one.
+  assert.deepEqual(different, {...expected, wardrobeAt: [records + 1, names + 1], wordsAt: wordsAt + 1, spotLists: spotLists + 1});
+  const unknown = fullBaby({matchingCaches: false, editBody(body) {
+    body[Buffer.from(body).indexOf("[Texture List]", records - 24 - 0x435)] = 0x21;
+    return body;
+  }});
+  assert.equal(savedBabyLayout(unknown).wardrobeAt, undefined);
 });
 
 test("out-of-range preferences leave the house defaults and current favorite intact", () => {

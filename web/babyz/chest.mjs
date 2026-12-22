@@ -130,7 +130,7 @@ export function bindToyChest(doc, clock = globalThis) {
       group.remove();
     });
     items.append(group);
-    occupied.set(slot, {toy, frame, group});
+    occupied.set(slot, {toy, frame, group, cx, cy});
   }
 
   doc.addEventListener("babyz-chest-drop", ({detail}) => {
@@ -227,6 +227,7 @@ export function bindToyChest(doc, clock = globalThis) {
       return;
     }
     // Save the displayed centre and the order of the toys before replacing the case.
+    const oldX = x, oldY = y;
     const [cx, cy] = centre(), px = x + cx, py = y + cy;
     const contents = Array.from(occupied).sort(([a], [b]) => a - b);
     occupied.clear();
@@ -237,8 +238,10 @@ export function bindToyChest(doc, clock = globalThis) {
     contents.forEach(([, item], index) => {
       item.group.remove();
       const slot = index < slots.length ? index : null;
+      const detail = {scene, slot};
       if (slot !== null) add(item, slot);
-      item.toy.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene, slot}}));
+      else if (open) detail.point = [oldX + item.cx, oldY + item.cy];
+      item.toy.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail}));
     });
     draw();
     save();

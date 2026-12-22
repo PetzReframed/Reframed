@@ -271,12 +271,16 @@ PAGE_TOY = re.compile(r'<svg class="(?:movable-toy|nursery-prop)"(?! display="no
 @patch("tools.babyz.nursery_browser.movable_dolls", lambda *args: "")
 @patch("tools.babyz.nursery_browser.sound_bank", lambda *args, **kwargs: {})
 @patch("tools.babyz.nursery_browser.held_audio", lambda *args, **kwargs: {})
-def page_toys(**options):
+def nursery_page(**options):
     with TemporaryDirectory() as folder:
         page = Path(folder) / "nursery.html"
         # Placement uses the room and toy models. Omit the sound and action libraries.
         write_browser_preview(GAME, page, pose_view="", **options)
-        return PAGE_TOY.findall(page.read_text(encoding="utf-8"))
+        return page.read_text(encoding="utf-8")
+
+
+def page_toys(**options):
+    return PAGE_TOY.findall(nursery_page(**options))
 
 
 def drawn(colors, name, width, height):
@@ -430,6 +434,24 @@ class RebuiltNurseryPropTests(unittest.TestCase):
                 self.assertTrue(used <= allowed)
                 self.assertGreaterEqual(len(used), len(allowed) - 2)
 
+    def test_carried_containers_keep_their_contents_in_a_saved_nursery(self):
+        rows = [toy_record(fr"\Resource\Toyz\{name}.toy", name, i, (180, 300, 180, 300))
+                for i, name in enumerate(("Block Bucket", "Cookie Jar", "Rose Seeds", "Blue Picture Frame",
+                                          "Red Picture Frame", "Medicine Bottle", "Red Toy Car"), 1)]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "placement.lkv"
+            path.write_bytes(b"".join(rows))
+            html = nursery_page(toy_placements=path)
+        for kind in ("block-bucket-1", "cookie-jar-2", "rose-seeds-3", "blue-picture-frame-4", "red-picture-frame-5",
+                     "medicine-bottle-6", "toy-car-7", "medicine-dropper", "rose-seed", "cookie"):
+            with self.subTest(toy=kind):
+                self.assertEqual(html.count(f'<g id="{kind}"'), 1)
+        self.assertEqual(html.count('<template id="picture-tools">'), 1)
+        self.assertEqual(html.count('id="nursery-toy-audio"'), 1)
+        self.assertEqual(html.count('data-toy-kind="block" tabindex="0"'), 12)
+        for kind in ("cookie", "rose-seed", "blue-picture-frame", "red-picture-frame", "medicine-bottle"):
+            self.assertEqual(html.count(f'toyScene.addEventListener("babyz-{kind}-pickup"'), 1, kind)
+
     def test_generated_nursery_preserves_every_toy_and_the_order_of_equal_depths(self):
         # Save the seven large-layout points, shift the dolls together and put
         # a second bottle level with the first one in reverse session order.
@@ -488,18 +510,39 @@ class RebuiltNurseryPlacementTests(unittest.TestCase):
 
     def test_saved_nursery_places_its_first_fill_where_a_fresh_one_does(self):
         # The starting rolls change when the toys settle. Their centres, stacking order and session IDs must survive.
-        fresh = page_toys(play_nursery=True)
+        def room_toys(**options):
+            html = nursery_page(**options)
+            # Both first fills and the imported host draw the five unique covers behind the toys.
+            start = html.index('<svg class="closet-contents" id="nursery-bookshelf"')
+            self.assertLess(start, PAGE_TOY.search(html).start())
+            shelf = ET.fromstring(html[start:html.index("</svg>", start) + 6])
+            self.assertEqual(shelf.get("viewBox"), "0 0 1024 768")
+            self.assertEqual(shelf.get("data-slots"), "170,289,215,364;215,291,260,366;260,293,305,368;"
+                             "305,295,360,370;360,297,405,372;405,299,460,374;460,301,505,376")
+            # Draw clips the overlapping 58 × 70 covers together against EntireArea (VA 0x662b69).
+            clip = shelf.find("defs/clipPath")
+            self.assertEqual(clip.find("rect").attrib, {"x": "153", "y": "276", "width": "360", "height": "103"})
+            covers = shelf.find("g[@clip-path]")
+            self.assertEqual(covers.get("clip-path"), f"url(#{clip.get('id')})")
+            self.assertEqual([(use.get("data-takes"), use.get("data-slot"), use.get("transform"))
+                              for use in covers if "data-unique" in use.attrib and "display" not in use.attrib],
+                             [("toy-book", "0", "translate(63 202)"), ("shape-book", "1", "translate(108 204)"),
+                              ("number-book", "2", "translate(153 206)"), ("color-book", "3", "translate(203 208)"),
+                              ("alphabet-book", "4", "translate(253 210)")])
+            return PAGE_TOY.findall(html)
+
+        fresh = room_toys(play_nursery=True)
         self.assertEqual([name for _, name, *_ in fresh], ["Red Picture Frame", "Milk Bottle", "Rubber Star Ball",
                                                            "Intercom", "Pink Rag Doll", "Rattle", "Panda Bear"])
         with TemporaryDirectory() as folder:
             path = Path(folder) / "placement.lkv"
             path.write_bytes(self.data)
-            loaded = page_toys(toy_placements=path)
+            loaded = room_toys(toy_placements=path)
         self.assertEqual([(f"{toy}-{self.records[name][0].session_id}", name, x, y) for toy, name, x, y in fresh],
                          loaded)
         # The smaller layout leaves out the Panda Bear and puts the Pink Rag Doll and the Rattle elsewhere, which
         # changes their order.
-        smaller = page_toys(play_nursery=True, smaller_layout=True)
+        smaller = room_toys(play_nursery=True, smaller_layout=True)
         self.assertEqual([name for _, name, *_ in smaller], ["Red Picture Frame", "Milk Bottle", "Rubber Star Ball",
                                                              "Intercom", "Rattle", "Pink Rag Doll"])
         self.assertEqual(smaller[:4], fresh[:4])

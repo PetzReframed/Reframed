@@ -275,29 +275,41 @@ export function bindRoomCloset(doc, svg, clock = globalThis) {
 // entries. A new press with a free hand anywhere on the shut doors opens them, and one on the left or right seventh of
 // the open doors shuts them (Medicine_Cabinet_Doors::RunClicks, Clothes Closet RVA 0x1e50-0x21ed), each with the
 // doors' sound. A press on a slot of the open cabinet gives the hand that slot's toy, as a closet without a door does.
-// The page asks the slots before the doors' strips, as the Kitchen's food closet does. The doors start shut on every
-// page and each time the player comes into the room.
+// Both this and the Kitchen's food closet ask the slots before the closing strips. MedCab and R_Cab
+// set the saved-state flag (Sprite_Bi_State_Alpo, 0x6589b0 and 0x658de7). The slots reset separately.
 export function bindDoorCloset(doc, svg, clock = globalThis) {
   const scene = svg.closest(".scene");
   const [opening] = rects(svg.dataset.opening);
   const closing = rects(svg.dataset.closing);
+  const kitchen = svg.id === "kitchen-closet";
+  const key = kitchen ? "babyz:Kitchen:door:right" : "babyz:Clothes Closet:door:medicine";
+  const frames = kitchen ? doc.querySelectorAll("[data-closet-shown]") : svg.querySelectorAll("[data-door-shown]");
   let open = false;
+  try {
+    open = clock.localStorage?.getItem(key) === "1";
+  } catch {
+    // A page without storage starts with the doors shut.
+  }
   const closet = bindCloset(doc, svg, {isOpen: () => open}, clock);
-  function setOpen(next, sound = true) {
-    open = next;
+  function drawDoor() {
     svg.dataset.open = String(open);
-    for (const node of svg.querySelectorAll("[data-door-shown]")) {
-      shown(node, node.dataset.doorShown === (open ? "open" : "shut"));
+    for (const node of frames) {
+      shown(node, (kitchen ? node.dataset.closetShown : node.dataset.doorShown) === (open ? "open" : "shut"));
     }
+  }
+  if (open) drawDoor();
+  function setOpen(next) {
+    open = next;
+    drawDoor();
     closet.refresh();
     closet.resume();
-    if (sound) svg.dispatchEvent(new Event(open ? "babyz-closet-door-open" : "babyz-closet-door-close", {bubbles: true}));
+    try {
+      clock.localStorage?.setItem(key, open ? "1" : "0");
+    } catch {
+      // The doors still work during this visit.
+    }
+    svg.dispatchEvent(new Event(open ? "babyz-closet-door-open" : "babyz-closet-door-close", {bubbles: true}));
   }
-  const reset = closet.reset;
-  closet.reset = () => {
-    setOpen(false, false);
-    reset();
-  };
   scene.addEventListener("pointerdown", event => {
     // The baby's own listener, bound before this one, takes a press on the baby first, as the baby stands in front.
     if (!event.isPrimary || event.button !== 0 || event.target.closest?.("input,button,.movable-toy") ||

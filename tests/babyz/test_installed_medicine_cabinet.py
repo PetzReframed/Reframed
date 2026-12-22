@@ -6,6 +6,7 @@ Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_me
 bytes at the addresses the pages cite, so a different build fails instead of passing silently. Nothing is written to
 the installation.
 """
+from html import unescape
 import json
 import os
 from pathlib import Path, PureWindowsPath
@@ -17,10 +18,14 @@ from unittest.mock import patch
 
 from server.petz.assets import PeFile, lnz_sections, numbers
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names
+from tests.babyz.test_doll_drawing import NODE, live_pictures, prepared_picture
 from tools.babyz.closet import CLOSETS, closet_buttons, closet_entries, door_closets, door_regions, scroll_limit
 from tools.babyz.kitchen_fridge import bounds, frames_of
-from tools.babyz.nursery_preview import named_frame
+from tools.babyz.nursery_browser import movable_toy_view
+from tools.babyz.nursery_inventory import NURSERY_MODULE
+from tools.babyz.nursery_preview import named_frame, posed_3d_toys
 from tools.babyz.room_browser import (BOTTLE_INSTRUCTIONS, BRUSH_INSTRUCTIONS, CABINET_INSTRUCTIONS,
                                       DROPPER_INSTRUCTIONS, write_room_page)
 from tools.babyz.room_inventory import catalogue, sound_paths
@@ -159,6 +164,9 @@ DROPPER_IMPORTS = {0x10002024: "?PetzNew@@YAPAXI@Z", 0x100024b0: "??0Sprite_Drop
 # routine each imports and its VA, which Babyz.exe exports and keeps in the same slot of its own table.
 DROPPER_IMPORTED = {
     (0x25f0, 0x254): ("?RunClicksDropped@Sprite_Dropper@@UAEXPBD0@Z", 0x6246e6),
+    (0x25f0, 0x3f0): ("?RunUpdateTugging@ToySprite3D@@UAEXXZ", 0x67b037),
+    (0x25f0, 0x414): ("?AlignToPoints@ToySprite3D@@UAEXABU?$XTPoint@H@@0PBVAlignToyPoints@@@Z", 0x67c778),
+    (0x25f0, 0x418): ("?CustomAlignToPointsOrientation@Sprite_Dropper@@UAEXHHHH@Z", 0x624bcd),
     (0x25f0, 0x3f8): ("?FindClosetSpriteToAimAt@Sprite_Dropper@@UAEPAVAlpoSprite@@XZ", 0x624fd5),
     (0x25f0, 0x440): ("?GetHoldPoint@Sprite_Dropper@@UAE?AU?$XTPoint@H@@XZ", 0x624b01),
     (0x25f0, 0x444): ("?SetMedicine@Sprite_Dropper@@UAEX_N@Z", 0x6255dc),
@@ -194,6 +202,10 @@ DROPPER_EXE_CODE = (
     (0x624b01, "558bec83ec18894de88b45e883b8003a0000ff7e1e8d4df0518b4de8e81ed601008b108b40048b4d0889118941048b4508eb"
                "408b55e88b82183700008945ec6a048b4de88b118b4de8ff5238508b45e8057c380000508d4df8518b4dece8610ce6ff8b55"
                "088b45f889028b4dfc894a048b45088be55dc20400"),
+    # CustomAlignToPointsOrientation aims at -NormalizeAngle(angle + 64), a fifth of that in YZ and zero roll.
+    (0x624bd6, "8b450883c04050e83440edff83c404f7d88945fc8b4dfc5133d269d2b80000008b45f88d8c10d0010000e80099e8ff"),
+    (0x624c05, "8b45fc99b905000000f7f950ba0200000069d2b80000008b45f88d8c10d0010000e8da98e8ff"),
+    (0x624c2b, "6a00b90100000069c9b80000008b55f88d8c0ad0010000e8be98e8ff"),
     # FindClosetSpriteToAimAt starts both distances at 10,000, keeps the character nearest by
     # GetToyDistFromChrzMouth (slot +0x408) and the nearest sprite of toy type 34, and takes the character only when
     # it is the nearer.
@@ -230,6 +242,13 @@ class MedicineCabinetInputs(unittest.TestCase):
 @unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
                      "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledMedicineCabinetTests(MedicineCabinetInputs):
+    def test_medicine_cabinet_saves_its_state(self):
+        # Twelfth argument of Sprite_Bi_State_Alpo is true for MedCab (saved state).
+        code = self.code(self.room, 0x1d81, 50)
+        self.assertEqual(code.hex(), "6a01" + "6878f80010" * 4 + "6a0153535353536860f50010"
+                         "8bce895c2470895c2458ff15b0540010")
+        self.assertEqual(self.code(self.room, 0xf560, 7), b"MedCab\0")
+
     def test_head_ball_for_brushing(self):
         # Entry 11 of the table that MapFromUBall reads (VA 0x794694), the ball over the top of the baby's head that
         # Sprite_Brus::IsBrushingTopOfHead asks for, is ball 35.
@@ -294,6 +313,28 @@ class InstalledMedicineCabinetTests(MedicineCabinetInputs):
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 @patch("tools.babyz.closet.closet_names", attic_names)
 class RebuiltMedicineCabinetTests(MedicineCabinetInputs):
+    def test_dropper_has_a_live_model_for_the_grip_and_tip(self):
+        colors = indexed_bitmap(PeFile(self.game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        for room in ("Clothes Closet", "Kitchen"):
+            html = movable_toy_view(self.game, 950, 600, colors, "Medicine Dropper", center=(100, 120),
+                                    room=room, hidden=True)
+            model = json.loads(unescape(re.search(r'data-dropper-model="([^"]+)"', html)[1]))
+            self.assertEqual([(ball["fill"], ball["outlineColor"]) for ball in model["balls"]], DROPPER_BALLS)
+            self.assertEqual([i for i, ball in enumerate(model["balls"]) if not ball["shown"]], [7])
+            self.assertNotEqual(model["frame"][0][:3], model["frame"][4][:3])
+
+    @unittest.skipUnless(NODE, "Node.js draws the converted Medicine Dropper.")
+    def test_live_dropper_matches_full_and_empty_resting_pictures(self):
+        colors = indexed_bitmap(PeFile(self.game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        html = movable_toy_view(self.game, 950, 600, colors, "Medicine Dropper", center=(100, 120), hidden=True)
+        full = json.loads(unescape(re.search(r'data-dropper-model="([^"]+)"', html)[1]))
+        empty = {**full, "balls": [{**ball, "fill": 63} if i < 2 else ball for i, ball in enumerate(full["balls"])]}
+        for fill, live in zip((68, 63), live_pictures([full, empty]), strict=True):
+            pose, = posed_3d_toys(self.game, colors, "Medicine Dropper", (0,), fills={0: fill, 1: fill},
+                                   skeleton_frame=0)
+            self.assertEqual(tuple(live["bounds"]), pose["bounds"])
+            self.assertEqual(live["pixels"], prepared_picture(pose["shapes"]))
+
     def test_thermometer_reading(self):
         import pefile
         path = self.game / "Resource/Toyz/Thermometer.toy"
