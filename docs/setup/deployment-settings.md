@@ -440,9 +440,8 @@ another player adopt this pet" check box) and `adoption.looking_for_home` (adopt
 a pet another player gave up: the Petz Looking for a Home list), with `adoption` as
 their container. One button opens both uses. It is drawn while either use is shown
 (with both hidden Go To keeps its full width) and is drawn greyed and does nothing
-while neither is allowed. With both shown it asks which the player wants, and a
-disabled use is that question's disabled choice; with one shown it opens that one.
-So hiding `adoption.rehome` with rehoming enabled leaves the button, for adopting
+while neither is allowed. The button opens the adoption list when allowed and
+the return dialog otherwise. Hiding `adoption.rehome` leaves the list for adopting
 only. The last two keys exist only with rehoming enabled; see
 [Rehoming between players](#rehoming-between-players).
 
@@ -503,10 +502,9 @@ fixtures pass no setting, so both run the exact original.
 
 The Adoption Center's rehoming button (a port addition, see
 [Game interface](../petz/interface/rehoming-and-sharing.md#rehoming-a-pet)) always lets a player return a pet
-for good. With `PETZ_REHOMING_ENABLED=true` the button first asks whether the player
-wants to rehome one of their pets or adopt one; the return dialog also offers **Let
-another player adopt this pet**, and **Petz Looking for a Home** lists the pets other
-players gave up; the one a player chooses comes out
+for good. With `PETZ_REHOMING_ENABLED=true` the button opens **Petz Looking
+for a Home**. Its **Rehome one of my Petz...** button opens the return dialog
+with **Let another player adopt this pet**. Choosing a listed pet brings it out
 of the Adoption Center's door for a visit and is adopted with Adopt Now or goes back
 in. Off (the default), the button opens the return dialog at once, the check
 box and the list do not exist, `/api/rehoming/pets` and its actions answer 404 and

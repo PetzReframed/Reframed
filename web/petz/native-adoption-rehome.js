@@ -6,13 +6,10 @@
 // Go To art (ButtD and its pressed frame ButtD+1): the new button takes the
 // art's left part and its right bevel, the narrowed Go To the art's left bevel
 // and the rest, so each keeps the original edges. A white house with a heart
-// is drawn on the new button. Pressing it asks the page (browser-rehoming.js)
-// what the player wants: return one of their own pets (deployment key
-// adoption.rehome) or, when the deployment allows other players to adopt
-// rehomed pets (PETZ_REHOMING_ENABLED), adopt a pet that is looking for a home
-// (key adoption.looking_for_home). The button is there while either use is
-// shown, and greyed and inert while neither can be used; with both hidden the
-// Go To row is unchanged.
+// is drawn on the new button. The page opens the shared adoption list with
+// a separate return action, or the return dialog when the list is unavailable.
+// The button is visible if either action is shown and greyed if neither is
+// allowed. With both hidden the Go To row is unchanged.
 // A pet chosen from the page's list comes out as a visitor into the first free
 // adoption slot: the slot's adoption pet, made as
 // 4ddfe0 makes one, except that its LoadInfo and PetzInfo are the pet file's,

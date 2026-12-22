@@ -22,22 +22,14 @@ itself, as part of the game picture, so windows and menus cover it; being part o
 the picture it has no tooltip and no accessible name of its own, and the dialog it
 opens says what it is for.
 
-The button is the one way into both uses of rehoming: giving a pet back, and
-adopting a pet another player gave up. When the deployment offers both, pressing it
-opens **Rehome or Adopt a Pet**, a small classic dialog over the game: "What would
-you like to do?", **Rehome one of my Petz...**, **Adopt a pet looking for a
-home...** and **Cancel**. The first choice that can be taken has the focus and Enter
-activates it; Escape, Cancel and the close button go back to the game. A choice
-opens its dialog in place of the question, so Cancel there goes back to the game
-too. A use the deployment offers that cannot be taken now stays in the dialog,
-disabled, with the reason under it (and as its accessible description): "Not
-available right now." when the deployment disabled it, and for adopting "Another
-pet is already visiting. Adopt it or send it back through the door first." while a
-visitor is out; the focus then starts on the other choice. When only one use is
-offered there is no question and the button opens that use's dialog at once: this
-is the case in a default deployment, where rehoming between players is off and the
-button opens the return dialog as it always did. When neither use can be taken the
-button is drawn greyed and does nothing; when both are hidden there is no button.
+Press the house button to open **Petz Looking for a Home**. Select a pet
+and choose **Meet This Pet**, or use **Rehome one of my Petz...** at the
+left of the button row to see your own pets. You can open your roster
+while the list loads, if the server is unavailable, or when the list is
+empty. Opening your roster does not reserve a pet from the list.
+
+When shared adoptions are off, the button opens the return dialog directly.
+Cancel, Escape and the close button take you back to the game.
 
 **Rehome one of my Petz...** opens **Return a Pet to the Adoption Center**, a classic
 dialog over the game listing every adopted pet as "Name the Breed", with the pet of
@@ -155,8 +147,7 @@ or return it without sharing." and the pet stays; that attempt counts as one of 
 day's offers. After **Rename** in the pet's Petz Profile the pet can be shared under
 its new name. While the message shows, the dialog is two lines taller.
 
-With rehoming enabled, **Adopt a pet looking for a home...** opens **Petz Looking for
-a Home**: a list of the pets other players gave up, "Name the Breed" (pets of a breed
+**Petz Looking for a Home** lists the pets other players gave up as "Name the Breed" (pets of a breed
 this game does not have are hidden unless the offer includes custom files), again with the pet of the row the player is on beside it. Pick A Pet's breed
 menu is the original's, with no row for these pets. **Meet This Pet**
 claims the pet on the server, checks its file in the browser with the same rules the
@@ -197,8 +188,8 @@ toys.
   the claim is released (or expires on the server if the page is gone).
 - One visitor at a time. A pet picked by breed can be in the other slot meanwhile, as two
   adoption pets always can; Pick A Pet on the visitor's own slot gives the game's usual
-  "occupied" message. While a visitor is out, the button's question shows the adopting
-  choice disabled, with the reason.
+  "occupied" message. While a visitor is out, the list explains how to end the visit.
+  You can still choose **Rehome one of my Petz...**.
 
 ### The pet beside the list
 
@@ -259,9 +250,8 @@ Deployment keys: `adoption.rehome` (returning a pet), `adoption.rehome.share` (t
 check box) and `adoption.looking_for_home` (adopting a listed pet, which exists only
 with rehoming enabled); `adoption` covers all three. The button is drawn while either
 use is shown (with both hidden Go To is whole) and is greyed and does nothing while
-neither can be taken; a use that is shown but disabled is the disabled choice of the
-question. So with returning hidden and rehoming enabled the button is still there,
-for adopting only.
+neither can be taken. Hiding the return action leaves the list available.
+Disabling it leaves a greyed button with an explanation.
 Checks: [Rehoming between players](../testing/adoption-and-pet-files.md#rehoming-between-players).
 
 ## Suitcase toys

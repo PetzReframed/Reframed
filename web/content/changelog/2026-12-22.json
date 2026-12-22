@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "The Adoption Center’s house button now opens Petz Looking for a Home directly. Choose Rehome one of my Petz... in the same window to return a pet from your own household."
+    },
+    {
       "type": "fix",
       "message": "File Manager now loads more custom Petz 4 toyz, including toys with high IDs and shorter animations. Custom bags, treat boxes and sprays can keep their own pictures for the items they produce. If you import a Despawn Phaser or Pet Despawn Phaser, you can send Petz back to the Case. An imported Sleep Ray can put them to sleep."
     },
