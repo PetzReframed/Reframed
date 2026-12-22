@@ -5468,6 +5468,22 @@ test("a walking baby wholly outside the room is moved back to its edge and turns
   assert.ok(turn <= -75 && turn >= -100, `the baby turned to ${turn}`);
 });
 
+test("an interrupted pose places the baby at the new door without replaying the interrupted action", () => {
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24",
+                         words: [8, 4, 44, 400, ...Array(400).fill(0)]});
+  const id = "walk-432-1-2";
+  baby.room.setAttribute("href", "#" + id);
+  // Off-center pose, 25 pixels wide on each side of (7, 13).
+  baby.nodes[id].dataset.hitBalls = "[[81,7,13,20]]";
+  baby.binding.stop();
+  baby.room.setAttribute("href", "#entry-reference-0");
+  baby.binding.arrive("Kitchen");
+  assert.equal(baby.href(), "#" + id);
+  assert.equal(baby.at(), "translate(-182 638)");
+  assert.deepEqual(baby.updates(3), [[], [], []]);
+  assert.deepEqual(baby.update(), ["walk-432-0-0"]);
+});
+
 test("a baby that arrives with the player walks in from the left of the room, turned into it", () => {
   // BabyPlanEnterPlayscene (babyz/travel.md#arriving). Word 8 hides the baby for five updates. Word 4 draws the
   // height 651, a pixel below the lowest, 50 below the floor's horizon at y 600. Word 44 draws -59, the turn the plan
@@ -5478,9 +5494,9 @@ test("a baby that arrives with the player walks in from the left of the room, tu
   baby.binding.arrive("Kitchen");
   assert.equal(baby.at(), "translate(-183 651)");
   assert.deepEqual(baby.updates(3), [[], [], []]);
-  // The update the baby is drawn in starts the way to the point 400 pixels inside the room: the walk, action 432,
-  // behind the transitions from the entry's state 24 to state 26.
-  assert.deepEqual(baby.updates(3), [["reach-24-3-0"], ["walk-3-23-0"], ["walk-23-26-0"]]);
+  // ResetCharacter suppresses the first automatic transition. The first visible
+  // frame is the beginning of action 432, with no sit-to-crawl sequence.
+  assert.deepEqual(baby.update(), ["walk-432-0-0"]);
   // The first frame that carries the paws moves the rectangle back to touch the room's left edge
   // (DoLocationClipping).
   assert.equal(baby.at(), "translate(-17 651)");

@@ -7480,10 +7480,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The floor (babyz/toys.md#the-offer-and-the-reach-on-the-pages). Where the pose view holds the reach, a baby on the
   // floor under the goal drawn after a landing or a floor sleep plays its frames from the queue, and each update tests
   // a movable toy the hand holds out to it and runs the reach that the offer starts.
-  function enterFloor() {
-    // The shown frame is the last of its action, whose end state the drawn goal's action starts from.
+  function enterFloor(newRoom = false) {
+    // A room change keeps the rectangle but clears the old action. Other
+    // entries into floor play continue from the shown action's end state.
     const id = shownId();
-    const [start, end] = groupStates(id.replace(/\d+$/, ""));
+    const [start, end] = newRoom ? [null, null] : groupStates(id.replace(/\d+$/, ""));
     seat = {state: "floor", queue: [], neutral: end, shown: {id, action: {start, end, last: id}}, script: end, ticks: 0,
             offered: null, reach: null, look: null, locomote: null, play: null, popped: -1};
   }
@@ -11914,8 +11915,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function arrive(room, index = 0) {
     // The house page moves the baby into this room with the player (house-travel.mjs, babyz/travel.md). Leaving the
     // last room emptied the baby's queue, as BabySprite::ResetCharacter does (VA 0x58e338), and
-    // SwitchToNewEnvironment does so again here (VA 0x58e82f). The page shows the entry action's last frame, as after
-    // a fresh entry, left of the room, where BabyPlanEnterPlayscene puts the baby. ResetCharacter deletes every goal
+    // SwitchToNewEnvironment does so again here (VA 0x58e82f). ResetCharacter deletes every goal
     // (VA 0x58e338). A landing the player left before it ended never resumed the goals that the lift turned off, and
     // the page turns them on here, as the baby's next landing would
     // (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md). It also empties the list of emotions, where
@@ -11940,9 +11940,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const changed = clothes({need: true});
       if (needsDiaper && changed.diapered) changeDiaper(0);
     }
-    let last = 0;
-    while (doc.getElementById("entry-reference-" + (last + 1))) last++;
-    showFrame("entry-reference-" + last);
+    // SetDrawPoint moves the existing frame rectangle (0x641f9e). Use the
+    // prepared sitting pose only when the page has no live departure frame.
+    const prior = baby.travelFrame;
+    baby.travelFrame = null;
+    if (walksLive && prior && doc.getElementById(prior.id)?.dataset.liveFrame !== undefined) {
+      turn = prior.turn;
+      showFrame(prior.id);
+    } else {
+      let last = 0;
+      while (doc.getElementById("entry-reference-" + (last + 1))) last++;
+      showFrame("entry-reference-" + last);
+    }
     roomPose.setAttribute("transform", "translate(0 0)");
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
     // All selected playmates have a place in every room, including a baby that stayed
@@ -11972,7 +11981,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // in that one update, as after a lift from the crib.
       goals.begin(9, 99);
       if (doc.getElementById("reach-0")) {
-        enterFloor();
+        enterFloor(walksLive);
+        // ResetCharacter clears the stack and suppresses the next transition
+        // (0x58e341–0x58e35b). The first stride has no earlier action to align with.
+        if (walksLive) seat.suppress = seat.noAlign = true;
         seat.arrival = {turn: inward, inset};
         if (!locomoteToPoint(target)) {
           seat.arrival = null;
@@ -12061,6 +12073,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // forward (VA 0x58e467), and the page puts the head straight at once: the baby is out of sight until the next room
     // shows it, and a frame the slider chooses is shown as it was prepared. It ends a thrown toy's flight and lets the
     // toy's physics go on (0x58e615, SetPhysical(1) at 0x58e64d), as the flight's end does (landFlight).
+    if (walksLive) baby.travelFrame = {id: shownId(), turn};
     stopDescent();
     haulTo = null;
     fallingTears.forEach(dryTear);
