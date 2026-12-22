@@ -71,8 +71,8 @@ function voiceListeners(doc) {
 
 // The game side the capture talks to (browser-voice-capture.js).
 // The capture also reports, without ids, when its level reaches 3 or drops below it: the page event babyz-voice-sound,
-// detail {loud}. While the level is 3 or more, HandleVoiceRec pushes event 42, a sound without a word, once every 28
-// frames (VA 0x611ab5-0x611af6), which the baby's entry playback counts.
+// detail {loud}. With no word and a level of 3 or more, HandleVoiceRec pushes event 42 after
+// more than 28 frames since the last one (VA 0x611a74-0x611af6). Entry playback counts the frames.
 export function babyzVoiceGame(doc, words) {
   const listed = words.map(({id, text, concept}) => ({id, text, concept}));
   const snapshot = () => ({words: listed, names: voiceListeners(doc).map(({id, text}) => ({id, text})), focus: null});

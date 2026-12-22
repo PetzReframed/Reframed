@@ -690,6 +690,30 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in HEARD_CODE:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_repetition_and_teaching_use_the_current_sound_event(self):
+        # HandleVoiceRec sends a word (43) or, only without a word, a sound (42).
+        # The level must reach three and the current frame must exceed the last plus 28.
+        self.assertEqual(self.at(0x611a8d, 0x611a93, 0x611a97, 0x611aa9, 0x611ab3),
+                         [("mov", "eax, dword ptr [edx + 0x10]"), ("cmp", "dword ptr [ebp - 8], -1"),
+                          ("je", "0x611ab5"), ("push", "0x2b"), ("jmp", "0x611afc")])
+        self.assertEqual(self.at(0x611ab5, 0x611ab9, 0x611ac0, 0x611ac9, 0x611acf, 0x611ae0, 0x611af6),
+                         [("cmp", "dword ptr [ebp - 4], 3"), ("jl", "0x611afc"), ("add", "eax, 0x1c"),
+                          ("cmp", "dword ptr [ecx + 0x67c], eax"), ("jle", "0x611afc"),
+                          ("push", "0x2a"), ("mov", "dword ptr [0x7c7768], edx")])
+        # RunUpdate clears +0x168e on the AlpoSprite. The same pointer minus 0x3b50
+        # calls HandleEvents on the baby, where event 42 sets +0x51de for this update.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8a0), 0x53012b)
+        self.assertEqual(self.at(0x58767e, 0x587684, 0x587a8b, 0x587a91, 0x587aa3, 0x53061f),
+                         [("mov", "ecx, dword ptr [ebp - 0x4e4]"), ("mov", "byte ptr [ecx + 0x168e], 0"),
+                          ("mov", "ecx, dword ptr [ebp - 0x4e4]"), ("sub", "ecx, 0x3b50"),
+                          ("call", "dword ptr [eax + 0x8a0]"), ("mov", "byte ptr [edx + 0x51de], 1")])
+        # Plans 32 and 40 read the byte before LookAtUserEarCock.
+        self.assertEqual(self.slot(BABY_VTABLE, 0xf8), 0x4db896)
+        self.assertEqual(self.at(0x575802, 0x57585a, 0x5758bb, 0x57832a, 0x578332, 0x57833c),
+                         [("mov", "dl, byte ptr [ecx + 0x51de]"), ("call", "dword ptr [edx + 0xf8]"),
+                          ("mov", "al, byte ptr [edx + 0x51de]"), ("mov", "cl, byte ptr [eax + 0x51de]"),
+                          ("je", "0x578353"), ("call", "dword ptr [eax + 0xf8]")])
+
     def test_the_crib_keeps_a_baby_in_the_area_that_receives_voice_events(self):
         # EventList::PushEvent requires an Area. The held state returns a contained baby to it.
         self.assertEqual(self.at(0x5a39ac, 0x5a39f1, 0x539f7b, 0x539f88, 0x539f95),
@@ -1835,11 +1859,9 @@ REACT_TO_NO_PLAN = (
 # InitDramaManager, HandleVoiceRecognition, ReactToVoiceInterpretation and IncrementSoothed of BabySprite.
 HEARD_SLOTS = ((0xbc, 0x4d9e77), (0x63c, 0x45388f), (0x79c, 0x599b04), (0x7a0, 0x599c76), (0x87c, 0x52f68f))
 HEARD_CODE = (
-    # HandleVoiceRec pushes event 42 while the level is 3 or more, 28 frames after the last; HandleEvents sets byte
-    # 0x51de for it, and the one clear found is InitBabySprite's. RunUpdate calls HandleVoiceRecognition, which passes -2 while
-    # the byte is set and no phrase was handled.
-    (0x611ab5, ("cmp", "dword ptr [ebp - 4], 3")), (0x611ac0, ("add", "eax, 0x1c")), (0x611ae0, ("push", "0x2a")),
-    (0x53061f, ("mov", "byte ptr [edx + 0x51de], 1")), (0x583bf1, ("mov", "byte ptr [eax + 0x51de], 0")),
+    # InitBabySprite starts the sound byte clear. RunUpdate calls HandleVoiceRecognition,
+    # which passes -2 while this update's byte is set and no phrase was handled.
+    (0x583bf1, ("mov", "byte ptr [eax + 0x51de], 0")),
     (0x58807a, ("call", "dword ptr [edx + 0x79c]")), (0x599c41, ("mov", "al, byte ptr [edx + 0x51de]")),
     (0x599c62, ("push", "-2")), (0x599c6c, ("call", "dword ptr [edx + 0x7a0]")),
     # ReactToVoiceInterpretation for -2, 0 and 2: percentChance(25) for IncrementSoothed(1), the urgency of drama

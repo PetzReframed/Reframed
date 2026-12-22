@@ -3084,9 +3084,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // vocalization through GetABabyVocalization(token, 0, -1, 0, 0), and clears the one that waits (0x585a9b-0x585b0a).
   // The waiting vocalization names the drama variable it marks when it is said (0x753c, -1 for none), and the page
   // keeps the frames of drama variable 1, the only one a vocalization marks on the page. `loud` is whether the microphone's level is 3 or more
-  // (voice.mjs), `soundAt` the update of the last event 42, `heardSound` byte 0x51de, which event 42, a sound without
-  // a word, sets (BabySprite::HandleEvents, VA 0x53061f), and `handled` tells the next update that a heard word was
-  // handled. A heard word goes to `shown()`, the binding of the room the player is in.
+  // (voice.mjs), `soundAt` the update of the last event 42, and `handled` tells the next update a word
+  // arrived instead. The word goes to `shown()`, the binding of the room the player is in.
   //
   // The baby's crying (babyz/autonomous-play.md#the-crying-stage): `cry` is null for crying stage -1 (field 0x5490) and
   // keeps the cry's own fields while it cries, `soothed` and `soothedAt` are the soothed count and its last frame
@@ -3108,7 +3107,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
                           dramaZero: [],
-                          dramaOne: [], dramaTwo: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
+                          dramaOne: [], dramaTwo: [], loud: false, soundAt: -Infinity, handled: false,
                           cry: null, soothed: 0, soothedAt: -Infinity, disciplined: 0, wanted: -1,
                           tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: [],
                           dramaSix: [], repeatAfterLesson: 0} : null;
@@ -3128,11 +3127,12 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
       // controls and the microphone send the same dictionary words.
       const house = doc.mainDocument ?? doc, audience = house.getElementById("babyz-say-to");
       const {concept, word, teach, address} = event.detail;
+      // A word rules out a sound-only event for every listener (0x611a93–0x611ab3).
+      voice.handled = true;
       // A baby can still hear its own name when another is addressed (0x599ef5).
       // To another listener the name is a general sound, concept 2.
       if (audience?.disabled || (audience?.value && audience.value !== stored?.adoptionId &&
           address !== stored?.adoptionId)) return;
-      voice.handled = true;
       const result = shown()?.hear(address && address !== stored?.adoptionId ? 2 : concept, word, teach);
       // Only one listener reports the result of a group lesson, even with the primary baby in a crib.
       const reporter = audience?.value || audience?.dataset?.lead;
@@ -3945,7 +3945,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (playToy) voice.repeatAfterLesson = baby.developmentTicks + 42;
     },
     speechStage: () => baby.development[1],
-    phrase: () => voice.phrase, loud: () => voice.loud,
+    phrase: () => voice.phrase, loud: hearsSound,
     listen, reply, listenEyes: wide => askEyes(wide ? "wide" : "normal", tiredLevel(), false, wide),
     wantWord,
     // The cry's plan (PLANS[6]): the crying stage at field 0x5490 and the crying sound at 0x54a8, the layered frames
@@ -5685,22 +5685,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const action = [0, 23, 111][(random() >> 2) % 3];
     if (pendingVoice.token === -1) requestSound(action || [26, 26, 26, 24][(random() >> 2) % 4]);
   }
+  function hearsSound() {
+    // RunUpdate clears +0x51de through AlpoSprite (+0x3b50 + 0x168e, 0x587684). HandleEvents
+    // sets it for event 42 (0x53061f). Both listening plans read that one update's cue
+    // (0x575802, 0x57832a). HandleVoiceRec requires no word and a gap over 28 frames (0x611a74).
+    return voice.loud && !voice.handled && activeTicks() > voice.soundAt + 28;
+  }
   function voiceRecognition() {
-    // HandleVoiceRec pushes event 42 while the level is 3 or more, more than 28 frames after the last one (VA
-    // 0x611ab5-0x611af6); the page counts the baby's updates for the frames, and its first event comes at once, as
-    // the original's frame count lies far past 28 by then. HandleVoiceRecognition (0x599b04), which RunUpdate calls
-    // before HandleVocalization and the goals (call at 0x58807a), reacts as to concept -2 in an update that
-    // handles no word while byte 0x51de is set (0x599c3c-0x599c6c). The page reacts to a heard word when it arrives,
-    // and its next update counts it as handled. The page clears the byte with the reaction, where the original's code
-    // clears it only in InitBabySprite (babyz/bugs/original/one-sound-keeps-the-baby-reacting.md), so a sound brings
-    // one reaction and a lasting sound another after more than 28 active updates.
     if (!voice) return;
-    if (voice.loud && activeTicks() > voice.soundAt + 28) {
-      voice.heardSound = true;
+    if (hearsSound()) {
       voice.soundAt = activeTicks();
-    }
-    if (voice.heardSound && !voice.handled) {
-      voice.heardSound = false;
       // Concept -2 passes the same listener check as words (0x599c62, 0x599ef5).
       // Keep the level and event timing even while another baby is addressed.
       const audience = (doc.mainDocument ?? doc).getElementById("babyz-say-to");

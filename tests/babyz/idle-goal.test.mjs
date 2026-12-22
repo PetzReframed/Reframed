@@ -8241,6 +8241,30 @@ test("a pending correction keeps the listener selected after the player spoke", 
   assert.equal(audience.value, "other");
 });
 
+test("a sustained sound only turns a listener's head on a fresh cue during repetition and teaching", () => {
+  const repeater = idleBaby({voice: true, crawl: true, live: true, entry: "24,24", sit: 3, words: Array(1000).fill(0),
+                             stored: {development: "0,7,0,0"}, dictionary: lesson});
+  repeater.entered();
+  repeater.updates(4);
+  repeater.words.fill(180);
+  repeater.hear(93, 0);
+  repeater.updates(12);
+  for (const [baby, goal] of [[repeater, "reactToSound"], [groupLesson().learner, "teach"]]) {
+    assert.equal(baby.resumes().at(-1), goal);
+    baby.looks();
+    baby.noise();
+    // A draw of 45 always misses the spontaneous glance. A sound can catch the
+    // listener's attention only on a listening step that coincides with event 42.
+    const turns = [];
+    for (let update = 1; update <= 60; update++) {
+      baby.update();
+      if (baby.looks().some(([kind]) => kind === "earCock")) turns.push(update);
+    }
+    assert.equal(baby.resumes().at(-1), goal);
+    assert.ok(turns.length && turns.every(update => [1, 30, 59].includes(update)), goal + " " + turns);
+  }
+});
+
 test("a loud sound addressed to another baby waits for a fresh sound event after All babies", () => {
   const {audience, learner, other} = groupLesson();
   learner.hear(3, 2);
@@ -9496,7 +9520,24 @@ test("the biorhythms' block gives a baby awake the hiccups at a 1 and then a 30 
   assert.equal(hiccups(4), false);
 });
 
-test("a loud sound makes the baby ask for action 111 once, and a lasting one a curious sound 28 updates later", () => {
+test("a sound ending with a recognized word cannot prompt another reply on the next update", () => {
+  const baby = idleBaby({voice: true, entry: "24,24", scriptWords: [], words: Array(300).fill(0)});
+  baby.entered();
+  baby.updates(4);
+  baby.noise();
+  baby.hear(9);
+  baby.update();
+  baby.noise(false);
+  baby.update();
+  assert.equal(baby.state.voice.soothed, 0);
+  assert.equal(baby.state.voice.soundAt, -Infinity);
+  // No sound-only event has occurred yet, so a fresh noise can soothe at once.
+  baby.noise();
+  baby.update();
+  assert.equal(baby.state.voice.soothed, 1);
+});
+
+test("a loud sound makes the baby ask for action 111 once, and a lasting one a curious sound 29 updates later", () => {
   // As in the test of praise: the follow-up's action 23, then Babble (word 0, phoneme word 0).
   const baby = idleBaby({voice: true, entry: "24,24", words: [0, 0, 0]});
   baby.words.push(0, 0, 0);
@@ -9504,8 +9545,8 @@ test("a loud sound makes the baby ask for action 111 once, and a lasting one a c
   baby.words.push(0, 0);
   baby.update();
   assert.deepEqual(baby.voices(), ["23a"]);
-  // The sound gives event 42 in the next update, which handles a heard word (concept 9, which does nothing) and so
-  // does not react. Babble's 5 percent fails for word 20.
+  // A heard word (concept 9, which does nothing) prevents event 42 in this update.
+  // Babble's 5 percent fails for word 20.
   baby.noise();
   baby.hear(9);
   baby.words.push(20);
@@ -9518,11 +9559,11 @@ test("a loud sound makes the baby ask for action 111 once, and a lasting one a c
   baby.update();
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.voices(), ["111b"]);
-  // The page clears the byte with the reaction. Another loud sound in the next 28 updates gives no event, so these
-  // updates make only Babble's draw.
+  // The first event came on the update without a word. Another loud sound in the
+  // next 28 updates gives no event, so these updates make only Babble's draw.
   baby.noise(false);
   baby.noise();
-  for (let update = 0; update < 27; update++) {
+  for (let update = 0; update < 28; update++) {
     baby.words.push(20);
     baby.update();
     assert.deepEqual(baby.words, []);
