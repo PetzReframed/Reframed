@@ -1481,24 +1481,32 @@ def check_teaching(page):
       window.lessons = [];
       document.addEventListener("babyz-resume-after-held", e => lessons.push(e.detail.goal));
     }""")
-    # A baby already playing with one toy can learn the name of the other.
+    # The baby may be busy with one toy or give up reaching it. The ordinary
+    # praise buttons also become enabled when a lesson ends without a reply.
+    # Only answer during an actual turn, after observing the wait for that word.
     for i in range(16):
         word.select_option(label="rattle" if i % 2 == 0 else "ball")
         page.locator("#babyz-teach").press("Enter")
         page.clock.run_for(300)
-        if page.evaluate("lessons.includes('teach')") and yes.is_disabled():
+        if not yes.is_disabled():
+            continue
+        expect(progress).not_to_contain_text("picture book")
+        expect(progress).to_contain_text("Wait")
+        expect(no).to_be_disabled()
+        for _ in range(180):
+            page.clock.run_for(90)
+            if yes.is_enabled():
+                break
+        if "Yes or No now" in progress.text_content():
             break
+        if yes.is_disabled():
+            raise AssertionError(("Lesson did not advance", page.evaluate("lessons"), progress.text_content()))
     else:
-        raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content()))
-    expect(progress).not_to_contain_text("picture book")
-    expect(progress).to_contain_text("Wait")
-    expect(no).to_be_disabled()
-    # An answer can expire if given as soon as the baby starts a lesson.
-    for _ in range(60):
-        page.clock.run_for(90)
-        if yes.is_enabled():
-            break
+        raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content(),
+                              progress.text_content()))
+    assert page.evaluate("lessons.includes('teach')")
     expect(progress).to_contain_text("Yes or No now")
+    expect(yes).to_be_enabled()
     expect(no).to_be_enabled()
     yes.press("Enter")
     page.clock.run_for(150)
