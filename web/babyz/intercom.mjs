@@ -1311,7 +1311,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // the friction it rests with.
   let {friction} = physics;
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
-  let previousSlot, previousCribX, previousFloat, floating = null, fromChest = null;
+  let previousSlot, previousCribX, previousFloat, floating = null, fromSlot = null;
   const pending = new Map();
   // The room requests one update every 30 ms. Its conversion of 14 completed updates
   // to a game second does not set the cadence of a toy's motion or filmstrip.
@@ -1387,6 +1387,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (floating) record.tub = floating.slot;
     if (toy.dataset?.chestSlot !== undefined) record.chest = Number(toy.dataset.chestSlot);
     else if (scene !== home) record.destination = scene.dataset.room;
+    if (toy.dataset?.shelfSlot !== undefined) record.shelf = Number(toy.dataset.shelfSlot);
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
     if (physics.adjectives) record.adjectives = physics.adjectives;
@@ -2759,8 +2760,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         ({shownRoll, friction, speed, drawn} = beforeGrab);
         Object.assign(fudger, beforeGrab.fudger);
       }
-      if (fromChest !== null) restoreSlot(fromChest);
-      fromChest = null;
+      if (fromSlot) restoreSlot(fromSlot.slot, fromSlot.key);
+      fromSlot = null;
       for (const [kind, {callback, addVelocity}] of pending) nextTick(kind, callback, undefined, addVelocity);
       // The grab took a block out of its structure. It stands on it again where it can, and falls where it cannot.
       if (stacker && !supported() && toy.dataset.chestSlot === undefined && stacker.drop() !== "stack" && !pending.has("motion")) {
@@ -2769,13 +2770,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       }
       return;
     }
-    fromChest = null;
+    fromSlot = null;
     blower?.reset();
     timekeeper?.drop();
     pending.clear();
     // A successful offer clears the hand while the baby keeps the toy (0x55e902, 0x55ed30).
     if (babyHolds()) return;
-    if (toy.dataset?.chestSlot !== undefined) {
+    if (toy.dataset?.chestSlot !== undefined || toy.dataset?.shelfSlot !== undefined) {
       if (turnTimer !== null) timers.clearTimeout(turnTimer);
       turnTimer = null;
       if (doll) {
@@ -3149,7 +3150,15 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         (scene.querySelector(".closet-contents[data-keeps]") || scene.querySelector("#kitchen-fridge"))) {
       // A cabinet uses the hand to choose a shelf even when the toy started in another room (0x65cc19).
       detail.hand = at;
+      if (scene !== home && canStow() && scene.querySelector("#kitchen-fridge")) detail.roomToy = toy;
       toy.dispatchEvent(ask);
+      if (detail.shelf !== undefined) {
+        storeInSlot(detail.shelf, "shelf");
+        release(event.pointerId, false);
+        dropSound(lastFreePosition);
+        savePosition();
+        return;
+      }
     }
     if (ask.defaultPrevented || intoBox.defaultPrevented || dressesBaby()) {
       away = true;
@@ -3262,9 +3271,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       fixtures = rectangles(scene.dataset.wallBlockers);
     }
   }
-  function storeInSlot(slot) {
+  function storeInSlot(slot, key = "chest") {
     blower?.stop();
-    toy.dataset.chestSlot = String(slot);
+    toy.dataset[key + "Slot"] = String(slot);
     svg.setAttribute("display", "none");
   }
   function chestFrame(fallback) {
@@ -3274,12 +3283,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (stacker || !validRect || !Number.isInteger(saved.face)) return current;
     return toy.querySelectorAll("[data-neutral]")[saved.face] ?? current;
   }
-  function freeSavedSlot(slot, offered = false) {
+  function freeSavedSlot(slot, key, offered = false) {
     if (roomsRestored(toy.ownerDocument)) return;
     try {
       const kept = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
-      if (kept?.chest !== slot) return; // Leave a newer placement alone.
-      delete kept.chest;
+      if (kept?.[key] !== slot) return; // Leave a newer placement alone.
+      delete kept[key];
       if (offered) {
         // A baby takes the toy without a drop. For a reload during the hold, keep its packed
         // resting pose (a doll's held frame can be larger) on the floor under the hand.
@@ -3293,18 +3302,19 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       }
       clock.localStorage.setItem(storageKey, JSON.stringify(kept));
     } catch {
-      // The toy still leaves the chest when storage is blocked.
+      // The toy still leaves the slot when storage is blocked.
     }
   }
-  function restoreSlot(slot) {
+  function restoreSlot(slot, key = "chest") {
+    const container = key === "chest" ? chest : scene.querySelector("#kitchen-fridge");
     const detail = {toy, slot, frame: chestFrame(rest), accepted: false};
-    toy.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
-    if (detail.accepted || chest.dataset?.ready === undefined) storeInSlot(slot);
+    toy.dispatchEvent(new CustomEvent("babyz-" + key + "-restore", {bubbles: true, detail}));
+    if (detail.accepted || (container && container.dataset?.ready === undefined)) storeInSlot(slot, key);
     else {
-      delete toy.dataset.chestSlot;
+      delete toy.dataset[key + "Slot"];
       svg.removeAttribute("display");
-      // A smaller chest or an occupied slot returns this toy to its room.
-      freeSavedSlot(slot);
+      // A missing container, smaller cabinet or occupied slot leaves this toy in its room.
+      freeSavedSlot(slot, key);
     }
   }
   function stow(id, point, hand) {
@@ -3317,10 +3327,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     return true;
   }
   if (caseable) {
-    if (validRect && Number.isInteger(saved.chest) && canStow() && svg.getAttribute("display") !== "none") {
-      restoreSlot(saved.chest);
+    if (validRect && canStow() && svg.getAttribute("display") !== "none") {
+      if (Number.isInteger(saved.chest)) restoreSlot(saved.chest);
+      else if (Number.isInteger(saved.shelf)) restoreSlot(saved.shelf, "shelf");
     }
     toy.addEventListener("babyz-chest-sync", () => restoreSlot(Number(toy.dataset.chestSlot)));
+    toy.addEventListener("babyz-shelf-sync", () => restoreSlot(Number(toy.dataset.shelfSlot), "shelf"));
     toy.addEventListener("babyz-chest-transfer", ({detail: {scene: target, slot, point}}) => {
       if (slot !== null) {
         storeInSlot(slot);
@@ -3349,16 +3361,17 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       checkBrush();
       startToyMotion(lastFreePosition, 0, 0, true);
     });
-    toy.addEventListener("babyz-chest-take", ({detail}) => {
+    for (const key of ["chest", "shelf"]) toy.addEventListener("babyz-" + key + "-take", ({detail}) => {
       const {scene: target, pointer: press} = detail;
-      if (toy.dataset.chestSlot === undefined || target.dataset.heldToy || target.querySelector('[data-held="true"]')) return;
+      const stored = toy.dataset[key + "Slot"];
+      if (stored === undefined || target.dataset.heldToy || target.querySelector('[data-held="true"]')) return;
       arriveIn(target);
-      fromChest = Number(toy.dataset.chestSlot);
-      delete toy.dataset.chestSlot;
+      fromSlot = {slot: Number(stored), key};
+      delete toy.dataset[key + "Slot"];
       svg.removeAttribute("display");
       if (!pick(press.pointerId)) {
-        storeInSlot(fromChest);
-        fromChest = null;
+        storeInSlot(fromSlot.slot, key);
+        fromSlot = null;
         return;
       }
       detail.taken = true;
@@ -3481,7 +3494,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (detail.actor) detail.accepted = accepted;
     if (!accepted || babyHolds()) return;
     toy.dataset.babyHolder = detail.actor || "main";
-    if (fromChest !== null) freeSavedSlot(fromChest, true);
+    if (fromSlot) freeSavedSlot(fromSlot.slot, fromSlot.key, true);
     if (pointer !== null) release(pointer, false);
     if (kind === "rattle") {
       // RunUpdate checks the shake even in a baby's hand (0x6a82e6). End the cursor swing and leave
@@ -3957,6 +3970,7 @@ function copyToy(model, id, clock, above = model.ownerSVGElement, bucket) {
   delete toy.dataset.cribX;
   delete toy.dataset.tubSlot;
   delete toy.dataset.chestSlot;
+  delete toy.dataset.shelfSlot;
   toy.setAttribute("aria-pressed", "false");
   // The copy is a new toy at rest. The model may show the last frame of a roll, a drop or a beat, and the Rattle any
   // roll, so the copy shows only the frame its model rested on when it was bound

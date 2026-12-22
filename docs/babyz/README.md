@@ -359,6 +359,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Picked flowers stayed in the Back Yard](bugs/port/picked-flowers-in-the-toy-chest.md) | The chest, tray and crib treated a picked flower as a loose seed. |
 | [Bubbles left in another room stopped new bubbles](bugs/port/hidden-room-bubbles.md) | At most four bubbles wait in the room you leave, freeing space for bubbles in other rooms. |
 | [A seated baby could not invite a playmate over](bugs/port/visiting-a-crib.md) | A floor visitor can approach an awake baby on a couch or in a crib and wait below a high ledge. |
+| [Kitchen shelves refused toys from the Toy Chest](bugs/port/visiting-toys-on-kitchen-shelves.md) | Store a visiting toy on a free shelf and take back the same copy. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

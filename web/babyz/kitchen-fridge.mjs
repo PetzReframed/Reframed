@@ -1137,18 +1137,29 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const bottle = contents.find(item => item?.dataset.stored === "milk-bottle" && item.dataset.places);
   // Intercom and Spoon already supply the room models and the hand. The cabinet keeps a separate Away drawing.
   const caseable = new Map(Array.from(fridge.querySelectorAll("[data-caseable]"), item => [item.dataset.caseable, item]));
-  function storeToy(kind, slot) {
-    if (!caseable.has(kind) || !Number.isSafeInteger(slot) || !slots[slot] || contents[slot]) return false;
-    const stored = caseable.get(kind).cloneNode(true);
+  const visitors = new Map(Array.from(fridge.querySelectorAll("[data-shelf-kind]"), item => [item.dataset.shelfKind, item]));
+  function storeToy(kind, slot, roomToy) {
+    const model = caseable.get(kind) ?? (roomToy && visitors.get(kind));
+    if (!model || !Number.isSafeInteger(slot) || !slots[slot] || contents[slot]) return false;
+    if (roomToy && slots[slot].door.name === "left" && width <= 950) return false;
+    const stored = model.cloneNode(true);
     stored.dataset.stored = kind;
+    if (roomToy) {
+      // MoveAlpoInside keeps the same sprite in Limbo (0x65ccdf). Its own room record saves the
+      // shelf, even when the local closet also supplies this kind of toy.
+      stored.roomToy = roomToy;
+      delete stored.dataset.caseable;
+    }
     putOnShelf(stored, slot);
     return true;
   }
   scene.addEventListener("babyz-closet-drop", event => {
-    const {kind, hand, point} = event.detail;
-    if (hand && storeToy(kind, openSlot(hand, point))) {
+    const {kind, hand, point, roomToy} = event.detail;
+    const slot = hand ? openSlot(hand, point) : -1;
+    if (storeToy(kind, slot, roomToy)) {
       event.preventDefault();
-      saveFoods();
+      if (roomToy) event.detail.shelf = slot;
+      else saveFoods();
     }
   });
   scene.addEventListener("babyz-cabinet-cancel", ({detail}) => {
@@ -1391,6 +1402,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   } else {
     for (const door of doors) if (door.first) storeToy(door.first, door.slot);
   }
+  // Restored food and local toys claim their places first, whichever room binds first.
+  scene.addEventListener("babyz-shelf-restore", ({detail}) => {
+    detail.accepted = storeToy(detail.toy.dataset.toyKind, detail.slot, detail.toy);
+  });
+  fridge.dataset.ready = "";
+  for (const toy of scene.querySelectorAll("[data-shelf-slot]")) toy.dispatchEvent(new Event("babyz-shelf-sync"));
   restoring = false;
   if (saveAfterRestore) saveFoods();
   doc.addEventListener("babyz-closet-take", event => {
@@ -1424,7 +1441,14 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const slot = atOven ? ovenSlot : openSlot(point, point);
     if (slot >= 0 && contents[slot]) {
       const stored = contents[slot];
-      if (bottle && stored.dataset.stored === "milk-bottle") {
+      if (stored.roomToy) {
+        const detail = {scene, pointer: event, taken: false};
+        stored.roomToy.dispatchEvent(new CustomEvent("babyz-shelf-take", {detail}));
+        if (detail.taken) {
+          contents[slot] = null;
+          stored.remove();
+        }
+      } else if (bottle && stored.dataset.stored === "milk-bottle") {
         const take = new CustomEvent("babyz-fridge-bottle-take", {cancelable: true, detail: {pointer: event, slot}});
         scene.dispatchEvent(take);
         if (take.defaultPrevented) {

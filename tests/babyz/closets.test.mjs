@@ -355,7 +355,7 @@ test("a shelf copy stays unique after a refill count or a browser restore", asyn
   assert.equal(r.closets[0].itemAt(1), undefined);
 });
 
-test("a unique book stays off the Nursery shelf in the Frog and in another room until put away", async () => {
+test("a unique book stays off the Nursery shelf in the Frog, a cabinet and another room until put away", async () => {
   const copy = bookCopy("alphabet-book-closet-1"), view = copy.ownerSVGElement;
   copy.dataset.chestSlot = "0";
   view.setAttribute("display", "none");
@@ -376,6 +376,11 @@ test("a unique book stays off the Nursery shelf in the Frog and in another room 
   other.children.push(view);
   view.parent = other;
   delete copy.dataset.chestSlot;
+  copy.dataset.shelfSlot = "2";
+  r.closets[0].reset();
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  assert.equal(r.closets[0].itemAt(1), undefined);
+  delete copy.dataset.shelfSlot;
   view.removeAttribute("display");
   r.closets[0].reset();
   assert.deepEqual(r.shown(r.first), ["a-0"]);

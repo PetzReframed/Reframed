@@ -91,11 +91,11 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   let countTimer = null, buttonTimer = null, pointer = null, at = null;
   const closet = {position: start, counts: slots.map(() => 0), slots, columns, isOpen};
   // SpriteCloset::toy_can_be_instantiated (VA 0x6605f7) checks the unique flag for both drawing and pickup.
-  // A book can be in another room or hidden inside the Frog. Hidden models and returned books have no slot.
+  // A book can be hidden in the Frog or a Kitchen cabinet. Hidden models and returned books have no slot.
   function available(item) {
     if (item.dataset.unique === undefined) return true;
     const copies = doc.querySelectorAll(`[data-toy-kind="${item.dataset.takes}"]`);
-    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined ||
+    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined || toy.dataset.shelfSlot !== undefined ||
                                       toy.ownerSVGElement.getAttribute("display") !== "none");
   }
   closet.entryAt = slot => slot + closet.position * columns;

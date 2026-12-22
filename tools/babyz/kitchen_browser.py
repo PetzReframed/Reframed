@@ -11,6 +11,7 @@ from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.adoption import NewBaby
 from tools.babyz.butterflies import butterfly_view
+from tools.babyz.chest import storage_strips
 from tools.babyz.closet import door_sounds
 from tools.babyz.clothing import WHITE_DIAPER, saved_clothes
 from tools.babyz.hosted_nursery import write_hosted_nursery
@@ -259,7 +260,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     caseable = carried + (["Spoon"] if closet else [])
     microwave = next((layer["microwave"] for layer in layers if "microwave" in layer), ())
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index], freezer,
-                         walls=walls, caseable=caseable if walls else (), microwave=microwave)
+                         walls=walls, caseable=caseable if walls else (), microwave=microwave,
+                         visitors=storage_strips(game_dir, cabinet=True) if house is not None else ())
     # The foods the closet gives that the refrigerator does not hold come as models (babyz/kitchen.md#the-food-closet).
     models = (food_models(game_dir, fridge["slots"], colors, width, height, language)
               if closet else {"foods": "", "sounds": {}})
