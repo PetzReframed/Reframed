@@ -242,6 +242,13 @@ class MedicineCabinetInputs(unittest.TestCase):
 @unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
                      "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledMedicineCabinetTests(MedicineCabinetInputs):
+    def test_medicine_cabinet_saves_its_state(self):
+        # Twelfth argument of Sprite_Bi_State_Alpo is true for MedCab (saved state).
+        code = self.code(self.room, 0x1d81, 50)
+        self.assertEqual(code.hex(), "6a01" + "6878f80010" * 4 + "6a0153535353536860f50010"
+                         "8bce895c2470895c2458ff15b0540010")
+        self.assertEqual(self.code(self.room, 0xf560, 7), b"MedCab\0")
+
     def test_head_ball_for_brushing(self):
         # Entry 11 of the table that MapFromUBall reads (VA 0x794694), the ball over the top of the baby's head that
         # Sprite_Brus::IsBrushingTopOfHead asks for, is ball 35.

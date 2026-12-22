@@ -23,7 +23,7 @@ function playroom(records = new Map(), large = false, center = null) {
     localStorage: {getItem: key => records.get(key), setItem: (key, value) => records.set(key, value),
                    removeItem: key => records.delete(key)},
     setTimeout(fn, delay) {
-      assert.equal(delay, toys.some(toy => toy.dataset.babyHolder) ? 30 : 1000 / 14);
+      assert.equal(delay, 30);
       timers.add(fn);
       return fn;
     },

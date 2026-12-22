@@ -40,12 +40,12 @@ function ballToy(id, dataset, sounds = [], events = []) {
   };
 }
 
-function clockWith(storage, random, interval = 30) {
+function clockWith(storage, random) {
   const timers = new Set(), hides = [];
   const clock = {
     Math: {random}, localStorage: storage,
     addEventListener(type, fn) { if (type === "pagehide") hides.push(fn); },
-    setTimeout(fn, ms) { assert.equal(ms, interval); timers.add(fn); return fn; },
+    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
   const advance = () => {
@@ -768,7 +768,7 @@ test("the Family Room's Train and Plane hang from their own (300, 300) and keep 
 test("a potted plant hangs from (300, 300), sounds on pickup and keeps its own position and physics", () => {
   for (const [room, kind] of [["Family Room", "tall-green-plant"], ["Kitchen", "yellow-flowers-plant"]]) {
     const records = new Map(), sounds = [];
-    const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0, 1000 / 14);
+    const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
     const id = room.toLowerCase().replace(" ", "-") + "-" + kind;
     const toy = ballToy(id, {toyKind: kind, room}, sounds);
     bindNurseryToy(toy, clock);
@@ -868,7 +868,7 @@ test("only an unsupported, free ball falls again after two matching draws", () =
 
 test("a Yellow Flowers Plant set down above the counter stays on it with the saved friction and bounce", () => {
   const records = new Map();
-  const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0, 1000 / 14);
+  const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
   const plant = ballToy("kitchen-yellow-flowers-plant-7",
     {toyKind: "yellow-flowers-plant", room: "Kitchen", placement: "3,4,39,40,73,12", friction: "73", elasticity: "12"});
   plant.closest().querySelector("[data-room-floors]").dataset.roomLedges = "72,60,160,66";
@@ -1186,23 +1186,24 @@ test("a plush plays its own recordings now and then, each with event 13, and kee
     const records = new Map(), sounds = [];
     // Each value gives (rand() >> 2) the value named: friction 0 of 5 and bounce 10 of 11, then the plays below.
     const draws = [0, 10, 19, 0, 0, 20, 5, 5].map(value => value * 4 / 32768);
-    let now = 1000;
     const {clock, advance, pending, pagehide} = clockWith(keptIn(records), () => draws.shift());
-    clock.performance = {now: () => now};
     const events = [];
     const toy = ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom"}, sounds, events);
     bindNurseryToy(toy, clock);
-    // No Blue Brush shares the room, so the quiet count takes no timer.
+    // With no Blue Brush and no recording, an idle plush schedules nothing.
     assert.equal(pending(), 0);
-    // A pickup within the 20 percent chance plays slot 0 and starts its quiet count at 14 Hz.
+    // A pickup within the 20 percent chance plays slot 0 and counts quiet updates only in the active room.
     toy.pointerdown({...HAND, clientX: 216, clientY: 244});
     // ToySprite's hold anchor, (128, 90).
     assert.equal(toy.transform, "translate(88 154)");
-    now += quiet * 1000 / 14 - 1;
+    let hidden = true;
+    toy.closest().closest = selector => selector === "[hidden]" && hidden ? toy.closest() : null;
+    for (let i = 0; i < quiet; i++) advance();
+    hidden = false;
+    for (let i = 1; i < quiet; i++) advance();
     // A slow drop inside the chance but before the count is spent plays only flavor 10's drop.
     toy.pointerup({...HAND, clientX: 216, clientY: 244});
     advance();
-    now += 2;
     // Outside the chance a pickup plays nothing of its own, and the next slow drop plays slot 5.
     toy.pointerdown({...HAND, clientX: 216, clientY: 244});
     toy.pointerup({...HAND, clientX: 216, clientY: 244});
@@ -1225,7 +1226,7 @@ test("a plush plays its own recordings now and then, each with event 13, and kee
 
 test("a Blue Brush sounds each plush on update 15 and again after that plush's quiet count", () => {
   for (const [kind, quiet] of [["dogz-plush", 45], ["catz-plush", 20]]) {
-    const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0, 1000 / 14);
+    const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
     const sounds = [], events = [];
     const toy = ballToy(kind, {toyKind: kind, room: "Playroom"}, sounds, events);
     toy.transform = "translate(100 20)";
@@ -1268,7 +1269,7 @@ test("a Blue Brush sounds each plush on update 15 and again after that plush's q
     assert.deepEqual(sounds, Array(2).fill(`babyz-${kind}-own5`));
     assert.deepEqual(events.map(([event, id, sprite]) => [event, id, sprite.toy]), [[13, kind, toy], [13, kind, toy]]);
     brushes.pop();
-    advance();
+    run(quiet);
     assert.equal(pending(), 0);
   }
 });
@@ -1542,8 +1543,7 @@ test("moving a plush keeps its brush count through a cancel and a drop, and putt
   const advance = (ms = 30) => {
     for (const [fn, delay] of [...timers]) if (delay === ms) { timers.delete(fn); fn(); }
   };
-  const watching = () => [...timers.values()].filter(delay => delay === 1000 / 14).length;
-  const run = count => { for (let i = 0; i < count; i++) advance(1000 / 14); };
+  const run = count => { for (let i = 0; i < count; i++) advance(); };
   const brush = {dataset: {hitRect: "100,160,130,175"}};
   function withBrush(view) {
     const toy = view.querySelector("[role=button]"), scene = toy.closest(), query = scene.querySelector;
@@ -1563,24 +1563,24 @@ test("moving a plush keeps its brush count through a cancel and a drop, and putt
   toy.pointerdown(pointer);
   run(5);
   toy.pointercancel(pointer);
-  assert.equal(watching(), 1);
+  assert.equal(timers.size, 1);
   toy.pointerdown(pointer);
-  run(5);
+  run(4);
   toy.pointerup(pointer);
   advance();
   assert.deepEqual(sounds, []);
   run(1);
   assert.deepEqual(sounds, [toy.id]);
   putBack(toy, clock, advance);
-  assert.equal(watching(), 0);
+  assert.equal(timers.size, 0);
   assert.equal(view.display, "none");
   assert.ok(takeFromCloset(page.doc, {toy: "dogz-plush", pointer}, clock));
   const copy = page.toys[1];
-  assert.equal(watching(), 1);
+  assert.equal(timers.size, 1);
   run(15);
   assert.deepEqual(sounds, [toy.id, copy.id]);
   putBack(copy, clock, advance);
-  assert.equal(watching(), 0);
+  assert.equal(timers.size, 0);
 });
 
 test("a reload keeps a closet's copy where it was left and a toy put back in the closet", () => {

@@ -476,7 +476,7 @@ function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
       place({color, floor, variant, point}, true);
     }
     refresh();
-    // Window settings can load after the refrigerator binds.
+    // Window and food closet settings can load after the refrigerator binds.
     doc.addEventListener("DOMContentLoaded", refresh, {once: true});
   }
   return (color, rect, point, coversRow) => {
@@ -563,6 +563,18 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   if (oven) contents.push(null);
   for (const stored of fridge.querySelectorAll("[data-stored]")) contents[Number(stored.dataset.slot)] = stored;
   const {width, height} = fridge.viewBox.baseVal;
+  // Restore before placing the door's stains. The left cabinet cannot be opened or shut
+  // in a narrow shell (Kitchen RVA 0x2bfa). Keep the saved choice for the wider layout.
+  for (const door of doors) {
+    if (door.name === "left" && width <= 950) continue;
+    let open = false;
+    try {
+      open = clock.localStorage?.getItem("babyz:Kitchen:door:" + door.name) === "1";
+    } catch {
+      // Without storage each cabinet starts shut.
+    }
+    if (open) drawDoor(true, door);
+  }
   // (rand() >> 2) % count, as the food modules draw.
   const draw = count => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % count;
   const timers = scene.babyzTimers ?? clock;
@@ -585,11 +597,20 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const local = point.matrixTransform(matrix.inverse());
     return [Math.floor(local.x), Math.floor(local.y)];
   }
-  function setOpen(open, {name, state}) {
+  function drawDoor(open, {name, state}) {
     fridge.dataset[state] = String(open);
     // A refrigerator magnet disappears with the door it sticks to (Sprite_Kitchen_Magnet::Draw, VA 0x633422).
     for (const node of doc.querySelectorAll(`[data-${name}-shown]`)) {
       shown(node, node.dataset[name + "Shown"] === (open ? "open" : "shut"));
+    }
+  }
+  function setOpen(open, door) {
+    drawDoor(open, door);
+    const {name} = door;
+    try {
+      clock.localStorage?.setItem("babyz:Kitchen:door:" + name, open ? "1" : "0");
+    } catch {
+      // A full store still allows the player to use each cabinet.
     }
     // The wall doors share the food closet's list. Both cold doors use Sounds_Area_Kitchen_Fridge.
     if (name === "left" || name === "middle") {

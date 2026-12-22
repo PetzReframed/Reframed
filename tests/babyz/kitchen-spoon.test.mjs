@@ -1284,7 +1284,7 @@ test("a reload brings back a food the closet gave where it rests, until it goes 
   k.press([425, 80]);
   // Held, the copy is not kept yet. Thrown to the left, it comes to rest at translate(0 231): its rectangle
   // (0, 0)-(20, 30) lies at (0, 231)-(20, 261).
-  assert.equal(records.size, 0);
+  assert.deepEqual([...records], [["babyz:Kitchen:door:right", "1"]]);
   let copy = k.doc.getElementById("peas-food-jar-closet-1");
   on(copy, "pointermove", [300, 100], 0);
   on(copy, "pointerup", [300, 100], 0);
@@ -1301,8 +1301,8 @@ test("a reload brings back a food the closet gave where it rests, until it goes 
   assert.equal(k.shelves.children.at(-1).dataset.food, "peas-food-jar-closet-1");
   assert.equal(k.shelves.children.at(-1).getAttribute("display"), "none");
   assert.equal(k.peas.getAttribute("display"), "none");
-  // Put back in the open closet, it is gone: the next reload leaves it out.
-  k.press([520, 110]);
+  // Put back in the still open closet, it is gone on the next reload.
+  assert.equal(k.closet.dataset.open, "true");
   on(copy, "pointerdown", [10, 246], 1000);
   on(copy, "pointermove", [430, 85], 1100);
   on(copy, "pointerup", [431, 86], 1130);
@@ -2197,6 +2197,43 @@ function cabinets(records = new Map(), placement = null, width = 1024, chest = f
   return {...k, shelf, saved, held};
 }
 
+test("the Kitchen remembers five cabinet doors independently and refills the food closet on reload", () => {
+  const records = new Map();
+  const states = k => {
+    const data = k.doc.getElementById("kitchen-fridge").dataset;
+    return [data.open, data.freezerOpen, data.leftOpen, data.middleOpen, k.closet.dataset.open];
+  };
+  let k = cabinets(records);
+  for (const point of [[5, 5], [130, 5], [225, 10], [320, 10], [520, 110]]) k.press(point);
+  assert.deepEqual(states(k), Array(5).fill("true"));
+  k.press([425, 40]); // Take a Spoon and cancel before the refill count ends.
+  k.cancel();
+  k = cabinets(records);
+  assert.deepEqual(states(k), Array(5).fill("true"));
+  assert.equal(k.shelves.getAttribute("display"), null);
+  assert.equal(k.shelf("left").getAttribute("display"), null);
+  assert.equal(k.opened.hidden, false);
+  assert.equal(k.contents.getAttribute("display"), null);
+  k.press([425, 40]);
+  assert.equal(k.held(), k.spoon);
+  k.cancel();
+  k.press([200, 5]);
+  k.press([300, 10]);
+  k.press([500, 50]);
+  assert.deepEqual(states(cabinets(records)), ["true", "false", "true", "false", "false"]);
+});
+
+test("an open left cabinet stays hidden when the Kitchen is too narrow to use it", () => {
+  const records = new Map();
+  const wide = cabinets(records);
+  wide.press([225, 10]);
+  wide.press([320, 10]);
+  const narrow = cabinets(records, null, 950);
+  narrow.press([225, 10]);
+  assert.equal(narrow.shelf("left").getAttribute("display"), "none");
+  assert.equal(narrow.shelf("middle").getAttribute("display"), null);
+});
+
 test("the wall doors use cabinet sounds and only the left needs a wide shell", () => {
   const narrow = cabinets(undefined, null, 950);
   narrow.press([210, 0]);
@@ -2990,12 +3027,7 @@ function toyBear(k, large) {
   const kind = large ? "big-teddy-bear" : "panda-bear";
   const toy = new FakeNode("g", {id: (k.scene.dataset.room ?? "Kitchen").toLowerCase() + "-" + kind, dataset: {toyKind: kind, doll: large ? "Big Teddy Bear" : "Panda Bear"},
     attributes: {transform: "translate(40 50)"}});
-  // A held doll follows each 30 ms baby update. On the tray or in the crib it uses the toy clock.
-  const clock = {...k.clock, setTimeout(callback, delay) {
-    assert.equal(delay, toy.dataset.babyHolder ? 30 : 1000 / 14);
-    return k.clock.setTimeout(callback, 30);
-  }};
-  return bindTrayToy({...k, clock}, toy);
+  return bindTrayToy(k, toy);
 }
 
 test("the crib holds a Panda Bear lower than other toys and leaves Big Teddy Bear outside", () => {

@@ -360,6 +360,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | Babies can flex their fingers while reaching for a toy and talking. |
 | [Bringing a baby home played the ordinary room entrance](bugs/port/visitor-landing.md) | Visitors arrive from the left and greet the player as they settle. |
 | [A baby missed a chance to answer a first gift](bugs/port/first-gift-word.md) | A playmate can learn a missing toy word when accepting a gift and reply before playing. |
+| [Cabinet doors closed on reload](bugs/port/cabinet-door-state.md) | The Kitchen and Clothes Closet keep six door positions independently. |
 | [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md) | The Sponge can wipe away a mark on each room update. |
 | [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | A travelling Spoon can leave marks in another room. A Sponge wipes them away. |
 | [Carrying a baby paused the wait between requests](bugs/port/request-waits-while-held.md) | Request waits continue in the hand. Answering a request starts the next wait. |
@@ -413,6 +414,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby could drink from a bottle but could not learn its name](bugs/port/offered-bottle-lesson.md) | Offer a Milk Bottle to teach a baby on the floor to say milk or bottle. |
 | [A baby could hear a visitor's name but could not learn it](bugs/port/visitor-lessons.md) | Teach a baby to name a butterfly or a visiting bunny. |
 | [An imported baby could miss the welcome home from Grandma](bugs/port/imported-baby-visits.md) | A baby with an unreadable visit counter now keeps a separate count in the house. |
+| [Some toys moved more slowly than the baby](bugs/port/slow-toy-updates.md) | Books, dolls, magnets, picture frames, plants and plush toys now follow the room clock. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

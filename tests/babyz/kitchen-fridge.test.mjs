@@ -805,6 +805,18 @@ test("leaving stops checks and the loop, and returning can sound a pending hum o
   assert.deepEqual(k.actions, ["start", "hum", "stop", "start"]);
 });
 
+test("the refrigerator restores its open door silently before showing any saved stains", () => {
+  const records = new Map([["babyz:Kitchen:door:fridge", "1"]]);
+  const {scene, press, events} = kitchen(storage(records), {
+    stains: true, savedStains: [{color: 184, floor: false, variant: 0, point: [34, 60]}],
+  });
+  const mark = scene.querySelector("[data-food-stain]");
+  assert.equal(mark.getAttribute("display"), "none");
+  assert.deepEqual(events, []);
+  press([12, 30]);
+  assert.equal(mark.getAttribute("display"), null);
+});
+
 test("a press on the shut door's opening region opens it and one on a strip of the open door shuts it", () => {
   const k = kitchen();
   // Shut, the left part of the door is not its opening region.

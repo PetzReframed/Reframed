@@ -12,11 +12,11 @@ const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, ti
 // installed filmstrips hold.
 const GROUPS = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["MountedA", 3], ["HangingA", 1]];
 
-function clockWith(storage, random = () => 0, interval = 1000 / 14) {
+function clockWith(storage, random = () => 0) {
   const timers = new Set();
   const clock = {
     Math: {random}, localStorage: storage, addEventListener() {},
-    setTimeout(fn, ms) { assert.equal(ms, interval); timers.add(fn); return fn; },
+    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
   // One update: each timer due runs once.
@@ -154,7 +154,7 @@ function nurseryFrame(records, blockers = "") {
     frame.setAttribute("y", String(y));
     frame.setAttribute("data-inset", `4,${y + 5},28,26`);
   });
-  const {clock, advance, pending} = clockWith(keptIn(records), () => 0, 1000 / 14);
+  const {clock, advance, pending} = clockWith(keptIn(records));
   bindNurseryToy(toy, clock);
   function drop(y, dx = 0) {
     toy.listeners.pointerdown({...HAND, clientX: 110, clientY: 116});

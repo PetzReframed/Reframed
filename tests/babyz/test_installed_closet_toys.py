@@ -1051,7 +1051,7 @@ class InstalledClosetToyTests(unittest.TestCase):
                          {"plastic": 3, "plasticPickup": 3, "cuckooClock": 5, "wood": 3, "woodPickup": 3,
                           "teddy-bear": 7})
 
-    def test_duo_ball_by_its_own_code_and_from_the_playroom_closet(self):
+    def test_duo_ball_by_its_own_code(self):
         game = Path(GAME_DIR)
         base = 0x10000000
         modules = {name: pefile.PE(str(game / "Resource/Toyz" / f"{name}.toy"))
@@ -1082,25 +1082,6 @@ class InstalledClosetToyTests(unittest.TestCase):
         own = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", "SOUNDS_BALL_D1"))
         self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own)[1]],
                          ["ball.wav"])
-        # The larger Playroom's page carries a hidden Duo Ball model without a size, with its resting, grabbed and
-        # dropped frames and every rolling group, and the closet's slot gives the hand one.
-        with TemporaryDirectory() as temp:
-            page = Path(temp) / "playroom.html"
-            write_room_page(game, "Playroom", page)
-            html = page.read_text(encoding="utf-8")
-        start = html.index('id="playroom-duo-ball"')
-        element = html[start:html.index("</svg>", start)]
-        self.assertNotIn("data-toy-size", element)
-        self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
-        rolls = {"UsedA": 30, "UsedB": 15, "UsedC": 30, "UsedD": 15, "UsedE": 30, "UsedF": 15, "UsedG": 30,
-                 "UsedH": 15}
-        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                         ["RestingA", "GrabbedA", "DroppedA", *[group for group, count in rolls.items()
-                                                                for _ in range(count)]])
-        self.assertIn('data-closet-item="rubber-duo-ball"', html)
-        self.assertIn('data-takes="duo-ball"', html)
-        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
-        self.assertEqual((sounds["duoBall"]["drop"], len(sounds["duoBall"]["clips"])), ([0], 1))
 
     def test_beach_ball_by_its_own_code_and_on_the_back_yard_page(self):
         game = Path(GAME_DIR)
@@ -1307,7 +1288,7 @@ class InstalledClosetToyTests(unittest.TestCase):
         sounds = json.loads(re.search(r'id="clothes-closet-toy-audio">(.*?)</script>', html)[1])
         self.assertEqual((sounds["ducky"]["squeak"], len(sounds["ducky"]["clips"])), ([0, 1, 2, 3, 4], 5))
 
-    def test_plushes_by_their_own_code_and_from_the_playroom_closet(self):
+    def test_plushes_by_their_own_code(self):
         game = Path(GAME_DIR)
         base = 0x10000000
         modules = {name: pefile.PE(str(game / "Resource/Toyz" / f"{name}.toy")) for name in PLUSH_CODE}
@@ -1360,25 +1341,6 @@ class InstalledClosetToyTests(unittest.TestCase):
         listing = next(r for r in rez.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
         rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(rez, listing)[1]]
         self.assertEqual({slot: rows[slot] for slot in CLOTH_ROWS}, CLOTH_ROWS)
-        # The larger Playroom's page carries a hidden model of each with the size 100, its resting, grabbed and dropped
-        # frames, the closet's slots that give the hand a copy, and their sounds.
-        with TemporaryDirectory() as temp:
-            page = Path(temp) / "playroom.html"
-            write_room_page(game, "Playroom", page)
-            html = page.read_text(encoding="utf-8")
-        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
-        clips = {"cloth": 7, "clothPickup": 4, "dogzPlush": 6, "catzPlush": 6}
-        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in clips}, clips)
-        for kind in ("dogz-plush", "catz-plush"):
-            with self.subTest(page=kind):
-                start = html.index(f'id="playroom-{kind}"')
-                element = html[start:html.index("</svg>", start)]
-                self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
-                self.assertIn('data-toy-size="100"', element[:element.index(">")])
-                self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                                 ["RestingA", "GrabbedA", *["DroppedA"] * 6,
-                                  *(group for group in ("ChewA", "ChewB", "ChewC") for _ in range(PLUSH_GROUPS[group]))])
-                self.assertIn(f'data-takes="{kind}"', html)
 
     def test_flowers_bowl_by_its_own_code_and_from_the_attic_closet(self):
         game = Path(GAME_DIR)
@@ -1451,6 +1413,41 @@ class InstalledClosetToyTests(unittest.TestCase):
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 class RebuiltClosetToyTests(unittest.TestCase):
+    @patch("tools.babyz.closet.closet_names", attic_names)
+    def test_playroom_closet_duo_ball_and_plush_models(self):
+        # These slot, filmstrip and sound checks need the toys but no baby animation bank.
+        # The larger Playroom's page carries a hidden Duo Ball model without a size, with its resting, grabbed and
+        # dropped frames and every rolling group, and the closet's slot gives the hand one.
+        with TemporaryDirectory() as temp:
+            page = Path(temp) / "playroom.html"
+            write_room_page(Path(GAME_DIR), "Playroom", page, pose_view="")
+            html = page.read_text(encoding="utf-8")
+        start = html.index('id="playroom-duo-ball"')
+        element = html[start:html.index("</svg>", start)]
+        self.assertNotIn("data-toy-size", element)
+        self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
+        rolls = {"UsedA": 30, "UsedB": 15, "UsedC": 30, "UsedD": 15, "UsedE": 30, "UsedF": 15, "UsedG": 30,
+                 "UsedH": 15}
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
+                         ["RestingA", "GrabbedA", "DroppedA", *[group for group, count in rolls.items()
+                                                                for _ in range(count)]])
+        self.assertIn('data-closet-item="rubber-duo-ball"', html)
+        self.assertIn('data-takes="duo-ball"', html)
+        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual((sounds["duoBall"]["drop"], len(sounds["duoBall"]["clips"])), ([0], 1))
+        clips = {"cloth": 7, "clothPickup": 4, "dogzPlush": 6, "catzPlush": 6}
+        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in clips}, clips)
+        for kind in ("dogz-plush", "catz-plush"):
+            with self.subTest(page=kind):
+                start = html.index(f'id="playroom-{kind}"')
+                element = html[start:html.index("</svg>", start)]
+                self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
+                self.assertIn('data-toy-size="100"', element[:element.index(">")])
+                self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
+                                 ["RestingA", "GrabbedA", *["DroppedA"] * 6,
+                                  *(group for group in ("ChewA", "ChewB", "ChewC") for _ in range(PLUSH_GROUPS[group]))])
+                self.assertIn(f'data-takes="{kind}"', html)
+
     def test_stored_plants_and_closet_toys_restore_their_positions_and_physics(self):
         # Representative draws within the modules' InitToyExtraCode ranges. The size and gravity come from
         # the same stock first fill as a fresh room, including the Beach Ball's lower gravity.

@@ -51,7 +51,7 @@ class FakeNode {
 // two slots, (8, 0)-(30, 40) and (30, 0)-(50, 40), show a one-column catalogue of three entries, so its limit is
 // 3 - (2 - 1) = 2. Entry 0 is a towel the page carries, and the cabinet takes a towel back over its whole frame. The
 // first slot reaches two pixels into the left seventh.
-function cabinet() {
+function cabinet(localStorage) {
   const item = (entry, slot, takes) => new FakeNode("use", {
     dataset: {closetItem: `entry-${entry}`, slot: String(slot), entry: String(entry), ...(takes ? {takes} : {})},
     attributes: entry === slot ? {} : {display: "none"}});
@@ -69,6 +69,7 @@ function cabinet() {
   const doc = new FakeNode("document", {children: [scene]});
   const timers = [];
   const clock = {
+    localStorage,
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
   };
@@ -141,10 +142,25 @@ test("the open medicine cabinet gives the hand a toy the page carries and takes 
   assert.equal(closetTaking(c.scene, "towel", [69, 39]), c.closet);
   assert.equal(closetTaking(c.scene, "towel", [70, 10]), null);
   assert.equal(closetTaking(c.scene, "star-ball", [20, 20]), null);
-  // Coming into the room again finds the doors shut, without their sound.
+  // Coming back resets the slots, but keeps the doors as the player left them.
   const heard = c.events.length;
   c.closet.reset();
-  assert.deepEqual([c.doors(), c.events.length], [[true, false, false, "false"], heard]);
+  assert.deepEqual([c.doors(), c.events.length], [[false, true, true, "true"], heard]);
+});
+
+test("the medicine cabinet restores its doors silently and leaves slot counts behind", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key), setItem: (key, value) => records.set(key, value)};
+  const first = cabinet(storage);
+  first.press([20, 10]);
+  first.press([20, 10]);
+  assert.equal(first.closet.counts[0], TAKEN_UPDATES);
+  const next = cabinet(storage);
+  assert.deepEqual(next.doors(), [false, true, true, "true"]);
+  assert.deepEqual(next.shown(), ["entry-0", "entry-1"]);
+  assert.deepEqual(next.events, []);
+  next.press([0, 10]);
+  assert.deepEqual(cabinet(storage).doors(), [true, false, false, "false"]);
 });
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1};

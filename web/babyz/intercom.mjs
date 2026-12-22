@@ -1312,9 +1312,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
   let previousSlot, previousCribX, previousFloat, floating = null, fromChest = null;
   const pending = new Map();
-  const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
-  const frameTime = book ? 1000 / 14 : motionTime;
-  function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime, addVelocity) {
+  // The room requests one update every 30 ms. Its conversion of 14 completed updates
+  // to a game second does not set the cadence of a toy's motion or filmstrip.
+  const updateMs = 30;
+  function nextTick(kind, callback, delay = updateMs, addVelocity) {
     // The Red Toy Car takes its physics step before it drives and only while its room is shown.
     if (car && kind === "motion") {
       pending.set(kind, {callback, addVelocity});
@@ -1628,7 +1629,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     },
     draw, friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
     position: () => lastFreePosition, rest: savePosition, carBump: car ? carBump : undefined,
-    next: (update, addVelocity) => nextTick("motion", update, motionTime, addVelocity),
+    next: (update, addVelocity) => nextTick("motion", update, updateMs, addVelocity),
     roll: ball ? rollFrame : undefined,
     moved(pace) {
       speed = pace;
@@ -1685,7 +1686,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   function sampleHand(event, at) {
     // PrepareDrawFrame shifts the room's cursor history before polling its next position.
     // Keep the last event before this tick, including movement before a mouse grab.
-    const tick = Math.floor(event.timeStamp / motionTime);
+    const tick = Math.floor(event.timeStamp / updateMs);
     if (handId !== event.pointerId) previousHand = at;
     else if (tick !== handTick) previousHand = hand;
     handId = event.pointerId;
@@ -1817,7 +1818,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
   });
   function nextDollFrame() {
-    if (turnTimer === null) turnTimer = timers.setTimeout(dollTick, babyHolds() ? 30 : frameTime);
+    if (turnTimer === null) turnTimer = timers.setTimeout(dollTick, updateMs);
   }
   function dollTick() {
     turnTimer = null;
@@ -1898,7 +1899,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // bowl's update pushes GrabbedA in the update of the grab, which runs the clicks first (Oberon::Run, VA 0x5f3287).
     liftTimer = null;
     show(sequence[index]);
-    if (index + 1 < sequence.length) liftTimer = timers.setTimeout(() => lift(index + 1, sequence), frameTime);
+    if (index + 1 < sequence.length) liftTimer = timers.setTimeout(() => lift(index + 1, sequence), updateMs);
     else if (pillow || bowl) liftTimer = timers.setTimeout(() => lift(0), 30);
   }
   const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
@@ -2009,9 +2010,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const point = magnetPoint();
     delete svg.dataset.fridgeShown;
     delete svg.dataset.freezerShown;
-    if (physical) svg.removeAttribute("display");
-    else if (within(point, rectangles(fridge.dataset.container)[0])) svg.dataset.fridgeShown = "shut";
-    else svg.dataset.freezerShown = "shut";
+    // A saved letter can be on a different door by the time the doors' saved states have loaded.
+    const onFridge = within(point, rectangles(fridge.dataset.container)[0]);
+    if (!physical) svg.dataset[onFridge ? "fridgeShown" : "freezerShown"] = "shut";
+    if (!physical && fridge.dataset[onFridge ? "open" : "freezerOpen"] === "true") svg.setAttribute("display", "none");
+    else svg.removeAttribute("display");
     // RunAlways lets go after three consecutive updates outside both insets (RVAs 0x13d6–0x14a5).
     // A stuck letter stays still, so only one already outside the insets needs the countdown.
     if (physical || within(point, freezer) || within(point, refrigerator)) return;
@@ -2304,38 +2307,38 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // 0x13d6-0x13e7, babyz/toys.md#the-dogz-and-catz-plush).
   // This timer belongs to the plush, including while it is held. A grab suspends the
   // motion and filmstrip in pending, and a release can discard them.
-  let quietUntil = -Infinity, plushTicks = null, brushed = 0, plushTimer = null;
-  // Without a brush there is no timer. Count elapsed updates at the same rate.
-  const plushTime = () => plushTicks ?? Math.floor((clock.performance ?? globalThis.performance).now() * 14 / 1000);
+  let quiet = 0, brushed = 0, plushTimer = null;
   function playPlush(slot) {
-    quietUntil = plushTime() + PLUSH_QUIET[kind][slot];
+    quiet = PLUSH_QUIET[kind][slot];
+    wakePlush();
     toySound(kind + "-own" + slot);
     pushEvent(13);
   }
   function plushFoley() {
-    if (plush && draw(100) < 20 && plushTime() >= quietUntil) playPlush(draw(6));
+    if (plush && draw(100) < 20 && !quiet) playPlush(draw(6));
   }
-  let onBrush;
+  let wakePlush;
   if (plush) {
     const brushes = '.movable-toy:not([display]) [data-toy-kind="blue-brush"]';
     function watchBrush() {
-      if (plushTicks !== null || away || svg.getAttribute?.("display") === "none") return;
-      plushTicks = plushTime();
-      plushTimer = timers.setTimeout(plushTick, 1000 / 14);
+      if (plushTimer !== null || away || svg.getAttribute?.("display") === "none") return;
+      plushTimer = timers.setTimeout(plushTick, updateMs);
     }
     function plushTick() {
       plushTimer = null;
-      // Restoring closet membership can hide a room's own toy after it was bound.
-      const toys = away || svg.getAttribute?.("display") === "none" ? [] : scene.querySelectorAll(brushes);
+      if (away || svg.getAttribute?.("display") === "none") return;
+      // Keep the quiet period on the room clock even without a brush. A trip
+      // to another room must not use up the remaining updates.
+      const hidden = scene.closest?.("[hidden]");
+      const resting = quiet > 0;
+      if (resting && !hidden) quiet--;
+      const toys = scene.querySelectorAll(brushes);
+      if (quiet || toys.length) watchBrush();
       if (!toys.length) {
-        const remaining = quietUntil - plushTicks;
-        plushTicks = null;
-        quietUntil = plushTime() + remaining;
         brushed = 0;
         return;
       }
-      plushTimer = timers.setTimeout(plushTick, 1000 / 14);
-      if (scene.closest?.("[hidden]") || plushTicks++ < quietUntil) return;
+      if (hidden || resting) return;
       // RunUpdate tests the count before adding one. While the brush stays, the first
       // update after the quiet count plays again (Dogz RVA 0x14cc, Catz 0x14d8).
       const [left, top, right, bottom] = drawRect();
@@ -2350,12 +2353,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       brushed = 0;
     }
     toy.addEventListener("babyz-brush-present", watchBrush);
-    onBrush = watchBrush;
+    wakePlush = watchBrush;
   }
   function checkBrush() {
     if ((!plush && !brush) || svg.getAttribute?.("display") === "none") return;
     if (plush && scene.querySelector('.movable-toy:not([display]) [data-toy-kind="blue-brush"]')) {
-      onBrush();
+      wakePlush();
     }
     if (!brush) return;
     // A brush taken from the medicine cabinet can arrive after the plush.
@@ -2439,7 +2442,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         toySound(kind + (brush ? "-stroke" : "-scrub"));
       }
     }
-    scrubTimer = timers.setTimeout(scrubTick, frameTime);
+    scrubTimer = timers.setTimeout(scrubTick, updateMs);
   }
   // Sprite_WCan::RunUpdate while the hand holds the can (VA 0x6aa9a8, babyz/toys.md#the-watering-can). The water falls
   // on the left quarter of the lower half of the can's draw rectangle, and on the left half once it pours. The first
@@ -2675,7 +2678,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       lift(0, [...frames("PreGrabbed"), ...grabbed]);
     } else lift(0, sequence ?? grabbed);
     if (rag || brush || (sponge && scene.querySelector(".food-stains"))) {
-      scrubTimer = timers.setTimeout(scrubTick, frameTime);
+      scrubTimer = timers.setTimeout(scrubTick, updateMs);
     }
     if (dropper) {
       const [x, y] = translation(), [hx, hy] = holdPoint(current);
