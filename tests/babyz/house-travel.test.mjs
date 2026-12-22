@@ -342,6 +342,11 @@ test("moving an original-size view keeps the room and its hand coordinates intac
   const {scene} = rooms.get("Playroom"), view = scene.parentElement;
   const press = id => doc.getElementById("house-" + id).fire("click");
   const tools = doc.getElementById("house-viewbar");
+  const touchMove = (cancelable = true) => {
+    let prevented = false;
+    view.fire("touchmove", {cancelable, preventDefault() { prevented = true; }});
+    return prevented;
+  };
   scene.held = "toy";
   press("original");
   assert.equal(tools.hidden, true);
@@ -352,15 +357,19 @@ test("moving an original-size view keeps the room and its hand coordinates intac
   assert.deepEqual([view.scrollLeft, view.scrollTop], [317, 34]);
   pointer("pointerdown", view, [100, 60]);
   assert.equal(view.captured, undefined);
+  assert.equal(touchMove(), false);
   press("pan");
   assert.equal(scene.inert, true);
   pointer("pointerdown", view, [100, 60]);
   assert.equal(view.captured, 1);
+  assert.equal(touchMove(), true);
+  assert.equal(touchMove(false), false);
   view.fire("pointermove", {pointerId: 2, clientX: 250, clientY: 10});
   assert.deepEqual([view.scrollLeft, view.scrollTop], [317, 34]);
   pointer("pointermove", view, [185, 37]);
   assert.deepEqual([view.scrollLeft, view.scrollTop], [232, 57]);
   view.fire("lostpointercapture", {pointerId: 1});
+  assert.equal(touchMove(), false);
   pointer("pointermove", view, [200, 3]);
   assert.deepEqual([view.scrollLeft, view.scrollTop], [232, 57]);
   press("pan");

@@ -265,6 +265,11 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
         view.scrollLeft = panDrag.x - event.clientX;
         view.scrollTop = panDrag.y - event.clientY;
       });
+      // Chromium can swallow the next toolbar click after a touch drag even
+      // with touch-action:none. The pointer already scrolls this view.
+      view.addEventListener("touchmove", event => {
+        if (panDrag && room === current && event.cancelable) event.preventDefault();
+      }, {passive: false});
       view.addEventListener("lostpointercapture", event => {
         if (panDrag?.id === event.pointerId) panDrag = null;
       });

@@ -203,6 +203,7 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 | Bug | Summary |
 | --- | --- |
+| [Fit Room could miss the first tap after a drag](bugs/port/first-tap-after-panning.md) | Move View handles the drag so the next tap reaches the toolbar. |
 | [Changing rooms could delay a baby's next skill](bugs/port/time-out-on-arrival.md) | Time entering a room counts toward the fifth minute of play. |
 | [A baby sat down again on the way into a room](bugs/port/arriving-pose.md) | The baby's first stride starts from its previous pose without replaying a sitting transition. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
