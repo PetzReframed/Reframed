@@ -211,6 +211,8 @@ Use **Back Up** to keep room settings, the baby's clothes, diaper status, illnes
 
 ## Back Up
 
+If browser storage fills up during play, choose **Back Up** before closing the game. Keep the ZIP outside the browser. It includes pending changes for the babies playing together, even a first outfit or newly learned words. **Download adoption** and **File Manager** can also save a copy of one baby. The browser still needs space to keep the changes locally. Free space and try again while the visit is open, or restore the ZIP later.
+
 The house dates the selected baby and playing guests in the ZIP at the moment of backup. Their last meal times and local care timestamps stay intact. A baby outside the playing group keeps the time of the last save. Restoring the ZIP later counts time away from each baby's saved time.
 
 **Back Up** loads [`backup.mjs`](../../web/babyz/backup.mjs) at its first press, makes the backup and starts its download, `babyz-player-backup-<timestamp>.zip`, with the timestamp of the [other games' backups](../interface/backup-and-restore.md#backing-up-and-restoring). The line then says "The download has started. Keep the file outside this browser." Each item is an ordinary file, so any unzip tool opens it:
@@ -324,6 +326,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md)
 
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
+- [Full browser storage blocked downloads of the latest visit](bugs/port/storage-full-export.md)
 - [An imported baby could use the wrong variation seed](bugs/port/saved-variation-seed.md)
 - [A backup of rooms could erase a saved baby's belongings](bugs/port/restore-kept-belongings.md)
 - [A backup could contain a baby too large to restore](bugs/port/backup-baby-size.md)

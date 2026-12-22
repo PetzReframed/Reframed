@@ -678,7 +678,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // A ZIP can end this visit without a pagehide save. Stage pending changes with
   // the final clock so a failed restore can roll them all back and retry.
   if (baby && kept) liveVisits.set(recordKey, records => {
-    if (!kept || !previous.get(recordKey) || !sameProgress()) return;
+    const current = kept && previous.get(recordKey) && sameProgress();
+    if (!records) return Boolean(current);
+    if (!current) return;
     for (const [key, value] of pending) records.set(key, value);
     if (adoptionId) {
       records.set(babyzDevelopmentKey(baby.id), progressRecord());
@@ -823,6 +825,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (!kept) throw new Error(stale);
     }
   }
+  function flushForDownload() {
+    try {
+      flushProgress();
+      return "";
+    } catch (error) {
+      if (error.name !== "QuotaExceededError") throw error;
+      // One guest's refused write can stop the retry before the other babies
+      // are checked. Ask each visit to check its records before copying any.
+      if (!kept || !liveVisits.has(recordKey) || (naming && houseBaby(storage, first)?.id !== baby.id)) {
+        throw new Error(stale);
+      }
+      for (const stage of liveVisits.values()) if (!stage()) throw new Error(stale);
+      return " Browser storage is full. Keep the download before closing the game. Changes are still unsaved here.";
+    }
+  }
   const newId = () => hex(crypto.getRandomValues(new Uint8Array(32)));
   // Only the first eight digits seed toy preferences. A copy can have a new identity and the same traits.
   const freshIdentity = source => source.slice(0, 8) + newId().slice(8);
@@ -834,10 +851,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   function adoptionRecords(source) {
     if (source !== adoptionId) return storage;
+    const records = new Map();
+    if (pending.size) liveVisits.get(recordKey)?.(records);
     const state = liveOutfit();
-    if (state === undefined) return storage;
-    const key = babyzClothesKey(source), outfit = JSON.stringify(state);
-    return {getItem: name => name === key ? outfit : storage.getItem(name)};
+    if (state !== undefined) records.set(babyzClothesKey(source), JSON.stringify(state));
+    return {getItem: name => records.get(name) ?? storage.getItem(name)};
   }
   function copyAdoption(source) {
     const time = now();
@@ -1050,11 +1068,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (downloadAdoption.disabled || !adoptionId) return;
       try {
         currentBaby();
-        flushProgress();
+        const notice = flushForDownload();
         currentBaby();
         const file = copyAdoption(adoptionId);
         download(file);
-        show("Downloading " + file.name + ". This adoption leaves books, photos and other babies here.");
+        show("Downloading " + file.name + ". This adoption leaves books, photos and other babies here." + notice);
       } catch (error) {
         show("Could not download this adoption. " + error.message);
       }
@@ -1190,11 +1208,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (member.id !== baby.id) playWith(member.id, [], member.away);
       },
       read(member) {
-        flushProgress();
+        const notice = flushForDownload();
         checkMember(member);
-        if (member.id === baby.id) return currentFile();
-        const playing = playmates?.currentFile?.(member.id);
-        if (playing) return playing;
+        const playing = member.id === baby.id ? currentFile() : playmates?.currentFile?.(member.id);
+        if (playing) {
+          if (notice) playing.done = (playing.done ?? "Downloading " + playing.file.name + ".") + notice;
+          return playing;
+        }
         if (!member.native) return {file: copyAdoption(member.id)};
         const {save} = readHouseRecord(storage, member.id);
         const layout = savedBabyLayout(save);
@@ -1534,13 +1554,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     show("Preparing the backup…");
     try {
       const {exportBabyzBackup} = await loadBackup();
-      flushProgress();
+      const notice = flushForDownload();
       const result = await exportBabyzBackup({storage, photos, liveVisits});
       download(result.file);
       const left = result.leftOut === 1 ? " 1 kept baby cannot be read and was left out." :
         result.leftOut ? ` ${result.leftOut} kept babies cannot be read and were left out.` : "";
       show("The download has started. " + (adoptionId && !naming ? "Keep the prepared house with the backup." :
-        "Keep the file outside this browser.") + left);
+        "Keep the file outside this browser.") + left + notice);
     } catch (error) {
       show(error.message);
     } finally {

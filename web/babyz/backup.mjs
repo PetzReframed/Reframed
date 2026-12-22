@@ -118,11 +118,13 @@ function checkedSettingsBytes(settings) {
 // room-state names and photos it holds; leftOut counts the babyz:baby: names that cannot be read, which stay in this
 // browser as they are.
 export async function exportBabyzBackup({storage, photos = null, liveVisits = new Map()}) {
-  // Back Up already flushed the visit's records. Date the playing babies in the
-  // ZIP without advancing the local care time or the times of babies left at home.
+  // Date playing babies in the ZIP without advancing local care times. If the
+  // store is full, the first change of clothes or first word can be a new key.
   const visits = new Map();
   for (const stage of liveVisits.values()) stage(visits);
-  const source = {length: storage.length, key: index => storage.key(index),
+  const added = [...visits.keys()].filter(key => storage.getItem(key) === null);
+  const count = storage.length;
+  const source = {length: count + added.length, key: index => index < count ? storage.key(index) : added[index - count],
     getItem: key => visits.get(key) ?? storage.getItem(key)};
   const {babies, unreadable} = keptBabies(source);
   const settings = babyzEntries(source).filter(([key]) => babyzRoomStateKey(key));
