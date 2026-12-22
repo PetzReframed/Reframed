@@ -1101,6 +1101,8 @@ The page counts 840 active updates per game minute, across rooms, including entr
 
 [`test_installed_locomotion.py`](../../tests/babyz/test_installed_locomotion.py) decodes these addresses in the installed executable. Run it with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_locomotion`.
 
+For an [update comparison](../../tests/babyz/check_original_development.py), install `unicorn==2.1.4` alongside the test dependencies and point `BABYZ_GAME_DIR` at the original installation. Run `python -m tests.babyz.check_original_development`. The check runs the minute and skill instructions from `Babyz.exe` on generated states and the same random draws as a house update. It compares the minute, days, all four skills and the number of draws across 177 cases. It leaves the launch date check and the scheduling of updates to separate tests.
+
 ### The crawl
 
 The first script of action 9 crawls with action 15 ([metascripts](#metascripts)). On the playable Nursery and the house page, whose pose views hold the crawl's groups, [entry playback](../../web/babyz/entry-playback.mjs) plays it one frame an update and moves the baby with its frames, as the original does, and turns a baby that crawls out of the room back into it ([turning back into the room](#turning-back-into-the-room)). With `BABYZ_GAME_DIR` set, `python -m tools.babyz.nursery_browser --play-nursery local/nursery.html` writes such a Nursery page and `python -m tools.babyz.house_browser local/house.html` the house page.
