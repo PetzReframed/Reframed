@@ -8280,6 +8280,7 @@ test("a fresh baby can choose a favorite toy on entry and a listed dislike rules
   assert.deepEqual(state.want, {concept: 90, strength: 50, start: 0});
   assert.equal(state.favoriteToy, 90);
   baby.binding.enter();
+  assert.deepEqual(baby.sent("request"), [{concept: 90}]);
   assert.deepEqual(baby.sent("favorite-toy"), [{concept: 90, time: 100_000}]);
   assert.equal(choosingBaby([76, 240, 8], {dislikedToys: "90"}).state.favoriteToy, 91);
   // At 20 the initial draw misses. A new baby still sets the time of its empty choice.
@@ -8300,6 +8301,7 @@ test("a want for the player, food or a toy follows the fullness test and the ext
   held.baby.words.push(...Array(20).fill(0));
   held.baby.press();
   assert.equal(held.state.want, null);
+  assert.deepEqual(held.baby.sent("request"), [{concept: 31}, {concept: -1}]);
   assert.equal(choosingBaby([0, 236, 76, 8]).state.want.concept, 90);
 });
 
@@ -8403,6 +8405,7 @@ for (const place of ["in the hand", "after landing"]) {
     assert.equal(state.want, null);
     assert.equal(state.favoriteFood, 112);
     assert.deepEqual(baby.sent("favorite-food"), [{concept: 112}]);
+    assert.deepEqual(baby.sent("request"), [{concept: 112}, {concept: -1}]);
     assert.deepEqual(baby.words, []);
   });
 }

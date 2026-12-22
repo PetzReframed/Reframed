@@ -6046,7 +6046,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // refuses (0x59e700-0x59e7b0, GotWhatIAmCryingAbout at 0x52fa4d).
     const concept = feederConcept();
     if (voice?.cry && (voice.cry.concept === concept || fullness() < 30)) voice.cry.sub = 4;
-    if (baby.want?.concept === concept || fullness() < 30) baby.want = null;
+    if (baby.want?.concept === concept || fullness() < 30) changeWant(null);
     seat.disliked = dislikesFood(concept); // Byte 0x760e (0x59e9c0-0x59e9d8).
     seat.mouthOpen = false;
     seat.refusing = false;
@@ -6359,7 +6359,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function comfortAtBottle(milk) {
     if (milk && voice?.cry?.concept !== BOTTLE_CONCEPT && baby.want?.concept === BOTTLE_CONCEPT) {
-      baby.want = null;
+      changeWant(null);
     }
     if (voice) setCryingStage(-1);
   }
@@ -8668,7 +8668,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function gotConcept(concept, comfort = false) {
     if (voice?.cry && (comfort || (concept >= 0 && concept === voice.cry.concept))) voice.cry.sub = 4;
-    else if (baby.want && baby.want.concept === concept) baby.want = null;
+    else if (baby.want && baby.want.concept === concept) changeWant(null);
     else return false;
     return true;
   }
@@ -10965,11 +10965,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const {period, low, high} = DRAMA_FOUR;
     return urgencyOfOccurring(baby.dramaFour ?? [], shellFrame(), period, low, high, random);
   }
+  function changeWant(next) {
+    const changed = (baby.want?.concept ?? -1) !== (next?.concept ?? -1);
+    baby.want = next;
+    if (changed) onFeeding?.("request", {concept: next?.concept ?? -1});
+  }
   function setWant(concept, strength) {
     // SetWhatICurrentlyWant (0x52fbd0) keeps the concept, strength and frame separately from the
     // word the baby would like to say. Even a draw of -1 marks the drama variable.
     const start = shellFrame(); // The shell frame at +0x67c (0x52fbf2–0x52fbfe) includes time in the hand.
-    baby.want = concept === -1 ? null : {concept, strength, start};
+    changeWant(concept === -1 ? null : {concept, strength, start});
     if (baby.dramaFour) setJustOccurred(baby.dramaFour, start, DRAMA_FOUR.period);
   }
   function chooseConcept(choices) {
@@ -11084,7 +11089,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // After ten seconds a percent draw can clear the want while leaving the favorite (0x55aaa3-0x55ab5e).
     const want = baby.want;
     if (want && shellFrame() - want.start >= 140 && percentChance(Math.max(25, Math.trunc((100 - want.strength) / 2)))) {
-      baby.want = null;
+      changeWant(null);
     }
     // After SearchAndAddGoal(1), HandleBiorhythms can call GenerateNewGoal even while a
     // goal is active (0x55ab75–0x55ac03). With shell byte 0x2b clear the chance is 15 percent.
@@ -11859,7 +11864,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     baby.lastHeldOrTickled = baby.developmentTicks;
     // A requested pickup also starts the wait before another search (BabyStateHeld, 0x539d5e-0x539d90).
     if (baby.want?.concept === 31) {
-      baby.want = null;
+      changeWant(null);
       markSearch();
     }
     horizonPush = false;

@@ -276,13 +276,36 @@ function sameBaby(kept, own) {
 
 // Show each baby's own milestones in Help, including playmates with a separate storage scope.
 // Keep the open details and the reader's place when practice or the next minute changes a skill.
+// Word concepts 88–116 (tools/babyz/voice_words.py). The labels follow the items in the
+// house, including the Bowl of Meat With Gravy at 115 despite the old applesauce word tag.
+const PREFERENCES = [
+  "a ball", "the teddy bear", "the rattle", "the panda bear", "the clown doll", "the pink rag doll",
+  "the brown rag doll", "the rubber ducky", "blocks", "the Floor Piano", "the drum", "the firetruck",
+  "a bird", "a butterfly", "the bunny", "a picture book", "the Record Player", "the Red Toy Car",
+  "the Dogz plush", "the Catz plush", "milk", "a cracker", "a cookie", "banana", "peas", "carrots",
+  "oatmeal", "meat with gravy", "vegetables",
+];
+
 function showDevelopment(panel, name, progress) {
   const make = tag => panel.ownerDocument.createElement(tag);
   const card = make("details"), title = make("summary"), time = make("p"), skills = make("ul");
   const items = Array.from({length: 4}, () => make("li"));
   skills.append(...items);
-  card.append(title, time, skills);
+  const request = make("p"), likes = make("p");
+  request.hidden = likes.hidden = true;
+  card.append(title, request, likes, time, skills);
   panel.append(card);
+  function wants(concept) {
+    const item = PREFERENCES[concept - 88];
+    request.textContent = concept === 31 ? "Your baby wants you to pick them up." :
+      item ? "Your baby wants " + item + "." : "";
+    request.hidden = !request.textContent;
+  }
+  function favorites(toy, food) {
+    const items = [PREFERENCES[toy - 88], PREFERENCES[food - 88]].filter(Boolean);
+    likes.textContent = items.length ? "Your baby likes " + items.join(" and ") + "." : "";
+    likes.hidden = !items.length;
+  }
   function update({minutes, stages: [move, talk, music, grasp]}) {
     title.textContent = "What can " + name() + " do?";
     time.textContent = minutes < 5 ? minutes + " of 5 minutes today. Play for five minutes to help your baby learn new skills." :
@@ -300,7 +323,7 @@ function showDevelopment(panel, name, progress) {
       music >= 1 ? "Try taking turns playing notes on the Floor Piano." : "Tap a note on the Floor Piano for your baby to hear.";
   }
   update(progress);
-  return update;
+  return {update, wants, favorites};
 }
 
 // getIndexedDB answers the browser's IndexedDB; loadShared(name), a module of the game's server's /shared/ (photos.mjs).
@@ -369,7 +392,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy, development;
-  let age, visits, keepProgress, progressRecord, displayProgress, memory, rested = false;
+  let age, visits, keepProgress, progressRecord, progressCard, memory, rested = false;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
@@ -667,7 +690,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (development) {
       if (reset) development.minutes = 0;
       const panel = doc.getElementById("babyz-progress");
-      if (panel) displayProgress = showDevelopment(panel, babyLabel, development);
+      if (panel) progressCard = showDevelopment(panel, babyLabel, development);
       Object.assign(section.dataset, {development: development.stages.join(","), minutesOut: String(development.minutes),
                                       daysOut: String(development.days)});
     }
@@ -706,7 +729,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     doc.addEventListener("babyz-development", event => {
       if (!development || !validDevelopment(event.detail)) return;
       development = event.detail;
-      displayProgress?.(development);
+      progressCard?.update(development);
       keepProgress();
     });
     doc.addEventListener("babyz-age", () => {
@@ -797,16 +820,25 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     section.dataset.favoriteToy = String(toy.concept);
     section.dataset.favoriteToyTime = String(toy.time);
   }
+  // Wants belong to the live visit. Only favorites are carried across visits.
+  function showFavorites() {
+    progressCard?.favorites(favoriteToy?.concept ?? Number(section.dataset.favoriteToy),
+                               favoriteFood ?? Number(section.dataset.favoriteFood));
+  }
+  showFavorites();
+  doc.addEventListener("babyz-request", ({detail}) => progressCard?.wants(detail.concept));
   doc.addEventListener("babyz-favorite-food", event => {
     const concept = event.detail?.concept;
     if (!baby || !validFoodChoice(concept)) return;
     favoriteFood = concept;
+    showFavorites();
     keepSetting(babyzFavoriteFoodKey(baby.id), String(concept), savedCare?.favoriteFood != null);
   });
   doc.addEventListener("babyz-favorite-toy", event => {
     if (!baby || !validToyChoice(event.detail)) return;
     const {concept, time} = event.detail;
     favoriteToy = {concept, time};
+    showFavorites();
     keepSetting(babyzFavoriteToyKey(baby.id), JSON.stringify(favoriteToy), savedCare?.favoriteToy && time <= 0x7fffffff);
   });
   // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.
@@ -1492,7 +1524,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (appearance !== selected) flushProgress(true);
         saveName(name, selected);
         adoptionName = section.dataset.adoptionName = nameInput.value = name;
-        displayProgress?.(development);
+        progressCard?.update(development);
         playmates?.rename?.(name);
         refreshList();
         if (appearance !== selected) {

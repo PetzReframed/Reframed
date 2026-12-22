@@ -288,6 +288,7 @@ function roomPage(room, save, id) {
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
     visit: room => listeners["babyz-house-visit"]({detail: {room, babyRoom: "Nursery"}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
+    request: concept => listeners["babyz-request"]({detail: {concept}}),
     favorite: concept => listeners["babyz-favorite-food"]({detail: {concept}}),
     toy: (concept, time) => listeners["babyz-favorite-toy"]({detail: {concept, time}}),
     clothes: detail => listeners["babyz-clothes"]({detail}),
@@ -4039,18 +4040,60 @@ test("a code adoption starts at age zero and carries its next age and visit thro
   assert.deepEqual([again.age, again.visits], ["9", "3"]);
 });
 
-test("house help follows the baby's actual skills through the fifth minute and practice", async () => {
-  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage();
+function helpPanel() {
   const help = {
     children: [], append(...nodes) { this.children.push(...nodes); },
     ownerDocument: {createElement(tag) { return {tag, children: [], append: help.append}; }},
   };
+  return help;
+}
+
+test("Help keeps a passing request separate from each baby's favorites and from saved data", async () => {
+  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage();
+  function open() {
+    const page = adoptionPage(id, save);
+    const help = page.nodes["babyz-progress"] = helpPanel();
+    bound(page, storage);
+    const [card] = help.children;
+    card.open = true;
+    const [, request, favorites] = card.children;
+    return {page, card, request, favorites};
+  }
+  const {page, card, request, favorites} = open();
+  page.favorite(112);
+  page.toy(90, 100);
+  assert.match(favorites.textContent, /rattle/i);
+  assert.match(favorites.textContent, /peas/i);
+  assert.ok(request.hidden);
+  page.request(31);
+  assert.equal(request.hidden, false);
+  assert.match(request.textContent, /pick.*up/i);
+  page.request(88);
+  assert.match(request.textContent, /ball/i);
+  page.request(-1);
+  assert.ok(request.hidden);
+  assert.match(favorites.textContent, /rattle/i);
+  assert.equal(card.open, true);
+  page.request(108);
+  assert.match(request.textContent, /milk/i);
+  const again = open();
+  assert.ok(again.request.hidden);
+  assert.equal(again.favorites.textContent, favorites.textContent);
+  again.page.favorite(-1);
+  again.page.toy(-1, 101);
+  assert.ok(again.favorites.hidden);
+  assert.equal(request.hidden, false);
+});
+
+test("house help follows the baby's actual skills through the fifth minute and practice", async () => {
+  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage();
+  const help = helpPanel();
   const page = adoptionPage(id, save);
   page.nodes["babyz-progress"] = help;
   bound(page, storage);
   assert.equal(help.children.length, 1);
   const [card] = help.children;
-  const [title, time, skills] = card.children;
+  const [title, , , time, skills] = card.children;
   assert.equal(title.textContent, "What can " + readBabySaveParts(save).name + " do?");
   assert.match(time.textContent, /0 of 5 minutes/);
   const text = () => skills.children.map(item => item.textContent).join(" ");
