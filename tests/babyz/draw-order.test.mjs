@@ -2,6 +2,7 @@
 // babyz/rooms.md#the-draw-order-on-the-pages), on a model of the scene and with the updates run by hand.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {photoLayers} from "../../web/babyz/camera-plan.mjs";
 import {bindDrawOrder, sortSprites} from "../../web/babyz/draw-order.mjs";
 
 const sprite = (name, rect, {key = rect[3], now = false} = {}) => ({name, rect, key, now});
@@ -127,6 +128,29 @@ test("two babies can pass the chest on opposite sides in the same update", () =>
   assert.deepEqual(order(scene), ["first", "second", "chest"]);
 });
 
+test("only the rider goes behind the dinosaur and the camera follows the same order", () => {
+  const rider = drawing("rider", {kind: "entry-centers"}), guest = drawing("guest", {kind: "entry-centers"});
+  const front = drawing("dinosaur", {kind: "prop"});
+  const babies = new Map([[rider, {rect: [225, 200, 325, 325], offset: 50}],
+                          [guest, {rect: [130, 330, 230, 430], offset: 50}]]);
+  const {scene} = room([guest, rider, drawing("ball", {at: [0, 90]})], {babies});
+  scene.dataset.slide = "150,100,325,225,250,220,-26";
+  scene.querySelector = selector => selector === "img[data-slide-front]" ? front : null;
+  for (const view of scene.views) view.localName = "svg";
+  front.localName = "img";
+  scene.children = [front, ...scene.views];
+  const shot = () => names(photoLayers(scene, () => true));
+  const update = page(scene);
+  assert.deepEqual(shot(), ["dinosaur", "ball", "rider", "guest"]);
+  babies.get(rider).sliding = true;
+  update();
+  assert.deepEqual(shot(), ["rider", "dinosaur", "ball", "guest"]);
+  delete babies.get(rider).sliding;
+  babies.get(rider).offset = 20000;
+  update();
+  assert.deepEqual(shot(), ["dinosaur", "ball", "guest", "rider"]);
+});
+
 test("a baby in the hand is drawn over every toy", () => {
   const {scene} = room([drawing("toy", {at: [10, 300]}), drawing("baby", {kind: "entry-centers"})],
                        {rect: [0, 250, 50, 350], offset: 50});
@@ -215,6 +239,28 @@ test("a frame hangs behind toys and comes to the front in the hand", () => {
   scene.dataset.heldToy = "frame";
   update();
   assert.deepEqual(order(scene), ["toy", "frame"]);
+});
+
+test("the crib draws its bars over the toys inside and frees the layer when the last toy leaves", () => {
+  const front = {style: {}}, duck = drawing("duck"), ball = drawing("ball"), shoe = drawing("shoe");
+  const {scene} = room([duck, ball, shoe]);
+  scene.dataset.cribDrop = "100,40,350,280";
+  scene.querySelector = selector => selector === "img[data-crib-front]" ? front : null;
+  duck.firstElementChild.dataset.cribX = "180";
+  ball.firstElementChild.dataset.cribX = "220";
+  const update = page(scene);
+  assert.equal(front.style.zIndex, "3");
+  assert.deepEqual([duck, ball, shoe].map(view => view.style.zIndex), ["1", "2", "4"]);
+  delete duck.firstElementChild.dataset.cribX;
+  scene.dataset.heldToy = "duck";
+  update();
+  assert.equal(front.style.zIndex, "2");
+  assert.deepEqual(order(scene), ["ball", "shoe", "duck"]);
+  delete ball.firstElementChild.dataset.cribX;
+  scene.dataset.heldToy = "ball";
+  update();
+  assert.equal(front.style.zIndex, "");
+  assert.deepEqual(order(scene), ["shoe", "duck", "ball"]);
 });
 
 test("the tub draws its front over floating toys and the hand lifts a toy above the water", () => {

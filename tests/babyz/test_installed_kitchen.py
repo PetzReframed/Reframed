@@ -399,6 +399,21 @@ class InstalledKitchenTests(KitchenInputs):
         ):
             self.assertEqual(self.exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
 
+    def test_area_stain_rows_cover_six_more_destinations(self):
+        from tools.babyz.room_inventory import at_rva
+        from tools.babyz.room_preview import room_module
+
+        # The food blob asks the current Area for rows 10 and 11. SetAdjRegion appends
+        # each rectangle to its row at 44 bytes per list (add ecx, row * 44).
+        for room, start, end, walls, floors in (
+            ("Nursery", 0x1e00, 0x1f31, 3, 2), ("Playroom", 0x14d0, 0x15fd, 2, 2),
+            ("Attic", 0x1600, 0x163d, 0, 1), ("Back Yard", 0x19e0, 0x1d13, 4, 0),
+            ("Clothes Closet", 0x2970, 0x2ad8, 3, 2), ("Family Room", 0x2360, 0x2504, 3, 3),
+        ):
+            code = at_rva(room_module(GAME, room), start, end - start)
+            self.assertEqual((code.count(bytes.fromhex("81c1b8010000")), code.count(bytes.fromhex("81c1e4010000"))),
+                             (walls, floors), room)
+
     def test_kitchen_stains_keep_their_food_color_floor_flag_and_variant_on_reload(self):
         base = self.exe.OPTIONAL_HEADER.ImageBase
         for address, expected in (
@@ -776,7 +791,9 @@ class RebuiltKitchenTests(KitchenInputs):
                                   "suckle-b-": 16, "suckle-end-": 9, "chair-lift-": 26})
         # Action 62 plays one of the five suckle sounds after its third frame.
         self.assertEqual(frames["suckle-a-3"]["data-sound"], "2395,2396,2397,2398,2399")
-        self.assertIn('<g id="milk-bottle" role="img" aria-label="Milk Bottle" data-hold-ball=', html)
+        bottle = re.search(r'<g id="milk-bottle" [^>]*>', html)[0]
+        for attribute in ('role="img"', 'aria-label="Milk Bottle"', 'data-toy-class="10043"', 'data-hold-ball="0,4"'):
+            self.assertIn(attribute, bottle)
         self.assertIn('data-fullness="50" data-fatness="50" data-last-meal-time="0"', html)
         # The spoon feeding: action 443's 19 frames, the layered chew, the Spoon with a full pose for each food of the
         # refrigerator and the food closet that gives it (babyz/feeding.md#the-spoon-in-the-browser).
@@ -785,7 +802,9 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertIn('<g id="layered-chew" data-frames="12,12,11,11,11,11,8,8,8"><g data-layer-frame="2" '
                       'data-sound="2400,2401,2402,2403,2404" data-script="0"></g>', html)
         self.assertIn('<g data-layer-frame="1" data-sound="2410,2411,2412,2413,2414" data-script="8"></g>', html)
-        self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
+        spoon = re.search(r'<g id="spoon" [^>]*>', html)[0]
+        for attribute in ('role="img"', 'aria-label="Spoon"', 'data-toy-class="10071"', 'display="none"'):
+            self.assertIn(attribute, spoon)
         self.assertIn('<g id="spoon-live" data-model=', html)
         self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
                          ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",

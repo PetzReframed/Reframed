@@ -45,6 +45,18 @@ def check_menu_bar(page):
     expect(page.locator(".house-menu:visible")).to_have_count(0)
     page.locator("#house-help-open").click()
     expect(page.locator("#house-help-room")).to_have_text("Playroom")
+    progress = page.locator("#babyz-progress details")
+    expect(progress).to_have_count(1)
+    progress.locator("summary").click()
+    expect(progress.locator("li")).to_have_count(4)
+    expect(progress).to_contain_text("within reach")
+    assert page.locator("#house-help").evaluate("""panel => {
+        const send = concept => document.dispatchEvent(new CustomEvent("babyz-request", {detail: {concept}}));
+        send(115);
+        const fits = panel.innerText.includes("meat with gravy") && panel.scrollWidth <= panel.clientWidth + 1;
+        send(-1);
+        return fits && panel.scrollWidth <= panel.clientWidth + 1;
+    }""")
     page.keyboard.press("Escape")
 
 
@@ -98,10 +110,17 @@ def pickup_point(page, pose, *, touch=False):
             // On a fitted phone a fractional ball centre can round onto the toy beside it.
             // Aim at a whole client pixel and keep the contact inside the same pickup ball.
             const px = touch ? Math.round(p.x) : p.x, py = touch ? Math.round(p.y) : p.y;
-            function clear(dx, dy) {
+            function free(dx, dy) {
               const target = document.elementFromPoint(px + dx, py + dy);
-              if (target?.closest(".scene") !== room ||
-                  target.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest,#house-controls")) return false;
+              return target?.closest(".scene") === room &&
+                !target.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest,#house-controls");
+            }
+            // Chromium can redirect a finger press to a nearby interactive image.
+            // Keep controls clear of the finger, even for a small pickup ball.
+            const finger = [-14, 0, 14];
+            if (touch && !finger.every(dx => finger.every(dy => free(dx, dy)))) continue;
+            function clear(dx, dy) {
+              if (!free(dx, dy)) return false;
               if (!touch) return true;
               const local = new DOMPoint(px + dx, py + dy).matrixTransform(matrix.inverse());
               const bx = Math.floor(local.x), by = Math.floor(local.y);
@@ -225,26 +244,39 @@ def check_voices(page):
 
 
 def check_entry_scripts(page):
-    # Play the fourth script, then one of the three that use the default strip.
-    # Check the renderer's hit geometry while each first frame is still on screen.
-    for draw, group in ((12, "entry-alternate-"), (4, "entry-reference-")):
-        result = page.evaluate("""draw => {
-          const regular = Math.random;
-          try {
-            // Restart also chooses the baby's initial expression before drawing the sitting script.
-            Math.random = () => draw / 32768;
-            document.getElementById("pose-play").click();
-          } finally {
-            Math.random = regular;
-          }
-          const href = document.getElementById("room-entry-pose").getAttribute("href");
-          const frame = document.getElementById(href.slice(1));
-          const rows = document.querySelectorAll("#baby-pose g:not([display])");
-          const shown = rows[0].dataset;
-          const aligned = rows.length === 1 && (shown.frame ?? shown.alternateFrame) === frame.dataset.liveFrame;
-          return [href, Boolean(frame.dataset.holdCenter), frame.dataset.states, aligned];
-        }""", draw)
-        assert result == ["#" + group + "0", True, "24,24", True], result
+    # The floor hit uses the standing fall's poses with its own movement sound and gesture.
+    hit = page.locator("#baby-scripts").evaluate("""node => {
+      const {actions, variants, standing} = JSON.parse(node.dataset.scripts);
+      const prefix = variants[673][0];
+      const frames = Array.from({length: 16}, (_, i) => document.getElementById(prefix + i).dataset);
+      const gestures = actions[674].map(([op]) => op[1]);
+      return [actions[672][0][0], standing.before[prefix][0], frames[0].states,
+              frames.map(frame => Number(frame.liveFrame)), Number(frames[0].cueMask), frames[2].scuffle,
+              gestures, gestures.every(n => document.getElementById("layered-" + n)?.dataset.poses)];
+    }""")
+    assert hit == [["playAction2", 673, 1], [["playAction2", 674, 1]], "1,48", list(range(455, 471)),
+                   1 << 24, "true", [111, 111, 111, 118, 108, 109, 110], True], hit
+
+    # Each baby has a fixed 150-word script table. Inspect the live first frame of each strip before
+    # its timer advances. The first three choices share their frames, the fourth has its own strip.
+    result = page.evaluate("""() => {
+      const seen = {};
+      const play = document.getElementById("pose-play");
+      for (let i = 0; i < 150; i++) {
+        play.click();
+        const variant = document.getElementById("pose-variant").textContent;
+        const href = document.getElementById("room-entry-pose").getAttribute("href");
+        const frame = document.getElementById(href.slice(1));
+        const rows = document.querySelectorAll("#baby-pose g:not([display])");
+        const shown = rows[0].dataset;
+        const aligned = rows.length === 1 && (shown.frame ?? shown.alternateFrame) === frame.dataset.liveFrame;
+        seen[variant] = [href, Boolean(frame.dataset.holdCenter), frame.dataset.states, aligned];
+        if (Object.keys(seen).length === 4) break;
+      }
+      return seen;
+    }""")
+    assert result == {str(i): ["#entry-alternate-0" if i == 3 else "#entry-reference-0", True, "24,24", True]
+                      for i in range(4)}, result
 
 
 def check_progress(page):
@@ -445,12 +477,25 @@ def check_progress(page):
     expect(roster.locator("option:checked")).to_contain_text(other_name)
     check_kept("Nursery", other_name, first_stamp, other_look, other_id)
     assert panel.get_attribute("data-disliked-foods") == preference
-    switch_to_first()
 
-    # Send the first baby to Grandma, then bring it back to the same room and meal.
+    # Choose the first baby while playing with the second. Only a confirmed visit changes the roster.
     grandma = page.locator("details").filter(has=page.locator("#babyz-grandma-send"))
     open_menu(page, "babies")
     grandma.locator("summary").click()
+    home = page.locator("#babyz-grandma-home")
+    expect(home).to_have_value(other_id)
+    home.select_option(identity)
+    messages = []
+
+    def cancel_visit(dialog):
+        messages.append(dialog.message)
+        dialog.dismiss()
+
+    page.once("dialog", cancel_visit)
+    page.locator("#babyz-grandma-send").click()
+    assert len(messages) == 1 and new_name in messages[0]
+    expect(roster.locator("option")).to_have_count(2)
+    page.once("dialog", lambda dialog: dialog.accept())
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-grandma-send").click()
     expect(roster).to_have_value(other_id)
@@ -470,9 +515,24 @@ def check_progress(page):
         manager.get_by_role("button", name="Download", exact=True).click()
     assert pending.value.suggested_filename == "Babyz-" + new_name + ".babyz.json"
     expect(roster).to_have_value(other_id)
+    # Observe the actual room's carry and landing even if loading the rest of the page
+    # takes longer than the return. Only watch this navigation.
+    page.evaluate("sessionStorage.setItem('observe-return', '1')")
+    page.add_init_script("""if (window === top && sessionStorage.getItem("observe-return")) {
+      sessionStorage.removeItem("observe-return");
+      window.returnFrames = [];
+      document.addEventListener("babyz-baby-frame", function record({detail: {place}}) {
+        if (place.id !== "room-entry-pose") return;
+        const frame = place.getAttribute("href");
+        if (frame === "#held-reference-0" || frame === "#landing-0") window.returnFrames.push(frame);
+        if (frame === "#landing-0") document.removeEventListener("babyz-baby-frame", record);
+      });
+    }""")
     with page.expect_navigation(timeout=60000):
         manager.get_by_role("button", name="Bring Home", exact=True).click()
     check_kept("Kitchen", new_name, stamp, selected)
+    page.wait_for_function("() => window.returnFrames.includes('#landing-0')", timeout=10000)
+    assert page.evaluate("window.returnFrames") == ["#held-reference-0", "#landing-0"]
     expect(roster.locator("option")).to_have_count(2)
 
     # The second baby is now inactive. Its original book should still open by name.
@@ -598,7 +658,14 @@ def check_import(page):
     stamp = feed(page)
     saved = back_up(page)
     open_menu(page, "babies")
+    portrait = page.locator("#babyz-stock-portrait")
+    expect(portrait).to_be_visible()
+    # Only the selected baby changes here. Neither choice should start a visit or replace a saved headshot.
+    imported_picture = portrait.evaluate("canvas => canvas.toDataURL()")
     roster.select_option(value=before)
+    expect(portrait).to_be_visible()
+    assert portrait.evaluate("canvas => canvas.toDataURL()") != imported_picture
+    expect(page.locator("#babyz-stock-name")).to_have_value(name)
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-stock-switch").click()
     expect(download).to_have_js_property("hidden", True)
@@ -625,6 +692,18 @@ def check_import(page):
     check, body = struct.unpack_from("<HH", result, 0x31c)
     assert sum(result[:0x31c] + result[0x31e:0x435]) & 0xffff == check
     assert sum(result[0x435:portraits]) & 0xffff == body
+    open_menu(page, "files")
+    page.once("dialog", accept)
+    with page.expect_download() as pending:
+        page.locator("#babyz-download-portrait").click()
+    assert "new picture" in questions[-1]
+    updated = pending.value.path().read_bytes()
+    _, (picture, dependent) = saved_body_and_portraits(updated)
+    assert dependent == saved_body_and_portraits(source)[1][1]
+    width, height, pixels, _ = indexed_bitmap(picture)
+    assert (width, height) == (200, 150)
+    assert pixels[0] == 177 and pixels[75 * width + 100] != 177
+    assert updated.count(cache) == 2
 
 
 def check_code_adoption(page):
@@ -701,7 +780,17 @@ def check_nursery_bottle(page):
     expect(pose).to_have_attribute("href", "#landing-0")
     page.evaluate("""() => {
       window.floorGoals = [];
-      document.addEventListener("babyz-resume-after-held", e => floorGoals.push(e.detail.goal));
+      // Offer milk to a receptive baby. An equally urgent request for attention can otherwise
+      // occupy the entire visit. Draw 135 (35 percent) until the bottle wins the real search.
+      const regular = Math.random;
+      Math.random = () => 540 / 32768;
+      document.addEventListener("babyz-resume-after-held", function notice({detail}) {
+        floorGoals.push(detail.goal);
+        if (detail.goal === "suckleSprite") {
+          Math.random = regular;
+          document.removeEventListener("babyz-resume-after-held", notice);
+        }
+      });
     }""")
     bottle.locator(":scope > rect").hover()
     page.mouse.down()
@@ -730,6 +819,7 @@ def check_nursery_bottle(page):
                              f"hand {bottle.get_attribute('data-hand')}, goals {page.evaluate('floorGoals')}, "
                              f"transform {pose.get_attribute('transform')}")
     page.mouse.up()
+    assert page.evaluate("floorGoals.at(-1)") == "suckleSprite"
     assert meal[1] == 5
     expect(care).to_have_attribute("data-fullness", str(meal[0] + 4))
     expect(kitchen).to_have_attribute("transform", before)
@@ -949,6 +1039,41 @@ def check_gallery_restore(browser, house, archive):
         page.close()
 
 
+def move_playing_turntable(page, cabinet):
+    """Carry the player by its exposed corner. The spinning disc stays on it."""
+    player = cabinet.locator("[data-record-player]")
+    grip, above = player.evaluate("""node => {
+      const [l, t, r, b] = node.dataset.drawRect.split(",").map(Number);
+      const svg = node.ownerSVGElement, {width, height} = svg.viewBox.baseVal;
+      const point = (x, y) => {
+        const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+        return [p.x, p.y];
+      };
+      return [point(l + 20, b - 12), point((l+r)/2 > width/2 ? width/4 : 3*width/4, height/3)];
+    }""")
+    page.mouse.move(*grip)
+    page.mouse.down()
+    expect(player).to_have_attribute("data-held", "true")
+    page.mouse.move(*above)
+    # Measure the actual SVG layers in room coordinates. A different frame can change the needle's width.
+    offsets = player.evaluate("""node => {
+      const svg = node.ownerSVGElement, inverse = svg.getScreenCTM().inverse();
+      const [l, t, r, b] = node.dataset.drawRect.split(",").map(Number);
+      const offset = (x, y) => {
+        const p = new DOMPoint(x, y).matrixTransform(inverse);
+        return [p.x - Math.trunc((l+r)/2), p.y - Math.trunc((t+b)/2)];
+      };
+      const disc = svg.querySelector('[data-record]:not([display="none"])').getBoundingClientRect();
+      const arm = svg.querySelector("[data-needle]").getBoundingClientRect();
+      return [...offset(disc.x + disc.width/2, disc.y + disc.height/2), ...offset(arm.right, arm.top)];
+    }""")
+    assert all(abs(a - b) < 1 for a, b in zip(offsets, [-25, -17, 54, -35], strict=True)), offsets
+    page.wait_for_timeout(65)
+    page.mouse.up()
+    expect(player).not_to_have_attribute("data-held", "true")
+    assert page.evaluate("!window.recordMusic.paused"), "Moving the record player interrupted its song"
+
+
 def check_records(page):
     visit(page, "Family Room")
     expect(page.locator("#room-entry-pose")).to_be_visible()
@@ -1020,12 +1145,19 @@ def check_records(page):
                              f"Goals {page.evaluate('recordGoals.slice(0,8)')}, "
                              f"pose {pose.get_attribute('href')} at {pose.get_attribute('transform')}") from error
 
+    move_playing_turntable(page, cabinet)
     visit(page, "Playroom")
     assert page.evaluate("window.recordMusic.paused"), "A record kept playing after leaving the Family Room"
     visit(page, "Family Room")
     assert page.evaluate("window.recordMusic.paused"), "A record restarted on its own"
+    page.reload(timeout=60000)
+    expect(page.locator("#house-room")).to_have_text("Family Room")
+    expect(cabinet.locator('[data-record]:not([display="none"])')).to_have_attribute("data-audio", url)
     expect(slots).to_have_count(14)
     slot, player = cabinet.evaluate("""svg => {
+      document.addEventListener("babyz-audio", ({detail}) => {
+        if (detail.group === "music") window.recordMusic = detail.audio;
+      });
       svg.scrollIntoView({block: "center"});
       const data = JSON.parse(document.getElementById("family-room-record-data").textContent);
       return [data.slots[0], data.player].map(([l,t,r,b]) => {
@@ -1034,7 +1166,7 @@ def check_records(page):
       });
     }""")
     page.mouse.click(*player, button="right")
-    page.wait_for_function("() => !window.recordMusic.paused && window.recordMusic.currentTime > 0.1", timeout=8000)
+    page.wait_for_function("() => window.recordMusic?.currentTime > 0.1 && !window.recordMusic.paused", timeout=8000)
 
     # Lift the spinning record and put it back into the cabinet.
     record = cabinet.locator('[data-record]:not([display="none"])')
@@ -1209,7 +1341,10 @@ def check_touch(browser, house, adoption):
       window.touches = [];
       document.addEventListener("pointerdown", e => {
         const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(pose.getScreenCTM().inverse());
+        const hit = document.elementFromPoint(e.clientX, e.clientY);
         window.pickup = {target: e.target.id || e.target.localName, toy: e.target.closest(".movable-toy")?.id,
+          control: e.target.closest("#babyz-chest,#house-controls,.diaper-genie")?.id,
+          direct: hit?.id || hit?.localName, pointer: e.pointerType,
           client: [e.clientX, e.clientY], local: [p.x, p.y], frame: pose.getAttribute("href")};
       }, {capture: true, once: true});
       for (const type of ["pointerdown", "pointerup", "pointercancel"]) {
@@ -1239,6 +1374,14 @@ def check_touch(browser, house, adoption):
       return Math.hypot(p.x - touch.x, p.y - touch.y);
     }""", target)
     assert offset < 2, (point, target, offset)
+    # The room and the hands move in the same SVG coordinates, including after a phone resize.
+    hands = scene.locator("image[data-pickup-hand]")
+    expect(hands).to_have_count(2)
+    assert hands.evaluate_all("""pair => pair.every(hand => {
+      const box = hand.getBoundingClientRect();
+      return hand.href.baseVal.startsWith("./assets/") && box.width > 0 && box.height > 0 &&
+        getComputedStyle(hand).pointerEvents === "none";
+    })""")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     expect(pose).not_to_have_attribute("data-held", "true")
     assert page.evaluate("visualViewport.pageTop") == top
@@ -1254,6 +1397,8 @@ def check_touch(browser, house, adoption):
             if len(frames) > 1:
                 break
     assert len(frames) > 1 and not errors, (frames, frame, errors)
+    page.clock.run_for(450)
+    expect(hands).to_have_count(0)
     check_teaching(page)
     page.clock.resume()
     import_twin(page, *adoption)
@@ -1288,10 +1433,14 @@ def check_teaching(page):
     """Use the Playroom's own vocabulary and a room toy without connecting a microphone."""
     say = page.locator("#babyz-say")
     word = page.locator("#babyz-say-word")
+    progress = page.locator("#babyz-say-progress")
+    yes, no = page.locator("#babyz-say-yes"), page.locator("#babyz-say-no")
     open_menu(page, "speech")
     expect(page.locator("#babyz-teach")).to_be_visible()
     # The Nursery's picture books also offer prompts without a baby pronunciation.
     assert {"apple", "three", "a", "yellow"} <= set(word.locator("option").all_text_contents())
+    word.select_option(label="a")
+    expect(progress).to_contain_text("picture book")
     assert say.get_attribute("data-mic") != "on"
     page.evaluate("""() => {
       window.lessons = [];
@@ -1302,11 +1451,24 @@ def check_teaching(page):
         word.select_option(label="rattle" if i % 2 == 0 else "ball")
         page.locator("#babyz-teach").press("Enter")
         page.clock.run_for(300)
-        if page.evaluate("lessons.includes('teach')"):
+        if page.evaluate("lessons.includes('teach')") and yes.is_disabled():
             break
     else:
         raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content()))
-    expect(page.locator("#babyz-lesson")).to_contain_text("Yes or No")
+    expect(progress).not_to_contain_text("picture book")
+    expect(progress).to_contain_text("Wait")
+    expect(no).to_be_disabled()
+    # An answer can expire if given as soon as the baby starts a lesson.
+    for _ in range(60):
+        page.clock.run_for(90)
+        if yes.is_enabled():
+            break
+    expect(progress).to_contain_text("Yes or No now")
+    expect(no).to_be_enabled()
+    yes.press("Enter")
+    page.clock.run_for(150)
+    expect(progress).to_contain_text("Heard Yes")
+    expect(yes).to_be_disabled()
     page.keyboard.press("Escape")
     assert say.get_attribute("data-mic") != "on"
 
@@ -1329,12 +1491,23 @@ def check(url):
                 if request.url.startswith(house) and not request.url.startswith(house + "icons/"):
                     fetched.append(request.url)
             page.on("request", note_asset)
+            print("Babyz: Open the house from the chooser", flush=True)
             page.goto(urljoin(house, "/games/"))
             page.remove_listener("request", note_asset)
             tile = page.locator('a[data-game="babyz"]')
             expect(tile).to_have_attribute("href", "/babyz/")
             expect(tile).to_contain_text("Play in browser")
             assert not fetched, fetched
+            # Seed just the first load so the baby's script table contains all four choices.
+            # The rest of the visit and all reloads use the browser's random source.
+            page.evaluate("sessionStorage.setItem('seed-entry', '1')")
+            page.add_init_script('''if (window === top && sessionStorage.getItem("seed-entry")) {
+              sessionStorage.removeItem("seed-entry");
+              const regular = Math.random;
+              let word = 0;
+              Math.random = () => ((word++ * 37) % 8192) / 8192;
+              window.addEventListener("load", () => { Math.random = regular; }, {once: true});
+            }''')
             with page.expect_navigation(url=house, timeout=60000):
                 tile.click()
             expect(page.locator("#house-room")).to_have_text("Playroom")
@@ -1342,14 +1515,18 @@ def check(url):
             assert [(f["x"], f["y"]) for f in hands] == [(14, 20), (14, 20), (12, 18), (12, 18)]
             assert len({f["src"] for f in hands if f["src"].startswith("./assets/")}) == 4
             try:
+                print("Babyz: Check Help, entry and development", flush=True)
                 check_menu_bar(page)
                 check_entry_scripts(page)
                 check_progress(page)
+                print("Babyz: Import, adopt and export babies", flush=True)
                 check_import(page)
                 check_code_adoption(page)
+                print("Babyz: Play in the Nursery and save a twin", flush=True)
                 check_nursery_bottle(page)
                 check_native_export(page)
                 adoption = download_twin(page)
+                print("Babyz: Frame a photo, stow a ball and back up", flush=True)
                 check_framed_photo(page)
                 move_ball(page, stow=True)
                 archive = back_up(page)
@@ -1358,14 +1535,18 @@ def check(url):
                 raise RuntimeError(f"House check failed. Storage reported {status!r}. Load errors {errors[:5]}") from error
             for room in ("Clothes Closet", "Back Yard", "Attic", "Family Room", "Playroom"):
                 visit(page, room)
+            print("Babyz: Play records, carry a spoon and build with blocks", flush=True)
             check_records(page)
             check_spoon_travel(page)
             check_block_bucket(page)
             if errors:
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
             page.close()
+            print("Babyz: Restore the gallery", flush=True)
             check_gallery_restore(browser, house, archive)
+            print("Babyz: Use touch controls", flush=True)
             check_touch(browser, house, adoption)
+            print("Babyz: Play with three babies", flush=True)
             check_playmates(browser, house, visit=visit, name_baby=name_baby)
         finally:
             browser.close()

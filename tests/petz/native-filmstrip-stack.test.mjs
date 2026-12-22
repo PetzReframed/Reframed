@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeFilmstripPlayback } from '../../web/petz/native-filmstrip-playback.js';
+import { createNativeStackDestruction } from '../../web/petz/native-stack-destruction.js';
 import { nativeStackStorage, nativeStackWords } from '../../web/petz/native-stack-storage.js';
 import { createNativeTextureBitmapStorage } from '../../web/petz/native-texture-bitmap-storage.js';
 
-function fixture() {
+function fixture(count = 3) {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
   const allocate = heap.hostServices.allocateNativePetConstruction;
   const film = createNativeTextureBitmapStorage(allocate(0x150)), stack = nativeStackStorage(allocate(0xa4));
@@ -16,7 +17,7 @@ function fixture() {
   film.field114 = stack;
   film.field112 = -1;
   film.fieldc = 1;
-  const sprite = { field10: new TextEncoder().encode('FootA\0'), field14: 0, field1c: 3, field18: allocate(3 * 24) };
+  const sprite = { field10: new TextEncoder().encode('FootA\0'), field14: 0, field1c: count, field18: allocate(count * 24) };
   film.field148 = { field84: [sprite], field88: 1 };
   const rect = { field0: 0, field4: 0, field8: 20, fieldc: 20 };
   return { heap, allocate, raw, stack, film, rect, api: createNativeFilmstripPlayback(heap.hostServices) };
@@ -42,6 +43,46 @@ test('a named filmstrip plays the live queue without installing 256 indexed acce
     assert.deepEqual([stack.field90, stack.field98], [3, 3]);
   } finally { Object.defineProperty = define; }
   assert.equal(accessors, 0);
+});
+
+for (const select of ['selectNamed', 'selectReverse']) {
+  test(select + ' plays long and chained sequences past the original 256-word queue', () => {
+    for (const count of [257, 130]) {
+      const { heap, raw, stack, film, rect, api } = fixture(count);
+      const frames = Array.from({ length: count }, (_, i) => i);
+      const pending = [];
+      if (count === 130) {
+        // Three frames have played. The 127 unread frames and the next 130 need 257 slots.
+        api.selectNamed(film, 'FootA');
+        for (let i = 0; i < 3; i++) assert.equal(api.step(film, rect), true);
+        assert.equal(heap.readPointer(stack, 0x9c), raw);
+        pending.push(...frames.slice(3));
+      }
+      api[select](film, 'FootA');
+      assert.deepEqual([stack.field90, stack.field98], [257, 0]);
+      assert.ok(stack.field94 >= stack.field90);
+      for (const frame of pending.concat(select === 'selectReverse' ? frames.reverse() : frames)) {
+        assert.equal(api.step(film, rect), true);
+        assert.equal(film.field112, frame);
+      }
+      assert.equal(api.step(film, rect), false);
+      createNativeStackDestruction(heap.hostServices).deleteStack(stack);
+      heap.hostServices.freeNativePetConstruction(film.field148.field84[0].field18);
+      heap.hostServices.freeNativePetConstruction(film);
+      assert.equal(heap.diagnostics().allocatedBytes, 0);
+    }
+  });
+}
+
+test('repeated groups cannot grow the playback queue beyond a full filmstrip', () => {
+  const { film, stack, api } = fixture(1000);
+  for (let i = 0; i < 4; i++) api.selectNamed(film, 'FootA');
+  api.selectReverse(film, 'FootA');
+  assert.equal(stack.field90, 4000);
+  assert.ok(stack.field94 <= 4096);
+  api.reset(film, 0);
+  api.selectReverse(film, 'FootA');
+  assert.equal(stack.field90, 1000);
 });
 
 test('first external access exposes one complete live filmstrip word Array without binding it again', () => {

@@ -150,7 +150,7 @@ test("a guest shares utensils, portions and the Intercom while keeping meals pri
   const received = [];
   main.addEventListener("babyz-food-hand", ({detail}) => { detail.portion = portion; });
   for (const type of ["food-hand", "food-fling", "chair-tray", "spoon-mouth", "suckle-start", "suckle-mouth",
-    "crib-sound", "crib-intercom", "meal", "care-fields"]) {
+    "crib-sound", "crib-intercom", "meal", "care-fields", "request"]) {
     for (const target of [main, guest]) target.addEventListener("babyz-" + type, ({detail}) => {
       received.push([target === main ? "house" : "guest", type, detail]);
     });
@@ -167,12 +167,13 @@ test("a guest shares utensils, portions and the Intercom while keeping meals pri
   sendBabyEvent(guest, "crib-intercom", {sound: "awake"});
   sendBabyEvent(guest, "meal", {flavor: 7});
   sendBabyEvent(guest, "care-fields", {fullness: 10});
+  sendBabyEvent(guest, "request", {concept: 31});
   assert.deepEqual(received, [
     ["house", "food-hand", serving], ["house", "food-fling", {actor: guest.prefix}],
     ["house", "chair-tray", null], ["house", "spoon-mouth", [27, 95]],
     ["house", "suckle-start", null], ["house", "suckle-mouth", [27, 95]],
     ["house", "crib-sound", 3], ["house", "crib-intercom", {sound: "awake"}],
-    ["guest", "meal", {flavor: 7}], ["guest", "care-fields", {fullness: 10}],
+    ["guest", "meal", {flavor: 7}], ["guest", "care-fields", {fullness: 10}], ["guest", "request", {concept: 31}],
   ]);
 });
 
@@ -320,4 +321,8 @@ test("a baby in the crib stays while another follows the player across several r
     const layers = original.ownerSVGElement.parentNode.children;
     assert.equal(layers.length, 2);
   }
+  // Only the guest leaving for Grandma stays visible for the hands.
+  visits.length = 0;
+  assert.equal(group.stop(guests[1].id), actors[1]);
+  assert.deepEqual(visits, ["-Nursery"]);
 });

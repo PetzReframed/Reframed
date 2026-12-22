@@ -111,7 +111,16 @@ test("the yard shares the baby's script functions once, draws on tick 140 and de
   scene.querySelector = selector => selector === "#yard-bunny" ? bunny : {dataset: {roomFloors: "0", floorCell: "640"}};
   let hidden = false, tick, elapsed = 0;
   const signals = [];
-  scene.addEventListener("babyz-event-to-all", event => signals.push([event.detail.event, elapsed]));
+  let signalled;
+  scene.addEventListener("babyz-event-to-all", event => {
+    signals.push([event.detail.event, elapsed]);
+    signalled = event.detail.sprite;
+  });
+  const visitors = () => {
+    const sprites = [];
+    scene.dispatchEvent(new CustomEvent("babyz-lesson-visitors", {detail: {sprites}}));
+    return sprites;
+  };
   scene.closest = () => hidden ? {} : null;
   const clock = {
     Math: {random: () => (draws.shift() ?? 99) / 8192},
@@ -130,13 +139,23 @@ test("the yard shares the baby's script functions once, draws on tick 140 and de
   assert.equal(elapsed, 4200);
   assert.deepEqual(middle(bunny.dataset.hitRect.split(",").map(Number)), [-200, 470]);
   assert.match(bunny.innerHTML, /<path fill="#ac8765"/);
+  assert.deepEqual(visitors(), []); // Still entirely to the left of the yard.
   tick();
   assert.equal(elapsed, 4230);
   assert.deepEqual(middle(bunny.dataset.hitRect.split(",").map(Number)), [120, 470]);
+  const [visitor] = visitors();
+  assert.equal(visitor?.concept, 102);
+  assert.deepEqual(visitor.rect, bunny.dataset.hitRect.split(",").map(Number));
+  hidden = true;
+  assert.deepEqual(visitors(), []);
+  hidden = false;
   // The bunny starts after the sprites have updated on frame 140. Its first signal comes on frame 168.
   run(27);
   assert.deepEqual(signals, [[19, 5040]]);
+  assert.equal(signalled, visitor);
   doc.dispatchEvent(new Event("babyz-baby-leave"));
+  assert.deepEqual(visitors(), []);
+  assert.equal(visitor.rect, null);
   assert.equal(bunny.attributes.display, "none");
   assert.equal(bunny.dataset.hitRect, undefined);
   hidden = true;

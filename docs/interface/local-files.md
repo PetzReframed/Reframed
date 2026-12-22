@@ -389,7 +389,8 @@ until you put it away and take it out again.
 
 - Keep the original ID to replace an item's appearance. File Manager asks before
   replacing a file. Delete the imported copy to restore the original.
-- Give a single closet item an unused ID to keep both versions. If the internal
+- Give a closet item an unused ID to keep both versions. Petz 4 toys can also
+  use IDs from 32768 through 65534. File Manager shows the number in the file. If the internal
   name is unchanged, File Manager uses the new filename or adds the ID to the name.
   An update with the same custom ID asks before replacing the installed item
   and keeps its path so that saved outfits and rooms can still find it.
@@ -399,8 +400,19 @@ until you put it away and take it out again.
   and saved pets that use it. Put a new toy away or take a new garment off before
   deleting its file.
 
-The item keeps the built-in behavior. Compatible changes to sprites, textures,
-colors and model data are read from the file. Petz 4 shelf pictures keep
+When a recognized Petz 4 edit uses a stock behavior, the upload result and
+the selected row name it. You can also import your own Despawn Phaser, Pet
+Despawn Phaser or Sleep Ray. These toys only appear after import. Reframed
+handles [their effects](../petz/world/toys-in-the-port.md#rays-imported-through-file-manager)
+without running Windows code from the file.
+
+Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish
+and Water, Flea and Perfume Spray Bottles can use their own pictures
+for what they dispense. Some toys with several parts, such as a Paint
+Can and its brush, still need the original ID to replace the stock toy.
+
+Compatible changes to sprites, textures, colors and model data are read
+from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
 extra balls and connecting lines while keeping their original skeleton.
 Incompatible original host costumes can use the built-in definition.
@@ -409,7 +421,8 @@ Select the file to see a compatibility notice.
 A garment with its own ID can replace one Add Clothing model with another.
 It can use a different clothing slot and its own connected geometry.
 Cats and dogs can share the same three size values and anchor or use
-separate ones. This import path accepts up to 16 textures, 64 balls
+separate ones. A size row can end with `-1 -1` to keep all the balls
+and lines. This import path accepts up to 16 textures, 64 balls
 including the anchor and 128 lines. It expects no remap table. Stock
 replacements still keep the original slot and attachments.
 
@@ -980,8 +993,10 @@ File Manager reads data from known Petz 4 and 5 toy and clothing programs.
 It matches the code fingerprint to a shipped template and validates appearance
 resources before the closet scan. The game runs only its built-in implementations.
 A different program, conflicting ID or incompatible attachment change is refused.
-Items with several selectors can replace their original but cannot be duplicated
-with a single new ID. See [item validation](../../web/petz/browser-item-file.js)
+Petz 4 copies of the Coal Bag, Bone Treat Box and Water Spray Bottle can keep
+their own secondary artwork. The second object comes from the same file as
+the first and keeps the built-in type. Other items with several selectors
+can only replace their original. See [item validation](../../web/petz/browser-item-file.js)
 and [catalog registration](../../web/petz/native-starter-toy-module-platform.js).
 
 [Custom breeds](../petz/interface/file-storage.md#players-breed-files) must use
@@ -1007,10 +1022,12 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Custom Petz 4 toys failed to load](bugs/port/custom-toy-imports.md)
 - [File Manager rejected every toy and clothing download](bugs/port/file-manager-closet-imports.md)
 - [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
 - [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)
 - [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md)
+- [Blank lines in imported clothing could stop the closet](bugs/port/clothing-section-breaks.md)
 - [File Manager refused custom clothing with a different shape](bugs/port/custom-clothing-geometry.md)
 - [Petz 4 clothing could fail to import or lose its pattern](bugs/port/clothing-templates-and-textures.md)
 - [Delete was unavailable for multiple selected Petz](bugs/port/file-manager-pet-selection.md)

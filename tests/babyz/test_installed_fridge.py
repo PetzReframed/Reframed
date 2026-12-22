@@ -388,6 +388,17 @@ class InstalledFridgeTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<d", self.exe.get_data(0x6daa08 - self.exe.OPTIONAL_HEADER.ImageBase, 8)),
                          (30.0,))
 
+    def test_all_five_kitchen_doors_save_their_state(self):
+        pe = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
+        # Each call of Sprite_Bi_State_Alpo starts this sequence with PUSH 1 for the
+        # twelfth argument (save state). The next PUSH 1 is the separate click flag.
+        for rva, name in ((0x144b, "R_Cab"), (0x1b3b, "Freezer"), (0x20bb, "Fridge"),
+                          (0x262b, "M_Cab"), (0x2a5b, "L_Cab")):
+            code = pe.get_data(rva, 42)
+            self.assertEqual(code[:30].hex(), "6a01" + "68a83c0110" * 4 + "6a01515151515168")
+            self.assertEqual(text_at(pe, struct.unpack_from("<I", code, 30)[0]), name)
+            self.assertEqual(code[34:].hex(), "8bceff1578940010")
+
     def test_vtables_route_the_refrigerator(self):
         base = self.exe.OPTIONAL_HEADER.ImageBase
         table = self.exports["??_7SpriteCabinet@@6BXSound@@@"]

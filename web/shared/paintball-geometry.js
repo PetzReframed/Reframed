@@ -6,7 +6,7 @@ import { validateAddedActivityFrames, ballVisibleAtFrame } from "./renderer.js";
 const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
 
 export function nativePaintballGeometry({ parentExtent, sizePercent, direction, project = true,
-  rotation = [0, 0, 0], headRotation = null, actorYaw = 0, cameraAngle = 0, actorRotation = null }) {
+  rotation = [0, 0, 0], headRotation = null, torsoRotation = null, actorYaw = 0, cameraAngle = 0, actorRotation = null }) {
   if (!Number.isInteger(parentExtent) || parentExtent < 0 || parentExtent > 128 ||
       !Number.isInteger(sizePercent) || sizePercent < 0 || sizePercent > 100 || typeof project !== "boolean") {
     throw new Error("Paintball geometry requires parent extent 0..128, size 0..100 percent and a boolean projection flag.");
@@ -27,6 +27,7 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
   const parentSize = parentExtent - 1, radius = Math.trunc(parentSize / 2);
   let point = rotateRawPoint(normal.map(value => round(value * radius / normalLength)), rotation);
   if (headRotation !== null) point = rotateHeadPoint(point, headRotation);
+  if (torsoRotation !== null) point = rotateHeadPoint(point, torsoRotation);
   point = actorRotation === null ? rotateHeadPoint(point, [actorYaw, 0, 0]) : rotateNativeActorPoint(point, actorRotation);
   if (cameraAngle !== 0) {
     // The optional preview camera is not a native actor rotation.

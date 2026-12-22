@@ -404,13 +404,62 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(step.index('docker login ghcr.io'), step.index('docker push'))
         self.assertLess(step.index('"$PICTURE_IMAGE_ID"'), step.index('docker tag'))
         # The exact pushes and tags, and no push anywhere else in the workflow.
-        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$PRODUCTION_IMAGE:$tag',
-                         '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_PICTURE_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL'])
+        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$ref'])
+        self.assertEqual(re.findall(r'push_checked_tag "([^"]+)"', step), [
+            '$PRODUCTION_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$tag',
+            '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'])
+        self.assertLess(step.index('[[ "${picture_digest%@*}"'), step.index('push_checked_tag "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"'))
         self.assertEqual(workflow.count('docker push'), step.count('docker push'))
         self.assertEqual(re.findall(r'docker tag "([^"]+)" "([^"]+)"', step), [
             ('$READY_IMAGE', '$PRODUCTION_IMAGE:$tag'), ('$READY_IMAGE', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'),
             ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$tag'), ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL')])
         self.assertEqual(workflow.count('docker tag'), step.count('docker tag'))
+
+    @unittest.skipUnless(shutil.which('bash'), 'The publication step runs in Bash')
+    def test_publication_retries_only_missing_blobs_and_stops_before_advancing_channels(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        script = self.step_running(workflow, 'docker push').split('        run: |\n', 1)[1]
+        # Run the publishing step with no network, real credentials, or delays.
+        commands = r"""
+        export GHCR_TOKEN=unused GITHUB_ACTOR=ci GITHUB_SHA=source READY_ASSET_SHA=0123456789abcdef
+        export READY_IMAGE=game PICTURE_IMAGE=picture PICTURE_IMAGE_ID=checked
+        export PRODUCTION_IMAGE=registry/game PRODUCTION_PICTURE_IMAGE=registry/picture PRODUCTION_CHANNEL=main
+        export GITHUB_OUTPUT=output GITHUB_STEP_SUMMARY=summary
+        sleep() { echo "$1" >> waits; }
+        docker() {
+          case "$1" in
+            login) read -r token || test "$token" = unused ;;
+            tag) return 0 ;;
+            image)
+              if [[ "$5" == picture ]]; then echo checked
+              else printf '%s@sha256:%064d\n' "${5%:*}" 1; fi ;;
+            push)
+              echo "$2" >> pushes
+              if [[ "$2" == registry/picture:sha-* ]]; then
+                if [[ "$failure" == once && -e retry ]]; then return 0; fi
+                : > retry
+                if [[ "$failure" == denied ]]; then echo 'denied' >&2
+                else echo 'unknown blob' >&2; fi
+                return 7
+              fi ;;
+            *) return 2 ;;
+          esac
+        }
+        """
+        tag = 'sha-source-assets-0123456789ab'
+        game, picture = 'registry/game:' + tag, 'registry/picture:' + tag
+        for failure, attempts in [('once', 2), ('permanent', 3), ('denied', 1)]:
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', commands + script],
+                                        env={**os.environ, 'failure': failure}, cwd=folder, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                success = failure == 'once'
+                self.assertEqual(result.returncode, 0 if success else 7, result.stdout)
+                channels = ['registry/picture:main', 'registry/game:main'] if success else []
+                self.assertEqual((Path(folder) / 'pushes').read_text().splitlines(), [game] + [picture] * attempts + channels)
+                waits = Path(folder) / 'waits'
+                self.assertEqual(waits.read_text().splitlines() if waits.exists() else [], ['5', '15'][:attempts - 1])
+                self.assertEqual((Path(folder) / 'output').exists(), success)
 
     def test_the_pet_picture_renderer_is_checked_before_either_package_is_published(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
@@ -420,6 +469,12 @@ class ImageInputsTests(unittest.TestCase):
         # Its own package, named as the game's is and labelled with this repository, so that it belongs to it.
         self.assertIn('picture="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed-pet-picture"', workflow)
         self.assertIn('--target pet-picture', built)
+        renderer = (ROOT / 'Dockerfile').read_text(encoding='utf-8').split(' AS pet-picture\n', 1)[1].split('\nFROM ', 1)[0]
+        setup, files = renderer.split('WORKDIR /app\n')
+        self.assertIn('mkdir -p /app /pictures /cache', setup)
+        self.assertIn('chown petz:petz /pictures /cache', setup)
+        self.assertIn('COPY web/ web/', files)
+        self.assertIn('USER 10001:10001', files)
         self.assertIn('--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"', built)
         # Its hosted check runs as the browser checks do, against the production image, and gates publication.
         self.assertIn("\n        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n", drawn)

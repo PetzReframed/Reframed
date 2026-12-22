@@ -22,6 +22,7 @@ class FakeNode {
   }
   descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
   matches(selector) {
+    if (selector.includes(",")) return selector.split(",").some(part => this.matches(part));
     const compound = /^(\.[\w-]+)(\[.+\])$/.exec(selector.trim());
     if (compound) return this.matches(compound[1]) && this.matches(compound[2]);
     const data = /^\[data-([\w-]+)(?:="([^"]*)")?\]$/.exec(selector.trim());
@@ -39,6 +40,40 @@ class FakeNode {
     return null;
   }
 }
+
+test("the Nursery shelf takes the slot under the pointer at native size and scaled down", () => {
+  // The 58-pixel covers overlap, but RunClicks tests the slot edges from Nursery.env (RVA 0x207a).
+  const titles = ["toy-book", "shape-book", "number-book", "color-book", "alphabet-book"];
+  const shelf = new FakeNode("svg", {id: "nursery-bookshelf", dataset: {
+    columns: "1", limit: "-1", slots: "170,289,215,364;215,291,260,366;260,293,305,368;305,295,360,370;" +
+      "360,297,405,372;405,299,460,374;460,301,505,376"},
+    children: titles.map((takes, i) => new FakeNode("use", {dataset: {
+      closetItem: takes, slot: String(i), entry: String(i), takes, unique: ""}}))});
+  const prop = new FakeNode("svg", {attributes: {class: "movable-toy"}});
+  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shelf, prop]});
+  const doc = new FakeNode("document", {children: [scene]});
+  const taken = [];
+  doc.addEventListener("babyz-closet-take", event => taken.push(event.detail.toy));
+  const closet = bindRoomCloset(doc, shelf, {setTimeout() {}, clearTimeout() {}});
+  for (const scale of [1, 0.625]) {
+    shelf.getScreenCTM = () => ({inverse: () => ({scale: 1 / scale})});
+    shelf.createSVGPoint = () => ({matrixTransform(m) { return {x: this.x * m.scale, y: this.y * m.scale}; }});
+    function press(x, y, target = scene) {
+      closet.reset();
+      scene.dispatchEvent({type: "pointerdown", target, isPrimary: true, button: 0, clientX: x * scale, clientY: y * scale});
+      return taken.pop();
+    }
+    assert.equal(press(198, 288), undefined);
+    assert.equal(press(198, 289), "toy-book");
+    assert.equal(press(214, 330), "toy-book");
+    assert.equal(press(215, 330), "shape-book");
+    assert.equal(press(404, 330), "alphabet-book");
+    assert.equal(press(405, 330), undefined);
+    assert.equal(press(198, 364), undefined);
+    // A toy restored in front of the shelf gets the press first.
+    assert.equal(press(198, 330, prop), undefined);
+  }
+});
 
 test("a closet button lights under the pointer, fires at a press and again every eighth held update", () => {
   const button = {hit: [10, 10, 20, 20], state: 0, repeat: 0};

@@ -128,6 +128,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [The dishwasher's top was not a ledge in the widescreen restored Kitchen](bugs/port/widescreen-kitchen-dishwasher-top-no-ledge.md)
 - [Ants disappeared when their entry target was picked up](bugs/port/back-yard-ants-disappear-during-entry.md)
 - [Loading the Back Yard ant model stopped the game](bugs/port/back-yard-ant-loading-task.md)
+- [Long toy animations could stop playback](bugs/port/imported-toy-animation-queue.md)
 - [Taking a toy from the Toy Closet stopped the game](bugs/port/toy-closet-pickup-stops-runtime.md)
 - [Mixed lighting during widescreen room changes](bugs/port/widescreen-room-transitions.md)
 - [Texture bands around widescreen room frames](bugs/port/widescreen-texture-bands.md)

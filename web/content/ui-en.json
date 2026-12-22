@@ -2141,6 +2141,7 @@
   "localFiles.note.bunnyz": "Add a bunny breed. The Bunny.bunny checkbox controls whether the Adoption Center offers bunnies.",
   "localFiles.note.toyz": "Add a toy, select its palette or untick it to hide it from the shelves. Take the toy out again to see a new appearance.",
   "localFiles.note.clothes": "Add a garment, select its palette or untick it to hide it from the closet. Put the garment on again to see a new appearance.",
+  "localFiles.note.itemBehavior": " · Uses the built-in {toy} behavior",
   "localFiles.note.itemFallback": " Some parts use the built-in appearance for compatibility.",
   "localFiles.works.toyz": "Petz 4 and 5 .toy or .toyz files. A new ID adds a toy. The original ID replaces its appearance.",
   "localFiles.works.clothes": "Petz 4 and 5 .clo files. A new ID adds a garment. The original ID replaces its appearance.",

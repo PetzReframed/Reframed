@@ -133,7 +133,10 @@ def check_playmates(browser, house, *, visit, name_baby):
         expect(page.locator("#second-chair")).to_have_attribute("display", "none")
         # The house joins the playmates on the document event. Read their private groups
         # when that event reaches the window, before either entry clock can advance.
-        page.add_init_script("""window.addEventListener("DOMContentLoaded", () => {
+        page.add_init_script("""document.addEventListener("babyz-bind-playmate", ({detail}) => {
+            window.guestDocument = detail.doc;
+        }, {once: true});
+        window.addEventListener("DOMContentLoaded", () => {
             window.guestEntries = [1, 2].map(index => {
                 const selector = '.scene[data-room="Playroom"] use[data-playmate="playmate' + index + '-"]';
                 const href = document.querySelector(selector)?.getAttribute("href");
@@ -151,11 +154,44 @@ def check_playmates(browser, house, *, visit, name_baby):
         for prefix in ("", "playmate1-", "playmate2-"):
             lift(page, scene, prefix)
         page.clock.resume()
+        page.locator("#house-help-open").click()
+        learning = page.locator("#babyz-progress summary")
+        expect(learning).to_have_count(3)
+        assert sorted(learning.all_text_contents()) == sorted(f"What can {name} do?" for name in (active, *guests))
+        for index in range(3):
+            learning.nth(index).click()
+        # Exercise the same per-baby event that carries a passing request. Keep the
+        # reads and the clear together so a live decision cannot change between them.
+        assert page.evaluate("""() => {
+            const target = window.guestDocument;
+            const name = target.getElementById("babyz-storage").dataset.adoptionName;
+            const cards = [...document.querySelectorAll("#babyz-progress details[open]")];
+            const send = concept => target.dispatchEvent(new CustomEvent("babyz-request", {detail: {concept}}));
+            const texts = () => cards.map(card => card.innerText);
+            send(-1);
+            const before = texts();
+            send(31);
+            const asked = texts();
+            send(-1);
+            const after = texts();
+            const changed = cards.filter((card, i) => asked[i] !== before[i]);
+            return cards.length === 3 && changed.length === 1 &&
+                changed[0].querySelector("summary").textContent === "What can " + name + " do?" &&
+                asked[cards.indexOf(changed[0])].includes("pick them up") && before.every((text, i) => text === after[i]);
+        }""")
+        page.keyboard.press("Escape")
         audience = page.locator("#babyz-say-to")
         open_menu(page, "speech")
         expect(audience).to_be_visible()
         expect(audience.locator("option")).to_have_count(4)
+        hints = page.locator("#babyz-say-progress")
+        page.locator("#babyz-say-word").select_option(label="ball")
+        for name in (active, *guests):
+            expect(hints).to_contain_text(name + " —")
         audience.select_option(label=twin)
+        expect(hints).to_contain_text(twin + " —")
+        for name in (active, first):
+            expect(hints).not_to_contain_text(name + " —")
         page.keyboard.press("Escape")
         visit(page, "Nursery")
         see_group(page, guests, "Nursery")
@@ -173,8 +209,35 @@ def check_playmates(browser, house, *, visit, name_baby):
         expect(page.locator("#babyz-say-one")).to_be_visible()
         expect(page.locator("#second-chair")).to_have_attribute("display", "none")
         expect(scene.locator("use[data-house-baby]")).to_have_count(1)
-        expect(page.locator("#room-entry-pose")).to_be_visible()
+        pose = page.locator("#room-entry-pose")
+        expect(pose).to_be_visible()
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
+
+        # Send the baby on screen. Freeze the clock to see the hands and the
+        # moving seat anchor before the house reloads with the next baby.
+        now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+        page.clock.pause_at(now + timedelta(seconds=1))
+        open_menu(page, "babies")
+        page.get_by_text("Grandma's House", exact=True).click()
+        expect(page.locator("#babyz-grandma-home option:checked")).to_have_text(active)
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#babyz-grandma-send").click()
+        expect(page.locator("#house-babies")).to_be_hidden()
+        expect(scene.locator("[data-pickup-hand]")).to_have_count(2)
+        anchor = """pose => {
+          const frame = document.getElementById(pose.getAttribute("href").slice(1));
+          const [x, y] = frame.dataset.landingBall.split(",").map(Number);
+          const point = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM());
+          return [point.x, point.y];
+        }"""
+        x, y = pose.evaluate(anchor)
+        page.clock.run_for(360)
+        left, up = pose.evaluate(anchor)
+        assert left < x and up < y, (x, y, left, up)
+        with page.expect_navigation(timeout=60000):
+            page.clock.resume()
+        expect(page.locator("#babyz-grandma-list option:checked")).to_have_text(active)
+        expect(page.locator("#babyz-stock-list option")).to_have_count(2)
         assert not errors, errors[:5]
     finally:
         page.close()

@@ -47,7 +47,7 @@ function careRecord({baby, development, diaper, illness, favoriteToy, favoriteFo
   integers(baby.initialFatness, favoriteToy?.concept ?? -1, favoriteToy?.time ?? time,
            favoriteFood ?? -1, time, -1, time);
   integers(0, 0, 0, hated.length, ...hated);
-  integers(0, 0); // No other baby's relationship or throw history in a solo transfer.
+  integers(0, 0); // The house adds known playmates after dressing the baby.
   at += 256; // Two remembered garment names, filled by nativeWardrobe.
   bytes.set(marker, at);
   at += marker.length;

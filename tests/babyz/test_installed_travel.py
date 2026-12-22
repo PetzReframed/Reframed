@@ -99,6 +99,8 @@ EXPORTS = {
     "?RunUpdate@BabySprite@@UAEXXZ": 0x58749a,
     "?Draw@BabySprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x5887a0,
     "?ResetCharacter@BabySprite@@UAEXXZ": 0x58e338,
+    "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z": 0x59129f,
+    "?SupressNextAutoTransition@ScriptSprite@@UAEXXZ": 0x4d8ed2,
     "?DetachSprites@CharacterSprite@@UAEXHH@Z": 0x5d8114,
     "?GetSpriteRotation1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z": 0x5d6aa5,
     "?SwitchToNewEnvironment@BabySprite@@UAEXXZ": 0x58e81e,
@@ -140,7 +142,11 @@ VTABLES = {
                                     0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z",
                                     0xc8: "?RealInitArea@DownloadArea@@UAEXXZ", 0x11c: "?InitTempAlpo@Area@@UAEXXZ",
                                     0x120: "?KillTempAlpo@Area@@UAEXXZ"},
-    "??_7BabySprite@@6BXSound@@@": {0x44: SET_DRAW_POINT, 0x2ec: "?ClipToPlaypen@AlpoSprite@@UAEXXZ",
+    "??_7Sprite_Util@@6BXSound@@@": {0x44: SET_DRAW_POINT},
+    "??_7BabySprite@@6BXSound@@@": {0x44: SET_DRAW_POINT,
+                                    0x98: "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z",
+                                    0xd4: "?SupressNextAutoTransition@ScriptSprite@@UAEXXZ",
+                                    0x2ec: "?ClipToPlaypen@AlpoSprite@@UAEXXZ",
                                     0x3c8: "?ResetCharacter@BabySprite@@UAEXXZ",
                                     0x3cc: "?SwitchToNewEnvironment@BabySprite@@UAEXXZ",
                                     0x4a8: "?DetachSprites@CharacterSprite@@UAEXHH@Z",
@@ -259,6 +265,19 @@ CODE = (
     # SwitchToNewEnvironment (+0x3cc).
     (0x6886ed, "8b55e88b028b4de8ff902c05000025ff00000085c07402eb1e6aff8b4de851b910747c00e85db3f6ff8b55e88b028b4de8ff90"
                "cc030000"),
+    # ResetCharacter discards the queued frames and suppresses the first
+    # transition. PushTransitionToNeutralPos tests the flag and PushStoredAction
+    # clears it for subsequent actions. SetDrawPoint moves the existing rectangle.
+    (0x58e341, "6a056a028b45a48b108b4da4ff92980000008b45a48b108b4da4ff92d4000000"),
+    (0x4d521f, "c7828c340000000000008b8540ffffffc7808834000000000000"),
+    (0x4d8edc, "c680ad36000001"),
+    (0x4d81d5, "8a82ad36000085c07405e942010000"),
+    (0x4d8e6e, "c681ad36000000"),
+    (0x58e8e7, "ff5244"),
+    # The location sprite used for walking to a point starts with an empty
+    # XSprite rectangle and uses the same SetDrawPoint.
+    (0x4f37c9, "05400100008945d48b4dd4c701000000008b55d4c74204000000008b45d4c74008000000008b4dd4c7410c00000000"),
+    (0x582a19, "e82a550f00"),
     # BabySprite::ResetCharacter lets go of the sprites attached to the baby: DetachSprites(-1, 666) through slot
     # +0x4a8, so a toy the baby holds stays in the room the baby leaves.
     (0x58e430, "689a0200006aff8b4da48b118b4da4ff92a8040000"),
@@ -603,10 +622,11 @@ class RebuiltTravelTests(unittest.TestCase):
         # Each selectable chest has its own bank, unlike the controls below.
         self.assertEqual({name: len(bank["clips"]) for name, bank in sounds.pop("chest").items()},
                          {"Chest": 13, "Hippo": 26, "Frog": 21})
-        # The bar and the house each have their press, and the camera its shutter.
+        # Button presses, camera shutter and the four cursor recordings for petting.
         self.assertEqual({key: ({action: slots for action, slots in bank.items() if action != "clips"},
                                 len(bank["clips"])) for key, bank in sounds.items()},
-                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1)})
+                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1),
+                          "petting": ({"stroke": [0, 1, 2, 3]}, 4)})
         # The Baby Book's bitmaps at the executable's sizes: the missing photo, the background, the cover, a button and
         # the page line's background.
         sizes = {int(attrs["data-book-bitmap"]): (int(attrs["width"]), int(attrs["height"]))

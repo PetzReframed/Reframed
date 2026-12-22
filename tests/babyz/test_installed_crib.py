@@ -16,15 +16,18 @@ from unittest.mock import patch
 import pefile
 
 from server.petz.assets import PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.scp import Expression, ScpFile, command_table
+from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import Page
 from tools.babyz.entry_animation import (COUCH_METASCRIPTS, CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES,
-                                         SNORE_ACTIONS, chair_frames, held_motion_prefix, metascripts, vocal_actions)
-from tools.babyz.house_browser import INTERCOM_SOUNDS
+                                         SNORE_ACTIONS, TABLE_CRY_GROUPS, TUMMY_CRAWL_ALT, chair_frames,
+                                         held_motion_prefix, metascripts, table_groups, vocal_actions)
+from tools.babyz.house_browser import INTERCOM_SOUNDS, pickup_hands
 from tools.babyz.nursery_browser import sound_bank, write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
-                                      FRESH_BRAIN3)
+                                      FRESH_BRAIN3, crib_toy_attribute)
 from tools.babyz.program import script_source
 from tools.babyz.room_inventory import sound_paths
 
@@ -460,6 +463,22 @@ class InstalledCribTests(unittest.TestCase):
         # The cursor divides difftime's seconds by the 60.0 at 0x6c8b40.
         self.assertEqual(struct.unpack("<d", self.code(0x6c8b40, 8))[0], 60.0)
 
+    def test_crib_toy_drop_box_capacity_and_rendering(self):
+        # Sprite_Crib::GetDropTest checks the centre, ten places and GetBaskable.
+        self.assertEqual(struct.unpack("<I", self.code(0x6cfde4 + 0x260, 4))[0], 0x670ec7)
+        self.assertEqual(struct.unpack("<I", self.code(0x6cfdac + 0x18, 4))[0], 0x67121a)
+        for address, expected in [
+            (0x670fc8, "ff5240"), (0x670fe6, "7c35"), (0x670ff3, "7d28"),
+            (0x671001, "7c1a"), (0x67100f, "7d0c"), (0x67103b, "837de40a0f8d5a010000"),
+            (0x6710aa, "ff92c0010000"), (0x6710cb, "ff9264020000"),
+            # FixRects and Draw. A doll sits 25 pixels lower than an ordinary toy.
+            (0x671759, "81ea96000000"), (0x671777, "83ea19"), (0x671b00, "83e95a"),
+            (0x671b61, "ff903802000083f864"), (0x671b6f, "83c119"),
+            (0x671bc9, "8d54010a"), (0x671c4d, "83e90a"),
+            (0x671cbc, "ff5044"), (0x671ce2, "ff9080000000"),
+        ]:
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, hex(address))
+
     def test_startup_clears_the_crib_status_and_sleep_needs_a_sleeping_state(self):
         # InitBabySprite clears the same field that state 26 takes from the cursor on a return.
         self.assertEqual(self.code(0x583f02, 10).hex(), "c7802c52000000000000")
@@ -514,6 +533,22 @@ class InstalledCribTests(unittest.TestCase):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
         self.assertEqual(struct.unpack("<d", self.code(0x6cbcc8, 8))[0], 10.0)
+
+    def test_pickup_hands_close_over_the_baby_then_open_at_the_landing(self):
+        # HandBeginHoldingBaby starts the 12-update draw order count. The closing
+        # and opening groups are each pushed forward, including repeated frames.
+        self.assertEqual(self.code(0x668cd5, 10), bytes.fromhex("c7811c4500000c000000"))
+        for address in (0x668d7a, 0x668e81, 0x6692c3, 0x6693bd):
+            self.assertEqual(self.called(address), 0x4ab297)
+        # DoHandCursorsHoldingBaby reads rotation, then maps two universal balls.
+        for address, instruction in ((0x53bd3d, "ff9270060000"), (0x53e0e9, "ff927c040000"),
+                                     (0x53e147, "ff9254010000"), (0x53e169, "ff906c010000"),
+                                     (0x53e1a7, "83c0ec"), (0x53e1c2, "83c228"),
+                                     (0x53e216, "8b8864750000"), (0x53e26b, "83c011"),
+                                     (0x53e27d, "ff9254010000"), (0x53e29f, "ff906c010000"),
+                                     (0x53e2f5, "83c21e"), (0x53bfc1, "ff92cc030000"),
+                                     (0x53bfd6, "ff92cc030000")):
+            self.assertEqual(self.code(address, len(instruction) // 2), bytes.fromhex(instruction), hex(address))
 
     def test_pickups_by_script_state(self):
         # Action 17 in the sitting states 3 and 24 and the held states 6 and 62, the crib's lifts in its states and the
@@ -593,6 +628,17 @@ class RebuiltCribTests(unittest.TestCase):
         return [(op.command, *op.arguments) for op in script.instructions
                 if op.command in ("playAction2", "playLayeredVocalAction3", "startBlockChance1", "endBlock0")]
 
+    def test_hands_keep_the_original_frame_order_when_closing_and_opening(self):
+        colors = indexed_bitmap(PeFile(GAME / NURSERY).get("BMP", "NURSERY"))[3]
+        data = pickup_hands(self.module, colors)
+        hands = json.loads(data.split(">", 1)[1].split("<", 1)[0])
+        self.assertEqual(list(hands), ["RBLH", "RBRH", "RBLHBwd", "RBRHBwd"])
+        for name, frames in hands.items():
+            self.assertEqual(len(frames), 14)
+            self.assertEqual(frames[::2], frames[1::2])
+            if not name.endswith("Bwd"):
+                self.assertEqual(frames[::-1], hands[name + "Bwd"])
+
     def test_reference_crib_resources(self):
         self.assertEqual(sha256(self.module.data).hexdigest(), FINGERPRINTS[LIBRARY])
         self.assertEqual(sha256((GAME / NURSERY).read_bytes()).hexdigest(), FINGERPRINTS[NURSERY])
@@ -661,6 +707,13 @@ class RebuiltCribTests(unittest.TestCase):
             self.assertTrue(all(name.startswith(prefixes) for name in names))
 
     @patch("tools.babyz.closet.closet_names", attic_names)
+    def test_nursery_crib_toy_area_matches_the_front(self):
+        room = PeFile(GAME / NURSERY)
+        frames = decode_legacy_filmstrip(room.get("FLH", "NURSERY_CRIB"), room.get("FLM", "NURSERY_CRIB"))["frames"]
+        front = next(frame for frame in frames if frame["name"] == "Front")
+        self.assertEqual(tuple(front[key] for key in ("left", "top", "width", "height")), (561, 211, 442, 197))
+        self.assertEqual(crib_toy_attribute(front), ' data-crib-drop="561,61,1003,383"')
+
     def test_playable_nursery_crib_frames_lifts_and_audio(self):
         with TemporaryDirectory() as temp:
             output = Path(temp) / "nursery.html"
@@ -668,6 +721,7 @@ class RebuiltCribTests(unittest.TestCase):
             html = output.read_text(encoding="utf-8")
         page = Page(html)
         scene, = [attrs for tag, attrs in page.tags if tag == "div" and attrs.get("class") == "scene"]
+        self.assertEqual(scene["data-crib-drop"], "561,61,1003,383")
         self.assertEqual(scene["data-crib-ledges"],
                          ";".join(",".join(map(str, (*rect, *point, turn)))
                                   for (rect, point), turn in zip(CRIB_LEDGES, CRIB_TURNS)))
@@ -682,8 +736,12 @@ class RebuiltCribTests(unittest.TestCase):
         live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', html)[1])
         frames.update({group: {"id": group, **data} for group, _, data in live["groups"]})
         self.assertIn("crib-sit-0", {group for group, *_ in live["groups"]})
-        for action in (111, 616, 617, 681):
+        for action in (109, 110, 111, 616, 617, 681):
             self.assertIn("data-voice", frames[f"layered-{action}"])
+        scripts = json.loads(frames["baby-scripts"]["data-scripts"])
+        self.assertEqual(scripts["wakeLayers"], {"crib-wake-tummy-21": "before"})
+        self.assertEqual(frames["table-483-1-0"]["data-states"], "27,27")
+        self.assertEqual(frames["table-483-1-34"]["data-pickup-sequence"], "crib-lift-tummy-")
         for prefix, _, start, end, *_ in CRIB_GROUPS:
             with self.subTest(prefix=prefix):
                 first, last = FRAMES[prefix]
@@ -709,7 +767,9 @@ class RebuiltCribTests(unittest.TestCase):
         self.assertEqual(scripts["630"], [[["playLayeredVocalAction3", action, 1, 0]] for action in (112, 113)])
 
     def test_scripts_hold_the_crib_and_sleep_actions(self):
-        groups = chair_frames(self.sources, self.master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True)
+        layers = {}
+        groups = chair_frames(self.sources, self.master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True,
+                              gesture_layers=layers)
         self.assertEqual([prefix for prefix, *_ in groups], [prefix for prefix, *_ in CRIB_GROUPS])
         frames = {prefix: [frame for frame, *_ in played] for prefix, _, _, played in groups}
         self.assertEqual(frames, {prefix: list(range(first, last + 1)) for prefix, (first, last) in FRAMES.items()})
@@ -718,6 +778,24 @@ class RebuiltCribTests(unittest.TestCase):
         self.assertEqual(marks["crib-sleep-back-"][1][:3], (7140, 1 << 9, False))
         self.assertEqual(marks["crib-sleep-tummy-"][1][:3], (357, 1 << 9, False))
         self.assertEqual([frame for frame, _, scuffle, _ in marks["crib-lie-back-"] if scuffle], [5619])
+        # 573 plays either script of 483 between its stretches. The following 571 chooses the
+        # layer between cue 0 and cue 24, just before frame 7425.
+        self.assertEqual(len(self.master.actions[483].scripts), 2)
+        other, = chair_frames(self.sources, self.master, (TUMMY_CRAWL_ALT,), cues=SLEEP_CUES)
+        self.assertEqual(other[:3], ("table-483-1-", 27, 27))
+        self.assertEqual([frame for frame, *_ in other[3]], list(range(140, 175)))
+        # Sharing both scripts leaves only the other five groups for the cry on the changing table.
+        table, actions = table_groups(self.sources, self.master, {*marks, other[0]}, TABLE_CRY_GROUPS)
+        self.assertEqual(actions["483"], ["crib-crawl-tummy-", "table-483-1-"])
+        self.assertEqual([len(poses) for *_, poses in table], [11, 13, 11, 17, 7])
+        for crawl, cues in ((marks["crib-crawl-tummy-"], [109, 124, 134]), (other[3], [146, 156, 166])):
+            self.assertEqual([frame for frame, mask, *_ in crawl if mask & (1 << 24)], cues)
+        self.assertEqual(marks["crib-wake-tummy-"][21][:2], (7425, 1 | (1 << 24)))
+        self.assertEqual(layers[571], {21: "before"})
+        for action, slot, frames, delay in (("109", 188, 11, 1), ("110", 335, 10, 2)):
+            scripts = vocal_actions(self.sources, (int(action),))[action]
+            self.assertEqual(scripts[0], (frames, ((delay, (slot,)),)))
+            self.assertEqual([sounds[0][1][0] for _, sounds in scripts], list(range(slot, slot + 6)))
         # Action 20, which the crib's drop plays, has 26 frames.
         landing, complete = held_motion_prefix(20, self.sources, start_state=LANDING_STATES[0],
                                                end_state=LANDING_STATES[1])

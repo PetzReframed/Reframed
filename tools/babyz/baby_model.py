@@ -44,7 +44,7 @@ from tools.babyz.entry_animation import candidate_poses, entry_animation, frame_
 from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
-from tools.babyz.pose_preview import TOY_LANDING_BALL, added_ball, appearance_eyes, moved_pose_balls
+from tools.babyz.pose_preview import TOY_LANDING_BALL, added_ball, appearance_eyes, landing_ball, moved_pose_balls
 from tools.babyz.pose_tears import AFTER_TILT_BASE, default_attachments, tear_balls
 from tools.babyz.program import script_source
 
@@ -118,7 +118,7 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         groups.append(int(fields[12]))
     # The added balls are the same in every frame: `attached` names the base ball and the offset of each that has a
     # place, for the page to put it there (web/babyz/live-models.mjs). InitAddedBallz clears the balls of the groups
-    # other than 0 until they are morphed (VA 0x4840b9), which the pages do for the tears alone, and the prepared
+    # other than 0 until they are morphed (VA 0x4840b9). The pages keep the tears and landing point too. Prepared
     # pictures leave out a ball of group 0 whose texture they do not draw (tools/babyz/baby_appearance.py
     # baby_attachments). That one keeps its place, as the mouth's ball 123 does, which food and drink are measured from.
     tears = {}
@@ -131,7 +131,10 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         added_balls.append(model_ball(0, False, -1, -1, -1, 0) if ball is None else
                            model_ball(ball.diameter, index not in omitted and index not in tears, int(fields[4]),
                                       ball.outline, int(fields[5]), ball.fuzz, texture(ball.texture, ball.color)))
-        place = added_ball(sections, count, index) if ball or group == 0 else None
+        if index == TOY_LANDING_BALL:
+            place = landing_ball(sections, count)
+        else:
+            place = added_ball(sections, count, index) if ball or group == 0 else None
         if place:
             attached[str(index)] = [place[0], *place[1]]
     balls, frames = None, []
@@ -541,7 +544,7 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
             projection = _house_projection(module, candidate, sections, stock, result)
             if projection:
                 result["projection"] = projection
-    # CU leaves this ball unused. Adoption forms attach it to the seat for the drum and book landings.
+    # Saved forms can attach the landing point at a different offset than CU.
     if all(str(TOY_LANDING_BALL) in item["form"]["attached"] for item in forms.values()):
         result["landingBall"] = TOY_LANDING_BALL
     return result

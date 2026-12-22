@@ -167,6 +167,8 @@ EXPORTS = {
     PUSH_EVENT: 0x5f4c66,
     "?DoWM_COMMAND@PetzApp@@QAE_NPAUHWND__@@HJ@Z": 0x50bfe5,
     "?DoWM_TIMER@PetzApp@@QAEXXZ": 0x50ba3f,
+    "?DoWM_KEYDOWN@PetzApp@@QAEXPAUHWND__@@IJ@Z": 0x50dbf8,
+    "?DoWM_KEYUP@PetzApp@@QAEXPAUHWND__@@I@Z": 0x50dcb8,
     "?DoVoiceRec@PetzApp@@QAEXH@Z": 0x50ca65,
     "?HandleShlRequest_Photo@PetzApp@@QAEXXZ": 0x50e390,
     "?Push@CommandList@PetzApp@@QAEXABVShellRequest@@@Z": 0x50edab,
@@ -299,12 +301,26 @@ EXPORTS = {
     "?LoadToyzData@SpriteRecordCloset@@UAEXXZ": 0x675cce,
     "?check_run_over_rect@SpriteRecordCloset@@UAE_NABHAAU?$XTPoint@H@@AA_N@Z": 0x675aaa,
     "?on_move_into_alpo_sprite@Sprite_Record_Player_X1@@MAEXAAVAlpoSprite@@@Z": 0x639169,
+    "?FixSound@Sprite_Record_Player_X1@@MAEXXZ": 0x63917e,
+    "?InitToyHostStuff@Sprite_Record_Player_X1@@MAEXXZ": 0x639191,
+    "?GetCaseable@AlpoSprite@@UBE_NXZ": 0x40e5a0,
+    "?InitHost@Host@@QAEXW4EOpen@@_NH@Z": 0x5e3313,
+    "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z": 0x5e3a9f,
+    "?MoveAlpoInside@Host@@UAE_NAAVAlpoSprite@@PAV2@@Z": 0x5e5f80,
     "?start_playing@Sprite_Record_Player_X1@@QAEXXZ": 0x6392f8,
     "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ": 0x639633,
     "?RunAlways@Sprite_Record_Player_X1@@UAEXXZ": 0x639707,
     "?GetDropTest@Sprite_Record_Player_X1@@MBE?AW4EDrop@@ABVAlpoSprite@@@Z": 0x6397cd,
     "?MoveAlpoInside@Sprite_Record_Player_X1@@MAE_NAAVAlpoSprite@@PAV2@@Z": 0x6398ef,
     "?RunClicks@Sprite_Record_Player_X1@@UAEXXZ": 0x639b72,
+    "?RunClicksGrabbed@Sprite_Record_Player_X1@@UAEXPBD@Z": 0x639fd9,
+    "?RunClicksDropped@Sprite_Record_Player_X1@@UAEXPBD0@Z": 0x63a129,
+    "?FixRects@Sprite_Record_Player_X1@@UAEX_N@Z": 0x639a1d,
+    "?GetHoldMagic@Sprite_Record_Player_X1@@MBE?AU?$XTPoint@H@@XZ": 0x554cf0,
+    "?GetGrabable@AlpoSprite@@UBE_NXZ": 0x40fe40,
+    "?RunClicks@AlpoSprite@@UAEXXZ": 0x64029f,
+    "?RunClicksGrabbed@AlpoSprite@@UAEXPBD@Z": 0x6411e3,
+    "?RunClicksDropped@AlpoSprite@@UAEXPBD0@Z": 0x641224,
     "?InitToyExtraCode@Sprite_Record_Player_X1@@UAEX_NPAVHost@@@Z": 0x639d9b,
     "?post_init_toy_host_stuff@Sprite_Record_Player_X1@@MAEXXZ": 0x639e6c,
     "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ": 0x639f25,
@@ -407,9 +423,21 @@ VTABLES = {
         0x528: "?IsMicOn@CharacterSprite@@UBE_NXZ",
     },
     "??_7Sprite_Record_Player_X1@@6BXSound@@@": {
+        0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
+        0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
+        0x250: "?RunClicksGrabbed@Sprite_Record_Player_X1@@UAEXPBD@Z",
+        0x254: "?RunClicksDropped@Sprite_Record_Player_X1@@UAEXPBD0@Z",
+        0x25c: "?on_move_into_alpo_sprite@Sprite_Record_Player_X1@@MAEXAAVAlpoSprite@@@Z",
+        0x260: "?GetDropTest@Sprite_Record_Player_X1@@MBE?AW4EDrop@@ABVAlpoSprite@@@Z",
+        0x268: "?FixRects@Sprite_Record_Player_X1@@UAEX_N@Z",
+        0x26c: "?FixSound@Sprite_Record_Player_X1@@MAEXXZ",
+        0x294: "?GetGrabable@AlpoSprite@@UBE_NXZ",
+        0x2e8: "?GetHoldMagic@Sprite_Record_Player_X1@@MBE?AU?$XTPoint@H@@XZ",
         0x3f0: "?GetRecordOnPlayer@Sprite_Record_Player_X1@@UAEPAVSprite_Record_X1@@XZ",
+        0x3f4: "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ",
     },
     "??_7Sprite_Record_X1@@6BXSound@@@": {
+        0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
         0x3f0: "?GetMusicStyle@Sprite_Record_X1@@UAE?AW4EMusicStyle@@XZ",
         0x7c: "?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z",
     },
@@ -674,6 +702,20 @@ CODE = (
     # which answers the second record's short id less the first's, so the highest id comes first.
     (0x5df5b3, "833dcc717c00017e2168d3f65d0068380500008b0dcc717c00518b15c8717c0052ff1570846c00"),
     (0x5df6d3, "558bec83ec088b45088945fc8b4d0c894df88b55fc0fbf028b4df80fbf112bc2f7d88be55dc3"),
+    # DoWM_KEYDOWN accepts VK_SPACE outside shell mode 4. With the photo dialog open and the game
+    # in front it asks for the default button (DM_GETDEFID) and posts WM_COMMAND with that button's ID.
+    (0x50dc01, "837d0c200f85a7000000a158487c0083b894050000040f84950000008b0d60487c0033d28a512885d2747dff1548866c00"
+               "3945087572a160487c008378240074678b0d60487c008b512452ff1528866c00"),
+    (0x50dc52, "6a006a006800040000a160487c008b482451ff15b0856c00"),
+    (0x50dc6a, "8945fc8b55fcc1ea1081e2ffff000081e2ffff000081fa4b53000075206a008b45fc25ffff00005068110100008b0d6048"
+               "7c008b512452ff15cc866c00"),
+    # Otherwise key down sets the photo request at +0x29. DoWM_KEYUP clears it.
+    (0x50dca9, "a160487c00c6402901"),
+    (0x50dcbf, "837d0c207509a160487c00c6402900"),
+    # DoWM_TIMER checks the request and dialog flag and calls DoPhotoDialog with the saved kind at +0x34.
+    (0x50bad1, "8b0d60487c0033d28a512985d2744ca160487c0033c98a482885c975238b1558487c008b82100a00008945e06a008b0d60"
+               "487c008b5134528b4de0"),
+    (0x50bb11, "a158487c0033c98a88a206000085c9750a8b1560487c00c6422900"),
     # Sprite_BBar_X1::on_pic_button_pressed pushes shell request 9 and plays no sound.
     (0x652c2b, "558bec83ec14894decc745f0090000008d45f050b9d4597c00e862c1ebff8be55dc20400"),
     # The bar's constructor puts the camera button 13 right of and 43 below the lower-left bar's top-left and 17 and 12
@@ -1025,6 +1067,33 @@ CODE = (
     (0x50db55, "8b45fcc6402101"),
     (0x50ae79, "8b1558487c000355f4a158487c000345f48a88eb050000888aec050000"),
     (0x50af52, "8b0d58487c008b55b48a42218881ec050000"),
+    # Both constructors set GetCaseable's byte. After MoveAlpoInside the dropped item's +0x25c sees its new host.
+    (0x638cf4, "c682cd3d000001"), (0x63adb9, "c681cd3d000001"), (0x40e5aa, "8a80cd3d0000"),
+    (0x640ad7, "ff50188b4df08b55e48b048a508b8d18ffffff81e9503b00008b9518ffffff8b82b0c4ffffff905c020000"),
+    # The player initializes its own Host (mode 3) and sets the disc's mounted flag before moving the disc inside.
+    (0x639198, "6a006a006a038b4dfc81c1503b0000"), (0x6399ef, "8b55f0c6822845000001"),
+    # The cabinet checks the current area's list with flags 2. GetHostList descends into initialized child hosts
+    # (+0x3b50, active byte +8), irrespective of their lid state.
+    (0x660667, "8b1520747c008955c4"), (0x66068d, "6a02"), (0x5e33b6, "c6400801"),
+    (0x5e3c42, "8b451083e00285c00f84ec000000"), (0x5e3cf4, "8a91583b00008855a88b45a825ff00000085c07429"),
+    (0x5e3d27, "81c1503b0000"),
+    # AlpoSprite starts grabable (+0x3ddd). The player clears Saveable (+0x3de0), holds (300, 310) and uses the
+    # record's plastic sound, friction and bounce (adjectives 7, 10 and 26).
+    (0x63f0f5, "c680dd3d000001"), (0x40fe4a, "8a80dd3d0000"), (0x638d08, "c681e03d000000"),
+    (0x554cf9, "c745f82c010000c745fc36010000"),
+    (0x639dd6, "6a086a078b45fc8b108b4dfcff923c020000"),
+    (0x639e0c, "6a326a0a8b45fc8b108b4dfcff923c020000"),
+    (0x639e54, "6a0a6a1a8b45fc8b108b4dfcff923c020000"),
+    # GrabbedA, DroppedA and RestingA for the body. GetPlaying skips the needle's matching groups on both paths.
+    (0x63a04a, "c745f81c377a00"), (0x63a08f, "ff92f403000025ff00000085c0753e"),
+    (0x63a19c, "c745f834377a00"), (0x63a1e7, "c745f040377a00"), (0x63a22c, "ff90f403000025ff00000085c0757c"),
+    # FixRects copies all four sides of GetDrawRect to +0x4538. GetDropTest compares the record's point with it.
+    (0x639a65, "ff52388945e88b45dc05384500008945ec8b4dec8b55e88b0289018b4dec8b55e88b42088941088b4dec8b55e88b420489"
+               "41048b4dec8b55e88b420c89410c"),
+    (0x6397e2, "ff52408945f08b45e005384500008945f48b4df08b55f48b013b027c328b4df08b55f48b013b42087d258b4df08b55f48b"
+               "41043b42047c178b4df08b55f48b41043b420c7d09"),
+    # The needle's top-right corner lies 54 pixels right of and 35 above the player's midpoint.
+    (0x63a645, "8b45e083c0368945e08b4de483e923894de4"),
     # The player's Draw puts the record's draw point 25 pixels left of and 17 above its own (slots +0x40 and +0x44).
     (0x63a534, "8b91344500008955b4837db4000f84a60000008d45c8508b4da48b118b4da4ff52408b088b5004894df88955fc8b45f883e8"
                "198945f88b4dfc83e911894dfc8b55b08955a08b45a48b8834450000894da08b55fc528b45f8508d4dc0518b55a08b028b4d"
@@ -1178,6 +1247,7 @@ CODE = (
 CALLS = {
     0x599db7: GET_CONCEPT, 0x4fcece: OPEN_BOOK_FILE, 0x4fd160: FILE_EXISTS, 0x500f4f: PHOTO_FOLDER,
     0x4fdd25: RESOURCE_PHOTO, 0x4fdd85: TAPE,
+    0x50bb0c: "?DoPhotoDialog@BabyPhotos@@QAEXW4EPhotoType@@PAUHWND__@@@Z",
     # SavePhoto writes with WriteDIB, update_photograph reads with OpenDIB, WriteDIB takes the bits' offset from
     # PaletteSize, and write_out_all_data_to_file opens the book for writing.
     0x503c03: "?WriteDIB@@YAHPBDPAX@Z", 0x4fdc73: "?OpenDIB@@YAPAXPBD@Z", 0x47694a: "?PaletteSize@@YAGPBX@Z",
@@ -1237,12 +1307,25 @@ CALLS = {
     0x501f32: "?on_choose_baby_book_done_button_pressed@ChooseBabyBook@@AAEXXZ",
     0x6743a2: GET_DATA, 0x6743f5: GET_DATA, 0x674431: GET_DATA, 0x674c23: "?Find@FindFiles@@QAEXPBD0H@Z",
     0x6751bb: SET_DATA, 0x6751d7: SET_DATA, 0x6751f3: SET_DATA,
+    0x639173: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
+    0x639188: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
+    0x63b6f6: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
+    0x6391a7: "?InitHost@Host@@QAEXW4EOpen@@_NH@Z",
+    0x639a12: "?MoveAlpoInside@Host@@UAE_NAAVAlpoSprite@@PAV2@@Z",
+    0x6821fe: "?MoveAlpoInside@Host@@UAE_NAAVAlpoSprite@@PAV2@@Z",
+    0x6606a4: "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z",
+    0x5e3d2d: "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z",
     0x639326: "?does_song_file_exist@Sprite_Record_X1@@KA?B_NPBD@Z",
     0x639419: "?stop_playing@Sprite_Record_Player_X1@@QBEXXZ",
     0x639581: "?load_music_file@DirectMusicEngine@@QAEXPBD0@Z", 0x63959e: "?play@DirectMusicEngine@@QAEXXZ",
     0x6395c3: "?Reset@Filmstrip@@QAEX_N@Z", 0x639610: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x639627: PUSH_EVENT,
     # The player's event 13 and replay, the record's Play group and foley, and the cabinet's two tests of a slot.
     0x639b4e: PUSH_EVENT, 0x639d01: "?start_playing@Sprite_Record_Player_X1@@QAEXXZ",
+    0x639d92: "?RunClicks@AlpoSprite@@UAEXXZ", 0x639fce: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+    0x639feb: "?RunClicksGrabbed@AlpoSprite@@UAEXPBD@Z", 0x63a13d: "?RunClicksDropped@AlpoSprite@@UAEXPBD0@Z",
+    0x63a082: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a0d7: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+    0x63a1d4: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a21f: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+    0x63a274: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a2b2: "?PushGroup@Filmstrip@@QAEXF_N@Z",
     0x63b56e: "?PushGroup@Filmstrip@@QAEXF_N@Z",
     0x63bfc4: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
     0x675594: "?toy_can_be_instantiated@SpriteCloset@@QAE_NAAVLoadInfo@@PAD@Z",
@@ -1299,6 +1382,8 @@ STRCMP_CALLS = (0x674a1c, 0x6394aa, 0x56ab16, 0x63bfe4, 0x63c003, 0x63c022, 0x63
 # Calls through import slots, by call instruction.
 IMPORT_CALLS = {0x506b66: "EnableMenuItem", 0x50caa0: "RegOpenKeyExA", 0x50cb30: "RegQueryValueExA",
                 0x50cd39: "ShellExecuteA", 0x51d40f: "DialogBoxParamA", 0x4fd253: "DialogBoxParamA",
+                0x50dc2c: "GetForegroundWindow", 0x50dc4c: "SetForegroundWindow",
+                0x50dc64: "SendMessageA", 0x50dca1: "PostMessageA",
                 0x503d09: "CreateDirectoryA", 0x4fcf19: "fscanf", 0x4fd020: "fprintf", 0x5013f8: "DestroyWindow",
                 0x502fd9: "DestroyWindow", 0x63950f: "PlaySoundA", 0x674b42: "rand", 0x674b5e: "rand",
                 0x502e9c: "DialogBoxParamA", 0x502eea: "LoadStringA", 0x502f05: "SetDlgItemTextA",
@@ -1352,6 +1437,7 @@ LITERALS = {
     0x63b25a: r"%s%s\%s_Away.flm", 0x675c22: 'Song: "%s"', 0x63af12: 'Song: "%s"',
     0x63944d: r"\Resource\Songz", 0x63949e: "wav", 0x6394ec: r"%s\%s", 0x6395e0: "Playing", 0x63966a: "RestingA",
     0x63979d: "Playing", 0x63b51c: "Play",
+    0x63a0b0: "GrabbedA", 0x63a24d: "DroppedA", 0x63a28b: "RestingA",
     0x63bfd6: "Itsy Bitsy.mid", 0x63bff4: "London Bridge.mid", 0x63c013: "Mary Had.mid", 0x63c02e: "Minuet G.mid",
     0x63c048: "Old MacDonald.mid", 0x63c063: "Pop Goes.mid", 0x63c07e: "Row Row.mid", 0x63c0a2: "Brahms.mid",
     0x63c0bd: "Hush.mid", 0x63c0d8: "Rockabye.mid", 0x63c0f2: "Twinkle.mid", 0x63c114: "Good Fellow.mid",
@@ -1368,7 +1454,8 @@ LITERALS = {
 # Strings that ConnectToEngine and DoVoiceRec store in locals rather than push: the Family Model's name, the
 # connection's keys and the control panel's command line. Then the group names that the record's RemInHostExtraCode,
 # RunClicksDropped and RunClicksGrabbed store, in the order of the ranges above.
-DATA_STRINGS = {0x78b660: "family22", 0x78b67c: "userId", 0x78b684: "enrollId", 0x78b690: "task",
+DATA_STRINGS = {0x7a371c: "GrabbedA", 0x7a3734: "DroppedA", 0x7a3740: "RestingA",
+                0x78b660: "family22", 0x78b67c: "userId", 0x78b684: "enrollId", 0x78b690: "task",
                 0x78c534: "shell32.dll,Control_RunDLL setnote.cpl,@0,2",
                 0x7a3c94: "Resting", 0x7a3c9c: "GrabbedS", 0x7a3ca8: "Dropped", 0x7a3cb0: "DroppedS",
                 0x7a3cbc: "Resting", 0x7a3cc4: "RestingS", 0x7a3cd0: "Resting", 0x7a3cd8: "GrabbedS",
@@ -2153,7 +2240,17 @@ class RebuiltMediaTests(unittest.TestCase):
         self.assertEqual(string(record, 1002), "RECORD_X1")
         filmstrips = {r.name for r in record.resources if r.kind == "FLH"}
         self.assertLessEqual({colour.upper() + form for colour in COLOURS for form in ("", "_AWAY")}, filmstrips)
-        self.assertIn(NEEDLE, {r.name for r in player.resources if r.kind == "FLH"})
+        self.assertEqual(catalogue(player), [{"name": "Sprite_Record_Player_X1", "id": 10062, "flags": 0x83}])
+        away = frames_of(player, "RECORD_PLAYER_X1_AWAY")[0]
+        self.assertEqual((away["name"], away["width"], away["height"]), ("AwayA", 54, 27))
+        for colour in COLOURS:
+            away = frames_of(record, colour.upper() + "_AWAY")[0]
+            self.assertEqual((away["name"], away["width"], away["height"]), ("AwayA", 21, 49), colour)
+        for strip in ("RECORD_PLAYER_X1", NEEDLE):
+            frames = frames_of(player, strip)
+            self.assertEqual([(i, frame["name"]) for i, frame in enumerate(frames) if frame["name"]],
+                             [(0, "DroppedA"), (10, "GrabbedA"), (11, "RestingA"), (12, "Playing")])
+            self.assertEqual([i for i, frame in enumerate(frames[:12]) if frame["flags"] & 4], [9, 10, 11])
         for path, (name, banner) in BANNERS.items():
             module = record if path == RECORD else player
             self.assertEqual(module.get("TXT", name).decode("cp1252").split("\t")[0], banner, path)

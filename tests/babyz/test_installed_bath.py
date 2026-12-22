@@ -45,6 +45,10 @@ REM_ALPO = "?RemAlpo@Host@@QAEAAVAlpoSprite@@AAV2@@Z"
 EXPORTS = {
     "?Execute@BabyStateHeld@@UAEXAAVCharacterSprite@@_N1@Z": 0x539c4c,
     "?GetChairNearby@CharacterSprite@@UAEPAVAlpoSprite@@XZ": 0x5d9911,
+    "?IsSpriteInContainer1@CharacterSprite@@UBE_NPAVAlpoSprite@@@Z": 0x5d6528,
+    "?GetSpriteHoldingThis@@YAPAVAlpoSprite@@PAV1@@Z": 0x649b88,
+    "?GetIsChrz@XSprite@@UBE_NXZ": 0x419810,
+    "?MoveAlpoToHere@Oberon@@QAEAAVAlpoSprite@@AAV2@H@Z": 0x5f3a73,
     "?Execute@BabyStateDroppedIntoChairTub@@UAEXAAVCharacterSprite@@_N1@Z": 0x5c3c45,
     "?Execute@BabyGoalBathtub@@UAEXAAVCharacterSprite@@AAVGoalToken@@@Z": 0x5432a6,
     "?GetTubbable@AlpoSprite@@UBE_NXZ": 0x40e680, "?GetBaskable@AlpoSprite@@UBE_NXZ": 0x40e580,
@@ -61,6 +65,7 @@ SLOTS = {
     0x98: "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z", 0xf4: "?LookAtUser@ScriptSprite@@UAEXXZ",
     0xfc: "?LookAtRandomPoint@ScriptSprite@@UAEXXZ", 0x238: "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z",
     0x44c: "?GetSecondsSinceFrame@CharacterSprite@@UBEHJ@Z",
+    0x460: "?IsSpriteInContainer1@CharacterSprite@@UBE_NPAVAlpoSprite@@@Z",
     0x4e0: "?GetChairNearby@CharacterSprite@@UAEPAVAlpoSprite@@XZ",
     0x524: "?SetFreeToAutoTalk@CharacterSprite@@UAEX_N@Z", 0x578: "?PopScript@BabySprite@@UAE_NPAH@Z",
     0x5b8: "?RequestBabyVocalization@BabySprite@@UAEXW4BabySoundType@@W4DramaVariableIndex@@@Z",
@@ -194,6 +199,14 @@ CODE = (
     # +0x3d0, Sprite_BubbleSuit::GoAway).
     (0x58e948, "8b4db08b91e45400008955c4837dc4000f84de0000008b45c08945a88b4db08b91e45400008955a86a008b45b0508b4da88b"
                "118b4da8ff92d0030000"),
+    # BabyStateHeld asks IsSpriteInContainer1 about the baby itself. If true it moves the baby to the Area.
+    (0x539f6f, "8b45e8508b4de88b118b4de8ff926004000025ff00000085c074106aff8b45e850b910747c00"),
+    # IsSpriteInContainer1 excludes a character holder, then tests whether the current Host is a sprite
+    # whose GetIsChrz (+0x18) answers false. The tub imports XSprite's false answer.
+    (0x5d655b, "ff521825ff00000085c0740732c0"), (0x5d6571, "8b88f0430000894df8"),
+    (0x5d65d6, "6a0068a8b777006848b777006a00"), (0x77b750, b".?AVHost@@\x00".hex()),
+    (0x77b7b0, b".?AVAlpoSprite@@\x00".hex()), (0x5d660a, "ff501825ff00000085c07420"),
+    (0x5d6636, "c745d8010000008a45d8"), (0x419817, "32c0"),
     # Host::RemAlpo keeps its host at [ebp-0x3c] and calls the host's slot +0x30 with the sprite that leaves, which is
     # the tub's RemAlpoExtraCode in its Host part. Oberon::MoveAlpoToHere calls RemAlpo (CALLS).
     (0x5e69c9, "894dc4"),
@@ -201,7 +214,9 @@ CODE = (
 )
 CALLS = {0x53aacf: NEW_STATE, 0x52bbb9: NEW_STATE, 0x5c9427: RAND2, 0x5c9501: IS_CUED, 0x5c961b: IS_CUED,
          0x5c9d53: RAND2, 0x5c9d67: RAND2, 0x5c9fe0: PICK_FROM_3, 0x5c956d: RAND2, 0x5c9584: RAND2, 0x5c9595: RAND2,
-         0x5c95b6: SET_DRIFT, 0x5c95bf: RAND2, 0x5c9611: SET_DRIFT, 0x5f3c01: REM_ALPO}
+         0x5c95b6: SET_DRIFT, 0x5c95bf: RAND2, 0x5c9611: SET_DRIFT, 0x5f3c01: REM_ALPO,
+         0x539f95: "?MoveAlpoToHere@Oberon@@QAEAAVAlpoSprite@@AAV2@H@Z",
+         0x5d6542: "?GetSpriteHoldingThis@@YAPAVAlpoSprite@@PAV1@@Z"}
 # The shell whose frame counter the wish to get out notes, and the import slot of the rand calls.
 SHELL_LOAD, RAND_SLOT = 0x5c9c77, 0x6c842c
 # GetNearestActionForCorePose(1) lifts a baby in state 42 with action 442 and in states 3, 24 and 25 with action 17:
@@ -357,7 +372,7 @@ TUB_SYMBOLS = {
     "?InitBubble@Sprite_Bubble@@UAEXF@Z": 0x3e1c,
     TUB_TABLE: 0x5ad4, TUB_HOST: 0x5a9c, DRIP_HOST: 0x563c, TUB_BUBBLE: 0x5f54,
 }
-TUB_SLOTS = {(TUB_TABLE, 0x400): 0x2b40, (TUB_TABLE, 0x404): 0x16f0, (TUB_TABLE, 0x84): 0x2ef0,
+TUB_SLOTS = {(TUB_TABLE, 0x18): 0x3cb4, (TUB_TABLE, 0x400): 0x2b40, (TUB_TABLE, 0x404): 0x16f0, (TUB_TABLE, 0x84): 0x2ef0,
              (TUB_TABLE, 0x260): 0x21f0, (TUB_TABLE, 0x264): 0x16b0, (TUB_TABLE, 0x268): 0x28a0,
              (TUB_TABLE, 0x408): 0x2ce0, (TUB_TABLE, 0x40c): 0x2da0,
              (TUB_TABLE, 0x414): 0x2040, (TUB_TABLE, 0x418): 0x2080, (TUB_TABLE, 0x41c): 0x20f0,
@@ -366,6 +381,7 @@ TUB_SLOTS = {(TUB_TABLE, 0x400): 0x2b40, (TUB_TABLE, 0x404): 0x16f0, (TUB_TABLE,
              (TUB_HOST, 0x30): 0x2650, (DRIP_HOST, 0x4): 0x1560, (DRIP_HOST, 0x8): 0x1500,
              (TUB_BUBBLE, 0x3c8): 0x3e1c}
 TUB_CODE = (
+    (0x3cb4, "ff2520540010"),  # XSprite::GetIsChrz, used on a lift from the tub.
     # GetSitAlignAngle draws rand2(-50, 50) ...
     (0x16f0, "6a326aceff156c54001083c408c3"),
     # ... and GetSitAlignPoint gives the draw point (slot +0x40) 10 pixels lower.
@@ -501,6 +517,7 @@ TUB_STRINGS = {0xb670: "SloshInMid", 0xb664: "SloshBig", 0xb5e4: "SloshSmall", 0
                0xb51c: "\\Art\\Sprites\\Drip\\Bigdrip_X1.flm", 0xb514: "Drip"}
 # The module's imports that the cited code calls or reads.
 TUB_IMPORTS = {
+    0x10005420: "?GetIsChrz@XSprite@@UBE_NXZ",
     0x1000549c: "?RunUpdate@AlpoSprite@@UAEXXZ", 0x100054f4: "?RunAlways@ToySprite@@UAEXXZ",
     0x100054a0: "?RunAlways@AlpoSprite@@UAEXXZ", 0x10005494: "??0LoadInfo@@QAE@FPBD@Z",
     0x10005484: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z", 0x10005480: "?JumpCut@Filmstrip@@QAEXF@Z",

@@ -625,6 +625,12 @@ PLASTIC_DROPS = ["fo_dropplastic01.wav", "fo_dropplastic02.wav", "fo_dropplastic
 PLAYROOM_FIRETRUCK = (542, 586, 631, 644)
 # The Rattle in the hand and on the floor, in Babyz.exe (babyz/toys.md#the-rattle).
 RATTLE_EXE_CODE = (
+    # GetInvSinAfterTilt reads XBallz +0xbac0. Its constructor rounds 1 / sin(abs(-7) * 2π / 256) to 6.
+    (0x41f470, "558bec51894dfc8b45fc8b80c0ba00008be55dc3"),
+    (0x4842bd, "dd05c8ae6c00dc35508a6c00dd1d68ee7b00"),
+    (0x4839a6, "c782bcba0000f9ffffff"), (0x4839c3, "e834162300"), (0x4839d7, "dc0d68ee7b00"),
+    (0x4839e3, "e81017230083c408dc3de8ae6c00"), (0x4839fc, "e8aff2000083c40889458c8b9564ffffff8b458c8982c0ba0000"),
+    (0x492cd7, "dc1d98ae6c00dfe0f6c401740add4508e8f8222200eb54dd4508e8ee22220083c001"),
     # Sprite_Rattle::Sprite_Rattle holds the toy by ball 0 (field 0x452c), and ToySprite3D::PutToyInHand puts that
     # ball's point (XBallz::GetBallOffset) in the hand.
     (0x6a8125, "c7822c45000000000000"),
@@ -684,7 +690,7 @@ RATTLE_EXE_CODE = (
     (0x4af476, "dd05508a6c00dc35a8bc6c00dd1da8137c00"), (0x4af497, "dd05a8bc6c00dc35508a6c00dd1db8137c00"),
 )
 RATTLE_CONSTANTS = {0x6cbcc8: 10.0, 0x6cc098: 0.2, 0x6e13b8: 30.0, 0x6cbca8: 2 * math.pi, 0x6c8a50: 256.0,
-                    0x6c8bc8: 0.0, 0x6cae98: 0.5, 0x6d3a98: 20.0}
+                    0x6c8bc8: 0.0, 0x6cae98: 0.5, 0x6d3a98: 20.0, 0x6caec8: 2 * math.pi, 0x6caee8: 1.0}
 # The Rattle's module, by virtual address at its image base 0x10000000.
 RATTLE = "Resource/Toyz/Rattle.toy"
 # GetRestingX and GetRestingY, the same routine, give 0 for Rest(true). For Rest(false) they draw -8 to 8 when an
@@ -714,6 +720,8 @@ RATTLE_CODE = (
     (0x10001350, "83ec08568bf18b8e543a000085c90f84ac0000008b01538d5424085752ff50408b388b58048a86ce330000"),
     # ... toward its x, with the swing's length and damping.
     (0x100013af, "8b86dc3300008b8ed83300008b96d0330000508a86cc330000515250578b3d403000108d8e88020000ffd7"),
+    # The holder's y, divided by XBallz +0xbac0 with signed integer division, drives the YZ fudger.
+    (0x100013da, "8b8edc3300008b96d83300008b86d0330000518a8ecd33000052508bc3518b8e1837000099f7b9c0ba00008d8e4003000050ffd7"),
     (0x10001570, RATTLE_RESTING_TURN), (0x100015d0, RATTLE_RESTING_TURN),
     # GetRestingZ, the roll that Rest aims at, draws -8 + (rand() >> 2) % 17.
     (0x10001630, "ff15e0340010c1f80299b911000000f7f98bc283e808c20400"),

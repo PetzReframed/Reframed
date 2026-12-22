@@ -36,6 +36,18 @@ class InstalledChestTests(unittest.TestCase):
     def names(self, *addresses):
         return [at_rva(self.exe, address - 0x400000, 32).split(b"\0")[0].decode() for address in addresses]
 
+    def test_a_crawling_baby_tests_the_foot_in_place_of_each_raised_hand_by_the_chest(self):
+        # GetHandBorderPoint uses the loose IsSpriteJuxtaposedWithShelf1 check.
+        self.same([(0x55911d, "push 0"), (0x55912b, "call dword ptr [edx + 0x45c]"),
+                   (0x5d6384, "call dword ptr [edx + 0x458]"), (0x5d6404, "jle 0x5d641f"),
+                   (0x5d6414, "jle 0x5d641f"), (0x5d6456, "jle 0x5d6469"),
+                   (0x5d645e, "jge 0x5d6469"), (0x5d6507, "jg 0x5d6512")])
+        # GetIfPawIsInAir tests 8 and 16. MapFromUBall substitutes 8 and 9 for 6 and 7.
+        self.same([(0x55914a, "push 8"), (0x559154, "call dword ptr [edx + 0x158]"),
+                   (0x559161, "je 0x55918b"), (0x559163, "push 8"), (0x55918b, "push 6"),
+                   (0x5591d2, "push 0x10"), (0x5591dc, "call dword ptr [eax + 0x158]"),
+                   (0x5591e9, "je 0x559213"), (0x5591eb, "push 9"), (0x559213, "push 7")])
+
     def test_the_default_frog_enters_all_seven_areas_with_its_size(self):
         self.assertEqual(self.names(0x79b9cc, 0x79ba08, 0x79ba10, 0x79ba18, 0x79ba38),
                          ["Last Toy Chest Type", ".chest", "Frog", "\\Resource\\ToyChestz\\", "Frog"])
@@ -124,6 +136,21 @@ class InstalledChestTests(unittest.TestCase):
                    (0x681100, "and eax, dword ptr [0x7ad29c]"), (0x68110a, "call 0x68329f")])
         self.assertEqual(struct.unpack("<I", at_rva(self.exe, 0x2e4f04 + 0x18, 4))[0], 0x68217b)
 
+    def test_an_excess_toy_sprite_centres_resting_a_on_its_previous_drawing(self):
+        # position_sprite_in_case sets the toy's draw rectangle. Overflow moves that same toy to the room.
+        self.same([(0x68327a, "call dword ptr [edx + 0x3c]"), (0x681030, "push -1"), (0x68103b, "call 0x5f3a73"),
+                   (0x5f3c01, "call 0x5e69ae"), (0x5f3c1a, "call 0x5e669c")])
+        # ToySprite::RemInHostExtraCode resets the filmstrip with 0 and no alternate group.
+        self.assertEqual(self.names(0x7aa564), ["RestingA"])
+        self.same([(0x67a2de, "push 0"), (0x67a2e9, "call 0x4ab41f"), (0x4ab451, "mov byte ptr [ecx + 0x1c], dl"),
+                   (0x67a2f2, "je 0x67a2fc"), (0x67a2fc, "mov dword ptr [ebp - 0x14], 0x7aa564")])
+        # Filmstrip::Update then aligns the centres of the new frame and the last draw rectangle.
+        self.same([(0x4ab610, "mov dl, byte ptr [ecx + 0x1c]"), (0x4ab615, "je 0x4ab63e"),
+                   (0x4ab66d, "add eax, dword ptr [ecx + 4]"), (0x4ab673, "sar eax, 1"),
+                   (0x4ab68a, "add eax, dword ptr [ecx]"), (0x4ab68f, "sar eax, 1"),
+                   (0x4ab6d0, "add eax, dword ptr [ecx + 4]"), (0x4ab6d6, "sar eax, 1"),
+                   (0x4ab6e7, "add eax, dword ptr [ecx]"), (0x4ab6ec, "sar eax, 1")])
+
     def test_the_red_chest_and_hippo_pass_their_lid_and_slot_parameters(self):
         red = PeFile(self.game / CHEST_FOLDER / "Chest.chest")
         hippo = PeFile(self.game / CHEST_FOLDER / "Hippo.chest")
@@ -180,9 +207,19 @@ class InstalledChestTests(unittest.TestCase):
                    (0x40e5aa, "mov al, byte ptr [eax + 0x3dcd]"), (0x681f17, "call dword ptr [edx + 0x264]"),
                    (0x681f2f, "mov cl, byte ptr [eax + 0x4568]"), (0x681f37, "jne 0x681f49"),
                    (0x681f3c, "cmp dword ptr [edx + 0x4544], 1"), (0x681f4c, "call 0x682cff")])
-        # Ball, Doll, picture frame, Rattle, Watering Can and seed boxes allow it.
-        # Unlike its box, a single seed refuses a slot even though the module has an Away picture.
-        self.same([(0x6a966c, "mov byte ptr [eax + 0x3dcd], 1"), (0x6a880e, "mov byte ptr [eax + 0x3dcd], 0")])
+        # The Cracker Box and Cookie Jar use Sprite_TBox's caseable flag.
+        self.same([(0x6a9fed, "mov byte ptr [eax + 0x3dcd], 1")])
+        # Sprite_Milk sets the same flag on the bottle.
+        self.same([(0x69ff50, "mov byte ptr [eax + 0x3dcd], 1")])
+        # Sprouting enables both GetBaskable (crib and high chair) and GetCaseable (chest).
+        # Picking a bloom calls SetDead, which clears the live flag but leaves both flags set.
+        for slot, address in ((0x1c0, 0x40e580), (0x1c4, 0x40e5a0), (0x3f4, 0x6a91f5), (0x3f8, 0x6a9285)):
+            self.assertEqual(at_rva(self.exe, 0x6eec44 + slot - 0x400000, 4), struct.pack("<I", address))
+        self.same([(0x6a966c, "mov byte ptr [eax + 0x3dcd], 1"), (0x6a880e, "mov byte ptr [eax + 0x3dcd], 0"),
+                   (0x6a921d, "mov byte ptr [eax + 0x3dcc], 1"),
+                   (0x6a9227, "mov byte ptr [ecx + 0x3dcd], 1"), (0x6a8ef9, "call dword ptr [eax + 0x3f8]"),
+                   (0x6a928f, "mov byte ptr [eax + 0x3de0], 0"), (0x6a9299, "mov byte ptr [ecx + 0x3ddb], 1"),
+                   (0x6a92a3, "mov byte ptr [edx + 0x452d], 0"), (0x6a92ad, "ret")])
         self.same([(0x691c30, "mov byte ptr [eax + 0x3dcd], 1"), (0x69c642, "mov byte ptr [ecx + 0x3dcd], 1"),
                    (0x6a2911, "mov byte ptr [edx + 0x3dcd], 1"), (0x6a80f0, "mov byte ptr [eax + 0x3dcd], 1"),
                    (0x6aa970, "mov byte ptr [edx + 0x3dcd], 1"), (0x6243b0, "mov byte ptr [eax + 0x3dcd], 0"),
@@ -200,6 +237,17 @@ class InstalledChestTests(unittest.TestCase):
             self.same([(start, "mov ebx, 1"), (flag, "mov byte ptr [esi + 0x3dcd], bl")],
                       PeFile(self.game / f"Resource/Toyz/{name}.toy"))
         self.same([(0x11f5, "mov byte ptr [esi + 0x3dcd], 1")], PeFile(self.game / "Resource/Toyz/Floor Piano.toy"))
+        # The bottle goes in the chest. A loose dropper has neither a slot nor a saved position.
+        medicine = PeFile(self.game / "Resource/Toyz/Medicine Bottle.toy")
+        self.same([(0x114c, "mov ebx, 1"), (0x11ce, "mov byte ptr [esi + 0x3dcd], bl")], medicine)
+        self.assertEqual(at_rva(medicine, 0x35c4 + 0x1c4, 4), struct.pack("<I", 0x100020ca))
+        self.same([(0x20ca, "jmp dword ptr [0x1000327c]")], medicine)
+        self.assertTrue(any(s["rva"] == 0x327c and s["name"].startswith("__imp_?GetCaseable@AlpoSprite@@")
+                            for s in coff_symbols(medicine)))
+        self.same([(0x6243b0, "mov byte ptr [eax + 0x3dcd], 0"), (0x6243ce, "mov byte ptr [eax + 0x3de0], 0")])
+        # Flowers.toy builds the bowl through Sprite_Bowl, which sets GetCaseable's byte.
+        self.same([(0x2c5d, "call dword ptr [0x1000553c]")], PeFile(self.game / "Resource/Toyz/Flowers.toy"))
+        self.same([(0x696390, "mov byte ptr [eax + 0x3dcd], 1")])
         # The cleaning toys enable the tray and chest, leaving AlpoSprite's GetTubbable clear.
         self.same([(0x63f0c1, "mov byte ptr [edx + 0x3dd3], 0")])
         for name, copy in (("Sponge", 0x16dc), ("Rag", 0x17bc), ("Towel", 0x17cc)):
@@ -209,6 +257,37 @@ class InstalledChestTests(unittest.TestCase):
                            (copy + 13, "mov byte ptr [esi + 0x3dcc], al"),
                            (copy + 19, "mov byte ptr [esi + 0x3dcd], al")],
                           PeFile(self.game / f"Resource/Toyz/{name}.toy"))
+
+    def test_jars_and_bowls_are_caseable_and_start_with_ten_portions(self):
+        self.same([(0x69d8f9, "mov dword ptr [ecx + 0x4558], 0"), (0x69d95b, "mov byte ptr [ecx + 0x3dcd], 1")])
+        for name in ("Banana Food Jar", "Carrot Food Jar", "Peas Food Jar", "Veggies Food Bowl",
+                     "Oatmeal Food Bowl", "Bowl of Meat With Gravy"):
+            with self.subTest(toy=name):
+                toy = PeFile(self.game / f"Resource/Toyz/{name}.toy")
+                self.same([(0x161d, "call dword ptr [0x10003250]"), (0x1530, "mov dword ptr [ecx + 0x455c], 0xa")], toy)
+                symbols = {s["name"]: s["rva"] for s in coff_symbols(toy)}
+                self.assertTrue(any(rva == 0x3250 and symbol.startswith("__imp_??0Sprite_Food_Container@@")
+                                    for symbol, rva in symbols.items()))
+                table = symbols[f"??_7{catalogue(toy)[0]['name']}@@6BXSound@@@"]
+                self.assertEqual(at_rva(toy, table + 0x1c4, 4),
+                                 struct.pack("<I", 0x10000000 + symbols["?GetCaseable@AlpoSprite@@UBE_NXZ"]))
+
+    def test_bucket_and_loose_blocks_are_caseable_but_only_the_bucket_has_away_art(self):
+        self.same([(0x61598d, "mov byte ptr [ecx + 0x3dcd], 1"), (0x616425, "mov byte ptr [eax + 0x3dcd], 1")])
+        bucket = PeFile(self.game / "Resource/Toyz/Block Bucket.toy")
+        block = PeFile(self.game / "Resource/Toyz/Block.toy")
+        self.same([(0x114d, "mov ebx, 1"), (0x11e1, "mov byte ptr [esi + 0x3dcd], bl")], bucket)
+        self.same([(0x11f6, "mov byte ptr [esi + 0x3dcd], 1")], block)
+        for toy, table, thunk, imported in ((bucket, 0x3568, 0x1ee8, 0x32b8), (block, 0x8668, 0x6eea, 0x833c)):
+            self.assertEqual(at_rva(toy, table + 0x1c4, 4), struct.pack("<I", 0x10000000 + thunk))
+            self.same([(thunk, f"jmp dword ptr [{0x10000000 + imported:#x}]")], toy)
+            self.assertTrue(any(s["rva"] == imported and s["name"].startswith("__imp_?GetCaseable@AlpoSprite@@")
+                                for s in coff_symbols(toy)))
+        # Without the secondary strip position_sprite_in_case measures the toy's own draw rectangle.
+        self.same([(0x683037, "mov eax, dword ptr [edx + 0x4524]"), (0x683044, "je 0x683091"),
+                   (0x683099, "call dword ptr [eax + 0x38]")])
+        self.assertEqual({r.name for r in block.resources if r.kind == "FLH"},
+                         {f"BLOCK_{letter}" for letter in "123456ABCDEF"})
 
     def test_the_cursor_selects_an_empty_slot_and_away_art_gets_a_height_offset(self):
         self.same([(0x1193, "push 0x10007134"), (0x1198, "push 0x1000711c"), (0x119d, "push 0x1000714c"),
@@ -253,12 +332,17 @@ class RebuiltChestTests(unittest.TestCase):
         for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68),
                                     ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
-                                    ("rose-seeds", 37, 35), ("bubble-machine", 43, 35),
-                                    ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21)):
+                                    ("rose-seeds", 37, 35), ("bubble-machine", 43, 35), ("flowers", 21, 39),
+                                    ("tulip-seed", 29, 32), ("daisy-seed", 22, 32), ("rose-seed", 20, 28),
+                                    ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21),
+                                    ("medicine-bottle", 23, 47), ("block-bucket", 46, 54),
+                                    ("cracker-box", 67, 41), ("cookie-jar", 56, 49), ("milk-bottle", 17, 42),
+                                    ("banana-food-jar", 25, 25), ("carrot-food-jar", 25, 25),
+                                    ("peas-food-jar", 25, 26), ("veggies-food-bowl", 41, 19),
+                                    ("oatmeal-food-bowl", 41, 19), ("bowl-of-meat-with-gravy", 41, 19)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
-        for flower in ("tulip", "daisy", "rose"):
-            self.assertNotIn(f'id="chest-picture-{flower}-seed"', pictures)
+        self.assertNotIn("medicine-dropper", pictures)
 
     def test_all_seven_rooms_move_the_chest(self):
         self.assertEqual(len(HOUSE_BUTTONS), 7)
@@ -315,16 +399,19 @@ class RebuiltChestTests(unittest.TestCase):
     def test_toys_import_constructors_of_caseable_classes(self):
         classes = {
             "Ball": ("Beach Ball", "Rubber Duo Ball", "Rubber Star Ball"),
+            "Bowl": ("Flowers",),
             "Brus": ("Blue Brush",),
             "Cloc": ("Cuckoo Clock",),
             "Chew": ("Catz Plush", "Dogz Plush", "Rubber Ducky", "Stuffed Man"),
             "Doll": ("Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll"),
+            "Milk": ("Milk Bottle",),
             "Pict": ("Blue Picture Frame", "Red Picture Frame", "Yellow Picture Frame"),
             "Picture_Book_Base": ("Alphabet Book", "Color Book", "Number Book", "Shape Book", "Toy Book"),
             "Pill": ("Blue Pillow", "White Pillow"),
             "Rattle": ("Rattle",),
             "SBox": ("Tulip Seeds", "Daisy Seeds", "Rose Seeds"),
             "Spoon": ("Spoon",),
+            "TBox": ("Cracker Box", "Cookie Jar"),
             "WCan": ("Watering Can",),
         }
         for base, names in classes.items():

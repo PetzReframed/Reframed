@@ -85,6 +85,17 @@ def added_ball(appearance: dict, base_count: int, index: int) -> tuple[int, tupl
     return int(fields[0]), tuple(int(value) for value in fields[1:4])
 
 
+def landing_ball(appearance: dict, base_count: int) -> tuple[int, tuple[int, int, int]] | None:
+    """The point for universal ball 24. An omission suppresses drawing, not placement."""
+    place = added_ball(appearance, base_count, TOY_LANDING_BALL)
+    if not place:
+        return None
+    # InitAddedBallz places group 0. InitBabySprite sets controller 0x34 to
+    # 100 (0x5837d0), so UpdateFudgers also places group 1 (0x4e6f16).
+    fields = numbers(appearance["add ball"][TOY_LANDING_BALL - base_count])
+    return place if len(fields) >= 13 and fields[12] in (0, 1) else None
+
+
 def gaze_target_offset(target, neck, center):
     # SetEyesTarget passes each signed screen delta divided by ten to its aim controller.
     offsets = []
@@ -351,7 +362,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         carriers = {ball.index: ball.parent for ball in attachments}
         textured = [ball for ball, material in drawn.items() if material.textured()]
         # The paint balls the pages draw. milk_materials imports this module, so it is imported here.
-        from tools.babyz.milk_materials import resting_paint
+        from tools.babyz.milk_materials import frame_angles, resting_paint
         paint_specs = baby_paints(sections, len(materials) + len(sections.get("add ball", [])), colors)
         suckle_ball = added_ball(sections, len(materials), SUCKLE_BALL) if chair else None
         # The pick-up's balls: the frames carry their points with the pivot balls', and the page's scripts name them.
@@ -360,8 +371,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         pivot_offsets = {MEASURE_BALL: measure_ball}
         drum = candidate.get("scripts", {}).get("drum")
         landing = candidate.get("scripts", {}).get("toyLanding")
-        if (drum or landing) and pivot_balls and any(ball.index == TOY_LANDING_BALL for ball in attachments):
-            pivot_offsets[TOY_LANDING_BALL] = added_ball(sections, len(materials), TOY_LANDING_BALL)
+        if (drum or landing) and pivot_balls:
+            pivot_offsets[TOY_LANDING_BALL] = landing_ball(sections, len(materials))
             if pivot_offsets[TOY_LANDING_BALL]:
                 pivot_balls = sorted({*pivot_balls, TOY_LANDING_BALL})
                 candidate["scripts"]["pivotBalls"] = pivot_balls
@@ -388,8 +399,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
 
     # State 40 tests ball 91 against the offered toy in a high chair as well as on the floor.
     hand_point = bool(candidate.get("reachGroups")) or "460" in candidate.get("chairScripts", {}).get("variants", {})
-    # Both a toy offered on the floor and a full baby's food refusal test the direction from ball 63.
-    head_point = len(materials) > 63 and (candidate.get("reachGroups") or
+    # Ball 63 guides a hand during pickup and gives the direction of an offer or a food refusal.
+    head_point = len(materials) > 63 and (candidate.get("initialPickupAction") or candidate.get("reachGroups") or
                                          "463" in candidate.get("chairScripts", {}).get("actions", {}))
     # With `live` the page draws the baby's frames itself (tools/babyz/baby_model.py live_frames,
     # web/babyz/live-models.mjs, babyz/live-drawing.md#on-the-pages): of the appearance the baby is drawn from, unturned
@@ -585,6 +596,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 if hand_point and len(moved) > 91:
                     ax, ay, _ = placed(91)
                     hit_attribute += f' data-hand-ball="{ax-cx},{ay-cy}"'
+                    wrist = ",".join(map(str, frame_angles(moved[91]["words"])))
+                    hit_attribute += f' data-hand-angles="{wrist}"'
                 if glue >= 0:
                     gx, gy, _ = placed(glue)
                     paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in map(placed, PAW_BALLS))

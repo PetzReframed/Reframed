@@ -103,7 +103,8 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    const d=new DataView(bytes.buffer);
    for(let i=0;i<n;i++){const at=i*0x2b4,path=text(bytes.subarray(at,at+260)).replaceAll('\\','/').toLowerCase(),toyName=text(bytes.subarray(at+260,at+520));
     if(d.getInt32(at+0x208,true)===1){
-     if(path.endsWith('/coal bag.toy'))return true;
+     // A custom bag has its own filename, but its selector 1 is still Coal.
+     if(path.endsWith('/coal bag.toy')||(toyName==='Coal'&&path.endsWith('.toy')))return true;
      if(path.endsWith('/carrot seeds.toy')&&(name!=='Back Yard'||!isSavedGardenPlant(bytes.subarray(at,at+0x2b4),world)))return true;
     }
     if(visit(`${toyName} ${d.getInt16(at+0x20c,true)}`))return true;

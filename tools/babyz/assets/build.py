@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from tools.babyz.assets.source import read_stock, stock
 from tools.babyz.assets.tree import BUILD, FORMAT, TREE, descriptors
 from tools.babyz.baby_book import BOOK_BITMAPS
-from tools.babyz.program import (BITMAPS, CERTIFICATE, PLEDGE, PLEDGE_FILE, SCRIPT_COMMANDS, SUPPORT_HAND,
+from tools.babyz.program import (BITMAPS, CERTIFICATE, HOUSE_HANDS, PLEDGE, PLEDGE_FILE, SCRIPT_COMMANDS,
                                  block_string, hand_path, hand_resource)
 from tools.petz.assets import pictures, sounds_flac, tables
 from tools.petz.assets.build import module_bytes, program_parts, tree_signature, write
@@ -41,7 +41,7 @@ def program_files(tree: Path, doc: dict, registered: list, original: bytes | Non
     files[PLEDGE_FILE] = block_string(resource(6, PLEDGE // 16 + 1), PLEDGE).encode("utf-8")
     for number in (*BOOK_BITMAPS, CERTIFICATE):
         files[f"{BITMAPS}/{number}.dib"] = resource(2, number)
-    for number in SUPPORT_HAND:
+    for number in HOUSE_HANDS:
         files[hand_path(number)] = resource(1, hand_resource(resource(12, number)))
     return files
 
@@ -102,7 +102,7 @@ def source_directory(tree: Path = TREE, out: Path = BUILD) -> Path:
     if record.get("format") == FORMAT and record.get("tree") == tree_signature(tree):
         saved = record["source"]
         actual = {p.relative_to(source).as_posix(): p for p in source.rglob("*") if p.is_file()}
-        required = [PLEDGE_FILE, f"{BITMAPS}/{CERTIFICATE}.dib", *(hand_path(n) for n in SUPPORT_HAND)]
+        required = [PLEDGE_FILE, f"{BITMAPS}/{CERTIFICATE}.dib", *(hand_path(n) for n in HOUSE_HANDS)]
         if all(path in saved for path in required) and actual.keys() == saved.keys() and all(
                 not p.is_symlink() and sha256(p.read_bytes()).hexdigest() == saved[name]
                 for name, p in actual.items()):

@@ -118,16 +118,28 @@ function bubbleField(body) {
     bubble.queue = [...bubble.view.pop];
     make.sound(bubble.size > 1 ? "pop" : "small-pop");
   }
+  function remove(bubble) {
+    bubble.view.remove();
+    bubble.view = null;
+    count--;
+  }
+  // RealExitArea marks the fifth and later bubbles for deletion (0x687f73–0x687fb9).
+  // FixZOrder uses the draw bottom for their shared depth offset. Both travel events
+  // run after the old room is hidden, including when the baby stayed in the crib.
+  function leave() {
+    if (bubbles.length <= 4 || !body.hidden()) return;
+    bubbles.sort((a, b) => a.sprite.rect[3] - b.sprite.rect[3]);
+    for (const bubble of bubbles.splice(4)) remove(bubble);
+  }
+  body.scene.ownerDocument?.addEventListener?.("babyz-room-enter", leave);
+  body.scene.ownerDocument?.addEventListener?.("babyz-house-visit", leave);
   function tick() {
     const looks = ++updates % 42 === 0;
-    // A room that the house page hides keeps its bubbles as they are.
     if (!body.hidden()) {
       for (const [index, bubble] of [...bubbles].entries()) {
         if (update(bubble, index === 0, looks)) continue;
-        bubble.view.remove();
-        bubble.view = null;
+        remove(bubble);
         bubbles.splice(bubbles.indexOf(bubble), 1);
-        count--;
       }
       body.emptyTub?.();
     }

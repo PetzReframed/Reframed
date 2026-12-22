@@ -39,6 +39,11 @@ function controller({name, draw, normalizeAngle, aimStep}, render) {
       // Sprite_Doll::RunUpdate uses action 16 for a doll held by a baby (VA 0x69cb64).
       play(16, state.pose === 7 ? draw(41) - 20 : state.yaw);
     },
+    aim(turn) {
+      if (state.target === turn) return false;
+      state.target = turn;
+      return true;
+    },
     drop() {
       // ChooseRestingPose tests 25 percent twice, the second time only when the first draw misses (VA 0x69d103).
       play(draw(100) < 25 ? 3 : draw(100) < 25 ? 9 : 4, draw(41) - 20);
