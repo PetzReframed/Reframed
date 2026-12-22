@@ -26,14 +26,17 @@ const picture=()=>{const d=new Uint8Array(40+25920+5024),v=new DataView(d.buffer
 // (Petz 4: one); child: a dependent newborn kept in her file; worn: a byte in a clothing slot; wear: garments as the
 // game records them, [slot, clothes file, the name of its clothing text]; scores: the 64 bytes.
 const garment=(slot,file,name)=>{const s=zeros(196);new DataView(s.buffer).setInt32(0,slot,true);s.set(enc(`\\Resource\\Clothes\\${file}.clo`),4);s.set(enc(`\\Art\\Sprites\\Toyz\\${name}\\${name}.clz`),0x44);return s;};
-function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',folder='Catz',ending='cat',species=0,unborn=0,sire='Tabby',child=false,worn=null,wear=[],scores=0}={}){
+function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',folder='Catz',ending='cat',species=0,unborn=0,sire='Tabby',child=false,worn=null,wear=[],scores=0,fatness=50,metabolism=50}={}){
  const old=version===0x0acb0002,header=new Uint8Array(0x330),view=new DataView(header.buffer);view.setInt16(0,3000,true);header.set(enc(name),2);header.set(enc(breed),0x102);header.set(enc(`\\Resource\\${folder}\\${breed}.${ending}`),0x202);
  view.setInt32(0x310,species,true);view.setUint32(0x314,1,true);view.setUint32(0x318,version,true);header.fill(9,0x320,0x330);
  const slots=()=>{const s=zeros(old?0xd04:0xdc8);for(const [slot,...names] of wear)s.set(garment(slot,...names),slot*196);if(worn!==null)s[worn]=1;return s;};
  const aggregate=()=>cat(enc('[Species]\n1\n'),zeros(1),LNZ_END,enc('[Species]\n2\n'),zeros(1),LNZ_END,fill(4,6),slots(),i32(1),Uint8Array.of(4,0),text('record'));
- const info=({dependent=0,carried=0,kids=[]})=>cat(STATE,fill(1+32+1+32+0x960,1),...Array.from({length:9},()=>i32(50)),fill(10,2),i32(512),fill(512,3),i32(15),fill(60,4),i32(512),fill(2048,5),fill(4,6),STATE,aggregate(),STATE,Uint8Array.of(1,0,dependent,carried?1:0),
+ // Trait 15 is Metabolism. Its saved base and modifier set the neutral range for the Fatness need.
+ const traits=fill(22*23,3);
+ traits.set(cat(i32(metabolism),zeros(15),i32(60)),15*23);
+ const info=({dependent=0,carried=0,kids=[]})=>cat(STATE,fill(1+32+1+32+0x960,1),...Array.from({length:9},(_,i)=>i32(i===2?fatness:50)),fill(10,2),i32(512),fill(512,3),i32(15),fill(60,4),i32(512),fill(2048,5),fill(4,6),STATE,aggregate(),STATE,Uint8Array.of(1,0,dependent,carried?1:0),
   i32(1),fill(8,7),i32(1),i32(11),i32(0),i32(1),fill(40,8),genome(),...(old?[]:[i32(carried)]),...(carried?[genome(),...Array.from({length:carried},aggregate),ancestry(TEST_PETS.maleCat.name,sire),fill(5,1)]:[]),
-  STATE,i32(41),fill(41*23,2),i32(22),fill(22*23,3),i32(1),i32(1),i32(9),fill(18,4),i32(0),i32(1),i32(12),i32(0),i32(1),fill(33,5),FAMILY,fill(4,6),ancestry(name,breed),text('Owner Alpha'),text('Likes yarn'),fill(4,7),i32(1),text('a row'),fill(4,8),
+  STATE,i32(41),fill(41*23,2),i32(22),traits,i32(1),i32(1),i32(9),fill(18,4),i32(0),i32(1),i32(12),i32(0),i32(1),fill(33,5),FAMILY,fill(4,6),ancestry(name,breed),text('Owner Alpha'),text('Likes yarn'),fill(4,7),i32(1),text('a row'),fill(4,8),
   Uint8Array.of(kids.length?1:0),...kids,...(old?[]:[fill(64,scores)]),fill(13,9),i32(1),fill(24,1),i32(0),i32(0));
  const payload=info({carried:child?1:unborn,kids:child?[info({dependent:1})]:[]});
  view.setUint16(0x31e,sum(payload),true);view.setUint16(0x31c,sum(header),true);
@@ -62,6 +65,13 @@ test('Petz Player reads either clothing slot layout without relaxing the regular
     assert.throws(()=>playerAppearance(damaged));
    }
   }
+ }
+});
+
+test('Petz Player adjusts the same saved Fatness need for Metabolism in both formats',()=>{
+ for(const [fatness,metabolism,expected] of [[10,0,50],[10,50,25],[90,50,80],[90,100,75]]){
+  const pet=buildPet({fatness,metabolism});
+  for(const bytes of [pet,savedPetForPetz4(pet).bytes])assert.equal(playerAppearance(bytes).fatness,expected);
  }
 });
 
