@@ -1519,14 +1519,13 @@ test("without a sitting group action 2 plays the entry frames, and a baby held d
 });
 
 test("the idle goal plays its metascripts one frame an update, and its plan ends with them", () => {
-  // Word 804 draws the idle goal. Action 10 plays action 11's first script (word 0), stores action 9's third script
-  // (word 8), which loops once (word 0) over action 11 (word 0) and action 1 in state 2, behind the transition from
-  // the landing's state 3.
-  const baby = idleBaby({words: [804, 0, 8, 0, 0, 120, 0, 0, 0, 116, 1004, 0, 0]});
+  // Word 804 draws idle. The script table selects actions 10, 11 and the third script of 9. It loops once
+  // over 11 and 1 in state 2, behind the transition from the landing's state 3.
+  const baby = idleBaby({scriptWords: [0, 0, 8], words: [804, 0, 120, 0, 0, 116, 1004, 0, 0]});
   assert.deepEqual(baby.land(), [["landing-1"], ["idle-3-2-0"]]);
   assert.deepEqual(baby.update(), ["idle-2-0"]);
   // Its chance fails for word 120, and the recall plays action 9's third script once (word 0): a loop (word 0) over
-  // action 11 (word 0) and action 1, which follows from state 2 at once.
+  // action 11 and action 1, which follows from state 2 at once.
   assert.deepEqual(baby.update(), ["idle-2-0"]);
   assert.deepEqual(baby.words, [116, 1004, 0, 0]);
   // Word 116 passes the chance: action 12, which only aims fudgers, then action 1, the cue and action 1 again.
@@ -1540,10 +1539,9 @@ test("the idle goal plays its metascripts one frame an update, and its plan ends
 });
 
 test("the crawl moves the baby by its glue ball from lap to lap, the shell keeps it, and a press lifts it", () => {
-  // Word 804 draws the idle goal. Action 10 plays action 11's first script (word 0) and stores action 9's first (word
-  // 0), which loops once (word 0) over action 11 (word 0) and two plays of the crawl (word 4), the first script (word
-  // 0) and the third (word 8), behind the transitions from the landing's state 3 to state 5.
-  const baby = idleBaby({crawl: true, words: [804, 0, 0, 0, 0, 4, 0, 8, 120, 0, 0, 0, 0, 0]});
+  // Action 10 stores action 9's first script. It loops once over action 11 and two plays of the crawl,
+  // the first and third scripts, behind the transitions from the landing's state 3 to state 5.
+  const baby = idleBaby({crawl: true, scriptWords: [0, 0, 0, 0, 0, 8], words: [804, 0, 4, 120, 0, 0, 0]});
   assert.deepEqual(baby.land(), [["landing-1"], ["idle-3-4-0"]]);
   assert.equal(baby.at(), "translate(500 590)");
   // The landing lifted the baby, so the horizon does not push it, though its paws lie above the floor at y 600. The

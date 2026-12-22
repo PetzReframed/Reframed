@@ -1137,6 +1137,8 @@ def check_changing_table(browser, url):
     context = browser.new_context(viewport={"width": 360, "height": 360})
     try:
         page = context.new_page()
+        # The table action chooses its variant from the script table filled during startup.
+        page.add_init_script("Math.random = () => 0;")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -1149,8 +1151,6 @@ def check_changing_table(browser, url):
           for (const type of ['babyz-resume-after-held', 'babyz-diaper']) {
             document.addEventListener(type, event => window.changes.push([type, event.detail ?? null]), true);
           }
-          // Word 0 passes state 3's 5 percent chance of action 582 and takes its first script.
-          Math.random = () => 0;
         }""")
         # Ball 70 at (60, 65) lies within the table's bounds, so the release lays the baby there with action 431.
         page.mouse.move(200, 120)
@@ -1289,7 +1289,8 @@ def check_diaper_changing(browser, url):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.add_init_script(PLAY_LOG)
+        # Script 4 of action 633 and script 1 of action 630 both use the initial table.
+        page.add_init_script(PLAY_LOG + "\nMath.random = () => 52 / 32768;")
         start = datetime(2026, 1, 1, tzinfo=timezone.utc)
         page.clock.install(time=start)
         page.goto(url)
@@ -1305,8 +1306,6 @@ def check_diaper_changing(browser, url):
             document.addEventListener(type, () => window.heard.push(type), true);
           }
           document.addEventListener('babyz-baby-voice', event => window.voices.push(event.detail), true);
-          // Every draw is word 52, whose (52 >> 2) % 100 is 13.
-          Math.random = () => 52 / 32768;
         }""")
         opening, closing = page.evaluate("""() => JSON.parse(document.getElementById('diaper-genie-audio').textContent)
           .clips.map(clip => new URL(clip, location.href).href)""")
@@ -1725,6 +1724,16 @@ IDLE_SCRIPTS = {
 }
 
 
+def seed_script_table(page, words=()):
+    """Seed the authored baby's 150 script words at startup. The starting index and unused words are zero."""
+    page.add_init_script("""(() => {
+      const words = """ + json.dumps(words) + """;
+      const random = Math.random;
+      Math.random = () => (words.shift() ?? 0) / 32768;
+      window.addEventListener("load", () => { Math.random = random; }, {once: true});
+    })()""")
+
+
 def check_idle_goal(browser, url):
     """The idle goal goes on past its first action: its metascripts play the sitting actions one frame an update, and
     the plan ends when they end."""
@@ -1733,6 +1742,7 @@ def check_idle_goal(browser, url):
     context = browser.new_context(viewport={"width": 360, "height": 360})
     try:
         page = context.new_page()
+        seed_script_table(page, [0, 0, 8])
         # The playback reads the metascripts once, when it binds the baby, so the served page carries them.
         scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(IDLE_SCRIPTS))}"></g></svg>'
 
@@ -1780,17 +1790,16 @@ def check_idle_goal(browser, url):
         page.mouse.up()
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#landing-1")
-        # From the hand-off on the page draws these words. Word 819 draws the idle goal, 204 of 451. Action 10 plays
-        # action 11's first script (word 0) and stores action 9's third (word 8), which loops once (word 0) over action
-        # 11 (word 0) and action 1 in state 2, behind the transition from the landing's state 3.
+        # Word 819 draws the idle goal, 204 of 451. The script table supplies actions 10, 11 and the third script
+        # of 9. The separate loop and chance draws play it once behind the transition from state 3.
         page.evaluate("""() => {
-          window.words = [819, 0, 8, 0, 0, 120, 0, 0, 0, 116, 1004, 0, 0];
+          window.words = [819, 0, 120, 0, 0, 116, 1004, 0, 0];
           Math.random = () => (window.words.length ? window.words.shift() : 0) / 32768;
         }""")
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#idle-3-2-0")
         assert page.evaluate("window.goals") == ["idle"]
-        # Its chance fails for word 120, and the recall plays the stored script once more (words 0, 0 and 0).
+        # Its chance fails for word 120, and the recall plays the stored script once more (words 0 and 0).
         page.clock.run_for(60)
         expect(pose).to_have_attribute("href", "#idle-2-0")
         assert page.evaluate("window.words") == [116, 1004, 0, 0]
@@ -1824,6 +1833,7 @@ def check_crawl(browser, url):
     context = browser.new_context(viewport={"width": 360, "height": 360})
     try:
         page = context.new_page()
+        seed_script_table(page, [0, 0, 0, 0, 0, 8])
         crawl_scripts = {**IDLE_SCRIPTS, "variants": {15: ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]}}
         scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(crawl_scripts))}"></g></svg>'
 
@@ -1871,12 +1881,10 @@ def check_crawl(browser, url):
         page.mouse.up()
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#landing-1")
-        # Word 819 draws the idle goal. Action 10 plays action 11's first script (word 0) and stores action 9's first
-        # (word 0), which loops once (word 0) over action 11 (word 0) and two crawls (word 4), of the first script
-        # (word 0) and the third (word 8), behind the transitions from state 3 to 5. Then the chance fails (word 120)
-        # and the recall plays the stored script once (word 0) with one crawl of the first script (words 0 to 0).
+        # Idle stores action 9's first script, then crawls twice (word 4). The script table selects the first
+        # and third crawl. The chance fails (word 120), and the recall crawls once with the first script.
         page.evaluate("""() => {
-          window.words = [819, 0, 0, 0, 0, 4, 0, 8, 120, 0, 0, 0, 0, 0];
+          window.words = [819, 0, 4, 120, 0, 0, 0];
           Math.random = () => (window.words.length ? window.words.shift() : 0) / 32768;
         }""")
         page.clock.run_for(30)
@@ -1952,6 +1960,7 @@ def check_turn_back(browser, url):
     context = browser.new_context(viewport={"width": 360, "height": 360})
     try:
         page = context.new_page()
+        seed_script_table(page, [0, 0, 0, 0, 0, 8])
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         crawl_scripts = {**IDLE_SCRIPTS, "variants": {15: ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]}}
@@ -2005,7 +2014,7 @@ def check_turn_back(browser, url):
         expect(pose).to_have_attribute("href", "#landing-1")
         # The idle goal crawls as in check_crawl, and the words go round again for every goal after it.
         page.evaluate("""() => {
-          const words = [819, 0, 0, 0, 0, 4, 0, 8, 120, 0, 0, 0, 0, 0];
+          const words = [819, 0, 4, 120, 0, 0, 0];
           let next = 0;
           Math.random = () => words[next++ % words.length] / 32768;
         }""")
@@ -2112,6 +2121,7 @@ def check_walk(browser, url):
     context = browser.new_context(viewport={"width": 360, "height": 360})
     try:
         page = context.new_page()
+        seed_script_table(page)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(WALK_SCRIPTS))}"></g></svg>'
@@ -2266,6 +2276,7 @@ def check_pick_up(browser, url):
     context = browser.new_context(viewport={"width": 360, "height": 360})
     try:
         page = context.new_page()
+        seed_script_table(page)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(PICK_SCRIPTS))}"></g></svg>'
