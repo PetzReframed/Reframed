@@ -144,6 +144,32 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5ceeb1, "8b45fc33c98a886c53000085c9740f8b55fcc6826c53000000e997000000")
         self.same(0x5ceecf, "8b45fc8b0d58487c008b917c060000899054740000")
 
+    def test_a_stroke_can_interrupt_a_floor_nap_after_the_landing(self):
+        # The sleeping landing adds goal 32 at 99 and finishes with ResumeAfterHeld(true).
+        # It sets processing at +0x20, the flag HandleTickling checks after the tug count.
+        self.same(0x53c2e6, "6a636a20")
+        self.same(0x53cb4d, "8b55e483ba304700006475126a018b45e48b108b4de4ff926c060000")
+        self.same(BABY_VTABLE + 0x66c, "d9df5300")
+        self.same(0x53dff7, "8a422085c0751b6a018b4dfc8b89fc4500008b55fc8b82fc4500008b10ff522c")
+        self.same(0x5acb25, "8a4d08884820")
+        self.same(0x55b5f5, "83b858740000007f128b4d9c8b91fc45000033c08a422085c07505e937050000")
+        # AmITickling excludes only 49, 30, 1 and 53. The lock at +0x51e5 still applies in state 43.
+        self.same(0x5cef8e, "83b8b445000031742d8b4dfc83b9b44500001e74218b55fc83bab4450000017415"
+                            "8b45fc83b8b4450000357409c745f800000000")
+        self.same(0x55b71e, "8b559c33c08a82e551000085c00f8500030000")
+        # GetCurrentGoalOf skips a goal below 100. The crib at 100 prevents the switch.
+        self.same(0x55b77f, "6aff6a646a006a006aff8d45d8508b4d9c8b89fc4500008b559c8b82fc4500008b10ff5208")
+        self.same(0x5ac571, "8b5411383b55187c29")
+        # ResetStack(0, 5) precedes PetRegionSwitch and NewState(49). The exit of state 43
+        # removes the sleeping emotion and frees automatic looking and talking.
+        self.same(0x55ba08, "6a056a008b459c8b108b4d9cff92980000008b45c8508b4d9c8b118b4d9cff9228070000")
+        self.same(0x5cebb2, "6a318b4dfce81e9afbff")
+        self.same(0x564c50, "ff52186a028b45ec8b108b4decff92140500006a018b45ec8b108b4decff9224050000")
+        # Sleep sets +0x15c. CleanUpAfterTickling deletes that goal and runs UpdateGoals.
+        self.same(0x54d737, "c6825c01000001")
+        self.same(0x5cedaa, "8a885c01000085c974438b55fc33c08a826453000085c075346a016a00")
+        self.same(0x5ceddb, "ff52248b45fc8b88fc4500008b55fc8b82fc4500008b10ff5214")
+
     def test_the_high_chair_limits_the_same_bare_touch_to_the_upper_half(self):
         # The changing table, bath and couch pass false to CheckForScrubbingOrTickling and keep its answer.
         self.same(0x5c4dec, "6a008b45c48b108b4dc4ff92140700008845d0")

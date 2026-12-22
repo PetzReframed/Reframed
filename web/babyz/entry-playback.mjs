@@ -7565,11 +7565,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       pop();
       return;
     }
-    unfeel(seat.emotion);
-    Object.assign(goals.free, {look: 2, talk: true});
+    leaveFloorSleep();
     if (doc.getElementById("reach-0")) enterFloor();
     else seat = null;
     goals.setPlanStepStatus(3);
+  }
+  function leaveFloorSleep() {
+    // State 43 releases its emotion, gaze and voice even when a stroke interrupts the nap (0x564c53–0x564c73).
+    unfeel(seat.emotion);
+    Object.assign(goals.free, {look: 2, talk: true});
   }
   // The floor (babyz/toys.md#the-offer-and-the-reach-on-the-pages). Where the pose view holds the reach, a baby on the
   // floor under the goal drawn after a landing or a floor sleep plays its frames from the queue, and each update tests
@@ -10273,7 +10277,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (toy === null) {
       if (barePress) {
         // A stand-alone room may have the seat reactions without the floor's tickle scripts.
-        const strokes = seat?.state === "floor" ? ticklePlays : ["table", "bath", "couch", "seated"].includes(seat?.state);
+        const strokes = ["floor", "sleep"].includes(seat?.state) ? ticklePlays
+          : ["table", "bath", "couch", "seated"].includes(seat?.state);
         if (!seat?.play?.practice && (event.target !== scene || !strokes)) return;
         scene.setPointerCapture(event.pointerId);
         if (seat?.play?.practice) startSupporting(event.pointerId);
@@ -10408,7 +10413,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!ticklePlays || seat.play?.practice) return;
     // The shell keeps whether the button was down in this update and the three before it (g_ShlGlobals + 0x5f6).
     if (handDown()) hand.downAt = baby.ticks;
-    if (seat.state !== "floor" || !goals.processing()) return;
+    // The landing finishes before ResumeAfterHeld turns processing on (0x53cb4d, 0x53dfd9).
+    // State 43 keeps it on, and goal 32's priority of 75 or 99 allows a stroke.
+    if ((seat.state !== "floor" && seat.state !== "sleep") || !goals.processing()) return;
     // State 39 sets byte 0x51e0 for the Drum and Floor Piano except during claps
     // (0x60563d–0x60570e). The upper-body stroke moves the hand cursor. HandleTickling
     // skips the ordinary tickle that would detach the Drum (0x55b638–0x55b652).
@@ -10418,7 +10425,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       touchInSeat(true);
       return;
     }
-    const urgent =() => goals.slots.some(slot => slot.id !== -1 && slot.priority === 100);
+    const urgent = () => goals.slots.some(slot => slot.id !== -1 && slot.priority >= 100);
     if (!seat.tickle && !baby.cryTouch && !baby.tickleLock) {
       const ball = petBall();
       const toy = petToy();
@@ -10477,6 +10484,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The state's first update runs in the same call.
     setPetMode(2);
     leaveTickle(49);
+    if (seat.state === "sleep") {
+      // Let the current action finish. CleanUpAfterTickling deletes the sleep goal (+0x15c at 0x54d70e).
+      leaveFloorSleep();
+      Object.assign(seat, {state: "floor", asleep: false, emotion: null});
+    }
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
     const pose = firstTicklePose && corePose() === 1 ? 1 : 2;

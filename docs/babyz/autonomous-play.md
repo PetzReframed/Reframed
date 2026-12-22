@@ -595,7 +595,7 @@ The bare hand, Rag, Towel, Blue Brush and Watering Can use the same tickling sys
 
 - Bytes `0x5364`, `0x536c`, `0x51e0` and `0x51e5` are clear. While the baby [plays an instrument](#playing-music), `HandleTickling` clears byte `0x51e0` and skips the tickle for that update (`0x55b638–0x55b652`).
 - `WhichBallBeingPet` (slot `+0x720`, VA `0x5ce666`) gives a ball. It needs the mouse button down and a hand that is empty or holds a toy of type 9, the brush, 44, the rag, 56, the towel, or 58, the can. A can that pours on the baby gives ball 63, universal ball 1. Otherwise the ball is the one that the baby's hit test finds at the cursor's point, from 0 to 117.
-- `GetCurrentGoalOf(-1, 0, 0, 100, -1)` finds no goal, taken here as no goal at priority 100.
+- `GetCurrentGoalOf(-1, 0, 0, 100, -1)` finds no goal at priority 100 or higher (`0x55b77f`, `0x5ac571`). A [floor nap](sleep.md#sleeping-on-the-floor) at 75 or 99 allows a stroke. The crib at 100 protects sleep.
 - The toy allows it. An empty hand is refused only in state 46, suckling (`0x55b7c7–0x55b7e2`). The brush counts only while its `IsBrushingTopOfHead` answers (toy slot `+0x3f0`), the can only while `IsPouringOnTopOfHead` answers, the rag and the towel always, and any other toy never.
 
 The start keeps the shell's update count at field `0x7454`, the touch. A crying baby only sets byte `0x536c`. Any other is rewarded and counted as played with (`HandleRewarded`, `GotPlayedWith`), lets go of what it holds (`DetachSprites(-1, 666)`), clears its tickling modes, keeps five frames of the action it shows (`ResetStack(0, 5)`) and enters state 49 through `PetRegionSwitch` (slot `+0x728`, VA `0x5ceb52`), which sets tickling mode 2.
@@ -1444,6 +1444,7 @@ These deviations remain:
 | [Animation choices changed the next decision](bugs/port/script-choices.md) | Babies draw script variants from their own repeating tables. |
 | [The petting hand was missing](bugs/port/the-petting-hand-was-missing.md) | A bare stroke turns the hand and plays one of four sounds. |
 | [Stroking a baby could interrupt music practice](bugs/port/tickling-an-instrumentalist.md) | A baby keeps playing the Drum or Floor Piano. A clapping playmate can still be tickled. |
+| [Stroking a baby could never wake it from a floor nap](bugs/port/waking-a-baby-on-the-floor.md) | A stroke can interrupt a yawn or wake a baby after it lands asleep. |
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [A baby missed a visit to the crib or couch](bugs/port/visiting-a-crib.md) | A baby on the floor can approach an awake playmate who stays seated. |
 | [Babies passed over Spoons and Milk Bottles when choosing gifts](bugs/port/kitchen-gifts.md) | A loose Spoon or Milk Bottle can be offered or thrown to a playmate, or gathered with other toys. |
