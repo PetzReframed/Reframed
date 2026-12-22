@@ -10,7 +10,7 @@ function picture(url) {
 
 // The program comes only from shipped modules. The separate gzip payload
 // contains the converted drawing data, never the original input files.
-export function playerPackage({ data, program, toys, hand }, wallpaper, size) {
+export function playerPackage({ data, program, toys, hand, petting, pickup }, wallpaper, size) {
   if (![400, 500, 600].includes(size)) throw RangeError("Invalid player size.");
   const selected = [toys[0], toys[1], toys[2]];
   const frames = handFrames.map((_, index) => hand[index]);
@@ -19,7 +19,7 @@ export function playerPackage({ data, program, toys, hand }, wallpaper, size) {
       !frames.every(frame => [frame?.hotspotX, frame?.hotspotY].every(n => Number.isInteger(n) && n >= 0 && n < 32))) {
     throw new Error("Invalid player package.");
   }
-  const media = { data, toys: selected,
+  const media = { data, toys: selected, petting: petting !== false, pickup: pickup !== false,
     hand: frames.map(({ image, hotspotX, hotspotY }) => ({ image: picture(image), hotspotX, hotspotY })),
     wallpaper: wallpaper ? picture(wallpaper) : null };
   const html = `<!doctype html>

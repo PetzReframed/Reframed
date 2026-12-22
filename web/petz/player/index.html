@@ -22,7 +22,7 @@
     </header>
     <div class="intro">
       <img src="/icons/icon-48.png" width="48" height="48" alt="">
-      <p><strong>Create a player for your website</strong>Let visitors pet your cat or dog, toss a ball and offer milk.</p>
+      <p><strong>Create a player for your website</strong>Choose how visitors can play with your cat or dog.</p>
     </div>
     <div class="workspace">
       <section class="options">
@@ -60,6 +60,11 @@
           <label><input type="radio" name="size" value="500"><span>500 px</span></label>
           <label><input type="radio" name="size" value="600"><span>600 px</span></label>
         </fieldset>
+        <fieldset id="interactions">
+          <legend>Pet interactions</legend>
+          <label><input type="checkbox" id="petting" checked>Petting</label>
+          <label><input type="checkbox" id="pickup" checked>Picking up</label>
+        </fieldset>
         <fieldset id="toys">
           <legend>Toyz in the scene</legend>
           <label><input type="checkbox" name="toy" value="0" checked>Star ball</label>
@@ -83,7 +88,7 @@
           </div>
           <div id="player"></div>
         </div>
-        <p id="hint">Rub to pet. Hold still or right-drag to pick up. Tap the ground to call your pet. <span id="toy-hint">Tap a toy or drag it to play. <span id="milk-hint">Hold the bottle by the mouth to feed.</span></span></p>
+        <p id="hint"><span id="petting-hint">Rub to pet.</span> <span id="pickup-hint">Hold still or right-drag to pick up.</span> Tap the ground to call your pet. <span id="toy-hint">Tap a toy or drag it to play. <span id="milk-hint">Hold the bottle by the mouth to feed.</span></span></p>
         <p id="notice" role="status" hidden></p>
       </section>
     </div>

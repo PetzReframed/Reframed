@@ -28,7 +28,7 @@ async function unpack(data) {
 }
 
 // This module runs both on the generator page and inside the offline widget.
-export async function play(root, { data, toys, wallpaper, hand }) {
+export async function play(root, { data, toys, wallpaper, hand, petting, pickup }) {
   const actor = createPlayerActor(await unpack(data));
   const icons = await Promise.all(toys.map(async data => {
     if (!data) return null;
@@ -46,21 +46,27 @@ export async function play(root, { data, toys, wallpaper, hand }) {
   });
   try {
     await Promise.all(cursors.map(cursor => cursor.image.decode()));
-    return mountPlayer(root, actor, { icons, scene, cursors });
+    return mountPlayer(root, actor, { icons, scene, cursors, petting, pickup });
   } catch (error) {
     for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
     throw error;
   }
 }
 
-export function mountPlayer(root, actor, { icons, scene, cursors }) {
+export function mountPlayer(root, actor, { icons, scene, cursors, petting = true, pickup = true }) {
   const { clips, fit, margin, species } = actor;
   const cursor = createPlayerHand(root, cursors, species);
   const stage = document.createElement("canvas");
   stage.width = stage.height = 800;
   stage.tabIndex = 0;
-  stage.setAttribute("aria-label", "Stroke the pet or tap the ground to call it. Hold still on the pet or right-drag to lift. Arrow keys move and Space pets.");
-  stage.title = "Rub to pet • Hold still or right-drag to lift • Tap the ground to call";
+  const hints = [];
+  if (petting) hints.push("Rub to pet");
+  if (pickup) hints.push("Hold still on the pet or right-drag to pick it up");
+  hints.push("Tap the ground to call your pet");
+  stage.title = hints.join(" • ");
+  hints.push("Use arrow keys to move");
+  if (petting) hints.push("Press Space or Enter to pet");
+  stage.setAttribute("aria-label", hints.join(". ") + ".");
   Object.assign(stage.style, { display: "block", width: "100%", touchAction: "none" });
   // Keep the stage on the same software drawing path as the pet pixels.
   const ctx = stage.getContext("2d", { willReadFrequently: true });
@@ -384,7 +390,8 @@ export function mountPlayer(root, actor, { icons, scene, cursors }) {
   }
   function release(event) {
     if (!hand || (event && event.pointerId !== hand.id)) return;
-    if (action === "carry") {
+    const lifted = action === "carry";
+    if (lifted) {
       if (event?.type === "pointerup") Object.assign(hand, point(event));
       if (dirty) pose();
       followHand();
@@ -395,7 +402,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors }) {
       change("drop");
     }
     hand = null;
-    if (event?.type === "pointerup") cursor.release();
+    if (event?.type === "pointerup" && (petting || lifted)) cursor.release();
     else cursor.reset();
     bar.style.visibility = "";
   }
@@ -415,8 +422,8 @@ export function mountPlayer(root, actor, { icons, scene, cursors }) {
     const distance = Math.hypot(p.x - hand.x, p.y - hand.y);
     if (Math.hypot(event.clientX - hand.cx, event.clientY - hand.cy) > 10) hand.still = false;
     if (action !== "carry" && !hand.still) {
-      if (hand.startY - p.y > 24 || p.y > y + 16 || Math.abs(p.x - x) > margin) lift();
-      else {
+      if (pickup && (hand.startY - p.y > 24 || p.y > y + 16 || Math.abs(p.x - x) > margin)) lift();
+      else if (petting) {
         hand.stroke += distance;
         if (hand.stroke >= 10) {
           hand.stroke = 0;
@@ -438,11 +445,12 @@ export function mountPlayer(root, actor, { icons, scene, cursors }) {
       hitsToy(item, p));
     if (item && event.button === 0) return grabToy(item.index, event, stage);
     if (overPet(p)) {
+      if (!pickup && (!petting || event.button === 2)) return;
       stage.setPointerCapture(event.pointerId);
       hand = { id: event.pointerId, ...p, cx: event.clientX, cy: event.clientY, startY: p.y,
         still: true, held: 0, stroke: 0, rubbing: 0 };
       if (event.button === 2) lift();
-      else {
+      else if (petting) {
         cursor.pet();
         pet();
       }
@@ -455,7 +463,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors }) {
   };
   stage.onkeydown = event => {
     if (paused || hand || drag) return;
-    if (event.key === " " || event.key === "Enter") pet();
+    if (petting && (event.key === " " || event.key === "Enter")) pet();
     else if (event.key.startsWith("Arrow")) {
       leaveToy();
       walk(x + (event.key === "ArrowRight" ? 80 : event.key === "ArrowLeft" ? -80 : 0),
@@ -517,13 +525,13 @@ export function mountPlayer(root, actor, { icons, scene, cursors }) {
   function step() {
     tick++;
     curiosity = Math.max(0, curiosity - 1);
-    if (hand && action !== "carry" && !cursor.busy) {
+    if (petting && hand && action !== "carry" && !cursor.busy) {
       cursor.stroke(actor.contact((hand.x - x) / fit, (hand.y - y) / fit + ground));
     } else cursor.step();
     if (hand) {
       hand.held++;
       hand.rubbing--;
-      if (action !== "carry" && hand.still && hand.held >= 10) lift();
+      if (pickup && action !== "carry" && hand.still && hand.held >= 10) lift();
     }
     for (const item of items) if (item?.speed) item.step(icons[item.index].strips);
     if (yarn) {

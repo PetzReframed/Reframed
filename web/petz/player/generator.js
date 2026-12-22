@@ -7,6 +7,7 @@ const drop = byId("drop"), status = byId("status"), result = byId("result");
 const copy = byId("copy"), download = byId("download"), code = document.querySelector("textarea");
 const details = byId("embed");
 const size = () => Number(document.querySelector('input[name="size"]:checked').value);
+const petting = byId("petting"), pickup = byId("pickup");
 const toyOptions = [...byId("toys").querySelectorAll("input")];
 const progress = { idle: "Looking around", walk: "Walking", turn: "Turning", rest: "Relaxing",
   pet: "Petting", play: "Playing", fetch: "Fetching", give: "Returning the ball",
@@ -18,7 +19,8 @@ function message(text, error = false) {
   status.classList.toggle("error", error);
 }
 function selectedMedia() {
-  return { ...rendered, toys: toyOptions.map(input => input.checked ? rendered.toys[input.value] : null) };
+  return { ...rendered, petting: petting.checked, pickup: pickup.checked,
+    toys: toyOptions.map(input => input.checked ? rendered.toys[input.value] : null) };
 }
 function updateExport() {
   byId("dimensions").textContent = size() + " × " + size();
@@ -110,9 +112,14 @@ drop.ondrop = event => {
   selectPet(event.dataTransfer.files[0]);
 };
 byId("size").onchange = updateExport;
-byId("toys").onchange = () => {
+function updateHints() {
+  byId("petting-hint").hidden = !petting.checked;
+  byId("pickup-hint").hidden = !pickup.checked;
   byId("toy-hint").hidden = !toyOptions.some(input => input.checked);
   byId("milk-hint").hidden = !toyOptions[2].checked;
+}
+byId("interactions").onchange = byId("toys").onchange = () => {
+  updateHints();
   refreshPreview();
 };
 
@@ -195,4 +202,5 @@ download.onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 };
+updateHints();
 updateExport();

@@ -44,6 +44,17 @@ test("the sandboxed block contains the same offline program, visual data and sel
   }
 });
 
+test("the exported pet interactions default to enabled and contain only boolean settings", () => {
+  const pack = settings => playerPackage({ ...fixture(), ...settings }, null, 400).html;
+  assert.match(pack({}), /"petting":true,"pickup":true/);
+  for (const petting of [false, true]) {
+    for (const pickup of [false, true]) {
+      assert.ok(pack({ petting, pickup }).includes(`"petting":${petting},"pickup":${pickup}`));
+    }
+  }
+  assert.doesNotMatch(pack({ petting: "private-save", pickup: "</script>private-name" }), /private-/);
+});
+
 test("only compressed program and media strings and numeric cursor offsets enter the document", () => {
   const { hand } = fixture();
   hand.at(-1).hotspotX = "private";
@@ -169,7 +180,7 @@ test("a high throw stays inside the pen and a bottle settles without bouncing", 
   }
 });
 
-function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "cat") {
+function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "cat", interactions = {}) {
   const poses = [], grips = [], handImages = [];
   const buttons = [], toys = [], bottleFrames = [];
   const strips = Object.fromEntries(["RestingA", "GrabbedA", "DroppedA",
@@ -219,11 +230,11 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
     hotspotX, hotspotY, css: String(handFrames[i]), image: { cursor: handFrames[i], hotspotX, hotspotY },
   }));
   runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
-    root, actor, media: { icons, cursors }, createPlayerHand, createPlayerToy, createYarnStrand, nativeMouthDistance, chooseGoalRequest,
+    root, actor, media: { icons, cursors, ...interactions }, createPlayerHand, createPlayerToy, createYarnStrand, nativeMouthDistance, chooseGoalRequest,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     document: { querySelector: () => root, createElement: () => ({
-      style: {}, setAttribute() {}, append(child) { if (child.type === "button") buttons.push(child); },
+      style: {}, setAttribute(key, value) { this[key] = value; }, append(child) { if (child.type === "button") buttons.push(child); },
       getContext: () => ctx, setPointerCapture() {}, hasPointerCapture: () => true,
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 }),
     }) },
@@ -245,6 +256,61 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
 
 const pointer = (clientX, clientY, timeStamp = 0) => ({ pointerId: 1, isPrimary: true, button: 0,
   type: "pointerup", clientX, clientY, timeStamp });
+
+test("turning off pickup keeps strokes but blocks a hold, a long drag and a right press", () => {
+  const { stage, poses, grips, advance } = widget(255, undefined, "cat", { pickup: false });
+  const press = pointer(200, 222);
+  assert.doesNotMatch(stage.title + stage["aria-label"], /pick it up|right-drag/);
+  stage.onpointerdown({ ...press, button: 2 });
+  advance(100);
+  assert.equal(poses.at(-1).key, "idle");
+  stage.onpointerdown(press);
+  advance(700);
+  stage.onpointermove(pointer(200, 120));
+  advance(100);
+  stage.onpointerup(press);
+  assert.equal(poses.at(-1).key, "pet");
+  assert.equal(grips.length, 0);
+});
+
+test("without petting, taps, rubs and keyboard shortcuts never stroke the pet and pickup still works", () => {
+  const { stage, poses, frames, advance } = widget(255, undefined, "cat", { petting: false });
+  const press = pointer(200, 222);
+  assert.doesNotMatch(stage.title + stage["aria-label"], /Rub|Space|Enter/);
+  for (const key of [" ", "Enter"]) stage.onkeydown({ key, preventDefault: assert.fail });
+  stage.onpointerdown(press);
+  stage.onpointerup(press);
+  assert.ok(frames(6).every(id => id === 0));
+  stage.onpointerdown(press);
+  stage.onpointermove(pointer(180, 222));
+  assert.ok(frames(12).every(id => id === 0));
+  stage.onpointerup(press);
+  assert.ok(frames(6).every(id => id === 0));
+  stage.onpointerdown(press);
+  advance(550);
+  assert.equal(poses.at(-1).key, "carry");
+  stage.onpointerup(press);
+  advance(500);
+  stage.onpointerdown(press);
+  stage.onpointermove(pointer(200, 120));
+  advance(50);
+  assert.equal(poses.at(-1).key, "carry");
+  assert.ok(poses.every(p => p.key !== "pet"));
+});
+
+test("disabling both pet interactions leaves the toys and ground call active", () => {
+  const off = { petting: false, pickup: false };
+  const { stage, buttons, frames, poses } = widget(255, undefined, "dog", off);
+  stage.onpointerdown(pointer(200, 222));
+  stage.onpointermove(pointer(200, 120));
+  assert.ok(frames(12).every(id => id === 0));
+  assert.ok(poses.every(p => p.key === "idle"));
+  buttons[0].onpointerdown(pointer(65, 314));
+  assert.notEqual(frames(1)[0], 0);
+  const pen = widget(0, undefined, "dog", off);
+  pen.stage.onpointerdown(pointer(90, 224));
+  assert.equal(pen.frames(1)[0], 20);
+});
 
 test("the hand opens, strokes and scratches while the pet responds to a rub", () => {
   const { root, stage, buttons, poses, advance, frames } = widget();

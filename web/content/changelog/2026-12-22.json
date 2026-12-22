@@ -35,6 +35,10 @@
     {
       "type": "tweak",
       "message": "Petz Player uses the game’s animated hand when you call, stroke, scratch, pick up or release a pet and when you grab and release a toy. Petting no longer shows a floating heart."
+    },
+    {
+      "type": "add",
+      "message": "In Petz Player, choose whether visitors can pet your cat or dog and whether they can pick it up. Both options start enabled under Pet interactions."
     }
   ]
 }

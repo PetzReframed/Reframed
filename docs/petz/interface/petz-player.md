@@ -9,6 +9,8 @@ roll a yarn ball or offer milk.
 
 1. Choose or drop a save in the browser. The page needs a connection to load Reframed's game resources.
 2. Pick a 400, 500 or 600 pixel square. The player shrinks to fit narrower pages.
+   Under **Pet interactions**, uncheck **Petting** or **Picking up** to disable either action in the
+   preview and exported player. Both start enabled. Visitors can still call the pet and play with toys.
    Under **Toyz in the scene**, uncheck any toys you want to leave out. Uncheck all three for an empty pen.
    An optional JPEG, PNG or WebP wallpaper is cropped to a square and included in the player.
 3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
@@ -17,7 +19,8 @@ roll a yarn ball or offer milk.
    Hold the milk bottle near the pet's mouth to feed it. Pull the bottle away to stop.
    Over the pen, the mouse uses the game's [pointing hand](menus.md#the-pointer).
    The hand beckons when you call, strokes or scratches as you rub, and closes around a pet or toy.
-   With keyboard focus on the scene, use arrow keys to move and Space or Enter to pet. Tab reaches the toys and pause button.
+   With keyboard focus on the scene, use arrow keys to move. Space or Enter strokes the pet if **Petting** is enabled.
+   Tab reaches the toys and pause button.
 4. **Copy HTML** gives one block to paste into a custom HTML area. **View HTML** lets you select it yourself.
    The site must allow a sandboxed iframe with `srcdoc`, inline scripts and JavaScript modules loaded from `blob:` URLs.
    Editors with length limits may truncate the block.
