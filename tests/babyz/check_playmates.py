@@ -207,6 +207,12 @@ def check_playmates(browser, house, *, visit, name_baby):
                 expect(visited.locator("#second-chair")).to_be_visible()
                 expect(visited.locator("#second-chair [data-second-chair-frame]")).to_have_count(12)
         expect(audience.locator("option:checked")).to_have_text(twin)
+
+        # Reopen the house without the temporary state a previous tab could pass on.
+        page.evaluate("sessionStorage.clear()")
+        page.reload(timeout=60000)
+        expect(page.locator("#babyz-stock-name")).to_have_value(active)
+        see_group(page, guests)
         apply_guests(page, guests, False)
         open_menu(page, "speech")
         expect(audience).to_be_hidden()
