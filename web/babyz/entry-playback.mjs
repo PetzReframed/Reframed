@@ -8505,7 +8505,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const match = toy => toy.dataset.blockStructure !== "member" && wantConcept(toy) === concept && measurable(toy);
     const matches = toys.filter(toy => toy !== carried && match(toy) &&
       (teaching || !inHand(toy) || (play && toy.babyzGrip?.held)));
-    if (teaching && carried && toys.includes(carried) && match(carried)) matches.push(carried);
+    // A carried Bottle or Spoon is a possession too, outside both the movable and loose Kitchen lists.
+    if (teaching && carried && match(carried) && (utensil(carried) ? inView(carried) : toys.includes(carried))) {
+      matches.push(carried);
+    }
     return nearestToy(matches.concat(peerToys(concept)));
   }
   function nearestToy(toys) {

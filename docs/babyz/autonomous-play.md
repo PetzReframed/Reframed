@@ -1544,6 +1544,7 @@ These deviations remain:
 | [A crying baby finished a request in its ordinary voice](bugs/port/crying-voice.md) | A spoken request keeps the crying tone while the baby is upset. |
 | [Earlier scoldings and soothing lasted too long](bugs/port/soothing-and-discipline.md) | Recent corrections and soothing wear off as the baby plays. |
 | [A baby floated without hands during pickup](bugs/port/pickup-hands.md) | The two original hand sprites close around the baby and open on release. |
+| [A word lesson could skip the baby's own Milk Bottle or Spoon](bugs/port/held-utensil-lesson.md) | The baby considers the one in hand alongside copies on the floor and in a playmate's hand. |
 | [A baby could drink from a bottle but could not learn its name](bugs/port/offered-bottle-lesson.md) | Offer a Milk Bottle to teach a baby on the floor to say milk or bottle. |
 | [A lesson ended when the baby saw the Spoon](bugs/port/offered-spoon-lesson.md) | A baby can learn the name of the food on an offered Spoon. |
 | [A baby could overlook a bottle or food held across the room](bugs/port/teaching-with-food-in-hand.md) | A lesson can start before you bring the bottle or spoonful close enough to offer. |

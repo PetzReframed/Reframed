@@ -481,6 +481,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby on a pillow missed the Record Player](bugs/port/record-player-on-a-pillow.md) | The start of a record can interrupt an awake sit and a baby can get up to dance. |
 | [An individual room could lose its word list](bugs/port/voice-without-menu.md) | Say works even on a page without the house's Voice Rec menu. |
 | [Fit Room could miss the first tap after a drag](bugs/port/first-tap-after-panning.md) | Move View handles the drag so the next tap reaches the toolbar. |
+| [A word lesson could skip the baby's own Milk Bottle or Spoon](bugs/port/held-utensil-lesson.md) | The baby considers the one in hand alongside copies on the floor and in a playmate's hand. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

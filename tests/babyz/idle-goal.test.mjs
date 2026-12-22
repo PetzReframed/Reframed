@@ -9437,6 +9437,53 @@ test("a lesson checks the learner's own doll before starting one about a second 
   }
 });
 
+test("a lesson compares the learner's Milk Bottle or Spoon with loose and playmate copies", () => {
+  for (const other of ["floor", "playmate"]) {
+    for (const closer of [false, true]) {
+      const peer = other === "playmate" ? playmateWithBottle() : null;
+      // A cleared Spoon keeps the word of its last serving.
+      const tool = peer ? kitchenGift("bottle") : kitchenGift("spoon", {food: "", foodConcept: "banana-food-jar", edible: "0"});
+      const copy = peer?.bottle ?? kitchenGift("spoon");
+      tool.id += "-learner";
+      tool.dataset.toySize = "60";
+      const [concept, word] = peer ? [108, "milk"] : [111, "banana"];
+      const dictionary = {concepts: [{concept, entries: [{words: [[0, word]], talk: [[0, [0, 1]]]}]}]};
+      const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(1600).fill(180), dictionary,
+                             stored: {development: "1,7,0,7"}, crawl: true, live: true, spins: true,
+                             walk: true, play: true, hold: true, shared: peer?.holder, prefix: peer ? "playmate2-" : ""});
+      baby.moveTo(500, 650);
+      baby.entered();
+      baby.updates(5);
+      showFeedingObjects(baby, tool, copy);
+      baby.binding.pushed({event: 5, toy: tool, fromHand: true});
+      for (let i = 0; i < 30 && !baby.heldBall(); i++) baby.update();
+      assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: tool.id}], baby.resumes().join(", "));
+      assert.equal(baby.resumes().at(-1), "playWithSprite");
+      tool.dataset.babyHolder = peer ? "playmate2-" : "main";
+      tool.setAttribute("transform", heldPlace(baby));
+      const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).map(Number);
+      copy.setAttribute("transform", `translate(${x} ${y + (closer ? 10 : 60)})`);
+      assert.equal(baby.binding.hear(concept, 0, true), closer ? "teach" : "repeat", other);
+      if (peer) assert.equal(peer.holder.heldBall(), "119");
+    }
+  }
+});
+
+test("a matching offered Milk Bottle wins a lesson over a closer Kitchen copy", () => {
+  const baby = milkLesson("500,685");
+  const offered = baby.nodes[baby.scene.dataset.heldToy];
+  const loose = kitchenGift("bottle");
+  loose.setAttribute("transform", "translate(500 640)");
+  showFeedingObjects(baby, offered, loose);
+  assert.equal(baby.binding.hear(108, 0), "teach");
+  baby.updates(45);
+  assert.equal(baby.sent("lesson-turn").at(-1).turn, "ready");
+  baby.handTakes("");
+  baby.updates(5);
+  assert.equal(baby.sent("lesson-turn").at(-1).turn, "");
+  assert.deepEqual(baby.sent("suckle-start"), []);
+});
+
 function showRecordCopies(baby, discs) {
   const query = baby.scene.querySelectorAll;
   baby.scene.querySelectorAll = selector => selector.includes("[data-record-layer] > [data-record]")
