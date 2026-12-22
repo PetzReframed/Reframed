@@ -135,7 +135,7 @@ test('the button is there for either use: with returning hidden it still opens t
  const opened=[],world={getShlGlobals:()=>({field550:0,field514:0})},rehome=createNativeAdoptionRehome(world,{policy:createUiAvailability({hidden:['adoption.rehome']}),shared:true,open:k=>opened.push(k)}),actor=sprite();
  rehome.layout(actor.execution);assert.equal(actor.execution.field3c90,482,'Go To is narrowed for the button');assert.notEqual(rehome.bounds(actor.execution),null);
  rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,460,300,false,true,false,()=>{});assert.deepEqual(opened,['choose']);
- const task=rehome.adoptTask({execution:{}}),step=task.next();assert.deepEqual(step,{value:true,done:true},'no question for an ordinary adoption pet');
+ assert.equal(rehome.visitFor({execution:{}}),null,'no question for an ordinary adoption pet');
  assert.equal(rehome.status(),null);assert.equal(rehome.isVisitor({}),false);
 });
 test('deployment keys: no button when both uses are hidden, an inert one when neither can be used',()=>{
@@ -149,7 +149,7 @@ test('deployment keys: no button when both uses are hidden, an inert one when ne
  assert.deepEqual(press({disabled:['adoption.looking_for_home'],hidden:['adoption.rehome']},true),[]);
 });
 // The page's chooser over a stand-in document (elements keep their style, attributes, children and listeners).
-function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,playerSetting=null,attachments=null,handlers={},post=null}={}){
+function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,alarms=[],notify,desktop=false,playerSetting=null,attachments=null,handlers={},post=null}={}){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,tabIndex:0,textContent:'',className:'',parentElement:null,classList:{add(){}},
   setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},append(...items){for(const item of items)this.appendChild(item);},appendChild(c){c.parentElement=this;this.children.push(c);return c;},replaceChildren(...items){this.children=[];this.append(...items);},
@@ -159,11 +159,88 @@ function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,player
  doc.root=doc.createElement('main');const calls=[],fetched=[];
  const runtime={snapshot:async()=>{calls.push('snapshot');return{available:true,pets,breeds:['Calico'],room:true};},describe:async pet=>{calls.push('describe');return pet.facts?{rows:[['Breed:',pet.breed]]}:null;}};
  Object.assign(runtime,handlers);
- const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,attachments,uiConfiguration,playerSetting,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async (path,options)=>{fetched.push(path);if(options?.body&&post)return{ok:true,json:async()=>post(path,JSON.parse(options.body))};if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:()=>0,clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
+ const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,attachments,uiConfiguration,playerSetting,notify,desktop,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async (path,options)=>{fetched.push(path);if(options?.body&&post){const answer=await post(path,JSON.parse(options.body));return{ok:answer?.status===undefined,status:answer?.status??200,json:async()=>answer};}if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:(run,ms)=>alarms.push({run,ms}),clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
  const all=node=>node.children.flatMap(c=>[c,...all(c)]),overlay=()=>doc.root.children.at(-1),kind=()=>overlay()?.dataset.rehoming??null,buttons=()=>all(overlay()).filter(n=>n.tag==='button'&&n.className.includes('nd-push'));
  return{doc,api,calls,fetched,kind,buttons,overlay,all:()=>all(overlay()),choice:name=>buttons().find(b=>b.dataset.rehomingChoice===name),texts:()=>all(overlay()).filter(n=>n.tag==='p').map(n=>n.textContent),settle:()=>new Promise(r=>setImmediate(r))};
 }
 const SHARING={rehoming:{enabled:true,visitSeconds:60}};
+async function visiting(t,{post,visitor=async()=>({outcome:null})}={}){
+ const pet={id:'a'.repeat(24),name:FIRST,breed:'Calico',species:'cat'};
+ const alarms=[],actions=[],alerts=[];
+ const f=page(SHARING,{listed:[pet],preview:()=>({}),alarms,notify:(text,role)=>{if(role==='alert')alerts.push(text);},
+  handlers:{visit:async()=>({out:true,name:FIRST}),visitor,sendHome:async()=>actions.push('home'),forget:async()=>actions.push('forget')},
+  post:path=>{
+   const verb=path.split('/').at(-1);actions.push(verb);
+   if(verb==='claim')return{pet:Buffer.from(buildPet()).toString('base64'),claim:'private-claim'};
+   return post?.(verb);
+  }});
+ await f.api.open('adopt');
+ f.all().find(n=>n.attributes.role==='option').fire('click');
+ f.buttons().find(b=>b.textContent==='rehome.meet').fire('click');
+ await t.waitFor(()=>assert.ok(f.api.visiting()));
+ return{api:f.api,alerts,actions,id:pet.id,watch:alarms.find(a=>a.ms===1000).run,renew:alarms.find(a=>a.ms===30000).run};
+}
+test('a stale visit poll or renewal cannot send home an accepted visitor during the first save',async t=>{
+ const poll=Promise.withResolvers(),renewal=Promise.withResolvers(),confirmation=Promise.withResolvers();
+ let state=poll.promise;
+ const v=await visiting(t,{visitor:()=>state,post:verb=>verb==='renew'?renewal.promise:confirmation.promise});
+ assert.equal(v.api.recoveryNotice(),'');
+ const checking=v.watch(),renewing=v.renew(),confirming=v.api.confirmVisit();
+ assert.ok(v.api.recoveryNotice().includes(v.id));
+ assert.ok(!v.api.recoveryNotice().includes('private-claim'));
+ assert.equal(await v.api.confirmVisit(),false);
+ confirmation.resolve({adopted:true});assert.equal(await confirming,true);
+ assert.ok(v.api.recoveryNotice().includes(v.id));
+ poll.resolve({outcome:'home'});renewal.resolve({status:409,error:'adopted'});
+ await Promise.all([checking,renewing]);
+ assert.ok(v.api.visiting());
+ assert.equal(await v.api.confirmVisit(),false);
+ await v.renew();
+ assert.deepEqual(v.actions,['claim','renew','adopted']);
+ state={outcome:'adopted'};await v.watch();
+ assert.equal(v.api.visiting(),false);
+ assert.deepEqual(v.actions,['claim','renew','adopted','forget']);
+ assert.deepEqual(v.alerts,[]);
+ assert.equal(v.api.recoveryNotice(),'');
+});
+test('an expired renewal during naming explains the departure without claiming adoption',async t=>{
+ const v=await visiting(t,{post:()=>({status:409,error:'adopted'}),visitor:async()=>({outcome:'home',leaving:true})});
+ await v.renew();
+ assert.equal(await v.api.confirmVisit(),false);
+ await v.watch();
+ assert.deepEqual(v.alerts,['rehome.error.expired']);
+ assert.deepEqual(v.actions,['claim','renew','home','forget']);
+});
+test('closing the page during confirmation cannot race the adoption with a release',async t=>{
+ const confirmation=Promise.withResolvers();
+ const v=await visiting(t,{post:()=>confirmation.promise});
+ const result=v.api.confirmVisit();
+ v.api.endVisit({keepalive:true});
+ confirmation.resolve({adopted:true});
+ assert.equal(await result,true);
+ assert.ok(!v.actions.includes('release'));
+});
+test('failed or uncertain adoptions show a recovery reference without exposing the claim',async t=>{
+ for(const reason of ['save-failed','offline','missing-reply']){
+  const v=await visiting(t,{post:()=>reason==='missing-reply'?null:{adopted:true},visitor:async()=>{
+   if(reason==='offline')throw Error('worker closed');
+   return{outcome:reason==='save-failed'?reason:'home'};
+  }});
+  assert.equal(await v.api.confirmVisit(),reason!=='missing-reply');
+  await v.watch();
+  assert.equal(v.api.visiting(),false);
+  assert.equal(v.alerts.length,1);
+  assert.ok(v.alerts[0].includes(v.id));assert.ok(!v.alerts[0].includes('private-claim'));
+  assert.equal(v.actions.includes('release'),reason==='missing-reply');
+ }
+});
+test('a refused claim is not reported as a successful adoption or a local save failure',async t=>{
+ const v=await visiting(t,{post:()=>({status:409,error:'adopted'}),visitor:async()=>({outcome:'home'})});
+ assert.equal(await v.api.confirmVisit(),false);
+ await v.watch();
+ assert.deepEqual(v.alerts,['rehome.error.expired']);
+ assert.deepEqual(v.actions,['claim','adopted','forget']);
+});
 test('a custom breed is reviewed before claiming, checked before installation and live before the visit',async t=>{
  const pet={id:'a'.repeat(24),name:FIRST,breed:'Custom',species:'cat',files:true};
  const file={folder:'catz',name:'Custom.cat',bytes:3,sha256:'0'.repeat(64)},files=[file];
@@ -207,6 +284,23 @@ test('a custom breed is reviewed before claiming, checked before installation an
  assert.deepEqual(actions,['validate','install','visit']);assert.ok(accepted.api.visiting());
 });
 
+test('the sharing notice uses the retention policy of the active rehoming server',async t=>{
+ for(const [hours,key,custom=false,desktop=false,shared=true] of [
+  [7,'rehome.recoveryHours'],[1,'rehome.recoveryHour'],[7,'rehome.recoveryUnknown',true],
+  [7,'rehome.recoveryUnknown',false,true],[undefined,'rehome.recoveryUnknown'],[7,null,false,false,false]
+ ]){
+  const f=page({rehoming:{enabled:true,adoptedRetentionHours:hours}},{
+   desktop,pets:[{name:FIRST,breed:'Calico',id:'pet',reason:null}],playerSetting:{usesCustomServer:custom,subscribe(){}},
+   handlers:{file:async()=>({data:Buffer.from(buildPet()).toString('base64')})}});
+  await f.api.open('rehome');
+  f.all().find(n=>n.attributes.role==='option').fire('click');
+  f.all().find(n=>n.dataset.rehomingShare).checked=shared;
+  f.buttons().find(b=>b.textContent==='rehome.next').fire('click');
+  await t.waitFor(()=>assert.ok(f.texts().some(text=>text.startsWith(shared?'rehome.confirmShare':'rehome.confirmPrivate'))));
+  const notice=f.texts().find(text=>text.startsWith('rehome.recovery'));
+  assert.equal(notice,key==='rehome.recoveryHours'?key+JSON.stringify({hours}):key??undefined);
+ }
+});
 test('an offer shows each attached file before it sends the pet',async t=>{
  const model=buildPet(),pet={name:FIRST,breed:'Calico',id:'pet',reason:null};
  const file={folder:'textures',name:'Coat.bmp',bytes:Uint8Array.of(1,2,3)};

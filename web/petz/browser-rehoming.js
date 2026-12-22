@@ -129,23 +129,65 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
  }
  // The visit in progress: its claim is renewed while the game reports the visitor out,
  // and released when the visit ends any way but an adoption.
- function endVisit({release=true,keepalive=false}={}){const v=visit;if(!v)return;visit=null;clearInterval(v.watch);clearInterval(v.renew);
-  if(release&&!v.adopted&&!v.lost)void api(`/api/rehoming/pets/${v.id}/release`,{claim:v.claim},{keepalive,serverUrl:v.serverUrl}).catch(()=>{});void v.runtime.forget?.()?.catch?.(()=>{});}
+ function endVisit({release=true,keepalive=false}={}){
+  const v=visit;if(!v)return;
+  // Never race the server's adoption decision with a release on pagehide.
+  if(v.confirming){v.endAfterConfirmation={release,keepalive};return;}
+  visit=null;clearInterval(v.watch);clearInterval(v.renew);
+  if(release&&!v.adopted&&!v.lost)void api(`/api/rehoming/pets/${v.id}/release`,{claim:v.claim},{keepalive,serverUrl:v.serverUrl}).catch(()=>{});
+  void v.runtime.forget?.()?.catch?.(()=>{});
+ }
  function startVisit(id,claim,name,live,renewSeconds,serverUrl){
   const v={id,claim,name,serverUrl,runtime:live,adopted:false,lost:false,checking:false};visit=v;
-  v.watch=setInterval(async()=>{if(visit!==v||v.checking)return;
+  v.watch=setInterval(async()=>{
+   if(visit!==v||v.checking||v.confirming)return;
    // The visit notice gives way to a game dialog (Adopt Now's naming dialog opens over the same place).
    if(v.notice&&Date.now()-v.notice<9000&&container.querySelector('[role=dialog][data-native-dialog-id]')){v.notice=0;notify(null);}
-   v.checking=true;try{const state=await v.runtime.visitor();if(visit!==v)return;
-   if(!state||state.outcome==='home'){if(state?.leaving&&!v.lost)notify(t('rehome.wentHome',{name}));endVisit();}else if(state.outcome==='adopted'){v.adopted=true;endVisit();}}catch{endVisit();}finally{v.checking=false;}},1000);
-  v.renew=setInterval(async()=>{if(visit!==v)return;try{await api(`/api/rehoming/pets/${id}/renew`,{claim},{serverUrl});}catch(error){if(visit===v&&error.status===409){v.lost=true;void v.runtime.sendHome().catch(()=>{});}}},Math.max(5,renewSeconds)*1000);
+   const accepted=v.adopted;
+   v.checking=true;
+   let state;
+   try{state=await v.runtime.visitor();}catch{state=null;}finally{v.checking=false;}
+   // A poll started before the pledge cannot decide the outcome of the save.
+   if(visit!==v||v.confirming||accepted!==v.adopted)return;
+   if(state&&!state.outcome)return;
+   if(state?.outcome==='adopted')v.adopted=true;
+   else if(v.adopted)notify(t('rehome.error.save',{id}),'alert');
+   else if(state?.leaving&&!v.lost&&!v.failed)notify(t('rehome.wentHome',{name}));
+   endVisit();
+  },1000);
+  const held=()=>visit===v&&!v.confirming&&!v.adopted&&!v.lost;
+  v.renew=setInterval(async()=>{
+   if(!held())return;
+   try{await api(`/api/rehoming/pets/${id}/renew`,{claim},{serverUrl});}
+   catch(error){
+    if(held()&&error.status===409){
+     v.lost=true;v.notice=0;
+     notify(t('rehome.error.expired'),'alert');
+     void v.runtime.sendHome().catch(()=>{});
+    }
+   }
+  },Math.max(5,renewSeconds)*1000);
  }
  // Adopt Now, after the naming dialog and the pledge: the server must accept the adoption of a claim still held.
- async function confirmVisit(){const v=visit;if(!v||v.lost||v.confirming||!playerEnabled())return false;
-  v.confirming=true;
-  try{await api(`/api/rehoming/pets/${v.id}/adopted`,{claim:v.claim},{serverUrl:v.serverUrl});v.adopted=true;return true;}
-  catch(error){if(error.status===409)v.lost=true;notify(message(error.status===409?{code:'adopted'}:error),'alert');return false;}
-  finally{v.confirming=false;if(v.stopAfterConfirmation&&visit===v)stopUsingServer();}}
+ async function confirmVisit(){
+  const v=visit;if(!v||v.lost||v.confirming||v.adopted||!playerEnabled())return false;
+  v.confirming=true;v.notice=0;
+  try{
+   const result=await api(`/api/rehoming/pets/${v.id}/adopted`,{claim:v.claim},{serverUrl:v.serverUrl});
+   if(result?.adopted!==true)throw failure('unconfirmed');
+   v.adopted=true;return true;
+  }catch(error){
+   v.failed=true;
+   if(error.status===409){v.lost=true;notify(t('rehome.error.expired'),'alert');}
+   else if(error.status===429)notify(message(error),'alert');
+   else notify(t('rehome.error.unconfirmed',{id:v.id}),'alert');
+   return false;
+  }finally{
+   v.confirming=false;
+   if(v.endAfterConfirmation)endVisit(v.endAfterConfirmation);
+   else if(v.stopAfterConfirmation)stopUsingServer();
+  }
+ }
  function close(){const p=active;if(!p)return;active=null;p.overlay.remove();if(p.previous?.isConnected)p.previous.focus?.({preventScroll:true});}
  // One classic port panel at a time over the game area.
  function panel(title,kind,width='400px'){
@@ -245,10 +287,19 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
   if(share&&!share.disabled){const names=namesFor(endpoint());const named=()=>{const pet=state.pets[chosen],no=!!pet&&share.checked&&names.blocked(pet.name);if(pet)next.disabled=no;p.status.textContent=no?t('rehome.nameBlocked',{name:pet.name}):'';p.status.dataset.rehomingNameBlocked=String(no);};
    for(const type of ['click','keydown','change'])p.body.addEventListener(type,named);void names.load().then(()=>{if(active===p)named();});}
  }
+ function recoveryPolicy(){
+  // The desktop configuration is packaged locally and a custom host has its own policy.
+  const hours=uiConfiguration.rehoming?.adoptedRetentionHours;
+  if(desktop||playerSetting?.usesCustomServer||endpoint()!==origin||!Number.isSafeInteger(hours)||hours<1)return t('rehome.recoveryUnknown');
+  return hours===1?t('rehome.recoveryHour'):t('rehome.recoveryHours',{hours});
+ }
  async function confirmReturn(pet,shared,remember){
   const rt=runtime();if(!playerEnabled()||!rt||!pet)return;const p=panel(t('rehome.confirmTitle',{name:pet.name}),'confirm-return');
   let file=null;try{file=await rt.file(pet.id);}catch{}if(active!==p)return;const bytes=file?decode(file.data):null,coverage=await storedCoverage(bytes);if(active!==p)return;
-  lines(p,[t('rehome.confirmText',{name:pet.name,breed:pet.breed}),t('rehome.confirmFinal',{name:pet.name}),shared?t('rehome.confirmShare',{name:pet.name}):t('rehome.confirmPrivate',{name:pet.name})],portrait(bytes&&browserRehomingPicture(bytes,coverage),t('rehome.pet',{name:pet.name,breed:pet.breed})));
+  const details=[t('rehome.confirmText',{name:pet.name,breed:pet.breed}),t('rehome.confirmFinal',{name:pet.name})];
+  if(shared)details.push(t('rehome.confirmShare',{name:pet.name}),recoveryPolicy());
+  else details.push(t('rehome.confirmPrivate',{name:pet.name}));
+  lines(p,details,portrait(bytes&&browserRehomingPicture(bytes,coverage),t('rehome.pet',{name:pet.name,breed:pet.breed})));
   let files=[];
   if(shared&&bytes&&attachments){
    try{
@@ -342,13 +393,19 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
   if(!visit)return;
   // Finish an adoption the player already confirmed before settling its claim.
   if(visit.confirming){visit.stopAfterConfirmation=true;return;}
-  if(!visit.adopted)void visit.runtime.sendHome().catch(()=>{});
+  if(visit.adopted)return; // Keep watching the first local save.
+  void visit.runtime.sendHome().catch(()=>{});
   endVisit();
  }
  playerSetting?.subscribe(on=>{if(!on)stopUsingServer();});
  playerSetting?.subscribeServer?.(stopUsingServer);
  async function open(kind){if(!playerEnabled())return;try{if(kind==='choose')await openChooser();else if(kind==='rehome')await openReturn();else if(kind==='adopt')await openLooking();}catch(error){if(active){active.status.style.color='#a00000';active.status.textContent=message(error);}}}
- return Object.freeze({open,close,confirmVisit,endVisit,visiting:()=>visit!==null,get busy(){return Boolean(active?.busy);}});
+ // A stopped worker may never answer the next visit poll. Keep the public
+ // reference in the dialog description, outside the shareable error report.
+ function recoveryNotice(){
+  return visit&&(visit.confirming||visit.adopted)?t('rehome.error.interrupted',{id:visit.id}):'';
+ }
+ return Object.freeze({open,close,confirmVisit,endVisit,recoveryNotice,visiting:()=>visit!==null,get busy(){return Boolean(active?.busy);}});
 }
 // The list dialogs' width (list and side panel side by side). Phone layout: the list rows become touch targets
 // (browser-mobile-layout.js reflows the panel itself, whose body scrolls over its buttons); on a narrow screen the

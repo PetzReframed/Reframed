@@ -3,7 +3,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeAdoptionDialogs,initializeNativeAdoptionDialogGlobals,NATIVE_ADOPTION_DIALOGS} from '../../web/petz/native-adoption-dialogs.js';
 import {createNativeAdoptionAdoptNow} from '../../web/petz/native-adoption-adopt-now.js';
 import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
-import {clearNativeRehomingOwner} from '../../web/petz/native-adoption-rehome.js';
+import {clearNativeRehomingOwner,createNativeAdoptionVisit,NATIVE_REHOMING_CONFIRM} from '../../web/petz/native-adoption-rehome.js';
 import {initializeNativeErrorMessageGlobals} from '../../web/petz/native-error-message.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {ADOPTION_NAMES} from './test-pets.js';
@@ -117,6 +117,57 @@ test('40fef0 refuses a second modal, otherwise yields the original naming dialog
  assert.deepEqual([options.field34,f.shell.field550,f.world.global658f24],[1,1,-1]);
  assert.deepEqual([ansi(f.world.global658e10),ansi(f.world.global659104),ansi(f.world.global659424)],[SECOND,'Alley Cat','Tester']);
  assert.deepEqual(task.next(0),{done:true,value:false});assert.equal(f.shell.field550,0);assert.deepEqual(f.events.at(-1),['fonts','f4']);assert.equal(f.world.global659534,null);
+});
+function visitorFixture(){
+ const f=fixture(),pet={execution:{flag3e0c:0,field3d50:{field14:[]}},stateMachine:{field4:0}},slot={fieldc:pet};
+ f.world.global66aacc={execution:{field3ce4:slot}};
+ f.shell.field550=0;
+ return{...f,pet,slot,visit:createNativeAdoptionVisit(f.world,slot,pet,PET,1)};
+}
+test('a visitor lost during naming is declined before touching its identity or playing the jingle',()=>{
+ const f=visitorFixture(),descriptor={field2:new Uint8Array(256),field330:new Uint8Array(256)};
+ f.world.getPetLifecycleGlobals=()=>({field34:0});
+ f.shell.field240=new Uint8Array(256);put(descriptor.field2,PET);
+ const played={value:0},task=createNativeAdoptionAdoptNow(f.world).name(descriptor,{field5bbb8:null,flag5bbb0:0},played,f.visit);
+ assert.equal(task.next().value.id,0xa3);
+ f.slot.fieldc=null;
+ assert.deepEqual(task.next(1),{done:true,value:false});
+ assert.equal(played.value,0);assert.equal(f.shell.field550,0);assert.equal(f.visit.status().outcome,'home');
+});
+test('a departing visitor cannot start a claim confirmation after the pledge',()=>{
+ for(const leave of [
+  f=>{f.pet.stateMachine.field4=13;},f=>{f.pet.execution.flag3e0c=1;},
+  f=>{f.pet.execution.field3d50.field14.push({field4:25});},f=>{f.slot.fieldc={};},
+  f=>{const previous=f.world.global66aacc;f.world.global66aacc=null;f.visit.status();f.world.global66aacc=previous;}
+ ]){
+  const f=visitorFixture();assert.equal(f.visit.canAdopt(),true);leave(f);
+  assert.deepEqual(f.visit.adoptTask(assert.fail).next(),{done:true,value:false});
+ }
+});
+test('the visit stays open through confirmation and writing, and only a durable save completes it',()=>{
+ for(const saved of [true,false]){
+  const {visit}=visitorFixture(),task=visit.adoptTask(function*(){return yield {kind:'write'};});
+  assert.equal(task.next().value.procedure,NATIVE_REHOMING_CONFIRM);
+  assert.equal(visit.sendHome(),false);
+  for(let i=0;i<25;i++)visit.tick();
+  assert.equal(visit.status().seconds,0);
+  assert.equal(task.next(1).value.kind,'write');
+  assert.equal(visit.status().outcome,null);assert.equal(visit.sendHome(),false);
+  assert.deepEqual(task.next(saved),{done:true,value:true});
+  assert.equal(visit.status().outcome,saved?'adopted':'save-failed');
+  assert.equal(visit.canAdopt(),false);
+ }
+});
+test('losing the slot or throwing after server acceptance reports a failed save',()=>{
+ const {visit,slot}=visitorFixture(),task=visit.adoptTask(assert.fail);
+ assert.equal(task.next().value.procedure,NATIVE_REHOMING_CONFIRM);
+ slot.fieldc=null;
+ assert.equal(visit.status().outcome,null);
+ assert.deepEqual(task.next(1),{done:true,value:false});
+ assert.equal(visit.status().outcome,'save-failed');
+ const second=visitorFixture().visit,error=Error('save interrupted'),failed=second.adoptTask(function*(){throw error;});
+ failed.next();assert.throws(()=>failed.next(1),error);
+ assert.equal(second.status().outcome,'save-failed');
 });
 test('a visiting pet can be given a unique name after a collision, and cancelling an edit keeps its original name',async()=>{
  const f=fixture({names:[PET.toLowerCase()]}),adopt=createNativeAdoptionAdoptNow(f.world),dialog={};
