@@ -23,8 +23,8 @@ function savedEyelashes(rows) {
 // resource name is used to match a converted stock tile. Never open a saved path.
 function savedMaterials(cache, colors, view) {
   const balls = [], lids = [], names = [], paint = [], added = [];
-  const forms = [], lines = [], lashes = [];
-  let rows, formSections = 0, lineSections = 0, lashSections = 0;
+  const forms = [], lines = [], lashes = [], thinFat = [];
+  let rows, formSections = 0, lineSections = 0, lashSections = 0, sizeSections = 0;
   const text = cache && new TextDecoder("windows-1252").decode(cache);
   for (const raw of text?.split(/[\r\n]+/) ?? []) {
     const line = raw.split(/;|\/\//, 1)[0].trim();
@@ -33,10 +33,12 @@ function savedMaterials(cache, colors, view) {
       rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
         section === "[texture list]" ? names : section === "[paint ballz]" ? paint :
         section === "[add ball]" ? added : section === "[little one]" ? forms :
-        section === "[linez]" ? lines : section === "[eyelash info]" ? lashes : null;
+        section === "[linez]" ? lines : section === "[eyelash info]" ? lashes :
+        section === "[thin/fat]" ? thinFat : null;
       if (rows === forms) formSections++;
       if (rows === lines) lineSections++;
       if (rows === lashes) lashSections++;
+      if (rows === thinFat) sizeSections++;
     } else if (line && rows === forms) {
       if (forms.length < 2) forms.push(line);
     } else if (line && rows === names) {
@@ -53,7 +55,8 @@ function savedMaterials(cache, colors, view) {
         /^[+-]?\d{1,6}$/.test(text)) ? fields.map(Number) : []);
     } else if (line && rows) {
       // Keep one excess row and field so an oversized section fails as a whole.
-      const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines ? 645 : rows === lashes ? 6 : 1;
+      const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines || rows === thinFat ? 645 :
+        rows === lashes ? 6 : 1;
       if (rows.length > limit) continue;
       const values = line.split(/[,\s]+/, rows === added ? 16 : rows === lines ? 11 : rows === lashes ? 647 : 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
@@ -68,6 +71,12 @@ function savedMaterials(cache, colors, view) {
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
       row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&
       Math.abs(row[5]) <= 32 && row[7] >= -1)) result.balls = balls;
+  // Linez::StreamOut (0x4ba42b) writes each changed ball once. The two signed
+  // diameter adjustments replace the entire table, including zeroes for unlisted balls.
+  if (sizeSections === 1 && thinFat.length && thinFat.length <= 645 &&
+      thinFat.every(row => row.length === 3 && row[0] >= 0 && row[0] < 645 &&
+        Math.abs(row[1]) <= 32 && Math.abs(row[2]) <= 32) &&
+      new Set(thinFat.map(row => row[0])).size === thinFat.length) result.thinFat = thinFat;
   // PaintBallInfo::Parse (0x4c32da) also accepts a final projection flag.
   // Keep all seventeen dormant marks together so illness indices cannot shift.
   if (paint.length <= 64 && paint.filter(row => row[1] < 0).length === 17 &&

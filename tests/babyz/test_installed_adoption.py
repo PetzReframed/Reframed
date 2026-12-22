@@ -355,9 +355,16 @@ for (const [name, {form}] of Object.entries(source.appearances.forms)) {
   const {materials} = savedBabyLayout(fullBaby({cacheText}));
   assert.ok(materials.lines?.length);
   assert.deepEqual(materials.eyelashes, form.eyelashes);
+  assert.deepEqual(materials.thinFat, [...form.thinFat].sort(([a], [b]) => a - b));
   const restored = houseAppearance(source, name, materials, 20);
+  assert.deepEqual(restored.thinFat, materials.thinFat);
   const copy = adoptionPortrait(restored, 0, {fatness: 50});
   assert(Buffer.from(copy.data).equals(Buffer.from(portrait.data)), name + " reimported portrait");
+  if (name === "AB") {
+    const fed = adoptionPortrait(source, 0, {appearance: name, seed: 20, fatness: 100});
+    const imported = adoptionPortrait(restored, 0, {fatness: 100});
+    assert(Buffer.from(imported.data).equals(Buffer.from(fed.data)), name + " reimported body");
+  }
   const original = details(form);
   const view = houseAppearance(source, name, undefined, 1);
   assert.deepEqual(details(view), original, name + " seed 1");

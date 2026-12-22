@@ -82,7 +82,9 @@ A frame drawn alone is sorted at threshold 0 from ball order, as the first drawi
 
 The [live model](../../web/babyz/live-models.mjs) uses the care value at load and after each change. At level `L` below 50, add the thin adjustment `t − trunc(t × L / 50)` to each listed ball's diameter. Above 50, use the fat adjustment `f − trunc(f × (100 − L) / 50)`. The signed division happens before subtraction (`0x488ac1–0x488b5f`). The page starts from the underlying sizes each time and keeps garment changes and each pose's own size differences. The same diameters determine which part of the baby the hand touches.
 
-A valid saved `[Thin/Fat]` list takes the place of the stock one. The [frame tests](../../tests/babyz/live-models.test.mjs) compare the drawn paths and pickup circles at the boundaries, after repeated changes and in a pose with its own sizes. The [installation tests](../../tests/babyz/test_installed_adoption.py) check all sixteen appearances. The fixed pose preview uses ordinary sizes.
+A valid saved `[Thin/Fat]` list takes the place of the stock one. For a house import, both appearance caches must agree. Each row names one ball and two signed changes from −32 to 32. A ball missing from the list keeps its ordinary diameter. An added ball must have the same parent on the selected hairstyle. If a row fails these checks or repeats a ball, the house keeps the whole stock list.
+
+The [frame tests](../../tests/babyz/live-models.test.mjs) compare the drawn paths and pickup circles at the boundaries, after repeated changes and in a pose with its own sizes. The [portrait tests](../../tests/babyz/house-appearance.test.mjs) compare newly drawn pictures under the same clothes. The [installation tests](../../tests/babyz/test_installed_adoption.py) check all sixteen appearances. The fixed pose preview uses ordinary sizes.
 
 ### The tears
 
@@ -641,7 +643,7 @@ through the grab's cue 2.
 
 ## A saved appearance
 
-When the two native appearance records agree and the player selects the saved look, [the house importer](../../web/babyz/save-layout.mjs) reads `[Linez]` and `[Eyelash Info]`. [The renderer](../../web/babyz/live-models.mjs) checks ball numbers against the selected hairstyle before dressing the baby. If either section is unreadable, its stock counterpart stays in use. Switching appearances leaves the file intact.
+When the two native appearance records agree and the player selects the saved look, [the house importer](../../web/babyz/save-layout.mjs) reads `[Linez]`, `[Eyelash Info]` and the [body size changes](#body-size) in `[Thin/Fat]`. [The renderer](../../web/babyz/live-models.mjs) checks ball numbers against the selected hairstyle before dressing the baby. If a section is unreadable, its stock counterpart stays in use. Switching appearances leaves the file intact.
 
 `Linez::StreamOut` (`0x4ba42b`) writes two endpoints, fuzz, three colors, two widths, outline and draw order. `ParseALineSpec` (`0x4c1374`) translates the reserved palette indices and resolves outline −2 from the edge colors. Separate binary color changes apply afterward. The house accepts up to 645 lines with widths up to 200 percent. The [lash lists](#the-lashes) end at −1 or the end of their row. Lash color is a direct palette index. The house accepts up to 30 lashes, lengths up to 100 pixels and spacing from 0 through 100 percent.
 
@@ -829,6 +831,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | Bug | Summary |
 | --- | --- |
 | [Drawing an iris without a ring could stop a portrait](bugs/port/iris-without-a-ring.md) | An iris with no outline now uses just its fill colour. |
+| [An imported baby changed shape like the stock baby](bugs/port/saved-body-size.md) | The house uses saved weight changes for live poses, pickup areas and new portraits. |
 | [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | The upper body follows the hand while the baby drinks and returns to rest on release. |
 | [Babies reached past an offered toy](bugs/port/reach-arm.md) | The right arm follows the toy and the moving hand determines contact. |
 | [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | The hand can flex while the arm tracks a toy and the baby speaks. |

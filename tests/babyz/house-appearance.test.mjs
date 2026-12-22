@@ -1,11 +1,11 @@
 // Two forms share base records. Only the second projects the head and moves it in a face layer.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {adoptionPortrait, drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
+import {adoptionPortrait, babyHeadshot, drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
 
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
 import {newBabyTraits} from "../../web/babyz/storage.mjs";
-import {fullBaby} from "./kept-baby-fixture.mjs";
+import {fullBaby, portraitHouse} from "./kept-baby-fixture.mjs";
 
 const ball = (diameter, fill) => ({diameter, fill, shown: true, outline: -1, outlineColor: -1, fuzz: 0, texture: null});
 
@@ -155,6 +155,58 @@ test("a generated save supplies body colors, iris outlines and size differences 
   }
   assert.deepEqual(source, before);
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
+});
+
+test("a new portrait uses the imported baby's weight changes under its clothes", () => {
+  const cacheText = "[Little one]\r\nAb.lnz\r\n[Thin/Fat]\r\n5, -12, +24 ; body\r\n";
+  const bytes = fullBaby({cacheText, dependent: true, ancestry: true}), before = bytes.slice();
+  const {materials} = savedBabyLayout(bytes);
+  const source = portraitHouse(), expected = portraitHouse();
+  expected.appearances.forms.AB.form.thinFat = [[5, -12, 24]];
+  for (const fatness of [0, 20, 75, 85, 100]) {
+    const options = {appearance: "AB", seed: 20, fatness, outfit: {worn: ["Top"]}};
+    const picture = babyHeadshot(source, {...options, materials});
+    assert.ok(picture.subarray(1064).includes(80));
+    assert.deepEqual(picture, babyHeadshot(expected, options));
+    const original = babyHeadshot(source, options);
+    if (fatness < 20 || fatness > 75) assert.notDeepEqual(picture, original);
+    else assert.deepEqual(picture, original);
+  }
+  assert.deepEqual(source, portraitHouse());
+  assert.deepEqual(bytes, before);
+});
+
+test("an unsafe or mismatched weight table keeps the stock changes without dropping other saved colors", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.thinFat = [[0, -8, 24], [1, 0, 25]];
+  function read(rows, name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little one]", name + ".lnz", "[256 Eyelid Color]", "88", "[Thin/Fat]", rows, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials);
+  }
+  const valid = "0 -3 10";
+  assert.deepEqual(read(valid).thinFat, [[0, -3, 10]]);
+  assert.deepEqual(read(valid, "AG").thinFat, form.thinFat);
+  assert.deepEqual(read(valid, "AB", false).thinFat, form.thinFat);
+  for (const bad of ["1 ? 1", "1 1", "1 1 2 3", "-1 2 3", "2 1 2", "645 2 3", "1 -33 0", "1 0 33",
+    "1 999999 1", "0 0 0", "[Thin/Fat]\n1 0 1", "[Ballz Info]\n30 -1 0 0 -1 0 0 -1"]) {
+    const view = read(valid + "\n" + bad);
+    assert.deepEqual(view.thinFat, form.thinFat, bad);
+    assert.equal(view.lidColors.upper, source.palette[88]);
+  }
+});
+
+test("a saved weight change on an added ball requires the same attachment", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.attached = {2: [1, 0, 10, 0]};
+  form.balls.push(ball(6, 30));
+  form.addedGroups.push(0);
+  function read(parent) {
+    const cacheText = "[Little one]\nAB.lnz\n[Add Ball]\n" + parent +
+      " 0 10 0 30 -1 0 0 0 -1 6 0 0 -1 -1\n[Thin/Fat]\n0 -1 2\n2 -2 3\n";
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
+  }
+  assert.deepEqual(read(1).thinFat, [[0, -1, 2], [2, -2, 3]]);
+  assert.equal(read(0).thinFat, undefined);
 });
 
 test("paired caches draw the saved lines and lashes on the selected face", () => {

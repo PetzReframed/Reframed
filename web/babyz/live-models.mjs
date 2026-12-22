@@ -341,6 +341,14 @@ export function houseAppearance(source, name, saved, seed) {
   // Resolve endpoints on this hairstyle before clothing adds any new balls.
   if (saved && (!saved.form || saved.form === name) && (!saved.balls || materials)) {
     const count = form.balls.length;
+    // The same number can name a different attachment on another hairstyle.
+    // Check every target before replacing the stock weight changes as a unit.
+    if (saved.thinFat?.every(([index]) => {
+      if (index < form.baseBallCount) return true;
+      const offset = index - form.baseBallCount;
+      return index < count && saved.added?.length === count - form.baseBallCount &&
+        form.attached[index]?.[0] === saved.added[offset][0];
+    })) form = {...form, thinFat: saved.thinFat};
     if (saved.lines && (!saved.added || saved.added.length === count - form.baseBallCount) &&
         saved.lines.every(({start, end}) => start < count && end < count)) form = {...form, lines: saved.lines};
     if (saved.eyelashes === null || saved.eyelashes?.brows.every(side => side.every(ball => ball < count))) {
