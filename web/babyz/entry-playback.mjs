@@ -798,6 +798,9 @@ function emptyGoal() {
 
 // The plans' percent draws, rand() >> 2 modulo 100.
 const percent = page => (page.random() >> 2) % 100;
+function butterflyGone(sprite) {
+  return sprite?.nonGrabbableFlyingSprite && !sprite.rect;
+}
 // During a walk, chase or swat a baby can say a known word for its target (0x569b40, 0x576fa5).
 function nameTarget(page, sprite) {
   if (percent(page) >= 1) return;
@@ -1724,6 +1727,7 @@ const PLANS = {
   // its draw. Step 6 goes back to step 4, and step 8 rewards the baby and succeeds. On a
   // page that does not play the swat the plan succeeds in step 4.
   38(goals, plan, page, goal, start) {
+    if (butterflyGone(goal.sprite)) return goals.planFailure();
     if (start) plan.value = rand2(30, 50, page.random);
     if (plan.step === 0) {
       if (!page.toyThere(goal.sprite) || page.toyAboveHorizon(goal.sprite, 100) ||
@@ -2352,6 +2356,10 @@ export function createGoalManager(page) {
     page.started("eat");
   }
   function executePlay(goal) {
+    if (butterflyGone(goal.sprite)) {
+      goal.status = 5;
+      return;
+    }
     // BabyGoalPlayWithSprite::Execute (0x54ae20, babyz/autonomous-play.md#walking-toward-a-toy) leaves byte 0x15c
     // clear. At status 0 it sets its phase, 1 for a toy that lies in no container and that the baby does not hold, as
     // every toy of the page. Phase 1 selects plan 38, the swat, for a toy of size 100, a baby that cannot grasp or a
@@ -2409,7 +2417,9 @@ export function createGoalManager(page) {
       return;
     }
     goal.phase = 1;
-    goal.plan.id = page.toySize(goal.sprite) === 100 || percent(page) < 20 ? 38 : 23;
+    // A butterfly is size 10 to 20 (Flowers RVA 0x1599), so it always gets the swat draw.
+    const large = !goal.sprite.nonGrabbableFlyingSprite && page.toySize(goal.sprite) === 100;
+    goal.plan.id = large || percent(page) < 20 ? 38 : 23;
     if (!page.crying() && percent(page) < 50) page.requestSound([23, 111][(page.random() >> 2) % 2]);
     page.started("playWithSprite");
   }
@@ -3976,7 +3986,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The suckle (PLANS[37], babyz/illness.md#the-medicine-on-the-pages): brain values 3 and 4, whether the hand holds
     // the sprite, IsLocomotionTargetReached with its second argument set, GetToyDistFromChrzMouth and SuckleSprite1.
     brain: number => brain(number),
-    inHand: toy => Boolean(toy.id) && scene.dataset?.heldToy === toy.id,
+    inHand,
     reached: (toy, move) => toy.rect ? targetReached({...move, sprite: toy}, drawPoint(toy.rect), true)
                                      : targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
     mouthDistance: toy => suckleDistances(toy).toy,
@@ -4044,8 +4054,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else look("follow", {at: () => inView(target) ? drawPoint(peer ? peer() : heldRect(target)) : null});
     baby.follows = target;
   }
-  const inView = target => hands.has(target) ? target.getAttribute("display") !== "none" && !scene.closest?.("[hidden]")
-    : !target.closest?.('[display="none"]') && measurable(target);
+  function inView(target) {
+    if (target.nonGrabbableFlyingSprite) return Boolean(target.rect);
+    if (hands.has(target)) return target.getAttribute("display") !== "none" && !scene.closest?.("[hidden]");
+    return !target.closest?.('[display="none"]') && measurable(target);
+  }
   let recordPlayer = null;
   function pushed({event, toy, at, sprite, musician, fromHand = false, playedByHand = false}) {
     if (sprite?.type === 47) recordPlayer = sprite;
@@ -4932,6 +4945,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Array.from(toy.querySelectorAll?.(toy.dataset.capacity ? "[data-food-frame]" : "[data-toy-frame]") ?? [])
       .some(image => image.getAttribute("display") !== "none");
   function heldRect(toy) {
+    if (toy.nonGrabbableFlyingSprite) return toy.rect;
     // The player and needle travel together. The records layer keeps the body's rectangle in room coordinates.
     if (toy.dataset.recordPlayer !== undefined) return toy.dataset.drawRect.split(",").map(Number);
     // The Spoon and Milk Bottle keep their own draw rectangle relative to their translation. Other movable toys
@@ -7794,13 +7808,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x5630ac-0x563104). AreWeAbleToCrawl (0x44a141) accepts stage 1 and above in skill 0.
     const move = seat.locomote;
     for (;;) {
-      // BabyStateWaitBelowHorizon checks the target's center before every pop (0x5638e9).
+      // A butterfly can leave between aim frames. Check before a pop reads its next position.
+      // BabyStateWaitBelowHorizon also checks every other target before each pop (0x5638e9).
+      if (butterflyGone(move.toy) ||
+          (move.state === 54 && ((move.toy && !toyThere(move.toy)) || (move.sprite && !move.sprite.rect)))) {
+        endLocomotion();
+        goals.setPlanStepStatus(4);
+        return;
+      }
       if (move.state === 54) {
-        if ((move.toy && !toyThere(move.toy)) || (move.sprite && !move.sprite.rect)) {
-          endLocomotion();
-          goals.setPlanStepStatus(4);
-          return;
-        }
         const [x, y] = drawPoint(targetRect(move));
         if (y > floorAt(x)) {
           keepRest();
@@ -8182,7 +8198,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const concepts = toyFavorites(), extra = toyConcept(favoriteAssociation());
     return extra >= 0 ? [...concepts, extra] : concepts;
   }
+  function inHand(toy) {
+    return Boolean(toy.id) && scene.dataset?.heldToy === toy.id;
+  }
   function toyThere(toy) {
+    if (toy?.nonGrabbableFlyingSprite) return Boolean(toy.rect);
     if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) return false;
     // The player's Spoon is outside shownToys. Plan 40 can still follow an
     // offered sprite in the room (0x59a46a, 0x5782b7). Keep this specific copy
@@ -8855,16 +8875,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const play = seat.play;
     const done = popFloor();
     if (done === null) return;
-    const there = toyThere(play.toy) && scene.dataset?.heldToy !== play.toy.id;
+    const there = toyThere(play.toy) && !inHand(play.toy);
     if (play.count >= 0) play.count++;
     if (seat.cues & (1 << 2) && there) {
       const found = attachDistance(play.toy);
       if (found && found.distance <= 30) Object.assign(play, {count: 0, at: found.index});
     }
-    if (play.count >= 0 && play.count === play.at + 1 && there && Number(play.toy.dataset.toySize) !== 100) {
+    if (play.count >= 0 && play.count === play.at + 1 && there && Number(play.toy.dataset?.toySize) !== 100) {
       holdPickedToy(play.toy);
       // State 36 uses the toy after either result of the emotion draw (0x55cb96, 0x55cd8c).
-      onFeeding?.("toy-used", {toy: play.toy.id});
+      if (play.toy.id) onFeeding?.("toy-used", {toy: play.toy.id});
     }
     if (!done) return;
     seat.play = null;
@@ -8880,7 +8900,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function holdPickedToy(toy, source = toy) {
     letGo();
-    if (!takeToy(toy)) return;
+    // State 36 still checks comfort and a want after AttachSprite refuses a butterfly
+    // (0x55ca5d–0x55cb96). Without a grip the plan can retry, but the visitor stays in flight.
+    if (toy.grabable !== false && !takeToy(toy)) return;
     if (toy === source) gotToy(toy);
     carryToy();
     if (percentChance(50)) {
@@ -9466,7 +9488,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const done = popFloor();
     if (done === null) return;
     // A new pickup still protects a floor toy from an old swat. An offer has priority 99.
-    const held = scene.dataset?.heldToy === play.toy.id;
+    const held = inHand(play.toy);
     const offered = held && goals.active().priority === 99 && Number(play.toy.dataset.toySize) === 100;
     if (seat.cues & (1 << 6) && toyThere(play.toy) && (!held || offered)) {
       const [x, y] = ballPoint("handBall");
@@ -9475,8 +9497,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (rootedToy(play.toy)) onFeeding?.("toy-used", {toy: play.toy.id, room: true});
         else {
           const angle = normalizeTurn(turn - (random() >> 2) % 50);
-          const [dx, dy] = projectPoint(angle, 100 - Math.trunc(Number(play.toy.dataset.toySize) / 2));
-          onFeeding?.("toy-swat", {toy: play.toy.id, dx, dy, use: true, ...(offered && {offered})});
+          // The butterfly flies under its own power. Its SetUsed returns immediately (Flowers RVA 0x12e0).
+          if (!play.toy.nonGrabbableFlyingSprite) {
+            const [dx, dy] = projectPoint(angle, 100 - Math.trunc(Number(play.toy.dataset.toySize) / 2));
+            onFeeding?.("toy-swat", {toy: play.toy.id, dx, dy, use: true, ...(offered && {offered})});
+          }
         }
       }
     }
@@ -10629,7 +10654,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                              eating: goals.slots.some(goal => goal.id === 7 && goal.priority >= 98),
                              building: goals.slots.some(goal => goal.id === 21),
                              playingWithBlock: goals.slots.some(goal => goal.id === 23 && goal.sprite?.dataset?.toyKind === "block"),
-                             inHand: scene.dataset?.heldToy === (sprite.toy ?? sprite).id && Boolean((sprite.toy ?? sprite).id),
+                             inHand: inHand(sprite.toy ?? sprite),
                              percent: drawPercent});
     considerWant(todo, 0);
     return todo;
@@ -10675,11 +10700,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function searchAndAdd(todo) {
     // The goal a search draws goes in at its filter's priority: the one the music's filter or the play's gives, 99 for
     // the cry, the poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found.
-    // The play goal can also draw a butterfly or the toy in the hand. The page can only
-    // pick up or swat a movable toy in the room, so it leaves those answers out (searchEventGoals).
+    // A flying visitor has a live rectangle but no hand or closet ID.
     const goal = drawGoal(todo, random);
     if (!goal || (goal.name === "playWithSprite" &&
-                  (!toyThere(goal.sprite) || rootedToy(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;
+                  (!toyThere(goal.sprite) || rootedToy(goal.sprite) || inHand(goal.sprite)))) return;
     // A toy the baby wants gets priority 98 (BabyGoalPlayWithSprite::Filter, 0x54a6d6-0x54a6e8).
     const wanted = (goal.name === "playWithSprite" || goal.name === "playBlocks") && wantsToy(goal.sprite);
     goals.addGoal({id: GOAL_IDS[goal.name],

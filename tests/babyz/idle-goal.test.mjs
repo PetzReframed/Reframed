@@ -2982,6 +2982,51 @@ test("a butterfly can start a chase and the next event from the same butterfly l
   assert.equal(send({...fly}, 0), 2);
 });
 
+function butterflyPlay(word, x = 500, y = 715) {
+  const baby = idleBaby({state: poopState(null), crawl: true, live: true, spins: true, walk: true, play: true,
+                         entry: "24,24", words: Array(800).fill(364)});
+  const fly = {type: 5, kind: 6, concept: 101, flies: 10, grabable: false, nonGrabbableFlyingSprite: true,
+               rect: [x - 10, y - 10, x + 10, y + 10]};
+  baby.moveTo(500, 650);
+  baby.entered();
+  // Goal 35 draws first. A draw one past the chase picks ordinary play.
+  baby.words.unshift(0, 501 * 4);
+  baby.binding.pushed({event: 19, sprite: fly});
+  // Priority 25 waits for the babble's five-second minimum. The draw follows its talk, look and exit checks.
+  baby.updates(69);
+  baby.moveTo(500, 690);
+  baby.words.unshift(364, 364, 364, word, ...Array(20).fill(200));
+  return {baby, fly};
+}
+
+test("ordinary butterfly play reaches or swats without ever holding the visitor", () => {
+  for (const [word, action] of [[80, "pick-247-"], [0, "swat-422-"]]) {
+    const {baby, fly} = butterflyPlay(word);
+    const frames = baby.updates(7).flat();
+    assert.deepEqual(baby.resumes(), ["babble", "playWithSprite"]);
+    assert.ok(frames.some(frame => frame.startsWith(action)), frames.join());
+    assert.deepEqual(fly.rect, [490, 705, 510, 725]);
+    fly.rect = null;
+    baby.updates(24);
+    assert.equal(baby.resumes().at(-1), "idle");
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+    assert.deepEqual(baby.sent("toy-used"), []);
+    assert.deepEqual(baby.sent("toy-swat"), []);
+  }
+});
+
+test("a departing butterfly ends ordinary play on the way to it or during the pickup", () => {
+  for (const x of [500, 840]) {
+    const {baby, fly} = butterflyPlay(80, x);
+    const frames = baby.updates(4).flat();
+    assert.ok(frames.some(frame => frame.startsWith(x === 500 ? "pick-" : "walk-")), frames.join());
+    fly.rect = null;
+    baby.updates(40);
+    assert.equal(baby.resumes().filter(name => name === "playWithSprite").length, 1);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  }
+});
+
 test("a baby recognizes a butterfly separately from its bowl and skips a visitor that has left", () => {
   for (const gone of [false, true]) {
     const state = poopState(null), learned = [];

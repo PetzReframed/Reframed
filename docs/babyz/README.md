@@ -418,6 +418,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Idle play ignored toy values](bugs/port/toy-choice-filters.md) | The baby checks each copy of a toy before choosing one for ordinary play. |
 | [The Intercom and Block Bucket had incomplete play traits](bugs/port/missing-toy-traits.md) | New copies draw all six values that babies use to judge them and keep them through reloads. |
 | [Tickling always used the same sitting pose](bugs/port/tickling-gestures.md) | A tickled baby's gestures depend on the sitting pose and how far the hand moved. |
+| [Babies skipped ordinary play with a butterfly](bugs/port/ordinary-butterfly-play.md) | A baby can try to pick up or swat a butterfly. The visitor keeps flying. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

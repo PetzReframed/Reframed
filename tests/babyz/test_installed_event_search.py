@@ -804,13 +804,17 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.assertEqual([self.slot(BUBBLE_VTABLE, slot) for slot in (0x30, 0x2c, 0x1c)], [0x419810] * 3)
         self.same([(0x67e927, "mov", "al, 1"), (0x419817, "xor", "al, al")])
         # The butterfly uses the ToySprite import in Flowers.toy.
+        self.butterfly_imports([(0x30, 0x10005414, b"?GetIsToyz@ToySprite@@UBE_NXZ")])
+
+    def butterfly_imports(self, slots):
         import pefile
         module = pefile.PE(str(Path(GAME_DIR) / FLOWERS), fast_load=True)
         module.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
-        method = module.get_dword_at_rva(BUTTERFLY_VTABLE - MODULE_BASE + 0x30)
-        self.same([(method, "jmp", "dword ptr [0x10005414]")], self.flowers, MODULE_BASE)
         imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
-        self.assertEqual(imports[0x10005414], b"?GetIsToyz@ToySprite@@UBE_NXZ")
+        for slot, address, name in slots:
+            method = module.get_dword_at_rva(BUTTERFLY_VTABLE - MODULE_BASE + slot)
+            self.same([(method, "jmp", f"dword ptr [{address:#x}]")], self.flowers, MODULE_BASE)
+            self.assertEqual(imports[address], name)
 
     def test_goals_20_21_23_27_and_32_refuse_a_fixture_and_a_sprite_in_a_strong_container(self):
         # Goals 20, 21, 27 and 23 refuse a sprite whose adjective 0 is 4 or 5, goal 23 after AmIOKToDoStuff, and goal 23
@@ -1882,6 +1886,35 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x4356db, "call", "dword ptr [edx + 0x5c8]"), (0x43576d, "push", "1"),
                    (0x435777, "call", "dword ptr [edx + 0x624]"), (0x43578a, "je", "0x435794"),
                    (0x435794, "mov", "al, 1")])
+
+    def test_a_butterfly_can_draw_play_but_the_baby_cannot_hold_it(self):
+        # The butterfly passes the flying exception in IsSpriteInStrongContainer1. Event 19 misses the
+        # priority exceptions for 20, 5, 6, 21 and 4, so the ordinary 25 reaches the result before the want check.
+        self.same([(0x54a3c2, "je", "0x54a3cb"), (0x54a652, "cmp", "dword ptr [ebp + 0x10], 6"),
+                   (0x54a656, "je", "0x54a670"), (0x54a65e, "cmp", "dword ptr [ebp + 0x10], 4"),
+                   (0x54a662, "je", "0x54a670"), (0x54a66e, "jmp", "0x54a696"),
+                   (0x54a69f, "mov", "dword ptr [ecx], edx")])
+        # It is neither a baby nor rooted. Its GetGrabable reads the byte the constructor clears.
+        self.butterfly_imports([(0x1c, 0x10005428, b"?GetIsBaby@XSprite@@UBE_NXZ"),
+                                (0x294, 0x100051b0, b"?GetGrabable@AlpoSprite@@UBE_NXZ"),
+                                (0x334, 0x10005110, b"?GetRooted@AlpoSprite@@UAE_NXZ"),
+                                (0x374, 0x100050dc, b"?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U?$XTPoint@H@@@Z")])
+        self.assertIn("?GetGrabable@AlpoSprite@@UBE_NXZ", self.exports[0x40fe40])
+        # Plan 23 takes the same target to the walk and the pickup. State 36 sets argument 7 of AttachSprite
+        # just as state 40 does, so GetGrabable blocks attachment. Even the second reach needs an existing hold.
+        self.same([(0x54aeaa, "call", "dword ptr [edx + 0x464]"), (0x54aeb7, "je", "0x54aefa"),
+                   (0x56f9c1, "mov", "eax, dword ptr [edx + 0x14]"), (0x56fa4e, "mov", "ecx, dword ptr [eax + 0x14]"),
+                   (0x55c596, "call", "dword ptr [edx + 0x1c]"), (0x55c5a0, "jne", "0x55c915"),
+                   (0x55ca5d, "push", "1"), (0x55cdc4, "call", "dword ptr [edx + 0x448]"),
+                   (0x55cdd0, "jne", "0x55ce31"), (0x55ce01, "push", "1")])
+        # At the end, a different held sprite or no hold takes status 4. A failed goal checks the horizon
+        # before another attempt. Neither a reach nor a swat changes the butterfly through SetUsed.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x448), 0x5d699c)
+        self.same([(0x55ce63, "call", "dword ptr [edx + 0x448]"), (0x55ce69, "cmp", "eax, dword ptr [ebp - 0x14c]"),
+                   (0x55ce6f, "jne", "0x55ce8f"), (0x55cea5, "call", "dword ptr [edx + 0x5c]"),
+                   (0x54ba2f, "call", "dword ptr [edx + 0x46c]"), (0x54ba3c, "jne", "0x54ba5f")])
+        used, = struct.unpack("<I", self.read(BUTTERFLY_VTABLE + 0x354, 4, self.flowers, MODULE_BASE))
+        self.same([(used, "ret", "4")], self.flowers, MODULE_BASE)
 
     def test_a_bubble_s_adjectives_and_its_event_19(self):
         # The constructor clears byte 0x3ddd, which GetGrabable answers.
