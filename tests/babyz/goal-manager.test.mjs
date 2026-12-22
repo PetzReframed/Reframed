@@ -39,13 +39,14 @@ function page({asleep = false, fails = () => false, words = []} = {}) {
 const goalsOf = manager => manager.slots.filter(slot => slot.id !== -1)
   .map(({id, priority, status}) => [id, priority, status]);
 
-function investigating(words, size = 40) {
-  const view = page({words}), toy = {}, steps = [];
+function investigating(words, size = 40, toy = {}) {
+  const view = page({words}), steps = [];
   const room = {present: true, near: true};
   Object.assign(view, {
     canInvestigate: item => room.present && item === toy,
     toyAboveHorizon: () => room.high,
     toySize: () => size,
+    rootedToy: () => false,
     locomoteToSprite(item, options) {
       assert.equal(item, toy);
       assert.deepEqual(options, {reach: 100, tolerance: 32, area: 1, sit: true, waitBelow: false});
@@ -76,6 +77,26 @@ test("investigation can finish immediately or after approaching a small toy", ()
   assert.deepEqual(close.steps, ["approach", "learn"]);
   assert.deepEqual(goalsOf(close.goals), []);
   assert.deepEqual(close.view.words, []);
+});
+
+test("a bottle, dropper and spoon skip the approach and the discovery roll", () => {
+  for (const dataset of [{suckle: "", nippleBall: "0,-6"}, {suckle: "", toyKind: "medicine-dropper"},
+                         {mouthBall: "2,0"}]) {
+    const {goals, steps, view} = investigating([99 * 4], 40, {dataset});
+    assert.deepEqual(steps, ["learn"]);
+    assert.deepEqual(goalsOf(goals), []);
+    assert.deepEqual(view.words, [99 * 4]);
+  }
+});
+
+test("a rooted flower doesn't skip the watch for a small toy", () => {
+  const {goals, steps, view} = investigating([30 * 4, 0, 49 * 4, 0]);
+  view.rootedToy = () => true;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(steps, ["approach", 49]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(steps, ["approach", 49, "learn"]);
+  assert.deepEqual(view.words, []);
 });
 
 test("a baby watches with action 49 or 51 and learns the class when the watch ends", () => {

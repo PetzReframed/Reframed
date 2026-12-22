@@ -13,6 +13,7 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import INVESTIGATE_METASCRIPTS, metascripts
+from tools.babyz.nursery_browser import toy_class_setting
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -348,20 +349,36 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5327e4, "cmp", "dword ptr [ecx + 4], 0x14"), (0x532803, "jmp", "0x532b0d"),
                    (0x532861, "push", "0x10"), (0x5328af, "call", "dword ptr [edx + 0x10]")])
 
+    def test_discovery_identifies_the_tool_plant_or_visitor_in_its_own_right(self):
+        # Seeds and butterflies have their own LoadInfo entries alongside their boxes or bowl.
+        for name, ids in (("Spoon", (10071,)), ("Milk Bottle", (10043,)), ("Medicine Dropper", (10029,)),
+                          ("Tulip Seeds", (10068, 10069)), ("Daisy Seeds", (10064, 10065)),
+                          ("Rose Seeds", (10066, 10067)), ("Flowers", (10008, 10009))):
+            with self.subTest(name=name):
+                module = PeFile(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy")
+                self.assertEqual([toy_class_setting(module, index) for index in range(len(ids))],
+                                 [f' data-toy-class="{ident}"' for ident in ids])
+
     def test_investigation_approaches_watches_then_learns_before_event_21(self):
-        # Goal 16 ends for a loose toy put in a container. Phase 1 starts plan 18.
-        self.same([(0x547129, "call", "dword ptr [edx + 0x464]"), (0x547182, "call", "dword ptr [edx + 0x460]"),
+        # Goal 16 allows a rooted plant through both container checks. Phase 1 starts plan 18.
+        self.same([(0x547129, "call", "dword ptr [edx + 0x464]"), (0x54714f, "call", "dword ptr [edx + 0x334]"),
+                   (0x54715c, "jne", "0x54716d"), (0x547182, "call", "dword ptr [edx + 0x460]"),
+                   (0x5471a8, "call", "dword ptr [edx + 0x334]"), (0x5471b5, "jne", "0x5471c3"),
                    (0x5471c6, "mov", "dword ptr [ecx + 0x3c], 1"), (0x5471f3, "mov", "dword ptr [edx + 0x44], 0x12")])
         self.assertEqual(list(self.read(0x56ef8b, 21)), [0, 1, 2, 7, 3, 4, 5] + [7] * 13 + [6])
         self.assertEqual(struct.unpack("<8I", self.read(0x56ef6b, 32)),
                          (0x56e906, 0x56e965, 0x56e9b9, 0x56e9fb, 0x56eb26, 0x56eb86, 0x56ec3d, 0x56ee0b))
-        self.same([(0x56e827, "call", "dword ptr [edx + 0x350]"), (0x56e855, "cmp", "eax, 0x32"),
-                   (0x56e885, "cmp", "eax, 0x23"), (0x56e89d, "cmp", "edx, 0x1e"), (0x56e8ac, "push", "0x14"),
+        # GetIsSuckleable, Spoon and Dropper go straight to step 20 before the random draw.
+        self.same([(0x56e827, "call", "dword ptr [edx + 0x350]"), (0x56e834, "jne", "0x56e8ac"),
+                   (0x56e855, "cmp", "eax, 0x32"), (0x56e858, "je", "0x56e8ac"),
+                   (0x56e885, "cmp", "eax, 0x23"), (0x56e888, "je", "0x56e8ac"),
+                   (0x56e89d, "cmp", "edx, 0x1e"), (0x56e8ac, "push", "0x14"),
                    (0x56e90e, "call", "dword ptr [edx + 0x858]"), (0x56e917, "mov", "dword ptr [eax + 0x4614], 0x20"),
                    (0x56e924, "mov", "byte ptr [ecx + 0x461c], 1"), (0x56e92e, "mov", "byte ptr [edx + 0x4629], 1"),
                    (0x56e95a, "call", "dword ptr [edx + 0x7ec]"), (0x56ea0e, "cmp", "edx, 0x19"),
                    (0x56ea36, "push", "8"), (0x56ea4c, "cmp", "eax, 0x64"), (0x56ea74, "call", "dword ptr [edx + 0x334]"),
-                   (0x56ea98, "call", "dword ptr [edx + 0x444]"), (0x56eaa2, "push", "0x14"),
+                   (0x56ea81, "jne", "0x56eac4"), (0x56ea98, "call", "dword ptr [edx + 0x444]"),
+                   (0x56eaa2, "push", "0x14"),
                    (0x56eac7, "mov", "dword ptr [eax + 0x4c], 0"), (0x56eafa, "cmp", "edx, 0x32"),
                    (0x56eb09, "and", "al, 0xfe"), (0x56eb0b, "add", "eax, 0x33"),
                    (0x56eb1b, "call", "dword ptr [eax + 0x840]"), (0x56eb3d, "call", "dword ptr [edx + 0x6b4]"),
@@ -1806,6 +1823,8 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x1000113e, "xor", "ebx, ebx"), (0x100011f0, "mov", "byte ptr [esi + 0x3ddd], bl"),
                    (0x100012ae, "mov", "dword ptr [esi + 0x3e08], 0x65"),
                    (0x10001546, "push", "5"), (0x10001548, "push", "2"),
+                   (0x10001599, "mov", "ecx, 0xb"), (0x100015a2, "add", "edx, 0xa"),
+                   (0x100015a5, "push", "edx"), (0x100015a6, "push", "8"),
                    (0x100015e8, "push", "0xa"), (0x100015ea, "push", "0x23"),
                    (0x100015f6, "push", "0x64"), (0x100015f8, "push", "0x1d")], self.flowers, MODULE_BASE)
         self.same([(0x6790fc, "push", "6"), (0x67910f, "call", "dword ptr [edx + 0x2c8]")])

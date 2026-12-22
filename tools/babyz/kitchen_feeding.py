@@ -10,7 +10,7 @@ from tools.babyz.care_fields import read_care_fields
 from tools.babyz.doll_model import toy_model
 from tools.babyz.milk_materials import milk_materials, toy_materials
 # The Kitchen page reads the pose view's script sounds through this module.
-from tools.babyz.nursery_browser import filmstrip_group, frame_source, script_sounds, sound_bank  # noqa: F401
+from tools.babyz.nursery_browser import filmstrip_group, frame_source, script_sounds, sound_bank, toy_class_setting  # noqa: F401
 from tools.babyz.nursery_preview import named_frame, resting_3d_toy
 from tools.babyz.page_modules import inline_module
 from tools.babyz.pose_preview import holds_frames
@@ -84,6 +84,9 @@ def carried_bottle(game_dir: Path, colors: list[str], width: int, height: int, w
     left, top, right, bottom = whole["rect"]
     ox, oy = whole["origin"]
     hold, nipple = whole["points"][BOTTLE_HOLD_BALL], whole["points"][BOTTLE_NIPPLE_BALL]
+    bottle = game_dir / "Resource/Toyz/Milk Bottle.toy"
+    if bottle.is_file():
+        settings += toy_class_setting(PeFile(bottle))
     drawing = ""
     if live:
         module = PeFile(game_dir / "Resource/BabyzRez.dll")
@@ -125,7 +128,9 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
         report = toy_materials(module, colors, "SPOON", "Spoon", 0, groups=(0, 1))
         model = {**toy_model(module, colors, "Spoon", report), "foods": {**foods, "cookie": TREAT_COLOR, "cracker": TREAT_COLOR}}
         shapes += live_toy("spoon", model)
-    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="spoon" role="img" aria-label="Spoon" '
+    spoon = game_dir / "Resource/Toyz/Spoon.toy"
+    settings = toy_class_setting(PeFile(spoon)) if spoon.is_file() else ""
+    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="spoon" role="img"{settings} aria-label="Spoon" '
             f'display="none" data-hold-ball="{balls["hold"][0]},{balls["hold"][1]}" '
             f'data-mouth-ball="{balls["mouth"][0]},{balls["mouth"][1]}" '
             f'data-dip-ball="{balls["dip"][0]},{balls["dip"][1]}" '

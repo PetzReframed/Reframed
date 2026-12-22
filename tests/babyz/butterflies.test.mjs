@@ -475,6 +475,7 @@ test("the Back Yard layer needs no window and sends the butterfly to the baby's 
   const {doc, layer} = layerDocument();
   layer.removeAttribute("data-window");
   layer.removeAttribute("data-sill");
+  layer.setAttribute("data-toy-class", "10009");
   const events = [];
   layer.dispatchEvent = event => events.push(event);
   let update;
@@ -486,6 +487,7 @@ test("the Back Yard layer needs no window and sends the butterfly to the baby's 
   assert.equal(events.length, 1);
   assert.deepEqual([events[0].type, events[0].bubbles, events[0].detail.event, events[0].detail.sprite.type],
                    ["babyz-event-to-all", true, 19, 5]);
+  assert.equal(events[0].detail.sprite.toyClass, 10009);
 });
 
 test("a butterfly in the Back Yard loses the Flowers bowl when the chest takes it to another room", () => {

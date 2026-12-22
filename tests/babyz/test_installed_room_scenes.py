@@ -1042,7 +1042,7 @@ class RebuiltRoomPageTests(unittest.TestCase):
             with self.subTest(layout=layout):
                 self.assertEqual(html.count(' data-butterfly-layer=""'), 1)
                 layer = html.index('<svg class="butterflies" viewBox="0 0 1024 768" aria-hidden="true">'
-                                   '<g id="attic-butterflies" data-butterfly-layer="" data-room="Attic" '
+                                   '<g id="attic-butterflies" data-butterfly-layer="" data-room="Attic" data-toy-class="10009" '
                                    'data-window="395,18,631,180" data-sill="465,176 512,176 565,176">')
                 self.assertLess(html.index('<img class="backdrop"'), layer)
                 self.assertLess(layer, html.index('<img style="inset:0;width:100%;height:100%"'))

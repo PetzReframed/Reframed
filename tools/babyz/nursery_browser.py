@@ -735,12 +735,12 @@ def toy_banner(module: PeFile, sprite: str = "") -> str:
     return f' data-banner="{escape(json.dumps(row))}"'
 
 
-def toy_class_setting(module: PeFile) -> str:
+def toy_class_setting(module: PeFile, index: int = 0) -> str:
     # Associations use the short LoadInfo ID (0x63ff6e, 0x640181), separate from the session and module index.
     records = catalogue(module)
-    if not records:
+    if not records or index >= len(records):
         return ""
-    class_id = (records[0]["id"] + 0x8000) % 0x10000 - 0x8000
+    class_id = (records[index]["id"] + 0x8000) % 0x10000 - 0x8000
     return f' data-toy-class="{class_id}"'
 
 
@@ -777,7 +777,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         adjectives = tuple(values.get(i, -1) for i in range(39))
     if adjectives:
         settings += f' data-toy-adjectives="{",".join(map(str, adjectives))}"'
-    if toy_name in DOLLS or toy_name in TURNING_TOYS:
+    if toy_name in DOLLS or toy_name in TURNING_TOYS or toy_name == "Medicine Dropper":
         path = game_dir / "Resource/Toyz" / f"{toy_name}.toy"
         if path.is_file():
             module = PeFile(path)
@@ -924,9 +924,9 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += ' data-edible="100" data-flavor="-1"'
     toy = clothes if garment else PeFile(game_dir / "Resource/Toyz" / f"{module}.toy")
     settings += toy_banner(toy, name)
-    # Treats and seeds come from other classes in their container's module.
-    if not garment and toy_name not in TREATS and toy_name not in SEEDS:
-        settings += toy_class_setting(toy)
+    # The second LoadInfo entry is the seed and the flower it becomes, separate from the box.
+    if not garment and toy_name not in TREATS:
+        settings += toy_class_setting(toy, 1 if toy_name in SEEDS else 0)
     frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
     if toy_id in BALLS:
         # A ball also shows the rolling groups its filmstrip names. Sprite_Ball::RunUpdate pushes none that the

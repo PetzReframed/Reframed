@@ -1432,7 +1432,10 @@ const PLANS = {
   // approach or after watching. Only step 20 learns the class and sends event 21.
   18(goals, plan, page, {sprite}, start) {
     if (!page.canInvestigate(sprite)) return goals.planFailure();
-    if (start && percent(page) < 30) return goals.setupGoToStep(plan, 20);
+    // A suckleable bottle or dropper and a Spoon skip both the approach and the draw (0x56e827–0x56e89d).
+    if (start && (sprite.dataset?.suckle !== undefined || sprite.dataset?.mouthBall || percent(page) < 30)) {
+      return goals.setupGoToStep(plan, 20);
+    }
     if (plan.step < 2 && page.toyAboveHorizon(sprite, 0)) {
       // A walk only gets as far as the floor below the toy. Watch a high toy
       // already within reach, and avoid walking in place when it is too far.
@@ -1441,10 +1444,14 @@ const PLANS = {
     }
     if (plan.step === 0) {
       goals.free.look = 1;
-      if (!page.locomoteToSprite(sprite, INVESTIGATE_WALK)) goals.planFailure();
+      const approaching = sprite.rect ? page.goToSprite(sprite, INVESTIGATE_WALK)
+                                      : page.locomoteToSprite(sprite, INVESTIGATE_WALK);
+      if (!approaching) goals.planFailure();
     } else if (plan.step === 4) {
-      // Even a small toy gets the watch if the cursor still holds it (0x56ea98–0x56eaa2).
-      if (percent(page) < 25 && page.toySize(sprite) < 100 && !page.inHand(sprite)) {
+      // A rooted plant or a toy in the cursor still gets the watch (0x56ea74–0x56eaa2).
+      // The butterfly has size 10..20 (Flowers.toy, RVA 0x1599).
+      if (percent(page) < 25 && (sprite.nonGrabbableFlyingSprite || page.toySize(sprite) < 100) &&
+          !page.rootedToy(sprite) && !page.inHand(sprite)) {
         return goals.setupGoToStep(plan, 20);
       }
       plan.resume = 0;
@@ -3750,10 +3757,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the toy is still shown in the room, its size adjective, whether its draw point lies less than `margin` pixels
     // below the horizon there (IsSpriteAboveHorizon1 with no margin, VA 0x5d68ce), and whether its location lies above
     // the baby's.
-    locomoteToSprite, toyThere, canInvestigate,
+    locomoteToSprite, toyThere, canInvestigate, rootedToy,
     learnToy(toy) {
       // LearnAboutSprite creates a neutral association before the look event (0x56ed22–0x56eda6).
-      const id = Number(toy.dataset.toyClass);
+      const id = Number(toy.toyClass ?? toy.dataset.toyClass);
       if (!baby.spriteAssociations.has(id)) {
         baby.spriteAssociations.set(id, 0);
         baby.rememberToy?.(id);
@@ -3775,7 +3782,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     toySize: toy => Number(toy.dataset.toySize),
     toyAboveHorizon(toy, margin) {
-      const [x, y] = drawPoint(heldRect(toy));
+      const [x, y] = drawPoint(toy.rect ?? heldRect(toy));
       return y - margin < floorAt(x);
     },
     toyAbove: toy => drawPoint(heldRect(toy))[1] < drawPoint(drawRect())[1],
@@ -3938,7 +3945,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the sprite, IsLocomotionTargetReached with its second argument set, GetToyDistFromChrzMouth and SuckleSprite1.
     brain: number => brain(number),
     inHand: toy => Boolean(toy.id) && scene.dataset?.heldToy === toy.id,
-    reached: (toy, move) => targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
+    reached: (toy, move) => toy.rect ? targetReached({...move, sprite: toy}, drawPoint(toy.rect), true)
+                                     : targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
     mouthDistance: toy => suckleDistances(toy).toy,
     peerSuckling() {
       // GetOtherSuitableChrz checks one partner (0x5dacb0). With the preferred pointer clear
@@ -8123,7 +8131,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function rootedToy(toy) {
     // GetRooted (slot +0x334) of a toy: true only for a live plant (playFilter).
-    return /-seed$/.test(toy.dataset.toyKind) && Array.from(toy.querySelectorAll?.("[data-toy-frame]") ?? []).some(
+    return /-seed$/.test(toy.dataset?.toyKind) && Array.from(toy.querySelectorAll?.("[data-toy-frame]") ?? []).some(
       image => image.getAttribute("display") !== "none" && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(image.dataset.toyFrame));
   }
   function okToDoStuff() {
@@ -10448,28 +10456,38 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function canInvestigate(toy) {
     // A toy in the player's hand can still be investigated. Its host remains the room
     // (0x640643–0x640745), so it passes goal 16's container checks (0x547129–0x547182).
-    if (seat?.state !== "floor" || toy === carried ||
-        toy.dataset.chairSlot !== undefined || toy.dataset.blockStructure || rootedToy(toy) ||
-        !toyThere(toy) || !measurable(toy)) return false;
+    if (seat?.state !== "floor" || toy === carried) return false;
+    // The flying visitor can be studied while visible. A rooted plant also passes
+    // both host checks (0x54714f, 0x5471a8), even though it can't be picked up.
+    if (toy.nonGrabbableFlyingSprite) {
+      if (!toy.rect) return false;
+    } else {
+      if (toy.grabable === false || toy.dataset.chairSlot !== undefined || toy.dataset.blockStructure ||
+          !measurable(toy)) return false;
+      // A copied Spoon lives outside shownToys and joins this search in the hand.
+      if (toy.dataset.mouthBall) {
+        if (scene.dataset?.heldToy !== toy.id || doc.getElementById(toy.id) !== toy) return false;
+      } else if (!toyThere(toy)) return false;
+    }
     // Plan 18 can learn a visible toy before it even asks for a walk (0x56e89d).
-    const [x, y] = drawPoint(heldRect(toy)), [left, top, right, bottom] = shellRect();
+    const [x, y] = drawPoint(toy.rect ?? heldRect(toy)), [left, top, right, bottom] = shellRect();
     return x >= left && x <= right && y >= top && y <= bottom;
   }
   function unfamiliarClass(toy) {
     // Limited previews without the investigation scripts or class numbers keep ordinary play available.
     // DoIKnowOfSprite compares signed class IDs, including associations with a score of zero (0x5b556c–0x5b55b2).
     if (!walksLive || !actions[49] || !actions[51]) return false;
-    const id = Number(toy.dataset?.toyClass);
+    const id = Number(toy.toyClass ?? toy.dataset?.toyClass);
     return Number.isInteger(id) && id !== 0 && id >= -32768 && id <= 32767 && !baby.spriteAssociations.has(id);
   }
   function unfamiliarToy(event, sprite) {
     // HandleEvents checks a toy's class before the context 0 search (0x530dc9–0x530ecf).
     const toy = sprite.toy ?? sprite;
     if (!unfamiliarClass(toy) || voice?.cry || areWeAsleep()) return;
-    const data = toy.dataset;
+    const data = toy.dataset ?? {};
     const values = data.toyAdjectives?.split(",");
     const type = sprite.type ?? Number(values?.[2]);
-    if (Number(sprite.kind ?? values?.[0] ?? 6) !== 6 || type === 30 || type === 35 || type === 50 ||
+    if (Number(sprite.kind ?? values?.[0] ?? 6) !== 6 || type === 30 ||
         Number(data.edible ?? values?.[12]) === 100 || !canInvestigate(toy)) return;
     // One investigation at a time, except for event 20 (0x532798–0x532808).
     if (event !== 20 && goals.slots.some(slot => slot.id === 16 && slot.priority >= 75)) return;
@@ -10541,7 +10559,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // pick up or swat a movable toy in the room, so it leaves those answers out (searchEventGoals).
     const goal = drawGoal(todo, random);
     if (!goal || (goal.name === "playWithSprite" &&
-                  (!toyThere(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;
+                  (!toyThere(goal.sprite) || rootedToy(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;
     // A toy the baby wants gets priority 98 (BabyGoalPlayWithSprite::Filter, 0x54a6d6-0x54a6e8).
     const wanted = (goal.name === "playWithSprite" || goal.name === "playBlocks") && wantsToy(goal.sprite);
     goals.addGoal({id: GOAL_IDS[goal.name],
@@ -10564,6 +10582,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // skips missing sprites and searches before the new glance (0x53032a-0x5303ad).
     const toy = seat.lookedAtToy;
     seat.lookedAtToy = null;
+    if (toy.nonGrabbableFlyingSprite) {
+      if (canInvestigate(toy)) searchAndAdd(eventGoalsHere(21, toy, {afterLook: true}));
+      return;
+    }
     if (seat.state !== "floor" || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id ||
         toy.dataset.blockStructure === "member" || !measurable(toy) ||
         (toy.dataset.toyKind === "block" && !blocksLive) || (handFood(toy) !== undefined && !eatsLoose)) return;

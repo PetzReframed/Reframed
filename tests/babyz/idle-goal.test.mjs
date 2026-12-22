@@ -2848,6 +2848,28 @@ test("a butterfly can start a chase and the next event from the same butterfly l
   assert.equal(send({...fly}, 0), 2);
 });
 
+test("a baby recognizes a butterfly separately from its bowl and skips a visitor that has left", () => {
+  for (const gone of [false, true]) {
+    const state = poopState(null), learned = [];
+    state.rememberToy = id => learned.push(id);
+    const baby = idleBaby({state, investigate: true, voice: true, crawl: true, live: true, spins: true, walk: true,
+                           entry: "24,24", sit: 3, play: true, words: Array(400).fill(80)});
+    const fly = {type: 5, kind: 6, flies: 10, concept: 101, grabable: false, nonGrabbableFlyingSprite: true,
+                 toyClass: 10009, rect: [380, 100, 420, 130]};
+    baby.moveTo(500, 650);
+    baby.entered();
+    // A draw above 500 leaves the chase out. An unfamiliar visitor can still be learned on sight.
+    baby.words.unshift(0, 501 * 4);
+    baby.binding.pushed({event: 19, sprite: fly});
+    if (gone) fly.rect = null;
+    // The entry action can finish before the investigation gets its turn.
+    baby.updates(12);
+    assert.deepEqual(learned, gone ? [] : [10009], "gone=" + gone + " " + baby.resumes());
+    assert.ok(!state.spriteAssociations.has(10008));
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  }
+});
+
 test("a baby that knows the word can name a butterfly while chasing it", () => {
   const dictionary = {concepts: [{concept: 101, entries: [{words: [[0, "butterfly"]], talk: [[0, [0]]]}]}]};
   for (const [strength, draw, expected] of [[74, 0, []], [75, 4, []], [75, 0, ["28a"]]]) {
@@ -3004,6 +3026,47 @@ test("an unfamiliar floor toy waits its turn and only one class is learned from 
   assert.equal(baby.resumes().filter(name => name === "investigateSprite").length, 1);
 });
 
+test("a baby recognizes each new feeding tool in the hand without taking it", () => {
+  for (const [kind, toyClass, attributes] of [
+    ["milk-bottle", 10043, {suckle: "", nippleBall: "0,-24", medicine: "-1", hand: "500,690"}],
+    ["medicine-dropper", 10029, {suckle: "", medicine: "100", toyKind: "medicine-dropper"}],
+    ["spoon", 10071, {mouthBall: "0,-12", food: ""}],
+  ]) {
+    const toy = movableToy(500, 690);
+    toy.id = kind;
+    delete toy.dataset.toyKind;
+    Object.assign(toy.dataset, attributes, {toyClass: String(toyClass)});
+    // Draw 20 selects play with an object in the hand. Draw 40 would start suckling at priority 99.
+    const {baby, learned} = heldDiscovery(toy);
+    baby.state.ticks = 3;
+    baby.updates(2);
+    assert.deepEqual(learned, [toyClass], kind + " " + baby.resumes());
+    assert.equal(baby.state.spriteAssociations.get(toyClass), 0);
+    assert.equal(baby.scene.dataset.heldToy, kind);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+    baby.updates(5);
+    assert.deepEqual(learned, [toyClass], kind);
+  }
+});
+
+test("a baby can discover a live flower without plucking it or learning the seed box", () => {
+  const toy = discoveryToy("tulip", "tulip-seed", 10069);
+  const flower = {getAttribute: () => null, dataset: {toyFrame: "BloomAA"}};
+  toy.querySelectorAll = selector => selector === "[data-toy-frame]" ? [flower] : [];
+  const state = poopState(null), learned = [];
+  state.rememberToy = id => learned.push(id);
+  const baby = idleBaby({state, toys: [toy], investigate: true, voice: true, entry: "24,24", sit: 3, crawl: true,
+                         live: true, spins: true, walk: true, play: true, words: Array(400).fill(0)});
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.binding.pushed({event: 3, toy, fromHand: true});
+  baby.updates(4);
+  assert.deepEqual(learned, [10069]);
+  assert.ok(!state.spriteAssociations.has(10068));
+  assert.ok(!baby.resumes().includes("playWithSprite"));
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+});
+
 test("a baby can sit and watch the unfamiliar floor toy before learning its class", () => {
   const {baby, learned, toy, release} = unfamiliarToy();
   // Percent 30 takes the approach, passes over the short finish and selects action 49.
@@ -3018,14 +3081,13 @@ test("a baby can sit and watch the unfamiliar floor toy before learning its clas
   assert.equal(baby.resumes().filter(name => name === "investigateSprite").length, 1);
 });
 
-function heldDiscovery() {
-  const toy = discoveryToy("first");
+function heldDiscovery(toy = discoveryToy("first")) {
   const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
   const learned = [];
   state.rememberToy = id => learned.push(id);
   // The ordinary offer check can run during the watch. Include the head point it uses.
-  const baby = idleBaby({state, toys: [toy], investigate: true, suckle: true, entry: "24,24", sit: 3, crawl: true,
-                         live: true, spins: true, walk: true, play: true, words: Array(200).fill(80)});
+  const baby = idleBaby({state, toys: toy.dataset.toyKind ? [toy] : [], investigate: true, suckle: true, entry: "24,24",
+                         sit: 3, crawl: true, live: true, spins: true, walk: true, play: true, words: Array(200).fill(80)});
   baby.moveTo(500, 650);
   baby.nodes[toy.id] = toy;
   baby.entered();

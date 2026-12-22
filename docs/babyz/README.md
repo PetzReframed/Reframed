@@ -385,6 +385,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Full browser storage blocked downloads of the latest visit](bugs/port/storage-full-export.md) | Back Up and Download can save pending changes to a file when the browser cannot keep them. |
 | [A baby waking on its tummy skipped a gesture and always crawled the same way](bugs/port/tummy-wake-up.md) | The baby can stretch and use either crawl after a nap on the floor or in the crib. |
 | [A baby could land on a playmate or the Toy Chest](bugs/port/landing-clearance.md) | A release near the floor checks for a clear spot before the hand lets go. |
+| [Babies missed feeding tools, flowers and butterflies](bugs/port/learning-care-tools-and-flowers.md) | Babies learn what a feeding tool is and can study rooted flowers and butterflies. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
