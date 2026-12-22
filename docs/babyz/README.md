@@ -308,6 +308,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [Dragging outside the room could lose the baby](bugs/port/pickup-room-bounds.md) | A held baby follows the original room limits, including when the browser interrupts a drag. |
 | [Restoring rooms could discard pending care](bugs/port/zip-pending-care.md) | A restore keeps pending changes for babies staying in the house. |
 | [A backup could count playtime as time away](bugs/port/zip-visit-time.md) | Back Up dates the copies of babies in play at the time of the backup. |
 | [Records returned to the cabinet on reload](bugs/port/records-on-reload.md) | Records stay where they were left, without starting music on their own. |

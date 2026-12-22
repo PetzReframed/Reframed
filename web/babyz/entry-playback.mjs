@@ -3458,7 +3458,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (frameBalls.get(id)?.text !== text) frameBalls.set(id, {text, balls: JSON.parse(text)});
     return frameBalls.get(id).balls;
   }
-  function drawRect() {
+  function drawRect([x, y] = translation()) {
     // The page's frame rectangle: the visible balls plus five pixels, as data-frame-height measures it.
     const id = shownId();
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -3466,7 +3466,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       [left, top] = [Math.min(left, bx - r), Math.min(top, by - r)];
       [right, bottom] = [Math.max(right, bx + r), Math.max(bottom, by + r)];
     }
-    const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(roomPose.getAttribute("transform")).map(Number);
     return [x + left - 5, y + top - 5, x + right + 5, y + bottom + 5];
   }
   function showAndShift(id) {
@@ -11529,10 +11528,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       descentTimer = null;
       carriedUpdate();
       // When the descent ends, DoWeNeedToAutoDrop tests the displayed pose again (0x53c935-0x53c99d).
-      const id = shownId();
-      const [cx, cy] = doc.getElementById(id).dataset.holdCenter.split(",").map(Number);
       // A baby held asleep lands with action 20 too (VA 0x53c9ca-0x53ca07).
-      if (!beginAutoDrop(origin[0] + cx, origin[1] + cy, id, asleep)) {
+      if (!beginAutoDrop(origin, shownId(), asleep)) {
         grip.release(true);
         playLanding(true);
       }
@@ -11576,8 +11573,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     return obstacles;
   }
-  function beginAutoDrop(x, y, frameId, asleep = false) {
+  function beginAutoDrop(origin, frameId, asleep = false) {
     const frame = doc.getElementById(frameId).dataset;
+    const [cx, cy] = frame.holdCenter.split(",").map(Number);
+    const x = origin[0] + cx, y = origin[1] + cy;
     const floor = floorAt(x);
     const ball = frame.landingBall.split(",").map(Number);
     let target = highDropPosition(x, y, Number(frame.frameHeight), floor, ...ball);
@@ -11588,7 +11587,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (!spot) return false;
       target = [x + spot[0] - ball[0], spot[1] - ball[1]];
     }
-    const [cx, cy] = frame.holdCenter.split(",").map(Number);
     const exists = id => Boolean(doc.getElementById(id));
     // A baby held asleep falls with action 638, behind the transition from state 6 where the held action ends there,
     // and an awake one whose held action ends in state 62 falls with action 19 behind the transition back
@@ -11596,7 +11594,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const end = endState(frameId);
     const transition = asleep ? end === 6 && "held-6-62-" : end === 62 && "held-62-6-";
     const lead = transition ? frameGroup(transition) : [];
-    descend([x-cx, y-cy], target, Math.trunc((target[1] + ball[1] - y) / 10), ball,
+    descend(origin, target, Math.trunc((target[1] + ball[1] - y) / 10), ball,
             dropFrameIds(frameId, exists, asleep ? {loop: "held-asleep-still-", lead} : {lead}), asleep);
     return true;
   }
@@ -11612,12 +11610,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (event.isPrimary !== false) cursor = event;
     trackHand(event);
     if (event.pointerId !== heldPointer) return;
-    lastPointer = event;
     const room = pointerIn(event, roomPose.ownerSVGElement);
     if (!room) return;
+    lastPointer = event;
     const frame = doc.getElementById(shownId());
     const [cx, cy] = frame.dataset.holdCenter.split(",").map(Number);
-    roomPose.setAttribute("transform", `translate(${Math.floor(room.x)-cx} ${Math.floor(room.y)-cy})`);
+    // DoHandCursorsHoldingBaby limits the current pose, top and left first
+    // (0x53e389–0x53e587). Both hands follow it while the pointer stays free.
+    const [left, top, right, bottom] = drawRect([0, 0]);
+    const [l, t, r, b] = shellRect();
+    const x = Math.min(r + 75 - right, Math.max(l - 75 - left, Math.floor(room.x) - cx));
+    const y = Math.min(b + 75 - bottom, Math.max(t - 100 - top, Math.floor(room.y) - cy));
+    roomPose.setAttribute("transform", `translate(${x} ${y})`);
     grip.place();
   }
   function pickupEmotion() {
@@ -12028,20 +12032,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     baby.lastHeldOrTickled = baby.developmentTicks;
     if (heldTimer !== null) clock.clearTimeout(heldTimer);
     heldTimer = null;
-    // Capture loss can report (0,0) or no coordinates. The last captured
-    // hand position is where the baby was held when input stopped.
+    // Capture loss can report (0,0) or no coordinates. Drop from the displayed grip.
     if (floors && event.type === "pointerup") moveHeld(event);
     else grip.stop();
     let lowering = false, floorDrop = false;
     if (lastPointer && floors) {
-      const point = pointerIn(lastPointer, roomPose.ownerSVGElement);
       const frameId = shownId();
       const frame = doc.getElementById(frameId).dataset;
       // The held state's exit leaves the baby at its turn (SetDriftTarget(0), VA 0x53a67f-0x53a6a1), and the next state
       // sets it upright (alignLean).
       Object.assign(rotation, {target: null, on: false});
       alignLean();
-      if (point && frame.landingBall) {
+      if (frame.landingBall) {
         // The held frame and native hand both use integer room pixels. The high chair and the crib take a baby asleep
         // or awake. Otherwise a baby held asleep falls from high up with action 638 and lands as an awake one does, and
         // one let go near the floor lands asleep (babyz/sleep.md#lifting-the-baby-out).
@@ -12060,7 +12062,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           if (asleep) landingTurn = turn;
           droppedAsleep = asleep;
           floorDrop = true;
-          lowering = beginAutoDrop(Math.floor(point.x), Math.floor(point.y), frameId, asleep);
+          lowering = beginAutoDrop(translation(), frameId, asleep);
           if (!lowering) {
             if (asleep && doc.getElementById("drop-asleep-0")) sleepOnFloor();
             else {
