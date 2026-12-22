@@ -1,4 +1,5 @@
 import { chooseGoalRequest } from "../goal-selection.js";
+import { createPlayerHand } from "./hand.js";
 import { createPlayerActor } from "./scene.js";
 import { createYarnStrand } from "./yarn.js";
 import { createPlayerToy } from "./ball.js";
@@ -29,7 +30,6 @@ async function unpack(data) {
 // This module runs both on the generator page and inside the offline widget.
 export async function play(root, { data, toys, wallpaper, hand }) {
   const actor = createPlayerActor(await unpack(data));
-  const glove = await decode(hand[1].image);
   const icons = await Promise.all(toys.map(async data => {
     if (!data) return null;
     const toy = await unpack(data);
@@ -40,14 +40,22 @@ export async function play(root, { data, toys, wallpaper, hand }) {
   // Native cursor hotspots stay in CSS pixels at every player size.
   const cursors = hand.map(({ image, hotspotX, hotspotY }) => {
     const url = URL.createObjectURL(imageBlob(image));
-    return { url, hotspotX, hotspotY, css: `url("${url}") ${hotspotX} ${hotspotY}, pointer` };
+    const frame = new Image();
+    frame.src = url;
+    return { url, image: frame, hotspotX, hotspotY, css: `url("${url}") ${hotspotX} ${hotspotY}, pointer` };
   });
-  return mountPlayer(root, actor, { glove, icons, scene, cursors });
+  try {
+    await Promise.all(cursors.map(cursor => cursor.image.decode()));
+    return mountPlayer(root, actor, { icons, scene, cursors });
+  } catch (error) {
+    for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
+    throw error;
+  }
 }
 
-export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
-  const [pointing, grip, stroke] = cursors;
+export function mountPlayer(root, actor, { icons, scene, cursors }) {
   const { clips, fit, margin, species } = actor;
+  const cursor = createPlayerHand(root, cursors, species);
   const stage = document.createElement("canvas");
   stage.width = stage.height = 800;
   stage.tabIndex = 0;
@@ -59,7 +67,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
   ctx.scale(2, 2);
   const bar = document.createElement("div");
   Object.assign(bar.style, { position: "absolute", inset: "0", pointerEvents: "none" });
-  Object.assign(root.style, { position: "relative", cursor: pointing.css, background: "linear-gradient(#b7d7fe, #f2f8ff)" });
+  Object.assign(root.style, { position: "relative", background: "linear-gradient(#b7d7fe, #f2f8ff)" });
   root.replaceChildren(stage, bar);
 
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -246,7 +254,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
   function grabToy(index, event, element) {
     if (paused || hand || drag || !event.isPrimary || action === "drop") return;
     element.setPointerCapture(event.pointerId);
-    root.style.cursor = grip.css;
+    cursor.grab();
     leaveToy();
     drag = { index, milk: index === 2, id: event.pointerId, ...point(event),
       start: point(event), at: event.timeStamp, vx: 0, vy: 0, original: items[index] };
@@ -270,12 +278,13 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
     }
     const held = drag;
     drag = null;
-    root.style.cursor = pointing.css;
     if (event.type !== "pointerup") {
+      cursor.reset();
       items[held.index] = held.original;
       change("idle");
       return;
     }
+    cursor.release();
     const momentum = clamp((90 - (event.timeStamp - held.at)) / 60, 0, 1);
     held.vx *= momentum;
     held.vy *= momentum;
@@ -310,6 +319,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
   function pause() {
     if (drag) releaseToy({ pointerId: drag.id });
     release();
+    cursor.reset();
     paused = !paused;
     buttons[3].textContent = paused ? "▶" : "Ⅱ";
     label(buttons[3], paused ? "Resume" : "Pause");
@@ -357,7 +367,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
     hand.origin = hand.ground = floor(y);
     hand.yaws = walkYaws(yaw, 0, clips.carry.entry + 1);
     change("carry");
-    root.style.cursor = "none";
+    cursor.lift();
     bar.style.visibility = "hidden";
   }
 
@@ -385,7 +395,8 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
       change("drop");
     }
     hand = null;
-    root.style.cursor = pointing.css;
+    if (event?.type === "pointerup") cursor.release();
+    else cursor.reset();
     bar.style.visibility = "";
   }
   function overPet(p) {
@@ -432,12 +443,13 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
         still: true, held: 0, stroke: 0, rubbing: 0 };
       if (event.button === 2) lift();
       else {
-        root.style.cursor = stroke.css;
+        cursor.pet();
         pet();
       }
     } else if (event.button === 2) return;
     else {
       leaveToy();
+      cursor.call();
       walk(p.x, p.y);
     }
   };
@@ -505,6 +517,9 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
   function step() {
     tick++;
     curiosity = Math.max(0, curiosity - 1);
+    if (hand && action !== "carry" && !cursor.busy) {
+      cursor.stroke(actor.contact((hand.x - x) / fit, (hand.y - y) / fit + ground));
+    } else cursor.step();
     if (hand) {
       hand.held++;
       hand.rubbing--;
@@ -718,10 +733,11 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
     const top = y - ground * fit;
     ctx.drawImage(view.image, x - view.anchor * fit, top - view.baseline * fit,
       view.image.width * fit, view.image.height * fit);
-    if (action === "carry") {
-      ctx.drawImage(glove, hand.gripX - grip.hotspotX, hand.gripY - grip.hotspotY);
-    }
     for (const item of items) if (item && !behind(item)) drawItem(item);
+    if (action === "carry") {
+      const grip = cursor.frame;
+      ctx.drawImage(grip.image, hand.gripX - grip.hotspotX, hand.gripY - grip.hotspotY);
+    }
     if (drag?.milk) drawBottle(drag);
     else if (drag) drawToy(drag, drag.x, drag.y, 0);
     animation = requestAnimationFrame(frame);
@@ -731,7 +747,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
     cancelAnimationFrame(animation);
     actor.dispose();
     for (const icon of icons) icon?.image.close();
-    for (const image of [scene, glove]) image?.close();
+    scene?.close();
     root.style.cursor = "";
     for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
     root.replaceChildren();

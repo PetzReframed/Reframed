@@ -16,7 +16,7 @@ roll a yarn ball or offer milk.
    Tap a ball to send it rolling. Drag and release to throw it, or hold it still before letting go to place it.
    Hold the milk bottle near the pet's mouth to feed it. Pull the bottle away to stop.
    Over the pen, the mouse uses the game's [pointing hand](menus.md#the-pointer).
-   It changes to a stroking hand while petting and a gripping hand while holding a toy.
+   The hand beckons when you call, strokes or scratches as you rub, and closes around a pet or toy.
    With keyboard focus on the scene, use arrow keys to move and Space or Enter to pet. Tab reaches the toys and pause button.
 4. **Copy HTML** gives one block to paste into a custom HTML area. **View HTML** lets you select it yourself.
    The site must allow a sandboxed iframe with `srcdoc`, inline scripts and JavaScript modules loaded from `blob:` URLs.
@@ -80,6 +80,11 @@ contact frame, and the bottle follows the mouth. The [carry sequences](../pets/c
 repeat the dangling poses while the pet swings. The hand follows the scruff in each pose, including at the
 edge of the player. If the head covers the scruff, the fingertips rest on the visible fur above it.
 A short lift reverses on release.
+
+The [hand](../../../web/petz/player/hand.js) plays the game's [cursor sequences](../../../web/petz/native-cursor-commands.js)
+at one frame per update. Each picture has its own contact point. The petting motion depends on
+the body part under the pointer at the start of each stroke. The player uses the game's initial
+petting mode throughout. A new press interrupts the previous gesture.
 
 The [head and eye controller](../../../web/petz/player/look.js) keeps fractional angles between updates.
 Eyes lead the head toward the pointer. Some short glances move just the eyes.

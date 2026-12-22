@@ -144,8 +144,21 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     }
     const points = body.frames[0], gripY = gripHeight(points, body.frameRadii[0], scruff, skull);
     lastKey = key;
-    lastPose = { image, anchor, baseline, left, right, top, bottom: bottom - 5, points, gripY };
+    lastPose = { image, anchor, baseline, left, right, top, bottom: bottom - 5, points, gripY,
+      order: prepared.nativeDepthOrder.frames[0], radii: body.frameRadii[0] };
     return lastPose;
+  }
+  // WhichBallBeingPet checks visible balls from front to back with strict
+  // bounds. The cursor can move to a new region during the same stroke.
+  function contact(x, y) {
+    const { order, points, radii } = lastPose;
+    for (let i = order.length - 1; i >= 0; i--) {
+      const id = order[i];
+      if (!model.balls[id].visible) continue;
+      const [cx, cy] = points[id];
+      if (Math.abs(cx - x) < radii[id] && Math.abs(cy - y) < radii[id]) return id < 65 ? id : -1;
+    }
+    return -1;
   }
   function hit(x, y) {
     return buffer.hit(x, y);
@@ -155,5 +168,5 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     buffer = null;
     image.width = image.height = 0;
   }
-  return { pose, hit, dispose, species: model.species, fit, margin: extent * fit, clips, scruff, tongue, mouth };
+  return { pose, hit, contact, dispose, species: model.species, fit, margin: extent * fit, clips, scruff, tongue, mouth };
 }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chooseGoalRequest } from "../../web/petz/goal-selection.js";
+import { createPlayerHand, handFrames } from "../../web/petz/player/hand.js";
 import { mountPlayer } from "../../web/petz/player/player.js";
 import { createYarnStrand } from "../../web/petz/player/yarn.js";
 import { createPlayerToy } from "../../web/petz/player/ball.js";
@@ -19,7 +20,7 @@ const image = "data:image/png;base64,AA==";
 const wallpaper = "data:image/jpeg;base64,AQ==";
 function fixture() {
   return { data: "H4sIAAAA", program: "H4sIBBBB", toys: [packet, packet, packet, "private-toy"],
-    hand: [4, 13, 13].map((hotspotX, i) => ({ image, hotspotX, hotspotY: i ? 25 : 3, name: "private-file" })),
+    hand: handFrames.map(id => ({ image, hotspotX: id % 32, hotspotY: (id + 3) % 32, name: "private-file" })),
     file: "private-save", name: "private-name", appearance: { adult: "private-layers" },
     notices: ["private-texture.bmp"], custom: { bytes: "private-breed" }, paletteOverride: ["private-palette"] };
 }
@@ -35,7 +36,7 @@ test("the sandboxed block contains the same offline program, visual data and sel
       .replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
     assert.equal(decoded, html);
     assert.equal(html.includes(wallpaper), size !== 400);
-    assert.equal(html.split(image).length - 1, 3);
+    assert.equal(html.split(image).length - 1, handFrames.length);
     assert.match(html, /img-src blob:;/);
     assert.equal(html.split(packet).length - 1, 3);
     assert.doesNotMatch(html, /private-|[.]pet\b|https?:|fetch\(|XMLHttpRequest|localStorage|indexedDB/);
@@ -45,7 +46,7 @@ test("the sandboxed block contains the same offline program, visual data and sel
 
 test("only compressed program and media strings and numeric cursor offsets enter the document", () => {
   const { hand } = fixture();
-  hand[2].hotspotX = "private";
+  hand.at(-1).hotspotX = "private";
   for (const fields of [{ hand },
     { toys: [null, "private", null] }, { data: "H4sI</script>" }, { program: "https://example.invalid/player.js" }, { data: new Uint8Array(3) }]) {
     assert.throws(() => playerPackage({ ...fixture(), ...fields }, null, 400), /Invalid player package/);
@@ -169,7 +170,7 @@ test("a high throw stays inside the pen and a bottle settles without bouncing", 
 });
 
 function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "cat") {
-  const poses = [], grips = [], glove = {};
+  const poses = [], grips = [], handImages = [];
   const buttons = [], toys = [], bottleFrames = [];
   const strips = Object.fromEntries(["RestingA", "GrabbedA", "DroppedA",
     ...Array.from("ABCDEFGH", letter => "Used" + letter)].map(name => [name, [0]]));
@@ -178,6 +179,7 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
     : { image: { index, width: index ? 256 : 288 }, size: index ? 32 : 36, strips, colors: [] }));
   const actor = {
     fit: 1.6, margin: 80, species, scruff: 36, tongue: 55, mouth: 51, hit: () => alpha > 48,
+    contact: x => x > 0 ? 36 : 2,
     clips: { idle: { count: 21 }, rest: { count: 44 }, pet: { count: 40 },
       play: { count: 18, reach: 56, contact: 6 }, drink: { count: 22, reach: 45 },
       nurse: { count: 36 }, pull: { count: 14 },
@@ -200,7 +202,10 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
     save() {}, restore() {}, rotate() {}, translate(x, y) { position = { x, y }; },
     scale() {}, clearRect() {}, fillRect() {}, beginPath() {}, ellipse() {}, fill() {},
     drawImage(picture, x, y, w, h, dx, dy) {
-      if (picture === glove) grips.push([x + 13, y + 25]);
+      if (picture.cursor !== undefined) {
+        handImages.push(picture.cursor);
+        grips.push([x + picture.hotspotX, y + picture.hotspotY]);
+      }
       else if (picture.key) poses.push({ ...picture, center: x + 48, y: y + 112 });
       else if (picture.index === 2) {
         toys.push({ index: 2, ...position });
@@ -210,9 +215,11 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   };
   let stage, frame;
   const root = { style: {}, replaceChildren(canvas) { stage = canvas; } };
-  const cursors = fixture().hand.map((frame, i) => ({ ...frame, css: ["point", "grip", "stroke"][i] }));
+  const cursors = fixture().hand.map(({ hotspotX, hotspotY }, i) => ({
+    hotspotX, hotspotY, css: String(handFrames[i]), image: { cursor: handFrames[i], hotspotX, hotspotY },
+  }));
   runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
-    root, actor, media: { glove, icons, cursors }, createPlayerToy, createYarnStrand, nativeMouthDistance, chooseGoalRequest,
+    root, actor, media: { icons, cursors }, createPlayerHand, createPlayerToy, createYarnStrand, nativeMouthDistance, chooseGoalRequest,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     document: { querySelector: () => root, createElement: () => ({
@@ -226,32 +233,72 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   function advance(ms) {
     for (let time = 0; time < ms; time += 25) frame(now += 25);
   }
-  return { root, stage, poses, grips, advance, toys, buttons, bottleFrames };
+  function frames(count) {
+    return Array.from({ length: count }, () => {
+      const id = root.style.cursor === "none" ? handImages.at(-1) : Number(root.style.cursor);
+      advance(50);
+      return id;
+    });
+  }
+  return { root, stage, poses, grips, advance, toys, buttons, bottleFrames, frames };
 }
 
 const pointer = (clientX, clientY, timeStamp = 0) => ({ pointerId: 1, isPrimary: true, button: 0,
   type: "pointerup", clientX, clientY, timeStamp });
 
-test("the pen points on hover, strokes without a text overlay and restores the hand after grabs", () => {
-  const { root, stage, buttons, poses, advance } = widget();
+test("the hand opens, strokes and scratches while the pet responds to a rub", () => {
+  const { root, stage, buttons, poses, advance, frames } = widget();
   const press = pointer(200, 222);
-  assert.equal(root.style.cursor, "point");
+  assert.equal(root.style.cursor, "0");
   assert.ok(buttons.every(button => button.style.cursor === "inherit"));
   stage.onpointerdown(press);
-  advance(75);
+  stage.onpointermove(pointer(180, 222));
+  advance(25);
   assert.equal(poses.at(-1).key, "pet");
-  assert.equal(root.style.cursor, "stroke");
+  assert.deepEqual(frames(5), [120, 121, 122, 123, 2]);
+  assert.deepEqual(frames(14), [140, 141, 142, 143, 144, 145, 146, 145, 144, 143, 142, 141, 140, 2]);
+  stage.onpointermove(pointer(220, 222));
+  advance(700);
+  assert.deepEqual(frames(10), [240, 241, 242, 243, 3, 260, 261, 262, 263, 262]);
   stage.onpointerup(press);
-  assert.equal(root.style.cursor, "point");
-  stage.onpointerdown({ ...press, button: 2 });
+  advance(25);
+  assert.deepEqual(frames(10), [243, 242, 241, 240, 2, 123, 122, 121, 120, 0]);
+});
+
+test("the hand keeps repeated pickup frames at the scruff and opens again on release", () => {
+  const { root, stage, advance, frames, grips } = widget();
+  const press = { ...pointer(200, 222), button: 2 };
+  stage.onpointerdown(press);
+  advance(25);
   assert.equal(root.style.cursor, "none");
-  stage.onlostpointercapture({ ...press, type: "lostpointercapture" });
-  assert.equal(root.style.cursor, "point");
-  advance(600);
+  assert.deepEqual(frames(7), [160, 160, 161, 161, 162, 162, 1]);
+  assert.ok(grips.every(([x, y]) => x === 200 && y === 222));
+  stage.onpointerup(press);
+  advance(25);
+  assert.deepEqual(frames(4), [180, 181, 182, 0]);
+});
+
+test("a quick toy tap completes its grip and release, and cancellation resets to pointing", () => {
+  const { root, buttons, advance, frames } = widget();
+  const press = pointer(65, 314);
+  buttons[0].onpointerdown(press);
+  buttons[0].onpointerup(press);
+  advance(25);
+  assert.deepEqual(frames(10), [40, 41, 42, 43, 44, 5, 60, 61, 62, 0]);
+  buttons[0].onpointerdown(press);
+  buttons[0].onpointercancel({ ...press, type: "pointercancel" });
+  assert.equal(root.style.cursor, "0");
+});
+
+test("calling the pet plays the finger animation and a new press interrupts it", () => {
+  const { stage, advance, frames, buttons, root } = widget(0);
+  stage.onpointerdown(pointer(90, 224));
+  advance(25);
+  assert.deepEqual(frames(9), [20, 21, 22, 22, 23, 23, 24, 24, 25]);
   buttons[0].onpointerdown(pointer(65, 314));
-  assert.equal(root.style.cursor, "grip");
-  buttons[0].onpointercancel({ ...pointer(65, 314), type: "pointercancel" });
-  assert.equal(root.style.cursor, "point");
+  assert.equal(root.style.cursor, "40");
+  buttons.at(-1).onclick();
+  assert.equal(root.style.cursor, "0");
 });
 
 test("a chased ball stays in play and can be picked up and tossed again", () => {

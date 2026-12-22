@@ -1,3 +1,4 @@
+import { handFrames } from "./hand.js";
 import { launch } from "./modules.js";
 
 function picture(url) {
@@ -12,7 +13,7 @@ function picture(url) {
 export function playerPackage({ data, program, toys, hand }, wallpaper, size) {
   if (![400, 500, 600].includes(size)) throw RangeError("Invalid player size.");
   const selected = [toys[0], toys[1], toys[2]];
-  const frames = [hand[0], hand[1], hand[2]];
+  const frames = handFrames.map((_, index) => hand[index]);
   if (![program, data, ...selected.filter(value => value !== null)].every(value =>
       typeof value === "string" && /^H4sI[A-Za-z0-9+/]+=*$/.test(value)) ||
       !frames.every(frame => [frame?.hotspotX, frame?.hotspotY].every(n => Number.isInteger(n) && n >= 0 && n < 32))) {

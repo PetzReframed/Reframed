@@ -7,6 +7,7 @@ import { playerDefinitions } from "./saved-colors.js";
 import { playerHex, HexFileError } from "./hex.js";
 import { prepareBodyModel } from "../texture-body.js";
 import { visibleModel } from "./appearance.js";
+import { handFrames } from "./hand.js";
 import { playerProgram } from "./modules.js";
 import { scan } from "../browser-item-sprites.js";
 import { milkImage } from "./milk.js";
@@ -119,8 +120,7 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
   }
   const breed = { id: packet.breedId, species, container: packet.modules[0].container };
   for (const [name, row] of stock) pictures.set(name, row.encoded);
-  // Native cursor states 0, 1 and 2 are pointing, holding and petting.
-  const hand = [0, 1, 2].map(frame => {
+  const hand = handFrames.map(frame => {
     const { hotspotX, hotspotY } = payload.cursor.manifest.frames.find(row => row.frame === frame);
     return { image: "data:image/png;base64," + payload.cursor.images[frame], hotspotX, hotspotY };
   });

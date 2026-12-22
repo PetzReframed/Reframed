@@ -34,7 +34,7 @@
     },
     {
       "type": "tweak",
-      "message": "Petz Player shows the game’s hand cursor when you move over the pen, stroke a pet or grab a toy. Petting no longer shows a floating heart."
+      "message": "Petz Player uses the game’s animated hand when you call, stroke, scratch, pick up or release a pet and when you grab and release a toy. Petting no longer shows a floating heart."
     }
   ]
 }

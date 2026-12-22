@@ -1,3 +1,5 @@
+import { NATIVE_PETTING_CURSOR_COMMANDS } from "./native-cursor-commands.js";
+export { NATIVE_PETTING_CURSOR_COMMANDS };
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import { randomSample } from "./goal-selection.js";
 import { compressNativeStack } from "./native-stack-compress.js";
@@ -13,7 +15,7 @@ import { createNativeCursorFrame } from "./native-cursor-frame.js";
 // Manager is the actual global 663238, NOT per-pet storage. field124 is the
 // existing stack {words,field90,field98}; words is its fixed physical allocation.
 // commandLengths aliases 23 DWORDs at +8, commandTransitions aliases 23 pairs
-// at +64. Native Init (45ea00) derives these from the rows below: length=row.length,
+// at +64. Native Init (45ea00) derives these from the command rows: length=row.length,
 // pair=[row[0],row.at(-1)]. Do not silently initialize or replace a live manager.
 // field128=destination, field130=repeat start, field12c=repeats remaining,
 // field134=frame interval, field138=elapsed ticks, field11c=last emitted frame.
@@ -32,31 +34,6 @@ import { createNativeCursorFrame } from "./native-cursor-frame.js";
 // requires real cursor resource/window services from native-cursor-frame.js.
 // Queueing does not pump frames; tickPettingCursor belongs to the host's native
 // manager update schedule, not to each pet or each queued action.
-export const NATIVE_PETTING_CURSOR_COMMANDS = Object.freeze([
-  [0,40,41,42,43,44,5],
-  [5,60,61,62,0],
-  [0,80,81,82,4],
-  [4,82,81,80,0],
-  [0,200,201,202,203,204,6],
-  [6,204,203,202,201,200,0],
-  [0,160,160,161,161,162,162,1],
-  [1,180,181,182,0],
-  [0,120,121,122,123,2],
-  [2,123,122,121,120,0],
-  [2,140,141,142,143,144,145,146,145,144,143,142,141,140,2],
-  [2,220,221,222,223,224,225,226,227,228,229,228,227,226,225,224,223,222,221,220,2],
-  [2,240,241,242,243,3],
-  [3,243,242,241,240,2],
-  [3,260,261,262,263,262,261,260,3],
-  [0,20,21,22,22,23,23,24,24,25,25,24,24,23,22,21,0],
-  [0,280,281,282,283,284,285,284,283,282,281,0],
-  [4,82,300,301,302,303,302,301,300,301,302,303,302,301,300,82,4],
-  [4,320,321,322,323,324,325,324,323,322,321,322,323,324,325,324,323,322,321,320,82,4],
-  [4,82,340,341,342,343,344,345,344,343,342,341,340,341,342,343,344,345,344,343,342,341,340,82,4],
-  [4,82,360,361,362,363,364,363,362,361,360,361,362,363,364,363,362,361,360,4],
-  [0,380,381,382,383,384,385,7],
-  [7,385,384,383,382,381,380,0],
-].map(Object.freeze));
 const COMMAND_WORDS = NATIVE_PETTING_CURSOR_COMMANDS.flatMap(row =>
   [...row, -1, ...Array(29 - row.length).fill(0)]);
 
