@@ -473,7 +473,13 @@ class KitchenSceneTests(unittest.TestCase):
             for small in (True, False):
                 write_kitchen_page(self.root, None, smaller_layout=small, house=rooms)
         small, large = [room.parts.scene for room in rooms]
-        self.assertNotIn("second-chair", small)
+        # Both layouts can include the toy script that looks for a second chair.
+        # Check the seat, tray and reversed chair in the markup itself.
+        self.assertIn('data-chair-sit="583,371" data-chair-tray="543,421,593,481"', small)
+        self.assertEqual(small.count("<image data-chair-frame="), 12)
+        self.assertNotIn('id="second-chair', small)
+        self.assertNotIn('data-second-chair-', small)
+        self.assertNotIn('href="#second-chair-tray-frames"', small)
         self.assertIn('data-second-chair-sit="200,500" data-second-chair-tray="190,530,240,590" '
                       'data-second-chair-rect="160,510,240,590"', large)
         self.assertIn('id="second-chair" display="none"', large)
