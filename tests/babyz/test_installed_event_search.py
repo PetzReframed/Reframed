@@ -1239,6 +1239,34 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x55e9e9, "call", "dword ptr [edx + 0x60c]"), (0x55ea00, "call", "dword ptr [edx + 0x610]"),
                    (0x539d5e, "push", "0x1f"), (0x539d7f, "call", "dword ptr [edx + 0x610]")])
 
+    def test_ordinary_play_and_both_favorite_draws_search_the_possessions_of_characters(self):
+        # FindPlayToy, GetAFavoriteConcept and GetAFavoriteSprite pass a null host to
+        # GetAllToys. Only the two favorite lists request the size and type limits.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x488), 0x5d7043)
+        self.same([(0x54a2a5, "call", "dword ptr [edx + 0x9f0]"),
+                   (0x594609, "push", "0"), (0x59460f, "push", "0"), (0x59461b, "call", "dword ptr [edx + 0x488]"),
+                   (0x58ff2b, "push", "1"), (0x58ff31, "push", "0"), (0x58ff43, "call", "dword ptr [edx + 0x488]"),
+                   (0x590483, "push", "1"), (0x590489, "push", "0"), (0x59049b, "call", "dword ptr [edx + 0x488]")])
+        # The null-host path adds the room, then each ChrzMatch host. Goal 23 and the
+        # pickup plan exclude containers, with a character exempt from both tests.
+        self.same([(0x5d721d, "cmp", "dword ptr [ebp + 0xc], 0"), (0x5d7221, "jne", "0x5d73e0"),
+                   (0x5d727b, "call", "0x5401e0"), (0x5d7348, "call", "0x5dbf40"),
+                   (0x5d73ba, "add", "ecx, 0x3b50"), (0x5d73c0, "call", "0x5e458f"), (0x5d73c5, "jmp", "0x5d737a"),
+                   (0x54aeaa, "call", "dword ptr [edx + 0x464]"), (0x54af1c, "call", "dword ptr [eax + 0x460]"),
+                   (0x56fb4f, "call", "dword ptr [edx + 0x460]"),
+                   (0x5d655b, "call", "dword ptr [edx + 0x18]"), (0x5d6567, "xor", "al, al"),
+                   (0x5d6679, "call", "dword ptr [edx + 0x18]"), (0x5d6685, "xor", "al, al")])
+
+    def test_a_named_gift_queues_speech_then_play_with_the_same_toy_before_the_drop(self):
+        # BringSpriteToSprite sends event 26 before the watch at step 4. EventBaby copies
+        # the event's first sprite into both goals, with value 1 on the play goal.
+        self.same([(0x569338, "push", "0x1a"), (0x569342, "call", "dword ptr [edx + 0x410]"),
+                   (0x569348, "push", "4"), (0x531b4f, "cmp", "eax, 0x1e"),
+                   (0x531bc0, "add", "ecx, 8"), (0x531bdc, "push", "0x63"), (0x531bde, "push", "0x23"),
+                   (0x531c2c, "call", "dword ptr [eax + 0x10]"), (0x531d2d, "push", "1"),
+                   (0x531d61, "add", "edx, 8"), (0x531d7b, "push", "0x62"), (0x531d7d, "push", "0x17"),
+                   (0x531dcb, "call", "dword ptr [eax + 0x10]")])
+
     def test_favorites_in_the_room_can_precede_the_ordinary_play_toy_search(self):
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x9f0, 0x9e0, 0x9c8, 0x9c4, 0x460)],
                          [0x5952d4, 0x59454b, 0x5903f9, 0x58fc91, 0x5d6528])

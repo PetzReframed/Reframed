@@ -791,7 +791,7 @@ function emptyGoal() {
   // 2 and 41 the sprite they bring the toy or throw it to, "hand" for the cursor (+0x24), and the sprite the baby held
   // (+0x14 in plan 2, +0x64 in plan 41).
   return {id: -1, priority: 0, status: 0, sprite: null, peer: null, concept: -1, action: 0, ends: false,
-          phase: 0, tries: 0, sleepy: false, lesson: null,
+          phase: 0, tries: 0, playmateToy: false, sleepy: false, lesson: null,
           plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
                  value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, sobbed: false,
                  sobbing: false, paired: false, emotion: null, point: null, target: null, held: null, tower: null, seek: null, listening: null}};
@@ -1734,7 +1734,7 @@ const PLANS = {
       return;
     }
     if (plan.step === 4) {
-      if (goal.concept >= 0 && !page.toyThere(goal.sprite)) return goals.planFailure();
+      if (goal.playmateToy && !page.toyThere(goal.sprite)) return goals.planFailure();
       plan.resume = 0;
       if (!page.swat(goal.sprite)) goals.planSuccess();
       return;
@@ -2166,6 +2166,9 @@ export function createGoalManager(page) {
     if (index !== 0 || !slots[0].ends) for (let i = 8; i >= index; i--) assign(slots[i + 1], slots[i]);
     clearGoal(index);
     Object.assign(slots[index], {id, priority, sprite, peer, concept, action, sleepy, lesson});
+    // A playmate's toy can be the target even when it has no word. Keep that distinction
+    // through the walk and while a higher priority goal answers the giver (event 26).
+    if (id === 23 && sprite?.dataset?.babyHolder && !page.holding?.(sprite)) slots[index].playmateToy = true;
     // TrimGoals(50, 2) and TrimGoals(25, 2) (0x5abbca-0x5abbf4).
     trimGoals(50, 2);
     trimGoals(25, 2);
@@ -2403,7 +2406,7 @@ export function createGoalManager(page) {
     } else if (goal.status === 4) {
       const draw = rand2(2, 3, page.random);
       // A playmate can put the toy down during the walk. Stop after one approach if it is still unavailable.
-      if (goal.phase < draw && (goal.concept < 0 || page.toyThere(goal.sprite)) &&
+      if (goal.phase < draw && (!goal.playmateToy || page.toyThere(goal.sprite)) &&
           !page.toyAboveHorizon(goal.sprite, 0) && ++goal.tries < 4) again(goal);
       else goal.status = 5;
     }
@@ -8249,7 +8252,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Use the room's shown toys in page order for the live sprite list. Only a strictly better
     // attitude replaces the winner, so ties follow the order of the baby's associations.
     if (!baby.spriteAssociations.size) return null;
-    const toys = shownToys(), milliseconds = clock.performance?.now() ?? 0;
+    const toys = [...shownToys(), ...peerToys()], milliseconds = clock.performance?.now() ?? 0;
     let best = null, highest = 0;
     for (const id of baby.spriteAssociations.keys()) {
       const toy = toys.find(item => Number(item.dataset.toyClass) === id);
@@ -8294,11 +8297,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function toyThere(toy, approaching = false) {
     if (toy?.nonGrabbableFlyingSprite) return Boolean(toy.rect);
     const goal = goals.active();
-    // After a concept search the walk can follow a playmate's possession (0x54af1c, 0x56fb4f).
+    // The walk can follow a playmate's possession (0x54af1c, 0x56fb4f).
     // Pickup and swat require the same toy to be free when the baby arrives.
-    if (goal.id === 23 && goal.phase === 1 && goal.concept >= 0 && goal.sprite === toy && toy !== carried) {
-      if (inHand(toy) || toy.dataset.blockStructure === "member" || wantConcept(toy) !== goal.concept) return false;
-      if (approaching && toy.dataset.babyHolder) return peerToys(goal.concept).includes(toy);
+    if (goal.playmateToy && goal.phase === 1 && goal.sprite === toy && toy !== carried) {
+      if (inHand(toy) || toy.dataset.blockStructure === "member" ||
+          (goal.concept >= 0 && wantConcept(toy) !== goal.concept)) return false;
+      if (approaching && toy.dataset.babyHolder) return peerToys().includes(toy);
     }
     if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) {
       return goal.id === 36 && goal.sprite === toy && !goal.lesson.offered &&
@@ -8466,11 +8470,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // FindPlayToy picks the match before looking for a favorite (0x595352–0x59551c).
     // Both use GetAllToys, which lists kind 6 except type 31 (0x5d70e7–0x5d7140).
     const kindOnly = percentChance(50);
-    const toys = shownToys().filter(toy => roomToyKind(toy) && scene.dataset?.heldToy !== toy.id &&
-      toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy));
-    // The Kitchen draws these toys in separate layers. Recognizing their class
-    // during an investigation puts them in the ordinary pool for future play.
-    toys.push(...looseFeedingToys().filter(toy => baby.spriteAssociations.has(Number(toy.dataset.toyClass)) && measurable(toy)));
+    // GetAllToys appends each character's possessions after the room list (0x5d727b–0x5d73c5)
+    // for both the ordinary draw and the two favorite draws. The Kitchen keeps its own layers.
+    const toys = [...shownToys(), ...looseFeedingToys(), ...peerToys()].filter(toy => {
+      if (utensil(toy) || toy.dataset.foodKind) {
+        return baby.spriteAssociations.has(Number(toy.dataset.toyClass)) && measurable(toy);
+      }
+      return roomToyKind(toy) && scene.dataset?.heldToy !== toy.id &&
+        toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy);
+    });
     if (!toys.length) return null;
     // GetAFavoriteConcept(1, 1) takes a draw among the matching toys, one entry per toy (0x59005f-0x590185).
     // GetAFavoriteSprite then draws among all copies with that concept (0x590566-0x590647). A 25 percent
@@ -10849,7 +10857,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (goal.name === "playWithSprite") {
       if (rootedToy(goal.sprite) || inHand(goal.sprite)) return;
       // IsSpriteInStrongContainer1 exempts a character holding the toy (0x5d6646).
-      if (goal.concept >= 0 ? !peerToys(goal.concept).includes(goal.sprite) : !toyThere(goal.sprite)) return;
+      if (!toyThere(goal.sprite) && !peerToys(goal.concept).includes(goal.sprite)) return;
     }
     // A toy the baby wants gets priority 98 (BabyGoalPlayWithSprite::Filter, 0x54a6d6-0x54a6e8).
     const wanted = (goal.name === "playWithSprite" || goal.name === "playBlocks") && wantsToy(goal.sprite);

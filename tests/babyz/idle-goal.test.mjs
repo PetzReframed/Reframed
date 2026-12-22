@@ -1661,6 +1661,27 @@ test("a gift with a known word reaches the other baby's own goals unless it is b
   }
 });
 
+test("a baby can finish answering a gift and approach while the giver is still holding it", () => {
+  const {left, right} = giftPair({sizes: [75], speech: true, carry: true, stage: 1, prefix: "playmate1-"});
+  const toy = left.nodes["toy-75"];
+  for (let i = 0; i < 32 && !left.heldBall(); i++) left.update();
+  assert.equal(left.heldBall(), "119");
+  toy.dataset.babyHolder = "main";
+  for (let i = 0; i < 24 && !right.resumes().includes("talkAboutSprite"); i++) {
+    left.update();
+    right.update();
+  }
+  assert.equal(right.resumes().at(-1), "talkAboutSprite");
+  // Let the recipient finish first. The giver is still on the watch before its drop.
+  right.moveTo(500, 650);
+  toy.setAttribute("transform", "translate(500 740)");
+  for (let i = 0; i < 110 && !right.resumes().includes("playWithSprite"); i++) right.update();
+  assert.equal(right.resumes().at(-1), "playWithSprite");
+  assert.equal(left.heldBall(), "119");
+  assert.deepEqual(right.sent("toy-baby-hold"), []);
+  finishGiving(left, right, toy);
+});
+
 test("a baby with a partial vocabulary can answer the first gift before playing with it", () => {
   for (const busy of [false, true]) {
     const {left, right} = giftPair({sizes: [40], speech: true, busy});
@@ -2268,6 +2289,117 @@ function showFeedingObjects(baby, ...toys) {
   baby.scene.querySelectorAll = selector =>
     selector === "[data-nipple-ball], [data-mouth-ball], [data-food-kind]" ? toys : query(selector);
 }
+
+function finishGiving(giver, baby, toy) {
+  for (let i = 0; i < 40 && !giver.sent("toy-baby-drop").length; i++) giver.update();
+  assert.deepEqual(giver.sent("toy-baby-drop"), [{toy: toy.id}]);
+  delete toy.dataset.babyHolder;
+  toy.setAttribute("transform", "translate(500 690)");
+  for (const {group} of WALK.groups) baby.nodes[group + (WALK_GROUPS[group][0] - 1)].dataset.pivots = PLAY_PIVOTS;
+  for (let i = 0; i < 40 && !baby.sent("toy-baby-hold").length; i++) baby.update();
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toy.id}], baby.resumes().join(", "));
+}
+
+// A third baby makes its own ordinary choice while the first takes a toy to the second.
+function playNearGift({spoon = false, known = true, favorite = false, extra = false, personality = false,
+                       draws = PLAY_WORDS, hidden = false} = {}) {
+  const tool = spoon && kitchenGift("spoon", {food: "", edible: "0", toyClass: "10071"});
+  const {left} = giftPair({sizes: spoon ? [] : extra ? [40, 75] : [40], foods: spoon ? [tool] : [],
+                           carry: true, stage: 1, prefix: "playmate1-"});
+  for (let i = 0; i < 32 && !left.heldBall(); i++) left.update();
+  assert.equal(left.heldBall(), "119");
+  const held = tool || left.nodes["toy-40"];
+  const loose = tool && extra ? kitchenGift("spoon", {food: "", edible: "0", toyClass: "10071"}) : left.nodes["toy-75"];
+  if (tool && loose) loose.id = "loose-spoon";
+  if (!tool) {
+    if (personality) Object.assign(held.dataset, personalityToy(held.id, "star-ball", 10003, 2, 40).dataset);
+    else held.dataset.toyClass = "10003";
+    if (loose) Object.assign(loose.dataset, {toyKind: personality ? "duo-ball" : held.dataset.toyKind, toyClass: "10004"});
+  }
+  held.dataset.babyHolder = "main";
+  held.setAttribute("transform", "translate(500 740)");
+  if (hidden) left.room.setAttribute("display", "none");
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  if (known) state.spriteAssociations.set(Number(held.dataset.toyClass), 0);
+  const baby = idleBaby({state, shared: left, prefix: "playmate2-", investigate: true, entry: "24,24",
+                         stored: favorite ? {favoriteToys: "93"} : null, crawl: true, live: true, spins: true,
+                         walk: true, play: true, hold: true, words: [...draws, ...Array(250).fill(300)]});
+  if (tool) showFeedingObjects(baby, tool, ...(loose ? [loose] : []));
+  left.state.attention.noticed.set(baby.room, Infinity);
+  baby.moveTo(500, 650);
+  baby.entered();
+  return {baby, giver: left, held, loose};
+}
+
+test("ordinary play follows a familiar empty Spoon until the playmate drops it", () => {
+  const {giver, baby, held} = playNearGift({spoon: true});
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  finishGiving(giver, baby, held);
+  assert.deepEqual(baby.sent("spoon-bite"), []);
+});
+
+test("ordinary play counts a loose Spoon and a playmate's Spoon once each", () => {
+  for (const index of [1, 2]) {
+    // List the held Spoon first in the Kitchen layer. GetAllToys puts it last, after the room.
+    const {giver, baby, held, loose} = playNearGift({spoon: true, extra: true,
+      draws: [0, 0, index * 4, ...PLAY_WORDS.slice(3)]});
+    if (index === 1) finishGiving(giver, baby, held);
+    else {
+      baby.updates(5);
+      assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: loose.id}]);
+      assert.equal(giver.heldBall(), "119");
+    }
+  }
+});
+
+test("ordinary play stops following the toy when a playmate leaves or the player takes it", () => {
+  for (const taken of [true, false]) {
+    const {giver, baby, held} = playNearGift();
+    assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+    if (taken) {
+      delete held.dataset.babyHolder;
+      baby.handTakes(held.id);
+    } else giver.room.setAttribute("display", "none");
+    held.setAttribute("transform", "translate(500 690)");
+    baby.updates(20);
+    assert.notEqual(baby.resumes().at(-1), "playWithSprite");
+    for (const event of ["toy-baby-hold", "toy-swat", "toy-used"]) assert.deepEqual(baby.sent(event), []);
+  }
+});
+
+test("ordinary play skips an unfamiliar toy or an absent playmate and respects a toy still in hand", () => {
+  for (const options of [{known: false}, {hidden: true}]) {
+    const {baby} = playNearGift({...options, draws: Array(6).fill(1804)});
+    assert.ok(!baby.resumes().includes("playWithSprite"));
+  }
+  for (const swat of [true, false]) {
+    const draws = [...PLAY_WORDS];
+    if (swat) draws[4] = 0;
+    const {giver, baby, held} = playNearGift({draws});
+    assert.equal(baby.resumes()[0], "playWithSprite");
+    held.setAttribute("transform", "translate(500 690)");
+    baby.updates(20);
+    assert.equal(giver.heldBall(), "119");
+    for (const event of ["toy-baby-hold", "toy-swat", "toy-used"]) assert.deepEqual(baby.sent(event), []);
+  }
+});
+
+test("a favorite draw can select the playmate's copy after a loose copy with the same word", () => {
+  // First draw the common word, then copy 1. A draw of 25 keeps the favorite despite its unknown class.
+  const {giver, baby, held} = playNearGift({extra: true, favorite: true, known: false,
+    draws: [0, 0, 4, 100, ...PLAY_WORDS.slice(3)]});
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  finishGiving(giver, baby, held);
+});
+
+test("a personality favorite in a playmate's hand can lead to a loose copy of that concept", () => {
+  const {giver, baby, loose} = playNearGift({extra: true, personality: true,
+    draws: [0, 0, 0, 100, ...PLAY_WORDS.slice(3)]});
+  baby.updates(5);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: loose.id}]);
+  assert.equal(giver.heldBall(), "119");
+});
 
 test("ordinary idle play draws among copies of familiar classes, even at zero or negative strength", () => {
   function pick(strength, index, favorite = false, investigate = true) {
@@ -7587,9 +7719,10 @@ test("a bottle that leaves with a playmate is no longer a match for milk", () =>
 });
 
 function lookingAround({foods, visitors, shared} = {}) {
-  // No familiar room toy for ordinary play. Draw 251 starts Look Around and the first zero ends it.
+  // The playmate's doll also draws for the shelf and the ordinary toy. Draw 251 starts Look Around.
   const baby = idleBaby({entry: "24,24", crawl: true, live: true, spins: true, walk: true, play: true, hold: true,
-                         shared, prefix: shared ? "playmate2-" : "", words: [0, 1004, ...Array(300).fill(0)]});
+                         shared, prefix: shared ? "playmate2-" : "",
+                         words: [0, ...(shared ? [0, 0] : []), 1004, ...Array(300).fill(0)]});
   if (foods) showFeedingObjects(baby, ...foods);
   if (visitors) showVisitors(baby, visitors);
   baby.moveTo(500, 650);
