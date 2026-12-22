@@ -204,6 +204,10 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # GetOtherChrzSprites and GetActiveGoalToken. GetIsBaby precedes the goal test.
         self.assertEqual(self.slot(BABY_VTABLE, 0x508), 0x5da8d6)
         self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, 0xc), 0x5ac5ba)
+        # GetActiveGoalToken returns slot zero even when the stored goal ID is empty.
+        self.assertEqual(self.at(0x5ac5c1, 0x5ac5c3, 0x5ac5cc, 0x5ac5cf, 0x5ac5d4),
+                         [("xor", "eax, eax"), ("imul", "eax, eax, 0x164"), ("mov", "edx, dword ptr [ecx + 0x14]"),
+                          ("add", "eax, edx"), ("ret", "")])
         for step, code in ((10, 0x56ac8d), (12, 0x56b0be), (14, 0x56b26b)):
             case = self.read(0x56b9d3 + step, 1)[0]
             self.assertEqual(self.slot(0x56b99f, 4 * case), code)

@@ -1738,6 +1738,7 @@ test("offering a named toy watches the recipient and repeats the word before dro
   toy.held = false;
   goals.setPlanStepStatus(3);
   assert.deepEqual(calls.at(-1), ["greet", true, 667]);
+  words.push(88);  // HandleRewarded after the gesture.
   goals.setPlanStepStatus(3);
   assert.deepEqual(goalsOf(goals), []);
   assert.deepEqual(words, []);
@@ -1807,6 +1808,7 @@ test("phase 4 brings the toy to the hand with plan 2, puts it down there and wat
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["watch", true]]);
   view.calls.length = 0;
+  view.words.push(88);  // HandleRewarded after watching the drop.
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["generate"]]);
   assert.equal(goals.active().id, -1);
@@ -1858,6 +1860,7 @@ test("a baby bringing a named toy to the hand can call on the way, repeat to the
                            ["name", true, 120], ["watch", "hand"], ["drop", false]]);
   toy.held = false;
   goals.setPlanStepStatus(3);
+  words.push(88);
   goals.setPlanStepStatus(3);
   assert.deepEqual(calls.slice(-2), [["watch", "toy"], ["generate"]]);
   assert.deepEqual(goalsOf(goals), []);
@@ -2435,6 +2438,9 @@ test("after seven seconds the reach can start one cry for the butterfly", () => 
     goals.update();
     assert.deepEqual(cries, draw === 49 ? [101] : []);
     assert.equal(view.words.length, draw === 49 ? 2 : 0);
+    assert.equal(goals.active().plan.cryDrawn, true);
+    goals.deleteAll(-1);
+    assert.equal(goals.active().plan.cryDrawn, false);
   }
 });
 

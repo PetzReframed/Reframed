@@ -800,7 +800,7 @@ function emptyGoal() {
   return {id: -1, priority: 0, status: 0, sprite: null, peer: null, concept: -1, action: 0, ends: false,
           phase: 0, tries: 0, playmateToy: false, grip: null, sleepy: false, lesson: null,
           plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
-                 value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, sobbed: false,
+                 value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, cryDrawn: false, sobbed: false,
                  sobbing: false, paired: false, emotion: null, point: null, target: null, held: null, tower: null, seek: null, listening: null}};
 }
 
@@ -1660,7 +1660,7 @@ const PLANS = {
   // and calls DropSprite1(0) (0x569422-0x569433), whose state 15 then pushes PickFrom2(37, 588): the baby puts the toy
   // down, and the hand does not take it. Step 10 goes to step 36 for a target that is not a baby (0x569455-0x56947b),
   // step 36 watches the toy with WaitAndWatchSprite2 and the sitting action (0x569559-0x56956c), step 38 goes to step
-  // 16 (0x569574-0x56958e), and step 16 rewards the baby, which the page leaves out, and succeeds (0x569524-0x56953e).
+  // 16 (0x569574-0x56958e), and step 16 rewards the baby for the toy and succeeds (0x5694e7-0x56953e).
   // Both recipients can hear the toy's name. IsBaby skips only event 26 (0x569316 branches to the
   // step 4 request at 0x569348). A tug can take the toy away before a repeat or the drop.
   2(goals, plan, page, {peer}) {
@@ -1694,7 +1694,7 @@ const PLANS = {
     } else if (plan.step === 12) page.greet(peer, 667);
     else if (plan.step === 36) page.watch(plan.held);
     else if (plan.step === 38) goals.setupGoToStep(plan, 16);
-    else if (plan.step === 16) goals.planSuccess();
+    else if (plan.step === 16) finishWithTarget(goals, page);  // HandleRewarded, 0x5694e7.
   },
   // BabyPlanChaseSprite (0x56986c, babyz/autonomous-play.md#chasing-a-flying-sprite). Goal 4 selects plan 4
   // for a baby at stage 0 in skill 0 or a target that does not fly (0x543d2a-0x543da8). A chase ends
@@ -4227,8 +4227,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // HandleEvents introduces a new second baby before searching the instrument's goals.
     // The baby that made the sound and familiar listeners still process the normal hit.
     if (greetings && musician && musician !== roomPose) {
-      const other = playmateOnFloor(musician, true);
-      if (other && !baby.relations.has(other.baby)) return meet(musician);
+      const other = visiblePlaymate(musician);
+      if (other?.seat().state === "floor" && !baby.relations.has(other.baby)) return meet(musician);
     }
     if (sprite.type === 6) {
       // HandleEvents sets byte 0x7611 and skips the search while building (0x530fd8-0x531006).
@@ -12227,6 +12227,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // so this reads whichever meaning that plan gives +0x8c, even outside the music goal.
       const {plan} = goals.active();
       if (plan.id === 15 || plan.id === 29) return !plan.cryDrawn;
+      if (plan.id === 41) return !plan.marked;  // The throw hit its target (0x578cb2).
       return !(plan.paired || plan.aimed || plan.listening?.ready || plan.seek?.left);
     },
     throwBall(index) {

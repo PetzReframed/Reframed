@@ -1524,10 +1524,10 @@ test("a tickled playmate can draw a sound from the pillow or interrupt the sit f
   }
 });
 
-function ledgeVisit(ledge, y = 650) {
+function ledgeVisit(ledge, y = 650, instrument = false) {
   let seconds = 142;
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true,
-                   glance: true, greetings: true, now: () => seconds * 1000};
+                   glance: true, greetings: true, instrument, now: () => seconds * 1000};
   const visitor = idleBaby({...options, words: Array(640).fill(296)});
   visitor.scene.dataset[ledge === "crib" ? "cribLedges" : "couch"] = `450,100,620,320,530,${y + 5},2`;
   const seated = idleBaby({...options, shared: visitor, voice: true, cry: true, words: Array(640).fill(0)});
@@ -3644,26 +3644,27 @@ test("a filename starting with disco or the original dancer name selects the sta
   }
 });
 
-test("dancers can watch an available playmate and return to the record when the partner leaves", () => {
+function dancer(shared) {
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  const baby = idleBaby({state, shared, crawl: true, live: true, spins: true, walk: true,
+                         music: true, entry: "24,24", words: Array(400).fill(0)});
+  baby.moveTo(500, 650);
+  baby.entered();
+  return baby;
+}
+function startDance(baby) {
   const player = {type: 47, concept: 104, rect: [480, 670, 520, 710], playing: () => true, style: () => 1};
-  function dancer(shared) {
-    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
-    const baby = idleBaby({state, shared, crawl: true, live: true, spins: true, walk: true,
-                           music: true, entry: "24,24", words: Array(400).fill(0)});
-    baby.moveTo(500, 650);
-    baby.entered();
-    return baby;
-  }
-  function start(baby) {
-    baby.words.unshift(400);
-    baby.binding.pushed({event: 17, at: [500, 690], sprite: player});
-    baby.update();
-    assert.equal(baby.resumes().at(-1), "reactToMusic");
-    baby.looks();
-  }
+  baby.words.unshift(400);
+  baby.binding.pushed({event: 17, at: [500, 690], sprite: player});
+  baby.update();
+  assert.equal(baby.resumes().at(-1), "reactToMusic");
+  baby.looks();
+}
+
+test("dancers can watch an available playmate and return to the record when the partner leaves", () => {
   const first = dancer(), other = dancer(first);
   other.moveTo(620, 650);
-  start(first);
+  startDance(first);
   let watched = false;
   for (let i = 0; i < 32 && !watched; i++) {
     first.update();
@@ -3674,7 +3675,7 @@ test("dancers can watch an available playmate and return to the record when the 
   // While the first watches, the second cannot choose it back. Only the record gets a look.
   first.moveTo(620, 650);
   other.moveTo(500, 650);
-  start(other);
+  startDance(other);
   other.updates(32);
   assert.ok(!other.looks().some(([kind, point]) => kind === "follow" && point?.[0] === 620));
   assert.equal(other.state.action, -1);
@@ -3684,6 +3685,35 @@ test("dancers can watch an available playmate and return to the record when the 
   assert.equal(first.state.action, -1);
   assert.equal(first.resumes().at(-1), "reactToMusic");
   assert.ok(!first.looks().some(([kind, point]) => kind === "follow" && !point));
+});
+
+test("a dancer skips a playmate only while its throw plan records a hit", () => {
+  for (const miss of [false, true]) {
+    const {left, right} = directedThrow();
+    for (let i = 0; i < 45 && left.href() !== "#hold-392-1"; i++) left.update();
+    assert.equal(left.href(), "#hold-392-1");
+    if (miss) right.moveTo(850, 650);
+    left.updates(10);
+    assert.equal(left.state.throwHit, !miss);
+    right.room.setAttribute("display", "none");
+    left.moveTo(620, 650);
+    const baby = dancer(left);
+    startDance(baby);
+    const watched = () => {
+      for (let i = 0; i < 32; i++) {
+        baby.update();
+        if (baby.looks().some(([kind, point]) => kind === "follow" && point?.[0] === 620)) return true;
+      }
+      return false;
+    };
+    assert.equal(watched(), miss);
+    if (!miss) {
+      for (let i = 0; i < 60 && left.resumes().at(-1) === "throwSpriteAtSprite"; i++) left.update();
+      assert.notEqual(left.resumes().at(-1), "throwSpriteAtSprite");
+      left.moveTo(620, 650);
+      assert.ok(watched());
+    }
+  }
 });
 
 test("playing a requested record answers the cry before it clears a matching want", () => {
@@ -3768,6 +3798,22 @@ function musicPair() {
   const hit = {event: 17, toy, sprite: {type: 37, kind: 6, noisy: 100, toy}};
   return {listener, player, hit};
 }
+
+test("a first note can introduce an awake listener in the crib or on the couch without ending the sit", () => {
+  for (const [ledge, asleep] of [["crib", false], ["couch", false], ["crib", true]]) {
+    for (const event of [13, 17]) {
+      const {visitor, seated, sleep} = ledgeVisit(ledge, 650, true);
+      if (asleep) sleep();
+      const toy = roomToy("piano", "floor-piano", 500, 720);
+      seated.binding.pushed({event, toy, musician: visitor.room, sprite: {type: 37, kind: 6, noisy: 100, toy}});
+      assert.equal(seated.state.relations.has(visitor.state), !asleep);
+      assert.equal(visitor.state.relations.has(seated.state), !asleep);
+      visitor.update();
+      assert.equal(visitor.resumes().at(-1) === "faceToFace", !asleep);
+      assert.equal(seated.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+    }
+  }
+});
 
 test("the first hit introduces an unfamiliar musician before deciding whether to play along", () => {
   for (const event of [13, 17]) {
