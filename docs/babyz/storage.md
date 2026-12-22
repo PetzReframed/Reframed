@@ -75,6 +75,8 @@ Loading adds one visit. The browser establishes the launch day with the first vi
 
 The [seven-room house](assets.md) keeps its baby automatically. Choose one of the 16 adoption appearances or the default look, enter a name and press **Save**. Changing the appearance reloads the shared drawing and keeps your progress. A name change takes effect immediately. Older house records without an `appearance` field open with the original CU baby. The first time you press **Save**, that baby gets a separate identity, even if you keep the default name and appearance. The identity stays the same across renames, changes of appearance and ZIP backups.
 
+If the house cannot open the selected baby, the screen shows an unsaved preview. In **Babyz**, choose **Switch Baby** to play with a baby at home or **Bring Home** to welcome a visitor back from Grandma's House. Even a single available baby can be selected. The unreadable record stays in the browser. To recover it, use **Restore** with a ZIP that includes that baby.
+
 The **Adoption Center** shows the chosen face before you sign. Pick a boy or girl and choose **Another Look** to try another variation of that appearance. You can change your mind on the certificate and come back to the same face. Switching to another appearance starts it at its usual look. **Default (CU)** has a single look.
 
 The preview is a port addition. It draws the same [headshot](live-drawing.md#drawing-a-save-portrait) as the roster. Choosing another look draws a variation number for the new baby. Reviewing and accepting the certificate use that same number. Neither preview changes a baby already in the room. The adoption code entry still draws from its own code.
@@ -256,7 +258,9 @@ The house dates the selected baby and playing guests in the ZIP at the moment of
 
 Back Up and Restore allow 1,024 settings in a total of 16 MiB. This is one shared allowance for rooms, books, adoptions and individual settings such as clothes, favorite toys and learned words. A baby can use up to twelve entries, including a book. A book full of long captions can take about 1.2 MB on its own. For a backup with more than 256 settings, use a version that supports the higher limit when restoring.
 
-An empty section has no entry or archive member. A browser without a photo database or a page opened from disk backs up no photos. Back Up counts any unreadable saved babies, leaves them in the browser and omits them from the ZIP. With nothing to back up, it explains why and makes no file. The format uses `GAME_BACKUP_FORMATS.babyz` in [the shared format table](../../web/shared/browser-backup-core.js). The [shared archive writer](../../web/shared/browser-file-backup.js) stores uncompressed members with fixed timestamps and writes `backup.json` first.
+An empty section has no entry or archive member. A browser without a photo database or a page opened from disk backs up no photos. Back Up counts unreadable private saves from prepared pages, leaves them in the browser and omits them from the ZIP. With nothing to back up, it explains why and makes no file. The format uses `GAME_BACKUP_FORMATS.babyz` in [the shared format table](../../web/shared/browser-backup-core.js). The [shared archive writer](../../web/shared/browser-file-backup.js) stores uncompressed members with fixed timestamps and writes `backup.json` first.
+
+Each house import needs its own readable save in the ZIP. If one is missing or unreadable, Back Up stops. With a playable baby selected, use [File Manager](photos-and-baby-book.md#local-files) to download individual babies from **Babyz** or **Grandma's House**. Save books and photos separately. Individual downloads leave room settings and some progress in this browser.
 
 ## Restore
 
@@ -336,6 +340,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md)
 - [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md)
 - [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md)
+- [An unreadable selection could change the wrong baby and block downloads](bugs/port/unreadable-house-selection.md)
 - [Playing with a baby left the old contact time in the save](bugs/port/saved-play-time.md)
 - [Bringing a baby home played the ordinary room entrance](bugs/port/visitor-landing.md)
 - [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md)

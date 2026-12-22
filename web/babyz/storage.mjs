@@ -311,30 +311,30 @@ export function keepBaby(storage, id, baby) {
   storage.setItem(babyzBabyKey(id), babyRecord(baby));
 }
 
-// Every Babyz name of a Storage, in key order, as [key, value] pairs. The shared settings store lists a game's names
-// the same way (createBackupSettingsStore); this module does not import it, so that a page loads the backup code
-// (backup.mjs) only when Back Up or Restore is used.
-export function babyzEntries(storage) {
+// Babyz names of a Storage, in key order, as [key, value] pairs. Filter before
+// reading values so Back Up reads each save and Baby Book only once.
+export function babyzEntries(storage, include) {
   const keys = [];
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
-    if (babyzStorageKey(key)) keys.push(key);
+    if (babyzStorageKey(key) && (!include || include(key))) keys.push(key);
   }
   return keys.sort().map(key => [key, storage.getItem(key)]);
 }
 
-// The babies that can be read, by id, and the number of babyz:baby: names that cannot.
-export function keptBabies(storage) {
+// Count unreadable files and let Back Up identify an affected house import
+// without reading that file again.
+export function keptBabies(storage, unreadableIds) {
   const babies = [];
   let unreadable = 0;
-  for (const [key, value] of babyzEntries(storage)) {
-    if (babyzRoomStateKey(key)) continue;
+  for (const [key, value] of babyzEntries(storage, key => key.startsWith(BABY))) {
     const id = babyzBabyId(key);
     try {
       if (id === null) throw new Error("name");
       babies.push({id, ...readBabyRecord(value)});
     } catch {
       unreadable++;
+      if (id) unreadableIds?.add(id);
     }
   }
   return {babies, unreadable};

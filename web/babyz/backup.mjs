@@ -69,7 +69,7 @@ async function keptPhotos(photos) {
 
 // Only a house baby can be selected in the public house. A prepared code adoption needs
 // its own page. Check the pointer against this ZIP, never against the receiving browser.
-function checkAdoptions(settings, babies, houseFirst) {
+function checkAdoptions(settings, babies, houseFirst, unreadableIds) {
   const ids = [];
   const selected = settings.find(([key]) => key === HOUSE_BABY_KEY)?.[1];
   const group = settings.find(([key]) => key === HOUSE_PLAYMATES_KEY)?.[1];
@@ -88,6 +88,10 @@ function checkAdoptions(settings, babies, houseFirst) {
       const source = babies.find(baby => baby.id === id);
       if (!source || (value !== "" && !validAppearance(value)) ||
           settings.some(([key]) => key === ADOPTION_PREFIX + id)) {
+        if (unreadableIds?.has(id) && id !== (selected ?? houseFirst)) {
+          throw new Error("Back Up stopped because an imported baby cannot be read. " +
+            "Use File Manager to download individual babies from Babyz or Grandma's House.");
+        }
         throw new Error("The imported baby is missing or has invalid settings.");
       }
       readCareFields(source.save);
@@ -138,9 +142,10 @@ export async function exportBabyzBackup({storage, photos = null, liveVisits = ne
   const count = storage.length;
   const source = {length: count + added.length, key: index => index < count ? storage.key(index) : added[index - count],
     getItem: key => visits.get(key) ?? storage.getItem(key)};
-  const {babies, unreadable} = keptBabies(source);
-  const settings = babyzEntries(source).filter(([key]) => babyzRoomStateKey(key));
-  checkAdoptions(settings, babies, houseFirst);
+  const unreadableIds = houseFirst ? new Set() : null;
+  const {babies, unreadable} = keptBabies(source, unreadableIds);
+  const settings = babyzEntries(source, babyzRoomStateKey);
+  checkAdoptions(settings, babies, houseFirst, unreadableIds);
   if (babies.some(baby => baby.save.length > BABYZ_BACKUP_LIMITS.babyBytes)) {
     throw new Error("Back Up stopped because a saved baby exceeds the 1 MiB limit for Restore.");
   }

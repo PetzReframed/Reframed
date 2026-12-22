@@ -1059,6 +1059,150 @@ function fileManagerHouse(first, storage, {adoptionCache, dictionary, ...options
     reload() { page.reloads++; }, confirm: () => true, ...options});
 }
 
+async function damagedHouseImport() {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const page = fileManagerHouse(first, storage), bytes = fullBaby({role: "source"});
+  page.feed({fullness: 73});
+  page.travel("Kitchen");
+  const {id} = await page.files.add(new File([bytes], readBabySave(bytes) + ".baby"));
+  const key = babyzBabyKey(id), original = storage.getItem(key);
+  storage.setItem(key, "{");
+  return {first, storage, id, key, original};
+}
+
+test("File Manager downloads healthy babies when an unreadable house import prevents Back Up", async () => {
+  const {first, storage, id, key} = await damagedHouseImport();
+  const other = fullBaby({role: "other"}), visitor = await sha256(other);
+  keepBaby(storage, visitor, {save: other, room: "Kitchen"});
+  storage.setItem(IMPORT_PREFIX + visitor, "AB");
+  storage.setItem("babyz:grandma:" + visitor, "1");
+  keepBook(storage, BABY_NAMES.kept, [{caption: "At home", photo: null}]);
+  const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const reads = new Map(), read = storage.getItem;
+  storage.getItem = name => {
+    reads.set(name, (reads.get(name) ?? 0) + 1);
+    return read(name);
+  };
+  await assert.rejects(exportBabyzBackup({storage, houseFirst: first}), /imported baby cannot be read.*File Manager/);
+  for (const name of [key, babyzBabyKey(visitor), bookKey(BABY_NAMES.kept)]) assert.equal(reads.get(name), 1);
+  storage.getItem = read;
+  const files = [], page = fileManagerHouse(first, storage, {download: file => files.push(file)});
+  await page.nodes["babyz-back-up"].click();
+  assert.match(page.status(), /imported baby cannot be read.*File Manager/);
+  assert.equal(files.length, 0);
+  const rows = page.files.list();
+  assert.equal(rows.some(row => row.id === id), false);
+  const kept = page.files.read(rows.find(row => row.current)).file;
+  assert.equal(JSON.parse(await kept.text()).baby.care.fullness, 73);
+  const away = page.files.read(rows.find(row => row.away)).file;
+  assert.deepEqual(new Uint8Array(await away.arrayBuffer()), other);
+  assert.equal(storage.getItem(key), "{");
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), null);
+});
+
+test("an unreadable selected import leaves the first baby untouched until Switch Baby or Bring Home", async () => {
+  for (const visiting of [false, true]) {
+    const {first, storage, id, key} = await damagedHouseImport();
+    const marker = "babyz:grandma:" + first, session = memoryStorage(), liveVisits = new Map();
+    if (visiting) storage.setItem(marker, "1");
+    storage.setItem(HOUSE_BABY_KEY, id);
+    const before = babyzEntries(storage);
+    const writes = [], write = storage.setItem;
+    storage.setItem = (key, value) => {
+      writes.push(key);
+      write(key, value);
+    };
+    const page = fileManagerHouse(first, storage, {session, liveVisits});
+    assert.match(page.status(), visiting ? /unsaved preview.*Bring Home/ : /unsaved preview.*Switch Baby/);
+    assert.equal(page.list.disabled, visiting);
+    assert.equal(page.bring.disabled, !visiting);
+    assert.equal(page.send.disabled, true);
+    assert.equal(page.transfer.disabled, true);
+    assert.equal(page.nodes["babyz-stock-form"].button.disabled, true);
+    assert.equal(liveVisits.size, 0);
+    page.rename(BABY_NAMES.other);
+    page.add(BABY_NAMES.visitor);
+    page.feed({fullness: 18});
+    page.travel("Attic");
+    page.diaper(1);
+    page.clothes({worn: ["Socks"]});
+    page.develop({stages: [1, 2, 3, 4], minutes: 91, days: 7});
+    assert.deepEqual(writes, []);
+    assert.deepEqual(babyzEntries(storage), before);
+    if (visiting) {
+      page.away.value = first;
+      page.bring.click();
+    } else page.switch(first);
+    assert.equal(page.reloads, 1, page.status());
+    assert.deepEqual(babyzEntries(storage), before.filter(([name]) => name !== marker && name !== HOUSE_BABY_KEY));
+    assert.equal(session.getItem("babyz:house-minute"), null);
+    const resumed = fileManagerHouse(first, storage, {session});
+    assert.equal(resumed.list.value, first);
+    assert.equal(resumed.nodes["babyz-storage"].dataset.room, "Kitchen");
+    assert.equal(resumed.nodes["baby-care"].dataset.fullness, "73");
+    assert.equal(resumed.files.list().find(row => row.current).id, first);
+    assert.equal(storage.getItem(key), "{");
+  }
+});
+
+test("Restore recovers an unreadable selection without first saving a new starter", async () => {
+  const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {first, storage, id, key, original} = await damagedHouseImport();
+  storage.setItem(key, original);
+  storage.setItem(HOUSE_BABY_KEY, id);
+  const {file} = await exportBabyzBackup({storage, houseFirst: first});
+  const target = memoryStorage([[HOUSE_BABY_KEY, id], [IMPORT_PREFIX + id, storage.getItem(IMPORT_PREFIX + id)]]);
+  const before = babyzEntries(target), page = fileManagerHouse(first, target);
+  assert.equal(page.list.disabled, true);
+  assert.equal(page.bring.disabled, true);
+  assert.match(page.status(), /unsaved preview.*Restore/);
+  assert.deepEqual(babyzEntries(target), before);
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.equal(target.getItem(key), original);
+  assert.equal(fileManagerHouse(first, target).list.value, id);
+});
+
+test("an unreadable selection cannot replace a repaired baby or a newer choice in another tab", async () => {
+  const {first, storage, id, key, original} = await damagedHouseImport();
+  storage.setItem(HOUSE_BABY_KEY, id);
+  for (const change of [
+    target => target.setItem(key, original),
+    target => target.removeItem(HOUSE_BABY_KEY),
+    target => target.setItem(HOUSE_PLAYMATES_KEY, JSON.stringify({active: id, ids: [first]})),
+    target => target.setItem("babyz:grandma:" + first, "1"),
+  ]) {
+    const target = memoryStorage(babyzEntries(storage)), page = fileManagerHouse(first, target);
+    change(target);
+    const changed = babyzEntries(target);
+    page.switch(first);
+    assert.equal(page.reloads, 0);
+    assert.match(page.status(), /[Rr]eload/);
+    assert.deepEqual(babyzEntries(target), changed);
+  }
+});
+
+test("a refused return after an unreadable selection keeps the visit and group together", async () => {
+  const {first, storage, id} = await damagedHouseImport();
+  const marker = "babyz:grandma:" + first;
+  storage.setItem(HOUSE_BABY_KEY, id);
+  storage.setItem(HOUSE_PLAYMATES_KEY, JSON.stringify({active: id, ids: [first]}));
+  storage.setItem(marker, "1");
+  const before = babyzEntries(storage), page = fileManagerHouse(first, storage);
+  const remove = storage.removeItem;
+  storage.removeItem = key => {
+    if (key === HOUSE_BABY_KEY) throw new Error("Storage refused");
+    remove(key);
+  };
+  page.away.value = first;
+  page.bring.click();
+  assert.match(page.status(), /Storage refused/);
+  assert.equal(page.reloads, 0);
+  assert.deepEqual(babyzEntries(storage), before);
+});
+
 test("unrecognized saved portraits warn on import and download without preventing a backup", async () => {
   const first = await sha256(authoredBaby()), prompts = [];
   const page = fileManagerHouse(first, memoryStorage(), {confirm(message) { prompts.push(message); return true; }});

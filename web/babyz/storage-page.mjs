@@ -401,6 +401,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // latest value of each record under the same cross-tab check.
   const previous = new Map(), pending = new Map();
   let savesDuringRestore, playmates, previousGroup, saveOnHide, nativeLaunch, browserClock;
+  let recovery;
+  if (naming && storage && !active) {
+    try {
+      // An empty house starts with the prepared baby. An unavailable selection
+      // must not start a visit for that baby, who may even be at Grandma's.
+      const selected = storage.getItem(HOUSE_BABY_KEY);
+      if (selected !== null || storage.getItem(ADOPTION_PREFIX + first) !== null ||
+          storage.getItem(GRANDMA_PREFIX + first) === "1") {
+        recovery = {selected, group: storage.getItem(HOUSE_PLAYMATES_KEY)};
+      }
+    } catch {
+      storage = null;
+      said = UNAVAILABLE;
+    }
+  }
   const stale = adoptionId ? "Another tab changed this baby. Reload to pick up those changes." :
     "Another tab changed this baby. Download this copy if you want to keep it, then reload.";
   function sameProgress() {
@@ -543,7 +558,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       recordKey = babyzBabyKey(baby.id);
     }
     diaper = initialDiaper(savedCare?.diaper);
-    if (storage) {
+    if (storage && !recovery) {
       let found;
       try {
         if (naming) previousGroup = storage.getItem(HOUSE_PLAYMATES_KEY);
@@ -1076,10 +1091,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (adoptButton) adoptButton.disabled = disabled;
       if (codeControls) codeControls.disabled = disabled || !catalog;
       if (importButton) importButton.disabled = disabled;
-      list.disabled = switchBaby.disabled = disabled || list.options.length < 2;
-      home.disabled = list.disabled;
+      list.disabled = switchBaby.disabled = recovery ? value || !list.options.length : disabled || list.options.length < 2;
+      home.disabled = disabled || list.disabled;
       updateSend();
-      away.disabled = bring.disabled = disabled || !away.options.length;
+      away.disabled = bring.disabled = (recovery ? value : disabled) || !away.options.length;
     }
   };
   let book, houseFiles;
@@ -1140,11 +1155,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       fill(list, babies);
       fill(home, babies, blocked);
       fill(away, visiting);
-      home.value = list.value = baby.id;
+      if (!recovery) home.value = list.value = baby.id;
       if (portrait && menu.matches(":popover-open")) preview();
       updateSend();
     }
-    if (kept) refreshList();
+    if (kept || recovery) refreshList();
+    if (recovery) {
+      const choices = [list.options.length && "Switch Baby", away.options.length && "Bring Home"].filter(Boolean);
+      said = "The selected baby cannot be read or is visiting Grandma. The baby on screen is an unsaved preview. " +
+        (choices.length ? "Choose " + choices.join(" or ") + " to play with another baby. " : "") +
+        "Use Restore with a backup that includes the selected baby.";
+    }
     function uniqueName(creating, value = nameInput.value) {
       const name = typedBookName(value);
       if (!name) throw new Error("Enter a name of up to 255 characters without file path symbols.");
@@ -1218,6 +1239,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     function playing() {
       return [baby.id, ...(playmates?.guestIds?.() ?? [])];
     }
+    function rememberReturn(id) {
+      try {
+        getSession().setItem(RETURNING, id);
+      } catch {
+        // The baby is already home. Only the greeting needs session storage.
+      }
+    }
+    function recoverSelection(select, returning) {
+      const id = select.value, choice = Array.from(select.options).find(option => option.value === id);
+      const visiting = new Map(), home = houseBabies(storage, first, visiting);
+      if (!choice || (returning ? visiting : home).get(id) !== choice.textContent ||
+          storage.getItem(HOUSE_BABY_KEY) !== recovery.selected || houseBaby(storage, first)) throw new Error(stale);
+      selectPlaymates({storage, getSession, first, active: recovery.selected ?? first, previous: recovery.group, returning}, id, []);
+      if (returning) rememberReturn(id);
+      busy(true);
+      // There was no active visit to continue or to include in the new group.
+      reload();
+    }
     function playWith(id, additions = [], {returning = false, departing = null, guests = []} = {}) {
       if (returning) {
         // The return dialog counts the babies in the house, including any in a crib (0x517e14).
@@ -1227,13 +1266,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
       }
       keepChanges(id, additions, returning, guests);
-      if (returning) {
-        try {
-          getSession().setItem(RETURNING, id);
-        } catch {
-          // The baby is already home. Only the greeting needs session storage.
-        }
-      }
+      if (returning) rememberReturn(id);
       kept = false;
       const guest = playmates?.stop(departing);
       busy(true);
@@ -1577,8 +1610,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     });
     bring.addEventListener("click", () => {
-      if (bring.disabled || !kept) return;
+      if (bring.disabled) return;
       try {
+        if (recovery) return recoverSelection(away, true);
+        if (!kept) return;
         const visiting = new Map();
         houseBabies(storage, first, visiting);
         if (!visiting.has(away.value)) throw new Error(stale);
@@ -1588,8 +1623,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     });
     switchBaby.addEventListener("click", () => {
-      if (switchBaby.disabled || !kept || list.value === baby.id) return;
+      if (switchBaby.disabled) return;
       try {
+        if (recovery) return recoverSelection(list, false);
+        if (!kept || list.value === baby.id) return;
         if (!houseBabies(storage, first).has(list.value)) throw new Error(stale);
         playWith(list.value);
       } catch (error) {
@@ -1756,7 +1793,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // The Baby Book of the page's baby is kept under the baby's name.
     const babyName = () => {
       try {
-        return baby ? babyLabel() : null;
+        return baby && !recovery ? babyLabel() : null;
       } catch {
         return null;
       }
