@@ -586,6 +586,23 @@ test("praise in the crib plays a giggle and feedback leaves the baby in the crib
   assert.equal(voice.soothed, 3);
 });
 
+test("soothing fades on the 420th shell update in the crib only when the baby is in the current room", () => {
+  for (const [start, loss] of [[418, 1], [419, 0]]) {
+    const baby = putToBed(nursery({careVoice: true, energy: 20, words: [...TO_SLEEP, ...Array(80).fill(0)]}));
+    assert.equal(baby.ticks(36).at(-1), "crib-sleep-back-0");
+    const {voice} = baby.state;
+    baby.state.developmentTicks = start;
+    sayToBaby(baby, 7);
+    const before = voice.soothed;
+    assert.equal(baby.binding.staysBehind(), true);
+    baby.tick();
+    assert.equal(voice.soothed, before);
+    baby.binding.resume();
+    baby.tick();
+    assert.equal(voice.soothed, before - loss);
+  }
+});
+
 test("a correction reaches a sleeping baby in the crib without starting a cry", () => {
   const baby = putToBed(nursery({careVoice: true, energy: 20, words: [...TO_SLEEP, ...Array(80).fill(0)]}));
   assert.equal(baby.ticks(36).at(-1), "crib-sleep-back-0");

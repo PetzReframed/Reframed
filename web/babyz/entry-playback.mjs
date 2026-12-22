@@ -4710,7 +4710,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // RunUpdate (0x587553-0x58764c) counts one minute out every 840 shell updates. Only the change
     // from 4 to 5 minutes increments the days out and calls AdvanceDevelopment (0x598b37, 0x44a16a).
     baby.developmentTicks++;
-    if (shellFrame() % 840) return;
+    const frame = shellFrame();
+    // RunUpdate lowers both counts before the entry delay and the crying check (0x5879ed–0x587a85).
+    if (voice && frame % 420 === 0) {
+      if (voice.disciplined > 0) voice.disciplined--;
+      if (voice.soothed > 0) decrementSoothed(1);
+    }
+    if (frame % 840) return;
     if (++baby.minutesOut === 5) {
       const days = ++baby.daysOut, stages = baby.development;
       // Each eligible skill draws a fresh threshold even when the day count cannot reach it.
@@ -5277,18 +5283,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     voice.soothed += count;
     voice.soothedAt = activeTicks();
   }
+  function decrementSoothed(count) {
+    // DecrementSoothed (0x52f6ce) clears the frame even if the count stays positive.
+    voice.soothed = Math.max(0, voice.soothed - count);
+    voice.soothedAt = -Infinity;
+  }
   function disciplined() {
     // HandleDisciplined(cursor, empty sprite, false) (slot +0x8e0, 0x5cf52d, called at 0x59a174) for a no.
-    // DecrementSoothed(3) takes three from the soothed count, at least 0, and clears its frame (0x52f6ce), and the
-    // count of times told no rises (0x5cf5b8), which only InitBabySprite clears (0x585645). LearnByReinforcement, which
-    // it calls twice, does nothing (0x5cfd9e). Up to the second no at a percentChance(90), and at any no at a
+    // DecrementSoothed(3) comes before the count of times told no rises (0x5cf58d–0x5cf5b8).
+    // LearnByReinforcement does nothing (0x5cfd9e). Up to the second no at a percentChance(90), and at any no at a
     // percentChance(10), the baby only gets emotion 7 for rand2(3, 5) seconds (0x5cf8b4-0x5cf96c). Otherwise a
     // percentChance(75) starts a cry about the cursor's concept, which the AlpoSprite constructor sets to -1 and no
     // routine changes for the cursor (0x5cfa3b-0x5cfa8a, 0x63f187), and else it gets emotion 2 for a while
     // (0x5cfaaf-0x5cfb59). Both have strength 25, and the second is about the player. After the first one a baby free
     // to look around glances at the player (0x5cfa30).
-    voice.soothed = Math.max(0, voice.soothed - 3);
-    voice.soothedAt = -Infinity;
+    decrementSoothed(3);
     voice.disciplined++;
     if ((voice.disciplined <= 2 && percentChance(90)) || percentChance(10)) {
       feel(7, 25, {seconds: rand2(3, 5, random)});

@@ -7361,6 +7361,41 @@ test("a no during Babble starts the reaction and plays its sound after the first
   assert.deepEqual(baby.words, []);
 });
 
+test("discipline fades on the 420th shell update before a third no can start a cry", () => {
+  for (const [frame, stages] of [[419, [0]], [420, []], [421, [0]], [840, []]]) {
+    const state = poopState(null);
+    const baby = idleBaby({state, voice: true, entry: "24,24", sit: 400, words: Array(40).fill(0)});
+    baby.entered();
+    baby.updates(2);
+    baby.binding.hear(4);
+    baby.binding.hear(4);
+    assert.equal(state.voice.disciplined, 2);
+    // Time in a crib off screen advances the shell clock alone. Only a live update can lower the count.
+    state.awayTicks = frame - 1 - state.developmentTicks;
+    baby.update();
+    // A ten passes the first two nos' 90 percent test. At three it misses the 10 and passes the 75.
+    baby.words.fill(40);
+    baby.binding.hear(4);
+    assert.deepEqual(baby.stages(), stages);
+  }
+});
+
+test("soothing fades on the 420th shell update in the hand before the cry checks for ten", () => {
+  for (const [frame, soothed, sub] of [[419, 10, 4], [420, 9, 3]]) {
+    const state = cryingState({});
+    state.ticks = state.developmentTicks = frame - 1;
+    state.voice.soothed = 8;
+    const baby = idleBaby({state, voice: true, cry: true, words: Array(20).fill(0)});
+    baby.press();
+    assert.equal(state.voice.soothed, 10);
+    baby.update();
+    assert.equal(state.voice.cry.sub, sub);
+    assert.equal(state.voice.soothed, soothed);
+    assert.equal(state.voice.soothedAt, frame === 420 ? -Infinity : frame - 1);
+    assert.equal(state.voice.disciplined, 0);
+  }
+});
+
 test("a baby told no often enough cries with sounds 112, 106 and 105 until soothing ends the cry", () => {
   // Action 2 plays 400 frames after the follow-up, so the entry's goal 8 stays on, which draws nothing and leaves the
   // baby neither free to talk nor to look around. Two updates say action 23's sound and end its layer.

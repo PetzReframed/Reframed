@@ -999,6 +999,21 @@ class InstalledGoalManagerTests(unittest.TestCase):
         self.assertEqual(self.at(0x578641, 0x578673),
                          [("cmp", "dword ptr [ecx + 0x759c], 0x6f"), ("mov", "dword ptr [eax + 0x75b8], 1")])
 
+    def test_run_update_lowers_discipline_and_soothing_every_420_shell_frames(self):
+        # RunUpdate uses the AlpoSprite subobject at +0x3b50. The two counts are at +0x7448 and +0x744c.
+        self.assertEqual(self.at(0x5879ed, 0x5879f2, 0x5879f9, 0x5879fe, 0x587a00, 0x587a02),
+                         [("mov", "eax, dword ptr [0x7c4858]"), ("mov", "eax, dword ptr [eax + 0x67c]"),
+                          ("mov", "ecx, 0x1a4"), ("idiv", "ecx"), ("test", "edx, edx"), ("jne", "0x587a8b")])
+        self.assertEqual(self.at(0x587a38, 0x587a3f, 0x587a4d, 0x587a56, 0x587a62, 0x587a69),
+                         [("cmp", "dword ptr [eax + 0x38f8], 0"), ("jle", "0x587a5c"), ("sub", "edx, 1"),
+                          ("mov", "dword ptr [eax + 0x38f8], edx"), ("cmp", "dword ptr [ecx + 0x38fc], 0"),
+                          ("jle", "0x587a8b")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x880), 0x52f6ce)
+        self.assertEqual(self.at(0x587a6b, 0x587a73, 0x587a85, 0x52f6e6, 0x52f6ec, 0x52f70e),
+                         [("push", "1"), ("sub", "ecx, 0x3b50"), ("call", "dword ptr [eax + 0x880]"),
+                          ("sub", "ecx, dword ptr [ebp + 8]"), ("mov", "dword ptr [edx + 0x744c], ecx"),
+                          ("mov", "dword ptr [edx + 0x7450], 0")])
+
     def test_a_no_starts_a_cry_and_the_crying_voice_and_soothing(self):
         for offset, target in CRY_SLOTS:
             self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
