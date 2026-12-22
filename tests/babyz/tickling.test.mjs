@@ -101,11 +101,12 @@ function tickleBaby({voice = false, brain3 = "50", feels = false, gestures = fal
   };
   const timers = [];
   const baby = {word: YES, tickles: 0, strokes: []};
+  const rand15 = () => baby.words?.shift() ?? baby.word;
   const clock = {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
-    Math: {random: () => baby.word / 32768},
+    Math: {random: () => rand15() / 32768},
   };
   const events = [], asked = [], {hear: hearLook, looks} = lookList();
   const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {},
@@ -115,7 +116,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false, gestures = fal
                  if (event.type === "babyz-petting-sound") baby.strokes.push(event.detail.index);
                  if (event.type === "babyz-baby-eyes") asked.push(event.detail.expression);
                }};
-  const state = unmindful(createBabyState(doc, () => baby.word, () => null));
+  const state = unmindful(createBabyState(doc, rand15, () => null));
   if (!feels) unfeeling(state);
   bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
                   goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]), state);
@@ -351,6 +352,28 @@ test("the tickle redraws its sitting pose below five percent only after pushing 
     baby.word = NO;
     assert.deepEqual(baby.update(), [draw === 4 ? "idle-2-3-0" : "follow-2-10-0"]);
     assert.equal(baby.state.action, draw === 4 ? 46 : 43);
+  }
+});
+
+test("the tickle can switch from pose 2 to pose 1 before a fast stroke", () => {
+  for (const draw of [49, 50]) {
+    const baby = tickleBaby({gestures: true});
+    // A second frame of action 2 lets the baby record the cursor before the next gesture.
+    baby.nodes["crib-sit-1"] = baby.nodes["crib-sit-0"];
+    baby.land();
+    baby.word = NO;
+    baby.hold("rag", 500, 590);
+    assert.deepEqual(baby.update(), ["planner-1"]);
+    // Babble's talk wait has expired, so its plan draws before the tickle. Then tired, look, eyes,
+    // giggle, event 27 and region switch. Play pose 2, then redraw the pose.
+    baby.words = [NO, NO, NO, NO, NO, NO, NO, YES, YES, 4 * draw];
+    assert.deepEqual(baby.updates(2), [["crib-sit-0"], ["crib-sit-1"]]);
+    assert.deepEqual(baby.words, []);
+    assert.equal(baby.state.action, 2);
+    baby.move(510, 590);
+    const path = draw === 49 ? ["follow-3-13-0", "poop-64-0"] : ["idle-3-2-0", "follow-2-10-0", "music-60-0"];
+    assert.deepEqual(baby.updates(1 + path.length).flat(), ["reach-24-3-0", ...path]);
+    assert.equal(baby.state.action, draw === 49 ? 64 : 60);
   }
 });
 

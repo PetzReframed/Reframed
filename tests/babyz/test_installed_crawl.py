@@ -789,6 +789,10 @@ class RebuiltCrawlTests(CrawlInputs):
         actions = candidate["scripts"]["actions"]
         variants = candidate["scripts"]["variants"]
         frames = {name: pose[0] for name, pose in zip(candidate["heldIds"], candidate["heldFrames"], strict=True)}
+        # The house includes music. Tickling uses its single-script action 60 alongside follow-up 696's action 43.
+        self.assertEqual(variants["60"], ["music-60-"])
+        self.assertEqual([name for name in frames if name.startswith("music-60-")],
+                         [f"music-60-{i}" for i in range(16)])
         for number, start, group, first, pickup, moves in (
             ("696", 1, "idle-2-", 3834, "idle-lift-2-", (43, 375)),
             ("697", 3, "idle-4-", 1602, "crib-lift-sit-", (46, 390)),
