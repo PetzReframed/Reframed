@@ -531,6 +531,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   if (grip) {
     const corners = JSON.parse(doc.getElementById("house-bar-corners").textContent);
     const pictures = bar.querySelectorAll("img");
+    // The house embeds PNGs. The hosted page replaces them with content-hashed paths.
+    const png = /^(?:data:image\/png;base64,[A-Za-z0-9+/]+={0,2}|\.\/assets\/[a-f0-9]{64}\.png)$/;
 
     function place(button, [style, rect]) {
       if (button) {
@@ -547,7 +549,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       grip.setAttribute("style", face.grip);
       face.pictures.forEach(([style, source], i) => {
         pictures[i].setAttribute("style", style);
-        pictures[i].setAttribute("src", source);
+        if (typeof source === "string" && png.test(source)) pictures[i].setAttribute("src", source);
+        else pictures[i].removeAttribute("src");
       });
       navRect = place(navButton, face.nav);
       cameraRect = place(cameraButton, face.camera);

@@ -197,8 +197,7 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
       Math.trunc(previous.reduce((sum, row, i) => sum + row[2] * basis[i][column], 0) / 256) || 0);
     const [x, y, z] = relativeZ;
     const deltaX = x === 0 && z === 0 ? 0 : rounded(Math.atan2(x, z) * 256 / (2 * Math.PI));
-    // The native vertical guard also reads the current first basis vector's Y.
-    const deltaY = y === 0 && basis[0][1] === 0 ? 0 : rounded(Math.atan2(y, z) * 256 / (2 * Math.PI));
+    const deltaY = y === 0 && z === 0 ? 0 : rounded(Math.atan2(y, z) * 256 / (2 * Math.PI));
     horizontal += deltaX;
     vertical += deltaY;
     const placement = sampling?.[index] === false ? null : texturePlacement(width, height, currentDiameter, horizontal, vertical);

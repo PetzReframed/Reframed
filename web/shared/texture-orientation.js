@@ -190,15 +190,17 @@ export function rotateNativeActorPointInPlace(xyz, yaw, pitch, roll, tilt) {
   xyz[0] = x; xyz[1] = y; xyz[2] = z;
 }
 
-export function rotationBasis(rotation, headRotation = null, actorRotation = null) {
+export function rotationBasis(rotation, headRotation = null, actorRotation = null, torsoRotation = null) {
   return identity().map(point => {
     const raw = rotateRawPoint(point, rotation);
-    const head = headRotation === null ? raw : rotateHeadPoint(raw, headRotation);
-    return actorRotation === null ? head : rotateNativeActorPoint(head, actorRotation);
+    let turned = headRotation === null ? raw : rotateHeadPoint(raw, headRotation);
+    if (torsoRotation !== null) turned = rotateHeadPoint(turned, torsoRotation);
+    return actorRotation === null ? turned : rotateNativeActorPoint(turned, actorRotation);
   });
 }
 
-export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null, sampling = null, actorRotations = null) {
+export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null, sampling = null,
+                                    actorRotations = null, torsoRotation = null) {
   if (!Array.isArray(rotations) || rotations.length < 1 || rotations.length > 4096) {
     throw new Error("Raw orientation trace requires 1 through 4096 frames");
   }
@@ -226,7 +228,7 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
   return rotations.map((rotation, index) => {
     const headRotation = headRotations?.[index] ?? null;
     const actorRotation = actorRotations?.[index] ?? null;
-    const basis = rotationBasis(rotation, headRotation, actorRotation);
+    const basis = rotationBasis(rotation, headRotation, actorRotation, torsoRotation);
     const head = headRotation === null ? {} : { headRotation: [...headRotation] };
     const actor = actorRotation === null ? {} : { actorRotation: { ...actorRotation } };
     const currentDiameter = diameters ? diameters[index] : diameter;
@@ -239,8 +241,7 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
       Math.trunc(previous.reduce((sum, row, i) => sum + row[2] * basis[i][column], 0) / 256) || 0);
     const [x, y, z] = relativeZ;
     const deltaX = x === 0 && z === 0 ? 0 : rounded(Math.atan2(x, z) * 256 / (2 * Math.PI));
-    // The native vertical guard also reads the current first basis vector's Y.
-    const deltaY = y === 0 && basis[0][1] === 0 ? 0 : rounded(Math.atan2(y, z) * 256 / (2 * Math.PI));
+    const deltaY = y === 0 && z === 0 ? 0 : rounded(Math.atan2(y, z) * 256 / (2 * Math.PI));
     horizontal += deltaX;
     vertical += deltaY;
     const placement = sampling?.[index] === false ? null : texturePlacement(width, height, currentDiameter, horizontal, vertical);

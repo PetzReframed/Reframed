@@ -544,7 +544,8 @@ attachment and rate limits. Reports are not served by HTTP; keep volume backups
 private because reports may contain explicitly attached player data.
 Compose also sets `PETZ_REHOMING_DIR=/data/rehoming` on the same private volume:
 with `PETZ_REHOMING_ENABLED=true`, pets players offer to each other wait there
-until adopted (see [Rehoming between players](deployment-settings.md#rehoming-between-players)).
+until adopted. The server then keeps a [private recovery copy](deployment-settings.md#recovering-an-adopted-pet)
+for the number of hours set by `PETZ_REHOMING_ADOPTED_RETENTION_HOURS`.
 They are not served by HTTP and contain pet names typed by players.
 
 The separate `logs` volume mounts at `/var/log/petz`. The server writes

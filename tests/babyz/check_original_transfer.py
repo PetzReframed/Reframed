@@ -29,7 +29,7 @@ def compare(exe, save):
 
     # Pages reached by LoadAPet, LoadInfo, PetzInfo and their nested records. No Windows process or disk I/O.
     for page in (0x412, 0x42f, 0x430, 0x432, 0x433, 0x474, 0x489, 0x493, 0x4a0, 0x4b9, 0x4ba, 0x599,
-                 0x5a8, 0x5b6, 0x5b8, 0x5b9, 0x5ba, 0x5bb, 0x5dc, 0x5df, 0x5e0, 0x5e1, 0x5e2, 0x5e8,
+                 0x57d, 0x5a8, 0x5b6, 0x5b8, 0x5b9, 0x5ba, 0x5bb, 0x5dc, 0x5df, 0x5e0, 0x5e1, 0x5e2, 0x5e8,
                  0x5eb, 0x5fb, 0x5fc, 0x5fd, 0x601, 0x602, 0x603, 0x604, 0x60a, 0x60b, 0x60c, 0x68a, 0x6b4):
         original(page << 12, 4096, UC_PROT_READ | UC_PROT_EXEC)
     original(0x6c8000, 0xb0000, UC_PROT_READ)
@@ -289,6 +289,22 @@ def compare(exe, save):
     run(0x499cde, len(picture), 250000)
     if stream.getvalue() != picture:
         raise AssertionError("Original writer changed the portrait")
+    if save[0xe10]:
+        # Feed the original reader's PetSavedColorInfo to XBallz::_loadColorInfo.
+        # A nonzero stored fill on an unmarked ball must leave its Linez color alone.
+        balls, sprite, linez = allocate(0x9940), allocate(0x188), allocate(0x1e280)
+        store(balls + 0xc, sprite)
+        store(sprite + 0x184, linez)
+        store(linez + 0x1d860, 52, 67)
+        store(stack, stop, info + 0x9c8)
+        cpu.reg_write(UC_X86_REG_ESP, stack)
+        cpu.reg_write(UC_X86_REG_ECX, balls)
+        cpu.emu_start(0x4896ed, stop, count=50000, timeout=400000)
+        if cpu.reg_read(UC_X86_REG_EIP) != stop:
+            raise AssertionError("The original color reader did not finish")
+        colors = (word(linez + 0x42a0), word(linez + 0x1d860), word(linez + 0x1d864), word(balls + 0x98f4 + 14 * 4))
+        if colors != (8, 22, 67, 9):
+            raise AssertionError(f"The original reader disagrees on eyelid, ball or paint colors {colors}")
     return len(save)
 
 

@@ -344,6 +344,28 @@ class InstalledActionSchedulerTests(unittest.TestCase):
                           ("call", "dword ptr [eax + 0x14]"), ("mov", "dword ptr [ecx + 0x34], 5"),
                           ("mov", "dword ptr [edx + 0x34], 5")])
 
+    def test_pause_cue_25_can_ask_for_the_player_after_a_script_pop(self):
+        # All three pauses can insert this cue before the eyelid action and the next sit.
+        sources = [source for source in (self.scp, *self.children.values()) if 48 in source.actions]
+        self.assertTrue(sources)
+        for source in sources:
+            self.assertEqual(len(source.actions[48].scripts), 3)
+            for offset in source.actions[48].scripts:
+                ops = [(op.command, op.arguments) for op in source.scripts[offset].instructions]
+                cue = ops.index(("cueCode1", (25,)))
+                self.assertEqual(ops[cue - 2:cue + 3],
+                                 [("startBlockChance1", (30,)), ("startBlockChance1", (50,)), ("cueCode1", (25,)),
+                                  ("endBlock0", ()), ("playAction2", (12, 1))])
+        # BabySprite::PopScript asks for the urgency of drama variable 0, then tests percentChance.
+        self.assertEqual(self.at(0x588a75, 0x588a7f, 0x588a84, 0x588a90, 0x588a92, 0x588a97, 0x588a9d,
+                                 0x588aab, 0x588ab8),
+                         [("call", "0x4dd52c"), ("push", "0x19"), ("call", "0x4d4774"), ("je", "0x588ace"),
+                          ("push", "0"), ("add", "ecx, 0x75c8"), ("call", "0x453851"),
+                          ("call", "dword ptr [eax + 0x394]"), ("je", "0x588ace")])
+        self.assertEqual(self.at(0x588aba, 0x588abc, 0x588abe, 0x588ac8),
+                         [("push", "0"), ("push", "-1"), ("push", "0x1f"), ("call", "dword ptr [edx + 0x5ac]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x5ac), 0x4351e4)
+
     def test_filters_answer_only_their_search_contexts(self):
         for address, context in ((0x542d82, 3), (0x54386e, 0), (0x543f2c, 3), (0x544548, 0), (0x546316, 3),
                                  (0x546ba5, 3), (0x547314, 3), (0x547cd1, 0), (0x548217, 0), (0x54821d, 3),

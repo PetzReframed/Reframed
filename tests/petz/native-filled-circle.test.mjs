@@ -12,6 +12,10 @@ import {createNativeHighlightCircle} from '../../web/petz/native-highlight-circl
 import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/native-texture-ownership.js';
 import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/petz/native-texture-images.js';
 import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
+import {createNativeLnzTextures} from '../../web/petz/native-lnz-textures.js';
+import {createNativeBitmapPaletteTables} from '../../web/petz/native-texture-codec.js';
+import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
+import {playsceneBmp} from './playscene-fixture.mjs';
 function fixture(width=160,height=150){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserSurfacePlatform(heap);
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n),info=alloc(1064);info.fill(0);const header=new DataView(info.buffer,info.byteOffset,info.length);header.setUint32(0,40,true);header.setUint16(12,1,true);
@@ -85,6 +89,37 @@ test('texture rows honor signed deltas, band byte wrap, selective colors, and th
  }
  assert.equal(releases,2);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+test('a pet texture list paints the same asymmetric rows in a room and in a picture',()=>{
+ const f=fixture(40,40),file=playsceneBmp(8,8,8),palette=file.slice(54,1078),tables=createNativeBitmapPaletteTables(palette);
+ const cache={field0:null,field4:0,field8:0},module={};
+ for(let row=0;row<8;row++)file.fill(20+row,1078+row*8,1078+row*8+8);
+ Object.assign(f.world,{
+  getShlGlobals:()=>({flag18:0,field518:module,field52c:0,field520:0}),
+  getNativeCircleTextureStackBytes:n=>new Uint8Array(n),getNativeTextureCache:()=>cache,
+  getNativeBitmapDibPalette:()=>palette,getNativeBitmapPaletteLookup:()=>tables.lookup,getNativeBitmapColorMap:()=>tables.colorMap,
+  readNativeLnzTextureRow(_,row){Object.assign(row,{path:new TextEncoder().encode('Coat.bmp\0'),mode:1,end:false});},
+  destroyNativeLnzTextureRow(){},updateInitGasGuage(){},reportRawMemoryDiagnostic(){},getLastError:()=>0,
+  findResource:()=>file,sizeofResource:()=>file.length,loadResource:()=>file,lockResource:()=>file,freeResource(){},
+ });
+ const lnz={field8cc:{field0:null,field4:0,field8:0},field8b8:null};
+ createNativeLnzTextures(f.world).populate(lnz,{field17c:{field10:{field4:[Uint8Array.of(1,0)],field8:1},field14:0}});
+ const texture=lnz.field8cc.field0[0];
+ Object.assign(f.p,{field20:10,field24:10,field28:18,field2c:18,field10:texture,fieldc:0});
+ f.heap.writePointer(f.heap.bytes(f.p),0x30,null);
+ assert.equal(createNativeSurfaceCircle(f.world).draw(f.s,f.p),true);
+ const {width,height,indices}=indexedBitmap(file),data=new Uint8ClampedArray(width*height*4);
+ indices.forEach((v,i)=>data.set([f.world.global662cd8[4*v+2],f.world.global662cd8[4*v+1],f.world.global662cd8[4*v],255],4*i));
+ let draws=0;
+ const preview=rasterNativeBall({radius:4,fuzz:0,color:'#000000',source:{width,height,data},
+  lookup:new NativeFuzzLookup(()=>((++draws)*97)&32767)});
+ const expected=new Uint8Array(f.s.field94.length);
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+  const at=(y*8+x)*4;
+  if(preview.data[at+3])expected.set([preview.data[at+2],preview.data[at+1],preview.data[at]],((39-10-y)*40+10+x)*3);
+ }
+ assert.deepEqual(f.s.field94,expected);
+});
+
 test('default circle path locks real texture variants, samples their pixels and balances cache locks',()=>{
  const f=fixture(40,40);f.world.getShlGlobals=()=>null;f.world.getNativeCircleTextureStackBytes=n=>new Uint8Array(n);
  const raw=f.alloc(0x144);raw.fill(0);const texture=createNativeTextureStorage(raw);texture.field0=NATIVE_TEXTURE_VTABLE;texture.fieldc=256;texture.field10=256;texture.field14=256;texture.field120=-1;

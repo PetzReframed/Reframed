@@ -14,7 +14,8 @@
 //   settings (BABYZ_SOUND_KEY) and voice option (BABYZ_VOICE_KEY) are kept and backed up with them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
-import {adoptionUuid, readBabySaveParts} from "./save-copy.mjs";
+import {savedPlaymates} from "./save-layout.mjs";
+import {adoptionUuid, hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 export {newBabyTraits} from "./adoption-traits.mjs";
 export {validFamiliarToys} from "./adoption-tail.mjs";
 
@@ -72,12 +73,13 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 
 // A playmate can come back in a different room or slot. Remember the house identifier
 // across visits, while the behavior code continues to address the other baby's live state.
-export function babyzRelations(id, raw, save, imported) {
+const validPeer = (id, peer) => peer !== id && typeof peer === "string" && ID.test(peer);
+
+export function readMeetings(id, raw) {
   const peers = new Map();
-  const validPeer = peer => peer !== id && typeof peer === "string" && ID.test(peer);
   try {
     for (const [peer, entry] of Object.entries(JSON.parse(raw) ?? {})) {
-      if (validPeer(peer) && Number.isInteger(entry?.value) && entry.value >= 0 && entry.value <= 100 &&
+      if (validPeer(id, peer) && Number.isInteger(entry?.value) && entry.value >= 0 && entry.value <= 100 &&
           Number.isSafeInteger(entry.lastInteraction) && entry.lastInteraction >= 0) {
         const record = {value: entry.value, lastInteraction: entry.lastInteraction};
         if (Number.isInteger(entry.lastThrow) && entry.lastThrow >= 0 && entry.lastThrow <= 0x7fffffff) {
@@ -89,22 +91,28 @@ export function babyzRelations(id, raw, save, imported) {
   } catch {
     // An unreadable list leaves this baby free to meet the others again.
   }
+  return peers;
+}
+
+export function babyzRelations(id, raw, save, imported) {
+  const peers = readMeetings(id, raw);
   // Keep original impressions out of browser writes until a meeting changes them.
   // Cache misses too so repeated glances only search the file once per playmate.
   const saved = new WeakMap();
   function get(other) {
     const key = other.houseId;
-    if (!validPeer(key)) return;
+    if (!validPeer(id, key)) return;
     if (peers.has(key)) return peers.get(key);
     if (!saved.has(other)) saved.set(other, imported?.lookup(other.relations?.uuid));
     return saved.get(other);
   }
   return {
     uuid: imported?.uuid,
+    changes: () => new Map(peers),
     has: other => get(other) !== undefined,
     get,
     set(other, entry) {
-      if (!validPeer(other.houseId)) return;
+      if (!validPeer(id, other.houseId)) return;
       peers.set(other.houseId, entry);
       save(JSON.stringify(Object.fromEntries(peers)));
     },
@@ -212,25 +220,46 @@ export function houseBaby(storage, first, playmate) {
   return null;
 }
 
-export function houseBabies(storage, first, visiting = null) {
-  const babies = new Map();
-  function include(id, name) {
-    if (storage.getItem(GRANDMA_PREFIX + id) === "1") visiting?.set(id, name);
-    else babies.set(id, name);
-  }
-  if (!storage) return babies;
+function* houseRecords(storage, first) {
+  if (!storage) return;
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
     try {
       const prefix = key?.startsWith(IMPORT_PREFIX) ? IMPORT_PREFIX : ADOPTION_PREFIX;
       if (!key?.startsWith(prefix)) continue;
       const record = houseMember(storage, first, key.slice(prefix.length));
-      if (record) include(record.id, record.name);
+      if (record) yield record;
     } catch {
       // Leave damaged records in storage, but never offer them for play.
     }
   }
+}
+
+export function houseBabies(storage, first, visiting = null, dependents = null) {
+  const babies = new Map();
+  for (const {id, name, save} of houseRecords(storage, first)) {
+    if (storage.getItem(GRANDMA_PREFIX + id) === "1") visiting?.set(id, name);
+    else {
+      babies.set(id, name);
+      if (dependents && save && hasDependentPortrait(save, readBabySaveParts(save).bodyEnd)) dependents.add(id);
+    }
+  }
   return babies;
+}
+
+// A second import of the same file makes its UUID ambiguous, even at Grandma's.
+// Keep native relationship lookups bounded independently of the number of settings in a backup.
+export function housePlaymates(storage, first) {
+  const ids = new Map();
+  for (const {id, save, appearance, nativeId} of houseRecords(storage, first)) {
+    const identity = id === first ? nativeId : id;
+    const uuid = save ? savedPlaymates(save)?.uuid : appearance && identity &&
+      Array.from(adoptionUuid(identity), byte => byte.toString(16).padStart(2, "0")).join("");
+    if (!uuid) continue;
+    ids.set(uuid, ids.has(uuid) ? null : id);
+    if (ids.size > 256) return new Map();
+  }
+  return new Map([...ids].filter(([, id]) => id).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 // A kept baby's value; the save must be one the game reads.

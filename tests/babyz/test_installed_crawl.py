@@ -472,6 +472,24 @@ class InstalledCrawlTests(CrawlInputs):
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
 
+    def test_auto_drop_clears_the_chest_large_toys_and_other_babies(self):
+        # Screen size 100, append the chest and look for other characters in the room.
+        self.assertEqual(self.at(0x53f15b, 0x53f1a7, 0x53f20b, 0x53f210, 0x53f35f, 0x53f53f),
+                         [("call", "dword ptr [edx + 0x488]"), ("mov", "dword ptr [ebp - 0x12c], 0x64"),
+                          ("call", "0x5ec20e"), ("mov", "edx, dword ptr [0x7c905c]"),
+                          ("mov", "edx, dword ptr [0x7c7420]"), ("call", "dword ptr [edx + 0x684]")])
+        # Strict horizontal overlap and bottom strictly inside the obstacle.
+        self.assertEqual(self.at(0x53fd50, 0x53fd58, 0x53fd60, 0x53fd68),
+                         [(branch, "0x53fd6e") for branch in ("jle", "jge", "jge", "jle")])
+        self.assertEqual(self.at(0x53f56e, 0x53f57a, 0x53f58d, 0x53f599, 0x53f5cd, 0x53f721, 0x53f73e),
+                         [("mov", "ecx, dword ptr [eax + 0x43f8]"), ("cmp", "dword ptr [ebp - 0x17c], 0xffffb1e0"),
+                          ("add", "edx, 0x14"), ("mov", "dword ptr [ebp - 0xac], 0x96"), ("sub", "edx, 0x64"),
+                          ("setg", "cl"), ("setl", "cl")])
+        # Only the middle box rechecks the depth. PickFrom2 receives +150 then -150.
+        self.assertEqual(self.at(0x53f92b, 0x53f99c, 0x53f99e, 0x53f9a5, 0x53f9a6, 0x53fc7f, 0x53fd1d),
+                         [("cmp", "dword ptr [ebp - 0x198], 0xffffb1e0"), ("neg", "eax"), ("push", "eax"),
+                          ("push", "ecx"), ("call", "0x4f8f5f"), ("push", "0x11"), ("mov", "ecx, 0xa")])
+
     def test_a_near_floor_landing_faces_the_nearest_toy_and_can_look_at_it(self):
         # The dropped state draws the look bit before DoWeNeedToAutoDrop. An auto-drop or sleep skips the toy search.
         self.assertEqual(self.at(0x53bf09, 0x53bf0f, 0x53bf13, 0x53bf18, 0x53bf1c, 0x53bf1f, 0x53bf25),
@@ -677,6 +695,9 @@ class RebuiltCrawlActionTests(CrawlInputs):
         self.assertEqual(len(view["frames"]), len(fourth["frames"]))
         self.assertEqual(view["initialPickupAction"], 17)
         self.assertEqual(view["idleGroups"]["entry-alternate-"], {"states": (24, 24), "pickup": "held-reference-"})
+        # Floor action 2 can reuse both strips because transition 286 is available separately.
+        self.assertEqual(view["cribGroups"]["crib-3-24-"]["states"], (3, 24))
+        self.assertEqual(view["scripts"]["variants"]["2"], ["crib-sit-"] * 3 + ["entry-alternate-"])
         alternate = [(name, number) for name, (number, _) in zip(view["heldIds"], view["heldFrames"], strict=True)
                      if name.startswith("entry-alternate-")]
         self.assertEqual(alternate, [(f"entry-alternate-{i}", number) for i, number in enumerate(fourth["frames"])])
@@ -763,11 +784,15 @@ class RebuiltCrawlTests(CrawlInputs):
         entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
                                 include_crib=True, include_chair=True, include_table=True, include_reach=True,
                                 include_crawl=True, include_music=True, include_greetings=True, include_carry=True,
-                                include_entry_choices=True)
+                                include_entry_choices=True, include_standing=True)
         candidate = entry["candidates"][0]
         actions = candidate["scripts"]["actions"]
         variants = candidate["scripts"]["variants"]
         frames = {name: pose[0] for name, pose in zip(candidate["heldIds"], candidate["heldFrames"], strict=True)}
+        # The house includes music. Tickling uses its single-script action 60 alongside follow-up 696's action 43.
+        self.assertEqual(variants["60"], ["music-60-"])
+        self.assertEqual([name for name in frames if name.startswith("music-60-")],
+                         [f"music-60-{i}" for i in range(16)])
         for number, start, group, first, pickup, moves in (
             ("696", 1, "idle-2-", 3834, "idle-lift-2-", (43, 375)),
             ("697", 3, "idle-4-", 1602, "crib-lift-sit-", (46, 390)),
@@ -789,6 +814,18 @@ class RebuiltCrawlTests(CrawlInputs):
         self.assertEqual(actions["666"], [[["playLayeredVocalAction3", n, 1, 0]] for n in (118, 118, 108)])
         self.assertLessEqual({"23", "24", "108", "118"}, candidate["vocalActions"].keys())
         self.assertEqual(variants["531"], ["greet-531-0-", "greet-531-1-"])
+        # Action 673 reuses the first standing fall's poses, with its own gesture, cue and scuffle.
+        self.assertEqual(actions["672"], [[["playAction2", 673, 1], ["playAction2", 470, ["rand2", 0, 1]],
+                                          ["cueCode1", 5], ["playAction2", 471, 1], ["playAction2", 3, ["rand2", 0, 2]]]])
+        self.assertEqual(actions["674"], [[["playLayeredAction3", n, 1, 0]] for n in (111, 111, 111, 118, 108, 109, 110)])
+        self.assertLessEqual({"108", "109", "110", "111", "118"}, candidate["vocalActions"].keys())
+        self.assertEqual(variants["673"], ["stand-673-0-"])
+        self.assertEqual(candidate["idleGroups"]["stand-673-0-"]["states"], (1, 48))
+        self.assertEqual(candidate["scripts"]["standing"]["before"]["stand-673-0-"], {0: [["playAction2", 674, 1]]})
+        fall = [index for index, name in enumerate(candidate["heldIds"]) if name.startswith("stand-673-0-")]
+        self.assertEqual([candidate["heldFrames"][i][0] for i in fall], [frames[f"stand-469-0-{i}"] for i in range(16)])
+        self.assertEqual([i for i, index in enumerate(fall) if candidate["heldCueMasks"][index] == 1 << 24], [0])
+        self.assertEqual([i for i, index in enumerate(fall) if candidate["heldScuffles"][index]], [2])
         motions = {name: (frame, mask) for name, (frame, _), mask in
                    zip(candidate["heldIds"], candidate["heldFrames"], candidate["heldCueMasks"], strict=True)
                    if name.startswith(("greet-", "carry-"))}

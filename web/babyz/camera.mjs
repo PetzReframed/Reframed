@@ -537,7 +537,18 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
 
   // A camera press while the dialog is open presses its default button (PetzApp::HandleShlRequest_Photo,
   // VA 0x50e390), otherwise it takes the kind the take buttons kept.
-  doc.addEventListener("babyz-house-camera-press", () => take(parts?.dialog.open ? chosen : kept));
+  const press = () => take(parts?.dialog.open ? chosen : kept);
+  doc.addEventListener("babyz-house-camera-press", press);
+  // PetzApp::DoWM_KEYDOWN (VA 0x50dbf8) lets Space take a photo without a free hand. Leave focused
+  // controls and keyboard toys their own Space, and don't fill the gallery with key repeats under Auto Save.
+  doc.addEventListener("keydown", event => {
+    if (event.key !== " " || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey ||
+        event.metaKey || event.shiftKey || event.target !== doc.body || doc.body.isContentEditable ||
+        controls.hidden || button.hidden ||
+        doc.querySelector("dialog[open]:not(#babyz-camera), :popover-open, #house-nav:not([hidden])")) return;
+    event.preventDefault();
+    if (!event.repeat) return press();
+  });
   // With Auto Save on, the camera opens no dialog. General Options or the
   // standalone gallery control can turn it off again.
   const opener = doc.getElementById("babyz-photos-open");

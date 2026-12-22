@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBlocks, bumpBlocks, canStackOnTop, canStackToTheSide, physicsRect, restOn, roomBlocks, topple}
   from "../../web/babyz/blocks.mjs";
+import {bindToyCars} from "../../web/babyz/toy-car.mjs";
 import {bindNurseryToy, restoreMembership} from "../../web/babyz/intercom.mjs";
 
 test("a block is measured by the middle of its frame without the left 10 columns and the top 9 rows", () => {
@@ -117,8 +118,10 @@ function playroom(sounds, asked = []) {
   const cells = Array(10).fill("300").join(","), materials = Array(8).fill("d".repeat(10)).join(",");
   const surface = {dataset: {floorCell: "64", roomFloors: cells, roomMaterials: materials}};
   const scene = {
-    dataset: {},
+    dataset: {room: "Playroom"},
     addEventListener(type, fn) { (heard[type] ??= []).push(fn); },
+    removeEventListener(type, fn) { heard[type] = heard[type].filter(listener => listener !== fn); },
+    append(view) { view.parentElement = scene; },
     dispatchEvent(event) {
       asked.push(event.type);
       for (const fn of heard[event.type] ?? []) fn(event);
@@ -144,12 +147,14 @@ function playroom(sounds, asked = []) {
     const listeners = {};
     const toy = {
       ...element({transform: `translate(${at[0]} ${at[1]})`}), id, dataset: {toyKind: kind, room: "Playroom"}, frames,
-      listeners, ownerDocument: doc, closest: () => scene, setPointerCapture() {},
+      listeners, ownerDocument: doc, closest: () => toy.ownerSVGElement.parentElement, setPointerCapture() {},
       addEventListener(type, fn) { listeners[type] = fn; },
       dispatchEvent(event) {
         if (!["babyz-bucket-drop", "babyz-closet-grab"].includes(event.type)) sounds.push(event.type);
         listeners[event.type]?.(event);
-        for (const fn of heard[event.type] ?? []) fn(event);
+        if (toy.closest(".scene") === scene) {
+          for (const fn of heard[event.type] ?? []) fn(event);
+        } else if (event.bubbles) toy.closest(".scene").dispatchEvent(event);
       },
       querySelectorAll(selector) {
         const [, name, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
@@ -158,7 +163,7 @@ function playroom(sounds, asked = []) {
       },
     };
     toy.ownerSVGElement = {
-      ...element(), style: {zIndex: ""}, viewBox: {baseVal: {width: 640, height: 480}},
+      ...element(), parentElement: scene, style: {zIndex: ""}, viewBox: {baseVal: {width: 640, height: 480}},
       getScreenCTM: () => ({inverse() {}}),
       createSVGPoint: () => ({matrixTransform() { return this; }}),
       querySelector: () => toy,
@@ -206,13 +211,40 @@ function clockWith(records, random = () => 0) {
   return {clock, advance, run};
 }
 
+// The chest accepts a toy released near the left edge. The Back Yard starts with no blocks or models.
+function withChest({doc, scene}) {
+  const yard = new EventTarget(), picture = {firstElementChild: {}};
+  yard.dataset = {room: "Back Yard"};
+  yard.querySelector = selector => selector === "[data-room-floors]" ? scene.querySelector(selector) : null;
+  yard.querySelectorAll = () => [];
+  yard.append = view => { view.parentElement = yard; };
+  const find = doc.getElementById, all = doc.querySelectorAll;
+  doc.getElementById = id => id === "babyz-chest" ? {} : id === "chest-picture-block-bucket" ? picture : find(id);
+  doc.querySelectorAll = selector => selector === "section.house-room"
+    ? [{dataset: yard.dataset, querySelector: () => yard}] : all(selector);
+  for (const target of [scene, yard]) {
+    target.addEventListener("babyz-chest-drop", ({detail}) => {
+      if (detail.point[0] > 80) return;
+      if (detail.toy.dataset.toyKind === "block-bucket") assert.equal(detail.frame, picture.firstElementChild);
+      else assert.equal(detail.frame.name, "ShortRollB29 0");
+      detail.slot = 1;
+    });
+    target.addEventListener("babyz-chest-restore", ({detail}) => {
+      if (detail.toy.dataset.toyKind === "block") assert.equal(detail.frame.name, "ShortRollB29 0");
+      detail.accepted = true;
+    });
+  }
+  return yard;
+}
+
 // The room with the hidden models of two blocks and a bucket at rest at (400, 350): its draw rectangle is
 // (400, 350)-(460, 430), and the 35 rows below its top give the block. Every draw is 0, so the bucket gives the first
 // model, a block the hand takes shows the first face of ShortRollB29, and a block draws friction 28, bounce 35 and
 // size 35.
-function room(records = new Map(), random = () => 0) {
+function room(records = new Map(), random = () => 0, travel = false) {
   const sounds = [], asked = [];
   const page = playroom(sounds, asked);
+  const yard = travel && withChest(page);
   const timing = clockWith(records, random);
   bindBlocks(page.doc);
   for (const letter of ["1", "2"]) {
@@ -222,6 +254,7 @@ function room(records = new Map(), random = () => 0) {
   }
   const bucket = page.add("playroom-block-bucket-closet-1", "block-bucket", BUCKET, [60, 80], [400, 350]);
   bindNurseryToy(bucket, timing.clock);
+  if (travel) restoreMembership(page.doc, timing.clock);
   const copy = number => page.doc.getElementById("playroom-block-1-closet-" + number);
   // A press on the bucket's top gives the hand the next block, which the hand lets go gently with its corner at
   // (x, y): the hand holds a block by (300, 300).
@@ -239,13 +272,104 @@ function room(records = new Map(), random = () => 0) {
     letGo(block, x, y);
     return block;
   }
-  return {...page, ...timing, sounds, asked, records, bucket, take, letGo, drop};
+  return {...page, ...timing, sounds, asked, records, bucket, take, letGo, drop, yard};
 }
 
 const shown = toy => toy.frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
 const place = toy => /^translate\((\S+) (\S+)\)$/.exec(toy.attributes.transform).slice(1).map(Number);
 const inStructure = toy => "data-block-structure" in toy.attributes;
 const record = (records, toy) => JSON.parse(records.get(key(toy.id)));
+
+function unpack(toy, scene) {
+  const detail = {pointer: HAND, scene};
+  toy.dispatchEvent(new CustomEvent("babyz-chest-take", {detail}));
+  assert.equal(detail.taken, true);
+  assert.equal(scene.dataset.heldToy, toy.id);
+}
+
+test("the bucket gives both hands blocks in the destination and takes them back there", () => {
+  const records = new Map();
+  const {bucket, scene, yard, letGo, run, take, doc, asked} = room(records, undefined, true);
+  bucket.listeners.pointerdown({...HAND, clientX: 430, clientY: 400});
+  letGo(bucket, 20, 300);
+  assert.equal(record(records, bucket).chest, 1);
+  const inside = {};
+  bucket.dispatchEvent(new CustomEvent("babyz-bucket-reach", {detail: inside}));
+  assert.equal(inside.block, undefined);
+  unpack(bucket, yard);
+  letGo(bucket, 400, 350);
+  run(5);
+  const base = take();
+  assert.equal(yard.dataset.heldToy, base.id);
+  assert.equal(scene.dataset.heldToy, undefined);
+  letGo(base, 100, 300);
+  assert.equal(record(records, base).destination, "Back Yard");
+  const oldDrop = {rect: [410, 360, 442, 393], bucketLevel: -1};
+  scene.dispatchEvent({type: "babyz-bucket-drop", detail: oldDrop});
+  assert.equal(oldDrop.bucketLevel, -1);
+  const spare = take();
+  letGo(spare, 410, 360);
+  assert.equal(doc.getElementById(spare.id), null);
+  const reach = {};
+  bucket.dispatchEvent(new CustomEvent("babyz-bucket-reach", {detail: reach}));
+  const top = reach.block;
+  assert.equal(top.closest(".scene"), yard);
+  assert.deepEqual(place(top), place(bucket));
+  assert.equal(roomBlocks(scene).length, 0);
+  doc.dispatchEvent({type: "babyz-toy-baby-hold", detail: {toy: top.id}});
+  top.setAttribute("transform", "translate(100 270)");
+  doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {toy: top.id, base: base.id}});
+  assert.equal(record(records, top).stack, base.id);
+  assert.ok(asked.includes("babyz-block-stack"));
+  const again = room(records, undefined, true);
+  assert.equal(again.bucket.closest(".scene"), again.yard);
+  const column = {base: again.doc.getElementById(base.id), x: 150};
+  again.yard.dispatchEvent(new CustomEvent("babyz-block-top", {detail: column}));
+  assert.equal(column.top.id, top.id);
+  assert.deepEqual(place(column.top), [100, 275]);
+  column.top.listeners.pointerdown({...HAND, clientX: 110, clientY: 280});
+  again.letGo(column.top, 410, 360);
+  assert.equal(again.doc.getElementById(top.id), null);
+  assert.equal(roomBlocks(again.yard).length, 1);
+  assert.equal(record(records, column.base).stack, undefined);
+  assert.equal(roomBlocks(again.scene).length, 0);
+});
+
+test("a block leaves its old tower for the chest and can join a tower in another room", () => {
+  const records = new Map();
+  const first = room(records, undefined, true);
+  const base = first.drop(100, 300), top = first.drop(100, 270);
+  top.listeners.pointerdown({...HAND, clientX: 110, clientY: 280});
+  first.letGo(top, 20, 300);
+  assert.equal(record(records, top).chest, 1);
+  assert.equal(record(records, top).stack, undefined);
+  assert.equal(inStructure(base), false);
+  const next = room(records, undefined, true);
+  const moved = next.doc.getElementById(top.id);
+  assert.equal(moved.dataset.chestSlot, "1");
+  unpack(moved, next.yard);
+  moved.listeners.pointercancel(HAND);
+  assert.equal(moved.dataset.chestSlot, "1");
+  assert.equal(record(records, moved).chest, 1);
+  unpack(moved, next.yard);
+  next.letGo(moved, 100, 300);
+  assert.equal(inStructure(moved), false);
+  assert.deepEqual(shown(moved), ["ShortRollB29 0"]);
+  assert.deepEqual(roomBlocks(next.scene).map(piece => piece.body.toy.id), [base.id]);
+  const other = next.doc.getElementById(base.id);
+  other.listeners.pointerdown({...HAND, clientX: 110, clientY: 305});
+  next.letGo(other, 20, 300);
+  unpack(other, next.yard);
+  next.letGo(other, 100, 270);
+  assert.equal(record(records, other).stack, moved.id);
+  assert.equal(roomBlocks(next.scene).length, 0);
+  assert.equal(roomBlocks(next.yard).length, 2);
+  const detail = {rect: [90, 300, 140, 340], vx: 20, vy: 0, rolling: true};
+  next.scene.dispatchEvent({type: "babyz-block-bump", detail});
+  assert.equal(inStructure(moved), true);
+  next.yard.dispatchEvent(new CustomEvent("babyz-block-bump", {detail}));
+  assert.equal(inStructure(moved), false);
+});
 
 test("a press on the bucket's top gives the hand a block, and one below it carries the bucket", () => {
   const {bucket, sounds, records, take, toys} = room();
@@ -551,6 +675,59 @@ test("a toy that rolls into the base of a structure knocks the base away, and th
   assert.equal(place(base)[1], 300);
   assert.ok(place(top)[1] >= 300, `the upper block lies at ${place(top)}`);
   assert.ok(sounds.includes("babyz-block-fall"), sounds.join(" "));
+});
+
+function carInPlayroom({doc, add, clock, scene}, at) {
+  bindToyCars(doc);
+  const groups = [["RestingSW", 1], ["DrivingSW", 10], ["GrabbedSW", 1], ["DroppedSW", 1], ["BeepingSW", 5]];
+  const car = add("playroom-toy-car-closet-1", "toy-car", groups, [80, 80], at);
+  bindNurseryToy(car, clock);
+  const contacts = [];
+  scene.addEventListener("babyz-block-bump", ({detail}) => {
+    if (detail.toy === car) contacts.push(detail);
+  });
+  return {car, contacts};
+}
+
+test("the Red Toy Car can clip a tower's base before its smaller crash area gets there", () => {
+  const page = room();
+  const base = page.drop(100, 300), top = page.drop(100, 270);
+  const {car, contacts} = carInPlayroom(page, [128, 260]);
+  // The base ends at 127. The car heads SW, but its separate physics angle starts at zero.
+  page.run(3);
+  assert.equal(place(car)[0], 127);
+  assert.ok(inStructure(base) && inStructure(top));
+  page.run(2);
+  assert.ok(!inStructure(base) && !inStructure(top));
+  const hit = contacts.find(({rect}) => rect[0] < 127);
+  assert.ok(hit.rect[0] + 20 > 127);
+  assert.deepEqual([hit.vx, hit.vy, hit.rolling], [10, 0, true]);
+  assert.ok(!page.sounds.includes("babyz-toy-car-crash"));
+  const count = contacts.length;
+  page.advance();
+  assert.ok(place(base)[0] > 100);
+  assert.equal(contacts.length, count);
+});
+
+test("a free car checks a stack at ground level, a held one skips it and a falling one checks only once", () => {
+  const page = room();
+  const base = page.drop(100, 300), top = page.drop(100, 270);
+  const {car, contacts} = carInPlayroom(page, [100, 223]);
+  // Only the top is inside the full car frame. No engine movement is needed for GetSpeed to answer 10.
+  page.advance();
+  assert.equal(contacts.length, 1);
+  assert.ok(contacts[0].rolling);
+  assert.ok(inStructure(base) && inStructure(top));
+  const hand = {...HAND, clientX: 228, clientY: 140};
+  car.listeners.pointerdown(hand);
+  page.advance();
+  assert.equal(contacts.length, 1);
+  car.listeners.pointerup({...hand, timeStamp: 31});
+  page.advance();
+  assert.equal(contacts.length, 2);
+  assert.equal(contacts[1].rolling, false);
+  assert.ok(Math.abs(Math.hypot(contacts[1].vx, contacts[1].vy) - 10) < 1e-8);
+  assert.ok(inStructure(base) && inStructure(top));
 });
 
 test("a toy that moves out of the hand tells the room's structures", () => {

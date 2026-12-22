@@ -1,5 +1,5 @@
 import { PetDocument } from "../pet-document.js";
-import { inspectPetAppearance, inspectPetHeader, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { inspectPetAppearance, savedBodyFatness, inspectPetHeader, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { decodeLnzText, encodeLnzText, findBytes } from "./lnz-text.js";
 import { PetEditorRefusal, petEditorErrorText } from "./pet-editor-refusal.js";
 import { VisualPetEditor } from "./visual-editor.js";
@@ -9,7 +9,7 @@ import { installPetEditorStyle } from "./pet-editor-style.js";
 // The editor opens a pet file whose saved needs lie outside 0 to 100 (a file edited by hand; the game loads it): the
 // inspection reports those needs instead of refusing the file, the window names them, and the preview draws the saved
 // age and fatness at the nearest of 0 and 100. The file keeps the values.
-const INSPECTION = Object.freeze({ needs: "report" });
+const INSPECTION = Object.freeze({ needs: "report", savedColors: true });
 const inRange = value => Math.min(100, Math.max(0, value));
 
 // Text fields own their draft history. Other editor controls use the pet document's history.
@@ -227,6 +227,9 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
       petAppearance: {
         adult: petDefinition("adult"), juvenile: petDefinition("juvenile"),
         age: inRange(model.inspection.biorhythms.find(item => item.name === "Age").value),
+        bodyFatness: model.bodyFatness, furSeed: model.inspection.lnzVariationSeed,
+        ballColors: model.inspection.appearance.ballColors, groupColors: model.inspection.appearance.groupColors,
+        eyelidOverride: model.inspection.appearance.eyelidOverride,
         fatness: inRange(model.inspection.biorhythms.find(item => item.name === "Fatness").value),
       },
     } : null);
@@ -241,6 +244,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     const whole = { key: "whole", label: t("petEditor.region.whole"), offset: 0, byteLength: model.bytes.length, editable: false };
     const info = inspectPetAppearance(model.bytes, INSPECTION);
     model.inspection = info;
+    model.bodyFatness = savedBodyFatness(model.bytes, info);
     model.regions = [whole, ...["adult", "juvenile"].map(stage => ({
       ...info.appearance[stage], key: stage, stage, label: t(`petEditor.region.${stage}`), editable: true,
     })), { key: "picture", label: t("petEditor.region.picture"), offset: info.payloadOffset + info.payloadBytes,

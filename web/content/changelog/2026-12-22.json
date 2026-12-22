@@ -1,0 +1,32 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "The Adoption Center’s house button now opens Petz Looking for a Home directly. Choose Rehome one of my Petz... in the same window to return a pet from your own household."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager now loads more custom Petz 4 toyz, including toys with high IDs and shorter animations. Custom bags, treat boxes and sprays can keep their own pictures for the items they produce. If you import a Despawn Phaser or Pet Despawn Phaser, you can send Petz back to the Case. An imported Sleep Ray can put them to sleep."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager now accepts custom Petz 4 bows that previously failed with “Invalid item geometry row.”"
+    },
+    {
+      "type": "fix",
+      "message": "Long or back-to-back animations on imported toyz no longer stop the game at 256 frames. More Petz 4 and 5 treat boxes and sprays can be imported with their own IDs."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a Clothes Closet crash and missing garment parts caused by extra blank lines in custom clothing. Embedded patterns also work when the file spells out the default texture size."
+    },
+    {
+      "type": "fix",
+      "message": "A visiting pet can no longer be sent home by a late server reply while you adopt it. The adoption sound waits for the first save. If saving fails, keep the pet reference and contact the server operator. Server operators can set how long private recovery copies are kept."
+    },
+    {
+      "type": "fix",
+      "message": "Coat patterns no longer appear upside down on Petz in the room. Petz keep their build when they grow or change clothes. Editor previews and new Rehome pictures now show the pet’s build, paint, shading and changing coat as it grows. Markings stay in place when a pet holds a pose. Previewing a turn offscreen no longer makes coat patterns jump. Custom parts keep their positions and connecting lines draw in the right order. An oversized textured line no longer stops the whole picture from loading."
+    }
+  ]
+}

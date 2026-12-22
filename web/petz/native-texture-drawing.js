@@ -1,6 +1,6 @@
 import {isNativeEditorDrawPortTable} from './native-editor-area-tables.js';
 import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeRuntimePointerWordsAreDirect} from '../shared/native-runtime-memory.js';
-import { createNativeTextureImages, copyNativeTextureRow, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
+import { createNativeTextureImages, copyNativeTextureRow, isNativeCoatSource, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
 import { createNativeTextureDibDrawing } from "./native-texture-dib-drawing.js";
 import { createNativeTextureSprite } from "./native-texture-sprite.js";
 import {cancelStackedPortrait} from './native-pet-portrait-coverage.js';
@@ -178,9 +178,13 @@ export function createNativeTextureDrawing(world) {
       ? Math.min(sourceWidth, destinationStride - x) : sourceWidth;
     let destinationOffset = add(Math.imul(destinationStride, y), x), sourceOffset = 0;
     const rows = Math.min(signed(dib.field0) >>> 0, sub(area.fieldc, area.field4) >>> 0);
+    // The coat sampler and indexed DIB both start at the bottom. Anchor the
+    // pattern at tile row zero, even when the last repeat is only a partial one.
+    const coat = clipTextureRow && isNativeCoatSource(surface.field134);
     for (let row = 0; row < rows; row++) {
       if (row >= 1048576) fail("bounded bitmap row traversal");
-      if (copiedWidth) copyNativeTextureRow(destination, source, destinationOffset, sourceOffset, copiedWidth, tail);
+      const start = coat ? ((y - row) % dib.field0) * sourceWidth : sourceOffset;
+      if (copiedWidth) copyNativeTextureRow(destination, source, destinationOffset, start, copiedWidth, tail);
       destinationOffset = sub(destinationOffset, destinationStride);
       sourceOffset = add(sourceOffset, dib.field4);
     }

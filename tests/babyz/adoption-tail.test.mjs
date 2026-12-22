@@ -111,6 +111,64 @@ test("all 512 familiar classes reopen with the final index beyond one byte", () 
   assert.throws(() => adoptionTail(uuid, () => 0, time, [...toys, 712]), /familiar/);
 });
 
+function experiencedBaby(overrides = {}, options = {}) {
+  return fullBaby({uuid, saved: time, associations: {
+    keys: [{classId: -1, indices: [0], uuid}, {classId: 100, indices: [1]}, {classId: 23, indices: [2, 4]},
+           {classId: -19, indices: [3]}],
+    goals: [{id: 20000, indices: [0, 1, 2, 3]}, {id: 23, indices: [4]}],
+    values: [0, 5, 0, -16, 73], times: [1, 2, 3, 4, 5], ...overrides,
+  }, ...options});
+}
+
+test("an imported baby can learn another class without flattening a favorite or losing its dislikes", () => {
+  const source = experiencedBaby();
+  const updated = editCareFields(source, {savedTime: time + 1});
+  const copy = transferFamiliarToys(updated, [23, -19, 212], source.length + 38);
+  assert.ok(copy);
+  assert.deepEqual([...savedBabyLayout(copy).attitudes.associations], [[100, 5], [23, 36], [-19, -16], [212, 0]]);
+  assert.equal(transferFamiliarToys(copy, [212], 1048576), copy);
+  assert.deepEqual(restoreFamiliarToys(source, copy), {copy: updated, familiar: [212]});
+  const expected = experiencedBaby({
+    keys: [{classId: -1, indices: [0], uuid}, {classId: 100, indices: [1]}, {classId: 23, indices: [2, 4]},
+           {classId: -19, indices: [3]}, {classId: 212, indices: [5]}],
+    goals: [{id: 20000, indices: [0, 1, 2, 3, 5]}, {id: 23, indices: [4]}],
+    values: [0, 5, 0, -16, 73, 0], times: [1, 2, 3, 4, 5, time + 1],
+  });
+  assert.deepEqual(copy, editCareFields(expected, {savedTime: time + 1}));
+  const altered = experiencedBaby({values: [0, 6, 0, -16, 73]});
+  assert.equal(restoreFamiliarToys(altered, copy).familiar, null);
+});
+
+test("another baby's identifier stays separate from ordinary toys with the same class", () => {
+  const other = adoptionUuid("bcdef0123456789a".repeat(4));
+  const withPeer = peer => experiencedBaby({
+    keys: [{classId: -1, indices: [0], uuid}, {classId: 100, indices: [1]}, {classId: 23, indices: [2, 4]},
+           {classId: -1, indices: [3], uuid: peer}],
+  });
+  const source = withPeer(other);
+  const copy = transferFamiliarToys(source, [-1], 1048576);
+  assert.ok(copy);
+  assert.deepEqual([...savedBabyLayout(copy).attitudes.associations], [[100, 5], [23, 36], [-1, 0]]);
+  assert.deepEqual(restoreFamiliarToys(source, copy), {copy: source, familiar: [-1]});
+  assert.equal(transferFamiliarToys(withPeer(uuid), [-1], 1048576), null);
+});
+
+test("ambiguous, incomplete or out-of-range associations keep their original bytes", () => {
+  for (const invalid of [
+    {goals: [{id: 20000, indices: [0, 1, 2, 3]}, {id: 20000, indices: [4]}]},
+    {goals: [{id: 20000, indices: [0, 1, 2, 3, 4]}]},
+    {goals: [{id: 20000, indices: [0, 1, 2, 3]}, {id: 23, indices: [3]}]},
+    {goals: [{id: 20000, indices: [0, 1, 2, 3]}, {id: 23, indices: [5]}]},
+    {goals: [{id: 20000, indices: [0, 1, 3]}, {id: 23, indices: [2]}]},
+    {times: [1, 2, 3, 4]}, {times: [1, 2, 3, 4, -1]}, {values: [0, 1, 2, 3, 101]},
+  ]) {
+    const save = experiencedBaby(invalid);
+    const original = save.slice();
+    assert.equal(transferFamiliarToys(save, [212], 1048576), null);
+    assert.deepEqual(save, original);
+  }
+});
+
 test("a second download adds only new neutral toy classes while preserving prior timestamps", () => {
   const original = solo(adoptionTail(uuid, () => 0, time, [23]));
   const current = editCareFields(original, {savedTime: time + 9, fullness: 72});

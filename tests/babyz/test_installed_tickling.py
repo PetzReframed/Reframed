@@ -49,6 +49,37 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x58812e, "ff929c060000")
         self.same(0x58814c, "ff9294060000")
 
+    def test_petting_cursor_actions_and_four_recordings(self):
+        # UpdateTicklingCursor waits for XCursor's empty stack and skips the brush-like toys. Byte 0x5366
+        # alternates. The second touch gives action 10 for a petting region, or actions 4 and 5 off it.
+        self.same(0x5cee61, "e8d1a9ecff25ff00000085c00f84f3000000")
+        self.same(0x5cee7b, "ff92ec04000025ff00000085c00f85d8000000")
+        self.same(0x5cef04, "8a886653000085c9750c8b55fcc6826653000001eb4c8b45fcc6806653000000")
+        self.same(0x5cef27, "83b9685300000074186a0a")
+        self.same(0x5cef40, "ff90cc030000eb1e6a016a04")
+        self.same(0x5cef52, "e800a2ecff6a016a05")
+        self.same(0x5cef61, "e8f1a1ecff")
+        # XCursor stores the initial state first in each 30-word row. Resource IDs start at 1000.
+        self.same(0x499247, "6bd278")
+        self.same(0x49924d, "8b8c8200297800")
+        self.same(0x499715, "05e8030000")
+        for action, frames in ((4, (0, 204, 6)), (5, (6, 200, 0)), (8, (0, 120, 121, 122, 123, 2)),
+                               (9, (2, 123, 122, 121, 120, 0)),
+                               (10, (2, 140, 141, 142, 143, 144, 145, 146, 145, 144, 143, 142, 141, 140, 2))):
+            row = struct.unpack("<30i", self.read(0x782900 + action * 120, 120))
+            self.assertEqual(row[:row.index(-1)], frames)
+            for frame in frames:
+                self.assertTrue(self.exe.get("12", str(1000 + frame)))
+        # PlayCursorAnimation(10) picks slot 10 + ((rand() >> 2) & 3) in the cursor list.
+        self.same(0x5dd562, "837dd00a7443")
+        self.same(0x5dd5b3, "ff152c846c00c1f802250300008079054883c8fc4083c00a")
+        self.same(0x5dd5d8, "ff9080030000")
+        library = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        names = library.get("TXT", "SOUNDS_CURSOR").decode("ascii").upper().splitlines()[11:15]
+        self.assertEqual(names, [f"FO_PETFUR0{number}.WAV" for number in (1, 4, 2, 3)])
+        for name in names:
+            self.assertTrue(library.get("WAV", name[:-4]))
+
     def test_tugging_a_toy_from_the_baby_takes_ten_updates_and_can_start_a_cry(self):
         for offset, target in ((0x698, 0x55b0f9), (0x174, 0x42d760), (0x420, 0x5d5961), (0x430, 0x5d5d69),
                                (0x4a8, 0x5d8114), (0x5b8, 0x434d05), (0x878, 0x52ec68)):
@@ -155,6 +186,54 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5cdb8b, "68ab020000")
         self.same(0x5cdbcb, "68b1020000")
 
+    def test_the_sitting_pose_and_movement_choose_the_tickle_gesture(self):
+        # State 49 keeps GetNearestActionForCorePose(0) at +0x7614, replacing anything but 2 and 1 with 2.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x994, 4))[0], 0x5942ad)
+        self.same(0x5ccfa1, "6a008b4de88b118b4de8ff92940900008b4de8898114760000")
+        self.same(0x5ccfbd, "83ba147600000274198b45e883b81476000001740d8b4de8c7811476000002000000")
+        # Region 0 pushes the pose directly. A general response uses the pose below 10 percent.
+        self.same(0x5cdb00, "837dec00751d8b4de88b911476000052")
+        self.same(0x5cdb18, "ff92e8080000e9af010000")
+        self.same(0x5cdbf6, "83fa0a0f9cc025ff00000085c07414")
+        self.same(0x5cdc0b, "8b8214760000898120540000eb4f")
+        # Below 10 pixels the choice is 46 minus 3 unless the pose is 2, otherwise 64 minus 4 by the same rule.
+        self.same(0x5cdc19, "837de40a7d1e")
+        self.same(0x5cdc22, "8b911476000083ea02f7da1bd283e2fd83c22e")
+        self.same(0x5cdc40, "8b881476000083e902f7d91bc983e1fc83c140")
+        # Push +0x5420, then below 5 percent draw again. Below 50 gives pose 2, the rest pose 1.
+        self.same(0x5cdc6b, "8b9120540000528b45e88b108b4de8ff92e8080000ff152c846c00")
+        self.same(0x5cdc93, "83fa050f9cc025ff00000085c07430ff152c846c00")
+        self.same(0x5cdcb5, "83fa320f9cc025ff000000f7d81bc0f7d883c0018b4de8898114760000")
+        # Every entry mode from 2 to 6 in state 30 uses the retained pose.
+        self.same(0x5ce16a, "83e802898564ffffff83bd64ffffff047759")
+        self.assertEqual(struct.unpack("<5I", self.read(0x5ce213, 20)), (0x5ce189, 0x5ce1a3) + (0x5ce1bd,) * 3)
+        self.same(0x5ce18c, "8b821476000050")
+        self.same(0x5ce1a6, "8b881476000051")
+        self.same(0x5ce1c0, "8b911476000052")
+
+    def test_tickling_can_ask_for_a_dirty_diaper_to_be_changed(self):
+        # BabyStateTickling::Execute checks layer 0 before PetzInfo's dirty diaper byte.
+        self.same(0x5cd386, "6a00")
+        self.same(0x5cd390, "ff92a800000085c00f8f4e020000")
+        self.same(0x5cd3b5, "8a825c54090085c00f849e010000")
+        # Only a draw below 30 skips the giggle at 0x5cd561. WhichBallBeingPet must
+        # then return 70, 66 or 67. Ball 4 shares their region but skips the word.
+        self.same(0x5cd3c3, "ff152c846c00c1f80299b964000000f7f933c083fa1e0f9cc0")
+        self.same(0x5cd3e3, "0f8478010000")
+        self.same(0x5cd3f1, "ff92200700008945d8")
+        self.same(0x5cd3fa, "837dd8467410837dd842740a837dd8430f854c010000")
+        # GetBabyTalkWordForConcept(33, memory, false, -1), then GetWord.
+        self.same(0x5cd41f, "6aff6a00")
+        self.same(0x5cd429, "81c23c540900526a21b9d0727b00e8c410e8ff")
+        self.same(0x5cd46b, "81c13c540900e824c2fcff")
+        # Clear the token, copy the word, set tone 0 and request it with drama variable 1.
+        self.same(0x5cd479, "81c198750000e827bffcff")
+        self.same(0x5cd48b, "81c1a0750000e8787beaff")
+        self.same(0x5cd499, "c782b8750000000000006a01")
+        self.same(0x5cd4a8, "059875000050")
+        self.same(0x5cd4b6, "ff92a8050000")
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x5a8, 4))[0], 0x43530f)
+
     def test_tickling_tells_other_babies_to_greet_or_look_at_the_player_and_call(self):
         for offset, target in ((0x578, 0x588a4d), (0x410, 0x52fe98), (0x8c4, 0x5605d8), (0x394, 0x4113d0),
                                (0x510, 0x419a80), (0x788, 0x57ed8f), (0x5b8, 0x434d05)):
@@ -166,14 +245,30 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5cd6a2, "83ba18760000017426")
         self.same(0x5cd6ab, "ff152c846c00c1f80299b964000000f7f933c083fa010f9cc0")
         self.same(0x5cd6cb, "0f846d020000")
+        # Direct BabyMatch on the Area, as for a shared book. The ledges stay in that Area.
+        self.same(0x5cd757, "c785f0feffff40886c00")
+        self.same(0x5cd77b, "8b0d20747c00")
+        self.same(0x5cd787, "6a006a00")
+        self.same(0x5cd79d, "e84e6ce8ff")
         # Skip itself and PushEvent(27) with the tickled baby as the second sprite.
         self.same(0x5cd891, "3b45e874308b4de8518b15108c7c00526a1b")
         self.same(0x5cd8c0, "ff9210040000")
+        # HandleEvents excludes only 28 through 32 from the first impression check.
+        # With a known character in the second slot it calls EventBaby.
+        self.same(0x530a85, "837dd41c7c0a837dd4200f8e34030000")
+        self.same(0x530f84, "ff521c")
+        self.same(0x530fb5, "ff92ac080000")
         # EventBaby checks AlreadyInvolvedWith, then jumps by event minus 19.
         self.same(0x531254, "ff90c408000025ff00000085c07405e977100000")
         self.same(0x531344, "83e913")
         self.same(0x531360, "ff2495ef225300")
         self.assertEqual(self.read(0x5322ef + 4 * (27 - 19), 4), struct.pack("<I", 0x531ef1))
+        # A ledge landing adds its goal with priority 100. The awake crib baby can look and talk.
+        self.same(0x5c39c2, "6a64")
+        self.same(0x5c39e3, "e86f65feff")
+        self.same(0x5c84c5, "6a02")
+        self.same(0x5c84cf, "ff92140500006a01")
+        self.same(0x5c84df, "ff9224050000")
         # Active priority 100 skips the draw. Otherwise a failed 20 percent draw
         # gives goal 10 at priority at least 98, action 667 or 668 by the impression.
         self.same(0x531f12, "8b40388945cc837dcc647509c645d001e93d030000")

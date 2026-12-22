@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
+import {previewDefinitions} from '../../web/petz/editor/saved-appearance.js';
 import {createPreviewModels} from '../../web/petz/editor/preview-model.js';
 import {NATIVE_RAW_FRAME_SIGNATURE} from '../../web/petz/native-raw-frame-cache.js';
 import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '../../web/petz/native-texture-resources.js';
@@ -313,14 +314,119 @@ test('the headless draw stops, with an error of code limits, a pet whose balls r
  assert.throws(()=>context.drawImage(tile,2,2),error=>error.code==='limits');
 });
 
-test('the game\'s draw order and depth shading read the key balls and head members the editor leaves out, and draw when asked',async()=>{
+test('a Rehome picture uses saved paint, mapped size, seeded fur and both depth passes by default',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),master=speciesResource(reader,breed)('LNZ','CATMASTER');
+ const adult={text:definition({extra:['[Color Info Override]','1 22']})},juvenile={text:APPEARANCE.juvenile};
+ const definitions=previewDefinitions({appearance:{adult,juvenile,ballColors:new Map([[1,75],[25,76],[3,50]]),groupColors:[36],eyelidOverride:45}});
+ for(const text of Object.values(definitions))assert.match(text,/\[256 Eyelid Color\]\r\n45\r\n/);
+ const appearance={...APPEARANCE,...definitions,bodyFatness:50,fatness:62,furSeed:28};
+ const loaded=await loadClip({models,breed,appearance,clip:0});
+ const draw=options=>{
+  const renderer=clipRenderer(loaded,appearance,{master,...options});
+  try{
+   const {model}=renderer;
+   assert.equal(model.balls[1].colorIndex,75);
+   assert.equal(model.balls[25].colorIndex,16,'painting the body leaves whisker ink alone');
+   assert.equal(renderer.nativeWhiskers,true);
+   assert.equal(model.lines[0].textureBall,0,'a line explicitly inheriting the first ball keeps it');
+   assert.equal(model.lines[1].textureBall,67,'a flat line with a painted endpoint follows the second ball');
+   assert.equal(model.paintballs[0].colorIndex,36,'group dye can recolor a mark on an unpainted parent');
+   assert.equal(model.sizeStats.fatness,50);
+   assert.equal(!!model.nativeShading,options.shading??true);
+   assert.equal(!!model.nativeDepthOrder,options.depthOrder??true);
+   return drawFrames(renderer,[0]).frames[0];
+  }finally{renderer.dispose();}
+ };
+ const pixels=draw({});
+ assert.deepEqual(pixels,draw({furSeed:28,depthOrder:true,shading:true}));
+ assert.notDeepEqual(pixels,draw({furSeed:1}));
+ draw({depthOrder:false,shading:false});
+ assert.equal(adult.text,definition({extra:['[Color Info Override]','1 22']}));
+});
+
+test('added ball overrides replace resolved positions without moving descendants at either age',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const text=definition({extra:['[Add Ball Override]',row(67,10,20,30),row(68,1,2,3),row(68,40,50,60)]})
+  .replace('[Linez]',[row(67,2,3,4,20,-1,-1,0,0,-1,8,0,0),row(68,5,6,7,20,-1,-1,0,0,-1,8,0,0),'[Linez]'].join('\r\n'));
+ const appearance=previewDefinitions({appearance:{adult:{text},juvenile:{text},eyelidOverride:null}});
+ const {base}=await loadClip({models,breed,appearance,clip:0});
+ const {adult,juvenile}=base.ageScales.anatomy;
+ for(const balls of [base.attachments.balls,adult.added,juvenile.added]){
+  assert.deepEqual(balls.map(({parent,offset})=>[parent,...offset]),[[3,10,20,30],[3,40,50,60],[3,7,-1,16]]);
+ }
+});
+
+test('saved paint keeps mode 1 coats and replaces other textures only with a remappable first slot',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const bare=row(3,0,0,0,20,-1,-1,0,0,-1,8,0,0);
+ const ballColors=new Map([0,1,2,3,5,6,67,68,69].map(i=>[i,75]));
+ for(const first of [0,1,100]){
+  const text=definition({extra:[row(6,50,1,0,0,30,-1,0,-1,0,3),'[Color Info Override]',
+   row(1,15,-1,1),row(2,15,-1,2),row(3,15,-1,3),row(4,15,-1,1),row(67,15,-1,2),row(68,15,-1,3),row(68,16)]})
+   .replace('[Linez]',[bare,bare,'[Linez]'].join('\r\n'))
+   .replace('coat.bmp 1 256 256',[first,0,1,120].map(mode=>row('coat.bmp',mode,256,256)).join('\r\n'));
+  const appearance=previewDefinitions({appearance:{adult:{text},juvenile:{text},ballColors,eyelidOverride:null}});
+  const {base}=await loadClip({models,breed,appearance,clip:0});
+  const fallback=first===0?-1:0;
+  assert.deepEqual(base.balls.slice(0,6).map(ball=>ball.texture),[fallback,fallback,2,fallback,1,-1]);
+  assert.deepEqual(base.attachments.balls.map(ball=>ball.texture),[2,fallback,-1]);
+  assert.equal(base.paintballs[1].texture,3,'painting a parent leaves its markings alone');
+ }
+});
+
+test('a textured connection wider than the tile leaves the rest of the picture intact',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const appearance={...APPEARANCE,adult:definition().replace('[Move]','[Move]\r\n1 660 0 0')};
+ const loaded=await loadClip({models,breed,appearance,clip:0});
+ const renderer=clipRenderer(loaded,appearance,{master:speciesResource(reader,breed)('LNZ','CATMASTER')});
+ try{
+  const {frames}=drawFrames(renderer,[0]);
+  assert.ok(opaqueColours(frames).size>2);
+  assert.equal(renderer.lineSurfaces.get(0),null);
+  assert.ok(renderer.lineSurfaces.get(1)?.image);
+ }finally{renderer.dispose();}
+});
+
+test('a growing pet blends base fur and matching marks independently on each parent',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),master=speciesResource(reader,breed)('LNZ','CATMASTER');
+ const added=row(67,60,0,0,-1,35,-1,2,-1,0,-1);
+ const adult=definition({extra:[added]});
+ const juvenile=definition({extra:[added,added]})
+  .replace(row(15,-1,0,3,-1,0,-1,0),row(15,-1,0,8,-1,0,-1,0))
+  .replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,25,0,3,0,55,-1,5,-1,0,-1));
+ const appearance={...APPEARANCE,adult,juvenile};
+ const loaded=await loadClip({models,breed,appearance,clip:0});
+ for(const [age,fuzz,size,edge,direction] of [[12,8,25,5,[0,1,0]],[56,5,38,2,[Math.SQRT1_2,Math.SQRT1_2,0]],[100,3,50,0,[1,0,0]]]){
+  const renderer=clipRenderer(loaded,{...appearance,age},{master});
+  try{
+   const {model}=renderer,[mark,second]=model.paintballs;
+   assert.equal(model.balls[0].fuzz,fuzz);
+   assert.deepEqual([mark.sizePercent,mark.fuzz,mark.colorIndex],[size,edge,30]);
+   assert.ok(mark.direction.every((v,i)=>Math.abs(v-direction[i])<1e-12));
+   assert.deepEqual([model.paintballs.length,second.ball,second.sizePercent,second.fuzz],[2,67,60,2]);
+   assert.ok(binaryAlpha(drawFrames(renderer,[0]).frames));
+  }finally{renderer.dispose();}
+ }
+});
+
+test('a saved shade slope reaches the depth shading pass, with the master as fallback',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
+ const master=encodeLnzText('[Z Shade Slope]\r\n-20\r\n');
+ for(const [extra,expected] of [['',-20],['[Z Shade Slope]\r\n',-20],['[Z Shade Slope]\r\n100\r\n',100],
+  ['[Z Shade Slope]\r\n0\r\n',0],['[Z Shade Slope]\r\n-12.5\r\n',-12]]){
+  const renderer=clipRenderer(loaded,{...APPEARANCE,adult:APPEARANCE.adult+extra},{master,shading:true});
+  try{assert.equal(renderer.model.nativeShading.contrast,expected);}finally{renderer.dispose();}
+ }
+});
+
+test('the game\'s draw order and depth shading read key balls and head members from the master',async()=>{
  const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
  const master=speciesResource(reader,breed)('LNZ','CATMASTER');
- assert.deepEqual(nativePassSpecs(loaded.base,APPEARANCE,master),{depthOrder:{headBall:24,mouthBalls:[-1,-1,55,56]},shading:{referenceBalls:[6,3]},
+ assert.deepEqual(nativePassSpecs(loaded.base,APPEARANCE,master),{depthOrder:{headBall:24,mouthBalls:[-1,-1,55,56]},shading:{referenceBalls:[6,3],contrast:0},
   headRotation:{pivot:36,balls:[...CAT_HEAD,25].sort((a,b)=>a-b)}},'the master\'s keys; the head\'s base members and the whisker end; the added ball is a body ball');
  assert.deepEqual(nativePassSpecs(loaded.base,{...APPEARANCE,adult:APPEARANCE.adult+'[Key Balls]\r\n52\r\n'},master).depthOrder,{headBall:52,mouthBalls:[-1,-1,-1,-1]},
   'a definition\'s own [Key Balls] replace the master\'s');
- for(const passes of [{depthOrder:true},{shading:true},{depthOrder:true,shading:true}]){
+ for(const passes of [{depthOrder:true,shading:false},{depthOrder:false,shading:true},{depthOrder:true,shading:true}]){
   const renderer=clipRenderer(loaded,APPEARANCE,{furSeed:7,master,...passes});
   try{const drawn=drawFrames(renderer,[0,1]);assert.ok(binaryAlpha(drawn.frames)&&drawn.frames.length===2,JSON.stringify(passes));}finally{renderer.dispose();}
  }

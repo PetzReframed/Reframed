@@ -20,7 +20,7 @@ function element(dataset, attributes = {}) {
 function kitchen({records = new Map(), second = false, placement, loose = false} = {}) {
   const timers = new Set(), sounds = [];
   const clock = {
-    setTimeout(fn, delay) { assert.equal(delay, 1000 / 14); timers.add(fn); return fn; },
+    setTimeout(fn, delay) { assert.equal(delay, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
     Math: {random: () => 0},
     localStorage: {getItem: key => records.get(key), setItem: (key, value) => records.set(key, value)},
@@ -117,6 +117,23 @@ test("a press lifts the letter instead of opening the door and a fast release ca
   again.door(10);
   assert.equal(again.view.getAttribute("display"), null);
   assert.deepEqual(again.shown(), ["Stuck"]);
+});
+
+test("restored cold doors hide letters according to their saved attachment", () => {
+  const k = kitchen();
+  k.press("pointerdown", 130, 120);
+  k.press("pointerup", 100, 25, 80);
+  k.door(100, 40);
+  const next = kitchen({records: k.records});
+  assert.equal(next.fridge.dataset.freezerOpen, "true");
+  assert.equal(next.view.dataset.freezerShown, "shut");
+  assert.equal(next.view.getAttribute("display"), "none");
+  next.door(10, 40);
+  assert.equal(next.view.getAttribute("display"), null);
+  next.door(100);
+  const last = kitchen({records: k.records});
+  assert.equal(last.fridge.dataset.open, "true");
+  assert.equal(last.view.getAttribute("display"), null);
 });
 
 test("the freezer's strips hide only its own letters and both doors can open at once", () => {

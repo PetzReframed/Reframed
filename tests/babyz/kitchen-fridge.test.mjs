@@ -61,12 +61,16 @@ class FakeNode {
 const image = (dataset, [x, y, width, height], display) =>
   new FakeNode("image", {dataset, attributes: {x, y, width, height, ...(display ? {display} : {})}});
 
+const dripImage = "data:image/png;base64,iVBORw0KGgo=";
+const stainImage = n => "./assets/" + n.toString(16).padStart(64, "0") + ".png";
+
 // An authored refrigerator: the door's rectangle (10, 20)-(80, 120), six slots in two rows, a bottle in slot 0 and a
 // jar in slot 2 that a slot of the first row shows in its away frame 1 and of the second in frame 2. localStorage is
 // the browser's storage the page keeps its foods in, if any. `materials` gives the room the rows of materials of its
 // surface map, which the real page has and with which a toy rebounds and rolls. `words` are the random words a food
 // draws its friction and bounce from.
-function kitchen(localStorage = undefined, {materials, words, placement, freezer = false, stains = false, house = false} = {}) {
+function kitchen(localStorage = undefined, {materials, words, placement, freezer = false, stains = false, savedStains,
+                                           house = false, destinations = [], drip = dripImage} = {}) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
   if (freezer) places.push([0, -30, 0], [0, 0, 0], [0, 30, 0]);
   const awayZero = image({awayFrame: "0"}, [170, 45, 10, 10], "none");
@@ -87,7 +91,7 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
       freezerOpening: "128,0,240,90", freezerClosing: "100,0,120,90;220,0,240,90",
       freezerSlots: "130,20,160,80;160,20,190,80;190,20,220,80"});
   }
-  fridge.viewBox = {baseVal: {width: 400, height: stains ? 768 : 300}};
+  fridge.viewBox = {baseVal: {width: destinations.length ? 1024 : 400, height: stains ? 768 : 300}};
   fridge.getScreenCTM = () => ({inverse: () => ({})});
   fridge.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
   const shut = new FakeNode("img", {dataset: {fridgeShown: "shut"}});
@@ -110,11 +114,21 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   if (stains) {
     const pictures = new FakeNode("script", {id: "food-stain-frames"});
-    const groups = Array.from({length: 11}, (_, n) => [[0, 0, 12, 8, String(n)]]);
-    groups[0].unshift([0, 0, 12, 4, "drip"]);
+    const groups = Array.from({length: 11}, (_, n) => [[0, 0, 12, 8, stainImage(n)]]);
+    groups[0].unshift([0, 0, 12, 4, drip]);
     pictures.textContent = JSON.stringify({184: groups});
     scene.append(pictures);
-    scene.append(new FakeNode("svg", {id: "kitchen-stains"}));
+    const layer = id => Object.assign(new FakeNode("svg", {id, attributes: {class: "food-stains"}}), {viewBox: fridge.viewBox});
+    scene.dataset.room = "Kitchen";
+    if (savedStains) scene.dataset.savedStains = JSON.stringify(savedStains);
+    scene.append(layer("kitchen-stains"));
+    if (destinations.length) doc.append(new FakeNode("svg", {id: "babyz-chest"}));
+    for (const room of destinations) {
+      const other = new FakeNode("div", {attributes: {class: "scene"}, dataset: {room},
+        children: [new FakeNode("use", {dataset: {...pose.dataset}}), layer()]});
+      if (room === "Nursery") other.append(new FakeNode("input", {dataset: {stainArea: "130,0,360,229"}}));
+      doc.append(other);
+    }
     scene.append(new FakeNode("input", {dataset: {stainArea: "295,0,522,143"}}));
     scene.append(portionTemplate(scene, "treat"));
     doc.createElementNS = (_, tag) => {
@@ -125,7 +139,7 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
   }
   const timers = [];
   const clock = {
-    setTimeout(callback, delay) { assert.equal(delay, stains ? 1000 / 14 : 30); timers.push(callback); return callback; },
+    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     localStorage,
   };
@@ -316,8 +330,8 @@ test("a jar gives its flavor to a serving that can be eaten or thrown without mo
   assert.equal(events.filter(([type]) => type === "food-drop").length, 2);
 });
 
-function stainKitchen(records) {
-  const {scene, doc, tick, timers, clock} = kitchen(records && storage(records), {stains: true});
+function stainKitchen(records, destinations, drip) {
+  const {scene, doc, tick, timers, clock} = kitchen(records && storage(records), {stains: true, destinations, drip});
   const words = [], splats = [];
   clock.Math = {random() { assert.ok(words.length, "unexpected stain draw"); return words.shift() * 4 / 32768; }};
   doc.addEventListener("babyz-food-splat", () => splats.push("splat"));
@@ -329,15 +343,83 @@ function stainKitchen(records) {
   return {scene, doc, fling, tick, timers, words, splats, marks: () => scene.querySelectorAll("[data-food-stain]")};
 }
 
+test("a kitchen stain ignores invalid image sources and can still show its next PNG", () => {
+  for (const invalid of ["data:image/svg+xml,example", "./assets/other.png", dripImage + '"', [dripImage]]) {
+    const {fling, marks, tick} = stainKitchen(undefined, [], invalid);
+    fling([145, 200], [19, 0]);
+    assert.equal(marks()[0].getAttribute("href"), null);
+    tick();
+    assert.equal(marks()[0].getAttribute("href"), stainImage(0));
+  }
+});
+
+test("food flung from a travelling Spoon stains the destination's wall or floor, with a separate limit per room", () => {
+  const kitchenMark = {color: 184, floor: false, variant: 1, point: [145, 200]};
+  const records = new Map([["babyz:Kitchen:stains", JSON.stringify(Array(20).fill(kitchenMark))]]);
+  const rooms = [
+    ["Nursery", [200, 100], 1], ["Back Yard", [440, 200], 1], ["Family Room", [750, 200], 1],
+    ["Clothes Closet", [100, 80], 1], ["Playroom", [840, 500], 10], ["Attic", [400, 500], 10],
+  ];
+  const names = rooms.map(([room]) => room);
+  const {doc, fling, marks, splats} = stainKitchen(records, names);
+  for (const [room, point, variant] of rooms) {
+    const scene = doc.querySelector(`[data-room="${room}"]`);
+    fling(point, [0, 1], {scene});
+    const [mark] = scene.querySelectorAll("[data-food-stain]");
+    assert.equal(mark.getAttribute("href"), stainImage(variant), room);
+    assert.equal(mark.dataset.foodStain, point.join(","), room);
+  }
+  assert.equal(splats.length, rooms.length);
+  assert.equal(marks().length, 20);
+  const restored = stainKitchen(records, names);
+  for (const [room, point] of rooms) {
+    const scene = restored.doc.querySelector(`[data-room="${room}"]`);
+    assert.deepEqual(scene.querySelectorAll("[data-food-stain]").map(mark => mark.dataset.foodStain), [point.join(",")]);
+  }
+  restored.doc.querySelector('[data-room="Nursery"]').querySelector("[data-food-stain]").dispatchEvent(new Event("babyz-wipe"));
+  const again = stainKitchen(records, names);
+  assert.equal(again.doc.querySelector('[data-room="Nursery"]').querySelector("[data-food-stain]"), null);
+  assert.equal(again.doc.querySelectorAll("[data-food-stain]").length, 20 + rooms.length - 1);
+});
+
+test("an open Nursery window, the Attic wall and the yard ground reject travelling stains", () => {
+  const {doc, fling, timers, words} = stainKitchen(undefined, ["Nursery", "Attic", "Back Yard"]);
+  const nursery = doc.querySelector('[data-room="Nursery"]');
+  const pane = nursery.querySelector("[data-stain-area]");
+  fling([200, 100], [0, 3], {scene: nursery});
+  const mark = nursery.querySelector("[data-food-stain]");
+  pane.checked = true;
+  pane.dispatchEvent(new Event("change"));
+  assert.equal(mark.getAttribute("display"), "none");
+  for (const [room, point] of [["Nursery", [200, 100]], ["Attic", [145, 200]], ["Back Yard", [333, 423]]]) {
+    const scene = doc.querySelector(`[data-room="${room}"]`);
+    fling(point, [0], {scene, dx: 1});
+    scene.querySelector("[data-loose-serving]").dispatchEvent(new Event("babyz-food-lift"));
+  }
+  assert.deepEqual(words, []);
+  assert.equal(timers.length, 0);
+  pane.checked = false;
+  pane.dispatchEvent(new Event("change"));
+  assert.equal(mark.getAttribute("display"), null);
+  assert.deepEqual(doc.querySelectorAll("[data-food-stain]"), [mark]);
+});
+
+test("a high-chair food fight uses the Kitchen's own wall list in area order", () => {
+  const {scene} = stainKitchen();
+  assert.equal(scene.babyzFoodWalls.length, 11);
+  assert.deepEqual(scene.babyzFoodWalls[0], [303, 228, 400, 360]);
+  assert.deepEqual(scene.babyzFoodWalls[5], [96, 15, 238, 362]);
+});
+
 test("a wall drip grows from its fixed origin and a wipe stops the remaining frames", () => {
   const {scene, fling, tick, timers, marks, splats} = stainKitchen();
   fling([145, 200], [19, 0]);
   const [mark] = marks();
   assert.equal(scene.querySelector("[data-loose-serving]"), null);
-  assert.equal(mark.getAttribute("href"), "drip");
+  assert.equal(mark.getAttribute("href"), dripImage);
   assert.equal(mark.dataset.foodStain, "145,198");
   tick();
-  assert.equal(mark.getAttribute("href"), "0");
+  assert.equal(mark.getAttribute("href"), stainImage(0));
   assert.equal(mark.dataset.foodStain, "145,200");
   assert.equal(timers.length, 0);
   fling([151, 200], [0, 0]);
@@ -354,7 +436,7 @@ test("a reloaded drip uses its saved centre and final frame, and the Sponge clea
   first.fling([145, 200], [0, 0]);
   const second = stainKitchen(records);
   assert.deepEqual(second.marks().map(mark => [mark.dataset.foodStain, mark.getAttribute("href")]),
-                   [["333,423", "10"], ["145,198", "0"]]);
+                   [["333,423", stainImage(10)], ["145,198", stainImage(0)]]);
   assert.deepEqual(second.splats, []);
   assert.equal(second.timers.length, 0);
   second.marks()[1].dispatchEvent(new Event("babyz-wipe"));
@@ -383,6 +465,23 @@ test("a restored stain follows the restored pane and cannot overwrite a newer ba
   assert.equal(stainKitchen(records).marks().length, 1);
 });
 
+test("a stain from the original room loads settled and stays gone after a wipe and reload", () => {
+  const records = new Map();
+  const options = {stains: true, savedStains: [
+    {color: 184, floor: false, variant: 0, point: [145, 200]},
+    {color: 184, floor: true, variant: 1, point: [195, 600]},
+  ]};
+  const load = () => kitchen(storage(records), options).scene.querySelectorAll("[data-food-stain]");
+  const marks = load();
+  assert.deepEqual(marks.map(mark => [mark.dataset.foodStain, mark.getAttribute("href")]),
+    [["145,200", stainImage(0)], ["195,600", stainImage(10)]]);
+  marks[0].dispatchEvent(new Event("babyz-wipe"));
+  const kept = load();
+  assert.deepEqual(kept.map(mark => mark.dataset.foodStain), ["195,600"]);
+  kept[0].dispatchEvent(new Event("babyz-wipe"));
+  assert.deepEqual(load(), []);
+});
+
 test("only in-room stain records using a prepared palette and matching variant can reload", () => {
   const saved = {color: 184, floor: false, variant: 4, point: [145, 200]};
   const read = json => stainKitchen(new Map([["babyz:Kitchen:stains", json]])).marks();
@@ -392,7 +491,7 @@ test("only in-room stain records using a prepared palette and matching variant c
     {...saved, variant: 9}, {...saved, variant: -1}, {...saved, variant: 1.5}, {...saved, floor: true},
     {...saved, floor: 0}, {...saved, point: [-1, 200]}, {...saved, point: [400, 200]},
     {...saved, point: [145, 768]}, {...saved, point: [145]}, {...saved, point: [145, 200.5]}, saved]));
-  assert.deepEqual(restored.map(mark => mark.getAttribute("href")), ["4"]);
+  assert.deepEqual(restored.map(mark => mark.getAttribute("href")), [stainImage(4)]);
   assert.equal(read(JSON.stringify(Array(21).fill(saved))).length, 20);
 });
 
@@ -408,11 +507,11 @@ test("the stain chance, full coverage and twenty-mark limit leave ordinary misse
   // The left edge of the serving is 95. The wall starts at 96.
   miss([101, 200], 0);
   fling([102, 200], [0, 8]);
-  assert.equal(marks()[0].getAttribute("href"), "8");
+  assert.equal(marks()[0].getAttribute("href"), stainImage(8));
   // Two floor rectangles together cover the serving across row 423.
   for (let i = 0; i < 19; i++) fling([333 + i, 423], [0, i % 2]);
-  assert.equal(marks()[1].getAttribute("href"), "9");
-  assert.equal(marks()[2].getAttribute("href"), "10");
+  assert.equal(marks()[1].getAttribute("href"), stainImage(9));
+  assert.equal(marks()[2].getAttribute("href"), stainImage(10));
   miss([145, 200], 0);
   assert.equal(marks().length, 20);
   assert.equal(splats.length, 23);
@@ -424,7 +523,7 @@ test("an open pane hides existing stains and blocks new ones, and a thrown servi
   const pane = scene.querySelector("[data-stain-area]");
   fling([345, 60], [6], {aimed: true});
   const [mark] = marks();
-  assert.equal(mark.getAttribute("href"), "6");
+  assert.equal(mark.getAttribute("href"), stainImage(6));
   pane.checked = true;
   pane.dispatchEvent(new Event("change"));
   assert.equal(mark.getAttribute("display"), "none");
@@ -459,7 +558,22 @@ test("the delay counts moving updates before a serving can hit the wall", () => 
   assert.equal(marks().length, 0);
   assert.deepEqual(words, [0, 7]);
   tick();
-  assert.equal(marks()[0].getAttribute("href"), "7");
+  assert.equal(marks()[0].getAttribute("href"), stainImage(7));
+  assert.equal(timers.length, 0);
+});
+
+test("a spat serving can start a drip on its fourth 30 ms update", () => {
+  const {tick, fling, marks, words, timers} = stainKitchen();
+  // PossiblyVomitOrThrowFood sets the delay to four (0x5a130a). The fling includes the first update.
+  fling([145, 60], [19, 0], {delay: 4, dx: 2});
+  tick();
+  tick();
+  assert.deepEqual(words, [19, 0]);
+  assert.equal(marks().length, 0);
+  tick();
+  assert.equal(marks()[0].getAttribute("href"), dripImage);
+  tick();
+  assert.equal(marks()[0].getAttribute("href"), stainImage(0));
   assert.equal(timers.length, 0);
 });
 
@@ -703,6 +817,18 @@ test("leaving stops checks and the loop, and returning can sound a pending hum o
   assert.deepEqual(k.actions, ["start", "hum", "stop"]);
   k.wait(11, 0);
   assert.deepEqual(k.actions, ["start", "hum", "stop", "start"]);
+});
+
+test("the refrigerator restores its open door silently before showing any saved stains", () => {
+  const records = new Map([["babyz:Kitchen:door:fridge", "1"]]);
+  const {scene, press, events} = kitchen(storage(records), {
+    stains: true, savedStains: [{color: 184, floor: false, variant: 0, point: [34, 60]}],
+  });
+  const mark = scene.querySelector("[data-food-stain]");
+  assert.equal(mark.getAttribute("display"), "none");
+  assert.deepEqual(events, []);
+  press([12, 30]);
+  assert.equal(mark.getAttribute("display"), null);
 });
 
 test("a press on the shut door's opening region opens it and one on a strip of the open door shuts it", () => {

@@ -7,6 +7,7 @@ import { sampleTexture, validateTextureSource } from "../shared/texture-placemen
 import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye, applyScriptLookCommand, retargetScriptLookAfterGlue,
   nativeBallScreenPoint, refreshTrackedLookTargets } from "./eyelids.js";
 import { randomSample } from "./goal-selection.js";
+import { normalizedDirection } from "./native-lnz-lines-paint.js";
 import { setNativeFudgerTargets, setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment,
   normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing } from "./motion.js";
 import { createTransitionModel } from "./transitions.js";
@@ -2502,8 +2503,22 @@ export function rawAttachmentModel(base, nativeAddedPoseMetadata = null) {
     frames.push(points);
     frameRotations.push(rotations);
   });
+  // The game draws each endpoint's connections in reverse [Linez] order.
+  // Restore interleaved rows before assigning their draw and texture indices.
+  const { lines: addedLines, linePositions } = base.attachments;
+  const lines = [...base.lines, ...addedLines];
+  if (linePositions !== undefined) {
+    if (!Array.isArray(linePositions) || linePositions.length !== addedLines.length) {
+      throw new Error("Attachment line positions must match the added lines.");
+    }
+    let added = 0;
+    for (let index = 0; index < lines.length; index++) {
+      lines[index] = linePositions[added] === index ? addedLines[added++] : base.lines[index - added];
+    }
+    if (added !== addedLines.length) throw new Error("Attachment line positions must be increasing indices within [Linez].");
+  }
   const model = {
-    ...base, balls, lines: [...base.lines, ...base.attachments.lines], frames, frameRotations,
+    ...base, balls, lines, frames, frameRotations,
     whiskers: [...validateWhiskers(base), ...addedWhiskers],
     paintballs: [...paintballs, ...addedPaintballs],
     attachmentMode: "raw-parent-offsets",
@@ -2810,6 +2825,32 @@ function nativeAgeAdded(base, adultRows, juvenileRows, weight) {
   return { balls, stats };
 }
 
+// Linez::Average matches paint in each parent's vector by position. A different
+// count keeps the entire adult vector for that parent, including added balls.
+function agePaintballs(adult, juvenile, weight) {
+  if (!adult?.length || !juvenile?.length) return adult;
+  const counts = new Map(), children = new Map();
+  for (const { ball } of adult) counts.set(ball, (counts.get(ball) ?? 0) + 1);
+  for (const mark of juvenile) {
+    if (!children.has(mark.ball)) children.set(mark.ball, []);
+    children.get(mark.ball).push(mark);
+  }
+  const next = new Map();
+  return adult.map(mark => {
+    const { ball } = mark, matches = children.get(ball);
+    if (matches?.length !== counts.get(ball)) return mark;
+    const index = next.get(ball) ?? 0, child = matches[index];
+    next.set(ball, index + 1);
+    const from = normalizedDirection(...mark.direction), to = normalizedDirection(...child.direction);
+    const blended = from.map((value, axis) => value + (to[axis] - value) * weight * 0.01);
+    // Opposite directions can cancel halfway through growth. Keep a usable
+    // adult direction in that case instead of passing NaNs to the rasterizer.
+    return { ...mark, direction: blended.some(v => v !== 0) ? normalizedDirection(...blended) : mark.direction,
+      sizePercent: nativeAgeValue(mark.sizePercent, child.sizePercent, weight),
+      fuzz: nativeAgeValue(mark.fuzz, child.fuzz, weight) };
+  });
+}
+
 function nativeAgeAnatomyModel(base, age) {
   const data = base.ageScales;
   const adult = data?.anatomy?.adult, juvenile = data?.anatomy?.juvenile;
@@ -2848,6 +2889,12 @@ function nativeAgeAnatomyModel(base, age) {
   for (const [area, keys] of Object.entries(fields)) {
     model[area] = { ...base[area] };
     for (const key of keys) model[area][key] = nativeAgeValue(adult[area][key], juvenile[area][key], juvenileWeight);
+  }
+  if (juvenileWeight && juvenile.baseFuzz) {
+    model.balls = base.balls.map((ball, index) =>
+      ({ ...ball, fuzz: nativeAgeValue(ball.fuzz, juvenile.baseFuzz[index], juvenileWeight) }));
+    model.paintballs = agePaintballs(base.paintballs, juvenile.paintballs, juvenileWeight);
+    model.attachments.paintballs = agePaintballs(base.attachments.paintballs, juvenile.paintballs, juvenileWeight);
   }
   model.head.sizeOffsets = model.feet.sizeOffsets = sizeOffsets;
   return { ...model, ageAnatomyStats: { age, juvenileWeight,
@@ -3502,8 +3549,12 @@ export class BaseTexturePreview {
       this.eyelids = { eyes, poses, offsets };
     }
     model.balls.forEach((ball, index) => {
-      const nativeSizes = fur ? model.frameRadii.map((frame, id) =>
-        nativeBallSize(ballActiveAtFrame(model, index, id) ? frame[index] : 0, ball.fuzz, ball.outline)) : null;
+      const nativeSizes = fur ? model.frameRadii.map((frame, id) => {
+        const size = nativeBallSize(ballActiveAtFrame(model, index, id) ? frame[index] : 0, ball.fuzz, ball.outline);
+        // The pen turns before clipping. Only an actual draw can wrap the accumulated angles.
+        if (this.ballAdmission?.[id][index] === false) size.samplesTexture = false;
+        return size;
+      }) : null;
       const diameters = nativeSizes ? nativeSizes.map(size => size.diameter)
         : model.frameRadii?.map((frame, id) => frame[index] === 0 || !ballActiveAtFrame(model, index, id)
           ? 0 : Math.max(1, Math.round(frame[index] * BODY_SCALE * 2)));
@@ -3527,7 +3578,10 @@ export class BaseTexturePreview {
         throw new Error("Per-frame ball remaps must retain the original texture dimensions.");
       }
       const diameter = diameters ? diameters[0] : Math.max(1, Math.round(ball.radius * BODY_SCALE * 2));
-      const trace = rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
+      // With no angle pointer the pen samples the center and adds no motion to paint textures.
+      const trace = ball.noTextureRotate
+        ? model.frames.map(() => ({ horizontal: 0, vertical: 0, deltaX: 0, deltaY: 0 }))
+        : rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
         source.width, source.height, diameters || diameter,
         headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
         model.actorRotationFrames ?? null);
@@ -3582,8 +3636,12 @@ export class BaseTexturePreview {
     const cached = useCache ? this.preparedGeometryCache.get(frame) : null;
     const framePoints = useCache ? cached.points : this.model.frames[frame];
     const radii = useCache ? cached.radii : this.model.frameRadii?.[frame];
-    const balls = radii
-      ? material.balls.map((ball, index) => ({ ...ball, radius: radii[index] })) : material.balls;
+    const balls = radii || this.model.nativeColorState ? material.balls.map((ball, index) => {
+      const drawn = { ...ball, radius: radii?.[index] ?? ball.radius };
+      // Both whisker passes use the tip color stored by the LNZ reader, independent of depth.
+      if (ball.whiskerTip) drawn.color = ball.whiskerColor ?? this.model.balls[index].color;
+      return drawn;
+    }) : material.balls;
     const drawFrames = useCache ? this.model.frames.slice() : this.model.frames;
     if (useCache) drawFrames[frame] = framePoints;
     const frameModel = { ...this.model, balls, lines: material.lines, frames: drawFrames };
@@ -3591,7 +3649,7 @@ export class BaseTexturePreview {
       const points = framePoints, surfaces = new Map();
       const irises = new Set(this.eyelids ? ["left", "right"].map(side => this.eyelids.eyes[side].iris) : []);
       validateWhiskers(this.model).forEach(({ start, end }, index) => {
-        const tip = material.balls[end];
+        const tip = balls[end];
         const inactive = this.model.frameAddedActivity === undefined
           ? tip.addGroup !== undefined && tip.addGroup !== 0 : !ballActiveAtFrame(this.model, end, frame);
         if (!ballVisibleAtFrame(this.model, start, frame) || !radii[start] ||
@@ -3631,6 +3689,7 @@ export class BaseTexturePreview {
         const result = rasterNativeLine({ ...line, a, b, lookup: this.lineFur,
           viewport: this.lineViewport,
           source: textured ? this.lineTextureFrames[frame].get(index) ?? null : null,
+          skipOversizedTexture: true,
           outline: line.extra?.[0] ?? -2,
           startRadius: radii[line.start], endRadius: radii[line.end] });
         if (result === null) continue;

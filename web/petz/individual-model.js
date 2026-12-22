@@ -154,6 +154,8 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
   if (typeof shading !== "boolean") throw new Error("Individual native shading requires an explicit boolean option.");
+  const drawOptions = { paintballs: true, eyelids, gaze, eyeBallStates,
+    nativeWhiskers: trace === null && (depthOrder || shading || eyelids !== null || eyeBallStates !== null) };
   const source = rawResourceOwners.get(base);
   const model = prepareBodyModel(base, {
     attachments: true, projections: true, moves: true, head: true, extensions: true,
@@ -164,7 +166,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
   });
   const geometry = trace ? prepareTraceModel(model, trace) : model;
   const ordered = depthOrder ? prepareNativeDepthOrder(geometry) : geometry;
-  const prepared = shading ? prepareNativeShading(ordered, 0) : ordered;
+  const prepared = shading ? prepareNativeShading(ordered, ordered.shading?.contrast ?? 0) : ordered;
   let renderPixels = pixels;
   if (shading) {
     if (!(textureSources instanceof Map)) throw new Error("Individual native shading requires indexed texture sources.");
@@ -187,8 +189,10 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
       ...prepared,
       limitations: [...prepared.limitations,
         "The playable individual uses native ball fills, outlines, fur, connecting-line surfaces/coats and clipped paintball markings.",
-        "Fur lookups persist for this page; their browser-generated randomness is not the original game's seed.",
-        "Paintball offsets follow actor yaw; the optional preview camera and actor texture orientation remain approximate.",
+        furSeed === null
+          ? "Fur lookups persist for this page and use browser randomness."
+          : "A fixed fur seed repeats the preview without reproducing the running game’s random state.",
+        "Paintball offsets follow the parent’s texture motion from the first preview frame.",
         eyelids !== null || eyeBallStates !== null
           ? "Native eyes use explicit preview expressions/gaze, not saved or automatically scheduled eye state."
           : "Native eye composition is off.",
@@ -196,10 +200,9 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
           ? "Native draw order replays a reset-once, static-group timeline in the neutral camera, not a live ordering lifecycle."
           : "Native draw order is off.",
         shading
-          ? "Native depth shading replays a prepared contrast-zero probe, not saved or live contrast state."
+          ? "Native depth shading uses the model’s Z Shade Slope and starts its depth history at the first frame."
           : "Native depth shading is off."],
-    }, renderPixels, { ...individualSurfaceLookups(furSeed), paintballs: true, eyelids, gaze, eyeBallStates,
-      preparedGeometryCache });
+    }, renderPixels, { ...individualSurfaceLookups(furSeed), ...drawOptions, preparedGeometryCache });
   } catch (cause) {
     preparedGeometryCache?.dispose();
     throw cause;

@@ -272,6 +272,55 @@ test("a machine that the baby holds pumps and makes no bubble", () => {
   drain();
 });
 
+test("leaving a room keeps four bubbles in depth order and removes the others without popping", t => {
+  still();
+  const doc = new EventTarget(), {body, run, state, views, heard, events, drain} = machine();
+  body.scene.ownerDocument = doc;
+  t.after(() => { state.hidden = false; drain(); });
+  // Separated bubbles all have the same depth offset. The bottom of each draw
+  // rectangle orders the room list, even if the machine blew a lower bubble first.
+  for (const y of [330, 70, 110, 270, 150, 190]) {
+    state.rect = [100, y - 33, 166, y + 33];
+    run(6);
+  }
+  const before = [...roomBubbles(body.scene)];
+  assert.equal(before.length, 6);
+  const calls = [heard.length, events.length];
+  state.hidden = true;
+  doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room: "Attic"}}));
+  assert.equal(roomBubbles(body.scene).length, 4);
+  assert.deepEqual(views.map(view => view.removed), [true, false, false, true, false, false]);
+  assert.deepEqual(before.map(bubble => bubble.sprite.rect === null), views.map(view => view.removed));
+  assert.deepEqual([heard.length, events.length], calls);
+  const life = before[1].life;
+  run(5);
+  assert.equal(before[1].life, life);
+  state.hidden = false;
+  run(1);
+  assert.equal(before[1].life, life - 1);
+});
+
+test("leaving a room while a baby stays in the crib releases bubble slots for the next room", t => {
+  still();
+  const doc = new EventTarget(), bath = tub(), next = machine({pick: range => range === 300 ? 299 : 0});
+  bath.body.scene.ownerDocument = next.body.scene.ownerDocument = doc;
+  t.after(() => { bath.state.hidden = false; bath.drain(); next.drain(); });
+  for (let i = 0; i < BUBBLE_LIMIT; i++) bath.blow();
+  assert.equal(bath.views.length, BUBBLE_LIMIT);
+  bath.state.hidden = true;
+  const visit = () => doc.dispatchEvent(new CustomEvent("babyz-house-visit", {
+    detail: {room: "Playroom", babyRoom: "Nursery"},
+  }));
+  visit();
+  assert.equal(roomBubbles(bath.body.scene).length, 4);
+  next.run(6 * 12);
+  visit();
+  next.run(6 * 28);
+  assert.equal(next.views.length, BUBBLE_LIMIT - 4);
+  assert.equal(roomBubbles(next.body.scene).length, BUBBLE_LIMIT - 4);
+  assert.equal(roomBubbles(bath.body.scene).length, 4);
+});
+
 test("a room that the page hides keeps its bubbles as they are", () => {
   still();
   const {views, run, advance, drain, state} = machine();
