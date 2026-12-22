@@ -1452,7 +1452,8 @@ class GeometryTests(unittest.TestCase):
 
         adult_texture = "spots.bmp 0 256 256"
         adult = saved_definition(26, 3, 102, 114, adult_texture)
-        juvenile = saved_definition(47, -2, 82, 94, "kitten.bmp 0 256 256")
+        juvenile = saved_definition(47, -2, 82, 94, "kitten.bmp 0 256 256").replace(
+            "47 -1 -1 0", "47 -1 -1 5") + "[Paint Ballz]\n0 25 0 1 0 55 -1 3 -1 0 -1\n"
         model, textures = store.individual_model(key, adult, juvenile, 0)
 
         self.assertEqual(model["source"]["appearance"], "individual-saved-lnz")
@@ -1464,6 +1465,10 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(scales["juvenile"], {"points": 82, "balls": 94})
         self.assertEqual(scales["anatomy"]["adult"]["sizeOffsets"][0], 3)
         self.assertEqual(scales["anatomy"]["juvenile"]["sizeOffsets"][0], -2)
+        coat = scales["anatomy"]["juvenile"]
+        self.assertEqual(coat["baseFuzz"], [5] + [0] * 66)
+        self.assertEqual(coat["paintballs"], [
+            {"ball": 0, "sizePercent": 25, "direction": [0, 1, 0], "fuzz": 3}])
         self.assertEqual((stock["balls"][0]["colorIndex"], stock["balls"][0]["radius"]), (1, 5))
         self.assertEqual(store.texture_model(key, 0), stock)
 

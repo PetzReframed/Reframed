@@ -1373,7 +1373,7 @@ class AssetStore:
         sizes = model["sizing"]["baseSizes"]
         # Saved juvenile LNZ is complete; unlike stock partial definitions its
         # Ballz Info supplies its own size offsets rather than adult inheritance.
-        breed_geometry(juvenile, sizes, [model["rawFrames"][0]], self.breed_palette(breed_id))
+        child = breed_geometry(juvenile, sizes, [model["rawFrames"][0]], self.breed_palette(breed_id))
         adult_added = added_anatomy_specs(adult, len(sizes))
         juvenile_added = added_anatomy_specs(juvenile, len(sizes))
         count = len(sizes) + len(adult_added)
@@ -1385,6 +1385,10 @@ class AssetStore:
                 "juvenile": self._anatomy_parameters(juvenile, species, sizes,
                                                    len(sizes) + len(juvenile_added), juvenile_added)},
         }
+        coat = model["ageScales"]["anatomy"]["juvenile"]
+        coat["baseFuzz"] = [ball["fuzz"] for ball in child["balls"][:len(sizes)]]
+        coat["paintballs"] = [{key: mark[key] for key in ("ball", "sizePercent", "direction", "fuzz")}
+                              for mark in child["paintballs"]]
         model["source"]["appearance"] = "individual-saved-lnz"
         return model, adult.get("texture list", [])
 

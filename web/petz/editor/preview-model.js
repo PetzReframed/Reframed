@@ -603,13 +603,15 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
     },
   };
   // The juvenile definition is checked as a complete geometry of the same skeleton.
-  breedGeometry(juvenile, sizes, [frames[0]], palette);
+  const child = breedGeometry(juvenile, sizes, [frames[0]], palette);
   const adultAdded = addedAnatomySpecs(adult, sizes.length), juvenileAdded = addedAnatomySpecs(juvenile, sizes.length);
   model.ageScales = {
     scope: "partial-anatomy", adult: defaultScaleSpecs(adult), juvenile: defaultScaleSpecs(juvenile),
     anatomy: {
       adult: anatomyParameters(adult, species, sizes, sizes.length + adultAdded.length, adultAdded),
-      juvenile: anatomyParameters(juvenile, species, sizes, sizes.length + juvenileAdded.length, juvenileAdded),
+      juvenile: { ...anatomyParameters(juvenile, species, sizes, sizes.length + juvenileAdded.length, juvenileAdded),
+        baseFuzz: child.balls.slice(0, count).map(ball => ball.fuzz),
+        paintballs: child.paintballs.map(({ ball, sizePercent, direction, fuzz }) => ({ ball, sizePercent, direction, fuzz })) },
     },
   };
   return model;

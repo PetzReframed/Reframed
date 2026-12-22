@@ -36,6 +36,17 @@ paint, dye groups and eyelid colour to copies of the definitions. A flat line wi
 endpoint inherits its second ball's coat. They use the saved variation seed, native
 depth order, shading and whisker pixels. A fixed texture stays centred. A painted marking follows
 its parent's change in angle, so holding a pose no longer adds the same motion on every frame.
+
+A growing pet also needs the younger coat. Saved previews used to keep adult fur on
+base balls and adult markings throughout growth. They now follow the [live blend](../../../../../web/petz/native-lnz-average.js)
+for base fur and for the size, fuzz and direction of marks. Marks pair in order on each
+parent. A different count on a parent keeps that parent's adult marks. When opposite
+directions cancel exactly, the preview keeps the adult direction to avoid division by zero.
+
+A textured line wider or taller than the tile used to stop the entire picture. The
+[preview](../../../../../web/petz/texture-body.js) now skips just that line, as the
+[live line pass](../../../../../web/petz/native-surface-line.js) does.
+
 Existing photos, complete picture sets and earlier bot posts are preserved.
 
 ## Comparison limits
@@ -43,11 +54,15 @@ Existing photos, complete picture sets and earlier bot posts are preserved.
 For one adult dog in a fixed pose, the original breed, skeleton, animation, master and
 three coat textures gave the same rendered pixels as the game's bundle. The preview still
 differs from the original game's picture. A different fur seed changes the outline, and
-the earlier poses in a clip can move the texture sampling window. A saved pet does not
-capture the running game's full drawing history. These checks establish neither the original
-session's random state nor the cause of every remaining difference.
+the earlier poses in a clip can move the texture sampling window. The chest and back
+matched the pattern of the source textures at different offsets. The [drawing code](../../../../../web/petz/native-ballz-draw-kernel.js)
+keeps angles between frames, and [shading](../../../../../web/petz/native-ballz-draw-order.js)
+uses the last depth that caused a shade change. A saved pet does not capture those values.
+These checks establish neither the original session's random state nor the cause of
+every remaining difference.
 
 [Save and bundle tests](../../../../../tests/petz/rehoming-bundle.test.mjs) cover both save
 layouts, a broken checksum and common textures on the first breed loaded.
 [Picture tests](../../../../../tests/petz/pet-picture-render.test.mjs) check that the
-shade slope reaches the renderer.
+shade slope reaches the renderer, the coat changes with age and an oversized line
+leaves the rest of the picture visible.

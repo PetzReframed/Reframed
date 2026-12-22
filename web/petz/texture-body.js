@@ -7,6 +7,7 @@ import { sampleTexture, validateTextureSource } from "../shared/texture-placemen
 import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye, applyScriptLookCommand, retargetScriptLookAfterGlue,
   nativeBallScreenPoint, refreshTrackedLookTargets } from "./eyelids.js";
 import { randomSample } from "./goal-selection.js";
+import { normalizedDirection } from "./native-lnz-lines-paint.js";
 import { setNativeFudgerTargets, setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment,
   normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing } from "./motion.js";
 import { createTransitionModel } from "./transitions.js";
@@ -2810,6 +2811,32 @@ function nativeAgeAdded(base, adultRows, juvenileRows, weight) {
   return { balls, stats };
 }
 
+// Linez::Average matches paint in each parent's vector by position. A different
+// count keeps the entire adult vector for that parent, including added balls.
+function agePaintballs(adult, juvenile, weight) {
+  if (!adult?.length || !juvenile?.length) return adult;
+  const counts = new Map(), children = new Map();
+  for (const { ball } of adult) counts.set(ball, (counts.get(ball) ?? 0) + 1);
+  for (const mark of juvenile) {
+    if (!children.has(mark.ball)) children.set(mark.ball, []);
+    children.get(mark.ball).push(mark);
+  }
+  const next = new Map();
+  return adult.map(mark => {
+    const { ball } = mark, matches = children.get(ball);
+    if (matches?.length !== counts.get(ball)) return mark;
+    const index = next.get(ball) ?? 0, child = matches[index];
+    next.set(ball, index + 1);
+    const from = normalizedDirection(...mark.direction), to = normalizedDirection(...child.direction);
+    const blended = from.map((value, axis) => value + (to[axis] - value) * weight * 0.01);
+    // Opposite directions can cancel halfway through growth. Keep a usable
+    // adult direction in that case instead of passing NaNs to the rasterizer.
+    return { ...mark, direction: blended.some(v => v !== 0) ? normalizedDirection(...blended) : mark.direction,
+      sizePercent: nativeAgeValue(mark.sizePercent, child.sizePercent, weight),
+      fuzz: nativeAgeValue(mark.fuzz, child.fuzz, weight) };
+  });
+}
+
 function nativeAgeAnatomyModel(base, age) {
   const data = base.ageScales;
   const adult = data?.anatomy?.adult, juvenile = data?.anatomy?.juvenile;
@@ -2848,6 +2875,12 @@ function nativeAgeAnatomyModel(base, age) {
   for (const [area, keys] of Object.entries(fields)) {
     model[area] = { ...base[area] };
     for (const key of keys) model[area][key] = nativeAgeValue(adult[area][key], juvenile[area][key], juvenileWeight);
+  }
+  if (juvenileWeight && juvenile.baseFuzz) {
+    model.balls = base.balls.map((ball, index) =>
+      ({ ...ball, fuzz: nativeAgeValue(ball.fuzz, juvenile.baseFuzz[index], juvenileWeight) }));
+    model.paintballs = agePaintballs(base.paintballs, juvenile.paintballs, juvenileWeight);
+    model.attachments.paintballs = agePaintballs(base.attachments.paintballs, juvenile.paintballs, juvenileWeight);
   }
   model.head.sizeOffsets = model.feet.sizeOffsets = sizeOffsets;
   return { ...model, ageAnatomyStats: { age, juvenileWeight,
@@ -3636,7 +3669,7 @@ export class BaseTexturePreview {
         const a = { x: Math.trunc(points[line.start].x), y: Math.trunc(points[line.start].y) };
         const b = { x: Math.trunc(points[line.end].x), y: Math.trunc(points[line.end].y) };
         const result = rasterNativeLine({ ...line, a, b, lookup: this.lineFur,
-          viewport: this.lineViewport,
+          viewport: this.lineViewport, skipOversizedTexture: true,
           source: textured ? this.lineTextureFrames[frame].get(index) ?? null : null,
           outline: line.extra?.[0] ?? -2,
           startRadius: radii[line.start], endRadius: radii[line.end] });

@@ -344,6 +344,41 @@ test('a Rehome picture uses saved paint, mapped size, seeded fur and both depth 
  assert.equal(adult.text,definition({extra:['[Color Info Override]','1 22']}));
 });
 
+test('a textured connection wider than the tile leaves the rest of the picture intact',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const appearance={...APPEARANCE,adult:definition().replace('[Move]','[Move]\r\n1 660 0 0')};
+ const loaded=await loadClip({models,breed,appearance,clip:0});
+ const renderer=clipRenderer(loaded,appearance,{master:speciesResource(reader,breed)('LNZ','CATMASTER')});
+ try{
+  const {frames}=drawFrames(renderer,[0]);
+  assert.ok(opaqueColours(frames).size>2);
+  assert.equal(renderer.lineSurfaces.get(0),null);
+  assert.ok(renderer.lineSurfaces.get(1)?.image);
+ }finally{renderer.dispose();}
+});
+
+test('a growing pet blends base fur and matching marks independently on each parent',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),master=speciesResource(reader,breed)('LNZ','CATMASTER');
+ const added=row(67,60,0,0,-1,35,-1,2,-1,0,-1);
+ const adult=definition({extra:[added]});
+ const juvenile=definition({extra:[added,added]})
+  .replace(row(15,-1,0,3,-1,0,-1,0),row(15,-1,0,8,-1,0,-1,0))
+  .replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,25,0,3,0,55,-1,5,-1,0,-1));
+ const appearance={...APPEARANCE,adult,juvenile};
+ const loaded=await loadClip({models,breed,appearance,clip:0});
+ for(const [age,fuzz,size,edge,direction] of [[12,8,25,5,[0,1,0]],[56,5,38,2,[Math.SQRT1_2,Math.SQRT1_2,0]],[100,3,50,0,[1,0,0]]]){
+  const renderer=clipRenderer(loaded,{...appearance,age},{master});
+  try{
+   const {model}=renderer,[mark,second]=model.paintballs;
+   assert.equal(model.balls[0].fuzz,fuzz);
+   assert.deepEqual([mark.sizePercent,mark.fuzz,mark.colorIndex],[size,edge,30]);
+   assert.ok(mark.direction.every((v,i)=>Math.abs(v-direction[i])<1e-12));
+   assert.deepEqual([model.paintballs.length,second.ball,second.sizePercent,second.fuzz],[2,67,60,2]);
+   assert.ok(binaryAlpha(drawFrames(renderer,[0]).frames));
+  }finally{renderer.dispose();}
+ }
+});
+
 test('a saved shade slope reaches the depth shading pass, with the master as fallback',async()=>{
  const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
  const master=encodeLnzText('[Z Shade Slope]\r\n-20\r\n');
