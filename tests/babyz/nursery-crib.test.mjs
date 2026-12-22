@@ -294,6 +294,16 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       for (let i = 0; i < count; i++) nodes[prefix + i] = frame({states, pickupSequence: "held-repickup-"});
     }
     nodes["planner-0"].dataset.states = "3,24";
+    if (careVoice) {
+      const slideLayers = {"slide-sit-6": "before", "slide-back-0": "before", "slide-back-5": "after"};
+      nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({actions: {}, frames: {}, slideLayers})}};
+      // Script zero of each CU action. The sounds follow one and two silent frames.
+      for (const [action, frames, layerFrame, sound] of [[109, "11", "1", "188"], [110, "10", "2", "335"]]) {
+        nodes["layered-" + action] = {dataset: {frames, voice: ""},
+                                     children: [{dataset: {layerFrame, script: "0", sound}}]};
+      }
+      for (const id of ["slide-sit-6", "slide-back-5"]) nodes[id].dataset.scuffle = "true";
+    }
     nodes["layered-681"] = {dataset: {frames: "0", voice: ""},
                             children: [{dataset: {layerFrame: "0", script: "0", sound: "2452"}}]};
   }
@@ -943,6 +953,48 @@ test("the dinosaur slide takes ball 70 on its upper left edge, glides to the sea
   baby.tick();
   assert.deepEqual(baby.kinds("resume"), ["slideDownSlide", "babble"]);
   assert.equal(baby.clock.delay, 30);
+});
+
+test("the slide stops drawing new looks when the landing starts", () => {
+  const baby = slideRide(396);
+  assert.equal(baby.ticks(47).at(-1), "slide-back-0");
+  baby.looks();
+  baby.words.fill(0); // Every random look on the way down would succeed.
+  assert.equal(baby.ticks(19).at(-1), "slide-back-19");
+  assert.deepEqual(baby.looks(), []);
+});
+
+test("the slide layers one gesture sitting and two on the back, in order with the scuffles", () => {
+  for (const sitting of [true, false]) {
+    const baby = nursery({slide: true, careVoice: true, words: Array(400).fill(396)});
+    baby.room.ownerSVGElement.viewBox.baseVal.height = sitting ? 699 : 700;
+    baby.press(500, 300);
+    baby.move(150, 95);
+    baby.release(150, 95);
+    const landing = sitting ? "slide-sit-" : "slide-back-";
+    assert.equal(baby.ticks(47).at(-1), landing + "0");
+    // A 99 percent draw takes 110 on the first frame of the backward landing.
+    if (!sitting) assert.equal(baby.state.layer.name, "110");
+    baby.tick();
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    const at = sitting ? 6 : 5;
+    baby.ticks(at - 2);
+    const first = sitting ? [] : ["335"];
+    assert.deepEqual(baby.kinds("baby-voice"), first);
+    // At 49 percent take 109, at 50 the second scuffle. The sitting landing
+    // draws for the layer first. On the back the scuffle comes first.
+    baby.words.unshift(...(sitting ? [196, 200] : [200, 196]));
+    assert.equal(baby.tick(), landing + at);
+    assert.deepEqual(baby.kinds("scuffle"), ["otherwise"]);
+    assert.equal(baby.state.layer.name, "109");
+    assert.equal(baby.state.layer.frames, sitting ? 11 : 21);
+    // The second gesture waits behind 110's ten frames. In both landings
+    // action 109 sounds on its second frame.
+    if (!sitting) assert.equal(baby.ticks(5).at(-1), "slide-back-10");
+    assert.deepEqual(baby.kinds("baby-voice"), first);
+    assert.equal(baby.tick(), landing + (sitting ? 7 : 11));
+    assert.deepEqual(baby.kinds("baby-voice"), [...first, "188"]);
+  }
 });
 
 test("the slide cheer waits for the next update and a short shell always lands the baby sitting", () => {

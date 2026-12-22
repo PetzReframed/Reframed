@@ -4460,7 +4460,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function frameCommands(entry) {
     // The commands PopScript runs as it reads a frame.
     const data = doc.getElementById(entry.id).dataset;
+    // Landing 611 chooses its gesture before the scuffle. Landing 612 has a
+    // gesture on its first frame and another just after a scuffle.
+    const gesture = seat.state === "slide" && scripts?.slideLayers?.[entry.id];
+    if (gesture === "before") slideGesture();
     if (data.scuffle === "true") onScuffle?.((random() >> 2) % 100 < 50 ? "first" : "otherwise");
+    if (gesture === "after") slideGesture();
     if (Number(data.cueMask) & (1 << 24)) onCue?.();
     seat.cues |= Number(data.cueMask ?? 0);
     if (data.sound) onFeeding?.("script-sound", data.sound);
@@ -6711,14 +6716,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(seat, {state: "slide", elapsed: 0, speed: 1, cheer: rand2(1, 3, random)});
     push("slide-down-");
   }
+  function slideGesture() {
+    // playLayeredAction3 pushes onto slot 0 even when a cheer is still playing.
+    pushLayered(percentChance(50) ? "109" : "110", 1);
+  }
   function slideDown() {
-    // The Back Yard branch measures ball 70 before moving the draw rectangle and popping the next frame.
-    // The speed rises every other update. Only updates 8 through 15 draw a horizontal multiplier
-    // (VA 0x5650ca-0x56524e).
-    if (percentChance(2)) lookAtRandomPoint();
-    else if (percentChance(2)) look("forward");
-    else if (percentChance(4)) look("user");
+    // Byte 0x7568 stops both the looks and the movement when the landing begins
+    // (0x564fad–0x564fb5, 0x565163–0x56516b). The ride measures ball 70 before
+    // moving and popping. Only steps 8 through 15 draw a multiplier (0x5651f1).
     if (!seat.finished) {
+      if (percentChance(2)) lookAtRandomPoint();
+      else if (percentChance(2)) look("forward");
+      else if (percentChance(4)) look("user");
       const [x, y] = translation();
       const [, by] = pairOf(shownId(), "landingBall");
       const step = ++seat.elapsed;

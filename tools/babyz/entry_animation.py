@@ -14,13 +14,13 @@ HELD_SCUFFLE_BLOCK = (
     ("startBlockElse0", ()), ("soundPlay3", (2449, 2450, 2451)), ("endBlock0", ()),
 )
 # A chance between two layered actions, as action 571 holds after its cue 0. With `layered` the page plays the frames
-# around the block and neither layered action.
+# around the block. The slide landings also keep the order of the gesture and scuffle before the next frame.
 LAYERED_CHANCE_BLOCK = ("startBlockChance1", "playLayeredAction3", "endBlock0", "startBlockElse0", "playLayeredAction3",
                         "endBlock0")
 
 
 def held_motion_prefix(action_id, sources, *, start_state=None, end_state=6, variant=None, sounds=False, cues=(0, 24),
-                       layered=False, aims=False, targets=False):
+                       layered=False, aims=False, targets=False, slide_layers=None):
     """Frames of an action's only script, or of its given variant, up to the first command the page does not
     play, and whether the script ended there in `end_state`. With `sounds`, a soundPlay command outside the
     scuffle block is played too, and each frame also carries the sound IDs listed before it. A cue of `cues` sets its
@@ -50,6 +50,9 @@ def held_motion_prefix(action_id, sources, *, start_state=None, end_state=6, var
                 scuffle = True
             elif not layered or tuple(item.command for item in block) != LAYERED_CHANCE_BLOCK:
                 break
+            elif slide_layers is not None and tuple(item.arguments for item in block) == (
+                    (50,), (109, 1, 0), (), (), (110, 1, 0), ()):
+                slide_layers.setdefault(action_id, {})[len(frames)] = "after" if scuffle else "before"
             cursor += len(block)
             continue
         cursor += 1
@@ -1940,12 +1943,21 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     played = {row[0] for row in idle} | candidate.get("cribGroups", {}).keys()
                                     rows = [row for row in (*WALK_GROUPS, *CRIB_GROUPS)
                                             if row[0] in ("walk-23-4-", WALK_LIFT) and row[0] not in played]
-                                    slide = chair_frames(sources, master, (*SLIDE_GROUPS, *rows), layered=True)
+                                    layers = {}
+                                    slide = chair_frames(sources, master, (*SLIDE_GROUPS, *rows), layered=True,
+                                                         slide_layers=layers)
                                     if slide:
                                         idle += slide
                                         lifts[23] = WALK_LIFT
-                                        if "vocalActions" in candidate and not crib:
-                                            candidate["vocalActions"].update(vocal_actions(sources, (681,)))
+                                        if "vocalActions" in candidate:
+                                            if not crib:
+                                                candidate["vocalActions"].update(vocal_actions(sources, (681,)))
+                                            gestures = vocal_actions(sources, (109, 110)) if layers else {}
+                                            if gestures:
+                                                candidate["vocalActions"].update(gestures)
+                                                candidate["scripts"]["slideLayers"] = {
+                                                    f"{prefix}{at}": order for prefix, action, *_ in SLIDE_GROUPS
+                                                    for at, order in layers.get(action, {}).items()}
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 # A frame in state 23 or 26 is lifted with the crib's lift from state 23 where the

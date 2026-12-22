@@ -379,6 +379,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A raised hand could stop a crawl at the toy chest](bugs/port/raised-hand-at-the-chest.md) | When a hand lifts near the chest the foot on the same side takes its place in the collision check. |
 | [A jam stopped in the middle of a score](bugs/port/jam-session-timing.md) | Babies playing together follow the shared score without the solo time limit. |
 | [The petting hand was missing](bugs/port/the-petting-hand-was-missing.md) | The pointer turns with each stroke and plays one of four sounds. |
+| [The slide skipped the baby's landing gestures](bugs/port/slide-landing.md) | A baby who slides down the dinosaur cheers on landing and stops looking around for the rest of the ride. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
