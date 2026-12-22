@@ -7434,8 +7434,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roomPose.setAttribute("transform", `translate(${tubSeat[0] - bx} ${tubSeat[1] - by})`);
   }
   function touchInSeat(upperHalf) {
-    // The empty hand in CheckForScrubbingOrTickling must pet a ball. The high chair also checks the cursor sprite
-    // against the top half of the baby's rectangle (0x5cb0c1–0x5cb104, 0x5cb202–0x5cb284). The browser has only
+    // The empty hand in CheckForScrubbingOrTickling must pet a ball. The high chair and music states also check the
+    // cursor sprite against the top half of the baby's rectangle (0x5cb0c1–0x5cb104, 0x5cb202–0x5cb284). The browser has only
     // the pointer's point, so it must itself lie above the midpoint.
     if (hand?.toy !== null || petBall() === -1) return false;
     if (upperHalf) {
@@ -10377,7 +10377,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function tickling() {
     // HandleTickling (slot +0x69c, VA 0x55b5e3), in each update while goal processing is on. The page runs it on the
     // floor: the states of the crib, the high chair, the changing table and the tub ask CheckForScrubbingOrTickling
-    // instead (VA 0x5cb095, scrubbed). Bytes 0x51e0 to 0x51e2 are taken as clear outside standing practice.
+    // instead (VA 0x5cb095, scrubbed).
     //
     // A baby that is not tickled, whose bytes 0x536c and 0x51e5 are clear, starts when a ball is being pet
     // (petBall), no goal has priority 100, and the toy allows it: the brush only while it brushes the top of the head,
@@ -10390,6 +10390,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The shell keeps whether the button was down in this update and the three before it (g_ShlGlobals + 0x5f6).
     if (handDown()) hand.downAt = baby.ticks;
     if (seat.state !== "floor" || !goals.processing()) return;
+    // State 39 sets byte 0x51e0 for the Drum and Floor Piano except during claps
+    // (0x60563d–0x60570e). The upper-body stroke moves the hand cursor. HandleTickling
+    // skips the ordinary tickle that would detach the Drum (0x55b638–0x55b652).
+    const music = seat.play?.music;
+    if (music && (music.drum || seat.play.toy?.dataset.toyKind === "floor-piano") &&
+        music.action !== 549 && music.action !== 504) {
+      touchInSeat(true);
+      return;
+    }
     const urgent =() => goals.slots.some(slot => slot.id !== -1 && slot.priority === 100);
     if (!seat.tickle && !baby.cryTouch && !baby.tickleLock) {
       const ball = petBall();

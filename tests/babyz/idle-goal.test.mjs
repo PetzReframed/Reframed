@@ -2980,12 +2980,12 @@ test("jam scores alternate players, leave space for the hand or line up percussi
   assert.deepEqual(next.scores[0][0], [2, 1]);
 });
 
-function pianoAndClapper() {
+function pianoAndClapper(tickle = false) {
   const {baby, piano, keys} = atPiano(7, 0);
   for (let i = 0; i < 120 && !keys.length; ++i) baby.update();
   assert.deepEqual(keys, [1]);
   const partner = idleBaby({shared: baby, crawl: true, live: true, spins: true, walk: true, instrument: true,
-                            book: true, entry: "24,24", words: Array(1200).fill(0),
+                            book: true, entry: "24,24", words: Array(1200).fill(0), greetings: tickle, tickle, poop: tickle,
                             stored: {development: "1,0,7,0"}});
   partner.moveTo(440, 620);
   partner.entered();
@@ -2994,6 +2994,60 @@ function pianoAndClapper() {
   assert.equal(partner.href(), "#book-504-0-0");
   return {baby, keys, partner};
 }
+
+function strokeMusician(baby, offset) {
+  // Start on bare floor, then cross ball 81. Its centre is the drawing's midpoint.
+  const [x, y] = baby.at().match(/-?\d+/g).map(Number);
+  baby.scene.closest = () => null;
+  const press = {target: baby.scene, buttons: 1};
+  baby.pointer("pointerdown", 40, y, press);
+  baby.pointer("pointermove", x, y + offset, press);
+  baby.update();
+  baby.pointer("pointerup", x, y + offset);
+}
+
+test("an upper-body stroke leaves the Drum attached and lets both instruments continue practice", () => {
+  for (const [kind, type, event] of [["drum", 25, "babyz-drum-hit"], ["floor-piano", 37, "babyz-piano-hit"]]) {
+    const notes = [];
+    const toy = {id: kind, dataset: {toyKind: kind, drawRect: "-60,-30,60,30", toySize: "100"},
+                 transform: "translate(500 720)", getAttribute(name) { return this[name] ?? null; },
+                 setAttribute(name, value) { this[name] = value; },
+                 dispatchEvent(hit) { if (hit.type === event) notes.push(hit.detail.musician); }};
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument: true, entry: "24,24",
+                           greetings: true, tickle: true, poop: true, toys: [toy], words: Array(600).fill(0),
+                           stored: {development: "1,0,1,1"}});
+    // The greeting scripts supply action 46 for tickling. Keep the chest at the
+    // model origin, as in the other instrument fixtures, through the approach.
+    for (const node of Object.values(baby.nodes)) {
+      if (node.dataset?.glueBall === "0,-55") node.dataset.glueBall = "0,0";
+    }
+    for (const {group} of WALK.groups) baby.nodes[group + "3"].dataset.glueBall = "0,5";
+    baby.moveTo(500, 620);
+    baby.entered();
+    baby.binding.pushed({event: 17, toy, sprite: {type, kind: 6, noisy: 100, toy}});
+    for (let i = 0; i < 120 && !notes.length; ++i) baby.update();
+    assert.equal(notes.length, 1, [kind, baby.at(), baby.href(), ...baby.resumes()].join(" "));
+    assert.equal(notes[0], baby.room);
+    assert.equal(baby.state.tickleLock, false);
+    assert.deepEqual(baby.sent("toy-baby-hold"), type === 25 ? [{toy: toy.id}] : []);
+    strokeMusician(baby, 0);
+    assert.equal(baby.state.touchedAt, -Infinity);
+    strokeMusician(baby, -1);
+    assert.equal(baby.state.touchedAt, baby.state.ticks);
+    baby.updates(12);
+    assert.ok(notes.length > 1);
+    assert.equal(baby.state.development[2], 4);
+    assert.deepEqual(baby.sent("tickled"), []);
+    assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  }
+});
+
+test("the same stroke can tickle a baby clapping beside the Floor Piano", () => {
+  const {partner} = pianoAndClapper(true);
+  partner.words.fill(99 * 4);
+  strokeMusician(partner, -1);
+  assert.equal(partner.sent("tickled").length, 1);
+});
 
 test("a jam keeps both musicians playing past the solo timeout", () => {
   const {baby, keys, partner} = pianoAndClapper();

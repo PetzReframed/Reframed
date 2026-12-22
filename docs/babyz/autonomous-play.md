@@ -593,7 +593,7 @@ The bare hand, Rag, Towel, Blue Brush and Watering Can use the same tickling sys
 
 **The start.** `RunUpdate` calls `HandleTickling` (slot `+0x69c`, VA `0x55b5e3`) in every update, after `HandleMiscEnvironment` and before `HandleBiorhythms` (calls at `0x588098`, `0x58812e`, `0x58814c`). It goes on while the tug count at field `0x7458` is below 1, goal processing is on and bytes `0x51e1` and `0x51e2` are clear. A baby that is not being tickled starts when all of these hold:
 
-- Bytes `0x5364`, `0x536c` and `0x51e5` are clear.
+- Bytes `0x5364`, `0x536c`, `0x51e0` and `0x51e5` are clear. While the baby [plays an instrument](#playing-music), `HandleTickling` clears byte `0x51e0` and skips the tickle for that update (`0x55b638–0x55b652`).
 - `WhichBallBeingPet` (slot `+0x720`, VA `0x5ce666`) gives a ball. It needs the mouse button down and a hand that is empty or holds a toy of type 9, the brush, 44, the rag, 56, the towel, or 58, the can. A can that pours on the baby gives ball 63, universal ball 1. Otherwise the ball is the one that the baby's hit test finds at the cursor's point, from 0 to 117.
 - `GetCurrentGoalOf(-1, 0, 0, 100, -1)` finds no goal, taken here as no goal at priority 100.
 - The toy allows it. An empty hand is refused only in state 46, suckling (`0x55b7c7–0x55b7e2`). The brush counts only while its `IsBrushingTopOfHead` answers (toy slot `+0x3f0`), the can only while `IsPouringOnTopOfHead` answers, the rag and the towel always, and any other toy never.
@@ -846,9 +846,12 @@ A jam can continue past 420 updates. When the leader runs out of notes there is 
 - A soloist changes expression and can sing along (action 379). If singing was off, a tap has a 5% chance to turn it on. When it is on, each tap has a 75% chance to request the sound. After a request there is an 80% chance to keep singing enabled (`0x607009–0x607317`).
 - When the baby keeps playing, `PickNextSoloMusicalScript` chooses the next phrase before it checks for practice. With grasping at 1 or higher the baby has a 25% chance to advance from listening to single notes and a 10% chance to advance from single notes to stage 4. With grasping at 7 or higher, a baby who plays solos has a 30% chance to reach stage 7 (`0x607423`, `0x607585`, `0x6075ef`). These changes follow the same [save rules](#the-development-stages) as the other skills.
 
+**Stroking a musician.** Press on empty floor and stroke the upper half of a baby playing the Drum or Floor Piano. The hand cursor responds and the baby continues to practise. A stroke lower down leaves the music alone too. A baby clapping along can still be [tickled](#tickling). The original sets byte `0x51e0` for types 25 and 37 except during actions 549 and 504. It asks for the upper-half check with `CheckForScrubbingOrTickling(true)` (`0x60563d–0x60570e`). The house uses the same pointer position check as the high chair.
+
+A hit by the hand [counts as play](bugs/port/saved-play-time.md). An unfamiliar instrument can prompt an [investigation](#investigating-an-unfamiliar-toy).
+
 The page leaves these out:
 
-- `CheckForScrubbingOrTickling`. A hit by the hand [counts as play](bugs/port/saved-play-time.md). An unfamiliar instrument can prompt an [investigation](#investigating-an-unfamiliar-toy).
 - The held instrument of step 0. At size 100 the instruments are too large for ordinary pickup. The Drum attaches later in step 8.
 - The push and pop after `PickNextSoloMusicalScript` ended the step. The page ends the update there.
 - A page without the walk or without metascript 536, the Playroom's own page among them, only turns the baby's head toward the instrument.
@@ -1440,6 +1443,7 @@ These deviations remain:
 | [A raised hand could stop a crawl at the toy chest](bugs/port/raised-hand-at-the-chest.md) | When a hand lifts near the chest the foot on the same side takes its place in the collision check. |
 | [Animation choices changed the next decision](bugs/port/script-choices.md) | Babies draw script variants from their own repeating tables. |
 | [The petting hand was missing](bugs/port/the-petting-hand-was-missing.md) | A bare stroke turns the hand and plays one of four sounds. |
+| [Stroking a baby could interrupt music practice](bugs/port/tickling-an-instrumentalist.md) | A baby keeps playing the Drum or Floor Piano. A clapping playmate can still be tickled. |
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [A baby missed a visit to the crib or couch](bugs/port/visiting-a-crib.md) | A baby on the floor can approach an awake playmate who stays seated. |
 | [Babies passed over Spoons and Milk Bottles when choosing gifts](bugs/port/kitchen-gifts.md) | A loose Spoon or Milk Bottle can be offered or thrown to a playmate, or gathered with other toys. |
