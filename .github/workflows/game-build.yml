@@ -253,7 +253,7 @@ jobs:
     needs: [source, image]
     if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 360
     permissions:
       checks: read
     steps:
@@ -276,19 +276,30 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           # GitHub lists the latest run of each check, so a check that was run again counts with its new result.
-          deadline=$((SECONDS + 4200))
+          start=$SECONDS
+          report=$start
           while :; do
             checks=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[] | select(.name != "pr-gate") | {name, status, conclusion}')
             running=$(jq -r 'select(.status != "completed") | .name' <<<"$checks")
-            [[ -z "$running" ]] && break
-            if (( SECONDS >= deadline )); then
+            failed=$(jq -r 'select(.status == "completed") | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name' <<<"$checks")
+            [[ -z "$running" || -n "$failed" ]] && break
+            elapsed=$((SECONDS - start))
+            # A successful JavaScript CodeQL analysis can take nearly six hours.
+            limit=70
+            if [[ "$running" == 'Analyze (javascript-typescript)' ]]; then
+              limit=355
+            fi
+            if (( elapsed >= limit * 60 )); then
               echo "Still running: $running"
               exit 1
             fi
+            if (( SECONDS >= report )); then
+              echo "Waiting after $((elapsed / 60)) of $limit minutes: $running"
+              report=$((SECONDS + 300))
+            fi
             sleep 30
           done
-          jq -r '.conclusion + " " + .name' <<<"$checks"
-          failed=$(jq -r 'select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name' <<<"$checks")
+          jq -r '(.conclusion // .status) + " " + .name' <<<"$checks"
           if [[ -n "$failed" ]]; then
             echo "Not passed: $failed"
             exit 1
