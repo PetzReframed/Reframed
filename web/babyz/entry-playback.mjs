@@ -4880,7 +4880,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A pending vocalization at 0x7514 plays once the layer is free, even when automatic speech is off. It marks
     // its drama variable and restarts the talk wait (HandleVocalization, 0x4341ab-0x4341cd, 0x4342ed-0x434387).
     if (layerLeft() > 0) return;
-    pushLayered(String(pendingVoice.token), 1);
+    // MapPhonemeToScript checks the crying stage when the syllable reaches the layer
+    // (0x434212, 0x435900–0x435909). Settling before the last one leaves its ordinary tone.
+    const ending = voice?.cry?.speaking && !pendingVoice.remaining?.length ? voice.cry.ending : null;
+    pushLayered(String(ending ?? pendingVoice.token), 1);
     if (pendingVoice.remaining?.length) {
       pendingVoice.token = pendingVoice.remaining.shift();
       return;
@@ -5265,8 +5268,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       voice.remaining = null;
       voice.drama = -1;
       if (voice.words) {
+        // Stage 4 can map a single sound here (0x434b8c), fixing its tone immediately.
+        // For a full word keep tone 0 in the queue and the tone 3 ending with this cry.
         const token = wantedToken(voice.words, cry.concept, false, baby.development[1],
-                                  voice.babble, voice.tones, tiredLevel(), random);
+                                  voice.babble, voice.tones, tiredLevel(), random, voice.cry ? 3 : 0);
+        cry.ending = token.word ? token.actions.at(-1) : null;
+        if (token.word) token.actions[token.actions.length - 1] = voice.tones[token.syllables.at(-1)]?.[1] ?? 103;
         [voice.token, ...voice.remaining] = token.actions;
         voice.drama = 1;
         cry.speaking = true;

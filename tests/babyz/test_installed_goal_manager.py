@@ -570,6 +570,10 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("call", "dword ptr [edx + 0x5c4]"), ("push", "0"), ("push", "0"),
                           ("call", "dword ptr [edx + 0x5a0]"), ("add", "ecx, 0x7514"), ("call", "0x5992e4"),
                           ("mov", "dword ptr [ecx + 0x753c], edx")])
+        # MapPhonemeToScript forces tone 3 while the baby is crying, before the phoneme dispatch.
+        self.assertEqual(self.at(0x435900, 0x435907, 0x435909, 0x43591f),
+                         [("cmp", "dword ptr [edx + 0x5490], -1"), ("je", "0x435910"),
+                          ("mov", "dword ptr [ebp + 0x10], 3"), ("cmp", "dword ptr [ebp - 0x14], 0x15")])
         self.assertEqual(self.at(0x434193, 0x434299, 0x43433e),
                          [("jne", "0x4341a8"), ("mov", "byte ptr [ecx + 0x54b8], 0"),
                           ("mov", "byte ptr [ecx + 0x54b8], 0")])

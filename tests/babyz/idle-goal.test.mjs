@@ -8304,19 +8304,50 @@ test("the periodic care check can choose a word without hearing the player and k
   assert.equal(state.voice.repeats, 2);
 });
 
-test("a cry replaces a pending sound with its own word and waits for both syllables before resuming", () => {
-  const state = poopState(null, {development: "0,7,0,0"}, lesson);
-  const baby = idleBaby({voice: true, cry: true, entry: "24,24", state, words: [0, 0, 0, ...Array(300).fill(1004)]});
+function cryingRequest(stage = 7, dictionary = lesson) {
+  const state = poopState(null, {development: `0,${stage},0,0`}, dictionary);
+  // A long sit keeps the entry goal from drawing between the cry's syllables.
+  const baby = idleBaby({voice: true, cry: true, entry: "24,24", sit: 40, state, words: [0, 0, 0, ...Array(80).fill(1004)]});
   baby.entered();
   baby.updates(4);
   baby.voices();
   Object.assign(state.voice, {token: 112, remaining: [25], wanted: 33, repeats: 2});
   const cry = state.voice.cry = cryingState({concept: 93, chance: 100}).voice.cry;
   baby.words.fill(0);
+  return {baby, state, cry};
+}
+
+test("a cry replaces a pending sound with its own word and waits for both syllables before resuming", () => {
+  const {baby, state, cry} = cryingRequest();
   baby.update();
   assert.deepEqual([cry.speaking, cry.plays, state.voice.token, state.voice.remaining], [true, 0, 27, [126]]);
   baby.updates(5);
-  assert.deepEqual(baby.voices(), ["27a", "126a"]);
+  // The first syllable is unchanged. The baby is still crying when the final syllable takes tone 3.
+  assert.deepEqual(baby.voices(), ["27a", "144a"]);
   assert.deepEqual([cry.speaking, cry.plays, state.voice.token, state.voice.wanted, state.voice.repeats],
                    [false, 0, -1, 33, 2]);
+});
+
+test("a cry that ends between syllables leaves the last one in the ordinary tone", () => {
+  const {baby, state} = cryingRequest();
+  baby.updates(2);
+  assert.equal(state.voice.token, 126);
+  state.voice.cry = null;
+  baby.updates(4);
+  assert.deepEqual(baby.voices(), ["27a", "126a"]);
+});
+
+test("a cry at stage four can fix the tone of a one-syllable attempt before playback", () => {
+  const dictionary = {concepts: [{concept: 93, entries: [{words: [], talk: [[0, [0]]]}]}]};
+  // Stay in sub-stage 3, ask for the word and shorten it. At the 50 percent boundary the
+  // first phoneme takes tone 3 (31). Just below it the separate babble attempt stays 27.
+  for (const [draw, action] of [[196, 27], [200, 31]]) {
+    const {baby, state} = cryingRequest(4, dictionary);
+    baby.words.splice(0, 5, 0, 4, 0, 0, draw);
+    baby.update();
+    assert.equal(state.voice.token, action);
+    state.voice.cry = null;
+    baby.updates(2);
+    assert.deepEqual(baby.voices(), [action + "a"]);
+  }
 });
