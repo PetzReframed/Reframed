@@ -43,6 +43,10 @@
     {
       "type": "add",
       "message": "Petz Player now offers 200 px and 300 px sizes for smaller spaces. The live preview shrinks to show the size you choose."
+    },
+    {
+      "type": "add",
+      "message": "Choose from nine Toyz in Petz Player. Add a bone, tennis ball, soccer ball, flying disk, red feather or wool chew doll. Toys keep their momentum in the air and slow down on landing. Flick the disk past the edge and catch it as it flies back."
     }
   ]
 }

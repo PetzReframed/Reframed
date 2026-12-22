@@ -2,7 +2,7 @@ import { chooseGoalRequest } from "../goal-selection.js";
 import { createPlayerHand } from "./hand.js";
 import { createPlayerActor } from "./scene.js";
 import { createYarnStrand } from "./yarn.js";
-import { createPlayerToy } from "./ball.js";
+import { createPlayerToy, playerToys } from "./ball.js";
 import { nativeMouthDistance } from "../native-toy-mouth-distance.js";
 import { headingTo, turnPlan, walkYaws } from "./heading.js";
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../motion.js";
@@ -28,8 +28,10 @@ async function unpack(data) {
 }
 
 // This module runs both on the generator page and inside the offline widget.
-export async function play(root, { data, toys, wallpaper, hand, petting, pickup }) {
-  const actor = createPlayerActor(await unpack(data));
+export async function play(root, { data, toys, wallpaper, hand, petting, pickup, chew }) {
+  const appearance = await unpack(data);
+  if (chew) appearance.clips.chew = await unpack(chew);
+  const actor = createPlayerActor(appearance);
   const icons = await Promise.all(toys.map(async data => {
     if (!data) return null;
     const toy = await unpack(data);
@@ -73,7 +75,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   ctx.scale(2, 2);
   const bar = document.createElement("div");
   Object.assign(bar.style, { position: "absolute", inset: "0", pointerEvents: "none" });
-  Object.assign(root.style, { position: "relative", background: "linear-gradient(#b7d7fe, #f2f8ff)" });
+  Object.assign(root.style, { position: "relative", overflow: "clip", background: "linear-gradient(#b7d7fe, #f2f8ff)" });
   root.replaceChildren(stage, bar);
 
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -81,6 +83,12 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   const buttons = [], items = [];
   const yarn = icons[1] && createYarnStrand(icons[1].colors);
   const bottle = icons[2];
+  const sizes = icons.map((icon, i) => {
+    if (!icon) return null;
+    if (i === 2) return [icon.width * fit, icon.image.height * fit];
+    if (icon.bounds) return icon.bounds[icon.strips.RestingA[0]].slice(2);
+    return [icon.width ?? icon.size, icon.height ?? icon.size];
+  });
   let x = 200, y = 265, yaw = -32, action = "idle", tick = 0;
   let route, turn, toy, drag, pointer, paused = false, previous, animation;
   let wait = 56, energy = 0.4, curiosity = 0;
@@ -92,12 +100,10 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   const floor = y => clamp(y, topEdge, 384);
   // Each enabled toy has one persistent place in the room, including
   // while the pet is resting, being held or playing with another toy.
-  if (icons[0]) items[0] = looseToy(0, 65, 332);
-  if (icons[1]) {
-    items[1] = looseToy(1, 324, 302);
-    yarn.step(324, 286);
+  for (const [index, start] of playerToys.entries()) {
+    if (icons[index]) items[index] = looseToy(index, start.x, start.y);
   }
-  if (bottle) items[2] = looseToy(2, 300, 166);
+  if (yarn) yarn.step(items[1].x, items[1].y - 16);
   function change(next) {
     action = next;
     tick = 0;
@@ -115,7 +121,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   }
   function arrive() {
     if (!toy) return change("idle");
-    const next = toy.milk ? "drink" : toy.held ? "give" : toy.fetch ? "fetch" : "play";
+    const next = toy.held ? "give" : toy.action;
     if (toy.speed) {
       const target = toy.predict(clips[next].contact ?? 1);
       if (Math.hypot(target.x - toy.goal.x, target.y - toy.goal.y) > 25) return change("idle");
@@ -129,8 +135,8 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
     }
     // Use Reframed's weighted goal draw with the objects in this pen.
     // Moving balls attract attention. Tired pets take a break first.
-    const balls = items.filter(item => item && !item.milk);
-    const choices = balls.map(item => item.speed ? 100 : Math.round(65 * energy));
+    const targets = items.filter(item => item && !item.milk);
+    const choices = targets.map(item => item.speed || item.strip === "Blown" ? 100 : Math.round(65 * energy));
     const { index } = chooseGoalRequest([Math.round(90 * (1 - energy)), 40, ...choices],
       () => Math.floor(Math.random() * 32768));
     if (energy < 0.1 || index === 0) {
@@ -140,7 +146,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
       const target = x > 200 ? margin + Math.random() * 75 : 400 - margin - Math.random() * 75;
       walk(target, topEdge + Math.random() * (382 - topEdge));
     } else {
-      notice(balls[index - 2]);
+      notice(targets[index - 2]);
     }
   }
   function walk(tx, ty) {
@@ -155,7 +161,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
       // After turning, use the actual stride duration to intercept a
       // moving ball, including ricochets before the paw reaches it.
       if (toy?.speed) {
-        const goal = approach(frames.length - 1 + (toy.fetch ? clips.fetch : clips.play).contact);
+        const goal = approach(frames.length - 1 + clips[toy.action].contact);
         dx = goal.x - x;
         dy = goal.y - y;
       }
@@ -203,7 +209,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   }
   function approach(ticks) {
     const goal = toy.predict(ticks);
-    const reach = toy.milk ? clips.drink.reach * fit : toy.fetch ? clips.fetch.reach * fit : clips.play.reach * fit + 9;
+    const reach = clips[toy.action].reach * fit + (toy.action === "play" ? 9 : 0);
     toy.goal = { x: goal.x, y: goal.y };
     toy.side = goal.x < x ? -1 : 1;
     if (goal.x + reach > 400 - margin || goal.x - reach < margin) toy.side = goal.x > 200 ? 1 : -1;
@@ -213,43 +219,57 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
     const goal = approach(40);
     walk(goal.x, goal.y);
   }
-  function looseToy(index, tx, ty, vx = 0, vy = 0, rise = 0) {
-    const size = index === 2 ? bottle.image.height * fit : icons[index].size;
+  function looseToy(index, tx, ty, vx = 0, vy = 0, rise = 0, height = 0) {
+    const [width, size] = sizes[index], edge = Math.max(22, Math.ceil(width / 2) + 2);
     const top = Math.max(topEdge, Math.ceil(size));
     const groundY = Math.max(top, Math.round(floor(ty)));
-    return createPlayerToy(index, Math.round(clamp(tx, 22, 378)), groundY, vx, vy, top,
-      Math.max(0, top - ty), rise, size);
+    return createPlayerToy(index, Math.round(clamp(tx, edge, 400 - edge)), groundY, vx, vy, top,
+      Math.max(height, top - ty), rise, size, edge);
   }
   function leaveToy() {
     if (toy?.held) {
       const { index, screenX, screenY } = toy;
-      const height = Math.max(0, y - screenY - icons[index].size / 2);
-      items[index] = createPlayerToy(index, screenX, y, 0, 0, topEdge, height);
+      const height = y - screenY - sizes[index][1] / 2;
+      items[index] = looseToy(index, screenX, y, 0, 0, 0, height);
     }
     toy = null;
   }
   function notice(item) {
     toy = item;
     toy.held = false;
-    toy.fetch = species === "dog" && toy.index === 0;
+    const spec = playerToys[toy.index];
+    toy.action = toy.milk ? "drink" : spec.chew ? "chew" : species === "dog" && spec.fetch ? "fetch" : "play";
     toy.home = x;
     curiosity = 0;
     change("idle");
   }
   function offer(index, target) {
     leaveToy();
-    const item = items[index];
-    if (target) {
+    const item = items[index], spec = playerToys[index];
+    if (target && index === 7) {
+      // The feather's drop strip already contains its falling path.
+      const { bounds, strips } = icons[index];
+      const center = ([, y, , h]) => y + h / 2;
+      const fall = center(bounds[strips.RestingA[0]]) - center(bounds[strips.DroppedA[0]]);
+      const bottom = target.y + sizes[index][1] / 2;
+      const feather = items[index] = looseToy(index, target.x, bottom + fall, target.vx, 0);
+      feather.strip = "DroppedA";
+      feather.fallScale = clamp((feather.y - bottom) / fall, 0, 1);
+    } else if (target) {
       const lift = Math.max(0, -target.vy) + Math.abs(target.vx) * 0.4;
-      const rise = lift > 3 ? Math.min(lift, index === 0 ? 16 : 9) : 0;
-      const offset = index === 2 ? (bottle.image.height - bottle.grip) * fit : icons[index].size / 2;
-      items[index] = looseToy(index, target.x, target.y + offset, target.vx,
-        target.vy * (target.vy < 0 ? 0.35 : 0.75), rise);
-      items[index].strip = "DroppedA";
-    } else if (!item.milk) {
-      const speed = index === 0 ? 11 : 10;
+      const rise = lift > 3 ? Math.min(lift, spec.bounce ? 16 : 9) : 0;
+      const offset = index === 2 ? (bottle.image.height - bottle.grip) * fit : sizes[index][1] / 2;
+      const vy = index === 6 ? target.vy : target.vy * (target.vy < 0 ? 0.35 : 0.75);
+      items[index] = looseToy(index, target.x, target.y + offset, target.vx, vy, rise);
+      if (items[index].strip === "RestingA") items[index].strip = "DroppedA";
+    } else if (spec.speed) {
+      const speed = spec.speed;
       items[index] = looseToy(index, item.x, item.y, item.x > 200 ? -speed : speed, item.y > 230 ? -4 : 4,
-        index === 0 ? 12 : 0);
+        spec.rise);
+      if (index === 7) items[index].strip = "Blown";
+    } else if (index === 8) {
+      item.strip = "UsedA";
+      item.frame = 0;
     }
     notice(items[index]);
   }
@@ -262,7 +282,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
     element.setPointerCapture(event.pointerId);
     cursor.grab();
     leaveToy();
-    drag = { index, milk: index === 2, id: event.pointerId, ...point(event),
+    drag = { index, milk: index === 2, id: event.pointerId, frame: 0, ...point(event),
       start: point(event), at: event.timeStamp, vx: 0, vy: 0, original: items[index] };
     items[index] = null;
     change("idle");
@@ -271,9 +291,12 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
     if (!drag || event.pointerId !== drag.id) return;
     const p = point(event), dt = Math.max(16, event.timeStamp - drag.at);
     if (Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 4) drag.moved = true;
-    const mix = dt / (dt + 16);
-    drag.vx += (clamp(50 * (p.x - drag.x) / dt, -16, 16) - drag.vx) * mix;
-    drag.vy += (clamp(50 * (p.y - drag.y) / dt, -16, 16) - drag.vy) * mix;
+    const mix = dt / (dt + 16), dx = p.x - drag.x, dy = p.y - drag.y;
+    // Limit the speed along the gesture, keeping the release angle intact.
+    const limit = drag.index === 6 ? 45 : 18;
+    const scale = Math.min(50 / dt, limit / Math.hypot(dx, dy));
+    drag.vx += (dx * scale - drag.vx) * mix;
+    drag.vy += (dy * scale - drag.vy) * mix;
     Object.assign(drag, p, { at: event.timeStamp });
   }
   function releaseToy(event) {
@@ -327,8 +350,8 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
     release();
     cursor.reset();
     paused = !paused;
-    buttons[3].textContent = paused ? "▶" : "Ⅱ";
-    label(buttons[3], paused ? "Resume" : "Pause");
+    pauseButton.textContent = paused ? "▶" : "Ⅱ";
+    label(pauseButton, paused ? "Resume" : "Pause");
     if (paused) cancelAnimationFrame(animation);
     else {
       previous = undefined;
@@ -339,14 +362,16 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
     button.title = text;
     button.setAttribute("aria-label", text);
   }
-  for (const [index, title] of ["Throw the rubber star ball", "Roll the yarn ball", "Offer milk", "Pause"].entries()) {
-    if (index !== 3 && !icons[index]) continue;
+  let pauseButton;
+  for (const [index, { title }] of [...playerToys, { title: "Pause" }].entries()) {
+    if (index < playerToys.length && !icons[index]) continue;
     const button = document.createElement("button");
     button.type = "button";
     label(button, title);
     Object.assign(button.style, { position: "absolute", padding: "0", minWidth: "0", boxShadow: "none", cursor: "inherit",
       borderRadius: "4px", touchAction: "none", pointerEvents: "auto" });
-    if (index === 3) {
+    if (index === playerToys.length) {
+      pauseButton = button;
       Object.assign(button.style, { background: "linear-gradient(white, #e4e2d6)", border: "1px solid #636d80",
         color: "#11489a", font: "bold 16px sans-serif", width: "30px", height: "30px",
         right: "2%", top: "2%", boxShadow: "1px 2px 3px #0d36733d" });
@@ -533,7 +558,8 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
       hand.rubbing--;
       if (pickup && action !== "carry" && hand.still && hand.held >= 10) lift();
     }
-    for (const item of items) if (item?.speed) item.step(icons[item.index].strips);
+    if (drag) drag.frame++;
+    for (const item of items) if (item) item.step(icons[item.index].strips);
     if (yarn) {
       if (drag?.index === 1) yarn.step(drag.x, drag.y);
       else yarn.step(items[1].x, items[1].y - 16 - items[1].height);
@@ -558,6 +584,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
       if (drag && tick >= 10 && Math.hypot(drag.x - x, drag.y - y + 40) > 115) {
         walk(drag.x - Math.sign(drag.x - x) * 55, drag.y + 38);
       } else if (!drag && !hand) {
+        if (toy?.flying && !toy.returning) return;
         if (toy && tick >= 5 && !(toy.milk && toy.speed)) pursue();
         else if (tick >= 24 && Math.abs(yaw) > 80) face(x > 200 ? 32 : -32, () => change("idle"));
         else if (tick >= wait) chooseActivity();
@@ -568,18 +595,25 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
       if (tick === clip.contact) {
         if (action !== "give") {
           const reach = x + toy.side * clip.reach * fit;
-          const tolerance = icons[toy.index].size / 2 + (action === "fetch" ? 30 : 12) * fit;
+          const tolerance = sizes[toy.index][0] / 2 + (action === "play" ? 12 : 30) * fit;
           if (Math.abs(toy.x - reach) > tolerance || Math.abs(toy.y - toy.height - y) > tolerance) {
             if (!toy.speed) toy = null;
             return change("idle");
           }
         }
         if (action === "play") {
-          const speed = toy.index === 0 ? 9 : 7;
+          const spec = playerToys[toy.index], speed = spec.bounce ? 9 : 7;
           toy = items[toy.index] = looseToy(toy.index, toy.x, toy.y, toy.side * speed,
-            Math.round(Math.random() * 5 - 2.5), toy.index === 0 ? 6 : 0);
-        } else if (action === "fetch") {
-          toy = items[toy.index] = { ...looseToy(toy.index, toy.x, toy.y), held: true, home: toy.home };
+            Math.round(Math.random() * 5 - 2.5), spec.rise ? 6 : 0);
+          if (toy.index === 7) toy.strip = "Blown";
+        } else if (action === "fetch" || action === "chew") {
+          if (species === "dog") {
+            toy = items[toy.index] = { ...looseToy(toy.index, toy.x, toy.y), held: true, home: toy.home };
+          }
+          if (toy.index === 8) {
+            toy.strip = "UsedA";
+            toy.frame = 0;
+          }
         } else if (action === "give") {
           toy = items[toy.index] = looseToy(toy.index, x + toy.side * clip.reach * fit, y, toy.side * 2);
         }
@@ -588,7 +622,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
       if (tick >= clip.count + extra) {
         if (action === "pet" && hand?.rubbing > 0) change("pet");
         else if (action === "play" && energy > 0.3 && Math.random() < 0.65) notice(toy);
-        else if (action === "fetch") {
+        else if (toy?.held) {
           toy.side = toy.home < x ? -1 : 1;
           walk(toy.home, floor(y + 40));
         } else {
@@ -617,9 +651,33 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   }
   function drawToy(item, tx, ty, angle) {
     const icon = icons[item.index];
+    const { image, size, strips, bounds } = icon;
+    let frame, rect;
+    if (strips) {
+      const held = item === drag || (item.held && item.strip !== "UsedA");
+      frame = held ? strips.GrabbedA[Math.min(item.frame, strips.GrabbedA.length - 1)] : strips[item.strip][item.frame];
+      if (bounds) {
+        // The original strips include movement within the frame. Keep the
+        // interactive target on the visible sprite as it rises or flutters.
+        rect = bounds[frame];
+        const [left, top, w, h] = rect;
+        if (!held) {
+          const [rx, ry, rw, rh] = bounds[item.flying ? strips.GrabbedA[0] : strips.RestingA[0]];
+          tx += left - rx + (w - rw) / 2;
+          ty += (top - ry + (h - rh) / 2) * (item.strip === "DroppedA" ? item.fallScale ?? 1 : 1);
+        }
+        if (!item.flying) {
+          tx = clamp(tx, w / 2, 400 - w / 2);
+          ty = clamp(ty, h / 2, 400 - h / 2);
+        }
+      }
+    }
     item.screenX = tx;
     item.screenY = ty;
+    item.screenWidth = rect?.[2] ?? sizes[item.index][0];
+    item.screenHeight = rect?.[3] ?? sizes[item.index][1];
     const button = buttons[item.index];
+    button.hidden = false;
     button.style.left = tx / 4 + "%";
     button.style.top = ty / 4 + "%";
     button.style.pointerEvents = behind(item) ? "none" : "auto";
@@ -635,23 +693,30 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
       ctx.drawImage(image, attached ? width : 0, 0, width, image.height,
         -width / 2, -image.height / 2, width, image.height);
       ctx.restore();
+    } else if (!strips) {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(item.angle ?? 0);
+      ctx.drawImage(image, -icon.width / 2, -icon.height / 2);
+      ctx.restore();
     } else {
-      const { image, size, strips } = icon;
-      const frame = item === drag || item.held ? strips.GrabbedA[0] : strips[item.strip][item.frame];
-      const columns = image.width / size;
-      ctx.drawImage(image, frame % columns * size, Math.floor(frame / columns) * size, size, size,
-        tx - size / 2, ty - size / 2, size, size);
+      const width = size ?? icon.width, height = size ?? icon.height;
+      const [left, top, w, h] = rect ?? [0, 0, size, size];
+      const columns = image.width / width;
+      ctx.drawImage(image, frame % columns * width + left, Math.floor(frame / columns) * height + top,
+        w, h, tx - w / 2, ty - h / 2, w, h);
     }
   }
   function hitsToy(item, p) {
+    if (item.outside) return false;
     const dx = p.x - item.screenX, dy = p.y - item.screenY;
-    if (!item.milk) return Math.hypot(dx, dy) < 23;
+    if (icons[item.index].size) return Math.hypot(dx, dy) < Math.max(23, item.screenWidth / 2 + 4);
     const sin = Math.sin(item.angle), cos = Math.cos(item.angle);
-    return Math.abs(dx * cos + dy * sin) <= bottle.width * fit / 2 + 5 &&
-      Math.abs(dy * cos - dx * sin) <= bottle.image.height * fit / 2 + 5;
+    return Math.abs(dx * cos + dy * sin) <= item.screenWidth / 2 + 5 &&
+      Math.abs(dy * cos - dx * sin) <= item.screenHeight / 2 + 5;
   }
   function behind(item) {
-    return item !== drag && !(item === toy && (item.held || action === "drink" || action === "nurse")) &&
+    return item !== drag && !item.flying && !(item === toy && (item.held || action === "drink" || action === "nurse")) &&
       item.y < y - 8;
   }
   function drawBottle(item) {
@@ -684,19 +749,24 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   }
   function position(item) {
     const next = item.predict(1), t = remainder / 50;
+    if (next.outside || item.flying && next.landed) return { tx: item.x, ty: item.y, height: item.height };
     return { tx: item.x + (next.x - item.x) * t, ty: item.y + (next.y - item.y) * t,
       height: item.height + (next.height - item.height) * t };
   }
   function drawItem(item) {
     if (item.milk) return drawBottle(item);
-    const radius = icons[item.index].size / 2;
+    if (item.outside) {
+      buttons[item.index].hidden = true;
+      return;
+    }
+    const [width, size] = sizes[item.index];
     if (item === toy && item.held) {
       const [mx, my] = view.points[actor.mouth];
       return drawToy(item, x + mx * fit, y + (my - ground) * fit);
     }
     const { tx, ty, height } = position(item);
-    toyShadow(tx, ty, radius, height);
-    drawToy(item, tx, ty - radius - height);
+    if (!item.flying) toyShadow(tx, ty, width / 2, height);
+    drawToy(item, tx, ty - size / 2 - height);
   }
   function frame(now) {
     remainder += Math.min(150, now - (previous ?? now));

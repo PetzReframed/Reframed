@@ -1,4 +1,5 @@
 import { handFrames } from "./hand.js";
+import { playerToys } from "./ball.js";
 import { launch } from "./modules.js";
 
 function picture(url) {
@@ -10,16 +11,17 @@ function picture(url) {
 
 // The program comes only from shipped modules. The separate gzip payload
 // contains the converted drawing data, never the original input files.
-export function playerPackage({ data, program, toys, hand, petting, pickup }, wallpaper, size) {
+export function playerPackage({ data, program, toys, hand, petting, pickup, chew }, wallpaper, size) {
   if (![200, 300, 400, 500, 600].includes(size)) throw RangeError("Invalid player size.");
-  const selected = [toys[0], toys[1], toys[2]];
+  const selected = playerToys.map((_, i) => toys[i] ?? null);
   const frames = handFrames.map((_, index) => hand[index]);
-  if (![program, data, ...selected.filter(value => value !== null)].every(value =>
+  const extra = selected[3] || selected[8] ? [chew] : [];
+  if (![program, data, ...extra, ...selected.filter(value => value !== null)].every(value =>
       typeof value === "string" && /^H4sI[A-Za-z0-9+/]+=*$/.test(value)) ||
       !frames.every(frame => [frame?.hotspotX, frame?.hotspotY].every(n => Number.isInteger(n) && n >= 0 && n < 32))) {
     throw new Error("Invalid player package.");
   }
-  const media = { data, toys: selected, petting: petting !== false, pickup: pickup !== false,
+  const media = { data, toys: selected, chew: extra[0], petting: petting !== false, pickup: pickup !== false,
     hand: frames.map(({ image, hotspotX, hotspotY }) => ({ image: picture(image), hotspotX, hotspotY })),
     wallpaper: wallpaper ? picture(wallpaper) : null };
   const html = `<!doctype html>

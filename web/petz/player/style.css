@@ -25,6 +25,7 @@ legend { margin: 0; padding: 0 4px; }
 fieldset label { display: inline-flex; align-items: center; gap: 4px; }
 fieldset input { margin: 0; accent-color: #29960c; }
 #size { column-gap: 8px; }
+#toys { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); column-gap: 8px; }
 #hex { font-size: 13px; background: #f6f5ec; border: 1px solid #b8b4a3; border-radius: 4px; box-shadow: 0 1px white; }
 #hex[open] { padding: 0 10px 10px; }
 #hex summary { padding: 7px 10px; font-weight: bold; background: linear-gradient(white,#dbe8fb); }

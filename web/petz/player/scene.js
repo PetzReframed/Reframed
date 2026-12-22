@@ -50,6 +50,13 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     -play.frames[play.contact][id][2] + play.frameRadii[play.contact][id]));
   drink.reach = Math.max(1, -drink.frames[0][tongue][2]);
   const mouth = cat ? 7 : 51;
+  // CAT300 lowers the muzzle to investigate. DOG21 picks up the toy and
+  // shakes it from side to side before the walk back.
+  if (clips.chew) {
+    const clip = clips.chew;
+    clip.contact = cat ? 10 : 5;
+    clip.reach = Math.max(1, -clip.frames[clip.contact][mouth][2]);
+  }
   // State 67 hides universal ball 19 while it touches the bottle tip.
   const feeding = model.balls.slice();
   feeding[tongue] = { ...feeding[tongue], visible: false };

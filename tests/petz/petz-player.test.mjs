@@ -4,7 +4,7 @@ import { chooseGoalRequest } from "../../web/petz/goal-selection.js";
 import { createPlayerHand, handFrames } from "../../web/petz/player/hand.js";
 import { mountPlayer } from "../../web/petz/player/player.js";
 import { createYarnStrand } from "../../web/petz/player/yarn.js";
-import { createPlayerToy } from "../../web/petz/player/ball.js";
+import { createPlayerToy, playerToys } from "../../web/petz/player/ball.js";
 import { nativeMouthDistance } from "../../web/petz/native-toy-mouth-distance.js";
 import { headingTo, turnPlan, walkYaws } from "../../web/petz/player/heading.js";
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../../web/petz/motion.js";
@@ -19,7 +19,7 @@ const packet = "H4sICCCC";
 const image = "data:image/png;base64,AA==";
 const wallpaper = "data:image/jpeg;base64,AQ==";
 function fixture() {
-  return { data: "H4sIAAAA", program: "H4sIBBBB", toys: [packet, packet, packet, "private-toy"],
+  return { data: "H4sIAAAA", program: "H4sIBBBB", toys: [packet, packet, packet, ...Array(6).fill(null), "private-toy"],
     hand: handFrames.map(id => ({ image, hotspotX: id % 32, hotspotY: (id + 3) % 32, name: "private-file" })),
     file: "private-save", name: "private-name", appearance: { adult: "private-layers" },
     notices: ["private-texture.bmp"], custom: { bytes: "private-breed" }, paletteOverride: ["private-palette"] };
@@ -70,7 +70,7 @@ test("disabled toys leave no media in the offline player or its toolbar", () => 
   media.toys = [null, packet, null];
   const { html } = playerPackage(media, null, 400);
   assert.equal(html.split(packet).length - 1, 1);
-  assert.match(html, /"toys":\[null,"H4sICCCC",null\]/);
+  assert.ok(html.includes('"toys":' + JSON.stringify([null, packet, ...Array(7).fill(null)])));
   const { buttons } = widget(0, media.toys);
   assert.deepEqual(buttons.map(b => b.title), ["Roll the yarn ball", "Pause"]);
   buttons[1].onclick();
@@ -78,6 +78,19 @@ test("disabled toys leave no media in the offline player or its toolbar", () => 
   buttons[1].onclick();
   assert.equal(buttons[1].title, "Pause");
   assert.deepEqual(widget(0, [null, null, null]).buttons.map(b => b.title), ["Pause"]);
+});
+
+test("each of the nine Toyz can be exported alone, with the mouth animation only for the bone and doll", () => {
+  assert.equal(playerToys.length, 9);
+  for (let i = 0; i < 9; i++) {
+    const toys = playerToys.map((_, j) => i === j ? packet : null);
+    const { html } = playerPackage({ ...fixture(), toys, chew: "H4sIDDDD" }, null, 400);
+    assert.ok(html.includes('"toys":' + JSON.stringify(toys)));
+    assert.equal(html.includes("H4sIDDDD"), i === 3 || i === 8);
+  }
+  const toys = Array(9).fill(packet);
+  assert.throws(() => playerPackage({ ...fixture(), toys, chew: "private" }, null, 400));
+  assert.throws(() => playerPackage({ ...fixture(), toys: [...toys.slice(0, 8), "private"], chew: packet }, null, 400));
 });
 
 test("Playpen motion predicts the actual path across all four edges and preserves a placed ball", () => {
@@ -150,6 +163,58 @@ test("both rolling speeds select the game strip for each direction and advance i
   }
 });
 
+test("a thrown bone spins with forward momentum, then stops quickly on the floor", () => {
+  const bone = createPlayerToy(3, 90, 300, 12, 0, 120, 0, 10, 28);
+  bone.step();
+  assert.notEqual(bone.angle, 0);
+  assert.ok(bone.speed > 11);
+  for (let i = 0; i < 15; i++) bone.step();
+  assert.equal(bone.angle, 0);
+  assert.equal(bone.speed, 0);
+  assert.ok(bone.x > 160 && bone.x < 195);
+});
+
+test("a flying disk clears the wall, waits 14 ticks, returns through the same edge and lands", () => {
+  const strips = { UsedA: Array(10), UsedB: Array(10), DroppedA: Array(12), RestingA: [0] };
+  for (const direction of [-1, 1]) {
+    const disk = createPlayerToy(6, 200, 220, direction * 16, 0, 120, 0, 0, 18, 26);
+    assert.equal(disk.strip, "UsedB");
+    const forecast = disk.predict(80);
+    for (let i = 0; i < 30 && !disk.outside; i++) disk.step(strips);
+    const edge = direction > 0 ? 425 : -25;
+    assert.equal(disk.x, edge);
+    for (let i = 0; i < 14; i++) {
+      disk.step(strips);
+      assert.equal(disk.x, edge);
+      assert.ok(disk.outside);
+    }
+    disk.step(strips);
+    assert.equal(disk.x, edge - 10 * direction);
+    assert.equal(disk.outside, false);
+    assert.ok(disk.returning);
+    for (let i = 0; i < 40 && disk.flying; i++) disk.step(strips);
+    assert.equal(disk.strip, "DroppedA");
+    for (let i = 0; i < 30; i++) disk.step(strips);
+    assert.equal(disk.strip, "RestingA");
+    assert.deepEqual([disk.x, disk.y, disk.speed], [forecast.x, forecast.y, 0]);
+    assert.ok(disk.x >= 26 && disk.x <= 374 && disk.y <= 384);
+  }
+});
+
+test("stronger disk throws make multiple passes and slow releases stay in the pen", () => {
+  for (const [vx, vy, expected] of [[14, 0, 0], [0, -16, 1], [30, 0, 2], [-38, 14, 3]]) {
+    const disk = createPlayerToy(6, 180, 265, vx, vy, 120, 0, 0, 18, 26);
+    let exits = 0;
+    for (let i = 0; i < 240 && disk.speed; i++) {
+      const hidden = disk.outside;
+      disk.step();
+      if (disk.outside && !hidden) exits++;
+    }
+    assert.equal(exits, expected);
+    assert.equal(disk.speed, 0);
+  }
+});
+
 test("yarn trails the moving ball and winds in over ten stationary ticks", () => {
   const strand = createYarnStrand(["light", "dark"]);
   const pixels = [];
@@ -186,15 +251,26 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   const buttons = [], toys = [], bottleFrames = [];
   const strips = Object.fromEntries(["RestingA", "GrabbedA", "DroppedA",
     ...Array.from("ABCDEFGH", letter => "Used" + letter)].map(name => [name, [0]]));
-  const icons = selection.map((src, index) => src && (index === 2
-    ? { image: { index, width: 56, height: 69 }, width: 28, tip: 5, grip: 55 }
-    : { image: { index, width: index ? 256 : 288 }, size: index ? 32 : 36, strips, colors: [] }));
+  const icons = selection.map((src, index) => {
+    if (!src) return null;
+    if (index === 2) return { image: { index, width: 56, height: 69 }, width: 28, tip: 5, grip: 55 };
+    if (index === 3) return { image: { index }, width: 56, height: 18 };
+    if (index >= 6) {
+      const [width, height] = [[48, 18], [74, 14], [43, 45]][index - 6];
+      return { image: { index, width: width * 8 }, width, height: height + 100,
+        bounds: [[0, 100, width, height], [0, 0, width, height]],
+        strips: { ...strips, DroppedA: [1, 0], Blown: [1, 0], UsedA: Array(10).fill(0), UsedB: Array(10).fill(0) } };
+    }
+    const size = [36, 32, null, null, 23, 54][index];
+    return { image: { index, width: size * 8 }, size, strips, colors: [] };
+  });
   const actor = {
     fit: 1.6, margin: 80, species, scruff: 36, tongue: 55, mouth: 51, hit: () => alpha > 48,
     contact: x => x > 0 ? 36 : 2,
     clips: { idle: { count: 21 }, rest: { count: 44 }, pet: { count: 40 },
       play: { count: 18, reach: 56, contact: 6 }, drink: { count: 22, reach: 45 },
       nurse: { count: 36 }, pull: { count: 14 },
+      chew: { count: 38, reach: 54, contact: species === "dog" ? 5 : 10 },
       fetch: { count: 13, reach: 54, contact: 6 }, give: { count: 18, reach: 54, contact: 8 },
       walk: { count: 8, travel: [0, 2, 6, 10, 20, 26, 29, 30], entry: 2, exit: 5 },
       carry: { count: 8, entry: 2, exit: 5 },
@@ -219,9 +295,9 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
         grips.push([x + picture.hotspotX, y + picture.hotspotY]);
       }
       else if (picture.key) poses.push({ ...picture, center: x + 48, y: y + 112 });
-      else if (picture.index === 2) {
-        toys.push({ index: 2, ...position });
-        bottleFrames.push(x / w);
+      else if (picture.index === 2 || picture.index === 3) {
+        toys.push({ index: picture.index, ...position });
+        if (picture.index === 2) bottleFrames.push(x / w);
       } else if (picture.index !== undefined) toys.push({ index: picture.index, x: dx + w / 2, y: dy + h / 2 });
     },
   };
@@ -231,7 +307,8 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
     hotspotX, hotspotY, css: String(handFrames[i]), image: { cursor: handFrames[i], hotspotX, hotspotY },
   }));
   runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
-    root, actor, media: { icons, cursors, ...interactions }, createPlayerHand, createPlayerToy, createYarnStrand, nativeMouthDistance, chooseGoalRequest,
+    root, actor, media: { icons, cursors, ...interactions }, createPlayerHand, createPlayerToy, playerToys,
+    createYarnStrand, nativeMouthDistance, chooseGoalRequest,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     document: { querySelector: () => root, createElement: () => ({
@@ -397,6 +474,79 @@ test("toys share a persistent room and a dog retrieves the star ball", () => {
   for (const item of start.filter(t => t.index !== 0)) {
     assert.deepEqual(toys.findLast(t => t.index === item.index), item);
   }
+});
+
+test("all nine toys can be picked up and released, and pause remains separate", () => {
+  const { buttons, toys, advance } = widget(0, Array(9).fill(packet));
+  assert.deepEqual(buttons.map(b => b.title), [...playerToys.map(t => t.title), "Pause"]);
+  for (const [i, button] of buttons.slice(0, 9).entries()) {
+    const at = toys.findLast(t => t.index === i);
+    button.onpointerdown(pointer(at.x, at.y));
+    button.onpointermove(pointer(155, 180, 100));
+    advance(50);
+    if (i !== 2) assert.deepEqual(toys.at(-1), { index: i, x: 155, y: 180 });
+    button.onpointerup(pointer(155, 180, 250));
+    advance(75);
+    assert.ok(toys.slice(-9).every(t => Number.isFinite(t.x) && Number.isFinite(t.y)));
+  }
+  buttons.at(-1).onclick();
+  assert.equal(buttons.at(-1).title, "Resume");
+});
+
+test("a disk flick leaves the canvas, hides its button and can be caught on the way back", () => {
+  const { buttons, toys, advance } = widget(0, playerToys.map((_, i) => i === 6 ? packet : null));
+  const disk = buttons[0];
+  disk.onpointerdown(pointer(128, 287));
+  disk.onpointermove(pointer(173, 287, 90));
+  disk.onpointerup(pointer(173, 287, 100));
+  advance(150);
+  assert.ok(toys.at(-1).x > 180);
+  for (let i = 0; i < 30 && !disk.hidden; i++) advance(50);
+  assert.equal(disk.hidden, true);
+  advance(750);
+  assert.equal(disk.hidden, false);
+  assert.ok(toys.at(-1).x > 390);
+  advance(250);
+  const { x, y } = toys.at(-1);
+  disk.onpointerdown(pointer(x, y, 3000));
+  disk.onpointermove(pointer(195, 215, 3100));
+  disk.onpointerup(pointer(195, 215, 3300));
+  advance(600);
+  assert.deepEqual(toys.at(-1), { index: 6, x: 195, y: 215 });
+  assert.ok(toys.every(t => Number.isFinite(t.x) && Number.isFinite(t.y)));
+});
+
+test("dogs chew and return a bone or doll, fetch a tennis ball or disk, and swat a soccer ball", () => {
+  for (const [index, action] of [[3, "chew"], [4, "fetch"], [5, "play"], [6, "fetch"], [8, "chew"]]) {
+    const { buttons, poses, advance } = widget(0, playerToys.map((_, i) => i === index ? packet : null), "dog");
+    buttons[0].onclick({ detail: 0 });
+    advance(11000);
+    assert.ok(poses.some(p => p.key === action), playerToys[index].title);
+    assert.equal(poses.some(p => p.key === "give" && p.index === 8), action !== "play", playerToys[index].title);
+  }
+});
+
+test("a cat investigates the bone and doll and the feather's hit target follows its flutter", () => {
+  for (const index of [3, 8]) {
+    const { buttons, poses, advance } = widget(0, playerToys.map((_, i) => i === index ? packet : null));
+    buttons[0].onclick({ detail: 0 });
+    advance(8000);
+    assert.ok(poses.some(p => p.key === "chew" && p.index === 10));
+    assert.ok(!poses.some(p => p.key === "give"));
+  }
+  const { buttons, stage, toys, advance } = widget(0, playerToys.map((_, i) => i === 7 ? packet : null));
+  const rest = toys.at(-1);
+  buttons[0].onclick({ detail: 0 });
+  advance(25);
+  const up = toys.at(-1);
+  assert.equal(up.y, rest.y - 100);
+  stage.onpointerdown(pointer(up.x, up.y));
+  stage.onpointermove(pointer(180, 120, 90));
+  stage.onpointerup(pointer(180, 120, 210));
+  advance(25);
+  assert.equal(toys.at(-1).y, 120);
+  advance(125);
+  assert.equal(toys.at(-1).y, 220);
 });
 
 test("interrupting fetch drops the star ball from the dog's mouth", () => {

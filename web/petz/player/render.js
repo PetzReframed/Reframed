@@ -10,16 +10,20 @@ import { visibleModel } from "./appearance.js";
 import { handFrames } from "./hand.js";
 import { playerProgram } from "./modules.js";
 import { scan } from "../browser-item-sprites.js";
-import { milkImage } from "./milk.js";
+import { boneImage, milkImage } from "./milk.js";
 
 // State 6's actions 37–40 use distinct small and large stepping turns.
 const actions = {
   cat: { idle: 0, walk: 384, turn37: 230, turn38: 231, turn39: 232, turn40: 233,
-    rest: 91, pet: 191, play: 442, drink: 312, nurse: 315, pull: 316, carry: 243 },
+    rest: 91, pet: 191, play: 442, chew: 300, drink: 312, nurse: 315, pull: 316, carry: 243 },
   dog: { idle: 0, walk: 390, turn37: 280, turn38: 281, turn39: 282, turn40: 283,
-    rest: 427, pet: 61, play: 377, fetch: 246, give: 146, drink: 338, pull: 339, carry: 294 },
+    rest: 427, pet: 61, play: 377, chew: 21, fetch: 246, give: 146, drink: 338, pull: 339, carry: 294 },
 };
-const balls = [["Rubber Star Ball", "BALL_S1"], ["Yarn Ball", "BALL_Y1"]];
+const spriteToys = [
+  ["Rubber Star Ball", "BALL_S1"], ["Yarn Ball", "BALL_Y1"],
+  ["Tennis Ball", "BALL_T1"], ["Soccer Ball", "BALL_S2"],
+  ["Green Flying Disk", "TOSS_G1"], ["Red Feather", "FTHR_R1"], ["Wool Chew Doll", "CHEW_W1"],
+];
 
 export function playerAppearance(bytes) {
   const pet = inspectPetAppearance(bytes, { needs: "report", allowPetz4: true, savedColors: true });
@@ -32,28 +36,42 @@ async function picture(canvas) {
   return new FileReaderSync().readAsDataURL(await canvas.convertToBlob());
 }
 
-// Fast and reverse strips reuse the slow strip's artwork. Store each
-// distinct frame once and preserve the game's playback order by index.
-function ballSheet(bytes, palette) {
-  const groups = scan(bytes, () => true), frames = [], ids = new Map(), strips = {};
+// Fast and reverse strips reuse the slow strip's artwork. Keep the position
+// in the key because the same picture can move between frames.
+function spriteSheet({ encoded, name }, palette) {
+  const groups = scan(encoded, () => true), frames = [], ids = new Map(), strips = {};
+  const ball = name.startsWith("BALL_");
   for (const { sequence, frames: strip } of groups) {
     strips[sequence] = strip.map(frame => {
-      const key = String.fromCharCode(...frame.runs);
+      const key = [frame.x, frame.y, frame.width, frame.height].join(",") + ":" + String.fromCharCode(...frame.runs);
       if (!ids.has(key)) ids.set(key, frames.push(frame) - 1);
       return ids.get(key);
     });
   }
-  const size = frames[0].width, columns = 8;
-  const sheet = new OffscreenCanvas(columns * size, Math.ceil(frames.length / columns) * size);
-  const ctx = sheet.getContext("2d"), image = new ImageData(size, size);
-  frames.forEach(({ data }, index) => {
-    for (let i = 0; i < size * size; i++) {
+  // The feather flutters across its frame, and the tennis ball gains a
+  // column during a roll. Keep one anchor and align square cells to the floor.
+  const left = Math.min(...frames.map(f => f.x)), bottom = Math.max(...frames.map(f => f.y + f.height));
+  let width = Math.max(...frames.map(f => f.x + f.width)) - left;
+  let height = bottom - Math.min(...frames.map(f => f.y));
+  if (ball) width = height = Math.max(width, height);
+  const columns = 8, sheet = new OffscreenCanvas(columns * width, Math.ceil(frames.length / columns) * height);
+  const ctx = sheet.getContext("2d");
+  const bounds = frames.map(({ x, y, width: w, height: h, data }, index) => {
+    const image = new ImageData(w, h), dx = x - left, dy = y + height - bottom;
+    for (let i = 0; i < w * h; i++) {
       const start = 54 + 4 * data[i * 2];
       image.data.set([palette[start + 2], palette[start + 1], palette[start], data[i * 2 + 1]], i * 4);
     }
-    ctx.putImageData(image, index % columns * size, Math.floor(index / columns) * size);
+    ctx.putImageData(image, index % columns * width + dx, Math.floor(index / columns) * height + dy);
+    return [dx, dy, w, h];
   });
-  return { sheet, size, strips };
+  if (!ball) return { sheet, width, height, strips, bounds };
+  const model = { sheet, size: width, strips };
+  if (name === "BALL_Y1") model.colors = [80, 89].map(index => {
+    const offset = 54 + 4 * index;
+    return "#" + [2, 1, 0].map(c => palette[offset + c].toString(16).padStart(2, "0")).join("");
+  });
+  return model;
 }
 
 // Resolve only names in the game manifest. Nothing from the save is used
@@ -69,12 +87,13 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
     packet.modules[0].container.split("/").pop().split(".")[0].toLowerCase() === name.toLowerCase());
   const own = matches(custom?.parent ?? breedName);
   const packet = nativeBunnyLooksPacket(own ?? matches(species === "cat" ? "Calico" : "Scottie"), payload.bunnyLooks);
-  const sprites = balls.map(([toy, key]) => payload.adoptionToys.modules
+  const sprites = spriteToys.map(([toy, key]) => payload.adoptionToys.modules
     .find(module => module.container === "Toyz/" + toy + ".toy").resources
     .find(row => row.type === "SPR" && row.name === key));
   const shared = payload.adoptionToys.modules.find(module => module.container === "Petz 5 Rez.dll");
-  const milk = ["LNZ:MILK", "BHD:MILK", "BDT:MILK0"].map(key =>
+  const modelRows = name => ["LNZ:" + name, "BHD:" + name, "BDT:" + name + "0"].map(key =>
     shared.resources.find(row => row.type + ":" + row.name === key));
+  const milk = modelRows("MILK"), bone = modelRows("BONE");
   const palette = payload.palette.resources.find(row => row.name === "PALETTE");
   const library = packet.modules[1].resources.filter(row => wanted.has(row.type + ":" + row.name.toUpperCase()));
   // Each stock packet lists only the shared textures its breed needs. A hex
@@ -90,7 +109,7 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
       if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
     }
   }
-  const rows = [...sprites, ...milk, palette, ...library, ...stock.values()];
+  const rows = [...sprites, ...milk, ...bone, palette, ...library, ...stock.values()];
   if (!custom) rows.push(packet.breedModule);
   // Keep just the selected references. The loader can then skip making copies of
   // every other toy and animation when rebuilding these same byte files.
@@ -108,15 +127,14 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
   for (const row of rows) {
     if (typeof row.encoded === "string") row.encoded = Uint8Array.from(atob(row.encoded), c => c.charCodeAt(0));
   }
-  const images = sprites.map(row => ballSheet(row.encoded, palette.encoded));
-  images[1].colors = [80, 89].map(index => {
-    const offset = 54 + 4 * index;
-    return "#" + [2, 1, 0].map(c => palette.encoded[offset + c].toString(16).padStart(2, "0")).join("");
-  });
-  images.push(milkImage(milk, palette.encoded));
+  // Build and encode one sheet at a time in the same order as the picker.
+  const images = sprites.map(row => () => spriteSheet(row, palette.encoded));
+  images.splice(2, 0, () => milkImage(milk, palette.encoded), () => boneImage(bone, palette.encoded));
   const toys = [];
-  for (const { sheet, ...model } of images) {
+  for (const draw of images) {
+    const { sheet, ...model } = draw();
     toys.push(await compress({ ...model, image: await picture(sheet) }));
+    sheet.width = 0;
   }
   const breed = { id: packet.breedId, species, container: packet.modules[0].container };
   for (const [name, row] of stock) pictures.set(name, row.encoded);
@@ -170,6 +188,8 @@ export async function renderPlayer(appearance, options, progress) {
     clips[action] = { frames, frameRotations, frameRadii };
   }
   progress("package");
+  const chew = await compress(clips.chew);
+  delete clips.chew;
   const data = await compress({ model, clips, textures, texturedIrises, enableTransparency });
-  return { data, hand, program: await playerProgram(), toys, notices };
+  return { data, chew, hand, program: await playerProgram(), toys, notices };
 }

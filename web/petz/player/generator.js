@@ -10,7 +10,7 @@ const size = () => Number(document.querySelector('input[name="size"]:checked').v
 const petting = byId("petting"), pickup = byId("pickup");
 const toyOptions = [...byId("toys").querySelectorAll("input")];
 const progress = { idle: "Looking around", walk: "Walking", turn: "Turning", rest: "Relaxing",
-  pet: "Petting", play: "Playing", fetch: "Fetching", give: "Returning the ball",
+  pet: "Petting", play: "Playing", chew: "Exploring toys", fetch: "Fetching", give: "Returning the toy",
   drink: "Drinking", nurse: "Drinking", pull: "Drinking", carry: "Picking up", package: "Packing Reframed" };
 let pet, timer, task, rendered, dispose, wallpaper, output, revision = 0;
 
@@ -19,8 +19,9 @@ function message(text, error = false) {
   status.classList.toggle("error", error);
 }
 function selectedMedia() {
-  return { ...rendered, petting: petting.checked, pickup: pickup.checked,
-    toys: toyOptions.map(input => input.checked ? rendered.toys[input.value] : null) };
+  const toys = toyOptions.map(input => input.checked ? rendered.toys[input.value] : null);
+  return { ...rendered, petting: petting.checked, pickup: pickup.checked, toys,
+    chew: toys[3] || toys[8] ? rendered.chew : null };
 }
 function updateExport() {
   const pixels = size();
@@ -119,6 +120,7 @@ function updateHints() {
   byId("pickup-hint").hidden = !pickup.checked;
   byId("toy-hint").hidden = !toyOptions.some(input => input.checked);
   byId("milk-hint").hidden = !toyOptions[2].checked;
+  byId("disk-hint").hidden = !toyOptions[6].checked;
 }
 byId("interactions").onchange = byId("toys").onchange = () => {
   updateHints();

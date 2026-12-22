@@ -2,8 +2,7 @@
 
 Choose **Tools > Petz Player** below the game cards to put a pet on a website.
 The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` turns one Reframed, Petz 4 or Petz 5
-`.pet` into an interactive HTML player. Visitors can call the pet, stroke it, throw a rubber star ball,
-roll a yarn ball or offer milk.
+`.pet` into an interactive HTML player. Visitors can call the pet, stroke it and play with up to nine toys.
 
 ## Make a player
 
@@ -12,11 +11,13 @@ roll a yarn ball or offer milk.
    The preview and exported player shrink to fit narrower spaces.
    Under **Pet interactions**, uncheck **Petting** or **Picking up** to disable either action in the
    preview and exported player. Both start enabled. Visitors can still call the pet and play with toys.
-   Under **Toyz in the scene**, uncheck any toys you want to leave out. Uncheck all three for an empty pen.
+   Under **Toyz in the scene**, choose any combination of toys. The star ball, yarn ball and milk bottle
+   start selected. Clear all the boxes for an empty pen. Only selected toys add pictures to the HTML.
    An optional JPEG, PNG or WebP wallpaper is cropped to a square and included in the player.
 3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
    Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
    Tap a ball to send it rolling. Drag and release to throw it, or hold it still before letting go to place it.
+   Tap or flick the flying disk to send it past the edge. You can catch it on its way back.
    Hold the milk bottle near the pet's mouth to feed it. Pull the bottle away to stop.
    Over the pen, the mouse uses the game's [pointing hand](menus.md#the-pointer).
    The hand beckons when you call, strokes or scratches as you rub, and closes around a pet or toy.
@@ -98,17 +99,34 @@ During a stepping turn the controller accounts for the head rotation already in 
 ## Play in the pen
 
 Each selected toy starts on the ground and stays in the pen between activities.
+
+| Toy | How it plays |
+| --- | --- |
+| Star ball | Bounces high. Dogs can fetch it. |
+| Yarn ball | Rolls with a trailing strand and stays down on landing. |
+| Milk bottle | Hold the nipple near the pet's mouth or tap to offer a drink. |
+| Bone | Spins through the air. Cats investigate it and dogs shake it and bring it back. |
+| Tennis ball | Bounces less than the star ball. Dogs can fetch it. |
+| Soccer ball | Rolls after a low bounce. Both species can bat it away. |
+| Flying disk | Flies off the edge, returns and lands. Dogs can retrieve it. |
+| Red feather | Flutters when tapped, dropped or batted. It can also stir on its own. |
+| Wool chew doll | Squashes and springs back. Cats investigate it and dogs chew it and bring it back. |
+
 The [toys](../../../web/petz/player/ball.js) use Reframed's [Playpen](../world/playpen.md)
-[2D movement](../../../web/petz/native-alpo-physics-motion.js) and individual drag values.
-The widget adds height above the floor, gravity and extra speed loss on the ground and at the edges
-to keep throws short in the small pen. The star ball bounces. Yarn rolls a shorter distance
-and the bottle settles quickly. Pets follow held toys and aim for a rolling ball's predicted position.
-They swat balls, and dogs can pick up the star ball and bring it back.
+[2D movement](../../../web/petz/native-alpo-physics-motion.js) and individual ground drag values.
+The widget separates flight from ground drag and adds gravity, rebounds and speed loss on impact
+to keep throws short in the small pen. Pets follow held toys and aim for the predicted landing point.
+
+The disk shares Reframed's [flight calculations](../../../web/petz/native-disk-flight.js) for
+[Sprite_Toss](../world/sprite-bases-clocks-pillows-and-throwables.md#traced-engine-base-sprite_toss).
+It leaves the pen completely and waits 14 updates before returning through the same side on a horizontal throw.
+The widget estimates throw strength from the pointer's recent speed. A stronger flick can send the disk
+across the pen several times. The final return leaves room to finish a flight strip before landing.
 
 The [rolling sequences](../../../web/petz/native-ball-filmstrip.js) depend on speed and direction.
 The [yarn strand](../../../web/petz/native-yarn-strand.js) follows the ball's last ten movements.
-The generator draws the [bottle](../../../web/petz/player/milk.js) from the game's milk model and
-keeps its nipple and grip positions.
+The generator draws the [bone and bottle](../../../web/petz/player/milk.js) from the game's models and
+keeps the bottle's nipple and grip positions. The bone and doll share one optional animation per species.
 The [mouth distance](../../../web/petz/native-toy-mouth-distance.js) controls feeding.
 Cats can finish a drink on their own after you let go.
 
