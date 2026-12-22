@@ -789,7 +789,12 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         return movable_toy_element(width, height, toy_name, RESTING_3D_TOYS[toy_name][1], instance, room,
                                    settings + f' data-doll="{toy_name}"', *center, [], hidden)
     if toy_name in TURNING_TOYS:
-        toy_id = TURNING_TOYS[toy_name][0]
+        toy_id, roll = TURNING_TOYS[toy_name]
+        # The Rattle can turn on three axes in a baby's hand. The loose toy only needs the roll frames.
+        module = PeFile(game_dir / "Resource/BabyzRez.dll")
+        report = toy_materials(module, colors, RESTING_3D_TOYS[toy_name][0], toy_name, roll)
+        model = json.dumps(toy_model(module, colors, toy_name, report), separators=(",", ":"))
+        settings += f' data-rattle-model="{escape(model)}"'
         images, (dx, dy) = turning_toy_frames(game_dir, width, height, colors, toy_name, center,
                                               placement.rect if placement is not None else None)
         return movable_toy_element(width, height, toy_name, toy_id, instance, room, settings, dx, dy, images, hidden)

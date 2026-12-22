@@ -1333,7 +1333,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // draw point, and its state before a grab that may be cancelled.
   const restRoll = turning ? Number(rest.getAttribute("data-roll")) : 0;
   let shownRoll = restRoll, speed = 0, bounced = false, heldAt = null, drawn = null, turnTimer = null;
-  let beforeGrab = null, rattleDropped = false;
+  let beforeGrab = null, rattleDropped = false, rattlePose = null, depthSwing = null;
   const fudger = {mode: "none", target: restRoll, velocity: 0, drift: 0, anchor: 0, omega: 0};
   // The grabbed frame that shows next, the Floor Piano's key that plays, 0 for none, and the press that plays its keys
   // with the point where that press is.
@@ -1747,6 +1747,33 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (throwSpeed <= 30) restTurn();
     else tossTurn();
   }
+  // Both hands keep ball 0 under the grip. Only a change of angles needs another picture.
+  if (toy.dataset?.rattleModel) toy.addEventListener("babyz-rattle-align", ({detail: {point, yaw, roll, rotationYZ}}) => {
+    if (babyHolds()) alignRattle(point, yaw, roll, rotationYZ);
+  });
+  function alignRattle(point, yaw, roll, rotationYZ) {
+    if (!rattlePose || yaw !== rattlePose.yaw || roll !== shownRoll || rotationYZ !== rattlePose.rotationYZ) {
+      const detail = {model: rattlePose?.model ?? JSON.parse(toy.dataset.rattleModel), yaw, roll, rotationYZ};
+      toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-rattle-frame", {detail}));
+      if (detail.frame) {
+        toy.append(detail.frame);
+        show(detail.frame);
+        rattlePose?.frame.remove();
+        rattlePose = detail;
+        shownRoll = roll;
+      } else turnTo(roll);
+    }
+    place(carry(point));
+  }
+  function releaseRattlePose() {
+    if (!rattlePose) return;
+    // Resume the loose Rattle's roll at the last grip. The loose frames have no yaw or YZ rotation.
+    const [x, y] = translation(), [hx, hy] = holdPoint(current);
+    show(byRoll.get(shownRoll));
+    rattlePose.frame.remove();
+    rattlePose = null;
+    place(carry([x + hx, y + hy]));
+  }
   function showDoll(frame) {
     const last = current;
     if (last !== frame) {
@@ -1817,7 +1844,18 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         if (friction === 3) restTurn();
       } else if (bounced) tossTurn();
     }
-    turnTo(updateRoll(fudger, shownRoll));
+    const roll = updateRoll(fudger, shownRoll);
+    if (depthSwing) {
+      // UpdateSwing (Rattle RVA 0x13da) divides y by GetInvSinAfterTilt. XBallz sets it to
+      // round(1 / sin(7 * 2π / 256)) = 6 at 0x4839a6–0x483a10.
+      swingRoll(depthSwing, Math.trunc(heldAt[1] / 6));
+      depthSwing.angle = updateRoll(depthSwing, depthSwing.angle);
+    }
+    if (depthSwing?.angle) alignRattle(heldAt, 0, roll, depthSwing.angle);
+    else {
+      if (depthSwing) releaseRattlePose();
+      turnTo(roll);
+    }
     // On the release update GetDropped still sees the previous holder. Sprite_Rattle::RunUpdate reads
     // the roll after ToySprite3D has shown its frame and doubles the aim rate (VA 0x6a8273-0x6a82e1).
     if (rattleDropped && pointer === null && !babyHolds()) {
@@ -2562,6 +2600,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     for (const {id} of pending.values()) timers.clearTimeout(id);
     delete toy.dataset?.moving;
+    releaseRattlePose();
     previousFrame = current;
     previous = toy.getAttribute("transform");
     if (tray) {
@@ -2602,6 +2641,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       beforeGrab = {shownRoll, friction, speed, drawn, fudger: {...fudger}, turning: turnTimer !== null};
       const [x, y] = translation(), [holdX, holdY] = holdPoint(current);
       heldAt = [x + holdX, y + holdY];
+      if (toy.dataset?.rattleModel) depthSwing = {angle: 0};
       speed = 0;
       if (doll) {
         doll.grab();
@@ -2650,6 +2690,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     thermometerTimer = null;
     thermometerQueue = [];
     reading = {count: 0, step: -1, value: -1};
+    depthSwing = null;
+    releaseRattlePose();
     pointer = null;
     heldAt = null;
     if (dropper) {
@@ -3004,6 +3046,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (tug?.press.pointerId === event.pointerId) endTug();
     releaseKeys(event.pointerId);
     if (pointer !== event.pointerId) return;
+    // Measure and clip the loose Rattle in the same frame its release will show.
+    releaseRattlePose();
     const at = handPoint(event);
     let placed;
     if (at) {
@@ -3443,6 +3487,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     endTug();
     delete toy.dataset.babyHolder;
     if (pointer !== null) return;
+    releaseRattlePose();
     if (tray && event.detail.tray) {
       const {left, top, right, bottom} = frameBounds(rest);
       const [l, t, r, b] = drawRect();
@@ -3870,7 +3915,10 @@ function copyToy(model, id, clock, above = model.ownerSVGElement, bucket) {
   // The copy is a new toy at rest. The model may show the last frame of a roll, a drop or a beat, and the Rattle any
   // roll, so the copy shows only the frame its model rested on when it was bound
   // (babyz/bugs/port/a-toy-from-a-closet-kept-the-frame-the-rooms-toy-showed.md).
-  for (const frame of toy.querySelectorAll("[data-toy-frame]")) frame.setAttribute("display", "none");
+  for (const frame of toy.querySelectorAll("[data-toy-frame]")) {
+    if (frame.getAttribute("data-toy-frame") === "Rattle") frame.remove();
+    else frame.setAttribute("display", "none");
+  }
   for (const frame of toy.querySelectorAll("[data-toy-rest]")) frame.removeAttribute("display");
   const home = toyHomes.get(model);
   if (home) home.append(view);

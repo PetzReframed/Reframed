@@ -1669,6 +1669,23 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x67b6b0, "call", "0x4857c4"), (0x67b6b8, "mov", "ecx, dword ptr [eax + 0x3a00]"),
                    (0x67b6fa, "call", "0x4857c4"), (0x67b759, "call", "dword ptr [edx + 0x3c]")])
 
+        # MapFromUBall(7) gives 91 even when the attachment uses ball 119. Add the baby's turn only
+        # to the first signed frame angle. The other two set YZ and XY. ScriptSprite::UpdateFudgers
+        # maps fudger 2 to BallState +0x44 (YZ), and fudger 1 to +0x48 (XY).
+        self.assertEqual(self.slot(BABY_VTABLE, 0x154), 0x58b9c8)
+        self.assertEqual(self.slot(0x794694, 7 * 4), 91)
+        self.same([(0x58b9d4, "mov", "ecx, dword ptr [eax*4 + 0x794694]"),
+                   (0x67b4ea, "mov", "ecx, dword ptr [eax + 0x38bc]"), (0x67b502, "push", "7"),
+                   (0x67b50c, "call", "dword ptr [edx + 0x154]"), (0x67b529, "call", "0x4858b3"),
+                   (0x67b541, "movsx", "eax, byte ptr [ebp - 0x2a]"),
+                   (0x67b545, "add", "eax, dword ptr [ebp - 0x3c]"), (0x67b549, "call", "0x4f8c16"),
+                   (0x67b567, "call", "0x4ae3f7"), (0x67b56c, "movsx", "eax, byte ptr [ebp - 0x29]"),
+                   (0x67b571, "mov", "ecx, 2"), (0x67b589, "call", "0x4ae3f7"),
+                   (0x67b58e, "movsx", "eax, byte ptr [ebp - 0x28]"), (0x67b593, "mov", "ecx, 1"),
+                   (0x67b5ab, "call", "0x4ae3f7"),
+                   (0x4e5c00, "mov", "eax, 1"), (0x4e5c68, "mov", "dword ptr [eax + 0x48], ecx"),
+                   (0x4e5c7a, "mov", "ecx, 2"), (0x4e5ce1, "mov", "dword ptr [ecx + 0x44], edx")])
+
     def test_dolls_aim_at_the_baby_and_use_a_separate_grip_after_attachment(self):
         import pefile
         for name in ("Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Teddy Bear", "Clown Doll"):

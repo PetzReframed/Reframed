@@ -362,7 +362,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         carriers = {ball.index: ball.parent for ball in attachments}
         textured = [ball for ball, material in drawn.items() if material.textured()]
         # The paint balls the pages draw. milk_materials imports this module, so it is imported here.
-        from tools.babyz.milk_materials import resting_paint
+        from tools.babyz.milk_materials import frame_angles, resting_paint
         paint_specs = baby_paints(sections, len(materials) + len(sections.get("add ball", [])), colors)
         suckle_ball = added_ball(sections, len(materials), SUCKLE_BALL) if chair else None
         # The pick-up's balls: the frames carry their points with the pivot balls', and the page's scripts name them.
@@ -596,6 +596,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 if hand_point and len(moved) > 91:
                     ax, ay, _ = placed(91)
                     hit_attribute += f' data-hand-ball="{ax-cx},{ay-cy}"'
+                    wrist = ",".join(map(str, frame_angles(moved[91]["words"])))
+                    hit_attribute += f' data-hand-angles="{wrist}"'
                 if glue >= 0:
                     gx, gy, _ = placed(glue)
                     paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in map(placed, PAW_BALLS))

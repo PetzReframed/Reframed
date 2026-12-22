@@ -8769,6 +8769,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         carried.dispatchEvent(new CustomEvent("babyz-doll-align", {detail: {point, turn, roll}}));
         return;
       }
+      if (carried.dataset.rattleModel) {
+        // AlignToChrz reads the signed angles of universal ball 7 (91) even when the grip is on
+        // another ball. The baby's turn is added only to the first angle (0x67b4e7–0x67b5ab).
+        const wrist = doc.getElementById(shownId()).dataset.handAngles;
+        if (wrist) {
+          const [yaw, rotationYZ, xy] = wrist.split(",").map(Number);
+          carried.dispatchEvent(new CustomEvent("babyz-rattle-align", {
+            detail: {point, yaw: normalizeTurn(turn + yaw), roll: xy, rotationYZ}
+          }));
+          return;
+        }
+      }
       // The Spoon's ball 2 and the Milk Bottle's ball 0 are the grips supplied by the Kitchen.
       if (utensil(carried)) {
         const [hx, hy] = carried.dataset.holdBall.split(",").map(Number);

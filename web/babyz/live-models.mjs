@@ -457,6 +457,7 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, laye
   for (const [name, ball] of Object.entries(ballPoints)) {
     attributes[name] = [ball].flat().map(index => `${points[index][0] - cx},${points[index][1] - cy}`).join(" ");
     if (name === "data-landing-ball") attributes["data-frame-height"] = String(bottom - top);
+    if (name === "data-hand-ball") attributes["data-hand-angles"] = model.frame[ball].slice(3).join(",");
   }
   const basis = eyeBasis(model, actor);
   if (basis) attributes["data-eye-basis"] = basis.join(" ");
@@ -827,7 +828,13 @@ function spottedForm(form, shown) {
 // babyz-garment-frame asks for the `frame` of an added garment in the hand at a `roll`, and babyz-garments-ready tells
 // the movable toys that the page draws them.
 export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = {}) {
-  if (!prefix) doc.addEventListener("babyz-dropper-frame", ({detail}) => drawDropper(doc, detail));
+  if (!prefix) {
+    doc.addEventListener("babyz-dropper-frame", ({detail}) => drawDropper(doc, detail));
+    doc.addEventListener("babyz-rattle-frame", ({detail}) => {
+      const {model, yaw, roll, rotationYZ} = detail;
+      detail.frame = toyFrame(doc, {...model, yaw, roll, rotationYZ}, 0, "Rattle");
+    });
+  }
   const dolls = !prefix && doc.getElementById("live-dolls");
   if (dolls) {
     const {palette, models} = JSON.parse(dolls.textContent);

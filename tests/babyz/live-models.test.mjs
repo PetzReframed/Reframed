@@ -236,6 +236,14 @@ test("the page works out a group's data from its frame's ball points as the pose
     "data-paws": "1,2 -3,2 1,2"});
 });
 
+test("the hand ball carries its frame angles for a Rattle independently of the baby's turn", () => {
+  const baby = form();
+  baby.frames[10].frame[1].splice(3, 3, 105, -87, 30);
+  const attributes = liveFrameAttributes(baby, 10, {"data-hand-ball": 1}, 64);
+  assert.equal(attributes["data-hand-ball"], "10,0");
+  assert.equal(attributes["data-hand-angles"], "105,-87,30");
+});
+
 test("the high chair's mouth point follows the turn without becoming a drawn or hittable ball", () => {
   const before = drawBabyFrame(form({origin: [3, -2]}), 10, null, 64);
   // The mouth's ball is an added ball that no frame draws, here at the place of its base ball.

@@ -375,6 +375,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Babies in high chairs could not aim food at a playmate](bugs/port/high-chair-food-fight.md) | A thrown serving can reach a playmate or splatter on a Kitchen wall. |
 | [Drawing an iris without a ring could stop a portrait](bugs/port/iris-without-a-ring.md) | An iris with no outline now uses just its fill colour. |
 | [Babies disappeared on the way to Grandma's House](bugs/port/grandma-departure.md) | The hands carry the chosen baby away after the house saves the visit. |
+| [A baby's Rattle kept its pickup angle](bugs/port/a-babys-rattle-kept-its-pickup-angle.md) | The Rattle follows the baby's wrist, and the player's hand can tilt it in depth. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

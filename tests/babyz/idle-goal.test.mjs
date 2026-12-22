@@ -893,6 +893,12 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
     hear: (concept, word, teach) => docHandlers["babyz-voice-word"]({detail: {concept, word, teach}}),
     // The start or the end of a loud sound without a word, as voice.mjs sends it.
     noise: (loud = true) => docHandlers["babyz-voice-sound"]({detail: {loud}}),
+    depart(done) {
+      nodes["room-entry-pose"] = room;
+      const event = new CustomEvent("babyz-grandma-depart", {cancelable: true, detail: {done}});
+      docHandlers["babyz-grandma-depart"]?.(event);
+      return event.defaultPrevented;
+    },
     moveTo: (x, y) => room.setAttribute("transform", `translate(${x} ${y})`),
     // The hand takes a toy of the room, which web/babyz/intercom.mjs marks on the scene.
     handTakes: id => { scene.dataset.heldToy = id; },
@@ -3648,6 +3654,20 @@ test("a baby carries the Rattle by ball 0 of the visible roll and throws it from
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
   assert.deepEqual(baby.sent("toy-swat"), [{toy: toy.id, dx: -24, dy: -64}]);
   assert.equal(toy.getAttribute("transform"), release);
+});
+
+test("a carried Rattle gets the hand's frame angles plus the baby's turn at the attachment point", () => {
+  const toy = movableToy(500, 690), poses = [];
+  Object.assign(toy.dataset, {toyKind: "rattle", toySize: "50", rattleModel: "{}"});
+  toy.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-rattle-align") poses.push(detail);
+  };
+  const baby = holdingBaby(toy);
+  baby.nodes["hold-36-1"].dataset.handAngles = "105,-87,30";
+  assert.deepEqual(baby.updates(3).at(-1), ["hold-36-1"]);
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(heldPlace(baby)).map(Number);
+  const yaw = Number(baby.turn()) + 105;
+  assert.deepEqual(poses.at(-1), {point: [x, y], yaw: yaw > 128 ? yaw - 256 : yaw, roll: 30, rotationYZ: -87});
 });
 
 test("the baby sends ball 119 to the doll for grip alignment through a change of pose", () => {
