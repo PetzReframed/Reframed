@@ -2771,9 +2771,9 @@ function toyBear(k, large) {
   const kind = large ? "big-teddy-bear" : "panda-bear";
   const toy = new FakeNode("g", {id: (k.scene.dataset.room ?? "Kitchen").toLowerCase() + "-" + kind, dataset: {toyKind: kind, doll: large ? "Big Teddy Bear" : "Panda Bear"},
     attributes: {transform: "translate(40 50)"}});
-  // Advance a single doll frame on each fixture tick.
+  // A held doll follows each 30 ms baby update. On the tray or in the crib it uses the toy clock.
   const clock = {...k.clock, setTimeout(callback, delay) {
-    assert.equal(delay, 1000 / 14);
+    assert.equal(delay, toy.dataset.babyHolder ? 30 : 1000 / 14);
     return k.clock.setTimeout(callback, 30);
   }};
   return bindTrayToy({...k, clock}, toy);
