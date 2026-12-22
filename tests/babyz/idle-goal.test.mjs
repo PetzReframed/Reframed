@@ -1504,7 +1504,7 @@ test("a floor hit by food falls below 50 and looks straight at the thrower from 
   }
 });
 
-test("a floor hit after a lift still counts for the thrower but leaves the landed baby alone", () => {
+test("a floor hit on the first update after landing counts for the thrower and interrupts the baby", () => {
   const {left, right} = directedThrow({reaction: true});
   let grabbed = false;
   right.pointer("pointerdown", 690, 650, {stopImmediatePropagation() { grabbed = true; }});
@@ -1512,10 +1512,12 @@ test("a floor hit after a lift still counts for the thrower but leaves the lande
   right.pointer("pointermove", 690, 590);
   right.pointer("pointerup", 690, 590);
   right.updates(2);
+  right.words.fill(49 * 4);
   splashFloorBaby(left, right);
   assert.equal(left.state.throwHit, true);
-  right.updates(8);
-  assert.ok(!right.resumes().includes("throwSpriteAtSprite"));
+  right.update();
+  assert.equal(right.resumes().at(-1), "throwSpriteAtSprite");
+  assert.equal(right.href(), "#stand-673-0-1");
 });
 
 test("only a visible playmate, a zero impression, enough grasp and a small toy allow a directed throw", () => {
@@ -1894,28 +1896,30 @@ test("the crawl moves the baby by its glue ball from lap to lap, the shell keeps
   const baby = idleBaby({crawl: true, scriptWords: [0, 0, 0, 0, 0, 8], words: [804, 0, 4, 120, 0, 0, 0]});
   assert.deepEqual(baby.land(), [["landing-1"], ["idle-3-4-0"]]);
   assert.equal(baby.at(), "translate(500 590)");
-  // The landing lifted the baby, so the horizon does not push it, though its paws lie above the floor at y 600. The
-  // glue balls of the first frames of transition 14 and of the crawl lie where the frames before left theirs.
-  assert.deepEqual(baby.updates(4), [["idle-4-5-0"], ["idle-4-5-1"], ["idle-crawl-0-0"], ["idle-crawl-0-1"]]);
-  assert.equal(baby.at(), "translate(500 590)");
+  // The landing's last update still skips the floor check. On the next update the paws
+  // move from y 550 to the horizon at y 600. The glue ball then keeps the baby in place.
+  assert.deepEqual(baby.update(), ["idle-4-5-0"]);
+  assert.equal(baby.at(), "translate(500 640)");
+  assert.deepEqual(baby.updates(3), [["idle-4-5-1"], ["idle-crawl-0-0"], ["idle-crawl-0-1"]]);
+  assert.equal(baby.at(), "translate(500 640)");
   // The next lap puts its glue ball where the last lap's last frame had it, 8 pixels lower.
   assert.deepEqual(baby.update(), ["idle-crawl-2-0"]);
-  assert.equal(baby.at(), "translate(500 598)");
+  assert.equal(baby.at(), "translate(500 648)");
   assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
   // The chance fails for word 120, the recall plays action 9's first script once more (word 0): a loop (word 0) over
   // action 11 (word 0) and one crawl (word 0) of the first script (word 0), from state 5 at once.
   assert.deepEqual(baby.update(), ["idle-crawl-0-0"]);
-  assert.equal(baby.at(), "translate(500 606)");
+  assert.equal(baby.at(), "translate(500 656)");
   assert.deepEqual(baby.words, []);
   // A rectangle wholly past the shell's right edge, at x 1024, moves back to touch it.
-  baby.moveTo(1100, 606);
+  baby.moveTo(1100, 656);
   assert.deepEqual(baby.update(), ["idle-crawl-0-1"]);
-  assert.equal(baby.at(), "translate(1041 606)");
+  assert.equal(baby.at(), "translate(1041 656)");
   // A press on the crawling baby lifts it with its frame's pickup, and letting it go lands it.
-  baby.pointer("pointerdown", 1041, 606);
+  baby.pointer("pointerdown", 1041, 656);
   assert.equal(baby.href(), "#held-reference-0");
   baby.words.push(40, 0);
-  baby.pointer("pointerup", 1041, 606);
+  baby.pointer("pointerup", 1041, 656);
   assert.equal(baby.href(), "#landing-0");
 });
 
@@ -1950,14 +1954,14 @@ test("the first frame of an action is read for the alignment only, and the updat
   assert.deepEqual(baby.land(), [["landing-1"], ["idle-4-5-1"]]);
   assert.equal(baby.cues(), 1);
   assert.equal(baby.at(), "translate(500 590)");
-  // Each lap shows its second frame, with its glue ball where the frame read before it puts it: the first lap's
-  // first frame has the chest where transition 14 left it, and the next laps' 8 pixels lower.
+  // The first lap's visible frame puts the paws on the horizon. Each later alignment
+  // puts the chest 8 pixels lower than on the previous lap.
   assert.deepEqual(baby.update(), ["idle-crawl-0-1"]);
-  assert.equal(baby.at(), "translate(500 590)");
+  assert.equal(baby.at(), "translate(500 640)");
   assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
-  assert.equal(baby.at(), "translate(500 598)");
+  assert.equal(baby.at(), "translate(500 648)");
   assert.deepEqual(baby.update(), ["idle-crawl-0-1"]);
-  assert.equal(baby.at(), "translate(500 606)");
+  assert.equal(baby.at(), "translate(500 656)");
   assert.deepEqual(baby.words, []);
 });
 
@@ -2058,10 +2062,10 @@ test("a fudger with a lead slows down later and passes its aim before it comes b
 
 test("a crawler chooses a stride before turning in place toward the player", () => {
   for (const [x, y, energy, strideDraws] of [
-    [300, 455, 60, 1],  // A short distance takes the 99 percent draw.
-    [300, 590, 60, 0],  // Far enough for a fast stride but below the sharp turn threshold.
-    [300, 720, 60, 1],  // A long turn away from the cursor takes the zero percent draw.
-    [300, 720, 10, 2],  // Tired as well, so also draw for a slower stride.
+    [300, 665, 60, 1],  // A short distance takes the 99 percent draw.
+    [420, 715, 60, 0],  // Far enough for a fast stride but below the sharp turn threshold.
+    [490, 751, 60, 1],  // A long turn away from the cursor takes the zero percent draw.
+    [490, 751, 10, 2],  // Tired as well, so also draw for a slower stride.
     [300, 100, 60, 1],  // The waypoint below the horizon reverses the direct aim.
     [990, 640, 60, 0],  // Far to the side, the turn is smaller than 80.
   ]) {
@@ -2073,7 +2077,9 @@ test("a crawler chooses a stride before turning in place toward the player", () 
     baby.update();
     baby.moveTo(300, 741);
     baby.update();
-    baby.moveTo(300, 400);
+    // Keep the paws at y 610, between the horizon and the waypoint at y 630.
+    baby.nodes["idle-crawl-2-1"].dataset.paws = "0,0 0,0 0,0 0,0";
+    baby.moveTo(300, 610);
     baby.update();
     assert.equal(baby.turn(), "128");
     state.development[0] = 1;
@@ -2094,7 +2100,7 @@ test("a baby turned away spins in place toward the player before its plan goes o
   baby.update();
   baby.moveTo(500, 741);
   assert.deepEqual(baby.update(), ["idle-crawl-2-0"]);
-  baby.moveTo(500, 400);
+  baby.moveTo(500, 650);
   assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
   // The update that finds the crawl at its end ends the idle goal and draws the babble (word 0) with its phoneme
   // (word 0). Its step 0 finds the baby turned 128 away and locomotes to the cursor in mode 11: state 27 draws for
@@ -2107,22 +2113,22 @@ test("a baby turned away spins in place toward the player before its plan goes o
   // The spin's first frame is read for the alignment only. The baby keeps its turn until the script switches the
   // rotation's aim on.
   assert.deepEqual(baby.update(), ["spin-363-1"]);
-  assert.deepEqual([baby.turn(), baby.at()], ["128", "translate(500 400)"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["128", "translate(500 650)"]);
   // With the aim on the turn moves toward 0, the way up through the fold, and the pivot, ball 71, stays where the
   // frame before had it: 2 pixels right and 3 down of where this frame carries it.
   assert.deepEqual(baby.update(), ["spin-363-2"]);
-  assert.deepEqual([baby.turn(), baby.at()], ["-125", "translate(498 397)"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["-125", "translate(498 647)"]);
   assert.deepEqual(baby.update(), ["spin-363-3"]);
-  assert.deepEqual([baby.turn(), baby.at()], ["-119", "translate(498 397)"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["-119", "translate(498 647)"]);
   // The script switches the aim off before the last frame, and the pivot holds to the action's end.
   assert.deepEqual(baby.update(), ["spin-363-4"]);
-  assert.deepEqual([baby.turn(), baby.at()], ["-119", "translate(500 400)"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["-119", "translate(500 650)"]);
   // State 45 returns to state 33, which finds the turn still outside the range, draws (word 0) and spins again:
   // action 364 for a turn below the aim, about ball 72, which these frames carry at one point. The fudger keeps the
   // speed the last spin left.
   baby.words.push(0);
   assert.deepEqual(baby.updates(3), [["spin-364-1"], ["spin-364-2"], ["spin-364-3"]]);
-  assert.deepEqual([baby.turn(), baby.at()], ["-100", "translate(500 400)"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["-100", "translate(500 650)"]);
   assert.deepEqual(baby.words, []);
   // The spins go on until state 33 finds the turn within the range and ends the plan's step: the babble plays action
   // 2 behind the transition from state 4 to 3, whose prepared frame is shown at turn 0.
@@ -6239,7 +6245,7 @@ test("a live plant is rooted and is not a toy the baby chooses, and a picked pla
   assert.deepEqual(baby.resumes(), ["playWithSprite", "babble"]);
 });
 
-test("a baby not lifted since it entered the room is pushed down until its paws on the ground reach the horizon", () => {
+test("after entry the baby moves down until its paws on the ground reach the horizon", () => {
   // After the entry the idle goal (word 804) plays the crawl as above, behind the transitions from state 24 to 5.
   const baby = idleBaby({crawl: true, entry: "24,24", words: [804, 0, 0, 0, 0, 4, 0, 8]});
   assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
@@ -6267,6 +6273,36 @@ function crawlingBaby(toys, words, held = null) {
   return baby;
 }
 const roomToy = (id, toyKind, x, y) => ({...floorToy(x, y), id, dataset: {toyKind, drawRect: "-10,-10,10,10"}});
+
+test("after a lift the crawling baby can nudge and use a ball in the same room", () => {
+  const toys = [];
+  const baby = idleBaby({crawl: true, toys, words: [804, 0, 0, 0, 0, 4, 0, 8, 0, 0, 0]});
+  baby.land();
+  toys.push(roomToy("right", "ball", 505, 620));
+  baby.updates(3);
+  assert.deepEqual(baby.sent("toy-nudge"), []);
+  baby.update();
+  assert.deepEqual(baby.sent("toy-nudge"), [{toy: "right", dx: 5, dy: 0}]);
+  assert.deepEqual(baby.sent("toy-used"), [{toy: "right", room: true}]);
+});
+
+test("furniture can stop the first step after landing at the new drop position", () => {
+  for (const hidden of [false, true]) {
+    const baby = idleBaby({crawl: true, words: [40, 0, 804, 0, 0, 0, 0, 4, 0, 8, 12]});
+    baby.pointer("pointerdown", 500, 300);
+    baby.pointer("pointermove", 500, 650);
+    baby.pointer("pointerup", 500, 650);
+    assert.deepEqual(baby.updates(2), [["landing-1"], ["idle-3-4-0"]]);
+    assert.equal(baby.at(), "translate(500 650)");
+    // The new glue point shifts the baby 10 pixels to the right. Only the new hand
+    // at (510, 610) meets the chest's depth line. A stop undoes the shift.
+    baby.nodes["idle-4-5-0"].dataset.glueBall = "-3,-26";
+    bringChest(baby, [505, 460, 589, 660], hidden ? "none" : null);
+    baby.update();
+    assert.equal(baby.at(), hidden ? "translate(510 650)" : "translate(500 650)");
+    assert.equal(baby.drawn().chestFront, hidden ? undefined : true);
+  }
+});
 
 test("in every fourth update the crawl nudges each toy its paws meet to the side it lies on, and may use it", () => {
   const baby = crawlingBaby([roomToy("right", "ball", 505, 620), roomToy("left", "ball", 495, 620)],
@@ -6988,6 +7024,9 @@ test("a baby facing a book looks at a picture and reacts to a page turn without 
   baby.update();
   assert.equal(baby.turn(), "128");
   baby.moveTo(500, 650);
+  // Establish the new draw point before putting the book down. Otherwise this
+  // test's jump from the edge of the room crosses the book in a single step.
+  baby.update();
   toys.push(book);
   const send = event => baby.binding.pushed({event, toy: book, sprite: {type: 39, kind: 6, concept: 103, toy: book}});
   // Word 80 draws 20 percent, so the baby looks left and keeps sitting between turns.

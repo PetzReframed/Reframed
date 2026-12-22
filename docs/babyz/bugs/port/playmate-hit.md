@@ -4,7 +4,7 @@ During [Play Together](../../storage.md#play-together), a toy could rebound off 
 
 ## The original reaction
 
-The toy and food collision handlers tell the baby who threw the object and which object hit it (`0x649695`, `0x6496af`, `0x626bc6`, `0x626be6`). On the baby's next update, `RunUpdate` checks the thrower, a priority below 100, wakefulness, a goal other than 11 and `GetShouldIDoHorizon` (`0x587dc9–0x587e90`). The last check requires byte `+0x51ec`, which [stays clear after pickup](../original/a-lifted-baby-stops-keeping-to-the-floor.md). This explains why an otherwise identical hit can leave a baby alone after the player has moved it.
+The toy and food collision handlers tell the baby who threw the object and which object hit it (`0x649695`, `0x6496af`, `0x626bc6`, `0x626be6`). On the baby's next update, `RunUpdate` checks the thrower, a priority below 100, wakefulness, a goal other than 11 and `GetShouldIDoHorizon` (`0x587dc9–0x587e90`). The last check requires byte `+0x51ec`. The held and dropped states clear it for one update. The [first floor update after landing](crawling-after-a-lift.md) can react to a new hit.
 
 For a qualifying hit the game clears the goals and adds [goal 37](../../autonomous-play.md#throwing-a-toy-at-a-playmate) at priority 100 with value 1 (`0x587e96–0x587f65`). The value selects plan 41, step 36, skipping the usual pickup and throw (`0x54f89a–0x54f8e1`, `0x5788cd–0x5788f0`).
 

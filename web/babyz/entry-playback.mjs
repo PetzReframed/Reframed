@@ -3329,9 +3329,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   let heldSleep = null;
   // Whether the hand let the baby go asleep, field 0x4730 still at 100 until state 7 ends (VA 0x53c8ab).
   let droppedAsleep = false;
-  // Byte 0x51ec, which the push to the horizon needs (clip): InitBabySprite and ResetCharacter set it (VA 0x58261f,
-  // 0x58e338), BabyStateHeld clears it (VA 0x539c4c), and no other routine sets it again, so a baby lifted once is not
-  // pushed to the horizon until it enters a room (babyz/autonomous-play.md#the-crawl).
+  // Held and dropped states clear byte 0x51ec on each call (0x539ca7, 0x53bde5). Keep the
+  // landing's first action free of floor clipping until the next update (babyz/autonomous-play.md#the-crawl).
   let horizonPush = true;
   // The crawl's collisions (dodge, collide): the toy that LocomoteToSprite1 last went to (field 0x4680) and the
   // interactor (field 0x540c), each null for the cursor, a point or no sprite, and HandleDodging's point of the leading
@@ -11414,8 +11413,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.ticks++;
     baby.ticks++;
     developmentUpdate();
-    // RunUpdate offers the hit once, before the face and the goals. GetShouldIDoHorizon requires
-    // byte 0x51ec, cleared by a lift until the next room entry (0x587dc9–0x587f65, 0x58cc15).
+    // RunUpdate ends by restoring +0x51ec through AlpoSprite (+0x3b50 + 0x169c, 0x5885c5).
+    // HandleDodging saves the draw point even when it skips the stop (0x557c94). Use the
+    // landing position if the first step on the floor runs straight into furniture.
+    if (!horizonPush && seat.state === "floor") {
+      horizonPush = true;
+      lastPlace = drawPoint(drawRect());
+    }
+    // RunUpdate offers the hit once, before the face and the goals (0x587dc9–0x587f65).
     if (seat.hit) {
       const {toy, thrower} = seat.hit;
       seat.hit = null;
@@ -11486,8 +11491,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       support.at = null;
     }
     if (seat?.pillow && seat.glide && !glide()) seat.glide = null;
-    // RunUpdate calls HandleDodging and HandleCollisions after the state (VA 0x5881fa, 0x588218). On the pages byte
-    // 0x51ec, which both need, is set only on the floor, as every other seat follows a lift.
+    // RunUpdate calls HandleDodging and HandleCollisions after the state (0x5881fa, 0x588218).
+    // A ledge (crib, couch or table) at +0x5454 or a chair or tub at +0x5444 excludes floor
+    // movement independently of +0x51ec (0x557baf–0x557bff, 0x58cc15).
     if (seat?.state === "floor") {
       dodge();
       collide();
