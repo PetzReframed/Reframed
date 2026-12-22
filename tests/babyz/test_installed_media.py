@@ -294,6 +294,8 @@ EXPORTS = {
     "?on_choose_baby_book_page_ok_button_pressed@ChooseBabyBookPageToMoveToDialog@@AAEXXZ": 0x502620,
     "?Find@FindFiles@@QAEXPBD0H@Z": 0x4ca496,
     "?InitToyResources@Sprite_Record_X1@@UAEXXZ": 0x63b018,
+    "?InitToyResources@ToySprite@@UAEXXZ": 0x6791ac,
+    "?GetContainsChrz@AlpoSprite@@UBE_NXZ": 0x410740,
     "?update_banner_info@Sprite_Record_X1@@IAEXXZ": 0x63aef5,
     "?does_song_file_exist@Sprite_Record_X1@@KA?B_NPBD@Z": 0x63afb7,
     "?RemInHostExtraCode@Sprite_Record_X1@@MAEXAAVHost@@PBD1@Z": 0x63b595,
@@ -433,11 +435,15 @@ VTABLES = {
         0x26c: "?FixSound@Sprite_Record_Player_X1@@MAEXXZ",
         0x294: "?GetGrabable@AlpoSprite@@UBE_NXZ",
         0x2e8: "?GetHoldMagic@Sprite_Record_Player_X1@@MBE?AU?$XTPoint@H@@XZ",
+        0x2f4: "?GetContainsChrz@AlpoSprite@@UBE_NXZ",
+        0x3e4: "?InitToyResources@ToySprite@@UAEXXZ",
         0x3f0: "?GetRecordOnPlayer@Sprite_Record_Player_X1@@UAEPAVSprite_Record_X1@@XZ",
         0x3f4: "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ",
     },
     "??_7Sprite_Record_X1@@6BXSound@@@": {
         0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
+        0x2f4: "?GetContainsChrz@AlpoSprite@@UBE_NXZ",
+        0x3e4: "?InitToyResources@Sprite_Record_X1@@UAEXXZ",
         0x3f0: "?GetMusicStyle@Sprite_Record_X1@@UAE?AW4EMusicStyle@@XZ",
         0x7c: "?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z",
     },
@@ -1069,6 +1075,9 @@ CODE = (
     (0x50af52, "8b0d58487c008b55b48a42218881ec050000"),
     # Both constructors set GetCaseable's byte. After MoveAlpoInside the dropped item's +0x25c sees its new host.
     (0x638cf4, "c682cd3d000001"), (0x63adb9, "c681cd3d000001"), (0x40e5aa, "8a80cd3d0000"),
+    # The player and disc put the Away filmstrip at +0x4524, the pointer SpriteCabinet::MoveAlpoInside checks.
+    (0x679383, "8b95e4fdffff8991244500008d85f4feffff508b8dd4fdffff8b8924450000"),
+    (0x63b2d2, "8b8de4fcffff8988244500008d95f4feffff528b85d0fcffff8b8824450000"),
     (0x640ad7, "ff50188b4df08b55e48b048a508b8d18ffffff81e9503b00008b9518ffffff8b82b0c4ffffff905c020000"),
     # The player initializes its own Host (mode 3) and sets the disc's mounted flag before moving the disc inside.
     (0x639198, "6a006a006a038b4dfc81c1503b0000"), (0x6399ef, "8b55f0c6822845000001"),

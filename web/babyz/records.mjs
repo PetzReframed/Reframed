@@ -70,6 +70,7 @@ export function bindRecords(doc, clock = globalThis) {
   if (!svg || !source) return;
   const home = svg.closest(".scene"), section = svg.closest("section.house-room");
   const chest = doc.getElementById("babyz-chest");
+  const fridge = doc.getElementById("kitchen-fridge"), kitchen = fridge?.closest(".scene");
   const rooms = chest ? Array.from(doc.querySelectorAll(".scene")) : [home];
   const views = new Map([[home, svg]]);
   const roomOf = item => item.node.closest(".scene");
@@ -111,12 +112,13 @@ export function bindRecords(doc, clock = globalThis) {
     // symbols without keeping another copy of a disk page's embedded FLAC in the DOM.
     delete node.dataset.audio;
     delete node.dataset.chestSlot;
+    delete node.dataset.shelfSlot;
     delete node.dataset.fall;
     shown(node, false);
     svg.querySelector("[data-records]").append(node);
     const copy = discFor(node, first);
     byNode.set(node, copy);
-    bindChest(copy);
+    bindStorage(copy);
     return copy;
   }
   const slotNodes = Array.from(svg.querySelectorAll("[data-slot]"));
@@ -157,7 +159,8 @@ export function bindRecords(doc, clock = globalThis) {
       if (onTurntable) loose.append(onTurntable.node);
     } else loose.append(item.node);
   }
-  const playerHere = scene => body.where !== "chest" && roomOf(body) === scene;
+  const stored = place => place === "chest" || place === "shelf";
+  const playerHere = scene => !stored(body.where) && roomOf(body) === scene;
   function roomPoint(event, scene) {
     const view = views.get(scene), matrix = view?.getScreenCTM();
     if (!matrix) return null;
@@ -383,6 +386,7 @@ export function bindRecords(doc, clock = globalThis) {
       else if (record.at) {
         const location = [record.file, ...record.at];
         if (roomOf(record) !== home) location.push(roomOf(record).dataset.room);
+        if (record.node.dataset.shelfSlot !== undefined) location.push(Number(record.node.dataset.shelfSlot));
         saved.floor.push(location);
       } else continue;
       // Older saves allowed just one disc per file. Keep rejecting duplicate entries in those saves.
@@ -391,7 +395,10 @@ export function bindRecords(doc, clock = globalThis) {
     }
     if (slots.length) saved.chest = slots;
     if (playerNode.dataset.chestSlot !== undefined) saved.deck = {chest: Number(playerNode.dataset.chestSlot)};
-    else if (body.at && roomOf(body) !== home) saved.deck = {area: roomOf(body).dataset.room, at: body.at};
+    else if (body.at && roomOf(body) !== home) {
+      saved.deck = {area: roomOf(body).dataset.room, at: body.at};
+      if (playerNode.dataset.shelfSlot !== undefined) saved.deck.shelf = Number(playerNode.dataset.shelfSlot);
+    }
     try {
       clock.localStorage?.setItem(PLACES_KEY, JSON.stringify(saved));
     } catch {
@@ -406,7 +413,7 @@ export function bindRecords(doc, clock = globalThis) {
       return;
     }
     const roomNamed = name => rooms.find(scene => name === scene.dataset.room);
-    const {area, at, chest: slot} = saved?.deck ?? {};
+    const {area, at, chest: slot, shelf} = saved?.deck ?? {};
     const destination = roomNamed(area);
     if (destination && destination !== home && Array.isArray(at) && at.length === 2 && at.every(Number.isSafeInteger)) {
       travel(body, destination);
@@ -423,6 +430,7 @@ export function bindRecords(doc, clock = globalThis) {
     let rejected = false;
     const copies = saved?.copies === true;
     if (body.picture && Number.isInteger(slot) && !restoreSlot(body, slot)) rejected = true;
+    if (slot === undefined && body.at && shelf !== undefined && !restoreSlot(body, shelf, "shelf")) rejected = true;
     for (const entry of Array.isArray(saved?.chest) ? saved.chest : []) {
       if (!chest || !Array.isArray(entry) || entry.length !== 2) continue;
       const record = takeDisc(entry[0], copies);
@@ -432,8 +440,8 @@ export function bindRecords(doc, clock = globalThis) {
       }
     }
     for (const entry of Array.isArray(saved?.floor) ? saved.floor : []) {
-      if (!Array.isArray(entry) || (entry.length !== 3 && entry.length !== 4)) continue;
-      const [file, x, y, area] = entry;
+      if (!Array.isArray(entry) || entry.length < 3 || entry.length > 5) continue;
+      const [file, x, y, area, shelf] = entry;
       const scene = entry.length === 3 ? home : roomNamed(area);
       if (!scene || !Number.isSafeInteger(x) || !Number.isSafeInteger(y)) continue;
       const record = takeDisc(file, copies);
@@ -445,6 +453,7 @@ export function bindRecords(doc, clock = globalThis) {
       place(record, record.at);
       show(record, groups.resting[0]);
       shown(record.node, true);
+      if (shelf !== undefined && !restoreSlot(record, shelf, "shelf")) rejected = true;
     }
     // Wait for the whole cabinet and floor before forgetting an occupied or missing slot.
     if (rejected) savePlaces();
@@ -484,6 +493,10 @@ export function bindRecords(doc, clock = globalThis) {
   // (VA 0x63bf52-0x63bf5e, 0x63bf9a-0x63bfa6). The player has the same values (VA 0x639e0c, 0x639e54).
   // A floor contact is foley type 4, which AlpoSprite::PlayFoleySound plays
   // for the record's flavor 8 as it plays a drop (VA 0x643933-0x64395d).
+  function restingPosition(record) {
+    const rest = record === body ? data.body.rects[data.body.groups.resting[0]] : rects[groups.resting[0]];
+    return clip(translationOf(record), rest);
+  }
   function fall(record, dx, dy, unpacked = false) {
     const scene = roomOf(record);
     function saveDrop() {
@@ -492,8 +505,7 @@ export function bindRecords(doc, clock = globalThis) {
         if (unpacked) savePlaces();
         return;
       }
-      const rest = record === body ? data.body.rects[data.body.groups.resting[0]] : rects[groups.resting[0]];
-      record.at = clip(translationOf(record), rest);
+      record.at = restingPosition(record);
       savePlaces();
     }
     const request = {
@@ -520,13 +532,14 @@ export function bindRecords(doc, clock = globalThis) {
   // The player has no UsedA. In a room SetUsed clears the holder (0x638fcc).
   // Only the swat of an offered player can take it out of the hand.
   function pushPlayer({detail}) {
-    if (detail.toy !== playerNode.id || body.where === "chest") return;
-    const unpacked = body.where === "hand" && from === "chest";
+    if (detail.toy !== playerNode.id || stored(body.where)) return;
+    const unpacked = body.where === "hand" && stored(from);
     if (body.where === "hand") {
       if (!detail.offered || !detail.use) return;
       const scene = roomOf(body), id = pointer;
       clearHand(body, scene);
       delete playerNode.dataset.chestSlot;
+      delete playerNode.dataset.shelfSlot;
       setDown(body, translationOf(body));
       if (scene.hasPointerCapture?.(id)) scene.releasePointerCapture(id);
     }
@@ -581,28 +594,32 @@ export function bindRecords(doc, clock = globalThis) {
       if (onTurntable) shown(onTurntable.node, visible);
     }
   }
-  // A record on the player stays in the player's Host when the player goes inside the chest. The hand calls the
+  // A record on the player stays in the player's Host when the player goes into storage. The hand calls the
   // player's on_move_into_alpo_sprite (0x640afc, 0x639169), which stops the music without removing that record.
-  function pack(item, slot) {
+  function pack(item, slot, key = "chest") {
     if (item === body) quietPlayer();
-    item.where = "chest";
-    item.motion = item.at = null;
-    item.node.dataset.chestSlot = String(slot);
+    item.where = key;
+    item.motion = null;
+    if (key === "chest") item.at = null;
+    item.node.dataset[key + "Slot"] = String(slot);
     displayItem(item, false);
   }
-  function restoreSlot(item, slot) {
+  function restoreSlot(item, slot, key = "chest") {
     if (!item.picture || !Number.isInteger(slot) || slot < 0) return false;
-    // The chest checks its own capacity and all toys sharing its slots. If it binds later, it requests a sync.
-    if (chest.dataset.ready !== undefined) {
-      const detail = {slot, toy: item.node, frame: item.picture, accepted: false};
-      doc.dispatchEvent(new CustomEvent("babyz-chest-restore", {detail}));
+    if (key === "shelf" && roomOf(item) !== kitchen) return false;
+    // Each container checks its own capacity and the other toys sharing its slots. If it binds later it requests a sync.
+    const container = key === "chest" ? chest : fridge;
+    if (container.dataset.ready !== undefined) {
+      const detail = {slot, toy: item.node, kind: item.kind, frame: item.picture, accepted: false};
+      item.node.dispatchEvent(new CustomEvent("babyz-" + key + "-restore", {bubbles: true, detail}));
       if (!detail.accepted) return false;
     }
-    pack(item, slot);
+    pack(item, slot, key);
     return true;
   }
-  function leaveChest(item, scene) {
+  function leaveStorage(item, scene) {
     delete item.node.dataset.chestSlot;
+    delete item.node.dataset.shelfSlot;
     travel(item, scene);
     displayItem(item, true);
     if (item === body) resumeDisc();
@@ -610,40 +627,42 @@ export function bindRecords(doc, clock = globalThis) {
     setDown(item, [Math.trunc((width - w) / 2) - x, Math.trunc((height - h) / 2) - y]);
     fall(item, 0, 0, true);
   }
-  function bindChest(item) {
+  function bindStorage(item) {
     if (!chest) return;
-    const kind = item === body ? "player" : item.color;
-    item.picture = doc.getElementById(`chest-picture-record-${kind}`)?.firstElementChild;
+    item.kind = "record-" + (item === body ? "player" : item.color);
+    item.picture = doc.getElementById("chest-picture-" + item.kind)?.firstElementChild;
     if (!item.picture) return;
-    item.node.addEventListener("babyz-chest-sync", () => {
-      if (restoreSlot(item, Number(item.node.dataset.chestSlot))) return;
-      delete item.node.dataset.chestSlot;
-      if (item === body) {
-        item.where = "floor";
+    for (const key of ["chest", "shelf"]) {
+      item.node.addEventListener("babyz-" + key + "-sync", () => {
+        if (restoreSlot(item, Number(item.node.dataset[key + "Slot"]), key)) return;
+        delete item.node.dataset[key + "Slot"];
+        if (item === body || key === "shelf") {
+          item.where = "floor";
+          displayItem(item, true);
+          if (item === body) resumeDisc();
+        } else putAway(item);
+        savePlaces();
+      });
+      item.node.addEventListener("babyz-" + key + "-take", ({detail}) => {
+        if (item.where !== key || held) return;
+        viewFor(detail.scene);
+        const point = roomPoint(detail.pointer, detail.scene);
+        if (!point) return;
+        travel(item, detail.scene);
+        // Keep the slot until release so a cancelled grab and an intervening save both preserve it.
         displayItem(item, true);
-        resumeDisc();
-      } else putAway(item);
-      savePlaces();
-    });
+        grab(item, detail.pointer, point, key);
+        if (item === body) resumeDisc();
+        detail.taken = true;
+      });
+    }
     item.node.addEventListener("babyz-chest-transfer", ({detail}) => {
-      if (detail.slot === null) return leaveChest(item, detail.scene);
+      if (detail.slot === null) return leaveStorage(item, detail.scene);
       item.node.dataset.chestSlot = String(detail.slot);
       savePlaces();
     });
-    item.node.addEventListener("babyz-chest-take", ({detail}) => {
-      if (item.where !== "chest" || held) return;
-      viewFor(detail.scene);
-      const point = roomPoint(detail.pointer, detail.scene);
-      if (!point) return;
-      travel(item, detail.scene);
-      // Keep the slot until release so a cancelled grab and an intervening save both preserve it.
-      displayItem(item, true);
-      grab(item, detail.pointer, point, "chest");
-      if (item === body) resumeDisc();
-      detail.taken = true;
-    });
   }
-  for (const item of [body, ...records]) bindChest(item);
+  for (const item of [body, ...records]) bindStorage(item);
   let wasPlaying = false;
   function clearHand(record, scene) {
     held = pointer = null;
@@ -656,8 +675,8 @@ export function bindRecords(doc, clock = globalThis) {
     clearHand(record, scene);
     if (cancel) {
       // A cancelled hold puts the record back where the hand took it, where a motion that the grab held goes on.
-      if (from === "chest") {
-        if (!restoreSlot(record, Number(record.node.dataset.chestSlot))) leaveChest(record, scene);
+      if (stored(from)) {
+        if (!restoreSlot(record, Number(record.node.dataset[from + "Slot"]), from)) leaveStorage(record, scene);
       } else if (record === body) {
         place(body, previous);
         show(body, data.body.groups.resting[0]);
@@ -672,6 +691,7 @@ export function bindRecords(doc, clock = globalThis) {
       return;
     }
     delete record.node.dataset.chestSlot;
+    delete record.node.dataset.shelfSlot;
     const point = roomPoint(event, scene) ?? hand;
     const prior = sample(event, point), slow = gentle(point, prior);
     // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
@@ -689,6 +709,18 @@ export function bindRecords(doc, clock = globalThis) {
         savePlaces();
         return;
       }
+      if (scene === kitchen) {
+        const request = {kind: record.kind, roomToy: record.node, point: drawPoint, hand: point, scene};
+        record.node.dispatchEvent(new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail: request}));
+        if (request.shelf !== undefined) {
+          // If a layout loses the shelf, restore the toy in the Kitchen at the point of release.
+          record.at = restingPosition(record);
+          pack(record, request.shelf, "shelf");
+          savePlaces();
+          dispatch("babyz-record-drop", record.node);
+          return;
+        }
+      }
     }
     if (record !== body && slow && scene === home && inside(cabinet, drawPoint)) {
       dispatch("babyz-record-drop", record.node);
@@ -701,7 +733,7 @@ export function bindRecords(doc, clock = globalThis) {
     const at = translationOf(record);
     setDown(record, record === body ? at : clip(at));
     if (slow) dispatch("babyz-record-drop", record.node);
-    fall(record, point[0] - prior[0], point[1] - prior[1], from === "chest");
+    fall(record, point[0] - prior[0], point[1] - prior[1], stored(from));
   }
   function press(scene, event) {
     // The baby's own listener, bound before this one, takes a press on the baby first, as the baby stands in front.

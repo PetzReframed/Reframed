@@ -1404,7 +1404,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   }
   // Restored food and local toys claim their places first, whichever room binds first.
   scene.addEventListener("babyz-shelf-restore", ({detail}) => {
-    detail.accepted = storeToy(detail.toy.dataset.toyKind, detail.slot, detail.toy);
+    detail.accepted = storeToy(detail.kind ?? detail.toy.dataset.toyKind, detail.slot, detail.toy);
   });
   fridge.dataset.ready = "";
   for (const toy of scene.querySelectorAll("[data-shelf-slot]")) toy.dispatchEvent(new Event("babyz-shelf-sync"));

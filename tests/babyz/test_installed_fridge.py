@@ -23,6 +23,7 @@ from tools.babyz.kitchen_fridge import (CABINET, COLUMNS, DOOR, DOOR_SOUNDS, FIL
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, kitchen_layers
 from tools.babyz.nursery_browser import filmstrip_group, room_grounds
 from tools.babyz.nursery_preview import named_frame
+from tools.babyz.record_player import COLORS
 from tools.babyz.room_inventory import saved_keys, sound_paths
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
@@ -613,7 +614,13 @@ class RebuiltFridgeTests(unittest.TestCase):
         visitors = dict(re.findall(r'data-shelf-kind="([\w-]+)" data-places="([^"]+)"', parts["images"]))
         self.assertTrue(visitors.keys().isdisjoint(models))
         self.assertTrue(visitors.keys().isdisjoint({"block", "big-teddy-bear", "medicine-dropper", "milk-bottle"}))
-        for name, kind, strip in (("Beach Ball", "beach-ball", "BALL_B2"), ("Alphabet Book", "alphabet-book", "PICBOOK_X1"),
+        self.assertEqual({kind for kind in visitors if kind.startswith("record-")},
+                         {"record-player", *(f"record-{i}" for i in range(len(COLORS)))})
+        self.assertEqual([index for index, _, _ in json.loads(visitors["record-player"])],
+                         [1] * 3 + [2] * 6 + [0] * 3 + [2] * 2)
+        for name, kind, strip in (("Record Player", "record-player", "RECORD_PLAYER_X1"),
+                                  ("Record", "record-0", COLORS[0]), ("Record", "record-3", COLORS[3].upper()),
+                                  ("Beach Ball", "beach-ball", "BALL_B2"), ("Alphabet Book", "alphabet-book", "PICBOOK_X1"),
                                   ("Cuckoo Clock", "cuckoo-clock", "CLOC_C1"), ("Tulip Seeds", "tulip-seed", "SEED_T1")):
             frames = frames_of(PeFile(GAME / "Resource/Toyz" / f"{name}.toy"), strip + "_AWAY")
             expected = [list(away_place(frames, index, slot)) for index, slot in enumerate(parts["slots"])]

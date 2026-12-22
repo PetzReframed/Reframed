@@ -56,7 +56,9 @@ CHEST_TOYS = (
 
 def storage_strips(game_dir: Path, *, cabinet=False):
     """The stock toys with chest permission and their Away frames, shared with the Kitchen shelves."""
-    for name in CHEST_TOYS:
+    # The Family Room already supplies the chest pictures for records. A cabinet also needs the
+    # player's higher shelf frames and uses the disc's own colour strip (Sprite_Record_X1, 0x63b018).
+    for name in (*CHEST_TOYS, "Record", "Record Player") if cabinet else CHEST_TOYS:
         if cabinet and (name in FOODS or name in ("Milk Bottle", "Spoon")):
             continue
         # A picked flower is the second sprite of its box module and has its own AwayA strip.
@@ -72,8 +74,18 @@ def storage_strips(game_dir: Path, *, cabinet=False):
             index = int(name in SEEDS)
             if index >= len(records) or not records[index]["flags"]:
                 continue
+        if name == "Record":
+            from tools.babyz.record_player import COLORS
+            for index, color in enumerate(COLORS):
+                try:
+                    frames = frames_of(module, color.upper() + "_AWAY")
+                    first = named_frame(frames, name, "AwayA")
+                except (AssetError, KeyError):
+                    continue
+                yield f"record-{index}", frames, first
+            continue
         if kind is None:
-            kind = slug(name) if name in FOODS else TOY_KINDS[name]
+            kind = slug(name) if name in FOODS or name == "Record Player" else TOY_KINDS[name]
         try:
             strip = f"SEED_{name[0]}1" if name in SEEDS else module_string(module, 1002).upper()
             frames = frames_of(module, strip + "_AWAY")

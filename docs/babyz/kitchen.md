@@ -217,6 +217,8 @@ The [cabinet controls](../../web/babyz/kitchen-fridge.mjs) use the ordinary [toy
 
 For a visiting room toy the house keeps the original copy. The [house preparer](../../tools/babyz/chest.py) supplies the [cabinet drawings](../../tools/babyz/kitchen_fridge.py) from each eligible toy's own `AwayA` strip. A loose block has no such strip. The cabinet checks for it at `+0x4524` before choosing a shelf, keeps the sprite and drawing in matching slots and moves the sprite into Limbo (`SpriteCabinet::MoveAlpoInside`, VA `0x65cbb3–0x65cd2a`). The toy's own room record saves `destination` and `shelf` alongside details such as a book's page. When the house reloads, food and local cabinet items take their places first. A visitor stays in the room if its shelf is missing, occupied or inaccessible in the narrower layout.
 
+You can also store [records and the Record Player](songs.md#the-prepared-family-room) here. The player takes one shelf with or without a disc. Its music stops when you put it away. The freezer uses frame 0 of its storage strip, the top refrigerator shelf uses frame 1 and the lower shelves and wall cabinets use frame 2. A loose disc uses its colour's single storage frame.
+
 ## The food closet
 
 The food closet stands behind the right cabinet door, `Area_Right_Cabinet`, a two-state prop whose rectangle is the bounds of its `R_Cab_State1` frame, (681, 210)–(923, 358). The closet's `EntireArea` frame has the same bounds. It supplies new Spoons. The first fill leaves the cabinets and the room without a Spoon ([Feeding: spoon and hand feeding](feeding.md#spoon-and-hand-feeding)).
@@ -504,6 +506,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | Bug | Summary |
 | --- | --- |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
+| [The Kitchen shelves refused records and the player](bugs/port/records-in-cabinets.md) | A shelf can hold a loose disc or the player with a disc on it. |
 | [Changing layouts hid moved toys](bugs/port/first-fill-toys-between-layouts.md) | The smaller Kitchen restores magnets you moved in the larger house. |
 | [The Red Toy Car could hit a toy that went back in a cabinet](bugs/port/cancelled-cabinet-copy.md) | Cancelling a pickup clears the toy from the floor when it returns to the shelf. |
 | [Kitchen cabinets refused a Rag or Medicine Bottle from another room](bugs/port/visiting-cabinet-toys.md) | A free shelf now takes either item from the Clothes Closet and keeps it across reloads. |
