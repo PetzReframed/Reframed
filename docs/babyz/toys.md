@@ -760,7 +760,9 @@ The Daisy's and the Rose's filmstrips hold groups of the same names. So each kin
 - A live plant counts its wait down as well, also in the update that made it one. At 0, with a stage above 0, it steps one stage down, draws its next wait the same way, or as 224 + (rand() >> 2) % 56 updates when it is rushed, and pushes the next group.
 - The table at VA `0x7b5848` names the groups: `UsedXF` at stage 5, then `UsedXE`, `UsedXD`, `UsedXC` and `UsedXB`, and `BloomXA` at stage 0, the bloom. Each `Used` group plays its frames once and the plant keeps the last.
 - The hand can take a live plant only in bloom (`SetGrabable`, slot `+0x298`, with stage == 0, VA `0x6a8e60–0x6a8e86`).
-- A live plant is drawn far behind the room's other sprites, at a depth of −10000.
+- A live plant takes the depth offset −10,000 (`0x6a8e87–0x6a8ecb`). On entry a rooted flower goes behind the baby and ordinary toys, above the pillows. While the room is open, two overlapping drawings keep their order until they separate or the hand picks one up. A picked flower returns to ordinary toy depth. The [drawing order](rooms.md#the-draw-order-on-the-pages) follows the same rule for all three flowers.
+
+The page counts growth in the active room. `Oberon::Run` (`0x5f3287`) calls the current area's `RunAlways` slot, and `Host::RunAlways` (`0x5e393e`) visits its children. A seed left in the Back Yard resumes its wait when the player comes back.
 
 At 30 ms an update, a seed let go on the ground sprouts after 27 to 30 seconds and blooms five stages later, about 2 minutes 41 seconds to 3 minutes 1 second after it was let go. Only the Back Yard fills region row 2, with four rectangles (RVA `0x19e0`): the ground below row 464 and three patches above it, so a seed grows nowhere else.
 
@@ -781,9 +783,7 @@ The Back Yard scene carries the four rectangles of region row 2 as `data-seed-gr
 These deviations follow from what the page has:
 
 - A seed's record keeps its state and its wait. What the original keeps of a seed between visits is not established, and the page does not make a reloaded seed a plant at stage 1.
-- A seed counts only while its page shows its room, where the original counts in every update of a seed that lies in a room.
 - No plant is rushed, because no caller of `SetRush` is established.
-- A live plant keeps its place among the room's toys rather than the depth of −10000, so it can cover a toy that lies behind it.
 - The page draws the class of a box's first seed when it binds the box and keeps no record of it, as for [the treat boxes](#the-treat-boxes-on-the-pages).
 - The baby does not eat a seed. Which action calls `Sprite_Seed::Eat` remains unknown.
 
@@ -1404,6 +1404,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 | [Block Bucket travel](bugs/port/block-bucket-travel.md) | The Toy Chest left the bucket and individual blocks in the Playroom. |
 | [A toy slips through a box](bugs/port/a-toy-slips-through-a-box.md) | A box or block could let the closet or another box behind it take the toy. |
 | [Seeds and snacks in other boxes](bugs/port/seeds-and-snacks-in-other-boxes.md) | A seed stayed loose over a treat box, and a snack stayed loose over a seed box. |
+| [Flowers drawn over toys](bugs/port/flowers-drawn-over-toys.md) | Rooted plants could cover the baby or toys in front of them. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |
 | [The Medicine Dropper stayed upright](bugs/port/medicine-dropper-aim.md) | The tip turns toward the nearest mouth or Medicine Bottle and follows the baby during a dose. |
 | [Medicine Bottle travel](bugs/port/medicine-bottle-travel.md) | The chest would not take the bottle, and dispensing and returning the dropper depended on the starting room. |

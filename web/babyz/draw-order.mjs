@@ -7,8 +7,9 @@
 // A sprite that the cursor grabs takes the offset 10,000 (AlpoSprite::SetGrabbing, VA 0x642b58). A clock or picture
 // frame on the wall has -40,000 (Sprite_Cloc and Sprite_Pict::RunClicksDropped, VA 0x697b97, 0x6a31f4), and so have
 // the Floor Piano and the two pillows while nothing holds them (babyz/toys.md#the-floor-piano,
-// babyz/toys.md#the-white-and-blue-pillow). The other toys have 0.
-const HELD = 10000, LOW = -40000;
+// babyz/toys.md#the-white-and-blue-pillow). Sprite_Seed::RunAlways sets -10,000 while the plant is live
+// and free (VA 0x6a8e87). Sprouting does not set the grab mark that would break an existing overlap.
+const HELD = 10000, LOW = -40000, ROOTED = -10000;
 const FLAT = new Set(["floor-piano", "white-pillow", "blue-pillow"]);
 const ON_WALL = /^(Hanging|Bird|Mounted)A$/;
 
@@ -35,11 +36,11 @@ export function sortSprites(sprites, full = false) {
 const shownFrame = toy => toy.querySelector(":is([data-toy-frame], [data-food-frame]):not([display=none])") ??
   toy.querySelector(":scope > rect");
 // A toy's drawn rectangle in its room.
-function drawnRect(toy) {
+function drawnRect(toy, frame) {
   if (toy.dataset.hitRect) return toy.dataset.hitRect.split(",").map(Number);
   const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   if (toy.dataset.drawRect) return toy.dataset.drawRect.split(",").map((side, i) => Number(side) + (i % 2 ? y : x));
-  const frame = shownFrame(toy);
+  frame ??= shownFrame(toy);
   if (!frame) return null;
   const [left, top, width, height] = ["x", "y", "width", "height"].map(name => Number(frame.getAttribute(name)));
   return [x + left, y + top, x + left + width, y + top + height];
@@ -50,13 +51,17 @@ export function bindDrawOrder(doc, clock = globalThis) {
   // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
   let scene = null, slideFront, order = [], offsets = new Map(), previous = new Map();
   // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
-  function toySprite(view, toy, rect = drawnRect(toy)) {
+  function toySprite(view, toy, rect) {
     const kind = toy.dataset.toyKind;
+    const wall = kind === "cuckoo-clock" || toy.dataset.wallFrame !== undefined;
+    const seed = /-seed$/.test(kind);
+    const frame = wall || seed ? shownFrame(toy) : null;
+    rect ??= drawnRect(toy, frame);
     if (!rect) return null;
     const held = scene.dataset.heldToy === toy.id || toy.dataset.held;
-    const hangs = (kind === "cuckoo-clock" || toy.dataset.wallFrame !== undefined) &&
-      ON_WALL.test(shownFrame(toy).dataset.toyFrame);
-    const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : 0;
+    const hangs = wall && ON_WALL.test(frame?.dataset.toyFrame);
+    const rooted = seed && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(frame?.dataset.toyFrame);
+    const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : rooted ? ROOTED : 0;
     const now = (held || hangs) && offset !== offsets.get(view);
     offsets.set(view, offset);
     // A toy in the air sorts by the ground below it (AlpoSprite::GetAddH, VA 0x644962).

@@ -32,9 +32,9 @@ function drawing(name, {kind = "movable-toy", id = name, at = [0, 0], toyKind, f
                 getAttribute: () => view.shown ? null : "none", firstElementChild: null};
   if (kind !== "movable-toy") return view;
   const size = {x: "0", y: "0", width: "20", height: "10"};
-  view.firstElementChild = {id, dataset: {toyKind}, ownerSVGElement: view, at,
+  view.firstElementChild = {id, dataset: {toyKind}, ownerSVGElement: view, at, frame,
     getAttribute: attribute => attribute === "transform" ? `translate(${view.firstElementChild.at.join(" ")})` : null,
-    querySelector: () => ({dataset: {toyFrame: frame}, getAttribute: key => size[key]})};
+    querySelector: () => ({dataset: {toyFrame: view.firstElementChild.frame}, getAttribute: key => size[key]})};
   return view;
 }
 
@@ -291,6 +291,41 @@ test("the Floor Piano, the pillows and a clock on the wall lie below the other t
   scene.dataset.heldToy = "piano";
   update();
   assert.deepEqual(order(scene), ["clock", "ball", "piano"]);
+});
+
+test("growing, resting and blooming plants sort behind ordinary toys and above the pillows on entry", () => {
+  const {scene} = room([
+    drawing("can", {toyKind: "watering-can", at: [0, 50]}),
+    drawing("daisy", {toyKind: "daisy-seed", frame: "PlantedBC", at: [0, 222]}),
+    drawing("tulip", {toyKind: "tulip-seed", frame: "UsedAF", at: [0, 220]}),
+    drawing("rose", {toyKind: "rose-seed", frame: "BloomCA", at: [0, 224]}),
+    drawing("pillow", {toyKind: "white-pillow", at: [0, 260]}),
+    drawing("pot", {toyKind: "yellow-flowers-plant", at: [0, 70]}),
+  ]);
+  page(scene);
+  assert.deepEqual(order(scene), ["pillow", "tulip", "daisy", "rose", "can", "pot"]);
+});
+
+test("sprouting preserves an overlap until the toys separate and picking restores ordinary depth", () => {
+  const seed = drawing("flower", {toyKind: "rose-seed", at: [0, 100]});
+  const ball = drawing("ball", {at: [0, 96]});
+  const {scene} = room([seed, ball]);
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["ball", "flower"]);
+  seed.firstElementChild.frame = "UsedBF";
+  update();
+  assert.deepEqual(order(scene), ["ball", "flower"]);
+  ball.firstElementChild.at = [20, 96];
+  update();
+  assert.deepEqual(order(scene), ["flower", "ball"]);
+  seed.firstElementChild.frame = "BloomBA";
+  scene.dataset.heldToy = "flower";
+  update();
+  assert.deepEqual(order(scene), ["ball", "flower"]);
+  seed.firstElementChild.frame = "RestingB";
+  delete scene.dataset.heldToy;
+  update();
+  assert.deepEqual(order(scene), ["ball", "flower"]);
 });
 
 test("a frame hangs behind toys and comes to the front in the hand", () => {
