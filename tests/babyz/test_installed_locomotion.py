@@ -340,6 +340,17 @@ class InstalledLocomotionTests(unittest.TestCase):
                           ("cmp", "edx, 0x19"), ("push", "7"), ("push", "2"), ("push", "0x1f"),
                           ("call", "dword ptr [edx + 0x5a0]")])
 
+    def test_standing_practice_marks_and_counts_shell_frames(self):
+        # State 51 marks variable 7 after its opening action. SetJustOccured takes the shell frame.
+        self.assertEqual(self.at(0x59c6f7, 0x59c6fc, 0x59c702, 0x453567, 0x45356d),
+                         [("push", "7"), ("add", "ecx, 0x75c8"), ("call", "0x453870"),
+                          ("mov", "edx, dword ptr [0x7c4858]"), ("add", "edx, 0x67c")])
+        # The goal's urgency counts a mark only while elapsed shell frames < 14 * seconds.
+        self.assertEqual(self.at(0x550401, 0x55040c, 0x45374a, 0x453752, 0x453758, 0x453761, 0x453764, 0x453766),
+                         [("push", "7"), ("call", "0x453851"), ("mov", "eax, dword ptr [0x7c4858]"),
+                          ("mov", "eax, dword ptr [eax + 0x67c]"), ("sub", "eax, dword ptr [edx + ecx*4]"),
+                          ("imul", "edx, edx, 0xe"), ("cmp", "eax, edx"), ("jge", "0x453771")])
+
     def test_help_tracks_a_hand_and_draws_the_look_period_on_each_supported_update(self):
         # Both update routines call HandleBeingHelpedToStand before checking for the end of the action.
         self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x61c, 4))[0], 0x59dd25)

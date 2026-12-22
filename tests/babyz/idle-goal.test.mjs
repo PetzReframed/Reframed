@@ -4820,6 +4820,27 @@ test("standing practice needs movement stage 4, enough energy and a draw of at l
   assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
 });
 
+test("standing practice counts time in the hand and away for its two-minute wait and the next attempt", () => {
+  for (const elapsed of [1679, 1680]) {
+    // The chance passes at 50. A draw of 451 selects standing if it is eligible.
+    const baby = idleBaby({entry: "24,24", standing: true, crawl: true, live: true,
+                           stored: {development: "5,1,4,7", energy: "50", fullness: "50"},
+                           words: [200, 0, 451 * 4, 0, 0, 30 * 4, ...Array(50).fill(204)]});
+    const {state} = baby;
+    state.dramaSeven.push(0);
+    state.carriedTicks = state.developmentTicks = 280;
+    state.awayTicks = elapsed - 280;
+    baby.entered();
+    assert.equal(baby.resumes().includes("tryToStandAndWalk"), elapsed === 1680);
+    if (elapsed === 1680) {
+      untilPractice(baby, "stand-398-0-1");
+      assert.deepEqual(state.dramaSeven, [0]);
+      baby.update();
+      assert.deepEqual(state.dramaSeven, [state.developmentTicks + state.awayTicks, 0]);
+    }
+  }
+});
+
 test("a stage 5 baby gains the next stage after its own standing attempt, never after an easier one", () => {
   const baby = standingBaby(5, {side: 75});
   untilPractice(baby, "stand-389-0-1");
@@ -4961,13 +4982,13 @@ test("standing help tracks the hand plus ten pixels and lets go on a drag out of
   assert.equal(baby.scene.hasPointerCapture(1), false);
 });
 
-test("standing help draws a one or two second look period before the 90 percent look at the player", () => {
-  for (const [tick, period, glance, expected] of [[14, 2, 0, []], [14, 1, 89, [["user"]]], [28, 2, 90, [["forward"]]]]) {
+test("standing help uses the shell frame for its one or two second look at the player", () => {
+  for (const [tick, period, glance, expected] of [[42, 2, 0, []], [42, 1, 89, [["user"]]], [84, 2, 90, [["forward"]]]]) {
     const baby = uprightBaby(7);
     touchStandingBaby(baby, "pointerdown", 1);
     baby.update();
     baby.looks();
-    baby.state.ticks = tick - 1;
+    baby.state.awayTicks = tick - 1 - baby.state.developmentTicks;
     baby.words.unshift((period - 1) * 4, glance * 4);
     baby.update();
     assert.deepEqual(baby.looks(), expected);
@@ -6866,12 +6887,50 @@ test("lifting a baby after a meal can request a burp only above fullness 95", ()
   }
 });
 
+// Start Pause's first script in the ordinary floor queue. Skip the 25% repeat, then enter
+// its 30% block and let the inner 50% draw decide whether the baby calls to the player.
+function pauseVoice(stage, cue = 49) {
+  const dictionary = {concepts: [{concept: 31, entries: [{words: [], talk: [[0, [0, 1]]]}]}]};
+  const baby = idleBaby({voice: true, entry: "24,24", scriptWords: [], dictionary,
+                         stored: {development: `0,${stage},0,0`}, words: Array(24).fill(0)});
+  baby.words.unshift(100, 116, cue * 4);
+  baby.binding.entered(48);
+  return baby;
+}
+
+test("pause cue 25 calls to the player with a sound, an attempt or the full word as speech develops", () => {
+  for (const [stage, sound, rest] of [[0, 25, []], [1, 27, []], [4, 27, []], [7, 27, [126]]]) {
+    const baby = pauseVoice(stage);
+    const {voice} = baby.state;
+    assert.equal(voice.token, -1);
+    baby.update();
+    assert.deepEqual([voice.token, voice.remaining, voice.drama], [sound, rest, 0]);
+    assert.deepEqual(voice.dramaZero, []);
+    baby.update();
+    assert.equal(baby.state.layer.name, String(sound));
+    assert.deepEqual(voice.dramaZero, rest.length ? [] : [2]);
+  }
+});
+
+test("pause cue 25 respects the script draw, recent calls and an already waiting sound", () => {
+  const skipped = pauseVoice(7, 50), recent = pauseVoice(7), busy = pauseVoice(7);
+  recent.state.voice.dramaZero.push(0);
+  Object.assign(busy.state.voice, {token: 111, drama: 1});
+  for (const baby of [skipped, recent, busy]) {
+    baby.update();
+    assert.equal(baby.state.voice.token, -1);
+  }
+  assert.deepEqual(recent.state.voice.dramaZero, [0]);
+  assert.equal(busy.state.layer.name, "111");
+  assert.deepEqual(busy.state.voice.dramaOne, [1]);
+});
+
 test("a lift can ask for the player before the pickup finishes or burp while that request is recent", () => {
   const dictionary = {concepts: [{concept: 31, entries: [{words: [], talk: [[0, [0, 1]]]}]}]};
   for (const [elapsed, sound] of [[419, 350], [420, 27]]) {
     const state = poopState(null, {development: "0,7,0,0"}, dictionary);
     state.voice.dramaZero.push(0);
-    state.ticks = elapsed;
+    state.awayTicks = elapsed;
     // Word 196 passes the first 50 percent chance. Draw one for the urgency, then 99 percent.
     // Word zero draws either for the burp or once for the word's tiredness.
     const baby = pickupVoice(96, [196, 0, 396, 0], state);
@@ -6937,7 +6996,7 @@ test("a recent pickup can prevent another request until the held updates complet
     const state = poopState(null);
     // A draw of one allows no repeats for 420 updates. The last update is in the hand.
     state.voice.dramaZero.push(0);
-    state.ticks = elapsed;
+    state.ticks = state.developmentTicks = elapsed;
     const baby = idleBaby({state, voice: true, words: Array(20).fill(0)});
     baby.press();
     baby.update();

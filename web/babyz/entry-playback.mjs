@@ -4968,7 +4968,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       pendingVoice.token = pendingVoice.remaining.shift();
       return;
     }
-    if (voice?.drama === 0) setJustOccurred(voice.dramaZero, activeTicks(), DRAMA_ZERO.period);
+    if (voice?.drama === 0) setJustOccurred(voice.dramaZero, shellFrame(), DRAMA_ZERO.period);
     if (voice?.drama === 1) setJustOccurred(voice.dramaOne, activeTicks(), DRAMA_ONE.period);
     pendingVoice.token = -1;
     pendingVoice.drama = -1;
@@ -5374,21 +5374,25 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function asksForPlayer() {
     const {period, low, high} = DRAMA_ZERO;
-    return percentChance(urgencyOfOccurring(voice.dramaZero, activeTicks(), period, low, high, random));
+    return percentChance(urgencyOfOccurring(voice.dramaZero, shellFrame(), period, low, high, random));
   }
   function callForPlayer() {
     const token = askToken(31);
     reply({syllables: token.syllables, tone: 0}, token.actions[0], 0);
+  }
+  function requestPlayerWord() {
+    // The concept overload checks the waiting token first and adjusts speech once (0x4351e4).
+    if (voice.token !== -1) return false;
+    [voice.token, ...voice.remaining] = askToken(31).actions;
+    voice.drama = 0;
+    return true;
   }
   function pickupSound() {
     // BabyStateHeld, 0x53a1fb–0x53a307. A playing layer skips both draws. Reduced script sets
     // without the two pickup sounds still get the separate chance at the end of the first action.
     if (!voice || layerLeft() > 0 || !doc.getElementById("layered-34") || !doc.getElementById("layered-350")) return;
     if (percentChance(50) && asksForPlayer()) {
-      // This overload checks for a waiting request before choosing a word (0x4351e4).
-      if (voice.token !== -1) return;
-      [voice.token, ...voice.remaining] = askToken(31).actions;
-      voice.drama = 0;
+      requestPlayerWord();
     } else {
       requestSound(fullness() > 95 && percentChance(50) ? 350 : 34);
     }
@@ -7479,6 +7483,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (ScriptSprite::PopScript, VA 0x4dd9a8, 0x4ddc5f).
     if (seat.popped === seat.ticks) return null;
     const done = pop();
+    // The pause can call to the player (0x588a7f–0x588ac8). This update's voice turn
+    // precedes the pop, so only a newly accepted request waits until the next update.
+    if (voice && (seat.cues & (1 << 25)) && asksForPlayer() && requestPlayerWord()) seat.seatSoundAt = baby.ticks;
     if (seat.showed) seat.popped = seat.ticks;
     seat.script = done ? seat.neutral : seat.shown.action.start;
     return done;
@@ -7684,7 +7691,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [left, , right, bottom] = drawRect(), [l, , r, b] = shellRect();
     if (left < l + 100 || right > r - 100 || bottom > b - 100 || percentChance(50)) return;
     const {period, low, high} = DRAMA_SEVEN;
-    if (percentChance(urgencyOfOccurring(baby.dramaSeven, baby.ticks, period, low, high, random))) {
+    if (percentChance(urgencyOfOccurring(baby.dramaSeven, shellFrame(), period, low, high, random))) {
       todo.push({name: "tryToStandAndWalk", priority: 99, weight: 200});
     }
   }
@@ -7807,7 +7814,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const helped = point && overStandingBaby(...point);
     if (practice.helped) {
       // The draw belongs to each update that starts with help, including the release update.
-      if (baby.ticks % (14 * rand2(1, 2, random)) === 0) look(percentChance(90) ? "user" : "forward");
+      if (shellFrame() % (14 * rand2(1, 2, random)) === 0) look(percentChance(90) ? "user" : "forward");
     }
     if (helped) {
       startSupporting(hand.pointer);
@@ -7881,7 +7888,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     pushPlay(action);
     // The first action does not mark the drama variable. A later choice does (0x59c6f7).
-    setJustOccurred(baby.dramaSeven, baby.ticks, DRAMA_SEVEN.period);
+    setJustOccurred(baby.dramaSeven, shellFrame(), DRAMA_SEVEN.period);
     let emotion = -1;
     if (action === 511) emotion = percentChance(50) ? 3 : 1;
     else if (action === 3) {
