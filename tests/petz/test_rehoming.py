@@ -282,7 +282,8 @@ class StoreTests(unittest.TestCase):
             pet = build_pet(breed=b'Patchwork', species=1, path=b'\\Resource\\Dogz\\PATCHWORK.DOG', sex=255)
             files = [companion('dogz', 'Patchwork.dog', module_header()), companion('textures', 'Coat.bmp', bitmap(24)),
                      companion('palettes', 'Colors.bmp', bitmap()), companion('sounds', 'Voice.pzsound', sound_bank())]
-            receipt = target.upload(package(pet, files))
+            mask = bytes(range(216)) * 5
+            receipt = target.upload({**package(pet, files), 'portraitMask': base64.b64encode(mask).decode('ascii')})
             key = receipt['id']
             self.assertEqual(target.list(), [{'id': key, 'name': pet_name(), 'breed': 'Patchwork', 'species': 'dog', 'files': True}])
             shown = target.preview(key)
@@ -303,8 +304,21 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(other.preview(key)['files'], shown['files'])
             final = other.claim(key, 'three', files=True)
             other.adopted(key, {'claim': final['claim']}, 'three')
-            self.assertFalse((root / 'files' / key).exists())
-            self.assertEqual(target.list(), [])
+            recovery = root / 'adopted' / f'{key}.{int(clock.now)}.pet'
+            folder, portrait = root / 'files' / key, root / 'portraits' / f'{key}.mask'
+            restarted = RehomingStore(target.config, breeds=BREEDS, clock=clock)
+            self.assertEqual(restarted.list(), [])
+            clock.now += 3 * 86400 - 1
+            waiting = upload(restarted, build_pet())['id']
+            self.assertEqual(recovery.read_bytes(), sanitize(pet))
+            self.assertEqual(portrait.read_bytes(), mask)
+            self.assertEqual(json.loads((folder / 'manifest.json').read_bytes()), shown['files'])
+            for index, row in enumerate(files):
+                self.assertEqual((folder / f'{index}.bin').read_bytes(), base64.b64decode(row['data']))
+            clock.now += 1
+            self.assertEqual([p['id'] for p in restarted.list()], [waiting])
+            for path in (recovery, folder, portrait):
+                self.assertFalse(path.exists())
 
     def test_custom_breed_requires_its_own_file_and_only_supported_companions(self):
         with store() as (target, clock, root):
@@ -342,6 +356,10 @@ class StoreTests(unittest.TestCase):
                 upload(target, build_pet())
             self.assertEqual(caught.exception.status, 507)
             target.adopted(key, {'claim': visit['claim']}, 'one')
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, build_pet())
+            self.assertEqual(caught.exception.status, 507)
+            clock.now += 3 * 86400
             receipt = target.upload(package(pet, [texture]))
             target.withdraw(receipt['id'], {'withdraw': receipt['withdraw']})
             self.assertEqual(list((root / 'files').iterdir()), [])
@@ -491,7 +509,38 @@ class StoreTests(unittest.TestCase):
                 claim(target, receipt['id'])
             self.assertEqual((caught.exception.status, str(caught.exception)), (409, 'adopted'))
             self.assertEqual(target.adopted(receipt['id'], {'claim': result['claim']}, '203.0.113.9'), {'adopted': True})
-            self.assertEqual(list(root.rglob('*.pet')), [])
+            recovery = root / 'adopted' / f"{receipt['id']}.{int(clock.now)}.pet"
+            self.assertEqual(list(root.rglob('*.pet')), [recovery])
+            self.assertEqual(recovery.read_bytes(), stored)
+
+    def test_expiry_refuses_redirected_companion_storage(self):
+        with store() as (target, clock, root):
+            key = upload(target, build_pet())['id']
+            target.adopted(key, {'claim': claim(target, key)['claim']}, '203.0.113.9')
+            outside = root.parent / 'outside'
+            outside.mkdir()
+            mask = outside / f'{key}.mask'
+            mask.write_bytes(bytes(PORTRAIT_MASK_BYTES))
+            try:
+                (root / 'portraits').symlink_to(outside, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f'Directory links unavailable: {error}')
+            clock.now += 3 * 86400
+            with self.assertRaises(RehomingRejected) as caught:
+                target.list()
+            self.assertEqual(caught.exception.status, 503)
+            self.assertTrue(mask.exists())
+            self.assertEqual(len(list((root / 'adopted').glob('*.pet'))), 1)
+
+    def test_failed_adoption_move_preserves_claim_and_allowance(self):
+        with store(adoptions_per_ip=1) as (target, clock, root):
+            key = upload(target, build_pet())['id']
+            payload = {'claim': claim(target, key)['claim']}
+            source = next((root / 'claimed').glob('*.pet'))
+            with patch('server.petz.rehoming.os.rename', side_effect=OSError), self.assertRaises(OSError):
+                target.adopted(key, payload, '203.0.113.9')
+            self.assertEqual(list(root.rglob('*.pet')), [source])
+            self.assertEqual(target.adopted(key, payload, '203.0.113.9'), {'adopted': True})
 
     def test_upload_of_a_hand_edited_pet_stores_a_repaired_copy_and_says_nothing(self):
         with store() as (target, clock, root):
@@ -621,6 +670,22 @@ class StoreTests(unittest.TestCase):
             upload(target, build_pet())
             claim(target, ids[2], '203.0.113.10')
 
+    def test_last_visit_and_adoption_allowances_leave_other_pets_in_place(self):
+        with store(visits_per_ip=1, adoptions_per_ip=1) as (target, clock, root):
+            first, second = [upload(target, build_pet())['id'] for _ in range(2)]
+            address = '203.0.113.9'
+            with target.admission('visit', address):
+                # A second request uses today's last visit before the first one claims its pet.
+                visit = claim(target, first, address)
+                with self.assertRaisesRegex(RehomingRejected, 'visit-limit'):
+                    target.claim(second, address)
+            self.assertEqual([row['id'] for row in target.list()], [second])
+            other = claim(target, second, '203.0.113.10')
+            target.adopted(first, {'claim': visit['claim']}, address)
+            with self.assertRaisesRegex(RehomingRejected, 'adoption-limit'):
+                target.adopted(second, {'claim': other['claim']}, address)
+            self.assertTrue(target.renew(second, {'claim': other['claim']})['renewed'])
+
     def test_concurrent_claims_take_the_pet_once(self):
         with store(adoptions_per_ip=100) as (target, clock, root):
             for _ in range(5):
@@ -679,7 +744,7 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(target.adopted(pet, {'claim': second['claim']}, '203.0.113.2'), {'adopted': True})
             with self.assertRaises(RehomingRejected):
                 target.adopted(pet, {'claim': second['claim']}, '203.0.113.2')
-            self.assertEqual(list(root.rglob('*.pet')), [])
+            self.assertEqual(list(root.rglob('*.pet')), [root / 'adopted' / f'{pet}.{int(clock.now)}.pet'])
 
     def test_claimed_files_of_the_earlier_layout_still_expire(self):
         with store() as (target, clock, root):
@@ -789,6 +854,12 @@ class HttpTests(unittest.TestCase):
             status, claimed = request(server, 'POST', pet + '/claim', {'files': True})
             self.assertEqual(status, 200)
             self.assertEqual(claimed['files'], [file])
+            payload = {'claim': claimed['claim']}
+            self.assertEqual(request(server, 'POST', pet + '/adopted', payload), (200, {'adopted': True}))
+            self.assertEqual(request(server, 'GET', route), (200, {'pets': []}))
+            self.assertEqual(request(server, 'GET', pet + '/preview'), (404, {'error': 'adopted'}))
+            self.assertEqual(request(server, 'POST', pet + '/claim', {'files': True}), (409, {'error': 'adopted'}))
+            self.assertEqual(request(server, 'POST', pet + '/adopted', payload), (409, {'error': 'adopted'}))
 
     def test_custom_game_origins_must_be_exact_http_origins(self):
         def origins(value):

@@ -71,8 +71,9 @@ cannot return the pet after the server stored it, the offer is withdrawn.
 
 Shared pets can wait indefinitely for a new home. The Adoption Center has room for
 up to 300 shared pets, including pets out for a visit. A server can set a lower
-limit. When the center is full, you keep your pet and can try again after another
-pet is adopted or an offer is withdrawn.
+limit. When the center is full, you keep your pet. Try again when space is
+available. An adopted pet frees a place immediately. Its shared files still
+count toward the server's storage limit during the three-day recovery period.
 
 **What travels with a shared pet.** The pet itself: its looks, genes, age,
 personality, history, family tree and saved picture. The pet visits under its current
@@ -175,12 +176,19 @@ toys.
   player's remembered owner name. The player can keep or edit either field before the
   pledge. Two pets can meet under the same name. When adopting, choose a name that
   differs from every pet already in the roster, ignoring case. Before the game registers and saves the pet,
-  the server must accept the adoption of the claim; if it does not (someone else has it
-  now, the page lost the claim), the pet is treated as declined, walks back in, and the
-  player is told "Someone has already adopted this pet." The adopted pet keeps its age,
+  the server must confirm that the visit is still yours. If the visit has ended,
+  check the list again. The visitor's adoption sound plays after the game saves
+  the pet. The adopted pet keeps its age,
   history and family; Adopt Now records the new owner, adopter and adoption date as for
   any adoption (its Age 12 for new pets is not applied). `PETZ_MAX_PETS` and every other
   adoption rule are unchanged.
+- **Trouble saving:** If the pet appears in your Case, try **File > Save Petz**
+  before closing. If the game stops during adoption, write down the pet reference
+  in the error window. Check the Case and File Manager for the name you chose.
+  If the pet is missing, contact the server operator promptly with the reference
+  and approximate time. The server keeps the original shared files privately for
+  [three days after accepting the adoption](../../setup/deployment-settings.md#recovering-an-adopted-pet).
+  A public adoption announcement cannot verify that your browser finished saving.
 - **Send back:** drop it by the door, as any pet: it goes in, and it is listed for others
   again at once.
 - **A locked door:** the lock on the door (Want Door Locked) keeps pets from leaving: a pet
@@ -621,13 +629,14 @@ with no second mother; the source check pins the call and its arguments.
 
 When a browser has the captured headshot coverage, the rehoming upload includes an optional `portraitMask`. This is 1,080 bytes encoded as base64. Each bit describes one pixel of the 108 by 80 DIB, starting with the low bit of the first byte at the top left and continuing across row boundaries. A set bit keeps the pixel opaque. The native save supplies all RGB values.
 
-The server stores the mask in `portraits/<listing ID>.mask` before publishing the sanitized pet. Preview and claim return the same field. Renewing or releasing a claim retains it. Adoption and withdrawal remove it, and the next upload reclaims any mask orphaned by an interrupted publication or deletion. The Discord rehoming bot reads this optional file beside the listing folders. For an older listing without coverage, both consumers clear every exact navy pixel.
+The server stores the mask in `portraits/<listing ID>.mask` before publishing the sanitized pet. Preview and claim return the same field. Renewing or releasing a claim retains it. Withdrawal or expiry of the recovery copy removes it. The next upload reclaims any mask orphaned by an interrupted publication or deletion. The Discord rehoming bot reads this optional file beside the listing folders. For an older listing without coverage, both consumers clear every exact navy pixel.
 
 The coordinator verified four focused fixtures for browser rendering, player-backup round trips, server claim/release and bot PNG output. The fixtures use generated pets and local storage adapters. Browser-to-server visits and Discord delivery with a newly captured mask have not had an end-to-end check. Browsers without portrait storage still return and adopt pets using the saved DIB.
 
 ## Bugs
 
 - [The Vase offered Petz 5 rooms while playing in Petz 4 rooms](bugs/port/vase-destinations-room-set.md)
+- [A shared pet could disappear while being adopted](bugs/port/shared-pet-lost-during-adoption.md)
 - [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md)
 - [The Case search button and field stayed over the Adoption Center](bugs/port/case-search-controls-stayed-over-the-adoption-center.md) (port): The search controls were not closed with the Case.
 - [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) (port): The search button was not placed with the Case's frame.

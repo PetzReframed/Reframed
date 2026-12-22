@@ -15,6 +15,10 @@
     {
       "type": "fix",
       "message": "Fixed a Clothes Closet crash and missing garment parts caused by extra blank lines in custom clothing. Embedded patterns also work when the file spells out the default texture size."
+    },
+    {
+      "type": "fix",
+      "message": "A visiting pet can no longer be sent home by a late server reply while you adopt it. The adoption sound waits for the first save. If saving fails, keep the pet reference and contact the server operator. Rehoming servers keep a private recovery copy for three days."
     }
   ]
 }

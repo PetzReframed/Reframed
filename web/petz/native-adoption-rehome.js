@@ -104,6 +104,51 @@ export const sendNativeVisitorHome=(world,pet)=>runNativeSynchronousTask(addGoal
 // Going home: Goal 25 in its ten goals (GoalManager +14), or already going in through the Door (State 13).
 export const nativeVisitorGoingHome=pet=>pet.stateMachine?.field4===13||pet.execution.field3d50.field14.some(token=>token.field4===25);
 
+// Keep the same visitor across the naming, pledge and confirmation dialogs.
+// The door can start closing before a dialog opens. The pet can still be in
+// its slot then, but can no longer be adopted.
+export function createNativeAdoptionVisit(world,slot,pet,name,visitSeconds){
+ const sprite=world.global66aacc;
+ let ticks=0,waited=0,leaving=false,committing=false,outcome=null;
+ const present=()=>world.global66aacc===sprite&&slot.fieldc===pet;
+ function live(){
+  if(!outcome&&!committing&&!present())outcome='home';
+  return !outcome;
+ }
+ function sendHome(){
+  if(committing||leaving||!live())return false;
+  leaving=true;waited=0;sendNativeVisitorHome(world,pet);return true;
+ }
+ function tick(){
+  if(committing||!live()||world.getShlGlobals().field550!==0)return;
+  if(!leaving){if(++ticks>=Math.max(1,visitSeconds)*20)sendHome();return;}
+  if(++waited<20)return;
+  waited=0;if(!nativeVisitorGoingHome(pet))sendNativeVisitorHome(world,pet);
+ }
+ const available=()=>present()&&!pet.execution.flag3e0c&&!nativeVisitorGoingHome(pet);
+ const canAdopt=()=>!committing&&!leaving&&live()&&available();
+ function* adoptTask(save){
+  if(!canAdopt())return false;
+  // A late claim renewal must not send the pet away while the server
+  // decides, or while the browser is saving an accepted adoption.
+  let accepted=false,saved=false;
+  committing=true;
+  try{
+   accepted=(yield Object.freeze({kind:'dialog',module:null,id:0,parent:null,procedure:NATIVE_REHOMING_CONFIRM,param:null}))===1;
+   if(!accepted||!available())return false;
+   saved=yield* save();
+   // A declined write leaves the pet on the in-memory roster for Save Petz.
+   return true;
+  }finally{
+   committing=false;
+   if(accepted)outcome=saved?'adopted':'save-failed';
+   else sendHome();
+  }
+ }
+ function status(){live();return{name,outcome,leaving,seconds:Math.floor(ticks/20)};}
+ return{pet,live,sendHome,tick,canAdopt,adoptTask,status};
+}
+
 export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnabled=()=>true,visitSeconds=60,open=()=>{}}={}){
  const sharedEnabled=()=>typeof shared==='function'?shared():shared;
  const returns=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),adopts=!!policy&&shared&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
@@ -117,7 +162,7 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnab
  const enabled=()=>playerEnabled()&&((returns&&policy.allowed(NATIVE_ADOPTION_REHOME_CONTROL))||(adopts&&sharedEnabled()&&policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL)));
  // Sprite_Adpt input (4dd770), beside its button loop: press, then release over the button.
  function input(actor,x,y,down,up,blocked,dirty){
-  tick(actor);
+  visitor?.tick();
   const s=actor.execution,st=state(s),r=bounds(s);if(!r)return false;
   const inside=x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc;
   if(blocked||!enabled()){if(st.pressed){st.pressed=false;dirty(r);}return false;}
@@ -166,29 +211,12 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnab
   });
  }
  const slotRef=(s,i)=>s['field'+(0x3ce4+i*16).toString(16)];
- // The visitor is out while it holds an Adoption Center slot of the current sprite.
- function live(){if(!visitor||visitor.outcome)return false;const s=world.global66aacc?.execution;if(nil(s)||![0,1].some(i=>slotRef(s,i).fieldc===visitor.pet)){visitor.outcome='home';return false;}return true;}
- // Each Adoption Center update: the visit's clock, counted while no modal dialog is open; once the
- // time is up, Goal 25 again each second while the visitor has lost it (header).
- function tick(){
-  if(!live()||world.getShlGlobals().field550!==0)return;
-  if(!visitor.leaving){if(++visitor.ticks>=Math.max(1,visitSeconds)*20)sendHome();return;}
-  if(++visitor.waited<20)return;
-  visitor.waited=0;if(!nativeVisitorGoingHome(visitor.pet))sendNativeVisitorHome(world,visitor.pet);
- }
- function sendHome(){if(!live()||visitor.leaving)return false;visitor.leaving=true;visitor.waited=0;sendNativeVisitorHome(world,visitor.pet);return true;}
- // Adopt Now (4de7a0), after the naming dialog and the pledge for a slot pet: a visitor's
- // adoption completes only when the page has had the server accept it.
- function* adoptTask(pet){
-  if(!visitor||visitor.pet!==pet||visitor.outcome)return true;
-  const accepted=(yield Object.freeze({kind:'dialog',module:null,id:0,parent:null,procedure:NATIVE_REHOMING_CONFIRM,param:null}))===1;
-  if(accepted)visitor.outcome='adopted';else{visitor.refused=true;sendHome();}
-  return accepted;
- }
+ const sendHome=()=>visitor?.sendHome()??false;
  const isVisitor=pet=>!!visitor&&visitor.pet===pet;
+ const visitFor=pet=>isVisitor(pet)?visitor:null;
  // The visitor comes out (operations below): the slot pet of 4ddfe0, made from the loaded LoadInfo and PetzInfo.
  function bringOut(descriptor,info,name){
-  const a=world.global66aacc,s=a?.execution,h=nativeRuntimeMemoryFor(a);if(nil(s)||!h||live())return false;
+  const a=world.global66aacc,s=a?.execution,h=nativeRuntimeMemoryFor(a);if(nil(s)||!h||visitor?.live())return false;
   const slot=[0,1].find(i=>nil(slotRef(s,i).fieldc));if(slot===undefined)return false;
   const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Rehoming requires ${n}.`);return world[n](...args);},links=createNativeReferenceLink(world);
   const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
@@ -209,13 +237,13 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnab
    call('initializeNativeBreedNormal',pet,descriptor,0);
   }finally{startingVisitor=null;}
   ps.field39a8|=0x200;createNativePetActionMapping(world).invoke(pet,ps.field0,0x8c8,0x265,1,2);
-  visitor={pet,name,ticks:0,leaving:false,waited:0,outcome:null};return true;
+  visitor=createNativeAdoptionVisit(world,reference,pet,name,visitSeconds);return true;
  }
  // A free adoption slot for a visitor to come out into.
  function room(){const s=world.global66aacc?.execution;return!nil(s)&&[0,1].some(i=>nil(slotRef(s,i).fieldc));}
- function status(){if(!visitor)return null;live();return{name:visitor.name,outcome:visitor.outcome,leaving:visitor.leaving,seconds:Math.floor(visitor.ticks/20)};}
+ const status=()=>visitor?.status()??null;
  const startupDescriptor=pet=>startingVisitor?.pet===pet?startingVisitor.descriptor:null;
- return{layout,bounds,input,drawGoTo,draw,room,pressed:s=>state(s).pressed,width:WIDTH,adoptTask,isVisitor,bringOut,startupDescriptor,sendHome,status,forget:()=>{if(visitor?.outcome)visitor=null;}};
+ return{layout,bounds,input,drawGoTo,draw,room,pressed:s=>state(s).pressed,width:WIDTH,visitFor,isVisitor,bringOut,startupDescriptor,sendHome,status,forget:()=>{if(!visitor?.live())visitor=null;}};
 }
 
 // A visitor arrives as the adoption pets of 4ddfe0 do, with no owner. Adopt Now's naming coordinator (40fef0) offers as

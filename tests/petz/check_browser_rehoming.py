@@ -583,7 +583,9 @@ def run(browser, runtime):
         assert [f for f in a.evaluate(FILES) if f['name'].lower().startswith(first.lower())] == [], 'no file left with player A'
         stored = list((directory / 'on' / 'available').glob('*.pet'))
         assert len(stored) == 1 and b'Owner Alpha' not in stored[0].read_bytes() and b'Adoption Center' not in stored[0].read_bytes()
-        offered_female = read_pet(stored[0].read_bytes())['facts']['female']
+        listing_id = listed[0]['id']
+        offered = stored[0].read_bytes()
+        offered_female = read_pet(offered)['facts']['female']
         # The box remembers the last confirmed choice: across openings and a page reload.
         assert share_box(a, a_poll, a_tick) is True
         reload_page(a, a_poll, a_tick)
@@ -711,7 +713,10 @@ def run(browser, runtime):
             b.wait_for_timeout(200)
         assert sorted(native(b, ROSTER)) == sorted([first, adopted_name]), native(b, ROSTER)
         b_files = [f for f in b.evaluate(FILES) if f['name'] == f'{adopted_name}.pet']
-        assert len(b_files) == 1 and server_pets(origin) == [] and list((directory / 'on').rglob('*.pet')) == [], server_pets(origin)
+        assert len(b_files) == 1 and server_pets(origin) == [], server_pets(origin)
+        backups = list((directory / 'on' / 'adopted').glob(f'{listing_id}.*.pet'))
+        assert len(backups) == 1 and backups[0].read_bytes() == offered
+        assert list((directory / 'on').rglob('*.pet')) == backups
         kept = base64.b64decode(b_files[0]['data'])
         assert b'Owner Alpha' not in kept and kept[2:3 + len(adopted_name)] == adopted_name.encode() + b'\0'
         assert read_pet(kept)['facts']['female'] == offered_female
