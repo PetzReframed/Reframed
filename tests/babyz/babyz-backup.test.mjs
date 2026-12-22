@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {keepBook} from "../../web/babyz/book-plan.mjs";
-import {GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, babyzBabyKey, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {BABYZ_ROOMS, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, babyzBabyKey, babyzEntries, houseBabies,
+  houseBaby, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {babyDownloadName, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
+import {importHouseBaby} from "../../web/babyz/house-import.mjs";
 import {restoreOddballzBackup} from "../../web/oddballz/backup.js";
 import {oddballzSettingsBackupStore, resetOddballzStorage} from "../../web/oddballz/storage.js";
 import {resetBrowserGame} from "../../web/petz/browser-game-reset.js";
@@ -248,6 +251,45 @@ test("imports from separate houses cannot share an incoming book just because th
   const {file} = await exportBabyzBackup({storage: source});
   await assert.rejects(restoreBabyzBackup({file, storage}), /Baby Book/);
   assert.deepEqual(babyzEntries(storage), before);
+});
+
+test("a full household keeps each imported baby and visitor, and refuses one more without replacing another", async () => {
+  const source = memoryStorage(), ids = [], visiting = new Set();
+  const babyFile = bytes => new File([bytes], babyDownloadName(readBabySaveParts(bytes).name).filename);
+  // Import chooses distinct names when several files have the same name inside.
+  for (let i = 0; i < BABYZ_BACKUP_LIMITS.babies; i++) {
+    const copy = authoredBaby({saved: 1_000_000_000 + i});
+    const {save, appearance} = await importHouseBaby(babyFile(copy), source, "AG", () => true);
+    const id = await sha256(save);
+    ids.push(id);
+    keepBaby(source, id, {room: BABYZ_ROOMS[i % BABYZ_ROOMS.length], save});
+    source.setItem(IMPORT_PREFIX + id, appearance);
+    if (i % 3 === 0) {
+      visiting.add(id);
+      source.setItem(GRANDMA_PREFIX + id, "1");
+    }
+  }
+  source.setItem(HOUSE_BABY_KEY, ids[1]);
+  const {file, babies, leftOut} = await exportBabyzBackup({storage: source});
+  assert.equal(babies, BABYZ_BACKUP_LIMITS.babies);
+  assert.equal(leftOut, 0);
+  const storage = memoryStorage(OTHERS), away = new Map();
+  await restoreBabyzBackup({storage, file});
+  assert.deepEqual(babyzEntries(storage), babyzEntries(source));
+  const home = houseBabies(storage, undefined, away);
+  assert.deepEqual(new Set(away.keys()), visiting);
+  assert.equal(new Set([...home.values(), ...away.values()]).size, babies);
+  assert.equal(houseBaby(storage).id, ids[1]);
+
+  const extra = authoredBaby({role: "other"}), id = await sha256(extra);
+  const before = [...storage.values];
+  await assert.rejects(importHouseBaby(babyFile(extra), storage, null, () => true), /maximum/);
+  assert.deepEqual([...storage.values], before);
+  const occupied = memoryStorage([[IMPORT_PREFIX + id, "BG"]]);
+  keepBaby(occupied, id, {room: "Kitchen", save: extra});
+  const existing = babyzEntries(occupied);
+  await assert.rejects(restoreBabyzBackup({storage: occupied, file}), /saved baby limit/);
+  assert.deepEqual(babyzEntries(occupied), existing);
 });
 
 test("too many settings stop both a download and a restore before any changes", async () => {
