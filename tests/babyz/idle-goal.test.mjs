@@ -2960,8 +2960,46 @@ for (const withdrawn of [false, true]) {
   });
 }
 
-test("a toy above the floor or outside the room cannot start an investigation", () => {
-  for (const at of [[500, 300], [500, 599], [-60, 650], [500, 810]]) {
+test("a baby can recognize a new toy above the floor on sight", () => {
+  for (const at of [[500, 300], [500, 599]]) {
+    const {baby, learned, toy} = unfamiliarToy({at});
+    baby.updates(3);
+    assert.deepEqual(learned, [[Number(toy.dataset.toyClass), 0]], String(at));
+    assert.equal(baby.resumes()[0], "investigateSprite");
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  }
+});
+
+test("a toy held too high can be learned on sight but cannot keep the baby walking in place", () => {
+  for (const approach of [false, true]) {
+    const {baby, learned, toy} = heldDiscovery();
+    toy.setAttribute("transform", "translate(500 300)");
+    baby.binding.pushed({event: 2, toy, fromHand: true});
+    baby.words.fill(approach ? 120 : 0);
+    baby.updates(100);
+    assert.deepEqual(learned, approach ? [] : [Number(toy.dataset.toyClass)]);
+    assert.ok(baby.resumes().includes("investigateSprite"), baby.resumes().join(", "));
+    assert.ok(baby.resumes().at(-1) !== "investigateSprite", baby.resumes().join(", "));
+    assert.equal(baby.scene.dataset.heldToy, toy.id);
+  }
+});
+
+test("raising a toy out of reach during an approach lets the baby resume its other activity", () => {
+  const {baby, learned, toy} = heldDiscovery();
+  toy.setAttribute("transform", "translate(680 690)");
+  baby.binding.pushed({event: 2, toy, fromHand: true});
+  baby.words.fill(120);
+  baby.updates(2);
+  assert.equal(baby.resumes().at(-1), "investigateSprite");
+  toy.setAttribute("transform", "translate(680 300)");
+  baby.updates(30);
+  assert.deepEqual(learned, []);
+  assert.notEqual(baby.resumes().at(-1), "investigateSprite");
+  assert.ok(baby.updates(10).flat().every(id => !id.startsWith("walk-")));
+});
+
+test("a toy outside the room cannot start an investigation", () => {
+  for (const at of [[-60, 650], [500, 810]]) {
     const {baby, learned} = unfamiliarToy({at});
     baby.updates(3);
     assert.ok(!baby.resumes().includes("investigateSprite"), String(at));

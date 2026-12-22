@@ -1415,6 +1415,12 @@ const PLANS = {
   18(goals, plan, page, {sprite}, start) {
     if (!page.canInvestigate(sprite)) return goals.planFailure();
     if (start && percent(page) < 30) return goals.setupGoToStep(plan, 20);
+    if (plan.step < 2 && page.toyAboveHorizon(sprite, 0)) {
+      // A walk only gets as far as the floor below the toy. Watch a high toy
+      // already within reach, and avoid walking in place when it is too far.
+      if (!page.reached(sprite, INVESTIGATE_WALK)) return goals.planFailure();
+      return goals.setupGoToStep(plan, 4);
+    }
     if (plan.step === 0) {
       goals.free.look = 1;
       if (!page.locomoteToSprite(sprite, INVESTIGATE_WALK)) goals.planFailure();
@@ -10128,10 +10134,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat?.state !== "floor" || toy === carried ||
         toy.dataset.chairSlot !== undefined || toy.dataset.blockStructure || rootedToy(toy) ||
         !toyThere(toy) || !measurable(toy)) return false;
-    // The walk clamps a high or offscreen destination, but the watch rechecks the real
-    // toy. Without the original high-target state the baby could keep restarting the walk.
+    // Plan 18 can learn a visible toy before it even asks for a walk (0x56e89d).
     const [x, y] = drawPoint(heldRect(toy)), [left, top, right, bottom] = shellRect();
-    return x >= left && x <= right && y >= top && y <= bottom && y >= floorAt(x);
+    return x >= left && x <= right && y >= top && y <= bottom;
   }
   function unfamiliarClass(toy) {
     // Limited previews without the investigation scripts or class numbers keep ordinary play available.

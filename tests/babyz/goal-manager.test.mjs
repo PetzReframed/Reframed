@@ -44,6 +44,7 @@ function investigating(words, size = 40) {
   const room = {present: true, near: true};
   Object.assign(view, {
     canInvestigate: item => room.present && item === toy,
+    toyAboveHorizon: () => room.high,
     toySize: () => size,
     locomoteToSprite(item, options) {
       assert.equal(item, toy);
@@ -90,6 +91,16 @@ test("a baby watches with action 49 or 51 and learns the class when the watch en
     assert.deepEqual(goalsOf(goals), []);
     assert.deepEqual(view.words, []);
   }
+});
+
+test("a raised toy the baby can still reach goes from the approach to a watch", () => {
+  const {goals, steps, room} = investigating([120, 100, 0, 200]);
+  room.high = true;
+  goals.update();
+  assert.deepEqual(steps, ["approach", 49]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(steps, ["approach", 49, "learn"]);
+  assert.deepEqual(goalsOf(goals), []);
 });
 
 test("an investigation follows a toy that moves but never learns a toy put away mid-watch", () => {
