@@ -384,6 +384,8 @@ const STAIN_REGIONS = {
 
 function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
   const {walls, floors} = STAIN_REGIONS[scene.dataset.room];
+  // A seated baby aims at the same Area row 10 before testing whether the serving fits.
+  scene.babyzFoodWalls = walls;
   const key = "babyz:" + scene.dataset.room + ":stains", marks = new Map();
   const timers = scene.babyzTimers ?? clock;
   function save() {

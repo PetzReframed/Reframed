@@ -1141,6 +1141,45 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5c698a, "call", "0x4f9165"), (0x5c69aa, "setle", "cl"), (0x5c69bc, "call", "0x4f8da1"),
                    (0x5c69db, "call", "dword ptr [edx + 0x374]")])
 
+    def test_high_chair_food_fight_aims_at_a_playmate_then_tries_the_wall(self):
+        # Cue 3 sends only a Food Blob to FindABabyOrWallToThrowAt with the third argument false.
+        # Success skips the ordinary velocity. Failure sets the five-update collision delay.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x718), 0x5cb874)
+        self.same([(0x5c68a1, "push", "2"), (0x5c68ab, "call", "dword ptr [edx + 0x238]"),
+                   (0x5c68b1, "cmp", "eax, 0x1c"), (0x5c68b4, "jne", "0x5c6951"),
+                   (0x5c68e8, "push", "0"), (0x5c68fa, "call", "dword ptr [eax + 0x718]"),
+                   (0x5c690e, "jne", "0x5c691d"), (0x5c6913, "mov", "dword ptr [edx + 0x3db0], 5"),
+                   (0x5c695b, "jne", "0x5c69e1")])
+        # The shared head/belly and facing checks are covered in test_installed_toys. For food
+        # another 50 percent draw decides whether to start a flight to that ball. Keep searching.
+        self.same([(0x5cbc43, "jne", "0x5cbc68"), (0x5cbc45, "push", "0x32"),
+                   (0x5cbc55, "call", "dword ptr [eax + 0x394]"), (0x5cbc62, "je", "0x5cc203"),
+                   (0x5cbd3f, "mov", "dword ptr [ecx + 0x7480], edx"),
+                   (0x5cbd48, "mov", "dword ptr [ecx + 0x7484], eax"),
+                   (0x5cbe3a, "call", "0x492cb0"), (0x5cbe43, "mov", "ecx, 0x32"), (0x5cbe48, "idiv", "ecx"),
+                   (0x5cbe6b, "mov", "dword ptr [ecx + 0x7494], 2"),
+                   (0x5cc0c7, "call", "dword ptr [edx + 0x7f4]"), (0x5cc0cd, "push", "0"),
+                   (0x5cc0d7, "call", "dword ptr [edx + 0x200]"), (0x5cc0e0, "add", "eax, 0x3db8"),
+                   (0x5cc1e5, "mov", "dword ptr [ecx + 0x3db0], eax"), (0x5cc1f7, "add", "edx, 3"),
+                   (0x5cc1fd, "mov", "dword ptr [eax + 0x3db4], edx"), (0x5cc203, "jmp", "0x5cbaf7")])
+        # Only a miss tries Area row 10. The right edge must be below x + 150 for the second
+        # rand2, whose low bound then exceeds its high bound. The y draw runs even on a miss.
+        self.same([(0x5cc291, "jne", "0x5cc88c"), (0x5cc2ad, "push", "0xa"),
+                   (0x5cc2c9, "call", "dword ptr [edx + 0x54]"), (0x5cc2e2, "jle", "0x5cc88c"),
+                   (0x5cc2e8, "push", "0x32"), (0x5cc2f8, "call", "dword ptr [eax + 0x394]"),
+                   (0x5cc305, "je", "0x5cc88c"), (0x5cc30b, "mov", "dword ptr [ebp - 0x58], 0x96"),
+                   (0x5cc324, "cmp", "dword ptr [ebp - 0x54], 0xa"), (0x5cc328, "jge", "0x5cc88c"),
+                   (0x5cc351, "sar", "eax, 2"), (0x5cc355, "idiv", "dword ptr [ebp - 0x13c]"),
+                   (0x5cc3ac, "jge", "0x5cc3c6"), (0x5cc3b9, "call", "0x4f9165"),
+                   (0x5cc3d8, "cmp", "dword ptr [ebp - 0x68], ecx"), (0x5cc3db, "jge", "0x5cc3f3"),
+                   (0x5cc3e8, "call", "0x4f9165"), (0x5cc3fb, "call", "0x4f9165"),
+                   (0x5cc40d, "je", "0x5cc887"), (0x5cc420, "mov", "byte ptr [ebp - 0x10], 1"),
+                   (0x5cc61c, "mov", "dword ptr [ecx + 0x7494], 2"),
+                   (0x5cc744, "mov", "dword ptr [ebp - 0x17c], 0"), (0x5cc84a, "push", "0"),
+                   (0x5cc854, "call", "dword ptr [edx + 0x200]"),
+                   (0x5cc869, "mov", "dword ptr [eax + 0x3db0], edx"), (0x5cc87b, "add", "ecx, 3"),
+                   (0x5cc881, "mov", "dword ptr [edx + 0x3db4], ecx")])
+
     def test_high_chair_tap_draws_twelve_frames_and_moves_each_occupied_place(self):
         # SetUsed resets the draw counter. The first chair takes Banging plus the counter, then rests after 12.
         self.same([(0x62bccf, "mov", "dword ptr [eax + 0x4558], 0xffffffff"),

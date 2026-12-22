@@ -389,6 +389,13 @@ test("an open Nursery window, the Attic wall and the yard ground reject travelli
   assert.deepEqual(doc.querySelectorAll("[data-food-stain]"), [mark]);
 });
 
+test("a high-chair food fight uses the Kitchen's own wall list in area order", () => {
+  const {scene} = stainKitchen();
+  assert.equal(scene.babyzFoodWalls.length, 11);
+  assert.deepEqual(scene.babyzFoodWalls[0], [303, 228, 400, 360]);
+  assert.deepEqual(scene.babyzFoodWalls[5], [96, 15, 238, 362]);
+});
+
 test("a wall drip grows from its fixed origin and a wipe stops the remaining frames", () => {
   const {scene, fling, tick, timers, marks, splats} = stainKitchen();
   fling([145, 200], [19, 0]);

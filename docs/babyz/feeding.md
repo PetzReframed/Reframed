@@ -85,11 +85,19 @@ Plan 15 uses step 40 and state 36 for loose toys. The left, middle and right pla
 
 A jar or bowl with food left has a 1 percent chance per update. Step 44 enters state 34 and selects action 508, 506 or 507 for the left, middle or right place. On cue 2 the hand must still be within 50 pixels of the container's center. Taking the container away or emptying it with a spoon prevents the scoop. A successful reach takes one portion. Its Food Blob uses the food's color and flavor, and the bowl or jar stays on the tray (`0x55cfea–0x55d9ec`, `0x69dc9b`).
 
-At a completed action, the baby has a 50 percent chance to choose among 450, 452, 453 and 454. Offering milk or food also sends a held non-food toy to this choice. On cue 3, action 450 tries to put it in the nearest tray place, even above the hand's drop area. The other three throw it at speed 50. A baby still holding a treat gets another 50 percent draw for action 451, whose cue 3 starts the chomp and the [chews](#a-treat-from-the-hand). Otherwise the baby can keep holding it with 449 or tap with 457 through transitions 456 and 458 (`0x5c70bd–0x5c7374`, `0x5c62c6–0x5c69db`).
+At a completed action, the baby has a 50 percent chance to choose among 450, 452, 453 and 454. Offering milk or food also sends a held non-food toy to this choice. On cue 3, action 450 tries to put it in the nearest tray place, even above the hand's drop area. The other three throw an ordinary toy at speed 50. A baby still holding a treat gets another 50 percent draw for action 451, whose cue 3 starts the chomp and the [chews](#a-treat-from-the-hand). Otherwise the baby can keep holding it with 449 or tap with 457 through transitions 456 and 458 (`0x5c70bd–0x5c7374`, `0x5c62c6–0x5c69db`).
 
-A handful of food has a second 50 percent throw draw if the first fails. It never goes back on the tray. A [thrown portion](#the-food-splat) spreads out as it lands. An empty Spoon can still scoop it up.
+A handful of food has a second 50 percent throw draw if the first fails. It never goes back on the tray. On cue 3 the baby can [aim at a playmate or a wall](#throwing-food-from-a-high-chair). A [thrown portion](#the-food-splat) spreads out as it lands. An empty Spoon can still scoop it up.
 
 The [chair tests](../../tests/babyz/kitchen-feeding.test.mjs) cover the three reaches, a fumble, taking a toy away, interrupted scoops, the tap, throw and bite. The [Kitchen tests](../../tests/babyz/kitchen-spoon.test.mjs) cover freeing a place, returning a Spoon or bottle to a different place and throwing it while another copy stays on the tray. The [installation comparison](../../tests/babyz/test_installed_feeding.py) checks the choices and cues against the original.
+
+### Throwing food from a high chair
+
+Put a jar or bowl on the tray and keep a playmate in the Kitchen, on the floor or in the [second chair](kitchen.md#high-chairs). When the seated baby throws a serving, it can look at the playmate and send the food to the playmate's head or belly. Moving the other baby can dodge the serving. A hit can make a seated baby turn and [call back](#the-food-splat).
+
+State 25 checks the other babies in drawing order. For each, it picks the head or belly with equal chance. That point must be more than 100 pixels to the left or right on a side the thrower faces. Each eligible point gets a separate 50 percent chance. The last success wins. This fixes the destination when the serving leaves the hand (`0x5c68a1–0x5c695b`, `0x5cbb18–0x5cc203`).
+
+Without a target, the baby has a 50 percent chance to try the [Kitchen walls](kitchen.md#food-stains) if the room has wall regions. Up to ten attempts use the original [wall selection rules](bugs/port/high-chair-food-fight.md). Both kinds of aimed throw use the [flight arc](toys.md#throwing-the-toy) without the chair's random velocity. If both searches fail, the baby throws at speed 50 with a five-update collision delay (`0x5cc286–0x5cc88c`, `0x5c6913–0x5c69db`).
 
 ### The next action with empty hands
 
@@ -507,7 +515,7 @@ The [floor tests](../../tests/babyz/idle-goal.test.mjs) follow the landing, grip
 
 ### The food splat
 
-A loose serving can leave a [food stain](kitchen.md#food-stains) in the current room. Each update has a 20 percent chance to check for a hit once the delay reaches zero. Spat food starts with a count of four, food thrown without a target with a count from four to fifteen. Each update subtracts one before testing. A throw aimed at a playmate or the hand gets three checks without the percentage draw when its flight reaches the target (`0x560319–0x5603de`, `0x5a130a`, `0x626857–0x626927`). On that throw, a serving whose centre hits another baby's rectangle splats there before it can reach the wall or floor. A baby hit in a high chair by a serving or a [thrown toy](toys.md#throwing-the-toy) can turn to the thrower, make a sound and change expression.
+A loose serving can leave a [food stain](kitchen.md#food-stains) in the current room. Each update has a 20 percent chance to check for a hit once the delay reaches zero. Spat food starts with a count of four. An unaimed throw starts with five in the chair and four to fifteen on the floor. Each update subtracts one before testing. A throw aimed at a playmate, the hand or a wall gets three checks without the percentage draw when its flight reaches the target (`0x560319–0x5603de`, `0x5a130a`, `0x626857–0x626927`). On that throw, a serving whose centre hits another baby's rectangle splats there before it can reach the wall or floor. A baby hit in a high chair by a serving or a [thrown toy](toys.md#throwing-the-toy) can turn to the thrower, make a sound and change expression.
 
 `Sprite_FoodBlob::HandleBabyCollisions` puts the thrower in the other baby's link at `0x51bc` (`0x626bb9–0x626bcc`). After checking offers and the tray, state 25 reads its pointer at `0x51c8`, tracks the thrower and requests voice action 111 half the time or one of 118, 108 and 109 otherwise. The state replaces its previous [emotion](live-drawing.md#the-emotions) with type 2, strength 50, for up to one second (`0x5c60c9–0x5c628f`). The original handler has no visible reset of the link there. The [page](../../web/babyz/entry-playback.mjs) responds once per hit while both babies are in view. State 18 has its own [food fight response](#food-fights).
 
@@ -607,3 +615,4 @@ Compare the chew and splat timing with playback in the running original. Check w
 | [Lifting the baby lost a bite](bugs/port/lifting-the-baby-lost-a-bite.md) | Picking the baby up while it chewed used up the spoonful or treat without feeding the baby. |
 | [A second snack went unnoticed](bugs/port/another-bite-on-the-floor.md) | A baby on the floor ignored the next treat or full Spoon while the first feeding was still active. |
 | [The baby forgot which food it was chewing](bugs/port/the-baby-forgot-which-food-it-was-chewing.md) | After a lift and a new offer, a baby could spit out the first bite without any food appearing. |
+| [Babies in high chairs could not aim food at a playmate](bugs/port/high-chair-food-fight.md) | A seated baby can aim a serving at another baby or a Kitchen wall. |

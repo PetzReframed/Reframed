@@ -372,6 +372,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Standing practice waited too long after a pickup](bugs/port/standing-practice-clock.md) | The wait between attempts and the looks during help use the shell clock. |
 | [Babies ignored the Record Player between dances](bugs/port/record-player-play.md) | A baby can investigate the player, remember it and bat it across the floor. |
 | [The Medicine Dropper stayed upright](bugs/port/medicine-dropper-aim.md) | The tip follows the baby's mouth until the player pulls the dropper away. |
+| [Babies in high chairs could not aim food at a playmate](bugs/port/high-chair-food-fight.md) | A thrown serving can reach a playmate or splatter on a Kitchen wall. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

@@ -5600,17 +5600,42 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.attach = contact;
     align();
   }
-  function releaseFromChair() {
-    // Cue 3 of action 450 puts the toy back in the chair. Action 451 bites the treat. The others
-    // throw at speed 50 and a signed rand2(96, 128) (0x5c62c6-0x5c643a, 0x5c6951-0x5c69db).
-    if (seat.chairAction === 451) return biteHeldTreat(carried);
-    const toy = carried.id;
-    carry(null);
-    if (seat.chairAction === 450) onFeeding?.("toy-baby-drop", seat.chair ? {toy, tray: true, chair: 1} : {toy, tray: true});
-    else {
-      const [dx, dy] = projectPoint(rand2(96, 128, random) * (turn > 0 ? 1 : -1), 50);
-      onFeeding?.("toy-baby-drop", {toy, dx, dy});
+  function aimAtWall() {
+    // FindABabyOrWallToThrowAt tries up to ten rectangles from Area row 10 (0x5cc286–0x5cc420).
+    // The right-side comparison really is reversed. rand2 then returns x + 150 without a draw.
+    const walls = scene.babyzFoodWalls;
+    if (!walls?.length || !percentChance(50)) return null;
+    const [x] = drawPoint(drawRect());
+    for (let i = 0; i < 10; i++) {
+      const [left, top, right, bottom] = walls[(random() >> 2) % walls.length];
+      let aim;
+      if (turn > -15 && left < x - 150) aim = rand2(left, x - 150, random);
+      else if (turn < 15 && right < x + 150) aim = x + 150;
+      const y = rand2(top, bottom, random);
+      if (aim !== undefined) return [aim, y];
     }
+    return null;
+  }
+  function releaseFromChair() {
+    // Cue 3 of action 450 puts the toy back in the chair. Action 451 bites the treat.
+    if (seat.chairAction === 451) return biteHeldTreat(carried);
+    const held = carried, toy = held.id;
+    carry(null);
+    if (seat.chairAction === 450) return onFeeding?.("toy-baby-drop", seat.chair ? {toy, tray: true, chair: 1} : {toy, tray: true});
+    // Only a Food Blob tries a directed flight. A miss delays its collisions by five updates
+    // and uses the ordinary chair throw at speed 50 (0x5c689d–0x5c69db).
+    const portion = held.dataset.toyKind === "food-blob";
+    if (portion) {
+      const target = aimAtBaby(true);
+      const point = target?.point ?? aimAtWall();
+      if (point) {
+        startFlight(held, point, !target);
+        if (target) lookAt(target.pose);
+        return;
+      }
+    }
+    const [dx, dy] = projectPoint(rand2(96, 128, random) * (turn > 0 ? 1 : -1), 50);
+    onFeeding?.("toy-baby-drop", portion ? {toy, dx, dy, delay: 5} : {toy, dx, dy});
   }
   function completedInChair(offeredFood) {
     // Each occupied place of the tray gets a 10 percent chance in order, and the baby looks at the toy of the first
@@ -8966,15 +8991,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.setPlanStepStatus(3);
   }
   function findThrowTarget() {
-    // FindABabyOrWallToThrowAt draws once for each other baby in the host list. Universal ball 1 is the head,
-    // 16 the belly. Each qualifying baby replaces the target before the loop continues (0x5cbb18-0x5cc213).
-    if (!carried) return null;
+    return carried ? aimAtBaby(false)?.pose ?? null : null;
+  }
+  function aimAtBaby(portion) {
+    // FindABabyOrWallToThrowAt picks universal ball 1 (head) or 16 (belly) for each other baby.
+    // The chair passes false at 0x5c68e8, so each qualifying ball needs one more 50 percent draw.
+    // Each success replaces the target before the loop continues (0x5cbb18–0x5cc213).
     const [x] = drawPoint(drawRect());
     let target = null;
     for (const pose of [...hands.keys()].sort((a, b) => drawLevel(a) - drawLevel(b))) {
       if (pose === roomPose || !inView(pose)) continue;
       const point = hands.get(pose).throwBall(percentChance(50) ? 63 : 4);
-      if (point && (turn > -15 && point[0] < x - 100 || turn < 15 && point[0] > x + 100)) target = pose;
+      if (point && (turn > -15 && point[0] < x - 100 || turn < 15 && point[0] > x + 100) &&
+          (!portion || percentChance(50))) target = {pose, point};
     }
     return target;
   }
@@ -9072,12 +9101,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [x] = drawPoint(drawRect());
     const aimed = Boolean(at) && (turn > -15 && x > at[0] || turn < 15 && x < at[0]);
     carry(null);
-    if (aimed) {
-      const from = drawPoint(heldRect(toy));
-      const [dx, dy] = [at[0] - from[0], at[1] - from[1]];
-      const count = Math.max(Math.trunc(Math.round(Math.sqrt(dx * dx + dy * dy)) / 50), 2);
-      flight = {toy, from, to: at, count, done: 0, velocity: null};
-    } else if (toy.dataset.toyKind !== "food-blob") onFeeding?.("toy-baby-drop", {toy: toy.id});
+    if (aimed) startFlight(toy, at);
+    else if (toy.dataset.toyKind !== "food-blob") onFeeding?.("toy-baby-drop", {toy: toy.id});
     // State 18 supplies its own angle (0x560356-0x56035f). The speed and flight rules still apply.
     const velocity = projectPoint(angle ?? rand2(96, 128, random) * (turn > -15 ? 1 : -1), rand2(60, 100, random));
     const delay = rand2(4, 15, random);
@@ -9088,6 +9113,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     else onFeeding?.("toy-swat", {toy: toy.id, dx: velocity[0], dy: velocity[1]});
     lookAt(toy);
+  }
+  function startFlight(toy, to, wall = false) {
+    // The chair uses the same arc as ThrowSprite but skips SetVelocity (0x5c695b).
+    const from = drawPoint(heldRect(toy));
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const count = Math.max(Math.trunc(Math.round(Math.sqrt(dx * dx + dy * dy)) / 50), 2);
+    flight = {toy, from, to, count, done: 0, velocity: [0, 0], wall};
   }
   function fly() {
     // HandleMiscEnvironment (VA 0x5564a8) moves a toy in flight in each of the baby's updates (0x5575ff-0x557a33): the
@@ -9130,14 +9162,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return velocity;
   }
   function landFlight() {
-    const {toy, velocity, done, count} = flight;
+    const {toy, velocity, done, count, wall} = flight;
     flight = null;
     // ResetCharacter restores physics without setting the collision flag on an interrupted flight.
     const arrived = done >= count;
     if (toy.dataset.toyKind === "food-blob") {
       // ThrowSprite gives the portion three collision checks from the end of the flight (0x560319–0x560331).
       const [dx, dy] = velocity;
-      onFeeding?.("toy-baby-drop", {toy: toy.id, dx, dy, aimed: arrived, thrower: roomPose.ownerSVGElement});
+      // The wall branch leaves the serving's thrower unset (0x5cc744–0x5cc881).
+      onFeeding?.("toy-baby-drop", {toy: toy.id, dx, dy, aimed: arrived, thrower: wall ? undefined : roomPose.ownerSVGElement});
       return;
     }
     const [dx, dy] = arrived ? rebound(toy, velocity) : velocity;
