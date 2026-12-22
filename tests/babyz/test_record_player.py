@@ -16,6 +16,7 @@ from server.petz.assets import AssetError, PeFile
 from tests.babyz.test_kitchen_scene import filmstrip
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import bitmap
+from tests.babyz.test_room_inventory import catalogue
 from tests.babyz.test_room_scenes import COLORS, FAMILY_ROOM
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz import record_player
@@ -62,6 +63,7 @@ class RecordPlayerTests(unittest.TestCase):
         self.write_record()
         # The player in palette color 50, its needle resting in 51 and playing in 52 and 53, and its two scratches.
         (self.toys / "Record Player.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Record_Player_X1", 10062, 0x83)),
             **filmstrip("RECORD_PLAYER_X1_AWAY", (("AwayA", (3, 4, 57, 31), 61),
                                                   ("", (2, 2, 56, 30), 62, 4))),
             **filmstrip("RECORD_PLAYER_X1", (("RestingA", (260, 280, 340, 340), 50, 4),
@@ -173,7 +175,9 @@ class RecordPlayerTests(unittest.TestCase):
                                         *(f"record-away-{color}" for color in range(20)),
                                         *(f"record-player-{index}" for index in range(4)),
                                         *(f"record-needle-{index}" for index in range(6))])
-        self.assertIn('<g data-record-player="" data-draw-rect="405,409,485,469" pointer-events="all" '
+        self.assertIn('<g id="record-player" data-record-player="" data-toy-kind="record-player" '
+                      'data-toy-size="100" data-toy-class="10062" ', layer)
+        self.assertIn('data-draw-rect="405,409,485,469" pointer-events="all" '
                       'cursor="grab" transform="translate(145 129)"><use href="#record-player-0"/></g>', layer)
         self.assertLess(layer.index("data-record-player="), layer.index("data-records="))
         self.assertNotEqual(images["record-0-0"], images["record-1-0"])

@@ -387,7 +387,7 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
       const previous = type === "pointermove" && handlers[type];
       handlers[type] = previous ? event => { previous(event); handler(event); } : handler;
     },
-    querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind]" ? toys :
+    querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind], [data-record-player]:not([display])" ? toys :
       selector === "[data-capacity]" && bowl ? [bowl] : [],
     querySelector: selector => selector === "#babyz-chest" ? nodes["babyz-chest"] ?? null : null,
     setPointerCapture() {},
@@ -2233,9 +2233,35 @@ test("the Record Player's event 17 deletes the baby's goals and draws the reacti
   // Word 400, a 100 of the 553, takes goal 27, whose plan starts in the next update.
   assert.deepEqual(music(400, 104), [["babble", "reactToMusic"], undefined]);
   assert.deepEqual(music(400, 103), [["babble", "reactToMusic"], 103]);
-  // Word 0 takes goal 23's answer, the play with the player, which the page leaves out: the baby has no goal left,
-  // and the next update draws one from context 3, the babble again.
+  // Word 0 takes goal 23. With no player body in this scene the baby has no target, so it babbles again.
   assert.deepEqual(music(0, 104), [["babble", "babble"], 104]);
+});
+
+test("the baby can learn the Record Player and swat its body at the draw point", () => {
+  // The body uses the filmstrip's own origin. Its draw rectangle is already in room coordinates.
+  const toy = movableToy(-220, -130, 100);
+  toy.id = "record-player";
+  Object.assign(toy.dataset, {recordPlayer: "", toyClass: "10062", toyKind: "record-player", drawRect: "460,680,540,750"});
+  const player = {type: 47, concept: 104, toy, rect: [460, 680, 540, 750], playing: () => true, style: () => 1};
+  toy.dispatchEvent = event => { if (event.type === "babyz-toy-sprite") event.detail.sprite = player; };
+  const baby = idleBaby({state: poopState(null), investigate: true, crawl: true, live: true, spins: true, walk: true,
+                         music: true, play: true, entry: "24,24", words: Array(300).fill(0)});
+  baby.moveTo(500, 690);
+  baby.entered();
+  const query = baby.scene.querySelectorAll;
+  baby.scene.querySelectorAll = selector => selector.includes("[data-record-player]") ? [toy] : query(selector);
+  const learned = [];
+  baby.state.rememberToy = id => learned.push(id);
+  const start = () => baby.binding.pushed({event: 17, at: [500, 715], sprite: player});
+  start();
+  baby.updates(12);
+  assert.deepEqual(learned, [10062]);
+  assert.ok(baby.resumes().includes("playWithSprite"));
+  assert.deepEqual(baby.sent("toy-swat")[0], {toy: toy.id, dx: 0, dy: 50, use: true});
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  start();
+  baby.updates(8);
+  assert.deepEqual(learned, [10062]);
 });
 
 test("dancers can watch an available playmate and return to the record when the partner leaves", () => {

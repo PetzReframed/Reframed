@@ -177,5 +177,6 @@ What the page leaves out:
 
 - [A record could keep playing outside the Family Room](bugs/port/record-on-exit.md)
 - [Records returned to the cabinet after a reload](bugs/port/records-on-reload.md)
+- [Babies ignored the Record Player between dances](bugs/port/record-player-play.md)
 - [The Record Player was fixed in the background](bugs/port/fixed-record-player.md)
 - [The record player accepted text as a needle frame](bugs/port/record-player-needle-frame.md)

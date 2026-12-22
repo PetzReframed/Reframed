@@ -127,9 +127,13 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # The Record Player's InitToyExtraCode, slot +0x3e8, sets adjectives 2, 6 to 10, 19, 23, 24 and 26 with
         # SetAdjValue, slot +0x23c, and leaves adjectives 0 and 34 alone.
         code = list(self.decoder.disasm(self.read(0x639d9b, 0xd1), 0x639d9b))
-        self.assertEqual([int(code[index - 4].op_str, 0) for index, instruction in enumerate(code)
+        self.assertEqual([(int(code[index - 4].op_str, 0), int(code[index - 5].op_str, 0))
+                          for index, instruction in enumerate(code)
                           if (instruction.mnemonic, instruction.op_str) == ("call", "dword ptr [edx + 0x23c]")],
-                         [2, 6, 7, 8, 9, 10, 19, 23, 24, 26])
+                         [(2, 47), (6, 5), (7, 8), (8, 100), (9, 50), (10, 50), (19, 10), (23, 10), (24, 10), (26, 10)])
+        # SetUsed clears the holder through SetGrabbing when a baby swats the player in the room.
+        self.assertEqual([self.slot(RECORD_PLAYER_VTABLE, offset) for offset in (0x354, 0x290)], [0x638e2e, 0x642b58])
+        self.assertEqual(self.at(0x638fcc), [("call", "dword ptr [edx + 0x290]")])
         # HandleEvents calls EventMusicalInstrument only for a sprite whose adjective 34 is above 0. Goal 22 refuses a
         # sprite whose adjective 34 is not, and goal 23 one whose adjective 34 is. Goal 4 refuses a sprite whose
         # adjective 0 is 4 or 5 before it asks AmIOKToDoStuff.

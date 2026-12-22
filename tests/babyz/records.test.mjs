@@ -114,7 +114,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   const records = files.map((file, index) => new FakeNode("g", {
     dataset: {record: String(index), audio: `data:audio/flac;base64,${Buffer.from(file).toString("base64")}`},
     attributes: {display: "none", transform: "translate(0 0)"}, children: withLabel()}));
-  const player = new FakeNode("g", {dataset: {recordPlayer: "", drawRect: data.player.join(",")},
+  const player = new FakeNode("g", {id: "record-player", dataset: {recordPlayer: "", drawRect: data.player.join(",")},
                                     attributes: {transform: "translate(-220 -130)"},
                                     children: [new FakeNode("use", {attributes: {href: "#record-player-0"}})]});
   const needle = new FakeNode("g", {dataset: {needle: ""}, attributes: {transform: "translate(30 -20)"},
@@ -226,6 +226,8 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   return {
     files, songs, slots, records, player, needle, scene, carried, audios, memory, saves, events, pushes, sprites,
     other,
+    swat: (offered = false) => doc.dispatchEvent(new CustomEvent("babyz-toy-swat", {
+      detail: {toy: player.id, dx: 23, dy: 3, use: true, offered}})),
     visit(target) {
       here = target;
       section.hidden = here !== scene;
@@ -547,6 +549,43 @@ test("the player moves by its own grip, drops with its silent needle and takes r
   room.release([260, 205], 800);
   assert.equal(room.audios[0].src, room.records[1].dataset.audio);
   assert.deepEqual(room.pushes, [[17, [290, 230]]]);
+});
+
+test("a baby can bat an offered player from the hand but a passing nudge cannot take it", () => {
+  const room = familyRoom({house: true});
+  room.press([100, 200], 1000);
+  room.move([290, 190], 1100);
+  room.swat();
+  assert.equal(room.scene.dataset.heldToy, room.player.id);
+  room.swat(true);
+  assert.equal(room.scene.dataset.heldToy, undefined);
+  assert.equal(room.player.dataset.held, undefined);
+  const release = room.player.dataset.drawRect;
+  room.move([120, 160], 1200);
+  room.release([120, 160], 1300);
+  assert.equal(room.player.dataset.drawRect, release);
+  room.update(40);
+  assert.ok(Number(room.player.dataset.drawRect.split(",")[0]) > 250);
+});
+
+test("a swat moves the player with the disc and needle and leaves the song playing", () => {
+  const room = familyRoom({house: true}), {player, records: [disc], needle} = room;
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  const [sprite] = room.sprites;
+  const start = [...sprite.rect];
+  room.swat();
+  room.update(40);
+  assert.ok(sprite.rect[0] > start[0]);
+  const [left, top, right, bottom] = sprite.rect;
+  const x = Math.trunc((left + right) / 2), y = Math.trunc((top + bottom) / 2);
+  assert.equal(player.dataset.drawRect, sprite.rect.join(","));
+  assert.equal(disc.getAttribute("transform"), `translate(${x - 325} ${y - 317})`);
+  const needleX = room.href(needle) === "#record-needle-11" ? 31 : 32;
+  assert.equal(needle.getAttribute("transform"), `translate(${x - 80 + needleX} ${y - 200})`);
+  assert.equal(sprite.playing(), true);
+  assert.equal(room.audios.length, 1);
 });
 
 test("carrying a playing record player and letting it fall keeps the music, disc and needle together", () => {
@@ -939,6 +978,10 @@ test("the player sends itself with its events: toy type 47, its rectangle, its s
   // Events 17 and 13 carry the same player, which the baby's music goal keeps as its sprite.
   const [started, playing] = room.sprites;
   assert.equal(started, playing);
+  assert.equal(started.toy === room.player, true);
+  const detail = {};
+  room.player.dispatchEvent(new CustomEvent("babyz-toy-sprite", {detail}));
+  assert.equal(detail.sprite === started, true);
   assert.deepEqual([started.type, started.concept, started.rect, started.playing(), started.style()],
                    [47, 104, [40, 150, 120, 210], true, 0]);
   // GetPlaying answers false once the song has ended, and a player without a record has no style.

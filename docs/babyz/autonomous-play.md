@@ -740,10 +740,10 @@ A crying baby can take a bottle when it notices one in the hand. The Milk Bottle
 - The plan asks for its sounds, gives and takes away its emotions ([the emotions on the pages](live-drawing.md#the-emotions-on-the-pages)) and sets the energy to 10 where the page keeps the energy.
 - At the end of the plan, `CleanUp` checks [drama variable 4](#what-the-baby-wants) and the 50 percent draw. A baby with no other want can ask for another record. The request marks variable 4 like any other want.
 
+- The player is a visible toy with class 10062. The baby can [investigate it](#investigating-an-unfamiliar-toy) and remember it. If goal 23 wins, the baby can walk up and swat the player, including one held out close enough for an offer. The disc and needle follow the moving player.
+
 The page leaves these out:
 
-- [Investigating](#investigating-an-unfamiliar-toy) the fixed Record Player. It has no movable toy with a class number on the page.
-- Goal 23's answer. It takes its share of the draw, its weight plus one of the total plus one values, but the page does not add it. The baby then draws its next goal from context 3 in the next update, where the original would play with the player.
 - Action 663, which the pose view does not hold. No installed song's file name starts with `disco`.
 - The two container tests, which take the player as in none.
 - Actions 283 and 529 of the watch's core pose, and the core pose's other actions, for which the page plays action 2 (`corePose`).
@@ -1423,6 +1423,7 @@ These deviations remain:
 | [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | A couch, slide, pillow, book or instrument stretched the interval between care updates. |
 | [Practice ended without a chance to learn at stage six](bugs/port/stage-six-movement.md) | After 30 seconds of practice the house gives a balancing baby one chance at a walking fall. |
+| [Babies ignored the Record Player between dances](bugs/port/record-player-play.md) | A baby can investigate the player, remember it and bat it across the floor. |
 | [A baby sitting between activities never called to the player](bugs/port/pause-player-call.md) | A pause can give a sound, a first syllable or a word as speech develops. |
 | [Standing practice waited too long after a pickup](bugs/port/standing-practice-clock.md) | The wait between attempts and the looks during help use the shell clock. |
 | [Distractions during standing practice](bugs/port/distractions-during-standing-practice.md) | Trying to stand or walk pauses automatic chatter and glances at nearby toys. |

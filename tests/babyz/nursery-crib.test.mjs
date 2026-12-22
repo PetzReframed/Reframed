@@ -197,7 +197,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       : couch ? {room: "Family Room", couch: "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"}
       : slide ? {room: "Back Yard", slide: "150,100,325,225,250,220,-26"} : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
-    querySelectorAll: selector => pillow && selector === ".movable-toy:not([display]) [data-toy-kind]" ? [pillow] : [],
+    querySelectorAll: selector => pillow && selector === ".movable-toy:not([display]) [data-toy-kind], [data-record-player]:not([display])" ? [pillow] : [],
     closest: () => null, setPointerCapture() {},
     querySelector: selector => !closet && selector === "img[data-crib-front]" ? front
       : selector === ".toy-bubbles [data-bubble-layer]" ? bubbles ?? null

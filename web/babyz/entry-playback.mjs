@@ -2752,7 +2752,7 @@ const BOTTLE_CONCEPT = 108;
 // (0x6a43c5) supply a shared concept. The other toys set theirs in the modules (babyz/autonomous-play.md).
 const TOY_CONCEPT = {"star-ball": 88, "duo-ball": 88, "beach-ball": 88, "teddy-bear": 89, rattle: 90,
                      "panda-bear": 91, "clown-doll": 92, "pink-rag-doll": 93, "brown-rag-doll": 94, ducky: 95, block: 96,
-                     "floor-piano": 97, drum: 98, firetruck: 99, "toy-car": 105, "dogz-plush": 106, "catz-plush": 107};
+                     "floor-piano": 97, drum: 98, firetruck: 99, "record-player": 104, "toy-car": 105, "dogz-plush": 106, "catz-plush": 107};
 // The small toys whose modules set +0x3da8 for the second grip, in addition to the dolls.
 const SECOND_GRIP = new Set(["star-ball", "duo-ball", "block", "ducky", "stuffed-man"]);
 const toyConcept = toy => toy?.concept ?? (toy?.dataset?.pictureBook !== undefined ? 103 : TOY_CONCEPT[toy?.dataset?.toyKind]);
@@ -4770,6 +4770,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Array.from(toy.querySelectorAll?.(toy.dataset.capacity ? "[data-food-frame]" : "[data-toy-frame]") ?? [])
       .some(image => image.getAttribute("display") !== "none");
   function heldRect(toy) {
+    // The player and needle travel together. The records layer keeps the body's rectangle in room coordinates.
+    if (toy.dataset.recordPlayer !== undefined) return toy.dataset.drawRect.split(",").map(Number);
     // The Spoon and Milk Bottle keep their own draw rectangle relative to their translation. Other movable toys
     // have the rectangle of the frame they show.
     const [x, y] = toyTranslation(toy);
@@ -7927,7 +7929,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return [box.x, box.y, box.x + box.width, box.y + box.height];
   };
   // The movable toys shown in the baby's room, which the page takes for GetAllToys (lookAround).
-  const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? [])
+  const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind], [data-record-player]:not([display])") ?? [])
     .filter(toy => toy.dataset?.tubSlot === undefined && toy.dataset?.cribX === undefined &&
                    (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
   // GetAllToys(1, 0, list, 1, 0) adds a type and size check to the ordinary kind 6, non-31 match
@@ -10317,7 +10319,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function searchAndAdd(todo) {
     // The goal a search draws goes in at its filter's priority: the one the music's filter or the play's gives, 99 for
     // the cry, the poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found.
-    // The play goal can also draw the Record Player, a butterfly or the toy in the hand. The page can only
+    // The play goal can also draw a butterfly or the toy in the hand. The page can only
     // pick up or swat a movable toy in the room, so it leaves those answers out (searchEventGoals).
     const goal = drawGoal(todo, random);
     if (!goal || (goal.name === "playWithSprite" &&

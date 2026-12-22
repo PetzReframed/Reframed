@@ -9,7 +9,7 @@ from pathlib import Path
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.closet import Closet, closet_buttons, closet_sounds, scroll_limit
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
-from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank
+from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank, toy_class_setting
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.page_modules import inline_module
 from tools.babyz.room_preview import NEEDLE_CORNER, NEEDLE_FILMSTRIP, RESTING_FILMSTRIPS
@@ -204,9 +204,14 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
         f'<g data-record="{index}" data-audio="{song_audio(songs, file)}" display="none" pointer-events="all" '
         f'cursor="grab" transform="translate(0 0)"><title></title><use/></g>' for index, file in enumerate(files))
     [resting_needle, dx, dy], = data["needle"]["resting"]
+    # InitToyExtraCode (0x639d9b) fills the player's adjectives. Its size rules out a baby's pickup.
+    values = {0: 6, 2: 47, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 21: 50, 22: 0, 23: 10, 24: 10, 26: 10, 38: 0}
+    adjectives = ",".join(str(values.get(i, -1)) for i in range(39))
     layer = (f'<svg class="closet-contents" id="family-room-records" viewBox="0 0 {width} {height}">'
              f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g>'
-             f'<g data-record-player="" data-draw-rect="{left},{top},{right},{bottom}" pointer-events="all" '
+             f'<g id="record-player" data-record-player="" data-toy-kind="record-player" '
+             f'data-toy-size="{values[8]}"{toy_class_setting(player)} data-toy-adjectives="{adjectives}" '
+             f'data-draw-rect="{left},{top},{right},{bottom}" pointer-events="all" '
              f'cursor="grab" transform="translate({body_x} {body_y})"><use href="#record-player-{resting_body}"/></g>'
              f'<g data-records="">{loose}</g>'
              f'<g data-needle="" transform="translate({dx} {dy})"><use href="#record-needle-{resting_needle}"/></g>'

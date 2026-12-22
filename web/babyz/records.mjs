@@ -238,7 +238,9 @@ export function bindRecords(doc, clock = globalThis) {
   // for the baby's music goal: its adjective 2, toy type 47, its drawn rectangle, whether its song plays (GetPlaying,
   // slot +0x3f4, VA 0x639f25) and the music style of the record on it, null without one (GetRecordOnPlayer, slot
   // +0x3f0, VA 0x554cd0, and the record's GetMusicStyle, slot +0x3f0).
-  const sprite = {type: 47, concept: 104, rect: player, playing, style: () => onTurntable ? musicStyle(onTurntable.file) : null};
+  const sprite = {type: 47, concept: 104, toy: playerNode, rect: player, playing,
+                  style: () => onTurntable ? musicStyle(onTurntable.file) : null};
+  playerNode.addEventListener("babyz-toy-sprite", event => { event.detail.sprite = sprite; });
   const push = event => playerNode.dispatchEvent(new CustomEvent("babyz-event-to-all", {
     bubbles: true, detail: {event, at: midpoint(player), sprite}}));
   // Sprite_Record_Player_X1::RunUpdate sends event 13 while the song plays, in each update whose number the game's
@@ -460,6 +462,24 @@ export function bindRecords(doc, clock = globalThis) {
     // Room timers pause on exit. Back Up must already see the destination while a travelling toy is in the air.
     else if (unpacked || scene !== home) saveDrop();
   }
+  // The player has no UsedA. In a room SetUsed clears the holder (0x638fcc).
+  // Only the swat of an offered player can take it out of the hand.
+  function pushPlayer({detail}) {
+    if (detail.toy !== playerNode.id || body.where === "chest") return;
+    const unpacked = body.where === "hand" && from === "chest";
+    if (body.where === "hand") {
+      if (!detail.offered || !detail.use) return;
+      const scene = roomOf(body), id = pointer;
+      clearHand(body, scene);
+      delete playerNode.dataset.chestSlot;
+      setDown(body, translationOf(body));
+      if (scene.hasPointerCapture?.(id)) scene.releasePointerCapture(id);
+    }
+    body.motion?.stop();
+    fall(body, detail.dx, detail.dy, unpacked);
+  }
+  doc.addEventListener("babyz-toy-swat", pushPlayer);
+  doc.addEventListener("babyz-toy-nudge", pushPlayer);
   function hold(record, point) {
     const [x, y] = record === body ? data.body.holdMagic : holdMagic;
     place(record, [point[0] - x, point[1] - y]);
@@ -568,12 +588,15 @@ export function bindRecords(doc, clock = globalThis) {
     });
   }
   let wasPlaying = false;
-  function release(event, cancel) {
-    if (held === null || event.pointerId !== pointer) return;
-    const record = held, scene = roomOf(record);
+  function clearHand(record, scene) {
     held = pointer = null;
     delete scene.dataset.heldToy;
     delete record.node.dataset.held;
+  }
+  function release(event, cancel) {
+    if (held === null || event.pointerId !== pointer) return;
+    const record = held, scene = roomOf(record);
+    clearHand(record, scene);
     if (cancel) {
       // A cancelled hold puts the record back where the hand took it, where a motion that the grab held goes on.
       if (from === "chest") {
