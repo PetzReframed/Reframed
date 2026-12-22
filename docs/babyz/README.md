@@ -367,6 +367,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Tickling interrupted Drum and Floor Piano practice](bugs/port/tickling-an-instrumentalist.md) | A stroke over a musician's upper body leaves the instrument in play. A clapping baby can still be tickled. |
 | [A house transfer marked its baby as unadopted](bugs/port/adoption-transfer-flag.md) | New single and twin transfers carry the adopted flag through the original header checksum. |
 | [A learner missed a toy held by a playmate](bugs/port/learning-from-a-playmate.md) | Teach with an object another baby is holding without taking it away. |
+| [A record in another room kept its slot empty](bugs/port/record-cabinet-travel.md) | Leave a song in another room and the Family Room cabinet offers a new copy. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

@@ -133,7 +133,8 @@ The renderer always starts with the Reframed scores, even if `BABYZ_GAME_DIR` is
 Add `--songs <folder>`, the folder the songs were rendered into, to the room tool's Family Room or to the house tool ([preparing the rooms](README.md#prepare-and-open-the-other-rooms)). [`record_player.py`](../../tools/babyz/record_player.py) reads the cabinet's slots, the record, player and needle frames, the sounds and the songs from the installation, and [`records.mjs`](../../web/babyz/records.mjs) plays them in the browser at the pages' nominal 30 ms update. The cabinet counts its slots and scrolls with its Up and Down buttons, (380, 65)–(399, 103), through the [shared closet module](../../web/babyz/closet.mjs), as every category closet does ([the closets](rooms.md#the-closets)). With the fifteen installed songs its limit is 1, so the buttons light and press but do not move it. Without `--songs` the page draws the cabinet without its records and the Record Player at rest ([what the prepared rooms leave out](rooms.md#what-the-prepared-rooms-leave-out)).
 
 - **The cabinet.** Each slot shows its song's record in the frame and the place that `SpriteRecordCloset::Draw` gives it, with the banner as the slot's tooltip. The page keeps the song table, each song's file and colour in the cabinet's order, under `babyz:Family Room:record-colors` ([Babyz browser storage](storage.md#what-the-browser-keeps)). A kept song keeps its colour, a song no longer installed leaves the table, and a new one takes the rarest colour, a random one among ties, as `FUN_00674a3e` picks it. The songs are listed in name order without regard to case, where the original takes the order in which Windows lists the folder.
-- **Taking a record.** A press on a slot puts a new record of its song in the hand, `GrabbedS` with its point (300, 300) under the pointer, and plays a plastic pickup. The slot stays empty while the record is out of the cabinet, and when its count of 14 updates runs out the cabinet plays `CaseOpen01.wav`.
+- **Taking a record.** A press on a slot puts a new record of its song in the hand, `GrabbedS` with its point (300, 300) under the pointer, and plays a plastic pickup. After 14 updates the cabinet plays `CaseOpen01.wav`. The slot stays empty while any copy of that song is in the Family Room, on its player or in the travelling chest.
+- **Getting another copy.** Unpack a disc or the loaded player in another room and leave it there. Back in the Family Room you can take another disc of the same colour and song. You can bring the copies together again. Each keeps its own place.
 - **Playing a song.** Released gently over the Record Player while it holds no record, the record goes on. The player plays one of its two scratch recordings and the song from its start, the record shows `Resting` for an update and then spins through `Play`, and the needle repeats its `Playing` group while the song plays. Once the song has ended the needle keeps the group's last frame and the record keeps spinning. A right press on the player plays the song again once it has ended. A touch screen has no right press, so there the record is lifted off and put back on. As the song starts the player sends event 17 about itself to every character, and while it plays event 13 at every 98th update, which the page counts from the song's start where the original counts the game's updates. A baby free to look turns its head toward the player's draw point, the middle of its rectangle ([the distant dog](rooms.md#the-outdoor-recordings)). On the house page a hidden room sends no event 13.
 - **The baby.** On a page that draws the baby's walk live and holds the dance, metascript 382, the house page among them, the baby answers the player's events as the original does. Event 17 deletes the goals of an awake baby whose active goal lies below priority 100, and the search that follows gives it goal 27 at nearly every draw. The baby walks to the player, dances or listens, sings now and then, and watches the player once the song has ended ([reacting to music](autonomous-play.md#reacting-to-music)). A baby in its crib, its high chair, the tub or on the changing table keeps the goal of priority 100 it has there, and goal 27 waits behind it. A page without the walk only turns the baby's head toward the player.
 - **Moving the player.** Drag the edge of the player to move it, even while a song plays. The player falls and bounces like a record. The disc centre stays 25 pixels left of and 17 above the player's centre. The needle's top right stays 54 pixels right of and 35 above that centre. Drops, right-clicks and the baby's music events use the player's current position. If you leave the player in the Family Room, reloading the house returns it to its starting point with its record.
@@ -147,7 +148,6 @@ Add `--songs <folder>`, the folder the songs were rendered into, to the room too
 What the page leaves out:
 
 - The baby's reaction on a page without the walk, the Family Room's own page among them, and the parts of the reaction that [reacting to music](autonomous-play.md#reacting-to-music) lists.
-- Additional copies of a song. The house keeps one disc per song across all rooms. The original checks the current room and its contents.
 
 ## Checks
 
@@ -168,7 +168,7 @@ What the page leaves out:
 - What the flag at shell byte `0x2b` that the music goal tests means.
 - What action 663 shows, and how the dance looks in the running original.
 - How the game decides that it has been bought.
-- Whether the original lets a second copy of a song enter the Family Room while the first lies in another room, and what happens to a loaded player during **Clean Up Toyz** outside the Family Room. The explicit exception for the player at VA `0x683765–0x68379b` checks the room name.
+- What happens to a loaded player during **Clean Up Toyz** outside the Family Room in the original. The explicit exception for the player at VA `0x683765–0x68379b` checks the room name.
 - Whether the Family Room's mask prop, `Record_Closet_Mask.flm`, draws above the cabinet's records, and which sound, if any, a record makes when it goes on the player.
 - Which routine, if any, plays `Record.toy`'s own sound list and its `RECORD_DROP` recording.
 - How close a rendered song sounds to the original's DirectMusic playback.
@@ -177,6 +177,7 @@ What the page leaves out:
 
 - [A record could keep playing outside the Family Room](bugs/port/record-on-exit.md)
 - [Records returned to the cabinet after a reload](bugs/port/records-on-reload.md)
+- [A record in another room kept its slot empty](bugs/port/record-cabinet-travel.md)
 - [A record or player could reclaim a rejected chest slot](bugs/port/rejected-chest-slot.md)
 - [Babies ignored the Record Player between dances](bugs/port/record-player-play.md)
 - [The Record Player was fixed in the background](bugs/port/fixed-record-player.md)
