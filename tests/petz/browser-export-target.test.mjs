@@ -126,10 +126,12 @@ test('the single downloaded pet restores its appearance on a fresh startup and a
  const source=settings(storage());
  const download=hex=>writePetHexFile(bytes,portablePetHex(hex.petSnapshot(rows),bytes));
  assert.equal(download(source),bytes);
+ assert.equal(writePetHexFile(bytes,source.forFile(bytes)),bytes);
  source.service.apply({...source.options,reframed:{heads:3,eyePairs:4,opacity:{1:0,511:45}}});
  assert.deepEqual(readPetHexFile(download(source)).appearance,{reframed:source.options.reframed});
  source.petApply(rows,name,{texturedIrises:true,reframed:{heads:1,tails:2,tailX:40,ballOpacity:30,opacity:{1:90}}},key);
  const portable=download(source),file={name,path,bytes:portable,stat:{ctime:1,mtime:1},id:createHash('sha256').update(portable).digest('hex'),ordinal:1};
+ assert.deepEqual(writePetHexFile(bytes,source.forFile(bytes)),portable);
  assert.equal(identifyLocalPetFile(name,portable).version,'petz5');
  assert.deepEqual(readRehomingPet(portable,{ownPet:true}),readRehomingPet(bytes,{ownPet:true}));
  const expected=source.forPet(actor(guid)),saved=storage();

@@ -32,7 +32,9 @@ export function portablePetHex(snapshot,bytes){
  if(!snapshot?.options)return;
  const key=browserHexPetKey(bytes.subarray(0x320,0x330));
  const personal=key?snapshot.pets?.find(pet=>pet.key===key)?.options:undefined;
- const {reframed:shared}=snapshot.options;
+ return combinedAppearance(snapshot.options.reframed,personal);
+}
+function combinedAppearance(shared,personal){
  const value={...personal};
  if(shared){
   const opacity={...shared.opacity,...value.reframed?.opacity};
@@ -139,6 +141,9 @@ export function createBrowserHexSettings({storage,palettes}){
   overrides=next;
   resolved.delete(key);
  }
+ function forFile(bytes){
+  return combinedAppearance(options.reframed,overrides.get(browserHexPetKey(bytes.subarray(0x320,0x330))));
+ }
  function forPet(actor){
   if(shared!==ordinary&&!browserHexPetState(actor))return ordinary;
   if(!overrides.size)return shared;
@@ -153,5 +158,5 @@ export function createBrowserHexSettings({storage,palettes}){
   }
   return resolved.get(key);
  }
- return {options,forPet,migrateAppearance,importAppearance,petSnapshot,petApply,itemApply,get items(){return items;},service:Object.freeze({snapshot,apply})};
+ return {options,forPet,forFile,migrateAppearance,importAppearance,petSnapshot,petApply,itemApply,get items(){return items;},service:Object.freeze({snapshot,apply})};
 }

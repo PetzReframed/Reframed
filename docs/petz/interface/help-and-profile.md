@@ -803,10 +803,9 @@ The other buttons run their original code:
   Pet to choose a pet that is not out. A newborn that still depends on its
   mother, or a mother with such a newborn, cannot be returned (nothing happens,
   as in the original).
-- **Copy** saves a copy of the pet's file. A browser has no folder chooser for
-  the game, so the copy is a browser download of the pet file's exact stored
-  bytes under its own name; the original "Copy Operation Successful" message
-  follows. (Port boundary: the original Save As dialog is not shown.)
+- **Copy** downloads one `.pet` file under the pet's own name. It includes the
+  pet's [Reframed Hex appearance](reframed-hex.md#saving-and-transferring) when set.
+  For a classic copy, choose Petz 4 or Petz 5 in File Manager.
 - **Restore Original Colors** removes paint from a pet in the room (`40ce00`).
   It restores the original colors and fur textures and refreshes the profile picture.
 

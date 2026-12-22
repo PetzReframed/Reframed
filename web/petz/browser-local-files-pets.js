@@ -23,7 +23,6 @@ import {listLocalFilesFolder} from './browser-local-files-runtime.js';
 import {localFileOffKey,localFilesOff} from './browser-local-files-types.js';
 import {localPetKind,identifyLocalPetFile} from './browser-local-pet-files.js';
 import {browserHexPetKey} from './browser-hex-pets.js';
-import {portablePetHex} from './browser-hex-options.js';
 const RUNAWAY='C:\\Petz\\RunAway Petz';
 const RETURNED='C:\\Petz\\Returned Petz';
 const FOLDER='C:\\Petz\\Adopted Petz';
@@ -76,10 +75,7 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persiste
  const find=(name,folder)=>typeof name==='string'?files(folder).find(row=>nativeAnsiDisplay(row.name).toLowerCase()===name.toLowerCase())??null:null;
  function read({file,returned=false,runaway=false,hex=false}={}){const folder=runaway?RUNAWAY:returned?RETURNED:FOLDER,found=find(file,folder);if(!found)return{ok:false,code:'missing'};const bytes=filesystem.fileBytes(folder+'\\'+found.name);if(!bytes)return{ok:false,code:'missing'};
   const result={ok:true,name:nativeAnsiDisplay(found.name),bytes};
-  if(hex&&hexSettings){
-   const hexPetKey=browserHexPetKey(bytes.subarray(0x320,0x330));
-   result.hex=portablePetHex(hexSettings.petSnapshot([{file,hexPetKey}]),bytes);
-  }
+  if(hex&&hexSettings)result.hex=hexSettings.forFile(bytes);
   return result;
  }
  const CODES={window:'pet-window',newborn:'pet-newborn',mother:'pet-mother',missing:'busy','put-away':'pet-put-away',failed:'pet-delete-failed'};

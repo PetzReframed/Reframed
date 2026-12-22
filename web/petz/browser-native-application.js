@@ -15,6 +15,7 @@ import {createBrowserHostSettings} from './browser-host-options.js';
 import {createBrowserBehaviorSettings} from './browser-behavior-options.js';
 import {createNativePetPalettes} from './native-pet-palettes.js';
 import {createBrowserHexSettings} from './browser-hex-options.js';
+import {writePetHexFile} from './pet-hex-file.js';
 import {createPetPaintStorage} from './pet-paint-storage.js';
 import {createBrowserMutationSettings} from './browser-mutation-options.js';
 import {nativeBehaviorVeto} from './native-behavior-options.js';
@@ -576,9 +577,18 @@ const nativeTasks=createBrowserNativeTaskDriver({messages,boundary:saveBoundary,
 world.completeNativeApplicationTask=request=>{try{if(!nativeTasks.queue(request))throw Error('Native startup continuation requires exclusive task ownership.');}catch(error){failNativeTaskContinuation(request,error);}return nativeTasks.completion(request);};
 // A dialog procedure's own file intents (Petz Profile Rename/Return) and their retry dialog, inside the task that opened the dialog.
 // Copy's GetSaveFileNameA has no browser folder chooser: the destination is the browser's downloads (C:\\Downloads\\<file>), and
-// CopyFileA there hands the exact stored bytes to the page as a download.
+// Profile Copy carries the same appearance as a Reframed File Manager download.
 const downloads='C:\\Downloads\\';
-async function copyToDownloads({source,target}){if(!target.toLowerCase().startsWith(downloads.toLowerCase())||target.slice(downloads.length).includes('\\'))throw Error('Native file copy requires the browser downloads destination.');const bytes=fs.fileBytes(source);if(!bytes){fs.setLastError(2);return 0;}if(typeof onFileDownload!=='function')throw Error('Native file copy requires the page download owner.');await onFileDownload({name:target.slice(downloads.length),bytes});return 1;}
+async function copyToDownloads({source,target}){if(!target.toLowerCase().startsWith(downloads.toLowerCase())||target.slice(downloads.length).includes('\\'))throw Error('Native file copy requires the browser downloads destination.');const bytes=fs.fileBytes(source);
+ if(!bytes){fs.setLastError(2);return 0;}
+ if(typeof onFileDownload!=='function')throw Error('Native file copy requires the page download owner.');
+ let copy=bytes;
+ if(/\.pet$/i.test(source)){
+  const appearance=hexSettings.forFile(bytes);
+  if(appearance)try{copy=writePetHexFile(bytes,appearance);}catch{fs.setLastError(13);return 0;}
+ }
+ await onFileDownload({name:target.slice(downloads.length),bytes:copy});return 1;
+}
 if(persistence)world.runNativeDialogPersistence=(iterator,{resolveDialog,resolveMessageBox})=>persistence.save(iterator,{resolveRetry:errorDialog.resolveRetry,resolveDialog,resolveMessageBox,resolveOpenFile /*the Postcards Browse For Picture (416d20)*/,resolveSaveFile:intent=>intent.owner==='photo'?intent.initialDirectory.replace(/\\\.$/,'')+'\\'+intent.initialFile:downloads+intent.initialFile /*Petz Photo Save (417b30): no folder chooser, so the suggested PetzPix name*/,resolveFileCopy:copyToDownloads});
 
 function afterAutosave(operation){return petAutosaveController?.pending?petAutosaveController.pending.then(()=>afterAutosave(operation)):nativeTasks.runWhenIdle(operation);}
