@@ -223,6 +223,8 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   }
   return {
     addChoice,
+    // Count babies in a crib too. Unapplied checkboxes and failed joins have no actor.
+    guestIds() { return guests?.map(guest => guest.id) ?? []; },
     rename(name) { if (listeners.length) listeners[0].textContent = name; },
     currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
     flushProgress(endingVisit) { for (const guest of guests ?? []) guest.storage.flushProgress(endingVisit); },

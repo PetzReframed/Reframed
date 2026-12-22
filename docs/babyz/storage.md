@@ -102,7 +102,7 @@ The [playmate selector](../../web/babyz/house-playmates.mjs) keeps the active ba
 
 ### Grandma's House
 
-In **Babyz > Grandma's House**, select a baby under **At home**, press **Send to Grandma's House** and confirm the name. The current baby stays in the room if you send another baby. If you send the current baby, the next one at home comes out to play. Choose a visitor and press **Bring Home** to play with that baby in its last room. You need at least one baby at home. An imported baby with a dependent must stay home. The house uses the [second portrait](save-layout.md#the-house-and-grandmas-house) to recognize a dependent.
+In **Babyz > Grandma's House**, select a baby under **At home**, press **Send to Grandma's House** and confirm the name. The current baby stays in the room if you send another baby. If you send the current baby, a playmate takes the lead. When playing alone, the next baby at home takes over. Choose a visitor and press **Bring Home** to join that baby in its last room. Everyone already playing comes along. The group has three places, including babies in a crib. To make room, clear a name in **Play Together** and press **Apply**. You need at least one baby at home. An imported baby with a dependent must stay home. The house uses the [second portrait](save-layout.md#the-house-and-grandmas-house) to recognize a dependent.
 
 If the chosen baby is playing in the room, the hands carry that baby out to the left. A playmate can leave this way too. The baby can say [Grandma](voice-recognition.md) during the ride. A baby elsewhere goes directly to Grandma's House. Reduced motion also skips the ride.
 
@@ -315,6 +315,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md)
 - [Playing with a baby left the old contact time in the save](bugs/port/saved-play-time.md)
 - [Bringing a baby home played the ordinary room entrance](bugs/port/visitor-landing.md)
+- [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md)
 - [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md)
 - [Babies disappeared on the way to Grandma's House](bugs/port/grandma-departure.md)
 - [Babies mistook a new first baby for an old playmate](bugs/port/starter-inherited-meetings.md)

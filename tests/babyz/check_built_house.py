@@ -535,7 +535,11 @@ def check_progress(page):
     assert page.evaluate("window.returnFrames") == ["#held-reference-0", "#landing-0"]
     expect(roster.locator("option")).to_have_count(2)
 
-    # The second baby is now inactive. Its original book should still open by name.
+    playmate = page.locator('.scene[data-room="Kitchen"] svg[data-playmate]')
+    expect(playmate).to_have_attribute("aria-label", other_name)
+    expect(playmate.locator("use[data-playmate]")).to_be_visible()
+
+    # The second baby has joined the visitor. Its original book still opens by name.
     open_menu(page, "files")
     page.locator("#babyz-book-open").click()
     chooser = page.get_by_role("dialog", name="Choose Baby Book")

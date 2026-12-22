@@ -308,6 +308,8 @@ test("a baby in the crib stays while another follows the player across several r
     assert.equal(audience.value, "");
     assert.deepEqual(audience.children.map(item => item.disabled), [here !== "Nursery", here !== "Nursery", false]);
     assert.equal(audience.dataset.lead, here === "Nursery" ? active.id : guests[1].id);
+    // A guest left in the crib still takes a place in the house.
+    assert.deepEqual(group.guestIds(), guests.map(guest => guest.id));
   }
   assert.deepEqual(visits, ["-Nursery", "Back Yard", "-Back Yard", "Clothes Closet", "-Clothes Closet",
     "Kitchen", "-Kitchen", "Playroom", "-Playroom", "return Nursery", "Nursery"]);

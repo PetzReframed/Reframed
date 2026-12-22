@@ -1910,6 +1910,70 @@ test("sending a different baby to Grandma asks by name and keeps the current bab
   assert.equal(next.send.disabled, true);
 });
 
+test("a visit to Grandma keeps the other babies in play, even when the active baby leaves", async () => {
+  for (const departing of ["lead", "guest", "elsewhere"]) {
+    const {storage, first, second, selected} = await playmateHouse();
+    const session = memoryStorage();
+    // Play with an invited baby listed after a house member who is sitting this turn out.
+    const join = ids => fileManagerHouse(first, storage, {session, bindPlaymates: () => ({
+      guestIds: () => ids, flushProgress() {}, stop() {},
+    })});
+    const guests = departing === "elsewhere" ? [second] : [second, first];
+    session.setItem("babyz:playmates", JSON.stringify({active: selected, ids: guests}));
+    const page = join(guests);
+    page.feed({fullness: 81, lastMealTime: 120});
+    const id = {lead: selected, guest: second, elsewhere: first}[departing];
+    page.home.value = id;
+    page.home.change();
+    page.send.click();
+    assert.equal(page.reloads, 1, page.status());
+    const [next, ...remaining] = [selected, ...guests].filter(member => member !== id);
+    assert.equal(storage.getItem(HOUSE_BABY_KEY), next);
+    assert.deepEqual(JSON.parse(session.getItem("babyz:playmates")), {active: next, ids: remaining});
+    const home = join(remaining);
+    const visitor = home.files.list().find(row => row.away);
+    assert.equal(visitor.id, id);
+    if (departing === "guest") {
+      home.away.value = id;
+      home.bring.click();
+    } else home.files.play(visitor);
+    assert.equal(home.reloads, 1, home.status());
+    assert.deepEqual(JSON.parse(session.getItem("babyz:playmates")), {active: id, ids: [next, ...remaining]});
+    assert.equal(JSON.parse(storage.getItem("babyz:adoption:" + selected)).care.fullness, 81);
+    const returned = join([next, ...remaining]);
+    assert.equal(returned.list.value, id);
+    assert.equal(returned.nodes["babyz-storage"].dataset.fromGrandma, "true");
+    returned.switch(next);
+    assert.equal(session.getItem("babyz:playmates"), null);
+  }
+});
+
+test("a full group leaves a visitor at Grandma until a place is available", async () => {
+  const {storage, first, second, selected} = await playmateHouse();
+  const session = memoryStorage();
+  fileManagerHouse(first, storage).add(BABY_NAMES.visitor);
+  const id = storage.getItem(HOUSE_BABY_KEY);
+  const open = guests => fileManagerHouse(first, storage, {session, bindPlaymates: () => ({
+    guestIds: () => guests, flushProgress() {}, stop() {},
+  })});
+  open([]).send.click();
+  const home = open([second, selected]);
+  const visitor = home.files.list().find(row => row.away);
+  assert.equal(visitor.id, id);
+  const before = [...storage.values];
+  assert.throws(() => home.files.play(visitor), /Play Together/);
+  home.away.value = id;
+  home.bring.click();
+  assert.match(home.status(), /Play Together/);
+  assert.equal(home.reloads, 0);
+  assert.deepEqual([...storage.values], before);
+  assert.equal(session.getItem("babyz:grandma-return"), null);
+  const ready = open([second]);
+  ready.files.play(visitor);
+  assert.equal(ready.reloads, 1);
+  assert.deepEqual(JSON.parse(session.getItem("babyz:playmates")), {active: id, ids: [first, second]});
+});
+
 test("Grandma saves the visit before the hands carry the selected baby out and reloads after departure", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage();
   bound(stockHouse(first), storage, {reload() {}}).add(readBabySaveParts(authoredBaby({role: "other"})).name);
