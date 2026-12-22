@@ -65,6 +65,8 @@ The status line beside the buttons then says `<name> is kept in this browser, in
 
 The shell stores `Time Last Launched` separately from the save. Each prepared baby has its own launch day in the browser. On first use the page keeps the file's minutes out. Opening it on a different local day of the year clears the minutes and keeps the stages and days out. On that day change [age](feeding.md#care-fields-in-the-save) increases by 3 through age 12 and by 6 beyond it, once even after several days away. Another 6 points accrue per 1,209,600 biorhythm updates in a single visit. Age stops at 100.
 
+The browser saves the launch day and the baby's age and play time together. If storage fills up, [Back Up](#back-up) still includes the day. Opening the restored ZIP on that same day keeps the minutes already played and the age reached that morning.
+
 Loading adds one visit. The browser establishes the launch day with the first visit. On another visit the same day, opening a second tab alone leaves the first tab free to save care. The next care or room save, **Download adoption**, **Download .baby** or **Back Up** includes the current visit. Travel between rooms on a house page still counts as one visit.
 
 ### The stock house baby
@@ -331,6 +333,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
 - [Full browser storage blocked downloads of the latest visit](bugs/port/storage-full-export.md)
+- [A baby could age twice after a backup made with full storage](bugs/port/backup-aged-baby-twice.md)
 - [A household with many adoptions could not back up](bugs/port/backup-care-record-limit.md)
 - [An imported baby could use the wrong variation seed](bugs/port/saved-variation-seed.md)
 - [One missing garment hid the rest of an imported outfit](bugs/port/missing-garment-hid-outfit.md)

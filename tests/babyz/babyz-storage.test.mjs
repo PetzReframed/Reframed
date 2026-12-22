@@ -3358,6 +3358,55 @@ test("quota rescue keeps unsaved care inside a restored native file", async () =
   assert.equal(target.getItem(babyzFavoriteFoodKey(id)), "116");
 });
 
+test("quota rescue keeps the native baby's launch day with age and today's play time", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const start = {minutes: 4, days: 1, stages: [0, 0, 0, 1]};
+  const save = illnessSave({development: start}), id = await sha256(save), storage = memoryStorage(), downloads = [];
+  const midnight = Math.trunc(new Date(2001, 2, 2).getTime() / 1000);
+  const today = {now: () => midnight + 300, random: () => 396};
+  illnessPage(save, id, storage, {now: () => midnight - 300, random: () => 396});
+  const before = [...storage.values], write = fullStore(storage);
+  const page = illnessPage(save, id, storage, {...today, download: file => downloads.push(file)});
+  const data = page.nodes["babyz-storage"].dataset;
+  assert.deepEqual([data.age, data.minutesOut], ["15", "0"]);
+  page.develop({...start, minutes: 5, days: 2});
+  await page.nodes["babyz-back-up"].click();
+  assert.equal(downloads.length, 1, page.status());
+  assert.deepEqual([...storage.values], before);
+  const target = memoryStorage();
+  await restoreBabyzBackup({file: downloads[0], storage: target});
+  storage.setItem = write;
+  page.feed({fullness: 72});
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 72);
+  for (const house of [target, storage]) {
+    const again = illnessPage(save, id, house, today).nodes["babyz-storage"].dataset;
+    assert.deepEqual([again.age, again.minutesOut, again.daysOut], ["15", "5", "2"]);
+  }
+});
+
+test("a refused launch day or native write leaves both records at the previous visit", async () => {
+  const midnight = Math.trunc(new Date(2001, 2, 2).getTime() / 1000);
+  const save = illnessSave({saved: midnight - 300}), id = await sha256(save);
+  const day = babyzDevelopmentKey(id), file = babyzBabyKey(id);
+  for (const blocked of [day, file]) {
+    const storage = memoryStorage();
+    illnessPage(save, id, storage, {now: () => midnight - 300});
+    const before = [...storage.values], write = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === blocked) throw new DOMException("No space", "QuotaExceededError");
+      write(key, value);
+    };
+    const today = {now: () => midnight + 300};
+    const page = illnessPage(save, id, storage, today);
+    assert.match(page.status(), /No space/);
+    assert.deepEqual([...storage.values], before);
+    storage.setItem = write;
+    page.feed({fullness: 72});
+    assert.equal(readCareFields(readKeptBaby(storage, id).save).age, 15);
+    assert.equal(illnessPage(save, id, storage, today).nodes["babyz-storage"].dataset.age, "15");
+  }
+});
+
 test("Back Up retries the diaper, illness and favorites together after a refused native save", async () => {
   const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];

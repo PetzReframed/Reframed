@@ -376,7 +376,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // A refused write leaves this visit ahead of storage. Back Up can retry the
   // latest value of each record under the same cross-tab check.
   const previous = new Map(), pending = new Map();
-  let savesDuringRestore, playmates, saveOnHide;
+  let savesDuringRestore, playmates, saveOnHide, nativeLaunch;
   const stale = adoptionId ? "Another tab changed this baby. Reload to pick up those changes." :
     "Another tab changed this baby. Download this copy if you want to keep it, then reload.";
   function sameProgress() {
@@ -385,6 +385,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     return true;
   }
+  function written(key, value) {
+    previous.set(key, value);
+    savesDuringRestore?.set(key, value);
+    trackWrite?.(key, value);
+    pending.delete(key);
+  }
   function write(key, value) {
     pending.set(key, value);
     if (!sameProgress()) {
@@ -392,11 +398,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       status.textContent = stale;
       return;
     }
-    storage.setItem(key, value);
-    previous.set(key, value);
-    savesDuringRestore?.set(key, value);
-    trackWrite?.(key, value);
-    pending.delete(key);
+    // The day lives outside the native file. Retry both together on any save
+    // so reopening cannot advance age and reset today's practice twice.
+    if (nativeLaunch && key === recordKey) {
+      const {dayKey, stamp} = nativeLaunch, prior = previous.get(dayKey);
+      storage.setItem(dayKey, stamp);
+      try {
+        storage.setItem(key, value);
+      } catch (error) {
+        if (storage.getItem(dayKey) === stamp && storage.getItem(key) === previous.get(key)) {
+          if (prior === null) storage.removeItem(dayKey);
+          else storage.setItem(dayKey, prior);
+        }
+        throw error;
+      }
+      written(dayKey, stamp);
+      nativeLaunch = undefined;
+    } else storage.setItem(key, value);
+    written(key, value);
   }
   const careFields = () => adoptionId ? adoptionFields(baby.care) : readCareFields(baby.save);
   const initialCare = (fatness = defaultFatness) => ({
@@ -640,14 +659,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     progressRecord = () => JSON.stringify(adoptionId ? {...development, day, age, visits,
       diaperClock: diaperClock() ?? (validDiaperClock(savedClock) ? savedClock : undefined)} : {day});
+    if (!adoptionId && prior?.day !== day) nativeLaunch = {dayKey: key, stamp: progressRecord()};
     keepProgress = () => {
       try {
         if (!adoptionId) saveNative({});
-        if (kept && (adoptionId || previous.get(key) !== JSON.stringify({day}))) {
-          write(key, progressRecord());
-        }
-      } catch {
-        // A refused write leaves the progress with the baby for this visit.
+        else if (kept) write(key, progressRecord());
+      } catch (error) {
+        if (nativeLaunch) said = status.textContent = "This browser could not keep today's progress. " + error.message;
       }
     };
     if (prior?.day !== day) keepProgress();
@@ -682,6 +700,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (!records) return Boolean(current);
     if (!current) return;
     for (const [key, value] of pending) records.set(key, value);
+    if (nativeLaunch) records.set(nativeLaunch.dayKey, nativeLaunch.stamp);
     if (adoptionId) {
       records.set(babyzDevelopmentKey(baby.id), progressRecord());
       if (naming || companion) {

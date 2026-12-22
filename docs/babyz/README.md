@@ -396,6 +396,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Earlier scoldings and soothing lasted too long](bugs/port/soothing-and-discipline.md) | Corrections and comfort wear off while a baby is in the current room. |
 | [A toy a baby accepted could reappear in the chest](bugs/port/chest-offer-save.md) | An accepted toy leaves its saved slot immediately, even when the baby is still holding it. |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
+| [A baby could age twice after a backup made with full storage](bugs/port/backup-aged-baby-twice.md) | An imported baby keeps the day of the visit and its minutes of play together during a backup or retry. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
