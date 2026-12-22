@@ -398,7 +398,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Babies missed feeding tools, flowers and butterflies](bugs/port/learning-care-tools-and-flowers.md) | Babies learn what a feeding tool is and can study rooted flowers and butterflies. |
 | [A household with many adoptions could not back up](bugs/port/backup-care-record-limit.md) | Back Up and Restore now allow room for each baby's care, words, clothes and book within the same size limit. |
 | [A tickled baby missed a chance to ask for a diaper change](bugs/port/diaper-tickle.md) | Tickling a dirty diaper can prompt a word or an early attempt to say it. |
-| [One missing garment hid the rest of an imported outfit](bugs/port/missing-garment-hid-outfit.md) | Known clothes still appear, and a download keeps the complete original outfit when a piece is missing. |
+| [One missing garment hid the rest of an imported outfit](bugs/port/missing-garment-hid-outfit.md) | Known clothes still appear. A download keeps the missing piece and can carry changes to independent garments. |
 | [Taking food off the Spoon](bugs/port/taking-food-off-the-spoon.md) | Lift a serving by hand to feed a baby or fill another Spoon. |
 | [A baby missed a name during a lesson](bugs/port/lesson-name.md) | Hearing another baby's name ends the current lesson. The learner can answer its own name without being scored. |
 | [A baby sat down again on the way into a room](bugs/port/arriving-pose.md) | The baby's first stride starts from its previous pose without replaying a sitting transition. |

@@ -134,7 +134,17 @@ def pickup_point(page, pose, *, touch=False):
         }""", touch)
         if point:
             break
-    assert point, f"No reachable baby in the room at {pose.get_attribute('transform')}"
+    if not point:
+        details = pose.evaluate("""pose => {
+          const frame = document.getElementById(pose.getAttribute("href").slice(1))?.dataset;
+          const [x, y] = (frame?.grabCenter ?? "0,0").split(",").map(Number);
+          const target = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM());
+          const under = document.elementsFromPoint(target.x, target.y).slice(0, 5);
+          return {frame: pose.getAttribute("href"), position: pose.getAttribute("transform"),
+            contact: [target.x, target.y], grab: frame?.grabCenter,
+            under: under.map(node => node.closest(".movable-toy")?.id || node.id || node.localName)};
+        }""")
+        raise AssertionError(f"No reachable baby in the room. {details}")
     return point
 
 
@@ -1311,6 +1321,10 @@ def check_touch(browser, house, adoption):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.clock.install()
     page.goto(urljoin(house, "/games/"))
+    # Keep the house at entry through the viewport and menu checks. Otherwise
+    # their wall time lets a baby crawl behind a toy before the first touch.
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
     with page.expect_navigation(url=house, timeout=60000):
         page.locator('a[data-game="babyz"]').tap()
     expect(page.locator("#house-room")).to_have_text("Playroom")
@@ -1337,8 +1351,6 @@ def check_touch(browser, house, adoption):
     assert scene.bounding_box() == initial
     name_baby(page, "touch")
     pose = page.locator("#room-entry-pose")
-    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
-    page.clock.pause_at(now + timedelta(seconds=1))
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     expect(scene).to_have_css("touch-action", "none")
     point = pickup_point(page, pose, touch=True)
