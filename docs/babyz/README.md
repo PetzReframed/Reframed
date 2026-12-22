@@ -402,6 +402,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The Watering Can missed loose room toys](bugs/port/watering-can-room-toys.md) | The spout can pour over Spoons, meal containers, loose records and the Record Player. |
 | [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |
 | [A baby could only catch a fever on loading](bugs/port/illness-in-play.md) | A baby can also get sick during play after a long time without food, a clean diaper or attention. |
+| [Toys could jump across the room when the chest changed](bugs/port/chest-overflow-position.md) | Extra flat toys fall from their old pictures when an open chest shrinks. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

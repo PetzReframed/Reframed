@@ -81,7 +81,7 @@ test("the Playroom's ball keeps where it was left under the Playroom's name and 
 
 // Keep the real toy and its hand and motion listeners. The Frog chest accepts the drawn
 // centre in (56,68)–(80,95) and confirms a restored slot, as the chest's document listeners do.
-function travellingBall(records, acceptSlot = true) {
+function travellingBall(records, acceptSlot = true, hasPicture = true) {
   const time = clockWith(keptIn(records), () => 8 / 32768), doc = new EventTarget();
   const ball = ballToy("playroom-star-ball", {toyKind: "star-ball", toySize: "50", room: "Playroom"});
   const frame = ball.querySelectorAll()[0], view = ball.ownerSVGElement;
@@ -103,7 +103,7 @@ function travellingBall(records, acceptSlot = true) {
   const rooms = [home, family].map(scene => ({
     dataset: {room: scene.dataset.room}, querySelector: selector => selector === ".scene" ? scene : null,
   }));
-  const chest = {}, picture = {};
+  const chest = {}, picture = {firstElementChild: hasPicture ? frame : null};
   doc.querySelectorAll = selector => selector === "section.house-room" ? rooms :
     selector === byKind || selector === ".movable-toy [role=button]" ? [...toys] : [];
   doc.getElementById = id => id === "babyz-chest" ? chest : id === "chest-picture-star-ball" ? picture :
@@ -530,6 +530,42 @@ for (const moved of [false, true]) {
     assert.equal(next.view.display, moved ? undefined : "none");
   });
 }
+
+test("the Star Ball leaves a smaller chest at its old picture centre, clipped to the new room", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  for (const [point, rect] of [[[116, 50], [98, 32, 134, 68]], [[5, 7], [0, 0, 36, 36]],
+                               [[251, 237], [220, 204, 256, 240]]]) {
+    const saved = {rect: [100, 30, 136, 66], elasticity: 92, friction: 33, chest: 5};
+    const records = new Map([[key, JSON.stringify(saved)]]);
+    const {ball, view, family} = travellingBall(records);
+    ball.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: family, slot: null, point}}));
+    assert.equal(view.parentElement, family);
+    assert.equal(ball.transform, `translate(${rect[0]} ${rect[1]})`);
+    assert.equal(ball.dataset.chestSlot, undefined);
+    assert.equal(view.display, undefined);
+    // Even before the first fall update, reloading must not reclaim a slot in the replacement chest.
+    assert.deepEqual(JSON.parse(records.get(key)), {rect, elasticity: 92, friction: 33, destination: "Family Room"});
+    const next = travellingBall(records);
+    assert.deepEqual(next.restores, []);
+    assert.equal(next.view.parentElement, next.family);
+    assert.equal(next.ball.transform, ball.transform);
+  }
+});
+
+test("a toy without an AwayA picture keeps the closed chest release when the case shrinks", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  function transfer(point) {
+    const saved = {rect: [100, 30, 136, 66], elasticity: 92, friction: 33, chest: 5};
+    const records = new Map([[key, JSON.stringify(saved)]]);
+    const {ball, family} = travellingBall(records, true, false);
+    ball.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: family, slot: null, point}}));
+    return JSON.parse(records.get(key));
+  }
+  const closed = transfer();
+  assert.equal(closed.chest, undefined);
+  assert.equal(closed.destination, "Family Room");
+  assert.deepEqual(transfer([116, 50]), closed);
+});
 
 test("switching chests reassigns stored toys and releases excess toys into the active room", () => {
   const records = new Map(), key = "babyz:Playroom:toy:playroom-star-ball";

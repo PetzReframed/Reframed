@@ -933,9 +933,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   const plant = kind === "tall-green-plant" || kind === "yellow-flowers-plant";
   // A seed that a box gives the hand is a new seed. The hidden model of those copies is no seed of the room.
   const sown = seed && isClosetCopy(toy);
-  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || stuffed || plush || sponge || rag ||
-    box || treat || garment || pillow || pictureFrame || car || brush || thermometer || bottle || can || seedBox ||
-    seed || machine || bucket || block || cuckoo || bowl || book || magnet || plant;
+  // These caseable toys restore RestingA through ToySprite::RemInHostExtraCode when they leave the chest.
+  const standardRest = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || stuffed || plush ||
+    sponge || rag || box || brush || can || seedBox || machine || bucket || book;
+  const toySprite = standardRest || treat || garment || pillow || pictureFrame || car || thermometer || bottle ||
+    seed || block || cuckoo || bowl || magnet || plant;
   // GetDropTest checks GetBaskable, independently of the seated baby's size limit for picking up toys.
   // Big Teddy Bear clears the flag its doll class sets (module RVA 0x1245, babyz/kitchen.md#high-chairs).
   const baskable = box || treat || sponge || rag || ball || ducky || stuffed || plush || brush || kind === "rattle" ||
@@ -3313,14 +3315,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       restoreSlot(saved.chest);
     }
     toy.addEventListener("babyz-chest-sync", () => restoreSlot(Number(toy.dataset.chestSlot)));
-    toy.addEventListener("babyz-chest-transfer", ({detail: {scene: target, slot}}) => {
+    toy.addEventListener("babyz-chest-transfer", ({detail: {scene: target, slot, point}}) => {
       if (slot !== null) {
         storeInSlot(slot);
         place(translation());
         savePosition();
         return;
       }
-      // A smaller chest returns excess toys to the active room. Spread them across the floor.
+      // A smaller chest returns excess toys to the active room.
       arriveIn(target);
       delete toy.dataset.chestSlot;
       svg.removeAttribute("display");
@@ -3328,9 +3330,15 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       blower?.reset();
       show(rest);
       const {left, top, right, bottom} = frameBounds(rest);
-      const x = draw(Math.max(1, width - (right - left) + 1)) - left;
-      const y = Math.max(-top, Math.trunc(height / 2) - bottom);
-      place([x, y]);
+      if (point && standardRest && awayFrame) {
+        // Filmstrip::Update centres RestingA on the open chest's AwayA picture (0x4ab63e–0x4ab6ec).
+        const x = point[0] - Math.trunc((left + right) / 2), y = point[1] - Math.trunc((top + bottom) / 2);
+        place([Math.max(-left, Math.min(width - right, x)), Math.max(-top, Math.min(height - bottom, y))]);
+      } else {
+        const x = draw(Math.max(1, width - (right - left) + 1)) - left;
+        const y = Math.max(-top, Math.trunc(height / 2) - bottom);
+        place([x, y]);
+      }
       savePosition();
       checkBrush();
       startToyMotion(lastFreePosition, 0, 0, true);

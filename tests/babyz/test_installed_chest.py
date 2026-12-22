@@ -136,6 +136,21 @@ class InstalledChestTests(unittest.TestCase):
                    (0x681100, "and eax, dword ptr [0x7ad29c]"), (0x68110a, "call 0x68329f")])
         self.assertEqual(struct.unpack("<I", at_rva(self.exe, 0x2e4f04 + 0x18, 4))[0], 0x68217b)
 
+    def test_an_excess_toy_sprite_centres_resting_a_on_its_previous_drawing(self):
+        # position_sprite_in_case sets the toy's draw rectangle. Overflow moves that same toy to the room.
+        self.same([(0x68327a, "call dword ptr [edx + 0x3c]"), (0x681030, "push -1"), (0x68103b, "call 0x5f3a73"),
+                   (0x5f3c01, "call 0x5e69ae"), (0x5f3c1a, "call 0x5e669c")])
+        # ToySprite::RemInHostExtraCode resets the filmstrip with 0 and no alternate group.
+        self.assertEqual(self.names(0x7aa564), ["RestingA"])
+        self.same([(0x67a2de, "push 0"), (0x67a2e9, "call 0x4ab41f"), (0x4ab451, "mov byte ptr [ecx + 0x1c], dl"),
+                   (0x67a2f2, "je 0x67a2fc"), (0x67a2fc, "mov dword ptr [ebp - 0x14], 0x7aa564")])
+        # Filmstrip::Update then aligns the centres of the new frame and the last draw rectangle.
+        self.same([(0x4ab610, "mov dl, byte ptr [ecx + 0x1c]"), (0x4ab615, "je 0x4ab63e"),
+                   (0x4ab66d, "add eax, dword ptr [ecx + 4]"), (0x4ab673, "sar eax, 1"),
+                   (0x4ab68a, "add eax, dword ptr [ecx]"), (0x4ab68f, "sar eax, 1"),
+                   (0x4ab6d0, "add eax, dword ptr [ecx + 4]"), (0x4ab6d6, "sar eax, 1"),
+                   (0x4ab6e7, "add eax, dword ptr [ecx]"), (0x4ab6ec, "sar eax, 1")])
+
     def test_the_red_chest_and_hippo_pass_their_lid_and_slot_parameters(self):
         red = PeFile(self.game / CHEST_FOLDER / "Chest.chest")
         hippo = PeFile(self.game / CHEST_FOLDER / "Hippo.chest")

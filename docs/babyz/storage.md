@@ -50,7 +50,7 @@ The house keeps the chest type, position and open flag together in `babyz:toy-ch
 
 A [seed box](toys.md#the-seed-boxes-and-their-seeds) can give out seeds in another room. Each seed has its own record under the box's original room. For example, a rose planted in the Back Yard keeps its growth stage and wait under its Attic key with `"destination":"Back Yard"`. Taking the box away leaves that plant in the yard.
 
-These are household settings included in Back Up. They do not travel with a downloaded baby. The page does not read or write the original chest save. Changing chests keeps the current centre and lid state. The port fills slots in order of the previous slot numbers and lets excess toys fall in the active room. The original's exact transfer order and landing points are unverified.
+These are household settings included in Back Up. They do not travel with a downloaded baby. The page does not read or write the original chest save. Changing [chests](rooms.md#the-travelling-toy-chest) keeps the current centre and lid state. The port fills slots in order of the previous slot numbers. When an ordinary flat toy leaves an open chest because it no longer fits, its record replaces the slot with its full-size position in the active room before it starts falling. A reload during the fall keeps the toy out of the new chest.
 
 ## The baby on a page
 
