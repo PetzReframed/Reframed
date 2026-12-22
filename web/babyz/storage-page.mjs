@@ -1374,7 +1374,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const care = readSavedCare(save, layout?.spotLists);
         const state = JSON.parse(storage.getItem(babyzClothesKey(member.id)));
         const outfit = state && layout?.wardrobeAt && catalog ?
-          nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent)) : null;
+          nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent), true) : null;
         return nativeFile(save, state, outfit, storage.getItem(babyzWordsKey(member.id)),
           readFamiliar(storage.getItem(babyzFamiliarKey(member.id))),
           !care?.illness.spots && readIllness(storage, member.id)?.spots,
@@ -1639,7 +1639,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     const copy = withMeetings(bytes, meetings);
     if (newPicture) {
-      if (!dressed) throw new Error("This outfit cannot travel with a new picture. Choose Download .baby instead.");
+      if (!dressed || outfit.preview) {
+        throw new Error("This outfit cannot travel with a new picture. Choose Download .baby instead.");
+      }
       const portrait = houseHeadshot(doc, {appearance, seed: importedSeed, materials: savedMaterials,
         outfit: state, fatness: readCareFields(copy.bytes).fatness, spots: illness?.spots});
       copy.bytes = replaceBabyPortrait(copy.bytes, portrait, HOUSE_SAVE_BYTES);
@@ -1647,7 +1649,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const file = new File([copy.bytes], filename, {type: "application/octet-stream"});
     const warning = portraitNotice(copy.bytes);
     return {file, done: "Started downloading " + filename + "." + (warning ? " " + warning.trimEnd() : "") + note + copy.note + nameWarning +
-      (state && !dressed ? " This copy keeps the original outfit. Back Up keeps browser clothes." : "")};
+      (state && !dressed ? " This copy keeps the original outfit. Back Up keeps browser clothes." :
+        dressed && outfit.notice ? " " + outfit.notice : "")};
   }
   function nativeVisit() {
     // A quiet visit can cross the 181-minute rest threshold without a care change.
@@ -1659,11 +1662,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   function currentFile(newPicture = false) {
     if (companion && (!kept || !sameProgress())) throw new Error(stale);
     if (adoptionId) return {file: copyAdoption(adoptionId)};
-    const outfit = imported && wardrobe ? liveOutfit() ?? clothes : clothes;
+    const outfit = imported && savedOutfit ? liveOutfit() ?? clothes : clothes;
     const meetings = imported && section.relations.changes();
     const replaced = imported && meetings.has(first) && starterIdentity() !== originalStarter;
     if (replaced) meetings.delete(first);
-    const result = nativeFile(nativeVisit(), outfit, wardrobe, imported && section.dataset.wordStrengthChanges,
+    const result = nativeFile(nativeVisit(), outfit, savedOutfit, imported && section.dataset.wordStrengthChanges,
       imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots, meetings,
       {newPicture, localGrowth: browserGrowth, localVisits: browserVisits});
     if (replaced) result.done += " This copy omits playmate memories of the first baby because their identity changed.";
@@ -1774,7 +1777,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           learned = [];
         }
         // A house rename can change the header during this visit. Match the current name too.
-        const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, wardrobe, memory, partial?.writable ?? new Set());
+        const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, savedOutfit, memory,
+          partial?.writable ?? new Set());
         if (spots) care.illness.spots = spots;
         // The illness flag is independent of chicken pox. With no writable sizes, only this
         // baby's browser record knows the pattern. Level 0 precedes the pox and 100 ends it.

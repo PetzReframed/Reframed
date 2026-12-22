@@ -5486,7 +5486,7 @@ test("a playmate's adoption file uses that baby's live wardrobe only while playi
   assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), bare);
 });
 
-test("a missing garment leaves the rest of an imported .baby outfit playable and the original slots intact", async () => {
+test("an imported baby with unavailable socks can still download changes to its accessories", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
   const source = fullBaby({role: "source", dependent: true, code: "0-bbaa-aaaq-gbd"});
   const {spotLists, wardrobeAt} = savedBabyLayout(source);
@@ -5501,7 +5501,7 @@ test("a missing garment leaves the rest of an imported .baby outfit playable and
       reload() {}, download: file => files.push(file)});
   };
   await open(storage).importBaby(new File([original], readBabySave(original) + ".baby"));
-  assert.match(prompts[0], /some clothes.*original outfit/i);
+  assert.match(prompts[0], /some clothes.*only changes to available accessories/i);
   const page = open(storage), id = page.list.value, live = page.nodes["baby-live"].dataset;
   assert.deepEqual(JSON.parse(live.clothes ?? "null"), {worn: ["Blue Diaper", "Hat"], diaper: "Blue Diaper", socks: ""});
   assert.equal(page.retake.hidden, true);
@@ -5509,11 +5509,13 @@ test("a missing garment leaves the rest of an imported .baby outfit playable and
   page.clothes(changed);
   page.feed({fullness: 73});
   page.take.click();
-  assert.match(page.status(), /keeps the original outfit.*Back Up/);
+  assert.match(page.status(), /only changes to available accessories.*Back Up/i);
   const copy = new Uint8Array(await files[0].arrayBuffer());
   const {bodyEnd} = readBabySaveParts(original), [slots, names] = wardrobeAt;
   assert.equal(readCareFields(copy).fullness, 73);
-  assert.deepEqual(copy.slice(slots, slots + 21 * 196), original.slice(slots, slots + 21 * 196));
+  const expected = original.slice(slots, slots + 21 * 196);
+  expected.fill(0, 8 * 196, 9 * 196); // The hat came off. The unavailable socks and related clothes stay intact.
+  assert.deepEqual(copy.slice(slots, slots + 21 * 196), expected);
   assert.deepEqual(copy.slice(names, names + 256), original.slice(names, names + 256));
   assert.deepEqual(copy.slice(bodyEnd), original.slice(bodyEnd));
   const chooser = page.nodes["babyz-restore-file"];
@@ -5537,10 +5539,13 @@ test("a missing garment leaves the rest of an imported .baby outfit playable and
   assert.deepEqual(JSON.parse(home.nodes["baby-live"].dataset.clothes), changed);
   assert.deepEqual(wardrobe.read(readKeptBaby(restored, id).save), wardrobe.read(original));
   home.switch(first);
-  const {files: manager} = fileManagerHouse(first, restored);
+  const {files: manager, nodes} = fileManagerHouse(first, restored);
+  nodes["babyz-wardrobe"].textContent = JSON.stringify(catalog);
   const download = manager.read(manager.list().find(member => member.id === id));
-  assert.match(download.done, /keeps the original outfit/);
-  assert.deepEqual(new Uint8Array(await download.file.arrayBuffer()), readKeptBaby(restored, id).save);
+  assert.match(download.done, /only changes to available accessories/i);
+  const away = readKeptBaby(restored, id).save.slice();
+  away.fill(0, slots + 8 * 196, slots + 9 * 196);
+  assert.deepEqual(new Uint8Array(await download.file.arrayBuffer()), withChecksums(away, bodyEnd));
 });
 
 test("different appearance caches keep the imported outfit and independent colors through play and Restore", async () => {

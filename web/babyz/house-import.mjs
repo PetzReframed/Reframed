@@ -151,13 +151,15 @@ export async function importHouseBaby(file, storage, selected, confirm, catalog)
   const form = savedBabyAppearance(save, layout);
   const appearance = form ?? selected;
   const copy = name === choice ? save : renameBabySave(save, choice);
-  const missingClothes = layout?.wardrobeAt && catalog &&
-    !nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent));
+  const outfit = layout?.wardrobeAt && catalog ?
+    nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent), true) : undefined;
   const message = "Keep a copy of " + name + (choice === name ? "" : " as " + choice) + " in this browser? " +
     "The house will use " + (form ? "the " : "the selected appearance ") +
     (appearance || "Default (CU)") + " model. Colors, clothes and movement may differ. " +
     (layout ? "" : "Only basic care can be read from this file. ") +
-    portraitNotice(save) + (missingClothes ?
+    portraitNotice(save) + (outfit?.preview ?
+      "Some clothes are unavailable. " + outfit.notice + " The original appearance and portraits stay in the file." :
+      outfit === null ?
       "Some clothes are unavailable. Download .baby keeps the original outfit, appearance and portraits. " +
       "Use Back Up to keep clothing changes here." :
       "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.");
