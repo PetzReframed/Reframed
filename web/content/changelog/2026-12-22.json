@@ -59,6 +59,10 @@
     {
       "type": "add",
       "message": "Give Petz Player a caption, a thin border or a Windows 95 or XP frame. Pick a Playpen wallpaper or have it change each day. You can also choose a solid color or let your website show through."
+    },
+    {
+      "type": "add",
+      "message": "Add a name and credit to your pet’s pen in Petz Player. Pick a size and color for each line, then choose the font, outline and position under Text options."
     }
   ]
 }

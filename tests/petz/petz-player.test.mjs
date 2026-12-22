@@ -26,17 +26,24 @@ function fixture() {
     notices: ["private-texture.bmp"], custom: { bytes: "private-breed" }, paletteOverride: ["private-palette"] };
 }
 
+function blockPage(block) {
+  const encoded = block.match(/srcdoc="([^"]*)"><\/iframe>$/)[1];
+  assert.doesNotMatch(block, /[^ -~]/);
+  return encoded.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+}
+
+function exportedDesign(html) {
+  return JSON.parse(html.split(',"H4sIBBBB",')[1].split(");</script>")[0]).design;
+}
+
 test("the sandboxed block contains the same offline program, visual data and selected toy packets", () => {
   for (const size of [200, 300, 400, 500, 600]) {
     const { html, block } = playerPackage(fixture(), size === 400 ? null : wallpaper, size);
     assert.ok(block.startsWith('<iframe title="Petz Player" sandbox="allow-scripts"'));
     assert.ok(block.includes(`width="${size}" height="${size}"`));
     assert.ok(html.includes(`width:min(100%,${size}px)`));
-    const encoded = block.match(/srcdoc="([^"]*)"><\/iframe>$/)[1];
-    assert.doesNotMatch(block, /[^ -~]/);
-    const decoded = encoded.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-      .replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
-    assert.equal(decoded, html);
+    assert.equal(blockPage(block), html);
     assert.equal(html.includes(wallpaper), size !== 400);
     assert.equal(html.split(image).length - 1, handFrames.length);
     assert.match(html, /img-src blob:;/);
@@ -57,9 +64,44 @@ test("only Windows frames add a title bar and captions stay plain text inside th
     assert.equal(html.split("</script>").length, 2);
     assert.doesNotMatch(html, /<img|private-/);
     assert.doesNotMatch(block, /[^ -~]/);
-    const payload = JSON.parse(html.split(',"H4sIBBBB",')[1].split(");</script>")[0]);
-    assert.deepEqual(payload.design, playerDesign(options));
+    assert.deepEqual(exportedDesign(html), playerDesign(options));
   }
+});
+
+test("the label starts blank even when the save contains a name", () => {
+  const { html, block } = playerPackage(fixture(), null, 200);
+  const design = exportedDesign(html);
+  assert.equal(design.petName, "");
+  assert.equal(design.credit, "");
+  assert.equal(design.position, "bottom center");
+  assert.equal(design.font, "Tahoma");
+  assert.doesNotMatch(html, /private-/);
+  assert.equal(blockPage(block), html);
+});
+
+test("the pet label and credit keep literal markup and their formatting in both exports", () => {
+  const options = {
+    petName: '🐾 " & </script><img src=x>'.padEnd(64, "!"),
+    credit: '&quot; </iframe><script>alert(1)</script>'.padEnd(96, "!"),
+    nameSize: 36, creditSize: 8, nameColor: "#abc123", creditColor: "#234567", labelOutline: "#010203",
+    stroke: 0, font: "Georgia", bold: true, italic: true, position: "top left",
+  };
+  const { html, block } = playerPackage(fixture(), null, 200, options);
+  assert.equal(blockPage(block), html);
+  assert.equal(block.split("</iframe>").length, 2);
+  assert.equal(html.split("</script>").length, 2);
+  assert.doesNotMatch(html, /<img|<\/iframe>|private-/);
+  const design = exportedDesign(html);
+  for (const [key, value] of Object.entries(options)) assert.equal(design[key], value, key);
+});
+
+test("the player rejects oversized labels and invalid text styles", () => {
+  for (const style of [
+    { petName: "x".repeat(65) }, { credit: "x".repeat(97) }, { petName: 1 }, { credit: [] },
+    { nameSize: 37 }, { creditSize: 7 }, { nameSize: 12.5 }, { stroke: -1 }, { stroke: 4 }, { stroke: 1.5 },
+    { nameColor: "red" }, { creditColor: "#fff" }, { labelOutline: "url(x)" }, { font: "url(x)" },
+    { position: "outside" }, { bold: "yes" }, { italic: 1 },
+  ]) assert.throws(() => playerDesign(style), /Invalid player style/);
 });
 
 test("a fixed wallpaper adds one image and only daily rotation includes the collection", () => {

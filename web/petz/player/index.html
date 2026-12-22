@@ -112,6 +112,54 @@
           </div>
           <p id="photo-status" role="status"></p>
         </fieldset>
+        <fieldset id="lettering">
+          <legend>Pet label</legend>
+          <label for="petName">Name</label>
+          <input id="petName" type="text" maxlength="64" autocomplete="off" placeholder="Optional">
+          <select id="nameSize" aria-label="Name size" data-number></select>
+          <input id="nameColor" type="color" value="#ffffff" aria-label="Name color" title="Name color">
+          <label for="credit">Credit</label>
+          <input id="credit" type="text" maxlength="96" autocomplete="off" placeholder="Optional">
+          <select id="creditSize" aria-label="Credit size" data-number></select>
+          <input id="creditColor" type="color" value="#ffffff" aria-label="Credit color" title="Credit color">
+          <details>
+            <summary>Text options</summary>
+            <div class="type-options">
+              <label for="font">Font</label>
+              <select id="font">
+                <option>Tahoma</option>
+                <option>Arial</option>
+                <option>Comic Sans MS</option>
+                <option>Georgia</option>
+                <option>Trebuchet MS</option>
+                <option>Verdana</option>
+              </select>
+              <div class="row">
+                <label><input type="checkbox" id="bold" checked>Bold</label>
+                <label><input type="checkbox" id="italic">Italic</label>
+              </div>
+              <label for="stroke">Outline</label>
+              <div class="row">
+                <select id="stroke" data-number>
+                  <option value="0">None</option>
+                  <option value="1">1 px</option>
+                  <option value="2" selected>2 px</option>
+                  <option value="3">3 px</option>
+                </select>
+                <input id="labelOutline" type="color" value="#000000" aria-label="Label outline color" title="Outline color">
+              </div>
+              <label for="position">Position</label>
+              <select id="position">
+                <option value="bottom center">Bottom center</option>
+                <option value="bottom left">Bottom left</option>
+                <option value="bottom right">Bottom right</option>
+                <option value="top center">Top center</option>
+                <option value="top left">Top left</option>
+                <option value="top right">Top right</option>
+              </select>
+            </div>
+          </details>
+        </fieldset>
       </section>
       <section class="preview">
         <h2>Preview <span id="dimensions"></span></h2>
@@ -143,7 +191,7 @@
       </details>
       <details>
         <summary>About Petz Player</summary>
-        <p>Visitors can copy the player, including the caption, your pet’s markings, textures and background. Your .pet file, family tree and original hex files stay on your device.</p>
+        <p>Visitors can copy the player, including your text, your pet’s markings, textures and background. Your .pet file, family tree and original hex files stay on your device.</p>
         <p>Petz Player doesn’t support clothes or sound.</p>
       </details>
     </section>

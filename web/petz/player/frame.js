@@ -6,12 +6,20 @@ export function frameHeight(frame, size) {
 
 export function playerDesign(options = {}) {
   const { frame = "none", background = "sky", caption = "", text = "#ffffff", outline = "#15264a",
-    left = "#000080", right = "#1084d0", color = "#d3e7ff" } = options;
+    left = "#000080", right = "#1084d0", color = "#d3e7ff", petName = "", credit = "",
+    nameSize = 16, creditSize = 10, nameColor = "#ffffff", creditColor = "#ffffff", labelOutline = "#000000",
+    stroke = 2, font = "Tahoma", bold = true, italic = false, position = "bottom center" } = options;
   if (!["none", "line", "95", "xp"].includes(frame) ||
       !["sky", "solid", "clear", "photo", "tile", "daily"].includes(background) ||
-      ![left, right, color, text, outline].every(value => typeof value === "string" && /^#[a-f0-9]{6}$/i.test(value)) ||
-      typeof caption !== "string" || caption.length > 64) throw new Error("Invalid player style.");
-  return { frame, background, caption, text, outline, left, right, color };
+      ![left, right, color, text, outline, nameColor, creditColor, labelOutline].every(value =>
+        typeof value === "string" && /^#[a-f0-9]{6}$/i.test(value)) ||
+      typeof caption !== "string" || caption.length > 64 || typeof petName !== "string" || petName.length > 64 ||
+      typeof credit !== "string" || credit.length > 96 || typeof bold !== "boolean" || typeof italic !== "boolean" ||
+      ![nameSize, creditSize].every(px => Number.isInteger(px) && px >= 8 && px <= 36) ||
+      ![0, 1, 2, 3].includes(stroke) || !["Tahoma", "Arial", "Comic Sans MS", "Georgia", "Trebuchet MS", "Verdana"].includes(font) ||
+      typeof position !== "string" || !/^(top|bottom) (left|center|right)$/.test(position)) throw new Error("Invalid player style.");
+  return { frame, background, caption, text, outline, left, right, color, petName, credit,
+    nameSize, creditSize, nameColor, creditColor, labelOutline, stroke, font, bold, italic, position };
 }
 
 // Use the visitor's calendar date, including on days when the clocks change.
@@ -30,6 +38,47 @@ export function imageBlob(url) {
   return new Blob([base64Bytes(data)], { type: header.slice(5, -7) });
 }
 
+// Keep the lettering above the moving scene and out of the pet and toy hit tests.
+function createPetLabel(pen) {
+  const label = document.createElement("div"), name = document.createElement("div"), credit = document.createElement("div");
+  Object.assign(label.style, { position: "absolute", zIndex: "1", pointerEvents: "none", userSelect: "none",
+    lineHeight: "1.25", overflowWrap: "anywhere", textWrap: "balance", paintOrder: "stroke fill" });
+  label.append(name, credit);
+  pen.append(label);
+  let style;
+  function fit(line, size) {
+    if (!line.textContent) return;
+    line.style.fontSize = size + "px";
+    line.style.whiteSpace = "nowrap";
+    const width = line.clientWidth, used = line.scrollWidth;
+    if (used > width && width) line.style.fontSize = Math.max(8, Math.floor(size * width / used)) + "px";
+    line.style.whiteSpace = "normal";
+  }
+  function resize() {
+    if (label.hidden) return;
+    fit(name, style.nameSize);
+    fit(credit, style.creditSize);
+  }
+  new ResizeObserver(resize).observe(pen);
+  return (options, floatingCaption) => {
+    style = options;
+    const [side, align] = style.position.split(" ");
+    const top = side === "top";
+    const inset = top && !floatingCaption ? "calc(2% + 38px)" : "9px";
+    label.hidden = !style.petName && !style.credit;
+    name.textContent = style.petName;
+    name.style.color = style.nameColor;
+    credit.textContent = style.credit;
+    credit.style.color = style.creditColor;
+    Object.assign(label.style, { textAlign: align, top: top ? (floatingCaption ? "44px" : "7px") : "auto",
+      bottom: top ? "auto" : "7px", left: align === "center" ? inset : "9px", right: inset,
+      fontFamily: '"' + style.font + '", ' + (style.font === "Georgia" ? "serif" : "sans-serif"),
+      fontStyle: style.italic ? "italic" : "normal", fontWeight: style.bold ? "bold" : "normal",
+      webkitTextStroke: 2 * style.stroke + "px " + style.labelOutline });
+    resize();
+  };
+}
+
 export function createPlayerFrame(root) {
   const title = document.createElement("div"), label = document.createElement("span");
   const pen = document.createElement("div"), edge = document.createElement("div");
@@ -41,6 +90,7 @@ export function createPlayerFrame(root) {
   Object.assign(edge.style, { position: "absolute", inset: "0", pointerEvents: "none", zIndex: "2" });
   title.append(label);
   root.append(title, pen, edge);
+  const updateLabel = createPetLabel(pen);
   let previous, url, midnight;
   function update(style, wallpaper, size) {
     const { frame, background, left, right, color, caption, text, outline } = style;
@@ -55,6 +105,7 @@ export function createPlayerFrame(root) {
       background: xp ? "linear-gradient(#4598ff,#0864f2 14%,#0055e6 45%,#0042c0)" :
         classic ? "linear-gradient(to right," + left + "," + right + ")" : "transparent" });
     label.textContent = caption || "Petz Player";
+    updateLabel(style, !bar && caption);
     Object.assign(label.style, { color: text, left: bar ? "9px" : "3%", right: bar ? "9px" : "40px",
       font: "bold min(15px," + (bar ? 1500 / size : 7) + "cqw) " + (xp ? "'Trebuchet MS', " : "") + "Tahoma, sans-serif",
       textShadow: [[-1,-1],[1,-1],[-1,1],[1,1]].map(([x,y]) => x + "px " + y + "px " + outline).join(",") });

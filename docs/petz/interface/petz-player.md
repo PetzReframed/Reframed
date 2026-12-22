@@ -14,6 +14,7 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
    Under **Toyz**, choose any combination of toys. The star ball, yarn ball and milk bottle
    start selected. Clear all the boxes for an empty pen. Only selected toys add pictures to the HTML.
    Under [**Appearance**](#frames-and-backgrounds), choose a frame, caption and background.
+   Under [**Pet label**](#pet-label), add a name or credit to the pen.
 3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
    Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
    Tap a ball to send it rolling. Drag and release to throw it, or hold it still before letting go to place it.
@@ -45,6 +46,16 @@ each end of the bar. Type a caption and pick the text and outline colors. A blan
 The frame, color and daily wallpaper options draw on [Petz Park](https://skissors.github.io/PetzPark/).
 Petz Player uses Reframed's Playpen artwork and keeps the chosen backgrounds in the offline player.
 
+## Pet label
+
+Enter a name, a credit or both. The credit goes below the name. Leave either field blank to hide that line.
+The label starts at the bottom center of the pen in bold white text with a black outline.
+Choose a size and color beside each line. Under **Text options**, choose a font, turn bold or italic
+on or off, change the outline color and width, or move the label. The frame caption stays separate.
+
+Long lines shrink to fit the pen and wrap if they still need more room at 8 pixels.
+The label lets clicks and touches through to the pen. Visitors see the text in both HTML formats.
+
 ## Hexed pets
 
 Open **Hex options** to supply extra files before or after choosing a save. The preview redraws after each change.
@@ -73,11 +84,11 @@ The [HTML packager](../../../web/petz/player/package.js) includes a small [playe
 and the [Reframed modules it imports](../../../web/petz/player/modules.js). The browser unpacks the code and
 drawing data locally. The [appearance data](../../../web/petz/player/appearance.js) describes the pet's
 shape at its current age, markings, palette, sampled texture tiles and poses for the selected actions.
-The player includes the hand, caption, chosen background and pictures of the selected toys.
+The player includes the hand, caption, pet label, chosen background and pictures of the selected toys.
 The preview and exported player are silent. The HTML contains no audio clips.
 
 The HTML leaves out the original files, breed definitions, genealogy, personality and source filenames.
-The pet's name only appears if you type it in the caption.
+The pet's name only appears if you type it in the caption or label.
 Visitors can copy the player, inspect its appearance data or recreate a similar pet. Only publish a look and
 wallpaper you are comfortable sharing.
 

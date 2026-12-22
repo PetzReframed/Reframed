@@ -32,16 +32,23 @@ fieldset input { margin: 0; accent-color: #29960c; }
 #hex p { color: #49483c; margin: 8px 0; }
 #reset-hex { margin-top: 10px; }
 #design { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; margin-bottom: 0; gap: 8px 12px; }
-#design select, #caption { width: 100%; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; }
-#design input[type=color] { width: 44px; height: 26px; padding: 1px; cursor: pointer; }
+fieldset select, fieldset input[type=text] { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; }
+fieldset input[type=color] { width: 44px; height: 26px; padding: 1px; cursor: pointer; }
 #design .colors, #wallpaper, #color { grid-column: 2; }
 #design .colors:not([hidden]), #picture:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 #picture, #photo-status { grid-column: 1 / -1; }
 #photo-status:empty { display: none; }
+#lettering { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: 7px; margin-bottom: 0; }
+#lettering details { grid-column: 1 / -1; margin: 0; }
+#lettering .type-options { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 7px 12px; margin-top: 7px; }
+#lettering .row { grid-column: 2; gap: 6px 12px; }
+#lettering #stroke { width: auto; }
 @container (max-width: 305px) {
   #design { grid-template-columns: minmax(0,1fr); gap: 5px; }
   #design label[for] { min-height: 0; }
   #design .colors, #wallpaper, #color { grid-column: 1; }
+  #lettering { grid-template-columns: minmax(0,1fr) auto auto; }
+  #lettering > label { grid-column: 1 / -1; min-height: 0; }
 }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 button, .button, #filename { padding: 5px 14px; min-width: 90px; border: 1px solid #003c74; box-shadow: inset 1px 1px white, inset -1px -1px #ccc5b2; border-radius: 4px; background: var(--button-face); font: inherit; color: #111; text-align: center; }

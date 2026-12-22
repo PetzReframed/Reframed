@@ -31,7 +31,7 @@ export function playerPackage({ data, program, toys, hand, petting, pickup, chew
     hand: frames.map(({ image, hotspotX, hotspotY }) => ({ image: picture(image), hotspotX, hotspotY })),
     size, design, wallpaper: design.background === "daily" ? wallpaper.map(picture) :
       ["photo", "tile"].includes(design.background) ? picture(wallpaper) : null };
-  // A caption can contain HTML punctuation, including a closing script tag.
+  // Captions and labels can contain HTML punctuation, including a closing script tag.
   const payload = JSON.stringify(media).replaceAll("<", "\\u003c");
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
