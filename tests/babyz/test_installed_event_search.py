@@ -588,6 +588,14 @@ class InstalledEventSearchTests(unittest.TestCase):
             self.assertEqual(len(metascripts(sources, (346,))["346"]), 3, child)
 
     def test_state_28_draws_the_toy_before_testing_priority_and_posts_only_to_this_baby(self):
+        # No host or optional filters. GetAllToys scans kind 6 except type 31 in
+        # the current area, then appends the possessions of its characters.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x488), 0x5d7043)
+        self.same([(0x53d292, "push", "0"), (0x53d294, "push", "0"),
+                   (0x53d2a0, "push", "0"), (0x53d2a2, "push", "0"), (0x53d2ac, "call", "dword ptr [edx + 0x488]"),
+                   (0x5d70e7, "mov", "dword ptr [ebp - 0x88], 6"), (0x5d712c, "mov", "dword ptr [ebp - 0x94], 0x1f"),
+                   (0x5d721d, "cmp", "dword ptr [ebp + 0xc], 0"), (0x5d7221, "jne", "0x5d73e0"),
+                   (0x5d73ba, "add", "ecx, 0x3b50"), (0x5d73c0, "call", "0x5e458f")])
         # (rand() >> 2) % count indexes the list from GetAllToys. The event precedes
         # SetPlanStepStatus(3), but HandleEvents already ran before this state's update.
         self.assertEqual(self.slot(BABY_VTABLE, 0x410), 0x52fe98)
@@ -1900,9 +1908,12 @@ class InstalledEventSearchTests(unittest.TestCase):
                                 (0x334, 0x10005110, b"?GetRooted@AlpoSprite@@UAE_NXZ"),
                                 (0x374, 0x100050dc, b"?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U?$XTPoint@H@@@Z")])
         self.assertIn("?GetGrabable@AlpoSprite@@UBE_NXZ", self.exports[0x40fe40])
+        # Play checks the strong container even for a direct goal after a lesson.
+        # A non-flying, ungrabbable visitor such as the bunny ends the goal at status 5.
         # Plan 23 takes the same target to the walk and the pickup. State 36 sets argument 7 of AttachSprite
         # just as state 40 does, so GetGrabable blocks attachment. Even the second reach needs an existing hold.
         self.same([(0x54aeaa, "call", "dword ptr [edx + 0x464]"), (0x54aeb7, "je", "0x54aefa"),
+                   (0x54aedc, "call", "dword ptr [edx + 0x334]"), (0x54aeee, "mov", "dword ptr [eax + 0x34], 5"),
                    (0x56f9c1, "mov", "eax, dword ptr [edx + 0x14]"), (0x56fa4e, "mov", "ecx, dword ptr [eax + 0x14]"),
                    (0x55c596, "call", "dword ptr [edx + 0x1c]"), (0x55c5a0, "jne", "0x55c915"),
                    (0x55ca5d, "push", "1"), (0x55cdc4, "call", "dword ptr [edx + 0x448]"),

@@ -226,6 +226,8 @@ The plan therefore plays action 2 for at least 5 seconds and on average nine mor
 
 ### LookAroundAtToys
 
+When a baby looks around, it can spot a loose Milk Bottle, Spoon, food jar or bowl even if its other toys are put away. It can also follow a doll in a playmate's hand, a butterfly at the window or a bunny in the Back Yard. A playmate keeps its grip. A visitor that leaves before the baby reacts cannot start a [chase](#chasing-a-flying-sprite).
+
 State 28, `BabyStateLookAroundAtToys` (`0x53d246`), lists the room's toys with `GetAllToys` on entry (`0x53d2ac`), starts at the first with a count of 0 (fields `0x7618` and `0x7564`) and pushes its action (`0x53d2fa`). Without toys it looks at a random point (`0x53d38c`), and otherwise it tracks the first toy with its head (`SetHeadTracking`, `0x53d37c`), which draws nothing. Its update (`0x53d3ab–0x53d7ba`) pops the queue:
 
 - Each pop that is not refused counts. From the ninth, a 10 percent draw moves on to the next toy and starts the count again.
@@ -333,7 +335,7 @@ These deviations remain:
 - Each baby in the house has a 150-value `ScriptRand` table. Its first index is `(rand() >> 2) % 150` (`LoadScripts`, `0x4d2dbb–0x4d2dd2`). A choice advances the index even for a single script. A recalled script keeps the stored choice. Loop lengths, chances and goals still use separate draws.
 - The crawl, action 15, plays only on the playable Nursery and the house page, whose pose views hold its groups unless the Nursery is prepared with `--no-crawl` or the page keeps the baby's prepared frames ([the crawl](#the-crawl)). The other pages leave it out. A crawl whose groups the preparer cannot hold is left out too.
 - The looks turn the head and move the irises ([the turn of the head](live-drawing.md#the-turn-of-the-head)), and `setFudgerTarget2` aims the fudgers of the head and of the eyelids. The other fudgers are not aimed, and their draws are made. `cueCode1(23)` opens the eyes as the original's cue 23 does, and the look with an ear cocked opens them wide ([the lids on the pages](live-drawing.md#the-lids-on-the-pages)). The vocal commands play where the pose view holds [the baby's voice](#the-babys-voice), and are skipped otherwise.
-- The page takes the movable toys shown in the baby's room for `GetAllToys`. The original [filters by kind and toy type](#bubbles-and-the-baby).
+- [Looking around](#lookaroundattoys) includes visible movable toys, loose feeding objects, visiting butterflies and the bunny, then toys held by playmates. It applies the [kind and toy type checks](#bubbles-and-the-baby) where the page has the original adjectives. The order within the room can differ from the original host list.
 - The page keeps a metascript's loops with the metascript. `ScriptSprite` keeps one loop stack for the sprite, which gives the same result for the idle goal's metascripts, whose loops close in the script that opened them.
 
 [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs) checks `resolveRand`, `runMetascript` on the idle goal's metascripts and the idle goal and LookAroundAtToys on a page model, and [`goal-manager.test.mjs`](../../tests/babyz/goal-manager.test.mjs) Babble's steps and draws. With `BABYZ_GAME_DIR` set, `python -m unittest tests.babyz.test_installed_goal_manager` also decodes the addresses of this section, the idle goal's metascripts and its sitting groups in the installation. `python -m tests.babyz.check_browser_authored_nursery --idle-goal-only` serves an authored room with the idle goal's metascripts and checks in Chromium that the idle goal plays them one frame an update until its plan ends and LookAroundAtToys starts. The full run includes this case.
@@ -1296,6 +1298,8 @@ Finding the target or giving up marks variable 5, with a draw of 1 or 2 over 120
 
 **A playmate's toy.** When a baby asks for a toy or finishes a [lesson](voice-recognition.md#teaching-with-a-toy), it can spot the toy in another baby's hand. A loose copy wins a tie. The baby can approach the playmate and pick up the toy if the playmate puts it down on the way. If the playmate keeps holding it, the baby stops without grabbing or swatting it. Spotting a toy alone leaves the request open.
 
+**A visitor.** After learning a word for a butterfly or bunny, the baby looks for the closest matching visitor again. Both can start a chase. A [butterfly](bugs/port/ordinary-butterfly-play.md) can also draw a reach or a swat. Neither visitor can be picked up.
+
 **Looking for food.** Set a Milk Bottle, Spoon, jar or bowl on the floor. A baby can find the closest matching copy when asking for it, crying for it (`0x55179d–0x551871`) or [learning its name](voice-recognition.md#teaching-with-a-toy). The Milk Bottle has concept 108. The six [food containers](kitchen.md#the-refrigerator) have concepts 111 through 116. A Spoon takes the word of its last serving. The house checks the current room and skips cupboard, chest and tray copies. The separate search during a cry still needs a loose copy. A matching offer takes precedence in a lesson.
 
 The baby can pick up the bottle or Spoon and can swat a jar or bowl. Reaching the object can satisfy a request. Only [feeding](feeding.md#spoon-and-hand-feeding) changes fullness. The [room tests](../../tests/babyz/idle-goal.test.mjs) cover the first glance, choosing a free copy, pickup during a cry and interruption of a lesson when the chosen copy goes away.
@@ -1463,6 +1467,7 @@ These deviations remain:
 | [Idle play skipped toy discovery](bugs/port/idle-play-and-toy-familiarity.md) | A baby can discover an unfamiliar toy before learning its name and choose familiar toys during ordinary play. |
 | [Watching a toy in the hand](bugs/port/watching-a-toy-in-the-hand.md) | A baby can learn about a toy while the player holds it near the floor. |
 | [A familiar toy went unnoticed](bugs/port/familiar-toy-glances.md) | Babies can play with toys before learning their names and find a loose toy they cry for. |
+| [A baby looked past a bottle, a visitor or a playmate's toy](bugs/port/looking-around-the-room.md) | A look around the room can lead to a pickup or a chase. |
 | [Favorite toys ignored the baby's personality](bugs/port/a-babys-favorite-ignored-familiar-toys.md) | A familiar toy can change what the baby asks for, plays with and finds comforting. |
 | [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
 | [A baby ignored a playmate's hit](bugs/port/playmate-hit.md) | A toy or food thrown at a baby on the floor could bounce or splat without interrupting the baby. |

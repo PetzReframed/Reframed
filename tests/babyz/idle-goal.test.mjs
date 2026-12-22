@@ -7489,6 +7489,63 @@ test("a bottle that leaves with a playmate is no longer a match for milk", () =>
   assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
 });
 
+function lookingAround({foods, visitors, shared} = {}) {
+  // No familiar room toy for ordinary play. Draw 251 starts Look Around and the first zero ends it.
+  const baby = idleBaby({entry: "24,24", crawl: true, live: true, spins: true, walk: true, play: true, hold: true,
+                         shared, prefix: shared ? "playmate2-" : "", words: [0, 1004, ...Array(300).fill(0)]});
+  if (foods) showFeedingObjects(baby, ...foods);
+  if (visitors) showVisitors(baby, visitors);
+  baby.moveTo(500, 650);
+  baby.entered();
+  assert.deepEqual(baby.resumes(), ["lookAroundAtToys"]);
+  return baby;
+}
+
+test("Look Around finds a loose Milk Bottle among stored and tray copies and leads to a pickup", () => {
+  const bottle = kitchenGift("bottle"), stored = kitchenGift("bottle", {chestSlot: "0"});
+  const tray = kitchenGift("bottle", {chairSlot: "0"});
+  stored.id = "stored";
+  tray.id = "tray";
+  stored.setAttribute("transform", "translate(250 690)");
+  tray.setAttribute("transform", "translate(850 690)");
+  const baby = lookingAround({foods: [stored, tray, bottle]});
+  assert.deepEqual(baby.looks().at(-1), ["follow", [500, 690]]);
+  baby.update();
+  baby.words.fill(396);
+  baby.updates(12);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: bottle.id}]);
+});
+
+test("Look Around tracks a doll moving in a playmate's hand without taking it", () => {
+  const {left} = giftPair({sizes: [40], carry: true, stage: 1, prefix: "playmate1-"});
+  for (let i = 0; i < 32 && !left.heldBall(); ++i) left.update();
+  const doll = left.nodes["toy-40"];
+  doll.dataset.babyHolder = "main";
+  const baby = lookingAround({shared: left});
+  doll.setAttribute("transform", "translate(585 710)");
+  assert.deepEqual(baby.looks().at(-1), ["follow", [585, 710]]);
+  baby.updates(20);
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  assert.equal(baby.resumes().includes("playWithSprite"), false);
+  assert.equal(left.heldBall(), "119");
+});
+
+test("Look Around follows a visiting butterfly or bunny and only starts a chase if it stays", () => {
+  for (const concept of [101, 102]) {
+    for (const leaves of [false, true]) {
+      const visitor = roomVisitor(concept, [580, 650, 600, 670]);
+      const baby = lookingAround({visitors: [visitor]});
+      visitor.rect = [710, 680, 730, 700];
+      assert.deepEqual(baby.looks().at(-1), ["follow", [720, 690]]);
+      baby.update();
+      if (leaves) visitor.rect = null;
+      baby.words.fill(396);
+      baby.update();
+      assert.equal(baby.resumes().includes("chaseSprite"), !leaves, baby.resumes().join(", "));
+    }
+  }
+});
+
 // State 28 watches the first toy, then picks the second for event 21. Word 1004 starts
 // the look after the ordinary toy search. Word 0 ends the look, 4 selects the toy,
 // then the next search draws Babble and a phoneme before HandleEvents gets a turn.
@@ -7936,6 +7993,19 @@ test("withdrawing the offered Spoon or changing the copy or its food ends the le
   }
 });
 
+function roomVisitor(concept, rect) {
+  return {concept, rect, kind: 6, grabable: false, ...(concept === 101 ?
+    {type: 5, flies: 10, nonGrabbableFlyingSprite: true} : {type: 12, comforting: 100})};
+}
+
+function showVisitors(baby, visitors) {
+  // Prepared frames carry ball 91 for a reach during the chase after a lesson or a look around.
+  for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.handBall ??= "0,20";
+  baby.scene.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-lesson-visitors") detail.sprites.push(...visitors.filter(sprite => sprite.rect));
+  };
+}
+
 function visitorLesson(concept, name, visitors, mic) {
   const dictionary = {concepts: [
     {concept, entries: [{words: [[0, name]], talk: [[0, [0, 1]]]}]},
@@ -7945,9 +8015,7 @@ function visitorLesson(concept, name, visitors, mic) {
                          stored: {development: "1,7,0,1"}, greetings: true, crawl: true, live: true,
                          spins: true, walk: true, play: true, hold: true});
   baby.nodes["babyz-say"] = {dataset: {mic: mic ? "on" : "off"}};
-  baby.scene.dispatchEvent = ({type, detail}) => {
-    if (type === "babyz-lesson-visitors") detail.sprites.push(...visitors);
-  };
+  showVisitors(baby, visitors);
   baby.moveTo(500, 650);
   baby.entered();
   baby.updates(5);
@@ -7956,9 +8024,26 @@ function visitorLesson(concept, name, visitors, mic) {
 }
 
 for (const [concept, word] of [[101, "butterfly"], [102, "bunny"]]) {
+  test("a " + word + " lesson checks again for the visitor before play", () => {
+    const animal = roomVisitor(concept, [490, 656, 510, 676]);
+    const baby = visitorLesson(concept, word, [animal], false);
+    baby.updates(45);
+    assert.equal(baby.sent("lesson-turn").at(-1).turn, "ready");
+    // Hearing another baby's name ends the conversation. Both matches start the wait
+    // before a repeat, but only a butterfly passes the test for ordinary play.
+    baby.hear(2, 1000);
+    baby.updates(6);
+    assert.ok(baby.state.voice.repeatAfterLesson > baby.state.developmentTicks);
+    assert.equal(baby.resumes().includes("playWithSprite"), concept === 101, baby.resumes().join(", "));
+    animal.rect = null;
+    baby.updates(30);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+    assert.deepEqual(baby.sent("toy-swat"), []);
+  });
+
   test("the nearest visible " + word + " can teach its name without being picked up", () => {
-    const distant = {concept, rect: [800, 690, 820, 710]};
-    const near = {concept, rect: [490, 656, 510, 676]};
+    const distant = roomVisitor(concept, [800, 690, 820, 710]);
+    const near = roomVisitor(concept, [490, 656, 510, 676]);
     const baby = visitorLesson(concept, word, [distant, near], concept === 102);
     baby.updates(45);
     assert.deepEqual(baby.sent("lesson-turn").at(-1), {turn: "ready", word});
@@ -7970,8 +8055,8 @@ for (const [concept, word] of [[101, "butterfly"], [102, "bunny"]]) {
   });
 
   test("the " + word + " lesson follows one visitor and stops when it leaves", () => {
-    const near = {concept, rect: [490, 656, 510, 676]};
-    const other = {concept, rect: [720, 670, 740, 690]};
+    const near = roomVisitor(concept, [490, 656, 510, 676]);
+    const other = roomVisitor(concept, [720, 670, 740, 690]);
     const baby = visitorLesson(concept, word, [near, other], true);
     baby.updates(10);
     assert.equal(baby.resumes().at(-1), "teach");
@@ -7981,7 +8066,7 @@ for (const [concept, word] of [[101, "butterfly"], [102, "bunny"]]) {
     baby.updates(8);
     assert.notEqual(baby.resumes().at(-1), "teach");
     assert.deepEqual(baby.sent("word-strength"), []);
-    const alone = visitorLesson(concept, word, [{concept: concept === 101 ? 102 : 101, rect: other.rect}], true);
+    const alone = visitorLesson(concept, word, [roomVisitor(concept === 101 ? 102 : 101, other.rect)], true);
     alone.updates(10);
     assert.equal(alone.resumes().includes("teach"), false);
   });

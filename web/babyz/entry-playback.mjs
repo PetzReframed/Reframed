@@ -2359,7 +2359,9 @@ export function createGoalManager(page) {
     page.started("eat");
   }
   function executePlay(goal) {
-    if (butterflyGone(goal.sprite)) {
+    // A search after teaching can also name the bunny. It fails the strong container
+    // check (0x54aeaa, 0x5d66ce–0x5d66f2), while a butterfly passes its flying exception.
+    if (butterflyGone(goal.sprite) || (goal.sprite.grabable === false && !goal.sprite.nonGrabbableFlyingSprite)) {
       goal.status = 5;
       return;
     }
@@ -4092,7 +4094,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // LookAtSprite1 (slot +0x7f4, VA 0x52c47d) follows the middle of the sprite's current draw rectangle.
     // A sprite that is gone leaves the head and the eyes their last aims.
     const peer = hands.get(target)?.peer;
-    if (target.rect) lookAtTarget({sprite: target});
+    // A visitor can have left between the start of a look around the room and its turn in the list.
+    if (target.rect !== undefined) lookAtTarget({sprite: target});
     else look("follow", {at: () => inView(target) ? drawPoint(peer ? peer() : heldRect(target)) : null});
     baby.follows = target;
   }
@@ -5354,7 +5357,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
             (teach || doc.getElementById("babyz-say")?.dataset.mic === "on");
           const offer = seat.lessonBottle ?? seat.offered;
           const offered = offer && inHand(offer) && toyThere(offer) ? offer : null;
-          const target = teaching && (offered && wantConcept(offered) === concept ? offered : lessonTarget(concept));
+          const target = teaching && (offered && wantConcept(offered) === concept ? offered : findWant(concept));
           if (target && !(goal.id === 23 && goal.sprite === target)) {
             goals.addGoal({id: 36, priority, sprite: target, lesson: {...phrase, offered: target === offered}});
             reportLesson(goals.active());
@@ -7666,8 +7669,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // LookAroundAtToys1 keeps the rest of the shown action and enters state 28 (0x52c448). Its entry takes the toys of
     // the room, starts at the first with a count of 0 and pushes the action (0x53d2ac-0x53d2fa). Without toys it looks
     // at a random point, and otherwise it follows the first toy with its look (0x53d37c, 0x53d38c). Its update runs in
-    // the same call (lookUpdate). The page takes the movable toys shown in the baby's room for GetAllToys, whose list
-    // requires kind 6 and excludes type 31 (0x5d70e7-0x5d7172, babyz/autonomous-play.md#bubbles-and-the-baby).
+    // the same call (lookUpdate). GetAllToys lists the room before the possessions of its characters
+    // (0x5d721d–0x5d73c5). The list keeps each sprite so a moving target is still the same visitor or toy.
     if (seat?.state !== "floor") {
       playScript(action);
       return;
@@ -7679,7 +7682,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     keepRest();
     // The entry also sets the automatic look to mode 1 (0x53d2d6).
     goals.free.look = 1;
-    const toys = shownToys();
+    const toys = [...shownToys(), ...looseFeedingToys(), ...roomVisitors(), ...peerToys()].filter(roomToyKind);
     seat.look = {action, toys, index: 0, count: 0};
     pushPlay(action);
     if (toys.length) lookAt(toys[0]);
@@ -8210,10 +8213,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
     return [box.x, box.y, box.x + box.width, box.y + box.height];
   };
-  // The movable toys shown in the baby's room, which the page takes for GetAllToys (lookAround).
+  // The movable toys shown in the baby's room. The Kitchen and visiting animals have their own layers.
   const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind], [data-record-player]:not([display])") ?? [])
     .filter(toy => toy.dataset?.tubSlot === undefined && toy.dataset?.cribX === undefined &&
                    (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
+  function roomToyKind(toy) {
+    // The ordinary GetAllToys match is kind 6 except type 31 (0x5d70e7–0x5d7172).
+    const values = toy.dataset?.toyAdjectives?.split(",", 3);
+    return !values || (Number(values[0]) === 6 && Number(values[2]) !== 31);
+  }
   // GetAllToys(1, 0, list, 1, 0) adds a type and size check to the ordinary kind 6, non-31 match
   // (0x5d70e7–0x5d7218). Limited previews can have a size without a full set of adjectives.
   function inFavoriteList(toy) {
@@ -8315,21 +8323,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     for (const [pose, peer] of hands) {
       if (pose === roomPose || !peer.inArea() || !inView(pose)) continue;
       const toy = peer.heldToy();
-      if (toy && !inHand(toy) && inView(toy) && wantConcept(toy) === concept) toys.push(toy);
+      if (toy && !inHand(toy) && inView(toy) && (concept === undefined || wantConcept(toy) === concept)) toys.push(toy);
     }
     return toys;
   }
-  function lessonTarget(concept) {
-    // The toy word search (0x59a4bc) can find a butterfly or the Back Yard
-    // bunny. They have live rectangles but cannot join the pickup after a lesson.
-    if (concept !== 101 && concept !== 102) return findWant(concept);
+  function roomVisitors() {
     const detail = {sprites: []};
     scene.dispatchEvent?.(new CustomEvent("babyz-lesson-visitors", {detail}));
-    return nearestToy(detail.sprites.filter(sprite => sprite.concept === concept && sprite.rect));
+    return detail.sprites.filter(sprite => sprite.rect);
   }
   function findWant(concept) {
     // GenericFindDesktopConceptMatch (0x594b40–0x594eb6) keeps the first match on a tie.
     // The room list comes before the possessions of characters.
+    if (concept === 101 || concept === 102) return nearestToy(roomVisitors().filter(sprite => sprite.concept === concept));
     const free = findFreeWant(concept);
     const held = peerToys(concept);
     return held.length ? nearestToy(free ? [free, ...held] : held) : free;
@@ -8446,11 +8452,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // FindPlayToy picks the match before looking for a favorite (0x595352–0x59551c).
     // Both use GetAllToys, which lists kind 6 except type 31 (0x5d70e7–0x5d7140).
     const kindOnly = percentChance(50);
-    const toys = shownToys().filter(toy => {
-      const values = toy.dataset.toyAdjectives?.split(",", 3);
-      return (!values || (Number(values[0]) === 6 && Number(values[2]) !== 31)) &&
-        scene.dataset?.heldToy !== toy.id && toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy);
-    });
+    const toys = shownToys().filter(toy => roomToyKind(toy) && scene.dataset?.heldToy !== toy.id &&
+      toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy));
     // The Kitchen draws these toys in separate layers. Recognizing their class
     // during an investigation puts them in the ordinary pool for future play.
     toys.push(...looseFeedingToys().filter(toy => baby.spriteAssociations.has(Number(toy.dataset.toyClass)) && measurable(toy)));
@@ -10847,8 +10850,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // skips missing sprites and searches before the new glance (0x53032a-0x5303ad).
     const toy = seat.lookedAtToy;
     seat.lookedAtToy = null;
-    if (toy.nonGrabbableFlyingSprite) {
-      if (canInvestigate(toy)) searchAndAdd(eventGoalsHere(21, toy, {afterLook: true}));
+    if (toy.nonGrabbableFlyingSprite || toy.type === 12) {
+      // The bunny can start a chase even though it fails the test for investigation.
+      if (toy.type === 12 ? seat.state === "floor" && roomVisitors().includes(toy) : canInvestigate(toy)) {
+        searchAndAdd(eventGoalsHere(21, toy, {afterLook: true}));
+      }
       return;
     }
     if (seat.state !== "floor" || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id ||

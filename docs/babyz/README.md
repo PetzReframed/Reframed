@@ -378,6 +378,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A book could go to another baby with the same name](bugs/port/numbered-import-book.md) | When you import a baby under a numbered name, File Manager asks before attaching the matching book. |
 | [Listening during a sustained sound](bugs/port/listening-during-a-sustained-sound.md) | A baby practicing a word gets time to look back at the toy or reply between fresh sound cues. |
 | [An imported baby appeared at the stock size](bugs/port/imported-body-scale.md) | Scale settings apply to the baby’s clothing, hit areas and new portraits. |
+| [A baby looked past a bottle, a visitor or a playmate’s toy](bugs/port/looking-around-the-room.md) | A glance can lead to picking up a loose bottle or chasing a passing visitor. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |
