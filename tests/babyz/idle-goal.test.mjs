@@ -7186,6 +7186,49 @@ test("withdrawing the offered Spoon or changing the copy or its food ends the le
   }
 });
 
+function milkLesson(hand = "500,674") {
+  const dictionary = {concepts: [
+    {concept: 108, entries: [{words: [[0, "milk"]], talk: [[0, [0, 1]]]}]},
+    {concept: 3, entries: [{words: [[1, "yes"]], talk: []}]},
+  ]};
+  const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180), dictionary,
+                         stored: {development: "1,7,0,1"}, greetings: true, crawl: true, live: true,
+                         spins: true, walk: true, play: true, hold: true, suckle: true});
+  baby.nodes["babyz-say"] = {dataset: {mic: "on"}};
+  baby.moveTo(500, 640);
+  baby.entered();
+  baby.updates(5);
+  const bottle = milkBottle(baby);
+  bottle.dataset.hand = hand;
+  baby.handTakes(bottle.id);
+  // The glance has already noticed this bottle. Its next offer to drink waits 70 updates.
+  Object.assign(baby.state.attention, {held: bottle, heldAt: baby.state.attention.clock});
+  baby.updates(7);
+  return baby;
+}
+
+test("an offered Milk Bottle teaches milk without making the baby drink", () => {
+  const baby = milkLesson();
+  baby.hear(108, 0);
+  baby.updates(45);
+  assert.deepEqual(baby.sent("lesson-turn").at(-1), {turn: "ready", word: "milk"});
+  baby.hear(3, 1);
+  baby.updates(10);
+  assert.deepEqual(baby.sent("word-strength"), [{changes: [{id: 0, phonemes: [0, 1], strength: 20}]}]);
+  assert.deepEqual(baby.sent("suckle-start"), []);
+});
+
+test("a distant or withdrawn Milk Bottle cannot start a lesson", () => {
+  for (const away of [true, false]) {
+    const baby = milkLesson(away ? "830,360" : undefined);
+    if (!away) baby.handTakes("");
+    baby.hear(108, 0);
+    baby.updates(12);
+    assert.equal(baby.resumes().includes("teach"), false);
+    assert.deepEqual(baby.sent("lesson-turn"), []);
+  }
+});
+
 const lessonFeedback = {concepts: [...lesson.concepts,
   {concept: 3, entries: [{words: [[2, "yes"]], talk: []}]},
   {concept: 4, entries: [{words: [[3, "no"]], talk: []}]},

@@ -4894,6 +4894,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the 14th update after it became the offer (0x5566a1, babyz/toys.md#the-offer-test). A seated baby has
     // priority 100 and tests the offer in state 25 instead.
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
+    // A Milk Bottle can supply the word for a lesson (+0x5430, 0x59a46a). Keep it out of
+    // the ordinary reach and refusal tests. The glance offers the drink separately.
+    if (seat.lessonBottle !== toy) seat.lessonBottle = null;
+    if (seat.state === "floor" && toy?.dataset.nippleBall && seat.ticks % 7 === 0) {
+      const near = feedsHere(toy) && measurable(toy) && offeredPoint(drawRect(), drawPoint(heldRect(toy)));
+      seat.lessonBottle = near ? toy : null;
+    }
     const edible = toy?.dataset.edible !== undefined;
     if ((toy?.dataset.mouthBall || edible) && !feedsHere(toy)) {
       seat.offered = null;
@@ -5274,7 +5281,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           // Teach with toy requests a single lesson without changing microphone permissions or state.
           const teaching = voice.tones && walksLive && !voice.cry &&
             (teach || doc.getElementById("babyz-say")?.dataset.mic === "on");
-          const offered = seat.offered;
+          const bottle = seat.lessonBottle;
+          const offered = bottle && toyThere(bottle) ? bottle : seat.offered;
           const target = teaching && (offered && wantConcept(offered) === concept ? offered : findWant(concept));
           if (target && !(goal.id === 23 && goal.sprite === target)) {
             goals.addGoal({id: 36, priority, sprite: target, lesson: phrase});
