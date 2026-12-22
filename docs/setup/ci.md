@@ -560,6 +560,11 @@ version tag. There is no `latest` tag. Use the registry digest in the workflow
 summary to pin exact image bytes. Publishing is serialized and does not change
 DNS, Nginx or a running site.
 
+The workflow pushes both source tags and checks their digests before it updates the
+renderer channel and then the game channel. The registry updates these separately.
+If it reports a missing blob, the job retries that tag after 5 seconds and again
+after 15 seconds using the same checked image. Other errors stop the job immediately.
+
 The first push creates a missing package. For an existing package, grant this repository write access
 under **Manage Actions access**. The workflow preserves each package's visibility.
 

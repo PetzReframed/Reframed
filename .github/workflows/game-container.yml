@@ -386,14 +386,35 @@ jobs:
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
           docker tag "$PICTURE_IMAGE" "$PRODUCTION_PICTURE_IMAGE:$tag"
           docker tag "$PICTURE_IMAGE" "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"
-          docker push "$PRODUCTION_IMAGE:$tag"
-          docker push "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
-          docker push "$PRODUCTION_PICTURE_IMAGE:$tag"
-          docker push "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"
+          # GHCR can report a missing blob after accepting layers. Retry just that tag
+          # from the checked local image. Other failures keep their original exit status.
+          push_checked_tag() {
+            local ref=$1 delay log status
+            for delay in 0 5 15; do
+              if (( delay )); then
+                echo "::warning::Registry reported a missing blob for $ref. Retrying in ${delay}s."
+                sleep "$delay"
+              fi
+              status=0
+              log=$(docker push "$ref" 2>&1) || status=$?
+              printf '%s\n' "$log"
+              if (( status == 0 )); then return 0; fi
+              case "${log,,}" in
+                *"unknown blob"*|*"blob unknown"*) ;;
+                *) return "$status" ;;
+              esac
+            done
+            return "$status"
+          }
+          # Verify both versioned images before moving either public channel.
+          push_checked_tag "$PRODUCTION_IMAGE:$tag"
+          push_checked_tag "$PRODUCTION_PICTURE_IMAGE:$tag"
           digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PRODUCTION_IMAGE:$tag")"
           [[ "${digest%@*}" == "$PRODUCTION_IMAGE" && "${digest#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
           picture_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PRODUCTION_PICTURE_IMAGE:$tag")"
           [[ "${picture_digest%@*}" == "$PRODUCTION_PICTURE_IMAGE" && "${picture_digest#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          push_checked_tag "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"
+          push_checked_tag "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
           printf 'image=%s\n' "$digest" >> "$GITHUB_OUTPUT"
           printf 'Production image: `%s:%s`\nSource/assets tag: `%s:%s`\nDigest: `%s`\nAssets included; no asset mount is needed.\n' "$PRODUCTION_IMAGE" "$PRODUCTION_CHANNEL" "$PRODUCTION_IMAGE" "$tag" "$digest" >> "$GITHUB_STEP_SUMMARY"
           printf 'Pet picture renderer: `%s:%s`\nSame tag: `%s:%s`\nDigest: `%s`\nNo game asset; it fetches the breeds from the game server.\n' "$PRODUCTION_PICTURE_IMAGE" "$PRODUCTION_CHANNEL" "$PRODUCTION_PICTURE_IMAGE" "$tag" "$picture_digest" >> "$GITHUB_STEP_SUMMARY"
