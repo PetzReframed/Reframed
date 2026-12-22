@@ -164,7 +164,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
   });
   const geometry = trace ? prepareTraceModel(model, trace) : model;
   const ordered = depthOrder ? prepareNativeDepthOrder(geometry) : geometry;
-  const prepared = shading ? prepareNativeShading(ordered, 0) : ordered;
+  const prepared = shading ? prepareNativeShading(ordered, ordered.shading?.contrast ?? 0) : ordered;
   let renderPixels = pixels;
   if (shading) {
     if (!(textureSources instanceof Map)) throw new Error("Individual native shading requires indexed texture sources.");
@@ -196,7 +196,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
           ? "Native draw order replays a reset-once, static-group timeline in the neutral camera, not a live ordering lifecycle."
           : "Native draw order is off.",
         shading
-          ? "Native depth shading replays a prepared contrast-zero probe, not saved or live contrast state."
+          ? "Native depth shading uses the model’s Z Shade Slope and starts its depth history at the first frame."
           : "Native depth shading is off."],
     }, renderPixels, { ...individualSurfaceLookups(furSeed), paintballs: true, eyelids, gaze, eyeBallStates,
       preparedGeometryCache });

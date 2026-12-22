@@ -8,7 +8,8 @@
 // in three-quarter view with its head turned to the viewer. A view (VIEWS) poses it as the editor does instead.
 // The ranking of a species' clips (rankClips) reads their raw frames only, so a survey can choose which clips to draw.
 import { previewPassSpecs } from '../../../web/petz/editor/preview-model.js';
-import { inspectPetAppearance } from '../../../web/petz/pet-save.js';
+import { editablePetForPetz5 } from '../../../web/petz/browser-export-target.js';
+import { inspectPetAppearance, savedBodyFatness, PET_HEADER_BYTES, PET_INSPECTION_MAX_BYTES } from '../../../web/petz/pet-save.js';
 import { decodeLnzText, encodeLnzText } from '../../../web/petz/editor/lnz-text.js';
 import { lnzSections } from '../../../web/petz/custom-breed-file.js';
 import { NATIVE_BASE_BODY_AREAS } from '../../../web/petz/native-lnz-ball-groups.js';
@@ -52,11 +53,18 @@ const numbers = line => {
 // What the drawing reads of a pet file: the strict inspection the editor opens a file with (saved needs outside 0 to
 // 100 are reported, not refused), the two definitions as the editor decodes them, the saved age and fatness as saved.
 export function petAppearance(bytes) {
+ // As in the editor, expand a Petz 3/4 save in memory only. The converter
+ // checks both original checksums before it builds the working copy.
+ if (bytes instanceof Uint8Array && bytes.length >= PET_HEADER_BYTES && bytes.length <= PET_INSPECTION_MAX_BYTES &&
+     new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0x318, true) === 0x0acb0002) {
+  bytes = editablePetForPetz5(bytes);
+ }
  const inspection = inspectPetAppearance(bytes, { needs: 'report' });
  const definition = stage => { const { offset, byteLength } = inspection.appearance[stage]; return decodeLnzText(bytes.subarray(offset, offset + byteLength)); };
  const need = name => inspection.biorhythms.find(item => item.name === name).value;
  return { breedName: inspection.breedName, species: inspection.species, ageBand: inspection.ageBand,
-  adult: definition('adult'), juvenile: definition('juvenile'), age: need('Age'), fatness: need('Fatness') };
+  adult: definition('adult'), juvenile: definition('juvenile'), age: need('Age'), fatness: need('Fatness'),
+  bodyFatness: savedBodyFatness(bytes, inspection) };
 }
 
 // The editor's source of breed resources (browser-pet-editor-options.js preview) over a reader made by
@@ -117,7 +125,7 @@ export function nativePassSpecs(base, appearance, master) {
 }
 
 // The renderer of a loaded clip, as the editor makes it (visual-editor.js makeRenderer): a copy of the loaded model and
-// the saved age and fatness at the nearest of 0 and 100, posed by pose, a head shot (headShot: the body's angles as the
+// the saved age and body size derived from fatness, posed by pose, a head shot (headShot: the body's angles as the
 // actor's rotation, the head turned about the neck by the head's, its eyelids and eye target), or else by yaw, a view
 // from -128 to 128 (1/256 of a turn) with the editor's open eyes. blink: the frame of the clip at which the eyes close
 // once as the game blinks them (eyelids.js blinkTrace: shut for three updates), or null.
@@ -132,7 +140,7 @@ export function clipRenderer(loaded, appearance, { pose = null, yaw = 0, blink =
  const eyes = pose?.eyelids ?? eyelidExpressionTargets(NEUTRAL_EYES, 'normal');
  const eyelids = blink === null ? eyes
   : blinkTrace(eyes, base.frames.length, { initialCountdown: blink, closeSample: 0, reopenSample: 0 }).map(row => row.eyes);
- return individualRenderer(base, loaded.pixels, inRange(appearance.age), inRange(appearance.fatness), null,
+ return individualRenderer(base, loaded.pixels, inRange(appearance.age), appearance.bodyFatness ?? inRange(appearance.fatness), null,
   { eyelids, gaze: pose?.gaze ?? null, actorRotation: pose?.actorRotation ?? { yaw, pitch: 0, roll: 0, tilt: 0 },
    headRotation: pose?.headRotation ?? null, furSeed, depthOrder, shading, textureSources: shading ? loaded.textureSources : null });
 }

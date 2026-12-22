@@ -562,6 +562,7 @@ export class VisualPetEditor {
     result.previewState = {
       mode: savedAge ? "saved" : "definition",
       age: savedAge ? appearance.age : 100, fatness: savedAge ? appearance.fatness : 50,
+      bodyFatness: savedAge ? appearance.bodyFatness ?? appearance.fatness : 50,
     };
     if (!Array.isArray(result.base.palette) || result.base.palette.length < 1 || result.base.palette.length > 256 ||
         result.base.palette.some(color => !/^#[0-9a-f]{6}$/i.test(color))) {
@@ -576,7 +577,7 @@ export class VisualPetEditor {
   makeRenderer(result, hidden = null, rotation = this.view()) {
     const eyelids = eyelidExpressionTargets(NEUTRAL_EYES, $("expression").value);
     const base = hidden?.size ? withHiddenBalls(result.base, hidden) : { ...result.base };
-    const renderer = individualRenderer(base, result.pixels, result.previewState.age, result.previewState.fatness, null,
+    const renderer = individualRenderer(base, result.pixels, result.previewState.age, result.previewState.bodyFatness, null,
       { eyelids, actorRotation: rotation });
     views.set(renderer, rotation);
     return renderer;

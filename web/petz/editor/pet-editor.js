@@ -1,5 +1,5 @@
 import { PetDocument } from "../pet-document.js";
-import { inspectPetAppearance, inspectPetHeader, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { inspectPetAppearance, savedBodyFatness, inspectPetHeader, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { decodeLnzText, encodeLnzText, findBytes } from "./lnz-text.js";
 import { PetEditorRefusal, petEditorErrorText } from "./pet-editor-refusal.js";
 import { VisualPetEditor } from "./visual-editor.js";
@@ -227,6 +227,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
       petAppearance: {
         adult: petDefinition("adult"), juvenile: petDefinition("juvenile"),
         age: inRange(model.inspection.biorhythms.find(item => item.name === "Age").value),
+        bodyFatness: model.bodyFatness,
         fatness: inRange(model.inspection.biorhythms.find(item => item.name === "Fatness").value),
       },
     } : null);
@@ -241,6 +242,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     const whole = { key: "whole", label: t("petEditor.region.whole"), offset: 0, byteLength: model.bytes.length, editable: false };
     const info = inspectPetAppearance(model.bytes, INSPECTION);
     model.inspection = info;
+    model.bodyFatness = savedBodyFatness(model.bytes, info);
     model.regions = [whole, ...["adult", "juvenile"].map(stage => ({
       ...info.appearance[stage], key: stage, stage, label: t(`petEditor.region.${stage}`), editable: true,
     })), { key: "picture", label: t("petEditor.region.picture"), offset: info.payloadOffset + info.payloadBytes,

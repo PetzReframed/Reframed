@@ -313,10 +313,20 @@ test('the headless draw stops, with an error of code limits, a pet whose balls r
  assert.throws(()=>context.drawImage(tile,2,2),error=>error.code==='limits');
 });
 
+test('a saved shade slope reaches the depth shading pass, with the master as fallback',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
+ const master=encodeLnzText('[Z Shade Slope]\r\n-20\r\n');
+ for(const [extra,expected] of [['',-20],['[Z Shade Slope]\r\n',-20],['[Z Shade Slope]\r\n100\r\n',100],
+  ['[Z Shade Slope]\r\n0\r\n',0],['[Z Shade Slope]\r\n-12.5\r\n',-12]]){
+  const renderer=clipRenderer(loaded,{...APPEARANCE,adult:APPEARANCE.adult+extra},{master,shading:true});
+  try{assert.equal(renderer.model.nativeShading.contrast,expected);}finally{renderer.dispose();}
+ }
+});
+
 test('the game\'s draw order and depth shading read the key balls and head members the editor leaves out, and draw when asked',async()=>{
  const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
  const master=speciesResource(reader,breed)('LNZ','CATMASTER');
- assert.deepEqual(nativePassSpecs(loaded.base,APPEARANCE,master),{depthOrder:{headBall:24,mouthBalls:[-1,-1,55,56]},shading:{referenceBalls:[6,3]},
+ assert.deepEqual(nativePassSpecs(loaded.base,APPEARANCE,master),{depthOrder:{headBall:24,mouthBalls:[-1,-1,55,56]},shading:{referenceBalls:[6,3],contrast:0},
   headRotation:{pivot:36,balls:[...CAT_HEAD,25].sort((a,b)=>a-b)}},'the master\'s keys; the head\'s base members and the whisker end; the added ball is a body ball');
  assert.deepEqual(nativePassSpecs(loaded.base,{...APPEARANCE,adult:APPEARANCE.adult+'[Key Balls]\r\n52\r\n'},master).depthOrder,{headBall:52,mouthBalls:[-1,-1,-1,-1]},
   'a definition\'s own [Key Balls] replace the master\'s');

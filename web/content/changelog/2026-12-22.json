@@ -19,6 +19,10 @@
     {
       "type": "fix",
       "message": "A visiting pet can no longer be sent home by a late server reply while you adopt it. The adoption sound waits for the first save. If saving fails, keep the pet reference and contact the server operator. Server operators can set how long private recovery copies are kept."
+    },
+    {
+      "type": "fix",
+      "message": "Saved Petz now keep their in-game build in the Basic Petz Editor and Rehome pictures. Rehome pictures can also show shared coat patterns that the original breed doesn’t use."
     }
   ]
 }

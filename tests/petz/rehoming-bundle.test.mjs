@@ -3,6 +3,9 @@ import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {makeHexedBreed} from './custom-breed-fixture.mjs';
+import {petAppearance} from '../../tools/petz/pet_picture/render.mjs';
+import {inspectPetBehavior,PET_STATE_BYTES,sealPetCopy} from '../../web/petz/pet-save.js';
+import {savedPetForPetz4} from '../../web/petz/browser-export-target.js';
 import {openBundleBreeds} from '../../tools/petz/pet_picture/bundle.mjs';
 import {collectRehomingFiles} from '../../web/petz/browser-rehoming-files.js';
 import assert from 'node:assert/strict';
@@ -11,6 +14,41 @@ import {localFileKey} from '../../web/petz/browser-local-files-store.js';
 import {fixture,visitor} from './rehoming-install-fixture.mjs';
 
 const bundleDir=join(process.env.PETZ_ASSETS_DIR||fileURLToPath(new URL('../../build/resources/petz/',import.meta.url)),'native-application');
+
+test('Petz 4 and 5 pictures use the same body size without changing either save',()=>{
+ const bytes=visitor(),info=inspectPetBehavior(bytes),view=new DataView(bytes.buffer,bytes.byteOffset);
+ const trait=info.behavior.traits.find(row=>row.name==='Metabolism');
+ const need=info.biorhythms.find(row=>row.name==='Fatness');
+ const offset=PET_STATE_BYTES-4*(info.biorhythms.length-need.index);
+ view.setInt32(trait.offset,50,true);
+ for(const [fatness,modifier,bodyFatness] of [[10,0,25],[62,0,50],[90,0,80],[90,70,72]]){
+  view.setInt32(trait.offset+15,modifier,true);
+  view.setInt32(offset,fatness,true);
+  sealPetCopy(bytes,info.payloadOffset+info.payloadBytes);
+  const original=bytes.slice(),classic=savedPetForPetz4(bytes).bytes,before=classic.slice();
+  const appearance=petAppearance(classic);
+  assert.equal(appearance.fatness,fatness);
+  assert.equal(appearance.bodyFatness,bodyFatness);
+  assert.deepEqual(appearance,petAppearance(bytes));
+  assert.deepEqual(classic,before);
+  assert.deepEqual(bytes,original);
+  classic[PET_STATE_BYTES-1]^=1;
+  assert.throws(()=>petAppearance(classic));
+ }
+});
+
+test('a saved coat can use common bitmaps outside the first breed’s texture list',
+ {skip:!existsSync(join(bundleDir,'manifest.json'))&&'Requires the built native application bundle'},async()=>{
+ const {reader,breedFor}=await openBundleBreeds(bundleDir);
+ const breed=await breedFor({species:'dog',breedName:'Dalmatian'});
+ const resources=['CALI5','REDRIB','UNKNOWN'].map(name=>({type:'BMP',name}));
+ const [pattern,ribbon,missing]=reader.read(breed.id,{resources}).resources;
+ for(const row of [pattern,ribbon]){
+  assert.ok(row.bytes[2] instanceof Uint8Array,row.name);
+  assert.equal(String.fromCharCode(...row.bytes[2].slice(0,2)),'BM');
+ }
+ assert.deepEqual(missing.bytes,[null,null,null]);
+});
 
 test('a new breed travels from one File Manager to an empty one with its saved pet',
  {skip:!existsSync(join(bundleDir,'manifest.json'))&&'Requires the built native application bundle'},async()=>{

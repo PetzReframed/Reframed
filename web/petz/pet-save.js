@@ -1,3 +1,4 @@
+import { nativeBodyFatness } from "./native-fatness-offsets.js";
 import { patchLnzRegions } from "./byte-patches.js";
 import { BrowserRefusal } from "../shared/browser-refusal.js";
 
@@ -271,8 +272,23 @@ export function replacePetLnz(bytes, replacements, options = {}) {
   return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes + delta, options);
 }
 
+// Use the saved trait without advancing the live pet's clock. Appearance-only
+// previews can still draw files whose behavior records cannot be identified.
+export function savedBodyFatness(bytes, appearance) {
+  const need = appearance.biorhythms.find(item => item.name === "Fatness").value;
+  const value = Math.max(0, Math.min(100, need));
+  let traits;
+  try { traits = behaviorSnapshot(bytes, appearance).behavior.traits; }
+  catch { return value; }
+  return nativeBodyFatness(value, (index, first, last) =>
+    map0To100ToRange(traits[index].storedValue, first, last));
+}
+
 export function inspectPetBehavior(bytes) {
-  const appearance = inspectPetAppearance(bytes);
+  return behaviorSnapshot(bytes, inspectPetAppearance(bytes));
+}
+
+function behaviorSnapshot(bytes, appearance) {
   const payloadEnd = appearance.payloadOffset + appearance.payloadBytes;
   const familyMarker = new TextEncoder().encode("PfMaGiCpEtZIII\0");
   function uniqueMarker(expected, end, label) {
@@ -398,4 +414,4 @@ export function readPetBehavior(file) {
 export function readPetAssociations(file) {
   return readPetWhole(file, inspectPetAssociations);
 }
-import { BEHAVIOR_TRAIT_NAMES, ASSOCIATION_ITEM_LIMIT, validateGoalAssociations } from "./goal-selection.js";
+import { BEHAVIOR_TRAIT_NAMES, map0To100ToRange, ASSOCIATION_ITEM_LIMIT, validateGoalAssociations } from "./goal-selection.js";

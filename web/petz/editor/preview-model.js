@@ -314,8 +314,12 @@ function headMembers(base, definition) {
 // Read these keys only for renderers that turn the head, sort balls by depth or shade the coat.
 export function previewPassSpecs(base, definition, masterSections) {
   const count = base.baseBallCount, order = keyBalls(masterSections, definition, count, [0, 3, 6, 4, 5]), neck = keyBalls(masterSections, definition, count, [2])[0];
+  // Scalar LNZ fields use the signed decimal prefix of the first row.
+  const slope = definition.get("z shade slope")?.[0] ?? masterSections.get("z shade slope")?.[0];
+  const contrast = Number.parseInt(slope, 10) || 0;
+  if (!int32(contrast)) fail("model.integers", { section: "Z Shade Slope", count: 1 });
   return { depthOrder: { headBall: order[0], mouthBalls: order.slice(1) },
-    shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8]) },
+    shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8]), contrast },
     headRotation: { pivot: neck >= 0 ? neck : null, balls: headMembers(base, definition) } };
 }
 

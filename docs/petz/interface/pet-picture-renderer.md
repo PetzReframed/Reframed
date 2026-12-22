@@ -18,11 +18,14 @@ missing coat bitmap. The preview supports indexed 8-bit textures up to
 
 ## What is drawn
 
+The picture tool reads Petz 3 and 4 saves through the [editor's working copy](../../../web/petz/browser-export-target.js)
+and Petz 5 saves directly. It uses the saved Metabolism trait to turn the Fatness need into a body size.
 The pet's two definitions (adult and juvenile), its age and its fatness come from its saved file
 ([`pet-save.js`](../../../web/petz/pet-save.js) `inspectPetAppearance`). Its breed's resources come from the game's
 built bundle, read through the game's own loader ([`native-application-loader.js`](../../../web/petz/native-application-loader.js),
 every file checked against the manifest's size and SHA-256) and made into the provider the game makes, the Bunny's with
-its look textures. The model is the one [Tools > Basic Petz Editor](pet-editor.md#the-preview) draws
+its look textures. The common bitmap library supplies coat textures beyond the stock breed's list.
+The model is the one [Tools > Basic Petz Editor](pet-editor.md#the-preview) draws
 ([`preview-model.js`](../../../web/petz/editor/preview-model.js) and
 [`individual-model.js`](../../../web/petz/individual-model.js) `individualRenderer`), drawn in Node at the game's size
 on a transparent background by a software canvas
@@ -164,6 +167,7 @@ moves a pet between `available/` and `claimed/` by a rename, which one listing c
 
 ## Bugs
 
+- [Saved pet pictures could show the wrong body size or coat](bugs/port/saved-coat-preview.md)
 - [Mixed-breed pets could lose their Rehome pictures](bugs/port/inherited-outline-stopped-rehome-pictures.md)
 - [A waiting pet can stay on its saved portrait](bugs/port/rehoming-animation-retry.md)
 
@@ -209,7 +213,8 @@ the game container ([Docker](../../setup/docker.md#the-pet-picture-renderer)).
 
 - Clothes: the saved pet's clothes are not drawn.
 - The game's depth shading and its native draw order, which the editor leaves off too. The command-line tool can turn
-  them on (`--shading`, `--depth-order`) to compare.
+  them on (`--shading`, `--depth-order`) to compare. Shading uses the pet's `[Z Shade Slope]`,
+  then the species master's value if the pet has none, with zero as the default.
 - A young pet's shape is the preview's approximation of the game's age anatomy (the
   [research inspector rendering](../engine/rendering-size-and-anatomy.md#research-inspector-rendering)).
 - The shadow under the pet, the room and anything the pet holds.

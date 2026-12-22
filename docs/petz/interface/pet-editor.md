@@ -357,8 +357,9 @@ The tool's checks are Node unit tests and two browser checks:
 - Breed files (`.cat`, `.dog`) are not opened.
 - A pet file whose saved needs lie outside 0 to 100 (a file edited by hand, which the game loads) opens: the editor
   reads it with the inspection's report option (`pet-save.js`, `needs: "report"`), the window names those needs and
-  their values, the file keeps them through edits and Put back, and the preview draws the saved age and fatness at the
-  nearest of 0 and 100. The strict inspection's other users keep refusing such a value.
+  their values, and the file keeps them through edits and Put back. The preview bounds age and fatness to 0 through
+  100. It uses the saved Metabolism trait to determine when fatness changes the body, as in play.
+  The strict inspection's other users keep refusing an out-of-range need.
 
 The backup reminder does not open while the editor covers the page: the page's gate (`canShowBackupReminder` in
 `native-application-page.js`) waits while the editor is open, and the reminder comes when it is due after the player
@@ -366,6 +367,7 @@ is back.
 
 ## Bugs
 
+- [Saved pet pictures could show the wrong body size or coat](bugs/port/saved-coat-preview.md)
 - [The editor could not show a bunny](bugs/port/the-editor-could-not-show-a-bunny.md) (port): The preview required a
   master definition, which the Bunny's packet does not hold.
 - [The editor drew a white bunny's specks brown](bugs/port/the-editor-drew-a-white-bunnys-specks-brown.md) (port): The
