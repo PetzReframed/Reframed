@@ -3542,11 +3542,12 @@ export class BaseTexturePreview {
       }
       const diameter = diameters ? diameters[0] : Math.max(1, Math.round(ball.radius * BODY_SCALE * 2));
       // With no angle pointer the pen samples the center and adds no motion to paint textures.
-      const trace = ball.noTextureRotate ? model.frames.map(() => ({ horizontal: 0, vertical: 0, deltaX: 0, deltaY: 0 }))
+      const trace = ball.noTextureRotate
+        ? model.frames.map(() => ({ horizontal: 0, vertical: 0, deltaX: 0, deltaY: 0 }))
         : rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
-          source.width, source.height, diameters || diameter,
-          headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
-          model.actorRotationFrames ?? null, null, textureHistory ? (textureHistory.balls[index] ??= {}) : null);
+        source.width, source.height, diameters || diameter,
+        headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
+        model.actorRotationFrames ?? null, null, textureHistory ? (textureHistory.balls[index] ??= {}) : null);
       // Sources were validated above. Check the window without copying a
       // texture for every ball before the native surface pass samples it.
       texturePlacement(source.width, source.height, diameters ? diameters.find(value => value > 0) : diameter);

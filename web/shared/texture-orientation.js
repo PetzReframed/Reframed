@@ -242,8 +242,12 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
     const [x, y, z] = relativeZ;
     const deltaX = x === 0 && z === 0 ? 0 : rounded(Math.atan2(x, z) * 256 / (2 * Math.PI));
     const deltaY = y === 0 && z === 0 ? 0 : rounded(Math.atan2(y, z) * 256 / (2 * Math.PI));
-    horizontal = (horizontal + deltaX) | 0;
-    vertical = (vertical + deltaY) | 0;
+    horizontal += deltaX;
+    vertical += deltaY;
+    if (history) {
+      horizontal |= 0;
+      vertical |= 0;
+    }
     const sample = sampling?.[index] === false ? { horizontal, vertical, placement: null }
       : traceTexturePlacement(width, height, currentDiameter, horizontal, vertical, history !== null);
     if (sample.placement) {
