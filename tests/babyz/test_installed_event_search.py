@@ -1823,6 +1823,16 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x551797, "je", "0x551874"), (0x5517a0, "cmp", "dword ptr [ecx + 0x54b0], -1"),
                    (0x5517a7, "je", "0x551874"), (0x5517bf, "call", "dword ptr [edx + 0x9e8]"),
                    (0x55183d, "mov", "dword ptr [edx + 0xc], eax"), (0x551871, "mov", "byte ptr [eax], 1")])
+        # GetAllToys lists the room before possessions of characters. Keep the first
+        # match on a tie. The strong container check passes a toy held by a character.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x488), 0x5d7043)
+        self.same([(0x594bba, "push", "0"), (0x594bcc, "call", "dword ptr [edx + 0x488]"),
+                   (0x5d721d, "cmp", "dword ptr [ebp + 0xc], 0"), (0x5d7221, "jne", "0x5d73e0"),
+                   (0x5d73ba, "add", "ecx, 0x3b50"), (0x5d73c0, "call", "0x5e458f"),
+                   (0x594e20, "cmp", "edx, dword ptr [ebp - 0x3c]"), (0x594e23, "jge", "0x594e31"),
+                   (0x594e58, "call", "dword ptr [edx + 0x460]"), (0x54a3b5, "call", "dword ptr [edx + 0x464]"),
+                   (0x5d6660, "call", "0x649b88"), (0x5d6679, "call", "dword ptr [edx + 0x18]"),
+                   (0x5d6683, "je", "0x5d668c"), (0x5d6685, "xor", "al, al")])
         # Goal 23 uses the flag to skip its ordinary trait terms and set priority 98.
         self.same([(0x54ac31, "je", "0x54ac48"), (0x54ac3d, "mov", "dword ptr [edx], 0x62"),
                    (0x54ac43, "jmp", "0x54ad83")])

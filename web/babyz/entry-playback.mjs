@@ -549,8 +549,12 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   if (toy) {
     const bonus = spriteBonus(toy, spriteTraits, spriteAssociations, milliseconds);
     // An empty search filled from the cry replaces the trait terms but keeps the toy bonus (0x54ac26–0x54ac43).
-    if (crying) found.push({name: "playWithSprite", weight: 200 + bonus, priority: 98, sprite: toy});
-    else found.push({name: "playWithSprite", weight: toyPlayWeight(goalTraits, bonus), sprite: toy});
+    if (crying) {
+      const goal = {name: "playWithSprite", weight: 200 + bonus, priority: 98, sprite: toy};
+      // As for a request, keep the concept while approaching a playmate's copy.
+      if (toy.dataset?.babyHolder) goal.concept = wantConcept(toy);
+      found.push(goal);
+    } else found.push({name: "playWithSprite", weight: toyPlayWeight(goalTraits, bonus), sprite: toy});
   }
   // BabyGoalPoop (24) weighs 500 where `poop` says that the poop countdown has run out, the active goal's byte 0x15f is
   // clear and the baby wears a diaper, and the baby does not cry and is as far inside the room as for Babble
@@ -8345,18 +8349,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return detail.sprites.filter(sprite => sprite.rect);
   }
   function findWant(concept) {
+    if (concept === 101 || concept === 102) return nearestToy(roomVisitors().filter(sprite => sprite.concept === concept));
+    return findWantedToy(concept);
+  }
+  function findWantedToy(concept) {
     // GenericFindDesktopConceptMatch (0x594b40–0x594eb6) keeps the first match on a tie.
     // The room list comes before the possessions of characters.
-    if (concept === 101 || concept === 102) return nearestToy(roomVisitors().filter(sprite => sprite.concept === concept));
-    const free = findFreeWant(concept);
-    const held = peerToys(concept);
-    return held.length ? nearestToy(free ? [free, ...held] : held) : free;
-  }
-  function findFreeWant(concept) {
     const toys = shownToys();
     if (concept >= BOTTLE_CONCEPT && concept <= 116) toys.push(...looseFeedingToys());
-    return nearestToy(toys.filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
-      toy.dataset.blockStructure !== "member" && wantConcept(toy) === concept && measurable(toy)));
+    const matches = toys.filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
+      toy.dataset.blockStructure !== "member" && wantConcept(toy) === concept && measurable(toy));
+    return nearestToy(matches.concat(peerToys(concept)));
   }
   function nearestToy(toys) {
     const [x, y] = drawPoint(drawRect());
@@ -8449,7 +8452,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (voice?.cry) {
       // FilterCryingForIt fills the empty slot with GenericFindDesktopConceptMatch (0x55179d–0x551871).
       // The match passes even if the fresh comfort draws miss. No ordinary toy search follows.
-      const toy = voice.cry.concept >= 0 ? findFreeWant(voice.cry.concept) : null;
+      const toy = voice.cry.concept >= 0 ? findWantedToy(voice.cry.concept) : null;
       if (!toy) return null;
       comforting(toy);
       const data = toy.dataset, values = data.toyAdjectives?.split(",", 3);
@@ -10838,8 +10841,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the cry, the poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found.
     // A flying visitor has a live rectangle but no hand or closet ID.
     const goal = drawGoal(todo, random);
-    if (!goal || (goal.name === "playWithSprite" &&
-                  (!toyThere(goal.sprite) || rootedToy(goal.sprite) || inHand(goal.sprite)))) return;
+    if (!goal) return;
+    if (goal.name === "playWithSprite") {
+      if (rootedToy(goal.sprite) || inHand(goal.sprite)) return;
+      // IsSpriteInStrongContainer1 exempts a character holding the toy (0x5d6646).
+      if (goal.concept >= 0 ? !peerToys(goal.concept).includes(goal.sprite) : !toyThere(goal.sprite)) return;
+    }
     // A toy the baby wants gets priority 98 (BabyGoalPlayWithSprite::Filter, 0x54a6d6-0x54a6e8).
     const wanted = (goal.name === "playWithSprite" || goal.name === "playBlocks") && wantsToy(goal.sprite);
     goals.addGoal({id: GOAL_IDS[goal.name],
