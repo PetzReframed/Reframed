@@ -22,7 +22,11 @@ function playroom(records = new Map(), large = false, center = null) {
     ...events(), Math: {random: () => (draws.shift() ?? 0) * 4 / 32768},
     localStorage: {getItem: key => records.get(key), setItem: (key, value) => records.set(key, value),
                    removeItem: key => records.delete(key)},
-    setTimeout(fn, delay) { assert.equal(delay, 1000 / 14); timers.add(fn); return fn; },
+    setTimeout(fn, delay) {
+      assert.equal(delay, toys.some(toy => toy.dataset.babyHolder) ? 30 : 1000 / 14);
+      timers.add(fn);
+      return fn;
+    },
     clearTimeout(fn) { timers.delete(fn); },
   };
   function tick() {
@@ -73,6 +77,7 @@ function playroom(records = new Map(), large = false, center = null) {
     const {action, index} = pose, half = action === 3 ? 8 : action === 9 ? 12 : 10;
     const attrs = {x: "-10", y: String(-half), width: "20", height: String(half * 2),
                    "data-hold": (action + index) + ",-2", display: "none"};
+    if (!large) attrs["data-baby-hold"] = (10 - action + index) + ",3";
     const frame = {pose, remove() {}, getAttribute: key => attrs[key], setAttribute(key, value) { attrs[key] = value; },
                    removeAttribute(key) { delete attrs[key]; }};
     return {frame, count: 2};
@@ -160,22 +165,37 @@ test("a closet copy follows its own grip and keeps its resting action, turn and 
   assert.deepEqual(restored.frame.pose, copy.frame.pose);
 });
 
-test("the baby holds the doll at its centre through action 16 and the transition back to the floor", () => {
+test("a baby holds ball 18 as the doll changes pose, turns, leans and returns to the floor", () => {
   const room = playroom(), [toy] = room.toys;
+  const align = (point, turn, roll) => toy.dispatchEvent({type: "babyz-doll-align", detail: {point, turn, roll}});
   room.baby("hold");
-  toy.transform = "translate(91 154)";
+  align([91, 154], 7, 8);
+  assert.deepEqual(toy.center(), [85, 151]);
   room.tick();
   assert.equal(toy.frame.pose.action, 14);
+  assert.equal(toy.frame.pose.yaw, 2);
+  assert.deepEqual(toy.center(), [95, 151]);
   room.finish();
-  assert.equal(toy.frame.pose.action, 16);
-  assert.deepEqual(toy.center(), [91, 154]);
+  assert.deepEqual(toy.frame.pose, {name: "Panda Bear", action: 16, index: 0, yaw: 7, roll: 8});
+  assert.deepEqual(toy.center(), [97, 151]);
+  const count = room.shown.length;
+  align([100, 170], 7, 8);
+  assert.deepEqual(toy.center(), [106, 167]);
+  room.finish();
+  assert.equal(room.shown.length, count);
+  align([91, 154], -10, 0);
+  room.finish();
+  assert.equal(toy.frame.pose.yaw, -10);
+  assert.equal(toy.frame.pose.roll, 0);
   room.draws.push(24, 20);
   room.baby("drop");
   room.tick();
   assert.equal(toy.frame.pose.action, 19);
   room.finish();
   assert.equal(toy.frame.pose.action, 3);
-  assert.deepEqual(toy.center(), [91, 156]);
+  align([41, 80], 45, -12);
+  room.finish();
+  assert.deepEqual(toy.center(), [97, 153]);
   toy.dispatchEvent({type: "pointerdown", ...hand});
   assert.equal(toy.frame.pose.action, 21);
   room.baby("hold", {offered: true});

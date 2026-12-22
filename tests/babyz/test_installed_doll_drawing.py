@@ -47,6 +47,13 @@ class RebuiltDollDrawingTests(unittest.TestCase):
         self.assertEqual(set(data["models"]), set(DOLLS))
         self.assertEqual(data["actions"][6][-1], 411)
         self.assertEqual(data["actions"][14][-1], 437)
+        for name, model in data["models"].items():
+            with self.subTest(name=name):
+                if name == "Big Teddy Bear":
+                    self.assertFalse(model["attached"])
+                else:
+                    self.assertEqual(model["attached"][0], [2, -20, 0, 0])
+                    self.assertFalse(model["balls"][18]["shown"])
         script = """
 import {readFileSync} from "node:fs";
 import {playableDollFrame} from "./web/babyz/live-models.mjs";
@@ -60,6 +67,7 @@ for (const [name, model] of Object.entries(data.models)) {
       if (seen.has(number)) continue;
       seen.add(number);
       const {frame, count} = playableDollFrame(doc, data, {name, action, index, yaw: (number << 24) >> 24});
+      if (model.attached.length && !/^-?[0-9]+,-?[0-9]+$/.test(frame["data-baby-hold"])) throw Error(name + " grip " + number);
       if (sequence.length !== count || !frame.innerHTML.includes("<path") ||
           !frame["data-hold"].split(",").every(n => Number.isFinite(+n))) throw Error(name + " frame " + number);
     }

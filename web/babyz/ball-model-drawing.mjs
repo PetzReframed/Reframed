@@ -631,6 +631,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   }
   return {bounds, width, height, data,
     ...(model.keepOutlineMask ? {outlineMask: edges} : {}),
+    ...(model.gripBall !== undefined ? {grip: points[model.gripBall]} : {}),
     balls: order.filter(drawn).map(index => [index, points[index][0], points[index][1], halves[index]]),
     irises: shownIrises.map(({after, covered, ...iris}) => {
       const clip = new Uint8Array(width * height);

@@ -8652,9 +8652,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // and blocks share the hand's point (300, 300) from intercom.mjs (VA 0x598b90). SetHoldPoint then clips the toy to the playpen
     // (slot +0x2ec, VA 0x64268f), which moves only a sprite whose host is an area, and the held toy's host is the baby.
     //
-    // Dolls keep the initial attachment index -1 (slot +0x38c, 0x45f260), so the baby holds the middle of
-    // the current pose's rectangle (0x4d5e64). The frame's own grip is for the player. For the Rattle,
-    // AlignToChrz follows UpdateShiftSprite (0x588394) and puts ball 0 on the baby's hand (0x67b5b6–0x67b759).
+    // AlignToChrz follows UpdateShiftSprite (0x588394) and puts the doll's hidden ball 18 or the
+    // Rattle's ball 0 on the baby's hand (0x67b5b6–0x67b759).
     // BabyStateHeld detaches it on a lift (VA 0x539c4c). The hand or a room change can take it away too.
     if (!carried) return;
     if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carry(null);
@@ -8662,6 +8661,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else {
       const point = pivotAt(shownId(), Number(roomPose.dataset.heldBall));
       if (!point) return;
+      if (carried.dataset.doll) {
+        carried.dispatchEvent(new CustomEvent("babyz-doll-align", {detail: {point, turn, roll}}));
+        return;
+      }
       // The Spoon's ball 2 and the Milk Bottle's ball 0 are the grips supplied by the Kitchen.
       if (utensil(carried)) {
         const [hx, hy] = carried.dataset.holdBall.split(",").map(Number);

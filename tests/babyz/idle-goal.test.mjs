@@ -1198,6 +1198,32 @@ test("the player or another baby taking a collection target during the reach kee
   }
 });
 
+function movableDoll(x, y, doll = "Panda Bear", toyKind = "panda-bear") {
+  const toy = movableToy(x, y, 75), poses = [];
+  Object.assign(toy.dataset, {doll, toyKind});
+  toy.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-doll-align") poses.push(detail);
+  };
+  return {toy, poses};
+}
+
+test("a doll receives the baby's moving hand and turn through a crawl", () => {
+  const {toy, poses} = movableDoll(500, 690);
+  const baby = collectingBaby({toy});
+  for (let i = 0; i < 64 && !baby.sent("toy-baby-drop").length; ++i) {
+    baby.update();
+    if (baby.href().startsWith("#carry-384-")) {
+      assert.ok(poses.length);
+      const {point, turn, roll} = poses.at(-1);
+      assert.equal(`translate(${point.join(" ")})`, heldPlace(baby));
+      assert.equal(turn, Number(baby.turn()));
+      assert.equal(roll, 0);
+    }
+  }
+  assert.ok(poses.some(({turn}) => turn !== 0));
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
+});
+
 test("a baby gathers a loose toy, crawls with it and puts it down by the chosen point", () => {
   const toy = movableToy(500, 690), baby = collectingBaby({toy}), shown = [];
   for (let i = 0; i < 64 && !baby.sent("toy-baby-drop").length; ++i) {
@@ -3598,18 +3624,19 @@ test("a baby carries the Rattle by ball 0 of the visible roll and throws it from
   assert.equal(toy.getAttribute("transform"), release);
 });
 
-test("the baby holds the center of the doll's current pose on ball 119", () => {
-  const toy = movableToy(496, 688);
-  toy.dataset = {doll: "Panda Bear", toyKind: "panda-bear", toySize: "75", toyHold: "7,-2"};
+test("the baby sends ball 119 to the doll for grip alignment through a change of pose", () => {
+  const {toy, poses} = movableDoll(496, 688);
+  delete toy.dataset.drawRect;
+  toy.dataset.toyHold = "7,-2";
   const bounds = {x: "-6", y: "-8", width: "20", height: "20"};
   const pose = {dataset: {toyFrame: "Doll", hold: "7,-2"}, getAttribute: name => bounds[name] ?? null};
   toy.querySelectorAll = selector => selector === "[data-toy-frame]" ? [pose] : [];
   const baby = holdingBaby(toy);
-  // The center is (4, 2) in this frame. Ball 119 lies at (507, 604).
-  assert.equal(toy.getAttribute("transform"), "translate(503 602)");
+  // The doll controller applies the projected grip. The baby sends the unshifted hand point.
+  assert.deepEqual(poses.at(-1).point, [507, 604]);
   Object.assign(bounds, {x: "-10", y: "-10"});
   assert.deepEqual(baby.updates(4).at(-1), ["hold-58-1"]);
-  assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+  assert.equal(`translate(${poses.at(-1).point.join(" ")})`, heldPlace(baby));
   assert.deepEqual(baby.update(), ["hold-602-1"]);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
 });
@@ -3973,8 +4000,7 @@ test("a crying baby reaches for a doll and settles only after a successful grab"
   for (const stage of [0, 7]) {
     const state = unmindful(cryingState(null));
     state.development[3] = stage;
-    const toy = movableToy(500, 670, 75);
-    Object.assign(toy.dataset, {doll: "Pink Rag Doll", toyKind: "pink-rag-doll"});
+    const {toy} = movableDoll(500, 670, "Pink Rag Doll", "pink-rag-doll");
     const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
                            play: true, hold: true, entry: "24,24", toys: [toy], words: Array(400).fill(0)});
     for (const node of Object.values(baby.nodes)) {

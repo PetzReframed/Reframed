@@ -134,6 +134,25 @@ test("a carried doll turns around its hand grip with chained attachments in the 
   }
 });
 
+test("a doll projects its hidden baby grip separately from the player's visible grip", () => {
+  const bytes = Buffer.alloc(18 * 9);
+  bytes.writeInt16LE(6, 2 * 9);
+  bytes.writeInt16LE(4, 6 * 9 + 2);
+  const model = form({balls: Array.from({length: 18}, () => ball()).concat(ball({shown: false})),
+                      attached: [[2, -20, 0, 0]], frames: {10: bytes.toString("base64")}});
+  const doc = {createElementNS: () => ({setAttribute(key, value) { this[key] = value; }})};
+  const data = {models: {doll: model}, palette: PALETTE, actions: {16: [10]}};
+  for (const [yaw, roll] of [[0, 0], [64, 0], [-23, 32]]) {
+    const {frame} = playableDollFrame(doc, data, {name: "doll", action: 16, yaw, roll});
+    const pose = {...model, frame: model.frames[10], yaw, roll};
+    const {bounds: [left, top], points} = projectBallModel(pose);
+    const grip = ([x, y]) => [x + Number(frame.x) - left, y + Number(frame.y) - top].join(",");
+    assert.equal(frame["data-baby-hold"], grip(points[18]));
+    assert.equal(frame["data-hold"], grip(points[6]));
+    assert.ok(!drawBallModel(pose).balls.some(([id]) => id === 18));
+  }
+});
+
 test("an added ball lies at its offset from its base ball, turned by that ball's frame angles", () => {
   // A quarter turn about the upright axis takes the offset (6, 0, 0) to (0, 0, -6).
   const baby = form({balls: [ball(), ball({fill: 90}), ball({fill: 120, diameter: 4}), ball({shown: false})],

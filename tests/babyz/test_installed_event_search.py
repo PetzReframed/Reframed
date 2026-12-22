@@ -1669,6 +1669,32 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x67b6b0, "call", "0x4857c4"), (0x67b6b8, "mov", "ecx, dword ptr [eax + 0x3a00]"),
                    (0x67b6fa, "call", "0x4857c4"), (0x67b759, "call", "dword ptr [edx + 0x3c]")])
 
+    def test_dolls_aim_at_the_baby_and_use_a_separate_grip_after_attachment(self):
+        import pefile
+        for name in ("Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Teddy Bear", "Clown Doll"):
+            with self.subTest(name=name):
+                module = pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz" / (name + ".toy")))
+                imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                           for item in entry.imports if item.name}
+                thunk = module.get_dword_at_rva(0x2644 + 0x3f4) - MODULE_BASE
+                self.assertEqual(module.get_data(thunk, 2), bytes.fromhex("ff25"))
+                self.assertIn(imports[module.get_dword_at_rva(thunk + 2)], self.exports[0x67b41f])
+        # InitDoll sets adjective 5 to 100. RunUpdate aligns this toy after UpdateShiftSprite.
+        self.same([(0x69c7b0, "push", "0x64"), (0x69c7b2, "push", "5"),
+                   (0x69c7c2, "call", "dword ptr [edx + 0x23c]"), (0x5882aa, "cmp", "eax, 0x64"),
+                   (0x5882ad, "jne", "0x58839a"), (0x588394, "call", "dword ptr [edx + 0x3f4]")])
+        # Unlike the Rattle, the doll clears the flag and aims its three rotations at the baby's.
+        self.same([(0x69c660, "mov", "byte ptr [ecx + 0x456c], 0"),
+                   (0x69c677, "mov", "dword ptr [eax + 0x4528], 0x12"),
+                   (0x69c684, "mov", "dword ptr [ecx + 0x452c], 6"),
+                   (0x67b449, "mov", "dl, byte ptr [ecx + 0x456c]"), (0x67b451, "je", "0x67b5c4"),
+                   (0x67b5c7, "mov", "eax, dword ptr [edx + 0x38bc]"),
+                   (0x67b5d3, "mov", "edx, dword ptr [ecx + 0x38c0]"),
+                   (0x67b5df, "mov", "ecx, dword ptr [eax + 0x38c4]"),
+                   (0x67b601, "call", "0x4ae505"), (0x67b622, "call", "0x4ae505"),
+                   (0x67b643, "call", "0x4ae505"), (0x67b64e, "mov", "eax, dword ptr [edx + 0x4528]"),
+                   (0x67b6b0, "call", "0x4857c4"), (0x67b6fa, "call", "0x4857c4")])
+
     def test_the_comfort_test_for_a_crying_baby(self):
         # FilterCryingForIt asks a crying baby's IsThisSpriteComforting, which draws percentChance of the sprite's
         # Comforting, adjective 29, and for a baby whose fullness, GetBabyBiorhythm2(1), lies below 30

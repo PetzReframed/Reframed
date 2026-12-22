@@ -1751,8 +1751,24 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     rest = frame;
     toy.dataset.toyHold = frame.getAttribute("data-hold");
   }
+  // AlignToChrz (0x67b5c4) moves the doll's ball 18 to the baby's hand. Reattach on a change of
+  // either pose, including a doll transition while the baby stays still.
+  let dollAt;
+  function alignDoll() {
+    const [x, y] = current.getAttribute("data-baby-hold").split(",").map(Number);
+    place([dollAt[0] - x, dollAt[1] - y]);
+  }
+  if (doll) toy.addEventListener("babyz-doll-align", ({detail: {point, turn, roll}}) => {
+    if (!babyHolds()) return;
+    dollAt = point;
+    alignDoll();
+    if (doll.aim(turn) || roll !== fudger.target) {
+      aimRoll(fudger, roll);
+      nextDollFrame();
+    }
+  });
   function nextDollFrame() {
-    if (turnTimer === null) turnTimer = timers.setTimeout(dollTick, frameTime);
+    if (turnTimer === null) turnTimer = timers.setTimeout(dollTick, babyHolds() ? 30 : frameTime);
   }
   function dollTick() {
     turnTimer = null;
@@ -1766,8 +1782,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     shownRoll = updateRoll(fudger, shownRoll);
     const before = frameBounds(current), {frame, more} = doll.step(shownRoll);
     showDoll(frame);
-    // The hand keeps ball 6 under the pointer. A baby holds the centre and positions it in entry-playback.
+    // The player's grip stays on ball 6 even when a baby has just given up the doll.
     if (pointer !== null) place(carry(heldAt));
+    else if (babyHolds() && dollAt) alignDoll();
     else if (supported()) lastFreePosition = translation();
     else if (!babyHolds()) {
       const {left, top, right, bottom} = frameBounds(frame);
@@ -1775,7 +1792,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       if (!pending.has("motion")) y += before.bottom - bottom;
       place([Math.max(-left, Math.min(width - right, x)), Math.max(-top, Math.min(height - bottom, y))]);
     }
-    if (more || shownRoll || fudger.mode === "drift" || fudger.velocity) nextDollFrame();
+    if (more || shownRoll !== (babyHolds() ? fudger.target : 0) || fudger.mode === "drift" || fudger.velocity) nextDollFrame();
     else savePosition();
   }
   function turnTick() {
@@ -3342,8 +3359,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       }
     }
     if (doll) {
+      dollAt = null;
       doll.baby();
       restTurn();
+      timers.clearTimeout(turnTimer);
+      turnTimer = null;
       nextDollFrame();
     }
     if (tray && toy.dataset.chairSlot !== undefined) {

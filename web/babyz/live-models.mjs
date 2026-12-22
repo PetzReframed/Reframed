@@ -520,6 +520,7 @@ function toyFrame(doc, model, grip = null) {
   const attributes = {"data-toy-frame": grip === null ? "Turn" : "Doll", "data-roll": model.roll,
                       "data-hold": hold, x, y, width, height, display: "none"};
   for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, String(value));
+  if (picture.grip) frame.setAttribute("data-baby-hold", `${picture.grip[0] + x - left},${picture.grip[1] + y - top}`);
   frame.innerHTML = `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="none"/>` +
     pictureMarkup(picture, {dx: x - left, dy: y - top});
   return frame;
@@ -535,7 +536,9 @@ export function playableDollFrame(doc, data, {name, action, index = 0, yaw = 0, 
     for (const place of attached) records.push(place ? attachedRecord(records, place) : null);
     frames[number] = records;
   }
-  const pose = {...model, frame: frames[number], palette: data.palette, yaw, roll, rotationYZ};
+  // Sprite_Doll uses the hidden first added ball when carried by a baby (0x69c677). The big bear has none.
+  const pose = {...model, frame: frames[number], palette: data.palette, yaw, roll, rotationYZ,
+                gripBall: frames[number][18] ? 18 : undefined};
   return {frame: toyFrame(doc, pose, 6), count: sequence.length};
 }
 
