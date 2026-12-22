@@ -546,12 +546,27 @@ test("a different starter cannot acquire an earlier hit in a retained import's n
     return savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(Buffer.from(adoptionUuid(id)).toString("hex"));
   }
   assert.deepEqual(await downloadedMeeting(nativeId), hit);
+  assert.deepEqual(readKeptBaby(storage, guest.id).save, save);
+  open().switch(guest.id);
+  const downloads = [], playing = fileManagerHouse(first, storage, {download: file => downloads.push(file)});
+  // Opening the guest counts a visit. Neither download nor Restore can change that saved copy.
+  const visiting = readKeptBaby(storage, guest.id).save;
+  async function directMeeting(id) {
+    playing.take.click();
+    const bytes = new Uint8Array(await downloads.shift().arrayBuffer());
+    return savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(Buffer.from(adoptionUuid(id)).toString("hex"));
+  }
+  assert.deepEqual(await directMeeting(nativeId), hit);
   const restore = confirm => restoreBabyzBackup({file, storage, houseFirst: first, confirm});
   await assert.rejects(restore(() => false), /cancelled/i);
   assert.deepEqual(JSON.parse(storage.getItem(key)), {[first]: hit});
   await restore(() => true);
   assert.equal(await downloadedMeeting(incoming.nativeId), undefined);
-  assert.deepEqual(readKeptBaby(storage, guest.id).save, save);
+  // The tab left open for the guest can still make a copy after the other tab restores.
+  assert.equal(await directMeeting(incoming.nativeId), undefined);
+  assert.match(playing.status(), /playmate memories/);
+  assert.deepEqual(createBabyState(playing.doc).relations.get({houseId: first}), hit);
+  assert.deepEqual(readKeptBaby(storage, guest.id).save, visiting);
 });
 
 test("a starter whose export identity cannot be kept stays playable without downloading an orphan copy", async () => {
@@ -3763,7 +3778,14 @@ test("malformed original word lists stay intact while the baby can still gain a 
   }
 });
 
-test("a stock import carries new chicken pox spots through Download, File Manager and Restore", async () => {
+function withChecksums(bytes, end) {
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0x31e, bytes.subarray(0x435, end).reduce((a, b) => a + b, 0), true);
+  view.setUint16(0x31c, babySaveHeaderSum(bytes), true);
+  return bytes;
+}
+
+async function stockWithSpots() {
   const first = await sha256(authoredBaby()), source = memoryStorage(), files = [];
   const options = {confirm: () => true, download: file => files.push(file)};
   const home = exportHouse(first, source, options);
@@ -3778,6 +3800,54 @@ test("a stock import carries new chicken pox spots through Download, File Manage
   node.textContent = JSON.stringify(cache);
   birth.exportBaby.click();
   assert.equal(files.length, 1, birth.status());
+  return {first, cache, files, options, sizes, rows};
+}
+
+test("a dependent keeps its own body and both portraits when the primary learns toys and gets spots", async () => {
+  const {first, cache, files, options} = await stockWithSpots();
+  const primary = new Uint8Array(await files[0].arrayBuffer());
+  const child = fullBaby({ancestry: true, role: "other"});
+  const end = readBabySaveParts(primary).bodyEnd, childEnd = readBabySaveParts(child).bodyEnd;
+  // The dependent flag precedes 13 bytes and three empty lists in a new adoption.
+  const flag = end - 26, portrait = primary.slice(end + 9);
+  portrait[portrait.length - 1] ^= 1;
+  const bodyEnd = end + childEnd - 0x435;
+  const paired = withChecksums(Uint8Array.from(Buffer.concat([
+    primary.subarray(0, flag), Uint8Array.of(1), child.subarray(0x435, childEnd),
+    primary.subarray(flag + 1), portrait,
+  ])), bodyEnd);
+  assert.ok(savedBabyLayout(paired));
+  const storage = memoryStorage(), open = () => fileManagerHouse(first, storage, {adoptionCache: cache, ...options});
+  await open().importBaby(new File([paired], files[0].name));
+  const page = open(), spots = "1" + hidden.slice(1);
+  page.feed({chickenPox: 12});
+  page.illness({sick: false, spots});
+  createBabyState(page.doc).rememberToy(-19);
+  page.take.click();
+  const copy = new Uint8Array(await files[1].arrayBuffer()), after = readBabySaveParts(copy).bodyEnd;
+  assert.equal(after, bodyEnd + 136 + 38, page.status());
+  assert.deepEqual(copy.slice(flag + after - bodyEnd), paired.slice(flag));
+  assert.deepEqual(savedToyMatrix(copy).toys, [-19]);
+  assert.equal(readSavedCare(copy, savedBabyLayout(copy).spotLists).illness.spots, spots);
+
+  const chooser = page.nodes["babyz-restore-file"];
+  page.illness({sick: false, spots: hidden});
+  createBabyState(page.doc).rememberToy(22);
+  const tampered = copy.slice();
+  tampered[flag + after - bodyEnd + 1 + CARE_OFFSETS.brains - 0x435] ^= 1;
+  chooser.files = [new File([withChecksums(tampered, after)], files[1].name)];
+  await chooser.change();
+  assert.equal(page.reloads, 0);
+  chooser.files = [files[1]];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  const next = open();
+  assert.equal(next.nodes["baby-energy"].dataset.spots, spots);
+  assert.deepEqual([...next.nodes["babyz-storage"].familiarToys], [-19]);
+});
+
+test("a stock import carries new chicken pox spots through Download, File Manager and Restore", async () => {
+  const {first, cache, files, options, sizes, rows} = await stockWithSpots();
 
   const storage = memoryStorage();
   const open = (target = storage, extra) => fileManagerHouse(first, target, {adoptionCache: cache, ...options, ...extra});
@@ -3803,10 +3873,7 @@ test("a stock import carries new chicken pox spots through Download, File Manage
   function changedCopy(save, offset, value) {
     const bytes = save.slice(), end = readBabySaveParts(save).bodyEnd;
     bytes[at + offset] = value;
-    const view = new DataView(bytes.buffer);
-    view.setUint16(0x31e, bytes.subarray(0x435, end).reduce((a, b) => a + b, 0), true);
-    view.setUint16(0x31c, babySaveHeaderSum(bytes), true);
-    return bytes;
+    return withChecksums(bytes, end);
   }
   const stock = adoptionLinez(cache, "AB", savedBabyCode(before).seed);
   assert.ok(!transferNewSpots(before, stock, spots, expanded.length - 1));

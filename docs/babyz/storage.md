@@ -93,6 +93,8 @@ When babies [meet for the first time](autonomous-play.md#greeting-a-playmate), e
 
 **Download .baby** and **Export .baby** carry [memories of known playmates](save-layout.md#relationships-with-other-babies), including those visiting Grandma. To take both babies to a new house, save each as a `.baby` file and import both. If one is the starter, export that baby first to give it a unique identifier. A second import of the same file can leave two babies with the same identifier. New memories of either stay in the browser until the house can tell them apart. **Back Up** keeps every meeting, including those with the default starter.
 
+If another tab replaces the first baby during a visit, you can still download the imported baby in play. The download warns that it leaves out meetings with the previous first baby. Reload to continue with the restored household.
+
 The [playmate selector](../../web/babyz/house-playmates.mjs) keeps the active baby's identifier and up to two others in `sessionStorage` under `babyz:playmates`. It checks them against the household on load. A damaged save, an unknown appearance or two records claiming one identifier keep that playmate out. Another active baby starts alone. The ZIP leaves out this choice.
 
 ### Grandma's House
@@ -187,7 +189,7 @@ For a house import or a page prepared with `--saved-baby`, **Download .baby** gi
 
 For a [fully parsed save](save-layout.md), the page updates the dirty diaper flag and the [illness flag and spot sizes](illness.md#on-the-pages) in the same copy used for **Download .baby** and **Back Up**. Each existing spot keeps its size and paint number. Only the sign changes to show or hide it. Changing just these flags or spots leaves the stored care time intact. Taking off a diaper without replacing it clears the dirty flag for the next load.
 
-A baby can develop chicken pox after arriving with empty spot lists. For a solo import whose [saved appearance matches a stock form](save-layout.md#illness-in-an-existing-file), **Download .baby** and File Manager can put the baby's new spots in the copy. The browser keeps the pattern alongside the original save. If the copy cannot carry the spots, use **Back Up** to take them with you.
+A baby can develop chicken pox after arriving with empty spot lists. If the [saved appearance matches a stock form](save-layout.md#illness-in-an-existing-file), **Download .baby** and File Manager can put the baby's new spots in the copy. This includes a baby with a dependent. The dependent and both portraits stay unchanged. The browser keeps the pattern alongside the original save. If the copy cannot carry the spots, use **Back Up** to take them with you.
 
 A [clean diaper](autonomous-play.md#poop-on-the-pages) resumes its countdown on a short return. A dirty diaper starts a new one. The `babyz-diaper-clock` event reads the current countdown and time from the playing baby when saving, downloading or backing up. A normal exit saves the last few updates. If the browser closes abruptly the baby resumes from the last successful save.
 
@@ -292,6 +294,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Bringing a baby home played the ordinary room entrance](bugs/port/visitor-landing.md)
 - [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md)
 - [Babies mistook a new first baby for an old playmate](bugs/port/starter-inherited-meetings.md)
+- [An open tab could transfer a meeting to the wrong first baby](bugs/port/stale-starter-download.md)
+- [A baby with a dependent left new toy memories and spots behind](bugs/port/dependent-save-progress.md)
 - [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)
 - [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)
 - [File Manager downloaded a playmate's previous outfit](bugs/port/playmate-download-outfit.md)

@@ -333,6 +333,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const active = (naming || companion) && houseBaby(storage, first, playmateId);
   if (companion && !active) return null;
   const imported = Boolean(active?.save);
+  // The first baby shares a roster key across houses, even while visiting Grandma.
+  // A different tab can replace that baby during this visit.
+  function starterIdentity() {
+    try {
+      return readHouseRecord(storage, first)?.nativeId;
+    } catch {
+      return undefined; // A damaged starter cannot identify a playmate.
+    }
+  }
+  const originalStarter = imported && starterIdentity();
   const header = imported && readBabySaveParts(active.save);
   if (active) {
     section.dataset.adoptionId = active.id;
@@ -1434,8 +1444,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (companion && (!kept || !sameProgress())) throw new Error(stale);
     if (adoptionId) return {file: copyAdoption(adoptionId)};
     const outfit = imported && wardrobe ? liveOutfit() ?? clothes : clothes;
-    return nativeFile(nativeVisit(), outfit, wardrobe, imported && section.dataset.wordStrengthChanges,
-      imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots, imported && section.relations.changes());
+    const meetings = imported && section.relations.changes();
+    const replaced = imported && meetings.has(first) && starterIdentity() !== originalStarter;
+    if (replaced) meetings.delete(first);
+    const result = nativeFile(nativeVisit(), outfit, wardrobe, imported && section.dataset.wordStrengthChanges,
+      imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots, meetings);
+    if (replaced) result.done += " This copy omits playmate memories of the first baby because their identity changed.";
+    return result;
   }
   downloadBaby?.addEventListener("click", () => {
     try {

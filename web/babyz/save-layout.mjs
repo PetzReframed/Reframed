@@ -158,10 +158,10 @@ export function savedBabyLayout(bytes) {
 }
 
 // Compare both resolved Linez caches and the seed, stopping before the garment
-// slots and extra list. Only an empty pair of counts in a complete solo save can grow.
+// slots and extra list. Only the primary baby's empty pair of counts can grow.
 export function emptySpotLists(bytes, record) {
-  return readLayout(bytes, ({dependent, records, spotLists}) => {
-    if (dependent || !records || bytes.subarray(spotLists, spotLists + 8).some(Boolean)) return null;
+  return readLayout(bytes, ({records, spotLists}) => {
+    if (!records || bytes.subarray(spotLists, spotLists + 8).some(Boolean)) return null;
     const stock = record.subarray(0, record.length - 21 * 196 - 4);
     if (records.slots - records.first !== stock.length ||
         !stock.every((value, i) => value === bytes[records.first + i]) ||
@@ -179,7 +179,7 @@ export const MAX_SPRITE_KEYS = 514;
 export function savedToyMatrix(bytes) {
   let matrix;
   try {
-    matrix = readLayout(bytes, ({dependent, matrix}) => dependent ? null : matrix);
+    matrix = readLayout(bytes, ({matrix}) => matrix);
   } catch {
     return null;
   }
@@ -425,6 +425,8 @@ function readLayout(bytes, select) {
     }
     tail();
     if (at !== bodyEnd) return null;
+    // Primary records can change length only after the dependent, both tails
+    // and the number of portraits agree. The entire suffix moves together.
     if (select) return select(primary);
 
     const layout = {spotLists, wordsAt, ...preferences};

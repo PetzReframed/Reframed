@@ -363,6 +363,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Carrying a baby paused the wait between requests](bugs/port/request-waits-while-held.md) | Request waits continue in the hand. Answering a request starts the next wait. |
 | [A crying baby finished a request in its ordinary voice](bugs/port/crying-voice.md) | A spoken request keeps the crying tone while the baby is upset. |
 | [A raised toy escaped a baby's curiosity](bugs/port/high-toy-investigation.md) | An unfamiliar toy can be recognized on sight above the floor. |
+| [An open tab could transfer a meeting to the wrong first baby](bugs/port/stale-starter-download.md) | After Restore replaces the first baby, downloads in another tab leave out memories of the old one. |
+| [A baby with a dependent left new toy memories and spots behind](bugs/port/dependent-save-progress.md) | Downloads can add both to the first baby's records without changing the dependent or either portrait. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
