@@ -2565,7 +2565,7 @@ test("jam scores alternate players, leave space for the hand or line up percussi
   assert.deepEqual(next.scores[0][0], [2, 1]);
 });
 
-test("two stage-seven babies jam in alternating turns and stop when a partner leaves", () => {
+function pianoAndClapper() {
   const {baby, piano, keys} = atPiano(7, 0);
   for (let i = 0; i < 120 && !keys.length; ++i) baby.update();
   assert.deepEqual(keys, [1]);
@@ -2577,11 +2577,60 @@ test("two stage-seven babies jam in alternating turns and stop when a partner le
   partner.binding.pushed({event: 17, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
   for (let i = 0; i < 48 && partner.href() !== "#book-504-0-0"; ++i) partner.update();
   assert.equal(partner.href(), "#book-504-0-0");
-  const notes = [], claps = [];
+  return {baby, keys, partner};
+}
+
+test("a jam keeps both musicians playing past the solo timeout", () => {
+  const {baby, keys, partner} = pianoAndClapper();
+  // Pattern 0, 37 rounds of 22 updates each. Once composed, draws of 0 would end
+  // either solo on the first completed script after update 420.
+  for (const player of [baby, partner]) {
+    player.words.push(...Array(1600).fill(0));
+    player.words.fill(25 * 4);
+  }
+  let notes = 0, claps = 0;
+  for (let i = 0; i < 530; ++i) {
+    if (i === 120) {
+      baby.words.fill(0);
+      partner.words.fill(0);
+    }
+    const before = keys.length;
+    baby.update();
+    const frames = partner.update();
+    if (i < 430) continue;
+    if (keys.length > before) ++notes;
+    if (frames.includes("book-504-0-0")) ++claps;
+  }
+  assert.ok(notes >= 4, `Only ${notes} notes after the solo timeout`);
+  assert.ok(claps >= 4, `Only ${claps} claps after the solo timeout`);
+});
+
+test("a jam plays a first-frame strike cue after an empty rest", () => {
+  const {baby, keys, partner} = pianoAndClapper();
+  baby.nodes["piano-505-0"].dataset.cueMask = String(1 << 6);
+  delete baby.nodes["piano-505-1"].dataset.cueMask;
+  const strikes = [];
+  for (let i = 0; i < 100; ++i) {
+    const before = keys.length;
+    const frames = baby.update();
+    partner.update();
+    if (!frames.includes("piano-505-0")) continue;
+    assert.deepEqual(keys.slice(before), [3]);
+    strikes.push(i);
+  }
+  // A strike shows three frames. Empty and visible updates then alternate for the
+  // single-frame rest. At +20 the rest showed, so the strike waits until +21.
+  // At +40 the queue was empty, so the strike can pop immediately again.
+  assert.deepEqual(strikes.map(at => at - strikes[0]), [0, 21, 40, 61]);
+});
+
+test("two stage-seven babies jam in alternating turns and stop when a partner leaves", () => {
+  const {baby, keys, partner} = pianoAndClapper();
+  const notes = [], claps = [], rests = [];
   for (let i = 0; i < 96; ++i) {
     const before = keys.length;
     baby.update();
-    partner.update();
+    const frames = partner.update();
     if (i === 24) {
       assert.equal(baby.href(), "#piano-516-0");
       assert.equal(partner.href(), "#clothes-525-0");
@@ -2590,13 +2639,15 @@ test("two stage-seven babies jam in alternating turns and stop when a partner le
       assert.equal(keys.at(-1), 3);
       notes.push(i);
     }
-    if (i > 24 && partner.href() === "#book-504-0-0") claps.push(i);
+    if (i > 24 && frames.includes("book-504-0-0")) claps.push(i);
+    if (frames.includes("clothes-525-0")) rests.push(i);
   }
-  assert.ok(notes.length >= 2 && claps.length >= 2);
-  assert.equal(notes[1] - notes[0], 20);
-  assert.equal(claps[1] - claps[0], 20);
-  const offset = Math.abs(claps[0] - notes[0]);
-  assert.ok(offset >= 8 && offset <= 12, offset); // key cue follows the strike by one frame
+  // Each clap is due ten updates after the scheduled piano strike. Frame two
+  // sounds the first key, putting the clap deadlines at +9, +29 and +49. The
+  // clapper has just shown a rest at the first and third, delaying each by one.
+  assert.deepEqual(notes.map(at => at - notes[0]), [0, 21, 40]);
+  assert.deepEqual([9, 29, 49].map(at => rests.includes(notes[0] + at)), [true, false, true]);
+  assert.deepEqual(claps.map(at => at - notes[0]), [10, 29, 50]);
   partner.room.setAttribute("display", "none");
   const before = keys.length;
   for (let i = 0; i < 24; ++i) baby.update();
@@ -2652,10 +2703,9 @@ test("only two hand hits can start a jam with a lone stage-seven baby", () => {
       if (i === 24) assert.equal(baby.href() === "#piano-516-0", joins);
       if (keys.length > before && keys.at(-1) === 3) notes.push(i);
     }
-    if (joins) {
-      assert.ok(notes.length >= 2);
-      assert.equal(notes[1] - notes[0], 20);
-    } else assert.deepEqual(notes, []);
+    // The hand's turn leaves the same 20-update deadlines. Only the second strike
+    // waits an extra update behind a displayed rest.
+    assert.deepEqual(notes.map(at => at - notes[0]), joins ? [0, 21, 40] : []);
   }
 });
 

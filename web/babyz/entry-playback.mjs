@@ -9527,12 +9527,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const jam = music.jam;
     const {players, partners, beats, next, start} = jam;
     const beat = beats[next];
-    if (!beat && players[0] === music) {
-      if (percentChance(25)) return false;
-      startJam(players);
+    if (!beat) {
+      // Only the leader can end or restart the score. A follower waits in the core
+      // pose, including action 516 for the piano's state 53 (0x606424–0x6064aa).
+      if (players[0] === music) {
+        if (percentChance(25)) return false;
+        startJam(players);
+      } else if (done) pushPlay(seat.script === 53 ? 516 : corePose());
+      return true;
     }
     // A follower whose callback came late still gets its turn.
-    if (beat && players[0].count - start >= beat[0]) {
+    if (players[0].count - start >= beat[0]) {
       seat.queue.length = 0;
       Object.assign(seat, {suppress: true, noAlign: true});
       if ((partners.length > 1 || partners[0]) && percentChance(50) && next > 5) {
@@ -9542,6 +9547,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       music.action = music.drum ? drumStrike() : music.partner ? 504 : [518, 505, 517][beat[1]];
       pushPlay(music.action);
       jam.next++;
+      // Only the due strike gets another pop before state 39 reads the cues.
+      // A rest waits for the next update (0x608e8c–0x608f0c).
+      if (done) popFloor();
     } else if (done) {
       music.action = music.drum ? 529 : music.partner ? 525 : 516;
       pushPlay(music.action);
@@ -9608,15 +9616,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         : music.action === 517 ? rand2(6, 7, random) : rand2(1, 7, random);
       toy.dispatchEvent(new CustomEvent("babyz-piano-hit", {detail: {key, musician: roomPose}}));
     }
-    if (!done) return;
+    // The jam flag skips the entire solo tail, including its timeout (0x606662–0x606683).
+    if (music.jam || !done) return;
     if ((music.count > 420 && percentChance(3)) ||
         (music.stage < 2 && music.sinceHit > 140 && percentChance(10))) {
       leaveMusic();
       goals.setPlanStepStatus(3);
-      return;
-    }
-    if (music.jam) {
-      popFloor();
       return;
     }
     // PickNextSoloMusicalScript can repeat a strike, try a quiet phrase or sit back (0x607459-0x6075ef).

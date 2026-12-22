@@ -377,6 +377,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Babies disappeared on the way to Grandma's House](bugs/port/grandma-departure.md) | The hands carry the chosen baby away after the house saves the visit. |
 | [A baby's Rattle kept its pickup angle](bugs/port/a-babys-rattle-kept-its-pickup-angle.md) | The Rattle follows the baby's wrist, and the player's hand can tilt it in depth. |
 | [A raised hand could stop a crawl at the toy chest](bugs/port/raised-hand-at-the-chest.md) | When a hand lifts near the chest the foot on the same side takes its place in the collision check. |
+| [A jam stopped in the middle of a score](bugs/port/jam-session-timing.md) | Babies playing together follow the shared score without the solo time limit. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
