@@ -338,6 +338,15 @@ export function houseAppearance(source, name, saved, seed) {
     }
     form = {...form, balls, attached, textures};
   }
+  // Resolve endpoints on this hairstyle before clothing adds any new balls.
+  if (saved && (!saved.form || saved.form === name) && (!saved.balls || materials)) {
+    const count = form.balls.length;
+    if (saved.lines && (!saved.added || saved.added.length === count - form.baseBallCount) &&
+        saved.lines.every(({start, end}) => start < count && end < count)) form = {...form, lines: saved.lines};
+    if (saved.eyelashes === null || saved.eyelashes?.brows.every(side => side.every(ball => ball < count))) {
+      form = {...form, eyelashes: saved.eyelashes};
+    }
+  }
   if (saved?.fills) {
     // LoadChangedColors drops a marked ball's ordinary texture. DoDrawLine
     // (0x4906fb) inherits a marked line's end color unless it uses the start.

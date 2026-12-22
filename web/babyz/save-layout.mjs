@@ -7,12 +7,24 @@ const encoder = new TextEncoder();
 const marker = encoder.encode("pfmagic1\0"), comments = encoder.encode("pfmagic3\0");
 const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0xaa, 0xcc, 0xbb, 3);
 
+// Linez::StreamOut (0x4ba42b) terminates the lengths and both brow lists with -1.
+// The lash color is a direct palette index (ReallyLoadLinezFile, 0x4bead8).
+function savedEyelashes(rows) {
+  if (rows.length !== 6 || rows.some(row => !row.length) || rows.slice(1, 4).some(row => row.length !== 1)) return;
+  const [lengths, [angle], [spacing], [color], left, right] = rows;
+  for (const list of [lengths, left, right]) if (list.at(-1) === -1) list.pop();
+  if (lengths.length === 1 || lengths.length > 30 || lengths.some(length => length < 0 || length > 100) ||
+      Math.abs(angle) > 64 || spacing < 0 || spacing > 100 || color < -1 || color > 255 ||
+      [left, right].some(list => list.length > 645 || list.some(ball => ball < 0 || ball >= 645))) return;
+  return color < 0 || !lengths.length ? null : {lengths, angle, spacing, color, brows: [left, right]};
+}
+
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
 function savedMaterials(cache, colors, view) {
   const balls = [], lids = [], names = [], paint = [], added = [];
-  const forms = [];
-  let rows, formSections = 0;
+  const forms = [], lines = [], lashes = [];
+  let rows, formSections = 0, lineSections = 0, lashSections = 0;
   const text = cache && new TextDecoder("windows-1252").decode(cache);
   for (const raw of text?.split(/[\r\n]+/) ?? []) {
     const line = raw.split(/;|\/\//, 1)[0].trim();
@@ -20,8 +32,11 @@ function savedMaterials(cache, colors, view) {
       const section = line.toLowerCase();
       rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
         section === "[texture list]" ? names : section === "[paint ballz]" ? paint :
-        section === "[add ball]" ? added : section === "[little one]" ? forms : null;
+        section === "[add ball]" ? added : section === "[little one]" ? forms :
+        section === "[linez]" ? lines : section === "[eyelash info]" ? lashes : null;
       if (rows === forms) formSections++;
+      if (rows === lines) lineSections++;
+      if (rows === lashes) lashSections++;
     } else if (line && rows === forms) {
       if (forms.length < 2) forms.push(line);
     } else if (line && rows === names) {
@@ -36,8 +51,11 @@ function savedMaterials(cache, colors, view) {
       paint.push(fields.every((text, i) => i >= 2 && i <= 4 ?
         /^[+-]?(?:\d{1,8}(?:\.\d{0,12})?|\.\d{1,12})(?:e[+-]?\d{1,2})?$/i.test(text) :
         /^[+-]?\d{1,6}$/.test(text)) ? fields.map(Number) : []);
-    } else if (line && rows && rows.length <= (rows === balls ? 120 : rows === added ? 64 : 1)) {
-      const values = line.split(/[,\s]+/, rows === added ? 16 : 9);
+    } else if (line && rows) {
+      // Keep one excess row and field so an oversized section fails as a whole.
+      const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines ? 645 : rows === lashes ? 6 : 1;
+      if (rows.length > limit) continue;
+      const values = line.split(/[,\s]+/, rows === added ? 16 : rows === lines ? 11 : rows === lashes ? 647 : 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
     }
   }
@@ -65,6 +83,18 @@ function savedMaterials(cache, colors, view) {
   // already contain palette indices and do not go through that translation.
   const aliases = {0: 244, 255: 245, 8: 248, 9: 7};
   const color = value => aliases[value] ?? value;
+  // ParseALineSpec (0x4c1374) resolves the outline from the two edge colors.
+  if (lineSections === 1 && lines.length && lines.length <= 645 && lines.every(row =>
+    (row.length === 9 || row.length === 10) && row[0] >= 0 && row[1] >= 0 && row[2] >= -1 && row[2] <= 8 &&
+    row[3] >= -2 && row[3] <= 255 && row[4] >= -1 && row[4] <= 255 && row[5] >= -1 && row[5] <= 255 &&
+    row[6] >= 0 && row[6] <= 200 && row[7] >= 0 && row[7] <= 200 && row[8] >= -2 && row[8] <= 1 &&
+    (row.length === 9 || (row[9] >= -1 && row[9] <= 3)))) {
+    result.lines = lines.map(([start, end, fuzz, fill, left, right, startWidth, endWidth, outline, mode = -1]) =>
+      ({start, end, fuzz, fill: color(fill), left: color(left), right: color(right), startWidth, endWidth,
+        outline: outline === -2 ? (left === -1 && right === -1 ? -1 : 0) : outline, mode}));
+  }
+  const eyelashes = lashSections === 1 ? savedEyelashes(lashes) : undefined;
+  if (eyelashes !== undefined) result.eyelashes = eyelashes;
   for (const row of result.balls ?? []) [row[0], row[1]] = [color(row[0]), color(row[1])];
   for (const row of result.added ?? []) [row[4], row[5]] = [color(row[4]), color(row[5])];
   for (const row of result.paint ?? []) row[5] = color(row[5]);
