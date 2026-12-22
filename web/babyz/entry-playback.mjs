@@ -1574,7 +1574,7 @@ const PLANS = {
     else if (plan.step % 4 === 1 && !page.holding(goal.sprite)) goals.planFailure();
   },
   // BabyPlanThrowSpriteAtSprite (0x57885d, babyz/toys.md#throwing-the-toy). Its first Execute goes to step 36 for a
-  // plan with a value (+0x28), which neither goal 23 nor the goal 37 of AddGoal gives it (0x5788cd-0x5788f0), and to
+  // plan with a value (+0x28), the baby hit by the throw (0x5788cd-0x5788f0), and to
   // step 4 at once for a plan without a sprite to throw at (0x5788fd-0x57892c), and every Execute that goes to neither
   // turns automatic talking and the automatic look off (slots +0x524 and +0x514, 0x578945, 0x578955). Step 0 goes to
   // step 4 for a baby turned above 0, to the left, with a target whose draw point lies left of its own, or turned below
@@ -1595,6 +1595,7 @@ const PLANS = {
   // sprites and prints the goals (GoalManager::PrintOutGoals, slot +0x28). On a page that does not play the throw the
   // baby lets go and the plan succeeds in step 4.
   41(goals, plan, page, goal, start) {
+    if (start && plan.value) return goals.setupGoToStep(plan, 36);
     if (goal.peer && plan.step < 5 && !page.meeting(goal.peer)) return goals.planFailure();
     if (start && !plan.target) {
       goals.setupGoToStep(plan, 4);
@@ -1628,6 +1629,8 @@ const PLANS = {
       page.feel?.(0, 100, {seconds: 3});
       page.playScript(65);
     } else if (plan.step === 16) goals.planSuccess();
+    else if (plan.step === 36) page.reactToThrow(goal.sprite, goal.peer);
+    else if (plan.step === 40) finishWithTarget(goals, page);
   },
   // BabyPlanBringSpriteToSprite (0x568ff6, babyz/toys.md#bringing-the-toy-to-the-hand). Every Execute turns automatic
   // talking off and sets the look mode to 1 (slots +0x524 and +0x514, 0x569042, 0x569052). Step 0 keeps the held
@@ -2419,6 +2422,15 @@ export function createGoalManager(page) {
     // that does not play the pick-up. After a plan that failed it starts again while the toy lies in no container and
     // not above the horizon and fewer than four plans have failed, and otherwise ends (0x55004c-0x550124). On a page
     // that does not play the hold the baby lets the toy go and the goal ends.
+    // A hit goes straight to the reaction. The projectile need not still be available for pickup
+    // and the thrower can be in a high chair (0x54f89a–0x54f8e1, 0x54ffe0–0x54fff4).
+    if (goal.action) {
+      if (goal.status === 0) {
+        Object.assign(goal.plan, {id: 41, value: goal.action});
+        page.started("throwSpriteAtSprite");
+      } else goal.status = 5;
+      return;
+    }
     if (goal.peer && (!page.meeting(goal.peer) || !page.toyThere(goal.sprite) || page.inHand(goal.sprite))) {
       if (page.holding(goal.sprite)) page.letGo();
       goal.status = 5;
@@ -3712,6 +3724,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       baby.relations.set(peer, {...baby.relations.get(peer), lastInteraction: now()});
       playScript(action);
     },
+    reactToThrow,
     recordThrowHit(pose) {
       // A hit appends a separate row with time zero before updating the ordinary
       // interaction time (0x578c8e–0x578dfe). The two clocks are read independently.
@@ -9080,7 +9093,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ProjectPoint of rand2(96, 128), negative for a turn below 1, by a length of 100, which throws the toy up and to
     // a side. Action 602, with which a script of action 52 ends, carries that cue. The state then looks at the toy
     // (VA 0x539b79). Cue 4 looks at the interactor unless the baby holds it, as it does in plan 27, for which the page
-    // gives playScript none. Cue 5 looks at PlayScript3's third argument, the partner in plans 12 and 2.
+    // gives playScript none. Cue 5 looks at PlayScript3's third argument, the partner in plans 12, 2 and 41.
     // Cue 6 acts only while byte 0x760e is set, which only the crib's state sets.
     const done = popFloor();
     const {interactor} = seat;
@@ -9088,7 +9101,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (done !== null && seat.cues & (1 << 5)) {
       const goal = goals.active();
       if (goal.id === 10) lookAt(goal.sprite);
-      else if (goal.id === 2) lookAt(goal.peer);
+      else if (goal.id === 2 || (goal.id === 37 && goal.action)) lookAt(goal.peer);
     }
     if (done !== null && seat.cues & (1 << 3) && carried) {
       const toy = carried;
@@ -9283,11 +9296,34 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     toy.setAttribute("transform", `translate(${tx + x - mx} ${ty + y - my})`);
     if (flight.done >= count) landFlight();
   }
-  function hitByThrow(thrower) {
+  function hitByThrow(thrower, toy = null) {
     // Both collision handlers record the thrower on the baby hit and a hit on the thrower
-    // (0x649695, 0x64980b, 0x626bc6, 0x626ce9). States 18 and 25 use the link here.
+    // (0x649695, 0x64980b, 0x626bc6, 0x626ce9). The Kitchen handles the food blob itself.
     hands.get(thrower).baby.throwHit = true;
     if (inChair() || seat?.play?.fight) seat.splashedBy = thrower;
+    else if (seat?.state === "floor" && actions[672]) seat.hit = {thrower, toy};
+  }
+  function reactToThrow(toy, thrower) {
+    // Plan 41 step 36. DetachSprites(50, 666) gives the held toy a random angle (0x5d8238–0x5d82df).
+    stopFloorFeeding();
+    if (carried) {
+      const id = carried.id;
+      carry(null);
+      const [dx, dy] = projectPoint(rand2(-128, 127, random), 50);
+      onFeeding?.("toy-baby-drop", {toy: id, dx, dy});
+    }
+    // The anger outlasts the plan. A food splash alone can leave the baby upright (0x57935e–0x57960c).
+    const seconds = rand2(3, 10, random);
+    feel(2, rand2(1, 75, random), {seconds});
+    if (toy || percentChance(50)) {
+      seat.queue.length = 0;
+      seat.suppress = true;
+      look("forward");
+      playScript(672);
+    } else {
+      lookAt(thrower);
+      playScript(corePose());
+    }
   }
   function rebound(toy, velocity) {
     // AlpoSprite::HandleBabyCollisions checks the toy centre once at the end of the flight.
@@ -9298,7 +9334,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const other = hands.get(pose);
       const [l, t, r, b] = other.peer();
       if (x < l || x >= r || y < t || y >= b) continue;
-      other.hitByThrow(roomPose);
+      other.hitByThrow(roomPose, toy);
       return projectPoint(rand2(105, 128, random) * (percentChance(50) ? 1 : -1), 40);
     }
     return velocity;
@@ -11146,6 +11182,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.ticks++;
     baby.ticks++;
     developmentUpdate();
+    // RunUpdate offers the hit once, before the face and the goals. GetShouldIDoHorizon requires
+    // byte 0x51ec, cleared by a lift until the next room entry (0x587dc9–0x587f65, 0x58cc15).
+    if (seat.hit) {
+      const {toy, thrower} = seat.hit;
+      seat.hit = null;
+      const {priority, id} = goals.active();
+      if (priority < 100 && !areWeAsleep() && id !== 11 && horizonPush) {
+        goals.deleteAll(-1);
+        goals.addGoal({id: 37, priority: 100, action: 1, sprite: toy, peer: thrower});
+      }
+    }
     // The tub that holds the baby runs its RunAlways before the baby's update and its own part of RunUpdate after it.
     tubAlways();
     express();

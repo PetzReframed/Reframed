@@ -247,6 +247,47 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "dword ptr [ebp - 0x28], ecx"), ("add", "ecx, 0x954dc"),
                           ("call", "dword ptr [eax + 0x768]")])
 
+    def test_a_floor_hit_replaces_ordinary_goals_with_the_throw_reaction(self):
+        # RunUpdate checks the thrower, priority, sleep, food fight and GetShouldIDoHorizon.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x68), 0x58cc15)
+        self.assertEqual(self.at(0x587dcf, 0x587de2, 0x587e07, 0x587e0b, 0x587e34, 0x587e41,
+                                 0x587e64, 0x587e68, 0x587e86, 0x587e90),
+                         [("mov", "edx, dword ptr [ecx + 0x1678]"), ("je", "0x588062"),
+                          ("cmp", "dword ptr [eax + 0x38], 0x64"), ("setl", "cl"),
+                          ("call", "dword ptr [eax + 0x418]"), ("jne", "0x588062"),
+                          ("cmp", "dword ptr [eax + 4], 0xb"), ("je", "0x588062"),
+                          ("call", "dword ptr [edx + 0x68]"), ("je", "0x588062")])
+        # DeleteAllGoalsBeyondIndex(-1, 0), then goal 37 with the projectile, thrower and value 1.
+        self.assertEqual(self.at(0x587e96, 0x587e98, 0x587eb4, 0x587ebb, 0x587ec3, 0x587ef8, 0x587f15, 0x587f17, 0x587f65),
+                         [("push", "0"), ("push", "-1"), ("call", "dword ptr [edx + 0x34]"), ("push", "1"),
+                          ("add", "eax, 0x166c"), ("add", "edx, 0x167c"), ("push", "0x64"), ("push", "0x25"),
+                          ("call", "dword ptr [eax + 0x10]")])
+        # A nonzero value goes to plan 41 step 36. Detach, then draw duration before strength.
+        self.assertEqual(self.at(0x54f89a, 0x54f8c2, 0x54f8cf, 0x54f8d2, 0x5788cd, 0x5788d3, 0x5788ed),
+                         [("cmp", "dword ptr [eax + 0x28], 0"), ("mov", "dword ptr [ecx + 0x44], 0x29"),
+                          ("mov", "ecx, dword ptr [eax + 0x28]"), ("mov", "dword ptr [edx + 0x68], ecx"),
+                          ("cmp", "dword ptr [eax + 0x28], 0"), ("push", "0x24"), ("call", "dword ptr [eax + 0x68]")])
+        self.assertEqual(self.at(0x57934e, 0x579358, 0x579362, 0x579364, 0x579366, 0x57936e,
+                                 0x579372, 0x579374, 0x579376, 0x57937f, 0x5793ce),
+                         [("push", "0x32"), ("call", "dword ptr [eax + 0x4a8]"), ("push", "0xa"), ("push", "3"),
+                          ("call", "0x4f9165"), ("imul", "eax, eax, 0xe"), ("push", "0x4b"), ("push", "1"),
+                          ("call", "0x4f9165"), ("push", "0x4b"), ("push", "2")])
+        # DetachSprites(50, 666) sets the held toy's speed, then its angle from -128 to 127.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x4a8), 0x5d8114)
+        self.assertEqual(self.at(0x579349, 0x5d827c, 0x5d828d, 0x5d8295, 0x5d82a4, 0x5d82a7, 0x5d82b5, 0x5d82df),
+                         [("push", "0x29a"), ("fild", "dword ptr [ebp + 8]"), ("call", "dword ptr [edx + 0x35c]"),
+                          ("cmp", "dword ptr [ebp + 0xc], 0x29a"), ("sar", "eax, 2"), ("and", "eax, 0x800000ff"),
+                          ("sub", "eax, 0x80"), ("call", "dword ptr [edx + 0x364]")])
+        # Only food (28) draws to skip action 672. The other path keeps the action and looks at the thrower.
+        self.assertEqual(self.slot(BABY_VTABLE, 0xf0), 0x4db72f)
+        self.assertEqual(self.at(0x5794d5, 0x5794d8, 0x5794ed, 0x5794f0, 0x5794fa, 0x5794fe, 0x579516,
+                                 0x579524, 0x579550, 0x57955d, 0x57956a, 0x5795c7, 0x5795fd, 0x57960c),
+                         [("cmp", "eax, 0x1c"), ("jne", "0x5794fc"), ("cmp", "edx, 0x32"), ("setl", "al"),
+                          ("je", "0x579568"), ("push", "2"), ("call", "dword ptr [edx + 0xd4]"),
+                          ("call", "dword ptr [edx + 0xf0]"), ("push", "0x2a0"), ("call", "dword ptr [edx + 0x814]"),
+                          ("push", "0"), ("call", "dword ptr [eax + 0x7f4]"), ("call", "dword ptr [edx + 0x994]"),
+                          ("call", "dword ptr [edx + 0x814]")])
+
     def test_step_status_success_and_failure_update_the_goals(self):
         self.assertEqual(self.at(0x5ac31f), [("call", "dword ptr [eax + 0x14]")])
         for ended, status in ((0x5ac37a, "3"), (0x5ac3e3, "4")):

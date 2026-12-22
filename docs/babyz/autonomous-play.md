@@ -288,7 +288,11 @@ A baby who took a dislike to a playmate can pick up a small toy and throw it at 
 
 **Recording a hit.** Step 4 gives the baby emotion 5 at strength `rand2(1, 50)` until cleanup. While the throw runs, step 5 checks the thrower's hit flag. Once per throw it can record the target's identifier with time zero and update the ordinary interaction time to the current second (`0x578b8b–0x578dfe`, `0x579786–0x57979e`). The page clears the hit flag before a new throw. The original clears it on initialization, and whether it can carry over from an earlier throw is unresolved.
 
-[Installed comparisons](../../tests/babyz/test_installed_goal_manager.py) cover the filter, timers and plan. The [goal tests](../../tests/babyz/goal-manager.test.mjs) check the target, expression and interruption. [Two babies in one room](../../tests/babyz/idle-goal.test.mjs) exercise the approach, a hit and a miss.
+**The baby hit.** A baby hit on the floor can lose its grip on a toy, fall back and look at the thrower as it gets up. A splash of food gives the baby an even chance of keeping its balance and looking directly at the thrower. In both cases the baby gets angry for three to ten seconds. Its next update checks for a hit once. A priority 100 goal, sleep or a food fight rules this reaction out. The original also requires the flag that [a lift clears until the next room](bugs/original/a-lifted-baby-stops-keeping-to-the-floor.md). A thrower can still score a hit after the other baby has been lifted.
+
+The [reaction](bugs/port/playmate-hit.md) takes over as goal 37 with value 1, at priority 100. This sends plan 41 straight to step 36. The baby lets go of any toy at speed 50, at an angle from −128 to 127. On a fall, action 672 plays the impact, can wait on the ground for one action 470, then looks at the thrower on cue 5 before recovering with 471 and sitting for zero to two plays of action 3. A second hit during the reaction leaves it running. The [high chair](feeding.md) and food fight keep their own responses.
+
+[Installed comparisons](../../tests/babyz/test_installed_goal_manager.py) cover the filter, timers, plans and reaction. The [goal tests](../../tests/babyz/goal-manager.test.mjs) check the target, expression and interruption. [Two babies in one room](../../tests/babyz/idle-goal.test.mjs) exercise the approach, a hit, a miss and both food responses.
 
 ### Metascripts
 
@@ -1382,7 +1386,6 @@ These deviations remain:
 - The exact sequence in an original session. Initial random values, actions absent from the pages and fixed strips can change which [script](#metascripts) comes next.
 - What the drama variables other than 1 that vocalizations mark change, and how `HandleVocalization`'s sound about a sprite chooses its action.
 - What field `0x36c4` means in the Cry plan, and what state 16, `BabyStateEatSprite`, plays.
-- What sets the countdown at field `0x5214` that ends `RunUpdate` before `HandleVocalization`, and how often it runs out during play.
 - What field `0x46f0`, which `SetDiaperStatus(1)` sets, changes.
 - How a cry looks in the running original. The drawn tears follow the ball renderer's rules and were not compared with the original's picture. No cry was compared with the running original game, the changing table's included ([the cry on the changing table](clothing.md#the-cry-on-the-changing-table)), and no browser check plays one.
 - A comparison of these sequences with a recorded original session.
@@ -1430,6 +1433,7 @@ These deviations remain:
 | [A familiar toy went unnoticed](bugs/port/familiar-toy-glances.md) | Babies can play with toys before learning their names and find a loose toy they cry for. |
 | [Favorite toys ignored the baby's personality](bugs/port/a-babys-favorite-ignored-familiar-toys.md) | A familiar toy can change what the baby asks for, plays with and finds comforting. |
 | [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
+| [A baby ignored a playmate's hit](bugs/port/playmate-hit.md) | A toy or food thrown at a baby on the floor could bounce or splat without interrupting the baby. |
 | [A baby missed a chance to answer a first gift](bugs/port/first-gift-word.md) | A playmate can learn a toy's name and try to say it during the same handoff. |
 | [A crying baby finished a request in its ordinary voice](bugs/port/crying-voice.md) | A spoken request keeps the crying tone while the baby is upset. |
 | [Earlier scoldings and soothing lasted too long](bugs/port/soothing-and-discipline.md) | Recent corrections and soothing wear off as the baby plays. |

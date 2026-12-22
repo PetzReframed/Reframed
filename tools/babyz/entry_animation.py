@@ -660,8 +660,7 @@ def face_poses(sources):
 def metascripts(sources, actions=METASCRIPTS):
     """The idle goal's metascripts, or those of `actions`, by action ID, each a list of its scripts as
     [command, *arguments] with a rand2 argument as ["rand2", low, high], or nothing when one holds another command,
-    does not play in the wildcard state of header word 2, or is defined differently by the master and the child
-    scripts."""
+    has unexpected script states, or is defined differently by the master and the child scripts."""
     def argument(value):
         if not isinstance(value, Expression):
             return value
@@ -676,7 +675,10 @@ def metascripts(sources, actions=METASCRIPTS):
             action = source.actions.get(action_id)
             if action is None:
                 continue
-            if not action.start_state == action.end_state == source.header_words[0]:
+            # The hit reaction suppresses the transition to its start state (0x579516).
+            # Every other metascript starts and ends in the wildcard state.
+            wildcard = source.header_words[0]
+            if action.start_state != (1 if action_id == 672 else wildcard) or action.end_state != wildcard:
                 return {}
             scripts = []
             for offset in action.scripts:
@@ -737,7 +739,7 @@ STAND_ACTIONS = ((389, 32, 32), (396, 32, 32), (398, 33, 33), (400, 33, 33), (47
 
 def standing_script(script):
     """Keep the eyelid, look and sound commands as short programs before the frames that follow them.
-    The falls can play a layered action chosen by a nested metascript (512 or 514) and a scuffle together."""
+    The falls can play a layered action chosen by a nested metascript (512, 514 or 674) and a scuffle together."""
     frames, before = [], {}
     mask, scuffle, depth = 0, False, 0
     cursor = 0
@@ -761,7 +763,7 @@ def standing_script(script):
         elif (op.command in ("startBlockChance1", "startBlockElse0", "endBlock0", "playLayeredAction3",
                              "setFudgerTarget2", "lookForward0", "playAction2")
               and all(type(arg) is int for arg in op.arguments)):
-            if op.command == "playAction2" and op.arguments not in ((512, 1), (514, 1)):
+            if op.command == "playAction2" and op.arguments not in ((512, 1), (514, 1), (674, 1)):
                 return [], {}
             depth += int(op.command.startswith("startBlock")) - int(op.command == "endBlock0")
             before.setdefault(len(frames), []).append([op.command, *op.arguments])
@@ -772,7 +774,7 @@ def standing_script(script):
     return frames, before
 
 
-def standing_groups(sources, master):
+def standing_groups(sources, master, *, playmates=False):
     """The standing and walking actions, their transitions and the fall's metascripts."""
     programs = metascripts(sources, (12, 13, 511, 512, 514))
     transitions = [action for action, start, end in STAND_TRANSITIONS if transition_action(master, start, end) == action]
@@ -796,6 +798,20 @@ def standing_groups(sources, master):
             variants.setdefault(str(number), []).append(prefix)
             if before:
                 commands[prefix] = before
+    if playmates:
+        # The hit reuses the poses of the first fall in 469, with different sounds and a different start state.
+        reaction = metascripts(sources, (672, 674))
+        matches = [source for _, source in sources if 673 in source.actions]
+        if reaction and len(matches) == 1:
+            source = matches[0]
+            action = source.actions[673]
+            if (action.start_state, action.end_state) == (1, 48) and len(action.scripts) == 1:
+                frames, before = standing_script(source.scripts[action.scripts[0]])
+                if frames:
+                    groups.append(("stand-673-0-", 1, 48, frames))
+                    variants["673"] = ["stand-673-0-"]
+                    commands["stand-673-0-"] = before
+                    programs.update(reaction)
     return groups, variants, programs, {"transitions": transitions, "before": commands}
 
 
@@ -1893,7 +1909,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         variants.update(choices)
                                         scripts.update(programs)
                                 if include_standing and "walk" in candidate["scripts"] and "vocalActions" in candidate:
-                                    standing, choices, programs, practice = standing_groups(sources, master)
+                                    standing, choices, programs, practice = standing_groups(
+                                        sources, master, playmates="664" in scripts)
                                     voices = vocal_actions(sources, (22, 108, 109, 110, 111, 361))
                                     if standing and voices:
                                         idle += standing

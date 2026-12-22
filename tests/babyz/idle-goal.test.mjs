@@ -574,6 +574,17 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
     scripts.standing.before["stand-469-0-"] = {1: [["playAction2", 512, 1]]};
     scripts.actions[512] = [[["lookAtUser0"]]];
     scripts.variants ??= {};
+    if (greetings) {
+      // A playmate's throw. Shorten 673 to its first three frames, through the scuffle.
+      scripts.actions[672] = [[["playAction2", 673, 1], ["playAction2", 470, ["rand2", 0, 1]],
+                               ["cueCode1", 5], ["playAction2", 471, 1], ["playAction2", 3, ["rand2", 0, 2]]]];
+      scripts.actions[674] = [[["playLayeredAction3", 111, 1, 0]]];
+      scripts.standing.before["stand-673-0-"] = {0: [["playAction2", 674, 1]]};
+      scripts.variants[673] = ["stand-673-0-"];
+      nodes["stand-673-0-0"] = frame({states: "1,48", liveFrame: "455", align: "", cueMask: String(1 << 24)});
+      nodes["stand-673-0-1"] = frame({liveFrame: "456"});
+      nodes["stand-673-0-2"] = frame({liveFrame: "457", scuffle: "true"});
+    }
     for (const [action, states] of Object.entries({
       388: "4,32", 389: "32,32", 395: "32,3", 396: "32,32", 397: "4,33", 398: "33,33", 399: "33,3",
       400: "33,33", 434: "32,4", 468: "33,47", 469: "33,48", 470: "48,48", 471: "48,23", 472: "32,47",
@@ -583,6 +594,7 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
       const prefix = `stand-${action}-0-`;
       scripts.variants[action] = [prefix];
       nodes[prefix + "0"] = frame({states, liveFrame: "1"});
+      if (greetings && ["470", "471"].includes(action)) nodes[prefix + "0"].dataset.align = "";
       nodes[prefix + "1"] = frame({liveFrame: "2"});
     }
     nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
@@ -1250,12 +1262,14 @@ test("a baby gathers a loose toy, crawls with it and puts it down by the chosen 
 });
 
 function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false, poop = false,
-                        drinking = false} = {}) {
+                        drinking = false, reaction = false} = {}) {
   const toy = movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
-    walk: true, play: true, hold: true, carry: true, greetings: true, toys: [toy], now: () => 4_000_000};
+    walk: true, play: true, hold: true, carry: true, greetings: true, standing: reaction, toys: [toy], now: () => 4_000_000};
   const left = idleBaby({...options, poop, stored: {development: `1,0,0,${grasp}`}, words: Array(800).fill(0)});
+  const drawLeft = left.handlers["babyz-draw-order"];
   const feeding = drinking && floorBottle(50, left);
-  const right = feeding ? feeding.baby : idleBaby({...options, words: Array(800).fill(0), shared: left});
+  const right = feeding ? feeding.baby : idleBaby({...options, words: Array(800).fill(0), shared: left,
+    voice: reaction, scriptWords: reaction ? [] : undefined});
   for (const baby of [left, right]) {
     unmindful(baby.state);
     baby.state.emotions = null;
@@ -1273,7 +1287,7 @@ function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away 
   // Action 392 continues for thirteen frames after cue 3 while the toy is in flight.
   for (let i = 2; i <= 14; i++) left.nodes["hold-392-" + i] = {dataset: {...left.nodes["hold-392-1"].dataset, cueMask: "0"}};
   left.entered();
-  return {left, right, toys: options.toys};
+  return {left, right, toys: options.toys, drawLeft};
 }
 
 test("a periodic goal draw skips a playmate already targeted by a throw even when a smaller toy appears", () => {
@@ -1309,6 +1323,84 @@ test("a baby with a poor impression can pick up a toy to throw at that playmate"
     assert.equal(record.lastInteraction, miss ? 3995 : 4000);
     assert.equal(right.state.relations.get(left.state).lastInteraction, 3994);
   }
+});
+
+test("a floor hit by a toy interrupts play once, with the fall, brief anger and a look at the thrower", () => {
+  const {left, right} = directedThrow({reaction: true});
+  for (let i = 0; i < 45 && left.href() !== "#hold-392-1"; i++) left.update();
+  left.updates(10);
+  assert.equal(left.state.throwHit, true);
+  assert.ok(!right.resumes().includes("throwSpriteAtSprite"));
+  right.state.emotions = [];
+  // 51 on the percent draw still falls for a toy. The same word chooses one wait on the ground.
+  right.words.fill(51 * 4);
+  right.looks();
+  right.voices();
+  const cues = right.cues();
+  // Frame 455 sounds the movement cue while aligning. The first visible frame is 456.
+  assert.deepEqual(right.update(), ["stand-673-0-1"]);
+  assert.equal(right.cues(), cues + 1);
+  assert.ok(right.looks().some(([kind]) => kind === "forward"));
+  assert.deepEqual(right.state.emotions, [{emotion: 2, about: null, priority: 75, strength: 52, updates: 84}]);
+  // Priority 100 keeps the same reaction running through a second hit.
+  splashFloorBaby(left, right);
+  assert.deepEqual(right.updates(2).flat(), ["stand-673-0-2", "stand-470-0-1"]);
+  assert.ok(right.voices().includes("111a"));
+  assert.deepEqual(right.sent("scuffle"), ["otherwise"]);
+  assert.ok(!right.looks().some(([kind]) => kind === "follow"));
+  // Cue 5 follows the thrower where it is now, after it moved to throw.
+  left.moveTo(540, 650);
+  assert.deepEqual(right.update(), ["stand-471-0-1"]);
+  assert.ok(right.looks().some(([kind, point]) => kind === "follow" && point?.[0] === 540));
+  right.updates(12);
+  assert.equal(right.resumes().filter(name => name === "throwSpriteAtSprite").length, 1);
+  assert.deepEqual(right.sent("toy-baby-hold"), []);
+  assert.deepEqual(right.sent("toy-baby-drop"), []);
+});
+
+function splashFloorBaby(thrower, recipient, draw = recipient.handlers["babyz-draw-order"]) {
+  const detail = {toyTargets: true, food: true};
+  draw({detail});
+  detail.foodHit(thrower.room.ownerSVGElement);
+}
+
+test("a floor hit knocks the toy from the baby's hands at speed 50 in the drawn direction", () => {
+  const {left, right, drawLeft} = directedThrow({reaction: true});
+  for (let i = 0; i < 45 && !left.sent("toy-baby-hold").length; i++) left.update();
+  assert.deepEqual(left.sent("toy-baby-hold"), [{toy: "ball"}]);
+  // The baby holding the ball is the one hit this time. Angle 64 - 128 sends the ball right.
+  left.words.fill(64 * 4);
+  splashFloorBaby(right, left, drawLeft);
+  left.update();
+  assert.deepEqual(left.sent("toy-baby-drop"), [{toy: "ball", dx: 50, dy: 0}]);
+  assert.deepEqual(left.sent("toy-swat"), []);
+});
+
+test("a floor hit by food falls below 50 and looks straight at the thrower from 50", () => {
+  for (const draw of [49, 50]) {
+    const {left, right} = directedThrow({reaction: true});
+    right.words.fill(draw * 4);
+    right.looks();
+    splashFloorBaby(left, right);
+    right.update();
+    assert.equal(right.resumes().at(-1), "throwSpriteAtSprite");
+    assert.equal(right.href() === "#stand-673-0-1", draw < 50);
+    assert.equal(right.looks().some(([kind, point]) => kind === "follow" && point?.[0] === 500), draw === 50);
+  }
+});
+
+test("a floor hit after a lift still counts for the thrower but leaves the landed baby alone", () => {
+  const {left, right} = directedThrow({reaction: true});
+  let grabbed = false;
+  right.pointer("pointerdown", 690, 650, {stopImmediatePropagation() { grabbed = true; }});
+  assert.ok(grabbed);
+  right.pointer("pointermove", 690, 590);
+  right.pointer("pointerup", 690, 590);
+  right.updates(2);
+  splashFloorBaby(left, right);
+  assert.equal(left.state.throwHit, true);
+  right.updates(8);
+  assert.ok(!right.resumes().includes("throwSpriteAtSprite"));
 });
 
 test("only a visible playmate, a zero impression, enough grasp and a small toy allow a directed throw", () => {

@@ -784,7 +784,7 @@ class RebuiltCrawlTests(CrawlInputs):
         entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
                                 include_crib=True, include_chair=True, include_table=True, include_reach=True,
                                 include_crawl=True, include_music=True, include_greetings=True, include_carry=True,
-                                include_entry_choices=True)
+                                include_entry_choices=True, include_standing=True)
         candidate = entry["candidates"][0]
         actions = candidate["scripts"]["actions"]
         variants = candidate["scripts"]["variants"]
@@ -810,6 +810,18 @@ class RebuiltCrawlTests(CrawlInputs):
         self.assertEqual(actions["666"], [[["playLayeredVocalAction3", n, 1, 0]] for n in (118, 118, 108)])
         self.assertLessEqual({"23", "24", "108", "118"}, candidate["vocalActions"].keys())
         self.assertEqual(variants["531"], ["greet-531-0-", "greet-531-1-"])
+        # Action 673 reuses the first standing fall's poses, with its own gesture, cue and scuffle.
+        self.assertEqual(actions["672"], [[["playAction2", 673, 1], ["playAction2", 470, ["rand2", 0, 1]],
+                                          ["cueCode1", 5], ["playAction2", 471, 1], ["playAction2", 3, ["rand2", 0, 2]]]])
+        self.assertEqual(actions["674"], [[["playLayeredAction3", n, 1, 0]] for n in (111, 111, 111, 118, 108, 109, 110)])
+        self.assertLessEqual({"108", "109", "110", "111", "118"}, candidate["vocalActions"].keys())
+        self.assertEqual(variants["673"], ["stand-673-0-"])
+        self.assertEqual(candidate["idleGroups"]["stand-673-0-"]["states"], (1, 48))
+        self.assertEqual(candidate["scripts"]["standing"]["before"]["stand-673-0-"], {0: [["playAction2", 674, 1]]})
+        fall = [index for index, name in enumerate(candidate["heldIds"]) if name.startswith("stand-673-0-")]
+        self.assertEqual([candidate["heldFrames"][i][0] for i in fall], [frames[f"stand-469-0-{i}"] for i in range(16)])
+        self.assertEqual([i for i, index in enumerate(fall) if candidate["heldCueMasks"][index] == 1 << 24], [0])
+        self.assertEqual([i for i, index in enumerate(fall) if candidate["heldScuffles"][index]], [2])
         motions = {name: (frame, mask) for name, (frame, _), mask in
                    zip(candidate["heldIds"], candidate["heldFrames"], candidate["heldCueMasks"], strict=True)
                    if name.startswith(("greet-", "carry-"))}

@@ -238,6 +238,19 @@ def check_voices(page):
 
 
 def check_entry_scripts(page):
+    # The floor hit uses the standing fall's poses with its own movement sound and gesture.
+    hit = page.locator("#baby-scripts").evaluate("""node => {
+      const {actions, variants, standing} = JSON.parse(node.dataset.scripts);
+      const prefix = variants[673][0];
+      const frames = Array.from({length: 16}, (_, i) => document.getElementById(prefix + i).dataset);
+      const gestures = actions[674].map(([op]) => op[1]);
+      return [actions[672][0][0], standing.before[prefix][0], frames[0].states,
+              frames.map(frame => Number(frame.liveFrame)), Number(frames[0].cueMask), frames[2].scuffle,
+              gestures, gestures.every(n => document.getElementById("layered-" + n)?.dataset.poses)];
+    }""")
+    assert hit == [["playAction2", 673, 1], [["playAction2", 674, 1]], "1,48", list(range(455, 471)),
+                   1 << 24, "true", [111, 111, 111, 118, 108, 109, 110], True], hit
+
     # Each baby has a fixed 150-word script table. Inspect the live first frame of each strip before
     # its timer advances. The first three choices share their frames, the fourth has its own strip.
     result = page.evaluate("""() => {
