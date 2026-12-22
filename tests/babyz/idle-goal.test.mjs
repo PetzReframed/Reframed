@@ -2059,11 +2059,11 @@ test("a newborn with no familiar classes can look around and learn without an or
   const toy = discoveryToy("first"), state = createBabyState({getElementById: () => null}, () => 0, () => null);
   // Match, shelf, then 251 chooses LookAroundAtToys. The first zero ends the look and the next selects the toy.
   const baby = idleBaby({state, toys: [toy], investigate: true, entry: "24,24", crawl: true, live: true, spins: true,
-                         walk: true, play: true, words: [0, 0, 1004, ...Array(60).fill(0)]});
+                         walk: true, play: true, words: [0, 0, 1004, ...Array(61).fill(0)]});
   baby.moveTo(500, 650);
   baby.entered();
   assert.deepEqual(baby.resumes(), ["lookAroundAtToys"]);
-  assert.equal(baby.words.length, 60);
+  assert.equal(baby.words.length, 61);
   baby.updates(4);
   assert.ok(baby.resumes().includes("investigateSprite"));
   assert.equal(state.spriteAssociations.get(Number(toy.dataset.toyClass)), 0);

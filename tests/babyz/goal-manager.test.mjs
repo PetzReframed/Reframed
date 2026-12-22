@@ -68,10 +68,11 @@ function investigating(words, size = 40, toy = {}) {
 }
 
 test("investigation can finish immediately or after approaching a small toy", () => {
-  const quick = investigating([29 * 4]);
+  const quick = investigating([29 * 4, 13, 27]);
   assert.deepEqual(quick.steps, ["learn"]);
+  assert.deepEqual(quick.view.words, [27], "the reward consumes one draw after discovery");
   assert.deepEqual(goalsOf(quick.goals), []);
-  const close = investigating([30 * 4, 24 * 4]);
+  const close = investigating([30 * 4, 24 * 4, 13]);
   assert.deepEqual(close.steps, ["approach"]);
   close.goals.setPlanStepStatus(3);
   assert.deepEqual(close.steps, ["approach", "learn"]);
@@ -82,7 +83,7 @@ test("investigation can finish immediately or after approaching a small toy", ()
 test("a bottle, dropper and spoon skip the approach and the discovery roll", () => {
   for (const dataset of [{suckle: "", nippleBall: "0,-6"}, {suckle: "", toyKind: "medicine-dropper"},
                          {mouthBall: "2,0"}]) {
-    const {goals, steps, view} = investigating([99 * 4], 40, {dataset});
+    const {goals, steps, view} = investigating([13, 99 * 4], 40, {dataset});
     assert.deepEqual(steps, ["learn"]);
     assert.deepEqual(goalsOf(goals), []);
     assert.deepEqual(view.words, [99 * 4]);
@@ -90,7 +91,7 @@ test("a bottle, dropper and spoon skip the approach and the discovery roll", () 
 });
 
 test("a rooted flower doesn't skip the watch for a small toy", () => {
-  const {goals, steps, view} = investigating([30 * 4, 0, 49 * 4, 0]);
+  const {goals, steps, view} = investigating([30 * 4, 0, 49 * 4, 0, 13]);
   view.rootedToy = () => true;
   goals.setPlanStepStatus(3);
   assert.deepEqual(steps, ["approach", 49]);
@@ -101,7 +102,7 @@ test("a rooted flower doesn't skip the watch for a small toy", () => {
 
 test("a baby watches with action 49 or 51 and learns the class when the watch ends", () => {
   for (const [size, skip, pick, action] of [[99, 25, 49, 49], [100, 0, 50, 51]]) {
-    const {goals, steps, view} = investigating([30 * 4, skip * 4, pick * 4, 50 * 4], size);
+    const {goals, steps, view} = investigating([30 * 4, skip * 4, pick * 4, 50 * 4, 13], size);
     goals.setPlanStepStatus(3);
     assert.deepEqual(steps, ["approach", action]);
     assert.equal(goals.active().plan.step, 5);
@@ -115,7 +116,7 @@ test("a baby watches with action 49 or 51 and learns the class when the watch en
 });
 
 test("a raised toy the baby can still reach goes from the approach to a watch", () => {
-  const {goals, steps, room} = investigating([120, 100, 0, 200]);
+  const {goals, steps, room} = investigating([120, 100, 0, 200, 13]);
   room.high = true;
   goals.update();
   assert.deepEqual(steps, ["approach", 49]);

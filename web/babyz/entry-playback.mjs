@@ -1465,7 +1465,7 @@ const PLANS = {
       goals.setupGoToStep(plan, 20);
     } else if (plan.step === 20) {
       page.learnToy(sprite);
-      goals.planSuccess();
+      finishWithTarget(goals, page);
     }
   },
   // BabyPlanLookAroundAtToys (0x56effe): the turn test of step 0 (faceUserFirst), then LookAroundAtToys1(2) in step 4

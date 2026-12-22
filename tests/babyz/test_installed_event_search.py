@@ -334,6 +334,14 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x530e77, "call", "dword ptr [edx + 0x418]"), (0x530e8c, "cmp", "dword ptr [eax + 0x5490], -1"),
                    (0x530ea5, "cmp", "eax, 0x1e"), (0x530ea8, "je", "0x530ed5"),
                    (0x530ecf, "call", "dword ptr [edx + 0x8c0]")])
+        # HandleEvents asks silently. Only an unknown sprite on the non-silent path
+        # can trigger event 22 in the ordinary shell, and the play partner is a character.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x50c), 0x5dacb0)
+        self.same([(0x57e677, "je", "0x57e6b1"), (0x57e6ab, "je", "0x57e785"),
+                   (0x57e6ce, "mov", "ecx, dword ptr [ebp + 0x10]"), (0x57e6d9, "jne", "0x57e780"),
+                   (0x57e74d, "push", "0x1e"), (0x57e770, "push", "0x16"),
+                   (0x57e77a, "call", "dword ptr [eax + 0x410]"),
+                   (0x59739d, "call", "dword ptr [edx + 0x76c]")])
         # GetSpriteRelationship returns DoIKnowOfSprite at +4. An ordinary toy checks the signed
         # class in the 36-byte key record, without reading the association score.
         self.same([(0x57e62e, "call", "0x5b547e"), (0x57e636, "mov", "byte ptr [ecx + 4], al"),
@@ -387,6 +395,8 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x56ed22, "call", "0x5b55bb"), (0x5b5631, "call", "0x5b547e"),
                    (0x5b56bb, "push", "0"), (0x5b56fd, "call", "0x5b6cff"),
                    (0x56ed9c, "push", "0x15"), (0x56eda6, "call", "dword ptr [edx + 0x410]"),
+                   (0x56edc0, "call", "dword ptr [edx + 0xc]"), (0x56edcc, "mov", "ecx, dword ptr [eax + 0xc]"),
+                   (0x56edd2, "push", "0"), (0x56edd4, "push", "1"),
                    (0x56ede9, "call", "dword ptr [edx + 0x8dc]"), (0x56ee03, "call", "dword ptr [edx + 0x54]")])
 
     def test_investigation_watches_reuse_the_cry_and_sitting_actions(self):
