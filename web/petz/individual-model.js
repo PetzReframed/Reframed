@@ -154,6 +154,8 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
   if (typeof shading !== "boolean") throw new Error("Individual native shading requires an explicit boolean option.");
+  const drawOptions = { paintballs: true, eyelids, gaze, eyeBallStates,
+    nativeWhiskers: trace === null && (depthOrder || shading || eyelids !== null || eyeBallStates !== null) };
   const source = rawResourceOwners.get(base);
   const model = prepareBodyModel(base, {
     attachments: true, projections: true, moves: true, head: true, extensions: true,
@@ -200,9 +202,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
         shading
           ? "Native depth shading uses the model’s Z Shade Slope and starts its depth history at the first frame."
           : "Native depth shading is off."],
-    }, renderPixels, { ...individualSurfaceLookups(furSeed), paintballs: true, eyelids, gaze, eyeBallStates,
-      nativeWhiskers: trace === null && (depthOrder || shading || eyelids !== null || eyeBallStates !== null),
-      preparedGeometryCache });
+    }, renderPixels, { ...individualSurfaceLookups(furSeed), ...drawOptions, preparedGeometryCache });
   } catch (cause) {
     preparedGeometryCache?.dispose();
     throw cause;

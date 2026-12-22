@@ -25,12 +25,11 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
-- [Saved pet pictures could show the wrong body size or coat](bugs/port/saved-coat-preview.md)
-
 - [Restore Original Colors left painted fur looking different](bugs/port/restore-painted-coats.md) (port, fixed).
 - [The browser menu opened over the Toy Case menu](bugs/port/toy-case-context-menu.md)
 - [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)
 
+- [Saved pet pictures could show the wrong body size or coat](bugs/port/saved-coat-preview.md)
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
 - [The Test Pen started at the saved age after selecting Child or Adult](bugs/port/editor-trial-age.md)
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)

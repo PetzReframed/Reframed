@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {rawOrientationTrace} from '../../web/shared/texture-orientation.js';
+import {preparePaintballRendering} from '../../web/petz/paintball-surface.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
@@ -15,8 +17,7 @@ import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '
 import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-tool.js';
 import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-options.js';
 import {individualRenderer} from '../../web/petz/individual-model.js';
-import {rawOrientationTrace,rotateNativeActorPoint} from '../../web/shared/texture-orientation.js';
-import {preparePaintballRendering} from '../../web/petz/paintball-surface.js';
+import {rotateNativeActorPoint} from '../../web/shared/texture-orientation.js';
 import {eyelidExpressionTargets,eyelidPose} from '../../web/petz/eyelids.js';
 import {createNativeBitmapPaletteTables,createNativeTextureCodec} from '../../web/petz/native-texture-codec.js';
 
