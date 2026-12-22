@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "File Manager now loads more custom Petz 4 toyz, including toys with high IDs and shorter animations. Custom bags, treat boxes and sprays can keep their own pictures for the items they produce. If you import a Despawn Phaser or Pet Despawn Phaser, you can send Petz back to the Case. An imported Sleep Ray can put them to sleep."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager now accepts custom Petz 4 bows that previously failed with “Invalid item geometry row.”"
+    },
+    {
+      "type": "fix",
+      "message": "Long or back-to-back animations on imported toyz no longer stop the game at 256 frames. More Petz 4 and 5 treat boxes and sprays can be imported with their own IDs."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a Clothes Closet crash and missing garment parts caused by extra blank lines in custom clothing. Embedded patterns also work when the file spells out the default texture size."
+    }
+  ]
+}

@@ -15,6 +15,16 @@ anchors. Each following ball refers to an earlier ball in the garment,
 and lines must join two distinct balls in that model. The game uses
 the checked rows while File Manager keeps the original upload for download.
 
+Some custom bows also failed with “Invalid item geometry row.” The
+reader expected three size values and rejected the thin right outline
+used on one side of the bow. The
+[clothing parser](../../../../web/petz/native-lnz-clothing-added.js)
+accepts a trailing `-1 -1` after the sizes to use all the balls and lines
+in the model. The [renderer](../../../../web/petz/native-thin-circle.js)
+uses outline type `-2` for a one-pixel right edge. File Manager accepts
+both conventions for custom garments and rejects an incomplete pair
+or an explicit count that could resize the model during attachment.
+
 A second check rejected resized Petz 4 closet pictures because it
 expected the original unpacked pixel offsets. The
 [filmstrip converter](../../../../web/petz/browser-item-sprites.js)

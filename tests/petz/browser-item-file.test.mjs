@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {inspectItemFile,itemResources,stockItemById,ItemFileError} from '../../web/petz/browser-item-file.js';
+import {encodeSprite,filmstripSprite,validateToySprite,scan} from '../../web/petz/browser-item-sprites.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from '../../web/petz/native-item-code-evidence.js';
 import {readItemModule,customBreedSha256} from '../../web/petz/custom-breed-file.js';
 import {gameFilesAvailable,gameFiles} from './game-files.mjs';
@@ -31,16 +32,21 @@ function alias(original,id,initial='Z'){
 // A minimal resource directory exercises the reader in asset-free CI.
 // Only the test program fingerprint and the synthetic CLZ digest are
 // substituted. IDs and resource keys use the two actual game catalogs.
-function garmentModule(t,name,definition){
- const legacy=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Clothes/'+name);
- const bytes=Buffer.alloc(2048);
+function emptyItemModule(size){
+ const bytes=Buffer.alloc(size);
  const u16=(at,n)=>bytes.writeUInt16LE(n,at),u32=(at,n)=>bytes.writeUInt32LE(n,at);
  u16(0,0x5a4d);u32(60,128);u32(128,0x4550);u16(132,0x14c);u16(134,2);
- u16(148,224);u16(152,0x10b);u32(244,16);u32(264,8192);u32(268,1024);
- for(const [entry,key,rva,offset,size] of [[376,'.text',4096,512,512],[416,'.rsrc',8192,1024,1024]]){
+ u16(148,224);u16(152,0x10b);u32(244,16);u32(264,8192);u32(268,size-1024);
+ for(const [entry,key,rva,offset,size] of [[376,'.text',4096,512,512],[416,'.rsrc',8192,1024,bytes.length-1024]]){
   bytes.write(key,entry);
   u32(entry+8,size);u32(entry+12,rva);u32(entry+16,size);u32(entry+20,offset);
  }
+ return bytes;
+}
+function garmentModule(t,name,definition){
+ const legacy=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Clothes/'+name);
+ const bytes=emptyItemModule(2048);
+ const u16=(at,n)=>bytes.writeUInt16LE(n,at),u32=(at,n)=>bytes.writeUInt32LE(n,at);
  const wide=(at,s)=>{u16(at,s.length);return at+2+bytes.write(s,at+2,'utf16le');};
  const stem=name.slice(0,-4),key=legacy.key.toUpperCase();
  wide(1424,'CLZ');wide(1440,key);
@@ -86,8 +92,7 @@ test('Petz 4 long pants preserve edited colors in the Petz 5 slot',t=>{
  assert.equal(new TextDecoder().decode(resource.bytes),flat('Pant_Long',29));
 });
 
-test('Petz 4 closet frames use the converted dimensions for their unpacked offsets',async()=>{
- const {encodeSprite,filmstripSprite,validateToySprite,scan}=await import('../../web/petz/browser-item-sprites.js');
+test('Petz 4 closet frames use the converted dimensions for their unpacked offsets',()=>{
  const pixels=Uint8Array.of(15,16,17,0,18,19,20,0);
  const frames=[0,4].map(at=>({x:0,y:0,width:3,height:1,block:{at,stride:4}}));
  const groups=[{name:'AwayA',frames}],original=new Uint8Array(encodeSprite(pixels,groups));
@@ -101,6 +106,116 @@ test('Petz 4 closet frames use the converted dimensions for their unpacked offse
  assert.equal(second[16],2);
  second[16]=1;
  assert.throws(()=>validateToySprite(original,sprite,true));
+});
+
+// One indexed pixel per frame. A null frame advances the animation without a rectangle.
+function toyStrip(...sequences){
+ const count=sequences.reduce((n,row)=>n+row.length-1,0);
+ const header=Buffer.alloc(12+40*count),data=[];
+ header.writeUInt32LE(101);header.writeUInt16LE(count,4);header.writeUInt16LE(1,6);header.writeUInt16LE(1,8);
+ let at=12;
+ const groups=sequences.map(([name,...colors])=>{
+  header.write(name,at+16);
+  const frames=colors.map((color,i)=>{
+   const size=Number(color!==null),block=size?{at:data.length,stride:4}:null;
+   header.writeInt16LE(size,at+4);header.writeInt16LE(size,at+6);
+   if(i===colors.length-1)header.writeUInt32LE(4,at+32);
+   header.writeUInt32LE(data.length,at+36);
+   if(block)data.push(color,0,0,0);
+   at+=40;
+   return {x:0,y:0,width:size,height:size,block};
+  });
+  return {name,frames};
+ });
+ const pixels=Uint8Array.from(data),sprite=new Uint8Array(encodeSprite(pixels,groups));
+ encodeSprite(pixels,groups,sprite);
+ return {header,pixels,sprite};
+}
+
+for(const [name,petz4,childKey] of [
+ ['Coal Bag',true,'COAL_X1'],['Perfume Spray Bottle',true,'MIST_P1'],['Beef Treat Box',false,'TREA_B1']
+])test(name+' maps the second descriptor to its own renamed child filmstrip',t=>{
+ const bytes=emptyItemModule(3072),dir=bytes.subarray(1024);
+ const u16=(at,n)=>dir.writeUInt16LE(n,at),u32=(at,n)=>dir.writeUInt32LE(n,at);
+ const wide=(at,s)=>{u16(at,s.length);return at+2+dir.write(s,at+2,'utf16le');};
+ const template=NATIVE_ITEM_CODE_EVIDENCE.find(r=>!!r.petz4===petz4&&r.templateId==='Toyz/'+name+'.toy');
+ const synthetic={...template,sha256:customBreedSha256(bytes.subarray(512,1024))};
+ NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
+ t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
+ const main=toyStrip(['RestingA',21]),away=toyStrip(['AwayA',22]),child=toyStrip(['RestingA',23]);
+ const end=wide(wide(818,'Sample'),'PACK')+10; // five trailing empty strings
+ u32(864,2);dir.write('Sprite_PACK',868);u32(932,61000);u32(936,3);
+ dir.write('Sprite_PART',940);u32(1004,template.id+1);u32(1008,1);
+ // Petz 4 splits the header and pixels. Petz 5 stores the complete sprite.
+ u16(12,petz4?2:1);u16(14,2);
+ let label=512,leaf=224,offset=1024;
+ const named=s=>{const start=label;label=wide(label,s);return 0x80000000+start;};
+ const images=petz4?[
+  ['FLH',[['PACK',main.header],['PACK_AWAY',away.header],['PART',child.header]]],
+  ['FLM',[['PACK',main.pixels],['PACK_AWAY',away.pixels],['PART',child.pixels]]]
+ ]:[['SPR',[['PACK',main.sprite],['PACK_AWAY',away.sprite],['PART',child.sprite]]]];
+ for(const [i,[type,entries]] of [
+  ...images,[6,[[63,dir.subarray(800,end)]]],[10,[[1003,dir.subarray(864,1012)]]]
+ ].entries()){
+  const at=64+i*40,strings=typeof type==='string';
+  u32(16+i*8,strings?named(type):type);u32(20+i*8,0x80000000+at);
+  u16(at+(strings?12:14),entries.length);
+  for(const [j,[name,data]] of entries.entries()){
+   u32(at+16+j*8,strings?named(name):name);u32(at+20+j*8,0x80000000+leaf);
+   u16(leaf+14,1);u32(leaf+16,1033);u32(leaf+20,leaf+24);
+   u32(leaf+24,8192+offset);u32(leaf+28,data.length);
+   dir.set(data,offset);offset+=data.length;leaf+=36;
+  }
+ }
+ const info=inspectItemFile('Sample.toy',bytes);
+ assert.equal(info.id,61000);
+ const key=template.key.toUpperCase();
+ const base=[key,key+'_AWAY',childKey].map((name,i)=>({
+  type:'SPR',name,language:'1033',bytes:toyStrip([i===1?'AwayA':'RestingA',9]).sprite
+ }));
+ const edits=itemResources(info,bytes,base);
+ assert.deepEqual(edits.map(r=>r.name),base.map(r=>r.name));
+ assert.deepEqual(edits.map(r=>r.bytes),[main.sprite,away.sprite,child.sprite]);
+ for(const id of [0,15000,32767,65535,65536])assert.throws(()=>inspectItemFile('Sample.toy',alias(new Uint8Array(bytes),id)),refusal('id'));
+ bytes[512]=1;
+ assert.throws(()=>inspectItemFile('Sample.toy',bytes),refusal('program'));
+ bytes[512]=0;
+ bytes.write('Sprite_PACK',row(bytes,'10','1003').offset+76);
+ assert.throws(()=>inspectItemFile('Sample.toy',bytes),refusal('identity'));
+});
+
+test('Petz 4 toy animations preserve shorter and longer groups and transparent timing frames',()=>{
+ const stock=toyStrip(['DroppedA',21,253,23],['RestingA',29]);
+ const edited=toyStrip(['DroppedA',25],['RestingA',253,null,28]);
+ const sprite=filmstripSprite(stock.sprite,edited.header,edited.pixels);
+ assert.deepEqual(sprite,edited.sprite);
+ const [drop,rest]=scan(sprite,()=>true,true);
+ assert.equal(drop.frames.length,1);
+ assert.deepEqual([...rest.frames[0].data],[0,0]);
+ assert.equal(rest.frames[1].record[20],5);
+ assert.deepEqual([...rest.frames[2].data],[28,255]);
+ rest.frames[2].record[4]=1;
+ assert.throws(()=>validateToySprite(stock.sprite,sprite,true));
+});
+
+test('Petz 4 filmstrips require the same groups in order and preserve the Case shelf slots',()=>{
+ const stock=toyStrip(['GrabbedA',21],['DroppedA',22]);
+ for(const edited of [toyStrip(['DroppedA',22],['GrabbedA',21]),toyStrip(['GrabbedA',21],['UsedA',22]),toyStrip(['GrabbedA',21])]){
+  assert.throws(()=>filmstripSprite(stock.sprite,edited.header,edited.pixels));
+ }
+ const away=toyStrip(['AwayA',1,2,3,4,5]),longer=toyStrip(['AwayA',1,2,3,4,5,6]),shorter=toyStrip(['AwayA',1,2]);
+ assert.deepEqual(filmstripSprite(away.sprite,longer.header,longer.pixels),longer.sprite);
+ assert.deepEqual(filmstripSprite(longer.sprite,away.header,away.pixels),away.sprite);
+ assert.throws(()=>filmstripSprite(away.sprite,shorter.header,shorter.pixels),/Case frames/);
+ assert.throws(()=>validateToySprite(away.sprite,longer.sprite));
+});
+
+test('filmstrips need visible artwork and ordinary SPR edits still need visible pixels in every frame',()=>{
+ const stock=toyStrip(['MountedA',21,22]),blank=toyStrip(['MountedA',253,null]),edited=toyStrip(['MountedA',21,253]);
+ assert.throws(()=>filmstripSprite(stock.sprite,blank.header,blank.pixels),/visible pixels/);
+ assert.throws(()=>validateToySprite(stock.sprite,edited.sprite),/visible pixels/);
+ edited.header.writeInt16LE(1025,52);edited.header.writeInt16LE(1026,56);
+ assert.throws(()=>filmstripSprite(stock.sprite,edited.header,edited.pixels));
 });
 
 test('A custom garment can use its own slot, species anchors and connected balls',async t=>{
@@ -199,8 +314,82 @@ test('custom clothing checks both species scales and anchors before accepting tr
  }
 });
 
+test('custom bows can use automatic ball and line counts and thin right outlines',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const base='[Add Clothing]\nHat\nend\n100 100 60\n-24 0 0 0 20 35 0 0 1 5 -1\nend\nend\n';
+ const model='[add clothing]\nHat\nend\n100 103 77 -1 -1\n'+
+  '#2.A\n-52 0 0 0 20 35 1 0 1 35 -1\n#1\n-24 0 0 0 20 35 1 0 1 35 -1\n##\n'+
+  '0 50,20,3 20 35 0 0 -2 19 -1\nend\n0 1 0 -1 25 25 40 100 0\nend\n';
+ const custom=alias(garmentModule(t,'Pink Bow.clo',model),30001);
+ changeText(custom,'CLZ','50,20,3','51,20,3');
+ const info=inspectItemFile('Bow.clo',custom);
+ const resources=file=>itemResources(info,file,garmentRows(info,base));
+ const [edit]=resources(custom);
+ for(const species of ['cat','dog']){
+  const outfit=decodeClothingDefinition({bytes:edit.bytes,species,resolveTexture:()=>null});
+  assert.deepEqual(outfit.scale,{pet:100,ball:103,baseBallSize:77});
+  assert.deepEqual(outfit.addedBalls.map(ball=>ball.parent),[species==='dog'?-52:-24,0]);
+  assert.deepEqual(outfit.addedBalls[1].position,[51,20,3]);
+  assert.equal(outfit.addedBalls[1].outlineType,-2);
+  assert.deepEqual(outfit.lines[0].slice(0,2),[0,1]);
+ }
+ for(const [from,to] of [
+  ['77 -1 -1','77 -1   '],['77 -1 -1','77 99 -1'],['77 -1 -1','77 -1 99'],['-2 19','-3 19']
+ ]){
+  const invalid=new Uint8Array(custom);
+  changeText(invalid,'CLZ',from,to);
+  assert.throws(()=>resources(invalid),refusal('appearance'),to);
+ }
+});
+
+test('compatible clothing edits keep the validated rows when a resource editor inserts blank lines',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const base='[Add Clothing]\nHat\nend\n100 103 77 -1 -1\n-24 0 0 0 20 35 1 0 1 35 -1\nend\nend\n';
+ const edited=base.replace('end\n100','end\n \t\n100').replace('end\nend','end  \nend');
+ const file=alias(garmentModule(t,'Pink Bow.clo',edited),30001);
+ changeText(file,'CLZ','20 35','70 35');
+ const info=inspectItemFile('Bow.clo',file);
+ const [edit]=itemResources(info,file,garmentRows(info,base));
+ for(const species of ['cat','dog']){
+  const outfit=decodeClothingDefinition({bytes:edit.bytes,species,resolveTexture:()=>null});
+  assert.deepEqual(outfit.addedBalls.map(ball=>ball.color),[70]);
+  assert.equal(outfit.lines.length,0);
+ }
+});
+
+test('a blank line in a flat garment cannot hide the following clothing parts',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const base=flat('Pant',19),edited=base.replace('end\r\n49','end\r\n\r\n49');
+ const file=garmentModule(t,'Clown Pants.clo',edited);
+ changeText(file,'CLZ','19','29');
+ const info=inspectItemFile('Clown Pants.clo',file);
+ const [edit]=itemResources(info,file,garmentRows(info,base));
+ const outfit=decodeClothingDefinition({bytes:edit.bytes,species:'cat',resolveTexture:()=>null});
+ assert.deepEqual(outfit.parts.map(part=>part.color),[29]);
+});
+
+test('a clothing edit keeps trailing rows outside a section closed by the template',t=>{
+ const base='[Add Clothing]\nNoseThing\nend\n110 104 10\n-37 0 0 0 15 15 0 0 -1 15 -1\nend\nend\n\n0 75 0 0 0\nend\n';
+ const file=garmentModule(t,'Elephant Nose.clo',base.replace('\n\n','\n'));
+ changeText(file,'CLZ','15 15','25 15');
+ const info=inspectItemFile('Elephant Nose.clo',file);
+ const [edit]=itemResources(info,file,garmentRows(info,base));
+ assert.equal(new TextDecoder().decode(edit.bytes),base.replace('15 15','25 15'));
+});
+
+test('a matching clothing template cannot treat ball and line counts as editable offsets',t=>{
+ const base='[Add Clothing]\nHat\nend\n100 103 77 -1 -1\n-24 0 0 0 20 35 1 0 1 35 -1\nend\nend\n';
+ const file=alias(garmentModule(t,'Pink Bow.clo',base),30001);
+ const info=inspectItemFile('Bow.clo',file);
+ for(const invalid of ['77 99 -1','77 -1 99','-1 -1 -1']){
+  const bytes=new Uint8Array(file);
+  changeText(bytes,'CLZ','77 -1 -1',invalid);
+  assert.throws(()=>itemResources(info,bytes,garmentRows(info,base)),refusal('appearance'),invalid);
+ }
+});
+
 // A Petz 4 garment can contain a private BMP absent from its stock program.
-function texturedGarment(t,definition){
+function texturedGarment(t,definition,width=4,height=1){
  const source=garmentModule(t,'Arrow Hat.clo',definition);
  const bytes=Buffer.alloc(4096);
  bytes.set(alias(new Uint8Array(source),30002));
@@ -213,11 +402,11 @@ function texturedGarment(t,definition){
  u16(1488,4);bytes.write('TILE',1490,'utf16le');
  u16(1356,1);u32(1360,0x800001d0);u32(1364,0x80000160);
  u16(1390,1);u32(1392,1033);u32(1396,304);
- u32(1328,9216);u32(1332,1082);
- const bmp=2048;
- bytes.write('BM',bmp);u32(bmp+2,1082);u32(bmp+10,1078);u32(bmp+14,40);
- u32(bmp+18,4);u32(bmp+22,1);u16(bmp+26,1);u16(bmp+28,8);
- u32(bmp+34,4);u32(bmp+46,256);
+ const bmp=2048,pixels=((width+3)&~3)*height,size=1078+pixels;
+ u32(1328,9216);u32(1332,size);
+ bytes.write('BM',bmp);u32(bmp+2,size);u32(bmp+10,1078);u32(bmp+14,40);
+ u32(bmp+18,width);u32(bmp+22,height);u16(bmp+26,1);u16(bmp+28,8);
+ u32(bmp+34,pixels);u32(bmp+46,256);
  bytes.set([12,34,56,78],bmp+1078);
  return bytes;
 }
@@ -257,6 +446,72 @@ test('added garment BMPs follow the clothing texture list and stay separate betw
  second.writeUInt32LE(1024,2048+18);
  assert.throws(()=>read(second),refusal('appearance'));
  assert.deepEqual(file,original);
+});
+
+test('the closet loads an imported pattern with partial tiles for both species',async t=>{
+ const {createNativeRuntimeMemory}=await import('../../web/shared/native-runtime-memory.js');
+ const {createNativeInteriorActorStorage}=await import('../../web/petz/native-actor-storage.js');
+ const {createNativeGarmentSprite,nativeGarmentClot,nativeGarmentClothingInfo,NATIVE_GARMENT_SIZE}=await import('../../web/petz/native-garment-sprite.js');
+ const {createNativeLnzClothingConstruction}=await import('../../web/petz/native-lnz-clothing-construction.js');
+ const {createNativeResourceModuleRegistry,registerNativeResourceModules}=await import('../../web/petz/native-texture-resources.js');
+ const {createNativeBitmapPaletteTables}=await import('../../web/petz/native-texture-codec.js');
+ const {createNativeTextureOwnership}=await import('../../web/petz/native-texture-ownership.js');
+
+ const model='[Add Clothing]\nShirt\n\\art\\textures\\tile.bmp 0\nend\n110 104 60\n-6 0 0 0 20 35 0 0 1 5 0\nend\nend\n';
+ // The 32-pixel bitmap fits exactly until the decoder trims four
+ // transparent columns on each side. The last repeat then has 16 pixels.
+ const sized=model.replace('tile.bmp 0','tile.bmp 0 256,256');
+ const width=32,height=24,file=texturedGarment(t,sized,width,height),bmp=row(file,'BMP').offset;
+ changeText(file,'CLZ','20 35','70 35');
+ file.fill(255,bmp+54+250*4,bmp+54+250*4+3);
+ const index=(x,y)=>10+(x+7*y)%120;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  file[bmp+1078+y*width+x]=x<4||x>=width-4?250:index(x-4,y);
+ }
+ const info=inspectItemFile('Pattern.clo',file);
+ const edits=itemResources(info,file,garmentRows(info,model));
+ const registry=createNativeResourceModuleRegistry();
+ const [module]=registerNativeResourceModules(registry,[{module:{container:info.container},
+  resources:edits.map(({bytes,...metadata})=>({bytes,metadata:{...metadata,size:bytes.length}}))}]);
+ const palette=file.subarray(bmp+54,bmp+1078),tables=createNativeBitmapPaletteTables(palette);
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const cache={field0:null,field4:0,field8:0},state={code:0};
+ const world={...heap.hostServices,...registry.hostServices,
+  getShlGlobals:()=>({flag18:0,field518:module,field52c:0,field520:0}),getRawMemoryErrorState:()=>state,
+  getNativeClotGarmentStackBytes:(_,n)=>new Uint8Array(n),getNativeTextureCache:()=>cache,
+  getNativeLnzParserLocale:()=>'C',getNativeLnzTextureLocale:()=>'C',getNativeLnzSectionTickCount:()=>1,
+  seedNativeLnzSectionRandom(){},nextNativeLnzSectionRandom:()=>1,getNativeLnzPaintColorScratch:()=>new Uint8Array(28),
+  getNativeBitmapDibPalette:()=>palette,getNativeBitmapPaletteLookup:()=>tables.lookup,getNativeBitmapColorMap:()=>tables.colorMap,
+  compareNativeTexturePaths:(a,b)=>Buffer.compare(a.subarray(0,a.indexOf(0)),b.subarray(0,b.indexOf(0))),
+  reportRawMemoryDiagnostic(){},updateInitGasGuage(){},reportNativeLnzTextureLoadFailure(){assert.fail('missing pattern');}};
+ const raw=world.allocateNativePetConstruction(NATIVE_GARMENT_SIZE.more);
+ const actor=createNativeInteriorActorStorage(heap,raw,0x20,raw.length-0x20);
+ const ansi=text=>Buffer.from(text+'\0','latin1');
+ createNativeGarmentSprite(world).initClot(actor,ansi(info.key),ansi(info.name),null);
+ const clot=nativeGarmentClot(actor),clothing=createNativeLnzClothingConstruction(world),owners=createNativeTextureOwnership(world);
+ for(const vector of [clot.dog,clot.cat]){
+  assert.equal(vector.field4,1);
+  const entry=heap.readPointer(vector.field0,0),garment=nativeGarmentClothingInfo(entry);
+  assert.equal(garment.fieldd4,1);
+  const texture=clothing.vectorEntry(garment,0xd0,'texture',0);
+  const pixels=owners.lockPixels(texture);
+  assert.equal(pixels.length,256*256);
+  for(let y=0;y<256;y++){
+   const row=Uint8Array.from({length:256},(_,x)=>index(x%24,y%24));
+   assert.deepEqual(pixels.subarray((255-y)*256,(256-y)*256),row);
+  }
+  owners.unlockPixels(texture);
+  clothing.destroyRecord(garment,'added');
+  world.freeNativePetConstruction(heap.owner(entry));
+  world.freeNativePetConstruction(vector.field0);
+ }
+ world.freeNativePetConstruction(raw);
+ world.freeNativePetConstruction(cache.field0);
+ assert.equal(registry.diagnostics().outstandingLoads,0);
+ assert.equal(heap.stackDiagnostics().frames,0);
+ assert.equal(heap.diagnostics().globalLocks,0);
+ assert.equal(heap.diagnostics().globalAllocations,0);
+ assert.equal(heap.diagnostics().allocatedBytes,0);
 });
 
 test('an unchanged garment definition can use an added top-down DIB with a short palette',async t=>{

@@ -20,3 +20,10 @@ The [loading test](../../../../../tests/petz/native-texture-loading.test.mjs)
 checks every row of a 256 by 256 texture made from a 24 by 24 pattern,
 including both partial edges. It also checks the texture offsets and
 release of the pixel storage and cache reference.
+
+The [garment import test](../../../../../tests/petz/browser-item-file.test.mjs)
+also covers a bitmap whose original width divides evenly into 256. The
+decoder trims four transparent columns from each side of a 32-pixel
+bitmap, leaving a 24-pixel tile. The test loads the garment through
+[InitClot](../../../../../web/petz/native-garment-sprite.js), checks every
+pixel for both species and verifies that the loader releases its resources.

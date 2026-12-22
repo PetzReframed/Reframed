@@ -1,5 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
+import {registerNativeItemAlias} from '../../web/petz/native-breed-load-info.js';
 import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../../web/petz/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {createNativeSpriteSeed,NATIVE_SPRITE_SEED_GROUPS} from '../../web/petz/native-sprite-seed.js';
@@ -99,6 +102,69 @@ test('a finished mist is moved to Crib before its final contact callback sees it
  createNativeSpriteSpray(f.world,()=>{}).mistUpdate(mist,()=>{});
  assert.deepEqual(seen,[crib]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+function rayFixture(effect){
+ const {world,heap,construct}=fixture(),path='Toyz/Water Spray Bottle.toy';
+ const bottle=construct(path,false,0x3c7c),mist=construct(path,true,0x3c84),module={};
+ registerNativeItemAlias(module,bottle.execution.field0.module,14998,'Ray',effect);
+ bottle.execution.field4={field10:module};bottle.execution.field3c68=mist;
+ const film=mist.execution.field3c24;
+ film.field114.words=Array(7);
+ film.field148={field88:1,field84:[{field10:'UsedA',field14:0,field1c:7}]};
+ film.fieldc=2;film.field11c={field4:30,field0:20};
+ const pet=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4).fill(0),'pet');
+ Object.assign(pet.execution,{field0:NATIVE_PET_CONSTRUCTION_VTABLES.root,field3694:3001,field4900:-1,
+  field3b64:world.global66a820,field3d50:{flag20:1},field140:29,field144:10,field148:80,field14c:70});
+ Object.assign(world,{global66a85c:world.allocateNativePetConstruction(4),global66a860:1,global66ab54:null,global66acf8:null,
+  notifyNativeToyPickup(){},dispatchNativeAlpoDrawPoint(){},
+  invokeNativePetLocomotionCaseVirtual:()=>0,nativeBackyardAnts:{spray:()=>assert.fail('ray watered the ants')}});
+ heap.writePointer(world.global66a85c,0,pet);
+ const spray=()=>createNativeSpriteSpray(world,(_a,_t,slot,point)=>slot===0x34?point:undefined);
+ spray().adjectives(bottle,1);
+ assert.equal(bottle.execution.field3b0c,0);
+ let fired=false;
+ world.addNativeMistToCurrent4cdec0=()=>{fired=true;};
+ const fire=holder=>{fired=false;bottle.execution.field3c48=holder;spray().dropped(bottle,0,0);return fired;};
+ const frame=index=>spray().mistUpdate(mist,()=>{film.field112=index;});
+ return {world,heap,pet,fire,frame};
+}
+
+test('the player phaser ignores pet releases while the pet phaser can hit its own shooter',()=>{
+ for(const effect of ['playerCase','petCase']){
+  const {world,heap,pet,fire,frame}=rayFixture(effect),s=pet.execution;
+  assert.equal(fire(null),false);
+  const fired=fire(pet);
+  assert.equal(fired,effect==='petCase');
+  if(fired)frame(2);
+  assert.equal(s.flag1c8,Number(effect==='petCase'));
+  s.flag1c8=0;
+  fire(world.global66a338);frame(2);assert.equal(s.flag1c8,1);
+  s.flag1c8=0;frame(3);assert.equal(s.flag1c8,0);
+  fire(world.global66a338);frame(3);assert.equal(s.flag1c8,1);
+  assert.equal(heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('the Sleep Ray adds ordinary sleep once per shot and leaves sleep and sleepwalking alone',()=>{
+ const {world,heap,pet,fire,frame}=rayFixture('sleep'),goals=[],current={field4:7,field28:0};
+ world.invokeNativePetUpdateGoalManagerVirtual=(_actor,_manager,_table,slot,goal)=>{
+  if(slot===0xc)return current;
+  assert.equal(slot,0x10);
+  goals.push([goal.field4,goal.field38,goal.field14,goal.field24,goal.field28,goal.field2c,goal.field30]);
+ };
+ fire(world.global66a338);frame(2);frame(2);frame(3);
+ assert.deepEqual(goals,[[86,100,null,null,1,1,0]]);
+ assert.deepEqual(current,{field4:7,field28:0});
+ assert.equal(pet.execution.flag1c8,0);
+ for(const id of [86,87,88]){
+  current.field4=id;current.field28=1;
+  fire(pet);frame(2);
+ }
+ assert.equal(goals.length,1);
+ current.field4=7;fire(pet);frame(4);
+ assert.equal(goals.length,2);
+ assert.equal(heap.stackDiagnostics().frames,0);
+});
+
 test('Flowers: the flower regrows on its own timers and the butterfly lands on what it finds',()=>{
  const f=fixture([r(100),r(700),r(10)]),flower=f.construct('Toyz/Flowers.toy',false,0x3c9c),s=flower.execution;
  assert.ok(isNativeFlowersTable(s.field0));assert.equal(nativeFamilyRoomToyKind(s.field0),'bowl');assert.equal(s.field3c90.field0.rva,0x592c);
