@@ -1215,6 +1215,8 @@ The house has one [travelling chest](rooms.md#travel). The hand can store balls,
 
 [The hand](../../web/babyz/intercom.mjs) hides the stored toy while the [chest](../../web/babyz/chest.mjs) shows a copy of its picture. The house prepares one storage picture per kind from `AwayA` of the toy's `_AWAY` strip. If that picture is missing the chest uses the block's current face, the doll's previous pose or another toy's resting picture. On pickup the original toy moves to the active scene, where it uses that room's floor, walls and bath. Its own sounds still use the bank prepared with its original room. The [storage key](storage.md#travelling-toys) stays the same. A closet continues making copies in its own room even if its original model has moved.
 
+Take an ordinary play toy from the chest and hold it out to a baby. As soon as the baby accepts it, the slot is free for another toy. If you back up the house or reload before the baby lets go, the toy rests on the floor under the handoff point in that room. The normal drop replaces this position. Cancelling before acceptance puts the toy back in its slot.
+
 The [Red Toy Car](#the-red-toy-car) stays quiet in storage. Take it out and it drives on its new room's floor, checking that room for obstacles. The [car checks](../../tests/babyz/toy-car.test.mjs) take one to the Family Room by touch and drive it back in the Playroom after a reload.
 
 ### Clean Up Toyz
@@ -1361,6 +1363,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ### Port
 
+- [A toy a baby accepted could reappear in the chest](bugs/port/chest-offer-save.md)
 - [Babies missed a chance to name an offered toy](bugs/port/offer-speech.md)
 - [Babies reached past an offered toy](bugs/port/reach-arm.md)
 - [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md)

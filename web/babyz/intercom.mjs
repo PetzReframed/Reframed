@@ -3266,6 +3266,28 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (stacker || !validRect || !Number.isInteger(saved.face)) return current;
     return toy.querySelectorAll("[data-neutral]")[saved.face] ?? current;
   }
+  function freeSavedSlot(slot, offered = false) {
+    if (roomsRestored(toy.ownerDocument)) return;
+    try {
+      const kept = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
+      if (kept?.chest !== slot) return; // Leave a newer placement alone.
+      delete kept.chest;
+      if (offered) {
+        // A baby takes the toy without a drop. For a reload during the hold, keep its packed
+        // resting pose (a doll's held frame can be larger) on the floor under the hand.
+        const [left, top, right, bottom] = kept.rect, w = right - left, h = bottom - top;
+        const [a, , b] = drawRect();
+        const x = Math.max(0, Math.min(width - w, Math.trunc((a + b - w) / 2)));
+        const y = horizons?.length && cell > 0 ? Math.max(h, floorUnder(motionBody, x, x + w)) : height;
+        kept.rect = [x, y - h, x + w, y];
+        if (scene !== home) kept.destination = scene.dataset.room;
+        else delete kept.destination;
+      }
+      clock.localStorage.setItem(storageKey, JSON.stringify(kept));
+    } catch {
+      // The toy still leaves the chest when storage is blocked.
+    }
+  }
   function restoreSlot(slot) {
     const detail = {toy, slot, frame: chestFrame(rest), accepted: false};
     toy.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
@@ -3274,16 +3296,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       delete toy.dataset.chestSlot;
       svg.removeAttribute("display");
       // A smaller chest or an occupied slot returns this toy to its room.
-      // Forget only the rejected claim, leaving any newer placement alone.
-      try {
-        const kept = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
-        if (kept?.chest === slot) {
-          delete kept.chest;
-          clock.localStorage.setItem(storageKey, JSON.stringify(kept));
-        }
-      } catch {
-        // The toy still returns to the room when storage is blocked.
-      }
+      freeSavedSlot(slot);
     }
   }
   function stow(id, point, hand) {
@@ -3452,6 +3465,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (detail.actor) detail.accepted = accepted;
     if (!accepted || babyHolds()) return;
     toy.dataset.babyHolder = detail.actor || "main";
+    if (fromChest !== null) freeSavedSlot(fromChest, true);
     if (pointer !== null) release(pointer, false);
     if (kind === "rattle") {
       // RunUpdate checks the shake even in a baby's hand (0x6a82e6). End the cursor swing and leave

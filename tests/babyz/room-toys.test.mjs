@@ -389,9 +389,67 @@ test("a closet copy of a ball held by a baby is visible and free for the other b
   assert.equal(view.getAttribute("opacity"), "0");
 });
 
+test("an accepted chest offer frees the saved slot before the baby drops the toy", () => {
+  const records = new Map(), key = "babyz:Playroom:toy:playroom-star-ball";
+  const stow = {...HAND, clientY: 152};
+  const first = travellingBall(records);
+  first.ball.pointerdown(stow);
+  first.ball.pointerup(stow);
+  assert.equal(JSON.parse(records.get(key)).chest, 0);
+
+  const {ball, family, home, doc, clock, pagehide} = travellingBall(records);
+  const pointer = {...HAND, pointerId: 2, clientX: 228, clientY: 109};
+  ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: {scene: family, pointer}}));
+  const offer = {actor: "guest", toy: ball.id, offered: true};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: offer}));
+  assert.equal(offer.accepted, true);
+  assert.equal(family.dataset.heldToy, undefined);
+  assert.equal(ball.dataset.babyHolder, "guest");
+  assert.equal(ball.transform, "translate(100 19)");
+  // A quick backup has no held pose. The 36-pixel ball fits at the destination's 130-pixel floor.
+  const saved = JSON.parse(records.get(key));
+  assert.deepEqual(saved, {rect: [100, 94, 136, 130], elasticity: 92, friction: 33, destination: "Family Room"});
+  const quick = travellingBall(new Map(records));
+  assert.deepEqual(quick.restores, []);
+  assert.equal(quick.view.parentElement, quick.family);
+  assert.equal(quick.ball.transform, "translate(100 94)");
+
+  // A second toy can occupy the old place during the very same hold.
+  const hand = {...stow, pointerId: 3, target: {closest: () => home}};
+  assert.equal(takeFromCloset(doc, {toy: "star-ball", pointer: hand}, clock), true);
+  const copy = doc.getElementById(ball.id + "-closet-1");
+  copy.pointerup(hand);
+  assert.equal(copy.dataset.chestSlot, "0");
+  pagehide();
+  const next = travellingBall(records);
+  assert.equal(next.view.parentElement, next.family);
+  assert.equal(next.ball.dataset.chestSlot, undefined);
+  assert.equal(next.doc.getElementById(copy.id).dataset.chestSlot, "0");
+  assert.equal(next.restores.length, 1);
+});
+
+test("a toy offered at the edge of its own room reloads fully on screen even with a low floor", () => {
+  const records = new Map(), key = "babyz:Playroom:toy:playroom-star-ball";
+  const {ball, doc, home} = travellingBall(records);
+  const hand = {...HAND, clientY: 152};
+  ball.pointerdown(hand);
+  ball.pointerup(hand);
+  // The cursor is inside the room, but the grab offset puts the ball beyond the left edge.
+  const pointer = {...HAND, pointerId: 2, clientX: 110, clientY: 120};
+  ball.dataset.floorOffset = "200";
+  ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: {scene: home, pointer}}));
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: ball.id, actor: "main", offered: true}}));
+  // The original floor calculation leaves four pixels at the bottom of the 240-pixel room.
+  assert.deepEqual(JSON.parse(records.get(key)), {rect: [0, 200, 36, 236], friction: 33, elasticity: 92});
+  const next = travellingBall(records);
+  assert.equal(next.view.parentElement, next.home);
+  assert.equal(next.ball.transform, "translate(0 200)");
+  assert.deepEqual(next.restores, []);
+});
+
 test("a busy hand cannot take the ball from the chest and cancelling a pickup restores its slot", () => {
   const key = "babyz:Playroom:toy:playroom-star-ball", records = new Map();
-  const {ball, view, home, family, restores, pagehide} = travellingBall(records);
+  const {ball, view, home, family, restores, pagehide, doc} = travellingBall(records);
   const hand = {...HAND, clientY: 152};
   ball.pointerdown(hand);
   ball.pointerup(hand);
@@ -412,6 +470,10 @@ test("a busy hand cannot take the ball from the chest and cancelling a pickup re
   ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: take}));
   assert.equal(take.taken, true);
   assert.equal(family.dataset.heldToy, ball.id);
+  const refused = {actor: "guest", toy: ball.id};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: refused}));
+  assert.equal(refused.accepted, false);
+  assert.equal(JSON.parse(records.get(key)).chest, 0);
   ball.pointercancel(HAND);
   ball.lostpointercapture(HAND);
   assert.equal(family.dataset.heldToy, undefined);
