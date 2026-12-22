@@ -392,6 +392,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Taking food off the Spoon](bugs/port/taking-food-off-the-spoon.md) | Lift a serving by hand to feed a baby or fill another Spoon. |
 | [A baby missed a name during a lesson](bugs/port/lesson-name.md) | Hearing another baby's name ends the current lesson. The learner can answer its own name without being scored. |
 | [A baby sat down again on the way into a room](bugs/port/arriving-pose.md) | The baby's first stride starts from its previous pose without replaying a sitting transition. |
+| [A car could pass through the edge of a block tower](bugs/port/car-block-contact.md) | A moving Red Toy Car can knock a tower over with its edge. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

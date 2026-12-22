@@ -179,11 +179,13 @@ function blockDrawings(scene, detail) {
 // that order. Only the host is a toy of the room for the baby's collisions (entry-playback.mjs).
 function tidy(scene) {
   const blocks = rooms.get(scene) ?? [];
+  scene.babyzHasBlockStructure = false;
   for (const block of blocks) {
     markStructure(block);
     block.body.touch();
     block.layers = null;
     if (!block.members.length) continue;
+    scene.babyzHasBlockStructure = true;
     block.layers = pieces(block).map(piece => [rect(piece), piece.body.toy.ownerSVGElement])
       .sort(([a], [b]) => a[1] - b[1] || a[0] - b[0]).reverse().map(([, view]) => view);
     block.layers.forEach((view, index) => {
@@ -388,6 +390,7 @@ function moveInside(host, block) {
 export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling}) {
   const speed = Math.hypot(vx, vy);
   if (speed < 1) return;
+  let changed = false;
   for (const block of [...(rooms.get(scene) ?? [])]) {
     if (block.body.toy === toy || !inStructure(block) || !usable(block)) continue;
     const mine = rect(block), floor = floorHeight(block), base = mine[3] === floor;
@@ -400,8 +403,9 @@ export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling}) {
     leave(block);
     push = null;
     fall(block);
+    changed = true;
   }
-  tidy(scene);
+  if (changed) tidy(scene);
 }
 
 // GetSideTowerBlockBaseNearby (0x58ccd6) stops at the first tower whose host is in range. A failed side

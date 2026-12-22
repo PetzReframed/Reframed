@@ -342,6 +342,7 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
   // A toy that moves out of the hand tells the room's block structures, which a moving sprite knocks apart
   // (Sprite_Block_X1::RunUpdate, VA 0x6168d0, web/babyz/blocks.mjs).
   function bump(rolling) {
+    if (body.carBump) return body.carBump(vx, vy, rolling);
     if (!scene.querySelector?.("[data-block-structure]")) return;
     scene.dispatchEvent(new CustomEvent("babyz-block-bump", {detail: {toy, rect: body.drawRect(), vx, vy, rolling}}));
   }
@@ -462,6 +463,7 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
           return;
         }
         stacker()?.landed();
+        body.carBump?.(vx, vy, true);
         rest();
         return;
       }
@@ -1603,6 +1605,17 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       savePosition();
     });
   }
+  // Sprite_Block_X1 checks GetSpeed and GetAngle separately (0x617035, 0x617061).
+  // The Red Toy Car always answers 10 (RVA 0x12b0), even between drives. Its
+  // physics angle survives a roll (0x6485f8) and is independent of its steering.
+  let carAngle = 0;
+  function carBump(vx, vy, rolling = true) {
+    if (vx || vy) carAngle = Math.atan2(vy, vx);
+    if (!scene.babyzHasBlockStructure) return;
+    scene.dispatchEvent(new CustomEvent("babyz-block-bump", {detail: {
+      toy, rect: drawRect(), vx: 10 * Math.cos(carAngle), vy: 10 * Math.sin(carAngle), rolling,
+    }}));
+  }
   // The toy as the motion needs it (startMotion). The Rattle's update reads the speed and the bounce the motion tells.
   const motionBody = {
     toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow && !car, width, height, elasticity, drawRect,
@@ -1612,7 +1625,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       if (stacker && before && (before[0] !== at[0] || before[1] !== at[1])) stacker.moved();
     },
     draw, friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
-    position: () => lastFreePosition, rest: savePosition,
+    position: () => lastFreePosition, rest: savePosition, carBump: car ? carBump : undefined,
     next: (update, addVelocity) => nextTick("motion", update, motionTime, addVelocity),
     roll: ball ? rollFrame : undefined,
     moved(pace) {
@@ -1655,6 +1668,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // of the room's floor columns (SurfaceMap::ComputeSmoothHorizon, VA 0x609e81).
     if (car) {
       if (!moveCar || !horizons?.length) return;
+      carAngle = Math.atan2(dy, dx);
       if (Math.hypot(dx, dy) < 0.5) {
         const horizon = Math.trunc(horizons.reduce((sum, y) => sum + y, 0) / horizons.length);
         if (drawRect()[3] > horizon) return;
@@ -3691,7 +3705,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       physics() {
         const motion = pending.get("motion");
         pending.delete("motion");
-        motion?.callback();
+        // A throw or fall already checks the stack as part of its own update.
+        if (motion) motion.callback();
+        else carBump();
       },
       // The car cannot drive on a tray, in the crib or in the baby's hand.
       hidden: () => supported() || babyHolds() ||

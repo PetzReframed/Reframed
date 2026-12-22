@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBlocks, bumpBlocks, canStackOnTop, canStackToTheSide, physicsRect, restOn, roomBlocks, topple}
   from "../../web/babyz/blocks.mjs";
+import {bindToyCars} from "../../web/babyz/toy-car.mjs";
 import {bindNurseryToy, restoreMembership} from "../../web/babyz/intercom.mjs";
 
 test("a block is measured by the middle of its frame without the left 10 columns and the top 9 rows", () => {
@@ -674,6 +675,59 @@ test("a toy that rolls into the base of a structure knocks the base away, and th
   assert.equal(place(base)[1], 300);
   assert.ok(place(top)[1] >= 300, `the upper block lies at ${place(top)}`);
   assert.ok(sounds.includes("babyz-block-fall"), sounds.join(" "));
+});
+
+function carInPlayroom({doc, add, clock, scene}, at) {
+  bindToyCars(doc);
+  const groups = [["RestingSW", 1], ["DrivingSW", 10], ["GrabbedSW", 1], ["DroppedSW", 1], ["BeepingSW", 5]];
+  const car = add("playroom-toy-car-closet-1", "toy-car", groups, [80, 80], at);
+  bindNurseryToy(car, clock);
+  const contacts = [];
+  scene.addEventListener("babyz-block-bump", ({detail}) => {
+    if (detail.toy === car) contacts.push(detail);
+  });
+  return {car, contacts};
+}
+
+test("the Red Toy Car can clip a tower's base before its smaller crash area gets there", () => {
+  const page = room();
+  const base = page.drop(100, 300), top = page.drop(100, 270);
+  const {car, contacts} = carInPlayroom(page, [128, 260]);
+  // The base ends at 127. The car heads SW, but its separate physics angle starts at zero.
+  page.run(3);
+  assert.equal(place(car)[0], 127);
+  assert.ok(inStructure(base) && inStructure(top));
+  page.run(2);
+  assert.ok(!inStructure(base) && !inStructure(top));
+  const hit = contacts.find(({rect}) => rect[0] < 127);
+  assert.ok(hit.rect[0] + 20 > 127);
+  assert.deepEqual([hit.vx, hit.vy, hit.rolling], [10, 0, true]);
+  assert.ok(!page.sounds.includes("babyz-toy-car-crash"));
+  const count = contacts.length;
+  page.advance();
+  assert.ok(place(base)[0] > 100);
+  assert.equal(contacts.length, count);
+});
+
+test("a free car checks a stack at ground level, a held one skips it and a falling one checks only once", () => {
+  const page = room();
+  const base = page.drop(100, 300), top = page.drop(100, 270);
+  const {car, contacts} = carInPlayroom(page, [100, 223]);
+  // Only the top is inside the full car frame. No engine movement is needed for GetSpeed to answer 10.
+  page.advance();
+  assert.equal(contacts.length, 1);
+  assert.ok(contacts[0].rolling);
+  assert.ok(inStructure(base) && inStructure(top));
+  const hand = {...HAND, clientX: 228, clientY: 140};
+  car.listeners.pointerdown(hand);
+  page.advance();
+  assert.equal(contacts.length, 1);
+  car.listeners.pointerup({...hand, timeStamp: 31});
+  page.advance();
+  assert.equal(contacts.length, 2);
+  assert.equal(contacts[1].rolling, false);
+  assert.ok(Math.abs(Math.hypot(contacts[1].vx, contacts[1].vy) - 10) < 1e-8);
+  assert.ok(inStructure(base) && inStructure(top));
 });
 
 test("a toy that moves out of the hand tells the room's structures", () => {

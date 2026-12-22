@@ -462,6 +462,31 @@ test("a car stays quiet in the chest and drives against its new room's horizon a
                              heading: 3, beep: 4, destination: "Family Room"});
 });
 
+test("a rolling car keeps its physics direction for stacks until it is put down again in another room", () => {
+  const {scene, family, release, take, update} = loadedCar();
+  const contacts = [];
+  for (const room of [scene, family]) {
+    room.babyzHasBlockStructure = true;
+    room.addEventListener("babyz-block-bump", ({detail}) => contacts.push([room.dataset.room, detail]));
+  }
+  release(200, -40);
+  for (let i = 0; i < 20; i++) update();
+  // The roll has stopped and the car is driving NE. The incoming angle still points left.
+  assert.equal(contacts.length, 20);
+  for (const [room, {vx, vy, rolling}] of contacts) {
+    assert.equal(room, "Playroom");
+    assert.ok(rolling && vx === -10 && Math.abs(vy) < 1e-8);
+  }
+  release(500);
+  update();
+  assert.equal(contacts.length, 20);
+  take(family);
+  update();
+  assert.equal(contacts.length, 21);
+  const [room, {vx, vy}] = contacts.at(-1);
+  assert.deepEqual([room, vx, vy], ["Family Room", 10, 0]);
+});
+
 test("a smaller chest spills a car using the destination room's smooth horizon", () => {
   const first = loadedCar();
   first.release(500);
