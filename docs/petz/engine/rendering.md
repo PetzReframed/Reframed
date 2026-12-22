@@ -1088,6 +1088,7 @@ its balls and lines and sends `ClothesAddBallzChanged`, as `TakeOff` does.
 
 ## Bugs
 
+- [Saved pictures could show the wrong build or coat, and a body rebuild could reset size](../interface/bugs/port/saved-coat-preview.md)
 - [Green outlines on toys in Desktop mode](bugs/port/green-outlines-on-desktop-toys.md)
 - [Sprite compression reads beyond the last source pixel](bugs/original/sprite-compression-reads-past-the-last-pixel.md) (original game): The sprite encoder reads one DWORD past an exactly sized bitmap.
 - [Bitmap fills use pixel width as bit depth](bugs/original/bitmap-fills-use-width-as-bit-depth.md) (original game): The surface fill derives the bit depth from the rectangle's width.

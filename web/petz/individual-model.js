@@ -187,8 +187,10 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
       ...prepared,
       limitations: [...prepared.limitations,
         "The playable individual uses native ball fills, outlines, fur, connecting-line surfaces/coats and clipped paintball markings.",
-        "Fur lookups persist for this page; their browser-generated randomness is not the original game's seed.",
-        "Paintball offsets follow actor yaw; the optional preview camera and actor texture orientation remain approximate.",
+        furSeed === null
+          ? "Fur lookups persist for this page and use browser randomness."
+          : "A fixed fur seed repeats the preview without reproducing the running game’s random state.",
+        "Paintball offsets follow the parent’s texture motion from the first preview frame.",
         eyelids !== null || eyeBallStates !== null
           ? "Native eyes use explicit preview expressions/gaze, not saved or automatically scheduled eye state."
           : "Native eye composition is off.",
@@ -199,6 +201,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
           ? "Native depth shading uses the model’s Z Shade Slope and starts its depth history at the first frame."
           : "Native depth shading is off."],
     }, renderPixels, { ...individualSurfaceLookups(furSeed), paintballs: true, eyelids, gaze, eyeBallStates,
+      nativeWhiskers: trace === null && (depthOrder || shading || eyelids !== null || eyeBallStates !== null),
       preparedGeometryCache });
   } catch (cause) {
     preparedGeometryCache?.dispose();

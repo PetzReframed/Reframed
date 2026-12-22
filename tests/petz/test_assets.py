@@ -12,7 +12,7 @@ from server.petz.assets import (
     AssetError, AssetStore, PeFile, Resource, actor_tilt_specs, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
     bitmap, breed_geometry, decode_foot_sprite, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
     frame_alignment, frame_composition_specs, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
-    lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, shading_specs, depth_order_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
+    lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, shading_specs, texture_rotation_locks, depth_order_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
 )
 
 
@@ -123,6 +123,17 @@ class FootSpriteTests(unittest.TestCase):
 
 
 class ShadingSpecTests(unittest.TestCase):
+    def test_coat_settings_follow_native_scalar_and_list_rules(self):
+        master = {"z shade slope": ["100"], "no texture rotate": ["2", "68"]}
+        self.assertEqual(shading_specs(master, {}, 67)["contrast"], 100)
+        self.assertEqual(shading_specs(master, {"z shade slope": ["-12.5"]}, 67)["contrast"], -12)
+        self.assertEqual(shading_specs(master, {"z shade slope": ["0"]}, 67)["contrast"], 0)
+        self.assertEqual(texture_rotation_locks(master, {}), {2, 68})
+        self.assertEqual(texture_rotation_locks(master, {"no texture rotate": []}), set())
+        self.assertEqual(texture_rotation_locks(master, {"no texture rotate": ["-1", "512"]}), set(range(512)))
+        with self.assertRaises(AssetError):
+            texture_rotation_locks({}, {"no texture rotate": ["512"]})
+
     def test_shading_reads_second_and_ninth_key_balls(self):
         master = {"key balls": ["24", "6", "36", "-1", "55", "56", "-1", "37", "3", "2"]}
         self.assertEqual(shading_specs(master, {}, 67), {"referenceBalls": [6, 3]})

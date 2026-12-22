@@ -68,10 +68,12 @@ test('pet render tools accept native angles, independent eyelids and gaze, and r
  const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
  const pose={actorRotation:{yaw:-58,pitch:0,roll:-7,tilt:0},headRotation:[50,0,0],gaze:{mode:2},
   eyelids:{leftClosure:45,rightClosure:45,leftSlant:40,rightSlant:40}};
- const request={assetId,animation:143,frame:6,globalFrame:4730,angleUnits:'1/256 turn',pose,depthOrder:true,shading:true};
+ const request={assetId,animation:143,frame:6,globalFrame:4730,angleUnits:'1/256 turn',pose};
  for(const name of ['pen_play','pen_place','pet_measure','pet_views','pet_portrait','pet_scale']){
   const extra=name==='pet_portrait'?{regenerate:true}:name==='pet_scale'?{height:150}:{};
-  await assert.rejects(call(name,{...request,...extra}),/Start Petz/);
+  for(const enabled of [true,false]){
+   await assert.rejects(call(name,{...request,...extra,depthOrder:enabled,shading:enabled}),/Start Petz/);
+  }
  }
  for(const invalid of [{headRotation:[1,2]},{headRotation:[129,0,0]},{actorRotation:{...pose.actorRotation,tilt:-129}},
   {gaze:{mode:1,x:25}},{gaze:{mode:9}},{eyelids:{...pose.eyelids,rightClosure:101}},{extra:0}]){

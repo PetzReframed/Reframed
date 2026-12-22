@@ -12,11 +12,16 @@ The [save reader](../../../../../web/petz/pet-save.js) uses the stored trait for
 without advancing its clock. A file with readable appearance but unrecognisable behaviour
 records keeps the previous preview calculation. The need shown in the editor stays as saved.
 
+[Rebuilding the live body](../../../../../web/petz/native-geometry-rebuild.js) after growth
+or dressing a pet used to clear size offsets. The game now reapplies them before the next
+draw or portrait. The Test Pen uses the live body. A profile or family tree can still show
+a portrait taken before the change.
+
 ## Coat and depth
 
-The [picture tool](../../../../../tools/petz/pet_picture/render.mjs) accepts a classic Petz 3 or 4
-save through the editor's in-memory conversion. It checks the original checksums and leaves the
-file alone. The [bundle reader](../../../../../tools/petz/pet_picture/bundle.mjs) registers the
+The [picture tool](../../../../../tools/petz/pet_picture/render.mjs) reads the earlier 17-slot
+appearance and the later 18-slot appearance directly. It checks the original checksums and leaves
+the file alone. The [bundle reader](../../../../../tools/petz/pet_picture/bundle.mjs) registers the
 common bitmap library once, from a clothing packet. The stock breed alone lists only the
 textures its own definitions use. Breed and species resources still take precedence over
 the common library, and loose textures still come last.
@@ -25,6 +30,12 @@ When depth shading is on, the [preview](../../../../../web/petz/editor/preview-m
 takes `[Z Shade Slope]` from the pet or its species master. It previously forced zero.
 The [texture rotation trace](../../../../../web/shared/texture-orientation.js) also follows
 the live pen's vertical angle through a half turn when relative Y is zero and Z is negative.
+
+The Basic Petz Editor, desktop and MCP views, and Rehome stills and animations now apply saved
+paint and eyelid colour to copies of the definitions. They use the saved variation seed, native
+depth order, shading and whisker pixels. A fixed texture stays centred. A painted marking follows
+its parent's change in angle, so holding a pose no longer adds the same motion on every frame.
+Existing photos, complete picture sets and earlier bot posts are preserved.
 
 ## Comparison limits
 

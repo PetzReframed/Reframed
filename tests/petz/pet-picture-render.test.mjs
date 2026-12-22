@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
+import {previewDefinitions} from '../../web/petz/editor/saved-appearance.js';
 import {createPreviewModels} from '../../web/petz/editor/preview-model.js';
 import {NATIVE_RAW_FRAME_SIGNATURE} from '../../web/petz/native-raw-frame-cache.js';
 import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '../../web/petz/native-texture-resources.js';
@@ -313,6 +314,33 @@ test('the headless draw stops, with an error of code limits, a pet whose balls r
  assert.throws(()=>context.drawImage(tile,2,2),error=>error.code==='limits');
 });
 
+test('a Rehome picture uses saved paint, mapped size, seeded fur and both depth passes by default',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),master=speciesResource(reader,breed)('LNZ','CATMASTER');
+ const adult={text:definition({extra:['[Color Info Override]','1 22']})},juvenile={text:APPEARANCE.juvenile};
+ const definitions=previewDefinitions({appearance:{adult,juvenile,ballColors:new Map([[1,75],[25,76]]),eyelidOverride:45}});
+ for(const text of Object.values(definitions))assert.match(text,/\[256 Eyelid Color\]\r\n45\r\n/);
+ const appearance={...APPEARANCE,...definitions,bodyFatness:50,fatness:62,furSeed:28};
+ const loaded=await loadClip({models,breed,appearance,clip:0});
+ const draw=options=>{
+  const renderer=clipRenderer(loaded,appearance,{master,...options});
+  try{
+   const {model}=renderer;
+   assert.equal(model.balls[1].colorIndex,75);
+   assert.equal(model.balls[25].colorIndex,16,'painting the body leaves whisker ink alone');
+   assert.equal(renderer.nativeWhiskers,true);
+   assert.equal(model.sizeStats.fatness,50);
+   assert.equal(!!model.nativeShading,options.shading??true);
+   assert.equal(!!model.nativeDepthOrder,options.depthOrder??true);
+   return drawFrames(renderer,[0]).frames[0];
+  }finally{renderer.dispose();}
+ };
+ const pixels=draw({});
+ assert.deepEqual(pixels,draw({furSeed:28,depthOrder:true,shading:true}));
+ assert.notDeepEqual(pixels,draw({furSeed:1}));
+ draw({depthOrder:false,shading:false});
+ assert.equal(adult.text,definition({extra:['[Color Info Override]','1 22']}));
+});
+
 test('a saved shade slope reaches the depth shading pass, with the master as fallback',async()=>{
  const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
  const master=encodeLnzText('[Z Shade Slope]\r\n-20\r\n');
@@ -323,14 +351,14 @@ test('a saved shade slope reaches the depth shading pass, with the master as fal
  }
 });
 
-test('the game\'s draw order and depth shading read the key balls and head members the editor leaves out, and draw when asked',async()=>{
+test('the game\'s draw order and depth shading read key balls and head members from the master',async()=>{
  const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
  const master=speciesResource(reader,breed)('LNZ','CATMASTER');
  assert.deepEqual(nativePassSpecs(loaded.base,APPEARANCE,master),{depthOrder:{headBall:24,mouthBalls:[-1,-1,55,56]},shading:{referenceBalls:[6,3],contrast:0},
   headRotation:{pivot:36,balls:[...CAT_HEAD,25].sort((a,b)=>a-b)}},'the master\'s keys; the head\'s base members and the whisker end; the added ball is a body ball');
  assert.deepEqual(nativePassSpecs(loaded.base,{...APPEARANCE,adult:APPEARANCE.adult+'[Key Balls]\r\n52\r\n'},master).depthOrder,{headBall:52,mouthBalls:[-1,-1,-1,-1]},
   'a definition\'s own [Key Balls] replace the master\'s');
- for(const passes of [{depthOrder:true},{shading:true},{depthOrder:true,shading:true}]){
+ for(const passes of [{depthOrder:true,shading:false},{depthOrder:false,shading:true},{depthOrder:true,shading:true}]){
   const renderer=clipRenderer(loaded,APPEARANCE,{furSeed:7,master,...passes});
   try{const drawn=drawFrames(renderer,[0,1]);assert.ok(binaryAlpha(drawn.frames)&&drawn.frames.length===2,JSON.stringify(passes));}finally{renderer.dispose();}
  }

@@ -3527,10 +3527,12 @@ export class BaseTexturePreview {
         throw new Error("Per-frame ball remaps must retain the original texture dimensions.");
       }
       const diameter = diameters ? diameters[0] : Math.max(1, Math.round(ball.radius * BODY_SCALE * 2));
-      const trace = rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
-        source.width, source.height, diameters || diameter,
-        headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
-        model.actorRotationFrames ?? null);
+      // With no angle pointer the pen samples the center and adds no motion to paint textures.
+      const trace = ball.noTextureRotate ? model.frames.map(() => ({ horizontal: 0, vertical: 0, deltaX: 0, deltaY: 0 }))
+        : rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
+          source.width, source.height, diameters || diameter,
+          headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
+          model.actorRotationFrames ?? null);
       // Validate pixel payloads before any partial body can be drawn.
       sampleTexture(source, diameters ? diameters.find(value => value > 0) : diameter);
       this.traces.set(index, { source, sources, diameter, diameters, trace });
@@ -3582,8 +3584,12 @@ export class BaseTexturePreview {
     const cached = useCache ? this.preparedGeometryCache.get(frame) : null;
     const framePoints = useCache ? cached.points : this.model.frames[frame];
     const radii = useCache ? cached.radii : this.model.frameRadii?.[frame];
-    const balls = radii
-      ? material.balls.map((ball, index) => ({ ...ball, radius: radii[index] })) : material.balls;
+    const balls = radii || this.model.nativeColorState ? material.balls.map((ball, index) => {
+      const drawn = { ...ball, radius: radii?.[index] ?? ball.radius };
+      // Both whisker passes use the tip color stored by the LNZ reader, independent of depth.
+      if (ball.whiskerTip) drawn.color = ball.whiskerColor ?? this.model.balls[index].color;
+      return drawn;
+    }) : material.balls;
     const drawFrames = useCache ? this.model.frames.slice() : this.model.frames;
     if (useCache) drawFrames[frame] = framePoints;
     const frameModel = { ...this.model, balls, lines: material.lines, frames: drawFrames };
@@ -3591,7 +3597,7 @@ export class BaseTexturePreview {
       const points = framePoints, surfaces = new Map();
       const irises = new Set(this.eyelids ? ["left", "right"].map(side => this.eyelids.eyes[side].iris) : []);
       validateWhiskers(this.model).forEach(({ start, end }, index) => {
-        const tip = material.balls[end];
+        const tip = balls[end];
         const inactive = this.model.frameAddedActivity === undefined
           ? tip.addGroup !== undefined && tip.addGroup !== 0 : !ballActiveAtFrame(this.model, end, frame);
         if (!ballVisibleAtFrame(this.model, start, frame) || !radii[start] ||

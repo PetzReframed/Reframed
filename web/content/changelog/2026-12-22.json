@@ -22,7 +22,7 @@
     },
     {
       "type": "fix",
-      "message": "Saved Petz now keep their in-game build in the Basic Petz Editor and Rehome pictures. Rehome pictures can also show shared coat patterns that the original breed doesn’t use."
+      "message": "Petz keep their build when they grow or change clothes. Editor previews and new Rehome pictures now use the pet’s build, paint, coat patterns and shading. Painted markings stay in place when a pet holds a pose."
     }
   ]
 }

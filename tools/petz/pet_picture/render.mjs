@@ -8,9 +8,9 @@
 // in three-quarter view with its head turned to the viewer. A view (VIEWS) poses it as the editor does instead.
 // The ranking of a species' clips (rankClips) reads their raw frames only, so a survey can choose which clips to draw.
 import { previewPassSpecs } from '../../../web/petz/editor/preview-model.js';
-import { editablePetForPetz5 } from '../../../web/petz/browser-export-target.js';
-import { inspectPetAppearance, savedBodyFatness, PET_HEADER_BYTES, PET_INSPECTION_MAX_BYTES } from '../../../web/petz/pet-save.js';
-import { decodeLnzText, encodeLnzText } from '../../../web/petz/editor/lnz-text.js';
+import { inspectPetAppearance, savedBodyFatness } from '../../../web/petz/pet-save.js';
+import { previewDefinitions } from '../../../web/petz/editor/saved-appearance.js';
+import { encodeLnzText } from '../../../web/petz/editor/lnz-text.js';
 import { lnzSections } from '../../../web/petz/custom-breed-file.js';
 import { NATIVE_BASE_BODY_AREAS } from '../../../web/petz/native-lnz-ball-groups.js';
 import { individualRenderer } from '../../../web/petz/individual-model.js';
@@ -53,17 +53,10 @@ const numbers = line => {
 // What the drawing reads of a pet file: the strict inspection the editor opens a file with (saved needs outside 0 to
 // 100 are reported, not refused), the two definitions as the editor decodes them, the saved age and fatness as saved.
 export function petAppearance(bytes) {
- // As in the editor, expand a Petz 3/4 save in memory only. The converter
- // checks both original checksums before it builds the working copy.
- if (bytes instanceof Uint8Array && bytes.length >= PET_HEADER_BYTES && bytes.length <= PET_INSPECTION_MAX_BYTES &&
-     new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0x318, true) === 0x0acb0002) {
-  bytes = editablePetForPetz5(bytes);
- }
- const inspection = inspectPetAppearance(bytes, { needs: 'report' });
- const definition = stage => { const { offset, byteLength } = inspection.appearance[stage]; return decodeLnzText(bytes.subarray(offset, offset + byteLength)); };
+ const inspection = inspectPetAppearance(bytes, { needs: 'report', allowPetz4: true, savedColors: true });
  const need = name => inspection.biorhythms.find(item => item.name === name).value;
  return { breedName: inspection.breedName, species: inspection.species, ageBand: inspection.ageBand,
-  adult: definition('adult'), juvenile: definition('juvenile'), age: need('Age'), fatness: need('Fatness'),
+  ...previewDefinitions(inspection), furSeed: inspection.lnzVariationSeed, age: need('Age'), fatness: need('Fatness'),
   bodyFatness: savedBodyFatness(bytes, inspection) };
 }
 
@@ -129,11 +122,11 @@ export function nativePassSpecs(base, appearance, master) {
 // actor's rotation, the head turned about the neck by the head's, its eyelids and eye target), or else by yaw, a view
 // from -128 to 128 (1/256 of a turn) with the editor's open eyes. blink: the frame of the clip at which the eyes close
 // once as the game blinks them (eyelids.js blinkTrace: shut for three updates), or null.
-// furSeed: the same seed gives the same fur (individual-model.js); null takes the page's shared fur, as the editor does.
+// Use the saved variation seed across poses unless a caller requests a specific stream or the page's shared fur.
 // depthOrder, shading: the game's draw order (texture-body.js prepareNativeDepthOrder) and depth shading
-// (prepareNativeShading), which the editor leaves off. These and the head's turn read the key balls and the head's
+// (prepareNativeShading). These and the head's turn read the key balls and the head's
 // members (nativePassSpecs) of the definition, else of master, the species' master definition (or null).
-export function clipRenderer(loaded, appearance, { pose = null, yaw = 0, blink = null, furSeed = 1, depthOrder = false, shading = false, master = null } = {}) {
+export function clipRenderer(loaded, appearance, { pose = null, yaw = 0, blink = null, furSeed = appearance.furSeed ?? 1, depthOrder = true, shading = true, master = null } = {}) {
  if (pose === null && (!Number.isInteger(yaw) || yaw < -128 || yaw > 128)) throw RangeError('A view is a turn of -128 to 128 (1/256 of a turn).');
  const base = pose || depthOrder || shading ? { ...loaded.base, ...nativePassSpecs(loaded.base, appearance, master) } : { ...loaded.base };
  if (pose && base.headRotation.pivot === null) throw Error('The head shot turns the head about the neck, and the pet names no neck ([Key Balls]).');

@@ -247,7 +247,7 @@ function renderBody() {
           "Definition paint colors with prepared parent shading. " :
           "Static definition colors; dynamic color-group overrides are not applied. ") :
         model.paintballs?.length ? `${model.paintballs.length} paintball definitions imported; paintball drawing is disabled. ` : "") +
-      (model.nativeShading ? "Prepared native depth shading enabled at contrast 0; no live state capture. " : "") +
+      (model.nativeShading ? `Prepared native depth shading enabled at contrast ${model.nativeShading.contrast}. ` : "") +
       (model.nativeDepthOrder ? "Prepared native draw order enabled: first threshold 0, then 4; no live reset capture. " : "") +
       (model.nativeColorState ? model.nativeShading ? "Explicit color snapshot applied before shading. " :
         "Explicit color snapshot applied at zero shade; live shading is not simulated. " : "") +
@@ -406,7 +406,7 @@ async function loadBody() {
     });
     const colors = bodyColors.checked ? applyNativeColorState(prepared, bodyColorBytes) : prepared;
     const ordered = bodyOrder.checked ? prepareNativeDepthOrder(colors) : colors;
-    const model = bodyShading.checked ? prepareNativeShading(ordered, 0) : ordered;
+    const model = bodyShading.checked ? prepareNativeShading(ordered, ordered.shading?.contrast ?? 0) : ordered;
     const requests = bodyTextureRequests(model, {
       lineCoats: bodyFur.checked, paintballs: bodyPaintballs.checked, eyePass: bodyEyelids.checked,
     });
