@@ -338,8 +338,14 @@ export function houseAppearance(source, name, saved, seed) {
     }
     form = {...form, balls, attached, textures};
   }
+  const originalScales = form.scales ?? stock.scales;
   // Resolve endpoints on this hairstyle before clothing adds any new balls.
   if (saved && (!saved.form || saved.form === name) && (!saved.balls || materials)) {
+    if (saved.scales && (saved.scales.points !== originalScales.points || saved.scales.balls !== originalScales.balls)) {
+      form = {...form, scales: saved.scales};
+    }
+    if (saved.drawSmallBalls !== undefined) form = {...form, drawSmallBalls: saved.drawSmallBalls};
+    if (saved.drawLinesBeforeBalls !== undefined) form = {...form, drawLinesBeforeBalls: saved.drawLinesBeforeBalls};
     const count = form.balls.length;
     // The same number can name a different attachment on another hairstyle.
     // Check every target before replacing the stock weight changes as a unit.
@@ -393,7 +399,14 @@ export function houseAppearance(source, name, saved, seed) {
   }
   const clothing = stock.clothing && {...stock.clothing, garments: {...stock.clothing.garments}};
   for (const [item, garment] of Object.entries(clothing?.garments ?? {})) {
-    if (garment.added) clothing.garments[item] = {...garment, size: garmentSizes[garment.parent]};
+    if (!garment.added) continue;
+    const fitted = clothing.garments[item] = {...garment, size: garmentSizes[garment.parent]};
+    // The packed factors are relative to the baby's scales (baby_model.py clothing_form).
+    if (garment.scales && form.scales && form.scales !== originalScales) {
+      const [points, balls, base] = garment.scales;
+      fitted.scales = [points * originalScales.points / form.scales.points,
+                       balls * originalScales.balls / form.scales.balls, base];
+    }
   }
   const layers = {...appearances.layers, ...patch?.layers};
   // The renderer reserves lids for closure and slant. Appearance colors belong to the eye overlay.

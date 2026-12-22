@@ -474,11 +474,16 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         sections["eyelash info"] = ["4 7 8 7 4 -1", "17", "55", "78", "37 39 41 43 45 -1", "38 40 42 44 46 -1"]
         sections["linez"][0] = "10 4 -1 57 244 244 95 95 1 0"
         lines = [" ".join(f"{v:g}" for v in numbers(row)) for row in sections["linez"]]
+        # A compatible save can also change spacing, radii and the default line order independently.
+        sections["default scales"] = ["90", "115"]
+        sections["draw linez before ballz"] = ["0"]
+        sections["draw small balls"] = ["0"]
         reference = packed_form(live_frames(module, colors, {0: poses[0]}, sections))
         cache = ("[Texture List]\n" + "\n".join(sections["texture list"]) + "\n[Ballz Info]\n" +
                  "\n".join(sections["ballz info"]) + "\n[256 Eyelid Color]\n41\n[Paint Ballz]\n" +
                  "\n".join(paint) + "\n[Add Ball]\n" + "\n".join(added) + "\n[Linez]\n" +
-                 "\n".join(lines) + "\n[Eyelash Info]\n" + "\n".join(sections["eyelash info"]) + "\n").encode("ascii")
+                 "\n".join(lines) + "\n[Eyelash Info]\n" + "\n".join(sections["eyelash info"]) +
+                 "\n[Default Scales]\n90\n115\n[Draw Linez Before Ballz]\n0\n[Draw Small Balls]\n0\n").encode("ascii")
         save = house_save(1_800_000_000, cache=cache, variation_seed=1)
         script = """
 import assert from "node:assert/strict";
@@ -493,6 +498,9 @@ const {variationSeed, materials} = savedBabyLayout(bytes);
 assert.notEqual(variationSeed, seed);
 assert.equal(variationSeed, 1);
 const shown = houseAppearance(house, appearance, materials, variationSeed);
+assert.deepEqual(shown.scales, reference.scales);
+assert.equal(shown.drawSmallBalls, reference.drawSmallBalls);
+assert.equal(shown.drawLinesBeforeBalls, reference.drawLinesBeforeBalls);
 assert.deepEqual(shown.lines, reference.lines);
 assert.deepEqual(shown.eyelashes, reference.eyelashes);
 assert.deepEqual(shown.attached[138], reference.attached[138]);

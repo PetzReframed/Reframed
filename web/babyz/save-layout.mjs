@@ -24,6 +24,7 @@ function savedEyelashes(rows) {
 function savedLinez(cache, formOnly = false) {
   const balls = [], lids = [], names = [], paint = [], added = [];
   const forms = [], lines = [], lashes = [], thinFat = [];
+  const display = new Map();
   let rows, formSections = 0, lineSections = 0, lashSections = 0, sizeSections = 0;
   const text = new TextDecoder("windows-1252").decode(cache);
   for (const raw of text.split(/[\r\n]+/)) {
@@ -36,6 +37,12 @@ function savedLinez(cache, formOnly = false) {
         section === "[add ball]" ? added :
         section === "[linez]" ? lines : section === "[eyelash info]" ? lashes :
         section === "[thin/fat]" ? thinFat : null;
+      if (section === "[default scales]" || section === "[draw small balls]" ||
+          section === "[draw linez before ballz]") {
+        // Each setting has one section, with a single number on each row.
+        rows = display.has(section) ? null : [];
+        display.set(section, rows);
+      }
       if (rows === forms) formSections++;
       if (rows === lines) lineSections++;
       if (rows === lashes) lashSections++;
@@ -57,7 +64,7 @@ function savedLinez(cache, formOnly = false) {
     } else if (line && rows) {
       // Keep one excess row and field so an oversized section fails as a whole.
       const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines || rows === thinFat ? 645 :
-        rows === lashes ? 6 : 1;
+        rows === lashes ? 6 : rows === display.get("[default scales]") ? 2 : 1;
       if (rows.length > limit) continue;
       const values = line.split(/[,\s]+/, rows === added ? 16 : rows === lines ? 11 : rows === lashes ? 647 : 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
@@ -69,6 +76,16 @@ function savedLinez(cache, formOnly = false) {
     result.form = forms[0].slice(0, -4).toUpperCase();
   }
   if (formOnly) return result;
+  const scales = display.get("[default scales]");
+  // Limit imported point spacing and diameters to half through one and a half times stock.
+  if (scales?.length === 2 && scales.every(row => row.length === 1 && row[0] >= 50 && row[0] <= 150)) {
+    result.scales = {points: scales[0][0], balls: scales[1][0]};
+  }
+  for (const [section, field] of [["[draw small balls]", "drawSmallBalls"],
+                                 ["[draw linez before ballz]", "drawLinesBeforeBalls"]]) {
+    const flag = display.get(section);
+    if (flag?.length === 1 && flag[0].length === 1 && [0, 1].includes(flag[0][0])) result[field] = !!flag[0][0];
+  }
   // Keep the stock section if even one ball has invalid or excessive drawing parameters.
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
       row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&

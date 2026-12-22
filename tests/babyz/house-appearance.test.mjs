@@ -177,6 +177,43 @@ test("a new portrait uses the imported baby's weight changes under its clothes",
   assert.deepEqual(bytes, before);
 });
 
+test("a matched saved body keeps its point scale, ball size and drawing switches", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.scales = {points: 100, balls: 100};
+  source.clothing.garments.hat.scales = [1, 1.25, 10];
+  const before = structuredClone(source);
+  const cacheText = "[Little one]\nAB.lnz\n[Default Scales]\n80\n125\n[Draw Small Balls]\n1\n[Draw Linez Before Ballz]\n1\n";
+  const saved = savedBabyLayout(fullBaby({cacheText})).materials;
+  const view = houseAppearance(source, "AB", saved);
+  assert.deepEqual(view.scales, {points: 80, balls: 125});
+  assert.equal(view.drawSmallBalls, true);
+  assert.equal(view.drawLinesBeforeBalls, true);
+  assert.deepEqual(view.clothing.garments.hat.scales, [1.25, 1, 10]);
+  assert.deepEqual(source, before);
+});
+
+test("one malformed display setting keeps its stock value without discarding other sections", () => {
+  const source = house();
+  function read(rows, name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little one]", name + ".lnz", "[256 Eyelid Color]", "43", rows, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials);
+  }
+  const valid = "[Default Scales]\n90\n110\n[Draw Small Balls]\n1";
+  assert.deepEqual(read(valid, "AG").scales, source.scales);
+  assert.equal(read(valid, "AB", false).drawSmallBalls, false);
+  for (const bad of ["0\n100", "-80\n75", "101", "100 100", "100\n100\n100", "100\n999999", "50\nx",
+    "90\n120\n[Default Scales]\n70\n98", "[Default Scales]\n100\n100"]) {
+    const view = read("[Default Scales]\n" + bad + "\n[Draw Linez Before Ballz]\n1");
+    assert.deepEqual(view.scales, source.scales, bad);
+    assert.equal(view.drawLinesBeforeBalls, true);
+    assert.equal(view.lidColors.upper, source.palette[43]);
+  }
+  const view = read(valid + "\n[Draw Small Balls]\n1\n[Draw Linez Before Ballz]\n2");
+  assert.deepEqual(view.scales, {points: 90, balls: 110});
+  assert.equal(view.drawSmallBalls, false);
+  assert.equal(view.drawLinesBeforeBalls, false);
+});
+
 test("an unsafe or mismatched weight table keeps the stock changes without dropping other saved colors", () => {
   const source = house(), {form} = source.appearances.forms.AB;
   form.thinFat = [[0, -8, 24], [1, 0, 25]];
