@@ -220,7 +220,9 @@ def main(worker=False):
      departures=[];live_deadline=time.monotonic()+max(90,live_ticks*.25)
      while True:
       poll('()=>true')
-      state=native_eval(page,"(r,C,G,target)=>{const m=r.owners.manager,tick=r.snapshot().tick,live=m.actors.slice(0,m.actorCount).filter(a=>a&&"+IS_CAT+"(a)&&!(a.execution.field39a8&0x200)).length;if(live===1&&tick>=target)r.stop();return{tick,live};}",tick+live_ticks)
+      # An autosave can hold a native stack frame across storage writes. Stop at
+      # the next idle save boundary before checking the stack and switching rooms.
+      state=native_eval(page,"(r,C,G,target)=>{const m=r.owners.manager,{tick,autosave}=r.snapshot(),live=m.actors.slice(0,m.actorCount).filter(a=>a&&"+IS_CAT+"(a)&&!(a.execution.field39a8&0x200)).length,ready=live===1&&tick>=target&&autosave?.state!=='saving';if(ready)r.stop();return{tick,live,ready};}",tick+live_ticks)
       assert state['live']<=1,state
       if not state['live']:
        poll('()=>entryModule.applicationSession.snapshot().application.stack.frames===0')
@@ -229,7 +231,7 @@ def main(worker=False):
        returned_slot,returned_path,returned=admit_native_case_pet(page,poll)
        departures.append({'tick':state['tick'],'head':head,'readmittedTick':returned['application']['tick'],'path':returned_path,'caseSlot':returned_slot['index']})
        print('Pre-shutdown departure/readmission:',json.dumps(departures[-1]),flush=True)
-      elif state['tick']>=tick+live_ticks:break
+      elif state['ready']:break
       assert time.monotonic()<live_deadline,'Pre-shutdown gameplay timed out'
       page.wait_for_timeout(50)
      result=native_eval(page,"(r,C,G)=>{r.stop();const m=r.owners.manager,live=m.actors.slice(0,m.actorCount).filter(a=>a&&"+IS_CAT+"(a)&&!(a.execution.field39a8&0x200));if(live.length!==1)throw Error('Populated shutdown requires a live writable cat after stopping');if(G.closePetUpdates.snapshot().count<=0)throw Error('Populated shutdown requires actual pet updates');return{application:r.snapshot()};}")
