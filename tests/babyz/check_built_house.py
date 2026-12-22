@@ -50,7 +50,13 @@ def check_menu_bar(page):
     progress.locator("summary").click()
     expect(progress.locator("li")).to_have_count(4)
     expect(progress).to_contain_text("within reach")
-    assert page.locator("#house-help").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    assert page.locator("#house-help").evaluate("""panel => {
+        const send = concept => document.dispatchEvent(new CustomEvent("babyz-request", {detail: {concept}}));
+        send(115);
+        const fits = panel.innerText.includes("meat with gravy") && panel.scrollWidth <= panel.clientWidth + 1;
+        send(-1);
+        return fits && panel.scrollWidth <= panel.clientWidth + 1;
+    }""")
     page.keyboard.press("Escape")
 
 

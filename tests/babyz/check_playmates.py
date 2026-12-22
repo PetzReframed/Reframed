@@ -133,7 +133,10 @@ def check_playmates(browser, house, *, visit, name_baby):
         expect(page.locator("#second-chair")).to_have_attribute("display", "none")
         # The house joins the playmates on the document event. Read their private groups
         # when that event reaches the window, before either entry clock can advance.
-        page.add_init_script("""window.addEventListener("DOMContentLoaded", () => {
+        page.add_init_script("""document.addEventListener("babyz-bind-playmate", ({detail}) => {
+            window.guestDocument = detail.doc;
+        }, {once: true});
+        window.addEventListener("DOMContentLoaded", () => {
             window.guestEntries = [1, 2].map(index => {
                 const selector = '.scene[data-room="Playroom"] use[data-playmate="playmate' + index + '-"]';
                 const href = document.querySelector(selector)?.getAttribute("href");
@@ -155,6 +158,27 @@ def check_playmates(browser, house, *, visit, name_baby):
         learning = page.locator("#babyz-progress summary")
         expect(learning).to_have_count(3)
         assert sorted(learning.all_text_contents()) == sorted(f"What can {name} do?" for name in (active, *guests))
+        for index in range(3):
+            learning.nth(index).click()
+        # Exercise the same per-baby event that carries a passing request. Keep the
+        # reads and the clear together so a live decision cannot change between them.
+        assert page.evaluate("""() => {
+            const target = window.guestRequest;
+            const name = target.getElementById("babyz-storage").dataset.adoptionName;
+            const cards = [...document.querySelectorAll("#babyz-progress details[open]")];
+            const send = concept => target.dispatchEvent(new CustomEvent("babyz-request", {detail: {concept}}));
+            const texts = () => cards.map(card => card.innerText);
+            send(-1);
+            const before = texts();
+            send(31);
+            const asked = texts();
+            send(-1);
+            const after = texts();
+            const changed = cards.filter((card, i) => asked[i] !== before[i]);
+            return cards.length === 3 && changed.length === 1 &&
+                changed[0].querySelector("summary").textContent === "What can " + name + " do?" &&
+                asked[cards.indexOf(changed[0])].includes("pick them up") && before.every((text, i) => text === after[i]);
+        }""")
         page.keyboard.press("Escape")
         audience = page.locator("#babyz-say-to")
         open_menu(page, "speech")
