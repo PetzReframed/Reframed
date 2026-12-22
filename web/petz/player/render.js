@@ -152,13 +152,14 @@ async function compress(visual) {
   return new FileReaderSync().readAsDataURL(await new Response(stream).blob()).split(",")[1];
 }
 
-export async function renderPlayer(appearance, options, progress) {
+export async function renderPlayer(appearance, options, onDraw) {
   const { species, age, fatness } = appearance;
   const hex = await playerHex(appearance, options);
   const { pictures, notices, paletteOverride, texturedIrises, enableTransparency } = hex;
   const keeper = createBrowserPictureKeeper({ slots: 1, Worker: null });
   const { library, hand, module, breed, toys, fallback } = await resources(appearance, hex, keeper).finally(() => keeper.close());
-  if (fallback) notices.push("Using " + breed.container.split("/").pop() + " resources. Add the breed file for " + appearance.breedName + ".");
+  if (fallback) notices.push("Using " + breed.container.split("/").pop() + " until you add the breed file for " + appearance.breedName + ".");
+  onDraw();
   const models = createPreviewModels(request => ({ ready: true, module,
     resources: request.resources.map(({ type, name }) => ({ type, name, bytes: type === "BMP"
       ? [pictures.get(name)] : [null, library.find(row => row.type === type && row.name.toUpperCase() === name)?.encoded] })),
@@ -166,7 +167,6 @@ export async function renderPlayer(appearance, options, progress) {
   const clips = {};
   let model, textures;
   for (const [action, animation] of Object.entries(actions[species])) {
-    progress(action.startsWith("turn") ? "turn" : action);
     const loaded = await models.load({ ...appearance, breed, animation });
     const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
       attachments: true, projections: true, moves: true, head: true, extensions: true,
@@ -174,7 +174,7 @@ export async function renderPlayer(appearance, options, progress) {
     });
     if (!model) {
       if (loaded.missingTextures.length) {
-        notices.push("Missing textures — " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + ".");
+        notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
       }
       model = visibleModel(body);
       textures = [...loaded.textureSources].map(([index, { width, height, indices, remaps }]) =>
@@ -183,11 +183,10 @@ export async function renderPlayer(appearance, options, progress) {
     const { frames, frameRotations, frameRadii } = body;
     if (frames.some(frame => frame.some(([x, y, z], i) => body.balls[i].visible &&
         Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 1024))) {
-      throw new HexFileError("This pet’s shape is outside the player’s frame limits.");
+      throw new HexFileError("Part of this pet is too far from its body for Petz Player to draw.");
     }
     clips[action] = { frames, frameRotations, frameRadii };
   }
-  progress("package");
   const chew = await compress(clips.chew);
   delete clips.chew;
   const data = await compress({ model, clips, textures, texturedIrises, enableTransparency });

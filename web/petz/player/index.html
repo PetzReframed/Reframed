@@ -12,7 +12,7 @@
 <body>
   <main>
     <header>
-      <img src="/petz/player/icon.png" width="16" height="16" alt="">
+      <img src="/petz/player/icon.png" width="24" height="24" alt="">
       <h1>Petz Player</h1>
       <a href="/" title="Back to Reframed" aria-label="Back to Reframed">
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -20,17 +20,13 @@
         </svg>
       </a>
     </header>
-    <div class="intro">
-      <img src="/petz/player/icon.png" width="48" height="48" alt="">
-      <p><strong>Create a player for your website</strong>Choose how visitors can play with your cat or dog.</p>
-    </div>
     <div class="workspace">
       <section class="options">
-        <h2>Your pet</h2>
+        <h2>Your pet <span>Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
         <label id="drop">
           <input id="pet" type="file" accept=".pet">
-          <strong id="filename">Choose a .pet file</strong>
-          <span>or drop one here from Reframed, Petz&nbsp;4 or Petz&nbsp;5</span>
+          <strong id="filename">Choose a .pet file…</strong>
+          <span id="drop-hint">or drag one here</span>
         </label>
         <details id="hex">
           <summary>Hex options <span>Breed, palette &amp; textures</span></summary>
@@ -41,16 +37,16 @@
           </div>
           <div class="file">
             <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
-            <span>256-color .bmp</span>
+            <span>256-color BMP</span>
             <button type="button" aria-label="Remove palette" hidden>×</button>
           </div>
           <div class="file">
             <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
-            <span>One or more .bmp files</span>
+            <span>One or more BMP files</span>
             <button type="button" aria-label="Remove textures" hidden>×</button>
           </div>
-          <p>Use the texture filenames in your pet’s Texture List. Selected files replace matching breed or game textures.</p>
-          <label><input type="checkbox" id="irises"> Textured irises</label>
+          <p>To replace a texture, choose a BMP with the same filename as the one in [Texture List].</p>
+          <label><input type="checkbox" id="irises"> Use iris textures</label>
           <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
           <button type="button" id="reset-hex" disabled>Reset hex options</button>
         </details>
@@ -63,12 +59,12 @@
           <label><input type="radio" name="size" value="600"><span>600 px</span></label>
         </fieldset>
         <fieldset id="interactions">
-          <legend>Pet interactions</legend>
-          <label><input type="checkbox" id="petting" checked>Petting</label>
-          <label><input type="checkbox" id="pickup" checked>Picking up</label>
+          <legend>Visitors can</legend>
+          <label><input type="checkbox" id="petting" checked>Stroke your pet</label>
+          <label><input type="checkbox" id="pickup" checked>Pick up your pet</label>
         </fieldset>
         <fieldset id="toys">
-          <legend>Toyz in the scene</legend>
+          <legend>Toyz</legend>
           <label><input type="checkbox" name="toy" value="0" checked>Star ball</label>
           <label><input type="checkbox" name="toy" value="1" checked>Yarn ball</label>
           <label><input type="checkbox" name="toy" value="2" checked>Milk bottle</label>
@@ -79,43 +75,51 @@
           <label><input type="checkbox" name="toy" value="7">Red feather</label>
           <label><input type="checkbox" name="toy" value="8">Wool chew doll</label>
         </fieldset>
-        <h2>Wallpaper <span>Optional</span></h2>
+        <h2>Background</h2>
         <div class="row">
-          <label class="button">Choose a photo<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-          <button type="button" id="clear" hidden>Remove</button>
+          <label class="button">Choose a picture…<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <button type="button" id="clear" hidden>Remove picture</button>
         </div>
         <p id="photo-status" role="status"></p>
-        <p class="privacy"><strong>Your files stay on this device.</strong> The HTML leaves out the save, family history and original hex files. Visitors can copy the player and study its shapes, markings and textures to recreate the look.</p>
       </section>
       <section class="preview">
-        <h2>Live preview <span id="dimensions"></span></h2>
+        <h2>Preview <span id="dimensions"></span></h2>
         <div id="stage">
-          <div id="empty">
-            <img src="/icons/icon-192.png" width="96" height="96" alt="">
-            <p id="status" role="status">Choose a pet to see it here.</p>
-          </div>
+          <p id="status" role="status">No pet selected</p>
           <div id="player"></div>
         </div>
-        <p id="hint"><span id="petting-hint">Rub to pet.</span> <span id="pickup-hint">Hold still or right-drag to pick up.</span> Tap the ground to call your pet.
-          <span id="toy-hint">Tap a toy or drag it to play. <span id="milk-hint">Hold the bottle by the mouth to feed.</span>
-          <span id="disk-hint" hidden>Flick the disk through the edge and watch it fly back.</span></span></p>
         <p id="notice" role="status" hidden></p>
+        <ul id="hint" hidden>
+          <li>Tap the ground to call your pet.</li>
+          <li id="petting-hint">Drag the hand to stroke your pet.</li>
+          <li id="pickup-hint">Press and hold to pick up your pet.</li>
+          <li id="toy-hint">Tap a toy or flick it across the pen.</li>
+          <li id="milk-hint">Hold the bottle to your pet’s mouth.</li>
+          <li id="disk-hint" hidden>Throw the disk out of the pen and it’ll fly back.</li>
+        </ul>
       </section>
     </div>
     <section class="export">
-      <h2>Put it on your website</h2>
-      <p>Paste the block into a custom HTML area that allows iframes and scripts. You can also save the player as a single HTML file and open it offline.</p>
+      <h2>Add to your website</h2>
+      <p>Paste the code into an HTML block that allows scripts and iframes.</p>
       <div class="row">
         <button type="button" id="copy" disabled>Copy HTML</button>
-        <button type="button" id="download" disabled>Download HTML</button>
-        <output id="result" role="status"></output>
+        <button type="button" id="download" disabled>Download for offline play</button>
       </div>
       <details id="embed" hidden>
-        <summary>View HTML</summary>
-        <textarea readonly spellcheck="false" aria-label="HTML embed code" rows="4"></textarea>
+        <summary>Show HTML</summary>
+        <textarea readonly spellcheck="false" aria-label="HTML for your website" rows="4"></textarea>
+      </details>
+      <details>
+        <summary>About Petz Player</summary>
+        <p>Visitors can copy the player, including your pet’s markings, textures and background. Your .pet file, family tree and original hex files stay on your device.</p>
+        <p>Petz Player doesn’t support clothes or sound.</p>
       </details>
     </section>
-    <p class="limits"><a href="/">Back to Reframed</a>Check the preview before sharing. Clothing and sound are left out.</p>
+    <footer>
+      <a href="/">Back to Reframed</a>
+      <output id="result" role="status"></output>
+    </footer>
   </main>
 </body>
 </html>

@@ -7,13 +7,10 @@ header { display: flex; align-items: center; gap: 7px; color: #fff; padding: 5px
 h1 { font: bold 16px "Trebuchet MS", Tahoma, sans-serif; text-shadow: 1px 1px 1px #003697; }
 header a { margin-left: auto; display: grid; place-items: center; background: linear-gradient(130deg,#ffad88,#ed5737 55%,#ce3214); box-shadow: inset 0 0 3px #fff; border: 1px solid #fff; border-radius: 4px; width: 24px; height: 24px; color: white; }
 header a:hover { filter: brightness(1.15); }
-.intro { display: flex; align-items: center; gap: 13px; background: #fff; border-bottom: 1px solid #aca899; padding: 12px 20px; }
-.intro strong { display: block; font: bold 18px "Trebuchet MS", Tahoma, sans-serif; color: #003c91; }
-.intro img, #empty img { image-rendering: pixelated; }
 .workspace { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1fr); gap: 20px; padding: 18px; }
 .options, .preview, .export, fieldset { min-width: 0; }
 h2, legend { font-size: 14px; font-weight: bold; padding: 0; margin-bottom: 7px; color: #003c91; }
-h2 span, #hint, .limits, #photo-status, output { font-size: 13px; font-weight: normal; color: #39382f; }
+h2 span, #hint, footer, #photo-status { font-size: 13px; font-weight: normal; color: #39382f; }
 label, button, summary { cursor: pointer; }
 input[type=file] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 :focus-visible, label:has(input[type=file]:focus-visible) { outline: 2px dotted #000; outline-offset: 2px; }
@@ -45,28 +42,25 @@ button, .button, #filename { padding: 5px 14px; min-width: 90px; border: 1px sol
 button:hover:enabled, .button:hover, #drop:hover #filename { box-shadow: inset 0 0 0 2px #ffc75f; }
 button:active:enabled, .button:active { background: #d8d6c9; box-shadow: inset 1px 1px 2px #777; }
 button:disabled { border-color: #aca899; background: #f3f2ed; color: #747263; cursor: default; }
-.privacy { margin-top: 16px; padding: 12px; border: 1px solid #aca899; background: #ffffe1; font-size: 13px; }
-.privacy strong { display: block; margin-bottom: 3px; color: #143a74; }
+#hint { padding-left: 1.3rem; margin-bottom: 0; }
 #photo-status:not(:empty), #hint, #notice { margin-top: 8px; }
 #notice, .error { color: #91250e; }
-.preview h2 { display: flex; justify-content: space-between; }
-#stage, #empty { aspect-ratio: 1; display: grid; place-items: center; }
-#stage { box-sizing: content-box; margin-inline: auto; border: 2px inset #faf9ef; background: linear-gradient(#b7d7fe,#f2f8ff); }
-#empty { width: 100%; align-content: center; padding: 1rem; gap: 1rem; text-align: center; }
-#empty[hidden], #player:empty { display: none; }
+.workspace h2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+#stage { aspect-ratio: 1; display: grid; place-items: center; box-sizing: content-box; margin-inline: auto; border: 2px inset #faf9ef; background: linear-gradient(#b7d7fe,#f2f8ff); }
+#status { padding: 1rem; text-align: center; }
+#player:empty { display: none; }
 #player { width: 100%; }
 #player canvas:focus-visible { outline-offset: -4px; }
 .export { margin: 0 18px 14px; padding-top: 12px; border-top: 1px solid #aca899; box-shadow: inset 0 1px white; }
 .export .row, details { margin-top: 10px; }
 #copy:enabled { background: linear-gradient(#86cf63,#3ca32f 42%,#248519 76%,#3ba933); border-color: #155b14; color: #fff; text-shadow: 1px 1px #185715; font-weight: bold; box-shadow: inset 0 1px 2px #c4ff9e; }
 #copy:hover:enabled { filter: brightness(1.1); }
-summary, .limits a { color: #003c91; text-underline-offset: 2px; }
+summary, footer a { color: #003c91; text-underline-offset: 2px; }
+.export details p { margin-top: 4px; }
 textarea { width: 100%; margin-top: 6px; border: 1px solid #7f9db9; resize: vertical; overflow-wrap: anywhere; }
-.limits { margin: 3px; padding: 4px 8px; border: 1px solid; border-color: #aaa797 white white #aaa797; }
-.limits a { display: inline-block; margin-right: 1rem; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin: 3px; padding: 4px 8px; border: 1px solid; border-color: #aaa797 white white #aaa797; }
 @media (max-width: 680px) {
   .workspace { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 13px; }
-  .intro { padding: 10px 13px; }
   .export { margin-inline: 13px; }
   main { max-width: 455px; }
   button, .button, #filename { padding-block: 8px; }

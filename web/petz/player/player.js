@@ -62,12 +62,12 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   stage.width = stage.height = 800;
   stage.tabIndex = 0;
   const hints = [];
-  if (petting) hints.push("Rub to pet");
-  if (pickup) hints.push("Hold still on the pet or right-drag to pick it up");
+  if (petting) hints.push("Drag the hand to stroke your pet");
+  if (pickup) hints.push("Press and hold or right-click to pick up your pet");
   hints.push("Tap the ground to call your pet");
-  stage.title = hints.join(" • ");
-  hints.push("Use arrow keys to move");
-  if (petting) hints.push("Press Space or Enter to pet");
+  stage.title = hints.join(". ") + ".";
+  hints.push("Use the arrow keys to move your pet");
+  if (petting) hints.push("Press Space or Enter to stroke your pet");
   stage.setAttribute("aria-label", hints.join(". ") + ".");
   Object.assign(stage.style, { display: "block", width: "100%", touchAction: "none" });
   // Keep the stage on the same software drawing path as the pet pixels.

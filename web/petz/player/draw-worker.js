@@ -6,21 +6,21 @@ self.onmessage = async ({ data: { file, options } }) => {
   try {
     appearance = playerAppearance(new Uint8Array(await file.arrayBuffer()));
   } catch {
-    postMessage({ error: "Couldn’t read this save. Choose an intact Reframed, Petz 4 or Petz 5 .pet file." });
+    postMessage({ error: "Couldn’t open this pet. Try a .pet file from Petz 4, Petz 5 or Reframed." });
     return;
   }
   let drawing = false;
   try {
-    const media = await renderPlayer(appearance, options, action => {
+    const media = await renderPlayer(appearance, options, () => {
       drawing = true;
-      postMessage({ action });
+      postMessage({ drawing });
     });
     postMessage({ media });
   } catch (error) {
     postMessage({ error: error instanceof HexFileError ? error.message :
-      error.code === "model.textureFields" ? "Each texture needs a BMP name and mode. Optional width and height must be between 1 and 1024." :
-      error.name === "PetEditorRefusal" ? "This pet’s appearance couldn’t be drawn. " + error.message :
-      drawing ? "Couldn’t draw this pet. Check its markings and the selected hex files." :
-      "Couldn’t build the player. Check your connection and try choosing the file again." });
+      error.code === "model.textureFields" ? "Check [Texture List]. Each entry needs a BMP name and mode. If you set a width or height, use 1 to 1024." :
+      error.name === "PetEditorRefusal" ? error.message :
+      drawing ? "Couldn’t draw this pet. Check its markings and hex files." :
+      "Couldn’t load Petz Player. Check your connection and try again." });
   }
 };

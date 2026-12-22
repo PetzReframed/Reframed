@@ -38,7 +38,7 @@
     },
     {
       "type": "add",
-      "message": "In Petz Player, choose whether visitors can pet your cat or dog and whether they can pick it up. Both options start enabled under Pet interactions."
+      "message": "In Petz Player, choose whether visitors can stroke your pet or pick it up. Both options are on by default."
     },
     {
       "type": "add",
@@ -47,6 +47,10 @@
     {
       "type": "add",
       "message": "Choose from nine Toyz in Petz Player. Add a bone, tennis ball, soccer ball, flying disk, red feather or wool chew doll. Toys keep their momentum in the air and slow down on landing. Flick the disk past the edge and catch it as it flies back."
+    },
+    {
+      "type": "tweak",
+      "message": "Look for the star ball in the Petz Player title bar. When you choose a pet, tips for the controls and Toyz you’ve selected appear below the preview."
     }
   ]
 }

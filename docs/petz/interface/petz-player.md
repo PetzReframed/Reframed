@@ -9,11 +9,11 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
 1. Choose or drop a save in the browser. The page needs a connection to load Reframed's game resources.
 2. Choose a square player of 200, 300, 400, 500 or 600 pixels. The default is 400 pixels.
    The preview and exported player shrink to fit narrower spaces.
-   Under **Pet interactions**, uncheck **Petting** or **Picking up** to disable either action in the
+   Under **Visitors can**, uncheck **Stroke your pet** or **Pick up your pet** to disable either action in the
    preview and exported player. Both start enabled. Visitors can still call the pet and play with toys.
-   Under **Toyz in the scene**, choose any combination of toys. The star ball, yarn ball and milk bottle
+   Under **Toyz**, choose any combination of toys. The star ball, yarn ball and milk bottle
    start selected. Clear all the boxes for an empty pen. Only selected toys add pictures to the HTML.
-   An optional JPEG, PNG or WebP wallpaper is cropped to a square and included in the player.
+   Under **Background**, you can choose a JPEG, PNG or WebP picture. The player uses a square crop from the center.
 3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
    Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
    Tap a ball to send it rolling. Drag and release to throw it, or hold it still before letting go to place it.
@@ -21,12 +21,12 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
    Hold the milk bottle near the pet's mouth to feed it. Pull the bottle away to stop.
    Over the pen, the mouse uses the game's [pointing hand](menus.md#the-pointer).
    The hand beckons when you call, strokes or scratches as you rub, and closes around a pet or toy.
-   With keyboard focus on the scene, use arrow keys to move. Space or Enter strokes the pet if **Petting** is enabled.
+   With keyboard focus on the scene, use arrow keys to move. Space or Enter strokes the pet if **Stroke your pet** is enabled.
    Tab reaches the toys and pause button.
-4. **Copy HTML** gives one block to paste into a custom HTML area. **View HTML** lets you select it yourself.
+4. **Copy HTML** gives one block to paste into a custom HTML area. **Show HTML** lets you select it yourself.
    The site must allow a sandboxed iframe with `srcdoc`, inline scripts and JavaScript modules loaded from `blob:` URLs.
    Editors with length limits may truncate the block.
-5. **Download HTML** saves a complete page that opens offline. You can also host that file on your site and link to it.
+5. **Download for offline play** saves a complete HTML page. You can also host that file on your site and link to it.
 
 ## Hexed pets
 
@@ -42,7 +42,7 @@ Remove a selection with its **×** button. **Reset hex options** clears all sele
   Choose them together. A filename matches a Texture List entry regardless of folder or letter case.
   A selected file takes priority over a breed bitmap, then the shared game libraries are searched.
   The renderer samples at most the bottom-left 256 × 256 pixels of a texture.
-* **Textured irises** uses each iris ball's texture. **Make color 253 transparent** lets the layer underneath
+* **Use iris textures** applies each iris ball's texture. **Make color 253 transparent** lets the layer underneath
   show through at that palette index. Both switches start off.
 
 The combined limit is 64 companion files and 32 MB. The selection stays active when you switch pets.
