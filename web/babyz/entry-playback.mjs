@@ -1651,28 +1651,27 @@ const PLANS = {
   // down, and the hand does not take it. Step 10 goes to step 36 for a target that is not a baby (0x569455-0x56947b),
   // step 36 watches the toy with WaitAndWatchSprite2 and the sitting action (0x569559-0x56956c), step 38 goes to step
   // 16 (0x569574-0x56958e), and step 16 rewards the baby, which the page leaves out, and succeeds (0x569524-0x56953e).
-  // For a playmate the baby may say the toy's name, watch the other baby and repeat
-  // (0x569269-0x569412). The cursor path still goes straight to the drop.
+  // Both recipients can hear the toy's name. IsBaby skips only event 26 (0x569316 branches to the
+  // step 4 request at 0x569348). A tug can take the toy away before a repeat or the drop.
   2(goals, plan, page, {peer}) {
     goals.free.talk = false;
     goals.free.look = 1;
     const other = peer && page.meeting(peer);
-    if (peer && (!other || (plan.step < 8 && !page.heldSprite()))) return goals.planFailure();
+    if ((peer && !other) || (plan.step < 8 && !page.heldSprite())) return goals.planFailure();
     if (plan.step === 0) {
       plan.held = page.heldSprite();
-      if (peer) plan.listening = page.spriteWord(plan.held);
+      plan.listening = page.spriteWord(plan.held);
       const options = {reach: 200, tolerance: 50};
       if (!(peer ? page.goToSprite(other, options) : page.locomoteToHand(options))) goals.planFailure();
     } else if (plan.step === 1) {
-      if (!page.heldSprite()) return goals.planFailure();
       if (plan.listening && percent(page) < 1) page.reply(plan.listening, plan.listening.actions[0]);
     } else if (plan.step === 2) {
       if (!plan.listening || percent(page) >= 80) return goals.setupGoToStep(plan, 8);
-      page.offerGift(peer, plan.held);
+      if (peer) page.offerGift(peer, plan.held);
       goals.setupGoToStep(plan, 4);
     } else if (plan.step === 4) {
       page.reply(plan.listening, plan.listening.actions[0]);
-      page.watch(peer);
+      page.watch(plan.target);
     } else if (plan.step === 6) {
       if (percent(page) < 75) return goals.setupGoToStep(plan, 4);
     } else if (plan.step === 8) {
@@ -9553,7 +9552,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     onFeeding?.("toy-swat", {toy: toy.id, dx, dy});
   }
   function watchSprite(sprite, action = corePose()) {
-    // WaitAndWatchSprite2 (slot +0x840, VA 0x52d57e) with a sprite that is not the cursor, the thrown or brought toy,
+    // WaitAndWatchSprite2 (slot +0x840, VA 0x52d57e) with the cursor, a playmate, the thrown or brought toy,
     // the Medicine Dropper or the Record Player, and an action, the sitting action of the script state (corePose) or
     // the suckle plan's action 2: the baby's head tracks the sprite (SetHeadTracking, slot +0x13c, 0x52d5d7), which the
     // page shows as its look at the toy (lookAt) or at the Record Player's draw point, the action goes to field 0x5420
@@ -9563,6 +9562,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // instead at a percentChance(90) (0x52d58a-0x52d5b3). A partner can leave before a repeated watch.
     if (!sprite) {
       playScript(action);
+      interactorToy = null;
+    } else if (sprite === "hand") {
+      if (percentChance(90)) look("user");
+      else lookAtTarget({hand: true});
+      playScript(action, handPoint());
       interactorToy = null;
     } else if (hands.has(sprite) && !inView(sprite)) return false;
     // The Record Player and the sprites the baby chases carry their own draw rectangles.

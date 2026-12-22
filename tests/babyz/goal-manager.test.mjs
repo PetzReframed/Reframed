@@ -1772,6 +1772,58 @@ test("phase 4 brings the toy to the hand with plan 2, puts it down there and wat
   assert.deepEqual(handless.words, []);
 });
 
+function namedToyForHand() {
+  const view = holdPage({hand: [520, 700]});
+  const word = {actions: [120, 126]};
+  view.spriteWord = toy => toy === view.toy ? word : null;
+  view.reply = (token, sound) => view.calls.push(["name", token === word, sound]);
+  view.watch = target => view.calls.push(["watch", target === view.toy ? "toy" : target]);
+  const goals = pickedUp(view);
+  view.words.push(300, 360);
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  return {...view, goals};
+}
+
+test("a baby bringing a named toy to the hand can call on the way, repeat to the player and watch the drop", () => {
+  const {goals, words, toy, calls} = namedToyForHand();
+  words.push(4, 0, 79 * 4, 74 * 4, 75 * 4);
+  goals.update();
+  goals.update();
+  assert.deepEqual(calls, [["name", true, 120]]);
+  calls.length = 0;
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls, [["name", true, 120], ["watch", "hand"],
+                           ["name", true, 120], ["watch", "hand"], ["drop", false]]);
+  toy.held = false;
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls.slice(-2), [["watch", "toy"], ["generate"]]);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(words, []);
+});
+
+test("a named toy for the hand goes straight to the drop at 80 percent and a tug during the word ends the offer", () => {
+  const quiet = namedToyForHand();
+  quiet.words.push(80 * 4);
+  quiet.goals.setPlanStepStatus(3);
+  assert.deepEqual(quiet.calls, [["drop", false]]);
+  assert.deepEqual(quiet.words, []);
+
+  const {goals, words, toy, calls} = namedToyForHand();
+  words.push(0);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls, [["name", true, 120], ["watch", "hand"]]);
+  toy.held = false;
+  words.push(0); // Failed plan, phase 4 is past the last retry.
+  goals.update();
+  assert.deepEqual(calls.slice(2), [["generate"]]);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(words, []);
+});
+
 test("a baby that loses the toy fails plan 27, and the goal ends or starts again with the walk", () => {
   for (const [word, again] of [[0, false], [4, true]]) {
     const view = holdPage();

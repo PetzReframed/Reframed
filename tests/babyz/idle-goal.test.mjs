@@ -5475,6 +5475,34 @@ test("a baby brings its toy to the hand within its reach and puts it down there,
   assert.ok(baby.resumes().length > 1, "no goal followed the bring");
 });
 
+test("a baby bringing a known toy says its name and looks at the player or tracks the moving hand", () => {
+  for (const [strength, tone, gaze] of [[74, 49, 89], [75, 49, 89], [75, 50, 90]]) {
+    const toy = movableToy(500, 690);
+    toy.dataset.toyKind = "pink-rag-doll";
+    const state = unmindful(poopState(null, {development: "1,7,0,0"}, lesson));
+    state.voice.words.concepts.get(93).alternatives[0].strength = strength;
+    state.voice.wait = 1000;
+    const baby = holdingBaby(toy, null, true, state);
+    baby.pointer("pointermove", 507, 700);
+    baby.looks();
+    // Phase 4, the tone and tiredness, the approach look, 79 to offer, tiredness again and the watch.
+    baby.words.fill(76 * 4);
+    baby.words.unshift(300, 360, tone * 4, 300, 300, 79 * 4, 300, gaze * 4);
+    baby.update();
+    if (strength === 75) {
+      assert.equal(state.voice.token, 27);
+      assert.deepEqual(state.voice.remaining, [tone < 50 ? 126 : 150]);
+      assert.equal(baby.heldBall(), "119");
+      assert.deepEqual(baby.sent("toy-baby-drop"), []);
+      baby.pointer("pointermove", 580, 720);
+      assert.deepEqual(baby.looks().at(-1), gaze < 90 ? ["user"] : ["follow", [580, 720]]);
+    } else assert.equal(state.voice.token, -1);
+    for (let i = 0; i < 20 && !baby.sent("toy-baby-drop").length; i++) baby.update();
+    assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
+    assert.equal(baby.heldBall(), undefined);
+  }
+});
+
 test("a crawler carrying a toy turns toward the hand with the toy still attached", () => {
   const baby = holdingBaby(movableToy(500, 690), {development: "1,0,0,0"}, true);
   baby.pointer("pointermove", 700, 715);

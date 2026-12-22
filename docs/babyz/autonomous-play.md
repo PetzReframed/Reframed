@@ -278,6 +278,8 @@ Try leaving a Milk Bottle or a Spoon on the floor with the smaller toys put away
 
 **Offering it.** Plan 2 approaches within 200 pixels and 50 units of turn. A concept above 30 that the giver knows supplies a word in tone 0 or 4 at equal chances. The baby may say it on the way at 1 percent. At the destination, an 80 percent chance with that word sends event 26 to the other baby. The giver asks to say the word and watches the recipient, repeating at 75 percent. With or without that exchange, the giver puts down the toy, records the interaction time and plays gesture 667 toward the recipient (`0x56907d–0x5694dc`, [plan comparisons](../../tests/babyz/test_installed_toys.py)).
 
+The same plan can [bring a toy to the player](toys.md#bringing-the-toy-to-the-hand). The giver can say the word in either case. The invitation to answer and the gesture after the drop are for another baby.
+
 **Answering.** Event 26 leaves a sleeping or crying baby alone. Priority 100 or byte `+0x15f` of the active goal also blocks an answer. Otherwise the recipient clears the queue. A named toy can start goal 35 at priority 99 ahead of goal 23 at priority 98 (`0x531a5f–0x531dcb`). The direct offer bypasses the usual positive-strength filter, so a word with strength zero can still get an attempt. If the recipient picks up the gift and plays with it, value 1 at goal `+0x28` skips the optional move to another spot after the 30 percent draw (`0x54b179`, `0x5723ff`).
 
 Even a baby who has never said the toy's name can try to answer. Event 26 checks the toy's concept number (`0x531b4f`). Accepting goal 35 can [teach the missing pronunciations](voice-recognition.md#learning-an-objects-name) before plan 39 chooses one.
@@ -1457,6 +1459,7 @@ These deviations remain:
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [A baby missed a visit to the crib or couch](bugs/port/visiting-a-crib.md) | A baby on the floor can approach an awake playmate who stays seated. |
 | [Babies passed over Spoons and Milk Bottles when choosing gifts](bugs/port/kitchen-gifts.md) | A loose Spoon or Milk Bottle can be offered or thrown to a playmate, or gathered with other toys. |
+| [A baby brought toys to the player in silence](bugs/port/bringing-a-toy-to-the-hand.md) | A baby can name the toy on the way, look at the player or follow the pointer, and repeat the word before putting the toy down. |
 | [A baby missed a wanted toy in a playmate's hand](bugs/port/wanted-toy-with-playmate.md) | The baby can approach the toy and pick it up if the playmate puts it down. |
 | [Crying for a playmate's toy](bugs/port/crying-for-a-playmates-toy.md) | A crying baby can follow a matching toy in a playmate's hand and settle after picking it up. |
 | [A tickled baby missed a chance to ask for a diaper change](bugs/port/diaper-tickle.md) | A touch on a dirty diaper can prompt a word or an attempt. |
