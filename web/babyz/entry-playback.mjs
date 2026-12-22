@@ -1847,11 +1847,15 @@ const PLANS = {
   // (slot +0x82c, 0x576721-0x57675e), whose state 46
   // ends the step (suckleSprite). Step 12 draws for reinforcement and succeeds (0x576769-0x5767c0).
   // Step 36, the refusal, asks for sound PickFrom4(6, 21, 1, 8) and plays action 347
-  // with the sprite through PlayScript3 (0x5767fc-0x576844), and step 38 goes on to step 12 (0x57684f-0x576869). The
-  // page leaves out the goal's byte 0x15d, which steps 0 and 8 set and clear, and the running phase's test
-  // of a sprite in a container (0x576943-0x576996).
+  // with the sprite through PlayScript3 (0x5767fc-0x576844), and step 38 goes on to step 12 (0x57684f-0x576869).
+  // Every running step checks for a target put inside a container (0x576943-0x576996).
   37(goals, plan, page, goal, start) {
     const sprite = goal.sprite;
+    if (plan.step % 4 === 1 && !page.inHand(sprite) && !sprite.dataset.babyHolder &&
+        (sprite.dataset.chairSlot !== undefined || sprite.dataset.chestSlot !== undefined ||
+         sprite.dataset.shelfSlot !== undefined || sprite.closest?.('[display="none"]') || sprite.isConnected === false)) {
+      return goals.planFailure();
+    }
     if (start && Number(sprite.dataset.medicine) > 0 && (page.brain(3) === 0 || page.brain(4) > 50)) {
       goals.setupGoToStep(plan, 36);
       return;
@@ -5315,9 +5319,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           return bookPage(seat.play)?.concepts.includes(concept) ? "picture" : "page";
         }
         // The sound gate (+0x15d) can be closed while a No (+0x15e) is still allowed.
+        // Suckling closes +0x15d at step 8 (0x576738). A medicine refusal skips that step.
         const plan = goal.plan;
         if (concept > 30 && mayStart && goal.id !== 26 && goal.id !== 38 && ![25, 41].includes(plan.id)
-            && !(plan.id === 14 && plan.step >= 4) && !(plan.id === 37 && plan.step >= 8)) {
+            && !(plan.id === 14 && plan.step >= 4) && !(plan.id === 37 && plan.step === 9)) {
           const priority = Math.max(98, goal.priority);
           // Teach with toy requests a single lesson without changing microphone permissions or state.
           const teaching = voice.tones && walksLive && !voice.cry &&

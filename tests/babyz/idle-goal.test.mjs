@@ -4094,6 +4094,58 @@ test("a saved adjustment to trait 5 can change the first response to the Milk Bo
   }
 });
 
+function offerMedicine(sick) {
+  const dropper = movableToy(500, 660, 55);
+  const frame = {getAttribute: name => ({"data-hold": "0,-14", "data-tip": "0,14"})[name] ?? null};
+  dropper.querySelectorAll = () => [frame];
+  Object.assign(dropper.dataset, {toyKind: "medicine-dropper", suckle: "", medicine: "100", dose: "1"});
+  const baby = idleBaby({voice: true, greetings: true, toys: [dropper], dictionary: lesson, crawl: true, live: true, spins: true,
+                         walk: true, suckle: true, entry: "24,24", sit: 3, words: Array(400).fill(120),
+                         stored: {brain3: sick ? "35" : "0", brain4: "0", development: "1,7,0,0"}});
+  baby.nodes[dropper.id] = dropper;
+  unmindful(baby.state);
+  baby.moveTo(500, 640);
+  baby.entered();
+  baby.handTakes(dropper.id);
+  for (let i = 0; i < 15 && baby.resumes().at(-1) !== "suckleSprite"; i++) baby.update();
+  assert.equal(baby.resumes().at(-1), "suckleSprite", baby.resumes().join(", "));
+  return {baby, dropper};
+}
+
+test("a baby can listen to a new word while refusing medicine", () => {
+  const {baby} = offerMedicine(false);
+  baby.hear(93, 0);
+  baby.updates(3);
+  assert.ok(baby.resumes().includes("reactToSound"), baby.resumes().join(", "));
+  assert.deepEqual(baby.sent("suckle-sprite-dose"), []);
+});
+
+test("while drinking medicine the baby finishes the dose before listening again", () => {
+  const {baby, dropper} = offerMedicine(true);
+  dropper.setAttribute("transform", "translate(500 616)");
+  for (let i = 0; i < 22 && baby.href() !== "#suckle-a-0"; i++) baby.update();
+  assert.equal(baby.href(), "#suckle-a-0");
+  baby.hear(93, 0);
+  baby.updates(3);
+  assert.ok(!baby.resumes().includes("reactToSound"), baby.resumes().join(", "));
+  assert.deepEqual(baby.sent("suckle-sprite-dose"), [{toy: dropper.id}]);
+});
+
+test("putting a bottle away ends the approach before the baby reaches its old position", () => {
+  for (const slot of ["chestSlot", "chairSlot", "shelfSlot"]) {
+    const {baby, bottle} = offerBottle(50);
+    bottle.dataset.hand = "585,674";
+    for (let i = 0; i < 8 && baby.resumes().at(-1) !== "suckleSprite"; i++) baby.update();
+    assert.equal(baby.resumes().at(-1), "suckleSprite");
+    baby.handTakes("");
+    bottle.dataset[slot] = "0";
+    baby.update();
+    assert.notEqual(baby.resumes().at(-1), "suckleSprite");
+    assert.deepEqual(baby.sent("suckle-start"), []);
+    assert.deepEqual(baby.sent("meal"), []);
+  }
+});
+
 function floorBottle(fullness = 50, shared) {
   const {baby, bottle} = offerBottle(fullness, shared);
   baby.updates(8);

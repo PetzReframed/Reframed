@@ -3464,6 +3464,23 @@ test("a well baby or one with more than 50 of medicine turns the dropper down wi
   }
 });
 
+test("a returned dropper stops both an approach and a refusal without a reward", () => {
+  for (const sick of [40, 0]) {
+    const view = sucklePage({sick, words: [4, 196]});
+    const goals = suckle(view);
+    assert.equal(goals.active().plan.step, sick ? 1 : 37);
+    view.held = false;
+    goals.update();
+    assert.equal(goals.active().id, 34, "a loose dropper is still visible");
+    view.dropper.closest = selector => selector === '[display="none"]' ? {} : null;
+    const words = [...view.words];
+    goals.update();
+    assert.equal(goals.active().id, -1);
+    assert.deepEqual(view.words, words);
+    assert.deepEqual(view.calls.at(-1), ["generate"]);
+  }
+});
+
 test("the suckle plan walks again to a dropper out of reach after 5 seconds and fails once the hand lets it go", () => {
   // A walk that cannot start fails the plan, and the next goal is drawn.
   const blocked = sucklePage({walks: false});
