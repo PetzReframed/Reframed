@@ -736,6 +736,7 @@ def check_code_adoption(page):
     confirm.click()
     expect(page.locator("#adoption-error")).to_have_text("Wardrobe quota")
     expect(roster).to_have_value(before)
+    assert page.evaluate('sessionStorage.getItem("babyz:playmates")') is None
     with page.expect_navigation(timeout=60000):
         confirm.click()
     expect(roster.locator("option")).to_have_count(count + 2)

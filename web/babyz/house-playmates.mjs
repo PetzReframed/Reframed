@@ -3,6 +3,11 @@ import {houseBabies} from "./storage.mjs";
 // Only the selection lives in this tab. Care, clothes and learned words belong to each baby.
 const KEY = "babyz:playmates";
 
+export function selectPlaymates(session, active, ids) {
+  if (ids.length) session.setItem(KEY, JSON.stringify({active, ids}));
+  else session.removeItem(KEY);
+}
+
 function selected(getSession, active, eligible) {
   try {
     const saved = JSON.parse(getSession().getItem(KEY));
@@ -155,9 +160,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
       return;
     }
     try {
-      const session = getSession();
-      if (picked.length) session.setItem(KEY, JSON.stringify({active: active.id, ids: picked}));
-      else session.removeItem(KEY);
+      selectPlaymates(getSession(), active.id, picked);
     } catch {
       show("Allow session storage to choose playmates.");
       return;

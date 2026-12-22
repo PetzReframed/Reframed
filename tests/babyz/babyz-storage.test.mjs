@@ -2877,7 +2877,8 @@ test("a twin code creates independent names, voices, starting outfits and food p
   const storage = memoryStorage(), first = await sha256(authoredBaby()), words = [296, 4, 7, 300, 8];
   const {other, source} = BABY_NAMES;
   let reloads = 0;
-  const open = target => bound(stockHouse(first), target, {reload() { reloads++; }, random: draws(words)});
+  const session = memoryStorage();
+  const open = target => bound(stockHouse(first), target, {session, reload() { reloads++; }, random: draws(words)});
   const page = open(storage);
   const code = "20-rcba-aaaP-eie";
   page.code(code, other, other.toUpperCase());
@@ -2893,6 +2894,7 @@ test("a twin code creates independent names, voices, starting outfits and food p
   const loaded = open(storage);
   const a = loaded.list.value, b = loaded.list.options.find(option => option.textContent === source).value;
   assert.notEqual(a, b);
+  assert.deepEqual(JSON.parse(session.getItem("babyz:playmates")), {active: a, ids: [b]});
   assert.equal(loaded.nodes["babyz-stock-name"].value, other);
   assert.equal(loaded.nodes["babyz-storage"].dataset.initialFatness, "37");
   assert.equal(loaded.nodes["babyz-storage"].dataset.dislikedFoods, "109");
@@ -2953,7 +2955,8 @@ test("a mixed outfit fits the requested slots and a zero seed draws once for tha
 test("invalid codes and an interrupted twin adoption leave no partial records or clothes", async () => {
   const storage = memoryStorage(), first = await sha256(authoredBaby());
   let reloads = 0;
-  const page = bound(stockHouse(first), storage, {reload() { reloads++; }});
+  const session = memoryStorage();
+  const page = bound(stockHouse(first), storage, {session, reload() { reloads++; }});
   const {other, source} = BABY_NAMES;
   page.code("20-rcba-aaaQ-eie", other, source);
   assert.match(page.status(), /code/i);
@@ -2969,12 +2972,26 @@ test("invalid codes and an interrupted twin adoption leave no partial records or
   page.code("20-rcba-aaaP-eie", other, source);
   assert.match(page.status(), /Quota/);
   assert.deepEqual(entries(), keys);
+  assert.equal(session.getItem("babyz:playmates"), null);
   assert.equal(reloads, 0);
   page.code("1-bbaa-aaar-gbd", other);
   assert.equal(reloads, 1, page.status());
   const loaded = bound(stockHouse(first), storage);
   assert.equal(loaded.appearance.value, "AB");
   assert.equal(loaded.list.options.length, 2);
+});
+
+test("a blocked playmate selection still saves both twins and opens the first", async () => {
+  const storage = memoryStorage(), first = await sha256(authoredBaby());
+  let reloads = 0;
+  const page = bound(stockHouse(first), storage, {
+    getSession() { throw new Error("blocked"); }, reload() { reloads++; },
+  });
+  page.code("20-rcba-aaaP-eie", BABY_NAMES.other, BABY_NAMES.source);
+  assert.equal(reloads, 1, page.status());
+  const next = bound(stockHouse(first), storage);
+  assert.equal(next.nodes["babyz-stock-name"].value, BABY_NAMES.other);
+  assert.ok(next.list.options.some(item => item.textContent === BABY_NAMES.source));
 });
 
 test("the Adoption Center gives a new baby its own name and appearance without changing the active baby", async () => {

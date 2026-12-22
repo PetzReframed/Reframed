@@ -88,7 +88,7 @@ Each baby also remembers the [kinds of toys it investigated](autonomous-play.md#
 
 ### Play Together
 
-In the stock house, adopt another baby or [import a saved baby](#import-a-baby-into-the-house), then open **Play Together** above the room. Choose one or two playmates and press **Apply**. The house reloads. Pick up any baby and share toys in all seven rooms. To play alone again, clear the choices and press **Apply**. Twins can play together. To teach one baby a word, choose its name in [Say to](voice-recognition.md#speaking-to-one-baby).
+In the stock house, adopt another baby or [import a saved baby](#import-a-baby-into-the-house), then open **Play Together** above the room. Choose one or two playmates and press **Apply**. The house reloads. Pick up any baby and share toys in all seven rooms. To play alone again, clear the choices and press **Apply**. New twins start together when the browser allows session storage. To teach one baby a word, choose its name in [Say to](voice-recognition.md#speaking-to-one-baby).
 
 An imported baby can invite playmates or join another baby. Babies at Grandma's House and saves on separate private pages stay out of the list. The group travels together between those rooms. A baby in a crib stays behind until you return. Each meal updates the baby who ate it. Each playmate keeps its own appearance, clothes, needs, learned words, development and last solo room. The same [limits on imported appearances and care](#import-a-baby-into-the-house) apply during group play. **Back Up** includes everyone's progress.
 
@@ -160,7 +160,7 @@ The [house](../../tools/babyz/house_browser.py) uses bitmap 511 and pledge 7867 
 
 ### Enter a code in the stock house
 
-Open **Adopt with a code**. Enter the complete code, including capital letters, and a name. A twin code asks for two different names. Choose **Adopt** to start playing with the first baby. **Switch Baby** opens the other twin. Each has separate clothes, food preferences, care and a Baby Book.
+Open **Adopt with a code**. Enter the complete code, including capital letters, and a name. A twin code asks for two different names. Choose **Adopt** to welcome both twins to the room. The first is selected and the other joins as a playmate. If the browser blocks session storage, both are still adopted and you can use **Switch Baby** to play with each separately. Each has separate clothes, food preferences, care and a Baby Book.
 
 The house checks the code and selects the original outfit from the rebuilt clothing lists. It applies garments in order, so a jumper can displace socks and prevent pants from going on. The starting body size also sets the lower limit when the baby loses weight. The first number selects the base colors, iris outlines, eyelids and sizes within that appearance. A zero asks for a fresh draw for each baby. Backups keep the resolved number in `seed`. The code also determines how far the head projects from the body. The house uses the same projection during movement and facial expressions. Hair, strands, freckles and eyebrow textures use the same numbered and letter draws as the face. The house shares the bitmaps across styles and keeps only the selected hairstyle on the live baby. An [imported baby](#import-a-baby-into-the-house) can have a different saved variation. Saved colors and sizes override the stock values where the cache can be read. The voice still uses the stock form. Browser adoptions use **Back Up** and **Restore**. They do not create retail save files.
 

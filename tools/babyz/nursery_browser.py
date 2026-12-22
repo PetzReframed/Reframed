@@ -249,7 +249,7 @@ Applying your choice reloads the house.</p>
 <button type="submit">Adopt</button>
 <output id="babyz-code-info" aria-live="polite"></output>
 <p>The code selects a look, hairstyle, outfit and starting size. The voice may differ.
-Use Play Together to bring both twins into the Playroom.</p></fieldset></form></details>
+Twins start together. Use Play Together to change who joins in.</p></fieldset></form></details>
 <script type="application/json" id="babyz-outfits">{catalog}</script></div>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original

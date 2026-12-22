@@ -41,7 +41,7 @@ import {adoptionSave} from "./adoption-save.mjs";
 import {adoptionLinez} from "./adoption-cache.mjs";
 import {drawRosterPortrait, houseHeadshot} from "./live-models.mjs";
 import {adoptionClothes, adoptionData, adoptionFile, importHouseBaby, portraitNotice, readAdoptionFile} from "./house-import.mjs";
-import {bindHousePlaymates} from "./house-playmates.mjs";
+import {bindHousePlaymates, selectPlaymates} from "./house-playmates.mjs";
 import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
@@ -1174,8 +1174,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         throw error;
       }
     }
-    function playWith(id, additions = [], returning = false, departing = null) {
+    function playWith(id, additions = [], {returning = false, departing = null, twin} = {}) {
       keepChanges(id, additions, returning);
+      if (twin) {
+        // Offer the pair only after both records and outfits were saved.
+        try {
+          selectPlaymates(getSession(), id, [twin]);
+        } catch {
+          // Both babies are home even if this tab can only play with one.
+        }
+      }
       if (returning) {
         try {
           getSession().setItem(RETURNING, id);
@@ -1341,7 +1349,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       add: file => importBaby(file, false),
       play(member) {
         checkMember(member);
-        if (member.id !== baby.id) playWith(member.id, [], member.away);
+        if (member.id !== baby.id) playWith(member.id, [], {returning: member.away});
       },
       read(member) {
         const notice = flushForDownload();
@@ -1393,7 +1401,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         try {
           // A different tab could have taken a name while the certificate was open.
           for (const name of application.names) uniqueName(true, name);
-          playWith(application.id, application.additions);
+          playWith(application.id, application.additions, {twin: application.twin});
         } catch (error) {
           problem.textContent = error.message;
         }
@@ -1417,8 +1425,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           dislikedFood: food === 108 ? undefined : food})]);
         if (outfit) additions.push([babyzClothesKey(id), JSON.stringify(outfit)]);
       }
-      if (!certificate) return playWith(ids[0], additions);
-      application = {id: ids[0], names, additions};
+      if (!certificate) return playWith(ids[0], additions, {twin: ids[1]});
+      application = {id: ids[0], twin: ids[1], names, additions};
       printed.textContent = names.join(" and ");
       printPledge();
       const date = new Date(now() * 1000), day = date.getDate();
@@ -1490,7 +1498,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const blocked = new Set(), babies = houseBabies(storage, first, null, blocked);
         if (babies.size < 2 || babies.get(id) !== chosen.textContent || blocked.has(id)) throw new Error(stale);
         const next = id === baby.id ? [...babies.keys()].find(other => other !== id) : baby.id;
-        playWith(next, [[GRANDMA_PREFIX + id, "1"]], false, id);
+        playWith(next, [[GRANDMA_PREFIX + id, "1"]], {departing: id});
       } catch (error) {
         show(error.message);
       }
@@ -1501,7 +1509,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const visiting = new Map();
         houseBabies(storage, first, visiting);
         if (!visiting.has(away.value)) throw new Error(stale);
-        playWith(away.value, [], true);
+        playWith(away.value, [], {returning: true});
       } catch (error) {
         show(error.message);
       }
