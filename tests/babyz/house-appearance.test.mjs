@@ -132,6 +132,49 @@ test("a changed head projection updates face layers without moving the original 
   assert.deepEqual(houseAppearance(source, "AB", undefined, 1), reference);
 });
 
+test("saved face offsets and projection move the body frame and both ends of a face layer together", () => {
+  const source = house();
+  // Anchor and head. A head turn of zero leaves a local x offset on x.
+  const raw = x => {
+    const bytes = Buffer.alloc(18);
+    bytes.writeInt16LE(x, 9);
+    return bytes.toString("base64");
+  };
+  source.appearances.projection = {ball: 1, choices: [null], geometry: {
+    indices: [0, 1], moves: [[1, -2, 0, 0]], percentages: [100],
+    frames: {1: raw(8), 2: raw(4), 3: raw(7)}, pairs: [[2, 3]],
+  }};
+  const original = structuredClone(source);
+  function read(moves, projection, name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little one]", name + ".lnz", "[Move]", moves, "[Project Ball]", projection, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials, 1);
+  }
+  const rendered = (view, layers = "") => drawBabyFrame(view, 1, null, 0, null, layers).data;
+  const picture = x => {
+    const expected = house();
+    expected.appearances.positions[1][1] = [x, 0, 0];
+    return rendered(houseAppearance(expected, "AB"));
+  };
+  // (8 + 5) / 2 truncates to 6. The layer adds trunc(12 / 2) - trunc(9 / 2).
+  const edited = read("1 5 0 0 1", "0 1 50");
+  assert.deepEqual(rendered(edited), picture(6));
+  assert.deepEqual(rendered(edited, "2:3"), picture(8));
+  assert.deepEqual(rendered(edited), picture(6));
+  assert.deepEqual(rendered(read("1 -25 0 0", "0 1 50")), picture(-8));
+  // A bad section leaves the other section usable.
+  for (const bad of ["1 -97 0 0", "1 1 0 0 0", "1 3 0 0\n1 1 0 0", "2 0 0 0", "0 0 0 0", "1 1 1", "[Move]\n1 0 0 0"]) {
+    assert.deepEqual(rendered(read(bad, "0 1 50")), picture(3), bad);
+  }
+  for (const bad of ["1 0 98", "0 1 151", "0 1 49", "0 1 75\n0 1 90", "0 500 250\n0 1 75", "[Project Ball]\n0 1 75"]) {
+    assert.deepEqual(rendered(read("1 5 0 0", bad)), picture(13), bad);
+  }
+  const stock = houseAppearance(source, "AB", undefined, 1);
+  assert.deepEqual(read("1 5 0 0", "0 1 50", "AG"), stock);
+  assert.deepEqual(read("1 5 0 0", "0 1 50", "AB", false), stock);
+  assert.deepEqual(read("1 -2 0 0", "0 1 100"), stock);
+  assert.deepEqual(source, original);
+});
+
 test("a generated save supplies body colors, iris outlines and size differences before frame and clothing changes", () => {
   const source = house(), choice = source.appearances.forms.AB;
   choice.sizeDifferences = [2, -2];

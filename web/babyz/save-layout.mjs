@@ -39,7 +39,8 @@ function savedLinez(cache, formOnly = false) {
         section === "[thin/fat]" ? thinFat : null;
       if (!formOnly && (section === "[default scales]" || section === "[draw small balls]" ||
           section === "[draw linez before ballz]" || section === "[head rotation limits]" ||
-          section === "[head tilt limits]" || section === "[omissions]")) {
+          section === "[head tilt limits]" || section === "[omissions]" || section === "[move]" ||
+          section === "[project ball]")) {
         // Keep one copy of each setting. A duplicate invalidates only that setting.
         rows = display.has(section) ? null : [];
         display.set(section, rows);
@@ -66,7 +67,8 @@ function savedLinez(cache, formOnly = false) {
       // Keep one excess row and field so an oversized section fails as a whole.
       const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines || rows === thinFat ||
         rows === display.get("[omissions]") ? 645 :
-        rows === lashes ? 6 : rows === display.get("[default scales]") ? 2 : 1;
+        rows === lashes ? 6 : rows === display.get("[move]") ? 5 :
+        rows === display.get("[default scales]") || rows === display.get("[project ball]") ? 2 : 1;
       if (rows.length > limit) continue;
       // BABYMASTER labels its six hidden teeth with a word after the index.
       const fields = rows === display.get("[omissions]") ? line.replace(/\s+tooth$/i, "") : line;
@@ -99,6 +101,15 @@ function savedLinez(cache, formOnly = false) {
       (result.headLimits ??= {})[axis] = [low, high];
     }
   }
+  // The stock house can reposition the head and both eye pairs. The optional
+  // fifth number repeats the ball whose frame angles turn the offset.
+  const moves = display.get("[move]");
+  if (moves?.length && moves.length <= 5 && moves.every(row =>
+      (row.length === 4 || (row.length === 5 && row[4] === row[0])) &&
+      row[0] >= 0 && row.slice(1, 4).every(value => Math.abs(value) <= 96)) &&
+      new Set(moves.map(row => row[0])).size === moves.length) result.moves = moves.map(row => row.slice(0, 4));
+  const project = display.get("[project ball]");
+  if (project?.length && project.length <= 2 && project.every(row => row.length === 3)) result.project = project;
   const omissions = display.get("[omissions]");
   if (omissions?.length && omissions.length <= 645 &&
       omissions.every(row => row.length === 1 && row[0] >= 0 && row[0] < 645)) {

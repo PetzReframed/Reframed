@@ -222,6 +222,61 @@ function attachedRecord(records, [parent, ...offset]) {
   return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
 }
 
+// The prepared frames already include the seeded Move and Project Ball rows.
+// A saved face that differs must start from the unmodified points, including
+// the two ends of every expression layer. Keep the common stock path intact.
+function savedFace(projection, branch, saved, form) {
+  const geometry = projection?.geometry;
+  if (!geometry || (!saved.moves && !saved.project)) return;
+  const {indices, percentages} = geometry;
+  const initial = percentages[branch];
+  const moves = saved.moves?.every(([ball]) => indices.indexOf(ball) > 0) ? saved.moves : geometry.moves;
+  // A projection onto an added ball has no effect on the base skeleton.
+  const valid = saved.project?.every(([a, b]) => a >= 0 && a < form.balls.length && b >= 0 && b < form.balls.length);
+  const rows = valid && saved.project.filter(([, ball]) => ball < form.baseBallCount);
+  const [anchor, target, percent] = rows?.length === 1 ? rows[0] : [];
+  const scale = anchor === indices[0] && target === projection.ball && percent >= 50 && percent <= 150 ?
+    percent : initial;
+  if (scale === initial && moves.length === geometry.moves.length &&
+      moves.every((row, i) => row.every((v, j) => v === geometry.moves[i][j]))) return;
+  return {geometry, moves, target: projection.ball, scale};
+}
+
+function facePoints({geometry, moves, target, scale}, number) {
+  const {indices, frames} = geometry, records = unpackFrame(frames[number], indices.length);
+  const points = {};
+  for (let i = 1; i < indices.length; i++) points[indices[i]] = records[i].slice(0, 3);
+  for (const [ball, ...offset] of moves) {
+    const record = records[indices.indexOf(ball)];
+    const delta = rotateRawOffset(offset, record.slice(3));
+    points[ball] = delta.map((v, i) => short(record[i] + v));
+  }
+  // MoveBallz then ProjectBallz. Division truncates toward zero on each axis.
+  points[target] = points[target].map((v, i) => {
+    const origin = records[0][i];
+    return short(origin + Math.trunc((v - origin) * scale / 100));
+  });
+  return points;
+}
+
+function adjustFaceLayers(layers, face) {
+  const frames = new Map();
+  function points(number) {
+    if (!frames.has(number)) frames.set(number, facePoints(face, number));
+    return frames.get(number);
+  }
+  for (const [first, last] of face.geometry.pairs) {
+    const before = points(first), after = points(last), key = first + ":" + last;
+    const moves = typeof layers[key] === "string" ? unpackLayer(layers[key]) : layers[key] ?? [];
+    const adjusted = moves.filter(([ball]) => !Object.hasOwn(before, ball));
+    for (const index of Object.keys(before)) {
+      const offset = after[index].map((v, i) => v - before[index][i]);
+      if (offset.some(Boolean)) adjusted.push([Number(index), ...offset]);
+    }
+    layers[key] = adjusted;
+  }
+}
+
 // _parseFile restarts the same sequence for every LNZ. Letter choices share a
 // separate table filled from Z to A (0x46036c). Neither consumes gameplay draws.
 export function variationDraw(seed) {
@@ -274,7 +329,9 @@ export function houseAppearance(source, name, saved, seed) {
   const draw = seed ? variationDraw(seed) : null;
   // The master and the selected style both start from draw zero.
   const projection = appearances.projection;
-  const patch = draw && projection && projection.choices[draw(0) % projection.choices.length];
+  const branch = draw && projection ? draw(0) % projection.choices.length : projection?.choices.indexOf(null);
+  const patch = draw && projection && projection.choices[branch];
+  let placement;
   let {form, lids, garmentSizes} = choice;
   if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
   // Match slots only to converted stock tiles. An unknown texture leaves
@@ -341,6 +398,7 @@ export function houseAppearance(source, name, saved, seed) {
   const originalScales = form.scales ?? stock.scales;
   // Resolve endpoints on this hairstyle before clothing adds any new balls.
   if (saved && (!saved.form || saved.form === name) && (!saved.balls || materials)) {
+    placement = savedFace(projection, branch, saved, form);
     if (saved.scales && (saved.scales.points !== originalScales.points || saved.scales.balls !== originalScales.balls)) {
       form = {...form, scales: saved.scales};
     }
@@ -422,6 +480,10 @@ export function houseAppearance(source, name, saved, seed) {
     }
   }
   const layers = {...appearances.layers, ...patch?.layers};
+  if (placement) {
+    adjustFaceLayers(layers, placement);
+    form = {...form, placement};
+  }
   // The renderer reserves lids for closure and slant. Appearance colors belong to the eye overlay.
   return {...stock, ...form, frames, clothing, lidColors: lids, layers, landingBall: appearances.landingBall};
 }
@@ -437,6 +499,10 @@ function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
   const entry = form.frames[number], names = layers.split(" "), tears = names.includes(TEARS) ? form.tears : [];
   if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
   if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
+  if (form.placement && !entry.placed) {
+    entry.positions = {...entry.positions, ...facePoints(form.placement, number)};
+    entry.placed = true;
+  }
   if (entry.positions) {
     entry.frame = entry.frame.slice();
     for (const [ball, point] of Object.entries(entry.positions)) {

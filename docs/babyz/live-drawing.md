@@ -643,11 +643,11 @@ through the grab's cue 2.
 
 ## A saved appearance
 
-When the two native appearance records agree and the player selects the saved look, [the house importer](../../web/babyz/save-layout.mjs) reads the [visibility list](bugs/port/imported-omissions.md), [head movement limits](bugs/port/imported-head-movement.md), [scales and drawing switches](bugs/port/imported-body-scale.md), `[Linez]`, `[Eyelash Info]` and the [body size changes](#body-size) in `[Thin/Fat]`. [The renderer](../../web/babyz/live-models.mjs) checks ball numbers against the selected hairstyle before dressing the baby. If a section is unreadable, its stock counterpart stays in use. Switching appearances leaves the file intact.
+When the two native appearance records agree and the player selects the saved look, [the house importer](../../web/babyz/save-layout.mjs) reads the [positions of the head and eyes](bugs/port/imported-face-placement.md), [visibility list](bugs/port/imported-omissions.md), [head movement limits](bugs/port/imported-head-movement.md), [scales and drawing switches](bugs/port/imported-body-scale.md), `[Linez]`, `[Eyelash Info]` and the [body size changes](#body-size) in `[Thin/Fat]`. [The renderer](../../web/babyz/live-models.mjs) checks ball numbers against the selected hairstyle before dressing the baby. If a section is unreadable, its stock counterpart stays in use. Switching appearances leaves the file intact.
 
 `Linez::StreamOut` (`0x4ba42b`) writes two endpoints, fuzz, three colors, two widths, outline and draw order. `ParseALineSpec` (`0x4c1374`) translates the reserved palette indices and resolves outline −2 from the edge colors. Separate binary color changes apply afterward. The house accepts up to 645 lines with widths up to 200 percent. The [lash lists](#the-lashes) end at −1 or the end of their row. Lash color is a direct palette index. The house accepts up to 30 lashes, lengths up to 100 pixels and spacing from 0 through 100 percent.
 
-[Generated faces](../../tests/babyz/house-appearance.test.mjs) exercise color changes and malformed records. The [stock comparison](../../tests/babyz/test_installed_adoption.py) draws an imported baby at four angles and compares each pixel to a model prepared directly from the same edited appearance. This checks the two readers in the port. It does not test the original game's display.
+[Generated faces](../../tests/babyz/house-appearance.test.mjs) exercise color changes and malformed records. The [stock comparison](../../tests/babyz/test_installed_adoption.py) draws an imported baby at four angles, both at rest and with two expression layers in turn, and compares each pixel to a model prepared directly from the same edited appearance. This checks the two readers in the port. It does not test the original game's display.
 
 A baby prepared from a save is drawn live from the appearance that its save holds, and it then crawls, turns, walks toward a toy, plays and sits in the high chair as the stock baby does. [The saved appearance](poses-and-saves.md#the-saved-appearance) gives what a save holds, which of its sections the pages take and what both drawings leave out. This section gives what the converted frames and the drawing add for it.
 
@@ -832,6 +832,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | --- | --- |
 | [Drawing an iris without a ring could stop a portrait](bugs/port/iris-without-a-ring.md) | An iris with no outline now uses just its fill colour. |
 | [Imported babies turned past their saved limits](bugs/port/imported-head-movement.md) | The house reads each range independently and constrains the head as the baby looks around. |
+| [The house lost a saved face shape](bugs/port/imported-face-placement.md) | Carry head and eye offsets into poses and expressions. |
 | [Hidden details came back on import](bugs/port/imported-omissions.md) | The house keeps supported omissions when it draws a saved appearance. |
 | [An imported baby appeared at the stock size](bugs/port/imported-body-scale.md) | The house keeps supported point spacing, diameters, minimum radius and line order. |
 | [An imported baby changed shape like the stock baby](bugs/port/saved-body-size.md) | The house uses saved weight changes for live poses, pickup areas and new portraits. |

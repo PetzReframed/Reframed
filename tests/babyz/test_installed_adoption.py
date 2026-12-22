@@ -451,7 +451,9 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
         poses = frame_poses(module, [0])
         stock = live_frames(module, colors, {0: poses[0]})
-        appearances = house_appearances(module, colors, {"frames": [0], "poses": poses}, stock)
+        pairs = [(626, 629), (4906, 4664)]
+        candidate = {"frames": [0], "poses": poses, "layerPoses": {"face": [(a, (b,)) for a, b in pairs]}}
+        appearances = house_appearances(module, colors, candidate, stock)
         # The generated save carries a different variation from the adoption code's numeric prefix.
         sections = adoption_appearance(module, AdoptionCode("BRB", 1, (), 50, False))
         rows = [list(map(int, numbers(row))) for row in sections["ballz info"]]
@@ -481,6 +483,8 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         sections["draw small balls"] = ["0"]
         sections["head rotation limits"] = ["-12 16"]
         sections["head tilt limits"] = ["-8 5"]
+        sections["move"] = ["35 0 -3 5 35", "36 0 -3 5", "68 0 -3 5", "69 0 -3 5", "63 -7 1 0"]
+        sections["project ball"] = ["93 121 250", "4 63 94"]
         reference = packed_form(live_frames(module, colors, {0: poses[0]}, sections))
         cache = ("[Texture List]\n" + "\n".join(sections["texture list"]) + "\n[Ballz Info]\n" +
                  "\n".join(sections["ballz info"]) + "\n[256 Eyelid Color]\n41\n[Paint Ballz]\n" +
@@ -488,7 +492,9 @@ assert.equal(typeof stock.frames[1123].frame, "string");
                  "\n".join(lines) + "\n[Eyelash Info]\n" + "\n".join(sections["eyelash info"]) +
                  "\n[Default Scales]\n90\n115\n[Draw Linez Before Ballz]\n0\n[Draw Small Balls]\n0\n" +
                  "[Head Rotation Limits]\n-12 16\n[Head Tilt Limits]\n-8 5\n[Omissions]\n" +
-                 "\n".join(sections["omissions"]) + "\n").encode("ascii")
+                 "\n".join(sections["omissions"]) + "\n[Move]\n" + "\n".join(sections["move"]) +
+                 "\n[Project Ball]\n" + "\n".join(sections["project ball"]) + "\n").encode("ascii")
+        reference["layers"] = layer_frames(module, pairs, sections)
         save = house_save(1_800_000_000, cache=cache, variation_seed=1)
         script = """
 import assert from "node:assert/strict";
@@ -519,13 +525,13 @@ assert.deepEqual(shown.spots.map(spot => spot.at), reference.spots.map(spot => s
 for (const ball of shown.balls.slice(37, 47)) {
   assert.deepEqual(shown.textures[ball.texture], reference.textures[reference.balls[37].texture]);
 }
-for (const turn of [0, 32, 64, -64]) {
+for (const turn of [0, 32, 64, -64]) for (const layers of ["", "626:629", "4906:4664"]) {
   const lids = {leftClosure: 32, rightClosure: 32, leftSlant: 26, rightSlant: 26};
-  const picture = drawBabyFrame({...shown, lids}, 0, null, turn);
+  const picture = drawBabyFrame({...shown, lids}, 0, null, turn, null, layers);
   assert(picture.data.length > 100);
-  const expected = drawBabyFrame({...reference, lids}, 0, null, turn);
+  const expected = drawBabyFrame({...reference, lids}, 0, null, turn, null, layers);
   assert.deepEqual([picture.width, picture.height], [expected.width, expected.height]);
-  assert(Buffer.from(picture.data).equals(Buffer.from(expected.data)), "turn " + turn);
+  assert(Buffer.from(picture.data).equals(Buffer.from(expected.data)), "turn " + turn + " layers " + layers);
 }
 """
         data = [{**packed_form(stock), "appearances": appearances}, reference, b64encode(save).decode("ascii")]
