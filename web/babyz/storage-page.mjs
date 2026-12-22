@@ -45,7 +45,7 @@ import {bindHousePlaymates, selectPlaymates} from "./house-playmates.mjs";
 import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
-import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
+import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
   babyzEntries, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings}
   from "./storage.mjs";
 
@@ -400,7 +400,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // A refused write leaves this visit ahead of storage. Back Up can retry the
   // latest value of each record under the same cross-tab check.
   const previous = new Map(), pending = new Map();
-  let savesDuringRestore, playmates, saveOnHide, nativeLaunch;
+  let savesDuringRestore, playmates, previousGroup, saveOnHide, nativeLaunch;
   const stale = adoptionId ? "Another tab changed this baby. Reload to pick up those changes." :
     "Another tab changed this baby. Download this copy if you want to keep it, then reload.";
   function sameProgress() {
@@ -545,6 +545,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (storage) {
       let found;
       try {
+        if (naming) previousGroup = storage.getItem(HOUSE_PLAYMATES_KEY);
         for (const key of [recordKey, ...babyzBabySettingsKeys(baby.id)]) {
           previous.set(key, storage.getItem(key));
         }
@@ -1172,7 +1173,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (move) storage.removeItem(from);
       book?.renamed(adoptionName, name);
     }
-    function keepChanges(id, additions, returning) {
+    function keepChanges(id, additions, returning, guests) {
       // A failed switch must leave the current baby playable, with pending care available to retry.
       flushProgress(id !== null);
       if (!kept) throw new Error(stale);
@@ -1186,9 +1187,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         // File Manager can add several babies without changing the current selection.
         if (id === null) return;
-        if (id === first) storage.removeItem(HOUSE_BABY_KEY);
-        else storage.setItem(HOUSE_BABY_KEY, id);
-        if (returning) storage.removeItem(GRANDMA_PREFIX + id);
+        selectPlaymates({storage, getSession, first, active: baby.id, previous: previousGroup, returning}, id, guests);
       } catch (error) {
         for (const key of added) storage.removeItem(key);
         throw error;
@@ -1205,14 +1204,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           throw new Error("Three babies are playing. Make room in Play Together before bringing another baby home.");
         }
       }
-      keepChanges(id, additions, returning);
-      try {
-        // Publish a group only after all records and outfits are safe. A solo switch
-        // also clears the previous group so it cannot reappear on a later switch.
-        selectPlaymates(getSession(), id, guests);
-      } catch {
-        // The household was saved even if this tab can only play with one baby.
-      }
+      keepChanges(id, additions, returning, guests);
       if (returning) {
         try {
           getSession().setItem(RETURNING, id);
@@ -1746,7 +1738,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     try {
       const {exportBabyzBackup} = await loadBackup();
       const notice = flushForDownload();
-      const result = await exportBabyzBackup({storage, photos, liveVisits});
+      const result = await exportBabyzBackup({storage, photos, liveVisits, houseFirst: chooser.dataset?.houseFirst});
       download(result.file);
       const left = result.leftOut === 1 ? " 1 kept baby cannot be read and was left out." :
         result.leftOut ? ` ${result.leftOut} kept babies cannot be read and were left out.` : "";
@@ -1902,7 +1894,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       kept = false;
       playmates?.stop();
       try {
-        getSession().setItem(NOTICE, result);
+        const session = getSession();
+        if (section.dataset.roomsRestored === "true") session.removeItem(HOUSE_PLAYMATES_KEY);
+        session.setItem(NOTICE, result);
       } catch {
         // The restored page still shows what it keeps.
       }

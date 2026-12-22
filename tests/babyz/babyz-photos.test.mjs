@@ -8,7 +8,9 @@ import {keepBook, loadBook, pagePhoto} from "../../web/babyz/book-plan.mjs";
 import {exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {BABYZ_PHOTO_LIMIT, babyzPhotoStore, bindBabyzPhotoLibrary, createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
-import {BABYZ_GALLERY_DATABASE, IMPORT_PREFIX, babyzEntries, houseBabies, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {selectPlaymates} from "../../web/babyz/house-playmates.mjs";
+import {BABYZ_GALLERY_DATABASE, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, IMPORT_PREFIX, babyzEntries, houseBabies,
+  keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {ODDBALLZ_GALLERY_DATABASE} from "../../web/oddballz/storage.js";
 import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
 import * as gameGallery from "../../web/shared/browser-game-photo-gallery.js";
@@ -280,6 +282,44 @@ test("a new import saved during a failed gallery commit keeps its file and roste
     await assert.rejects(restoreBabyzBackup({file, storage, photos}), /Gallery storage is full/);
     assert.ok(houseBabies(storage).has(id));
     assert.equal(storage.getItem(IMPORT_PREFIX + id), changePreview ? "AB" : "AG");
+    await exportBabyzBackup({storage});
+  }
+});
+
+test("a later Play Together choice keeps the selected imports through a failed gallery commit", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser();
+  await (await source.gallery()).save(RED);
+  const ids = [];
+  for (const role of ["other", "source", "visitor"]) {
+    const save = authoredBaby({role}), id = await sha256(save);
+    keepBaby(source.storage, id, {room: "Kitchen", save});
+    source.storage.setItem(IMPORT_PREFIX + id, "AG");
+    ids.push(id);
+  }
+  const [active, guest] = ids;
+  source.storage.setItem(HOUSE_BABY_KEY, active);
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  for (const solo of [false, true]) {
+    const target = await browser(), storage = target.storage;
+    const lead = solo ? guest : active, selected = solo ? [] : [guest];
+    const photos = {...target.photos, open: async () => ({
+      async catalog() { return []; },
+      restoreFiles(_entries, {beforeCommit}) {
+        beforeCommit();
+        const before = new Map(babyzEntries(storage));
+        selectPlaymates({storage, getSession: memoryStorage, active, previous: null}, lead, selected);
+        // Another tab changed only the selection. Even the guest's original file is untouched.
+        assert.deepEqual(babyzEntries(storage).filter(([key, value]) => value !== before.get(key)).map(([key]) => key),
+                         [solo ? HOUSE_BABY_KEY : HOUSE_PLAYMATES_KEY]);
+        throw new Error("Gallery storage is full.");
+      },
+      close() {},
+    })};
+    await assert.rejects(restoreBabyzBackup({file, storage, photos}), /Gallery storage is full/);
+    assert.equal(storage.getItem(HOUSE_BABY_KEY), lead);
+    assert.deepEqual(JSON.parse(storage.getItem(HOUSE_PLAYMATES_KEY)), solo ? null : {active, ids: selected});
+    assert.deepEqual([...houseBabies(storage).keys()].sort(), [lead, ...selected].sort());
     await exportBabyzBackup({storage});
   }
 });

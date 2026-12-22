@@ -145,6 +145,23 @@ export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
 // The original house baby keeps its fixed ID. Only additional house babies carry the house
 // flag. A code adoption belongs to a separately prepared page with its own model and scripts.
 export const HOUSE_BABY_KEY = BABYZ_STORAGE_PREFIX + "house-baby";
+export const HOUSE_PLAYMATES_KEY = BABYZ_STORAGE_PREFIX + "playmates";
+
+// A group belongs to one active baby. The caller checks membership against the
+// roster in the same browser or ZIP, before adding any babies from another house.
+export function playmateIds(raw, active) {
+  let group;
+  try {
+    group = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const ids = group?.ids;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 2 || Object.keys(group).length !== 2 ||
+      group.active !== active || typeof active !== "string" || !ID.test(active) ||
+      new Set(ids).size !== ids.length || !ids.every(id => validPeer(active, id))) return null;
+  return ids;
+}
 
 export function readAdoption(key, value) {
   let record;

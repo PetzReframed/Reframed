@@ -27,9 +27,9 @@ import {bookName} from "./book-plan.mjs";
 import {BABYZ_PHOTO_PREFIX, BABYZ_PHOTO_LIMIT} from "./photos.mjs";
 import {readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
+import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
   babyzEntries, babyzRelationsKey, babyzRoomStateKey, babyzStorageKey, houseBaby, keptBabies, readAdoption, readMeetings,
-  HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, validAppearance} from "./storage.mjs";
+  HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, playmateIds, validAppearance} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
 export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ_BACKUP_SETTINGS_FORMAT = "babyz-browser-settings";
@@ -69,9 +69,11 @@ async function keptPhotos(photos) {
 
 // Only a house baby can be selected in the public house. A prepared code adoption needs
 // its own page. Check the pointer against this ZIP, never against the receiving browser.
-function checkAdoptions(settings, babies) {
+function checkAdoptions(settings, babies, houseFirst) {
   const ids = [];
   const selected = settings.find(([key]) => key === HOUSE_BABY_KEY)?.[1];
+  const group = settings.find(([key]) => key === HOUSE_PLAYMATES_KEY)?.[1];
+  const home = new Set();
   const visiting = new Set();
   for (const [key, value] of settings) {
     if (!key.startsWith(GRANDMA_PREFIX)) continue;
@@ -89,6 +91,7 @@ function checkAdoptions(settings, babies) {
         throw new Error("The imported baby is missing or has invalid settings.");
       }
       readCareFields(source.save);
+      if (id !== houseFirst && !visiting.has(id)) home.add(id);
       visiting.delete(id);
       if (selected === id) included = true;
     }
@@ -97,12 +100,19 @@ function checkAdoptions(settings, babies) {
     const id = key.slice(ADOPTION_PREFIX.length);
     if (babies.some(baby => baby.id === id)) throw new Error("Two babies share a save identifier.");
     ids.push(id);
+    if ((record.house || id === houseFirst) && !visiting.has(id)) home.add(id);
     if (record.house && selected === id) included = true;
     // The first house baby is active when there is no explicit selection.
     if (record.house || selected !== undefined) visiting.delete(id);
   }
   if (visiting.size) throw new Error("A baby visiting Grandma's House is missing or still active.");
   if (selected !== undefined && !included) throw new Error("The selected house baby is missing from the backup.");
+  if (group !== undefined) {
+    const active = selected ?? houseFirst, guests = playmateIds(group, active);
+    if (!home.has(active) || !guests || guests.some(id => !home.has(id))) {
+      throw new Error("The Play Together group does not match the babies at home in this backup.");
+    }
+  }
   return ids;
 }
 
@@ -119,7 +129,7 @@ function checkedSettingsBytes(settings) {
 // Back Up. photos: as above. Answers {file, babies, settings, photos, leftOut}: the ZIP and the number of babies,
 // room-state names and photos it holds; leftOut counts the babyz:baby: names that cannot be read, which stay in this
 // browser as they are.
-export async function exportBabyzBackup({storage, photos = null, liveVisits = new Map()}) {
+export async function exportBabyzBackup({storage, photos = null, liveVisits = new Map(), houseFirst}) {
   // Date playing babies in the ZIP without advancing local care times. If the
   // store is full, the first change of clothes or first word can be a new key.
   const visits = new Map();
@@ -130,7 +140,7 @@ export async function exportBabyzBackup({storage, photos = null, liveVisits = ne
     getItem: key => visits.get(key) ?? storage.getItem(key)};
   const {babies, unreadable} = keptBabies(source);
   const settings = babyzEntries(source).filter(([key]) => babyzRoomStateKey(key));
-  checkAdoptions(settings, babies);
+  checkAdoptions(settings, babies, houseFirst);
   if (babies.some(baby => baby.save.length > BABYZ_BACKUP_LIMITS.babyBytes)) {
     throw new Error("Back Up stopped because a saved baby exceeds the 1 MiB limit for Restore.");
   }
@@ -342,7 +352,7 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
     ids.get(BABYZ_BACKUP_SETTINGS_MEMBER), {format: BABYZ_BACKUP_SETTINGS_FORMAT, accepts: babyzRoomStateKey}) : null;
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
-  const adoptions = checkAdoptions(settings ?? [], babies ?? []);
+  const adoptions = checkAdoptions(settings ?? [], babies ?? [], houseFirst);
   // The starter shares a storage key across houses. Two individually saved starters
   // have separate identities even when both households chose the same name.
   const displaced = new Set();
@@ -451,6 +461,11 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
       const active = houseBaby(storage, null);
       if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
       else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");
+      // A rooms-only or private-page ZIP leaves the household in play. A stock
+      // ZIP without a group opens solo, even if later house babies are retained.
+      const group = storage.getItem(HOUSE_PLAYMATES_KEY);
+      const guests = playmateIds(group, next.get(HOUSE_BABY_KEY) ?? houseFirst);
+      if (guests && !guests.some(id => next.has(GRANDMA_PREFIX + id))) next.set(HOUSE_PLAYMATES_KEY, group);
     }
     for (const [key, value] of visits) next.set(key, value);
     if (withSettings) checkedSettingsBytes([...next].filter(([key]) => babyzRoomStateKey(key)));
@@ -472,11 +487,22 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
       // A concurrent save keeps the whole baby together. Reverting just its
       // import setting could strand the file outside the house roster.
       const keep = new Set();
+      // Applying a group need not write anything to the newly invited baby.
+      // Keep the records required by the newer choice, including a solo switch.
+      const playing = new Set();
+      if (undo.get(HOUSE_BABY_KEY) !== next.get(HOUSE_BABY_KEY) ||
+          undo.get(HOUSE_PLAYMATES_KEY) !== next.get(HOUSE_PLAYMATES_KEY)) {
+        keep.add(HOUSE_BABY_KEY);
+        keep.add(HOUSE_PLAYMATES_KEY);
+        const lead = undo.get(HOUSE_BABY_KEY) ?? houseFirst;
+        playing.add(lead);
+        for (const guest of playmateIds(undo.get(HOUSE_PLAYMATES_KEY), lead) ?? []) playing.add(guest);
+      }
       for (const key of new Set([...affected, ...undo.keys()])) {
         const id = babyzBabyId(key) ?? (key.startsWith(ADOPTION_PREFIX) ? key.slice(ADOPTION_PREFIX.length) : null);
         if (!id) continue;
         const group = [key, ...babyzBabySettingsKeys(id)];
-        if (group.some(name => undo.get(name) !== next.get(name))) {
+        if (playing.has(id) || group.some(name => undo.get(name) !== next.get(name))) {
           for (const name of group) keep.add(name);
         }
       }

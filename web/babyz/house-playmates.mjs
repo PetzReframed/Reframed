@@ -1,23 +1,53 @@
-import {houseBabies} from "./storage.mjs";
+import {GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, houseBabies, houseBaby, playmateIds} from "./storage.mjs";
 
-// Only the selection lives in this tab. Care, clothes and learned words belong to each baby.
-const KEY = "babyz:playmates";
-
-export function selectPlaymates(session, active, ids) {
-  if (ids.length) session.setItem(KEY, JSON.stringify({active, ids}));
-  else session.removeItem(KEY);
+function writeGroup(storage, value) {
+  if (value === null) storage.removeItem(HOUSE_PLAYMATES_KEY);
+  else storage.setItem(HOUSE_PLAYMATES_KEY, value);
 }
 
-function selected(getSession, active, eligible) {
-  try {
-    const saved = JSON.parse(getSession().getItem(KEY));
-    if (saved?.active === active && Array.isArray(saved.ids) && saved.ids.length <= 2) {
-      return [...new Set(saved.ids.filter(id => eligible.has(id)))];
-    }
-  } catch {
-    // A browser with no session storage can still play with one baby.
+// Only Apply and explicit changes of household members select a group.
+// A tab saving a meal or a room never republishes its older choice.
+export function selectPlaymates({storage, getSession, first, active, previous, returning}, next, ids) {
+  const group = ids.length ? JSON.stringify({active: next, ids}) : null;
+  const visit = returning ? GRANDMA_PREFIX + next : null;
+  if ((storage.getItem(HOUSE_BABY_KEY) ?? first) !== active ||
+      storage.getItem(HOUSE_PLAYMATES_KEY) !== previous ||
+      (visit && storage.getItem(visit) !== "1") ||
+      (group && !playmateIds(group, next)) || ids.some(id => !houseBaby(storage, first, id))) {
+    throw new Error("The babies in play changed. Reload the house and choose again.");
   }
-  return [];
+  if (group !== previous) writeGroup(storage, group);
+  try {
+    // A returning baby must be home before becoming active. Keep the old
+    // selection and visit together if either storage operation is refused.
+    if (visit) storage.removeItem(visit);
+    if (active !== next) {
+      if (next === first) storage.removeItem(HOUSE_BABY_KEY);
+      else storage.setItem(HOUSE_BABY_KEY, next);
+    }
+  } catch (error) {
+    if (group !== previous && storage.getItem(HOUSE_PLAYMATES_KEY) === group) writeGroup(storage, previous);
+    if (visit && storage.getItem(visit) === null) storage.setItem(visit, "1");
+    throw error;
+  }
+  try {
+    writeGroup(getSession(), group);
+  } catch {
+    // The house can reopen the group without a session handoff.
+  }
+}
+
+function selected(getSession, previous, active, eligible) {
+  // Consume an older tab's handoff once. A restored household takes precedence.
+  let handoff;
+  try {
+    const session = getSession();
+    handoff = session.getItem(HOUSE_PLAYMATES_KEY);
+    if (handoff !== null) session.removeItem(HOUSE_PLAYMATES_KEY);
+  } catch {
+    // The session can be blocked independently of the house's local storage.
+  }
+  return (playmateIds(previous ?? handoff, active) ?? []).filter(id => eligible.has(id));
 }
 
 // Reuse the room, toys and immutable script data. Each actor has separate care values, mutable drawings,
@@ -121,7 +151,9 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   if (!form || !active) return;
   const options = doc.getElementById("babyz-playmates-list");
   const eligible = new Map();
+  let previous;
   try {
+    previous = storage.getItem(HOUSE_PLAYMATES_KEY);
     for (const [id, name] of houseBabies(storage, first)) {
       if (id !== active.id) eligible.set(id, name);
     }
@@ -129,7 +161,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     // A blocked storage read should leave the current baby playable.
     return;
   }
-  const ids = selected(getSession, active.id, eligible);
+  const ids = selected(getSession, previous, active.id, eligible);
   const choices = [];
   function addChoice(id, name) {
     const label = doc.createElement("label"), box = doc.createElement("input");
@@ -155,14 +187,9 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     if (picked.length > 2) return;
     try {
       flushProgress(true);
+      selectPlaymates({storage, getSession, first, active: active.id, previous}, active.id, picked);
     } catch (error) {
       show(error.message);
-      return;
-    }
-    try {
-      selectPlaymates(getSession(), active.id, picked);
-    } catch {
-      show("Allow session storage to choose playmates.");
       return;
     }
     reload();

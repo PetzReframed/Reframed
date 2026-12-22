@@ -4,7 +4,9 @@ import {babyzVoiceGame} from "../../web/babyz/voice.mjs";
 import {createBrowserVoiceMatcher} from "../../web/shared/browser-voice-matcher.js";
 import {bindHousePlaymates, playmateScope} from "../../web/babyz/house-playmates.mjs";
 import {createBabyState, playmatePoint, sendBabyEvent} from "../../web/babyz/entry-playback.mjs";
-import {ADOPTION_PREFIX, GRANDMA_PREFIX, IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
+import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, IMPORT_PREFIX, keepBaby}
+  from "../../web/babyz/storage.mjs";
+import {exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
@@ -200,7 +202,9 @@ function panel(active, storage, session, flushProgress = () => {}, first = activ
     apply: () => form.dispatchEvent(new Event("submit"))};
 }
 
-test("only two other home adoptions can join and each tab keeps its own choice", async () => {
+const checked = view => view.choices.filter(input => input.checked).map(input => input.value);
+
+test("only two other home adoptions can join and a new tab reopens the chosen group", async () => {
   const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
   assert.equal(panel(active, storage, session).section.hidden, true);
   const one = await adoption("other", storage), two = await adoption("source", storage);
@@ -213,8 +217,7 @@ test("only two other home adoptions can join and each tab keeps its own choice",
   assert.deepEqual(page.choices.map(input => input.disabled), [false, false, true]);
   page.apply();
   assert.deepEqual(page.messages, ["reload"]);
-  const checked = view => view.choices.filter(input => input.checked).map(input => input.value);
-  assert.deepEqual(checked(panel(active, storage, memoryStorage())), []);
+  assert.deepEqual(checked(panel(active, storage, memoryStorage())), [one.id, two.id]);
   assert.deepEqual(checked(panel(one, storage, session)), []);
   assert.deepEqual(checked(panel(active, storage, session)), [one.id, two.id]);
   storage.setItem(GRANDMA_PREFIX + one.id, "1");
@@ -223,6 +226,8 @@ test("only two other home adoptions can join and each tab keeps its own choice",
   remaining.choices[0].checked = false;
   remaining.apply();
   assert.deepEqual(checked(panel(active, storage, session)), []);
+  assert.deepEqual(checked(panel(active, storage, memoryStorage())), []);
+  assert.equal(storage.getItem(HOUSE_PLAYMATES_KEY), null);
 });
 
 test("imports and adoptions can invite each other while a private save or a visitor cannot join", async () => {
@@ -242,17 +247,74 @@ test("imports and adoptions can invite each other while a private save or a visi
   assert.equal(panel(first, storage, session).section.hidden, true);
 });
 
-test("a failed save or session write leaves the house running without changing companions", async () => {
+test("a failed save or group write leaves the house running, while blocked session storage still permits play", async () => {
   const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
-  await adoption("other", storage);
+  const guest = await adoption("other", storage);
   const stale = panel(active, storage, session, () => { throw new Error("stale"); });
   stale.apply();
   assert.deepEqual(stale.messages, ["stale"]);
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Quota"); };
+  const full = panel(active, storage, session);
+  full.choices[0].checked = true;
+  full.apply();
+  assert.deepEqual(full.messages, ["Quota"]);
+  assert.equal(session.getItem(HOUSE_PLAYMATES_KEY), null);
+  storage.setItem = write;
   session.setItem = () => { throw new Error("blocked"); };
   const blocked = panel(active, storage, session);
   blocked.choices[0].checked = true;
   blocked.apply();
-  assert.deepEqual(blocked.messages, ["Allow session storage to choose playmates."]);
+  assert.deepEqual(blocked.messages, ["reload"]);
+  assert.deepEqual(checked(panel(active, storage, null)), [guest.id]);
+});
+
+test("a stale group form cannot replace another tab's choice, active baby or visit to Grandma", async () => {
+  const storage = memoryStorage(), active = await adoption("kept", storage);
+  const one = await adoption("other", storage), two = await adoption("source", storage);
+  const open = () => panel(active, storage, memoryStorage());
+  const old = open(), current = open();
+  current.choices[0].checked = true;
+  current.apply();
+  const chosen = storage.getItem(HOUSE_PLAYMATES_KEY);
+  old.choices[1].checked = true;
+  old.apply();
+  assert.match(old.messages[0], /Reload/);
+  assert.deepEqual(checked(open()), [one.id]);
+  for (const [key, value] of [[HOUSE_BABY_KEY, two.id], [GRANDMA_PREFIX + two.id, "1"]]) {
+    const form = open();
+    form.choices[1].checked = true;
+    storage.setItem(key, value);
+    form.apply();
+    assert.match(form.messages[0], /Reload/);
+    assert.equal(storage.getItem(HOUSE_PLAYMATES_KEY), chosen);
+    storage.removeItem(key);
+  }
+});
+
+test("a Play Together ZIP reopens the chosen import and adoption without adding later house babies", async () => {
+  const storage = memoryStorage(), active = await adoption("kept", storage);
+  const first = active.id, other = await adoption("other", storage);
+  const save = authoredBaby({role: "source"}), id = await sha256(save);
+  keepBaby(storage, id, {room: "Nursery", save});
+  storage.setItem(IMPORT_PREFIX + id, "");
+  const backup = () => exportBabyzBackup({storage, houseFirst: first});
+  const solo = await backup();
+  const form = panel(active, storage, memoryStorage());
+  for (const choice of form.choices) choice.checked = true;
+  form.apply();
+  const group = await backup(), target = memoryStorage();
+  const later = await adoption("visitor", target);
+  const restore = file => restoreBabyzBackup({file, storage: target, houseFirst: first});
+  const choices = () => checked(panel(active, target, memoryStorage())).sort();
+  await restore(group.file);
+  assert.deepEqual(choices(), [id, other.id].sort());
+  assert.ok(target.getItem(ADOPTION_PREFIX + later.id));
+  const rooms = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+  await restore(rooms.file);
+  assert.deepEqual(choices(), [id, other.id].sort());
+  await restore(solo.file);
+  assert.deepEqual(choices(), []);
 });
 
 test("a baby in the crib stays while another follows the player across several rooms", async () => {
