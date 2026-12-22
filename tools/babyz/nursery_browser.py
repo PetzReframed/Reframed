@@ -863,9 +863,17 @@ CARRIED_MODULES = tuple(sorted((movable_filmstrips().keys() - TREATS.keys() - SE
                                | TURNING_TOYS.keys() | DOLLS | PICTURE_BOOKS.keys()))
 
 
+def larger_layout_toys(game_dir: Path, larger, smaller) -> list[str]:
+    """Toys omitted by the smaller first fill that can still have a saved place in the house."""
+    present = dict(smaller)
+    return [toy for toy, _ in larger if toy not in present and toy in CARRIED_MODULES
+            and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+
+
 def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str, placement=None,
                      instance: str = "", center: tuple[int, int] | None = None, room: str = "Nursery", *,
-                     hidden: bool = False, garment: str | None = None, nursery_picture: bytes | None = None) -> str:
+                     hidden: bool = False, garment: str | None = None, nursery_picture: bytes | None = None,
+                     larger_only: bool = False) -> str:
     """A toy the hand carries (web/babyz/intercom.mjs), centred on its Nursery first-fill point or on `center`. A toy of
     another `room` carries that room's name and starts its id with it, so that each room keeps its own toys and the
     house page holds each id once. A `hidden` toy is the model of the copies a closet gives the hand. A `garment` is
@@ -874,6 +882,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
     size = placement.size if placement is not None else FIRST_FILL_SIZES.get((room, toy_name),
                                                                               NEW_TOY_SIZES.get(toy_name))
     settings = "" if size is None else f' data-toy-size="{size}"'
+    if larger_only:
+        settings += ' data-larger-only=""'
     if placement is not None:
         left, top, right, bottom = placement.rect
         friction, elasticity = placement.friction, placement.elasticity
@@ -1163,7 +1173,7 @@ def container_models(game_dir: Path, names: set[str]) -> tuple[list[str], list[s
 def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
               colors: list[str], language: str, models: list[str] = (),
               garments: dict[str, Garment | AddedGarment] | None = None, *,
-              placements: dict[str, list[SavedToyPlacement]] | None = None) -> tuple[str, str, str]:
+              placements: dict[str, list[SavedToyPlacement]] | None = None, larger_only=()) -> tuple[str, str, str]:
     """The carried toys of a room's first fill, each at its point and in the given draw order, carried, thrown and kept
     as the Nursery's ball (babyz/toys.md#the-hand-and-a-toy): their layers with the module that binds them, the data
     block of their sounds and the page lines that play them. The lines listen on the room's own scene, so that on the
@@ -1176,8 +1186,10 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
     views = []
     if placements is None:
         views = [movable_toy_view(game_dir, width, height, colors, toy, None, "", point, room) for toy, point in toys]
+    # Reuse a closet model when the larger first fill places that same toy.
+    models = [*models, *(toy for toy in larger_only if toy not in models)]
     views += [movable_toy_view(game_dir, width, height, colors, toy, None, "", (width // 2, height // 2), room,
-                               hidden=True) for toy in models]
+                               hidden=True, larger_only=toy in larger_only) for toy in models]
     if placements is not None:
         copies = [(record.record, toy, record, suffix) for toy, _ in toys
                   for record, suffix in toy_instances(placements[toy])]
@@ -2120,8 +2132,11 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     doll_source = points if toy_placements is None else placements
     dolls = tuple(name for name in doll_source if play_nursery and name in DOLLS and
                   (game_dir / "Resource/Toyz" / f"{name}.toy").is_file())
-    if dolls and not has_doll_actions(game_dir):
+    larger_only = (larger_layout_toys(game_dir, first_fill_points(width, height), fill)
+                   if house is not None and smaller_layout and toy_placements is None else [])
+    if (dolls or larger_only) and not has_doll_actions(game_dir):
         dolls = ()
+        larger_only = []
     movable_toys.extend(dolls)
     movable_toys.extend(carried)
     picture_records = placements.get("Red Picture Frame", [None]) if has_picture else []
@@ -2245,15 +2260,15 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         # The shelf copies the first model of its kind. Keep the new book ahead of saved books of the same kind
         # so a fresh copy cannot inherit a saved spread, session ID or physics.
         layers.extend(movable_toy_view(game_dir, width, height, colors, model, center=(width // 2, height // 2),
-                                       hidden=True) for model in (*books, *models))
+                                       hidden=True, larger_only=model in larger_only) for model in (*books, *models, *larger_only))
         layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
     if movable_toys or books or wall_frame:
         intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
         layers.append(f'<script type="module">{intercom.read_text(encoding="utf-8")}</script>')
     language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
     toy_data = toy_lines = ""
-    if dolls or wall_frame or carried:
-        extra, toy_data, toy_lines = room_toy_effects(game_dir, "Nursery", [*dolls, *carried, *models], width,
+    if dolls or larger_only or wall_frame or carried:
+        extra, toy_data, toy_lines = room_toy_effects(game_dir, "Nursery", [*dolls, *carried, *models, *larger_only], width,
                                                        height, colors, language, nursery_frame=wall_frame)
         if extra:
             layers.append(extra)
@@ -2409,7 +2424,7 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
         scripts += module_script(LIVE_MODULE)
     if house is not None:
         house.append(HouseRoom(RoomParts("Nursery", (width, height), instructions, scene, below=picture_controls, care=energy,
-                                         data=data, lines=lines, scripts=scripts, dolls=dolls), pose_view, held_sounds))
+                                         data=data, lines=lines, scripts=scripts, dolls=(*dolls, *larger_only)), pose_view, held_sounds))
         return
     main = f"""<main><h1>Nursery</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_controls}
 {scene}{'<output id="baby-touch" aria-live="polite"></output>' if play_nursery else ''}{energy}{picture_controls}{pose_view}{save_controls}</main>"""

@@ -477,7 +477,7 @@ class RoomToyTests(unittest.TestCase):
             **{("WAV", f"PLASTIC{n}"): pcm_clip(bytes([n, 9])) for n in (1, 2, 3)},
             **{("WAV", f"LIFT{n}"): pcm_clip(bytes([n, 10])) for n in (1, 2, 3)}})[0])
 
-    def test_family_room_carries_its_train_and_plane_of_the_larger_layout_with_flavor_8_sounds(self):
+    def family_room_toys(self):
         # The Family Room's props, Train, Plane and Tall Green Plant, each with three groups, ten by six pixels and no
         # sound list the page plays.
         (self.root / "Resource/Area/Family Room.env").write_bytes(resource_pe({
@@ -491,6 +491,27 @@ class RoomToyTests(unittest.TestCase):
                 ("RestingA", (0, 0, 10, 6), color), ("GrabbedA", (0, 0, 10, 6), color + 1),
                 ("DroppedA", (0, 0, 10, 6), color + 2))))[0])
         self.plastic_sounds()
+
+    def test_small_house_keeps_hidden_models_for_large_layout_toys_but_imported_records_replace_them(self):
+        self.family_room_toys()
+        rooms = []
+        write_room_page(self.root, "Family Room", None, house=rooms, pose_view=POSE, smaller_layout=True)
+        small = rooms[0].parts
+        tags = Tags(small.scene).tags
+        views = [a for tag, a in tags if tag == "svg" and a.get("class") == "movable-toy"]
+        self.assertEqual([a.get("display") for a in views], ["none"] * 3)
+        self.assertEqual([a["id"] for tag, a in tags if tag == "g" and "data-larger-only" in a],
+                         ["family-room-tall-green-plant", "family-room-train", "family-room-plane"])
+        self.assertNotIn("the train", small.instructions)
+        self.assertIn("babyz-train-pickup", small.lines)
+        host = self.root / "Host Family Room's AlpoInfo.lkv"
+        host.write_bytes(b"")
+        write_room_page(self.root, "Family Room", None, house=rooms, pose_view=POSE, smaller_layout=True,
+                        toy_placements=host)
+        self.assertNotIn('class="movable-toy"', rooms[1].parts.scene)
+
+    def test_family_room_carries_its_train_and_plane_of_the_larger_layout_with_flavor_8_sounds(self):
+        self.family_room_toys()
         # Only the larger layout's first fill places them.
         html, _ = self.page("Family Room")
         self.assertNotIn('class="movable-toy"', html)

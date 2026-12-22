@@ -362,6 +362,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Kitchen shelves refused toys from the Toy Chest](bugs/port/visiting-toys-on-kitchen-shelves.md) | Store a visiting toy on a free shelf and take back the same copy. |
 | [Babies overlooked feeding tools when choosing a gift](bugs/port/kitchen-gifts.md) | A loose Spoon or Milk Bottle can be gathered, offered or thrown to another baby. |
 | [Meals changed an imported baby's shape incorrectly](bugs/port/saved-body-size.md) | Matching saved body adjustments apply to drawings, pickup areas and new portraits. |
+| [Changing layouts hid moved toys](bugs/port/first-fill-toys-between-layouts.md) | Toys moved from a larger room keep their saved places in the smaller house. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

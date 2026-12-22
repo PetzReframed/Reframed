@@ -27,7 +27,7 @@ from tools.babyz.kitchen_sink import sink_view
 from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRAME_PICTURES, PLASTIC_DROP,
                                          PLASTIC_PICKUP, WINDOW_SCRIPT, container_models,
                                          HouseRoom, RoomParts, filmstrip_group, frame_source, held_audio, image_source,
-                                         matching_saved_appearance, movable_dolls,
+                                         larger_layout_toys, matching_saved_appearance, movable_dolls,
                                          movable_toy_element, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits, saved_center,
                                          saved_stains, saved_toy_placements, sound_bank, storage_panel, window_audio)
@@ -292,8 +292,11 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                 loose.append((name, center))
                 carried.append(name)
     dolls = tuple(name for name in carried if name in DOLLS)
+    larger_only = (larger_layout_toys(game_dir, first_fill_points(True), first_fill_points(False))
+                   if house is not None and not larger and placements is None else [])
     toy_layer, toy_data, toy_lines = (room_toys(game_dir, "Kitchen", loose, width, height, colors, language, hidden,
-                                                placements=placements) if carried else ("", "", ""))
+                                                placements=placements, larger_only=larger_only)
+                                       if carried or larger_only else ("", "", ""))
     if house is None:
         if set(FRAME_PICTURES).intersection(restored):
             toy_layer = picture_tools(colors) + toy_layer
@@ -403,13 +406,14 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         scripts += inline_module(WINDOW_SCRIPT)
     if walls and not closet:
         scripts += door_sounds("Kitchen", room, language)
-    if not carried:
+    if not carried and not larger_only:
         # The Milk Bottle, the Spoon and the foods fall by the movable toys' module, which the closet's carried toys
         # bring with them (room_toys, babyz/kitchen.md#the-fall-of-the-kitchens-toys). A Kitchen without them holds the
         # module alone.
         motion = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
         scripts += f'<script type="module">{motion.read_text(encoding="utf-8")}</script>'
     if house is not None:
+        dolls += tuple(name for name in larger_only if name in DOLLS)
         house.append(HouseRoom(RoomParts("Kitchen", (width, height), instructions, scene, care=below, data=toy_data,
                                          lines=toy_lines, scripts=scripts, dolls=dolls), pose_view, held_sounds))
         return

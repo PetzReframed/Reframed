@@ -22,9 +22,11 @@ from tests.babyz.room_fixture import attic_names, room_records, write_room_keys
 from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
 from tools.babyz.back_yard import SOUND_LIST as YARD_SOUND_LIST, SOUNDS as YARD_SOUNDS
 from tools.babyz.butterflies import GROUPS as FLIGHT_GROUPS, KINDS as BUTTERFLY_KINDS, WINDOWS as BUTTERFLY_WINDOWS
+from tools.babyz.closet import closet_toys
 from tools.babyz.kitchen_fridge import frames_of
-from tools.babyz.nursery_browser import filmstrip_group, saved_center, saved_toy_placements
-from tools.babyz.nursery_preview import RESTING_3D_TOYS, named_frame
+from tools.babyz.kitchen_preview import first_fill_points as kitchen_fill
+from tools.babyz.nursery_browser import filmstrip_group, larger_layout_toys, room_toys, saved_center, saved_toy_placements
+from tools.babyz.nursery_preview import RESTING_3D_TOYS, first_fill_points as nursery_fill, named_frame
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.room_browser import BUTTERFLY_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import saved_keys, sound_paths
@@ -989,6 +991,37 @@ class RebuiltRoomModuleTests(RoomSceneInputs):
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 @patch("tools.babyz.closet.closet_names", attic_names)
 class RebuiltRoomPageTests(unittest.TestCase):
+    def test_smaller_house_keeps_one_hidden_model_for_each_omitted_toy(self):
+        nursery = room_module(GAME, "Nursery")
+        width, height, _, colors = indexed_bitmap(nursery.get("BMP", "NURSERY"))
+        language = next(r.language for r in nursery.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
+        layouts = {room: (spec.larger, spec.smaller) for room, spec in ROOMS.items()}
+        layouts["Kitchen"] = kitchen_fill(True), kitchen_fill(False)
+        layouts["Nursery"] = nursery_fill(width, height), nursery_fill(800, 600)
+        expected = {
+            "Attic": ["Stuffed Man", "Blue Pillow", "White Pillow"],
+            "Back Yard": [],
+            "Clothes Closet": ["Towel"],
+            "Family Room": ["Tall Green Plant", "Cuckoo Clock", "Train", "Plane"],
+            "Playroom": ["Floor Piano", "Firetruck", "Big Teddy Bear"],
+            "Kitchen": ["Pink Rag Doll", "Yellow Flowers Plant"],
+            "Nursery": ["Panda Bear"],
+        }
+        for room, (large, small) in layouts.items():
+            with self.subTest(room=room):
+                omitted = larger_layout_toys(GAME, large, small)
+                self.assertEqual(omitted, expected[room])
+                if not omitted:
+                    continue
+                held = closet_toys(GAME, room, room_module(GAME, room)) if room in ROOMS else []
+                # Prepare only these models. The Playroom already supplies the piano and truck for its closet.
+                models = [toy for toy in held if toy in omitted]
+                views, _, _ = room_toys(GAME, room, [], width, height, colors, language, models, larger_only=omitted)
+                self.assertEqual(views.count('<svg class="movable-toy"'), len(omitted))
+                restored = re.findall(r'<svg class="movable-toy" display="none" [^>]+><g [^>]*aria-label="([^"]+)"'
+                                      r'[^>]* data-larger-only=""', views)
+                self.assertCountEqual(restored, omitted)
+
     def test_preview_and_hosted_page_for_each_room(self):
         # As in the house, prepare one live pose library for all five rooms.
         colors = indexed_bitmap(room_module(GAME, "Attic").get("BMP", ROOMS["Attic"].backdrop))[3]

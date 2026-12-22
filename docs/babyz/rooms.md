@@ -78,6 +78,8 @@ Every other slot jumps through the import table to a `Babyz.exe` routine, and th
 
 The Family Room places the Teddy Bear before its layout test. The Kitchen Magnets are described on the [Kitchen page](kitchen.md#first-fill).
 
+In the [prepared house](travel.md#the-prepared-house-page), a toy you moved in the larger layout can still be on the floor, in another room, in the Toy Chest or on a Kitchen shelf when you open the smaller layout. Both layouts use the same room coordinates. The smaller house keeps one hidden model of each of the 14 ordinary toys omitted from its first fill, reusing a closet model where one exists. A valid saved rectangle brings it back unless the toy was put away. Toys you never moved still follow the table above and the [Nursery first fill](nursery.md#first-entry-toy-placement). An imported host file supplies that room's own list.
+
 Two rooms also place a toy on every entry while their own field is empty, so it is not part of the saved host record. The Clothes Closet's `InitTempAlpo` places the BathTub at (500, 600) in the larger layout and (402, 465) otherwise and keeps it at Area field `0xa5c` (RVA `0x2b06–0x2b87`). The Family Room's places the Record Player at (629, 490) or (445, 439) and keeps it at `0xa6c` (RVA `0x2533–0x263e`).
 
 ## Props built on entry
@@ -544,6 +546,7 @@ Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to
 | Bug | Summary |
 | --- | --- |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
+| [Changing layouts hid moved toys](bugs/port/first-fill-toys-between-layouts.md) | A toy moved in the larger house can return to its saved place in the smaller house. |
 | [Cabinet doors closed on reload](bugs/port/cabinet-door-state.md) | The medicine cabinet also closed on leaving the room. Its doors now remember the last setting. |
 | [Saved picture books disappeared outside the Nursery](bugs/port/books-outside-the-nursery.md) | The other six rooms skipped the book when importing their host records, making its title available on the shelf again. |
 | [The Back Yard ran slowly](bugs/port/slow-back-yard.md) | The bunny moved slowly and had too few chances to visit. The same delay stretched the waits between outdoor sounds. |

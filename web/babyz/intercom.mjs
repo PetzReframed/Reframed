@@ -970,11 +970,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   }
   const [room, entry] = toyEntry(toy);
   const storageKey = "babyz:" + room + ":toy:" + entry;
+  const largerOnly = toy.dataset?.largerOnly !== undefined;
   let saved;
   try {
     saved = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
-    // First-fill toys keep their last place even when put away. Don't recreate an obsolete chest slot.
-    if (caseable && (saved?.destination || saved?.chest !== undefined) && readMembership(room, clock).away.includes(entry)) {
+    // First-fill toys keep their last place even when put away. Never bring one back from an obsolete record.
+    if (saved && (largerOnly || (caseable && (saved.destination || saved.chest !== undefined))) &&
+        readMembership(room, clock).away.includes(entry)) {
       saved = null;
     }
   } catch {
@@ -1355,8 +1357,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   let stacker = null;
   // The Cuckoo Clock's update, once web/babyz/cuckoo-clock.mjs runs it.
   let timekeeper = null;
-  if (validRect) toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
-  else if (doll && toy.dataset.placement) {
+  if (validRect) {
+    toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
+    // The smaller first fill leaves this toy out. Only a saved place brings it back, including
+    // a destination room or slot that the ordinary travel handlers restore below.
+    if (largerOnly) svg.removeAttribute("display");
+  } else if (doll && toy.dataset.placement) {
     // Imported dolls have only a centre until the first live pose is drawn. Fit its bounds as ClipToPlaypen
     // does, without treating the starting placement as a move by the player (babyz/nursery.md).
     const [x, y] = translation();
@@ -3971,6 +3977,7 @@ function copyToy(model, id, clock, above = model.ownerSVGElement, bucket) {
   delete toy.dataset.tubSlot;
   delete toy.dataset.chestSlot;
   delete toy.dataset.shelfSlot;
+  delete toy.dataset.largerOnly;
   toy.setAttribute("aria-pressed", "false");
   // The copy is a new toy at rest. The model may show the last frame of a roll, a drop or a beat, and the Rattle any
   // roll, so the copy shows only the frame its model rested on when it was bound
