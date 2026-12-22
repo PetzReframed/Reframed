@@ -992,9 +992,12 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("call", "dword ptr [edx + 0x5a8]"), ("mov", "dword ptr [ecx + 0x78], 0x1c"),
                           ("cmp", "dword ptr [ebp - 0x10], 1"), ("cmp", "edx, dword ptr [ecx + 0x44]"),
                           ("cmp", "dword ptr [eax + 0x78], 0"), ("call", "dword ptr [eax + 0x7a8]")])
-        self.assertEqual(self.at(0x5785d4, 0x5785d6, 0x5785d8, 0x5785f9, 0x578641, 0x578673),
-                         [("push", "8"), ("push", "5"), ("call", "0x4f9165"), ("push", "8"),
-                          ("cmp", "dword ptr [ecx + 0x759c], 0x6f"), ("mov", "dword ptr [eax + 0x75b8], 1")])
+        # ReactToUserTeaching returns false for another name. The plan then goes to step 8.
+        self.assertEqual(self.at(0x5785d1, 0x5785d4, 0x5785d6, 0x5785d8, 0x5785ec, 0x5785f5, 0x5785f7, 0x5785f9),
+                         [("mov", "byte ptr [ebp - 0x58], cl"), ("push", "8"), ("push", "5"), ("call", "0x4f9165"),
+                          ("mov", "edx, dword ptr [ebp - 0x58]"), ("test", "edx, edx"), ("jne", "0x578629"), ("push", "8")])
+        self.assertEqual(self.at(0x578641, 0x578673),
+                         [("cmp", "dword ptr [ecx + 0x759c], 0x6f"), ("mov", "dword ptr [eax + 0x75b8], 1")])
 
     def test_a_no_starts_a_cry_and_the_crying_voice_and_soothing(self):
         for offset, target in CRY_SLOTS:
@@ -1603,6 +1606,9 @@ HEARD_WORD = (
     (0x5755e5, ("mov", "dword ptr [edx + 4], 1")), (0x5755ec, ("push", "8")), (0x5755ee, ("push", "5")),
     (0x5755f0, ("call", "0x4f9165")), (0x5755fb, ("add", "eax, dword ptr [ecx + 0x3c]")),
     (0x575601, ("mov", "dword ptr [edx + 0x54], eax")),
+    # The other branch includes names (1 and 2). Replace the reply at +0x7598 with a generic vocalization.
+    (0x575670, ("push", "0")), (0x575672, ("push", "0")), (0x575674, ("push", "-1")), (0x575676, ("push", "0")),
+    (0x57567b, ("add", "edx, 0x7598")), (0x575681, ("push", "edx")), (0x57568a, ("call", "dword ptr [edx + 0x5a0]")),
 )
 
 REACT_TO_SOUND_PLAN = (

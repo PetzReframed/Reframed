@@ -390,6 +390,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A tickled baby missed a chance to ask for a diaper change](bugs/port/diaper-tickle.md) | Tickling a dirty diaper can prompt a word or an early attempt to say it. |
 | [One missing garment hid the rest of an imported outfit](bugs/port/missing-garment-hid-outfit.md) | Known clothes still appear, and a download keeps the complete original outfit when a piece is missing. |
 | [Taking food off the Spoon](bugs/port/taking-food-off-the-spoon.md) | Lift a serving by hand to feed a baby or fill another Spoon. |
+| [A baby missed a name during a lesson](bugs/port/lesson-name.md) | Hearing another baby's name ends the current lesson. The learner can answer its own name without being scored. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

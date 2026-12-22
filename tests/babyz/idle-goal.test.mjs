@@ -7011,6 +7011,42 @@ function groupLesson(wait = 45) {
   return {audience, learner, other};
 }
 
+test("recognizing a name during a lesson ends the turn for a different baby", () => {
+  const {audience, learner} = groupLesson();
+  assert.equal(learner.sent("lesson-turn").at(-1).turn, "ready");
+  // The old listener hears concept 2 before the microphone switches the selector.
+  learner.hear(2, 1000);
+  audience.value = "other";
+  learner.updates(10);
+  assert.equal(learner.sent("lesson-turn").at(-1).turn, "");
+  assert.equal(audience.value, "other");
+  assert.deepEqual(learner.sent("word-strength"), []);
+});
+
+test("recognizing a name during the learner's own turn allows an answer without scoring it", () => {
+  const {audience, learner} = groupLesson();
+  assert.equal(learner.sent("lesson-turn").at(-1).turn, "ready");
+  learner.hear(1, 1001);
+  learner.updates(10);
+  assert.equal(learner.sent("lesson-turn").at(-1).turn, "wait");
+  assert.equal(audience.value, "learner");
+  assert.equal(learner.resumes().at(-1), "teach");
+  assert.deepEqual(learner.sent("word-strength"), []);
+});
+
+test("recognizing a name while repeating a word prompts a plain sound without more practice", () => {
+  const baby = listeningBaby(7);
+  baby.words.fill(180);
+  baby.hear(93, 0);
+  baby.updates(12);
+  assert.deepEqual(baby.voices(), ["27b", "126b"]);
+  baby.hear(1, 1000);
+  baby.updates(32);
+  // The next reply waits for the 28-update gap. The generic draw (180 >> 2) % 5 picks 25.
+  assert.deepEqual(baby.voices(), ["25b"]);
+  assert.equal(baby.sent("word-strength").length, 1);
+});
+
 test("a toy lesson announces the feedback turn and accepts one answer before the next attempt", () => {
   for (const [concept, word, answer, strength] of [[3, 2, "yes", 70], [4, 3, "no", 30]]) {
     const {learner} = groupLesson(12);

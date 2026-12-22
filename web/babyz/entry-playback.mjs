@@ -5188,8 +5188,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!floor && (scene.closest?.("[hidden]") || roomPose.getAttribute("display") === "none")) return;
     // Keep the phrase for the lesson, but skip ordinary word and noise reactions in either
     // custom listening context (0x599bc7–0x599c25, 0x599c53–0x599c72, 0x59ba48–0x59ba5d).
-    const heard = floor && word < 1000 && voice.words?.heard.get(word);
-    if (heard && heard.concept === concept) voice.phrase = {...heard, frame: baby.ticks};
+    // A name has no dictionary entry. Both listening plans still read its concept (0x5753fc, 0x59b042).
+    const phrase = floor && (word >= 1000 && word < 10000 ? {concept} : word < 1000 && voice.words?.heard.get(word));
+    if (phrase && phrase.concept === concept) voice.phrase = {...phrase, frame: baby.ticks};
     if (goal.id === 36 || goal.plan.id === 31) return;
     // ReactToVoiceInterpretation (0x599c76) can soothe or discipline without starting a goal. The page runs new
     // voice goals on the floor. InternalInitialize sets byte 0x15e, which the entry's goal 8, the high chair's,
@@ -5217,7 +5218,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x59a0ef, 0x59a38a).
     if (floor && word !== undefined && voice.words) {
       // A recognized name also breaks the quiet spell while reading. Raw noise has no word.
-      const phrase = word >= 1000 && word < 10000 ? {concept} : heard;
       if (phrase?.concept === concept) {
         voice.recognized = phrase;
         voice.recognizedAt = activeTicks() + 1; // The next seat update consumes the word at age zero.
