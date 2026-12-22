@@ -1,0 +1,141 @@
+import { BaseTexturePreview, bodyTextureRequests, nativeFrameBounds, prepareNativeDepthOrder,
+  prepareNativeShading } from "../texture-body.js";
+import { prepareNativeLiveCoordinateTransform } from "../native-live-coordinate-transform.js";
+import { prepareNativeLiveHeadRotationModel } from "../native-live-head-rotation.js";
+import { remapIndividualTexture } from "../individual-surface.js";
+import { NativeSurfaceLookups } from "../../shared/line-surface.js";
+import { NativeRandom } from "../../shared/native-random.js";
+import { eyelidAimTrace, eyelidExpressionTargets, stepBlink } from "../eyelids.js";
+import { headTargetFromScreen } from "../../shared/look-targets.js";
+import { headAimTrace, normalizePetzAngle } from "../motion.js";
+
+// When the head obscures the scruff, bring the fingertips up to the
+// visible coat on that same vertical line, clear of the face.
+export function gripHeight(points, radii, scruff, skull) {
+  const [sx, sy] = points[scruff], top = sy - radii[scruff];
+  if (skull === null) return top;
+  const [hx, hy] = points[skull], d = radii[skull] ** 2 - (sx - hx) ** 2;
+  return d > 0 ? Math.min(top, hy - Math.round(Math.sqrt(d))) : top;
+}
+
+// Anatomy and the selected age have already been applied locally. Keep
+// one live surface for the pet and remap coat tiles only as shades appear.
+export function createPlayerActor({ model, clips, textures, texturedIrises, enableTransparency }) {
+  const cat = model.species === "cat", scruff = cat ? 36 : 54, tongue = cat ? 55 : 63;
+  const { headBall } = model.depthOrder, skull = model.balls[headBall]?.visible ? headBall : null;
+  const random = new NativeRandom(1), next = () => random.next();
+  const surfaces = new NativeSurfaceLookups(next).forPort(true);
+  const tiles = new Map(textures.map(([index, width, height, indices, remaps]) => [index, {
+    width, height, indices: Uint8Array.from(indices), remaps: Uint8Array.from(remaps),
+    transparentIndex: enableTransparency ? 253 : null,
+  }]));
+  const pixels = new Map(), scratch = new Map(), image = new OffscreenCanvas(1, 1);
+  const ctx = image.getContext("2d", { willReadFrequently: true });
+  const { idle, walk, carry, play, drink } = clips;
+  for (const clip of Object.values(clips)) clip.count = clip.frames.length;
+  // Transfer walk displacement from the species frames to the ground
+  // path before turning them. Only the stride between entry and exit loops.
+  const centers = walk.frames.map(p => (p[cat ? 6 : 50][2] + p[cat ? 3 : 49][2]) / 2);
+  walk.travel = centers.map(n => centers[0] - n);
+  walk.entry = cat ? 10 : 15;
+  walk.exit = 30;
+  walk.frames.forEach((frame, i) => {
+    for (const point of frame) point[2] += Math.round(walk.travel[i]);
+  });
+  carry.entry = cat ? 13 : 21;
+  carry.exit = cat ? 26 : 39;
+  play.contact = cat ? 6 : 9;
+  play.reach = Math.max(1, ...(cat ? [22, 23] : [13, 37]).map(id =>
+    -play.frames[play.contact][id][2] + play.frameRadii[play.contact][id]));
+  drink.reach = Math.max(1, -drink.frames[0][tongue][2]);
+
+  let extent = 1, span = 1;
+  for (const clip of [idle, walk, clips.rest, carry]) {
+    clip.frames.forEach((frame, index) => {
+      let top = Infinity, bottom = -Infinity;
+      frame.forEach(([x, y, z], i) => {
+        if (!model.balls[i].visible) return;
+        const r = clip.frameRadii[index][i];
+        extent = Math.max(extent, Math.hypot(x, z) + r);
+        top = Math.min(top, y - r);
+        bottom = Math.max(bottom, y + r);
+      });
+      span = Math.max(span, bottom - top);
+    });
+  }
+  const fit = Math.min(1.6, 101 / extent, 150 / span, 140 / play.reach);
+  const normal = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
+  let blink = { ...normal, countdown: 24, savedClosure: 20, closed: false, special: false };
+  const needs = { shellField30: 1, asleep: false, fullness: 50, fatness: 50 };
+  let head = [32, 0, 0], previousYaw = -32, eyes = normal, lastKey, lastPose;
+  let shading;
+  function pose(action, index, yaw, pitch, watch, lead) {
+    const clip = clips[action];
+    // Reframed's actor pitch rotates XY. Roll rotates YZ into the screen.
+    const actorRotations = [{ yaw, pitch, roll: 0, tilt: 0 }];
+    let target = lead, gaze = { mode: 0 };
+    if (watch) {
+      const aim = headTargetFromScreen(watch, { neck: { x: 0, y: 0 }, reverse: false,
+        distanceDivisor: 10, bodyAlignment: yaw, trackingMode: 0, facing: 0, yawLimits: { min: -75, max: 75 } });
+      target = watch.x === 0 ? -yaw : aim.head.yaw;
+      gaze = aim.iris;
+    }
+    const happy = action === "pet", relaxed = cat && action === "rest";
+    const arch = Math.sin(Math.PI * index / Math.max(1, clip.count - 1));
+    const goal = [Math.max(-64, Math.min(64, target)), happy ? Math.round(6 * arch) : 0,
+      happy ? Math.round(9 * arch) : 0];
+    // Keep the gaze in world coordinates when the shoulders catch up.
+    head[0] = Math.max(-75, Math.min(75, normalizePetzAngle(head[0] + previousYaw - yaw)));
+    previousYaw = yaw;
+    head = headAimTrace(head, goal, 1)[0];
+    blink = stepBlink(blink, needs, next, () => {}).state;
+    const expression = (happy || relaxed) && index < clip.count - 3 ?
+      eyelidExpressionTargets(normal, happy ? "pleased" : "closed") : normal;
+    eyes = eyelidAimTrace(eyes, expression, 1)[0].eyes;
+    const eyelids = blink.closed ? { ...eyes, leftClosure: 100, rightClosure: 100 } : eyes;
+    const key = [action, index, yaw, pitch, ...head, gaze.mode, gaze.x, gaze.y, ...Object.values(eyelids)].join("/");
+    if (key === lastKey) return lastPose;
+
+    let body = { ...model, frames: [clip.frames[index]], frameRotations: [clip.frameRotations[index]],
+      frameRadii: [clip.frameRadii[index]] };
+    if (model.headRotation.pivot !== null) body = prepareNativeLiveHeadRotationModel(body, [head]);
+    body.frames = prepareNativeLiveCoordinateTransform(body, { actorRotations });
+    body.actorRotationFrames = actorRotations;
+    const { left, right, top, bottom } = nativeFrameBounds(body, 0).computed;
+    const prepared = prepareNativeShading(prepareNativeDepthOrder(body), 0, shading);
+    shading = prepared.nativeShading.states[0];
+    const requests = bodyTextureRequests(prepared, {
+      lineCoats: true, paintballs: true, eyePass: true, texturedIrises,
+    });
+    for (const [id, request] of requests) {
+      if (!pixels.has(id)) pixels.set(id, remapIndividualTexture(tiles.get(request.index), request.color, model.palette));
+    }
+    // Keep at most one preview's worth of remapped shades during long visits.
+    if (pixels.size > 64) for (const key of pixels.keys()) if (!requests.has(key)) pixels.delete(key);
+    const renderer = new BaseTexturePreview(prepared, pixels, { ...surfaces, paintballs: true,
+      eyelids, gaze, texturedIrises, transparentIndex: enableTransparency ? 253 : null });
+    const anchor = 8 - left, baseline = 8 - top;
+    try {
+      if (image.width !== right - left + 16) image.width = right - left + 16;
+      if (image.height !== bottom - top + 16) image.height = bottom - top + 16;
+      renderer.draw(ctx, 0, true, { angle: 0, viewScale: 1, shadow: false, scratch,
+        x: anchor + (left + right) / 2, y: baseline + bottom - 5 });
+    } finally {
+      renderer.dispose();
+    }
+    const points = body.frames[0], gripY = gripHeight(points, body.frameRadii[0], scruff, skull);
+    lastKey = key;
+    lastPose = { image, anchor, baseline, left, right, top, bottom: bottom - 5, points, gripY };
+    return lastPose;
+  }
+  function hit(x, y) {
+    return x >= 0 && y >= 0 && x < image.width && y < image.height &&
+      ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data[3] > 48;
+  }
+  function dispose() {
+    pixels.clear();
+    scratch.clear();
+    image.width = image.height = 0;
+  }
+  return { pose, hit, dispose, species: model.species, fit, margin: extent * fit, clips, scruff, tongue };
+}

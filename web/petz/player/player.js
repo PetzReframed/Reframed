@@ -1,18 +1,31 @@
-// This function runs unchanged in the preview and in the standalone HTML.
-// Keep it independent of the generator, its imports and the saved pet.
-export async function play(root, { clips, toys, wallpaper }) {
-  async function decode(url) {
-    const [header, data] = url.split(",");
-    const raw = atob(data);
-    const bytes = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    return createImageBitmap(new Blob([bytes], { type: header.slice(5, -7) }));
-  }
+import { createPlayerActor } from "./scene.js";
+import { headingTo, turnPlan, walkYaws } from "./heading.js";
+import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../motion.js";
 
-  const sheets = {};
-  for (const [key, clip] of Object.entries(clips)) sheets[key] = await decode(clip.image);
+function bytes(data) {
+  const raw = atob(data), out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function decode(url) {
+  const [header, data] = url.split(",");
+  return createImageBitmap(new Blob([bytes(data)], { type: header.slice(5, -7) }));
+}
+
+// This module runs both on the generator page and inside the offline widget.
+// Only the interactive drawing passes and controllers travel with the player.
+export async function play(root, { data, toys, wallpaper, hand: cursor }) {
+  const stream = new Blob([bytes(data)]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const actor = createPlayerActor(await new Response(stream).json());
+  const glove = await decode(cursor.image);
   const icons = await Promise.all(toys.map(decode));
   const scene = wallpaper && await decode(wallpaper);
+  return mountPlayer(root, actor, { glove, icons, scene, cursor });
+}
+
+export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
+  const { clips, fit, margin, species } = actor;
   const stage = document.createElement("canvas");
   stage.width = stage.height = 800;
   stage.tabIndex = 0;
@@ -28,48 +41,35 @@ export async function play(root, { clips, toys, wallpaper }) {
   Object.assign(root.style, { position: "relative", background: "linear-gradient(#b7d7fe, #f2f8ff)" });
   root.replaceChildren(stage, bar);
 
-  const fit = Math.min(1.6, ...Object.values(clips).map(c => Math.min(222 / c.width, 182 / c.height)));
-  // Zero looks at the viewer, ±4 are the relaxed stances, ±8 are
-  // profiles, and ±16 point away. One step turns 1/32 of a circle.
-  const margin = fit * Math.max(...[clips.walk, clips.walkLeft, clips.rest, clips.restLeft, clips.carry]
-    .map(c => Math.max(c.anchor, c.width - c.anchor) - 10));
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
   const within = x => clamp(x, margin, 400 - margin);
   const floor = y => clamp(y, 193, 314);
   const buttons = [];
-  let x = 200, y = 265, facing = 4, action = "idle", elapsed = 0;
+  let x = 200, y = 265, yaw = -32, action = "idle", tick = 0;
   let route, turn, toy, drag, pointer, paused = false, previous, animation;
-  let look = 6, blink = 1.1, wait = 2.8, energy = 0.4, curiosity = 0;
-  let hand, landing;
-  const side = () => facing < 0 ? -1 : 1;
-  function key() {
-    if (action === "carry" || action === "drop") return "carry";
-    if (action === "walk") return route.key;
-    const name = action === "turn" && Math.abs(facing) > 8 ? "turnBack" : action;
-    return name + (facing < 0 ? "Left" : "");
-  }
+  let wait = 56, energy = 0.4, curiosity = 0;
+  let hand, landing, swing, dirty = true, remainder = 0;
+  let view = actor.pose("idle", 0, yaw, 0, null, -yaw);
+  const ground = view.bottom;
   function change(next) {
     action = next;
-    elapsed = 0;
-    if (next === "idle") {
-      look = 6;
-      blink = 0.7 + Math.random() * 1.4;
-      wait = 1.8 + Math.random() * 2;
-    }
+    tick = 0;
+    dirty = true;
+    if (next === "idle") wait = 36 + Math.floor(Math.random() * 40);
   }
-  function face(to, next) {
-    let delta = to - facing;
-    if (Math.abs(delta) > 16) delta -= Math.sign(delta) * 32;
-    if (!delta) return change(next);
-    turn = { from: facing, delta, next, duration: Math.abs(delta) / 22 };
-    change("turn");
+  function face(target, next) {
+    if (Math.abs(normalizePetzAngle(target - yaw)) <= 12) {
+      yaw = target;
+      return next();
+    }
+    const plan = turnPlan(species, yaw, target);
+    turn = { ...plan, next, foot: x + view.points[plan.pivot][0] * fit };
+    change(plan.action);
   }
   function arrive() {
-    if (toy) face(8 * toy.side, toy.milk ? "drink" : "play");
-    else face(4 * side(), "idle");
+    if (!toy) return change("idle");
+    face(-64 * toy.side, () => change(toy.milk ? "drink" : "play"));
   }
-  // Interest in a moving hand fades. After a game or a few walks the
-  // pet usually takes a break, then has the energy to explore again.
   function chooseActivity() {
     if (pointer && curiosity > 0 && Math.abs(pointer.x - x) > 55 && Math.random() < 0.7) {
       curiosity = 0;
@@ -83,18 +83,31 @@ export async function play(root, { clips, toys, wallpaper }) {
     }
   }
   function walk(tx, ty) {
-    const dx = within(tx) - x, dy = floor(ty) - y;
-    const length = Math.hypot(dx, dy);
-    if (length < 4) return arrive();
-    const vertical = Math.abs(dy) > Math.abs(dx);
-    const key = vertical ? (dy > 0 ? "walkDown" : "walkUp") : (dx < 0 ? "walkLeft" : "walk");
-    route = { key, x, y, dx, dy, ...walkFrames(clips[key], length / fit) };
-    face(vertical ? (dy > 0 ? 0 : side() * 16) : Math.sign(dx) * 8, "walk");
+    tx = within(tx);
+    ty = floor(ty);
+    const target = headingTo(tx - x, ty - y);
+    function start() {
+      const dx = tx - x, dy = ty - y, length = Math.hypot(dx, dy);
+      if (length < 4) return arrive();
+      const { frames, progress } = walkFrames(clips.walk, length / fit);
+      const yaws = walkYaws(yaw, headingTo(dx, dy), frames.length);
+      // Approach a toy with the last steps already facing its contact point.
+      if (toy) {
+        const count = Math.min(12, Math.floor(frames.length / 2));
+        yaws.splice(-count, count, ...walkYaws(yaws.at(-count), -64 * toy.side, count));
+      }
+      route = { x, y, dx, dy, frames, progress, yaws };
+      change("walk");
+    }
+    // Steer through smaller corrections. To reverse, step around the
+    // planted hind paw before measuring the rest of the walk.
+    if (Math.hypot(tx - x, ty - y) >= 4 && Math.abs(normalizePetzAngle(target - yaw)) > 48) face(target, start);
+    else start();
   }
   function pet() {
     toy = null;
     curiosity = 0;
-    face(4 * side(), "pet");
+    change("pet");
   }
   // Repeat only the middle stride. The entry and exit start in the
   // same pose one stride apart. Never show both copies at a loop seam.
@@ -124,7 +137,7 @@ export async function play(root, { clips, toys, wallpaper }) {
     const tx = clamp(target?.x ?? (x > 200 ? 80 : 320), 25, 375);
     const ty = floor(target?.y ?? 240 + Math.random() * 65);
     const sign = tx < x ? -1 : 1;
-    const pose = clips[(milk ? "drink" : "play") + (sign < 0 ? "Left" : "")];
+    const pose = clips[milk ? "drink" : "play"];
     const reach = (pose.reach * fit + (milk ? 0 : 9)) * sign;
     const goal = within(clamp(tx - reach, 23 - reach, 377 - reach));
     toy = { index, x: goal + reach, y: ty, time: 0, milk, side: sign,
@@ -185,57 +198,63 @@ export async function play(root, { clips, toys, wallpaper }) {
   }
   function lift() {
     toy = null;
-    facing = 0;
+    swing = { mode: "idle", forceTarget: false, target: 0, value: 0, previousValue: 0,
+      min: -20, max: 20, fudgeMode: 2 };
     hand.origin = hand.ground = floor(y);
+    hand.yaws = walkYaws(yaw, 0, clips.carry.entry + 1);
     change("carry");
-    stage.style.cursor = "grabbing";
+    stage.style.cursor = "none";
+    bar.style.visibility = "hidden";
+  }
+
+  // State 9 holds the top of logical ball 2 under the original cursor
+  // hotspot. Only the shadow and eventual landing use the walking limits.
+  function followHand() {
+    const [sx] = view.points[actor.scruff];
+    x = clamp(hand.x - sx * fit, -view.left * fit, 400 - view.right * fit);
+    const top = clamp(hand.y - view.gripY * fit, -view.top * fit, 400 - view.bottom * fit);
+    y = top + ground * fit;
+    hand.ground = Math.max(floor(hand.origin + hand.y - hand.startY), Math.min(314, top + view.bottom * fit + 12));
+    hand.gripX = x + sx * fit;
+    hand.gripY = top + view.gripY * fit;
   }
   function release(event) {
     if (!hand || (event && event.pointerId !== hand.id)) return;
     if (action === "carry") {
-      const clip = clips.carry, index = frameIndex(clip);
-      // Reverse an interrupted lift. After the pet is dangling, play
-      // the landing once, starting at the end of the held loop.
+      if (event?.type === "pointerup") Object.assign(hand, point(event));
+      if (dirty) pose();
+      followHand();
+      const clip = clips.carry, index = frameIndex();
       const quick = index < clip.entry;
-      landing = { quick, start: quick ? index : clip.exit, from: y, floor: hand.ground,
-        ticks: quick ? index + 1 : clip.count - clip.exit };
+      landing = { quick, start: quick ? index : clip.exit, x, y, floor: hand.ground,
+        ticks: quick ? index + 1 : clip.count - clip.exit, yaws: hand.yaws, pitch: swing.value };
       change("drop");
     }
     hand = null;
     stage.style.cursor = "pointer";
+    bar.style.visibility = "";
   }
   function overPet(p) {
-    // Sample the current pose, so a tap through the transparent parts of
-    // a large hex or its shadow still calls the pet to that spot.
-    const name = key(), clip = clips[name], index = frameIndex(clip);
-    const { width, height, columns, anchor } = clip;
-    const px = Math.floor((p.x - x) / fit + anchor), py = Math.floor((p.y - y) / fit + height - 20);
-    if (px < 0 || px >= width || py < 0 || py >= height) return false;
-    const sample = document.createElement("canvas");
-    sample.width = sample.height = 1;
-    const pixel = sample.getContext("2d");
-    pixel.drawImage(sheets[name], index % columns * width + px, Math.floor(index / columns) * height + py,
-      1, 1, 0, 0, 1, 1);
-    return pixel.getImageData(0, 0, 1, 1).data[3] > 48;
+    return actor.hit((p.x - x) / fit + view.anchor, (p.y - y) / fit + ground + view.baseline);
   }
   stage.onpointermove = event => {
     if (!event.isPrimary || paused) return;
     const p = point(event);
     pointer = p;
     if (!hand) {
-      curiosity = 3;
+      curiosity = 60;
       return;
     }
     if (event.pointerId !== hand.id) return;
     const distance = Math.hypot(p.x - hand.x, p.y - hand.y);
     if (Math.hypot(event.clientX - hand.cx, event.clientY - hand.cy) > 10) hand.still = false;
     if (action !== "carry" && !hand.still) {
-      if (hand.startY - p.y > 24 || p.y > y + 16 || Math.abs(p.x - x) > clips[key()].width * fit / 2 + 10) lift();
+      if (hand.startY - p.y > 24 || p.y > y + 16 || Math.abs(p.x - x) > margin) lift();
       else {
         hand.stroke += distance;
         if (hand.stroke >= 10) {
           hand.stroke = 0;
-          hand.rubbing = 0.5;
+          hand.rubbing = 10;
           if (action === "idle") pet();
         }
       }
@@ -273,92 +292,111 @@ export async function play(root, { clips, toys, wallpaper }) {
     event.preventDefault();
   };
 
-  function step(dt) {
-    elapsed += dt;
-    curiosity = Math.max(0, curiosity - dt);
-    if (hand) {
-      hand.held += dt;
-      hand.rubbing -= dt;
-      if (action !== "carry" && hand.still && hand.held >= 0.5) lift();
-    }
-    if (toy) toy.time += dt;
-    if (action === "carry") {
-      const { grip, height } = clips.carry;
-      const offset = grip[frameIndex(clips.carry)] * fit;
-      x = within(hand.x);
-      hand.ground = floor(hand.origin + hand.y - hand.startY);
-      const clearance = 16 * Math.min(1, elapsed * 3);
-      y = clamp(hand.y + offset, (height - 20) * fit, hand.ground - clearance);
-    } else if (action === "drop") {
-      const t = Math.min(1, elapsed * 20 / landing.ticks);
-      y = landing.from + (landing.floor - landing.from) * Math.min(1, 4 * t * t);
-      if (t === 1) face(4, "idle");
-    } else if (action === "turn") {
-      const t = Math.min(1, elapsed / turn.duration);
-      facing = turn.from + turn.delta * t;
-      if (Math.abs(facing) > 16) facing -= Math.sign(facing) * 32;
-      if (t === 1) change(turn.next);
-    } else if (action === "walk") {
-      const end = route.frames.length - 1;
-      const f = Math.min(end, elapsed * 20), i = Math.floor(f);
-      const a = route.progress[i], b = route.progress[Math.min(i + 1, end)];
-      const progress = a + (b - a) * (f - i);
-      x = route.x + progress * route.dx;
-      y = route.y + progress * route.dy;
-      if (f === end && (!toy || toy.time >= toy.flight)) {
-        energy = Math.max(0, energy - 0.35);
-        arrive();
-      }
-    } else if (action === "idle") {
-      const watch = drag ?? pointer;
-      const aim = watch ? clamp((watch.x - x) / 18, -6, 6) : 3 * Math.sin(elapsed * 2.7) * side();
-      const target = elapsed >= blink - 0.3 && elapsed < blink + 0.2 ? 6 : 6 + aim;
-      look += clamp(target - look, -dt * 24, dt * 24);
-      if (elapsed >= wait && !drag && !hand) chooseActivity();
-    } else {
-      const clip = clips[key()];
-      if (action === "play" && toy.time < toy.flight && !toy.hit) {
-        elapsed = 0;
-        return;
-      }
-      if (action === "play" && elapsed * 20 >= clip.contact && !toy.hit) {
-        toy.from = toy.x;
-        toy.x = facing < 0 ? -24 : 424;
-        toy.time = 0;
-        toy.flight = Math.min(0.6, Math.abs(toy.x - toy.from) / 240);
-        toy.hit = true;
-      }
-      if (elapsed * 20 >= clip.count + repeats(clip)) {
-        if (action === "pet" && hand?.rubbing > 0) return change("pet");
-        if (action === "play") energy = 0.15;
-        if (action === "drink") energy = 0.9;
-        toy = null;
-        face(4 * side(), "idle");
-      }
-    }
-  }
-  // Only the sipping part repeats. Keep the pickup and release once each.
-  function repeats(clip) {
-    if (action === "drink") return 32;
-    if (action === "pet" && clip.count < 20) return clip.count;
-    return 0;
-  }
-  function frameIndex(clip) {
-    const tick = Math.floor(elapsed * 20);
+  function frameIndex() {
+    const clip = clips[action];
     if (action === "carry") return tick < clip.entry ? tick : clip.entry + (tick - clip.entry) % (clip.exit - clip.entry);
     if (action === "drop") return landing.start + (landing.quick ? -tick : tick);
-    if (action === "turn") return Math.round(Math.abs(facing) - (Math.abs(facing) > 8 ? 8 : 0));
     if (action === "walk") return route.frames[Math.min(tick, route.frames.length - 1)];
-    if (action === "idle") {
-      const closing = Math.floor((elapsed - blink) * 20);
-      return closing >= 0 && closing < 4 ? 13 + closing : Math.round(look);
-    }
     if (action === "drink") {
-      const lift = clip.count === 22 ? 8 : 6;
+      const lift = species === "cat" ? 8 : 6;
       if (tick >= lift + 32) return tick - 32;
       if (tick >= lift) return lift + (tick - lift) % 8;
     }
     return tick % clip.count;
+  }
+  function pose() {
+    let lead = 0, watch = null, pitch = 0;
+    const index = frameIndex(), turning = action.startsWith("turn");
+    if (turning) {
+      yaw = turn.yaws[index];
+      lead = normalizePetzAngle(turn.yaws.at(-1) - yaw);
+    } else if (action === "walk") {
+      yaw = route.yaws[Math.min(tick, route.yaws.length - 1)];
+      lead = normalizePetzAngle(route.yaws[Math.min(tick + 4, route.yaws.length - 1)] - yaw);
+    } else if (action === "carry") {
+      yaw = hand.yaws[Math.min(tick, hand.yaws.length - 1)];
+      const input = setNativeFudgerSwing(swing, -Math.round(hand.x), false, 147, 0.2);
+      swing = stepNativeFudger(input, swing.value).state;
+      pitch = swing.value;
+    } else if (action === "drop") {
+      if (landing.quick) yaw = landing.yaws[index];
+      pitch = Math.round(landing.pitch * (1 - tick / landing.ticks));
+    } else if (action === "idle") {
+      const attention = drag ?? pointer;
+      const offset = attention ? attention.x - x : 38 * Math.sin(tick * 0.12);
+      watch = { x: Math.round(clamp(offset * 0.6, -95, 95)), y: 0 };
+    } else if (action === "pet") lead = -yaw;
+    view = actor.pose(action === "drop" ? "carry" : action, index, yaw, pitch, watch, lead);
+    if (turning) x = within(turn.foot - view.points[turn.pivot][0] * fit);
+    dirty = false;
+  }
+  function step() {
+    tick++;
+    curiosity = Math.max(0, curiosity - 1);
+    if (hand) {
+      hand.held++;
+      hand.rubbing--;
+      if (action !== "carry" && hand.still && hand.held >= 10) lift();
+    }
+    if (toy) toy.time += 0.05;
+    if (action === "drop") {
+      if (tick >= landing.ticks) {
+        x = within(landing.x);
+        y = landing.floor;
+        change("idle");
+      }
+    } else if (action.startsWith("turn")) {
+      if (tick >= turn.yaws.length) turn.next();
+    } else if (action === "walk") {
+      if (tick >= route.frames.length - 1 && (!toy || toy.time >= toy.flight)) {
+        x = route.x + route.dx;
+        y = route.y + route.dy;
+        energy = Math.max(0, energy - 0.35);
+        arrive();
+      }
+    } else if (action === "idle") {
+      if (!drag && !hand) {
+        if (tick >= 24 && Math.abs(yaw) > 80) face(x > 200 ? 32 : -32, () => change("idle"));
+        else if (tick >= wait) chooseActivity();
+      }
+    } else if (action !== "carry") {
+      const clip = clips[action];
+      if (action === "play" && !toy.hit) {
+        if (toy.time < toy.flight) tick = 0;
+        if (tick === clip.contact) {
+          toy.from = toy.x;
+          toy.x = toy.side < 0 ? -24 : 424;
+          toy.time = 0;
+          toy.flight = Math.min(0.6, Math.abs(toy.x - toy.from) / 240);
+          toy.hit = true;
+        }
+      }
+      const extra = action === "drink" ? 32 : action === "pet" && species === "dog" ? clip.count : 0;
+      if (tick >= clip.count + extra) {
+        if (action === "pet" && hand?.rubbing > 0) change("pet");
+        else {
+          if (action === "play") energy = 0.15;
+          if (action === "drink") energy = 0.9;
+          toy = null;
+          change("idle");
+        }
+      }
+    }
+  }
+  function place() {
+    const time = tick + remainder / 50;
+    if (action === "carry") followHand();
+    else if (action === "drop") {
+      const t = Math.min(1, 2 * time / landing.ticks);
+      x = landing.x + (within(landing.x) - landing.x) * t;
+      y = landing.y + (landing.floor - landing.y) * t * t;
+    } else if (action === "walk") {
+      const i = Math.min(route.progress.length - 1, Math.floor(time));
+      const a = route.progress[i], b = route.progress[i + 1] ?? a;
+      const fraction = a + (b - a) * (time - i);
+      x = route.x + fraction * route.dx;
+      y = route.y + fraction * route.dy;
+    }
   }
   function drawToy(item, tx, ty, angle) {
     const icon = icons[item.index];
@@ -370,36 +408,58 @@ export async function play(root, { clips, toys, wallpaper }) {
     ctx.restore();
   }
   function frame(now) {
-    step(Math.min(0.05, (now - (previous ?? now)) / 1000));
+    remainder += Math.min(150, now - (previous ?? now));
     previous = now;
+    if (dirty) {
+      remainder = 0;
+      pose();
+    }
+    if (remainder >= 50) {
+      // Preserve 20 Hz logic on slower devices. Only rasterize the pose
+      // that will actually be presented on this display refresh.
+      while (remainder >= 50) {
+        remainder -= 50;
+        step();
+      }
+      pose();
+    }
+    place();
     ctx.clearRect(0, 0, 400, 400);
     ctx.imageSmoothingEnabled = true;
     if (scene) ctx.drawImage(scene, 0, 0, 400, 400);
     ctx.imageSmoothingEnabled = false;
-    const name = key(), clip = clips[name], index = frameIndex(clip);
-    const { width: w, height: h, anchor, columns } = clip;
-    if (name === "carry") {
-      ctx.fillStyle = "#24331f30";
-      ctx.beginPath();
-      const ground = action === "carry" ? hand.ground : landing.floor;
-      ctx.ellipse(x, ground + 3, Math.max(35, (w - 24) * 0.45) * fit, 13 * fit, 0, 0, Math.PI * 2);
-      ctx.fill();
+
+    const feet = y + (view.bottom - ground) * fit;
+    const floorY = action === "carry" ? Math.max(hand.ground, feet + 10) :
+      action === "drop" ? Math.max(landing.floor, feet) : y;
+    ctx.fillStyle = "#24331f30";
+    ctx.beginPath();
+    ctx.ellipse(x + (view.left + view.right) * fit / 2, floorY + 3,
+      Math.max(35, (view.right - view.left - 10) * 0.45) * fit, 13 * fit, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const top = y - ground * fit;
+    ctx.drawImage(view.image, x - view.anchor * fit, top - view.baseline * fit,
+      view.image.width * fit, view.image.height * fit);
+    if (action === "carry") {
+      ctx.drawImage(glove, hand.gripX - cursor.hotspotX, hand.gripY - cursor.hotspotY);
     }
-    ctx.drawImage(sheets[name], index % columns * w, Math.floor(index / columns) * h, w, h,
-      x - anchor * fit, y - (h - 20) * fit, w * fit, h * fit);
     if (action === "pet") {
       ctx.fillStyle = "#c94057";
       ctx.font = "26px sans-serif";
-      const rubbing = hand?.rubbing > 0;
-      ctx.fillText("♥", (rubbing ? hand.x : x) - 8, y - (h - 18) * fit - 9 * Math.sin(elapsed * 5));
+      ctx.fillText("♥", (hand?.rubbing > 0 ? hand.x : x) - 8, top + view.top * fit - 6 - 5 * Math.sin(tick / 4));
     }
-    if (toy && action !== "drink") {
-      if (toy.milk) drawToy(toy, toy.x, toy.y - (icons[2].height / 2 + 2) * fit, 0);
-      else {
-        const t = toy.flight ? Math.min(1, toy.time / toy.flight) : 1;
-        const bounce = toy.index === 0 ? Math.abs(Math.sin(t * Math.PI * 2)) * (toy.hit ? 50 : 110) * (1 - t) : 0;
-        drawToy(toy, toy.from + (toy.x - toy.from) * t, toy.y - 16 - bounce, t * (toy.x - toy.from) / 17);
-      }
+    if (toy?.milk) {
+      const [mx, my] = view.points[actor.tongue];
+      const i = frameIndex();
+      const lift = action === "drink" ? Math.min(1, i / 5, (clips.drink.count - 1 - i) / 5) : 0;
+      const angle = -toy.side * 2.2 * lift;
+      const bottle = (icons[2].height / 2 + 2) * fit;
+      drawToy(toy, toy.x + (x + mx * fit - toy.x - bottle * Math.sin(angle)) * lift,
+        (toy.y - bottle) * (1 - lift) + (top + my * fit + bottle * Math.cos(angle)) * lift, angle);
+    } else if (toy) {
+      const t = toy.flight ? Math.min(1, (toy.time + remainder / 1000) / toy.flight) : 1;
+      const bounce = toy.index === 0 ? Math.abs(Math.sin(t * Math.PI * 2)) * (toy.hit ? 50 : 110) * (1 - t) : 0;
+      drawToy(toy, toy.from + (toy.x - toy.from) * t, toy.y - 16 - bounce, t * (toy.x - toy.from) / 17);
     }
     if (drag) drawToy(drag, drag.x, drag.y, 0);
     animation = requestAnimationFrame(frame);
@@ -407,7 +467,8 @@ export async function play(root, { clips, toys, wallpaper }) {
   frame(performance.now());
   return () => {
     cancelAnimationFrame(animation);
-    for (const image of [...Object.values(sheets), ...icons, scene]) image?.close();
+    actor.dispose();
+    for (const image of [...icons, scene, glove]) image?.close();
     root.replaceChildren();
   };
 }

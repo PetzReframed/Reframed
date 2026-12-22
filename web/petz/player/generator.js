@@ -7,7 +7,8 @@ const drop = byId("drop"), status = byId("status"), result = byId("result");
 const copy = byId("copy"), download = byId("download"), code = document.querySelector("textarea");
 const details = byId("embed");
 const size = () => Number(document.querySelector('input[name="size"]:checked').value);
-const progress = { idle: "Looking around", walk: "Walking", rest: "Relaxing", pet: "Petting", play: "Playing", drink: "Drinking", carry: "Picking up" };
+const progress = { idle: "Looking around", walk: "Walking", turn: "Turning", rest: "Relaxing",
+  pet: "Petting", play: "Playing", drink: "Drinking", carry: "Picking up", package: "Packing Reframed" };
 let pet, timer, task, rendered, dispose, wallpaper, output, revision = 0;
 
 function message(text, error = false) {
@@ -19,7 +20,8 @@ function updateExport() {
   output = dispose ? playerPackage(rendered, wallpaper, size()) : null;
   copy.disabled = download.disabled = details.hidden = !output;
   result.textContent = output ? Math.ceil(output.block.length / 1024) + " KB" : "";
-  if (!output) details.open = false;
+  if (output) message("Your player is ready.");
+  else details.open = false;
   code.value = details.open ? output.block : "";
 }
 function resetPreview() {

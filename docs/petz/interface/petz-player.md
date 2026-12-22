@@ -15,7 +15,8 @@ roll a yarn ball or offer milk.
    Tap a toy or drag it into the scene.
    With keyboard focus on the scene, use arrow keys to move and Space or Enter to pet. Tab reaches the toys and pause button.
 4. **Copy HTML** gives one block to paste into a custom HTML area. **View HTML** lets you select it yourself.
-   The site must allow a sandboxed iframe with `srcdoc` and scripts. Editors with length limits may truncate the block.
+   The site must allow a sandboxed iframe with `srcdoc`, inline scripts and JavaScript modules loaded from `blob:` URLs.
+   Editors with length limits may truncate the block.
 5. **Download HTML** saves a complete page that opens offline. You can also host that file on your site and link to it.
 
 ## Hexed pets
@@ -42,10 +43,15 @@ position overrides before [saved paint and eyelid colors](../../../web/petz/play
 ## What visitors receive
 
 The original Publisher created a separate `.ply` package containing a pet file for an ActiveX control.
-The [new packager](../../../web/petz/player/package.js) includes only the [player](../../../web/petz/player/player.js),
-rendered pictures and numeric playback cues such as frame sizes, stride distances and grip positions.
-The HTML has no original save, breed definitions, genealogy, personality, pet name or source filenames.
-Visitors can still copy the displayed pictures, wallpaper or whole widget. Only publish pictures you want others to see.
+The [HTML packager](../../../web/petz/player/package.js) includes a small [player](../../../web/petz/player/player.js)
+and the [Reframed modules it imports](../../../web/petz/player/modules.js). The browser unpacks the code and
+drawing data locally. The [appearance data](../../../web/petz/player/appearance.js) describes the pet's
+shape at its current age, markings, palette, sampled texture tiles and poses for the selected actions.
+The pictures include the toys, hand and optional wallpaper.
+
+The HTML leaves out the original files, breed definitions, genealogy, personality, pet name and source filenames.
+Visitors can copy the player, inspect its appearance data or recreate a similar pet. Only publish a look and
+wallpaper you are comfortable sharing.
 
 The [generator](../../../web/petz/player/generator.js) reads the local selection in a
 [worker](../../../web/petz/player/draw-worker.js). The server serves code and ordinary game resources, including the
@@ -57,12 +63,16 @@ The exported player has no server connection or persistent game state. Its react
 The [save reader](../../../web/petz/pet-save.js) checks both checksums. The generator opts into the older
 17-slot appearance layout for Petz 4. Its [renderer](../../../web/petz/player/render.js) uses the
 [editor preview](../../../web/petz/editor/preview-model.js) with the saved definitions, age and fatness.
-It draws both directions independently so markings stay on the correct side.
-The widget plays the species animations at 20 updates per second. A turn passes through the front or back
-view. Walks face one of four directions and repeat the middle stride between the start and stop.
+The [live renderer](../../../web/petz/player/scene.js) rotates the head and body, orders the parts by depth
+and draws shading, fur, markings and eyes for the current pose. Preview and exported HTML use the same code.
+The widget plays the species animations at 20 updates per second. The [turn controller](../../../web/petz/player/heading.js)
+aims toward the destination. The pet steers during small corrections and steps around a rear paw on larger turns.
+Walks repeat the middle stride between the start and stop.
 The distance between poses comes from the movement of the chest and hips. A ball moves at the paw
 contact frame, and the bottle follows the mouth. The [carry sequences](../pets/carrying-calling-feeding.md)
-repeat the dangling poses while the hand holds the scruff. A short lift reverses on release.
+repeat the dangling poses while the pet swings. The hand follows the scruff in each pose, including at the
+edge of the player. If the head covers the scruff, the fingertips rest on the visible fur above it.
+A short lift reverses on release.
 
 The player uses its own small set of behavior rules. A pet can look toward a moving pointer or approach it,
 explore the scene, stretch or wag its tail. It is more likely to rest after chasing a ball and explore after milk.
@@ -74,4 +84,6 @@ The preview warns about substitutions. Some nonstandard definitions cannot be dr
 
 [Save layout checks](../../../tests/petz/browser-export-target.test.mjs) cover both versions and damaged checksums.
 [Player checks](../../../tests/petz/petz-player.test.mjs) cover companion files, the shared document, markup escaping,
-exclusion of extra data, walks, strokes and picking up.
+exclusion of extra data, walks, strokes and picking up. Other tests check the
+[drawing data](../../../tests/petz/petz-player-appearance.test.mjs),
+[turns](../../../tests/petz/petz-player-heading.test.mjs) and [offline modules](../../../tests/petz/petz-player-modules.test.mjs).
