@@ -1772,6 +1772,58 @@ test("phase 4 brings the toy to the hand with plan 2, puts it down there and wat
   assert.deepEqual(handless.words, []);
 });
 
+function namedToyForHand() {
+  const view = holdPage({hand: [520, 700]});
+  const word = {actions: [120, 126]};
+  view.spriteWord = toy => toy === view.toy ? word : null;
+  view.reply = (token, sound) => view.calls.push(["name", token === word, sound]);
+  view.watch = target => view.calls.push(["watch", target === view.toy ? "toy" : target]);
+  const goals = pickedUp(view);
+  view.words.push(300, 360);
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  return {...view, goals};
+}
+
+test("a baby bringing a named toy to the hand can call on the way, repeat to the player and watch the drop", () => {
+  const {goals, words, toy, calls} = namedToyForHand();
+  words.push(4, 0, 79 * 4, 74 * 4, 75 * 4);
+  goals.update();
+  goals.update();
+  assert.deepEqual(calls, [["name", true, 120]]);
+  calls.length = 0;
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls, [["name", true, 120], ["watch", "hand"],
+                           ["name", true, 120], ["watch", "hand"], ["drop", false]]);
+  toy.held = false;
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls.slice(-2), [["watch", "toy"], ["generate"]]);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(words, []);
+});
+
+test("a named toy for the hand goes straight to the drop at 80 percent and a tug during the word ends the offer", () => {
+  const quiet = namedToyForHand();
+  quiet.words.push(80 * 4);
+  quiet.goals.setPlanStepStatus(3);
+  assert.deepEqual(quiet.calls, [["drop", false]]);
+  assert.deepEqual(quiet.words, []);
+
+  const {goals, words, toy, calls} = namedToyForHand();
+  words.push(0);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls, [["name", true, 120], ["watch", "hand"]]);
+  toy.held = false;
+  words.push(0); // Failed plan, phase 4 is past the last retry.
+  goals.update();
+  assert.deepEqual(calls.slice(2), [["generate"]]);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(words, []);
+});
+
 test("a baby that loses the toy fails plan 27, and the goal ends or starts again with the walk", () => {
   for (const [word, again] of [[0, false], [4, true]]) {
     const view = holdPage();
@@ -2911,6 +2963,21 @@ test("the Milk Bottle can comfort a crying baby through hunger or a cry for milk
   assert.deepEqual(search(30, 33, Array(4).fill(99), undefined, 112, [108]), both);
 });
 
+test("the hunger check for comfort accepts jars and bowls, while an empty Spoon keeps only its food word", () => {
+  const search = (dataset, fullness, favoriteFood = -1) =>
+    searchEventGoals(19, {dataset}, [200, 200, 300, 300], [0, 0, 1024, 768], true, false, null, () => true,
+                     {fullness, favoriteFood, noticed: true, percent: () => 99}).map(goal => goal.name);
+  for (const foodKind of ["peas-food-jar", "oatmeal-food-bowl"]) {
+    assert.deepEqual(search({foodKind}, 9), ["playWithSprite"]);
+    assert.deepEqual(search({foodKind}, 10), []);
+    assert.deepEqual(search({mouthBall: "0,-12", food: foodKind}, 9), ["eat", "playWithSprite"]);
+  }
+  const empty = {mouthBall: "0,-12", food: "", foodConcept: "peas-food-jar"};
+  assert.deepEqual(search(empty, 9), []);
+  assert.deepEqual(search(empty, 50, 111), []);
+  assert.deepEqual(search(empty, 50, 112), ["playWithSprite"]);
+});
+
 test("the search of an event answers a plush, the Back Yard's DistantDog and a bubble filter by filter", () => {
   // A plush, toy type 23 or 13 and adjective 0 of 6, is asked of by goals 4, 20, 21, 23 and 27 and answered by goal
   // 23 at priority 25 with weight 52 for its toy. The DistantDog, adjective 0 of 5, a fixture's, is refused by goals 4,
@@ -3446,6 +3513,23 @@ test("a well baby or one with more than 50 of medicine turns the dropper down wi
     view.dropper.dataset.medicine = medicine;
     suckle(view);
     assert.deepEqual(view.calls.slice(1), [["letGo"], ["locomoteToSprite", view.dropper, SUCKLE_WALK]]);
+  }
+});
+
+test("a returned dropper stops both an approach and a refusal without a reward", () => {
+  for (const sick of [40, 0]) {
+    const view = sucklePage({sick, words: [4, 196]});
+    const goals = suckle(view);
+    assert.equal(goals.active().plan.step, sick ? 1 : 37);
+    view.held = false;
+    goals.update();
+    assert.equal(goals.active().id, 34, "a loose dropper is still visible");
+    view.dropper.closest = selector => selector === '[display="none"]' ? {} : null;
+    const words = [...view.words];
+    goals.update();
+    assert.equal(goals.active().id, -1);
+    assert.deepEqual(view.words, words);
+    assert.deepEqual(view.calls.at(-1), ["generate"]);
   }
 });
 

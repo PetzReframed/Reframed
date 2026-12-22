@@ -247,6 +247,17 @@ test("a car pushes a small toy only when it comes before the chest and baby in d
   }
 });
 
+test("a record in the cabinet layer stops a push from reaching the loose toy drawn over it", () => {
+  const rect = [600, 213, 700, 260];
+  const toy = {ownerSVGElement: {style: {zIndex: "1"}}};
+  const record = {ownerSVGElement: {style: {zIndex: ""}}};
+  const others = [{toy, rect, size: 60, free: true, push: () => assert.fail("pushed through a record")},
+                  {toy: record, rect, size: 100}];
+  const car = carBody({draws: [2, 0], others});
+  car.tick(6);
+  assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+});
+
 test("a car bumps a visiting baby and pushes a toy only if the toy comes first", () => {
   const rect = [600, 213, 700, 260], baby = {rect: [10, 20, 70, 90], style: {zIndex: "1"}};
   const guest = {rect, style: {zIndex: "4"}};

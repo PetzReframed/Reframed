@@ -473,7 +473,13 @@ class KitchenSceneTests(unittest.TestCase):
             for small in (True, False):
                 write_kitchen_page(self.root, None, smaller_layout=small, house=rooms)
         small, large = [room.parts.scene for room in rooms]
-        self.assertNotIn("second-chair", small)
+        # Both layouts can include the toy script that looks for a second chair.
+        # Check the seat, tray and reversed chair in the markup itself.
+        self.assertIn('data-chair-sit="583,371" data-chair-tray="543,421,593,481"', small)
+        self.assertEqual(small.count("<image data-chair-frame="), 12)
+        self.assertNotIn('id="second-chair', small)
+        self.assertNotIn('data-second-chair-', small)
+        self.assertNotIn('href="#second-chair-tray-frames"', small)
         self.assertIn('data-second-chair-sit="200,500" data-second-chair-tray="190,530,240,590" '
                       'data-second-chair-rect="160,510,240,590"', large)
         self.assertIn('id="second-chair" display="none"', large)
@@ -957,7 +963,7 @@ class KitchenSceneTests(unittest.TestCase):
                          [("peas-food-jar", ""), ("", "spoon-view")])
         self.assertIn('<g id="peas-food-jar" role="img" aria-label="Peas Food Jar" data-hold-magic="300,300" '
                       'data-flavor="0" data-capacity="10" data-taken="0" data-food-kind="peas-food-jar" '
-                      'data-food-model="" display="none" transform="translate(0 0)">', scene)
+                      'data-food-model="" display="none" transform="translate(0 0)" data-toy-class="10040">', scene)
         self.assertEqual(re.findall(r'data-food-frame="(\w+)"', scene), ["grabbed", "dropped", "resting"])
         self.assertIn('<g data-food="peas-food-jar" data-places="[[1,122,107],[1,187,106],[1,253,105],[2,124,197],'
                       '[2,189,195],[2,255,193],[2,129,289],[2,194,285],[2,261,281],[0,115,91],[0,182,91],[0,251,91]]" '

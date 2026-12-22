@@ -425,6 +425,168 @@ test("the chest carries a rose box to the Back Yard and a picked flower back ind
   assert.deepEqual(shown(indoors), ["RestingB 0"]);
 });
 
+test("the front box returns its usual item or holds the other kind for the next press", () => {
+  for (const seed of [false, true]) {
+    for (const seedInFront of [false, true]) {
+      const records = new Map(), {clock} = clockWith(records, () => 0);
+      const {page, model, box} = yard([]);
+      const cracker = page.add("cracker", "cracker", BOX);
+      cracker.ownerSVGElement.setAttribute("display", "none");
+      const snacks = page.add("snacks", "cracker-box", BOX, [116, 100]);
+      box.ownerSVGElement.style = {zIndex: seedInFront ? "6" : "2"};
+      snacks.ownerSVGElement.style = {zIndex: "4"};
+      for (const toy of [model, box, cracker, snacks]) bindNurseryToy(toy, clock);
+      // Press outside the overlap and let go at (118, 110), in both bands. Binding order stays the same.
+      if (seed) press(box, 110, 110);
+      else press(snacks, 142, 110);
+      const toy = page.doc.getElementById(page.scene.dataset.heldToy);
+      if (seed) letGo(toy, 228, 182);
+      else letGo(toy, 400, 392);
+      const returned = seed === seedInFront;
+      assert.equal(page.doc.getElementById(toy.id), returned ? null : toy);
+      assert.equal(records.has("babyz:Back Yard:toy:" + toy.id), !returned);
+      if (!returned) {
+        assert.equal(toy.ownerSVGElement.getAttribute("display"), "none");
+        press(seedInFront ? box : snacks, 118, 110);
+        assert.equal(page.scene.dataset.heldToy, toy.id);
+        assert.equal(toy.ownerSVGElement.getAttribute("display"), null);
+      }
+    }
+  }
+});
+
+// A Cracker Box brought to the yard, and a second room reachable by the chest. Each visit binds fresh copies.
+function boxedSeeds(records) {
+  const timing = clockWith(records, () => 0), sounds = [];
+  const {page, model, box} = yard(sounds, {ground: "0,0,256,240", chest: {}});
+  const {doc, scene} = page, {scene: family} = garden([], {room: "Family Room"});
+  const cracker = page.add("cracker", "cracker", BOX);
+  cracker.ownerSVGElement.setAttribute("display", "none");
+  const snacks = page.add("snacks", "cracker-box", BOX, [160, 100]);
+  const models = [model, box, cracker, snacks];
+  const find = doc.getElementById;
+  doc.getElementById = id => id === "chest-picture-cracker-box" ? {} : find(id);
+  doc.querySelectorAll = selector => selector === "section.house-room" ? [scene, family].map(area => ({
+    dataset: area.dataset, querySelector: () => area,
+  })) : selector === ".movable-toy [role=button]" ? models : [];
+  scene.addEventListener("babyz-chest-drop", ({detail}) => { if (detail.point[0] < 80) detail.slot = 1; });
+  for (const toy of models) bindNurseryToy(toy, timing.clock);
+  restoreMembership(doc, timing.clock);
+  function storeSeed() {
+    press(box, 110, 110);
+    const seed = doc.getElementById(scene.dataset.heldToy);
+    letGo(seed, 288, 182);
+    return seed.id;
+  }
+  return {...timing, scene, doc, box, family, snacks, sounds, storeSeed};
+}
+
+test("stored seeds wait in order through a fresh visit and a cancelled pickup, then grow normally", () => {
+  const records = new Map(), first = boxedSeeds(records);
+  const lower = first.storeSeed(), upper = first.storeSeed();
+  assert.notEqual(lower, upper);
+  first.pagehide();
+  const next = boxedSeeds(records);
+  next.run(1100);
+  const top = next.doc.getElementById(upper);
+  assert.equal(top.ownerSVGElement.getAttribute("display"), "none");
+  press(next.snacks, 170, 110);
+  assert.deepEqual([next.scene.dataset.heldToy, shown(top)], [upper, ["GrabbedA 0"]]);
+  assert.ok(!next.sounds.includes("babyz-cracker-box-drop"));
+  top.listeners.pointercancel(HAND);
+  assert.equal(top.ownerSVGElement.getAttribute("display"), "none");
+  press(next.snacks, 170, 110);
+  assert.equal(next.scene.dataset.heldToy, upper);
+  letGo(top, 228, 182);
+  assert.equal(next.doc.getElementById(upper), null);
+  press(next.snacks, 170, 110);
+  assert.equal(next.scene.dataset.heldToy, lower);
+  const seed = next.doc.getElementById(lower);
+  letGo(seed, 318, 190);
+  assert.equal(JSON.parse(records.get(SEED_KEY)).box, undefined);
+  next.run(896);
+  assert.deepEqual(shown(seed), ["UsedAF 0"]);
+  press(next.snacks, 170, 110);
+  assert.equal(next.doc.getElementById(next.scene.dataset.heldToy).dataset.toyKind, "cracker");
+  assert.ok(next.sounds.includes("babyz-cracker-box-drop"));
+});
+
+test("the Cookie Jar keeps a seed under the lid until the player opens it again", () => {
+  const sounds = [], {clock} = clockWith(new Map(), () => 0);
+  const {page, box, model} = yard(sounds);
+  const jar = page.add("jar", "cookie-jar", [...BOX, ["FloorLidOpen", 1]], [160, 100]);
+  const cookie = page.add("cookie", "cookie", BOX);
+  cookie.ownerSVGElement.setAttribute("display", "none");
+  for (const toy of [model, box, cookie, jar]) bindNurseryToy(toy, clock);
+  press(jar, 170, 105);
+  press(box, 110, 110);
+  const seed = page.doc.getElementById(SEED_ID);
+  letGo(seed, 288, 190);
+  press(jar, 170, 105);
+  assert.deepEqual(shown(jar), ["RestingA 0"]);
+  assert.equal(seed.ownerSVGElement.getAttribute("display"), "none");
+  press(jar, 170, 105);
+  press(jar, 170, 118);
+  assert.equal(page.scene.dataset.heldToy, seed.id);
+  assert.ok(!sounds.includes("babyz-cookie-jar-drop"));
+  letGo(seed, 228, 182);
+  press(jar, 170, 118);
+  assert.equal(page.doc.getElementById(page.scene.dataset.heldToy).dataset.toyKind, "cookie");
+});
+
+test("a seed in a Cracker Box travels in the chest and comes out in the box's new room", () => {
+  const records = new Map(), first = boxedSeeds(records);
+  const id = first.storeSeed();
+  press(first.snacks, 170, 130);
+  letGo(first.snacks, 340, 400);
+  assert.equal(first.snacks.dataset.chestSlot, "1");
+  first.pagehide();
+  const next = boxedSeeds(records);
+  const unpack = {scene: next.family, pointer: HAND};
+  next.snacks.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: unpack}));
+  assert.ok(unpack.taken);
+  letGo(next.snacks, 460, 400);
+  press(next.snacks, 170, 110);
+  assert.equal(next.family.dataset.heldToy, id);
+  const seed = next.doc.getElementById(id);
+  assert.equal(seed.scene, next.family);
+  letGo(seed, 318, 190);
+  next.pagehide();
+  const again = boxedSeeds(records);
+  assert.equal(again.doc.getElementById(id).scene, again.family);
+  assert.equal(again.doc.getElementById(id).ownerSVGElement.getAttribute("display"), null);
+});
+
+test("a missing box restores a loose seed, while cleaning up the box also removes its contents", () => {
+  const records = new Map(), first = boxedSeeds(records);
+  const id = first.storeSeed();
+  const saved = JSON.parse(records.get(SEED_KEY));
+  saved.box[1] = "missing";
+  records.set(SEED_KEY, JSON.stringify(saved));
+  const next = boxedSeeds(records);
+  assert.equal(next.doc.getElementById(id).ownerSVGElement.getAttribute("display"), null);
+  assert.equal(JSON.parse(records.get(SEED_KEY)).box, undefined);
+  const stored = next.storeSeed();
+  next.snacks.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail: {scene: next.scene, count: 0}}));
+  assert.equal(next.doc.getElementById(stored), null);
+  assert.equal(records.has("babyz:Back Yard:toy:" + stored), false);
+  assert.ok(next.doc.getElementById(id));
+});
+
+test("the seed box uses a half-open band and only tests releases slower than 30", () => {
+  for (const [x, y, speed, taken] of [[100, 100, 29, true], [135, 119, 0, true], [136, 119, 0, false],
+                                     [135, 120, 0, false], [110, 110, 30, false]]) {
+    const {clock} = clockWith(new Map(), () => 0);
+    const {page, model, box} = yard([]);
+    for (const toy of [model, box]) bindNurseryToy(toy, clock);
+    press(box, 110, 110);
+    const toy = page.doc.getElementById(SEED_ID);
+    carry(toy, x + 110 - speed, y + 72);
+    toy.listeners.pointerup({...HAND, clientX: x + 110, clientY: y + 72, timeStamp: 31});
+    assert.equal(page.doc.getElementById(SEED_ID), taken ? null : toy, String([x, y, speed]));
+  }
+});
+
 test("a seed box gives a seed from its top, the seed grows on the ground, and only its bloom is picked", () => {
   const records = new Map(), sounds = [], draws = [];
   const {clock, advance, run, idle} = clockWith(records, () => (draws.shift() ?? 0) / 32768);
@@ -507,7 +669,7 @@ test("a press on a seed box below its top lifts the box with the friction and bo
   assert.deepEqual([page.scene.dataset.heldToy, box.attributes.transform],
                    ["back-yard-tulip-seeds", "translate(-18 30)"]);
   letGo(box, 228, 190);
-  // A box is no seed: no box is asked to take it.
+  // A seed box cannot take itself back.
   assert.deepEqual(sounds, ["babyz-tulip-seeds-pickup", "babyz-tulip-seeds-drop"]);
   assert.deepEqual(JSON.parse(records.get("babyz:Back Yard:toy:back-yard-tulip-seeds")),
                    {rect: [100, 100, 136, 136], friction: 29, elasticity: 7});

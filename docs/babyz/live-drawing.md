@@ -82,7 +82,9 @@ A frame drawn alone is sorted at threshold 0 from ball order, as the first drawi
 
 The [live model](../../web/babyz/live-models.mjs) uses the care value at load and after each change. At level `L` below 50, add the thin adjustment `t − trunc(t × L / 50)` to each listed ball's diameter. Above 50, use the fat adjustment `f − trunc(f × (100 − L) / 50)`. The signed division happens before subtraction (`0x488ac1–0x488b5f`). The page starts from the underlying sizes each time and keeps garment changes and each pose's own size differences. The same diameters determine which part of the baby the hand touches.
 
-A valid saved `[Thin/Fat]` list takes the place of the stock one. The [frame tests](../../tests/babyz/live-models.test.mjs) compare the drawn paths and pickup circles at the boundaries, after repeated changes and in a pose with its own sizes. The [installation tests](../../tests/babyz/test_installed_adoption.py) check all sixteen appearances. The fixed pose preview uses ordinary sizes.
+A valid saved `[Thin/Fat]` list takes the place of the stock one. For a house import, both appearance caches must agree. Each row names one ball and two signed changes from −32 to 32. A ball missing from the list keeps its ordinary diameter. An added ball must have the same parent on the selected hairstyle. If a row fails these checks or repeats a ball, the house keeps the whole stock list.
+
+The [frame tests](../../tests/babyz/live-models.test.mjs) compare the drawn paths and pickup circles at the boundaries, after repeated changes and in a pose with its own sizes. The [portrait tests](../../tests/babyz/house-appearance.test.mjs) compare newly drawn pictures under the same clothes. The [installation tests](../../tests/babyz/test_installed_adoption.py) check all sixteen appearances. The fixed pose preview uses ordinary sizes.
 
 ### The tears
 
@@ -641,6 +643,14 @@ through the grab's cue 2.
 
 ## A saved appearance
 
+When the two native appearance records agree and the player selects the saved look, [the house importer](../../web/babyz/save-layout.mjs) reads the [positions of the head and eyes](bugs/port/imported-face-placement.md), [visibility list](bugs/port/imported-omissions.md), [head movement limits](bugs/port/imported-head-movement.md), [scales and drawing switches](bugs/port/imported-body-scale.md), `[Linez]`, `[Eyelash Info]` and the [body size changes](#body-size) in `[Thin/Fat]`. [The renderer](../../web/babyz/live-models.mjs) checks ball numbers against the selected hairstyle before dressing the baby. If a section is unreadable, its stock counterpart stays in use. Switching appearances leaves the file intact.
+
+`Linez::StreamOut` (`0x4ba42b`) writes two endpoints, fuzz, three colors, two widths, outline and draw order. `ParseALineSpec` (`0x4c1374`) translates the reserved palette indices and resolves outline −2 from the edge colors. Separate binary color changes apply afterward. The house accepts up to 645 lines with widths up to 200 percent. The [lash lists](#the-lashes) end at −1 or the end of their row. Lash color is a direct palette index. The house accepts up to 30 lashes, lengths up to 100 pixels and spacing from 0 through 100 percent.
+
+[Generated faces](../../tests/babyz/house-appearance.test.mjs) exercise color changes and malformed records. The [stock comparison](../../tests/babyz/test_installed_adoption.py) draws an imported baby at four angles, both at rest and with two expression layers in turn, and compares each pixel to a model prepared directly from the same edited appearance. This checks the two readers in the port. It does not test the original game's display.
+
+To [check the underlying points](../../tests/babyz/check_original_faces.py), set `BABYZ_GAME_DIR` to the installation, install `unicorn==2.1.4` alongside the test dependencies and run `python -m tests.babyz.check_original_faces`. The check runs `MoveBallz`, `sRotatePoint` and `ProjectBallz` from the original executable on eight poses. It supplies the sine and cosine tables and an already locked block of animation data. For each of four sets of offsets and eight projection percentages it compares six points in each pose with the house after drawing. This checks the coordinates before expression layers, head turns and rasterization.
+
 A baby prepared from a save is drawn live from the appearance that its save holds, and it then crawls, turns, walks toward a toy, plays and sits in the high chair as the stock baby does. [The saved appearance](poses-and-saves.md#the-saved-appearance) gives what a save holds, which of its sections the pages take and what both drawings leave out. This section gives what the converted frames and the drawing add for it.
 
 **One reading.** `baby_sections` of [`baby_appearance.py`](../../tools/babyz/baby_appearance.py) answers the sections that a baby is drawn from. The pose view reads them once and hands them to the prepared frames, to `live_frames` and to the layers, so the three draw from one appearance. The moves that a layer frame adds are worked out after the save's own `[Move]` and `[Project Ball]` rows ([how a slot's frame is added](#how-a-slots-frame-is-added)). The same module answers the textures, the added balls and the paint balls that both sides draw, so what one side leaves out the other leaves out too.
@@ -823,6 +833,11 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | Bug | Summary |
 | --- | --- |
 | [Drawing an iris without a ring could stop a portrait](bugs/port/iris-without-a-ring.md) | An iris with no outline now uses just its fill colour. |
+| [Imported babies turned past their saved limits](bugs/port/imported-head-movement.md) | The house reads each range independently and constrains the head as the baby looks around. |
+| [The house lost a saved face shape](bugs/port/imported-face-placement.md) | Carry head and eye offsets into poses and expressions. |
+| [Hidden details came back on import](bugs/port/imported-omissions.md) | The house keeps supported omissions when it draws a saved appearance. |
+| [An imported baby appeared at the stock size](bugs/port/imported-body-scale.md) | The house keeps supported point spacing, diameters, minimum radius and line order. |
+| [An imported baby changed shape like the stock baby](bugs/port/saved-body-size.md) | The house uses saved weight changes for live poses, pickup areas and new portraits. |
 | [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | The upper body follows the hand while the baby drinks and returns to rest on release. |
 | [Babies reached past an offered toy](bugs/port/reach-arm.md) | The right arm follows the toy and the moving hand determines contact. |
 | [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | The hand can flex while the arm tracks a toy and the baby speaks. |

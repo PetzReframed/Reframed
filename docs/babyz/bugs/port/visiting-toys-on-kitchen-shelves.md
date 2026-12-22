@@ -1,0 +1,13 @@
+# Kitchen shelves refused toys from the Toy Chest
+
+Carry a Rubber Ducky to the Kitchen, open the freezer and release it gently over a free shelf. The Ducky used to fall through. A visiting Rag could go in, but picking it up gave the player a fresh Kitchen copy. The cabinet only knew the toys the Kitchen supplied.
+
+All four [Kitchen cabinets](../../kitchen.md#the-left-and-middle-cabinets) accept a toy with a matching category bit, permission to enter a case and a storage drawing, provided it holds no character. The cabinet mask has every bit set. The [house](../../../../tools/babyz/chest.py) now uses the visiting toy's own strip for the [shelf drawing](../../../../tools/babyz/kitchen_fridge.py). A Block Bucket can go in. A loose block lacks the strip the cabinet needs.
+
+The [shelf](../../../../web/babyz/kitchen-fridge.mjs) keeps a reference to the [original toy](../../../../web/babyz/intercom.mjs). Its room record keeps the slot, so two copies can stay on separate shelves and a book can keep its page. The [Nursery bookshelf](../../../../web/babyz/closet.mjs) still treats that book as taken. A cancelled pickup restores the same toy. Offering it to a baby frees its shelf. If the slot is unavailable on reload, the toy stays in the Kitchen.
+
+## Checks
+
+The [Kitchen cases](../../../../tests/babyz/kitchen-spoon.test.mjs) cover travel, cancellation, a return to the Toy Chest, two copies, a handoff to a baby and recovery when a slot or drawing is unavailable. The [closet cases](../../../../tests/babyz/closets.test.mjs) cover a unique book inside a cabinet.
+
+The [installation comparison](../../../../tests/babyz/test_installed_fridge.py) checks the cabinet's storage strip and sprite pointers in `SpriteCabinet::MoveAlpoInside` (VA `0x65cbb3–0x65cd2a`) and the shelf placements from the Beach Ball, Alphabet Book, Cuckoo Clock and picked Tulip strips. These checks do not compare live play in the browser with the original game.

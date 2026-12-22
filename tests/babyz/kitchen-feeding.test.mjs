@@ -422,6 +422,42 @@ test("the baby's deadline follows it to another place in the house", () => {
   assert.deepEqual(stored, {energy: "34", fullness: "48"});
 });
 
+test("rebuilding the house cannot take another point of fullness, energy or medicine before the same deadline", () => {
+  const stored = {energy: "36", fullness: "50", brain4: "3"};
+  function rebuild(timeOrigin, resumeCareAt) {
+    const section = {dataset: stored, resumeCareAt};
+    const doc = {defaultView: {performance: {timeOrigin}}, getElementById: id => id === "babyz-storage" ? section : null};
+    const state = createBabyState(doc, () => 0, () => null);
+    const baby = kitchenBaby({state, stored});
+    baby.carry(150, 60);
+    return {baby, next: section.nextCareAt};
+  }
+  const first = rebuild(1000);
+  first.baby.tick(17);
+  assert.deepEqual(first.baby.events, [["care-fields", {energy: 35, fullness: 49, medicine: 2}]]);
+  const due = first.next();
+  assert.equal(due, 1000 + 1802 * 17);
+  const second = rebuild(1100, due);
+  second.baby.tick(17);
+  assert.deepEqual(second.baby.events, []);
+  // A switch between units must not push the next deadline back with each rebuild.
+  assert.equal(second.next(), due);
+  const third = rebuild(1000 + 100 * 17, second.next());
+  third.baby.tick(1702 * 17 - 1);
+  assert.deepEqual(third.baby.events, []);
+  third.baby.tick(1702 * 17);
+  assert.deepEqual(third.baby.events, [["care-fields", {energy: 34, fullness: 48, medicine: 1}]]);
+  assert.equal(third.next(), due + 1801 * 17);
+  const expired = rebuild(third.next() + 2000, third.next());
+  expired.baby.tick(17);
+  assert.deepEqual(expired.baby.events, [["care-fields", {energy: 33, fullness: 47, medicine: 0}]]);
+  for (const invalid of [String(due), Infinity, due + 1000]) {
+    const fresh = rebuild(1000, invalid);
+    fresh.baby.tick(17);
+    assert.equal(fresh.baby.events.length, 1);
+  }
+});
+
 test("a baby released near the high chair glides onto the seat during action 435, then sits", () => {
   const baby = kitchenBaby({words: [0]});
   baby.carry(150, 60);
@@ -689,6 +725,17 @@ test("a long visit adds six to the age once per 1,209,600 biorhythm updates", ()
   assert.equal(ages(), 1);
   baby.tick();
   assert.equal(ages(), 1);
+});
+
+test("a playmate arriving just before the fifth minute can learn to grasp on the next update", () => {
+  const baby = offerChairToy(0);
+  Object.assign(baby.state, {minutesOut: 4, minuteOffset: 839, developmentTicks: 0});
+  baby.tick();
+  assert.deepEqual(baby.events.at(-1), ["development", {minutes: 5, days: 1, stages: [0, 0, 0, 1]}]);
+  assert.equal(baby.state.developmentTicks, 1);
+  for (let i = 0; i < 10; i++) baby.tick();
+  assert.equal(baby.room.dataset.heldBall, "119");
+  assert.equal(baby.events.filter(([event]) => event === "development").length, 1);
 });
 
 test("the fifth minute out lets a baby learn to take the offered toy during play", () => {
@@ -1082,17 +1129,37 @@ test("a spoonful and a bottle each have a one percent tray reach and follow the 
   }
 });
 
-test("taking the spoon from a seated baby detaches it even on a click between two frames", () => {
-  const baby = holdingFromTray("spoon");
-  baby.scene.dataset.heldToy = baby.toy.id;
-  baby.press(154, 103);
-  assert.equal(baby.room.dataset.heldBall, undefined);
-  delete baby.scene.dataset.heldToy;
-  baby.toy.position = "translate(20 60)";
-  baby.draw(50, 30, 89, 75);
-  baby.tick();
-  assert.equal(baby.toy.position, "translate(20 60)");
-  assert.equal(baby.events.some(([kind]) => kind === "toy-baby-drop"), false);
+test("a seated baby keeps the Spoon or Milk Bottle until the hand completes a tug", () => {
+  for (const kind of ["spoon", "milk-bottle"]) {
+    const baby = holdingFromTray(kind);
+    const {toy} = baby;
+    Object.assign(toy.dataset, {held: "true", babyHolder: "main"});
+    let count = 0;
+    toy.addEventListener("babyz-toy-tug", ({detail}) => {
+      assert.equal(detail.actor, "main");
+      if (++count !== 10) return;
+      // The utensil module transfers the grip synchronously before the baby's update continues.
+      delete toy.dataset.babyHolder;
+      baby.handlers["babyz-toy-taken"]({detail: {toy, actor: detail.actor}});
+      baby.scene.dataset.heldToy = toy.id;
+      toy.position = "translate(20 60)";
+      detail.taken = true;
+    });
+    baby.draw(...Array(80).fill(74)); // Keep choosing 449 while the hand tugs.
+    for (let i = 1; i <= 9; i++) {
+      baby.tick();
+      assert.equal(count, i);
+      assert.equal(baby.room.dataset.heldBall, "119");
+    }
+    baby.tick();
+    assert.equal(baby.room.dataset.heldBall, undefined);
+    delete baby.scene.dataset.heldToy;
+    delete toy.dataset.held;
+    baby.tick();
+    assert.equal(count, 10);
+    assert.equal(toy.position, "translate(20 60)");
+    assert.equal(baby.events.some(([type]) => type === "toy-baby-drop"), false);
+  }
 });
 
 test("a seated baby can eat its own cookie with 451 and finish chewing through later chair actions", () => {

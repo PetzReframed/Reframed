@@ -26,7 +26,7 @@ from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRAME_PICTURES, WINDOW_SCRIPT, HouseRoom,
                                          RoomParts, container_models, food_stain_layer, frame_source, held_audio,
                                          image_source,
-                                         matching_saved_appearance,
+                                         larger_layout_toys, matching_saved_appearance,
                                          movable_dolls, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits,
                                          saved_center, saved_stains, saved_toy_placements, script_sounds, storage_panel, window_audio)
@@ -203,6 +203,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     held = closet_toys(game_dir, room, module)
     books = any(toy in PICTURE_BOOKS for toy, _ in carried)
     models = [toy for toy in held if placements is not None or toy not in dict(carried)]
+    larger_only = (larger_layout_toys(game_dir, ROOMS[room].larger, ROOMS[room].smaller)
+                   if house is not None and not larger and placements is None else [])
     seeds, blocks, droppers, treats = container_models(game_dir, {*dict(carried), *models})
     # The Clothes Closet's closets and the baby give the hand garments, and the diaper genie takes a dirty diaper
     # (babyz/clothing.md#in-the-browser, babyz/clothing.md#the-diaper-genie-on-the-pages). The bubble suit's garments
@@ -210,16 +212,16 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     garments = ({name: garment for name, garment in read_garments(game_dir).items() if garment.kind <= len(KINDS)}
                 if room == "Clothes Closet" else {})
     toy_layer = toy_data = toy_lines = ""
-    if carried or models or garments:
+    if carried or models or garments or larger_only:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
                                                    models + seeds + blocks + droppers + treats, garments,
-                                                   placements=placements)
+                                                   placements=placements, larger_only=larger_only)
     pictures = set(FRAME_PICTURES) & {*dict(carried), *models}
     # The Attic is the first section in the house. Install one chooser before intercom.mjs binds the
     # rooms' toys, including restored copies, and even if only the camera can supply a frame.
     if (house is None and pictures) or (house is not None and room == "Attic"):
         toy_layer = picture_tools(colors) + toy_layer
-    dolls = tuple(sorted({*dict(carried), *models} & DOLLS))
+    dolls = tuple(sorted({*dict(carried), *models, *larger_only} & DOLLS))
     if house is None:
         toy_data += movable_dolls(game_dir, colors, dolls)
     # With the songs the records' layer draws the movable player, the record on it and the needle above both.

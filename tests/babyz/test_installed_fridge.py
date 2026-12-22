@@ -15,6 +15,7 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import write_room_keys
+from tools.babyz.chest import storage_strips
 from tools.babyz.kitchen_browser import saved_foods
 from tools.babyz.kitchen_fridge import (CABINET, COLUMNS, DOOR, DOOR_SOUNDS, FILMSTRIPS, FIRST_CONTENTS, FOOD_GROUPS,
                                         FOODS, FREEZER, FREEZER_SLOT_EDGES, HOLD_MAGIC, ROW_FRAMES, SLOT_EDGES,
@@ -22,6 +23,7 @@ from tools.babyz.kitchen_fridge import (CABINET, COLUMNS, DOOR, DOOR_SOUNDS, FIL
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, kitchen_layers
 from tools.babyz.nursery_browser import filmstrip_group, room_grounds
 from tools.babyz.nursery_preview import named_frame
+from tools.babyz.record_player import COLORS
 from tools.babyz.room_inventory import saved_keys, sound_paths
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
@@ -213,13 +215,18 @@ CODE = (
                     "420c7d09c745dc01000000eb07c745dc000000008b4ddc81e1ff00000085c90f84a00000008b55088b45e08b8a244100"
                     "0023888445000085c90f84860000008b55088b028b4d08ff90c401000025ff00000085c0741e8b4d088b118b4d08ff92"
                     "f402000025ff00000085c07507b802000000"),
-    # SpriteCabinet::MoveAlpoInside takes the first slot under the hand and stores only into an empty one, playing
-    # the toy's foley type 1.
+    # SpriteCabinet::MoveAlpoInside rejects a null Away strip at +0x4524, then takes the first free
+    # slot under the hand and plays the toy's foley type 1.
+    (EXE, 0x65cbb3, "558bec83ec28894ddc8b45088b108b4d08ff523025ff00000085c00f84840100008b45088945fc8b4dfc8b9124450000"
+                    "8955f0837df000750732c0e967010000"),
     (EXE, 0x65cc19, "8b91bc0900008955ec8b45f43b45ec0f8d2a01000033c9c1e1038b1558487c008d840a140600008945e48b4df4c1e104"
                     "8b55dc8b82b809000003c18945e88b4de48b55e88b013b027c328b4de48b55e88b013b42087d258b4de48b55e88b4104"
                     "3b42047c178b4de48b55e88b41043b420c7d09c745d801000000eb07c745d8000000008b4dd881e1ff00000085c90f84"
                     "9d000000c645f8018b55dc8b824c0c00008b4df4833c88000f8583000000837d0c0074126aff6a018b55fc8b028b4dfc"
                     "ff9084030000"),
+    # The slot keeps both the original toy and its filmstrip. The same toy goes to Limbo.
+    (EXE, 0x65ccdf, "8b4ddc8b914c0c00008b45f48b4dfc890c828b55fc8b82244500008945e08b4ddc8b91400c00008b45f48b4de0890c82"
+                    "6aff683c647a00b910747c00e8f87bf9ff508b55fc52b910747c00e8666ff9ff"),
     # Sprite_Food_Container: the level is 0 with nothing taken, 1 up to five portions, 2 up to eight and 3 beyond,
     # and the Eating group, from one to nine taken, is the level below. Its grab, drop and leave-host handlers
     # ask for the Grabbed, Dropped and Resting groups of the level.
@@ -592,7 +599,7 @@ class RebuiltFridgeTests(unittest.TestCase):
         walls = [next(layer for layer in layers if layer["name"] == f"KITCHEN_{letter}_CABINET") for letter in "LM"]
         toys = ("Medicine Bottle", "Sponge", "Rag", "Cracker Box", "Cookie Jar", "Spoon")
         parts = fridge_view(GAME, self.room, colors, width, height, language, cabinet, freezer,
-                            walls=walls, caseable=toys)
+                            walls=walls, caseable=toys, visitors=storage_strips(GAME, cabinet=True))
         self.assertIn('data-left-container="305,217,431,380" data-left-opening="305,217,431,380" '
                       'data-left-closing="305,217,323,380;413,217,431,380" data-left-slots="345,243,415,345" '
                       'data-left-first="medicine-bottle"', parts["images"])
@@ -604,6 +611,20 @@ class RebuiltFridgeTests(unittest.TestCase):
         self.assertEqual(set(models), {"medicine-bottle", "sponge", "rag", "cracker-box", "cookie-jar", "spoon"})
         self.assertEqual([json.loads(models[name])[12][0] for name in ("medicine-bottle", "sponge", "cracker-box")],
                          [0, 2, 1])
+        visitors = dict(re.findall(r'data-shelf-kind="([\w-]+)" data-places="([^"]+)"', parts["images"]))
+        self.assertTrue(visitors.keys().isdisjoint(models))
+        self.assertTrue(visitors.keys().isdisjoint({"block", "big-teddy-bear", "medicine-dropper", "milk-bottle"}))
+        self.assertEqual({kind for kind in visitors if kind.startswith("record-")},
+                         {"record-player", *(f"record-{i}" for i in range(len(COLORS)))})
+        self.assertEqual([index for index, _, _ in json.loads(visitors["record-player"])],
+                         [1] * 3 + [2] * 6 + [0] * 3 + [2] * 2)
+        for name, kind, strip in (("Record Player", "record-player", "RECORD_PLAYER_X1"),
+                                  ("Record", "record-0", COLORS[0]), ("Record", "record-3", COLORS[3].upper()),
+                                  ("Beach Ball", "beach-ball", "BALL_B2"), ("Alphabet Book", "alphabet-book", "PICBOOK_X1"),
+                                  ("Cuckoo Clock", "cuckoo-clock", "CLOC_C1"), ("Tulip Seeds", "tulip-seed", "SEED_T1")):
+            frames = frames_of(PeFile(GAME / "Resource/Toyz" / f"{name}.toy"), strip + "_AWAY")
+            expected = [list(away_place(frames, index, slot)) for index, slot in enumerate(parts["slots"])]
+            self.assertEqual(json.loads(visitors[kind]), expected, name)
         self.assertIn('data-freezer-container="1,0,293,86" data-freezer-opening="60,0,293,86" '
                       'data-freezer-closing="1,0,42,86;252,0,293,86" '
                       'data-freezer-slots="68,3,130,77;131,3,201,77;202,3,268,77"', parts["images"])

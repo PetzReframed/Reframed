@@ -7,8 +7,9 @@
 // A sprite that the cursor grabs takes the offset 10,000 (AlpoSprite::SetGrabbing, VA 0x642b58). A clock or picture
 // frame on the wall has -40,000 (Sprite_Cloc and Sprite_Pict::RunClicksDropped, VA 0x697b97, 0x6a31f4), and so have
 // the Floor Piano and the two pillows while nothing holds them (babyz/toys.md#the-floor-piano,
-// babyz/toys.md#the-white-and-blue-pillow). The other toys have 0.
-const HELD = 10000, LOW = -40000;
+// babyz/toys.md#the-white-and-blue-pillow). Sprite_Seed::RunAlways sets -10,000 while the plant is live
+// and free (VA 0x6a8e87). Sprouting does not set the grab mark that would break an existing overlap.
+const HELD = 10000, LOW = -40000, ROOTED = -10000;
 const FLAT = new Set(["floor-piano", "white-pillow", "blue-pillow"]);
 const ON_WALL = /^(Hanging|Bird|Mounted)A$/;
 
@@ -35,11 +36,11 @@ export function sortSprites(sprites, full = false) {
 const shownFrame = toy => toy.querySelector(":is([data-toy-frame], [data-food-frame]):not([display=none])") ??
   toy.querySelector(":scope > rect");
 // A toy's drawn rectangle in its room.
-function drawnRect(toy) {
+function drawnRect(toy, frame) {
   if (toy.dataset.hitRect) return toy.dataset.hitRect.split(",").map(Number);
   const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   if (toy.dataset.drawRect) return toy.dataset.drawRect.split(",").map((side, i) => Number(side) + (i % 2 ? y : x));
-  const frame = shownFrame(toy);
+  frame ??= shownFrame(toy);
   if (!frame) return null;
   const [left, top, width, height] = ["x", "y", "width", "height"].map(name => Number(frame.getAttribute(name)));
   return [x + left, y + top, x + left + width, y + top + height];
@@ -48,15 +49,19 @@ function drawnRect(toy) {
 export function bindDrawOrder(doc, clock = globalThis) {
   const scenes = Array.from(doc.querySelectorAll(".scene"));
   // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
-  let scene = null, slideFront, order = [], offsets = new Map(), previous = new Map();
+  let scene = null, slideFront, order = [], offsets = new WeakMap(), previous = new Map();
   // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
-  function toySprite(view, toy, rect = drawnRect(toy)) {
+  function toySprite(view, toy, rect) {
     const kind = toy.dataset.toyKind;
+    const wall = kind === "cuckoo-clock" || toy.dataset.wallFrame !== undefined;
+    const seed = /-seed$/.test(kind);
+    const frame = wall || seed ? shownFrame(toy) : null;
+    rect ??= drawnRect(toy, frame);
     if (!rect) return null;
     const held = scene.dataset.heldToy === toy.id || toy.dataset.held;
-    const hangs = (kind === "cuckoo-clock" || toy.dataset.wallFrame !== undefined) &&
-      ON_WALL.test(shownFrame(toy).dataset.toyFrame);
-    const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : 0;
+    const hangs = wall && ON_WALL.test(frame?.dataset.toyFrame);
+    const rooted = seed && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(frame?.dataset.toyFrame);
+    const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : rooted ? ROOTED : 0;
     const now = (held || hangs) && offset !== offsets.get(view);
     offsets.set(view, offset);
     // A toy in the air sorts by the ground below it (AlpoSprite::GetAddH, VA 0x644962).
@@ -70,7 +75,7 @@ export function bindDrawOrder(doc, clock = globalThis) {
   function update() {
     const shown = scenes.find(node => !node.closest("[hidden]"));
     if (shown !== scene) {
-      [scene, order, offsets, previous] = [shown, [], new Map(), new Map()];
+      [scene, order, offsets, previous] = [shown, [], new WeakMap(), new Map()];
       slideFront = scene?.dataset.slide && scene.querySelector("img[data-slide-front]");
     }
     if (!scene) return;
@@ -89,6 +94,8 @@ export function bindDrawOrder(doc, clock = globalThis) {
       if (view.matches(".entry-centers")) {
         const baby = babies.get(view);
         if (baby?.rect) sprite = babySprite(view, baby);
+      } else if (view.babyzRecordRect && toy.getAttribute("display") !== "none") {
+        sprite = toySprite(view, toy, view.babyzRecordRect());
       } else if (view.id === "babyz-chest" && view.dataset.drawRect && view.getAttribute("display") !== "none") {
         chest = view;
         const rect = view.dataset.drawRect.split(",").map(Number);
@@ -106,10 +113,25 @@ export function bindDrawOrder(doc, clock = globalThis) {
       }
       if (sprite) sprites.set(view, sprite);
     }
+    // States 8, 10, 18 and 38 set byte 0x4404 on the toy before each sort, even when it
+    // overlaps another drawing. A grab clears the fix (AlpoSprite::SetGrabbing, 0x642b58).
+    function mark(toy, baby, front) {
+      const sprite = sprites.get(toy.ownerSVGElement);
+      if (!sprite || sprite.view.firstElementChild !== toy || offsets.get(sprite.view) === HELD ||
+          toy.dataset.babyHolder || toy.dataset.chairSlot !== undefined) return;
+      sprite.now = true;
+      sprite.fix = {baby, front};
+    }
+    for (const [view, baby] of babies) {
+      if (!sprites.has(view)) continue;
+      if (baby.toyInFront) mark(baby.toyInFront, view, true);
+      if (baby.toyBehind) mark(baby.toyBehind, view, false);
+    }
     // A sprite that joins the room comes last (Host::AddAlpo, VA 0x5e669c).
     const kept = order.filter(view => sprites.has(view));
     const joined = views.filter(view => sprites.has(view) && !kept.includes(view));
-    order = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length).map(({view}) => view);
+    const sorted = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length);
+    order = sorted.map(({view}) => view);
     // A toy in the baby's hands is drawn with the baby, and the bubbles, whose offset is 20,000, lie over the toys.
     // HandleDodging keeps the chest on the side from which the baby approached it (0x558cda).
     if (chest && offsets.get(chest) !== HELD) {
@@ -122,6 +144,15 @@ export function bindDrawOrder(doc, clock = globalThis) {
         const [drawing] = order.splice(move, 1);
         order.splice(to, 0, drawing);
       }
+    }
+    // Host::FixZFixes moves the toy to the baby's index only from the wrong side.
+    // In mode 0 the toy ends up just behind the baby, in mode 3 just in front (0x5e6f52, 0x5e6d93).
+    for (const {view, fix} of sorted) {
+      if (!fix) continue;
+      const from = order.indexOf(view), at = order.indexOf(fix.baby);
+      if ((from > at) === fix.front) continue;
+      order.splice(from, 1);
+      order.splice(at, 0, view);
     }
     const drawn = order.flatMap(view => {
       const toy = babies.get(view)?.holds;

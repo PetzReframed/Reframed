@@ -81,6 +81,7 @@ tests/babyz/house-appearance.test.mjs
 tests/babyz/chest.test.mjs
 tests/babyz/nursery-crib.test.mjs
 tests/babyz/clothing.test.mjs
+tests/babyz/partial-wardrobe.test.mjs
 tests/babyz/room-toys.test.mjs
 tests/babyz/toy-offer.test.mjs
 tests/babyz/tickling.test.mjs

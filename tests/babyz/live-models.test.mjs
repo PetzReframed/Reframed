@@ -615,17 +615,25 @@ test("the saved body and later meals resize live pixels and hits without accumul
   }
 });
 
-test("the storage panel supplies body size with a pose's own diameters and clothing adjustments", () => {
-  const baby = form({groups: [["crawl-0", 10, {}]], thinFat: [[0, -6, 12]], grown: {0: 4}});
+test("an imported body combines its saved weight changes with pose diameters and clothing adjustments", () => {
+  const baby = form({groups: [["crawl-0", 10, {}]], grown: {0: 4}});
+  const stock = {balls: baby.balls, baseBallCount: 2, thinFat: [[1, -8, 24]]};
+  baby.appearances = {positions: {}, forms: {AB: {form: stock}}};
   baby.frames[10].diameters = [20, 12];
   const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const savedMaterials = {form: "AB", thinFat: [[0, -6, 12]]};
   const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
-                    "baby-live": {textContent: JSON.stringify(baby)}, "babyz-storage": {dataset: {fatness: "100"}}};
+                    "baby-live": {dataset: {appearance: "AB"}, savedMaterials, textContent: JSON.stringify(baby)},
+                    "babyz-storage": {dataset: {fatness: "100"}}};
   const {place, listeners} = shownPlace(elements);
   place.attributes.href = "#crawl-0";
   listeners["babyz-baby-frame"]({detail: {place}});
-  const plain = form({balls: [ball({diameter: 36}), ball({fill: 90, diameter: 12})]});
-  assert.equal(elements["crawl-0"].dataset.hitBalls, liveFrameAttributes(plain, 10)["data-hit-balls"]);
+  for (const [fatness, diameter] of [[100, 36], [0, 18], [50, 24], [100, 36]]) {
+    listeners["babyz-care-fields"]({detail: {fatness}});
+    const plain = form({balls: [ball({diameter}), ball({fill: 90, diameter: 12})]});
+    assert.equal(elements["crawl-0"].dataset.hitBalls, liveFrameAttributes(plain, 10)["data-hit-balls"]);
+    assert.equal(elements["crawl-0"].innerHTML, pictureMarkup(drawBabyFrame(plain, 10), {clipId: "live-eye-crawl-0"}));
+  }
 });
 
 // The spots of the chicken pox (babyz/illness.md#the-spots), which tools/babyz/baby_model.py keeps in the form with the

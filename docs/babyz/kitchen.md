@@ -129,6 +129,8 @@ The four `SpriteCabinet` containers hold the items put into them instead of a ca
 
 Drag any of the five letters to rearrange them. Let go near the middle of the shut refrigerator or freezer door to stick a letter there. Even a fast throw can stick. Opening either door hides its letters until you close it. You can still move letters on the other door if it is shut. A letter released over an open door or away from both doors falls. You can pick it up again in flight or on the floor.
 
+The smaller house starts without letters. If you moved a letter in the larger layout, opening the smaller house with the same browser storage restores that letter to its door or the floor. The two Bs have separate records. An untouched letter stays hidden when you open and close either door.
+
 The [room's toy controls](../../web/babyz/intercom.mjs) and [the baby's grip](toys.md#playing-with-the-toy) hold the letter by (300, 300) of its filmstrip (`GetHoldMagic`, VA `0x598b90`). In `Kitchen Magnet.toy`, `RunClicksGrabbed` clears the attachment, enables physics and pushes `GrabbedA` (RVA `0x1880`). `RunClicksDropped` takes the centre of that frame and tests the closed freezer first, then the closed refrigerator (`0x1ae0–0x1c6f`). Each door keeps its own rectangle at `+0x4738`. The left and top edges count, the right and bottom edges do not.
 
 | Door | Horizontal range | Vertical range | `Kitchen.env` RVA |
@@ -205,13 +207,17 @@ The freezer uses the same `SpriteCabinet` drop test. Its [single row](#food-clos
 
 ## The left and middle cabinets
 
-Press the left door beside the refrigerator to find the Medicine Bottle. The middle door holds a Sponge. Drag an item out to use it. You can move bottles, jars, bowls, Spoons, Sponges, Rags, Cracker Boxes and Cookie Jars between all four cabinets. This also works for a Rag or Medicine Bottle brought from the Clothes Closet. Keep the middle of the item inside the open cabinet and release slowly with the hand over an empty shelf. Press either outer edge to close the door. The right door opens the [food closet](#the-food-closet), which supplies fresh copies.
+Press the left door beside the refrigerator to find the Medicine Bottle. The middle door holds a Sponge. Drag an item out to use it. You can move bottles, jars, bowls, Spoons, Sponges, Rags, Cracker Boxes and Cookie Jars between all four cabinets. You can also bring a toy such as a Beach Ball or picture book to the Kitchen in the Toy Chest and put it on a shelf. Keep the middle of the item inside the open cabinet and release slowly with the hand over an empty shelf. Press either outer edge to close the door. The right door opens the [food closet](#the-food-closet), which supplies fresh copies.
 
 Both doors take a new press with a free hand anywhere inside the shut door. When open, each takes a press in the outer seventh of either side. The left door spans x 305–430 and y 217–379, with closing strips 18 pixels wide. The middle spans x 431–678 and y 214–374, with strips 35 pixels wide. Only the left checks that the shell's right edge exceeds 950 (`Kitchen_Left_Cabinet::RunClicks` and `Kitchen_Middle_Cabinet::RunClicks`, Kitchen RVAs `0x2b20`, `0x26f0`). The prepared room is 1024 pixels wide. Both doors play the food closet's opening and closing sounds (`0x6007`, `0x6094`).
 
 Each cabinet has one slot. The left slot spans (345, 243)–(415, 345) and the middle (551, 269)–(653, 339), excluding the right and bottom edges. Both use `AwayA` plus two frames, limited to the last available frame (`0x680f`, `0x6917`). The Medicine Bottle has only one frame and the Sponge shows its third. A filled slot takes a press before a closing strip where they overlap, as on the [refrigerator](#the-refrigerator).
 
-The [cabinet controls](../../web/babyz/kitchen-fridge.mjs) use the ordinary [toy](../../web/babyz/intercom.mjs) and [Spoon](../../web/babyz/spoon.mjs) controls to take an item out. Cancelling the grab returns it to its slot. The Spoon, treat boxes, Medicine Bottle, Sponge and Rag all set the caseable byte at `+0x3dcd` (VAs `0x63c6d0`, `0x6a9fed`, toy module RVAs `0x11ce`, `0x16ef`, `0x17cf`). The page stores these items by kind. Taking one out starts a fresh room copy, so a Spoon comes out empty and a Medicine Bottle comes out capped. Whether the original keeps those details through a shelf transfer is unconfirmed.
+The [cabinet controls](../../web/babyz/kitchen-fridge.mjs) use the ordinary [toy](../../web/babyz/intercom.mjs) and [Spoon](../../web/babyz/spoon.mjs) controls to take an item out. Cancelling the grab returns it to its slot. The Spoon, treat boxes, Medicine Bottle, Sponge and Rag all set the caseable byte at `+0x3dcd` (VAs `0x63c6d0`, `0x6a9fed`, toy module RVAs `0x11ce`, `0x16ef`, `0x17cf`). For these items from the Kitchen itself and older records that specify only the kind, taking one out starts a fresh room copy. A Spoon comes out empty and a Medicine Bottle comes out capped. Whether the original keeps those details through a shelf transfer is unconfirmed.
+
+For a visiting room toy the house keeps the original copy. The [house preparer](../../tools/babyz/chest.py) supplies the [cabinet drawings](../../tools/babyz/kitchen_fridge.py) from each eligible toy's own `AwayA` strip. A loose block has no such strip. The cabinet checks for it at `+0x4524` before choosing a shelf, keeps the sprite and drawing in matching slots and moves the sprite into Limbo (`SpriteCabinet::MoveAlpoInside`, VA `0x65cbb3–0x65cd2a`). The toy's own room record saves `destination` and `shelf` alongside details such as a book's page. When the house reloads, food and local cabinet items take their places first. A visitor stays in the room if its shelf is missing, occupied or inaccessible in the narrower layout.
+
+You can also store [records and the Record Player](songs.md#the-prepared-family-room) here. The player takes one shelf with or without a disc. Its music stops when you put it away. The freezer uses frame 0 of its storage strip, the top refrigerator shelf uses frame 1 and the lower shelves and wall cabinets use frame 2. A loose disc uses its colour's single storage frame.
 
 ## The food closet
 
@@ -500,8 +506,11 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | Bug | Summary |
 | --- | --- |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
+| [The Kitchen shelves refused records and the player](bugs/port/records-in-cabinets.md) | A shelf can hold a loose disc or the player with a disc on it. |
+| [Changing layouts hid moved toys](bugs/port/first-fill-toys-between-layouts.md) | The smaller Kitchen restores magnets you moved in the larger house. |
 | [The Red Toy Car could hit a toy that went back in a cabinet](bugs/port/cancelled-cabinet-copy.md) | Cancelling a pickup clears the toy from the floor when it returns to the shelf. |
 | [Kitchen cabinets refused a Rag or Medicine Bottle from another room](bugs/port/visiting-cabinet-toys.md) | A free shelf now takes either item from the Clothes Closet and keeps it across reloads. |
+| [Kitchen shelves refused toys from the Toy Chest](bugs/port/visiting-toys-on-kitchen-shelves.md) | A shelf accepts visiting toys with storage pictures and gives back the same copy. |
 | [A rejected Spoon slot](bugs/port/rejected-chest-slot.md) | A Spoon could reclaim a chest slot on a later visit. |
 | [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |
 | [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md) | The Sponge can wipe away a mark on each room update. |

@@ -550,6 +550,15 @@ class InstalledCribTests(unittest.TestCase):
                                      (0x53bfd6, "ff92cc030000")):
             self.assertEqual(self.code(address, len(instruction) // 2), bytes.fromhex(instruction), hex(address))
 
+    def test_hand_corrects_the_room_edges_before_positioning_the_baby(self):
+        # BabyStateHeld passes false twice. A landing skips these corrections.
+        for address, instruction in ((0x53bd31, "6a006a00"), (0x53e35f, "0f8539020000"),
+                                     (0x53e394, "83e964"), (0x53e40f, "83e84b"),
+                                     (0x53e48b, "83c24b"), (0x53e506, "83c14b"), (0x53e587, "ff523c")):
+            self.assertEqual(self.code(address, len(instruction) // 2), bytes.fromhex(instruction), hex(address))
+        for address in (0x53e3fa, 0x53e476, 0x53e4f2, 0x53e56c):
+            self.assertEqual(self.called(address), 0x49952c)  # XCursor::SetCursorPosition
+
     def test_pickups_by_script_state(self):
         # Action 17 in the sitting states 3 and 24 and the held states 6 and 62, the crib's lifts in its states and the
         # high chair's 442 in state 42.

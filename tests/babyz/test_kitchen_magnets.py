@@ -93,6 +93,22 @@ class KitchenMagnetTests(unittest.TestCase):
         with self.assertRaisesRegex(AssetError, "Incomplete Kitchen AlpoInfo record"):
             self.layers(bad[:-1])
 
+    def test_small_house_reserves_each_letter_without_adding_magnets_to_a_fresh_or_imported_room(self):
+        house = []
+        host = self.root / "host.lkv"
+        host.write_bytes(b"")
+        with patch("tools.babyz.kitchen_browser.entry_pose_view", return_value='<section id="pose"></section>'):
+            write_kitchen_page(self.root, None, house=house, smaller_layout=True)
+            write_kitchen_page(self.root, None, house=house, smaller_layout=True, toy_placements=host)
+        fresh, imported = (part.parts for part in house)
+        letters = re.findall(r'<svg class="movable-toy" display="none" [^>]+><g id="kitchen-magnet-(\w+)" '
+                             r'[^>]*data-magnet="fridge" data-larger-only=""', fresh.scene)
+        self.assertCountEqual(letters, ["b1", "b2", "a", "y", "z"])
+        self.assertIn("data-magnet-zones=", fresh.scene)
+        self.assertNotIn("Drag a letter", fresh.instructions)
+        self.assertNotIn('id="kitchen-magnet-', imported.scene)
+        self.assertNotIn("data-magnet-zones=", imported.scene)
+
     def test_saved_plant_and_doll_replace_the_first_fill_but_the_chair_still_enters(self):
         module(self.toys / "Yellow Flowers Plant.toy", {"PLANT_X2": (("RestingA", (0, 0, 6, 20), 22),)})
         module(self.toys / "High Chair.toy", {"HIGHCHAIR_X1": (("RestingA", (0, 0, 20, 40), 51),),

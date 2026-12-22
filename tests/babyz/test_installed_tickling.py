@@ -80,6 +80,25 @@ class InstalledTicklingTests(unittest.TestCase):
         for name in names:
             self.assertTrue(library.get("WAV", name[:-4]))
 
+    def test_a_spoon_or_milk_bottle_carried_from_the_tray_or_floor_uses_the_tug_check(self):
+        # State 36 attaches the toy with argument seven true. AttachSprite converts that to
+        # shift mode zero. SetControlSprite then writes the grip that HandleUserTugging tests.
+        for offset, target in ((0x49c, 0x5d7cea), (0x170, 0x4d5f6d)):
+            self.assertEqual(self.read(BABY_VTABLE + offset, 4), struct.pack("<I", target), hex(offset))
+        self.same(0x55ca5b, "6a006a016a006aff6a006a006a14")
+        self.same(0x55ca87, "ff909c040000")
+        self.same(0x5d80bc, "8b452025ff000000f7d81bc0f7d84850")
+        self.same(0x5d80d8, "ff9070010000")
+        self.same(0x4d6003, "8b450c8945d0837dd000740f")
+        self.same(0x4d603c, "8b4dd481c1f0390000894dec")
+        self.same(0x4d6072, "8b4dec8b550889510c")
+        # Both toys answer false to the character check and continue to the grip at +0x39fc.
+        for table in (0x6da504, 0x6ec2d4):  # Sprite_Spoon, Sprite_Milk
+            self.assertEqual(self.read(table + 0x18, 4), struct.pack("<I", 0x419810), hex(table))
+        self.same(0x419817, "32c0")
+        self.same(0x55b148, "ff521825ff00000085c07415")
+        self.same(0x55b16f, "8b91fc390000899560ffffff83bd60ffffff007505")
+
     def test_tugging_a_toy_from_the_baby_takes_ten_updates_and_can_start_a_cry(self):
         for offset, target in ((0x698, 0x55b0f9), (0x174, 0x42d760), (0x420, 0x5d5961), (0x430, 0x5d5d69),
                                (0x4a8, 0x5d8114), (0x5b8, 0x434d05), (0x878, 0x52ec68)):
@@ -143,6 +162,32 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5ceea5, "8b55fc83ba6853000000751e")
         self.same(0x5ceeb1, "8b45fc33c98a886c53000085c9740f8b55fcc6826c53000000e997000000")
         self.same(0x5ceecf, "8b45fc8b0d58487c008b917c060000899054740000")
+
+    def test_a_stroke_can_interrupt_a_floor_nap_after_the_landing(self):
+        # The sleeping landing adds goal 32 at 99 and finishes with ResumeAfterHeld(true).
+        # It sets processing at +0x20, the flag HandleTickling checks after the tug count.
+        self.same(0x53c2e6, "6a636a20")
+        self.same(0x53cb4d, "8b55e483ba304700006475126a018b45e48b108b4de4ff926c060000")
+        self.same(BABY_VTABLE + 0x66c, "d9df5300")
+        self.same(0x53dff7, "8a422085c0751b6a018b4dfc8b89fc4500008b55fc8b82fc4500008b10ff522c")
+        self.same(0x5acb25, "8a4d08884820")
+        self.same(0x55b5f5, "83b858740000007f128b4d9c8b91fc45000033c08a422085c07505e937050000")
+        # AmITickling excludes only 49, 30, 1 and 53. The lock at +0x51e5 still applies in state 43.
+        self.same(0x5cef8e, "83b8b445000031742d8b4dfc83b9b44500001e74218b55fc83bab4450000017415"
+                            "8b45fc83b8b4450000357409c745f800000000")
+        self.same(0x55b71e, "8b559c33c08a82e551000085c00f8500030000")
+        # GetCurrentGoalOf skips a goal below 100. The crib at 100 prevents the switch.
+        self.same(0x55b77f, "6aff6a646a006a006aff8d45d8508b4d9c8b89fc4500008b559c8b82fc4500008b10ff5208")
+        self.same(0x5ac571, "8b5411383b55187c29")
+        # ResetStack(0, 5) precedes PetRegionSwitch and NewState(49). The exit of state 43
+        # removes the sleeping emotion and frees automatic looking and talking.
+        self.same(0x55ba08, "6a056a008b459c8b108b4d9cff92980000008b45c8508b4d9c8b118b4d9cff9228070000")
+        self.same(0x5cebb2, "6a318b4dfce81e9afbff")
+        self.same(0x564c50, "ff52186a028b45ec8b108b4decff92140500006a018b45ec8b108b4decff9224050000")
+        # Sleep sets +0x15c. CleanUpAfterTickling deletes that goal and runs UpdateGoals.
+        self.same(0x54d737, "c6825c01000001")
+        self.same(0x5cedaa, "8a885c01000085c974438b55fc33c08a826453000085c075346a016a00")
+        self.same(0x5ceddb, "ff52248b45fc8b88fc4500008b55fc8b82fc4500008b10ff5214")
 
     def test_the_high_chair_limits_the_same_bare_touch_to_the_upper_half(self):
         # The changing table, bath and couch pass false to CheckForScrubbingOrTickling and keep its answer.
@@ -327,18 +372,23 @@ class InstalledTicklingTests(unittest.TestCase):
                               (0x55a113, "ff9228020000"), (0x55a122, "6a50"), (0x55a175, "ff9054030000")):
             self.same(address, code)
 
-    def test_the_byte_that_ends_the_tickling_is_cleared_only_when_the_baby_is_made(self):
-        # HandleTickling reads byte 0x51e5. The reach's grab, HandleBeingHelpedToStand and PossiblyChompDownOnFood set
-        # it, and InitBabySprite clears it (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
+    def test_an_update_with_the_primary_button_up_clears_the_tickle_lock(self):
+        # HandleTickling reads byte 0x51e5. The reach's grab, HandleBeingHelpedToStand and
+        # PossiblyChompDownOnFood set it. InitBabySprite starts the baby with it clear.
         self.same(0x55b723, "8a82e5510000")
         for address in (0x55ec98, 0x59df37, 0x5a04c7):
             self.same(address, "c680e551000001")
         self.same(0x583df3, "c682e551000000")
-        # Nothing else in the file holds this displacement, so no other instruction addresses the byte by it.
-        data, wanted = self.exe.data, bytes.fromhex("e5510000")
-        places, at = [], data.find(wanted)
-        while at >= 0:
-            rva, _, raw = next(s for s in self.exe.sections if s[2] <= at < s[2] + s[1])
-            places.append(IMAGE_BASE + rva + at - raw - 2)
-            at = data.find(wanted, at + 1)
-        self.assertEqual(places, [0x55b723, 0x55ec98, 0x583df3, 0x59df37, 0x5a04c7])
+        # DoWM_LBUTTONDOWN and DoWM_LBUTTONUP set and clear PetzApp +0x20.
+        # PrepareDrawFrame copies that button into the current sample at g_ShlGlobals +0x5f6.
+        self.same(0x50daea, "8b45fcc6402001")
+        self.same(0x50db93, "8b45fcc6402000")
+        self.same(0x50af40, "8b0d58487c008b55b48a42208881f6050000")
+        # RunUpdate keeps the AlpoSprite pointer at [ebp-0x4e4]. It subtracts 0x3b50
+        # before calling HandleTickling, so its earlier +0x1695 is the same +0x51e5.
+        self.same(0x5874b8, "898d1cfbffff")
+        self.same(0x588116, "8b8d1cfbffff81e9503b00008b851cfbffff8b90b0c4ffff" "ff929c060000")
+        # A zero lock or a pressed button skips the clear.
+        self.same(0x58775e, "8b8d1cfbffff33d28a919516000085d2741e"
+                            "a158487c0033c98a88f605000085c9750d"
+                            "8b951cfbffffc6829516000000")

@@ -150,7 +150,7 @@ function playroom(sounds, asked = []) {
       listeners, ownerDocument: doc, closest: () => toy.ownerSVGElement.parentElement, setPointerCapture() {},
       addEventListener(type, fn) { listeners[type] = fn; },
       dispatchEvent(event) {
-        if (!["babyz-bucket-drop", "babyz-closet-grab"].includes(event.type)) sounds.push(event.type);
+        if (event.type !== "babyz-closet-grab") sounds.push(event.type);
         listeners[event.type]?.(event);
         if (toy.closest(".scene") === scene) {
           for (const fn of heard[event.type] ?? []) fn(event);
@@ -304,9 +304,8 @@ test("the bucket gives both hands blocks in the destination and takes them back 
   assert.equal(scene.dataset.heldToy, undefined);
   letGo(base, 100, 300);
   assert.equal(record(records, base).destination, "Back Yard");
-  const oldDrop = {rect: [410, 360, 442, 393], bucketLevel: -1};
-  scene.dispatchEvent({type: "babyz-bucket-drop", detail: oldDrop});
-  assert.equal(oldDrop.bucketLevel, -1);
+  const oldDrop = {kind: "block", rect: [410, 360, 442, 393], offer: () => assert.fail("bucket stayed in Playroom")};
+  scene.dispatchEvent({type: "babyz-drop-test", detail: oldDrop});
   const spare = take();
   letGo(spare, 410, 360);
   assert.equal(doc.getElementById(spare.id), null);
@@ -733,6 +732,7 @@ test("a free car checks a stack at ground level, a held one skips it and a falli
 test("a toy that moves out of the hand tells the room's structures", () => {
   const {asked, advance, take, drop} = room();
   drop(100, 300);
+  asked.length = 0;
   const thrown = take();
   thrown.listeners.pointermove({...HAND, clientX: 560, clientY: 400});
   thrown.listeners.pointerup({...HAND, clientX: 600, clientY: 400, timeStamp: 31});
@@ -775,6 +775,44 @@ test("the front block can take a block or stop it before the bucket, and a front
       assert.equal(record(records, block).stack, answer === "stack" ? base.id : undefined);
       assert.deepEqual(sounds, ["babyz-block-pickup", "babyz-block-" + (answer === "stack" ? "stack" : "drop")]);
     }
+  }
+});
+
+test("a seed box stops a block only in front of both the stack and the bucket", () => {
+  for (const [boxLevel, bucketLevel, answer] of [["12", "8", "stop"], ["8", "12", "bucket"], ["8", "6", "stack"]]) {
+    const {add, clock, bucket, records, drop, doc} = room();
+    const base = drop(400, 440);
+    const box = add("playroom-daisy-seeds", "daisy-seeds", BUCKET, [60, 80], [400, 420]);
+    bindNurseryToy(box, clock);
+    base.ownerSVGElement.style.zIndex = "10";
+    bucket.ownerSVGElement.style.zIndex = bucketLevel;
+    box.ownerSVGElement.style.zIndex = boxLevel;
+    // The block can stand on the base, overlaps the bucket and has its draw point in the box's top 20 rows.
+    const block = drop(400, 410);
+    assert.equal(doc.getElementById(block.id), answer === "bucket" ? null : block);
+    if (answer !== "bucket") assert.equal(record(records, block).stack, answer === "stack" ? base.id : undefined);
+  }
+});
+
+test("a loose block or tower base over the box stops a cracker, while a tower member and bucket let it through", () => {
+  // Overlap a loose block, a tower's base and its upper member. The block ends at x = 132. The bucket starts at 400.
+  for (const [x, y, level, tower, taken] of [[108, 305, "8", false, false], [108, 305, "8", true, false],
+                                           [108, 305, "2", true, true], [108, 275, "8", true, true],
+                                           [132, 305, "8", false, true], [410, 360, "8", false, true]]) {
+    const {add, clock, bucket, scene, drop, letGo, doc} = room();
+    const base = drop(100, 300);
+    base.ownerSVGElement.style.zIndex = level;
+    if (tower) drop(100, 270).ownerSVGElement.style.zIndex = "9";
+    bucket.ownerSVGElement.style.zIndex = "10";
+    const model = add("playroom-cracker", "cracker", BUCKET, [16, 16]);
+    model.ownerSVGElement.setAttribute("display", "none");
+    const box = add("playroom-cracker-box", "cracker-box", BUCKET, [60, 80], [x - 20, y - 8]);
+    box.ownerSVGElement.style.zIndex = "5";
+    for (const toy of [model, box]) bindNurseryToy(toy, clock);
+    box.listeners.pointerdown({...HAND, clientX: x - 15, clientY: y});
+    const cracker = doc.getElementById(scene.dataset.heldToy);
+    letGo(cracker, x, y);
+    assert.equal(doc.getElementById(cracker.id), taken ? null : cracker, String([x, y, level, tower]));
   }
 });
 

@@ -442,6 +442,37 @@ def _house_details(module: PeFile, colors: list[str], data: bytes, sections: dic
     return result
 
 
+def _face_geometry(module, candidate, poses, sections, moves, rows, ball):
+    """Only the stock head, eye pairs and fixed projection anchor before MoveBallz.
+    Reversing an already rounded projection loses a coordinate on some frames.
+    """
+    count = len(sections["ballz info"])
+    targets = [move["target"] for move in moves]
+    if (not 1 <= len(targets) <= 5 or ball not in targets or len(set(targets)) != len(targets)
+            or any(move["target"] != move["reference"] for move in moves)):
+        return None
+    # A fixed projection to an added ball is skipped by moved_pose_balls.
+    rules = [project_ball_specs({"project ball": row}, count + len(sections["add ball"])) for row in rows]
+    anchor = rules[0][-1]["anchor"]
+    if (anchor in targets or any(branch[-1]["anchor"] != anchor or
+                                any(rule["target"] < count for rule in branch[:-1]) for branch in rules)):
+        return None
+    indices = [anchor, *targets]
+    # Include the endpoints of the voice and face layers even when the stock
+    # points coincide. Moving an eye can give that pair a nonzero difference.
+    scripts = [script for group in candidate.get("layerPoses", {}).values() for script in group]
+    scripts.extend((candidate.get("facePoses") or {}).get("scripts", {}).values())
+    pairs = sorted({(start, end) for start, frames in scripts for end in frames})
+    extra = sorted({frame for pair in pairs for frame in pair} - poses.keys())
+    raw = dict(poses)
+    if extra:
+        raw.update(zip(extra, frame_poses(module, extra), strict=True))
+    frames = {str(n): pack_frame([[*pose["balls"][i]["position"], *frame_angles(pose["balls"][i]["words"])]
+                                  for i in indices]) for n, pose in raw.items()}
+    return {"indices": indices, "moves": [[move["target"], *move["offset"]] for move in moves],
+            "percentages": [branch[-1]["percent"] for branch in rules], "frames": frames, "pairs": pairs}
+
+
 def _house_projection(module: PeFile, candidate: dict, sections: dict, stock: dict, house: dict) -> dict | None:
     """Changes from the seed-one positions and layer moves for each draw of BABYMASTER."""
     count = len(sections["ballz info"])
@@ -473,7 +504,11 @@ def _house_projection(module: PeFile, candidate: dict, sections: dict, stock: di
         patches = {key: changed.get(key) for key in sorted(layers.keys() | changed.keys())
                    if changed.get(key) != layers.get(key)}
         choices.append({"positions": positions, "layers": patches})
-    return {"ball": ball, "choices": choices}
+    result = {"ball": ball, "choices": choices}
+    geometry = _face_geometry(module, candidate, poses, sections, moves, rows, ball)
+    if geometry:
+        result["geometry"] = geometry
+    return result
 
 
 def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock: dict, *,

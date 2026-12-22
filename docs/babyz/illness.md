@@ -127,11 +127,12 @@ Plan 37 plays its steps as [the medicine](#the-medicine) gives them (`PLANS[37]`
 
 State 46 pushes action 62 behind the transitions from state 24 to state 16, looks at the player, turns the automatic look off and ends a cry (`suckleSprite`). In each update it takes the baby's freedom to talk and ends with status 4 once the hand lets the dropper go or holds it, at its ball 4, more than 100 from the suckle ball. At each completed action a full dropper raises value 4 by 25, which the page keeps with `babyz-care-fields`, and turns `Empty` (`babyz-suckle-sprite-dose`), and the next action follows, 62 or 651, as in the high chair (`suckleSpriteUpdate`). Leaving the state, the page gives the baby back its look and its talk, lets a hungry baby cry as after the bottle, about no concept, and plays one of the dropper's `dropperin` recordings (`babyz-suckle-sprite-end`, `leaveSuckleSprite`). A dose leaves value 4 at 75 at most, so the state ends only by the hand, and the plan then fails, as in the original ([A dose of medicine never ends the suckle](bugs/original/a-dose-of-medicine-never-ends-the-suckle.md)). The offer test leaves a toy that can suckle to the suckle goal and skips a baby whose active goal has a priority of 99 or more, as the original does ([the offer test](toys.md#the-offer-test), [A toy held to the baby's face broke off its poop or its dance](bugs/port/a-toy-held-to-the-babys-face-broke-off-its-poop-or-its-dance.md)).
 
-The page differs from the original here:
+A baby refusing medicine can still respond to a new word. Goal 34 allows that response on entry. Only step 8 of plan 37 closes it, as the baby starts drinking. Returning the dropper to its bottle or putting a Milk Bottle away stops an approach to it. Dropping it on the floor leaves it in sight.
 
-- The baby [turns toward the hand](live-drawing.md#turning-toward-the-hand) while taking medicine. The dropper itself stays upright. The original turns it toward the nearest mouth or Medicine Bottle (`FindClosetSpriteToAimAt`) and ties it to the baby.
+The [dropper turns towards the mouth or the Medicine Bottle](bugs/port/medicine-dropper-aim.md). Its exact timing in the original remains unverified.
+
+The page differs from the original in a few ways.
 - For the dropper the page searches event 20 on the floor of a page that plays the suckle. It takes the fields `0x4788`, `0x46b8` and `0x4744`, which `HandleEvents` tests first, as clear. The cursor event [counts as play](bugs/port/saved-play-time.md). Goals 4, 20 and 21 make their draws and refuse, as for the Record Player's events, and goal 22 refuses the dropper, whose adjective 34 no initializer sets. Goal 7 checks comfort before ruling out the dropper because it is inedible. Goals 32 and 35 give no answer, and [goal 39](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can answer for a baby that wants something. When only goals 23 and 34 answer, goal 23 takes 27 of the draw's 561 values and adds nothing.
-- Goal 34's byte `0x15d` and the plan's test of a dropper in a container are left out.
 - The exit of state 46 runs before the plan takes the state's status, where the original runs it as the next state starts.
 - The plan's 5 seconds and the glance's 70 updates count the page's updates of 30 milliseconds as the original's updates, as the other plans do.
 - The Clothes Closet's own page, whose pose view holds neither the high chair's suckle nor the dance's transitions, gives the hand the dropper and takes it back, and its baby does not suckle it. Its instructions leave the medicine out.
@@ -176,6 +177,7 @@ The page differs from the original here:
 | Bug | Summary |
 | --- | --- |
 | [Playing with a baby left the old contact time in the save](bugs/port/saved-play-time.md) | Compatible files keep the time a baby was tickled or noticed a toy in the player's hand. |
+| [Putting a bottle away left a baby following it](bugs/port/drinking-and-refusal.md) | The baby stops following a packed bottle and can hear a word during a medicine refusal. |
 | [The Medicine Dropper stayed upright](bugs/port/medicine-dropper-aim.md) | The tip follows the baby's mouth until the player pulls the dropper away. |
 | [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | A baby taking medicine follows the dropper's grip on the floor and in the high chair. |
 | [Carrying a baby paused care](bugs/port/carrying-paused-care.md) | Illness, spots, age and the diaper countdown keep advancing in the hand and during the fall and landing. |
