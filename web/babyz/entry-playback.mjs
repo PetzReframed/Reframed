@@ -10853,14 +10853,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (voice.tears.up) tearsWellUp(false);
     } else if (seat?.state === "floor" && baby.ticks % 70 === 0) searchAndAdd(goalsHere(3));
   }
-  function handBorderPoint() {
-    // BabySprite::GetHandBorderPoint (slot +0x6a8, VA 0x559114): of universal balls 6 and 7, balls 90 and 91, the first
-    // two paws a frame gives, the upper one for a baby turned more than 64 units either way and the lower one
-    // otherwise, ball 91 where they lie level. Beside a shelf a hand in the air gives its place to a foot, ball 59 or
-    // 60 (slot +0x45c), and the pages have no shelf.
+  function handBorderPoint(chest) {
+    // GetHandBorderPoint (0x559114) compares the hands, except that near the
+    // chest each raised hand gives way to its matching foot (balls 59 and 60).
+    const data = doc.getElementById(shownId()).dataset;
+    const paws = data.paws.split(" ").map(point => point.split(",").map(Number));
+    let air = Number(data.air ?? 0);
+    if (air & 24) {
+      // IsSpriteJuxtaposedWithShelf1(false) accepts either horizontal edge
+      // in the chest's band or a draw point below the chest centre (0x5d636d).
+      if (!chest) air = 0;
+      else {
+        const [left, top, right, bottom] = drawRect();
+        const [l, t, r, b] = chest;
+        const beside = ((l <= left && left <= r) || (l <= right && right <= r)) &&
+          t - Math.trunc((bottom - top) / 2) < bottom && bottom < b;
+        if (!beside && Math.trunc((top + bottom) / 2) <= Math.trunc((t + b) / 2)) air = 0;
+      }
+    }
+    const [ax, ay] = paws[air & 8 ? 2 : 0], [bx, by] = paws[air & 16 ? 3 : 1];
     const [x, y] = translation();
-    const [[ax, ay], [bx, by]] = doc.getElementById(shownId()).dataset.paws.split(" ")
-      .map(point => point.split(",").map(Number));
     return (turn < -64 || turn > 64 ? ay < by : by < ay) ? [x + ax, y + ay] : [x + bx, y + by];
   }
   function dodge() {
@@ -10882,16 +10894,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [left, top, right, bottom] = drawRect();
     const [shellLeft, , shellRight, shellBottom] = shellRect();
     if (left >= shellLeft + 50 && right <= shellRight - 50 && bottom <= shellBottom - 50) {
-      const [hx, hy] = handBorderPoint(), [beforeX, beforeY] = leadHand;
       // InitCase makes the chest a prop, kind 4 (VA 0x6812ec), so it participates in dodging alone.
       const chest = scene.querySelector?.("#babyz-chest");
+      const shelf = chest?.dataset?.drawRect && chest.getAttribute("display") !== "none"
+        ? chest.dataset.drawRect.split(",").map(Number) : null;
+      const [hx, hy] = handBorderPoint(shelf), [beforeX, beforeY] = leadHand;
       const obstacles = shownToys().filter(toy => dodgeable(toy) && toy !== carried &&
         scene.dataset?.heldToy !== toy.id && measurable(toy));
-      if (chest?.dataset?.drawRect && scene.dataset?.heldToy !== chest.id &&
-          chest.getAttribute("display") !== "none") obstacles.push(chest);
+      if (shelf && scene.dataset?.heldToy !== chest.id) obstacles.push(chest);
       let touching = false;
       for (const toy of obstacles) {
-        const [l, t, r, b] = toy === chest ? chest.dataset.drawRect.split(",").map(Number) : heldRect(toy);
+        const [l, t, r, b] = toy === chest ? shelf : heldRect(toy);
         const depth = b - Math.trunc((b - t) / 4);
         const down = hy >= depth - 2 && beforeY <= depth + 2, up = hy <= b + 2 && beforeY >= b - 2;
         const hit = lastPlace && hx > l && hx < r && (down || up || (hy >= depth && hy < b));
@@ -10920,7 +10933,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
       }
       if (!touching) dodgeSide = 0;
-      leadHand = handBorderPoint();
+      leadHand = handBorderPoint(shelf);
     }
     lastPlace = drawPoint(drawRect());
   }

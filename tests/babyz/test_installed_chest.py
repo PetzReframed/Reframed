@@ -36,6 +36,18 @@ class InstalledChestTests(unittest.TestCase):
     def names(self, *addresses):
         return [at_rva(self.exe, address - 0x400000, 32).split(b"\0")[0].decode() for address in addresses]
 
+    def test_a_crawling_baby_tests_the_foot_in_place_of_each_raised_hand_by_the_chest(self):
+        # GetHandBorderPoint uses the loose IsSpriteJuxtaposedWithShelf1 check.
+        self.same([(0x55911d, "push 0"), (0x55912b, "call dword ptr [edx + 0x45c]"),
+                   (0x5d6384, "call dword ptr [edx + 0x458]"), (0x5d6404, "jle 0x5d641f"),
+                   (0x5d6414, "jle 0x5d641f"), (0x5d6456, "jle 0x5d6469"),
+                   (0x5d645e, "jge 0x5d6469"), (0x5d6507, "jg 0x5d6512")])
+        # GetIfPawIsInAir tests 8 and 16. MapFromUBall substitutes 8 and 9 for 6 and 7.
+        self.same([(0x55914a, "push 8"), (0x559154, "call dword ptr [edx + 0x158]"),
+                   (0x559161, "je 0x55918b"), (0x559163, "push 8"), (0x55918b, "push 6"),
+                   (0x5591d2, "push 0x10"), (0x5591dc, "call dword ptr [eax + 0x158]"),
+                   (0x5591e9, "je 0x559213"), (0x5591eb, "push 9"), (0x559213, "push 7")])
+
     def test_the_default_frog_enters_all_seven_areas_with_its_size(self):
         self.assertEqual(self.names(0x79b9cc, 0x79ba08, 0x79ba10, 0x79ba18, 0x79ba38),
                          ["Last Toy Chest Type", ".chest", "Frog", "\\Resource\\ToyChestz\\", "Frog"])

@@ -5592,6 +5592,24 @@ test("the open chest stops the baby and takes a one-pixel push on a 3% draw only
   }
 });
 
+test("a raised hand passes over the chest while the corresponding foot can stop the crawl", () => {
+  for (const [side, bit] of [[0, 8], [1, 16]]) {
+    for (const [air, which, stops] of [[0, side, true], [bit, side, false], [bit, side + 2, true],
+                                      [bit, 3 - side, false]]) {
+      const baby = crawlingBaby([], [12]);
+      const frame = baby.nodes["idle-crawl-2-0"].dataset;
+      // Only the chosen point reaches y 620 across the chest's depth line at 618.
+      const paws = Array(4).fill("0,-40");
+      paws[which] = "4,-28";
+      frame.paws = paws.join(" ");
+      frame.air = String(air);
+      bringChest(baby, [416, 444, 589, 676]);
+      baby.updates(6);
+      assert.equal(baby.at(), stops ? "translate(500 640)" : "translate(500 648)", [side, air, which].join(","));
+    }
+  }
+});
+
 test("coming up across the chest bottom keeps the baby in front and the push follows the hand", () => {
   const baby = crawlingBaby([], [0]);
   baby.nodes["idle-crawl-0-1"].dataset.paws = "5,40 5,40 0,-40 0,-40";
