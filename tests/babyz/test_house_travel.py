@@ -519,6 +519,27 @@ class HousePageTests(unittest.TestCase):
                                   ("Nursery", "Clown Doll", 1)):
             self.assertEqual(sections[room].count(f'data-toy="{name}"'), count, room)
 
+    def test_saved_stains_use_the_room_draw_centre_and_settled_variant(self):
+        output, keys = self.root / "house.html", self.root / "Resource/Keys"
+        keys.mkdir()
+
+        def mark(kind, floor, variant):
+            record = bytearray(736)
+            struct.pack_into("<4i", record, 0x210, -2, 9, 13, 16)
+            struct.pack_into("<5i", record, 0x2bc, kind, 184, floor, 0, variant)
+            return record
+
+        for room, floor, variant in (("Kitchen", 0, 0), ("Nursery", 1, 1), ("Playroom", 0, 8)):
+            data = mark(0, floor, variant) + mark(29, 1, 2) + mark(29, floor, variant)
+            (keys / f"Host {room}'s AlpoInfo.lkv").write_bytes(data)
+        self.write(output, toy_placements_dir=keys)
+        page = Page(output.read_text(encoding="utf-8"))
+        self.assertEqual({attrs["data-room"]: json.loads(attrs["data-saved-stains"])
+                          for _, attrs in page.having("data-saved-stains")},
+                         {room: [{"color": 184, "floor": floor, "variant": variant, "point": [5, 12]}]
+                          for room, floor, variant in (("Kitchen", False, 0), ("Nursery", True, 1),
+                                                       ("Playroom", False, 8))})
+
     def test_saved_room_files_only_replace_their_own_first_fills(self):
         output = self.root / "house.html"
         keys = self.root / "Resource/Keys"

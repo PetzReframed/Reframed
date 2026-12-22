@@ -229,6 +229,8 @@ All seven rooms restore [picture books](toys.md#the-picture-books) from the host
 
 All seven rooms recognize the same carried toys by installed module path. A Train can start in the Nursery, a Floor Piano in the Kitchen or a Cookie Jar in the Playroom. You can pick up the Attic's Brown Rag Doll, the Family Room's Teddy Bear and the Playroom's [dolls](toys.md#the-dolls). The Family Room also lets you move the [Tall Green Plant](toys.md#the-potted-plants). A point centres the resting frame. A full rectangle puts a frame of the same size at its top left, or centres a different frame on it. The 3D toys use the midpoint. The page clips the toys to the room. Movable copies keep their saved size, gravity, floor offset, friction and elasticity. They start in file order so a tie in the first depth sort keeps that order. The stationary toys stay in the image behind the movable ones. Each closet gets a separate hidden model so a fresh toy cannot inherit a saved one's settings.
 
+The house also restores [food stains](kitchen.md#food-stains) from the room's type 29 records.
+
 The shared toy reader takes the default class, number 0. This skips the single seeds in a seed box's module and the butterfly in the Flowers module. Missing modules, unsupported toys and container slots are skipped. The pages import placements and the listed properties. A toy's own extra state, such as the car's heading or whether a clock fell off the wall, starts at its usual value. The reference files contain one copy of each first-fill toy. The [authored tests](../../tests/babyz/test_room_toys.py) cover repeated copies, including repeated session IDs.
 
 ## Stock content and installed additions

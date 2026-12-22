@@ -452,11 +452,18 @@ function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
     layer.append(mark);
   }
 
+  // A stored empty list means the last mark was wiped away after the room was imported.
+  let savedMarks;
+  try {
+    savedMarks = clock.localStorage?.getItem(key);
+  } catch {
+    // A room can still open with its original marks when storage is unavailable.
+  }
   let kept;
   try {
-    kept = JSON.parse(clock.localStorage?.getItem(key) ?? "null");
+    kept = JSON.parse(savedMarks ?? scene.dataset.savedStains ?? "null");
   } catch {
-    // A fresh room has no marks.
+    // Ignore a broken list without bringing back cleaned marks.
   }
   if (Array.isArray(kept)) {
     const {width, height} = layer.viewBox.baseVal;

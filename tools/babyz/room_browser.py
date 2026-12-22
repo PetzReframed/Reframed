@@ -29,7 +29,7 @@ from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRA
                                          matching_saved_appearance,
                                          movable_dolls, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits,
-                                         saved_center, saved_toy_placements, script_sounds, storage_panel, window_audio)
+                                         saved_center, saved_stains, saved_toy_placements, script_sounds, storage_panel, window_audio)
 from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS
 from tools.babyz.page_modules import BUNNY_MODULE, BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
@@ -179,8 +179,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # A first-fill toy of CARRIED is carried as the Nursery's ball.
     # Host::InitFillToyz creates no toy whose module is missing (VA 0x5e3709). The carried toys keep the order
     # Host::FixZOrder gives them (VA 0x5e61fc), above the room's image.
+    host = toy_placements.read_bytes() if toy_placements is not None else None
     placements = None
-    if toy_placements is None:
+    if host is None:
         layers = room_layers(game_dir, room, module, colors, width, height, larger)
         order = [layer["name"] for layer in layers]
         carried = sorted(((toy, point) for toy, point in first_fill_points(room, larger)
@@ -191,7 +192,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         # image and let room_toys draw each saved copy of a movable toy separately.
         spec = ROOMS[room]
         still = {toy for toy, _ in (*spec.larger, *spec.smaller) if toy not in CARRIED}
-        placements = saved_toy_placements(toy_placements.read_bytes(), (*CARRIED_MODULES, *still), room)
+        placements = saved_toy_placements(host, (*CARRIED_MODULES, *still), room)
         carried = [(toy, saved_center(records[0].rect, toy)) for toy, records in placements.items()
                    if toy in CARRIED_MODULES and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
         saved = sorted((p.record, toy, p.rect) for toy, records in placements.items() if toy in still for p in records)
@@ -439,7 +440,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # (babyz/clothing.md#the-reaction-on-the-pages).
     if mirror:
         ground += f' data-mirror="{",".join(map(str, mirror["rect"]))}"'
-    scene = f'<div class="scene" data-room="{room}"{table}{bathtub}{ground}>{content}</div>'
+    scene = f'<div class="scene" data-room="{room}"{table}{bathtub}{ground}{saved_stains(host, width, height)}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
                                          scripts=record_scripts, dolls=dolls), pose_view, held_sounds))

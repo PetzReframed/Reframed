@@ -66,7 +66,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // the browser's storage the page keeps its foods in, if any. `materials` gives the room the rows of materials of its
 // surface map, which the real page has and with which a toy rebounds and rolls. `words` are the random words a food
 // draws its friction and bounce from.
-function kitchen(localStorage = undefined, {materials, words, placement, freezer = false, stains = false, house = false, destinations = []} = {}) {
+function kitchen(localStorage = undefined, {materials, words, placement, freezer = false, stains = false, savedStains, house = false, destinations = []} = {}) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
   if (freezer) places.push([0, -30, 0], [0, 0, 0], [0, 30, 0]);
   const awayZero = image({awayFrame: "0"}, [170, 45, 10, 10], "none");
@@ -116,6 +116,7 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
     scene.append(pictures);
     const layer = id => Object.assign(new FakeNode("svg", {id, attributes: {class: "food-stains"}}), {viewBox: fridge.viewBox});
     scene.dataset.room = "Kitchen";
+    if (savedStains) scene.dataset.savedStains = JSON.stringify(savedStains);
     scene.append(layer("kitchen-stains"));
     if (destinations.length) doc.append(new FakeNode("svg", {id: "babyz-chest"}));
     for (const room of destinations) {
@@ -448,6 +449,23 @@ test("a restored stain follows the restored pane and cannot overwrite a newer ba
   doc.append(new FakeNode("section", {id: "babyz-storage", dataset: {roomsRestored: "true"}}));
   mark.dispatchEvent(new Event("babyz-wipe"));
   assert.equal(stainKitchen(records).marks().length, 1);
+});
+
+test("a stain from the original room loads settled and stays gone after a wipe and reload", () => {
+  const records = new Map();
+  const options = {stains: true, savedStains: [
+    {color: 184, floor: false, variant: 0, point: [145, 200]},
+    {color: 184, floor: true, variant: 1, point: [195, 600]},
+  ]};
+  const load = () => kitchen(storage(records), options).scene.querySelectorAll("[data-food-stain]");
+  const marks = load();
+  assert.deepEqual(marks.map(mark => [mark.dataset.foodStain, mark.getAttribute("href")]),
+    [["145,200", "0"], ["195,600", "10"]]);
+  marks[0].dispatchEvent(new Event("babyz-wipe"));
+  const kept = load();
+  assert.deepEqual(kept.map(mark => mark.dataset.foodStain), ["195,600"]);
+  kept[0].dispatchEvent(new Event("babyz-wipe"));
+  assert.deepEqual(load(), []);
 });
 
 test("only in-room stain records using a prepared palette and matching variant can reload", () => {

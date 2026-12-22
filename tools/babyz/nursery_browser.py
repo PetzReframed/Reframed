@@ -502,6 +502,25 @@ def saved_toy_placements(data: bytes, names=SAVED_TOYS, room: str = "Nursery") -
     return placements
 
 
+def saved_stains(data: bytes | None, width: int, height: int) -> str:
+    """Read the host's type 29 records after saved_toy_placements has checked the record length."""
+    if not data:
+        return ""
+    marks = []
+    for offset in range(0, len(data), 736):
+        # Host::load_contained_sprites uses the saved bounds and variant to skip the moving drip.
+        kind, color, floor, _, variant = struct.unpack_from("<5i", data, offset + 0x2bc)
+        if kind != 29 or not 0 <= variant < (2 if floor else 9):
+            continue
+        left, top, right, bottom = struct.unpack_from("<4i", data, offset + 0x210)
+        x, y = int((left + right) / 2), int((top + bottom) / 2)
+        if 0 <= x < width and 0 <= y < height:
+            marks.append(dict(color=color, floor=bool(floor), variant=variant, point=[x, y]))
+            if len(marks) == 20:
+                break
+    return f' data-saved-stains="{escape(json.dumps(marks))}"' if marks else ""
+
+
 def saved_center(rect: tuple[int, int, int, int], name: str) -> tuple[int, int]:
     # XSprite::GetDrawPoint halves the sums of the rectangle's edges toward zero (VA 0x42c6f7-0x42c718). A rectangle
     # is a point or has its edges in order, as saved_frame_offset takes it.
@@ -1992,8 +2011,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     and the baby turns back into the room where it crawls out of it
     (babyz/autonomous-play.md#turning-back-into-the-room)."""
     play_nursery = play_nursery or hosted or toy_placements is not None
-    placements = (saved_toy_placements(toy_placements.read_bytes(), (*CARRIED_MODULES, "Milk Bottle"))
-                  if toy_placements is not None else {})
+    host = toy_placements.read_bytes() if toy_placements is not None else None
+    placements = saved_toy_placements(host, (*CARRIED_MODULES, "Milk Bottle")) if host is not None else {}
     carried = [name for name in placements if name not in SAVED_TOYS
                and (game_dir / "Resource/Toyz" / f"{name}.toy").is_file()]
     other_frames = any(name in FRAME_PICTURES for name in carried)
@@ -2307,7 +2326,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     # Area_Nursery::SetAdjRegion appends this rectangle to row 3 (Nursery.env RVA 0x1e00).
     wall_toys = wall_frame or other_frames or "Cuckoo Clock" in carried
     wall = ' data-wall="548,0,992,138"' if wall_toys or house is not None else ""
-    scene = f'<div class="scene" data-room="Nursery"{crib}{crib_drop}{wall}>{content}</div>'
+    scene = f'<div class="scene" data-room="Nursery"{crib}{crib_drop}{wall}{saved_stains(host, width, height)}>{content}</div>'
     energy = energy_output(save) if crib else ""
     data = f"""<script type="application/json" id="window-audio">{json.dumps(window_audio(room))}</script>
 <script type="application/json" id="prop-audio">{json.dumps(prop_sounds)}</script>

@@ -316,7 +316,7 @@ The [Kitchen controls](../../web/babyz/kitchen-fridge.mjs) follow `Sprite_FoodBl
 
 An open cabinet door or pane hides a mark at its draw point until it closes. The microwave uses state 1 while heating, with a separate byte for the open door (Kitchen RVAs `0x3c5f` and `0x3d9b`). `Area::point_is_over_transitional_background_sprite` checks the prop's `_State1` or `_Entire` rectangle (`0x685550`). `Sprite_Bi_State_Alpo::on_state_changed` switches a mark's drawing byte at `0x4510` (`0x65929c–0x659334`).
 
-The original host saves a type 29 sprite's draw rectangle, palette colour, floor flag, drawing flag and variant (`0x5e5ad4–0x5e5b90`). On load it centres the mark at that rectangle and gives `InitStain` the same variant, skipping the random draw and the moving part of a drip (`0x5e513e–0x5e5240`, `0x62801c–0x628031`). The [browser record](storage.md#what-the-browser-keeps) derives visibility from the restored doors and panes, so a mark on a door that starts shut is visible again.
+The house reads [saved stains](bugs/port/saved-food-stains.md) from each room supplied with `--toy-placements-dir`. The original host saves a type 29 sprite's draw rectangle, palette colour, floor flag, drawing flag and variant (`0x5e5ad4–0x5e5b90`). On load it centres the mark at that rectangle and gives `InitStain` the same variant, skipping the random draw and the moving part of a drip (`0x5e513e–0x5e5240`, `0x62801c–0x628031`). The [browser record](storage.md#what-the-browser-keeps) derives visibility from the restored doors and panes, so a mark on a door that starts shut is visible again.
 
 The [prepared drawings](../../tools/babyz/kitchen_feeding.py) come from `SPLAT_X1` in `BabyzRez.dll`. `Sprite_Stain::InitStain` (`0x627ed4–0x628aff`) picks one of two floor marks or nine wall marks. The first three wall choices play `AnimDrip1` to `AnimDrip3` followed by the corresponding `Last` frame. The others are `Splat1` to `Splat6`. Each drip keeps the origin that centres its final rectangle on the serving. The [rebuilt comparisons](../../tests/babyz/test_installed_kitchen.py) check the groups and their bounds.
 
@@ -501,6 +501,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | --- | --- |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
 | [A rejected Spoon slot](bugs/port/rejected-chest-slot.md) | A Spoon could reclaim a chest slot on a later visit. |
+| [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |
 | [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | Fling food in another room and use a Sponge to wipe it up. |
 | [Play toys fell through the high chair tray](bugs/port/high-chair-play-toys.md) | Bring toys to the Kitchen and leave them on either tray for a seated baby. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |

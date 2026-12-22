@@ -29,7 +29,7 @@ from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRA
                                          matching_saved_appearance, movable_dolls,
                                          movable_toy_element, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits, saved_center,
-                                         saved_toy_placements, sound_bank, storage_panel, window_audio)
+                                         saved_stains, saved_toy_placements, sound_bank, storage_panel, window_audio)
 from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
@@ -392,7 +392,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         middle = middle_cabinet_placements.read_bytes() if middle_cabinet_placements is not None else None
         data = json.dumps(saved_foods(placements, cabinet, frozen, left=left, middle=middle), separators=(",", ":"))
         foods = f' data-kitchen-foods="{escape(data)}"'
-    scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}{foods}{zones}>{content}</div>'
+    scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}{foods}{zones}{saved_stains(host, width, height)}>{content}</div>'
     below = care_output(save, adoption.code.fatness if adoption else None) if feeding else ""
     scripts = (f'{feeding_scripts(game_dir, language, spoon=bool(closet)) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
                f'{closet_script(game_dir, room, language) if closet else ""}{sink_script}')
