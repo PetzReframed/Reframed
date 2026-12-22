@@ -6,6 +6,7 @@ import test from "node:test";
 import {aimFudger, bindBabyPicking, chickenPoxSpots, composeJam, createBabyState, normalizeTurn, resolveRand, runMetascript, scriptChoices,
   searchGoals, setJustOccurred, urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
 import {speechMemory} from "../../web/babyz/speech.mjs";
+import {BABY_NAMES} from "./kept-baby-fixture.mjs";
 import {lookList, unmindful} from "./looks-fixture.mjs";
 
 const draws = words => () => {
@@ -574,6 +575,10 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
     // State 51 with two frames per action. The fall's metascript goes through the transition to 470.
     const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
     scripts.standing = {transitions: [388, 395, 397, 399, 434, 468, 469, 471, 472, 474, 510, 513], before: {}};
+    if (music) {
+      scripts.actions[663] = [[["playAction2", 655, 2], ["lookAtUser0"]]];
+      scripts.standing.transitions.push(653, 654);
+    }
     scripts.actions[511] = [[["playTransitionToAction1", 470], ["playAction2", 470, 1]]];
     scripts.standing.before["stand-469-0-"] = {1: [["playAction2", 512, 1]]};
     scripts.actions[512] = [[["lookAtUser0"]]];
@@ -594,6 +599,7 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
       400: "33,33", 434: "32,4", 468: "33,47", 469: "33,48", 470: "48,48", 471: "48,23", 472: "32,47",
       473: "47,47", 474: "47,33", 494: "47,47", 495: "47,47", 503: "47,3", 509: "47,47",
       510: "47,3", 513: "33,4", 652: "47,48",
+      ...music ? {653: "47,64", 654: "64,47", 655: "64,64"} : {},
     })) {
       const prefix = `stand-${action}-0-`;
       scripts.variants[action] = [prefix];
@@ -2381,6 +2387,36 @@ test("a Kitchen rivalry throw can send a loose Spoon or Milk Bottle at the inten
   }
 });
 
+test("a baby gathers a Spoon or Milk Bottle from the same free grip through the reach", () => {
+  for (const kind of ["spoon", "bottle"]) {
+    for (const change of ["none", "feeding", "bite during reach", "grab again"]) {
+      const tool = kitchenGift(kind, {held: "true", hand: "500,690"});
+      tool.babyzGrip = {held: change !== "feeding"};
+      const baby = collectingBaby({toy: tool, held: true});
+      if (change === "feeding") {
+        assert.notEqual(baby.resumes()[0], "hoardSprites");
+        continue;
+      }
+      assert.equal(baby.resumes()[0], "hoardSprites", kind);
+      assert.ok(baby.updates(3).flat().includes("pick-247-2"));
+      if (change === "none") {
+        for (let i = 0; i < 64 && !baby.sent("toy-baby-drop").length; i++) baby.update();
+        assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: tool.id, offered: true}]);
+        assert.equal(baby.scene.dataset.heldToy, undefined);
+        assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: tool.id}]);
+      } else {
+        tool.babyzGrip.held = false;
+        if (change === "grab again") tool.babyzGrip = {held: true};
+        baby.words.fill(0);
+        baby.updates(5);
+        assert.deepEqual(baby.sent("toy-baby-hold"), [], change);
+        assert.deepEqual(baby.sent("toy-used"), [], change);
+        assert.equal(baby.scene.dataset.heldToy, tool.id);
+      }
+    }
+  }
+});
+
 test("a Kitchen collection uses the tool's draw point for the 100 pixel limit", () => {
   for (const offset of [0, 1]) {
     const tool = kitchenGift("spoon", {drawRect: `-20,-10,${-2 * offset},10`});
@@ -3575,6 +3611,36 @@ test("the baby can learn the Record Player and swat its body at the draw point",
   start();
   baby.updates(8);
   assert.deepEqual(learned, [10062]);
+});
+
+test("a filename starting with disco or the original dancer name selects the standing dance", () => {
+  for (const [file, name, dance] of [
+    ["DiScO Practice.mid", BABY_NAMES.kept, true],
+    ["Practice Disco.mid", BABY_NAMES.kept, false],
+    ["Practice.mid", BABY_NAMES.dancer, true],
+    ["Practice.mid", BABY_NAMES.dancer.toLowerCase(), false],
+  ]) {
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true,
+      music: true, standing: true, stored: {adoptionName: name}, entry: "4,4", words: Array(800).fill(0)});
+    const player = {type: 47, concept: 104, rect: [480, 670, 520, 710], playing: () => true,
+                    style: () => 0, song: () => file};
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.words.unshift(400);
+    baby.binding.pushed({event: 17, at: [500, 690], sprite: player});
+    const poses = [];
+    for (let i = 0; i < 32; i++) {
+      baby.update();
+      poses.push(baby.href());
+    }
+    assert.ok(baby.resumes().includes("reactToMusic"));
+    assert.equal(poses.includes("#stand-655-0-0"), dance, poses.join(" "));
+    if (dance) {
+      assert.ok(poses.includes("#stand-653-0-0"), poses.join(" "));
+      assert.ok(poses.includes("#stand-468-0-0") || poses.includes("#stand-472-0-0"));
+    }
+  }
 });
 
 test("dancers can watch an available playmate and return to the record when the partner leaves", () => {

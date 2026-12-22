@@ -169,6 +169,12 @@ export function bindToyChest(doc, clock = globalThis) {
     add(detail, slot);
     detail.accepted = true;
   });
+  doc.addEventListener("babyz-chest-remove", ({detail: {toy}}) => {
+    const slot = Number(toy.dataset.chestSlot), item = occupied.get(slot);
+    if (item?.toy !== toy) return;
+    item.group.remove();
+    occupied.delete(slot);
+  });
 
   function point(event) {
     const bounds = view.getBoundingClientRect();

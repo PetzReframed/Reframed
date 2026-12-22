@@ -1331,6 +1331,76 @@ def check_records(page):
     page.wait_for_timeout(65)
     page.mouse.up()
     expect(slots).to_have_count(15)
+    check_imported_record(page, slots)
+
+
+def check_imported_record(page, slots):
+    """Play a new record without reloading, then delete it while mounted."""
+    original = slots.locator("title").all_text_contents()
+    manager = page.get_by_role("dialog", name="File Manager")
+
+    def open_records():
+        open_menu(page, "files")
+        page.locator("#babyz-local-files-open").click()
+        expect(page.locator("#house-files")).to_be_hidden()
+        manager.locator('[data-local-files-folder="records"]').click()
+
+    # One quarter note at 96 ticks per beat, half a second at the default tempo.
+    track = bytes([0, 0x90, 60, 96, 96, 0x80, 60, 0, 0, 0xff, 0x2f, 0])
+    midi = struct.pack(">4sIHHH4sI", b"MThd", 6, 0, 1, 96, b"MTrk", len(track)) + track
+    name = "One Note.mid"
+    open_records()
+    with page.expect_file_chooser() as chooser:
+        manager.locator("[data-file-upload]").click()
+    chooser.value.set_files({"name": name, "mimeType": "audio/midi", "buffer": midi})
+    row = manager.locator("[data-local-files-row]").filter(has_text=name)
+    expect(row).to_be_visible()
+    manager.press("Escape")
+    expect(manager).to_be_hidden()
+    expect(slots).to_have_count(16)
+    slot = slots.filter(has_text=f'Song: "{Path(name).stem}"')
+    start, target = slot.evaluate("""node => {
+      const cabinet = node.ownerSVGElement, player = document.getElementById("record-player");
+      cabinet.scrollIntoView({block: "center"});
+      const data = JSON.parse(document.getElementById("family-room-record-data").textContent);
+      const center = (svg, [l,t,r,b], dx = 0, dy = 0) => {
+        const p = new DOMPoint((l+r)/2 + dx, (t+b)/2 + dy).matrixTransform(svg.getScreenCTM());
+        return [p.x, p.y];
+      };
+      window.midiEvents = [];
+      document.addEventListener("babyz-audio", function listen({detail: {audio, group}}) {
+        if (group !== "music") return;
+        document.removeEventListener("babyz-audio", listen);
+        for (const type of ["play", "ended", "error", "pause"]) {
+          audio.addEventListener(type, () => midiEvents.push(audio.muted ? "muted" : type));
+        }
+      });
+      const [x,y,w,h] = data.rects[data.groups.grabbed[0]], [hx,hy] = data.holdMagic;
+      const rect = player.dataset.drawRect.split(",").map(Number);
+      return [center(cabinet, data.slots[node.dataset.slot]), center(player.ownerSVGElement, rect, hx-x-w/2, hy-y-h/2)];
+    }""")
+    page.mouse.move(*start)
+    page.mouse.down()
+    custom = page.locator("[data-record-layer] [data-record]:not([data-audio])")
+    expect(custom).to_have_attribute("data-held", "true")
+    page.mouse.move(*target)
+    page.wait_for_timeout(65)
+    page.mouse.up()
+    page.wait_for_function("() => midiEvents.some(event => event !== 'play')", timeout=8000)
+    assert page.evaluate("midiEvents") == ["play", "ended"]
+    expect(custom).to_be_visible()
+    open_records()
+    row.click()
+    manager.get_by_role("button", name="Delete", exact=True).click()
+    question = manager.locator("[data-local-files-confirm]")
+    expect(question).to_contain_text(name)
+    question.get_by_role("button", name="Delete", exact=True).click()
+    expect(row).to_have_count(0)
+    manager.press("Escape")
+    expect(manager).to_be_hidden()
+    expect(custom).to_have_count(0)
+    expect(slots).to_have_count(15)
+    assert slots.locator("title").all_text_contents() == original
 
 
 def check_spoon_travel(page):

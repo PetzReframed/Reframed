@@ -109,6 +109,7 @@ class PageModuleTests(unittest.TestCase):
     def test_the_room_modules_reach_the_shared_backup_code_only_through_bare_names(self):
         sources = module_sources(ROOM_MODULES)
         for name in ("babyz/save-copy.mjs", "babyz/storage-page.mjs", "babyz/backup.mjs", "babyz/storage.mjs",
+                     "babyz/record-library.mjs", "babyz/record-audio.mjs", "babyz/record-score.mjs",
                      "babyz/care-fields.mjs", "shared/browser-backup-core.js", "shared/browser-file-backup.js",
                      "vendor/fflate.js", "babyz/photos.mjs", "babyz/camera.mjs", "babyz/camera-plan.mjs",
                      "babyz/book.mjs", "babyz/book-plan.mjs", "babyz/local-files.mjs", "babyz/local-files-plan.mjs"):

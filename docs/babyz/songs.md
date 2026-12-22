@@ -28,6 +28,16 @@ The references below identify the tunes and particular historical variants. The 
 | `This Old Man.mid` | [Baring-Gould and Sharp, *English Folk-Songs for Schools*, no. 46, p. 94](https://archive.org/details/englishfolksongs00bari/page/94/mode/1up) |
 | `Twinkle.mid` | *Twinkle, Twinkle, Little Star* uses the traditional *Ah, vous dirai-je maman* tune heard in the [theme of Mozart's variations, K. 265](https://www.bach-cantatas.com/Uni/Mozart_12_Variations_K.265.pdf#page=1) |
 
+## Adding your own records
+
+Open **File → File Manager → Records** and upload a `.mid` or `.midi` file. The new disc appears in the Family Room cabinet right away. Drag it onto the Record Player. To try the [standing dance](autonomous-play.md), use a song whose name begins with `disco`. A baby who decides to dance can use the special moves.
+
+Download a copy or delete the song in the same folder. Deleting it also removes the disc from the room and stops it if it is playing. The [household backup](storage.md#restore) includes the files. Restoring a backup keeps the personal songs already here. If a different song uses the same name, restore stops before it replaces the library. Give each song its own name, distinct from the fifteen built-in records.
+
+The [library](../../web/babyz/record-library.mjs) holds up to 32 personal records and 512 KiB in total. Each song can use up to 128 KiB and last up to five minutes. The [reader](../../web/babyz/record-score.mjs) accepts format 0 and 1 MIDI with ticks per beat. It limits each score to 32 tracks, 32,768 events, 8,192 notes, 128 note starts per second and 64 simultaneous notes. All fifteen original scores and the fifteen Reframed arrangements pass these limits.
+
+The [browser player](../../web/babyz/record-audio.mjs) synthesizes the notes with simple instrument and percussion sounds. The music mute setting applies. A baby reacts to a personal song once its audio starts. If the browser blocks playback for five seconds, right-click the player to try again. Instrument sounds can differ from DirectMusic. The built-in records still use their prepared recordings.
+
 ## The songs
 
 The installation's `Resource\Songz` folder holds fifteen MIDI files: `Bingo.mid`, `Brahms.mid`, `Good Fellow.mid`, `London Bridge.mid`, `Mary Had.mid`, `Minuet G.mid`, `Old MacDonald.mid`, `Polly Wolly.mid`, `Pop Goes.mid`, `Rockabye.mid`, `Row Row.mid`, `Skip To.mid`, `Sonatina.mid`, `This Old Man.mid` and `Twinkle.mid`. It holds no instrument set: DirectMusic supplies the instruments.
@@ -175,7 +185,7 @@ What the page leaves out:
 - Where the game's data file keeps `Record Color Table` and `Song File` values. They are not in `baby.dat` or `Resource\Keys` as plain text.
 - When the game writes a record's `Song File` value and whether reopening the original game restores a disc to the turntable.
 - What the flag at shell byte `0x2b` that the music goal tests means.
-- What action 663 shows, and how the dance looks in the running original.
+- How the timing of the standing dance compares with the running original.
 - How the game decides that it has been bought.
 - Whether the Family Room's mask prop, `Record_Closet_Mask.flm`, draws above the cabinet's records, and which sound, if any, a record makes when it goes on the player.
 - Which routine, if any, plays `Record.toy`'s own sound list and its `RECORD_DROP` recording.

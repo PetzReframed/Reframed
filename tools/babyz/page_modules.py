@@ -27,7 +27,7 @@ SPEECH_MODULE = WEB / "babyz/speech.mjs"
 # The entries of a playable room's import map: the renaming form, the storage controls, the Back Up and Restore
 # that the controls load at their first use, the closets and the live drawing.
 ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE, LIVE_MODULE, SPEECH_MODULE,
-                WEB / "babyz/crib-toys.mjs")
+                WEB / "babyz/crib-toys.mjs", WEB / "babyz/record-audio.mjs")
 # The Back Yard's bunny imports the live drawing used by the baby (babyz/toys.md#the-bunny).
 BUNNY_MODULE = WEB / "babyz/bunny.mjs"
 # The butterflies in the Attic and Back Yard import the bubbles' random walks

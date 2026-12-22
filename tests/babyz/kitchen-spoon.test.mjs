@@ -1772,6 +1772,48 @@ test("a baby can stop a moving Spoon or Milk Bottle on the floor and release the
   }
 });
 
+test("a gathering baby can take the cursor's utensil between feeds without a second drop", () => {
+  for (const id of ["spoon", "milk-bottle"]) {
+    const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{at: [210, 200]}]}]);
+    const toy = k.scene.querySelector(id === "spoon" ? "[data-mouth-ball]" : "[data-nipple-ball]");
+    const hit = toy.querySelector("rect");
+    hit.hasPointerCapture = pointer => hit.captured === pointer;
+    hit.releasePointerCapture = () => { delete hit.captured; };
+    const take = offered => {
+      const detail = {toy: toy.id, actor: "playmate1-", offered};
+      k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+      return detail.accepted;
+    };
+    trayPointer(hit, "pointerdown", [210, 200]);
+    const old = toy.babyzGrip;
+    assert.equal(old.held, true);
+    trayPointer(hit, "pointercancel", [210, 200]);
+    trayPointer(hit, "pointerdown", [210, 200]);
+    const grip = toy.babyzGrip;
+    assert.equal(old.held, false);
+    assert.equal(grip.held, true);
+    assert.equal(take(false), false);
+    k.doc.dispatchEvent(new Event(id === "spoon" ? "babyz-spoon-bite" : "babyz-suckle-start"));
+    assert.equal(grip.held, false);
+    assert.equal(take(true), false);
+    assert.equal(k.held(), toy);
+    k.doc.dispatchEvent(new Event(id === "spoon" ? "babyz-spoon-restore" : "babyz-suckle-end"));
+    assert.equal(grip.held, true);
+    assert.equal(take(true), true);
+    assert.equal(grip.held, false);
+    assert.equal(hit.captured, undefined);
+    assert.equal(toy.dataset.hand, undefined);
+    assert.equal(toy.dataset.held, undefined);
+    assert.equal(k.scene.dataset.heldToy, undefined);
+    toy.setAttribute("transform", "translate(260 210)");
+    trayPointer(hit, "lostpointercapture", [310, 200]);
+    trayPointer(hit, "pointerup", [310, 200]);
+    k.settle();
+    assert.deepEqual(placeOf(toy), [260, 210]);
+    assert.equal(toy.dataset.babyHolder, "playmate1-");
+  }
+});
+
 test("a visiting baby claims a tray utensil until its own release or the player takes it", () => {
   for (const id of ["spoon", "milk-bottle"]) {
     const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{tray: 0}]}]);

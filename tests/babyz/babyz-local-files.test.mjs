@@ -6,6 +6,8 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import test from "node:test";
+import {song} from "./midi-fixture.mjs";
+import {addRecord, readRecordLibrary, RECORDS_KEY, removeRecord} from "../../web/babyz/record-library.mjs";
 import {BOOK_PAGES, CAPTION_LIMIT, bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {bindBabyzLocalFiles} from "../../web/babyz/local-files.mjs";
 import {babyBookArchive, babyBookName, BabyzFileError, bookPhotoName, checkBitmap, gameBitmap, gamePalette,
@@ -291,12 +293,17 @@ function browserDatabases() {
 }
 
 // The house page's buttons and palette with File Manager bound, and the window once it is open.
-function housePage({books = true, house, confirm, frames = false} = {}) {
+function housePage({books = true, house, confirm, frames = false, records = false} = {}) {
   const {doc, add} = localFilesDocument();
   const beside = add("babyz-book-open", "button");
   beside.after = node => doc.body.append(node);
   add("babyz-photo-palette").dataset.palette = COLORS.join(",");
   const room = {scene: {}, frames: [], saved: true};
+  if (records) {
+    add("family-room-records");
+    room.changes = 0;
+    doc.dispatchEvent = event => { if (event.type === "babyz-records-changed") room.changes++; };
+  }
   if (frames) {
     add("babyz-photo-frame", "template");
     add("house-camera-button", "button");
@@ -401,6 +408,48 @@ test("File Manager refuses to frame a photo after a room change, replacement, de
   assert.equal(view.status().dataset.code, "gone");
   assert.equal(view.row(name), null);
   assert.deepEqual(room.frames, []);
+});
+
+test("MIDI files in Records change the cabinet live and download byte for byte", async () => {
+  const page = housePage({records: true}), {view, room} = page;
+  await page.open();
+  view.folder("records").click();
+  const name = "My record.MID", bytes = song(61);
+  view.upload([upload(name, bytes), upload("Broken.mid", bytes.slice(2)), upload("My record.midi", song())]);
+  await localFilesIdle(view);
+  assert.deepEqual(view.results().map(line => line.kind), ["added", "refused", "refused"]);
+  assert.equal(room.changes, 1);
+  view.row(name).click();
+  view.button("Download").click();
+  await localFilesIdle(view);
+  assert.deepEqual(await downloaded(page), bytes);
+  assert.equal(view.button("Rename").disabled, true);
+  view.button("Delete").click();
+  view.question().buttons[1].click();
+  assert.equal(room.changes, 1);
+  assert.ok(view.row(name));
+  view.button("Delete").click();
+  view.question().buttons[0].click();
+  await localFilesIdle(view);
+  assert.equal(room.changes, 2);
+  assert.equal(view.row(name), null);
+  assert.equal(page.storage.getItem(RECORDS_KEY), null);
+});
+
+test("deleting a selected record cannot discard a replacement from another tab", async () => {
+  const page = housePage({records: true}), {view, storage} = page;
+  const name = "Solo.mid";
+  addRecord(storage, name, song(61));
+  await page.open();
+  view.folder("records").click();
+  view.row(name).click();
+  view.button("Delete").click();
+  removeRecord(storage, name);
+  addRecord(storage, name, song(73));
+  view.question().buttons[0].click();
+  await localFilesIdle(view);
+  assert.deepEqual(readRecordLibrary(storage.getItem(RECORDS_KEY)), [{file: name, bytes: song(73)}]);
+  assert.equal(page.room.changes, 0);
 });
 
 test("house folders offer a download and the action for the selected baby's location", async () => {

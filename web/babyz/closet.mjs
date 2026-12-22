@@ -98,7 +98,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     node, hit: rects(node.dataset.hit)[0], state: 0, repeat: 0, step: node.dataset.closetButton === "up" ? -1 : 1,
     frames: Array.from(node.querySelectorAll("[data-button-state]"))}));
   let countTimer = null, buttonTimer = null, pointer = null, at = null;
-  const closet = {position: start, counts: slots.map(() => 0), slots, columns, isOpen};
+  const closet = {position: start, start, limit, counts: slots.map(() => 0), slots, columns, isOpen};
   // SpriteCloset::toy_can_be_instantiated (VA 0x6605f7) checks the unique flag for both drawing and pickup.
   // GetHostList searches this area and its child hosts (0x660667, 0x66068d). A packed book travels with
   // the chest even when its hidden SVG still belongs to the room where the hand packed it.
@@ -154,7 +154,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   closet.scroll = step => {
     // The position moves within 0 to the limit less one, with slot 0 of the closets' sound list. Either way every
     // count goes back to 0.
-    if (step < 0 ? closet.position > 0 : closet.position < limit - 1) {
+    if (step < 0 ? closet.position > 0 : closet.position < closet.limit - 1) {
       closet.position += step;
       (options.scrolled ?? (() => doc.dispatchEvent(new CustomEvent("babyz-closet-scroll"))))();
     }
@@ -164,7 +164,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   closet.reset = () => {
     // InitTempAlpo builds the room's closets on every entry, so a closet starts again from its first position with
     // no slot counting and its buttons in state 0.
-    closet.position = start;
+    closet.position = closet.start;
     closet.counts.fill(0);
     for (const button of buttons) button.state = button.repeat = 0;
     closet.refresh();

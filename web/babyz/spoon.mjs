@@ -437,6 +437,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     scene.dataset.heldToy = spoon.id;
     showGrabTip(doc, spoon);
     spoon.dataset.held = "true";
+    // A collecting baby follows this grip only. A bite reserves the Spoon until RestoreSpoon.
+    spoon.babyzGrip = {get held() { return spoon.babyzGrip === this && !bitten; }};
     hit.setPointerCapture(event.pointerId);
     spoon.dataset.hand = point.join(",");
     hand = null;
@@ -535,6 +537,11 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     if (!motion && scene.babyzNeedsFall?.(spoon, rect, behind)) fall(0, 0, true);
   };
   spoon.addEventListener("babyz-utensil-grip", () => {
+    if (pointer !== null) {
+      const id = pointer;
+      release();
+      if (hit.hasPointerCapture?.(id)) hit.releasePointerCapture(id);
+    }
     motion?.stop();
     endTurn();
   });
@@ -601,8 +608,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
       detail.taken = true;
     });
   }
-  function release(event, cancel) {
-    if (event.pointerId !== pointer) return;
+  function release(event, cancel = false) {
+    if (event && event.pointerId !== pointer) return;
     // GetDropTest sees the held rectangle before RunClicksDropped aims the Spoon at rest (0x640a78, 0x640c83).
     // GetDrawPoint halves the sums of the edges toward zero (0x42c6f7-0x42c718).
     const [x, y] = translationOf(spoon), [left, top, right, bottom] = pair("drawRect");
@@ -618,6 +625,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
       timer = null;
     }
     delete scene.dataset.heldToy;
+    delete spoon.babyzGrip;
     delete spoon.dataset.held;
     delete spoon.dataset.hand;
     finishCribLift(spoon, cancel);
@@ -628,6 +636,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     }
     const slot = spoon.dataset.cabinetSlot;
     delete spoon.dataset.cabinetSlot;
+    if (!event) return; // The baby takes the grip directly, without a drop.
     if (cancel && spoon.dataset.chestSlot !== undefined) {
       restoreSlot();
       return;

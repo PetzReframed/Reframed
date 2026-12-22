@@ -29,6 +29,7 @@ import {readCareFields} from "./care-fields.mjs";
 import {adoptionProgress} from "./house-import.mjs";
 import {roomToyPlan} from "./room-restore.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
+import {mergeRecordLibraries, readRecordLibrary, RECORDS_KEY} from "./record-library.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
   babyzEntries, babyzRelationsKey, babyzRoomStateKey, babyzToyKey, babyzStorageKey, houseBaby, keptBabies, readAdoption, readMeetings,
   BABYZ_KITCHEN_FOODS, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, playmateIds, validAppearance} from "./storage.mjs";
@@ -71,13 +72,14 @@ async function keptPhotos(photos) {
 
 // Only a house baby can be selected in the public house. A prepared code adoption needs
 // its own page. Check the pointer against this ZIP, never against the receiving browser.
-function checkAdoptions(settings, babies, houseFirst, unreadableIds) {
+function checkHousehold(settings, babies, houseFirst, unreadableIds) {
   const ids = [];
   const selected = settings.find(([key]) => key === HOUSE_BABY_KEY)?.[1];
   const group = settings.find(([key]) => key === HOUSE_PLAYMATES_KEY)?.[1];
   const home = new Set();
   const visiting = new Set();
   for (const [key, value] of settings) {
+    if (key === RECORDS_KEY) readRecordLibrary(value);
     if (!key.startsWith(GRANDMA_PREFIX)) continue;
     const id = key.slice(GRANDMA_PREFIX.length);
     if (value !== "1" || id === selected) throw new Error("Invalid visit to Grandma's House.");
@@ -171,7 +173,7 @@ export async function exportBabyzBackup({storage, photos = null, liveVisits = ne
   const unreadableIds = houseFirst ? new Set() : null;
   const {babies, unreadable} = keptBabies(source, unreadableIds);
   const settings = babyzEntries(source, babyzRoomStateKey);
-  checkAdoptions(settings, babies, houseFirst, unreadableIds);
+  checkHousehold(settings, babies, houseFirst, unreadableIds);
   if (babies.some(baby => baby.save.length > BABYZ_BACKUP_LIMITS.babyBytes)) {
     throw new Error("Back Up stopped because a saved baby exceeds the 1 MiB limit for Restore.");
   }
@@ -383,7 +385,7 @@ async function readBabyzBackup(file, photos, houseFirst) {
     ids.get(BABYZ_BACKUP_SETTINGS_MEMBER), {format: BABYZ_BACKUP_SETTINGS_FORMAT, accepts: babyzRoomStateKey}) : null;
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
-  const adoptions = checkAdoptions(settings ?? [], babies ?? [], houseFirst);
+  const adoptions = checkHousehold(settings ?? [], babies ?? [], houseFirst);
   return {babies, settings, adoptions, photoEntries, withBabies, withSettings};
 }
 
@@ -511,7 +513,11 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
         throw new Error(conflict);
       }
     }
-    if (withSettings) keepBabyBooks(storage, current, next, babies, houseFirst);
+    if (withSettings) {
+      keepBabyBooks(storage, current, next, babies, houseFirst);
+      const library = storage.getItem(RECORDS_KEY);
+      if (library !== null) next.set(RECORDS_KEY, mergeRecordLibraries(next.get(RECORDS_KEY) ?? null, library));
+    }
     // Care that has no place in the native save lives among the settings. Keep
     // it with any baby left in place by a restore of another house.
     function keepSettings(id) {

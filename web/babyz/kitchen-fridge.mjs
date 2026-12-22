@@ -1406,13 +1406,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       const toy = doc.getElementById(id);
       return toy?.dataset.mouthBall || toy?.dataset.nippleBall ? toy : null;
     };
-    const available = toy => !toy.dataset.held && !toy.dataset.babyHolder &&
+    const available = (toy, offered = false) =>
+      (offered ? toy.babyzGrip?.held === true && toy.closest(".scene")?.dataset.heldToy === toy.id : !toy.dataset.held) &&
+      !toy.dataset.babyHolder &&
       toy.dataset.chestSlot === undefined && toy.dataset.cribX === undefined && toy.dataset.tubSlot === undefined &&
       toy.getAttribute("display") !== "none";
     doc.addEventListener("babyz-toy-baby-hold", ({detail}) => {
       const toy = utensil(detail.toy);
       if (!toy) return;
-      const accepted = available(toy);
+      const accepted = available(toy, detail.offered);
       if (detail.actor) detail.accepted = accepted;
       if (!accepted) return;
       toy.dispatchEvent(new Event("babyz-utensil-grip"));
@@ -1677,6 +1679,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // Restored food and local toys claim their places first, whichever room binds first.
   scene.addEventListener("babyz-shelf-restore", ({detail}) => {
     detail.accepted = storeToy(detail.kind ?? detail.toy.dataset.toyKind, detail.slot, detail.toy);
+  });
+  scene.addEventListener("babyz-shelf-remove", ({detail: {toy}}) => {
+    const slot = Number(toy.dataset.shelfSlot);
+    if (contents[slot]?.roomToy !== toy) return;
+    contents[slot].remove();
+    contents[slot] = null;
   });
   fridge.dataset.ready = "";
   for (const toy of scene.querySelectorAll("[data-shelf-slot]")) toy.dispatchEvent(new Event("babyz-shelf-sync"));

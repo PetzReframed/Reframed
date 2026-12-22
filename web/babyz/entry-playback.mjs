@@ -1954,7 +1954,7 @@ const PLANS = {
   // one below 10 (0x56a8a1-0x56aa7c). A baby that dances and does not cry goes on to step 8, and any other to step 44
   // (0x56aa8b-0x56aac4). Step 4 is never reached.
   //
-  // Step 8 plays metascript 382 with the player as the interactor (PlayScript3, 0x56ac78). Step 10 tries each
+  // Step 8 plays dance 382 or 663 with the player as the interactor (PlayScript3, 0x56ac78). Step 10 tries each
   // eligible baby in turn at 30% (0x56ace1-0x56adee). Step 12 watches the first chosen baby for one sitting
   // action. Step 14 repeats that watch at 75% or returns to the solo dance (0x56b0be-0x56b2c9).
   // Step 44 sets the step a resumed plan starts from to step 0 and plays
@@ -1968,7 +1968,7 @@ const PLANS = {
   // 0x56b872-0x56b91c), which plays GetNearestActionForCorePose(0) and watches the player (WaitAndWatchSprite2, slot
   // +0x840, 0x56b2d1-0x56b315). Step 20 rewards the baby and
   // succeeds (0x56b363, 0x56b37d). The running phase first fails the plan for a player in a container
-  // (IsSpriteInContainer1, slot +0x460, 0x56b478), which the page takes the player never to be.
+  // (IsSpriteInContainer1, slot +0x460, 0x56b478–0x56b49b), even while watching it after a song.
   7(goals, plan, page, goal, start) {
     if (start) Object.assign(plan, {emotion: null, sung: false, lullaby: false, along: false, dances: false, value: 0});
     goals.free.talk = false;
@@ -1993,7 +1993,7 @@ const PLANS = {
     } else if (plan.step === 8) {
       plan.paired = false;
       plan.target = null;
-      page.playScript(382, drawPoint(player.rect));
+      page.playScript(page.disco?.(player) ? 663 : 382, drawPoint(player.rect));
     } else if (plan.step === 10) {
       plan.target = page.dancePartners?.().find(() => percent(page) < 30) ?? null;
       return goals.setupGoToStep(plan, plan.target ? 12 : 8);
@@ -2015,6 +2015,7 @@ const PLANS = {
       page.playScript(percent(page) < 20 && page.crying() ? 65 : 387, drawPoint(player.rect));
     }
     if (plan.step % 4 !== 1) return;
+    if (player.inContainer?.()) return goals.planFailure();
     if (plan.step === 9 || plan.step === 45) {
       if (percent(page) < (plan.dances ? (plan.along ? 6 : 2) : 1)) {
         page.requestSound(percent(page) < 20 ? 24 : percent(page) < 7 ? 25 : percent(page) < 7 ? 109 : 379);
@@ -2026,7 +2027,9 @@ const PLANS = {
         plan.along = percent(page) < (plan.value ? 50 : 0);
       }
     }
-    if (plan.step !== 17 && page.frames() % 14 === 0 && !player.playing()) goals.setupGoToStep(plan, 16);
+    if (plan.step !== 17 && (page.shellFrame?.() ?? page.frames()) % 14 === 0 && !player.playing()) {
+      goals.setupGoToStep(plan, 16);
+    }
   },
   // BabyPlanPictureBook (0x56fc4a). The filter clears the parameter at 0x548046, so step 0 walks to the
   // book. Step 4 starts state 37. If the baby faces away from the pictures, the book moves out of range
@@ -3835,6 +3838,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
     onPillow: enterPillow, sitOnCouch: enterCouch, slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random,
     locomoteToCursor,
+    disco(player) {
+      // The baby name uses strcmp. Only the five filename bytes ignore case (0x56ab03).
+      return scripts?.actions[663] && (stored?.adoptionName === "Travolta" || /^disco/i.test(player.song?.()));
+    },
     dancePartners() {
       const partners = [];
       for (const [pose, other] of hands) {
@@ -4463,7 +4470,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const from = queuedEnd();
     const steps = TRANSITIONS.filter(name => doc.getElementById(name + "0")).map(name => [name, ...groupStates(name)]);
     // Standing practice adds transitions with more than one script. Draw a variant only on the chosen path.
-    if (scripts?.standing && (seat.play?.practice || [32, 33, 47, 48].includes(from))) {
+    if (scripts?.standing && (seat.play?.practice || [32, 33, 47, 48, 64, 65, 66].includes(from) ||
+        [64, 65, 66].includes(start))) {
       for (const action of scripts.standing.transitions) steps.push([action, ...groupStates(variants[action][0])]);
     }
     const path = seat.suppress || from === null || from === start ? [] : transitionPath(steps, from, start);
@@ -8624,7 +8632,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The Kitchen draws its own toys. Every Spoon and Milk Bottle is size 55–65,
     // inside the 80 and 99 limits. Jars and bowls are 100. Keep the size draw
     // for the first play with a particular copy (babyz/autonomous-play.md).
-    if (limit >= 65) toys.push(...looseFeedingToys().filter(utensil));
+    if (limit >= 65) {
+      for (const toy of looseFeedingToys(includeHand)) {
+        if (utensil(toy) && (!inHand(toy) || toy.babyzGrip?.held)) toys.push(toy);
+      }
+    }
     return toys;
   }
   // GetHaulToPoint uses the same bounds as the play point. Keep one per visit
@@ -8728,6 +8740,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The walk supplies action 283 and the drum supplies 529 where available.
     const state = seat.script;
     if (carried && carryLive && (state === 7 || state === 31)) return 262;
+    if ([47, 64, 65, 66].includes(state) && variants[473]) return 473;
     return [2, 10, 22, 29, 37, 38, 39].includes(state) ? 1
       : [4, 5, 8, 17, 18, 19, 20, 21, 28, 40].includes(state) ? 3
       : [23, 26, 48, 49, 51, 61].includes(state) ? 283 : state === 52 ? 525 : state === 55 ? 529 : 2;
@@ -8738,7 +8751,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const state = seat.script;
     const action = [7, 31, 59].includes(state) ? 262 : [9, 11, 12, 14].includes(state) ? 36
       : [27, 41, 50, 58].includes(state) ? 356 : state === 35 ? 650 : state >= 42 && state <= 46 ? 433
-      : [47, 64, 65, 66].includes(state) ? 473 : state === 53 ? 516 : state === 54 ? 521 : corePose();
+      : state === 53 ? 516 : state === 54 ? 521 : corePose();
     return scripts?.frames[action] || scripts?.variants?.[action] ? action : 2;
   }
   function locomoteToSprite(toy, {reach, tolerance, area, sit, point = null, watch = null, sprite = null, hand = false,

@@ -185,8 +185,9 @@ FOLLOW_UP_GROUPS = {73: FOLLOW_UP_46_390, 697: FOLLOW_UP_46_390,
 # with action 18, as in state 4 (case table at VA 0x59450a, VA 0x594337), and one in state 3 or 13 with action 17.
 # The pick-up's states 17 to 21 and the swat's state 40 share state 4's case. The states 38, 39 and 52 of the reaction
 # to clothes take action 54, as state 2 does, and action 17, as state 3 does. State 22 of the dance takes action 54, as
-# state 2 does, and state 61 action 290, as state 23 does (VA 0x594381).
-LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 28: 4, 40: 4, 22: 2, 53: 4, 55: 3, 61: 23}
+# state 2 does, and state 61 action 290, as state 23 does (VA 0x594381). The disco poses use the standing lift 502.
+LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 28: 4, 40: 4, 22: 2,
+               53: 4, 55: 3, 61: 23, 64: 47, 65: 47, 66: 47}
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
 # frames, the first two the same ones, and BuildTransition takes the baby from state 4 to 5 and back with actions 14
@@ -482,6 +483,9 @@ MUSIC_FOLLOW_UP = 696
 MUSIC_MOVES = {16: "idle-5-4-", 44: "follow-10-2-", 47: "follow-13-3-", 63: "music-16-3-", 269: "music-22-2-",
                295: "bath-25-3-", 370: "follow-29-2-", 543: "music-55-3-"}
 MUSIC_VOCAL = (379,)
+# The alternate dance in BabyPlanDanceSingOrListen (0x56ab03) reaches its three poses from standing.
+DISCO_TRANSITIONS = ((653, 47, 64), (654, 64, 47), (656, 64, 65), (658, 65, 66), (660, 66, 47))
+DISCO_MOVES = ((655, 64, 64), (657, 65, 65), (659, 66, 66))
 # State 39 plays actions in state 53 once the baby knows how to hit a key.
 PIANO_ACTIONS = (505, 516, 517, 518)
 PIANO_METASCRIPTS = (545, 546, 547, 548)
@@ -775,8 +779,8 @@ def standing_script(script):
     return frames, before
 
 
-def standing_groups(sources, master, *, playmates=False):
-    """The standing and walking actions, their transitions and the fall's metascripts."""
+def standing_groups(sources, master, *, playmates=False, disco=False):
+    """The standing and walking actions, optional dance moves, transitions and metascripts."""
     programs = metascripts(sources, (12, 13, 511, 512, 514))
     transitions = [action for action, start, end in STAND_TRANSITIONS if transition_action(master, start, end) == action]
     if not programs or len(transitions) != len(STAND_TRANSITIONS):
@@ -813,6 +817,17 @@ def standing_groups(sources, master, *, playmates=False):
                     variants["673"] = ["stand-673-0-"]
                     commands["stand-673-0-"] = before
                     programs.update(reaction)
+    if disco:
+        # Keep the ordinary dance and standing practice if any part of the alternate dance is missing.
+        dance = metascripts(sources, (663,))
+        if dance and all(transition_action(master, start, end) == n for n, start, end in DISCO_TRANSITIONS):
+            rows = [(f"stand-{n}-0-", n, start, end) for n, start, end in (*DISCO_TRANSITIONS, *DISCO_MOVES)]
+            moves, choices = table_groups(sources, master, {}, rows, cues=(24,))
+            if moves:
+                groups.extend(moves)
+                variants.update(choices)
+                programs.update(dance)
+                transitions.extend(n for n, _, _ in DISCO_TRANSITIONS)
     return groups, variants, programs, {"transitions": transitions, "before": commands}
 
 
@@ -1391,7 +1406,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False,
                     include_pillow: bool = False, include_speech: bool = False, include_standing: bool = False,
                     include_greetings: bool = False, include_carry: bool = False, include_voices: bool = False,
-                    include_entry_choices: bool = False) -> dict:
+                    include_entry_choices: bool = False, decode_poses: bool = True) -> dict:
+    """With decode_poses off, retain the same frame numbers with None for each pose, without reading BDT groups."""
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1405,6 +1421,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
 
     def frame_pose(frame):
         group = bisect_right(ends, frame)
+        if not decode_poses:
+            return group, frame - (ends[group - 1] if group else 0), None
         if group not in groups:
             groups[group] = decode_baby_animation_group(header, module.get("BDT", f"BABY{group}"), group)
         local = frame - groups[group]["firstFrame"]
@@ -1911,7 +1929,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         scripts.update(programs)
                                 if include_standing and "walk" in candidate["scripts"] and "vocalActions" in candidate:
                                     standing, choices, programs, practice = standing_groups(
-                                        sources, master, playmates="664" in scripts)
+                                        sources, master, playmates="664" in scripts, disco="382" in scripts)
                                     voices = vocal_actions(sources, (22, 108, 109, 110, 111, 361))
                                     if standing and voices:
                                         idle += standing

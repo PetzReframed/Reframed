@@ -303,10 +303,10 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # the page takes action 2 for.
         poses = {2: 1, 10: 1, 22: 1, 29: 1, 3: 2, 13: 2, 16: 2, 25: 2, 4: 3, 5: 3, 23: 283, 61: 283, 52: 525, 55: 529,
                  9: 36, 11: 36, 12: 36, 14: 36, 7: 262, 31: 262, 59: 262, 27: 356, 41: 356, 50: 356, 58: 356, 42: 433,
-                 46: 433, 47: 473, 64: 473, 66: 473, 53: 516, 54: 521, 35: 650}
+                 46: 433, 47: 473, 64: 473, 65: 473, 66: 473, 53: 516, 54: 521, 35: 650}
         self.assertEqual({state: self.pose_actions(state)[1] for state in poses}, poses)
-        # The lift of the dance's states 22 and 61 is that of states 2 and 23.
-        for state in (22, 61):
+        # The ordinary dance draws on the floor poses. The disco moves all use the standing lift.
+        for state in (22, 61, 64, 65, 66):
             self.assertEqual(self.pose_actions(state)[0], self.pose_actions(LIFT_STATES[state])[0], state)
 
 

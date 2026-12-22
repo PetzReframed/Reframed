@@ -3,6 +3,7 @@
 // (../shared/browser-local-files-window.js) with Babyz's folders. The forms of the files are local-files-plan.mjs's.
 // - In a stock house, Babyz and Grandma's House use the same roster, transfers and checks as the Babyz menu.
 //   Adding a file leaves the current baby in play. Switch Baby and Bring Home change who is playing.
+// - Records adds personal MIDI files to the Family Room and downloads the original bytes.
 // - Photos: Upload... keeps Windows bitmaps in the Picture Gallery. A collision with a linked, starred or renamed
 //   picture gives the incoming file a numbered name. For other conflicts the player chooses Replace or Skip.
 //   Download returns an imported bitmap byte for byte and a camera photo as the original's camera writes one.
@@ -18,10 +19,11 @@ import {canFramePhoto, frameGalleryPhoto, frameScene} from "./camera.mjs";
 import {babyBookArchive, babyBookName, BabyzFileError, checkBitmap, gameBitmap, gamePalette, PHOTO_BYTES,
   PHOTO_NAME_LIMIT, photoName, readBabyBook} from "./local-files-plan.mjs";
 import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, galleryBitmapName, loadShared} from "./photos.mjs";
+import {addRecord, readRecordLibrary, RECORDS_KEY, removeRecord} from "./record-library.mjs";
 
 const IDS = Object.freeze({open: "babyz-local-files-open", layer: "babyz-local-files", palette: "babyz-photo-palette",
   book: "babyz-book-open", photos: "babyz-photos-open"});
-const PHOTOS = "photos", BOOKS = "books", BABIES = "babies", GRANDMA = "grandma";
+const PHOTOS = "photos", BOOKS = "books", BABIES = "babies", GRANDMA = "grandma", RECORDS = "records";
 const KIND = "The Picture Gallery takes Windows bitmaps (.bmp), and the Baby Book its .babybook files.";
 const NO_BOOK = "This page has no Baby Book.";
 const FULL = `The Picture Gallery already keeps ${BABYZ_PHOTO_LIMIT} photos, all it can. Delete one there first.`;
@@ -85,6 +87,8 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
   } catch {
     return null;
   }
+  const records = Boolean(doc.getElementById("family-room-records"));
+  const recordsChanged = () => doc.dispatchEvent(new Event("babyz-records-changed"));
   const opener = doc.createElement("button");
   opener.type = "button";
   opener.id = IDS.open;
@@ -118,6 +122,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
   const session = ({p, t, i18n, size, message, result, refusedLine}) => {
     p.dialog.style.pointerEvents = "auto";
     p.members = [];
+    p.records = [];
     p.photos = [];
     p.books = [];
     let group, folders;
@@ -161,6 +166,14 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     }
     async function refresh() {
       p.members = house?.list() ?? [];
+      if (records) {
+        try {
+          p.records = readRecordLibrary(storage.getItem(RECORDS_KEY));
+        } catch (error) {
+          p.records = [];
+          message("Cannot open Records. " + error.message);
+        }
+      }
       p.photos = (await (await getGallery()).items()).filter(item => item.kind === "photo");
       p.books = keptBooks().map(name => {
         try {
@@ -171,6 +184,10 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       });
     }
     function entries(folder) {
+      if (folder === RECORDS) {
+        return p.records.map(({file, bytes}) => ({id: "record:" + file, key: file, name: file, size: bytes.length,
+          record: bytes, waiting: false, current: false}));
+      }
       if (folder === BABIES || folder === GRANDMA) {
         return p.members.filter(member => member.away === (folder === GRANDMA)).map(member => ({
           id: "baby:" + member.id, key: member.id, name: member.name, member, size: 0, waiting: false,
@@ -186,7 +203,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       return p.photos.map(item => ({id: "photo:" + item.key, key: item.key, name: item.name, size: item.size ?? 0, item,
         status: shown.has(item.key + " " + item.id) ? "book" : "gallery", waiting: false, current: false}));
     }
-    const texts = entry => entry.member ?
+    const texts = entry => entry.record ? [entry.name, "MIDI", size(entry.size), "Family Room"] : entry.member ?
       [entry.name, entry.member.native ? ".baby" : "Adoption", "",
         entry.current ? "Playing" : entry.member.away ? "Grandma's House" : "At home"] : entry.book ?
       [entry.name, "Baby Book", "", entry.book.pages ? pages(entry.book.pages.length) : "Cannot be read"] :
@@ -263,6 +280,15 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     }
 
     async function addFile(file, bytes, conflicts) {
+      if (records && /\.midi?$/i.test(file.name)) {
+        addRecord(storage, file.name, bytes);
+        recordsChanged();
+        result("added", file.name, t("localFiles.result.added", {name: file.name, folder: t("localFiles.folder.records"),
+          note: ""}), {folder: RECORDS, ready: true});
+        p.folder = RECORDS;
+        p.chosen = "record:" + file.name;
+        return;
+      }
       // The window groups equal parent paths. Separate their contents when
       // independent archives both carry a folder with that path.
       const {batch, sources} = group, archive = group.archives?.get(file);
@@ -300,7 +326,8 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         return;
       }
       if (!/\.bmp$/i.test(file.name)) throw new BabyzFileError("kind",
-        house ? "Choose a .baby or .babyz.json file. " + KIND : KIND);
+        (house ? "Choose a .baby or .babyz.json file. " : "") + KIND +
+        (records ? " Records takes MIDI files (.mid or .midi)." : ""));
       photoName(file.name);
       checkBitmap(bytes);
       const external = batch?.pix?.pictures.get(file);
@@ -423,6 +450,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         "pages with the file's?" : ""].filter(Boolean).join("\n");
     }
     async function read(entry) {
+      if (entry.record) return {name: entry.name, bytes: entry.record};
       if (entry.member) {
         const {file, done} = house.read(entry.member);
         return {name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), done};
@@ -461,9 +489,19 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       check: () => null,
       statusColumn: folder => folder === BOOKS ? "babyz.localFiles.column.pages" : "localFiles.column.where",
       renames: () => false,
-      deletes: () => false,
+      deletes: folder => folder === RECORDS,
+      deleteQuestion: ({entry}) => "Delete " + entry.name + " and remove its records from the house?",
+      remove({entry}) {
+        removeRecord(storage, entry.name, entry.record);
+        recordsChanged();
+        return entry.name + " was removed from the house.";
+      },
       keyRefused(entry, key) {
-        if (key === "Enter") return false;
+        if (key === "Enter" || entry.record && key === "Delete") return false;
+        if (entry.record) {
+          message("To rename a record, download it, change the filename and upload it again.");
+          return true;
+        }
         message(entry.member ? "Use the Babyz menu to manage your household." : entry.book ? BOOK_ACTIONS : PHOTO_ACTIONS);
         return true;
       },
@@ -509,7 +547,8 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       ([{createLocalFilesWindow}, {createBrowserI18n}, {createFileManagerFolders}]) => {
         panel = createLocalFilesWindow({container: layer, tree: createFileManagerFolders({storage, game: "babyz"}),
           folders: [...house ? [{id: BABIES, accepts: true}, {id: GRANDMA, accepts: true, uploads: false}] : [],
-            {id: PHOTOS, accepts: true}, ...books ? [{id: BOOKS, accepts: true}] : []],
+            {id: PHOTOS, accepts: true}, ...books ? [{id: BOOKS, accepts: true}] : [],
+            ...records ? [{id: RECORDS, accepts: true}] : []],
           folderActions,
           bounds: {fileBytes: PHOTO_BYTES, nameLength: PHOTO_NAME_LIMIT}, openStore: async () => ({close() {}}),
           download: ({name, bytes}) => download(new File([bytes], name)), reload: false, refusal, session,

@@ -4,6 +4,8 @@
 // tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
+import {song} from "./midi-fixture.mjs";
+import {addRecord, readRecordLibrary, RECORDS_KEY} from "../../web/babyz/record-library.mjs";
 import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup, restoreRoomToys} from "../../web/babyz/backup.mjs";
 import {keepBook} from "../../web/babyz/book-plan.mjs";
 import {ADOPTION_PREFIX, BABYZ_ROOMS, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, IMPORT_PREFIX, babyzBabyKey,
@@ -48,6 +50,39 @@ function archive(manifest, members = {}) {
 // An independent reader: every member in order, with its bytes.
 const unzip = async file => unzipSync(new Uint8Array(await file.arrayBuffer()));
 const parsed = bytes => JSON.parse(new TextDecoder().decode(bytes));
+
+test("restoring a house keeps new songs and refuses conflicting recordings without replacing either", async () => {
+  const {storage} = await household(), target = memoryStorage();
+  addRecord(target, "New.mid", song(77));
+  const older = await exportBabyzBackup({storage});
+  await restoreBabyzBackup({file: older.file, storage: target});
+  const first = {file: "New.mid", bytes: song(77)};
+  assert.deepEqual(readRecordLibrary(target.getItem(RECORDS_KEY)), [first]);
+  addRecord(storage, "First.mid", song(66));
+  const more = await exportBabyzBackup({storage});
+  for (let i = 0; i < 2; i++) await restoreBabyzBackup({file: more.file, storage: target});
+  assert.deepEqual(readRecordLibrary(target.getItem(RECORDS_KEY)), [{file: "First.mid", bytes: song(66)}, first]);
+  const before = babyzEntries(target);
+  addRecord(storage, "New.mid", song(71));
+  const other = await exportBabyzBackup({storage});
+  await assert.rejects(restoreBabyzBackup({file: other.file, storage: target}), /New.mid/);
+  assert.deepEqual(babyzEntries(target), before);
+});
+
+test("a household backup carries custom records and checks each score before replacing a library", async () => {
+  const storage = memoryStorage(), target = memoryStorage(OTHERS);
+  addRecord(storage, "Solo.mid", song(65));
+  const {file} = await exportBabyzBackup({storage});
+  await restoreBabyzBackup({file, storage: target});
+  assert.deepEqual(readRecordLibrary(target.getItem(RECORDS_KEY)), [{file: "Solo.mid", bytes: song(65)}]);
+  const entries = [[RECORDS_KEY, JSON.stringify([{file: "Missing.mid", data: "AAAA"}])]];
+  const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+  const damaged = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+    settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
+  await assert.rejects(restoreBabyzBackup({file: damaged, storage: target}), /MIDI/);
+  assert.equal(target.getItem(RECORDS_KEY), storage.getItem(RECORDS_KEY));
+  await assert.rejects(exportBabyzBackup({storage: memoryStorage(entries)}), /MIDI/);
+});
 
 test("windows, faucets, stains and travelling Milk Bottles make a settings-only round trip", async () => {
   const settings = [

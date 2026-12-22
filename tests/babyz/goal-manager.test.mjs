@@ -2635,16 +2635,54 @@ test("a blocked walk fails the reaction to music, and a song that ends on the wa
                                    ["setWant", 104, 25], ["generate"]]);
   assert.equal(goals.active().id, -1);
   assert.deepEqual(blocked.words, []);
-  // On the way word 396, a 99, asks for no sound, and the update whose shell count 14 divides finds the song ended.
+  // Time in the hand advances the shell clock while the planner pauses. The first poll
+  // at a multiple of 14 belongs to the shell. Word 396 skips the sound on the way.
   const view = musicPage();
   const walking = reactToMusic(view);
   view.playing = false;
-  view.tick(14);
+  view.shellFrame = () => view.frames() + 1;
+  view.tick(13);
   view.calls.length = 0;
   view.words.push(396);
   walking.update();
   assert.deepEqual(view.calls, [["watch", view.player]]);
   assert.deepEqual(view.words, []);
+});
+
+test("putting away the Record Player ends the walk, dance, partner watch, final watch or listening", () => {
+  for (const step of [1, 9, 13, 17, 45]) {
+    const view = musicPage({style: step === 45 ? null : 1});
+    let stored = false;
+    view.player.inContainer = () => stored;
+    const goals = reactToMusic(view);
+    if (step === 17) {
+      view.playing = false;
+      view.tick(14);
+      view.words.push(396);
+      goals.update();
+    } else if (step !== 1) {
+      if (step === 45) view.words.push(396);
+      goals.setPlanStepStatus(3);
+      if (step === 13) {
+        view.dancePartners = () => [{}];
+        view.words.push(0, 0);
+        goals.setPlanStepStatus(3);
+      }
+    }
+    assert.equal(goals.active().plan.step, step);
+    view.calls.length = 0;
+    stored = true;
+    view.playing = false;
+    view.tick();
+    // The walking sound draw precedes the container check. The singing and
+    // emotion draws follow it, so only the two cleanup draws remain.
+    if (step === 1) view.words.push(396);
+    view.words.push(0, 0);
+    goals.update();
+    assert.deepEqual(view.calls, [["unfeel", step === 13 ? "feeling 10" : null], ["setWant", 104, 25], ["generate"]]);
+    assert.equal(goals.active().id, -1);
+    assert.deepEqual(view.words, []);
+  }
 });
 
 test("the search of an event answers the Record Player's events 17 and 13 with goal 27 after AmIOKToDoStuff", () => {

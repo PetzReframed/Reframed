@@ -79,7 +79,7 @@ Place a cracker, cookie, Rag, Spoon or Milk Bottle on the [tray](kitchen.md#high
 
 The Spoon and Milk Bottle each draw a size from 55 to 65 when new (module RVAs `0x118f–0x11a4` and `0x1177–0x118c`). Both qualify for a reach. A Spoon has Edible 0 when empty and 99 when full (`ClearFood`, `0x63e1cc` and `SetFood`, `0x63e221`). Even a full Spoon gets the 1 percent chance. The baby can hold it without swallowing the serving. To feed it to the baby, take it back and hold it to the mouth.
 
-Hold the primary button or a finger on the Spoon or Milk Bottle in the baby's hand for ten updates. Moving outside the utensil pauses the count. Releasing early leaves it with the baby. A successful [tug](toys.md#playing-with-the-toy) keeps the serving on the Spoon and may make the baby [cry for it](autonomous-play.md#the-crying-stage). The same rule applies when a baby picks up a utensil on the floor. A loose utensil or one still on the tray is available at once.
+Hold the primary button or a finger on the Spoon or Milk Bottle in the baby's hand for ten updates. Moving outside the utensil pauses the count. Releasing early leaves it with the baby. A successful [tug](toys.md#playing-with-the-toy) keeps the serving on the Spoon and may make the baby [cry for it](autonomous-play.md#the-crying-stage). The same rule applies when a baby picks up a utensil on the floor or [takes it from your hand](autonomous-play.md#gathering-toys) while gathering toys. A loose utensil or one still on the tray is available at once.
 
 In each empty-handed update that continues past the offer check, state 25 tries the three places in order. A toy of size below 100 has a 3 percent chance when Edible is 100 and a 1 percent chance otherwise. Each new cracker or cookie has size 5 to 10, so the page can use that rule even when the toy carries no size. The first success sets the interactor at `0x540c`. At stages 4 to 6 a 20 percent fumble leaves the target for another try. Stages 7 to 9 skip that draw (`0x5c5aa9–0x5c60c1`, `0x44a109–0x44a136`).
 
@@ -630,6 +630,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 | Bug | Summary |
 | --- | --- |
 | [Taking food off the Spoon](bugs/port/taking-food-off-the-spoon.md) | Clicking a serving picked up the whole Spoon. |
+| [A baby gathering toys skipped a held Spoon or Milk Bottle](bugs/port/collecting-held-kitchen-tools.md) | A baby gathering toys leaves the tool alone while another baby eats or drinks. |
 | [Tugging a bottle or Spoon from a baby](bugs/port/tugging-a-bottle-or-spoon.md) | The baby keeps the utensil until the tenth update and can react when the hand takes it. |
 | [Taking a serving from a baby](bugs/port/taking-a-serving.md) | Food in a baby's hand could be seen but could not be taken. |
 | [Changing playmates could cost a baby another point of fullness](bugs/port/extra-care-step-on-switch.md) | A baby that stays in play keeps its own deadline for fullness, energy and medicine. |

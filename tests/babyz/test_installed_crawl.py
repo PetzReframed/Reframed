@@ -845,6 +845,10 @@ class RebuiltCrawlTests(CrawlInputs):
         self.assertEqual(variants["60"], ["music-60-"])
         self.assertEqual([name for name in frames if name.startswith("music-60-")],
                          [f"music-60-{i}" for i in range(16)])
+        self.assertIn("663", actions)
+        for number in range(653, 661):
+            prefix, = variants[str(number)]
+            self.assertEqual(candidate["idleGroups"][prefix]["pickup"], "stand-502-0-")
         for number, start, group, first, pickup, moves in (
             ("696", 1, "idle-2-", 3834, "idle-lift-2-", (43, 375)),
             ("697", 3, "idle-4-", 1602, "crib-lift-sit-", (46, 390)),
@@ -900,6 +904,33 @@ class RebuiltCrawlTests(CrawlInputs):
                           "greet-414-": (38, 38), "greet-418-": (39, 39), "greet-531-0-": (2, 2),
                           "greet-531-1-": (2, 2), "greet-534-": (3, 3)})
 
+    def test_disco_moves_loop_in_three_standing_poses_and_keep_their_footfall_cues(self):
+        sources, master = self.sources()
+        groups, variants, programs, practice = standing_groups(sources, master, disco=True)
+        self.assertEqual(programs["663"], [
+            [["startBlockLoop1", ["rand2", 4, 8]], ["startBlockChance1", 50], ["playAction2", 380, 1],
+             ["endBlock0"], ["startBlockChance1", 50], ["playAction2", 12, 1], ["endBlock0"],
+             ["startBlockElse0"], ["playAction2", 13, 1], ["endBlock0"], ["playAction2", move, 1],
+             ["endBlock0"], ["lookAtUser0"], ["playAction2", 13, 1]] for move in (655, 657, 659)])
+        self.assertEqual(practice["transitions"][-5:], [653, 654, 656, 658, 660])
+        motions = {prefix: (start, end, frames) for prefix, start, end, frames in groups}
+        for number, start, end, first, last in (
+            (653, 47, 64, 6652, 6657), (654, 64, 47, 6657, 6652), (655, 64, 64, 6657, 6667),
+            (656, 64, 65, 6667, 6679), (657, 65, 65, 6679, 6714), (658, 65, 66, 6714, 6727),
+            (659, 66, 66, 6727, 6742), (660, 66, 47, 6742, 6752),
+        ):
+            prefix, = variants[str(number)]
+            a, b, frames = motions[prefix]
+            self.assertEqual((a, b), (start, end))
+            step = 1 if last > first else -1
+            self.assertEqual([frame for frame, *_ in frames], list(range(first, last + step, step)))
+            self.assertEqual([(i, mask) for i, (_, mask, *_) in enumerate(frames) if mask],
+                             [(1, 1 << 24)] if 655 <= number <= 659 else [])
+
+        # One missing move drops the alternate dance as a unit and leaves standing practice intact.
+        del master.actions[659]
+        self.assertEqual(standing_groups(sources, master, disco=True), standing_groups(sources, master))
+
     def test_the_house_prepares_standing_practice_and_both_falls_to_state_48(self):
         sources, master = self.sources()
         groups, variants, programs, practice = standing_groups(sources, master)
@@ -923,6 +954,7 @@ class RebuiltCrawlTests(CrawlInputs):
                          (4850, 4512))
         self.assertEqual(candidate["scripts"]["standing"], practice)
         self.assertNotIn("664", candidate["scripts"]["actions"])
+        self.assertNotIn("663", candidate["scripts"]["actions"])
         self.assertEqual(candidate["idleGroups"]["stand-510-0-"]["pickup"], "stand-502-0-")
         self.assertEqual(candidate["idleGroups"]["stand-470-0-"]["pickup"], "crib-lift-back-")
         self.assertEqual({name: number for name, (number, _) in zip(candidate["heldIds"], candidate["heldFrames"],

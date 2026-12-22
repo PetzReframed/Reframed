@@ -15,7 +15,7 @@ from server.petz.scp import ScpFile, command_table
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, SEQUENCE, START, descriptors, fixture as script_fixture
 from tools.babyz.entry_animation import (CHAIR_GROUPS, CRIB_GROUPS, IDLE_GROUPS, LANDING_STATES, LIFT_STATES,
-                                         PLANNER_STATES, WALK_LIFT, WALK_STATE, entry_animation, held_motion_prefix,
+                                         PLANNER_STATES, STAND_ACTIONS, WALK_LIFT, WALK_STATE, entry_animation, held_motion_prefix,
                                          transition_action)
 
 # (action, script count, start state, end state, transition flag, script). A two-script action reads the
@@ -110,7 +110,9 @@ def house_actions():
     # Other actions share these lifts while crawling, walking, playing and dancing.
     by_state = {start: action for _, action, start, end, *_ in IDLE_GROUPS if end == 6}
     by_state.update({3: repickup, 23: lifts[WALK_LIFT]})
+    by_state.update({start: action for action, start, end in STAND_ACTIONS if end == 6})
     yield WALK_STATE, 1, lifts[WALK_LIFT]
+    yield 47, 1, by_state[47]
     for state, base in LIFT_STATES.items():
         yield state, 1, by_state[base]
 
@@ -122,7 +124,7 @@ class GoalPlannerFrameTests(unittest.TestCase):
         lifts = {17: (3, 6, 16, 24, 30, 52, 55, 62),
                  18: (4, 5, 17, 18, 19, 20, 21, 28, 40, 53),
                  54: (2, 10, 22, 29, 38, 39),
-                 290: (23, 26, 49, 61), 429: (27, 50), 442: (42,)}
+                 290: (23, 26, 49, 61), 429: (27, 50), 442: (42,), 502: (47, 64, 65, 66)}
         wanted = {(state, 0, action) for state, action in sitting.items()}
         wanted.update((state, 1, action) for action, states in lifts.items() for state in states)
         self.assertEqual(set(house_actions()), wanted)

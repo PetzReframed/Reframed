@@ -9,6 +9,9 @@
 // gives the geometry, the frames and the songs (tools/babyz/record_player.py). The cabinet counts its slots and scrolls
 // with its buttons as every category closet does (closet.mjs).
 import {TAKEN_UPDATES, UPDATE, bindCloset, inside, showGrabTip} from "./closet.mjs";
+import {createRecordAudio} from "./record-audio.mjs";
+import {RECORDS_KEY, readRecordLibrary, sameSong} from "./record-library.mjs";
+import {readRecordScore} from "./record-score.mjs";
 
 export {inside, TAKEN_UPDATES};
 export const COLORS_KEY = "babyz:Family Room:record-colors";
@@ -77,6 +80,16 @@ export function bindRecords(doc, clock = globalThis) {
   const data = JSON.parse(source.textContent);
   const {rects, groups, onPlayer, needle, cabinet, slots, columns, scroll, limit, player, holdMagic} = data;
   const files = data.songs.map(song => song.file);
+  function readCustom() {
+    try {
+      const songs = readRecordLibrary(clock.localStorage?.getItem(RECORDS_KEY) ?? null);
+      return new Map(songs.filter(song => !files.includes(song.file)).map(({file, bytes}) => [file, bytes]));
+    } catch {
+      // A damaged library must not prevent the prepared songs from playing.
+      return null;
+    }
+  }
+  let custom = readCustom() ?? new Map();
   let saved = null;
   try {
     saved = JSON.parse(clock.localStorage?.getItem(COLORS_KEY) ?? "null");
@@ -84,14 +97,25 @@ export function bindRecords(doc, clock = globalThis) {
     // A malformed table or blocked local storage gives the songs new colours.
   }
   // Each song keeps its colour, as the original keeps the table in its data file (babyz/songs.md#the-songs).
-  const table = colorTable(saved, files, data.colors, () => Math.floor((clock.Math ?? Math).random() * 32768));
-  try {
-    if (JSON.stringify(table) !== JSON.stringify(saved)) clock.localStorage?.setItem(COLORS_KEY, JSON.stringify(table));
-  } catch {
-    // Storage quotas and file-origin restrictions do not affect the current visit.
+  function songColors(previous, persist = true) {
+    const table = colorTable(previous, [...files, ...custom.keys()], data.colors,
+                             () => Math.floor((clock.Math ?? Math).random() * 32768));
+    try {
+      if (persist && JSON.stringify(table) !== JSON.stringify(previous)) {
+        clock.localStorage?.setItem(COLORS_KEY, JSON.stringify(table));
+      }
+    } catch {
+      // Storage quotas and file-origin restrictions do not affect the current visit.
+    }
+    return table;
   }
+  let table = songColors(saved);
   const rack = svg.querySelector("[data-records]");
   const nodes = Array.from(rack.querySelectorAll("[data-record]"));
+  // Keep a clean disc with the prepared toy's handling and appearance, without the embedded stock audio.
+  const blank = nodes[0].cloneNode(true);
+  delete blank.dataset.audio;
+  let nextSong = nodes.length;
   let nextDisc = 0;
   function discFor(node, {file, banner, audio, color}) {
     // Copies share a song and a word (Record.toy RVA 0x1273), but a swat hits just one disc.
@@ -103,11 +127,22 @@ export function bindRecords(doc, clock = globalThis) {
             at: null, timer: null};
   }
   const byFile = new Map(nodes.map(node => [files[Number(node.dataset.record)], node]));
-  const records = table.map(([file, color]) => {
-    const node = byFile.get(file);
-    return discFor(node, {file, banner: data.songs[files.indexOf(file)].banner, audio: node.dataset.audio, color});
-  });
-  const byNode = new Map(records.map(record => [record.node, record]));
+  const byNode = new Map();
+  function songDisc([file, color]) {
+    let node = byFile.get(file);
+    if (byNode.has(node)) return byNode.get(node);
+    if (!node) {
+      node = blank.cloneNode(true);
+      node.dataset.record = String(nextSong++);
+      rack.append(node);
+      byFile.set(file, node);
+    }
+    const banner = data.songs[files.indexOf(file)]?.banner ?? `Song: "${file.replace(/\.midi?$/i, "")}"`;
+    const record = discFor(node, {file, banner, audio: node.dataset.audio, color});
+    byNode.set(node, record);
+    return record;
+  }
+  let records = table.map(songDisc);
   function takeDisc(file, allowCopies) {
     const first = byNode.get(byFile.get(file));
     if (!first || first.where === "cabinet") return first;
@@ -133,8 +168,13 @@ export function bindRecords(doc, clock = globalThis) {
   // SpriteRecordCloset::RunClicks sets the taken slot's count to 14, and SpriteCloset::RunAlways plays the case sound
   // for a slot whose count is 1 (VA 0x660cd4). The cabinet starts at the middle of its positions
   // (SpriteRecordCloset::LoadToyzData, VA 0x675cce).
+  function cabinetRange() {
+    if (!custom.size) return {limit: limit ?? 0, position: scroll};
+    const steps = Math.max(0, Math.ceil(records.length / columns) - slots.length / columns + 1);
+    return {limit: steps, position: Math.trunc(steps / 2)};
+  }
   const closet = bindCloset(doc, svg, {
-    slots, columns, limit: limit ?? 0, position: scroll, isOpen: () => !section?.hidden, refresh: () => refreshCabinet(),
+    slots, columns, ...cabinetRange(), isOpen: () => !section?.hidden, refresh: () => refreshCabinet(),
     refill: () => dispatch("babyz-record-cabinet")}, clock);
   const songAt = slot => records[closet.entryAt(slot)];
   const playerNode = svg.querySelector("[data-record-player]"), needleNode = svg.querySelector("[data-needle]");
@@ -285,15 +325,15 @@ export function bindRecords(doc, clock = globalThis) {
     if (record === onTurntable) nextTurn = step;
     step();
   }
-  const playing = () => Boolean(audio) && !audio.paused && !audio.ended;
+  const playing = () => Boolean(audio) && (audio.playing ?? (!audio.paused && !audio.ended));
   // The player sends events about itself to every character with the empty sprite as the second sprite, which entry
   // playback gives the baby of the room the player is in (web/babyz/entry-playback.mjs pushed). Its draw point is the
   // middle of its drawn rectangle (XSprite::GetDrawPoint, VA 0x42c6e0). The event carries the player as its sprite,
   // for the baby's music goal: its adjective 2, toy type 47, its drawn rectangle, whether its song plays (GetPlaying,
   // slot +0x3f4, VA 0x639f25) and the music style of the record on it, null without one (GetRecordOnPlayer, slot
   // +0x3f0, VA 0x554cd0, and the record's GetMusicStyle, slot +0x3f0).
-  const sprite = {type: 47, concept: 104, toy: playerNode, rect: player, playing,
-                  style: () => onTurntable ? musicStyle(onTurntable.file) : null};
+  const sprite = {type: 47, concept: 104, toy: playerNode, rect: player, playing, inContainer: () => stored(body.where),
+                  song: () => onTurntable?.file, style: () => onTurntable ? musicStyle(onTurntable.file) : null};
   playerNode.addEventListener("babyz-toy-sprite", event => { event.detail.sprite = sprite; });
   const push = event => playerNode.dispatchEvent(new CustomEvent("babyz-event-to-all", {
     bubbles: true, detail: {event, at: midpoint(player), sprite}}));
@@ -317,14 +357,25 @@ export function bindRecords(doc, clock = globalThis) {
     // (VA 0x6392f8).
     dispatch("babyz-record-scratch", playerNode);
     audio?.pause();
-    audio = new clock.Audio(onTurntable.audio);
+    const bytes = custom.get(onTurntable.file);
+    audio = bytes ? createRecordAudio(readRecordScore(bytes), clock) : new clock.Audio(onTurntable.audio);
     doc.dispatchEvent(new CustomEvent("babyz-audio", {detail: {audio, group: "music"}}));
-    audio.play().catch(error => console.warn("Family Room song:", error));
+    const track = audio;
+    clock.clearTimeout(updateTimer);
+    updateTimer = null;
+    updates = 0;
+    if (bytes) track.addEventListener("play", () => {
+      if (audio === track && track.playing) announceSong();
+    }, {once: true});
+    track.play().catch(error => {
+      if (error.name !== "AbortError") console.warn("Family Room song:", error);
+    });
+    if (!bytes) announceSong();
+  }
+  function announceSong() {
     needlePlays();
     // It then sends event 17 about the player (VA 0x639615-0x639627).
     push(17);
-    clock.clearTimeout(updateTimer);
-    updates = 0;
     updateTimer = clock.setTimeout(playerUpdate, UPDATE);
   }
   function stopPlaying() {
@@ -477,6 +528,7 @@ export function bindRecords(doc, clock = globalThis) {
           // Keep the claim in any intervening save. Local toys get first choice of their places.
           const pending = record.fixture = {tray: shelf.tray};
           fridge.addEventListener("babyz-chair-ready", () => {
+            if (!byNode.has(record.node)) return;
             record.fixture = null;
             if (!placeDisc(record, null, pending)) savePlaces();
           }, {once: true});
@@ -934,6 +986,79 @@ export function bindRecords(doc, clock = globalThis) {
       if (point && playerHere(scene) && inside(player, point)) event.preventDefault();
     });
   }
+  function removeDisc(record) {
+    if (record === onTurntable) {
+      stopPlaying();
+      onTurntable = nextTurn = null;
+    }
+    if (record === held) {
+      const scene = roomOf(record), id = pointer;
+      clearHand(record, scene);
+      from = null;
+      if (scene.hasPointerCapture?.(id)) scene.releasePointerCapture(id);
+    }
+    if (stored(record.where)) {
+      record.node.dispatchEvent(new CustomEvent("babyz-" + record.where + "-remove", {
+        bubbles: true, detail: {toy: record.node}}));
+    }
+    record.motion?.stop();
+    timersOf(record).clearTimeout(record.timer);
+    record.view?.remove();
+    record.node.remove();
+    byNode.delete(record.node);
+    byFile.delete(record.file);
+  }
+  function refreshSongs(persist) {
+    const next = readCustom();
+    if (!next) return;
+    // A song can have copies in several rooms. Leave every other disc where it is, including a disc in the hand.
+    const removed = new Set();
+    for (const [file, bytes] of custom) {
+      if (!sameSong(bytes, next.get(file))) removed.add(file);
+    }
+    for (const record of byNode.values()) if (removed.has(record.file)) removeDisc(record);
+    custom = next;
+    table = songColors(table, persist);
+    records = table.map(entry => {
+      const added = !byFile.has(entry[0]);
+      const record = songDisc(entry);
+      if (added) bindStorage(record);
+      return record;
+    });
+    const range = cabinetRange();
+    closet.limit = range.limit;
+    closet.start = range.position;
+    closet.reset();
+    closet.resume();
+    if (persist && removed.size) removeSavedDiscs(removed);
+  }
+  // Only clear the removed songs. Another tab may have moved the player or a different record.
+  function removeSavedDiscs(removed) {
+    if (doc.getElementById("babyz-storage")?.dataset.roomsRestored === "true") return;
+    try {
+      const prior = clock.localStorage?.getItem(PLACES_KEY);
+      if (!prior) return;
+      const saved = JSON.parse(prior);
+      if (!Array.isArray(saved?.floor)) return;
+      if (removed.has(saved.player)) saved.player = null;
+      const keep = row => !removed.has(row?.[0]);
+      saved.floor = saved.floor.filter(keep);
+      if (Array.isArray(saved.chest)) {
+        saved.chest = saved.chest.filter(keep);
+        if (!saved.chest.length) delete saved.chest;
+      }
+      if (!saved.chest && !saved.floor.length) delete saved.copies;
+      const text = JSON.stringify(saved);
+      if (text !== prior) clock.localStorage.setItem(PLACES_KEY, text);
+    } catch {
+      // The cabinet still drops missing songs when reopening the room.
+    }
+  }
+  doc.addEventListener("babyz-records-changed", () => refreshSongs(true));
+  // Another tab writes its own colours and placements. Never replace them with this room's copy.
+  clock.addEventListener?.("storage", event => {
+    if (event.key === RECORDS_KEY || event.key === null) refreshSongs(false);
+  });
   restorePlaces();
   refreshCabinet();
 }

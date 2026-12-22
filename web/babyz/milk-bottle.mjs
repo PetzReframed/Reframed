@@ -255,8 +255,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
     body.motion = request.stop ? request : null;
   }
-  function release(event, cancel) {
-    if (event.pointerId !== pointer) return;
+  function release(event, cancel = false) {
+    if (event && event.pointerId !== pointer) return;
     pointer = null;
     // RunClicks asks the shelf, closet and tray about the turned drawing before the bottle rests.
     const body = bodies.get(toy), {scene, svg} = body;
@@ -274,6 +274,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
     mouth = null;
     inMouth = false;
     delete scene.dataset.heldToy;
+    delete toy.babyzGrip;
     delete toy.dataset.held;
     delete toy.dataset.hand;
     finishCribLift(toy, cancel);
@@ -287,6 +288,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
       delete toy.babyzTub;
       delete toy.babyzPositionInTub;
     }
+    if (!event) return; // The baby takes the grip directly, without a drop.
     if (cancel && toy.dataset.chestSlot !== undefined) {
       restoreSlot(toy, Number(toy.dataset.chestSlot));
       return;
@@ -390,6 +392,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
     bodies.get(toy).scene.dataset.heldToy = toy.id;
     showGrabTip(doc, toy);
     toy.dataset.held = "true";
+    // State 46 reserves this grip for the baby drinking from the bottle.
+    toy.babyzGrip = {get held() { return bottle.babyzGrip === this && !inMouth; }};
     // The glance and the walk to the held bottle use its draw point, as for a Spoon (entry-playback.mjs heldRect).
     toy.dataset.drawRect = rect.join(",");
     toy.dispatchEvent(new Event("babyz-milk-bottle-pickup", {bubbles: true}));
@@ -458,6 +462,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
       });
     }
     bottle.addEventListener("babyz-utensil-grip", () => {
+      if (toy === bottle && pointer !== null) {
+        const id = pointer;
+        release();
+        if (hit.hasPointerCapture?.(id)) hit.releasePointerCapture(id);
+      }
       body.motion?.stop();
       endTurn(bottle);
     });
