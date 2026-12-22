@@ -3142,7 +3142,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     pillowBelow?.press();
     if (!intoBox.defaultPrevented && !stacked && !pillowBelow && slow && placed &&
         (scene.querySelector(".closet-contents[data-keeps]") || scene.querySelector("#kitchen-fridge"))) {
-      if (room === "Kitchen") detail.hand = at;
+      // A cabinet uses the hand to choose a shelf even when the toy started in another room (0x65cc19).
+      detail.hand = at;
       toy.dispatchEvent(ask);
     }
     if (ask.defaultPrevented || intoBox.defaultPrevented || dressesBaby()) {

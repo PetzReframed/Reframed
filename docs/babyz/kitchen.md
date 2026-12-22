@@ -205,7 +205,7 @@ The freezer uses the same `SpriteCabinet` drop test. Its [single row](#food-clos
 
 ## The left and middle cabinets
 
-Press the left door beside the refrigerator to find the Medicine Bottle. The middle door holds a Sponge. Drag an item out to use it. You can move bottles, jars, bowls, Spoons, Sponges, Rags, Cracker Boxes and Cookie Jars between all four cabinets. Release slowly over an empty shelf to put the item there. Press either outer edge to close the door. The right door opens the [food closet](#the-food-closet), which supplies fresh copies.
+Press the left door beside the refrigerator to find the Medicine Bottle. The middle door holds a Sponge. Drag an item out to use it. You can move bottles, jars, bowls, Spoons, Sponges, Rags, Cracker Boxes and Cookie Jars between all four cabinets. This also works for a Rag or Medicine Bottle brought from the Clothes Closet. Keep the middle of the item inside the open cabinet and release slowly with the hand over an empty shelf. Press either outer edge to close the door. The right door opens the [food closet](#the-food-closet), which supplies fresh copies.
 
 Both doors take a new press with a free hand anywhere inside the shut door. When open, each takes a press in the outer seventh of either side. The left door spans x 305–430 and y 217–379, with closing strips 18 pixels wide. The middle spans x 431–678 and y 214–374, with strips 35 pixels wide. Only the left checks that the shell's right edge exceeds 950 (`Kitchen_Left_Cabinet::RunClicks` and `Kitchen_Middle_Cabinet::RunClicks`, Kitchen RVAs `0x2b20`, `0x26f0`). The prepared room is 1024 pixels wide. Both doors play the food closet's opening and closing sounds (`0x6007`, `0x6094`).
 
@@ -500,6 +500,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | Bug | Summary |
 | --- | --- |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
+| [Kitchen cabinets refused a Rag or Medicine Bottle from another room](bugs/port/visiting-cabinet-toys.md) | A free shelf now takes either item from the Clothes Closet and keeps it across reloads. |
 | [A rejected Spoon slot](bugs/port/rejected-chest-slot.md) | A Spoon could reclaim a chest slot on a later visit. |
 | [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |
 | [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | Fling food in another room and use a Sponge to wipe it up. |
