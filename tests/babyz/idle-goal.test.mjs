@@ -6213,6 +6213,52 @@ function returningBaby(reduced = false) {
   return baby;
 }
 
+test("leaving for Grandma lifts the baby, calls once and finishes when the whole drawing crosses the left edge", () => {
+  const baby = returningBaby();
+  baby.state.development[1] = 7;
+  Object.assign(baby.state.voice, {wait: 100, tones: JSON.parse(lessonTones),
+    words: speechMemory({concepts: [{concept: 32, entries: [{words: [], talk: [[0, [0, 1]]]}]}]})});
+  let done = 0;
+  assert.ok(baby.depart(() => done++));
+  assert.equal(baby.href(), "#held-reference-0");
+  assert.equal(baby.at(), "translate(500 300)");
+  assert.equal(baby.state.voice.drama, -1);
+  baby.update();
+  assert.equal(baby.href(), "#held-still-0");
+  assert.equal(baby.state.voice.drama, 1);
+  // From ball 17 at (500, 305) toward (-1000, 100) in 100 updates.
+  // The hold places the ball three pixels right and eight below the origin.
+  baby.updates(19);
+  assert.equal(baby.at(), "translate(351 277)");
+  assert.equal(baby.turn(), "64");
+  assert.deepEqual(baby.voices(), ["27a", "126a"]);
+  assert.equal(baby.state.voice.dramaOne.length, 1);
+  baby.updates(19);
+  assert.equal(baby.at(), "translate(-8 228)");
+  assert.equal(done, 0);
+  baby.update();
+  assert.equal(done, 1);
+  assert.equal(baby.timers.length, 0);
+  baby.binding.stop();
+  assert.equal(done, 1);
+});
+
+test("leaving for Grandma skips an absent baby or reduced motion and releases an interrupted departure", () => {
+  const absent = returningBaby();
+  absent.room.dataset.babyAbsent = "true";
+  for (const baby of [absent, returningBaby(true)]) {
+    assert.equal(baby.depart(() => assert.fail("no flight")), false);
+    assert.equal(baby.timers.length, 0);
+  }
+  const baby = returningBaby();
+  let done = 0;
+  assert.ok(baby.depart(() => done++));
+  baby.updates(3);
+  baby.binding.stop();
+  assert.equal(done, 1);
+  assert.equal(baby.timers.length, 0);
+});
+
 test("a visitor glides in from the left for 30 updates and greets the player on landing", () => {
   const baby = returningBaby();
   assert.ok(baby.binding.bringHome());

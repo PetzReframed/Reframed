@@ -1718,6 +1718,35 @@ test("sending a different baby to Grandma asks by name and keeps the current bab
   assert.equal(next.send.disabled, true);
 });
 
+test("Grandma saves the visit before the hands carry the selected baby out and reloads after departure", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  bound(stockHouse(first), storage, {reload() {}}).add(readBabySaveParts(authoredBaby({role: "other"})).name);
+  const other = storage.getItem(HOUSE_BABY_KEY);
+  const page = stockHouse(first);
+  let finish, reloads = 0;
+  const menu = page.nodes["house-babies"] = {open: true, matches() { return this.open; }, hidePopover() { this.open = false; }};
+  page.doc.dispatchEvent = event => {
+    if (event.type === "babyz-grandma-depart") {
+      finish = event.detail.done;
+      event.preventDefault();
+    }
+    return !event.defaultPrevented;
+  };
+  bound(page, storage, {reload() { reloads++; }});
+  assert.equal(page.home.value, other);
+  page.send.click();
+  assert.equal(reloads, 0);
+  assert.equal(menu.open, false);
+  assert.equal(page.send.disabled, true);
+  const next = bound(stockHouse(first), storage);
+  assert.equal(next.list.value, first);
+  assert.equal(next.away.options[0].value, other);
+  page.send.click();
+  assert.equal(reloads, 0);
+  finish();
+  assert.equal(reloads, 1);
+});
+
 test("Grandma cannot take a dependent or a baby changed in another tab during confirmation", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage();
   const open = (confirm = () => true) => bound(stockHouse(first), storage, {reload() {}, confirm});

@@ -92,7 +92,7 @@ function join(doc, rooms, current, bind, id, index, count) {
   }
   let staying = null;
   return {
-    id, storage, stop: binding.stop, present: () => !staying,
+    id, actor, storage, stop: binding.stop, present: () => !staying,
     leave(room) {
       if (staying) return;
       if (binding.staysBehind()) staying = room;
@@ -223,12 +223,15 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     rename(name) { if (listeners.length) listeners[0].textContent = name; },
     currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
     flushProgress(endingVisit) { for (const guest of guests ?? []) guest.storage.flushProgress(endingVisit); },
-    stop() {
+    stop(departing) {
       stopped = true;
+      let actor;
       for (const guest of guests ?? []) {
-        guest.stop();
+        if (guest.id === departing && guest.present()) actor = guest.actor;
+        else guest.stop();
         guest.storage.stop();
       }
+      return actor;
     },
   };
 }

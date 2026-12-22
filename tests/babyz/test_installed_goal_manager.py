@@ -1019,6 +1019,31 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("mov", "ecx, dword ptr [eax + 0xb78]"), ("add", "ecx, 1"),
                           ("mov", "dword ptr [edx + 0xb78], ecx")])
 
+    def test_leaving_for_grandma_lifts_the_baby_until_the_left_edge_or_deadline(self):
+        # FlyOffToGrandmasHouse enters state 21. Aim at +64 and carry universal ball 17
+        # toward (shell left - 1000, draw y - 200), starting at its current point.
+        self.assertEqual(self.slot(BABY_VTABLE, 0xa28), 0x598b42)
+        self.assertEqual(self.at(0x598b70, 0x598b75, 0x5668a3, 0x566a3a, 0x566a53, 0x566a65, 0x566a73,
+                                 0x566a7d, 0x566aac),
+                         [("push", "0x15"), ("call", "0x5885da"), ("mov", "dword ptr [ecx + 0x7620], 0x40"),
+                          ("call", "dword ptr [edx + 0x40]"), ("sub", "ecx, 0x3e8"), ("sub", "eax, 0xc8"),
+                          ("push", "0x11"), ("call", "dword ptr [eax + 0x154]"), ("call", "dword ptr [eax + 0x16c]")])
+        self.assertEqual(self.at(0x566af0, 0x566af9, 0x566afe, 0x566b15, 0x566b34, 0x566b48, 0x566b51,
+                                 0x566d94, 0x566d97, 0x566d99, 0x566da9, 0x566daf, 0x566f55),
+                         [("sub", "ecx, dword ptr [eax + 0x745c]"), ("mov", "ecx, 0xf"), ("idiv", "ecx"),
+                          ("neg", "edx"), ("mov", "dword ptr [ecx + 0x7474], edx"),
+                          ("add", "ecx, dword ptr [edx + 0x7474]"), ("mov", "dword ptr [eax + 0x7648], ecx"),
+                          ("mov", "edx, dword ptr [eax + 8]"), ("cmp", "edx, dword ptr [ecx]"), ("jle", "0x566db5"),
+                          ("cmp", "edx, dword ptr [ecx + 0x7648]"), ("jl", "0x566f67"), ("call", "0x5175ff")])
+        # Pickup for core pose 1, the first empty stack's request for concept 32,
+        # the still hold (19) and the two hand cursors.
+        self.assertEqual(self.at(0x566b8a, 0x566b94, 0x566f6a, 0x566f8b, 0x566fa5, 0x566fa7, 0x566fb5, 0x566fbb,
+                                 0x566fc9, 0x56708a, 0x567094, 0x5670a6),
+                         [("push", "1"), ("call", "dword ptr [edx + 0x994]"), ("and", "eax, 1"),
+                          ("mov", "byte ptr [eax + 0x7568], 1"), ("push", "-1"), ("push", "0x20"),
+                          ("call", "dword ptr [eax + 0x5a0]"), ("push", "1"), ("call", "dword ptr [eax + 0x5a8]"),
+                          ("push", "0x13"), ("call", "dword ptr [eax + 0x8e8]"), ("call", "dword ptr [edx + 0x670]")])
+
     def test_a_visitors_pickup_and_hold_cross_the_left_edge_in_thirty_updates(self):
         # The solo visitor checks the horizon at x 250, starts 250 left of the play area
         # and ends 300 inside it, 100 pixels below the start. Universal ball 17 follows the glide.

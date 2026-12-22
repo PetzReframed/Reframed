@@ -1019,7 +1019,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         throw error;
       }
     }
-    function playWith(id, additions = [], returning = false) {
+    function playWith(id, additions = [], returning = false, departing = null) {
       keepChanges(id, additions, returning);
       if (returning) {
         try {
@@ -1029,8 +1029,18 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
       }
       kept = false;
-      playmates?.stop();
+      const guest = playmates?.stop(departing);
       busy(true);
+      // Save first so a closed tab or an interrupted pickup cannot lose the visit.
+      if (departing) {
+        const actor = departing === baby.id ? doc : guest;
+        const event = new CustomEvent("babyz-grandma-depart", {cancelable: true, detail: {done: reload}});
+        if (actor?.dispatchEvent?.(event) === false) {
+          const menu = doc.getElementById("house-babies");
+          if (menu?.matches(":popover-open")) menu.hidePopover();
+          return;
+        }
+      }
       reload();
     }
     function currentBaby() {
@@ -1322,7 +1332,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const blocked = new Set(), babies = houseBabies(storage, first, null, blocked);
         if (babies.size < 2 || babies.get(id) !== chosen.textContent || blocked.has(id)) throw new Error(stale);
         const next = id === baby.id ? [...babies.keys()].find(other => other !== id) : baby.id;
-        playWith(next, [[GRANDMA_PREFIX + id, "1"]]);
+        playWith(next, [[GRANDMA_PREFIX + id, "1"]], false, id);
       } catch (error) {
         show(error.message);
       }

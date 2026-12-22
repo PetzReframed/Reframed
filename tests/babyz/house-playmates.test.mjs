@@ -320,4 +320,8 @@ test("a baby in the crib stays while another follows the player across several r
     const layers = original.ownerSVGElement.parentNode.children;
     assert.equal(layers.length, 2);
   }
+  // Only the guest leaving for Grandma stays visible for the hands.
+  visits.length = 0;
+  assert.equal(group.stop(guests[1].id), actors[1]);
+  assert.deepEqual(visits, ["-Nursery"]);
 });

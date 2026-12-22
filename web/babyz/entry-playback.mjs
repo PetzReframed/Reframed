@@ -3219,6 +3219,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   let heldTimer = null;
   let heldControls = [];
   let descentTimer = null;
+  let departing = null;
   let joining = null;
   // The Kitchen's high chair seat (Sprite_HighChair_X1::GetSitAlignPoint), and the baby's state while it sits there.
   // The Nursery's crib and sleep keep their state there too (babyz/sleep.md).
@@ -3379,6 +3380,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     tieToCrib(false);
     drawParts();
     showLayers();
+    if (departing) {
+      // A room change or pickup can interrupt a departure already saved by storage-page.
+      const done = departing;
+      departing = null;
+      done();
+    }
   }
   function floorAt(x) {
     const column = Math.floor(x / Number(roomPose.dataset.floorCell));
@@ -3507,6 +3514,58 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     setWant(31, 50);
     return true;
   }
+  function pickupSequence(frame) {
+    // Actions 286 and 2 lift with action 17 as the landing does (0x5944ad).
+    return frame.startsWith("entry-reference-") ? "held-reference-"
+      : doc.getElementById(frame.startsWith("planner-") ? "landing-0" : frame)?.dataset.pickupSequence;
+  }
+  doc.addEventListener?.("babyz-grandma-depart", event => {
+    if (roomPose !== doc.getElementById("room-entry-pose") || roomPose.dataset.babyAbsent === "true" ||
+        roomPose.getAttribute("display") === "none" || heldPointer !== null || reduced() || departing) return;
+    const id = shownId(), pickup = pickupSequence(id);
+    if (!pickup || !doc.getElementById(pickup + "0") || !doc.getElementById("held-still-0") ||
+        !doc.getElementById(id).dataset.landingBall) return;
+    // BabyStateGrandmaGo (0x566a3a–0x566ba3) carries universal ball 17 from its
+    // current position. The draw point sets both the destination and deadline.
+    const left = shellRect()[0], [x, y] = drawPoint(drawRect());
+    const target = [left - 1000, y - 200], start = ballPoint("landingBall");
+    const updates = Math.abs(Math.trunc((x - target[0]) / 15));
+    const motion = {release: [0, 0], glide: descentPositions(start, target, updates)};
+    onHold?.();
+    stopDescent();
+    letGo();
+    alignLean();
+    Object.assign(rotation, {on: true, target: 64, drift: null});
+    let group = pickup, frame = 0, step = 0;
+    function carry() {
+      descentTimer = null;
+      if (step) carriedUpdate();
+      if (!doc.getElementById(group + frame)) {
+        // The first empty stack requests concept 32, with drama 1 (0x566f67–0x567094).
+        if (group === pickup && voice) {
+          const token = askToken(32);
+          reply({syllables: token.syllables, tone: 0}, token.actions[0]);
+        }
+        group = "held-still-";
+        frame = 0;
+      }
+      showFrame(group + frame++);
+      if (step) {
+        glide(motion);
+        grip.place();
+      } else {
+        const [bx, by] = pairOf(shownId(), "landingBall");
+        roomPose.setAttribute("transform", `translate(${start[0] - bx} ${start[1] - by})`);
+        grip.start();
+      }
+      if (step >= updates || drawRect()[2] <= left || reduced()) return stopDescent();
+      step++;
+      descentTimer = clock.setTimeout(carry, 30);
+    }
+    departing = event.detail.done;
+    event.preventDefault();
+    carry();
+  });
   function bringHome() {
     if (!baby.fromGrandma || !seeksLive || !floors || !doc.getElementById("held-reference-0") ||
         !doc.getElementById("held-still-0") || !doc.getElementById("landing-0")) return false;
@@ -11478,9 +11537,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roomPose.dataset.held = "true";
     status.textContent = "Holding baby.";
     onHold?.();
-    // Actions 286 and 2 run in states 3 and 24, which pick up with action 17 as the landing does (0x5944ad).
-    const pickup = frame.startsWith("entry-reference-") ? "held-reference-"
-      : frame.startsWith("planner-") ? doc.getElementById("landing-0").dataset.pickupSequence : data.pickupSequence;
+    const pickup = pickupSequence(frame);
     if (pickup && doc.getElementById(pickup + "0")) {
       const reduced = clock.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const history = [];
