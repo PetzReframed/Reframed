@@ -9,12 +9,32 @@ import { nativeMouthDistance } from "../../web/petz/native-toy-mouth-distance.js
 import { headingTo, turnPlan, walkYaws } from "../../web/petz/player/heading.js";
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../../web/petz/motion.js";
 import { runInNewContext } from "node:vm";
+import { once } from "node:events";
 import { playerPackage } from "../../web/petz/player/package.js";
 import { dailyIndex, labelShadow, playerDesign } from "../../web/petz/player/frame.js";
 import { playerHex, HexFileError } from "../../web/petz/player/hex.js";
 import { previewDefinitions } from "../../web/petz/editor/saved-appearance.js";
 import { CHECK_PALETTE, paletteBitmap, makeHexedBreed } from "./custom-breed-fixture.mjs";
 import { gameFilesAvailable, gameFile } from "./game-files.mjs";
+
+test("the draw worker handles only the first selection queued on its private port", { timeout: 5000 }, async t => {
+  const messages = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "postMessage");
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "postMessage", previous);
+    else delete globalThis.postMessage;
+  });
+  globalThis.postMessage = (message, transfer) => messages.push(structuredClone(message, { transfer }));
+  await import("../../web/petz/player/draw-worker.js");
+  const { request } = messages.shift();
+  t.after(() => request.close());
+  const closed = once(request, "close");
+  request.postMessage({ file: null, options: {} });
+  request.postMessage({ file: null, options: {} });
+  await closed;
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].error, /open this pet/);
+});
 
 const packet = "H4sICCCC";
 const image = "data:image/png;base64,AA==";

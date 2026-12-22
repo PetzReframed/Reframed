@@ -121,7 +121,9 @@ Visitors can copy the player, inspect its appearance data or recreate a similar 
 wallpaper you are comfortable sharing.
 
 The [generator](../../../web/petz/player/generator.js) reads the local selection in a
-[worker](../../../web/petz/player/draw-worker.js). The server serves code and ordinary game resources, including the
+[worker](../../../web/petz/player/draw-worker.js). Each preview gets a private message port for one file selection.
+The worker closes the port before reading the save. Changing the selection cancels the previous worker.
+The server serves code and ordinary game resources, including the
 stock breed and species resources used to draw the pet. The save, breed, palette, textures and wallpaper stay on the device.
 The player runs offline and has no persistent game state. Only following an optional website link needs a connection.
 The pet's reactions do not affect the original save.

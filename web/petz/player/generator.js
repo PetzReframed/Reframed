@@ -124,8 +124,17 @@ function draw() {
     worker.terminate();
     message("The preview didn’t start. Try reloading the page.", true);
   };
-  worker.onmessage = ({ data: { drawing, media, error } }) => {
-    if (worker !== task) return;
+  const selection = { file: pet, options: {
+    breed: byId("breed").files[0], palette: byId("palette").files[0], textures: [...byId("textures").files],
+    texturedIrises: byId("irises").checked, enableTransparency: byId("transparent").checked,
+  } };
+  worker.onmessage = ({ data: { request, drawing, media, error } }) => {
+    if (worker !== task) return request?.close();
+    if (request) {
+      request.postMessage(selection);
+      request.close();
+      return;
+    }
     if (drawing) return message("Loading animations…");
     worker.terminate();
     task = null;
@@ -133,10 +142,6 @@ function draw() {
     rendered = media;
     refreshPreview();
   };
-  worker.postMessage({ file: pet, options: {
-    breed: byId("breed").files[0], palette: byId("palette").files[0], textures: [...byId("textures").files],
-    texturedIrises: byId("irises").checked, enableTransparency: byId("transparent").checked,
-  } });
 }
 function selectPet(file) {
   if (!file) return;
