@@ -3239,13 +3239,20 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const due = section?.resumeCareAt;
   const deadline = Number.isFinite(due) ? Math.ceil((due - origin) / 17) - 1 : 0;
   const careDeadline = deadline > 0 && deadline <= Math.floor(milliseconds / 17) + CARE_INTERVAL + 1 ? deadline : 0;
+  // Changing the play group rebuilds the page. Keep time already spent in this visit
+  // separate from the new room's entry, voice and animation clocks.
+  const rhythm = section?.resumeRhythms;
+  const counter = (n, limit = 0x7fffffff) => Number.isInteger(n) && n >= 0 && n <= limit;
+  const since = duration => counter(duration) ? 0 - duration : null;
   const state = {ticks: 0, carriedTicks: 0, careDeadline, storedScripts: {}, voice, development, developmentTicks: 0,
+          priorUpdates: counter(rhythm?.active) ? rhythm.active : 0,
+          pendingBlock: counter(rhythm?.block, 140) ? rhythm.block : undefined,
           minuteOffset: section?.minuteOffset ?? 0,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           traitZero, goalTraits, spriteTraits, spriteAssociations, rememberToy: section?.rememberToy,
           diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry: 0, awayTicks: 0,
-          lastHeldOrTickled: 0, dirtySince: null, hungrySince: null,
+          lastHeldOrTickled: since(rhythm?.held) ?? 0, dirtySince: since(rhythm?.dirty), hungrySince: since(rhythm?.hungry),
           tickleLock: false, bite: null, layer: null, handLayer: null, favoriteFood, favoriteToy, favoriteToyTime,
           want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), fromGrandma: stored?.fromGrandma === "true",
@@ -3254,6 +3261,12 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
   if (section) {
     section.minuteFrame = () => minuteFrame(state);
+    const duration = start => start === null ? null : state.developmentTicks - start;
+    section.biorhythms = () => ({
+      active: state.priorUpdates + state.ticks + state.carriedTicks,
+      block: state.diaper?.block ?? state.pendingBlock,
+      held: duration(state.lastHeldOrTickled), dirty: duration(state.dirtySince), hungry: duration(state.hungrySince)
+    });
     // Keep the same instant through repeated switches before the next step.
     section.nextCareAt = () => state.careDeadline && (state.careDeadline === careDeadline ? due :
       origin + (state.careDeadline + 1) * 17);
@@ -4947,7 +4960,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function loadIllness() {
     if (baby.illness) return;
     // A dirty diaper on load starts at one before the first RunUpdate (0x58cbd5).
-    if (diaperStatus() === 1) baby.dirtySince = 0;
+    if (diaperStatus() === 1) baby.dirtySince ??= 0;
+    else baby.dirtySince = null;
     baby.illness = {sick: rest?.sick === "1", spots: /^[01]{17}$/.test(rest?.spots ?? "") ? rest.spots : null};
     // InitBabySprite applies even level zero (0x585d21–0x585d6f). A visit can
     // end before HandleSickness gets a chance to set up the hidden spots.
@@ -11319,12 +11333,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function loadDiaper() {
     // LoadBabyBiorhythms skips the draw (0x58c48f) on a short return. Storage supplies the saved
-    // countdown then, including zero. A dirty diaper always takes the load time and draws again
-    // through SetDiaperStatus (0x58cbb2-0x58cbd5).
+    // countdown then, including zero. A dirty diaper on a new visit takes the load time and draws
+    // again through SetDiaperStatus (0x58cbb2-0x58cbd5). A group change continues the old countdown.
     const countdown = stored?.diaperCountdown !== undefined ? Number(stored.diaperCountdown) :
       (percentChance(20) ? rand2(2, 5, random) : rand2(2, 30, random)) * 840;
-    baby.diaper = {status: 0, time: Number(stored?.diaperTime ?? 0), countdown, block: 0};
-    if (Number(doc.getElementById("held-audio")?.dataset.diaperStatus) === 1) setDiaper(1);
+    const dirty = diaperStatus() === 1;
+    baby.diaper = {status: 0, time: Number(stored?.diaperTime ?? 0), countdown, block: baby.pendingBlock ?? 0};
+    if (dirty && baby.pendingBlock !== undefined && stored?.diaperCountdown !== undefined) baby.diaper.status = 1;
+    else if (dirty) setDiaper(1);
     // All rooms share this baby. Read the current count at save time without writing every update.
     doc.addEventListener?.("babyz-diaper-clock", event => {
       Object.assign(event.detail, {countdown: baby.diaper.countdown, time: baby.diaper.time});
@@ -11405,7 +11421,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!poops || (doc.getElementById("babyz-saved-baby") && stored?.favoriteFood === undefined)) return;
     pickSomethingToWant(true);
   }
-  function shortenCountdown(diaper) {
+  function shortenCountdown(diaper, updates) {
     // HandleBiorhythms checks the Area's direct BabyMatch list before the baby's fullness
     // (0x55a6c7–0x55a893).
     const time = now();
@@ -11421,7 +11437,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     // The 5% draw still runs for a full baby. RunUpdate increments +0x46c8 even in the hand.
     if (((roomReady && percentChance(5)) || fullness() > 80) && diaper.countdown > 1680 &&
-        activeTicks() > 2520 && minutes(diaper) > 30) {
+        updates > 2520 && minutes(diaper) > 30) {
       diaper.countdown = rand2(15, 120, random) * 14;
     }
   }
@@ -11429,7 +11445,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     driftCare();
     // Field 0x46e0 counts these updates across rooms. At 1,209,600 the count starts over and
     // XBrain::Increment raises brain 8 by six (0x55a28d-0x55a302).
-    if (activeTicks() % 1209600 === 0) onFeeding?.("age");
+    const updates = baby.priorUpdates + activeTicks();
+    if (updates % 1209600 === 0) onFeeding?.("age");
     // HandleBiorhythms (slot +0x694, 0x55a218), which RunUpdate calls before UpdateGoals (0x58814c, 0x5881a7). Each
     // update counts the poop countdown down to 0 (0x55a4d2-0x55a514). Its block runs when the count at field 0x46e4 is
     // below 1, which it then sets to 140, and otherwise the count drops by 1 (0x55a524-0x55a5a8). The block's test of
@@ -11438,7 +11455,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!poops) {
       // A standalone Kitchen has the saved illness values without the poop scripts. Run the same first
       // update and every 141st thereafter on the baby's clock, even across a change of chair action.
-      if (rest?.brain5 !== undefined && (activeTicks() - 1) % 141 === 0) {
+      if (rest?.brain5 !== undefined && (updates - 1) % 141 === 0) {
         handleSickness();
         hunger();
       }
@@ -11456,7 +11473,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // RunUpdate checks hunger (0x55a5dd–0x55a64c) and the diaper (0x55a96c–0x55aaa3) before
     // state dispatch, even in the hand or during a fall (0x58814c–0x5881df).
     hunger();
-    shortenCountdown(diaper);
+    shortenCountdown(diaper, updates);
     dirtyDiaper(diaper);
     // After ten seconds a percent draw can clear the want while leaving the favorite (0x55aaa3-0x55ab5e).
     const want = baby.want;

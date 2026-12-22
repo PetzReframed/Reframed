@@ -103,7 +103,7 @@ In the stock house, adopt another baby or [import a saved baby](#import-a-baby-i
 
 An imported baby can invite playmates or join another baby. Babies at Grandma's House and saves on separate private pages stay out of the list. The group travels together between those rooms. A baby in a crib stays behind until you return. Each meal updates the baby who ate it. Each playmate keeps its own appearance, clothes, needs, learned words, development and last solo room. The same [limits on imported appearances and care](#import-a-baby-into-the-house) apply during group play. **Back Up** includes everyone's progress.
 
-Joining the group starts a visit for the arriving baby. Babies who stay in play keep their visit counts when you change the group, switch to a playmate or bring another baby home from Grandma's House. The house uses this tab's session storage to recognize the same visit. A fresh load, a backup restore or blocking session storage starts a new visit.
+Joining the group starts a visit for the arriving baby. Each baby who stays in play keeps the same visit count, care timers and diaper countdown when you change the group, switch to a playmate or bring another baby home from Grandma's House. The house uses this tab's session storage to recognize the same visit. A fresh load, a backup restore or blocking session storage starts a new visit.
 
 When babies [meet for the first time](autonomous-play.md#greeting-a-playmate), each remembers the other even after a room change, a visit to Grandma's House or a backup and restore. A value of zero still counts as an introduction. The house keeps each baby's record separately from the group you selected. An imported baby can recognize another import by its original identifier. It can also recognize a named stock adoption by the identifier in that adoption's experimental export. Once you save the first baby with a stock appearance, a playmate can remember that baby's identifier even before you export the pair. The default CU form keeps its identity in the browser and ZIP only. A matching name, outfit or appearance code alone never establishes a meeting. House changes take precedence. The optional `lastThrow` comes from the [second list](save-layout.md#relationships-with-other-babies) or a [hit during play](autonomous-play.md#throwing-a-toy-at-a-playmate). Zero marks a recorded hit. A missing field means no known hit. The house accepts whole numbers from 0 to 2147483647 for this field.
 
@@ -358,6 +358,9 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - The [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves the authored Nursery through the production handler. With `--storage-only` Chromium keeps the authored baby, the area sound choice and an open window across a reload, sends a meal through the event, backs up, changes the meal and the window, restores the backup, and checks the kept save with the Python care-field reader. It downloads the baby, cancels a restore, then accepts the same copy and verifies that the window stays closed. It then refuses a Petz 5 backup, an Oddballz backup and a truncated archive without a write. With `--diaper-changing-only` it leaves an authored Clothes Closet's diaper genie open and finds it open after a reload. [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) fetches every module file the hosted page lists and checks its SHA-256 and media type.
 
 ## Bugs
+
+- [Changing the play group could restart care timers](bugs/port/play-together-care-clocks.md)
+- [Babies waiting at home could miss a day of growth](bugs/port/household-launch-day.md)
 
 - [Travelling feeding items were lost during room import](bugs/port/travelling-food-restore.md)
 

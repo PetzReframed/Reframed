@@ -233,8 +233,16 @@ class InstalledLocomotionTests(unittest.TestCase):
                          [("push", "0x784b84"), ("call", "dword ptr [0x6c8428]"), ("mov", "ecx, dword ptr [eax + 0x1c]"),
                           ("call", "dword ptr [0x6c8428]"), ("mov", "eax, dword ptr [eax + 0x1c]"), ("setne", "dl"),
                           ("mov", "byte ptr [eax + 0x678], dl")])
-        self.assertEqual(self.at(0x5fee09, 0x5fee11, 0x5fef31),
-                         [("mov", "dl, byte ptr [ecx + 0x678]"), ("je", "0x5fef38"), ("mov", "dword ptr [ecx + 8], 0")])
+        # LoadAdoptedPets walks the loaded array, including babies without a live sprite.
+        self.assertEqual(self.at(0x5fe7a9, 0x5fe7bb, 0x5fe7c4, 0x5fe7d6, 0x5fe7dc),
+                         [("mov", "dword ptr [ebp - 0x11c], 0"), ("add", "eax, 1"),
+                          ("mov", "ecx, dword ptr [0x7c75dc]"), ("cmp", "edx, dword ptr [ebp - 0xd24]"),
+                          ("jge", "0x5fef3d")])
+        self.assertEqual(self.at(0x5fee09, 0x5fee11, 0x5fee17, 0x5fee1d, 0x5fee20, 0x5fee26, 0x5fef31, 0x5fef38),
+                         [("mov", "dl, byte ptr [ecx + 0x678]"), ("je", "0x5fef38"),
+                          ("mov", "eax, dword ptr [ebp - 0x11c]"), ("shl", "eax, 4"),
+                          ("mov", "ecx, dword ptr [0x7c75d8]"), ("mov", "edx, dword ptr [ecx + eax + 0xc]"),
+                          ("mov", "dword ptr [ecx + 8], 0"), ("jmp", "0x5fe7b5")])
         # POD::StreamOut puts the counters after the nine-byte marker and one byte.
         self.assertEqual(self.at(0x603b7b, 0x603b8b, 0x603b90, 0x603b9d, 0x603ba2, 0x603baf, 0x603bb4),
                          [("push", "9"), ("push", "1"), ("add", "eax, 4"), ("push", "4"), ("add", "ecx, 8"),

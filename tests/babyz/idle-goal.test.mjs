@@ -10638,11 +10638,11 @@ test("a tear of an eye that the face turns away does not start, and one that fal
 
 // The baby's state for a room with the poop, with `diaper` as its loaded diaper, or null for the first update to load
 // it. Making the state draws the talk wait, the baby's own sound and the draw of DumbDownVocalization (words 0, 0 and 0).
-function poopState(diaper, stored = null, dictionary = null) {
+function poopState(diaper, stored = null, dictionary = null, resumeRhythms) {
   const doc = {getElementById: id => id === "baby-voice" ? {dataset: {babble: BABBLE.join(","),
                  phonemes: dictionary && lessonTones}} :
                  id === "babyz-voice-words" && dictionary ? {textContent: JSON.stringify(dictionary)} :
-                 id === "babyz-storage" && stored ? {dataset: stored} : null,
+                 id === "babyz-storage" && stored ? {dataset: stored, resumeRhythms} : null,
                addEventListener() {}};
   const state = createBabyState(doc, draws([0, 0, 0]), () => null);
   state.diaper = diaper;
@@ -11272,6 +11272,33 @@ function babyInPlay({dirty = false, level = 50, state = null} = {}) {
   baby.words.fill(50 * 4);
   return baby;
 }
+
+test("a continuing visit keeps the dirty diaper and waits for the next illness check", () => {
+  const stored = {energy: "70", fullness: "50", brain3: "0", brain5: "0", brain6: "0", spots: "0".repeat(17),
+                  diaperTime: "720", diaperCountdown: "12345", continuingVisit: "true"};
+  const state = unmindful(poopState(null, stored, null, {active: 25_200, block: 2, dirty: 25_199, held: 20}));
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, diaper: "1", state, stored,
+                         words: Array(240).fill(200)});
+  baby.entered();
+  baby.updates(2);
+  assert.deepEqual(state.diaper, {status: 1, time: 720, countdown: 12343, block: 0});
+  assert.deepEqual(baby.sent("illness"), []);
+  baby.update();
+  assert.equal(state.diaper.block, 140);
+  assert.equal(state.illness.sick, true);
+  assert.equal(stored.brain5, "2");
+});
+
+test("the long play age interval continues through changes of group", () => {
+  const state = unmindful(poopState(null, {continuingVisit: "true"}, null, {active: 1_209_598}));
+  const baby = babyInPlay({state});
+  baby.update();
+  assert.deepEqual(baby.sent("age"), []);
+  baby.update();
+  assert.equal(baby.sent("age").length, 1);
+  baby.update();
+  assert.equal(baby.sent("age").length, 1);
+});
 
 test("illness during play counts active updates across rooms, skips time away and starts only above 25200", () => {
   const first = babyInPlay(), {state} = first;

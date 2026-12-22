@@ -191,6 +191,7 @@ The page differs from the original in a few ways.
 
 | Bug | Summary |
 | --- | --- |
+| [Changing the play group could restart care timers](bugs/port/play-together-care-clocks.md) | Each baby who stays in play keeps the time to the next care check and the time already spent hungry or in a dirty diaper. |
 | [A short visit could leave the chicken pox spots unset](bugs/port/hidden-spots-on-entry.md) | A healthy baby can have the hidden list ready before the first care update. |
 | [Playing with a baby left the old contact time in the save](bugs/port/saved-play-time.md) | Compatible files keep the time a baby was tickled or noticed a toy in the player's hand. |
 | [Putting a bottle away left a baby following it](bugs/port/drinking-and-refusal.md) | The baby stops following a packed bottle and can hear a word during a medicine refusal. |

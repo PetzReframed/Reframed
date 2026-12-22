@@ -3183,6 +3183,7 @@ test("a continuing visit cannot mask a newer save, a long absence or a blocked t
     const open = (elapsed = 0) => bound(stockHouse(first), storage, {session, reload() {},
       now: () => 1_000_000_000 + elapsed, random: () => 396});
     const page = open();
+    Object.assign(createBabyState(page.doc), {careDeadline: 1200, diaper: {block: 89}});
     if (change === "blocked") session.setItem = () => { throw new Error("Blocked"); };
     page.appearance.value = "ABX";
     page.rename(page.nodes["babyz-stock-name"].value);
@@ -3193,38 +3194,83 @@ test("a continuing visit cannot mask a newer save, a long absence or a blocked t
       storage.setItem(key, JSON.stringify(record));
     }
     const loaded = open(change === "absence" ? 181 * 60 : 1);
+    const state = createBabyState(loaded.doc);
     assert.equal(loaded.nodes["babyz-storage"].dataset.visits, "2", change);
+    assert.equal(state.careDeadline, 0, change);
+    assert.equal(loaded.nodes["babyz-storage"].resumeRhythms, undefined, change);
   }
 });
 
+function groupVisit(first, storage) {
+  const session = memoryStorage();
+  return ids => {
+    let apply;
+    const friends = ids.map(() => roomPage("Playroom"));
+    const main = bound(stockHouse(first), storage, {session, reload() {}, bindPlaymates(doc, {bind, reload, flushProgress}) {
+      const guests = ids.map((id, i) => bind(friends[i].doc, id));
+      // Play Together saves each visit before the house is rebuilt.
+      apply = () => {
+        flushProgress(true);
+        reload();
+      };
+      return {
+        flushProgress(ending) { for (const guest of guests) guest.flushProgress(ending); },
+        stop() { for (const guest of guests) guest.stop(); }
+      };
+    }});
+    return {apply, main, friends};
+  };
+}
+
 test("only continuing babies keep their own care deadline through Play Together and a change of lead", async () => {
   const {first, second, storage} = await playmateHouse();
-  const session = memoryStorage();
+  const enter = groupVisit(first, storage);
   function state(page, offset) {
     page.doc.defaultView = {...page.doc.defaultView, performance: {timeOrigin: 1000 + offset * 17}};
     return createBabyState(page.doc, () => 0, () => null);
   }
-  const guest = roomPage("Playroom"), staying = roomPage("Playroom"), joining = roomPage("Playroom");
-  let apply;
-  const before = bound(stockHouse(first), storage, {session, reload() {}, bindPlaymates(doc, {bind, reload}) {
-    assert.ok(bind(guest.doc, second));
-    apply = reload;
-  }});
+  const before = enter([second]);
   // No fraction of a play minute needs to move. The care clocks still do.
-  state(before, 0).careDeadline = 1600;
-  state(guest, 0).careDeadline = 1100;
-  apply();
-  const after = bound(stockHouse(first), storage, {session, reload() {}, bindPlaymates(doc, {bind}) {
-    assert.ok(bind(joining.doc, first));
-    assert.ok(bind(staying.doc, second));
-  }});
-  assert.equal(state(after, 100).careDeadline, 1500);
-  assert.equal(state(staying, 100).careDeadline, 1000);
-  assert.equal(state(joining, 100).careDeadline, 0);
-  after.switch(second);
+  state(before.main, 0).careDeadline = 1600;
+  state(before.friends[0], 0).careDeadline = 1100;
+  before.apply();
+  const after = enter([first, second]);
+  assert.equal(state(after.main, 100).careDeadline, 1500);
+  assert.equal(state(after.friends[1], 100).careDeadline, 1000);
+  assert.equal(state(after.friends[0], 100).careDeadline, 0);
+  after.main.switch(second);
   assert.equal(storage.getItem(HOUSE_BABY_KEY), second);
-  assert.equal(state(bound(stockHouse(first), storage, {session}), 150).careDeadline, 950);
-  assert.equal(state(bound(stockHouse(first), storage, {session}), 160).careDeadline, 0);
+  assert.equal(state(enter([]).main, 150).careDeadline, 950);
+  assert.equal(state(enter([]).main, 160).careDeadline, 0);
+});
+
+test("Play Together keeps the care block and illness clocks of each continuing baby only", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage);
+  function open(ids) {
+    const {main, friends, apply} = enter(ids);
+    return {apply, babies: [main, ...friends].map(page => createBabyState(page.doc, () => 0, () => null))};
+  }
+  const start = open([second]);
+  Object.assign(start.babies[0], {diaper: {block: 96}, developmentTicks: 75, lastHeldOrTickled: 20,
+                                  dirtySince: 5, ticks: 40, carriedTicks: 5});
+  Object.assign(start.babies[1], {diaper: {block: 8}, developmentTicks: 200, hungrySince: 10, ticks: 133});
+  start.apply();
+  const next = open([first, second]);
+  const [lead, joining, staying] = next.babies;
+  assert.deepEqual([lead.lastHeldOrTickled, lead.dirtySince, lead.hungrySince], [-55, -70, null]);
+  assert.deepEqual([staying.lastHeldOrTickled, staying.dirtySince, staying.hungrySince], [-200, null, -190]);
+  assert.deepEqual([joining.lastHeldOrTickled, joining.dirtySince, joining.hungrySince], [0, null, null]);
+  // Choose again before the first update in the rebuilt room.
+  next.apply();
+  const again = open([second]);
+  assert.deepEqual(again.babies.map(baby => baby.pendingBlock), [96, 8]);
+  assert.deepEqual(again.babies.map(baby => baby.priorUpdates), [45, 133]);
+  assert.equal(again.babies[0].dirtySince, -70);
+  const fresh = open([]).babies[0];
+  assert.equal(fresh.pendingBlock, undefined);
+  assert.equal(fresh.priorUpdates, 0);
+  assert.equal(fresh.dirtySince, null);
 });
 
 test("saving a new appearance continues care only for the same starter and never through a backup", async () => {
@@ -5281,6 +5327,73 @@ test("a new day of play raises age once and a new visit counts once across care 
     later.age();
     assert.deepEqual([kept().age, kept().visits], [Math.min(grown + 6, 100), 12]);
   }
+});
+
+test("new launch days age babies waiting at home without starting visits or disturbing Grandma", async () => {
+  const {storage, first, second, selected, record} = await playmateHouse();
+  const progress = id => JSON.parse(storage.getItem(babyzDevelopmentKey(id)));
+  const waiting = {...progress(first), age: 12, minutes: 4, days: 2, stages: [1, 1, 0, 4],
+    diaperClock: {countdown: 30, time: 999_999_900}};
+  storage.setItem(babyzDevelopmentKey(first), JSON.stringify(waiting));
+  storage.setItem("babyz:grandma:" + second, "1");
+  const before = record(first), visiting = progress(second);
+  const open = days => bound(stockHouse(first), storage, {now: () => 1_000_000_000 + days * 86400,
+    random: () => 396, reload() {}});
+  for (const [days, age] of [[1, 15], [1, 15], [6, 21]]) {
+    const page = open(days);
+    assert.equal(page.list.value, selected);
+    assert.deepEqual(progress(first), {...waiting, minutes: 0, age, day: progress(selected).day});
+    assert.deepEqual(record(first), before);
+    assert.deepEqual(progress(second), visiting);
+  }
+  open(6).switch(first);
+  const resumed = open(6).nodes["babyz-storage"].dataset;
+  assert.equal(resumed.age, "21");
+  assert.equal(Number(resumed.visits), waiting.visits + 1);
+});
+
+test("a selected playmate still owns the new day's first save when the room binds", async () => {
+  const {storage, first, second, selected} = await playmateHouse();
+  const key = babyzDevelopmentKey(second), prior = storage.getItem(key);
+  storage.setItem(HOUSE_PLAYMATES_KEY, JSON.stringify({active: selected, ids: [second]}));
+  const friend = roomPage("Playroom");
+  bound(stockHouse(first), storage, {now: () => 1_000_086_400, random: () => 396, bindPlaymates(doc, {bind}) {
+    assert.equal(storage.getItem(key), prior);
+    assert.ok(bind(friend.doc, second));
+  }});
+  const {age, visits} = JSON.parse(prior);
+  assert.equal(Number(friend.nodes["babyz-storage"].dataset.age), age + 3);
+  assert.equal(Number(friend.nodes["babyz-storage"].dataset.visits), visits + 1);
+});
+
+test("waiting imports keep care and visits, and a refused write leaves the day available for retry", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const midnight = Math.trunc(new Date(2001, 2, 2).getTime() / 1000);
+  const open = seconds => fileManagerHouse(first, storage, {now: () => midnight + seconds});
+  const full = fullBaby({role: "other", dependent: true}), basic = authoredBaby({role: "source"});
+  const page = open(-300);
+  const add = save => page.files.add(new File([save], readBabySave(save) + ".baby"));
+  const {id} = await add(full), {id: partial} = await add(basic);
+  open(-200);
+  const day = babyzDevelopmentKey(id), file = babyzBabyKey(id), before = storage.getItem(day);
+  assert.deepEqual(readKeptBaby(storage, id).save, full);
+  const write = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === file) throw new DOMException("No space", "QuotaExceededError");
+    write(key, value);
+  };
+  assert.match(open(60).status(), /No space/);
+  assert.equal(storage.getItem(day), before);
+  assert.deepEqual(readKeptBaby(storage, id).save, full);
+  storage.setItem = write;
+  open(120);
+  open(180);
+  const at = savedBabyLayout(full).spotLists;
+  const {development} = readSavedCare(full, at);
+  const expected = editCareFields(full, {}, at, {age: 15, development: {...development, minutes: 0}});
+  assert.deepEqual(readKeptBaby(storage, id).save, expected);
+  assert.deepEqual(readKeptBaby(storage, partial).save, basic);
+  assert.equal(JSON.parse(storage.getItem(babyzDevelopmentKey(partial))).age, 15);
 });
 
 test("a code adoption starts at age zero and carries its next age and visit through Back Up", async () => {

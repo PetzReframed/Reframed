@@ -47,7 +47,7 @@ import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength, knowsWord, topicWord} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzEntries, babyzToyKey, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings}
+  babyzEntries, babyzToyKey, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, playmateIds, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings}
   from "./storage.mjs";
 
 // Carry the result of a house change across a single reload in this tab.
@@ -269,6 +269,64 @@ function launchDay(seconds) {
   return (Date.UTC(year, date.getMonth(), date.getDate()) - Date.UTC(year, 0, 1)) / 86400000;
 }
 
+const differentDay = (prior, day) => Number.isInteger(prior) && prior >= 0 && prior <= 365 && prior !== day;
+const nextAge = age => Math.min(100, age + (age <= 12 ? 3 : 6));
+
+// A failed native write must leave the old launch day available for a retry.
+function writeWithProgress(storage, key, value, dayKey, stamp, previous) {
+  storage.setItem(dayKey, stamp);
+  try {
+    storage.setItem(key, value);
+  } catch (error) {
+    if (storage.getItem(dayKey) === stamp && storage.getItem(key) === previous.get(key)) {
+      const prior = previous.get(dayKey);
+      if (prior === null) storage.removeItem(dayKey);
+      else storage.setItem(dayKey, prior);
+    }
+    throw error;
+  }
+}
+
+// LoadAdoptedPets visits every loaded record (0x5fe7a9–0x5fe7dc, 0x5fef38).
+// Waiting at home changes age and today's minutes without starting a visit.
+function advanceWaitingBaby(storage, id, day) {
+  const dayKey = babyzDevelopmentKey(id), prior = storage.getItem(dayKey);
+  const native = storage.getItem(IMPORT_PREFIX + id) !== null;
+  if (prior === null) {
+    // Establish a first launch without assuming when an imported baby last played.
+    const initial = native ? {day} : {day, age: 0, visits: 0, minutes: 0, days: 0, stages: [0, 0, 0, 0]};
+    storage.setItem(dayKey, JSON.stringify(initial));
+    return;
+  }
+  const progress = JSON.parse(prior);
+  if (!differentDay(progress?.day, day)) return;
+  progress.day = day;
+  if (validDevelopment(progress)) progress.minutes = 0;
+  if (!native) {
+    if (!validDevelopment(progress) || !validAge(progress.age)) return;
+    progress.age = nextAge(progress.age);
+    storage.setItem(dayKey, JSON.stringify(progress));
+    return;
+  }
+  const key = babyzBabyKey(id), original = storage.getItem(key);
+  const {room, save} = readBabyRecord(original);
+  const at = savedBabyLayout(save)?.spotLists, care = readSavedCare(save, at);
+  if (!care) {
+    // Without a verified layout the browser keeps growth outside the file.
+    const age = progress.age ?? readCareFields(save).age;
+    if (validAge(age)) progress.age = nextAge(age);
+    storage.setItem(dayKey, JSON.stringify(progress));
+    return;
+  }
+  const age = care.age == null ? undefined : nextAge(care.age);
+  const development = care.development && {...care.development, minutes: 0};
+  const copy = editCareFields(save, {}, at, {age, development});
+  const previous = new Map([[dayKey, prior], [key, original]]);
+  if (storage.getItem(key) === original && storage.getItem(dayKey) === prior) {
+    writeWithProgress(storage, key, babyRecord({room, save: copy}), dayKey, JSON.stringify(progress), previous);
+  }
+}
+
 const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 
 function sameBaby(kept, own) {
@@ -465,17 +523,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // Save browser-only progress with the native file. A retry needs the latest
     // countdown, even if the day and visit count were ready at launch.
     if ((nativeLaunch || browserClock) && key === recordKey) {
-      const dayKey = babyzDevelopmentKey(baby.id), stamp = progressRecord(), prior = previous.get(dayKey);
-      storage.setItem(dayKey, stamp);
-      try {
-        storage.setItem(key, value);
-      } catch (error) {
-        if (storage.getItem(dayKey) === stamp && storage.getItem(key) === previous.get(key)) {
-          if (prior === null) storage.removeItem(dayKey);
-          else storage.setItem(dayKey, prior);
-        }
-        throw error;
-      }
+      const dayKey = babyzDevelopmentKey(baby.id), stamp = progressRecord();
+      writeWithProgress(storage, key, value, dayKey, stamp, previous);
       written(dayKey, stamp);
       nativeLaunch = false;
     } else storage.setItem(key, value);
@@ -755,8 +804,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     // The shell stores Time Last Launched outside the save. LoadAdoptedPets clears minutes and
     // advances age once on a different launch day, even after several days away (0x5fee09-0x5fef31).
-    const reset = Number.isInteger(prior?.day) && prior.day >= 0 && prior.day <= 365 && prior.day !== day;
-    if (reset && age != null) age = Math.min(100, age + (age <= 12 ? 3 : 6));
+    const reset = differentDay(prior?.day, day);
+    if (reset && age != null) age = nextAge(age);
     if (age != null) section.dataset.age = String(age);
     // LoadBabyBiorhythms increments +0x9547c after loading (0x58cbf3-0x58cc0f). Keep this visit
     // with the next save. Opening a second tab alone must not supersede care changes in the first.
@@ -766,10 +815,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // and creates only the arrivals (0x60e6ad, 0x60f476). Changing the group
       // must not count another visit for a baby who stayed in play.
       const visit = continuing?.[careKey()];
-      section.resumeCareAt = visit?.due;
       const counted = !rested && visits > 0 && prior?.day === day && visit?.count === visits &&
         visit.time === careFields().savedTime;
-      if (!counted) visits = Math.min(0x7fffffff, visits + 1);
+      if (counted) {
+        section.resumeCareAt = visit.due;
+        section.resumeRhythms = visit.rhythms;
+      } else visits = Math.min(0x7fffffff, visits + 1);
       section.dataset.continuingVisit = String(counted);
       section.dataset.visits = String(visits);
     }
@@ -1041,7 +1092,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
                         launchDay(time), source === adoptionId ? time : undefined);
   }
   function visitRecord() {
-    return [careKey(), {count: visits, time: careFields().savedTime, due: section.nextCareAt?.()}];
+    return [careKey(), {count: visits, time: careFields().savedTime, due: section.nextCareAt?.(),
+                        rhythms: section.biorhythms?.()}];
   }
   if (companion) {
     return {flushProgress, currentFile, visitRecord, stop() {
@@ -1224,8 +1276,29 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       updateEditor();
       if (portrait && menu.matches(":popover-open")) preview();
       updateSend();
+      return babies;
     }
-    if (kept || recovery) refreshList();
+    if (kept || recovery) {
+      const babies = refreshList();
+      if (kept) {
+        // Playmates bind after the main room. Leave their visit and day to that path.
+        let group = previousGroup;
+        try {
+          group ??= getSession().getItem(HOUSE_PLAYMATES_KEY);
+        } catch {
+          // Older tabs can pass the selection through session storage only.
+        }
+        const guests = playmateIds(group, baby.id) ?? [];
+        for (const id of babies.keys()) {
+          if (id === baby.id || guests.includes(id)) continue;
+          try {
+            advanceWaitingBaby(storage, id, day);
+          } catch (error) {
+            said = "This browser could not update progress for a baby at home. " + error.message;
+          }
+        }
+      }
+    }
     if (recovery) {
       const choices = [list.options.length && "Switch Baby", away.options.length && "Bring Home"].filter(Boolean);
       said = "The selected baby cannot be read or is visiting Grandma. The baby on screen is an unsaved preview. " +
