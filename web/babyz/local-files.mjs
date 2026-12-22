@@ -13,7 +13,7 @@
 // Photos and books are renamed or deleted in their own windows. The window is a dialog of the page
 // that leaves the game running: a press beside it reaches the page. It exists where the page keeps photos and carries
 // the game's palette (#babyz-photo-palette, tools/babyz/baby_book.py), which is the house page.
-import {bookNames, keepBook, loadBook, pagePhoto} from "./book-plan.mjs";
+import {bookNames, keepBook, loadBook, pagePhoto, storedBookText} from "./book-plan.mjs";
 import {babyBookArchive, babyBookName, BabyzFileError, checkBitmap, gameBitmap, gamePalette, PHOTO_BYTES,
   PHOTO_NAME_LIMIT, photoName, readBabyBook} from "./local-files-plan.mjs";
 import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, loadShared} from "./photos.mjs";
@@ -142,7 +142,11 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     // A book of the upload kept under its name, or under the name of the kept book it replaces. Each page takes the
     // bitmap of its file name from the upload, or the gallery's photo of that name, or none. A bitmap the gallery
     // holds under its name with another picture is kept under a free name. The photos are counted before any is kept.
-    async function keepUploadedBook({book, bitmaps, named, existing}) {
+    async function keepUploadedBook({book, bitmaps, named, existing, expected = null}) {
+      const owner = existing ?? book.name;
+      if (storedBookText(storage, owner) !== expected) {
+        throw new BabyzFileError("book", "This Baby Book changed. Upload the file again to replace the latest pages.");
+      }
       const shelf = await getGallery();
       const photos = new Map((await shelf.items()).filter(item => item.kind === "photo").map(item => [item.key, item]));
       const reserved = new Set([...named, ...bitmaps.keys()]);
@@ -168,7 +172,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         const photo = chosen.get(lower(page.file));
         return {photo: photo ? {...photo, own: page.own} : null, caption: page.caption};
       });
-      keepBook(storage, existing ?? book.name, record);
+      keepBook(storage, owner, record, expected);
       const missing = record.filter(page => !page.photo).length;
       const note = missing ? ` ${missing === 1 ? "1 page has" : missing + " pages have"} no photo: no bitmap of its ` +
         "name was given, and the Picture Gallery has none." : "";
@@ -249,8 +253,8 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           }
           const existing = keptBooks().find(name => lower(name) === lower(book.name));
           if (existing === undefined) await keepUploadedBook({book, bitmaps, named});
-          else conflicts.push({found: {kind: "book", name: book.file, book, bitmaps, named, existing}, key: existing,
-            mine: true, game: false});
+          else conflicts.push({found: {kind: "book", name: book.file, book, bitmaps, named, existing,
+            expected: storedBookText(storage, existing)}, key: existing, mine: true, game: false});
         } catch (error) {
           refusedLine(book.file, error);
         }

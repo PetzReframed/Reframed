@@ -427,6 +427,22 @@ test("different pictures of the same name in one upload leave the book and galle
   assert.deepEqual(await gallery.items(), []);
 });
 
+test("Replace protects edits made while File Manager was asking about a Baby Book", async () => {
+  const page = housePage(), {view} = page;
+  keepBook(page.storage, BABY, [{photo: null, caption: "First caption"}]);
+  await page.open();
+  view.upload([upload(BABY + ".babybook", originalBytes()), upload(`${BABY} - 1.bmp`, cameraFile(3))]);
+  await localFilesIdle(view);
+  const newer = [{photo: null, caption: "A later caption"}];
+  keepBook(page.storage, BABY, newer);
+  view.question().buttons[0].click();
+  await localFilesIdle(view);
+  assert.deepEqual(view.results().map(line => line.kind), ["refused"]);
+  assert.match(view.results()[0].text, /Baby Book changed/);
+  assert.deepEqual(loadBook(page.storage, BABY), newer);
+  assert.deepEqual(await (await page.gallery()).items(), []);
+});
+
 test("Baby Books takes a .babybook with its bitmaps, asks before replacing a kept book, and gives the book's ZIP",
   async () => {
     await loadBrowserPictureJxl({encoder: true});

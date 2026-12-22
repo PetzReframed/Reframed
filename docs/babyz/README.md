@@ -308,6 +308,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [An open Baby Book could overwrite newer pages and captions](bugs/port/open-book-edits.md) | The book checks for newer changes before saving a page or replacing an import. |
+| [Removing a Baby Book page could erase a photo still in use](bugs/port/book-snapshot-deletion.md) | Shared photos remain in the gallery when a page changes. |
 | [The Red Toy Car passed through utensils, food and records](bugs/port/car-food-record-collisions.md) | A collision can push a loose Spoon or stop the car at a jar or record. |
 | [Babies overlooked loose feeding objects](bugs/port/loose-feeding-objects.md) | Babies can notice bottles, Spoons and containers and learn their names. |
 | [Dragging outside the room could lose the baby](bugs/port/pickup-room-bounds.md) | A held baby follows the original room limits, including when the browser interrupts a drag. |

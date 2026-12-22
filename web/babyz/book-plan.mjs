@@ -75,13 +75,24 @@ export function storedBookKey(storage, name) {
   return match;
 }
 
-// The pages of the book kept under a name: none for a book not kept yet. One that cannot be read throws.
+// The window and File Manager can stay open together. Compare the saved text from
+// before a question or edit, including null for a book that had no file yet.
+export function storedBookText(storage, name) {
+  return storage.getItem(storedBookKey(storage, name) ?? bookKey(name));
+}
 export function loadBook(storage, name) {
-  const text = storage.getItem(storedBookKey(storage, name) ?? bookKey(name));
+  const text = storedBookText(storage, name);
   return text === null ? [] : readBook(text);
 }
-export const keepBook = (storage, name, pages) =>
-  storage.setItem(storedBookKey(storage, name) ?? bookKey(name), bookText(pages));
+export function keepBook(storage, name, pages, expected) {
+  const key = storedBookKey(storage, name) ?? bookKey(name);
+  if (expected !== undefined && storage.getItem(key) !== expected) {
+    throw new Error("This Baby Book changed. Reopen it to see its latest pages.");
+  }
+  const text = bookText(pages);
+  storage.setItem(key, text);
+  return text;
+}
 
 // The names the Choose Baby Book dialog lists: each baby's, then each kept book of another name. The original adds the
 // adopted babies, then each folder of Baby Book that the list does not hold yet, compared without case
@@ -311,6 +322,22 @@ export const openBookKey = event => event.ctrlKey && !event.altKey && !event.shi
 // original does for a photo file that is missing (update_photograph, VA 0x4fdc09). items: the gallery's photos.
 export const pagePhoto = (page, items) => page?.photo &&
   items.find(item => item.key === page.photo.key && item.id === page.photo.id) || null;
+
+// Another page can reuse a snapshot through the gallery or an imported book.
+// If any book is unreadable, the snapshot cannot safely be deleted here.
+export function photoInBooks(storage, item) {
+  const items = [item];
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (!bookName(key)) continue;
+    try {
+      if (readBook(storage.getItem(key)).some(page => pagePhoto(page, items))) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
 
 // The book's window, dialog 199, in its own pixels: on_initialize_baby_book_dialog_box sizes it 479 by 471 and places
 // the controls (VA 0x4fefe5), and the BabyBook constructor loads the executable's bitmaps (VA 0x5014ca). Each place is

@@ -366,11 +366,68 @@ test("the caption is kept as it is typed, up to 4,095 characters", async () => {
   assert.equal(loadBook(page.storage, BABY)[0].caption.length, CAPTION_LIMIT);
 });
 
+test("turning a page cannot overwrite a book replaced while it was open", async () => {
+  const page = housePage(), book = page.bind();
+  keepBook(page.storage, BABY, pagesOf(3));
+  await book.open();
+  const incoming = [{photo: null, caption: "From the other window"}];
+  keepBook(page.storage, BABY, incoming);
+  page.press("previous");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), incoming);
+  assert.equal(page.shown().caption, incoming[0].caption);
+  assert.match(page.said.at(-1), /changed/);
+  // A replacement between asking a question and answering it must also survive.
+  await page.choose("Delete this Page");
+  await settle(() => page.box("Confirm deletion of page"));
+  keepBook(page.storage, BABY, pagesOf(2));
+  dispatch(page.doc, page.part(page.box("Confirm deletion of page"), "Yes"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(2));
+});
+
+test("a caption refused by storage stays editable until a retry succeeds or the player discards it", async () => {
+  const page = housePage(), book = page.bind(), {storage} = page;
+  keepBook(storage, BABY, pagesOf(2));
+  await book.open();
+  const field = page.win().children.find(node => node.localName === "textarea");
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("quota"); };
+  field.value = "At the park";
+  dispatch(page.doc, field, "input");
+  page.press("previous");
+  await settle(() => !book.busy);
+  assert.equal(page.shown().caption, field.value);
+  assert.equal(page.shown().line, "Pg 2/2");
+  assert.match(page.said.at(-1), /quota/);
+  storage.setItem = write;
+  page.press("previous");
+  await settle(() => !book.busy);
+  assert.equal(loadBook(storage, BABY)[1].caption, "At the park");
+  assert.equal(page.shown().line, "Pg 1/2");
+  // Someone else saved a newer copy before the next keystroke.
+  keepBook(storage, BABY, pagesOf(3));
+  field.value = "Keep this text available to copy";
+  dispatch(page.doc, field, "input");
+  assert.match(page.said.at(-1), /changed/);
+  for (const answer of ["No", "Yes"]) {
+    page.press("close");
+    await settle(() => page.box("Unsaved caption"));
+    dispatch(page.doc, page.part(page.box("Unsaved caption"), answer), "click");
+    await settle(() => !book.busy);
+    assert.equal(page.win().open, answer === "No");
+    if (page.win().open) assert.equal(page.shown().caption, "Keep this text available to copy");
+  }
+  await book.open();
+  assert.equal(page.shown().line, "Pg 3/3");
+  assert.deepEqual(loadBook(storage, BABY), pagesOf(3));
+});
+
 test("Insert Page and Move Page show the page they act on, and Delete this Page asks about the book's own photo",
   async () => {
     await loadBrowserPictureJxl({encoder: true});
     const page = housePage();
-    page.bind();
+    const book = page.bind();
     const gallery = await page.gallery();
     const saved = await gallery.save(PHOTO, {room: "Nursery"});
     keepBook(page.storage, BABY, pagesOf(3));
@@ -429,10 +486,123 @@ test("Insert Page and Move Page show the page they act on, and Delete this Page 
     const file = page.box("Confirm deletion of snapshot file from disk");
     assert.equal(page.part(file, deletePhoto(saved.name)).localName, "p");
     dispatch(page.doc, page.part(file, "Yes"), "click");
-    await settle(() => page.shown().line === "Pg 3/3");
+    await settle(() => !book.busy && page.shown().line === "Pg 3/3");
     assert.deepEqual(loadBook(page.storage, BABY).map(entry => entry.caption), ["1", "2", "3"]);
     assert.deepEqual(await gallery.items(), []);
   });
+
+const FILE_QUESTION = "Confirm deletion of snapshot file from disk";
+
+async function confirmPageDeletion(page, book) {
+  await page.choose("Delete this Page");
+  await settle(() => page.box("Confirm deletion of page"));
+  dispatch(page.doc, page.part(page.box("Confirm deletion of page"), "Yes"), "click");
+  await settle(() => !book.busy || page.box(FILE_QUESTION));
+}
+
+test("a refused page write keeps the snapshot and choosing the same photo keeps its ownership", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const pages = loadBook(page.storage, BABY);
+  await page.choose("Change Photo");
+  await settle(() => page.box("Picture Gallery"));
+  dispatch(page.doc, page.part(page.box("Picture Gallery"), "OK"), "click");
+  await settle(() => !book.busy || page.box(FILE_QUESTION));
+  assert.equal(page.box(FILE_QUESTION), undefined);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  page.storage.setItem = () => { throw new Error("quota"); };
+  await confirmPageDeletion(page, book);
+  assert.equal(page.box(FILE_QUESTION), undefined);
+  assert.match(page.said.at(-1), /quota/);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  assert.equal((await gallery.items())[0].id, pages[0].photo.id);
+});
+
+test("another page or book can still use an owned snapshot after its original page is removed", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const [first] = loadBook(page.storage, BABY);
+  await page.choose("Add Page to End");
+  await settle(() => page.box("Picture Gallery"));
+  dispatch(page.doc, page.part(page.box("Picture Gallery"), "OK"), "click");
+  await settle(() => !book.busy);
+  page.press("previous");
+  await settle(() => !book.busy);
+  await confirmPageDeletion(page, book);
+  assert.equal(page.box(FILE_QUESTION), undefined);
+  const shared = {...first, photo: {...first.photo, own: false}};
+  assert.deepEqual(loadBook(page.storage, BABY), [shared]);
+  assert.equal((await gallery.items())[0].id, first.photo.id);
+  // A second book starts using a different snapshot while the question is open.
+  page.press("close");
+  await settle(() => !book.busy);
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const other = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const [, second] = loadBook(page.storage, BABY);
+  assert.notEqual(first.photo.key, second.photo.key);
+  await confirmPageDeletion(page, book);
+  assert.ok(page.box(FILE_QUESTION));
+  keepBook(page.storage, other, [second]);
+  dispatch(page.doc, page.part(page.box(FILE_QUESTION), "Yes"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), [shared]);
+  assert.deepEqual(loadBook(page.storage, other), [second]);
+  assert.equal((await gallery.items()).length, 2);
+});
+
+test("Change Photo rejects a photo removed from the gallery while the picker was open", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  await gallery.save(PHOTO);
+  keepBook(page.storage, BABY, pagesOf(1));
+  await book.open();
+  await page.choose("Change Photo");
+  await settle(() => page.box("Picture Gallery"));
+  await gallery.remove((await gallery.items())[0]);
+  dispatch(page.doc, page.part(page.box("Picture Gallery"), "OK"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(1));
+  assert.match(page.said.at(-1), /photo.*changed/i);
+});
+
+test("Export Photo to Disk preserves imported bitmaps and uses the game palette when every colour fits", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const palette = page.doc.createElement("div");
+  palette.id = "babyz-photo-palette";
+  page.doc.body.append(palette);
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const {rgba} = await gallery.pixels((await gallery.items())[0]);
+  const colors = Array(256).fill("#000000");
+  for (const offset of [0, 4]) {
+    colors[20 + offset] = "#" + Array.from(rgba.slice(offset, offset + 3), n => n.toString(16).padStart(2, "0")).join("");
+  }
+  palette.dataset.palette = colors.join(",");
+  async function download() {
+    const count = page.downloads.length;
+    await page.choose("Export Photo to Disk");
+    await settle(() => !book.busy);
+    assert.equal(page.downloads.length, count + 1);
+    return new Uint8Array(await page.downloads.at(-1).arrayBuffer());
+  }
+  const indexed = await download();
+  assert.equal(indexed.length, 1078 + 4 + 4000);
+  assert.equal(indexed[28], 8);
+  assert.deepEqual([...indexed.subarray(1078, 1082)], [20, 24, 0, 0]);
+  assert.ok(indexed.subarray(1082).every(byte => !byte));
+  // A custom room's colours can fall outside the stock palette.
+  palette.dataset.palette = colors.fill("#000000").join(",");
+  assert.deepEqual(await download(), browserPictureGalleryBmp(2, 1, rgba));
+  page.press("close");
+  await settle(() => !book.busy);
+  const {key, id} = await gallery.keep({name: "Garden.bmp", bytes: indexed});
+  keepBook(page.storage, BABY, [{photo: {key, id, own: false}, caption: "An imported picture"}]);
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => ({width: 2, height: 1})});
+  await book.open();
+  assert.deepEqual(await download(), indexed);
+});
 
 test("a full book refuses Add Page to End, Insert Page and Move Page with the original's warnings", async () => {
   const page = housePage();
