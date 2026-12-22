@@ -115,7 +115,9 @@ These deviations remain:
 
 ### The medicine on the pages
 
-The [Clothes Closet](../../tools/babyz/room_browser.py) and [Kitchen](../../tools/babyz/kitchen_browser.py) pages and their rooms in the house carry the Medicine Dropper where they carry the Medicine Bottle. The [preparer](../../tools/babyz/nursery_browser.py) draws the dropper from its ball model unturned, as it draws the Spoon, in two frames, `Full` with balls 0 and 1 in colour 68 and `Empty` with them in 63. Each frame carries the point of ball 4, by which the hand holds the dropper, and of ball 0, its tip ([the Medicine Dropper](toys.md#the-medicine-dropper)). The page holds a hidden dropper, the model of the copies that the bottle gives, with the dropper's seven recordings. A press on the bottle above its bottom 40 rows gives the hand a new, full dropper with one of its `dropperin` recordings, and the bottle rests with its cap off until a dropper let go over it goes back in with a `dropperout` recording and puts the cap back on. A dropper let go elsewhere falls and stays, and the open medicine cabinet takes it back as it takes the toys of its category ([the closets](rooms.md#the-closets)). The browser keeps no dropper over a reload, as the original saves none, and a reload shows the bottle with its cap on.
+The [Clothes Closet](../../tools/babyz/room_browser.py) and [Kitchen](../../tools/babyz/kitchen_browser.py) pages and their rooms in the house carry the Medicine Dropper where they carry the Medicine Bottle. The [preparer](../../tools/babyz/nursery_browser.py) includes the live ball model for the hand and two resting frames, `Full` with balls 0 and 1 in colour 68 and `Empty` with them in 63. Each frame carries the point of ball 4, by which the hand holds the dropper, and of ball 0, its tip ([the Medicine Dropper](toys.md#the-medicine-dropper)). The page holds a hidden dropper, the model of the copies that the bottle gives, with the dropper's seven recordings. A press on the bottle above its bottom 40 rows gives the hand a new, full dropper with one of its `dropperin` recordings, and the bottle rests with its cap off until a dropper let go over it goes back in with a `dropperout` recording and puts the cap back on. A dropper let go elsewhere falls and stays, and the open medicine cabinet takes it back as it takes the toys of its category ([the closets](rooms.md#the-closets)). The browser keeps no dropper over a reload, as the original saves none, and a reload shows the bottle with its cap on.
+
+Move the dropper toward the baby. It turns toward the mouth or the nearest Medicine Bottle, whichever is closer. During a dose the tip follows the mouth and the baby's torso follows the hand. Each dose changes the colour of the tip without interrupting the turn.
 
 In the Kitchen, seat a sick baby in the high chair and bring the dropper's tip to the mouth. From the fourth seated update, a baby with empty hands accepts a tip less than 20 pixels away if sickness is above zero and medicine is at most 50. Otherwise the baby stays seated. The first completed suckle action empties a full dropper and raises medicine by 25. It gives no meal. Each later illness check uses the current medicine level. For example, a dose from zero lowers sickness by 12 at the next check while the underlying illness continues its own course. Release the dropper or move the hand more than 100 pixels from the mouth to end the suckle. Lifting the baby before the action finishes leaves the dose in the dropper.
 
@@ -158,7 +160,7 @@ The page differs from the original here:
 - How the original's paint ball numbers, counted when the spots are set up, meet a garment that puts its own paint balls in the place of a ball's ([drawing them](clothing.md#in-the-browser)). The page leaves out the baby's paint balls on a ball that a garment restyles, the spots among them.
 - Whether a save of the original keeps a spot that shows with a positive size in its appearance. The page takes only the paint balls of a negative size as spots.
 - Whether goals 4, 7, 20, 21, 32 and 35 answer event 20 about the dropper in the hand, and so how often the suckle goal is drawn, what the fields `0x4788`, `0x46b8` and `0x4744` that `HandleEvents` tests before its search hold, and what the dropper's other adjectives mean.
-- How the turned dropper meets the baby's mouth in the running original, and so how far the page's unturned dropper, measured from its tip, differs.
+- How closely the dropper's turn and attachment timing match playback in the running original.
 - What the sound types 6, 21, 1 and 8 of the refused medicine sound like, and what action 347 shows there.
 - How the medicine and its refusal look in the running original, which was not played.
 
@@ -175,5 +177,6 @@ The page differs from the original here:
 
 | Bug | Summary |
 | --- | --- |
+| [The Medicine Dropper stayed upright](bugs/port/medicine-dropper-aim.md) | The tip follows the baby's mouth until the player pulls the dropper away. |
 | [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | A baby taking medicine follows the dropper's grip on the floor and in the high chair. |
 | [Carrying a baby paused care](bugs/port/carrying-paused-care.md) | Illness, spots, age and the diaper countdown keep advancing in the hand and during the fall and landing. |

@@ -4525,7 +4525,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.state === "handfed" && seat.spoon && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
     const held = doc.getElementById(scene.dataset.heldToy ?? "");
     alignBottle(held);
-    if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live") && feedsHere(held)) turnSpoon(held);
+    if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live") && feedsHere(held)) turnUtensil(held);
     else seat.spoonAim = null;
   }
   // State 46 belongs to the chair's plan 15 or the floor's plan 37.
@@ -4540,6 +4540,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       turnBottle(held, attached);
     }
     else seat.bottleAim = null;
+    if (held?.dataset.hand && held.dataset.dropperModel && feedsHere(held)) {
+      turnUtensil(held, true);
+    } else seat.dropperAim = null;
   }
   function heldForSuckle() {
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
@@ -4568,7 +4571,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [ax, ay] = frame.getAttribute(name).split(",").map(Number);
       return [tx + ax, ty + ay];
     };
-    const grip = point("data-hold");
+    // An attached dropper follows the mouth. The 100-pixel release test still measures from the cursor.
+    const grip = toy.dataset.hand ? toy.dataset.hand.split(",").map(Number) : point("data-hold");
     const length = ([ax, ay]) => Math.trunc(Math.hypot(ax - x, ay - y));
     return {grip, hand: length(grip), toy: length(point("data-tip"))};
   }
@@ -4821,17 +4825,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     onFeeding?.("bottle-turn", {roll: aim.roll, preRoll: aim.preRoll, preTilt: aim.preTilt, distance});
   }
-  function turnSpoon(spoon) {
-    // RunUpdateTugging (0x67b037) aims at the mouth throughout a bite. Otherwise FindClosetSpriteToAimAt
-    // (0x63dbfb) compares the truncated distance from ball 4 to the mouth with rounded distances between the
-    // Spoon's draw point and each bowl's. The first nearest bowl wins a tie with the baby.
+  function turnUtensil(toy, dropper = false) {
+    // RunUpdateTugging (0x67b037) keeps the tip on the mouth during a bite or dose. Otherwise a bowl
+    // (0x63dbfb) or Medicine Bottle (0x624fd5) wins a tie with the mouth. Measure from the draw point
+    // for containers, from the tip for a mouth.
+    const attached = dropper ? sucklingToy(seat) === toy :
+      (seat.state === "handfed" || seat.floorFed) && seat.inMouth && seat.spoon === toy;
     let target = ballPoint("suckleBall");
-    if (!((seat.state === "handfed" || seat.floorFed) && seat.inMouth && seat.spoon === spoon)) {
-      const [x, y] = drawPoint(heldRect(spoon));
-      let nearest = spoonDistances(spoon).toy + 1;
-      for (const food of scene.querySelectorAll("[data-capacity]")) {
-        if (food.getAttribute("display") === "none" || food.dataset.held) continue;
-        const point = drawPoint(heldRect(food));
+    if (!attached) {
+      const [x, y] = drawPoint(heldRect(toy));
+      let nearest = (dropper ? suckleDistances(toy) : spoonDistances(toy)).toy + 1;
+      for (const item of scene.querySelectorAll(dropper ? '[data-toy-kind="medicine-bottle"]' : "[data-capacity]")) {
+        if ((dropper ? item.ownerSVGElement : item).getAttribute("display") === "none" || item.dataset.held) continue;
+        const point = drawPoint(heldRect(item));
         const distance = Math.round(Math.hypot(point[0] - x, point[1] - y));
         if (distance < nearest) {
           nearest = distance;
@@ -4840,19 +4846,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     // The toy pops its frame before setting the next targets. The two angle fudgers start with rate 1000.
-    if (seat.spoonAim?.toy !== spoon) seat.spoonAim = null;
-    const aim = seat.spoonAim ??= {toy: spoon, yaw: 0, rotationYZ: 0, turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
-                                  tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
+    const key = dropper ? "dropperAim" : "spoonAim";
+    if (seat[key]?.toy !== toy) seat[key] = null;
+    const aim = seat[key] ??= {toy, yaw: 0, rotationYZ: 0, turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
+                              tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
     aim.yaw = aimFudger(aim.turn, aim.yaw);
     aim.rotationYZ = aimFudger(aim.tilt, aim.rotationYZ);
-    const {angle, distance} = handAim(spoon, target);
+    const {angle, distance} = handAim(toy, target);
     if (distance) {
-      // The Spoon adds a quarter turn, negates the folded angle and aims the YZ rotation at a fifth
-      // of it (0x63d7f3-0x63d868).
+      // Spoon and Dropper add a quarter turn, negate the folded angle and aim the YZ rotation
+      // at a fifth of it (0x63d7f3–0x63d868, 0x624bcd–0x624c42).
       aim.turn.target = -normalizeTurn(angle + 64);
       aim.tilt.target = Math.trunc(aim.turn.target / 5);
     }
-    onFeeding?.("spoon-turn", {yaw: aim.yaw, rotationYZ: aim.rotationYZ, distance});
+    const detail = {yaw: aim.yaw, rotationYZ: aim.rotationYZ, distance};
+    if (dropper) {
+      detail.mouth = attached ? target : null;
+      toy.dispatchEvent(new CustomEvent("babyz-dropper-turn", {detail}));
+    } else onFeeding?.("spoon-turn", detail);
   }
   function feederDistance(feeder) {
     // Without a spoon state 23 measures from the feeder's draw point to the suckle ball and truncates the length, and
@@ -9828,7 +9839,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the automatic look off (0x58aeca), looks at the cursor's sprite, the player (0x58aee0), and ends a cry
     // (0x58af9e), as in the high chair (seated). Its first update runs in the same call (suckleSpriteUpdate). The page
     // turns the Milk Bottle and hides ball 3 as in the chair (0x58adf2-0x58ae1c). The torso follows the grip in
-    // showFrame. The dropper itself is still drawn unturned.
+    // showFrame. The dropper follows the same mouth with its own tip (turnUtensil).
     if (seat?.state !== "floor" || !sucklesHeld || !feedsHere(toy)) return false;
     interactorToy = toy;
     Object.assign(seat, {reach: null, look: null});
@@ -10944,7 +10955,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (seat.floorFed && seat.spoon?.dataset.hand && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
       const spoon = hands.size > 1 ? doc.getElementById(scene.dataset?.heldToy ?? "") : seat.floorFed && seat.spoon;
       if (spoon?.dataset?.hand && spoon.dataset.mouthBall && doc.getElementById("spoon-live") && feedsHere(spoon)) {
-        turnSpoon(spoon);
+        turnUtensil(spoon);
       } else seat.spoonAim = null;
     }
     // The toy the baby holds follows the frame shown (carryToy).

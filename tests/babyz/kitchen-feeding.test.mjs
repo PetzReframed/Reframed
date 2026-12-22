@@ -1195,6 +1195,40 @@ function medicineInChair(sickness, medicine, illness = {}) {
   return {baby, stored, dropper, state};
 }
 
+test("a held dropper aims at the closer bottle on a tie and follows the mouth through a dose", () => {
+  const {baby, dropper} = medicineInChair(1, 50);
+  const aims = [];
+  Object.assign(dropper.dataset, {dropperModel: "{}", hand: "190,57", drawRect: "-5,-20,5,20"});
+  dropper.position = "translate(190 71)";
+  dropper.dispatchEvent = ({type, detail}) => { if (type === "babyz-dropper-turn") aims.push(detail); };
+  const bottle = {dataset: {drawRect: "-8,-15,8,15"}, ownerSVGElement: {getAttribute: () => null},
+                  getAttribute: name => name === "transform" ? "translate(230 71)" : null};
+  const all = baby.scene.querySelectorAll;
+  baby.scene.querySelectorAll = selector => selector === '[data-toy-kind="medicine-bottle"]' ? [bottle] : all(selector);
+  // The bottle and the mouth tie at 40. From the hand to the bottle is 42, to the mouth 49.
+  baby.tick();
+  assert.equal(aims.at(-1).distance, 42);
+  bottle.ownerSVGElement.getAttribute = () => "none";
+  baby.tick();
+  assert.equal(aims.at(-1).distance, 49);
+  assert.ok(aims.at(-1).yaw > 0);
+  dropper.position = "translate(150 71)";
+  dropper.dataset.hand = "150,57";
+  assert.equal(baby.tick(), "suckle-start-0");
+  assert.deepEqual(aims.at(-1).mouth, [150, 85]);
+  baby.words.push(0, 0); // Next suckle action and a fresh chair wait on release.
+  for (let i = 0; i < 3; i++) baby.tick();
+  assert.equal(dropper.dataset.dose, "0");
+  // The tip stays at the mouth. The actual pointer ends suckling once it passes 100 pixels.
+  dropper.dataset.hand = "250,85";
+  assert.equal(baby.tick(), "suckle-a-1");
+  assert.deepEqual(baby.torsoTarget, [250, 85]);
+  assert.deepEqual(aims.at(-1).mouth, [150, 85]);
+  dropper.dataset.hand = "251,85";
+  assert.equal(baby.tick(), "suckle-end-0");
+  assert.equal(aims.at(-1).mouth, null);
+});
+
 test("a sick baby in the chair takes one dose from the dropper and keeps suckling until the hand moves away", () => {
   const {baby, stored, dropper} = medicineInChair(1, 50);
   // State 25 needs more than three updates, then a distance below 20 from the tip.

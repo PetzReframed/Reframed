@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {TAKEN_UPDATES, bindDoorCloset, closetTaking} from "../../web/babyz/closet.mjs";
 import {bindNurseryToy, restoreMembership, takeFromCloset} from "../../web/babyz/intercom.mjs";
+import {bindLiveModels} from "../../web/babyz/live-models.mjs";
 
 class FakeNode {
   constructor(tag, {id = "", dataset = {}, attributes = {}, children = []} = {}) {
@@ -502,6 +503,8 @@ function medicineRoom(travel = false) {
   const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
                                   setAttribute: (key, value) => { attributes[key] = String(value); },
                                   removeAttribute: key => { delete attributes[key]; }});
+  doc.createElementNS = () => element({});
+  doc.dispatchEvent = event => (told[event.type] ?? []).forEach(fn => fn(event));
   function made(id, dataset, specs, transform) {
     const listeners = {};
     const frames = specs.map(({group, ...attributes}, index) => ({
@@ -510,6 +513,10 @@ function medicineRoom(travel = false) {
     }));
     const toy = {
       ...element({transform}), id, dataset: {room: "Clothes Closet", ...dataset}, frames, listeners,
+      append(frame) {
+        frames.push(frame);
+        frame.remove = () => frames.splice(frames.indexOf(frame), 1);
+      },
       ownerDocument: doc, closest: () => toy.ownerSVGElement.parentElement, setPointerCapture() {},
       addEventListener(type, fn) { listeners[type] = fn; },
       dispatchEvent(event) {
@@ -650,6 +657,52 @@ test("a Medicine Bottle travels from the Clothes Closet and dispenses one dose a
   const reopened = house();
   assert.equal(reopened.doc.getElementById(DROPPER), null);
   assert.deepEqual(reopened.shown(reopened.doc.getElementById(id)), ["RestingCapOn 0"]);
+});
+
+test("a live dropper turns by ball 4 in the hand, attaches by tip 0 and empties on the same pose", () => {
+  const {clock} = clockWith(new Map());
+  const room = medicineRoom();
+  // Five balls on the depth axis. A quarter turn puts the grip and the tip 24 pixels apart.
+  const frame = [24, 18, 12, 6, 0].map(z => [0, 0, z, 0, 0, 0]);
+  room.model.dataset.dropperModel = JSON.stringify({
+    palette: Array.from({length: 256}, (_, i) => `#${i.toString(16).padStart(2, "0").repeat(3)}`),
+    roll: 0, scales: {points: 256, balls: 256}, drawSmallBalls: false, drawLinesBeforeBalls: false,
+    frame, balls: frame.map((_, i) => ({diameter: 4, shown: true, fill: i < 2 ? 68 : 40, outline: -1, outlineColor: -1,
+                                       fuzz: 0, texture: null})), lines: [], paintBalls: [], textures: [],
+  });
+  bindLiveModels(room.doc, clock);
+  bindNurseryToy(room.bottle, clock);
+  bindNurseryToy(room.model, clock);
+  room.press([110, 120]);
+  const dropper = room.doc.getElementById(DROPPER);
+  const pose = () => dropper.frames.find(f => f.getAttribute("display") !== "none");
+  const point = name => {
+    const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(dropper.getAttribute("transform")).map(Number);
+    const [px, py] = pose().getAttribute(name).split(",").map(Number);
+    return [x + px, y + py];
+  };
+  const turn = mouth => dropper.dispatchEvent(new CustomEvent("babyz-dropper-turn",
+    {detail: {yaw: 64, rotationYZ: 0, distance: 24, mouth}}));
+  assert.equal(dropper.dataset.hand, "110,120");
+  turn(null);
+  assert.deepEqual(point("data-hold"), [110, 120]);
+  assert.equal(Math.abs(point("data-tip")[0] - 110), 24);
+  assert.match(pose().innerHTML, /#444444/);
+  turn([127, 132]);
+  assert.deepEqual(point("data-tip"), [127, 132]);
+  assert.equal(dropper.dataset.hand, "110,120");
+  dropper.listeners.pointermove({...HAND, clientX: 115, clientY: 123, timeStamp: 31});
+  assert.deepEqual(point("data-tip"), [127, 132]);
+  assert.equal(dropper.dataset.hand, "115,123");
+  room.tell("babyz-suckle-sprite-dose", dropper);
+  assert.deepEqual(point("data-tip"), [127, 132]);
+  assert.match(pose().innerHTML, /#3f3f3f/);
+  assert.equal(dropper.frames.length, 3);
+  room.tell("babyz-suckle-sprite-end", dropper);
+  assert.deepEqual(point("data-hold"), [115, 123]);
+  dropper.listeners.pointerup({...HAND, clientX: 110, clientY: 120, timeStamp: 100});
+  assert.equal(room.doc.getElementById(DROPPER), null);
+  assert.equal(dropper.dataset.hand, undefined);
 });
 
 test("a press on the upper part of the capped bottle gives the hand a full dropper, which goes back in", () => {

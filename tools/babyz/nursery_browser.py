@@ -19,7 +19,8 @@ from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.adoption import APPEARANCES
 from tools.babyz.clothing import CACHE_END, KINDS, RECORD_SIZE, WHITE_DIAPER, AddedGarment, Garment, saved_clothes
-from tools.babyz.doll_model import doll_model, has_doll_actions
+from tools.babyz.doll_model import doll_model, has_doll_actions, toy_model
+from tools.babyz.milk_materials import toy_materials
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, crib_toy_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
@@ -653,8 +654,8 @@ def turning_toy_frames(game_dir: Path, width: int, height: int, colors: list[str
 
 
 def dropper_frames(game_dir: Path, colors: list[str]) -> list[str]:
-    """The Medicine Dropper's two frames, each centred on the point of the element and drawn unturned, as the page
-    draws the Spoon: Full while it holds its dose and Empty once a baby has taken it. Sprite_Dropper::SetMedicine gives
+    """The Medicine Dropper's resting frames, Full while it holds its dose and Empty after a baby has taken it.
+    Sprite_Dropper::SetMedicine gives
     balls 0 and 1 palette index 68 with the dose and 63 without it (VA 0x6255dc). Each frame carries the point of ball
     4, by which PutToyInHand holds the dropper (field 0x452c, 4 from the constructor at VA 0x6243fc, VA 0x67c125), and
     of ball 0, its tip, from which GetToyDistFromChrzMouth measures (field 0x4528, 0 from the constructor at VA
@@ -796,6 +797,11 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         # 0x1120-0x126c), it holds its dose, byte 0x4570 (VA 0x62443a), and it is not saveable, byte 0x3de0
         # (VA 0x6243ce, babyz/toys.md#the-medicine-dropper).
         settings += ' data-suckle="" data-medicine="100" data-dose="1" data-unsaved=""'
+        # Copies made by a travelling bottle take the model with them. Every script frame has the same pose.
+        module = PeFile(game_dir / "Resource/BabyzRez.dll")
+        report = toy_materials(module, colors, "DROPPER", toy_name, 0, frame=0)
+        model = json.dumps(toy_model(module, colors, toy_name, report), separators=(",", ":"))
+        settings += f' data-dropper-model="{escape(model)}"'
         images = dropper_frames(game_dir, colors)
         return movable_toy_element(width, height, toy_name, "medicine-dropper", instance, room, settings, *center,
                                    images, hidden)

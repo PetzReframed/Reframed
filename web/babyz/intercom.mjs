@@ -1053,7 +1053,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     toy.dataset.dose = full ? "1" : "0";
     [rest] = frames(full ? "Full" : "Empty");
     grabbed = [rest];
-    show(rest);
+    if (dropperPose) turnDropper(dropperPose);
+    else show(rest);
   }
   // The rectangles of the room's region row 3, its walls, and the draw rectangles of the room's toys that the page
   // draws in its image, which no clock hangs over (tools/babyz/room_browser.py).
@@ -1693,6 +1694,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (at) {
       sampleHand(event, at);
       heldAt = at;
+      if (dropper) {
+        toy.dataset.hand = at.join(",");
+        // Until the next baby update the tip stays on the mouth, even if the pointer moves.
+        if (dropperPose?.mouth) return;
+      }
       place(carry(at));
     }
   }
@@ -2062,14 +2068,41 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       }
     });
   }
+  // PutToyInHand follows ball 4 until RunUpdateTugging holds ball 0 on the mouth (0x67b088–0x67b2fe).
+  // Keep a single live frame. A moving mouth or pointer alone only translates the last drawing.
+  let dropperPose = null;
+  function turnDropper({yaw, rotationYZ, distance, mouth}) {
+    if (pointer === null) return;
+    const dose = toy.dataset.dose === "1";
+    if (!dropperPose || dropperPose.yaw !== yaw || dropperPose.rotationYZ !== rotationYZ ||
+        dropperPose.distance !== distance || Boolean(dropperPose.mouth) !== Boolean(mouth) || dropperPose.dose !== dose) {
+      const detail = {model: dropperPose?.model ?? JSON.parse(toy.dataset.dropperModel),
+                      room: {width, height}, pointTransform: dropperPose?.pointTransform,
+                      yaw, rotationYZ, distance, mouth, dose};
+      toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-dropper-frame", {detail}));
+      if (!detail.frame) return;
+      toy.append(detail.frame);
+      show(detail.frame);
+      dropperPose?.frame.remove();
+      dropperPose = detail;
+    }
+    dropperPose.mouth = mouth;
+    if (mouth) {
+      const [x, y] = current.getAttribute("data-tip").split(",").map(Number);
+      place([mouth[0] - x, mouth[1] - y]);
+    } else place(carry(heldAt));
+  }
   // A baby that takes the dropper's dose empties it (SetMedicine(false), BabyStateSuckleSprite, VA 0x58b3c9-0x58b4dc),
   // and the exit of its suckle plays the dropper's foley type 5 (VA 0x58b1c3-0x58b1d5, web/babyz/entry-playback.mjs).
   if (dropper) {
+    toy.addEventListener("babyz-dropper-turn", ({detail}) => turnDropper(detail));
     toy.ownerDocument.addEventListener("babyz-suckle-sprite-dose", event => {
       if (!away && event.detail?.toy === toy.id) dose(false);
     });
     toy.ownerDocument.addEventListener("babyz-suckle-sprite-end", event => {
-      if (!away && event.detail?.toy === toy.id) toySound("medicine-dropper-in");
+      if (away || event.detail?.toy !== toy.id) return;
+      if (dropperPose?.mouth) turnDropper({...dropperPose, mouth: null});
+      toySound("medicine-dropper-in");
     });
   }
   // Sprite_Block_Bucket_X1::GetDropTest answers 2 for a block whose rectangle overlaps the bucket's (VA 0x615b7d), and
@@ -2588,6 +2621,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (rag || brush || (sponge && scene.querySelector(".food-stains"))) {
       scrubTimer = timers.setTimeout(scrubTick, frameTime);
     }
+    if (dropper) {
+      const [x, y] = translation(), [hx, hy] = holdPoint(current);
+      heldAt = [x + hx, y + hy];
+      toy.dataset.hand = heldAt.join(",");
+    }
     if (can) pourTimer = timers.setTimeout(pourTick, 30);
     if (thermometer) thermometerTimer = timers.setTimeout(thermometerTick, 30);
     plushFoley();
@@ -2614,6 +2652,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     reading = {count: 0, step: -1, value: -1};
     pointer = null;
     heldAt = null;
+    if (dropper) {
+      delete toy.dataset.hand;
+      if (dropperPose) {
+        show(rest);
+        dropperPose.frame.remove();
+        dropperPose = null;
+      }
+    }
     delete scene.dataset.heldToy;
     for (const control of controls) control.disabled = false;
     controls = [];

@@ -13,7 +13,7 @@
 import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
   from "../shared/renderer.js";
 import {rotateRawOffset} from "../shared/texture-orientation.js";
-import {afterTilt, drawBallModel, drawEye, eyeBasis, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
+import {afterTilt, alignToyDepth, drawBallModel, drawEye, eyeBasis, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
 import {createWardrobe, dressedForm, garmentModel} from "./clothing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
 import {gamePalette, writeGameDib} from "./game-dib.mjs";
@@ -509,7 +509,7 @@ export function turnShift(form, number, fromYaw, toYaw, next = number, layers = 
 // (web/babyz/intercom.mjs): centred on the toy's point, which is where the hand holds it (ScriptSprite::GetHoldPoint
 // gives the middle of the draw rectangle of a toy without a hold ball, VA 0x4d5df6). The whole rectangle takes the
 // pointer, as a prepared picture's does.
-function toyFrame(doc, model, grip = null) {
+function toyFrame(doc, model, grip = null, kind = "Doll") {
   const picture = drawBallModel(model), {bounds: [left, top], width, height} = picture;
   const x = -(width >> 1), y = -(height >> 1), frame = doc.createElementNS(SVG, "g");
   let hold = "0,0";
@@ -517,13 +517,32 @@ function toyFrame(doc, model, grip = null) {
     const [, px, py] = picture.balls.find(([id]) => id === grip);
     hold = `${px + x - left},${py + y - top}`;
   }
-  const attributes = {"data-toy-frame": grip === null ? "Turn" : "Doll", "data-roll": model.roll,
+  const attributes = {"data-toy-frame": grip === null ? "Turn" : kind, "data-roll": model.roll,
                       "data-hold": hold, x, y, width, height, display: "none"};
   for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, String(value));
-  if (picture.grip) frame.setAttribute("data-baby-hold", `${picture.grip[0] + x - left},${picture.grip[1] + y - top}`);
+  if (picture.grip) {
+    const [px, py] = picture.grip;
+    frame.setAttribute(kind === "Dropper" ? "data-tip" : "data-baby-hold", `${px + x - left},${py + y - top}`);
+  }
   frame.innerHTML = `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="none"/>` +
     pictureMarkup(picture, {dx: x - left, dy: y - top});
   return frame;
+}
+
+// Sprite_Dropper::SetMedicine changes only balls 0 and 1 (0x6255dc). Its tip is ball 0 and the hand holds 4.
+function drawDropper(doc, detail) {
+  const {model, yaw, rotationYZ, distance, mouth, dose, room} = detail;
+  const balls = dose ? model.balls : model.balls.map((ball, i) => i < 2 ? {...ball, fill: 63} : ball);
+  const frame = {...model, balls, yaw, rotationYZ, gripBall: 0};
+  if (distance) alignToyDepth(frame, 0, 4, distance, Boolean(mouth));
+  else frame.pointTransform = detail.pointTransform;
+  // As for the Spoon, a nearly end-on view can stretch to a wrapped rectangle. Keep its unscaled depth.
+  if (frame.pointTransform?.scaleOffsets[2] > 0) {
+    const {bounds: [l, t, r, b]} = projectBallModel(frame);
+    if (r <= l || b <= t || r - l > room.width || b - t > room.height) frame.pointTransform = undefined;
+  }
+  detail.pointTransform = frame.pointTransform;
+  detail.frame = toyFrame(doc, frame, 4, "Dropper");
 }
 
 // The doll shares one skeleton across its turns. Ball 6 follows the hand even when the
@@ -808,6 +827,7 @@ function spottedForm(form, shown) {
 // babyz-garment-frame asks for the `frame` of an added garment in the hand at a `roll`, and babyz-garments-ready tells
 // the movable toys that the page draws them.
 export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = {}) {
+  if (!prefix) doc.addEventListener("babyz-dropper-frame", ({detail}) => drawDropper(doc, detail));
   const dolls = !prefix && doc.getElementById("live-dolls");
   if (dolls) {
     const {palette, models} = JSON.parse(dolls.textContent);
