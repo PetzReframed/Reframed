@@ -1428,6 +1428,7 @@ These deviations remain:
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [A tickled baby missed a chance to ask for a diaper change](bugs/port/diaper-tickle.md) | A touch on a dirty diaper can prompt a word or an attempt. |
 | [Babies skipped ordinary play with a butterfly](bugs/port/ordinary-butterfly-play.md) | A baby can try to pick up or swat a butterfly. The visitor keeps flying. |
+| [A two-button release could leave the petting hand active](bugs/port/petting-with-two-buttons.md) | Releasing the left button ends a bare stroke even while another button is held. |
 | [Tickling always used the same sitting pose](bugs/port/tickling-gestures.md) | A tickled baby's gestures depend on the sitting pose and how far the hand moved. |
 | [Babies missed feeding tools, flowers and butterflies](bugs/port/learning-care-tools-and-flowers.md) | A baby can recognize a feeding tool in the hand, a rooted flower or a butterfly in flight. |
 | [Idle play ignored toy values](bugs/port/toy-choice-filters.md) | The baby checks each copy of a toy before choosing one for ordinary play. |

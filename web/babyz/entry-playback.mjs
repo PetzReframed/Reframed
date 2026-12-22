@@ -10200,7 +10200,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // outside the room ends the stroke too. A press on a control or a toy never starts a bare stroke.
   let hand = null;
   function trackHand(event, barePress = false) {
-    if (!event.isPrimary || !(event.buttons & 1)) return;
+    if (!event.isPrimary) return;
+    if (!(event.buttons & 1)) {
+      // Releasing the left button while another is down sends pointermove, not pointerup.
+      if (event.type === "pointermove" && event.button === 0 && hand?.toy === null) endStroke(event.pointerId);
+      return;
+    }
     const toy = scene.dataset?.heldToy ?? null;
     if (toy === null) {
       if (barePress) {
@@ -12008,13 +12013,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return event.button === 2;
   }
   scene.addEventListener("pointermove", moveHeld);
-  function release(event) {
-    if (support?.pointer === event.pointerId) stopSupporting();
+  function endStroke(pointer) {
+    if (support?.pointer === pointer) stopSupporting();
     // Keep the last point for the movement test while the tickle winds down.
-    if (hand && hand.pointer === event.pointerId) {
+    if (hand && hand.pointer === pointer) {
       stopPetting();
       hand.pointer = null;
     }
+  }
+  function release(event) {
+    endStroke(event.pointerId);
     if (event.pointerId !== heldPointer) return;
     // The held state's exit clears the count too, even after a still frame with a chew.
     baby.lastHeldOrTickled = baby.developmentTicks;

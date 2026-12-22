@@ -224,6 +224,23 @@ test("a bare hand turns to stroke the baby with one of four sounds and gives the
   }
 });
 
+test("letting go of the left button ends a stroke while the right button is still held", () => {
+  const baby = tickleBaby(), style = baby.pettingHand();
+  baby.land();
+  baby.press(540, 565);
+  baby.move(500, 565);
+  baby.updates(3);
+  assert.match(style.cursor, /1120/);
+  // A chorded release sends pointermove until the last button is released.
+  baby.move(500, 565, {buttons: 2, button: 0, pointerId: 99});
+  assert.match(style.cursor, /1120/);
+  baby.move(500, 565, {buttons: 2, button: 0});
+  assert.equal(style.cursor, "crosshair");
+  baby.updates(8);
+  assert.equal(style.cursor, "crosshair");
+  assert.equal(baby.strokes.length, 1);
+});
+
 test("moving off the baby between the two touches plays the closing hand without a sound", () => {
   const baby = tickleBaby();
   const style = baby.pettingHand();
