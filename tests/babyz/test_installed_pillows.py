@@ -324,8 +324,14 @@ class RebuiltPillowTests(unittest.TestCase):
                 carry = ("Press the brown rag doll, the blue pillow, the stuffed man or the white pillow "
                          "and drag to carry it.")
                 self.assertEqual(carry in html, layout == "larger")
-                self.assertEqual('id="attic-stuffed-man"' in html, layout == "larger")
-                self.assertEqual("stuffedMan" in sounds, layout == "larger")
+                # A smaller house needs a hidden model and the same squeaks to restore a moved toy.
+                self.assertEqual(html.count('id="attic-stuffed-man"'), 1)
+                start = html.index('id="attic-stuffed-man"')
+                view, man = toy_attributes(html[html.rindex("<svg", 0, start):html.index(">", start) + 1])
+                self.assertEqual(view.get("display"), "none" if layout == "smaller" else None)
+                self.assertEqual("data-larger-only" in man, layout == "smaller")
+                bank = sounds["stuffedMan"]
+                self.assertEqual((bank["squeak"], len(bank["clips"])), ([0, 1], 2))
         # Host::FixZOrder puts Stuffed Man between the pillows by the bottom of each rectangle.
         larger = pages["larger"]
         start = larger.index('id="attic-stuffed-man"')
@@ -337,8 +343,6 @@ class RebuiltPillowTests(unittest.TestCase):
         self.assertEqual(man["transform"], "translate(663 517)")
         self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', toy),
                          ["RestingA", "GrabbedA", *["DroppedA"] * 9, *["UsedA"] * 16])
-        bank = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', larger)[1])["stuffedMan"]
-        self.assertEqual((bank["squeak"], len(bank["clips"])), ([0, 1], 2))
 
     def test_saved_attic_keeps_the_pillows_where_the_first_fill_puts_them(self):
         game = Path(GAME_DIR)
