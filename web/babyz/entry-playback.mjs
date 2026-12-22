@@ -1437,10 +1437,13 @@ const PLANS = {
       return goals.setupGoToStep(plan, 20);
     }
     if (plan.step < 2 && page.toyAboveHorizon(sprite, 0)) {
-      // A walk only gets as far as the floor below the toy. Watch a high toy
-      // already within reach, and avoid walking in place when it is too far.
-      if (!page.reached(sprite, INVESTIGATE_WALK)) return goals.planFailure();
-      return goals.setupGoToStep(plan, 4);
+      // Approach the floor point below a raised toy (0x5619d0-0x5619f0).
+      // A walk cannot close a vertical gap larger than the watch's doubled reach.
+      // The original tests 15 whole seconds for a mouse (0x56e968). The house
+      // also ends a raised-toy attempt that has kept missing the watch.
+      if (plan.seconds > 15) return goals.planFailure();
+      if (page.reached(sprite, INVESTIGATE_WALK)) return goals.setupGoToStep(plan, 4);
+      if (page.toyAboveHorizon(sprite, -2 * INVESTIGATE_WALK.reach)) return goals.planFailure();
     }
     if (plan.step === 0) {
       goals.free.look = 1;

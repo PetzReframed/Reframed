@@ -3237,6 +3237,33 @@ test("a baby can recognize a new toy above the floor on sight", () => {
   }
 });
 
+test("a baby can approach a raised toy across the floor and give up on a missed watch", () => {
+  for (const height of [570, 450]) {
+    const {baby, learned, toy} = heldDiscovery();
+    // The live sitting pose keeps the turn reached at the end of the walk.
+    baby.nodes["idle-4-0"].dataset.liveFrame = "710";
+    toy.setAttribute("transform", "translate(800 " + height + ")");
+    baby.binding.pushed({event: 2, toy, fromHand: true});
+    baby.words.fill(120);
+    baby.words.push(...Array(600).fill(120));
+    const started = baby.at();
+    assert.ok(baby.updates(40).flat().some(id => id.startsWith("walk-")));
+    assert.notEqual(baby.at(), started);
+    assert.deepEqual(learned, []);
+    if (height === 570) {
+      for (let i = 0; i < 100 && !learned.length; i++) baby.update();
+      assert.deepEqual(learned, [Number(toy.dataset.toyClass)]);
+    } else {
+      baby.updates(170);
+      assert.equal(baby.resumes().at(-1), "investigateSprite");
+      baby.updates(30);
+      assert.notEqual(baby.resumes().at(-1), "investigateSprite");
+      assert.deepEqual(learned, []);
+    }
+    assert.equal(baby.scene.dataset.heldToy, toy.id);
+  }
+});
+
 test("a toy held too high can be learned on sight but cannot keep the baby walking in place", () => {
   for (const approach of [false, true]) {
     const {baby, learned, toy} = heldDiscovery();
