@@ -264,7 +264,8 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
  // The screens have different instructions and only one has a sharing checkbox.
  // Keep the opposite switch under the pointer, within the visible game area.
  function switchList(from,kind){
-  const before=from.getBoundingClientRect?.();
+  // On small screens both switches occupy the same row in the sticky footer.
+  const before=active.overlay.style.transform?null:from.getBoundingClientRect?.();
   void open(kind);
   const target=active?.buttons[0];
   if(!before||!target?.dataset.rehomingChoice)return;
@@ -281,7 +282,7 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
   const rows=[[label,action,{primary:true}],[t('rehome.cancel'),close]];
   if(other)rows.unshift([t(other==='adopt'?'rehome.lookingTitle':'rehome.chooseReturn'),()=>switchList(swap,other)]);
   const buttons=footer(p,rows),swap=other?buttons[0]:null,next=buttons.at(-2),cancel=buttons.at(-1);
-  if(swap){swap.dataset.rehomingChoice=other;swap.style.marginRight='auto';}
+  if(swap){p.dialog.dataset.rehomingLists='true';swap.dataset.rehomingChoice=other;swap.style.marginRight='auto';}
   next.disabled=true;
   return{next,cancel,swap};
  }
@@ -462,5 +463,9 @@ const BROWSE_WIDTH='620px';
 const LISTED_WAIT=150;
 const styled=new WeakSet();
 function installPhoneStyle(doc){if(styled.has(doc)||typeof doc.defaultView?.CSSStyleSheet!=='function')return;const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync('[data-rehoming] [role=option][aria-disabled=true][data-rehoming-shown=true]{outline:1px dotted #000;outline-offset:-1px}[data-rehoming-info] span:first-child,[data-rehoming-info] span:nth-child(odd){white-space:nowrap}'+
-  smallGameControlsMedia(doc.defaultView)+'{[data-rehoming] [role=listbox]{height:auto!important;max-height:40vh}[data-rehoming] [role=option]{min-height:44px;line-height:44px;font-size:16px;white-space:normal}[data-rehoming] p{font-size:16px;line-height:22px}[data-rehoming-browse] .nd-list{min-height:132px!important;max-height:none}[data-rehoming-side]{width:230px!important}[data-rehoming-top]{min-height:116px!important}[data-rehoming-info]{height:118px!important;font-size:16px;line-height:22px}}'+
-  '@media (max-width:640px){[data-rehoming-browse]{flex-direction:column}[data-rehoming-browse] .nd-list{min-height:132px!important;max-height:30vh!important}[data-rehoming-side]{width:auto!important}[data-rehoming-info]{height:164px!important}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);}
+  smallGameControlsMedia(doc.defaultView)+'{[data-rehoming-choice]{flex-basis:100%}'+
+  '[data-rehoming-lists]{height:100%}[data-rehoming-lists]>.nd-scroll{display:flex;flex-direction:column;padding-bottom:0!important}'+
+  '[data-rehoming-lists]>.nd-scroll>*{flex:none}[data-rehoming-lists] [role=alert]{margin-top:auto!important}'+
+  '[data-rehoming-lists] [data-window-footer]{bottom:0!important}'+
+  '[data-rehoming] [role=listbox]{height:auto!important;max-height:40vh}[data-rehoming] [role=option]{min-height:44px;line-height:44px;font-size:16px;white-space:normal}[data-rehoming] p{font-size:16px;line-height:22px}[data-rehoming-browse] .nd-list{min-height:132px!important;max-height:none}[data-rehoming-side]{width:230px!important}[data-rehoming-top]{min-height:116px!important}[data-rehoming-info]{height:118px!important;font-size:16px;line-height:22px}}'+
+  '@media (max-width:640px){[data-rehoming-browse]{flex-direction:column}[data-rehoming-browse] .nd-list{min-height:132px!important;max-height:30vh!important}[data-rehoming-side]{width:auto!important}[data-rehoming=looking] [data-rehoming-info]{height:164px!important}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);}

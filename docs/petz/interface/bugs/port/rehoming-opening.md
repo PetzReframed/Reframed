@@ -13,3 +13,10 @@ window or take focus from a button.
 The [dialog tests](../../../../../tests/petz/browser-rehoming.test.mjs) hold the
 roster request open, check the controls before it finishes, then check that
 the same list fills in place.
+
+On phones the [mobile layout](../../../../../web/shared/browser-mobile-layout.js)
+scales the game and fits its dialogs separately. Measuring a replacement
+dialog before that step could shift it off screen. Both lists now give the
+switch its own row in the sticky footer, even when the list is empty.
+The [browser check](../../../../../tests/petz/check_browser_rehoming.py)
+switches in both directions by tapping one point.

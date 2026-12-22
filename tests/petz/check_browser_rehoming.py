@@ -648,7 +648,18 @@ def run(browser, runtime):
         c.wait_for_function("()=>[...document.querySelectorAll('[data-rehoming=looking] button.nd-push')].every(b=>b.getBoundingClientRect().height>=43.5)")
         assert empty.locator('[role=dialog]').evaluate('d=>{const r=d.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;}')
         c.screenshot(path=str(OUT / f'phone-{runtime}-looking-empty.png'))
-        tap(c, rehome, True)
+        # The phone layout applies its own scale and sticky buttons on the next frame.
+        # Keep tapping the same point as each empty roster finishes loading.
+        bounds = rehome.bounding_box()
+        x, y = bounds['x'] + bounds['width'] / 2, bounds['y'] + bounds['height'] / 2
+        for target in ('rehome', 'looking', 'rehome'):
+            c.touchscreen.tap(x, y)
+            panel = c.locator(f'[data-rehoming={target}]')
+            panel.get_by_role('button', name='OK', exact=True).wait_for()
+            switch = panel.locator('[data-rehoming-choice]')
+            switch.evaluate('async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame) }')
+            box = switch.bounding_box()
+            assert abs(box['x'] - bounds['x']) <= 1 and abs(box['y'] - bounds['y']) <= 1, (bounds, box)
         tap(c, c.locator('[data-rehoming=rehome]').get_by_role('button', name='OK', exact=True), True)
         c.locator('[data-rehoming]').wait_for(state='detached')
         # B sends it back through the Door: it goes in and is listed again.
