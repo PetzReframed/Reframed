@@ -1144,6 +1144,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
     rect[2] - rect[0] === right - left && rect[3] - rect[1] === bottom - top &&
     rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height;
+  // A hidden letter has no closet copies. Leave it out of the door's show/hide list until it has a saved place.
+  if (magnet && largerOnly && !validRect) return;
   // The book's registry record keeps its spread (VA 0x6a4439, 0x6a44b5). All five have the same bounds.
   if (book && validRect && Number.isInteger(saved.page) && saved.page >= 1 && saved.page <= pages.length) {
     page = saved.page;

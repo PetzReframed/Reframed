@@ -21,7 +21,7 @@ from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottl
 from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, FREEZER, FREEZER_SLOT_EDGES, SLOT_EDGES,
                                         WALL_CABINETS, food_colors, food_models, frame_image, fridge_scripts,
                                         fridge_view, rect_list, slug)
-from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_points,
+from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_magnets, first_fill_points,
                                          high_chair_layer, kitchen_layers, larger_layout)
 from tools.babyz.kitchen_sink import sink_view
 from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRAME_PICTURES, PLASTIC_DROP,
@@ -73,12 +73,14 @@ def window_view(layer: dict, colors: list[str], width: int, height: int) -> str:
         f'src="{frame_source(frame, colors)}" alt="">' for frame in (closed, opened))
 
 
-def magnet_view(layer: dict, colors: list[str], width: int, height: int) -> str:
+def magnet_view(layer: dict, colors: list[str], width: int, height: int, *, larger_only=False) -> str:
     """Keep the preview's artwork origin across the magnet's four filmstrip groups."""
     name, frames = layer["name"], layer["magnet"]
     letter = name.removeprefix("KITCHEN_MAGNET_")
     location = "fridge" if layer["fridge"] else "freezer" if layer["stuck"] else "loose"
     settings = f' data-magnet="{location}"'
+    if larger_only:
+        settings += ' data-larger-only=""'
     record = layer["placement"]
     if record:
         key = f'{rect_list([layer["rect"]])},{record.friction},{record.elasticity}'
@@ -99,7 +101,8 @@ def magnet_view(layer: dict, colors: list[str], width: int, height: int) -> str:
             hidden = "" if frame is rest else ' display="none"'
             images.append(frame_image(frame, colors, f'data-toy-frame="{group}"{hidden}'))
     return movable_toy_element(width, height, f"Kitchen Magnet {letter}", f"magnet-{letter.lower()}", layer["instance"],
-                               "Kitchen", settings, x - rest["left"], y - rest["top"], images, kind="kitchen-magnet")
+                               "Kitchen", settings, x - rest["left"], y - rest["top"], images,
+                               hidden=larger_only, kind="kitchen-magnet")
 
 
 def tray_view(layer: dict, colors: list[str], width: int, height: int, *, reverse: bool = False) -> str:
@@ -220,7 +223,10 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     # The refrigerator's cabinet is the last prop. Each magnet draws separately above it so it can move between doors.
     index = next(i for i, layer in enumerate(layers) if layer["name"] == CABINET)
     after = [layer for layer in layers[index + 1:] if layer["name"] != "Milk Bottle"]
-    magnets = "".join(magnet_view(layer, colors, width, height) for layer in after if "magnet" in layer)
+    hidden_letters = house is not None and not larger and placements is None
+    letters = (sorted(first_fill_magnets(game_dir), key=lambda layer: layer["key"]) if hidden_letters else
+               [layer for layer in after if "magnet" in layer])
+    magnets = "".join(magnet_view(layer, colors, width, height, larger_only=hidden_letters) for layer in letters)
     toys = [layer for layer in after if "magnet" not in layer]
     freezer = next(layer for layer in layers if layer["name"] == FREEZER)
     strips = {r.name for r in room.resources if r.kind == "FLH"}
@@ -374,7 +380,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                     (" Butterflies can land at the middle right and far right windows when open." if visitors else "") +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
                     (WALL_INSTRUCTIONS if walls else "") + (MICROWAVE_INSTRUCTIONS if microwave else "") +
-                    (MAGNET_INSTRUCTIONS if magnets else "") + (SINK_INSTRUCTIONS if sink else "") +
+                    (MAGNET_INSTRUCTIONS if magnets and not hidden_letters else "") + (SINK_INSTRUCTIONS if sink else "") +
                     (SPONGE_INSTRUCTIONS if closet and "Sponge" in carried else "") +
                     (RAG_INSTRUCTIONS if "Rag" in carried else "") +
                     (" Drag the yellow flowers plant to move it off the counter or put it back." if plant else "") +

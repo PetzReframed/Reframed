@@ -129,6 +129,8 @@ The four `SpriteCabinet` containers hold the items put into them instead of a ca
 
 Drag any of the five letters to rearrange them. Let go near the middle of the shut refrigerator or freezer door to stick a letter there. Even a fast throw can stick. Opening either door hides its letters until you close it. You can still move letters on the other door if it is shut. A letter released over an open door or away from both doors falls. You can pick it up again in flight or on the floor.
 
+The smaller house starts without letters. If you moved a letter in the larger layout, opening the smaller house with the same browser storage restores that letter to its door or the floor. The two Bs have separate records. An untouched letter stays hidden when you open and close either door.
+
 The [room's toy controls](../../web/babyz/intercom.mjs) and [the baby's grip](toys.md#playing-with-the-toy) hold the letter by (300, 300) of its filmstrip (`GetHoldMagic`, VA `0x598b90`). In `Kitchen Magnet.toy`, `RunClicksGrabbed` clears the attachment, enables physics and pushes `GrabbedA` (RVA `0x1880`). `RunClicksDropped` takes the centre of that frame and tests the closed freezer first, then the closed refrigerator (`0x1ae0–0x1c6f`). Each door keeps its own rectangle at `+0x4738`. The left and top edges count, the right and bottom edges do not.
 
 | Door | Horizontal range | Vertical range | `Kitchen.env` RVA |
@@ -502,6 +504,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | Bug | Summary |
 | --- | --- |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
+| [Changing layouts hid moved toys](bugs/port/first-fill-toys-between-layouts.md) | The smaller Kitchen restores magnets you moved in the larger house. |
 | [The Red Toy Car could hit a toy that went back in a cabinet](bugs/port/cancelled-cabinet-copy.md) | Cancelling a pickup clears the toy from the floor when it returns to the shelf. |
 | [Kitchen cabinets refused a Rag or Medicine Bottle from another room](bugs/port/visiting-cabinet-toys.md) | A free shelf now takes either item from the Clothes Closet and keeps it across reloads. |
 | [Kitchen shelves refused toys from the Toy Chest](bugs/port/visiting-toys-on-kitchen-shelves.md) | A shelf accepts visiting toys with storage pictures and gives back the same copy. |
