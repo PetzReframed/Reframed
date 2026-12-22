@@ -185,7 +185,7 @@ export function bindRecords(doc, clock = globalThis) {
     if (onTurntable) attach(onTurntable, onTurntable.mounted);
   }
   function show(record, frame) {
-    // Only a numeric frame can select a local SVG symbol. The needle has no hit rectangle.
+    // Only a numeric frame can select a local SVG symbol.
     const index = Array.isArray(frame) ? frame[0] : frame;
     if (!Number.isSafeInteger(index) || index < 0) return;
     if (record === arm) {
@@ -209,7 +209,12 @@ export function bindRecords(doc, clock = globalThis) {
       record.use.href.baseVal = `#record-${record.color}-${index}`;
     }
   }
-  const frameRect = record => (record === body ? data.body.rects : rects)[record.frame];
+  function frameRect(record) {
+    if (record !== arm) return (record === body ? data.body.rects : rects)[record.frame];
+    // The needle has no separate hand control. Its SVG frame supplies the bounds for the car.
+    const frame = doc.getElementById(`record-needle-${arm.frame[0]}`);
+    return ["x", "y", "width", "height"].map(name => Number(frame.getAttribute(name)));
+  }
   function drawnRect(record) {
     const [x, y, w, h] = frameRect(record), [left, top] = translationOf(record);
     return [left + x, top + y, left + x + w, top + y + h];
@@ -686,16 +691,26 @@ export function bindRecords(doc, clock = globalThis) {
     grab(record, event, point, "cabinet");
   }
   for (const scene of rooms) {
-    // The Record Player hosts its own disc. Only loose discs and the body are direct room toys.
-    scene.addEventListener("babyz-toy-pour", ({detail: {rect: [l, t, r, b], under}}) => {
-      if (body.where === "floor" && playerHere(scene) &&
-          player[0] < r && player[1] < b && l < player[2] && t < player[3]) under.push(playerNode);
-      for (const record of records) {
-        if (record.where !== "floor" || roomOf(record) !== scene) continue;
-        const [left, top, right, bottom] = drawnRect(record);
-        if (left < r && top < b && l < right && t < bottom) under.push(record.node);
+    // The car's GetHostList(8) visits the player's needle and mounted disc (host mode 3, 0x639198).
+    // Player and disc have size 100 (0x639de8, 0x63bf2e). Water reaches only direct room toys.
+    function targets({detail: {rect: [l, t, r, b], under, hits}}) {
+      function check(node, [left, top, right, bottom]) {
+        if (left >= r || top >= b || right <= l || bottom <= t) return false;
+        if (hits) hits.push({toy: node, size: 100});
+        else under.push(node);
+        return true;
       }
-    });
+      if (playerHere(scene) && (hits || body.where === "floor")) {
+        const onBody = check(playerNode, player);
+        if (hits && !onBody) check(playerNode, drawnRect(arm));
+      }
+      for (const record of records) {
+        const extra = hits && (record.where === "hand" || record.where === "player" && playerHere(scene));
+        if ((record.where === "floor" || extra) && roomOf(record) === scene) check(record.node, drawnRect(record));
+      }
+    }
+    scene.addEventListener("babyz-toy-bump", targets);
+    scene.addEventListener("babyz-toy-pour", targets);
     scene.addEventListener("pointerdown", event => press(scene, event));
     scene.addEventListener("pointermove", event => {
       if (held === null || event.pointerId !== pointer) return;

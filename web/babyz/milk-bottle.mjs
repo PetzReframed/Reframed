@@ -399,7 +399,14 @@ export function bindMilkBottle(doc, clock = globalThis) {
         detail.taken = true;
       });
     }
-    bottle.addEventListener("babyz-chair-fall", ({detail}) => fall(bottle, detail.dx ?? 0, detail.dy ?? 0));
+    bottle.addEventListener("babyz-utensil-grip", () => {
+      body.motion?.stop();
+      endTurn(bottle);
+    });
+    bottle.addEventListener("babyz-chair-fall", ({detail}) => {
+      body.motion?.stop();
+      fall(bottle, detail.dx ?? 0, detail.dy ?? 0);
+    });
     bottle.addEventListener("babyz-chair-tap", () => dropSound(bottle));
     bottle.addEventListener("babyz-clean-up-toy", () => {
       body.motion?.stop();

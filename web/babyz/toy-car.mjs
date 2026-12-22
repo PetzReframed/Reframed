@@ -109,7 +109,8 @@ export function driveCar(body, keys) {
     const chest = scene.querySelector("#babyz-chest");
     if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none" &&
         overlaps(rect, chest.dataset.drawRect.split(",").map(Number))) hits.push({view: chest});
-    const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex) || Number.MAX_SAFE_INTEGER;
+    // Records share the cabinet's unnumbered layer below the toys sorted by draw-order.mjs.
+    const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex ?? Number.MAX_SAFE_INTEGER);
     return hits.sort((a, b) => level(a) - level(b))[0];
   }
   // BumpLove (0x10002ea0), while the car drives: its drawn rectangle less 20 pixels at the sides and the bottom and

@@ -1101,6 +1101,25 @@ test("a reload puts the food back in its slot or where it came to rest, or keeps
 // the words 16 and 40: (word >> 2) % 5 and (word >> 2) % 11.
 const floored = () => ({materials: "0000,0000,0000", words: [16, 40]});
 
+test("a swat moves a loose jar and sounds its drop without taking a portion", () => {
+  const k = kitchen(undefined, floored());
+  const swat = () => k.doc.dispatchEvent({type: "babyz-toy-swat", detail: {toy: k.jar.id, dx: 45, dy: -20, use: true}});
+  swat();
+  assert.deepEqual(k.events, []);
+  k.press([40, 50]);
+  k.press([62, 40], 1000);
+  k.move([150, 100], 1100);
+  k.release([150, 100], 1200);
+  while (k.timers.length) k.tick();
+  const x = () => Number(/translate\((\S+) /.exec(k.jar.getAttribute("transform"))[1]);
+  const start = x(), taken = k.jar.dataset.taken;
+  swat();
+  assert.deepEqual(k.events.at(-1), ["food-drop", {food: k.jar.dataset.foodKind}]);
+  while (k.timers.length) k.tick();
+  assert.ok(x() > start);
+  assert.equal(k.jar.dataset.taken, taken);
+});
+
 test("on a floor with materials a food bounces, slides to rest and plays each floor contact", () => {
   const records = new Map();
   let k = kitchen(storage(records), floored());

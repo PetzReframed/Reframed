@@ -2911,6 +2911,21 @@ test("the Milk Bottle can comfort a crying baby through hunger or a cry for milk
   assert.deepEqual(search(30, 33, Array(4).fill(99), undefined, 112, [108]), both);
 });
 
+test("the hunger check for comfort accepts jars and bowls, while an empty Spoon keeps only its food word", () => {
+  const search = (dataset, fullness, favoriteFood = -1) =>
+    searchEventGoals(19, {dataset}, [200, 200, 300, 300], [0, 0, 1024, 768], true, false, null, () => true,
+                     {fullness, favoriteFood, noticed: true, percent: () => 99}).map(goal => goal.name);
+  for (const foodKind of ["peas-food-jar", "oatmeal-food-bowl"]) {
+    assert.deepEqual(search({foodKind}, 9), ["playWithSprite"]);
+    assert.deepEqual(search({foodKind}, 10), []);
+    assert.deepEqual(search({mouthBall: "0,-12", food: foodKind}, 9), ["eat", "playWithSprite"]);
+  }
+  const empty = {mouthBall: "0,-12", food: "", foodConcept: "peas-food-jar"};
+  assert.deepEqual(search(empty, 9), []);
+  assert.deepEqual(search(empty, 50, 111), []);
+  assert.deepEqual(search(empty, 50, 112), ["playWithSprite"]);
+});
+
 test("the search of an event answers a plush, the Back Yard's DistantDog and a bubble filter by filter", () => {
   // A plush, toy type 23 or 13 and adjective 0 of 6, is asked of by goals 4, 20, 21, 23 and 27 and answered by goal
   // 23 at priority 25 with weight 52 for its toy. The DistantDog, adjective 0 of 5, a fixture's, is refused by goals 4,

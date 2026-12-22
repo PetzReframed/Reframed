@@ -957,7 +957,7 @@ class KitchenSceneTests(unittest.TestCase):
                          [("peas-food-jar", ""), ("", "spoon-view")])
         self.assertIn('<g id="peas-food-jar" role="img" aria-label="Peas Food Jar" data-hold-magic="300,300" '
                       'data-flavor="0" data-capacity="10" data-taken="0" data-food-kind="peas-food-jar" '
-                      'data-food-model="" display="none" transform="translate(0 0)">', scene)
+                      'data-food-model="" display="none" transform="translate(0 0)" data-toy-class="10040">', scene)
         self.assertEqual(re.findall(r'data-food-frame="(\w+)"', scene), ["grabbed", "dropped", "resting"])
         self.assertIn('<g data-food="peas-food-jar" data-places="[[1,122,107],[1,187,106],[1,253,105],[2,124,197],'
                       '[2,189,195],[2,255,193],[2,129,289],[2,194,285],[2,261,281],[0,115,91],[0,182,91],[0,251,91]]" '

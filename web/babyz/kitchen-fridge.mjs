@@ -1032,6 +1032,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       putAway();
     });
     toy.addEventListener("babyz-food-scoop", ({detail}) => scoop(toy, detail));
+    toy.addEventListener("babyz-food-swat", ({detail}) => {
+      motion?.stop();
+      fall(detail.dx, detail.dy);
+    });
     toy.addEventListener("babyz-chair-tap", () => {
       // Sprite_Food_Container::SetUsed plays the current level's drop and rest when its filmstrip is free.
       // It always requests the drop sound (VA 0x69dfe9-0x69e12b).
@@ -1188,19 +1192,22 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     if (detail.count !== before) saveFoods();
   }
-  if (tray) {
-    // The Spoon and Milk Bottle live outside the ordinary movable toy list. Free the tray slot at
-    // pickup, then let the same copy fall if the baby throws it or its nearest place is occupied.
+  {
+    // The Spoon and Milk Bottle live outside the ordinary movable toy list. Pickup can
+    // stop a moving copy on the floor or free its tray slot (babyz/autonomous-play.md).
     const utensil = id => {
       const toy = doc.getElementById(id);
       return toy?.dataset.mouthBall || toy?.dataset.nippleBall ? toy : null;
     };
+    const available = toy => !toy.dataset.held && !toy.dataset.babyHolder &&
+      toy.dataset.chestSlot === undefined && toy.getAttribute("display") !== "none";
     doc.addEventListener("babyz-toy-baby-hold", ({detail}) => {
       const toy = utensil(detail.toy);
       if (!toy) return;
-      const accepted = !toy.dataset.held && !toy.dataset.babyHolder && toy.dataset.chairSlot !== undefined;
+      const accepted = available(toy);
       if (detail.actor) detail.accepted = accepted;
       if (!accepted) return;
+      toy.dispatchEvent(new Event("babyz-utensil-grip"));
       toy.dataset.babyHolder = detail.actor || "main";
       delete toy.dataset.chairSlot;
       toy.style.translate = "";
@@ -1224,6 +1231,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         }
       }
       toy.dispatchEvent(new CustomEvent("babyz-chair-fall", {detail}));
+    });
+    doc.addEventListener("babyz-toy-swat", ({detail}) => {
+      // SetVelocity replaces the current motion. State 47 then calls SetUsed
+      // (0x55fc80), also used when the high chair's tray is tapped.
+      const toy = doc.getElementById(detail.toy);
+      if (!toy || !(toy.dataset.foodKind || toy.dataset.mouthBall || toy.dataset.nippleBall) ||
+          !available(toy) || toy.dataset.chairSlot !== undefined) return;
+      toy.dispatchEvent(new CustomEvent(toy.dataset.foodKind ? "babyz-food-swat" : "babyz-chair-fall", {detail}));
+      if (detail.use) toy.dispatchEvent(new Event("babyz-chair-tap"));
     });
   }
   function copy(template, id = null) {

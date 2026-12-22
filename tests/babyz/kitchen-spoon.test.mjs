@@ -1518,6 +1518,32 @@ test("the baby frees a tray place, returns a bottle or spoon to another place an
   }
 });
 
+test("a baby can stop a moving Spoon or Milk Bottle on the floor and release the same copy", () => {
+  for (const id of ["spoon", "milk-bottle"]) {
+    const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{at: [210, 200]}]}]);
+    const toy = k.scene.querySelector(id === "spoon" ? "[data-mouth-ball]" : "[data-nipple-ball]");
+    function act(type, extra) {
+      const detail = {toy: toy.id, actor: "main", ...extra};
+      k.doc.dispatchEvent(new CustomEvent("babyz-toy-" + type, {detail}));
+      return detail.accepted;
+    }
+    act("swat", {dx: 40, dy: -20, use: true});
+    k.tick();
+    const at = placeOf(toy);
+    assert.ok(at[0] > 210, id);
+    assert.equal(act("baby-hold"), true);
+    assert.equal(act("baby-hold", {actor: "playmate1-"}), false);
+    act("swat", {dx: 60, dy: 0, use: true});
+    k.settle();
+    assert.deepEqual(placeOf(toy), at);
+    assert.equal(toy.dataset.babyHolder, "main");
+    assert.equal(act("baby-drop", {dx: -40, dy: -10}), true);
+    k.tick();
+    assert.ok(placeOf(toy)[0] < at[0], id);
+    assert.equal(toy.dataset.babyHolder, undefined);
+  }
+});
+
 test("a visiting baby claims a tray utensil until its own release or the player takes it", () => {
   for (const id of ["spoon", "milk-bottle"]) {
     const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{tray: 0}]}]);
@@ -1711,7 +1737,7 @@ function bottleHouse(records, nursery = null, chest = true) {
   return withChest(k);
 }
 
-test("the Watering Can reaches only loose Spoons and the current food frame in the same room", () => {
+test("the Red Toy Car can hit a tray Spoon and the Watering Can reaches only loose Spoons", () => {
   const records = openFrog();
   records.set("babyz:Kitchen:foods", JSON.stringify([
     {id: "banana-food-jar", rect: [100, 170, 120, 200]},
@@ -1719,19 +1745,66 @@ test("the Watering Can reaches only loose Spoons and the current food frame in t
   ]));
   const k = bottleHouse(records, {});
   const under = (scene, rect) => bottleTargets(scene, rect).under.map(toy => toy.id);
+  const hits = (scene, rect) => bottleTargets(scene, rect).hits;
   // The first dip leaves a shorter resting frame. Its new top edge only touches the same patch of water.
   const rim = [119, 160, 130, 174];
   assert.deepEqual(under(k.scene, rim), [k.jar.id]);
+  const [jar] = hits(k.scene, rim);
+  assert.equal(jar.toy, k.jar);
+  assert.equal(jar.size, 100);
   k.jar.dataset.taken = "1";
   k.jar.dispatchEvent(new CustomEvent("babyz-food-dip", {detail: {portion: true}}));
   k.settle();
   assert.equal(k.jarFrame(), "resting-1");
   assert.deepEqual(under(k.scene, rim), []);
+  assert.deepEqual(hits(k.scene, rim), []);
   assert.deepEqual(under(k.scene, [119, 160, 130, 175]), [k.jar.id]);
+  assert.equal(hits(k.scene, [119, 160, 130, 175])[0].toy, k.jar);
   // The Spoon in the Nursery covers (235,190) to (245,220). The Kitchen copies belong to the tray and chest.
   assert.deepEqual(under(k.scene, [50, 50, 600, 300]), [k.jar.id]);
   assert.deepEqual(under(k.nursery, [245, 210, 260, 230]), []);
   assert.deepEqual(under(k.nursery, [244, 210, 260, 230]), [k.spoon.id]);
+  assert.deepEqual(hits(k.nursery, [245, 210, 260, 230]), []);
+  assert.equal(hits(k.nursery, [244, 210, 260, 230])[0].toy, k.spoon);
+  const targets = hits(k.scene, [50, 50, 600, 300]);
+  assert.equal(targets.length, 2);
+  const tray = targets.find(({toy}) => toy.dataset.chairSlot === "1");
+  const sounds = [];
+  tray.toy.addEventListener("babyz-spoon-sound", ({detail}) => sounds.push(detail));
+  const at = placeOf(tray.toy);
+  tray.push(1, 2);
+  k.tick();
+  assert.deepEqual(sounds, ["drop"]);
+  assert.deepEqual(placeOf(tray.toy), at);
+  assert.equal(tray.toy.dataset.chairSlot, "1");
+});
+
+test("the car adds to a loose Spoon's motion after a cancelled grab and leaves its serving in place", () => {
+  const records = openFrog(), key = "babyz:Kitchen:foods";
+  records.set(key, JSON.stringify([{id: "spoon", room: [{at: [240, 200], area: "Nursery"}]}]));
+  const k = bottleHouse(records);
+  k.nursery.querySelector("[data-room-floors]").dataset.roomMaterials = "ddd,ddd";
+  const target = () => bottleTargets(k.nursery, [235, 190, 245, 220]).hits[0];
+  assert.ok(target().free && target().size < 100);
+  const sounds = [];
+  k.spoon.addEventListener("babyz-spoon-sound", ({detail}) => sounds.push(detail));
+  target().push(29, 0);
+  assert.deepEqual(sounds, []);
+  trayPointer(k.spoonHit, "pointerdown", [240, 200]);
+  assert.equal(target().free, false);
+  trayPointer(k.spoonHit, "pointercancel", [240, 200]);
+  assert.deepEqual(sounds, ["pickup"]);
+  k.spoon.dispatchEvent(new CustomEvent("babyz-spoon-fill", {detail: {serving: "banana-food-jar", flavor: 0}}));
+  target().push(1, 0);
+  assert.deepEqual(sounds, ["pickup", "food"]);
+  k.tick();
+  assert.deepEqual(placeOf(k.spoon), [270, 200]);
+  k.settle();
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  const [x, y] = placeOf(k.spoon);
+  assert.ok(x > 270);
+  assert.deepEqual(JSON.parse(records.get(key)).find(entry => entry.id === "spoon").room,
+                   [{at: [x, y], area: "Nursery"}]);
 });
 
 function moveBottle(bottle, point) {
@@ -3577,6 +3650,12 @@ test("a thrown Spoon comes to rest turned round by the draws of its rest, its ro
   const turned = k.spoon.children.at(-1);
   assert.match(turned.innerHTML, /#505050/);
   assert.notEqual(k.spoon.dataset.drawRect, "-5,-10,5,20");
+  // A car hitting the turned Spoon starts a new motion in that pose.
+  let rotation;
+  k.doc.addEventListener("babyz-toy-motion", ({detail}) => { rotation = detail.rotation; });
+  const hit = bottleTargets(k.scene, [0, 0, 600, 300]).hits.find(({toy}) => toy === k.spoon);
+  hit.push(-5, 0);
+  assert.deepEqual(rotation, turns.at(-1));
   // The hand takes it unturned.
   trayPointer(k.spoonHit, "pointerdown", placeOf(k.spoon));
   assert.equal(k.spoon.children.includes(turned), false);

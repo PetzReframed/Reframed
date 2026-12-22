@@ -2022,6 +2022,23 @@ function discoveryToy(id, toyKind = "star-ball", toyClass = 10003) {
   return toy;
 }
 
+// Kitchen models use their own selectors and grip points outside the ordinary toy list.
+function feedingObject(id, data, x = 500, y = 690) {
+  const toy = movableToy(x, y);
+  toy.id = id;
+  delete toy.dataset.toyKind;
+  delete toy.dataset.toySize;
+  Object.assign(toy.dataset, data);
+  return toy;
+}
+
+function showFeedingObjects(baby, ...toys) {
+  for (const toy of toys) baby.nodes[toy.id] = toy;
+  const query = baby.scene.querySelectorAll;
+  baby.scene.querySelectorAll = selector =>
+    selector === "[data-nipple-ball], [data-mouth-ball], [data-food-kind]" ? toys : query(selector);
+}
+
 test("ordinary idle play draws among copies of familiar classes, even at zero or negative strength", () => {
   function pick(strength, index, favorite = false, investigate = true) {
     const toys = [discoveryToy("rattle", "rattle", 10061), discoveryToy("first"), discoveryToy("second")];
@@ -2188,6 +2205,30 @@ test("a search during a cry finds the nearest matching toy without a new event o
   for (let i = 0; i < 10 && !baby.sent("toy-baby-hold").length; i++) baby.update();
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: near.id}]);
   assert.equal(state.voice.cry.sub, 4);
+});
+
+test("a baby crying for milk or a spoonful picks up the nearest free copy without taking a bite", () => {
+  for (const [concept, data] of [[108, {nippleBall: "0,-24", suckle: ""}],
+                                [111, {mouthBall: "0,-12", food: "banana-food-jar"}]]) {
+    const state = cryingState({concept});
+    const baby = idleBaby({state, investigate: true, voice: true, cry: true, crawl: true, live: true, spins: true,
+                           walk: true, play: true, entry: "24,24", words: [0, 0, 0]});
+    const tool = (id, extra, x, y) => feedingObject(id, {...data, holdBall: "0,0", ...extra}, x, y);
+    const near = tool("near");
+    showFeedingObjects(baby, tool("far", {}, 750), tool("tray", {chairSlot: "0"}, 500, 650),
+      tool("stored", {chestSlot: "1"}, 500, 650), tool("sibling", {babyHolder: "playmate1-"}, 500, 650),
+      tool("hand", {held: "true"}, 500, 650), near);
+    baby.moveTo(500, 650);
+    baby.entered();
+    // Miss the cry and comfort draws, pass Idle, then draw size 55 and pick up the tool.
+    baby.words.push(0, 300, 204, 0, 80, ...Array(60).fill(300));
+    for (let i = 0; i < 10 && !baby.sent("toy-baby-hold").length; i++) baby.update();
+    assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: near.id}], String(concept));
+    assert.equal(state.voice.cry.sub, 4);
+    assert.deepEqual(baby.sent("meal"), []);
+    assert.deepEqual(baby.sent("suckle-start"), []);
+    assert.deepEqual(baby.sent("spoon-bite"), []);
+  }
 });
 
 test("a search during a cry ignores even a favorite when the cry has no matching toy", () => {
@@ -3226,6 +3267,29 @@ test("a baby recognizes each new feeding tool in the hand without taking it", ()
     baby.updates(5);
     assert.deepEqual(learned, [toyClass], kind);
   }
+});
+
+test("the 42nd update can introduce an unnamed jar and remember its class without eating from it", () => {
+  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const jar = feedingObject("peas", {foodKind: "peas-food-jar", toyClass: "10040", capacity: "10", taken: "3"});
+  const baby = idleBaby({state, investigate: true, glance: true, entry: "24,24", sit: 3, crawl: true, live: true,
+                         spins: true, walk: true, play: true, hold: true, words: Array(150).fill(80)});
+  showFeedingObjects(baby, jar);
+  baby.moveTo(500, 650);
+  baby.entered();
+  state.ticks = 40;
+  baby.updates(2);
+  assert.ok(state.attention.noticed.has(jar));
+  // Finish the current babble to let the investigation run.
+  state.ticks = 70;
+  baby.words.fill(360);
+  for (let i = 0; i < 6 && baby.resumes().length === 1; i++) baby.update();
+  assert.equal(baby.resumes()[1], "investigateSprite");
+  baby.words.fill(0);
+  for (let i = 0; i < 20 && !state.spriteAssociations.size; i++) baby.update();
+  assert.equal(state.spriteAssociations.get(10040), 0);
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  assert.equal(jar.dataset.taken, "3");
 });
 
 test("a baby can discover a live flower without plucking it or learning the seed box", () => {
@@ -7249,7 +7313,7 @@ test("a microphone or Teach with toy starts a lesson only for a matching room to
   }
 });
 
-function offeredSpoonLesson() {
+function bananaLesson(...onFloor) {
   const dictionary = {concepts: [
     {concept: 111, entries: [{words: [[0, "banana"]], talk: [[0, [0, 1]]]}]},
     {concept: 3, entries: [{words: [[1, "yes"]], talk: []}]},
@@ -7261,13 +7325,12 @@ function offeredSpoonLesson() {
   baby.moveTo(500, 650);
   baby.entered();
   baby.updates(5);
-  // The Kitchen draws the Spoon separately from the room's data-toy-kind models.
-  const spoon = movableToy(500, 666);
-  spoon.id = "spoon";
-  delete spoon.dataset.toyKind;
-  Object.assign(spoon.dataset, {mouthBall: "0,-12", food: "banana-food-jar", edible: "99", hand: "500,666"});
-  baby.nodes[spoon.id] = spoon;
-  baby.handTakes(spoon.id);
+  if (onFloor.length) showFeedingObjects(baby, ...onFloor);
+  else {
+    const spoon = feedingObject("spoon", {mouthBall: "0,-12", food: "banana-food-jar", edible: "99", hand: "500,666"}, 500, 666);
+    baby.nodes[spoon.id] = spoon;
+    baby.handTakes(spoon.id);
+  }
   baby.updates(7);
   baby.hear(111, 0);
   baby.updates(45);
@@ -7276,8 +7339,29 @@ function offeredSpoonLesson() {
   return baby;
 }
 
+test("a lesson can use a loose food jar or the word left on a Spoon after the food is gone", () => {
+  for (const data of [{foodKind: "banana-food-jar"}, {mouthBall: "0,-12", food: "", foodConcept: "banana-food-jar"}]) {
+    const toy = feedingObject("food", data, 500, 666);
+    const baby = bananaLesson(toy);
+    baby.hear(3, 1);
+    baby.updates(10);
+    assert.deepEqual(baby.sent("word-strength"), [{changes: [{id: 0, phonemes: [0, 1], strength: 20}]}]);
+    assert.deepEqual(baby.sent("meal"), []);
+  }
+});
+
+test("putting the nearer Spoon away ends its lesson even when a jar of the same food remains", () => {
+  const jar = feedingObject("jar", {foodKind: "banana-food-jar"}, 700, 666);
+  const spoon = feedingObject("spoon", {mouthBall: "0,-12", food: "banana-food-jar"}, 500, 666);
+  const baby = bananaLesson(jar, spoon);
+  spoon.dataset.chestSlot = "1";
+  baby.updates(5);
+  assert.equal(baby.sent("lesson-turn").at(-1).turn, "");
+  assert.deepEqual(baby.sent("word-strength"), []);
+});
+
 test("a baby can learn the name of the food on an offered Spoon", () => {
-  const baby = offeredSpoonLesson();
+  const baby = bananaLesson();
   baby.hear(3, 1);
   baby.updates(10);
   assert.deepEqual(baby.sent("word-strength"), [{changes: [{id: 0, phonemes: [0, 1], strength: 20}]}]);
@@ -7287,7 +7371,7 @@ test("a baby can learn the name of the food on an offered Spoon", () => {
 
 test("withdrawing the offered Spoon or changing the copy or its food ends the lesson", () => {
   for (const change of ["release", "replace", "refill"]) {
-    const baby = offeredSpoonLesson();
+    const baby = bananaLesson();
     if (change === "release") baby.handTakes("");
     if (change === "replace") baby.nodes.spoon = {...baby.nodes.spoon};
     if (change === "refill") baby.nodes.spoon.dataset.food = "peas-food-jar";

@@ -862,23 +862,41 @@ test("the travelling chest restores both a player and a separate coloured disc f
   assert.deepEqual(again.chestItems(), ["player"]);
 });
 
-test("water reaches a loaded Record Player and a loose Record but skips the disc on the deck and stored records", () => {
+test("the car can hit the mounted record as well as the targets of the Watering Can", () => {
   const [one, two, three] = familyRoom().files;
   const places = {player: one, chest: [[two, 0]], floor: [[three, -150, -35, "Nursery"]]};
   const memory = new Map([[RECORDS_KEY, JSON.stringify(places)]]);
   const room = familyRoom({house: true, travel: true, memory});
+  // The needle protrudes at the top right, from (126,145) to (134,150).
+  room.scene.append(new FakeNode("image", {id: "record-needle-10", attributes: {x: 96, y: 165, width: 8, height: 5}}));
   function under(scene, rect) {
     const detail = {rect, under: []};
     scene.dispatchEvent(new CustomEvent("babyz-toy-pour", {detail}));
     return detail.under.map(node => node.dataset.record ?? node.id);
   }
+  function hits(scene, rect) {
+    const detail = {rect, hits: []};
+    scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail}));
+    return detail.hits.map(({toy, size}) => [toy.dataset.record ?? toy.id, size]);
+  }
   assert.deepEqual(under(room.scene, [0, 0, 400, 300]), [room.player.id]);
   assert.deepEqual(under(room.scene, [120, 150, 140, 210]), []);
   assert.deepEqual(under(room.scene, [119, 150, 140, 210]), [room.player.id]);
+  assert.deepEqual(hits(room.scene, [0, 0, 400, 300]), [[room.player.id, 100], ["0", 100]]);
+  assert.deepEqual(hits(room.scene, [120, 150, 140, 210]), []);
+  assert.deepEqual(hits(room.scene, [119, 150, 140, 210]), [[room.player.id, 100]]);
+  assert.deepEqual(hits(room.scene, [125, 144, 127, 146]), [[room.player.id, 100]]);
+  assert.deepEqual(under(room.scene, [125, 144, 127, 146]), []);
+  room.press([110, 180], 0);
+  room.move([320, 160], 30);
+  room.release([320, 160], 60);
+  assert.deepEqual(hits(room.scene, [0, 0, 400, 300]), []);
   // The resting disc is at (140,261) to (160,269) in the Nursery.
   room.visit(room.other);
   assert.deepEqual(under(room.other, [125, 250, 140, 262]), []);
   assert.deepEqual(under(room.other, [125, 250, 141, 262]), [room.records[2].dataset.record]);
+  assert.deepEqual(hits(room.other, [125, 250, 140, 262]), []);
+  assert.deepEqual(hits(room.other, [125, 250, 141, 262]), [["2", 100]]);
   assert.deepEqual(room.audios, []);
 });
 

@@ -280,6 +280,8 @@ EXE_CODE = (
     (0x5e4088, "8b028901"), (0x5e40b9, "8b4d10518b550c528b4508508b8d08ffffff8b91100100008b45f88b0c8281c1503b0000"
                                        "e8bdf9ffffe9cbfeffff"),
     (0x5e63be, "8b82100100008b4dec8b55ec8b75dc8b1496891488"),
+    # Like the modules, the executable sets size 100 on the player and on each record.
+    (0x639de8, "6a646a088b45fc8b108b4dfcff923c020000"), (0x63bf2e, "6a646a088b45fc8b108b4dfcff923c020000"),
     # AlpoSprite::SetUsed: a toy whose filmstrip names UsedA pushes UsedA and RestingA when no frame is to come (the
     # stack's count at +0x90 no more than its read position at +0x98), plays foley type 1 (slot +0x384) and returns.
     (0x642f94, "6818447a008b4dd88b89b4440000e8cc80e6ff0fbfd085d20f8cb60000008b45d88b88b44400008b51188955f88b45f88b4df8"
@@ -412,6 +414,39 @@ class InstalledToyCarTests(unittest.TestCase):
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 @patch("tools.babyz.closet.closet_names", attic_names)
 class RebuiltToyCarTests(unittest.TestCase):
+    def test_only_the_spoon_is_small_enough_for_a_push_among_meals_and_records(self):
+        toys = Path(GAME_DIR) / "Resource/Toyz"
+        spoon = pefile.PE(str(toys / "Spoon.toy"))
+        base = spoon.OPTIONAL_HEADER.ImageBase
+        # BumpLove asks for size below 100, then GetRooted, AddVelocity and SetUsed. A Spoon
+        # draws 55 + (rand() >> 2) % 11 and inherits the same methods as the Milk Bottle.
+        self.assertEqual(spoon.get_dword_at_rva(0x2600 + 0x3e8), base + 0x1120)
+        self.assertEqual(spoon.get_data(0x1187, 35).hex(),
+                         "8b3de82400108b1effd7c1f80299b90b000000f7f98bce83c237526a08ff933c020000")
+        imports = {item.address: item.name for entry in spoon.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        for slot, method in ((0x334, "GetRooted"), (0x378, "AddVelocity"), (0x354, "SetUsed"), (0x398, "DoPhysics")):
+            thunk = spoon.get_dword_at_rva(0x2600 + slot) - base
+            self.assertEqual(spoon.get_data(thunk, 2), b"\xff\x25")
+            self.assertTrue(imports[spoon.get_dword_at_rva(thunk + 2)].startswith(f"?{method}@AlpoSprite@@".encode()))
+
+        # InitToyExtraCode in each jar, bowl, record and player pushes 100, then adjective 8.
+        for name in ("Banana Food Jar", "Carrot Food Jar", "Peas Food Jar", "Bowl of Meat With Gravy",
+                     "Oatmeal Food Bowl", "Veggies Food Bowl"):
+            module = pefile.PE(str(toys / f"{name}.toy"))
+            self.assertEqual(module.get_dword_at_rva(0x35c0 + 0x3e8), module.OPTIONAL_HEADER.ImageBase + 0x1120, name)
+            self.assertEqual(module.get_data(0x116b + int("Jar" in name), 12).hex(), "6a646a088bcbff923c020000", name)
+        for name, table, init in (("Record", 0x3664, 0x2020), ("Record Player", 0x4aa4, 0x2250)):
+            module = pefile.PE(str(toys / f"{name}.toy"))
+            self.assertEqual(module.get_dword_at_rva(table + 0x3e8), module.OPTIONAL_HEADER.ImageBase + init, name)
+            self.assertEqual(module.get_data(init + 0x39, 12).hex(), "6a646a088bceff923c020000", name)
+            if name == "Record Player":
+                # The player initializes a mode 3 host and adds the needle at +0x4554 to it.
+                self.assertEqual(module.get_dword_at_rva(table + 0x3ec), module.OPTIONAL_HEADER.ImageBase + 0x19a0)
+                self.assertEqual(module.get_data(0x19a0, 18).hex(), "6a006a006a0381c1503b0000ff15d4440010")
+                self.assertEqual(module.get_string_at_rva(module.get_dword_at_rva(0x44d4) + 2),
+                                 b"?InitHost@Host@@QAEXW4EOpen@@_NH@Z")
+                self.assertEqual(module.get_data(0x23d6, 24).hex(), "8b87544500008b97503b00008d8f503b00006a0050ff5218")
+
     def test_playroom_pages_carry_the_red_toy_car_from_the_closet(self):
         game = Path(GAME_DIR)
         driver = (Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs").read_text(encoding="utf-8")

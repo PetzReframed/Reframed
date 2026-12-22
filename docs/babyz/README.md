@@ -308,6 +308,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [The Red Toy Car passed through utensils, food and records](bugs/port/car-food-record-collisions.md) | A collision can push a loose Spoon or stop the car at a jar or record. |
+| [Babies overlooked loose feeding objects](bugs/port/loose-feeding-objects.md) | Babies can notice bottles, Spoons and containers and learn their names. |
 | [Dragging outside the room could lose the baby](bugs/port/pickup-room-bounds.md) | A held baby follows the original room limits, including when the browser interrupts a drag. |
 | [Restoring rooms could discard pending care](bugs/port/zip-pending-care.md) | A restore keeps pending changes for babies staying in the house. |
 | [A backup could count playtime as time away](bugs/port/zip-visit-time.md) | Back Up dates the copies of babies in play at the time of the backup. |

@@ -218,6 +218,8 @@ The [house](../../web/babyz/storage-page.mjs) keeps additions with that baby acr
 
 Place a toy near the baby on the floor. Choose its name in **Word to say** and press **Teach with toy**, or name it with the microphone on. The button starts one lesson without turning on the microphone. If no matching toy is available the baby can still try repeating the word. The baby first checks the offered object and otherwise looks for the closest matching movable toy. The baby may turn to the player, follow the toy when it moves and try to name it. After the reply, use **Yes** to reinforce that pronunciation or **No** to suggest another one. A correction during a lesson does not count as a scolding. At the end of the conversation the baby looks for the toy again and can play with it. With the microphone off, **Say** still lets the baby hear and repeat a word.
 
+Try **banana** with a Banana Food Jar or a Spoon that has carried banana food, or **milk** with a Milk Bottle. Leave the object on the floor where the baby can approach it. If you put that copy away during a lesson, you can start another lesson with the next copy. A Spoon keeps the last food's word even after a bite.
+
 Try **butterfly** when you see one flying or resting at the window. In the Back Yard try **bunny** or **rabbit** when the visitor appears. The baby follows the nearest matching visitor. If it leaves, name the next one to start another lesson.
 
 In **Say**, wait for **Choose Yes or No now** beside the learner's name. The line names the lesson word even if you change the selection. **Heard Yes** or **Heard No** confirms the baby took your reply. It can take several tries to learn a word. The buttons are dimmed while every addressed baby is waiting. Choose one learner in **Say to** if other babies are free to hear an ordinary **Yes** or **No**.
@@ -273,6 +275,7 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 | [A baby with a partial word list could miss a toy's name](bugs/port/partial-word-memory.md) | Playing with an object fills in its missing pronunciations. |
 | [Toy lessons asked for feedback too early](bugs/port/toy-lesson-feedback-timing.md) | Say shows when the learner can take a reply and confirms the answer. |
 | [A baby could hear a visitor's name but could not learn it](bugs/port/visitor-lessons.md) | Teach a baby to name a butterfly or a visiting bunny. |
+| [A baby overlooked food on the floor](bugs/port/loose-feeding-objects.md) | A toy lesson can use a loose Milk Bottle, Spoon, jar or bowl. |
 | [A toy lesson could scold another baby](bugs/port/toy-lesson-address.md) | Follow-up words and loud sounds go to the selected learner. |
 | [A correction during a lesson could make the baby cry](bugs/port/teaching-corrections-counted-as-scolding.md) | Feedback can change the pronunciation without scolding or soothing the baby. |
 | [A playmate missed the microphone turning off](bugs/port/playmate-missed-mute.md) | A baby who missed a change of volume could react to a sound after it stopped. |

@@ -623,17 +623,16 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // 22, `energy` and `fullness` are brain values 0 and 1, and `percent` draws (rand() >> 2) % 100.
   // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting afresh for each goal.
   // A failed check still passes a cry for this sprite's concept (0x5518eb–0x551907, 0x52fa05).
-  const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
   // IsThisSpriteAFavorite accepts saved concepts and the exact personality favorite (0x59088c–0x590a1f).
   // A favorite still draws for comfort and hunger. The Record Player shares concept 104 with the records.
   const food = handFood(sprite);
-  const concept = food ?? sprite.concept ?? (sprite.type === 47 ? 104 : toyConcept(sprite.toy ?? sprite));
+  const edible = positiveEdible(sprite);
+  const concept = sprite.type === 47 ? 104 : wantConcept(sprite);
   const block = sprite.type === 6 || sprite.dataset?.toyKind === "block" ? sprite.toy ?? sprite : null;
-  const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) ||
+  const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, edible) ||
     favoriteSprite === (sprite.toy ?? sprite) || favoriteToys.includes(concept) ||
-    (cryConcept >= 0 && cryConcept === (milk ? BOTTLE_CONCEPT : concept)) ||
-    (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT))) ||
-    (food !== undefined && (favoriteFood === food || favoriteFoods.includes(food)));
+    (cryConcept >= 0 && cryConcept === concept) ||
+    (concept >= BOTTLE_CONCEPT && (favoriteFood === concept || favoriteFoods.includes(concept)));
   const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
   const found = [];
   // A prop or a fixture, adjective 0 of 4 or 5 (babyz/toys.md#the-cuckoo-clock), such as the DistantDog.
@@ -715,7 +714,6 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // priority 75 or 98 depending on the second sprite (0x54a640-0x54a690). The cursor halves the final weight
   // (0.5 at VA 0x6cae98 multiplied at 0x54ac14). searchAndAdd takes a visible toy the hand no longer holds.
   // Edible above zero and fullness below 30 keep the sprite eligible even if AmIOKToDoStuff failed (0x54a13d-0x54a1aa).
-  const edible = milk || food !== undefined;
   // A block already targeted by a goal 23 for a block precludes another such goal (0x549f6b-0x549f9d).
   if (!(sprite.noisy > 0) && !(block && playingWithBlock) && passesComfort() && sprite.type !== 39 && !(eating && edible) &&
       (ok() || (edible && fullness < 30)) && !prop && !strong && !refusesToy(sprite, traitFive, percent)) {
@@ -747,13 +745,12 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalTalkAboutSprite (0x54e373) draws for event 19 even before the
   // duplicate, food and speech checks. Only event 20 can get the cursor bonus.
   // The match for the first sprite adds one third of its value to 50 (0x54e8dc, 0x54ed31–0x54edad).
-  const feeding = edible || Number(sprite.dataset?.edible) > 0 || sprite.type === 50 || sprite.type === 35;
+  const feeding = edible || sprite.dataset?.mouthBall || sprite.type === 50 || sprite.type === 35;
   if (!crying && (event === 20 || (event === 19 && percent() >= 90)) && !talking &&
       !(eating && feeding) && speechStage >= 1 && !recordPlaying && inset && ok() && !prop &&
       !refusesToy(sprite, traitFive, percent)) {
-    const topic = milk ? BOTTLE_CONCEPT : concept;
-    if (topic >= 0 && hasWord?.(topic)) {
-      found.push({name: "talkAboutSprite", weight: 50 + matchToy(), priority: event === 20 ? 98 : 75, sprite, concept: topic});
+    if (concept >= 0 && hasWord?.(concept)) {
+      found.push({name: "talkAboutSprite", weight: 50 + matchToy(), priority: event === 20 ? 98 : 75, sprite, concept});
     }
   }
   return found;
@@ -2793,6 +2790,12 @@ export function aimFudger(fudger, value) {
 // ClearFood gives the spoon flavor 13 (Sprite_Spoon::ClearFood, 0x63e1cc), and the bite reads the spoon's flavor
 // after clearing it (0x5a0130, 0x5a02b7), so every spoonful's Food Blob has flavor 13.
 const SPOONFUL_FLAVOR = 13;
+function positiveEdible(sprite) {
+  // IsThisSpriteComforting (0x52fc6e) accepts Edible above zero below fullness 10.
+  // A bottle has 1, a jar or bowl 75–85, a loaded Spoon 99 and a treat 100.
+  const data = (sprite?.toy ?? sprite)?.dataset;
+  return Boolean(data?.nippleBall || data?.foodKind || (data?.mouthBall && data.food) || Number(data?.edible) > 0);
+}
 function handFood(sprite) {
   const data = sprite?.dataset;
   if (data?.mouthBall && data.food) return HAND_FOOD_CONCEPT[data.food];
@@ -2812,6 +2815,9 @@ const SECOND_GRIP = new Set(["star-ball", "duo-ball", "block", "ducky", "stuffed
 const toyConcept = toy => toy?.concept ?? (toy?.dataset?.pictureBook !== undefined ? 103 : TOY_CONCEPT[toy?.dataset?.toyKind]);
 function wantConcept(sprite) {
   const toy = sprite?.toy ?? sprite;
+  if (toy?.dataset?.foodKind) return HAND_FOOD_CONCEPT[toy.dataset.foodKind];
+  // ClearFood resets Edible and flavor but leaves the last word in +0x3e08 (0x63e1cc).
+  if (toy?.dataset?.mouthBall) return HAND_FOOD_CONCEPT[toy.dataset.food || toy.dataset.foodConcept];
   return toy?.dataset?.nippleBall ? BOTTLE_CONCEPT : handFood(toy) ?? toyConcept(sprite) ?? toyConcept(toy);
 }
 // The jars, bowls and treats set field +0x3e08 in their toy modules. SetFood copies a container's
@@ -3821,7 +3827,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       seat.arrival = null;
       return false;
     },
-    toySize: toy => Number(toy.dataset.toySize),
+    toySize,
     toyAboveHorizon(toy, margin) {
       const [x, y] = drawPoint(toy.rect ?? heldRect(toy));
       return y - margin < floorAt(x);
@@ -4240,11 +4246,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // update and in the one after the hand let the baby go, and else the toy in the hand in every 5th. The toys of
       // the 42nd update alone have to be unnoticed. A wanted toy can displace the first match (0x57fdda).
       const all = dropped || baby.ticks % 42 === 0, carried = doc.getElementById(scene.dataset?.heldToy ?? "");
-      const toys = all ? shownToys() : baby.ticks % 5 === 0 && carried ? [carried] : [];
+      const toys = all ? [...shownToys(), ...looseFeedingToys()] : baby.ticks % 5 === 0 && carried ? [carried] : [];
       for (const toy of toys) {
         if (!inView(toy) || (all && !dropped && !unnoticed(toy)) || !near(drawPoint(heldRect(toy)), 150)) continue;
         found ??= toy;
-        const word = handFood(toy) ?? toyConcept(toy);
+        const word = wantConcept(toy);
         if (word !== undefined && (word === voice?.cry?.concept || word === baby.want?.concept)) {
           found = toy;
           break;
@@ -4252,7 +4258,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       // A loose toy sends event 19 or 21 even before the baby can name it (0x57febf–0x57ff15).
       // Familiarity only decides whether HandleEvents also adds an investigation (0x530dc9–0x530ecf).
-      const named = found && !dropped && baby.development[1] >= 1 && hasTopic(toyConcept(found));
+      const named = found && !dropped && baby.development[1] >= 1 && hasTopic(wantConcept(found));
       const repeat = found && found === carried && attention.held === carried && tick - attention.heldAt < 70;
       const investigate = found && !repeat && unfamiliarClass(found) && canInvestigate(found);
       const familiar = all && found && found !== carried && baby.spriteAssociations.has(Number(found.dataset.toyClass));
@@ -5303,10 +5309,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           const teaching = voice.tones && walksLive && !voice.cry &&
             (teach || doc.getElementById("babyz-say")?.dataset.mic === "on");
           const bottle = seat.lessonBottle;
-          const offered = bottle && toyThere(bottle) ? bottle : seat.offered;
+          const offered = bottle && inHand(bottle) && toyThere(bottle) ? bottle : seat.offered;
           const target = teaching && (offered && wantConcept(offered) === concept ? offered : lessonTarget(concept));
           if (target && !(goal.id === 23 && goal.sprite === target)) {
-            goals.addGoal({id: 36, priority, sprite: target, lesson: phrase});
+            goals.addGoal({id: 36, priority, sprite: target, lesson: {...phrase, offered: target === offered}});
             reportLesson(goals.active());
             return "teach";
           }
@@ -8200,25 +8206,39 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function inHand(toy) {
     return Boolean(toy.id) && scene.dataset?.heldToy === toy.id;
   }
+  function toySize(toy) {
+    // The six food containers have size 100. The Spoon and Milk Bottle draw 55–65
+    // (module RVAs 0x118f and 0x1177). Keep that draw with this copy from its first play.
+    if (toy.dataset.foodKind) return 100;
+    if (utensil(toy)) toy.dataset.toySize ??= String(rand2(55, 65, random));
+    return Number(toy.dataset.toySize);
+  }
+  function looseFeedingToy(toy) {
+    return (utensil(toy) || toy.dataset?.foodKind) && toy !== carried && !inHand(toy) &&
+      !toy.dataset.held && !toy.dataset.babyHolder && toy.dataset.chairSlot === undefined &&
+      toy.dataset.chestSlot === undefined && doc.getElementById(toy.id) === toy &&
+      (!scene.contains || scene.contains(toy)) && toy.getAttribute("display") !== "none" && inView(toy);
+  }
+  function looseFeedingToys() {
+    // The Kitchen's separate models also belong to GetAllToys. A tray slot, a
+    // cabinet drawing or a copy in somebody's hand cannot start floor play.
+    return Array.from(scene.querySelectorAll?.("[data-nipple-ball], [data-mouth-ball], [data-food-kind]") ?? [])
+      .filter(looseFeedingToy);
+  }
   function toyThere(toy) {
     if (toy?.nonGrabbableFlyingSprite) return Boolean(toy.rect);
     if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) return false;
-    // The player's Spoon is outside shownToys. Plan 40 can still follow an
-    // offered sprite in the room (0x59a46a, 0x5782b7). Keep this specific copy
-    // available for its lesson and walk only while it holds the named food.
-    if (toy?.dataset?.mouthBall) {
+    if (utensil(toy) || toy?.dataset?.foodKind) {
+      if (doc.getElementById(toy.id) !== toy) return false;
+      if (toy === carried || toy === flight?.toy || (inChair() && toy.dataset.chairSlot !== undefined)) return true;
+      // A lesson on an offer ends on withdrawal (0x59a46a, 0x5782b7). A
+      // Spoon on the floor must still carry the same food when the baby looks.
       const goal = goals.active();
-      if (goal.id === 36 && goal.sprite === toy) {
-        return scene.dataset?.heldToy === toy.id && doc.getElementById(toy.id) === toy &&
-          handFood(toy) === goal.lesson.concept;
-      }
-    }
-    // Separate Kitchen models leave the tray for the baby's hand. A player can put that copy away.
-    if (utensil(toy) && (toy === carried || toy.dataset.chairSlot !== undefined)) return doc.getElementById(toy.id) === toy;
-    // Plan 37 can approach the held bottle while another baby drinks. Only attachment
-    // and turning require feedsHere. A bottle put away or exchanged is gone.
-    if (toy?.dataset?.nippleBall) {
-      return scene.dataset?.heldToy === toy.id && Boolean(toy.dataset.hand) && doc.getElementById(toy.id) === toy;
+      if (goal.id === 36 && goal.sprite === toy &&
+          (inHand(toy) !== goal.lesson.offered || wantConcept(toy) !== goal.lesson.concept)) return false;
+      // Plan 37 can approach the held bottle while another baby drinks.
+      if (inHand(toy)) return !toy.dataset.nippleBall || Boolean(toy.dataset.hand);
+      return goal.id !== 34 && looseFeedingToy(toy);
     }
     return shownToys().includes(toy);
   }
@@ -8247,8 +8267,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function findWant(concept) {
     // GenericFindDesktopConceptMatch takes the first nearest matching draw point
     // (0x594b40-0x594e43). Only free toys on the page can start the play that follows.
-    return nearestToy(shownToys().filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
-      toy.dataset.blockStructure !== "member" && (handFood(toy) ?? toyConcept(toy)) === concept && measurable(toy)));
+    const toys = shownToys();
+    if (concept >= BOTTLE_CONCEPT && concept <= 116) toys.push(...looseFeedingToys());
+    return nearestToy(toys.filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
+      toy.dataset.blockStructure !== "member" && wantConcept(toy) === concept && measurable(toy)));
   }
   function nearestToy(toys) {
     const [x, y] = drawPoint(drawRect());
@@ -8341,7 +8363,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (!toy) return null;
       comforting(toy);
       const data = toy.dataset, values = data.toyAdjectives?.split(",", 3);
-      const type = Number(values?.[2]), edible = handFood(toy) !== undefined;
+      const type = Number(values?.[2]), edible = positiveEdible(toy);
       if (data.pictureBook !== undefined || type === 39 ||
           ((edible || type === 35 || type === 50) && goals.slots.some(goal => goal.id === 7 && goal.priority >= 98)) ||
           (!okToDoStuff() && !(edible && fullness() < 30)) || [4, 5].includes(Number(values?.[0])) ||
@@ -8655,15 +8677,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.addGoal({id: large ? 23 : 26, priority: 99, sprite: toy});
   }
   function comforting(sprite) {
-    const food = handFood(sprite), favorite = favoriteAssociation() === (sprite.toy ?? sprite);
-    return spriteComforts(sprite, fullness(), () => (random() >> 2) % 100, food !== undefined) || favorite ||
-      (food === undefined ? toyFavorites().includes(toyConcept(sprite)) :
-        baby.favoriteFood === food || favoriteFoods.includes(food));
+    const concept = wantConcept(sprite), favorite = favoriteAssociation() === (sprite.toy ?? sprite);
+    return spriteComforts(sprite, fullness(), drawPercent, positiveEdible(sprite)) || favorite ||
+      toyFavorites().includes(concept) ||
+      (concept >= BOTTLE_CONCEPT && (baby.favoriteFood === concept || favoriteFoods.includes(concept)));
   }
   function gotToy(toy) {
     // A successful pickup or grab checks comfort afresh, then the cry's concept and finally the
     // current want (0x55ca90-0x55cb70, 0x55e974-0x55ea06). Only one of them is answered.
-    return gotConcept(handFood(toy) ?? toyConcept(toy), voice?.cry && comforting(toy));
+    return gotConcept(wantConcept(toy), voice?.cry && comforting(toy));
   }
   function gotConcept(concept, comfort = false) {
     if (voice?.cry && (comfort || (concept >= 0 && concept === voice.cry.concept))) voice.cry.sub = 4;
@@ -9498,7 +9520,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           const angle = normalizeTurn(turn - (random() >> 2) % 50);
           // The butterfly flies under its own power. Its SetUsed returns immediately (Flowers RVA 0x12e0).
           if (!play.toy.nonGrabbableFlyingSprite) {
-            const [dx, dy] = projectPoint(angle, 100 - Math.trunc(Number(play.toy.dataset.toySize) / 2));
+            const [dx, dy] = projectPoint(angle, 100 - Math.trunc(toySize(play.toy) / 2));
             onFeeding?.("toy-swat", {toy: play.toy.id, dx, dy, use: true, ...(offered && {offered})});
           }
         }
@@ -10613,10 +10635,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else {
       if (toy.grabable === false || toy.dataset.chairSlot !== undefined || toy.dataset.blockStructure ||
           !measurable(toy)) return false;
-      // A copied Spoon lives outside shownToys and joins this search in the hand.
-      if (toy.dataset.mouthBall) {
-        if (scene.dataset?.heldToy !== toy.id || doc.getElementById(toy.id) !== toy) return false;
-      } else if (!toyThere(toy)) return false;
+      if (!toyThere(toy)) return false;
     }
     // Plan 18 can learn a visible toy before it even asks for a walk (0x56e89d).
     const [x, y] = drawPoint(toy.rect ?? heldRect(toy)), [left, top, right, bottom] = shellRect();
@@ -10697,8 +10716,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const urgency = urgencyOfOccurring(voice.dramaThree, baby.ticks, DRAMA_THREE.period, DRAMA_THREE.low,
                                        DRAMA_THREE.high, random);
     const target = goals.active().sprite;
-    if (urgency < 100 && (context !== 3 || (toyConcept(target) >= 0 && voice.cry.concept === toyConcept(target)) ||
-        (voice.cry.concept === BOTTLE_CONCEPT && target?.dataset?.nippleBall))) return false;
+    if (urgency < 100 && (context !== 3 || (wantConcept(target) >= 0 && voice.cry.concept === wantConcept(target)))) return false;
     return !percentChance(urgency < 100 ? 100 - urgency : 25);
   }
   function searchAndAdd(todo) {
@@ -10896,7 +10914,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (toy.dataset.toyKind === "block") {
       if (!blocksLive || (event !== 20 && scene.dataset?.heldToy === toy.id) || toy.dataset.blockStructure) return;
-    } else if (handFood(toy) !== undefined ? !eatsOffered : toy.dataset.suckle !== undefined ? !sucklesHeld : !walksLive) {
+    } else if (handFood(toy) !== undefined ? !eatsOffered :
+               event === 20 && toy.dataset.suckle !== undefined ? !sucklesHeld : !walksLive) {
       return;
     }
     if (event === 20 && [17, 19].includes(goals.active().id)) keepRest();
@@ -10963,7 +10982,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     });
   }
   function wantsToy(toy) {
-    return Boolean(baby.want && baby.want.concept === toyConcept(toy));
+    return Boolean(baby.want && baby.want.concept === wantConcept(toy));
   }
   function wantUrgency() {
     const {period, low, high} = DRAMA_FOUR;
