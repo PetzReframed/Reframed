@@ -496,6 +496,11 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The Red Toy Car needed a keyboard to drive](bugs/port/toy-car-touch-steering.md) | On a touch screen use the arrow controls while the car is out. |
 | [The camera ignored a second finger](bugs/port/second-touch-camera.md) | Hold a toy or baby with one finger and take a photo with another. |
 | [Crying and other responses ran on a shorter clock](bugs/port/house-clock-and-care.md) | Time spent in the hand or another room counts toward the next response. |
+| [Imported babies lost their custom mouth](bugs/port/imported-mouth-polygons.md) | Solid saved faces follow the mouth in live play and portraits. |
+| [A curl could disappear or stop a baby moving](bugs/port/attachment-radius.md) | An attachment can follow the size of another body part, including a hidden one. |
+| [A baby forgot its last seat cry when the play group changed](bugs/port/seat-cries-after-group-change.md) | Changing playmates keeps the remaining time on a recent request to get out of a seat. |
+| [Two imports could fill the last slot twice](bugs/port/import-limit-after-confirmation.md) | An import checks room in the household again after confirmation. |
+| [File Manager could open a namesake after a restore](bugs/port/file-manager-starter-identity.md) | Reopen the list if another tab replaced the starter baby. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

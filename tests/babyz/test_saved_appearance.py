@@ -351,9 +351,8 @@ class SavedLayerTests(unittest.TestCase):
 
 
 class SavedBabyPageTests(unittest.TestCase):
-    def test_a_saved_baby_whose_frames_do_not_convert_keeps_its_prepared_frames(self):
-        # The prepared pictures draw an added ball that takes its size from another ball, which the live frames do
-        # not convert (tools/babyz/baby_model.py baby_form): the tuft, here with the body for its size reference.
+    def test_a_saved_tuft_can_take_its_radius_from_the_body_in_live_frames(self):
+        # The tuft is attached to the head but follows the size of the body.
         tuft = b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, 24, 8, 0, 0\n"
         sized = SAVED.replace(tuft, tuft[:-1] + b", 0\n")
         self.assertNotEqual(sized, SAVED)
@@ -364,8 +363,8 @@ class SavedBabyPageTests(unittest.TestCase):
             prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
             live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
         self.assertIn('data-ball="13"', prepared)
-        self.assertNotIn('id="baby-live"', live)
-        self.assertEqual(live, prepared)
+        data = live.split('<script type="application/json" id="baby-live">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(data)["balls"][13]["sizeReference"], 0)
 
     def test_a_saved_text_of_which_no_section_reads_draws_the_stock_baby(self):
         with TemporaryDirectory() as folder:
@@ -510,6 +509,19 @@ class SavedBabyDrawingTests(unittest.TestCase):
                 with self.subTest(yaw=yaw, group=name):
                     compare_frame(self, drawing, frames_of(view)[name])
         self.assertNotEqual(ET.tostring(frames_of(turned)["entry-reference-0"]), ET.tostring(group))
+
+    def test_a_tuft_with_a_negative_radius_offset_matches_the_prepared_pose(self):
+        tuft = b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, 24, 8, 0, 0"
+        style = SAVED.replace(tuft, b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, -3, 8, 0, 0, 0")
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_saved_baby(root)
+            options = {"room_pose": True, "interactive": True, "saved_appearance": style}
+            prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+            live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+        form = live_form(self, prepared, live)
+        self.assertEqual(form["balls"][13]["sizeReference"], 0)
+        compare_frame(self, live_drawings(form, ["0"])[0], frames_of(prepared)["entry-reference-0"])
 
     def test_a_strand_with_a_missing_bitmap_and_a_plain_color_both_show_the_saved_fill(self):
         # Move ball 15 out from behind the head so it contributes visible pixels.

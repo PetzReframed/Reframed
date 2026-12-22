@@ -1383,11 +1383,12 @@ test("a due diaper interrupts a pillow sit and the baby can resume it after soil
 });
 
 test("an urgent cry can break a pillow sit at either care check", () => {
-  for (const periodic of [false, true]) {
+  for (const [periodic, offset] of [[false, 0], [true, 0], [true, 7]]) {
     const {baby} = pillowCare("white-pillow");
     // Time in another room advances the shell's 70-frame search, not the sit on the pillow.
     if (periodic) {
-      baby.state.awayTicks = 69 - baby.state.developmentTicks;
+      baby.state.minuteOffset = offset;
+      baby.state.awayTicks = 69 - offset - baby.state.developmentTicks;
       baby.state.diaper.block = 20;
     }
     baby.state.voice.cry = cryingState({start: baby.state.ticks}).voice.cry;
@@ -10588,8 +10589,9 @@ test("a no during Babble starts the reaction and plays its sound after the first
 });
 
 test("discipline fades on the 420th shell update before a third no can start a cry", () => {
-  for (const [frame, stages] of [[419, [0]], [420, []], [421, [0]], [840, []]]) {
+  for (const [frame, stages, offset = 0] of [[419, [0]], [420, []], [421, [0]], [840, []], [420, [], 100], [421, [0], 1]]) {
     const state = poopState(null);
+    state.minuteOffset = offset;
     const baby = idleBaby({state, voice: true, entry: "24,24", sit: 400, words: Array(40).fill(0)});
     baby.entered();
     baby.updates(2);
@@ -10597,7 +10599,7 @@ test("discipline fades on the 420th shell update before a third no can start a c
     baby.binding.hear(4);
     assert.equal(state.voice.disciplined, 2);
     // Time in a crib off screen advances the shell clock alone. Only a live update can lower the count.
-    state.awayTicks = frame - 1 - state.developmentTicks;
+    state.awayTicks = frame - 1 - offset - state.developmentTicks;
     baby.update();
     // A ten passes the first two nos' 90 percent test. At three it misses the 10 and passes the 75.
     baby.words.fill(40);

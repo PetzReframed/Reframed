@@ -3116,6 +3116,7 @@ const freshAttention = () => ({
 });
 
 const CARE_INTERVAL = 30 * 60; // XBrain units of 17 ms
+const SEAT_CRY_FRAMES = 30 * 14;
 
 export function createBabyState(doc, random, shown, milliseconds = 0) {
   // What belongs to the one baby rather than to a room: the shell's count of its updates (g_ShlGlobals + 0x67c), the
@@ -3248,14 +3249,17 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const rhythm = section?.resumeRhythms;
   const counter = (n, limit = 0x7fffffff) => Number.isInteger(n) && n >= 0 && n <= limit;
   const since = duration => counter(duration) ? 0 - duration : null;
+  const minuteOffset = section?.minuteOffset ?? 0;
+  // A seat cry in the previous shell minute can land at or before frame zero after a group change.
+  const lastSeatCry = counter(rhythm?.seatCry, SEAT_CRY_FRAMES - 1) ? minuteOffset - rhythm.seatCry : null;
   const state = {ticks: 0, carriedTicks: 0, careDeadline, storedScripts: {}, voice, development, developmentTicks: 0,
           priorUpdates: counter(rhythm?.active) ? rhythm.active : 0,
           pendingBlock: counter(rhythm?.block, 140) ? rhythm.block : undefined,
-          minuteOffset: section?.minuteOffset ?? 0,
+          minuteOffset,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           traitZero, goalTraits, spriteTraits, spriteAssociations, rememberToy: section?.rememberToy,
-          diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry: 0, awayTicks: 0,
+          diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry, awayTicks: 0,
           lastHeldOrTickled: since(rhythm?.held) ?? 0, dirtySince: since(rhythm?.dirty), hungrySince: since(rhythm?.hungry),
           tickleLock: false, bite: null, layer: null, handLayer: null, favoriteFood, favoriteToy, favoriteToyTime,
           want: null, dramaFour: null,
@@ -3264,11 +3268,12 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
   if (section) {
-    section.minuteFrame = () => minuteFrame(state);
+    section.minuteFrame = () => shellTicks(state) % 840;
     const duration = start => start === null ? null : state.developmentTicks - start;
     section.biorhythms = () => ({
       active: state.priorUpdates + state.ticks + state.carriedTicks,
       block: state.diaper?.block ?? state.pendingBlock,
+      seatCry: state.lastSeatCry === null ? null : shellTicks(state) - state.lastSeatCry,
       held: duration(state.lastHeldOrTickled), dirty: duration(state.dirtySince), hungry: duration(state.hungrySince)
     });
     // Keep the same instant through repeated switches before the next step.
@@ -3278,10 +3283,10 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   return state;
 }
 
-// A house switch rebuilds the actors but leaves the shell's minute in progress.
+// Keep the phase of shell checks across group changes. Only the handoff wraps at 840.
 // Earlier frames do not count toward this baby's illness or time in the hand.
-function minuteFrame(baby) {
-  return (baby.minuteOffset + baby.developmentTicks + baby.awayTicks) % 840;
+function shellTicks(baby) {
+  return baby.minuteOffset + baby.developmentTicks + baby.awayTicks;
 }
 
 // Sprite_Hand draws two filmstrips alongside the baby. JumpCut shows the first frame
@@ -4903,7 +4908,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The cursor advances the shell clock while the baby stays in the crib in another room.
   // Only BabySprite::RunUpdate can credit a minute, even before the entry delay ends (0x587c38).
   function shellFrame() {
-    return baby.developmentTicks + baby.awayTicks;
+    return shellTicks(baby);
   }
   function developmentUpdate() {
     // RunUpdate (0x587553-0x58764c) counts one minute out every 840 shell updates. Only the change
@@ -4918,7 +4923,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (voice.disciplined > 0) voice.disciplined--;
       if (voice.soothed > 0) decrementSoothed(1);
     }
-    if (minuteFrame(baby)) return;
+    if (frame % 840) return;
     if (++baby.minutesOut === 5) {
       const days = ++baby.daysOut, stages = baby.development;
       // Each eligible skill draws a fresh threshold even when the day count cannot reach it.
@@ -6042,9 +6047,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // The chair, couch, crib, table and bath all use the baby's last cry to get out (+0x51b0).
   function wantsOut(count) {
-    // GetSecondsSinceFrame (0x5d69f0) divides by 14. The five states skip a nonpositive
-    // frame and ignore a cry at exactly 30 seconds (0x5c4e96, 0x5c7331, 0x5c7a4c, 0x5c896e, 0x5c9b89).
-    return count > seat.wait * 14 || (baby.lastSeatCry > 0 && shellFrame() - baby.lastSeatCry < 30 * 14);
+    // GetSecondsSinceFrame (0x5d69f0) divides by 14. The five states ignore a missing cry
+    // or one at least 30 seconds old (0x5c4e96, 0x5c7331, 0x5c7a4c, 0x5c896e, 0x5c9b89).
+    return count > seat.wait * 14 || (baby.lastSeatCry !== null && shellFrame() - baby.lastSeatCry < SEAT_CRY_FRAMES);
   }
   function feelInPlace(cries) {
     // At a completed action of the high chair's state 25, of the crib's state 26 for a baby awake and of the changing
@@ -7098,7 +7103,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         !valid(saved.turn, -128, 127) || ![566, 568, 569, 570, 571, 572, 574, 575, 577, 628].includes(action)) return false;
     const asleep = action === 574 || action === 575;
     seat = {state: "returning-crib", ledge, status, action, asleep, count, wait, turn: saved.turn,
-            sleepy: sleepy === true, wantsOut: wantsOut === true, list: {...list}, snore: 0,
+            sleepy: sleepy === true, wantsOut: wantsOut === true, list: {...list, next: shellFrame() + list.next}, snore: 0,
             queue: [], neutral: null, shown: null, ticks: 0, offered: null, suppress: true};
     roomPose.removeAttribute("display");
     tieToCrib(true);

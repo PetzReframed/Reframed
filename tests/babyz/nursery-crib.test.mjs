@@ -2177,6 +2177,19 @@ test("changing the group keeps a sleeping baby on the same ledge without an ener
   assert.equal(next.cribStay(), undefined);
 });
 
+test("a seat cry from before a group change counts until exactly 30 seconds have passed", () => {
+  for (const [minuteOffset, age, wantsOut] of [[17, 419, true], [0, 419, true], [0, 420, false]]) {
+    // A cry 17 updates before the handoff can now be at frame zero or in the preceding minute.
+    const visit = {dataset: {continuingVisit: "true"}, minuteOffset, resumeRhythms: {seatCry: 17}};
+    const baby = putToBed(nursery({visit, cribScripts: true, words: [9, 0, 0, 0, ...Array(12).fill(0)]}));
+    assert.equal(baby.ticks(29).at(-1), "crib-sit-0");
+    baby.state.awayTicks = age - 1 - 17 - baby.state.developmentTicks;
+    assert.equal(visit.biorhythms().seatCry, age - 1);
+    baby.tick();
+    assert.equal(visit.cribStay().wantsOut, wantsOut);
+  }
+});
+
 test("the next crib visit keeps a pending status change until the player comes back", () => {
   const visit = {dataset: {}};
   const first = putToBed(nursery({visit, words: [9, 0, 0, 0, 0, 0, 0, 200]}));
@@ -2187,7 +2200,8 @@ test("the next crib visit keeps a pending status change until the player comes b
   const resumeCrib = visit.cribStay();
   assert.equal(resumeCrib.status, 2);
   assert.equal(resumeCrib.list.status, 1);
-  const next = {dataset: {continuingVisit: "true"}, resumeCrib};
+  const next = {dataset: {continuingVisit: "true"}, resumeCrib, minuteOffset: visit.minuteFrame()};
+  assert.ok(next.minuteOffset > 0);
   const baby = nursery({visit: next, words: Array(15).fill(0), energy: 68});
   assert.ok(baby.binding.restoreCrib());
   assert.ok(baby.binding.staysBehind());

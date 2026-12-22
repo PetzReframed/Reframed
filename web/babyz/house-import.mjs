@@ -156,6 +156,12 @@ export function portraitNotice(save) {
     "A saved portrait differs from the usual Babyz format. The original game may not open this file. ";
 }
 
+export function checkImportLimit(storage) {
+  if (keptBabies(storage).babies.length >= HOUSE_SAVE_COUNT) {
+    throw new Error("This browser already keeps the maximum of " + HOUSE_SAVE_COUNT + " saved babies.");
+  }
+}
+
 export async function importHouseBaby(file, storage, selected, confirm, catalog, identify) {
   if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");
   if (!file.size || file.size > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
@@ -166,9 +172,7 @@ export async function importHouseBaby(file, storage, selected, confirm, catalog,
   const base = typedBookName(name);
   identify?.(base);
   readCareFields(save);
-  if (keptBabies(storage).babies.length >= HOUSE_SAVE_COUNT) {
-    throw new Error("This browser already keeps the maximum of " + HOUSE_SAVE_COUNT + " saved babies.");
-  }
+  checkImportLimit(storage);
   if (!base) throw new Error("The saved baby's name cannot be used for a Baby Book.");
   const choice = importName(storage, base);
   const layout = savedBabyLayout(save);

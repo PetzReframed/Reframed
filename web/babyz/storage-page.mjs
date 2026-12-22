@@ -41,7 +41,8 @@ import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {adoptionLinez} from "./adoption-cache.mjs";
 import {drawRosterPortrait, earlierPictureMaterials, houseHeadshot} from "./live-models.mjs";
-import {adoptionClothes, adoptionData, adoptionFile, importHouseBaby, portraitNotice, readAdoptionFile} from "./house-import.mjs";
+import {adoptionClothes, adoptionData, adoptionFile, checkImportLimit, importHouseBaby, portraitNotice, readAdoptionFile}
+  from "./house-import.mjs";
 import {bindHousePlaymates, selectPlaymates} from "./house-playmates.mjs";
 import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength, knowsWord, topicWord} from "./speech.mjs";
@@ -1387,9 +1388,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         // The baby is already home. Only the greeting needs session storage.
       }
     }
+    function starterChanged(id) {
+      return id === first && starterIdentity() !== (kept && baby.id === first ? baby.nativeId : originalStarter);
+    }
     function checkChoice(option, roster) {
-      if (!option || roster.get(option.value) !== option.textContent ||
-          (option.value === first && starterIdentity() !== (kept && baby.id === first ? baby.nativeId : originalStarter))) {
+      if (!option || roster.get(option.value) !== option.textContent || starterChanged(option.value)) {
         throw new Error(stale);
       }
     }
@@ -1540,6 +1543,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           id = newId();
           name = readBabySaveParts(source.save).name;
           uniqueName(true, name);
+          // Another tab can take the last place while the confirmation is open.
+          checkImportLimit(storage);
           additions = [[babyzBabyKey(id), babyRecord({room, save: source.save})], [IMPORT_PREFIX + id, source.appearance]];
         }
         if (switchToBaby) return playWith(id, additions);
@@ -1569,8 +1574,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     function checkMember(member) {
       currentBaby();
-      if (importButton.disabled || !members().some(row => row.id === member.id && row.away === member.away &&
-          row.name === member.name && row.native === member.native)) throw new Error(stale);
+      if (importButton.disabled || starterChanged(member.id) || !members().some(row =>
+        row.id === member.id && row.away === member.away && row.name === member.name && row.native === member.native)) {
+        throw new Error(stale);
+      }
     }
     if (kept) houseFiles = {
       list: members,
@@ -2084,11 +2091,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             const picture = care?.clothes && importedPortrait(copy, care.clothes, care.illness.spots, materials);
             return picture?.length === portrait.length && picture.every((byte, i) => byte === portrait[i]);
           };
-          // Earlier downloads turned every texture. Older ones also used the stock pose and header sizes.
-          // Accept those exact renderings too. Restore never replaces the stored picture.
-          const prior = earlierPictureMaterials(doc, savedMaterials);
+          // Earlier pictures kept the stock mouth and skipped attachments with size references.
+          // Older ones also turned every texture or used stock poses and sizes. Still check every pixel.
+          const beforeShapes = savedMaterials?.polygons || savedMaterials?.added?.some(row => row[14] >= 0)
+            ? {...savedMaterials, polygons: undefined, fixedAttachmentSizes: true} : savedMaterials;
+          const prior = earlierPictureMaterials(doc, beforeShapes);
           const turning = prior?.fixedTextures ? {...prior, fixedTextures: undefined} : prior;
-          if (!matches(savedMaterials) && !(prior !== savedMaterials && matches(prior)) &&
+          if (!matches(savedMaterials) && !(beforeShapes !== savedMaterials && matches(beforeShapes)) &&
+              !(prior !== beforeShapes && matches(prior)) &&
               !(turning !== prior && matches(turning)) &&
               !((turning?.headShot || turning?.enlargement) &&
                 matches({...turning, headShot: undefined, enlargement: undefined}))) {

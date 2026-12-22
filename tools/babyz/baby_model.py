@@ -88,8 +88,6 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
     projections = project_ball_specs(sections, count + len(added))
     textures = baby_textures(module, colors, sections)
     attachments = {ball.index: ball for ball in baby_attachments(sections, count, colors, textures)}
-    if any(ball.size_reference >= 0 for ball in attachments.values()):
-        raise AssetError("A CU added ball that takes its size from another ball is not converted")
     # The form's textures. A texture that recolors takes the palette indices of its pixel values from the color of
     # the ball that shows it, so the form holds each bitmap once for each such mapping, however many balls, paint
     # balls and frames show it (babyz/live-drawing.md#the-size-of-the-pages).
@@ -132,6 +130,8 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         added_balls.append(model_ball(0, False, -1, -1, -1, 0) if ball is None else
                            model_ball(ball.diameter, index not in omitted and index not in tears, int(fields[4]),
                                       ball.outline, int(fields[5]), ball.fuzz, texture(ball.texture, ball.color)))
+        if ball and ball.size_reference >= 0:
+            added_balls[-1]["sizeReference"] = ball.size_reference
         if index == TOY_LANDING_BALL:
             place = landing_ball(sections, count)
         else:
@@ -407,12 +407,14 @@ def _house_details(module: PeFile, colors: list[str], data: bytes, sections: dic
         additions = [row.rstrip(", ") + ", -1" if len(numbers(row)) == 13 else row for row in additions]
         balls = default_attachments({"add ball": additions}, count, colors,
                                     lambda slot, fill: texture(slot, fill) is not None)
-        if len(balls) != len(additions) or any(ball.size_reference >= 0 for ball in balls):
+        if len(balls) != len(additions):
             return None
         changes = {"balls": [], "attached": {}, "groups": [0] * len(balls)}
         for index, (ball, row) in enumerate(zip(balls, additions), start):
             changes["balls"].append(model_ball(ball.diameter, index not in omitted, ball.color, ball.outline,
                                                int(numbers(row)[5]), ball.fuzz, texture(ball.texture, ball.color)))
+            if ball.size_reference >= 0:
+                changes["balls"][-1]["sizeReference"] = ball.size_reference
             changes["attached"][str(index)] = [ball.parent, *ball.offset]
         head = baby_head({**sections, "add ball": sections["add ball"][:start - count] + additions}, count)
         changes["head"] = [index for index in head["balls"] if index >= start] if head else []

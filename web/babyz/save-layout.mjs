@@ -81,7 +81,8 @@ function savedLinez(cache, formOnly = false) {
           section === "[draw linez before ballz]" || section === "[head rotation limits]" ||
           section === "[head tilt limits]" || section === "[omissions]" || section === "[move]" ||
           section === "[project ball]" || section === "[adjust clothing]" || section === "[no texture rotate]" ||
-          section === "[head enlargement]" || section === "[feet enlargement]" || section === "[head shot]")) {
+          section === "[head enlargement]" || section === "[feet enlargement]" || section === "[head shot]" ||
+          section === "[polygons]")) {
         // Keep one copy of each setting. A duplicate invalidates only that setting.
         rows = display.has(section) ? null : [];
         display.set(section, rows);
@@ -110,7 +111,8 @@ function savedLinez(cache, formOnly = false) {
       if (rows.length <= clothingKinds.length) rows.push(line);
     } else if (line && rows) {
       // Keep one excess row and field so an oversized section fails as a whole.
-      const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines || rows === thinFat ||
+      const polygons = rows === display.get("[polygons]");
+      const limit = rows === balls ? 120 : rows === added || polygons ? 64 : rows === lines || rows === thinFat ||
         rows === display.get("[omissions]") || rows === display.get("[no texture rotate]") ? 645 :
         rows === lashes ? 6 : rows === display.get("[move]") ? 5 :
         rows === display.get("[default scales]") || rows === display.get("[project ball]") ||
@@ -118,7 +120,7 @@ function savedLinez(cache, formOnly = false) {
       if (rows.length > limit) continue;
       // BABYMASTER labels its six hidden teeth with a word after the index.
       const fields = rows === display.get("[omissions]") ? line.replace(/\s+tooth$/i, "") : line;
-      const values = fields.split(/[,\s]+/, rows === added ? 16 : rows === lines ? 11 : rows === lashes ? 647 : 9);
+      const values = fields.split(/[,\s]+/, rows === added ? 16 : rows === lines || polygons ? 11 : rows === lashes ? 647 : 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
     }
   }
@@ -202,6 +204,15 @@ function savedLinez(cache, formOnly = false) {
   // already contain palette indices and do not go through that translation.
   const aliases = {0: 244, 255: 245, 8: 248, 9: 7};
   const color = value => aliases[value] ?? value;
+  // A -1 edge inherits the fill (0x4bddb1). Keep the original mouth if any
+  // row needs a material the solid face renderer cannot draw.
+  const polygons = display.get("[polygons]");
+  if (polygons?.length && polygons.length <= 64 && polygons.every(row =>
+    (row.length === 9 || row.length === 10) && row.slice(0, 4).every(vertex => vertex >= 0) &&
+    row[4] >= 0 && row[4] <= 255 && (row[5] === -1 || row[5] === row[4]) && (row[6] === -1 || row[6] === row[4]) &&
+    row[7] === 0 && row[8] === -1 && (row.length === 9 || row[9] === -1))) {
+    result.polygons = polygons.map(row => ({vertices: row.slice(0, 4), fill: color(row[4])}));
+  }
   // ParseALineSpec (0x4c1374) resolves the outline from the two edge colors.
   if (lineSections === 1 && lines.length && lines.length <= 645 && lines.every(row =>
     (row.length === 9 || row.length === 10) && row[0] >= 0 && row[1] >= 0 && row[2] >= -1 && row[2] <= 8 &&

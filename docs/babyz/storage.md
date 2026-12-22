@@ -360,6 +360,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A baby forgot its last seat cry when the play group changed](bugs/port/seat-cries-after-group-change.md)
 - [Changing the group could wake a baby in the crib](bugs/port/keeping-the-crib-on-group-changes.md)
 - [Changing the play group could restart care timers](bugs/port/play-together-care-clocks.md)
 - [Babies waiting at home could miss a day of growth](bugs/port/household-launch-day.md)
@@ -395,6 +396,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Previewing a different baby could rename the baby in play](bugs/port/roster-edit-target.md)
 - [An open tab could transfer a meeting to the wrong first baby](bugs/port/stale-starter-download.md)
 - [A baby with a dependent left new toy memories and spots behind](bugs/port/dependent-save-progress.md)
+- [An import could exceed the backup limit](bugs/port/import-limit-after-confirmation.md)
 - [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)
 - [An imported Baby Book could go to another baby](bugs/port/numbered-import-book.md)
 - [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)
@@ -436,6 +438,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [A prepared house could lose newly learned words on Restore](bugs/port/prepared-word-download.md)
 - [A downloaded baby could forget a playmate](bugs/port/playmate-transfer.md)
 - [A failed restore could leave photos in the gallery](bugs/port/partial-photo-restore.md)
+- [File Manager could open a different first baby](bugs/port/file-manager-starter-identity.md)
 - [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md)
 - [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md)
 

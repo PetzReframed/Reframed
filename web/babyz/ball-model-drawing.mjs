@@ -270,10 +270,16 @@ export function projectBallModel(model) {
   });
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
   // model asks for it, clamped to 0..64 (VA 0x488dec-0x488e72).
+  function baseHalf(ball) {
+    const half = Math.imul(ball.diameter, model.scales.balls) >> 9;
+    return model.drawSmallBalls && ball.diameter > 0 && half <= 0 ? 1 : short(half);
+  }
   const halves = balls.map(ball => {
-    let half = Math.imul(ball.diameter, model.scales.balls) >> 9;
-    if (model.drawSmallBalls && ball.diameter > 0 && half <= 0) half = 1;
-    return Math.min(Math.max(short(half), 0), 64);
+    // A referenced Add Ball stores a signed radius offset. Read the current
+    // base radius before clipping it, even if that base ball is omitted.
+    const half = ball.sizeReference === undefined ? baseHalf(ball) :
+      short(baseHalf(balls[ball.sizeReference]) + (Math.imul(ball.diameter, model.scales.balls) >> 8));
+    return Math.min(Math.max(half, 0), 64);
   });
   // GetCartesianCoordinates takes the extremes of the shown balls' squares and widens them by five pixels.
   let left = 9999, top = 9999, right = -9999, bottom = -9999;

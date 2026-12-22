@@ -485,6 +485,47 @@ test("paired caches draw the saved lines and lashes on the selected face", () =>
   assert.deepEqual(source, before);
 });
 
+test("paired caches replace a mouth face in the live drawing and respect hidden corners", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  const at = (x, y) => [x, y, 0, 0, 0, 0];
+  source.frames = {1: {frame: [at(-10, -10), at(10, -10), at(10, 10), at(-10, 10)]}};
+  source.appearances.positions = {};
+  form.baseBallCount = 4;
+  form.balls = Array.from({length: 4}, () => ball(4, 40));
+  form.polygons = [{vertices: [0, 1, 2, 3], fill: 49}];
+  const before = structuredClone(source);
+  function read(rows, matchingCaches = true) {
+    const cacheText = ["[Little one]", "AB.lnz", "[Polygons]", rows, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials);
+  }
+  function middle(model) {
+    const {data, width, bounds: [left, top]} = drawBabyFrame(model, 1);
+    return data[4 * (-top * width - left)];
+  }
+  const face = "0 1 2 3 212 212 212 0 -1 -1";
+  assert.equal(middle(read(face)), 212);
+  assert.equal(middle(read("0, 1, 2, 3, 8, -1, -1, 0, -1")), 248);
+  assert.equal(middle(read(face, false)), 49);
+  assert.equal(middle(houseAppearance(source, "AB")), 49);
+  const hidden = drawBabyFrame(read(face + "\n[Omissions]\n3"), 1);
+  assert.ok(!hidden.data.some((v, i) => i % 4 === 0 && v === 212));
+  assert.deepEqual(source, before);
+});
+
+test("a bad mouth list keeps the whole stock mouth and leaves other saved details intact", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.polygons = [{vertices: [0, 0, 1, 1], fill: 49}];
+  const row = "0 1 1 0 47 -1 -1 0 -1";
+  for (const bad of ["bad", row + " -1 0", row + " 1", row.replace("47", "256"), row.replace("47 -1", "47 34"),
+    row.replace("0 -1", "1 -1"), row.slice(0, -2) + "0", "2" + row.slice(1), "-1" + row.slice(1),
+    "[Polygons]\n" + row, (row + "\n").repeat(64)]) {
+    const cacheText = ["[Little one]", "AB.lnz", "[Polygons]", row, bad, "[256 Eyelid Color]", "31", ""].join("\n");
+    const saved = houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
+    assert.deepEqual(saved.polygons, form.polygons);
+    assert.equal(saved.lidColors.upper, source.palette[31]);
+  }
+});
+
 test("a malformed section keeps just that part of the selected face", () => {
   const source = house(), {form} = source.appearances.forms.AB;
   form.eyelashes = {lengths: [2, 3], angle: 10, spacing: 40, color: 60, brows: [[0], [1]]};
@@ -648,6 +689,28 @@ test("a saved attachment can follow either sleeve when the baby looks away and r
   assert.deepEqual(source, before);
 });
 
+test("a curl can follow an omitted ball's changing radius and keep later curls in place", () => {
+  const source = house();
+  source.frames[2] = {frame: source.frames[1].frame};
+  const cacheText = ["[Little one]", "AB.lnz", "[Omissions]", "0", "[Add Ball]",
+    ...[-3, 100, 0, -9].map(delta => `1 0 -24 0 41 244 0 0 0 -1 ${delta} 8 0 -1 0`),
+    "1 0 64 0 44 244 0 0 0 -1 8 8 0 -1 -1", ""].join("\n");
+  const {materials} = savedBabyLayout(fullBaby({cacheText}));
+  const styled = houseAppearance(source, "AB", materials);
+  for (const [frame, size] of [[1, 8], [2, 7]]) {
+    const drawing = drawBabyFrame(styled, frame);
+    const hits = Object.fromEntries(drawing.balls.map(([index, , , radius]) => [index, radius]));
+    assert.equal(hits[0], undefined);
+    assert.deepEqual([hits[2], hits[3], hits[4], hits[5], hits[6]], [size - 3, 64, size, undefined, 4]);
+    const balls = styled.balls.map((ball, i) => i >= 2 && i <= 5 ?
+      {...ball, sizeReference: undefined, diameter: 2 * (size + ball.diameter)} : ball);
+    assert.deepEqual(drawing.data, drawBabyFrame({...styled, balls}, frame).data);
+  }
+  // The radius of a hidden base ball is still unclamped when the offset is added.
+  const large = {...styled, balls: styled.balls.with(0, ball(132, 80))};
+  assert.equal(drawBabyFrame(large, 2).balls.find(([i]) => i === 2)[3], 63);
+});
+
 test("extra saved curls move with the head and their lines stay on the selected baby", () => {
   const source = house(), {form} = source.appearances.forms.AB;
   form.head = {neck: 0, balls: [1], yaw: [-32, 32], pitch: [-16, 16]};
@@ -681,7 +744,7 @@ test("extra saved curls move with the head and their lines stay on the selected 
   assert.deepEqual(read([tear, curl, extra.replace(/^1 /, "0 ").replace("8 0 0", "8 8 0")]).head.balls, [1, 3, 4]);
   for (const bad of [extra.replace(/^1 /, "4 "), extra.replace("0 0 -1 -1", "0 4 -1 -1"),
     extra.replace("6 -28", "6 -9000"), extra.replace("8 0 0", "121 0 0"),
-    extra.replace(/-1$/, "0"), extra.replace("-1 -1", "2 -1")]) {
+    extra.replace(/-1$/, "2"), extra.replace(/-1$/, "-2"), extra.replace("-1 -1", "2 -1")]) {
     const skipped = read([tear, curl, extra, bad]);
     assert.equal(skipped.balls.length, 4);
     assert.deepEqual(skipped.lines, []);
@@ -717,7 +780,8 @@ test("a matching saved hairstyle keeps its offset, diameter and color without mo
   form.addedGroups = [0, 0];
   form.attached = {2: [0, 0, 20, -140], 3: [1, 0, -65, 0]};
   source.appearances.textureNames = ["B_BLOND1"];
-  source.appearances.textures = ["hair"];
+  const hair = {width: 1, height: 1, pixels: "AA==", colors: Array(256).fill(17)};
+  source.appearances.textures = [hair];
   const before = structuredClone(source);
   const landing = "0 0 0 0 10 244 0 1 0 -1 10 0 0 -1 -1";
   const curl = "1 12 -60 2 17 244 0 1 0 -1 20 8 0 0";
@@ -729,9 +793,12 @@ test("a matching saved hairstyle keeps its offset, diameter and color without mo
   assert.deepEqual(saved.attached, {2: form.attached[2], 3: [1, 12, -60, 2]});
   assert.deepEqual(saved.balls[3], {...ball(20, 17), outlineColor: 244, texture: 0, fuzz: 1});
   assert.deepEqual(saved.balls[2], form.balls[2]);
-  assert.equal(saved.textures[0], "hair");
+  assert.equal(saved.textures[0], hair);
+  const relative = read(landing, curl + " 1");
+  assert.equal(relative.balls[3].sizeReference, 1);
+  assert.equal(drawBabyFrame(relative, 1).balls.find(([i]) => i === 3)[3], 23);
   for (const row of [curl.replace("-60", "-90000"), curl.replace("20 8", "2000 8"),
-    curl.replace(/^1 /, "0 "), curl.replace(/0$/, "2"), curl + " 1", ""]) {
+    curl.replace(/^1 /, "0 "), curl.replace(/0$/, "2"), curl + " 2", curl + " -2", ""]) {
     const other = read(landing, row);
     assert.deepEqual(other.attached, form.attached);
     assert.deepEqual(other.balls, form.balls);

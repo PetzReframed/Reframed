@@ -415,7 +415,8 @@ export function houseAppearance(source, name, saved, seed) {
       if (offset < fixed && !tooth) {
         if (!balls[index].shown || addedGroups[offset] !== 0 || attached[index]?.[0] !== parent) continue;
       } else if (parent < 0 || parent >= form.baseBallCount) break;
-      if (reference !== -1 || diameter < 1 || diameter > 100 || area < 0 || area > 20 ||
+      const relative = reference >= 0 && reference < form.baseBallCount && group === 0 && !saved.fixedAttachmentSizes;
+      if ((!relative && reference !== -1) || diameter < (relative ? -100 : 1) || diameter > 100 || area < 0 || area > 20 ||
           Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 256 || fill < 0 || fill > 255 ||
           outlineColor < -1 || outlineColor > 255 || fuzz < -1 || fuzz > 8 || outline < -2 || outline > 3 ||
           slot < -1 || slot >= 256) continue;
@@ -428,6 +429,8 @@ export function houseAppearance(source, name, saved, seed) {
       areas.set(index, area);
       attached[index] = [parent, x, y, z];
       balls[index] = {...balls[index], shown: true, diameter, fill, outlineColor, fuzz, outline, texture};
+      if (relative) balls[index].sizeReference = reference;
+      else delete balls[index].sizeReference;
     }
     // Lines and omissions address absolute indices. Never compact a partial extension.
     if (addedGroups.length === saved.added.length) {
@@ -477,6 +480,9 @@ export function houseAppearance(source, name, saved, seed) {
     }
     if (saved.lines && (!saved.added || saved.added.length === count - form.baseBallCount) &&
         saved.lines.every(({start, end}) => start < count && end < count)) form = {...form, lines: saved.lines};
+    if (saved.polygons?.every(({vertices}) => vertices.every(i => i < form.baseBallCount))) {
+      form = {...form, polygons: saved.polygons};
+    }
     if (attachmentAreas) form = savedAttachmentTurns(form, attachmentAreas);
     if (saved.eyelashes === null || saved.eyelashes?.brows.every(side => side.every(ball => ball < count))) {
       form = {...form, eyelashes: saved.eyelashes};
