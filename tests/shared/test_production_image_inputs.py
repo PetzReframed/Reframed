@@ -469,6 +469,12 @@ class ImageInputsTests(unittest.TestCase):
         # Its own package, named as the game's is and labelled with this repository, so that it belongs to it.
         self.assertIn('picture="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed-pet-picture"', workflow)
         self.assertIn('--target pet-picture', built)
+        renderer = (ROOT / 'Dockerfile').read_text(encoding='utf-8').split(' AS pet-picture\n', 1)[1].split('\nFROM ', 1)[0]
+        setup, files = renderer.split('WORKDIR /app\n')
+        self.assertIn('mkdir -p /app /pictures /cache', setup)
+        self.assertIn('chown petz:petz /pictures /cache', setup)
+        self.assertIn('COPY web/ web/', files)
+        self.assertIn('USER 10001:10001', files)
         self.assertIn('--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"', built)
         # Its hosted check runs as the browser checks do, against the production image, and gates publication.
         self.assertIn("\n        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n", drawn)
