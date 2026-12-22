@@ -516,6 +516,9 @@ class OnTests(unittest.TestCase):
                     status, headers, _ = get(page[:-1] + '?a=1')
                     self.assertEqual((status, headers['Location']), (308, page + '?a=1'))
                     self.assertEqual(get('/petz/player/index.html')[0], 404)
+                    status, headers, body = get('/petz/player/icon.png')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
+                    self.assertEqual(body, (WEB_ROOT / 'petz/player/icon.png').read_bytes())
 
     def test_the_petz_page_is_served_with_isolation_and_revalidation(self):
         index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()

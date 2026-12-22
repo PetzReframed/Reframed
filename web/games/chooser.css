@@ -42,7 +42,7 @@ a:is(:hover,:focus-visible) .play { background: #096669; }
 .platforms a:hover { color: #091e21; }
 .tools h2 { margin: 2rem 0 .75rem; font-size: 1.25rem; letter-spacing: -.025em; }
 .tool { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: clamp(1rem, 2vw, 1.5rem); text-decoration: none; }
-.tool-icon { display: grid; place-items: center; width: 3.25rem; aspect-ratio: 1; background: #ffe8a1; border-radius: 12px; font: bold 1.25rem monospace; }
+.tool img { image-rendering: pixelated; }
 #player-name { font-size: 1.125rem; font-weight: 650; }
 #player-description { display: block; margin-top: .125rem; color: #526064; font-size: .9375rem; }
 a:focus-visible { outline: 3px solid #98501c; outline-offset: 3px; }

@@ -67,7 +67,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
  const elements=tags(html);
  assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  assert.deepEqual(elements.filter(e=>e.tag!=='a').flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean),
-  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png']);
+  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png','/petz/player/icon.png']);
  assert.doesNotMatch(html,/<style|style=|\son\w+=/);
  assert.deepEqual(elements.filter(e=>e.tag==='script').map(e=>e.attributes),[{type:'module',src:'/games/chooser.js'}]);
  const css=read('games/chooser.css');

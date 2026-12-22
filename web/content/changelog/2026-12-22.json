@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "add",
-      "message": "Open Petz Player under Tools on the game chooser to make an interactive player for your website. Choose a Reframed, Petz 4 or Petz 5 save, then copy the HTML or download it for offline play. Your save stays on your device."
+      "message": "Open Petz Player under Tools to let visitors play with your pet on your website. Choose a cat or dog from Reframed, Petz 4 or Petz 5, then copy the HTML or download the player for offline play."
     },
     {
       "type": "add",
