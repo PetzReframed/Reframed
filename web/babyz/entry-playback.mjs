@@ -8156,6 +8156,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function toyThere(toy) {
     if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) return false;
+    // The player's Spoon is outside shownToys. Plan 40 can still follow an
+    // offered sprite in the room (0x59a46a, 0x5782b7). Keep this specific copy
+    // available for its lesson and walk only while it holds the named food.
+    if (toy?.dataset?.mouthBall) {
+      const goal = goals.active();
+      if (goal.id === 36 && goal.sprite === toy) {
+        return scene.dataset?.heldToy === toy.id && doc.getElementById(toy.id) === toy &&
+          handFood(toy) === goal.lesson.concept;
+      }
+    }
     // Separate Kitchen models leave the tray for the baby's hand. A player can put that copy away.
     if (utensil(toy) && (toy === carried || toy.dataset.chairSlot !== undefined)) return doc.getElementById(toy.id) === toy;
     // Plan 37 can approach the held bottle while another baby drinks. Only attachment

@@ -7091,6 +7091,54 @@ test("a microphone or Teach with toy starts a lesson only for a matching room to
   }
 });
 
+function offeredSpoonLesson() {
+  const dictionary = {concepts: [
+    {concept: 111, entries: [{words: [[0, "banana"]], talk: [[0, [0, 1]]]}]},
+    {concept: 3, entries: [{words: [[1, "yes"]], talk: []}]},
+  ]};
+  const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180), dictionary,
+                         stored: {development: "1,7,0,1"}, greetings: true, crawl: true, live: true,
+                         spins: true, walk: true, play: true, hold: true});
+  baby.nodes["babyz-say"] = {dataset: {mic: "on"}};
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.updates(5);
+  // The Kitchen draws the Spoon separately from the room's data-toy-kind models.
+  const spoon = movableToy(500, 666);
+  spoon.id = "spoon";
+  delete spoon.dataset.toyKind;
+  Object.assign(spoon.dataset, {mouthBall: "0,-12", food: "banana-food-jar", edible: "99", hand: "500,666"});
+  baby.nodes[spoon.id] = spoon;
+  baby.handTakes(spoon.id);
+  baby.updates(7);
+  baby.hear(111, 0);
+  baby.updates(45);
+  assert.ok(baby.resumes().includes("teach"), baby.resumes().join(", "));
+  assert.deepEqual(baby.sent("lesson-turn").at(-1), {turn: "ready", word: "banana"});
+  return baby;
+}
+
+test("a baby can learn the name of the food on an offered Spoon", () => {
+  const baby = offeredSpoonLesson();
+  baby.hear(3, 1);
+  baby.updates(10);
+  assert.deepEqual(baby.sent("word-strength"), [{changes: [{id: 0, phonemes: [0, 1], strength: 20}]}]);
+  assert.equal(baby.scene.dataset.heldToy, "spoon");
+  assert.deepEqual(baby.sent("spoon-bite"), []);
+});
+
+test("withdrawing the offered Spoon or changing the copy or its food ends the lesson", () => {
+  for (const change of ["release", "replace", "refill"]) {
+    const baby = offeredSpoonLesson();
+    if (change === "release") baby.handTakes("");
+    if (change === "replace") baby.nodes.spoon = {...baby.nodes.spoon};
+    if (change === "refill") baby.nodes.spoon.dataset.food = "peas-food-jar";
+    baby.updates(5);
+    assert.equal(baby.sent("lesson-turn").at(-1).turn, "", change);
+    assert.deepEqual(baby.sent("word-strength"), [], change);
+  }
+});
+
 const lessonFeedback = {concepts: [...lesson.concepts,
   {concept: 3, entries: [{words: [[2, "yes"]], talk: []}]},
   {concept: 4, entries: [{words: [[3, "no"]], talk: []}]},

@@ -991,6 +991,26 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "dword ptr [ecx + 0x20], 1"), ("call", "dword ptr [eax + 0x5d0]"),
                           ("push", "0x19"), ("push", "0x16"), ("call", "0x4f9033")])
 
+    def test_plan_40_can_teach_the_food_on_an_offered_spoon(self):
+        # SetFood copies the jar's concept. ReactToVoiceInterpretation gives a
+        # matching offer at +0x5430 precedence over the ordinary desktop search.
+        self.assertEqual(self.at(0x63cad9, 0x63e251, 0x63e25d, 0x59a46a, 0x59a484, 0x59a493, 0x59a4a8, 0x59a4bc),
+                         [("call", "dword ptr [edx + 0x240]"), ("mov", "eax, dword ptr [ebp + 0x14]"),
+                          ("call", "dword ptr [edx + 0x244]"), ("mov", "eax, dword ptr [edx + 0x5430]"),
+                          ("call", "dword ptr [edx + 0x240]"), ("jne", "0x59a4a4"), ("jne", "0x59a4c5"),
+                          ("call", "dword ptr [edx + 0x9e8]")])
+        # Plan 40 rejects a contained, unrooted sprite. The cursor is the grabber.
+        # IsSpriteInContainer1 checks the actual host before returning false for a loose sprite.
+        self.assertEqual(self.at(0x5782b7, 0x5782c4, 0x5782ec, 0x5782f9, 0x57830f),
+                         [("call", "dword ptr [eax + 0x460]"), ("je", "0x578325"),
+                          ("call", "dword ptr [edx + 0x334]"), ("jne", "0x578325"),
+                          ("call", "dword ptr [edx + 0x58]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x460), 0x5d6528)
+        self.assertEqual(self.at(0x5d6542, 0x649bf6, 0x5d6571, 0x5d65b6, 0x5d661e, 0x5d662d),
+                         [("call", "0x649b88"), ("cmp", "eax, dword ptr [0x7c71a0]"),
+                          ("mov", "ecx, dword ptr [eax + 0x43f0]"), ("je", "0x5d6616"),
+                          ("call", "dword ptr [edx + 0x334]"), ("mov", "dword ptr [ebp - 0x28], 0")])
+
     def test_plan_40_approaches_the_named_sprite_and_can_go_back_to_it(self):
         self.assertEqual([self.slot(0x6ce5cc, off) for off in (4, 8)], [0x5777b6, 0x5787ff])
         branches = struct.unpack("<9I", self.read(0x5787b0, 36))
