@@ -791,7 +791,9 @@ class RebuiltKitchenTests(KitchenInputs):
                                   "suckle-b-": 16, "suckle-end-": 9, "chair-lift-": 26})
         # Action 62 plays one of the five suckle sounds after its third frame.
         self.assertEqual(frames["suckle-a-3"]["data-sound"], "2395,2396,2397,2398,2399")
-        self.assertIn('<g id="milk-bottle" role="img" aria-label="Milk Bottle" data-hold-ball=', html)
+        bottle = re.search(r'<g id="milk-bottle" [^>]*>', html)[0]
+        for attribute in ('role="img"', 'aria-label="Milk Bottle"', 'data-toy-class="10043"', 'data-hold-ball="0,4"'):
+            self.assertIn(attribute, bottle)
         self.assertIn('data-fullness="50" data-fatness="50" data-last-meal-time="0"', html)
         # The spoon feeding: action 443's 19 frames, the layered chew, the Spoon with a full pose for each food of the
         # refrigerator and the food closet that gives it (babyz/feeding.md#the-spoon-in-the-browser).
@@ -800,7 +802,9 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertIn('<g id="layered-chew" data-frames="12,12,11,11,11,11,8,8,8"><g data-layer-frame="2" '
                       'data-sound="2400,2401,2402,2403,2404" data-script="0"></g>', html)
         self.assertIn('<g data-layer-frame="1" data-sound="2410,2411,2412,2413,2414" data-script="8"></g>', html)
-        self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
+        spoon = re.search(r'<g id="spoon" [^>]*>', html)[0]
+        for attribute in ('role="img"', 'aria-label="Spoon"', 'data-toy-class="10071"', 'display="none"'):
+            self.assertIn(attribute, spoon)
         self.assertIn('<g id="spoon-live" data-model=', html)
         self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
                          ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",

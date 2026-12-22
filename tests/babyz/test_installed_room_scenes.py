@@ -1009,7 +1009,9 @@ class RebuiltRoomPageTests(unittest.TestCase):
                     yard = re.search(r'id="back-yard-audio">(.*?)</script>', html)
                     self.assertEqual(bool(yard), room == "Back Yard")
                     if yard:
-                        self.assertIn('id="back-yard-butterflies" data-butterfly-layer="" data-room="Back Yard">', html)
+                        layer = re.search(r'<g id="back-yard-butterflies" [^>]*>', html)[0]
+                        for attribute in ('data-butterfly-layer=""', 'data-room="Back Yard"', 'data-toy-class="10009"'):
+                            self.assertIn(attribute, layer)
                         self.assertEqual(html.count(' data-butterfly-frame="'), 160)
                         bank = json.loads(yard[1])
                         self.assertEqual([clip for kind in YARD_SOUNDS for clip in bank[kind]], list(range(36)))

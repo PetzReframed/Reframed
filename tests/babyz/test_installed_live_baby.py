@@ -37,7 +37,7 @@ GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 class RebuiltLiveBabyTests(unittest.TestCase):
     def test_every_frame_the_nursery_draws_live_matches_its_prepared_frame(self):
         # The Nursery page's pose view, with the crib's and the reach's groups.
-        self.compare_room(NURSERY_MODULE, "NURSERY", {"crib": True, "reach": True}, 1327)
+        self.compare_room(NURSERY_MODULE, "NURSERY", {"crib": True, "reach": True}, 1362)
 
     def test_every_frame_the_kitchen_and_the_house_draw_live_match_their_prepared_frames(self):
         # The Kitchen's pose view with the high chair's groups and the crib's, the reach's and the changing table's for
@@ -71,6 +71,9 @@ class RebuiltLiveBabyTests(unittest.TestCase):
         for prefix in ("entry-reference-", "crib-sit-"):
             self.assertEqual({name: number for name, number in numbers.items() if name.startswith(prefix)},
                              {f"{prefix}{index}": str(5691 + index) for index in range(19)})
+        # The second crawl after waking on the tummy shares its group with the changing table.
+        self.assertEqual({name: number for name, number in numbers.items() if name.startswith("table-483-1-")},
+                         {f"table-483-1-{index}": str(140 + index) for index in range(35)})
         # A chair frame is outlined in two parts about the ball the tray follows
         # (babyz/live-drawing.md#the-outline-around-the-baby), so it is compared below, drawn with that ball.
         drawings = live_drawings(form, frames + frames)
