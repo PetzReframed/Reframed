@@ -11973,6 +11973,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         roomPose.getAttribute("display") === "none" || event.target.closest("input,button,.movable-toy,.diaper-genie")) {
       return;
     }
+    const record = event.target.closest("[data-record-layer]");
+    if (record && Number(record.style.zIndex) > drawLevel(roomPose)) return;
     const local = pointerIn(event, roomPose);
     if (!local) return;
     const frame = shownId();

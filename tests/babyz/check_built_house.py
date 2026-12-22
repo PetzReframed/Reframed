@@ -1077,9 +1077,9 @@ def check_gallery_restore(browser, house, archive):
         page.close()
 
 
-def move_playing_turntable(page, cabinet):
+def move_playing_turntable(page):
     """Carry the player by its exposed corner. The spinning disc stays on it."""
-    player = cabinet.locator("[data-record-player]")
+    player = page.locator("[data-record-player]")
     grip, above = player.evaluate("""node => {
       const [l, t, r, b] = node.dataset.drawRect.split(",").map(Number);
       const svg = node.ownerSVGElement, {width, height} = svg.viewBox.baseVal;
@@ -1140,7 +1140,7 @@ def check_records(page):
       });
       window.recordGoals = [];
       document.addEventListener("babyz-resume-after-held", ({detail}) => recordGoals.push(detail.goal));
-      svg.addEventListener("babyz-event-to-all", ({detail}) => {
+      svg.closest(".scene").addEventListener("babyz-event-to-all", ({detail}) => {
         if (detail.event !== 17) return;
         window.recordStart = detail.sprite.type;
         // Choose reaction 27 over playing with a toy in this event's weighted search.
@@ -1154,7 +1154,7 @@ def check_records(page):
     }""")
     page.mouse.move(*slot)
     page.mouse.down()
-    held = cabinet.locator('[data-record][data-held="true"]')
+    held = page.locator('[data-record-layer] [data-record][data-held="true"]')
     expect(held).to_have_count(1)
     url = held.get_attribute("data-audio")
     page.mouse.move(*player)
@@ -1183,14 +1183,15 @@ def check_records(page):
                              f"Goals {page.evaluate('recordGoals.slice(0,8)')}, "
                              f"pose {pose.get_attribute('href')} at {pose.get_attribute('transform')}") from error
 
-    move_playing_turntable(page, cabinet)
+    move_playing_turntable(page)
     visit(page, "Playroom")
     assert page.evaluate("window.recordMusic.paused"), "A record kept playing after leaving the Family Room"
     visit(page, "Family Room")
     assert page.evaluate("window.recordMusic.paused"), "A record restarted on its own"
     page.reload(timeout=60000)
     expect(page.locator("#house-room")).to_have_text("Family Room")
-    expect(cabinet.locator('[data-record]:not([display="none"])')).to_have_attribute("data-audio", url)
+    record = page.locator('[data-record-layer] [data-record]:not([display="none"])')
+    expect(record).to_have_attribute("data-audio", url)
     expect(slots).to_have_count(14)
     slot, player = cabinet.evaluate("""svg => {
       document.addEventListener("babyz-audio", ({detail}) => {
@@ -1207,7 +1208,6 @@ def check_records(page):
     page.wait_for_function("() => window.recordMusic?.currentTime > 0.1 && !window.recordMusic.paused", timeout=8000)
 
     # Lift the spinning record and put it back into the cabinet.
-    record = cabinet.locator('[data-record]:not([display="none"])')
     page.mouse.move(*record.evaluate("""node => {
       const box = node.getBoundingClientRect();
       return [box.x + box.width / 2, box.y + box.height / 2];

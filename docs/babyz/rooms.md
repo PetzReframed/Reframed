@@ -301,6 +301,8 @@ The travelling chest sorts by the bottom of its current rectangle. While a crawl
 
 So a baby in the hand is drawn over every toy, and a baby on the floor over each toy whose bottom lies less than 50 pixels below its own and under the toys nearer to the player. Two sprites that overlap keep the order they have. A toy let go in front of the baby stays in front of it until the two are apart, and a baby that walks behind a toy goes behind it only if the two stood apart in an update in which the toy was already the nearer one.
 
+**Records.** The [Record Player](songs.md#the-record-player) and each loose record take their own places in the room. A disc on the turntable shares the player's place, under the needle. Lifting the disc brings it in front on its own. The cabinet stays behind them.
+
 **Food and blocks.** Set a baby down at a jar or bowl. The container stays in front of the baby through the landing and the food fight. A Block Bucket also comes in front on landing. A tower keeps its usual order until play begins, when the whole stack goes behind the builder. The bucket can be in front at the same time.
 
 - States 10 and 18 mark the container at `+0x47b8` and `+0x540c` respectively (VA `0x532f9c`, `0x53376a`). State 8 skips a block of type 6 and marks the bucket (`0x5bef72`, `0x5bf240–0x5bf2ba`). State 38 marks the base at `+0x541c` and the bucket at `+0x7668` (`0x5bdb7a`, `0x5bdc7d`). The [playback](../../web/babyz/entry-playback.mjs) reports the toys for each baby while those states run. The separate pickup, drop and throw actions leave state 38.

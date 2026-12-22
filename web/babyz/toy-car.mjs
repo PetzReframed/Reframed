@@ -109,7 +109,7 @@ export function driveCar(body, keys) {
     const chest = scene.querySelector("#babyz-chest");
     if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none" &&
         overlaps(rect, chest.dataset.drawRect.split(",").map(Number))) hits.push({view: chest});
-    // Records share the cabinet's unnumbered layer below the toys sorted by draw-order.mjs.
+    // The player's needle and mounted record share the player's level.
     const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex ?? Number.MAX_SAFE_INTEGER);
     return hits.sort((a, b) => level(a) - level(b))[0];
   }

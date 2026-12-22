@@ -623,6 +623,19 @@ test("overlapping babies give one pickup to the frontmost visible ball in either
   }
 });
 
+test("a record takes the press over a baby only when drawn in front", () => {
+  for (const zIndex of ["1", "3"]) {
+    const record = {style: {zIndex}};
+    const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {},
+      closest: selector => selector === "[data-record-layer]" ? record : null});
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0"], {shared});
+    baby.room.ownerSVGElement.style = {zIndex: "2"};
+    shared.dispatchEvent(Object.assign(new Event("pointerdown"),
+      {clientX: 60, clientY: 110, pointerId: 1, isPrimary: true, button: 0}));
+    assert.equal(baby.room.href, zIndex === "1" ? "#held-reference-0" : "#entry-reference-0");
+  }
+});
+
 test("a completed landing resumes the planner one update after its final frame unless the baby is grabbed again", () => {
   const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]);
   baby.press(60, 110);

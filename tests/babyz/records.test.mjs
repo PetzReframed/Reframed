@@ -8,6 +8,7 @@ import {memoryStorage} from "./kept-baby-fixture.mjs";
 import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
 import {bindKitchenFridge} from "../../web/babyz/kitchen-fridge.mjs";
+import {bindDrawOrder} from "../../web/babyz/draw-order.mjs";
 import {COLORS_KEY, TAKEN_UPDATES, bindRecords, colorTable, musicStyle, rarestColor} from "../../web/babyz/records.mjs";
 
 test("a new song takes the rarest colour, and a draw picks among equally rare ones", () => {
@@ -32,7 +33,7 @@ test("the song table keeps each listed song's colour in its order and adds the s
 class FakeNode {
   constructor(tag, {id = "", dataset = {}, attributes = {}, children = []} = {}) {
     Object.assign(this, {tagName: tag.toUpperCase(), id, dataset: {...dataset}, attributes: {...attributes}, children,
-                         parent: null, listeners: {}});
+                         parent: null, listeners: {}, style: {zIndex: ""}});
     for (const child of children) child.parent = this;
   }
   get href() {
@@ -79,7 +80,10 @@ class FakeNode {
       return this.tagName === part.trim().toUpperCase();
     });
   }
-  querySelectorAll(selector) { return this.descendants().filter(node => node.matches(selector)); }
+  querySelectorAll(selector) {
+    if (selector === ":scope > svg") return this.children.filter(node => node.matches("svg"));
+    return this.descendants().filter(node => node.matches(selector));
+  }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   closest(selector) {
     for (let node = this; node; node = node.parent) if (node.matches(selector)) return node;
@@ -172,6 +176,8 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     const frog = new FakeNode("g", {dataset: {chest: "Frog", rect: "300,120,400,195", openRect: "0,0,100,75",
                               slots: "[[20,50],[70,50]]", sounds: "{}"}, children: [items]});
     chest = new FakeNode("svg", {id: "babyz-chest", attributes: {viewBox: "0 0 400 300"}, children: [frog]});
+    chest.getScreenCTM = svg.getScreenCTM;
+    chest.createSVGPoint = svg.createSVGPoint;
     scene.append(chest);
     memory.set("babyz:toy-chest", JSON.stringify({name: "Frog", x: 300, y: 120, open: true}));
     for (const kind of ["player", "0", "1", "2"]) {
@@ -1268,6 +1274,46 @@ test("a song's music style is 1 for a song to sing along to, 2 for a lullaby and
   // GetMusicStyle compares the file names with strcmp, so another case is another song.
   assert.deepEqual(["Row Row.mid", "Good Fellow.mid", "Brahms.mid", "Twinkle.mid", "Bingo.mid", "brahms.mid"]
     .map(musicStyle), [1, 1, 2, 2, 0, 0]);
+});
+
+test("the nearer loose record takes the press and joins the player's drawing only while mounted", () => {
+  const [first, second] = familyRoom().files;
+  const memory = new Map([[RECORDS_KEY, JSON.stringify({floor: [[first, -160, -151], [second, -160, -154]]})]]);
+  const room = familyRoom({memory});
+  let update;
+  bindDrawOrder(room.scene.closest("document"), {setInterval(tick) { update = tick; }});
+  const layer = node => node.closest("[data-record-layer]");
+  const level = node => Number(layer(node).style.zIndex);
+  const [near, far] = room.records, deck = layer(room.player);
+  // The discs end at y 153 and 150. The lower one was inserted first.
+  assert.ok(level(far) < level(near) && level(near) < level(room.player));
+  room.press([140, 148], 1000);
+  assert.equal(near.dataset.held, "true");
+  room.move([55, 163], 1100);
+  update();
+  assert.ok(level(near) > level(room.player));
+  room.release([55, 163], 1200);
+  update();
+  assert.equal(layer(near), deck);
+  assert.equal(deck.firstElementChild, room.player);
+  assert.equal(deck.children[1].firstElementChild, near);
+  assert.equal(deck.children[2], room.needle);
+  assert.equal(room.scene.querySelectorAll("[data-record-layer]").length, 2);
+  // Picking up the spinning disc gives it a drawing again. Cancelling puts it back under the needle.
+  room.press([55, 163], 1300);
+  update();
+  assert.ok(level(near) > level(room.player));
+  room.cancel(1400);
+  update();
+  assert.equal(layer(near), deck);
+  assert.equal(room.scene.querySelectorAll("[data-record-layer]").length, 2);
+  room.press([110, 200], 1500);
+  room.move([140, 125], 1600);
+  update();
+  assert.equal(room.player.dataset.held, "true");
+  assert.equal(layer(room.needle), deck);
+  assert.equal(layer(near), deck);
+  assert.ok(level(room.player) > level(far));
 });
 
 test("a player that holds a record takes no other, and a fast release throws a record without the drop", () => {

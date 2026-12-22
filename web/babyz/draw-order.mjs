@@ -49,7 +49,7 @@ function drawnRect(toy, frame) {
 export function bindDrawOrder(doc, clock = globalThis) {
   const scenes = Array.from(doc.querySelectorAll(".scene"));
   // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
-  let scene = null, slideFront, order = [], offsets = new Map(), previous = new Map();
+  let scene = null, slideFront, order = [], offsets = new WeakMap(), previous = new Map();
   // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
   function toySprite(view, toy, rect) {
     const kind = toy.dataset.toyKind;
@@ -75,7 +75,7 @@ export function bindDrawOrder(doc, clock = globalThis) {
   function update() {
     const shown = scenes.find(node => !node.closest("[hidden]"));
     if (shown !== scene) {
-      [scene, order, offsets, previous] = [shown, [], new Map(), new Map()];
+      [scene, order, offsets, previous] = [shown, [], new WeakMap(), new Map()];
       slideFront = scene?.dataset.slide && scene.querySelector("img[data-slide-front]");
     }
     if (!scene) return;
@@ -94,6 +94,8 @@ export function bindDrawOrder(doc, clock = globalThis) {
       if (view.matches(".entry-centers")) {
         const baby = babies.get(view);
         if (baby?.rect) sprite = babySprite(view, baby);
+      } else if (view.babyzRecordRect && toy.getAttribute("display") !== "none") {
+        sprite = toySprite(view, toy, view.babyzRecordRect());
       } else if (view.id === "babyz-chest" && view.dataset.drawRect && view.getAttribute("display") !== "none") {
         chest = view;
         const rect = view.dataset.drawRect.split(",").map(Number);

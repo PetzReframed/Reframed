@@ -93,6 +93,31 @@ test("a toy in the hand is drawn over the baby, and stays there after its releas
   assert.deepEqual(order(scene), ["toy", "baby"]);
 });
 
+test("a loose record rises above the chest in the hand and uses its landing depth while falling", () => {
+  const chest = Object.assign(drawing("chest", {kind: "case"}),
+                              {id: "babyz-chest", dataset: {drawRect: "30,30,155,160"}});
+  const disc = drawing("disc", {kind: "closet-contents"}), toy = drawing("toy", {at: [50, 200]});
+  disc.firstElementChild = {id: "", dataset: {}, getAttribute: () => disc.shown ? null : "none"};
+  let rect = [50, 50, 90, 90];
+  disc.babyzRecordRect = () => rect;
+  const {scene} = room([disc, chest, toy]);
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["disc", "chest", "toy"]);
+  scene.dataset.heldToy = "record";
+  disc.firstElementChild.dataset.held = "true";
+  update();
+  assert.deepEqual(order(scene), ["chest", "toy", "disc"]);
+  delete scene.dataset.heldToy;
+  delete disc.firstElementChild.dataset.held;
+  rect = [180, 50, 220, 90];
+  disc.firstElementChild.dataset.fall = "100";
+  update();
+  assert.deepEqual(order(scene), ["chest", "disc", "toy"]);
+  disc.shown = false;
+  update();
+  assert.deepEqual(order(scene), ["chest", "toy"]);
+});
+
 test("the chest sorts with the toys and keeps the baby on the side of its approach", () => {
   const chest = Object.assign(drawing("chest", {kind: "case"}),
                               {id: "babyz-chest", dataset: {drawRect: "30,30,155,160"}});

@@ -294,6 +294,9 @@ EXPORTS = {
     "?on_choose_baby_book_page_ok_button_pressed@ChooseBabyBookPageToMoveToDialog@@AAEXXZ": 0x502620,
     "?Find@FindFiles@@QAEXPBD0H@Z": 0x4ca496,
     "?InitToyResources@Sprite_Record_X1@@UAEXXZ": 0x63b018,
+    "?GetLevitateRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ": 0x4103b0,
+    "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z": 0x642b58,
+    "?Draw@AlpoSprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x649942,
     "?InitToyResources@ToySprite@@UAEXXZ": 0x6791ac,
     "?GetContainsChrz@AlpoSprite@@UBE_NXZ": 0x410740,
     "?update_banner_info@Sprite_Record_X1@@IAEXXZ": 0x63aef5,
@@ -426,6 +429,7 @@ VTABLES = {
     },
     "??_7Sprite_Record_Player_X1@@6BXSound@@@": {
         0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
+        0x84: "?Draw@Sprite_Record_Player_X1@@MAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z",
         0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
         0x250: "?RunClicksGrabbed@Sprite_Record_Player_X1@@UAEXPBD@Z",
         0x254: "?RunClicksDropped@Sprite_Record_Player_X1@@UAEXPBD0@Z",
@@ -433,7 +437,9 @@ VTABLES = {
         0x260: "?GetDropTest@Sprite_Record_Player_X1@@MBE?AW4EDrop@@ABVAlpoSprite@@@Z",
         0x268: "?FixRects@Sprite_Record_Player_X1@@UAEX_N@Z",
         0x26c: "?FixSound@Sprite_Record_Player_X1@@MAEXXZ",
+        0x290: "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z",
         0x294: "?GetGrabable@AlpoSprite@@UBE_NXZ",
+        0x2c4: "?GetLevitateRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ",
         0x2e8: "?GetHoldMagic@Sprite_Record_Player_X1@@MBE?AU?$XTPoint@H@@XZ",
         0x2f4: "?GetContainsChrz@AlpoSprite@@UBE_NXZ",
         0x3e4: "?InitToyResources@ToySprite@@UAEXXZ",
@@ -441,7 +447,10 @@ VTABLES = {
         0x3f4: "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ",
     },
     "??_7Sprite_Record_X1@@6BXSound@@@": {
+        0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
         0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
+        0x290: "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z",
+        0x2c4: "?GetLevitateRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ",
         0x2f4: "?GetContainsChrz@AlpoSprite@@UBE_NXZ",
         0x3e4: "?InitToyResources@Sprite_Record_X1@@UAEXXZ",
         0x3f0: "?GetMusicStyle@Sprite_Record_X1@@UAE?AW4EMusicStyle@@XZ",
@@ -1101,6 +1110,8 @@ CODE = (
                "41048b4dec8b55e88b420c89410c"),
     (0x6397e2, "ff52408945f08b45e005384500008945f48b4df08b55f48b013b027c328b4df08b55f48b013b42087d258b4df08b55f48b"
                "41043b42047c178b4df08b55f48b41043b420c7d09"),
+    # After the body, Draw calls slot +0x80 first on the mounted disc and then on the needle.
+    (0x63a5bc, "ff9080000000"), (0x63a6b4, "ff9280000000"),
     # The needle's top-right corner lies 54 pixels right of and 35 above the player's midpoint.
     (0x63a645, "8b45e083c0368945e08b4de483e923894de4"),
     # The player's Draw puts the record's draw point 25 pixels left of and 17 above its own (slots +0x40 and +0x44).
@@ -1332,6 +1343,7 @@ CALLS = {
     0x639b4e: PUSH_EVENT, 0x639d01: "?start_playing@Sprite_Record_Player_X1@@QAEXXZ",
     0x639d92: "?RunClicks@AlpoSprite@@UAEXXZ", 0x639fce: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
     0x639feb: "?RunClicksGrabbed@AlpoSprite@@UAEXPBD@Z", 0x63a13d: "?RunClicksDropped@AlpoSprite@@UAEXPBD0@Z",
+    0x63a52c: "?Draw@AlpoSprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z",
     0x63a082: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a0d7: "?PushGroup@Filmstrip@@QAEXF_N@Z",
     0x63a1d4: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a21f: "?PushGroup@Filmstrip@@QAEXF_N@Z",
     0x63a274: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a2b2: "?PushGroup@Filmstrip@@QAEXF_N@Z",
