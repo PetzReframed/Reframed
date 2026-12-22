@@ -150,10 +150,11 @@ function identify(filename,bytes,stored=false){
  const {templateId,petz4=false}=parent,original=stock.find(row=>row.templateId===templateId);
  check(original,'program','The original item template is unavailable.');
  const replaces=id===parent.id||id===original.id;
- const child=toy&&petz4&&legacyToyChildren.get(templateId);
+ const child=toy&&legacyToyChildren.get(templateId);
  let childKey;
  if(legacy||child&&!replaces){
-  const hasStrip=key=>rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase());
+  const hasStrip=key=>petz4?rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase()):
+   rows.has('SPR:'+key.toUpperCase());
   check(count===(child?2:1)&&flags===3&&same(internal,'Sprite_'+sourceKey)&&
    sourceKey&&hasStrip(sourceKey)&&hasStrip(sourceKey+'_AWAY'),'identity','Missing or mismatched toy filmstrips.');
   if(child){
@@ -221,7 +222,7 @@ const fields={
  'flat clothing':{1:color,2:color,5:size},
  'add clothing':{1:position,2:position,3:position,4:color,5:color,9:[0,200]}
 };
-const texture=/^(?:\\?[a-z0-9_-]+\\)*[a-z0-9_-]{1,96}\.bmp\s+(\d{1,3})$/i;
+const texture=/^(?:\\?[a-z0-9_-]+\\)*[a-z0-9_-]{1,96}\.bmp\s+(\d{1,3})(?:\s+256(?:\s*,\s*|\s+)256)?$/i;
 function definitionRows(bytes,type){
  check(bytes.length<=256*1024&&!bytes.some(b=>b<32&&b!==9&&b!==10&&b!==13),'appearance','Invalid item definition text.');
  const rows=[];
@@ -257,9 +258,13 @@ function compatible(row,other){
  if(table==='texture list')return texture.test(text)&&validTexture(other.text);
  if(!Object.hasOwn(fields,table))return false;
  const a=text.split(/[\s,]+/),b=other.text.split(/[\s,]+/);
+ // The short row before the balls holds scales and optional counts.
+ // Never interpret its counts as editable coordinates or colors.
+ const dimensions=table==='add clothing'&&a.filter(Boolean).length<=5;
+ const ranges=dimensions?{1:scale,2:[1,200]}:fields[table];
  return a.length===b.length&&a.every((token,index)=>{
   if(token===b[index])return true;
-  const range=fields[table][index],value=Number(b[index]);
+  const range=ranges[index],value=Number(b[index]);
   return range&&Number.isFinite(Number(token))&&/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(b[index])&&
    (Number.isInteger(value)||table==='paint ballz'&&index>=2&&index<=4)&&value>=range[0]&&value<=range[1];
  });
@@ -326,8 +331,9 @@ function remodelClothing(rows){
   points.push(point);
  }
  checkLines(lines,points.length);
- // Give the native parser exactly the validated rows. A blank line in the
- // upload would otherwise end the section early. The stored file keeps its bytes.
+ // The native parser compares section names case-sensitively and
+ // a blank line ends a section. Give it exactly the validated model.
+ text[0]='[Add Clothing]';
  return new TextEncoder().encode(text.join('\r\n')+'\r\n');
 }
 
@@ -406,6 +412,21 @@ function prepareDefinition(original,candidate,type,custom){
    i++;j++;
   }
  }
+ // Blank lines end native sections. Replay compatible edits in the
+ // template's layout so an extra blank cannot hide the size row and a
+ // missing blank cannot turn unused text into remaps (Elephant Nose).
+ if(type==='CLZ'){
+  const parts=[];
+  let start=0;
+  for(const [i,row] of before.entries()){
+   const edit=after[i];
+   if(row.text===edit.text)continue;
+   parts.push(original.subarray(start,row.offset),candidate.subarray(edit.offset,edit.offset+edit.text.length));
+   start=row.offset+row.text.length;
+  }
+  parts.push(original.subarray(start));
+  return joinClothingParts(parts);
+ }
 }
 
 // Petz 4 only had Pant. Keep the longer garment's Petz 5 slot so saved
@@ -448,6 +469,10 @@ function clothingPictures(definition,file,pictures,edits){
  }
  if(!parts.length)return definition;
  parts.push(definition.subarray(start));
+ return joinClothingParts(parts);
+}
+
+function joinClothingParts(parts){
  const size=parts.reduce((total,part)=>total+part.length,0);
  check(size<=256*1024,'appearance','The clothing definition is too large.');
  const result=new Uint8Array(size);

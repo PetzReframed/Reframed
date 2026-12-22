@@ -10,7 +10,18 @@ export function validNativeItemId(kind,id){
 // These templates create one child in the same library, at selector one.
 export const legacyToyChildren=new Map([
  ['Toyz/Coal Bag.toy','COAL_X1'],
+ ['Toyz/Bacon Treat Box.toy','TREA_B2'],
+ ['Toyz/Beef Treat Box.toy','TREA_B1'],
  ['Toyz/Bone Treat Box.toy','TREA_O1'],
+ ['Toyz/Chicken Treat Box.toy','TREA_C1'],
+ ['Toyz/Cotton Candy Treat Box.toy','TREA_C2'],
+ ['Toyz/Fish Treat Box.toy','TREA_F1'],
+ ['Toyz/Healthy Treat Box.toy','TREA_L1'],
+ ['Toyz/Olive Treat Dish.toy','TREA_O2'],
+ ['Toyz/Popcorn Treat Box.toy','TREA_P1'],
+ ['Toyz/Spider Snacks Box.toy','TREA_S1'],
+ ['Toyz/Flea Spray Bottle.toy','MIST_F1'],
+ ['Toyz/Perfume Spray Bottle.toy','MIST_P1'],
  ['Toyz/Water Spray Bottle.toy','MIST_W1']
 ]);
 

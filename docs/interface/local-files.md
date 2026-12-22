@@ -406,6 +406,11 @@ Despawn Phaser or Sleep Ray. These toys only appear after import. Reframed
 handles [their effects](../petz/world/toys-in-the-port.md#rays-imported-through-file-manager)
 without running Windows code from the file.
 
+Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish
+and Water, Flea and Perfume Spray Bottles can use their own pictures
+for what they dispense. Some toys with several parts, such as a Paint
+Can and its brush, still need the original ID to replace the stock toy.
+
 Compatible changes to sprites, textures, colors and model data are read
 from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
@@ -1022,6 +1027,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 - [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
 - [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)
 - [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md)
+- [Blank lines in imported clothing could stop the closet](bugs/port/clothing-section-breaks.md)
 - [File Manager refused custom clothing with a different shape](bugs/port/custom-clothing-geometry.md)
 - [Petz 4 clothing could fail to import or lose its pattern](bugs/port/clothing-templates-and-textures.md)
 - [Delete was unavailable for multiple selected Petz](bugs/port/file-manager-pet-selection.md)

@@ -1194,6 +1194,7 @@ Boundaries:
 
 ## Bugs
 
+- [Long toy animations could stop playback](bugs/port/imported-toy-animation-queue.md) (port). A long sequence or a chain of short ones could overfill the playback queue.
 - [A pet playing with a plush toy stops the game](bugs/port/plush-pet-action-routing.md) (port): The plush plan lacked pet action and trait routes.
 
 - [Olives, popcorn and cotton candy can be taken only at the top of the box](bugs/original/treats-taken-only-at-the-top-of-the-box.md) (original game): A press on the visible olives, popcorn or cotton candy lifts the box instead of taking a treat.

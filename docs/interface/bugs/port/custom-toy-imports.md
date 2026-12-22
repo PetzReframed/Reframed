@@ -13,8 +13,9 @@ item with its original animation timing.
   sequence names and order, pixel ranges and size limits. Five indexed Case
   frames can replace a six-frame true-color preview. Direct SPR edits still
   have to preserve the original frame directory.
-- The Coal Bag, Bone Treat Box and Water Spray Bottle each have a second
-  descriptor for the object they produce. A custom copy can rename both sets
+- The Coal Bag, single-treat boxes, Olive Treat Dish and supported spray
+  bottles each have a second descriptor for the object they produce.
+  A custom Petz 4 or Petz 5 copy can rename both sets
   of pictures. The [catalog](../../../../web/petz/native-breed-load-info.js)
   looks up the child by its parent's file path and selector 1. The child keeps
   the built-in type ID and stays off the shelf.

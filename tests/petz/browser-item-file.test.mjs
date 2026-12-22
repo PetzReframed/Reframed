@@ -132,26 +132,30 @@ function toyStrip(...sequences){
  return {header,pixels,sprite};
 }
 
-test('a high-ID Petz 4 bag maps the second descriptor to its own renamed child filmstrip',t=>{
+for(const [name,petz4,childKey] of [
+ ['Coal Bag',true,'COAL_X1'],['Perfume Spray Bottle',true,'MIST_P1'],['Beef Treat Box',false,'TREA_B1']
+])test(name+' maps the second descriptor to its own renamed child filmstrip',t=>{
  const bytes=emptyItemModule(3072),dir=bytes.subarray(1024);
  const u16=(at,n)=>dir.writeUInt16LE(n,at),u32=(at,n)=>dir.writeUInt32LE(n,at);
  const wide=(at,s)=>{u16(at,s.length);return at+2+dir.write(s,at+2,'utf16le');};
- const template=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Toyz/Coal Bag.toy');
+ const template=NATIVE_ITEM_CODE_EVIDENCE.find(r=>!!r.petz4===petz4&&r.templateId==='Toyz/'+name+'.toy');
  const synthetic={...template,sha256:customBreedSha256(bytes.subarray(512,1024))};
  NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
  t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
  const main=toyStrip(['RestingA',21]),away=toyStrip(['AwayA',22]),child=toyStrip(['RestingA',23]);
  const end=wide(wide(818,'Sample'),'PACK')+10; // five trailing empty strings
  u32(864,2);dir.write('Sprite_PACK',868);u32(932,61000);u32(936,3);
- dir.write('Sprite_PART',940);u32(1004,10090);u32(1008,1);
- // Two named resource types and the numbered string and descriptor tables.
- u16(12,2);u16(14,2);
+ dir.write('Sprite_PART',940);u32(1004,template.id+1);u32(1008,1);
+ // Petz 4 splits the header and pixels. Petz 5 stores the complete sprite.
+ u16(12,petz4?2:1);u16(14,2);
  let label=512,leaf=224,offset=1024;
  const named=s=>{const start=label;label=wide(label,s);return 0x80000000+start;};
- for(const [i,[type,entries]] of [
+ const images=petz4?[
   ['FLH',[['PACK',main.header],['PACK_AWAY',away.header],['PART',child.header]]],
-  ['FLM',[['PACK',main.pixels],['PACK_AWAY',away.pixels],['PART',child.pixels]]],
-  [6,[[63,dir.subarray(800,end)]]],[10,[[1003,dir.subarray(864,1012)]]]
+  ['FLM',[['PACK',main.pixels],['PACK_AWAY',away.pixels],['PART',child.pixels]]]
+ ]:[['SPR',[['PACK',main.sprite],['PACK_AWAY',away.sprite],['PART',child.sprite]]]];
+ for(const [i,[type,entries]] of [
+  ...images,[6,[[63,dir.subarray(800,end)]]],[10,[[1003,dir.subarray(864,1012)]]]
  ].entries()){
   const at=64+i*40,strings=typeof type==='string';
   u32(16+i*8,strings?named(type):type);u32(20+i*8,0x80000000+at);
@@ -165,7 +169,8 @@ test('a high-ID Petz 4 bag maps the second descriptor to its own renamed child f
  }
  const info=inspectItemFile('Sample.toy',bytes);
  assert.equal(info.id,61000);
- const base=['BAGC_X1','BAGC_X1_AWAY','COAL_X1'].map((name,i)=>({
+ const key=template.key.toUpperCase();
+ const base=[key,key+'_AWAY',childKey].map((name,i)=>({
   type:'SPR',name,language:'1033',bytes:toyStrip([i===1?'AwayA':'RestingA',9]).sprite
  }));
  const edits=itemResources(info,bytes,base);
@@ -312,7 +317,7 @@ test('custom clothing checks both species scales and anchors before accepting tr
 test('custom bows can use automatic ball and line counts and thin right outlines',async t=>{
  const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
  const base='[Add Clothing]\nHat\nend\n100 100 60\n-24 0 0 0 20 35 0 0 1 5 -1\nend\nend\n';
- const model='[Add Clothing]\nHat\nend\n100 103 77 -1 -1\n'+
+ const model='[add clothing]\nHat\nend\n100 103 77 -1 -1\n'+
   '#2.A\n-52 0 0 0 20 35 1 0 1 35 -1\n#1\n-24 0 0 0 20 35 1 0 1 35 -1\n##\n'+
   '0 50,20,3 20 35 0 0 -2 19 -1\nend\n0 1 0 -1 25 25 40 100 0\nend\n';
  const custom=alias(garmentModule(t,'Pink Bow.clo',model),30001);
@@ -334,6 +339,52 @@ test('custom bows can use automatic ball and line counts and thin right outlines
   const invalid=new Uint8Array(custom);
   changeText(invalid,'CLZ',from,to);
   assert.throws(()=>resources(invalid),refusal('appearance'),to);
+ }
+});
+
+test('compatible clothing edits keep the validated rows when a resource editor inserts blank lines',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const base='[Add Clothing]\nHat\nend\n100 103 77 -1 -1\n-24 0 0 0 20 35 1 0 1 35 -1\nend\nend\n';
+ const edited=base.replace('end\n100','end\n \t\n100').replace('end\nend','end  \nend');
+ const file=alias(garmentModule(t,'Pink Bow.clo',edited),30001);
+ changeText(file,'CLZ','20 35','70 35');
+ const info=inspectItemFile('Bow.clo',file);
+ const [edit]=itemResources(info,file,garmentRows(info,base));
+ for(const species of ['cat','dog']){
+  const outfit=decodeClothingDefinition({bytes:edit.bytes,species,resolveTexture:()=>null});
+  assert.deepEqual(outfit.addedBalls.map(ball=>ball.color),[70]);
+  assert.equal(outfit.lines.length,0);
+ }
+});
+
+test('a blank line in a flat garment cannot hide the following clothing parts',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const base=flat('Pant',19),edited=base.replace('end\r\n49','end\r\n\r\n49');
+ const file=garmentModule(t,'Clown Pants.clo',edited);
+ changeText(file,'CLZ','19','29');
+ const info=inspectItemFile('Clown Pants.clo',file);
+ const [edit]=itemResources(info,file,garmentRows(info,base));
+ const outfit=decodeClothingDefinition({bytes:edit.bytes,species:'cat',resolveTexture:()=>null});
+ assert.deepEqual(outfit.parts.map(part=>part.color),[29]);
+});
+
+test('a clothing edit keeps trailing rows outside a section closed by the template',t=>{
+ const base='[Add Clothing]\nNoseThing\nend\n110 104 10\n-37 0 0 0 15 15 0 0 -1 15 -1\nend\nend\n\n0 75 0 0 0\nend\n';
+ const file=garmentModule(t,'Elephant Nose.clo',base.replace('\n\n','\n'));
+ changeText(file,'CLZ','15 15','25 15');
+ const info=inspectItemFile('Elephant Nose.clo',file);
+ const [edit]=itemResources(info,file,garmentRows(info,base));
+ assert.equal(new TextDecoder().decode(edit.bytes),base.replace('15 15','25 15'));
+});
+
+test('a matching clothing template cannot treat ball and line counts as editable offsets',t=>{
+ const base='[Add Clothing]\nHat\nend\n100 103 77 -1 -1\n-24 0 0 0 20 35 1 0 1 35 -1\nend\nend\n';
+ const file=alias(garmentModule(t,'Pink Bow.clo',base),30001);
+ const info=inspectItemFile('Bow.clo',file);
+ for(const invalid of ['77 99 -1','77 -1 99','-1 -1 -1']){
+  const bytes=new Uint8Array(file);
+  changeText(bytes,'CLZ','77 -1 -1',invalid);
+  assert.throws(()=>itemResources(info,bytes,garmentRows(info,base)),refusal('appearance'),invalid);
  }
 });
 
@@ -409,7 +460,9 @@ test('the closet loads an imported pattern with partial tiles for both species',
  const model='[Add Clothing]\nShirt\n\\art\\textures\\tile.bmp 0\nend\n110 104 60\n-6 0 0 0 20 35 0 0 1 5 0\nend\nend\n';
  // The 32-pixel bitmap fits exactly until the decoder trims four
  // transparent columns on each side. The last repeat then has 16 pixels.
- const width=32,height=24,file=texturedGarment(t,model,width,height),bmp=row(file,'BMP').offset;
+ const sized=model.replace('tile.bmp 0','tile.bmp 0 256,256');
+ const width=32,height=24,file=texturedGarment(t,sized,width,height),bmp=row(file,'BMP').offset;
+ changeText(file,'CLZ','20 35','70 35');
  file.fill(255,bmp+54+250*4,bmp+54+250*4+3);
  const index=(x,y)=>10+(x+7*y)%120;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
