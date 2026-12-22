@@ -7,7 +7,7 @@ import { sampleTexture, texturePlacement, validateTextureSource } from "../share
 import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye, applyScriptLookCommand, retargetScriptLookAfterGlue,
   nativeBallScreenPoint, refreshTrackedLookTargets } from "./eyelids.js";
 import { randomSample } from "./goal-selection.js";
-import { normalizedDirection } from "./native-lnz-lines-paint.js";
+import { normalizedDirection } from "./paintball-direction.js";
 import { setNativeFudgerTargets, setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment,
   normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing } from "./motion.js";
 import { createTransitionModel } from "./transitions.js";

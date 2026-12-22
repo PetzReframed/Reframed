@@ -13,6 +13,7 @@ test("the offline program includes each static dependency once and changes only 
     assert.equal(options.mode, "same-origin");
     assert.equal(options.redirect, "error");
     assert.ok(!files.has(url.href), url.pathname);
+    assert.doesNotMatch(url.pathname, /\/native-lnz-lines-paint\.js$/, "The player draws prepared markings.");
     assert.ok(files.size < 64, "Check for extra game systems in the player graph.");
     const source = readFileSync(url, "utf8");
     files.set(url.href, source);
