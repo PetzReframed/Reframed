@@ -49,6 +49,37 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x58812e, "ff929c060000")
         self.same(0x58814c, "ff9294060000")
 
+    def test_petting_cursor_actions_and_four_recordings(self):
+        # UpdateTicklingCursor waits for XCursor's empty stack and skips the brush-like toys. Byte 0x5366
+        # alternates. The second touch gives action 10 for a petting region, or actions 4 and 5 off it.
+        self.same(0x5cee61, "e8d1a9ecff25ff00000085c00f84f3000000")
+        self.same(0x5cee7b, "ff92ec04000025ff00000085c00f85d8000000")
+        self.same(0x5cef04, "8a886653000085c9750c8b55fcc6826653000001eb4c8b45fcc6806653000000")
+        self.same(0x5cef27, "83b9685300000074186a0a")
+        self.same(0x5cef40, "ff90cc030000eb1e6a016a04")
+        self.same(0x5cef52, "e800a2ecff6a016a05")
+        self.same(0x5cef61, "e8f1a1ecff")
+        # XCursor stores the initial state first in each 30-word row. Resource IDs start at 1000.
+        self.same(0x499247, "6bd278")
+        self.same(0x49924d, "8b8c8200297800")
+        self.same(0x499715, "05e8030000")
+        for action, frames in ((4, (0, 204, 6)), (5, (6, 200, 0)), (8, (0, 120, 121, 122, 123, 2)),
+                               (9, (2, 123, 122, 121, 120, 0)),
+                               (10, (2, 140, 141, 142, 143, 144, 145, 146, 145, 144, 143, 142, 141, 140, 2))):
+            row = struct.unpack("<30i", self.read(0x782900 + action * 120, 120))
+            self.assertEqual(row[:row.index(-1)], frames)
+            for frame in frames:
+                self.assertTrue(self.exe.get("12", str(1000 + frame)))
+        # PlayCursorAnimation(10) picks slot 10 + ((rand() >> 2) & 3) in the cursor list.
+        self.same(0x5dd562, "837dd00a7443")
+        self.same(0x5dd5b3, "ff152c846c00c1f802250300008079054883c8fc4083c00a")
+        self.same(0x5dd5d8, "ff9080030000")
+        library = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        names = library.get("TXT", "SOUNDS_CURSOR").decode("ascii").upper().splitlines()[11:15]
+        self.assertEqual(names, [f"FO_PETFUR0{number}.WAV" for number in (1, 4, 2, 3)])
+        for name in names:
+            self.assertTrue(library.get("WAV", name[:-4]))
+
     def test_tugging_a_toy_from_the_baby_takes_ten_updates_and_can_start_a_cry(self):
         for offset, target in ((0x698, 0x55b0f9), (0x174, 0x42d760), (0x420, 0x5d5961), (0x430, 0x5d5d69),
                                (0x4a8, 0x5d8114), (0x5b8, 0x434d05), (0x878, 0x52ec68)):

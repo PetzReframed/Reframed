@@ -94,7 +94,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
     getAttribute(key) { return this[key] ?? null; }, querySelectorAll: () => [image],
   };
   const timers = [];
-  const baby = {word: YES, tickles: 0};
+  const baby = {word: YES, tickles: 0, strokes: []};
   const clock = {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
@@ -106,6 +106,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
                dispatchEvent(event) {
                  hearLook(event);
                  if (event.type === "babyz-tickled") baby.tickles++;
+                 if (event.type === "babyz-petting-sound") baby.strokes.push(event.detail.index);
                  if (event.type === "babyz-baby-eyes") asked.push(event.detail.expression);
                }};
   const state = unmindful(createBabyState(doc, () => baby.word, () => null));
@@ -116,6 +117,13 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
                                                        button: 0, buttons, target: scene});
   Object.assign(baby, {
     state, nodes, toy, looks, overlay,
+    pettingHand() {
+      scene.style = {cursor: "crosshair"};
+      const frames = [1000, 1002, 1006, 1120, 1121, 1122, 1123, 1140, 1141, 1142, 1143, 1144, 1145, 1146, 1200, 1204];
+      nodes["babyz-petting-hand"] = {textContent: JSON.stringify(Object.fromEntries(
+        frames.map(id => [id, {src: String(id), x: id % 10, y: 7}])))};
+      return scene.style;
+    },
     drawing(detail) {
       handlers["babyz-draw-order"]({detail});
       return detail;
@@ -178,6 +186,59 @@ test("a bare hand pressed beside the baby and drawn over the head tickles withou
   baby.release(500, 565);
   baby.press(500, 565, {pointerType: "touch"});
   assert.equal(baby.nodes["baby-touch"].textContent, "Holding baby.");
+});
+
+test("a bare hand turns to stroke the baby with one of four sounds and gives the pointer back", () => {
+  for (const [index, end] of ["pointerup", "pointercancel", "lostpointercapture", "pointerup"].entries()) {
+    const baby = tickleBaby();
+    const style = baby.pettingHand();
+    baby.land();
+    baby.press(540, 565);
+    baby.move(500, 565);
+    baby.updates(2);
+    assert.equal(style.cursor, "crosshair");
+    assert.deepEqual(baby.strokes, []);
+    baby.word = index * 4;
+    const touch = activeFrame(baby) + 1;
+    for (const frame of [1120, 1121, 1122, 1123]) {
+      baby.update();
+      assert.equal(style.cursor, `url("${frame}") ${frame % 10} 7, auto`);
+      assert.equal(baby.state.touchedAt, touch);
+    }
+    assert.deepEqual(baby.strokes, [index]);
+    baby.release(500, 565, end);
+    assert.equal(style.cursor, "crosshair");
+    baby.update();
+    assert.equal(style.cursor, "crosshair");
+  }
+});
+
+test("moving off the baby between the two touches plays the closing hand without a sound", () => {
+  const baby = tickleBaby();
+  const style = baby.pettingHand();
+  baby.land();
+  baby.press(540, 565);
+  baby.move(500, 565);
+  baby.updates(2);
+  baby.move(540, 565);
+  for (const id of [1204, 1006, 1200, 1000]) {
+    baby.update();
+    assert.equal(style.cursor, `url("${id}") ${id % 10} 7, auto`);
+  }
+  assert.deepEqual(baby.strokes, []);
+  baby.release(540, 565);
+  assert.equal(style.cursor, "crosshair");
+});
+
+test("a held Rag tickles without a bare-hand cursor or a petting sound", () => {
+  const baby = tickleBaby();
+  const style = baby.pettingHand();
+  baby.land();
+  baby.hold("rag", 500, 565);
+  baby.updates(5);
+  assert.equal(baby.tickles, 1);
+  assert.deepEqual(baby.strokes, []);
+  assert.equal(style.cursor, "crosshair");
 });
 
 test("a bare stroke needs the same primary pointer from the room, with the button still down", () => {

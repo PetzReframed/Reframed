@@ -3206,6 +3206,7 @@ export function pickupHands(doc, pose, clock, anchors) {
 
 // Keep a single hand when babies overlap. The frontmost drawing with a hit ball wins the press.
 const roomHands = new WeakMap();
+const pettingScenes = new WeakSet();
 
 export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding,
                                 baby) {
@@ -3338,6 +3339,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby that leaves the floor leaves the tickle's state, the play at an instrument and the suckle's state too
     // (leaveTickle, leaveMusic, leaveSuckleSprite).
     leaveTickle();
+    stopPetting();
     stopSupporting();
     if (hand?.toy === null) hand = null;
     leaveMusic();
@@ -7291,7 +7293,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (hand.point[1] >= Math.trunc((top + bottom) / 2)) return false;
     }
     // UpdateTicklingCursor at 0x5cb35f keeps the touch (0x5ceede), which can hurry a cry.
-    baby.touchedAt = activeTicks();
+    updateTicklingCursor(true);
     return true;
   }
   function scrubbed(action) {
@@ -10089,6 +10091,52 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (voice) setCryingStage(0, wantConcept(toy));
     } else feel(2, 25, {seconds: aWhile(), about: toy});
   }
+  // Each room has one pointer even when a stroke crosses two babies. Keep the hand until the
+  // current action finishes or contact ends, and restore the cursor on pickup or cancellation.
+  let petting = null, petFrames;
+  function stopPetting() {
+    if (!petting) return;
+    if (scene.style.cursor === petting.painted) scene.style.cursor = petting.cursor;
+    pettingScenes.delete(scene);
+    petting = null;
+  }
+  function updateTicklingCursor(contact) {
+    if (!petting?.queue.length) baby.touchedAt = activeTicks();
+    if (!handDown() || hand.toy || !scene.style || support) return;
+    const page = doc.mainDocument ?? doc;
+    if (!petting) {
+      if (!contact || pettingScenes.has(scene)) return;
+      const data = page.getElementById("babyz-petting-hand");
+      if (!data) return;
+      petFrames ??= JSON.parse(data.textContent);
+      pettingScenes.add(scene);
+      petting = {cursor: scene.style.cursor, queue: [], armed: false, turned: false};
+    }
+    const {queue} = petting;
+    petting.at = baby.ticks;
+    // UpdateTicklingCursor (0x5cee54) alternates byte 0x5366 only on an empty stack. XCursor
+    // joins action 10 with 8, and actions 4 and 5 with 9 when leaving pose 2 (table 0x782900).
+    if (!queue.length) {
+      if (!petting.armed) {
+        petting.armed = contact;
+        return;
+      }
+      petting.armed = false;
+      if (contact) {
+        if (!petting.turned) queue.push(1120, 1121, 1122, 1123, 1002);
+        queue.push(1140, 1141, 1142, 1143, 1144, 1145, 1146, 1145, 1144, 1143, 1142, 1141, 1140, 1002);
+        const index = (random() >> 2) % 4;
+        page.dispatchEvent(new CustomEvent("babyz-petting-sound", {detail: {index}}));
+      } else {
+        if (petting.turned) queue.push(1123, 1122, 1121, 1120, 1000);
+        queue.push(1204, 1006, 1200, 1000);
+      }
+      petting.turned = contact;
+    }
+    const {src, x, y} = petFrames[queue.shift()];
+    scene.style.cursor = `url("${src}") ${x} ${y}, auto`;
+    petting.painted = scene.style.cursor;
+  }
   function tickling() {
     // HandleTickling (slot +0x69c, VA 0x55b5e3), in each update while goal processing is on. The page runs it on the
     // floor: the states of the crib, the high chair, the changing table and the tub ask CheckForScrubbingOrTickling
@@ -10128,14 +10176,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A tickled baby, or one touched while it cried: a goal at priority 100 ends the tickle (CleanUpAfterTickling).
     // Otherwise UpdateTicklingCursor (slot +0x74c, VA 0x5cee54) runs for an empty hand or one of the four toys, and
     // does nothing while the hand holds one of them. An empty hand that leaves the baby clears a crying touch.
-    // Otherwise it keeps the frame of the touch (0x5ceea5–0x5ceede). The page omits the cursor animations.
+    // Otherwise it keeps the frame of the touch (0x5ceea5–0x5ceede).
     if (urgent() && !baby.cryTouch) {
       cleanUpAfterTickling();
       return;
     }
     if (scene.dataset?.heldToy) return;
-    if (baby.cryTouch && petRegion(petBall()) === 0) baby.cryTouch = false;
-    else baby.touchedAt = activeTicks();
+    const contact = petRegion(petBall()) !== 0;
+    if (baby.cryTouch && !contact && !petting?.queue.length) baby.cryTouch = false;
+    else updateTicklingCursor(contact);
   }
   function leaveTickle(next = 0) {
     // The exit of state 49 (BabyStateTickling::Execute, VA 0x5ccda3) frees the baby's mood and talk, removes the
@@ -10305,9 +10354,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     popFloor();
   }
   function cleanUpAfterTickling() {
-    // CleanUpAfterTickling (slot +0x744, VA 0x5ced53) returns the cursor, which the page does not draw, resets the
-    // eyelids (0x5ced7d), looks at the player (0x5ced8b) and hands the baby back to its goals (afterTickling). The
-    // state the next goal's plan starts ends state 30.
+    // CleanUpAfterTickling (slot +0x744, VA 0x5ced53) returns the cursor, resets the eyelids (0x5ced7d),
+    // looks at the player (0x5ced8b) and hands the baby back to its goals (afterTickling).
+    stopPetting();
     askEyes("reset");
     look("user");
     goals.afterTickling();
@@ -11062,6 +11111,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (pop()) goals.resumeAfterHeld(true);
     } else if (seat.state === "floor") floor();
     else floorSleep();
+    if (petting && petting.at !== baby.ticks) stopPetting();
     if (support && !seat?.play?.practice) stopSupporting();
     else if (support && support.frame && !seat.play.practice.helped) {
       // Both states clear help on exit (0x59bfb9, 0x59d275). On an immediate retry or a drag away,
@@ -11694,7 +11744,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function release(event) {
     if (support?.pointer === event.pointerId) stopSupporting();
     // Keep the last point for the movement test while the tickle winds down.
-    if (hand && hand.pointer === event.pointerId) hand.pointer = null;
+    if (hand && hand.pointer === event.pointerId) {
+      stopPetting();
+      hand.pointer = null;
+    }
     if (event.pointerId !== heldPointer) return;
     if (heldTimer !== null) clock.clearTimeout(heldTimer);
     heldTimer = null;

@@ -280,7 +280,7 @@ The page leaves out:
 
 - The empty tub's updates on pages without the bubble layer. There a drip ends at the lift and the slosh still uses the last baby's updates, pausing while the hand holds the baby or the baby falls.
 - The order of the bubbles' own updates. A bubble of the tub wanders and pops on the bubble module's own clock, as the suit's and the machine's do, so the draws of its update, its walk, the wind's for the first bubble and the chance of a pop under the pointer (`Sprite_Bubble::RunUpdate`, VA `0x65a31c`), do not come where the original's come among the tub's and the baby's. From the first bubble of the tub on, the page's draws are no longer the original's.
-- The cursor’s own animations. A press with an empty hand lifts the baby. Start on empty space and move across the baby to stroke it in the water.
+- The house’s [petting hand and sounds](autonomous-play.md#tickling) in standalone room previews. To stroke a baby in the water, start on empty space and move over the baby. Pressing directly on the baby lifts it.
 - The draws of a suit's bubble that nothing on the pages reads: the eight that `InitBubble` makes for the bubble's adjectives after its size class (VA `0x65a0ba–0x65a226`) and the two of its speed. The page draws the bubble's life, its size class and its two offsets. A bubble of the tub makes all of them.
 - What the pages leave out for the bubbles of [the Bubble Machine](toys.md#the-bubble-machine). The baby's [collision search](autonomous-play.md#bubbles-and-the-baby) excludes bubbles in both games.
 - A page that does not draw the baby live keeps only whether the baby wears its diaper: the tub takes the diaper off, and the baby comes out without the suit.

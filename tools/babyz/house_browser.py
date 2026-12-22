@@ -26,8 +26,8 @@ from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, STORAGE_MODULE, module_script
 from tools.babyz.pose_preview import holds_frames
-from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PLEDGE, PLEDGE_FILE, SUPPORT_HAND,
-                                 block_string, hand_path, hand_resource)
+from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PETTING_HAND, PLEDGE, PLEDGE_FILE,
+                                 SUPPORT_HAND, block_string, hand_path, hand_resource)
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 from tools.babyz.voice_words import voice_words
@@ -326,7 +326,7 @@ def pickup_hands(library: PeFile, colors: list[str]) -> str:
 
 
 def support_hand(game_dir: Path) -> str:
-    """Keep the original hotspot with each frame as the hand closes around a baby's hand."""
+    """Keep each frame's hotspot while helping a baby stand or stroking a baby."""
     original = game_dir / EXECUTABLE
     program = PeFile(original) if original.is_file() else None
     if program:
@@ -334,8 +334,7 @@ def support_hand(game_dir: Path) -> str:
             return ""
     elif not (game_dir / hand_path(SUPPORT_HAND.start)).is_file():
         return ""
-    frames = []
-    for number in SUPPORT_HAND:
+    def cursor(number):
         if program:
             member = hand_resource(program.get("12", str(number)))
             raw = program.get("1", str(member))
@@ -343,8 +342,12 @@ def support_hand(game_dir: Path) -> str:
             raw = (game_dir / hand_path(number)).read_bytes()
         frame = decode_cursor(raw)
         src = image_source(sprite_png(frame, ["000000", "ffffff"]))
-        frames.append({"src": src, "x": frame["hotspotX"], "y": frame["hotspotY"]})
-    return f'<script type="application/json" id="babyz-support-hand">{json.dumps(frames)}</script>'
+        return {"src": src, "x": frame["hotspotX"], "y": frame["hotspotY"]}
+
+    support = [cursor(n) for n in SUPPORT_HAND]
+    petting = {n: cursor(n) for n in PETTING_HAND}
+    return (f'<script type="application/json" id="babyz-support-hand">{json.dumps(support)}</script>'
+            f'<script type="application/json" id="babyz-petting-hand">{json.dumps(petting)}</script>')
 
 
 def house_banner(library: PeFile, colors: list[str], width: int, height: int, *, voice: bool) -> str:
@@ -498,6 +501,7 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
                                          ("house", "SOUNDS_HOUSENAV", {"press": [0]}),
                                          ("camera", "SOUNDS_GLOBAL", {"shutter": [CAMERA_SOUND]}))}
     sounds["intercom"] = sound_bank(library, library, language, "SOUNDS_CURSOR", INTERCOM_SOUNDS)
+    sounds["petting"] = sound_bank(library, library, language, "SOUNDS_CURSOR", {"stroke": range(10, 14)})
     return controls, sounds
 
 
@@ -668,6 +672,8 @@ document.addEventListener("babyz-chest-sound", event =>
   playFoley(houseSounds.chest?.[event.detail.name] ?? {{}}, event.detail.sound, event.detail.index));
 document.addEventListener("babyz-crib-intercom", event =>
   playFoley(houseSounds.intercom, event.detail.sound, event.detail.index));
+document.addEventListener("babyz-petting-sound", event =>
+  playFoley(houseSounds.petting, "stroke", event.detail.index));
 {lines}
 </script>{scripts}"""
     # The voice module comes last: it binds the bar that the travel has put into the room.

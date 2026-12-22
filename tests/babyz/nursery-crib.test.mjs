@@ -844,6 +844,30 @@ test("a bare stroke on the couch plays action 635 until the hand leaves the baby
   assert.equal(baby.state.touchedAt, baby.state.ticks - 2);
 });
 
+test("the petting hand turns once and finishes each stroke before sounding again on the couch", () => {
+  const baby = sitOnCouch(200, 200);
+  const style = baby.room.closest().style = {cursor: "help"};
+  const turn = [1120, 1121, 1122, 1123, 1002];
+  const stroke = [1140, 1141, 1142, 1143, 1144, 1145, 1146, 1145, 1144, 1143, 1142, 1141, 1140, 1002];
+  const frames = [...turn, ...stroke, 1002, ...stroke];
+  baby.nodes["babyz-petting-hand"] = {textContent: JSON.stringify(Object.fromEntries(
+    frames.map(id => [id, {src: String(id), x: 6, y: 9}])))};
+  const sounds = () => baby.events.filter(([type]) => type === "petting-sound").map(([, detail]) => detail.index);
+  baby.ticks(27);
+  baby.press(230, 270);
+  baby.move(195, 270);
+  baby.ticks(1);
+  assert.equal(style.cursor, "help");
+  for (const [index, id] of frames.entries()) {
+    baby.ticks(1);
+    assert.equal(style.cursor, `url("${id}") 6 9, auto`, String(index));
+    assert.deepEqual(sounds(), index < 20 ? [1] : [1, 1]);
+  }
+  baby.move(230, 270);
+  baby.ticks(1);
+  assert.equal(style.cursor, "help");
+});
+
 test("an overlapping brush interrupts the couch sit and a lift puts the baby back under the floor planner", () => {
   const baby = sitOnCouch(200, 200);
   baby.ticks(26);
