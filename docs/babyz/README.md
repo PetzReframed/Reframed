@@ -490,6 +490,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The Back Yard bunny was missing its eyelids](bugs/port/bunny-eyelids.md) | The eyelids follow the eyes and respect the parts of the face in front of them. |
 | [A baby gathering toys skipped a held Spoon or Milk Bottle](bugs/port/collecting-held-kitchen-tools.md) | A baby can take the tool before feeding begins. Releasing it or taking it up again ends that offer. |
 | [Babies kept reacting to a stored Record Player](bugs/port/record-player-put-away-during-dance.md) | Putting the player away ends the current music activity. Checking for the end of a song uses the house clock. |
+| [Returning to a sitting pose between quick offers](bugs/port/repeat-reach.md) | A baby can reach again straight from a low or crawling grip. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

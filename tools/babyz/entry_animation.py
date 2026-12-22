@@ -152,6 +152,9 @@ LOW_REACH_GROUPS = (("block-268-", 268, 22, 22), ("block-281-", 281, 22, 9))
 LOW_REACH_TRANSITIONS = (("music-2-22-", None, 2, 22), ("music-22-2-", None, 22, 2))
 CRAWL_REACH_GROUPS = (("reach-4-28-", None, 4, 28), ("reach-366-", 366, 28, 28),
                       ("reach-28-4-", None, 28, 4), ("reach-368-", 368, 28, 7))
+# A second offer can arrive before the previous grab returns to a sitting pose.
+REPEAT_REACH_TRANSITIONS = (("reach-7-35-", None, 7, 35), ("reach-9-35-", None, 9, 35),
+                            ("reach-9-22-", None, 9, 22))
 # The idle goal's metascript 10 plays action 11, then action 9, whose scripts look with actions 11 and 12 and sit the
 # baby in state 24, 2 or 4 with action 2, 1 or 3, or crawl with action 15 (babyz/autonomous-play.md#metascripts). The
 # page holds those sitting actions as groups, with the transitions BuildTransition takes between states 2, 3, 4 and 24
@@ -1953,6 +1956,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     reaches = chair_frames(sources, master, rows, cues=(2, 7))
                                     if reaches:
                                         idle += reaches
+                                        idle += chair_frames(sources, master, REPEAT_REACH_TRANSITIONS)
                                         sitting.update({str(n): prefix for prefix, n, *_ in rows if n is not None})
                                 if (include_couch and "64" in sitting and {"46", "390"} <= variants.keys()
                                         and "vocalActions" in candidate):
@@ -2021,7 +2025,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         if "crib-3-24-" in candidate.get("cribGroups", {}):
                                             candidate["scripts"].setdefault("variants", {})["2"] = [sitting["2"]] * 3 + [prefix]
                                     # The hand lifts a baby in state 9 or 11 with action 54 (VA 0x594312).
-                                    if prefix.startswith("eat-held-"):
+                                    if prefix.startswith(("eat-held-", "reach-9-")):
                                         pickup = lifts[2]
                                     # States 7 and 31 use the same lift as state 4 (VA 0x594362).
                                     if include_carry and start in (7, 31):

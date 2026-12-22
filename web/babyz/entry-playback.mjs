@@ -2892,6 +2892,7 @@ const HAND_FOOD_CONCEPT = {cracker: 109, cookie: 110, "banana-food-jar": 111, "p
 // 61 (babyz/autonomous-play.md#reacting-to-music).
 const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-", "crib-23-49-", "crib-49-23-",
                      "crib-27-50-", "crib-50-27-", "crib-4-3-", "slide-3-60-", "reach-24-3-", "reach-3-30-", "reach-30-3-",
+                     "reach-7-35-", "reach-9-35-", "reach-9-22-",
                      "reach-4-28-", "reach-28-4-", "grab-35-3-", "grab-35-7-", "grab-35-9-", "grab-35-30-",
                      "idle-3-2-", "idle-2-3-", "idle-3-4-", "idle-4-3-", "idle-2-4-", "idle-4-2-", "follow-3-13-",
                      "follow-13-3-", "follow-2-10-", "follow-10-2-", "follow-2-29-", "follow-29-2-", "table-27-58-",

@@ -273,7 +273,7 @@ class InstalledCrawlTests(CrawlInputs):
         prepared, form, numbers = self.live_view()
         # The page works out the glue ball, the paws, the spins' pivot balls, the belly the walk aims from and the two
         # balls of the pick-up. It carries each frame's records packed, 9 bytes for each of the 120 base balls.
-        self.assertEqual((len(numbers), len(form["frames"])), (2763, 2639))
+        self.assertEqual((len(numbers), len(form["frames"])), (2874, 2750))
         # A fresh baby can learn the grab during the visit. Its five groups are all on the page.
         sources, master = self.sources()
         grasps = {f"{prefix}{i}": str(frame[0])
@@ -359,7 +359,7 @@ class InstalledCrawlTests(CrawlInputs):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in extra}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (4104, 3786))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (4162, 3844))
         self.compare_house_only(house, colors, {**options, "live": False}, extra)
 
     def compare_house_only(self, house, colors, options, extra):
@@ -827,6 +827,12 @@ class RebuiltCrawlActionTests(CrawlInputs):
                 for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-",
                                "block-627-", "block-643-", "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-"):
                     self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
+                for start, end, first, last in ((7, 35, 1806, 1828), (9, 35, 4212, 4235), (9, 22, 4195, 4205)):
+                    prefix = f"reach-{start}-{end}-"
+                    self.assertEqual(candidate["idleGroups"][prefix]["states"], (start, end))
+                    frames = [frame for name, (frame, _) in zip(candidate["heldIds"], candidate["heldFrames"])
+                              if name.startswith(prefix)]
+                    self.assertEqual(frames, list(range(first, last + 1)))
                 del entry, candidate
 
 
@@ -951,7 +957,7 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_standing=True)
         candidate = entry["candidates"][0]
         self.assertEqual((len(candidate["frames"]) + len(candidate["heldIds"]), len(candidate_poses(candidate))),
-                         (4850, 4512))
+                         (4908, 4570))
         self.assertEqual(candidate["scripts"]["standing"], practice)
         self.assertNotIn("664", candidate["scripts"]["actions"])
         self.assertNotIn("663", candidate["scripts"]["actions"])
@@ -984,7 +990,7 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_crawl=True, include_tickle=True, include_tray=True, include_grab=True)
         candidate = entry["candidates"][0]
         ids = candidate["heldIds"]
-        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4104, 3786))
+        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4162, 3844))
         # Waiting for a toy held above the horizon adds the full run of action 283 to the house.
         wait = candidate["scripts"]["frames"]["283"]
         self.assertEqual({name: number for name, (number, _) in zip(ids, candidate["heldFrames"], strict=True)

@@ -1039,6 +1039,8 @@ A toy the cursor holds can still have the room as its host. `AlpoSprite::RunClic
 
 ### Reaching for the toy
 
+[A second reach](bugs/port/repeat-reach.md) can start from a low or crawling grip before the baby settles into a sitting pose.
+
 `BabyGoalReactToCursorHeldSprite::Execute` (VA `0x54c0ca`) marks a new goal to end when goal processing resumes (byte `0x15c`) and selects plan 29, `reachOutForCursorHeldSprite`, in the plan name table at VA `0x7925a8` (`0x54c13e–0x54c162`). When the plan succeeds, it adds goal 21, `BabyGoalPlayBlocks`, for a toy of type 6 and goal 23 for any other, each at priority 98 (`0x54c1c4`, `0x54c235`, `0x54c39b`). When it fails, the goal ends.
 
 Plan 29, `BabyPlanReachOutForCursorHeldSprite::Execute` (VA `0x5732d6`), starts by asking for a vocalization at a 50 percent chance for a baby that does not cry and calls `ReachOutForCursorHeldSprite1` (`0x573529`). That routine (VA `0x52cf9c`) makes the toy the interactor at baby field `0x540c` (`0x52cfa8`), keeps the rest of the current action with `ResetStack(0, 5)` and enters state 40, `BabyStateReachOutForCursorHeldSprite` (`0x52d056`, `0x52d068`). The plan fails when it has run more than 10 seconds, counted in 14 updates each, or when the toy lies more than 400 pixels away (`GetDistanceToSprite1`) and its adjective 35 is not positive (`0x573796`, `0x5737b7–0x57380c`). While it runs, it also fails at once when neither the hand nor the baby holds the toy and its adjective 35 is not positive (`0x573b4f`, `0x573b78`, `0x573b9b–0x573bcb`): a toy the player lets go of ends the reach.
@@ -1421,6 +1423,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ### Port
 
+- [Returning to a sitting pose between quick offers](bugs/port/repeat-reach.md)
 - [Picking up a toy kept the browser cursor](bugs/port/a-toy-kept-the-browser-cursor.md)
 - [Bubbles passed through block towers](bugs/port/bubbles-and-blocks.md)
 - [The Intercom and Block Bucket had incomplete play traits](bugs/port/missing-toy-traits.md)
