@@ -1130,7 +1130,7 @@ const PLANS = {
       if (plan.step < 8) return;
       // At every tenth shell update an unsuccessful search for food can start a cry
       // (0x57a645-0x57a866). Success supplies the toy to the goal's Execute.
-      if (!player && page.frames() % 10 === 0) {
+      if (!player && (page.shellFrame?.() ?? page.frames()) % 10 === 0) {
         plan.target = page.findWant(concept);
         if (plan.target) {
           page.markSearch();
@@ -3559,8 +3559,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     basePoint: toy => drawPoint(heldRect(toy)),
     // Plan 43. Mark the request to the player separately from the search itself.
     want: () => baby.want?.concept ?? -1,
-    markPlayerWant: () => setJustOccurred(baby.dramaEight, baby.ticks, DRAMA_EIGHT.period),
-    markSearch: () => setJustOccurred(baby.dramaFive, baby.ticks, DRAMA_FIVE.period),
+    markPlayerWant: () => setJustOccurred(baby.dramaEight, shellFrame(), DRAMA_EIGHT.period),
+    markSearch, shellFrame,
     corePose, findWant, searchPoint, fullness: () => fullness(),
     foundWant(toy) {
       seat.lookedAtToy = toy;
@@ -4512,7 +4512,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // The cursor advances the shell clock while the baby stays in the crib in another room.
   // Only BabySprite::RunUpdate can credit a minute, even before the entry delay ends (0x587c38).
-  const shellFrame = () => baby.developmentTicks + baby.awayTicks;
+  function shellFrame() {
+    return baby.developmentTicks + baby.awayTicks;
+  }
   function developmentUpdate() {
     // RunUpdate (0x587553-0x58764c) counts one minute out every 840 shell updates. Only the change
     // from 4 to 5 minutes increments the days out and calls AdvanceDevelopment (0x598b37, 0x44a16a).
@@ -10174,15 +10176,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   const seeksLive = walksLive && scripts?.actions[347] && scripts.variants?.[294]?.length &&
     [...scripts.variants[294], "bath-3-25-", "bath-25-3-"].every(liveGroup);
+  function markSearch() {
+    setJustOccurred(baby.dramaFive, shellFrame(), DRAMA_FIVE.period);
+  }
   function considerWant(todo, context) {
     // The last filter in searches 0 and 3 (BabyGoalWantAndSeekSprite, 0x55092f).
     // The chance of wanting the player comes before the active goal and inset tests.
     if (!seeksLive || seat?.state !== "floor" || voice?.cry) return;
     const urgent = (times, {period, low, high}) =>
-      urgencyOfOccurring(times, baby.ticks, period, low, high, random) === 100;
+      urgencyOfOccurring(times, shellFrame(), period, low, high, random) === 100;
     if (!baby.want && urgent(baby.dramaEight, DRAMA_EIGHT)) {
+      // The early visit limit uses this baby's RunUpdate count (+0x46c8, 0x550a1c).
       const early = baby.visits < rand2(5, 10, random);
-      if ((baby.ticks < 2520 && early) || percentChance(10)) setWant(31, 50);
+      if ((baby.developmentTicks < 2520 && early) || percentChance(10)) setWant(31, 50);
     }
     const active = goals.active();
     if (!baby.want || active.id === 6 || busyWithGoal() ||
@@ -11291,7 +11297,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby the hand lifts lets go of the toy it holds, the page's rule (babyz/toys.md#playing-with-the-toy).
     letGo();
     goals.held();
-    if (baby.want?.concept === 31) baby.want = null;  // BabyStateHeld, 0x539d5e-0x539d7f.
+    // A requested pickup also starts the wait before another search (BabyStateHeld, 0x539d5e-0x539d90).
+    if (baby.want?.concept === 31) {
+      baby.want = null;
+      markSearch();
+    }
     horizonPush = false;
     // BabyStateHeld sets byte 0x7568 at its first completed action (VA 0x53b58b), which the page takes at the lift.
     turnedBack = true;

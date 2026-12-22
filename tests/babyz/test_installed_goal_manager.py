@@ -436,6 +436,10 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("call", "0x4f9165"), ("call", "dword ptr [edx + 0x614]"), ("push", "4")])
 
     def test_pickup_can_call_for_the_player_or_burp_after_a_meal(self):
+        # Answering a request for the player clears the want and marks search variable 5.
+        self.assertEqual(self.at(0x539d7f, 0x539d85, 0x539d8a, 0x539d90),
+                         [("call", "dword ptr [edx + 0x610]"), ("push", "5"),
+                          ("add", "ecx, 0x75c8"), ("call", "0x453870")])
         # All diaper and bubble suit branches lead to IncrementSoothed(2).
         self.assertEqual(self.slot(BABY_VTABLE, 0x87c), 0x52f68f)
         self.assertEqual(self.at(0x539da6, 0x539e15, 0x539e3c, 0x539e46, 0x539e4c, 0x539e56),
@@ -1992,10 +1996,13 @@ WANT_PLAN = (
     (0x57a4f3, ("sub", "ecx, 0x96")), (0x57a548, ("call", "dword ptr [edx + 0x7e8]")),
     (0x57a556, ("cmp", "dword ptr [eax + 0x40], 5")), (0x57a5b6, ("push", "5")),
     (0x57a5c1, ("call", "0x453870")), (0x57a5da, ("call", "dword ptr [edx + 0x58]")),
-    # Every tenth frame after the initial request, GetAllToys and GetWordConceptIndex supply
-    # candidates. Only a smaller distance replaces the first match. Mark variable 5 on success.
+    # Skip the player. Every tenth shell frame after the initial request, GetAllToys and
+    # GetWordConceptIndex supply candidates. Only a closer match replaces the first.
     (0x57a610, ("cmp", "dword ptr [ecx + 0x74cc], -1")), (0x57a638, ("cmp", "dword ptr [ecx + 0x38], 8")),
-    (0x57a65e, ("mov", "ecx, 0xa")), (0x57a67f, ("call", "dword ptr [edx + 0x9e8]")),
+    (0x57a645, ("cmp", "dword ptr [edx + 0x74cc], 0x1f")), (0x57a64c, ("je", "0x57a86c")),
+    (0x57a652, ("mov", "eax, dword ptr [0x7c4858]")), (0x57a657, ("mov", "eax, dword ptr [eax + 0x67c]")),
+    (0x57a65e, ("mov", "ecx, 0xa")), (0x57a663, ("idiv", "ecx")), (0x57a665, ("test", "edx, edx")),
+    (0x57a67f, ("call", "dword ptr [edx + 0x9e8]")),
     (0x594bcc, ("call", "dword ptr [edx + 0x488]")), (0x594c56, ("call", "dword ptr [edx + 0x240]")),
     (0x594e12, ("call", "0x492cb0")), (0x594e20, ("cmp", "edx, dword ptr [ebp - 0x3c]")),
     (0x594e23, ("jge", "0x594e31")), (0x57a77a, ("push", "5")), (0x57a785, ("call", "0x453870")),

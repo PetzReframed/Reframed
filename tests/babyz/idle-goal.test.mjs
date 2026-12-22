@@ -6052,12 +6052,12 @@ test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy
   assert.deepEqual(baby.words, []);
 });
 
-function seekingBaby(words, {ticks = 0, visits = 1, concept, toys = [], fromGrandma = false} = {}) {
+function seekingBaby(words, {ticks = 0, held = 0, away = 0, visits = 1, concept, toys = [], fromGrandma = false} = {}) {
   const stored = {visits: String(visits), fromGrandma: String(fromGrandma)};
   const doc = {getElementById: id => id === "babyz-storage" ? {dataset: stored} : null};
   const state = createBabyState(doc, () => 0, () => null);
-  state.ticks = ticks;
-  if (concept !== undefined) state.want = {concept, strength: 50, start: ticks};
+  Object.assign(state, {ticks, carriedTicks: held, developmentTicks: ticks + held, awayTicks: away});
+  if (concept !== undefined) state.want = {concept, strength: 50, start: ticks + held + away};
   const baby = idleBaby({state, toys, words, seeking: true, entry: "24,24", sit: 3,
                          crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
   baby.moveTo(500, 650);
@@ -6209,6 +6209,62 @@ test("the early player request stops at either the draw's visit limit or 2520 up
   }
 });
 
+test("request timing starts the search wait on a requested pickup alone", () => {
+  for (const concept of [31, 108]) {
+    const {baby, state} = seekingBaby([0, 196, 0, 0, ...Array(40).fill(0)], {concept, held: 200, away: 40});
+    baby.pointer("pointerdown", 500, 650);
+    assert.deepEqual(state.dramaFive, concept === 31 ? [240] : []);
+    assert.equal(state.want?.concept ?? null, concept === 31 ? null : concept);
+  }
+});
+
+test("request timing checks for a wanted toy on the tenth shell update after time away", () => {
+  const toy = movableToy(500, 690);
+  toy.id = "near-ball";
+  toy.dataset.toyKind = "star-ball";
+  const {baby, state} = seekingBaby([0, 0, 0, 200, 2012, ...Array(300).fill(200)],
+                                    {concept: 88, toys: [toy], away: 9});
+  baby.updates(10);
+  assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
+  baby.update();
+  assert.deepEqual(state.dramaFive, [20]);
+  assert.deepEqual(baby.resumes(), ["wantAndSeekSprite", "playWithSprite"]);
+});
+
+test("request timing counts time in the hand toward the early visit limit and skips the crib while away", () => {
+  // One more update in the hand reaches the limit. One more in the crib while away does not.
+  for (const [held, away, asks] of [[2519, 1, true], [2520, 0, false]]) {
+    const {state} = seekingBaby([0, 0, 40, 0, 0], {held, away});
+    assert.equal(state.want?.concept ?? null, asks ? 31 : null);
+  }
+});
+
+test("request timing lets the baby ask for the player again after 420 shell updates", () => {
+  const {baby, state} = seekingBaby([0, 196, 0, 0], {concept: 31});
+  state.want = null;
+  state.dramaEight.push(0);
+  state.carriedTicks = state.developmentTicks = 419;
+  const heard = () => baby.binding.pushed({event: 13, at: [430, 320], sprite: {kind: 5}});
+  baby.words.push(0, 0, 0, 0, 0);
+  heard();
+  assert.equal(state.want, null);
+  state.awayTicks++;
+  heard();
+  assert.deepEqual(state.want, {concept: 31, strength: 50, start: 420});
+});
+
+test("request timing counts a previous search even when the baby spent the wait off the floor", () => {
+  const {baby, state} = seekingBaby([0, 196, 0, 0], {concept: 31});
+  state.dramaFive.push(0);
+  state.carriedTicks = state.developmentTicks = 1400;
+  state.awayTicks = 280;
+  baby.words.push(0, 360, 0, ...Array(30).fill(0));
+  baby.binding.pushed({event: 13, at: [430, 320], sprite: {kind: 5}});
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["babble", "wantAndSeekSprite"]);
+  assert.deepEqual(state.dramaEight, [1681]);
+});
+
 test("the search for a want has a ten percent chance on an event and waits after a recent search", () => {
   const {baby, state} = seekingBaby([0, 196, 0, 0], {concept: 31});
   const heard = () => baby.binding.pushed({event: 13, at: [430, 320], sprite: {kind: 5}});
@@ -6216,7 +6272,7 @@ test("the search for a want has a ten percent chance on an event and waits after
   baby.words.push(0); // The urgency draw sees the recent search.
   heard();
   assert.deepEqual(baby.words, []);
-  state.ticks = 120 * 14;
+  state.ticks = state.developmentTicks = 120 * 14;
   baby.words.push(0, 356); // At the boundary the urgency is 100 but 89 percent still fails.
   heard();
   assert.deepEqual(baby.words, []);
