@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {makeHexedBreed} from './custom-breed-fixture.mjs';
 import {petAppearance} from '../../tools/petz/pet_picture/render.mjs';
-import {inspectPetBehavior,PET_STATE_BYTES,sealPetCopy} from '../../web/petz/pet-save.js';
+import {inspectPetAppearance,inspectPetBehavior,PET_STATE_BYTES,sealPetCopy} from '../../web/petz/pet-save.js';
 import {savedPetForPetz4} from '../../web/petz/browser-export-target.js';
 import {openBundleBreeds} from '../../tools/petz/pet_picture/bundle.mjs';
 import {collectRehomingFiles} from '../../web/petz/browser-rehoming-files.js';
@@ -14,6 +14,22 @@ import {localFileKey} from '../../web/petz/browser-local-files-store.js';
 import {fixture,visitor} from './rehoming-install-fixture.mjs';
 
 const bundleDir=join(process.env.PETZ_ASSETS_DIR||fileURLToPath(new URL('../../build/resources/petz/',import.meta.url)),'native-application');
+
+test('saved dye groups can be read without a painted ball in either classic layout',()=>{
+ const bytes=visitor(),info=inspectPetBehavior(bytes),view=new DataView(bytes.buffer,bytes.byteOffset);
+ const start=PET_STATE_BYTES+4,mask=start+6+4,groups=mask+512+4;
+ bytes.set([1,0],start);
+ bytes.fill(0,mask,mask+512);
+ for(let index=0;index<15;index++)view.setInt32(groups+4*index,index===3?8:-1,true);
+ sealPetCopy(bytes,info.payloadOffset+info.payloadBytes);
+ for(const save of [bytes,savedPetForPetz4(bytes).bytes]){
+  const {appearance}=inspectPetAppearance(save,{allowPetz4:true,savedColors:true});
+  assert.equal(appearance.ballColors.size,0);
+  assert.equal(appearance.groupColors[3],8);
+  assert.equal(appearance.groupColors[14],-1);
+  assert.equal(inspectPetAppearance(save,{allowPetz4:true}).appearance.groupColors,undefined);
+ }
+});
 
 test('Petz 4 and 5 pictures use the same body size without changing either save',()=>{
  const bytes=visitor(),info=inspectPetBehavior(bytes),view=new DataView(bytes.buffer,bytes.byteOffset);

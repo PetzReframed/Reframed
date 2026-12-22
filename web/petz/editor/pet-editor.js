@@ -228,7 +228,8 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
         adult: petDefinition("adult"), juvenile: petDefinition("juvenile"),
         age: inRange(model.inspection.biorhythms.find(item => item.name === "Age").value),
         bodyFatness: model.bodyFatness, furSeed: model.inspection.lnzVariationSeed,
-        ballColors: model.inspection.appearance.ballColors, eyelidOverride: model.inspection.appearance.eyelidOverride,
+        ballColors: model.inspection.appearance.ballColors, groupColors: model.inspection.appearance.groupColors,
+        eyelidOverride: model.inspection.appearance.eyelidOverride,
         fatness: inRange(model.inspection.biorhythms.find(item => item.name === "Fatness").value),
       },
     } : null);

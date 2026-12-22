@@ -317,7 +317,7 @@ test('the headless draw stops, with an error of code limits, a pet whose balls r
 test('a Rehome picture uses saved paint, mapped size, seeded fur and both depth passes by default',async()=>{
  const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),master=speciesResource(reader,breed)('LNZ','CATMASTER');
  const adult={text:definition({extra:['[Color Info Override]','1 22']})},juvenile={text:APPEARANCE.juvenile};
- const definitions=previewDefinitions({appearance:{adult,juvenile,ballColors:new Map([[1,75],[25,76]]),eyelidOverride:45}});
+ const definitions=previewDefinitions({appearance:{adult,juvenile,ballColors:new Map([[1,75],[25,76],[3,50]]),groupColors:[36],eyelidOverride:45}});
  for(const text of Object.values(definitions))assert.match(text,/\[256 Eyelid Color\]\r\n45\r\n/);
  const appearance={...APPEARANCE,...definitions,bodyFatness:50,fatness:62,furSeed:28};
  const loaded=await loadClip({models,breed,appearance,clip:0});
@@ -328,6 +328,9 @@ test('a Rehome picture uses saved paint, mapped size, seeded fur and both depth 
    assert.equal(model.balls[1].colorIndex,75);
    assert.equal(model.balls[25].colorIndex,16,'painting the body leaves whisker ink alone');
    assert.equal(renderer.nativeWhiskers,true);
+   assert.equal(model.lines[0].textureBall,0,'a line explicitly inheriting the first ball keeps it');
+   assert.equal(model.lines[1].textureBall,67,'a flat line with a painted endpoint follows the second ball');
+   assert.equal(model.paintballs[0].colorIndex,36,'group dye can recolor a mark on an unpainted parent');
    assert.equal(model.sizeStats.fatness,50);
    assert.equal(!!model.nativeShading,options.shading??true);
    assert.equal(!!model.nativeDepthOrder,options.depthOrder??true);

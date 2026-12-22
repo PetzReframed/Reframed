@@ -32,7 +32,8 @@ The [texture rotation trace](../../../../../web/shared/texture-orientation.js) a
 the live pen's vertical angle through a half turn when relative Y is zero and Z is negative.
 
 The Basic Petz Editor, desktop and MCP views, and Rehome stills and animations now apply saved
-paint and eyelid colour to copies of the definitions. They use the saved variation seed, native
+paint, dye groups and eyelid colour to copies of the definitions. A flat line with a painted
+endpoint inherits its second ball's coat. They use the saved variation seed, native
 depth order, shading and whisker pixels. A fixed texture stays centred. A painted marking follows
 its parent's change in angle, so holding a pose no longer adds the same motion on every frame.
 Existing photos, complete picture sets and earlier bot posts are preserved.

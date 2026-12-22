@@ -172,10 +172,12 @@ export function inspectPetAppearance(bytes, options = {}) {
     return take(count * stride, "savedColorArray");
   }
   const mask = colorArray(512, 1);
-  colorArray(15, 4); // Dye groups
+  const groups = colorArray(15, 4);
   const values = colorArray(512, 4);
   // Preview readers can request the paint layer separately from the original definitions.
   const ballColors = options.savedColors && enabled ? new Map() : null;
+  const groupColors = ballColors ? Array.from({ length: 15 }, (_, index) =>
+    view.getInt32(groups.byteOffset - bytes.byteOffset + index * 4, true)) : null;
   if (ballColors) {
     const palette = new DataView(values.buffer, values.byteOffset, values.byteLength);
     mask.forEach((active, index) => {
@@ -210,7 +212,7 @@ export function inspectPetAppearance(bytes, options = {}) {
     payloadOffset: PET_HEADER_BYTES, payloadBytes: payloadEnd - PET_HEADER_BYTES,
     pictureOffset: payloadEnd + PICTURE_MARKER.length,
     pictureBytes: bytes.length - payloadEnd - PICTURE_MARKER.length,
-    appearance: { adult, juvenile, records, endOffset: position, eyelidOverride, ...(ballColors && { ballColors }) },
+    appearance: { adult, juvenile, records, endOffset: position, eyelidOverride, ...(ballColors && { ballColors, groupColors }) },
     undecodedPayloadBytes: payloadEnd - position };
 }
 

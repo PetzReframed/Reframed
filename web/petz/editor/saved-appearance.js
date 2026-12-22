@@ -10,9 +10,9 @@ function paletteEntry(color) {
 }
 
 export function previewDefinitions({ appearance }) {
-  const { ballColors, eyelidOverride } = appearance;
+  const { ballColors, groupColors, eyelidOverride } = appearance;
   function painted({ text }) {
-    if (!ballColors?.size && eyelidOverride === null && !/\[(?:Color Info|Outline Color|Fuzz|Add Ball) Override\]/i.test(text)) {
+    if (!ballColors?.size && !groupColors?.some(color => color >= 0) && eyelidOverride === null && !/\[(?:Color Info|Outline Color|Fuzz|Add Ball) Override\]/i.test(text)) {
       return text;
     }
     const fields = inspectLnzFields(encodeLnzText(text)), changes = new Map();
@@ -58,6 +58,16 @@ export function previewDefinitions({ appearance }) {
       if (tips.has(index)) continue;
       const ball = fields.balls[index];
       if (ball) set(fields.token(ball.section, ball.row, ball.color), paletteEntry(color));
+    }
+    // A painted endpoint makes a flat line inherit the second ball's coat.
+    // Explicit first/second-ball fills already select the correct endpoint.
+    for (const { tokens } of fields.sections.get("linez") ?? []) {
+      const [start, end, , fill] = tokens;
+      if (fill?.value >= 0 && (ballColors?.has(start.value) || ballColors?.has(end.value))) set(fill, -2);
+    }
+    for (const { tokens } of fields.sections.get("paint ballz") ?? []) {
+      const color = groupColors?.[tokens[9]?.value];
+      if (color >= 0) set(tokens[5], paletteEntry(color));
     }
     const lid = "256 eyelid color";
     let suffix = "";

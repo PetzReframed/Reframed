@@ -558,7 +558,7 @@ export class VisualPetEditor {
     const breed = this.catalog.find(row => row.id === $("breed").value);
     const definitions = previewDefinitions({ appearance: {
       adult: { text: appearance?.adult ?? fields.text }, juvenile: { text: appearance?.juvenile ?? fields.text },
-      ballColors: appearance?.ballColors, eyelidOverride: appearance?.eyelidOverride ?? null,
+      ballColors: appearance?.ballColors, groupColors: appearance?.groupColors, eyelidOverride: appearance?.eyelidOverride ?? null,
     } });
     const result = await this.models.load({ breed, ...definitions, animation: this.animation, signal });
     signal.throwIfAborted();
