@@ -311,13 +311,13 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     };
   }
   bindHouseTravel(doc, {getStorage: () => storage, clock});
-  function pointer(type, node, [clientX, clientY], target = node) {
-    const event = {type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0, target, stopped: false,
-      stopPropagation() { this.stopped = true; }};
+  function pointer(type, node, [clientX, clientY], target = node, input = {}) {
+    const event = {type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0, target, stopped: false, ...input,
+      stopPropagation() { this.stopped = true; }, preventDefault() { this.defaultPrevented = true; }};
     // A press reaches the document's capture listener first, then the element it is on.
     if (type === "pointerdown") doc.fire(type, event);
     if (node !== doc) node.fire(type, event);
-    if (type === "pointerup") doc.fire(type, event);
+    if (type === "pointerup" || type === "pointercancel") doc.fire(type, event);
     return event;
   }
   return {
@@ -854,6 +854,53 @@ test("the bar's camera button lights under the pointer and a press on it asks fo
   plain.cameraButton.fire("click", {detail: 0});
   assert.equal(plain.cameraState(), "0");
   assert.deepEqual(plain.types(), []);
+});
+
+test("a second finger can photograph a held baby once on a moved and scaled camera button", () => {
+  const page = housePage([["babyz:bar-corner", "TR"]], {camera: true, movable: true});
+  const {scene, baby} = page.rooms.get("Playroom");
+  scene.getBoundingClientRect = () => ({left: 12, top: 18, width: 512, height: 384});
+  scene.held = baby;
+  const touch = (type, pointerId) => page.pointer(type, page.bar, [372, 138], page.cameraButton,
+    {pointerType: "touch", isPrimary: false, pointerId});
+  const press = touch("pointerdown", 2);
+  assert.ok(press.stopped && press.defaultPrevented);
+  assert.equal(scene.held, baby);
+  assert.deepEqual(page.types(), ["babyz-house-camera-press"]);
+  touch("pointerdown", 3);
+  touch("pointerup", 3);
+  assert.equal(page.cameraState(), "2");
+  touch("pointerup", 2);
+  assert.equal(page.cameraState(), "0");
+  assert.equal(scene.held, baby);
+  // A late click can arrive after the hand is free again.
+  scene.held = null;
+  for (const detail of [1, 0]) page.cameraButton.fire("click", {detail, pointerType: "touch"});
+  assert.deepEqual(page.types(), ["babyz-house-camera-press"]);
+});
+
+test("with a toy in hand only a second touch on the camera works, even after a cancelled touch", () => {
+  const page = housePage([], {camera: true});
+  const {scene} = page.rooms.get("Playroom");
+  const touch = {pointerType: "touch", pointerId: 2, isPrimary: false};
+  const press = (input = touch) => page.pointer("pointerdown", page.bar, [20, 740], page.cameraButton, input);
+  press();
+  scene.dataset.heldToy = "train";
+  press({pointerType: "touch", isPrimary: true});
+  press({...touch, pointerType: "pen"});
+  page.pointer("pointerdown", page.bar, [40, 700], page.navButton, touch);
+  page.cameraButton.hidden = true;
+  press();
+  page.cameraButton.hidden = false;
+  assert.equal(page.house.hidden, true);
+  assert.deepEqual(page.types(), []);
+  press();
+  page.pointer("pointercancel", page.bar, [20, 740], page.cameraButton, touch);
+  assert.equal(page.cameraState(), "0");
+  press();
+  page.pointer("pointerup", page.bar, [20, 740], page.cameraButton, touch);
+  assert.equal(scene.dataset.heldToy, "train");
+  assert.deepEqual(page.types(), ["babyz-house-camera-press", "babyz-house-camera-press"]);
 });
 
 test("changing rooms stops only the room recordings still playing, even if the baby stays behind", async () => {

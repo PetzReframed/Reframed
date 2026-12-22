@@ -387,6 +387,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += " Right-click a picture frame to choose an indexed 8-bit BMP."
     if "Red Toy Car" in {*dict(carried), *models}:
         instructions += CAR_INSTRUCTIONS
+        if house is not None:
+            instructions += " On a touch screen, put the car down and hold an arrow below the room to steer."
     if "Bubble Machine" in {*dict(carried), *models}:
         instructions += BUBBLE_INSTRUCTIONS
     if "Watering Can" in {*dict(carried), *models}:

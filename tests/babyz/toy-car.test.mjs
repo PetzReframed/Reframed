@@ -364,7 +364,7 @@ test("a car in a hidden room keeps still", () => {
 
 // A Playroom page with a closet's car, whose record a reload reads, bound by the movable toy module and then driven.
 const carKey = "babyz:Playroom:toy:playroom-toy-car-closet-1";
-function loadedCar(floors = Array(16).fill(100), records = new Map()) {
+function loadedCar(floors = Array(16).fill(100), records = new Map(), controls = null) {
   const listeners = {}, pointers = {};
   const on = registry => (type, fn) => { (registry[type] ??= []).push(fn); };
   const send = registry => event => {
@@ -372,6 +372,10 @@ function loadedCar(floors = Array(16).fill(100), records = new Map()) {
     return true;
   };
   const doc = {addEventListener: on(listeners), dispatchEvent: send(listeners)};
+  if (controls) {
+    doc.defaultView = controls.view;
+    doc.querySelector = selector => selector === ".house-room:not([hidden]) .room-viewport" ? controls.viewport : null;
+  }
   function room(name, heights) {
     const handlers = {}, sounds = [];
     const surface = {dataset: {floorCell: "64", roomFloors: heights.join(","),
@@ -419,7 +423,8 @@ function loadedCar(floors = Array(16).fill(100), records = new Map()) {
                          getScreenCTM: () => ({inverse() {}}), createSVGPoint: () => ({matrixTransform() { return this; }})};
   scene.append(car.ownerSVGElement);
   const chest = {dataset: {ready: ""}}, away = element({width: "40", height: "37"});
-  doc.getElementById = id => id === "babyz-chest" ? chest : id === "chest-picture-toy-car" ? {firstElementChild: away} : null;
+  doc.getElementById = id => id === "babyz-chest" ? chest : id === "chest-picture-toy-car" ? {firstElementChild: away} :
+    id === "house-car-controls" ? controls : null;
   doc.querySelectorAll = selector => selector === "section.house-room" ? [scene, family].map(room => ({
     dataset: room.dataset, querySelector: () => room,
   })) : [];
@@ -475,6 +480,96 @@ function loadedCar(floors = Array(16).fill(100), records = new Map()) {
   }
   return {car, scene, family, doc, update, shown, events: scene.sounds, pagehide, records, release, take};
 }
+
+function touchCar() {
+  const view = new EventTarget(), media = Object.assign(new EventTarget(), {matches: true});
+  view.visualViewport = new EventTarget();
+  view.matchMedia = query => {
+    assert.equal(query, "(any-pointer: coarse)");
+    return media;
+  };
+  const buttons = ["ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight"].map(carKey => Object.assign(new EventTarget(), {
+    dataset: {carKey}, captured: null,
+    setPointerCapture(id) { this.captured = id; },
+    hasPointerCapture(id) { return this.captured === id; },
+    releasePointerCapture() { this.captured = null; },
+    setAttribute(key, value) { this[key] = value; },
+    send(type, pointerId = 1) {
+      this.dispatchEvent(Object.assign(new Event(type, {cancelable: true}),
+        {pointerType: "touch", pointerId, isPrimary: true, button: 0}));
+    },
+  }));
+  const viewport = {after(node) { this.nextElementSibling = node; }};
+  const controls = {hidden: true, view, viewport, querySelectorAll: selector => selector === "[data-car-key]" ? buttons : []};
+  const game = loadedCar(undefined, new Map(), controls);
+  game.release(200);
+  game.update();
+  assert.equal(controls.hidden, false);
+  assert.equal(viewport.nextElementSibling, controls);
+  return {...game, controls, media, view, buttons};
+}
+
+test("holding each touch arrow drives the same frames and positions as its keyboard arrow", () => {
+  for (let index = 0; index < 4; index++) {
+    const phone = touchCar(), button = phone.buttons[index], keyboard = loadedCar();
+    keyboard.release(200);
+    keyboard.update();
+    const key = button.dataset.carKey;
+    button.send("pointerdown");
+    keyboard.doc.dispatchEvent({type: "keydown", key, preventDefault() {}});
+    for (let tick = 0; tick < 55; tick++) {
+      if (tick === 30) {
+        button.send("pointerup");
+        keyboard.doc.dispatchEvent({type: "keyup", key});
+      }
+      phone.update();
+      keyboard.update();
+      assert.deepEqual(phone.shown(), keyboard.shown(), key);
+      assert.equal(phone.car.getAttribute("transform"), keyboard.car.getAttribute("transform"), key);
+    }
+  }
+});
+
+test("a touch release leaves a physical arrow held until keyup", () => {
+  const {doc, buttons, update, car} = touchCar();
+  const reverse = buttons[2];
+  doc.dispatchEvent({type: "keydown", key: "ArrowDown", preventDefault() {}});
+  reverse.send("pointerdown");
+  reverse.send("pointerup");
+  for (let i = 0; i < 4; i++) update();
+  assert.equal(car.getAttribute("transform"), "translate(299 201)");
+});
+
+test("touch steering releases on cancellation, losing the room or putting the car away", () => {
+  const {doc, view, buttons, controls, media, update, release, take, family} = touchCar();
+  const arrow = buttons[0];
+  for (const stop of [
+    () => arrow.send("pointerup"), () => arrow.send("pointercancel"), () => arrow.send("lostpointercapture"),
+    () => release(200), () => view.dispatchEvent(new Event("resize")),
+    () => view.visualViewport.dispatchEvent(new Event("resize")),
+    () => doc.dispatchEvent({type: "focusin", target: {closest: () => true}}),
+    () => view.dispatchEvent(new Event("blur")), () => view.dispatchEvent(new Event("pagehide")),
+    () => doc.dispatchEvent({type: "visibilitychange"}), () => doc.dispatchEvent({type: "babyz-house-visit"}),
+    () => doc.dispatchEvent({type: "babyz-room-enter"}), () => { release(500); update(); },
+  ]) {
+    arrow.send("pointerdown");
+    arrow.send("pointerup", 2);
+    assert.equal(arrow.captured, 1);
+    assert.equal(arrow["aria-pressed"], "true");
+    stop();
+    assert.equal(arrow.captured, null);
+    assert.equal(arrow["aria-pressed"], "false");
+  }
+  assert.equal(controls.hidden, true);
+  take(family);
+  update();
+  assert.equal(controls.hidden, false);
+  arrow.send("pointerdown");
+  media.matches = false;
+  media.dispatchEvent(new Event("change"));
+  assert.equal(controls.hidden, true);
+  assert.equal(arrow.captured, null);
+});
 
 test("a car stays quiet in the chest and drives against its new room's horizon after a touch transfer", () => {
   const first = loadedCar();

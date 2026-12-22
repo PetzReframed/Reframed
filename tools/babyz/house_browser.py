@@ -84,16 +84,23 @@ VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
 HOUSE_STYLE = """
 body { padding:0 }
 #babyz-house { --bar-height:2.25rem; max-width:var(--room-width) }
+#babyz-house:has(#house-car-controls:not([hidden])) { --car-height:2.75rem }
+#babyz-house:not([data-original]):has(#house-car-controls:not([hidden])) { min-width:min(18rem, 100%) }
+#babyz-house:not([data-original]) .room-viewport { max-width:var(--room-width); margin-inline:auto }
 #babyz-house[data-original] { max-width:var(--native-width) }
 #babyz-house[data-original] .room-viewport { overflow:auto; overscroll-behavior:contain;
-  max-height:calc(100svh - 2 * var(--bar-height)) }
+  max-height:calc(100svh - 2 * var(--bar-height) - var(--car-height, 0px)) }
 #babyz-house[data-original] .scene { width:var(--native-width) }
 #babyz-house .scene[data-toy-hand], #babyz-house .scene[data-toy-hand] * { cursor:var(--toy-hand) !important }
 #babyz-house[data-panning] .room-viewport { cursor:grab; touch-action:none }
 #babyz-house[data-panning] .room-viewport:active { cursor:grabbing }
 #house-viewbar:not([hidden]) { display:flex; height:var(--bar-height); gap:1px; background:#bcaf9a }
-#house-viewbar button { flex:1; border:0; font:inherit; cursor:pointer; background:#eee9de; color:inherit }
-#babyz-house[data-panning] #house-pan { background:#183e78; color:white }
+#house-car-controls:not([hidden]) { display:flex; height:var(--car-height); gap:1px; background:#bcaf9a }
+#house-car-controls span { align-self:center; padding:0 .5rem; font:600 .9rem system-ui,sans-serif }
+#house-viewbar button, #house-car-controls button {
+  flex:1; border:0; font:inherit; cursor:pointer; background:#eee9de; color:inherit }
+#house-car-controls button { padding:0; font-size:1.5rem; touch-action:none; user-select:none; -webkit-touch-callout:none }
+#babyz-house[data-panning] #house-pan, #house-car-controls [aria-pressed=true] { background:#183e78; color:white }
 #house-toolbar { display:flex; align-items:center; justify-content:space-between; position:sticky; top:0;
   z-index:2; height:var(--bar-height); background:#eee9de; box-shadow:inset 0 -1px #bcaf9a }
 #house-toolbar nav { display:flex; height:100% }
@@ -649,7 +656,7 @@ You can get toys back from the supply closets.</p>
     speak = '<button type="button" popovertarget="house-speech">Voice Rec</button>' if voice else ""
     speech = f'<div popover id="house-speech" class="house-menu" aria-label="Voice Rec">{VOICE_LINE}</div>' if voice else ""
     destinations = "".join(f'<button type="button" data-go-to="{part.room}">{part.room}</button>' for part in order)
-    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-width:min({width}px, calc((100svh - var(--bar-height)) * {width} / {height}))">
+    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px)) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
@@ -666,6 +673,13 @@ You can get toys back from the supply closets.</p>
 <nav popover id="house-goto" class="house-menu" aria-label="Go To">{destinations}</nav>
 {speech}{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
 {rooms_html}
+<div id="house-car-controls" role="group" aria-label="Red Toy Car" hidden>
+<span>Toy Car</span>
+<button type="button" data-car-key="ArrowLeft" aria-label="Turn left" aria-pressed="false">←</button>
+<button type="button" data-car-key="ArrowUp" aria-label="Drive forward" aria-pressed="false">↑</button>
+<button type="button" data-car-key="ArrowDown" aria-label="Reverse" aria-pressed="false">↓</button>
+<button type="button" data-car-key="ArrowRight" aria-label="Turn right" aria-pressed="false">→</button>
+</div>
 {portrait_image}{named}<output id="house-cleanup-status" aria-live="polite"></output>
 {storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {help_panels}{care}

@@ -493,6 +493,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Returning to a sitting pose between quick offers](bugs/port/repeat-reach.md) | A baby can reach again straight from a low or crawling grip. |
 | [Music skipped seated listeners and chose a busy dance partner](bugs/port/music-and-playmates.md) | A first note can introduce an awake baby on a ledge. A dancer waits for a successful throw to finish. |
 | [A completed toy delivery skipped the final reward](bugs/port/toy-delivery-reward.md) | Taking a toy to the hand or a playmate now consumes the original draw after the watch or gesture. |
+| [The Red Toy Car needed a keyboard to drive](bugs/port/toy-car-touch-steering.md) | On a touch screen use the arrow controls while the car is out. |
+| [The camera ignored a second finger](bugs/port/second-touch-camera.md) | Hold a toy or baby with one finger and take a photo with another. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

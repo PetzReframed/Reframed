@@ -602,6 +602,7 @@ These deviations follow from what the page has:
 - The car's record keeps its heading, which the original does not, so a reloaded car faces the way it was left, with the resting frame whose rectangle the record keeps. It keeps the beep, which the original loses ([The Red Toy Car forgets its beep](bugs/original/the-red-toy-car-forgets-its-beep.md)).
 - A car keeps still in a room that the house page hides and as the hidden model of the closet's copies.
 - The arrow keys reach the car while the page has the focus, where the original reads them while its window is in front.
+- On a touch screen, put the car down in the room to show four arrows below the picture. Hold ↑ to drive forward, ↓ to reverse, or ← and → to turn. Lift your finger to release the arrow. The car finishes its current move before slowing down.
 
 ### The Bubble Machine
 
@@ -1476,6 +1477,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 | [Picking up the car ended a chase](bugs/port/picking-up-the-car-ended-a-chase.md) | The car stopped reporting its position while the player held it. |
 | [The Red Toy Car stayed in the air](bugs/port/the-red-toy-car-stayed-in-the-air.md) | The port missed the previous holder on release, so the car could not fall or slide and the Rattle spun too long. |
 | [A spilled Red Toy Car stayed above the floor](bugs/port/a-spilled-red-toy-car-stayed-above-the-floor.md) | A smaller chest returned the car to the room without starting its fall. |
+| [The Red Toy Car needed a keyboard](bugs/port/toy-car-touch-steering.md) | Touch players could pick up the car but could not steer it. |
 | [A toy from a closet kept the frame the room's toy showed](bugs/port/a-toy-from-a-closet-kept-the-frame-the-rooms-toy-showed.md) | A copy cloned the frame that the room's toy showed and kept it on top of its own frames, and a Rattle copy took the room's Rattle's roll as its resting roll. |
 | [The Rubber Star Ball never showed its roll](bugs/port/the-rubber-star-ball-never-showed-its-roll.md) | A thrown or dropped ball slid across the floor showing its resting frame instead of rolling through its rolling frames. |
 | [A toy tossed from the ground knocked no block](bugs/port/a-toy-tossed-from-the-ground-knocked-no-block.md) | A toy thrown upward from the floor flew through a block structure without knocking a block, because the page took the toss for a toy falling in front of the sprites behind it. |

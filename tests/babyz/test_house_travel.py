@@ -285,6 +285,20 @@ class HousePageTests(unittest.TestCase):
         self.assertLess(html.index('document.addEventListener("babyz-picture-frame"'), html.index("function bindMovableToys("))
         self.assertEqual([tag["id"] for _, tag in Page(html).having("data-nursery-bottle")], ["nursery-milk-bottle"])
 
+    def test_one_set_of_touch_arrows_starts_hidden_for_the_whole_house(self):
+        output = self.root / "house.html"
+        self.write(output)
+        page = Page(output.read_text(encoding="utf-8"))
+        (_, controls), = page.having("id", "house-car-controls")
+        self.assertIn("hidden", controls)
+        arrows = page.having("data-car-key")
+        self.assertEqual([attrs["data-car-key"] for _, attrs in arrows],
+                         ["ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight"])
+        for tag, attrs in arrows:
+            self.assertEqual(tag, "button")
+            self.assertTrue(attrs["aria-label"])
+            self.assertEqual(attrs["aria-pressed"], "false")
+
     def test_stock_house_keeps_one_browser_identity_in_both_layouts(self):
         from tests.babyz.test_adoption import OUTFITS
         (self.root / "baby.dat").write_bytes(OUTFITS.encode("cp1252"))

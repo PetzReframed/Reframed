@@ -1446,6 +1446,24 @@ def check_spoon_travel(page):
     expect(page.locator("#playroom-star-ball")).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
 
 
+def playroom_item(page, kind, tap):
+    closet = page.locator("#playroom-closet")
+    closet.evaluate('view => view.scrollIntoView({block: "center"})')
+    for _ in range(int(closet.get_attribute("data-limit"))):
+        found, x, y = closet.evaluate("""(view, kind) => {
+          const item = view.querySelector(`[data-takes="${kind}"]:not([display="none"])`);
+          const box = item ? view.dataset.slots.split(";")[item.dataset.slot] :
+            view.querySelector('[data-closet-button="down"]').dataset.hit;
+          const [l,t,r,b] = box.split(",").map(Number);
+          const p = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(view.getScreenCTM());
+          return [!!item, p.x, p.y];
+        }""", kind)
+        if found:
+            return x, y
+        tap(x, y)
+    raise AssertionError(f"{kind} missing from the Playroom closet")
+
+
 def check_block_bucket(page):
     """Let the generated twin take a block without asking the player for one."""
     # At stage seven the grasp no longer depends on a fumble draw. Reopen the
@@ -1457,24 +1475,9 @@ def check_block_bucket(page):
     expect(page.locator("#babyz-storage")).to_have_attribute("data-development", "1,0,0,7")
     visit(page, "Playroom")
     pose = page.locator("#room-entry-pose")
-    closet = page.locator("#playroom-closet")
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     page.clock.pause_at(now + timedelta(seconds=1))
-    closet.evaluate('view => view.scrollIntoView({block: "center"})')
-    for _ in range(int(closet.get_attribute("data-limit"))):
-        found, x, y = closet.evaluate("""view => {
-          const item = view.querySelector('[data-takes="block-bucket"]:not([display="none"])');
-          const box = item ? view.dataset.slots.split(";")[item.dataset.slot] :
-            view.querySelector('[data-closet-button="down"]').dataset.hit;
-          const [l,t,r,b] = box.split(",").map(Number);
-          const p = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(view.getScreenCTM());
-          return [!!item, p.x, p.y];
-        }""")
-        if found:
-            break
-        page.mouse.click(x, y)
-    else:
-        raise AssertionError("Block Bucket missing from the Playroom closet")
+    x, y = playroom_item(page, "block-bucket", page.mouse.click)
     page.mouse.move(x, y)
     page.mouse.down()
     bucket = page.locator("#playroom-block-bucket-closet-1")
@@ -1517,6 +1520,38 @@ def check_block_bucket(page):
     assert block.count() == 1, (pose.get_attribute("href"), bucket.get_attribute("transform"))
     expect(block).to_have_attribute("id", re.compile(r"playroom-block-.*-closet-1"))
     page.clock.resume()
+
+
+def check_car_touch(page, cdp, pose):
+    """Take a car from the closet and check the steering strip on a phone."""
+    controls = page.locator("#house-car-controls")
+    expect(controls).to_be_hidden()
+    x, y = playroom_item(page, "toy-car", page.touchscreen.tap)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    car = page.locator("#playroom-toy-car-closet-1")
+    expect(car).to_have_attribute("aria-pressed", "true")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [floor_point(pose)]})
+    page.clock.run_for(120)
+    page.wait_for_timeout(65)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.clock.run_for(750)
+    expect(car).to_be_visible()
+    expect(controls).to_be_visible()
+    page.set_viewport_size({"width": 844, "height": 390})
+    page.clock.run_for(90)
+    expect(controls).to_be_in_viewport(ratio=0.99)
+    expect(page.locator(".room-viewport:visible")).to_be_in_viewport(ratio=0.99)
+    drive = controls.get_by_role("button", name="Drive forward")
+    box = drive.bounding_box()
+    point = {"x": box["x"] + box["width"] / 2, "y": box["y"] + box["height"] / 2}
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+    expect(drive).to_have_attribute("aria-pressed", "true")
+    before = car.get_attribute("transform")
+    page.clock.run_for(1200)
+    expect(car).not_to_have_attribute("transform", before)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchCancel", "touchPoints": []})
+    expect(drive).to_have_attribute("aria-pressed", "false")
+    page.set_viewport_size({"width": 390, "height": 844})
 
 
 def check_touch(browser, house, adoption):
@@ -1614,11 +1649,23 @@ def check_touch(browser, house, adoption):
       return hand.href.baseVal.startsWith("./assets/") && box.width > 0 && box.height > 0 &&
         getComputedStyle(hand).pointerEvents === "none";
     })""")
+    # Use the actual camera hit area with a second finger. Releasing both
+    # fingers must still land the baby and leave one photo for review.
+    shutter = page.locator("#house-camera-button").bounding_box()
+    second = {"x": shutter["x"] + shutter["width"] / 2, "y": shutter["y"] + shutter["height"] / 2, "id": 1}
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [dict(target, id=0), second]})
+    expect(pose).to_have_attribute("data-held", "true")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     expect(pose).not_to_have_attribute("data-held", "true")
     assert page.evaluate("visualViewport.pageTop") == top
     trace = page.evaluate("touches")
-    assert len(trace) == 2 and trace == [["pointerdown", trace[0][1]], ["pointerup", trace[0][1]]], trace
+    assert [kind for kind, _ in trace] == ["pointerdown", "pointerdown", "pointerup", "pointerup"], trace
+    fingers = {pointer for _, pointer in trace[:2]}
+    assert len(fingers) == 2 and fingers == {pointer for _, pointer in trace[2:]}, trace
+    camera = page.locator("#babyz-camera")
+    expect(camera).to_be_visible()
+    camera.get_by_role("button", name="Cancel").tap()
+    expect(camera).to_be_hidden()
     expect(pose).to_have_attribute("href", "#landing-0")
     frames = set()
     for _ in range(150):
@@ -1632,6 +1679,7 @@ def check_touch(browser, house, adoption):
     page.clock.run_for(450)
     expect(hands).to_have_count(0)
     check_teaching(page)
+    check_car_touch(page, cdp, pose)
     page.clock.resume()
     import_twin(page, *adoption)
     # Releasing a pan must allow Go To immediately, before Fit Room resets the drag.

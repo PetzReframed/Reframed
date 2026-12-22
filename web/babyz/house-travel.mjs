@@ -717,9 +717,16 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   bar.addEventListener("pointerdown", event => {
     // The bar lies above the room, so a press on it does not reach the room below.
     event.stopPropagation();
-    if (!event.isPrimary || event.button !== 0 || !handFree()) return;
+    if (controls.hidden || event.button !== 0 || cameraPointer !== null) return;
     const point = roomPoint(event);
-    if (point && cameraShown() && inside(cameraRect, point)) {
+    if (!point) return;
+    const camera = cameraShown() && inside(cameraRect, point);
+    // A second finger on the camera is the touch equivalent of Space with a baby or toy in hand.
+    if (!event.isPrimary) {
+      if (event.pointerType !== "touch" || !camera || event.target !== cameraButton || handFree()) return;
+      event.preventDefault();
+    } else if (!handFree()) return;
+    if (camera) {
       // do_depression_detection presses the camera button, and on_pic_button_pressed asks for a photo
       // (VA 0x653aa3, 0x652c2b).
       cameraPointer = event.pointerId;
@@ -727,7 +734,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       doc.dispatchEvent(new CustomEvent("babyz-house-camera-press"));
       return;
     }
-    if (!point || !inside(navRect, point)) return;
+    if (!inside(navRect, point)) return;
     // do_depression_detection presses the Nav button, and on_house_navigation_button_pressed plays the bar's sound
     // and shows the house (VA 0x652efa, 0x652d6e).
     barPointer = event.pointerId;
@@ -774,12 +781,17 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
     if (event.pointerId === cameraPointer) {
       cameraPointer = null;
-      lightCamera(roomPoint(event));
+      lightCamera(event.pointerType === "touch" ? null : roomPoint(event));
     }
     if (event.pointerId === housePointer) {
       housePointer = null;
       if (!house.hidden) highlight(roomPoint(event));
     }
+  });
+  doc.addEventListener("pointercancel", event => {
+    if (event.pointerId !== cameraPointer) return;
+    cameraPointer = null;
+    setCamera(0);
   });
   // A press anywhere outside the house closes it, and the press goes on to what it was on (VA 0x66fabe-0x66fac9,
   // 0x66fbf9-0x66fc04).
@@ -793,7 +805,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     open();
   });
   cameraButton?.addEventListener("click", event => {
-    if (event.detail !== 0 || !cameraShown() || !handFree()) return;
+    if (event.detail !== 0 || event.pointerType === "touch" || !cameraShown() || !handFree()) return;
     doc.dispatchEvent(new CustomEvent("babyz-house-camera-press"));
   });
   for (const entry of buttons) {
