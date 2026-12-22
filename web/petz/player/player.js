@@ -324,9 +324,14 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
       if (landing.quick) yaw = landing.yaws[index];
       pitch = Math.round(landing.pitch * (1 - tick / landing.ticks));
     } else if (action === "idle") {
-      const attention = drag ?? pointer;
-      const offset = attention ? attention.x - x : 38 * Math.sin(tick * 0.12);
-      watch = { x: Math.round(clamp(offset * 0.6, -95, 95)), y: 0 };
+      const attention = drag ?? (curiosity > 0 ? pointer : null);
+      if (attention) {
+        const [nx, ny] = view.points[actor.scruff];
+        watch = {
+          x: Math.round(clamp((attention.x - x - nx * fit) * 0.5, -86, 86)),
+          y: Math.round(clamp((attention.y - y + (ground - ny) * fit) * 0.3, -32, 32)),
+        };
+      }
     } else if (action === "pet") lead = -yaw;
     view = actor.pose(action === "drop" ? "carry" : action, index, yaw, pitch, watch, lead);
     if (turning) x = within(turn.foot - view.points[turn.pivot][0] * fit);

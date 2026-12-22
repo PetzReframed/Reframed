@@ -76,6 +76,10 @@ repeat the dangling poses while the pet swings. The hand follows the scruff in e
 edge of the player. If the head covers the scruff, the fingertips rest on the visible fur above it.
 A short lift reverses on release.
 
+The [head and eye controller](../../../web/petz/player/look.js) keeps its aiming speed between updates.
+Eyes lead the head toward the pointer, and idle glances pause on a point before returning to the viewer.
+During a stepping turn the controller accounts for the head rotation already in the animation.
+
 The player uses its own small set of behavior rules. A pet can look toward a moving pointer or approach it,
 explore the scene, stretch or wag its tail. It is more likely to rest after chasing a ball and explore after milk.
 These choices last only until the page closes. Generate a fresh block or file to update an existing player.
@@ -88,4 +92,5 @@ The preview warns about substitutions. Some nonstandard definitions cannot be dr
 [Player checks](../../../tests/petz/petz-player.test.mjs) cover companion files, the shared document, markup escaping,
 exclusion of extra data, walks, strokes and picking up. Other tests check the
 [drawing data](../../../tests/petz/petz-player-appearance.test.mjs),
-[turns](../../../tests/petz/petz-player-heading.test.mjs) and [offline modules](../../../tests/petz/petz-player-modules.test.mjs).
+[head movement](../../../tests/petz/petz-player-look.test.mjs), [turns](../../../tests/petz/petz-player-heading.test.mjs)
+and [offline modules](../../../tests/petz/petz-player-modules.test.mjs).

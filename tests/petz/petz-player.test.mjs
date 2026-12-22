@@ -51,12 +51,12 @@ function widget(alpha = 255) {
       walk: { count: 8, travel: [0, 2, 6, 10, 20, 26, 29, 30], entry: 2, exit: 5 },
       carry: { count: 8, entry: 2, exit: 5 },
       turn37: { count: 10 }, turn38: { count: 13 }, turn39: { count: 10 }, turn40: { count: 13 } },
-    pose(key, index, yaw, pitch) {
+    pose(key, index, yaw, pitch, watch) {
       const points = Array.from({ length: 67 }, () => [0, 0, 0]);
       points[36] = [index, -45, 0];
       points[50] = [Math.round(yaw / 8), 0, 0];
       return { points, gripY: -50, bottom: 0, left: -30, right: 30, top: -70, anchor: 30, baseline: 70,
-        image: { width: 60, height: 70, key, index, yaw, pitch } };
+        image: { width: 60, height: 70, key, index, yaw, pitch, watch } };
     },
   };
   const ctx = {
@@ -92,6 +92,20 @@ test("a stationary player only paints new poses and responds immediately to a pr
   stage.onpointerdown({ isPrimary: true, button: 2, pointerId: 1, clientX: 200, clientY: 230 });
   advance(25);
   assert.equal(poses.at(-1).key, "carry");
+});
+
+test("the pointer target is relative to the neck and clears on leaving the stage", () => {
+  const { stage, poses, advance } = widget();
+  stage.onpointermove({ isPrimary: true, clientX: 200, clientY: 173 });
+  advance(50);
+  assert.equal(poses.at(-1).watch.x, 0);
+  assert.ok(poses.at(-1).watch.y < 0);
+  stage.onpointermove({ isPrimary: true, clientX: 240, clientY: 220 });
+  advance(50);
+  assert.ok(poses.at(-1).watch.x > 0 && poses.at(-1).watch.y > 0);
+  stage.onpointerleave();
+  advance(50);
+  assert.equal(poses.at(-1).watch, null);
 });
 
 test("a reversal plants the rear paw and steps before walking to the requested point", () => {

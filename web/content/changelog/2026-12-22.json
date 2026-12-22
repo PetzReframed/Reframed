@@ -19,6 +19,10 @@
     {
       "type": "fix",
       "message": "Petz Player draws the preview and exported pet more smoothly in Edge. The X in the title bar is now centered."
+    },
+    {
+      "type": "tweak",
+      "message": "In Petz Player, pets glance around between rests and follow your pointer up and down. Their eyes lead the way as they turn their heads."
     }
   ]
 }

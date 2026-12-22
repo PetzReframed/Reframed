@@ -6,8 +6,7 @@ import { remapIndividualTexture } from "../individual-surface.js";
 import { NativeSurfaceLookups } from "../../shared/line-surface.js";
 import { NativeRandom } from "../../shared/native-random.js";
 import { eyelidAimTrace, eyelidExpressionTargets, stepBlink } from "../eyelids.js";
-import { headTargetFromScreen } from "../../shared/look-targets.js";
-import { headAimTrace, normalizePetzAngle } from "../motion.js";
+import { createPlayerLook, turnHead } from "./look.js";
 import { PosePixels } from "./pixels.js";
 
 // When the head obscures the scruff, bring the fingertips up to the
@@ -69,27 +68,18 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
   const normal = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
   let blink = { ...normal, countdown: 24, savedClosure: 20, closed: false, special: false };
   const needs = { shellField30: 1, asleep: false, fullness: 50, fatness: 50 };
-  let head = [32, 0, 0], previousYaw = -32, eyes = normal, lastKey, lastPose;
+  let look, eyes = normal, lastKey, lastPose;
   let shading;
   function pose(action, index, yaw, pitch, watch, lead) {
     const clip = clips[action];
     // Reframed's actor pitch rotates XY. Roll rotates YZ into the screen.
     const actorRotations = [{ yaw, pitch, roll: 0, tilt: 0 }];
-    let target = lead, gaze = { mode: 0 };
-    if (watch) {
-      const aim = headTargetFromScreen(watch, { neck: { x: 0, y: 0 }, reverse: false,
-        distanceDivisor: 10, bodyAlignment: yaw, trackingMode: 0, facing: 0, yawLimits: { min: -75, max: 75 } });
-      target = watch.x === 0 ? -yaw : aim.head.yaw;
-      gaze = aim.iris;
-    }
     const happy = action === "pet", relaxed = cat && action === "rest";
-    const arch = Math.sin(Math.PI * index / Math.max(1, clip.count - 1));
-    const goal = [Math.max(-64, Math.min(64, target)), happy ? Math.round(6 * arch) : 0,
-      happy ? Math.round(9 * arch) : 0];
-    // Keep the gaze in world coordinates when the shoulders catch up.
-    head[0] = Math.max(-75, Math.min(75, normalizePetzAngle(head[0] + previousYaw - yaw)));
-    previousYaw = yaw;
-    head = headAimTrace(head, goal, 1)[0];
+    const stroke = happy ? Math.sin(Math.PI * index / Math.max(1, clip.count - 1)) : 0;
+    look ??= createPlayerLook(yaw);
+    const { head: aim, gaze } = look(action, yaw, watch, lead, stroke);
+    const head = action.startsWith("turn") && headBall >= 0 ?
+      turnHead(aim, clip.frameRotations[index][headBall]) : aim;
     blink = stepBlink(blink, needs, next, () => {}).state;
     const expression = (happy || relaxed) && index < clip.count - 3 ?
       eyelidExpressionTargets(normal, happy ? "pleased" : "closed") : normal;
