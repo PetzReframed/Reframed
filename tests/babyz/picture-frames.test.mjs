@@ -313,8 +313,8 @@ test("replacing a camera picture detaches its pending gallery draw and saves onl
   assert.deepEqual(saved.rect, [110, 204, 146, 240]);
 });
 
-test("the camera puts a separate Red Picture Frame at the middle horizon plus 50 and keeps the photo on pickup", () => {
-  const records = new Map(), {clock, advance} = clockWith(keptIn(records)), page = attic();
+function atticWithCamera() {
+  const page = attic();
   const model = page.model("red-picture-frame");
   const photo = {key: "babyz0.jxl", id: "a".repeat(64)};
   const detail = {scene: page.scene, photo};
@@ -322,7 +322,38 @@ test("the camera puts a separate Red Picture Frame at the middle horizon plus 50
   model.id = "attic-camera-frame";
   page.scene.querySelector = ((original) => selector => selector === "template[data-camera-frame]"
     ? template : original(selector))(page.scene.querySelector);
+  return {page, detail, photo};
+}
+
+test("a frame can stay for the visit when the browser cannot keep its room list or its photo reference", () => {
+  for (const refused of ["all", "membership", "position"]) {
+    const records = new Map(), storage = keptIn(records);
+    const {page, detail} = atticWithCamera();
+    storage.setItem = (key, value) => {
+      if (key.endsWith(":toys") === (refused === "membership")) throw new Error("Full storage");
+      records.set(key, value);
+    };
+    const {clock} = clockWith(refused === "all" ? undefined : storage);
+    assert.ok(putPhotoInFrame(page.doc, detail, clock));
+    assert.equal(detail.saved, false);
+    assert.ok(page.doc.getElementById("attic-camera-frame-closet-1"));
+    assert.equal(records.size, refused === "all" ? 0 : 1);
+  }
+});
+
+test("an old house page cannot add a frame over freshly restored rooms", () => {
+  const records = new Map(), {clock} = clockWith(keptIn(records)), {page, detail} = atticWithCamera();
+  const find = page.doc.getElementById;
+  page.doc.getElementById = id => id === "babyz-storage" ? {dataset: {roomsRestored: "true"}} : find(id);
+  assert.equal(putPhotoInFrame(page.doc, detail, clock), false);
+  assert.equal(find("attic-camera-frame-closet-1"), null);
+  assert.equal(records.size, 0);
+});
+
+test("the camera puts a separate Red Picture Frame at the middle horizon plus 50 and keeps the photo on pickup", () => {
+  const records = new Map(), {clock, advance} = clockWith(keptIn(records)), {page, detail, photo} = atticWithCamera();
   assert.ok(putPhotoInFrame(page.doc, detail, clock));
+  assert.equal(detail.saved, true);
   const copy = page.doc.getElementById("attic-camera-frame-closet-1");
   const key = "babyz:Attic:toy:" + copy.id;
   assert.deepEqual(JSON.parse(records.get(key)).photo, photo);

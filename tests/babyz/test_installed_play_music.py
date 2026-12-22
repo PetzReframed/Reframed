@@ -260,6 +260,22 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("mov", "edx, dword ptr [ebp - 0x20]"), ("jmp", "0x606662"),
                           ("mov", "dword ptr [eax + 0x5420], 0x225"), ("mov", "dword ptr [ecx + 0x5420], 0x225")])
 
+    def test_stroking_an_instrumentalist_skips_the_ordinary_tickle_but_clapping_allows_it(self):
+        # State 39 sets the guard for types 25 and 37 except during actions 549 and 504.
+        # CheckForScrubbingOrTickling(true) checks the upper half. HandleTickling clears
+        # the guard and returns before it can detach a held instrument.
+        self.assertEqual(self.at(0x60563d, 0x605690, 0x6056a4, 0x6056b0, 0x6056b5, 0x6056bf, 0x6056c4, 0x6056ce,
+                                 0x6056d0, 0x6056dc, 0x6056ef, 0x605702, 0x605704, 0x60570e),
+                         [("cmp", "eax, 0x19"), ("cmp", "eax, 0x25"), ("jne", "0x6056b2"), ("je", "0x6056dc"),
+                          ("cmp", "dword ptr [ecx + 0x5420], 0x225"), ("je", "0x6056dc"),
+                          ("cmp", "dword ptr [edx + 0x5420], 0x1f8"), ("je", "0x6056dc"),
+                          ("mov", "dword ptr [ebp - 0x178], 1"), ("mov", "dword ptr [ebp - 0x178], 0"),
+                          ("mov", "byte ptr [eax + 0x51e0], cl"), ("je", "0x605714"), ("push", "1"),
+                          ("call", "dword ptr [edx + 0x714]")])
+        self.assertEqual(self.at(0x55b63d, 0x55b645, 0x55b64a, 0x55b651),
+                         [("mov", "al, byte ptr [edx + 0x51e0]"), ("je", "0x55b656"),
+                          ("mov", "byte ptr [ecx + 0x51e0], 0"), ("jmp", "0x55bb4c")])
+
     def test_state_39_s_entry(self):
         # PlayMusic2 keeps the rest of the shown action and enters state 39, which first checks for scrubbing or
         # tickling and reads the development stage in skill 2. The entry turns automatic talking off, clears the count
@@ -364,6 +380,13 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("cmp", "eax, dword ptr [0x7c71a0]"), ("je", "0x53274a"),
                           ("mov", "eax, dword ptr [edx + 0x7440]"), ("add", "eax, 1"),
                           ("mov", "dword ptr [ecx + 0x7440], eax")])
+        # RunUpdate's pointer starts 0x3b50 into the baby. Every 14th shell update removes a hand hit.
+        self.assertEqual(self.at(0x587712, 0x587719, 0x58771e, 0x587722, 0x58772a, 0x587730, 0x587739,
+                                 0x587745, 0x58774c, 0x587754),
+                         [("mov", "eax, dword ptr [ecx + 0x67c]"), ("mov", "ecx, 0xe"), ("idiv", "ecx"),
+                          ("jne", "0x58775e"), ("mov", "eax, dword ptr [edx + 0x38f0]"), ("sub", "eax, 1"),
+                          ("mov", "dword ptr [ecx + 0x38f0], eax"), ("cmp", "dword ptr [edx + 0x38f0], 0"),
+                          ("jge", "0x58775e"), ("mov", "dword ptr [eax + 0x38f0], 0")])
         # The Drum and the Floor Piano forward the playing baby to PushEvent for the baby's own notes.
         self.assertEqual(self.at(0x606558, 0x60655b, 0x606562, 0x6260cb, 0x6260d5, 0x606646, 0x606649, 0x60665d,
                                  0x633b9e, 0x633ba9, 0x6343fa, 0x634404),

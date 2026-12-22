@@ -1,11 +1,13 @@
 // Two forms share base records. Only the second projects the head and moves it in a face layer.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {adoptionPortrait, drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
+import {adoptionPortrait, babyHeadshot, drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
 
+import {createLook} from "../../web/babyz/look.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {savedBabyAppearance} from "../../web/babyz/save-copy.mjs";
 import {newBabyTraits} from "../../web/babyz/storage.mjs";
-import {fullBaby} from "./kept-baby-fixture.mjs";
+import {fullBaby, portraitHouse} from "./kept-baby-fixture.mjs";
 
 const ball = (diameter, fill) => ({diameter, fill, shown: true, outline: -1, outlineColor: -1, fuzz: 0, texture: null});
 
@@ -130,6 +132,49 @@ test("a changed head projection updates face layers without moving the original 
   assert.deepEqual(houseAppearance(source, "AB", undefined, 1), reference);
 });
 
+test("saved face offsets and projection move the body frame and both ends of a face layer together", () => {
+  const source = house();
+  // Anchor and head. A head turn of zero leaves a local x offset on x.
+  const raw = x => {
+    const bytes = Buffer.alloc(18);
+    bytes.writeInt16LE(x, 9);
+    return bytes.toString("base64");
+  };
+  source.appearances.projection = {ball: 1, choices: [null], geometry: {
+    indices: [0, 1], moves: [[1, -2, 0, 0]], percentages: [100],
+    frames: {1: raw(8), 2: raw(4), 3: raw(7)}, pairs: [[2, 3]],
+  }};
+  const original = structuredClone(source);
+  function read(moves, projection, name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little one]", name + ".lnz", "[Move]", moves, "[Project Ball]", projection, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials, 1);
+  }
+  const rendered = (view, layers = "") => drawBabyFrame(view, 1, null, 0, null, layers).data;
+  const picture = x => {
+    const expected = house();
+    expected.appearances.positions[1][1] = [x, 0, 0];
+    return rendered(houseAppearance(expected, "AB"));
+  };
+  // (8 + 5) / 2 truncates to 6. The layer adds trunc(12 / 2) - trunc(9 / 2).
+  const edited = read("1 5 0 0 1", "0 1 50");
+  assert.deepEqual(rendered(edited), picture(6));
+  assert.deepEqual(rendered(edited, "2:3"), picture(8));
+  assert.deepEqual(rendered(edited), picture(6));
+  assert.deepEqual(rendered(read("1 -25 0 0", "0 1 50")), picture(-8));
+  // A bad section leaves the other section usable.
+  for (const bad of ["1 -97 0 0", "1 1 0 0 0", "1 3 0 0\n1 1 0 0", "2 0 0 0", "0 0 0 0", "1 1 1", "[Move]\n1 0 0 0"]) {
+    assert.deepEqual(rendered(read(bad, "0 1 50")), picture(3), bad);
+  }
+  for (const bad of ["1 0 98", "0 1 151", "0 1 49", "0 1 75\n0 1 90", "0 500 250\n0 1 75", "[Project Ball]\n0 1 75"]) {
+    assert.deepEqual(rendered(read("1 5 0 0", bad)), picture(13), bad);
+  }
+  const stock = houseAppearance(source, "AB", undefined, 1);
+  assert.deepEqual(read("1 5 0 0", "0 1 50", "AG"), stock);
+  assert.deepEqual(read("1 5 0 0", "0 1 50", "AB", false), stock);
+  assert.deepEqual(read("1 -2 0 0", "0 1 100"), stock);
+  assert.deepEqual(source, original);
+});
+
 test("a generated save supplies body colors, iris outlines and size differences before frame and clothing changes", () => {
   const source = house(), choice = source.appearances.forms.AB;
   choice.sizeDifferences = [2, -2];
@@ -157,6 +202,209 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("a new portrait uses the imported baby's weight changes under its clothes", () => {
+  const cacheText = "[Little one]\r\nAb.lnz\r\n[Thin/Fat]\r\n5, -12, +24 ; body\r\n";
+  const bytes = fullBaby({cacheText, dependent: true, ancestry: true}), before = bytes.slice();
+  const {materials} = savedBabyLayout(bytes);
+  const source = portraitHouse(), expected = portraitHouse();
+  expected.appearances.forms.AB.form.thinFat = [[5, -12, 24]];
+  for (const fatness of [0, 20, 75, 85, 100]) {
+    const options = {appearance: "AB", seed: 20, fatness, outfit: {worn: ["Top"]}};
+    const picture = babyHeadshot(source, {...options, materials});
+    assert.ok(picture.subarray(1064).includes(80));
+    assert.deepEqual(picture, babyHeadshot(expected, options));
+    const original = babyHeadshot(source, options);
+    if (fatness < 20 || fatness > 75) assert.notDeepEqual(picture, original);
+    else assert.deepEqual(picture, original);
+  }
+  assert.deepEqual(source, portraitHouse());
+  assert.deepEqual(bytes, before);
+});
+
+test("an imported baby's head stops at its saved limits when looking either way", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.head = {neck: 0, balls: [1], yaw: [-35, 35], pitch: [-20, 25]};
+  const before = structuredClone(source);
+  function read(yaw, pitch = "-6 9", name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little one]", name + ".lnz", "[Head Rotation Limits]", yaw,
+      "[Head Tilt Limits]", pitch, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials);
+  }
+  const view = read("-12, 7");
+  const look = createLook(view.head);
+  for (const side of [-1, 1]) {
+    look.earCock({turn: 0, aims: [side * 30, side * 20, 0]});
+    for (let i = 0; i < 16; i++) look.step();
+    assert.deepEqual(look.head(), side < 0 ? [-12, -6, 0] : [7, 9, 0]);
+  }
+  assert.deepEqual(view.head.balls, [1]);
+  assert.deepEqual(read("0 0", "-128 128").head, {...form.head, yaw: [0, 0], pitch: [-128, 128]});
+  for (const bad of ["5 20", "-20 -5", "3", "-129 0", "0 129", "-20 30 0", "-.5 2",
+    "-4 4\n-1 6", "-4 4\n[Head Rotation Limits]\n-3 7"]) {
+    assert.deepEqual(read(bad).head, {...form.head, pitch: [-6, 9]}, bad);
+  }
+  assert.deepEqual(read("-6 6", "invalid").head, {...form.head, yaw: [-6, 6]});
+  assert.deepEqual(read("-6 6", "-4 4", "AG").head, form.head);
+  assert.deepEqual(read("-6 6", "-4 4", "AB", false).head, form.head);
+  assert.deepEqual(source, before);
+  delete form.head;
+  assert.equal(read("-4 4").head, undefined);
+});
+
+test("a matched saved body keeps its point scale, ball size and drawing switches", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.scales = {points: 100, balls: 100};
+  source.clothing.garments.hat.scales = [1, 1.25, 10];
+  const before = structuredClone(source);
+  const cacheText = "[Little one]\nAB.lnz\n[Default Scales]\n80\n125\n[Draw Small Balls]\n1\n[Draw Linez Before Ballz]\n1\n";
+  const saved = savedBabyLayout(fullBaby({cacheText})).materials;
+  const view = houseAppearance(source, "AB", saved);
+  assert.deepEqual(view.scales, {points: 80, balls: 125});
+  assert.equal(view.drawSmallBalls, true);
+  assert.equal(view.drawLinesBeforeBalls, true);
+  assert.deepEqual(view.clothing.garments.hat.scales, [1.25, 1, 10]);
+  assert.deepEqual(source, before);
+});
+
+test("one malformed display setting keeps its stock value without discarding other sections", () => {
+  const source = house();
+  function read(rows, name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little one]", name + ".lnz", "[256 Eyelid Color]", "43", rows, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials);
+  }
+  const valid = "[Default Scales]\n90\n110\n[Draw Small Balls]\n1";
+  assert.deepEqual(read(valid, "AG").scales, source.scales);
+  assert.equal(read(valid, "AB", false).drawSmallBalls, false);
+  for (const bad of ["0\n100", "-80\n75", "101", "100 100", "100\n100\n100", "100\n999999", "50\nx",
+    "90\n120\n[Default Scales]\n70\n98", "[Default Scales]\n100\n100"]) {
+    const view = read("[Default Scales]\n" + bad + "\n[Draw Linez Before Ballz]\n1");
+    assert.deepEqual(view.scales, source.scales, bad);
+    assert.equal(view.drawLinesBeforeBalls, true);
+    assert.equal(view.lidColors.upper, source.palette[43]);
+  }
+  const view = read(valid + "\n[Draw Small Balls]\n1\n[Draw Linez Before Ballz]\n2");
+  assert.deepEqual(view.scales, {points: 90, balls: 110});
+  assert.equal(view.drawSmallBalls, false);
+  assert.equal(view.drawLinesBeforeBalls, false);
+});
+
+test("an unsafe or mismatched weight table keeps the stock changes without dropping other saved colors", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.thinFat = [[0, -8, 24], [1, 0, 25]];
+  function read(rows, name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little one]", name + ".lnz", "[256 Eyelid Color]", "88", "[Thin/Fat]", rows, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials);
+  }
+  const valid = "0 -3 10";
+  assert.deepEqual(read(valid).thinFat, [[0, -3, 10]]);
+  assert.deepEqual(read(valid, "AG").thinFat, form.thinFat);
+  assert.deepEqual(read(valid, "AB", false).thinFat, form.thinFat);
+  for (const bad of ["1 ? 1", "1 1", "1 1 2 3", "-1 2 3", "2 1 2", "645 2 3", "1 -33 0", "1 0 33",
+    "1 999999 1", "0 0 0", "[Thin/Fat]\n1 0 1", "[Ballz Info]\n30 -1 0 0 -1 0 0 -1"]) {
+    const view = read(valid + "\n" + bad);
+    assert.deepEqual(view.thinFat, form.thinFat, bad);
+    assert.equal(view.lidColors.upper, source.palette[88]);
+  }
+});
+
+test("a saved weight change on an added ball requires the same attachment", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.attached = {2: [1, 0, 10, 0]};
+  form.balls.push(ball(6, 30));
+  form.addedGroups.push(0);
+  function read(parent) {
+    const cacheText = "[Little one]\nAB.lnz\n[Add Ball]\n" + parent +
+      " 0 10 0 30 -1 0 0 0 -1 6 0 0 -1 -1\n[Thin/Fat]\n0 -1 2\n2 -2 3\n";
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
+  }
+  assert.deepEqual(read(1).thinFat, [[0, -1, 2], [2, -2, 3]]);
+  assert.equal(read(0).thinFat, undefined);
+});
+
+test("saved omissions hide details without changing the pose, stock form or other saves", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  choice.headBall = 0;
+  choice.form.balls.push(ball(8, 15), {...ball(6, 42), shown: false});
+  choice.form.attached = {2: [1, 0, 15, 0], 3: [1, 0, 20, 0]};
+  choice.form.addedGroups = [0, 0];
+  function read(rows, {parent = 1, name = "AB", matchingCaches = true} = {}) {
+    const cacheText = ["[Little one]", name + ".lnz", "[Add Ball]",
+      parent + " 0 15 0 15 -1 0 0 0 -1 8 0 0 -1", "1 0 20 0 42 -1 0 0 0 -1 6 0 0 -1",
+      "[Omissions]", rows, "[256 Eyelid Color]", "43", ""].join("\n");
+    const bytes = fullBaby({cacheText, matchingCaches});
+    return houseAppearance(source, "AB", savedBabyLayout(bytes).materials);
+  }
+  const stock = structuredClone(source);
+  const shown = view => view.balls.map(b => b.shown);
+  const original = houseAppearance(source, "AB");
+  const hidden = read("2 ; hair");
+  assert.deepEqual(shown(hidden), [true, true, false, false]);
+  assert.deepEqual(hidden.attached, original.attached);
+  assert.notDeepEqual(drawBabyFrame(hidden, 1).data, drawBabyFrame(original, 1).data);
+  assert.deepEqual(shown(read("1\n3 tooth")), [true, false, true, false]);
+  assert.deepEqual(source, stock);
+  for (const options of [{parent: 0}, {name: "AG"}, {matchingCaches: false}]) {
+    assert.deepEqual(shown(read("1\n2", options)), shown(original));
+  }
+  for (const extra of ["2", "1 2", "0", "4", "-1", "not a ball", "[Omissions]\n1"]) {
+    const view = read("2\n" + extra);
+    assert.deepEqual(shown(view), shown(original), extra);
+    assert.equal(view.lidColors.upper, source.palette[43]);
+  }
+});
+
+test("paired caches draw the saved lines and lashes on the selected face", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  const at = (x, y, z) => [x, y, z, 0, 0, 0];
+  source.frames = {1: {frame: [at(-14, 0, 12), at(-14, 0, 11), at(14, 0, 10), at(14, 0, 9),
+                              at(14, -32, 4), at(-14, -32, 3)]}};
+  source.appearances.positions = {};
+  Object.assign(form, {baseBallCount: 6, eyes: [{eye: 0, iris: 1}, {eye: 2, iris: 3}],
+    balls: [ball(20, 40), ball(4, 200), ball(20, 40), ball(4, 200), ball(10, 60), ball(10, 60)]});
+  const before = structuredClone(source);
+  const cacheText = ["[Little one]", "AB.lnz", "[Linez]", "4 5 0 9 0 255 80 100 -2 2",
+    "[Eyelash Info]", "4, 6, 5, -1", "16", "50", "8", "4 -1", "5 -1", ""].join("\n");
+  const saved = houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
+  assert.deepEqual(saved.lines, [{start: 4, end: 5, fuzz: 0, fill: 7, left: 244, right: 245,
+    startWidth: 80, endWidth: 100, outline: 0, mode: 2}]);
+  assert.deepEqual(saved.eyelashes, {lengths: [4, 6, 5], angle: 16, spacing: 50, color: 8, brows: [[4], [5]]});
+  const lids = {leftClosure: 25, rightClosure: 25, leftSlant: 0, rightSlant: 0};
+  const {data} = drawBabyFrame({...saved, lids}, 1);
+  for (const color of [7, 8]) assert.ok(data.some((value, i) => i % 4 === 0 && value === color));
+  assert.deepEqual(source, before);
+});
+
+test("a malformed section keeps just that part of the selected face", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.eyelashes = {lengths: [2, 3], angle: 10, spacing: 40, color: 60, brows: [[0], [1]]};
+  const row = "0 1 0 -1 -1 -1 100 100 -2 3";
+  const lashes = "4 6 -1\n15\n50\n18\n0 -1\n1 -1";
+  function read(lines, eyes, matchingCaches = true, name = "AB") {
+    const cacheText = ["[Little one]", name + ".lnz", "[Linez]", lines, "[Eyelash Info]", eyes, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials);
+  }
+  const stock = houseAppearance(source, "AB");
+  assert.deepEqual(read(row, lashes, false), stock);
+  assert.deepEqual(read(row, lashes, true, "AG"), stock);
+  for (const bad of ["<bad>", "0 1 2", "2" + row.slice(1), row + " 4", row.replace("100", "999999"),
+    row.replace("-1", "256"), row.slice(0, -1) + "4", "[Linez]\n" + row, (row + "\n").repeat(645)]) {
+    const saved = read(row + "\n" + bad, lashes);
+    assert.deepEqual(saved.lines, stock.lines);
+    assert.equal(saved.eyelashes.color, 18);
+  }
+  for (const bad of ["4 -1", "4 ".repeat(31) + "-1", "5 5 -1\n5", "5 x -1"]) {
+    assert.deepEqual(read(row, lashes.replace("4 6 -1", bad)).eyelashes, stock.eyelashes);
+  }
+  for (const bad of [lashes.replace("15", "65"), lashes.replace("50", "999999"), lashes.replace("18", "256"),
+    lashes.replace("0 -1", "2 -1"), lashes + "\n1", "[Eyelash Info]\n" + lashes]) {
+    const saved = read(row, bad);
+    assert.deepEqual(saved.eyelashes, stock.eyelashes);
+    assert.equal(saved.lines[0].mode, 3);
+    assert.equal(saved.lines[0].outline, -1);
+  }
+  assert.equal(read(row, lashes.replace("18", "-1")).eyelashes, null);
+});
+
 test("saved color changes follow the marked balls, connecting lines, paint groups and eyelids", () => {
   const source = house(), choice = source.appearances.forms.AB;
   choice.headBall = 0;
@@ -165,11 +413,12 @@ test("saved color changes follow the marked balls, connecting lines, paint group
   source.appearances.textureNames = ["B_BLOND1"];
   source.appearances.textures = ["hair"];
   const before = structuredClone(source);
-  const cacheText = ["B_Blond1.bmp 0", "[Ballz Info]", "61 0 -1 0 1 0 8 0", "8 255 -1 0 1 0 8 -1",
-    "[256 Eyelid Color]", "9", "[Paint Ballz]", "1 20 0 1 0 9 -1 0 -1 14 -1",
+  const cacheText = ["B_Blond1.bmp 0", "[Little one]", "AB.LNZ", "[Ballz Info]", "61 0 -1 0 1 0 8 0", "8 255 -1 0 1 0 8 -1",
+    "[256 Eyelid Color]", "9", "[Linez]", ...[71, -1, -2].map(fill => "0 1 0 " + fill + " -1 -1 100 100 -1 1"),
+    "[Paint Ballz]", "1 20 0 1 0 9 -1 0 -1 14 -1",
     ...Array(17).fill("0 -8 0 0 1 226 -1 0 -1 -1 -1"), ""].join("\n");
   function shown(active, legacy, fill = 0, lid = 8, matchingCaches = true) {
-    const bytes = fullBaby({cacheText, dependent: true, matchingCaches, editBody(body) {
+    const bytes = fullBaby({cacheText, code: "", dependent: true, matchingCaches, editBody(body) {
       const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
       const at = 0xe10 - 0x435;
       body.set([active, legacy], at);
@@ -181,7 +430,8 @@ test("saved color changes follow the marked balls, connecting lines, paint group
       view.setInt32(groups + 15 * 4 + 4, fill, true);
       return body;
     }});
-    return houseAppearance(source, "AB", savedBabyLayout(bytes).materials);
+    const layout = savedBabyLayout(bytes);
+    return houseAppearance(source, savedBabyAppearance(bytes, layout), layout.materials);
   }
   const changed = shown(1, 0);
   assert.deepEqual(changed.balls.map(b => [b.fill, b.outlineColor, b.texture]), [[0, 244, null], [248, 245, null]]);
@@ -191,7 +441,7 @@ test("saved color changes follow the marked balls, connecting lines, paint group
   assert.equal(changed.spots[0].fill, 226);
   const original = shown(0, 0);
   assert.deepEqual(original.balls.map(b => [b.fill, b.texture]), [[61, 0], [248, null]]);
-  assert.equal(original.lines[0].fill, 68);
+  assert.equal(original.lines[0].fill, 71);
   assert.equal(original.paintBalls[0].fill, 7);
   assert.equal(original.lidColors.upper, source.palette[7]);
   assert.deepEqual(shown(1, 1), original);

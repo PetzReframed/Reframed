@@ -205,7 +205,8 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
       else { assert.equal(name, "transform"); this.translation = value; }
     },
     getScreenCTM: () => ({inverse: () => ({scale: 2, left: 100, top: 200})}),
-    ownerSVGElement: {getScreenCTM: () => ({inverse: () => ({scale: 2, left: 0, top: 0})}),
+    ownerSVGElement: {viewBox: {baseVal: {x: 0, y: 0, width: 320, height: 320}},
+                      getScreenCTM: () => ({inverse: () => ({scale: 2, left: 0, top: 0})}),
                       createSVGPoint: () => ({matrixTransform({scale, left, top}) {
       return {x: (this.x - left) / scale, y: (this.y - top) / scale};
     }})},
@@ -512,7 +513,7 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
   const {hear: hearLook, looks} = lookList();
-  const baby = {room, timers, resumes: 0, goals: [], words, looks};
+  const baby = {room, nodes, timers, resumes: 0, goals: [], words, looks};
   const doc = {prefix, getElementById: id => nodes[id], dispatchEvent: hearLook};
   if (grip) {
     for (const id of frames) nodes[id].dataset.headBall = "0,-50";
@@ -545,6 +546,40 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
   };
   return baby;
 }
+
+test("carrying respects each room margin as the pose changes under a still pointer", () => {
+  const baby = heldBaby(["entry-reference-0", "held-reference-0", "held-reference-1", "landing-0"]);
+  Object.assign(baby.room.ownerSVGElement.viewBox.baseVal, {x: 20, y: 30});
+  Object.assign(baby.nodes["held-reference-1"].dataset, {hitBalls: "[[81,20,-12,25]]", holdCenter: "20,-12"});
+  baby.press(60, 110);
+  baby.move(-500, -500);
+  // The first frame extends 17 pixels each way, including the five-pixel border.
+  assert.equal(baby.room.transform, "translate(-38 -53)");
+  assert.equal(baby.tick(), "held-reference-1");
+  // The second frame spans (-10,-42) through (50,18) before translation.
+  assert.equal(baby.room.transform, "translate(-45 -28)");
+  baby.move(200, 100);
+  assert.equal(baby.room.transform, "translate(180 112)");
+  baby.release(900, 800);
+  assert.equal(baby.room.href, "#landing-0");
+  assert.equal(baby.room.transform, "translate(365 247)");
+});
+
+test("an outside release or lost capture lowers the baby from its last displayed grip", () => {
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "held-still-0", "landing-0"]);
+    baby.press(60, 110);
+    baby.move(-500, -500);
+    baby.release(500, -500, type);
+    const x = type === "pointerup" ? 378 : -58;
+    assert.equal(baby.room.transform, `translate(${x} -83)`);
+    for (const [, y] of descentPositions([x, -83], [x, 120], 20)) {
+      assert.equal(baby.tick(), "held-still-0");
+      assert.equal(baby.room.transform, `translate(${x} ${y})`);
+    }
+    assert.equal(baby.tick(), "landing-0");
+  }
+});
 
 test("right drag lifts a baby and consumes just its own menu before or after release", () => {
   for (const afterRelease of [false, true]) {
@@ -585,6 +620,19 @@ test("overlapping babies give one pickup to the frontmost visible ball in either
     assert.equal(recordPicked, false);
     assert.equal(main.room.href, guestFirst ? "#entry-reference-0" : "#held-reference-0");
     assert.equal(guest.room.href, guestFirst ? "#playmate1-held-reference-0" : "#playmate1-entry-reference-0");
+  }
+});
+
+test("a record takes the press over a baby only when drawn in front", () => {
+  for (const zIndex of ["1", "3"]) {
+    const record = {style: {zIndex}};
+    const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {},
+      closest: selector => selector === "[data-record-layer]" ? record : null});
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0"], {shared});
+    baby.room.ownerSVGElement.style = {zIndex: "2"};
+    shared.dispatchEvent(Object.assign(new Event("pointerdown"),
+      {clientX: 60, clientY: 110, pointerId: 1, isPrimary: true, button: 0}));
+    assert.equal(baby.room.href, zIndex === "1" ? "#held-reference-0" : "#entry-reference-0");
   }
 });
 

@@ -138,6 +138,10 @@ The search gives goal 32 a sleepy value of 0. The baby finishes the current acti
 
 Goal 32 starts plan 35 with the token's value (VA `0x54d752`), which `BabyPlanSleep::Execute` makes the sleepy byte before it calls `Sleep0` (VA `0x575fcf–0x575ff2`). `Sleep0` keeps the rest of the current action with `ResetStack(0, 5)` and enters state 43, `BabyStateSleep` (VA `0x52d0c6`). Its entry (VA `0x5649c3`) gives a sleepy baby action 575 and pushes the tummy's sleep, 485 (`0x564a0f–0x564a4f`), and gives any other action 2. The asleep byte takes the sleepy byte (`0x564bd8–0x564c26`). Each update pops and runs `HandleSleepCues`, and at a completed action `HandleSleepScripts(true)` gives the next action, which the state pushes and pops (`0x564d11–0x564da6`). Its false ends the plan step with status 3. A baby put down asleep on the floor therefore sleeps there on its tummy and, once rested, stretches, crawls, gets up with 571, sits up with a yawn in 572 and goes back to the planner.
 
+**Waking a baby by touch.** Press beside the baby and [stroke it](autonomous-play.md#tickling) to interrupt a yawn or wake it from a floor nap. A baby put down asleep can respond once it finishes landing. A direct press on the baby still picks it up. In the crib, goal 15 at priority 100 keeps a stroke from interrupting sleep.
+
+The sleeping landing adds goal 32 at priority 99 (`0x53c2e6`). When action 641 finishes, `ResumeAfterHeld(true)` turns goal processing back on (`0x53cb4d`, `0x53dff7–0x53e014`). It stays on in state 43. A tickle switches to state 49, so [the baby wakes](bugs/port/waking-a-baby-on-the-floor.md) without playing the usual stretch. When the hand stops, the planner chooses what to do next.
+
 ## The crib and travel
 
 A baby in its crib stays behind when the player leaves the Nursery, because `BabyStateInCrib` gave it the permission that `Area::RealExitArea` and `Area::MoveChrz` test ([leaving a room](travel.md#leaving-a-room)). While the area is not the Nursery, `CursorSprite::RunUpdate` (VA `0x5dccea`) looks at the crib list each update (`0x5dcd0e–0x5dcd5a`):
@@ -243,6 +247,7 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 - [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
 - [A sleeping baby drifted on the wrong update](bugs/port/crib-clock.md)
 - [A baby waking on its tummy skipped a gesture and always crawled the same way](bugs/port/tummy-wake-up.md)
+- [Stroking a baby could never wake it from a floor nap](bugs/port/waking-a-baby-on-the-floor.md)
 
 ### Original
 

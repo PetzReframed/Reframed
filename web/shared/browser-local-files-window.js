@@ -59,7 +59,8 @@
 //     row was clicked (boxed: on its box, twice: twice within half a second); space(entry): Space, true when taken.
 //   - keyRefused(entry, key): Delete, F2 or Enter on a row; true when the game said why not.
 //   - downloads(folder), renames(folder), deletes(folder): false where the folder has no such action.
-//   - addBegin(), addFile(file, bytes, conflicts), addEnd(): the files of one Upload or drop. addFile stores the file
+//   - addBegin(names), addFile(file, bytes, conflicts), addEnd(): one group of an Upload or drop. The names include
+//     files whose bytes may fail to load, so companion files can still be recognized. addFile stores the file
 //     or pushes {found, key, mine, game} to conflicts; a throw is the file's refusal. keep(found, replace): stores a
 //     conflict the player answered Replace to. replaceQuestion(question): its text (default: the two sentences).
 //   - deletesMultiple(folder): opt in to one confirmation for selected files, each removed with its usual safeguards.
@@ -500,7 +501,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
       index+=members.length;
       continue;
      }
-     hooks.addBegin?.();
+     hooks.addBegin?.(members.map(file=>file.name));
      for(const file of members){
       if(!alive())return '';
       progress.textContent=t('localFiles.progress.reading',{name:file.name,index:++index,total:rows.length});await pause();

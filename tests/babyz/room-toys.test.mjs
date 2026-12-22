@@ -81,7 +81,7 @@ test("the Playroom's ball keeps where it was left under the Playroom's name and 
 
 // Keep the real toy and its hand and motion listeners. The Frog chest accepts the drawn
 // centre in (56,68)–(80,95) and confirms a restored slot, as the chest's document listeners do.
-function travellingBall(records, acceptSlot = true, hasPicture = true) {
+function travellingBall(records, acceptSlot = true, hasPicture = true, largerOnly = false) {
   const time = clockWith(keptIn(records), () => 8 / 32768), doc = new EventTarget();
   const ball = ballToy("playroom-star-ball", {toyKind: "star-ball", toySize: "50", room: "Playroom"});
   const frame = ball.querySelectorAll()[0], view = ball.ownerSVGElement;
@@ -133,6 +133,10 @@ function travellingBall(records, acceptSlot = true, hasPicture = true) {
     return svg;
   }
   home.append(model(ball));
+  if (largerOnly) {
+    ball.dataset.largerOnly = "";
+    view.setAttribute("display", "none");
+  }
   const drops = [], restores = [];
   doc.addEventListener("babyz-chest-drop", ({detail}) => {
     const {point, hand, slot} = detail, [x, y] = point;
@@ -147,6 +151,42 @@ function travellingBall(records, acceptSlot = true, hasPicture = true) {
   restoreMembership(doc, time.clock);
   return {...time, ball, view, home, family, drops, restores, doc};
 }
+
+test("the smaller first fill restores a moved toy in its own room, another room and the Frog", () => {
+  const records = new Map(), key = "babyz:Playroom:toy:playroom-star-ball";
+  const small = () => travellingBall(records, true, true, true);
+  const saved = {rect: [100, 30, 136, 66], elasticity: 92, friction: 33};
+  // An untouched room has no record. An invalid placement cannot bring the omitted toy into play.
+  assert.equal(small().view.display, "none");
+  records.set(key, JSON.stringify({...saved, rect: [10, 15, 11, 16]}));
+  assert.equal(small().view.display, "none");
+  records.set(key, JSON.stringify(saved));
+  const local = small();
+  assert.equal(local.view.display, undefined);
+  assert.equal(local.view.parentElement, local.home);
+  assert.equal(local.ball.transform, "translate(100 30)");
+  records.set(key, JSON.stringify({...saved, destination: "Family Room"}));
+  const visitor = small();
+  assert.equal(visitor.view.display, undefined);
+  assert.equal(visitor.view.parentElement, visitor.family);
+  assert.equal(visitor.ball.transform, "translate(100 30)");
+  records.set(key, JSON.stringify({...saved, chest: 0}));
+  const packed = small();
+  assert.deepEqual(packed.restores, [[true, true, 0, false]]);
+  assert.equal(packed.ball.dataset.chestSlot, "0");
+  assert.equal(packed.view.display, "none");
+  // A toy put away in the closet still has its old rectangle. A closet copy gets its own record.
+  const copy = "playroom-star-ball-closet-1";
+  records.set(key, JSON.stringify(saved));
+  records.set(key + "-closet-1", JSON.stringify({...saved, destination: "Family Room"}));
+  records.set("babyz:Playroom:toys", JSON.stringify({away: ["playroom-star-ball"], copies: [copy]}));
+  const away = small();
+  assert.equal(away.view.display, "none");
+  const separate = away.doc.getElementById(copy);
+  assert.equal(separate.dataset.largerOnly, undefined);
+  assert.equal(separate.ownerSVGElement.display, undefined);
+  assert.equal(separate.closest(".scene"), away.family);
+});
 
 test("the Frog chest moves the same ball to another room and back, including a reload inside the chest", () => {
   const records = new Map(), key = "babyz:Playroom:toy:playroom-star-ball";
@@ -2075,7 +2115,7 @@ test("a press on the Cracker Box below its top lifts the box by (300, 300) with 
   page.box.pointerdown({...HAND, clientX: 110, clientY: 125});
   assert.deepEqual([page.scene.dataset.heldToy, page.box.transform], ["kitchen-cracker-box", "translate(-190 -175)"]);
   page.box.pointerup({...HAND, clientX: 110, clientY: 125});
-  // A box is no treat: no box is asked to take it.
+  // A treat box cannot take itself back.
   assert.deepEqual(sounds, ["babyz-cracker-box-pickup", "babyz-cracker-box-drop"]);
   const {friction, elasticity} = JSON.parse(records.get("babyz:Kitchen:toy:kitchen-cracker-box"));
   assert.deepEqual([friction, elasticity], [29, 7]);
@@ -2086,6 +2126,27 @@ function letGo(toy, x, y) {
   toy.pointermove({...HAND, clientX: x, clientY: y});
   toy.pointerup({...HAND, clientX: x, clientY: y, timeStamp: 31});
 }
+
+test("only the open Cookie Jar on the floor can stop a Cracker Box from going back into the closet", () => {
+  for (const state of ["open", "closed", "hidden", "held", "tray"]) {
+    const {clock} = clockWith(keptIn(new Map()), () => 0);
+    const {doc, scene, box, jar} = kitchenBoxPage([]);
+    const find = scene.querySelector;
+    scene.querySelector = selector => selector === ".closet-contents[data-keeps]" ? {} : find(selector);
+    let asked = false;
+    doc.addEventListener("babyz-closet-drop", event => { asked = true; event.preventDefault(); });
+    for (const toy of [box, jar]) bindNurseryToy(toy, clock);
+    if (state !== "closed") jar.pointerdown({...HAND, clientX: 110, clientY: 166});
+    if (state === "hidden") jar.ownerSVGElement.display = "none";
+    if (state === "held") jar.dataset.babyHolder = "1";
+    if (state === "tray") jar.dataset.chairSlot = "1";
+    box.pointerdown({...HAND, clientX: 110, clientY: 125});
+    // (118, 150) lies in the open jar's band and the dropped box's own band.
+    letGo(box, 400, 432);
+    assert.equal(asked, state !== "open", state);
+    assert.equal(box.ownerSVGElement.display === "none", state !== "open", state);
+  }
+});
 
 for (const [kind, lift, take, x, y] of [["box", 125, 124, 400, 392], ["jar", 180, 140, 415, 440]]) {
   test(`the Kitchen's ${kind} gives and takes snacks where the chest left it, including after a reload`, () => {

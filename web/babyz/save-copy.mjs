@@ -213,6 +213,9 @@ export function frameBabySave({id, baby, sessionId, body, portrait}) {
   view.setUint32(0x318, 0x0acb0002, true);
   bytes.set(adoptionUuid(id), 0x320);
   bytes.set(new TextEncoder().encode(soloCode(baby)), 0x330);
+  // CreateBaby stores the adopted flag at LoadInfo+0x530 (0x610088).
+  // CheckForAdoptedBabyz starts adoption again if it is zero (0x60f0ee).
+  bytes[0x430] = 1;
   view.setInt32(0x431, baby.loadType, true);
   bytes.set(body, headerSize);
   bytes.set(portraitMarker, end);

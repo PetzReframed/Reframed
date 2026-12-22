@@ -9,10 +9,11 @@ import {addPage, appendBookPhoto, BOOK_MENU, BOOK_NAME_LIMIT, BOOK_PAGES, BOOK_W
   buttonStates, CAPTION_LIMIT, changePhoto, CHOOSE_BOOK, COVER, DELETE_PAGE, deletePage, deletePhoto, firstPage,
   fullBook, fullMove, GROUP_PHOTO, inDragStrip, insertPage, keepBook, lastPage, loadBook, MESSAGE, MOVE_PAGE, movePage,
   moveTargets, NAME_BOOK, NEW_CAPTION, nextPage, openBookKey, openingPage, pageLine, pagePhoto, pageState, photoPlace,
-  PICK_PHOTO, PICK_PROMPTS, picturedBooks,
-  previousPage, setCaption, typedBookName} from "./book-plan.mjs";
+  photoInBooks, PICK_PHOTO, PICK_PROMPTS, picturedBooks,
+  previousPage, readBook, setCaption, storedBookText, typedBookName} from "./book-plan.mjs";
 import {dialogPixels} from "./camera-plan.mjs";
-import {createBabyzPhotoGallery, loadShared} from "./photos.mjs";
+import {gameBitmap, gamePalette} from "./local-files-plan.mjs";
+import {createBabyzPhotoGallery, galleryBitmap, loadShared} from "./photos.mjs";
 import {bookOwners} from "./storage.mjs";
 
 const IDS = Object.freeze({art: "babyz-book-art", open: "babyz-book-open", window: "babyz-book",
@@ -156,6 +157,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
   });
   // The book shown, its pages and the page shown; busy while a command waits for the player or the gallery.
   let name = null, pages = [], at = COVER, busy = false, view = null, pointer = [-1, -1], drawing = 0;
+  let savedText = null, unsavedCaption = false;
   // The name the player typed for the book of a baby the page knows by no name, for the page's later photos.
   let typed = null;
 
@@ -237,11 +239,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     dialog.append(menu);
     doc.body.append(dialog);
 
-    caption.addEventListener("input", () => {
-      if (at < 0) return;
-      const result = setCaption(pages, at, caption.value);
-      if (keep(result)) pages = result.pages;
-    });
+    caption.addEventListener("input", saveCaption);
     // The pointer: the buttons light under it and act when pressed, and the strip along the top drags the window
     // (update_bitmapped_buttons, VA 0x4ff79d; on_left_mouse_button_down, VA 0x4ff6d2).
     let drag = null;
@@ -325,14 +323,13 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     context.clearRect(0, 0, canvas.width, canvas.height);
     if (at < 0) return;
     const page = pages[at];
+    let bitmap;
     try {
       const shelf = await getGallery();
       const item = pagePhoto(page, (await shelf.items()).filter(entry => entry.kind === "photo"));
       let source, width, height;
       if (item?.format === "bmp") {
-        // A bitmap that Local Files took in is kept as it came (local-files.mjs), and the browser decodes it.
-        const view = doc.defaultView ?? globalThis;
-        source = await view.createImageBitmap(new view.Blob([await shelf.file(item)], {type: "image/bmp"}));
+        source = bitmap = await galleryBitmap(doc, shelf, item);
         ({width, height} = source);
       } else if (item) {
         const pixels = await shelf.pixels(item);
@@ -353,23 +350,38 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       context.drawImage(source, ...photoPlace(width, height, canvas.width, canvas.height));
     } catch (error) {
       if (turn === drawing) say("The page's photo could not be shown: " + error.message);
+    } finally {
+      bitmap?.close?.();
     }
   }
 
   // Keeps a changed book; answers whether it was kept.
-  function keep(result, owner = name) {
+  function keep(result) {
     try {
-      keepBook(storage, owner, result.pages);
+      savedText = keepBook(storage, name, result.pages, savedText);
       return true;
     } catch (error) {
       say("The Baby Book could not be kept: " + error.message);
       return false;
     }
   }
+  // Leave a refused caption in the edit box for copying or a later retry.
+  function saveCaption() {
+    if (at < 0) return true;
+    const result = setCaption(pages, at, view.caption.value);
+    unsavedCaption = result.pages[at].caption !== pages[at].caption && !keep(result);
+    if (!unsavedCaption) pages = result.pages;
+    return !unsavedCaption;
+  }
   // Shows a change of the pages once the book keeps it.
   function apply(result) {
-    if (!keep(result)) return;
+    if (unsavedCaption || !keep(result)) return false;
     ({pages, at} = result);
+    render();
+    return true;
+  }
+  function turn(index) {
+    at = index;
     render();
   }
   const warn = (text, caption) => askBox(doc, MESSAGE, {caption, text, buttons: ["ok"]});
@@ -378,25 +390,53 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
 
   // A photo of the Picture Gallery for a page, chosen in a box with the prompt of the original's file box, or null.
   async function pick(prompt) {
-    const photos = (await (await getGallery()).items()).filter(item => item.kind === "photo");
+    const shelf = await getGallery();
+    const photos = (await shelf.items()).filter(item => item.kind === "photo");
     if (!photos.length) {
       say(NO_PHOTOS);
       return null;
     }
     const answer = await askBox(doc, PICK_PHOTO, {text: prompt, items: photos.map(item => item.label || item.name),
       buttons: ["ok", "cancel"]});
-    return answer.button === "ok" ? photos[answer.index] : null;
+    if (answer.button !== "ok") return null;
+    const chosen = photos[answer.index];
+    if ((await shelf.items()).some(item => item.key === chosen.key && item.id === chosen.id)) return chosen;
+    say("That photo was removed or changed. Choose a photo again.");
+    return null;
   }
-  // Before a page lets go of a photo that Put in Babybook kept for the book, the original asks whether to delete its
-  // file too (delete_page, VA 0x4fee7b; on_change_photo, VA 0x501146); the page asks about the gallery's photo while
-  // the gallery keeps it.
-  async function letGo(page) {
-    if (!page.photo?.own) return;
+  // delete_page (VA 0x4fee7b) and on_change_photo (VA 0x501146) ask about the
+  // snapshot file. Only offer deletion once the book no longer needs it.
+  async function replacePage(result) {
+    const page = pages[at];
+    if (!apply(result) || !page.photo?.own) return;
     const shelf = await getGallery();
     const item = pagePhoto(page, (await shelf.items()).filter(entry => entry.kind === "photo"));
-    if (!item || !await question(deletePhoto(item.name), BOX_CAPTIONS.deletePhoto)) return;
+    if (!item || photoInBooks(storage, item) || !await question(deletePhoto(item.name), BOX_CAPTIONS.deletePhoto)) return;
+    if (photoInBooks(storage, item)) {
+      say("The photo was kept in the Picture Gallery because another Baby Book page may need it.");
+      return;
+    }
     const removed = await shelf.remove(item);
     if (!removed.ok && removed.code === "favorite") say(FAVORITE);
+  }
+
+  // on_export_photo (VA 0x50100d) copies the original bitmap. For a camera
+  // photo use the game's file layout when it preserves every decoded colour.
+  async function exportBitmap(shelf, item) {
+    const colors = doc.getElementById("babyz-photo-palette")?.dataset.palette;
+    if (item.format !== "jxl" || !colors) return (await shelf.download(item, "bmp")).bytes;
+    const palette = gamePalette(colors), available = new Set();
+    for (let i = 0; i < palette.length; i += 4) {
+      available.add(palette[i + 2] << 16 | palette[i + 1] << 8 | palette[i]);
+    }
+    const {width, height, rgba} = await shelf.pixels(item);
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (!available.has(rgba[i] << 16 | rgba[i + 1] << 8 | rgba[i + 2])) {
+        const {browserPictureGalleryBmp} = await load("browser-picture-gallery.js");
+        return browserPictureGalleryBmp(width, height, rgba);
+      }
+    }
+    return gameBitmap(width, height, rgba, palette);
   }
 
   const commands = {
@@ -413,8 +453,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     },
     async delete() {
       if (!await question(DELETE_PAGE, BOX_CAPTIONS.deletePage)) return;
-      await letGo(pages[at]);
-      return apply(deletePage(pages, at));
+      return replacePage(deletePage(pages, at));
     },
     async move() {
       if (pages.length >= BOOK_PAGES) return warn(fullMove, BOX_CAPTIONS.move);
@@ -425,24 +464,24 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     },
     async change() {
       const item = await pick(PICK_PROMPTS.change);
-      if (!item) return;
-      await letGo(pages[at]);
-      return apply(changePhoto(pages, at, {key: item.key, id: item.id, own: false}));
+      if (!item || pagePhoto(pages[at], [item])) return;
+      return replacePage(changePhoto(pages, at, {key: item.key, id: item.id, own: false}));
     },
     // Export Photo to Disk downloads the page's photo as a bitmap, as the original copies its bitmap file.
     async export() {
       const shelf = await getGallery();
       const item = pagePhoto(pages[at], (await shelf.items()).filter(entry => entry.kind === "photo"));
       if (!item) return;
-      const {bytes} = await shelf.download(item, "bmp");
+      const bytes = await exportBitmap(shelf, item);
       const File = doc.defaultView?.File ?? globalThis.File;
       download(new File([bytes], item.name.replace(/\.[^.]*$/, "") + ".bmp", {type: "image/bmp"}));
     },
-    previous: () => apply({pages, at: previousPage(pages.length, at)}),
-    next: () => apply({pages, at: nextPage(pages.length, at)}),
-    first: () => apply({pages, at: firstPage()}),
-    last: () => apply({pages, at: lastPage(pages.length, at)}),
+    previous: () => turn(previousPage(pages.length, at)),
+    next: () => turn(nextPage(pages.length, at)),
+    first: () => turn(firstPage()),
+    last: () => turn(lastPage(pages.length, at)),
     close() {
+      unsavedCaption = false;
       view.menu.hidden = true;
       view.dialog.close();
     },
@@ -451,6 +490,15 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
   async function command(item) {
     view.menu.hidden = true;
     if (!state().menu[item]) return;
+    if (unsavedCaption && !saveCaption()) {
+      if (item === "close" && await question("This caption could not be saved. Close the Baby Book and discard " +
+        "your edit?", "Unsaved caption")) commands.close();
+      return;
+    }
+    if (item !== "close" && storedBookText(storage, name) !== savedText) {
+      say("This Baby Book changed. Check its latest pages and try again.");
+      return show(name);
+    }
     await commands[item]();
   }
   // The buttons act when pressed: File opens the menu at (30, 30) of the window (on_file_button_depressed), Close
@@ -514,15 +562,17 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
 
   // Opens a baby's book at its last page, or at the cover of a book without pages.
   function show(owner, page) {
-    let kept;
+    let kept, text;
     try {
-      kept = loadBook(storage, owner);
+      text = storedBookText(storage, owner);
+      kept = text === null ? [] : readBook(text);
     } catch (error) {
       say(error.message);
       return;
     }
     view ??= makeWindow();
     name = owner;
+    savedText = text;
     pages = kept;
     at = page ?? openingPage(pages.length);
     render();
@@ -543,6 +593,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     if (busy) return say("The Baby Book is waiting for an answer in its own box.");
     busy = true;
     try {
+      if (unsavedCaption && !saveCaption()) return;
       const pictured = adoptions && picturedBooks(storage, adoptions);
       let owners = pictured ?? [babyName() || typed], caption = NEW_CAPTION;
       if (owners.length > 1) {
@@ -579,8 +630,10 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
         `The photo is kept in the Picture Gallery as ${saved.name} and in ${ready.length} Baby Books.`);
       if (!view?.dialog.open) return show(last);
       const open = changes.find(change => change.name.toLowerCase() === name.toLowerCase());
-      if (open) {
+      if (open && !unsavedCaption) {
+        savedText = open.after;
         pages = open.result.pages;
+        at = Math.min(at, pages.length - 1);
         render();
       }
     } catch (error) {

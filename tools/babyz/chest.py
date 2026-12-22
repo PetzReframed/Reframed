@@ -10,6 +10,7 @@ from tools.babyz.kitchen_fridge import FOODS, bounds, frames_of, slug
 from tools.babyz.nursery_browser import SEEDS, filmstrip_group, frame_source, image_source, sound_bank
 from tools.babyz.nursery_preview import PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import WEB, inline_module
+from tools.babyz.room_inventory import catalogue
 from tools.petz.assets.kinds._graphics import png
 from tools.petz.assets.pictures import colours
 
@@ -53,26 +54,57 @@ CHEST_TOYS = (
 )
 
 
-def chest_pictures(game_dir: Path, colors: list[str]) -> str:
-    """One storage picture per kind for the whole house, including copies made later by the closets."""
-    entries = []
-    for name in CHEST_TOYS:
+def storage_strips(game_dir: Path, *, cabinet=False):
+    """The stock toys with chest permission and their Away frames, shared with the Kitchen shelves."""
+    # The Family Room already supplies the chest pictures for records. A cabinet also needs the
+    # player's higher shelf frames and uses the disc's own colour strip (Sprite_Record_X1, 0x63b018).
+    for name in (*CHEST_TOYS, "Record", "Record Player") if cabinet else CHEST_TOYS:
+        if cabinet and (name in FOODS or name in ("Milk Bottle", "Spoon")):
+            continue
         # A picked flower is the second sprite of its box module and has its own AwayA strip.
         source, kind = SEEDS.get(name, (name, None))
         path = game_dir / "Resource/Toyz" / f"{source}.toy"
         if not path.is_file():
             continue
         module = PeFile(path)
+        # The cabinet tests the toy's LoadInfo flags against its category mask of all bits.
+        # A picked flower is the second sprite of the seed box.
+        if cabinet:
+            records = catalogue(module) or []
+            index = int(name in SEEDS)
+            if index >= len(records) or not records[index]["flags"]:
+                continue
+        if name == "Record":
+            from tools.babyz.record_player import COLORS
+            for index, color in enumerate(COLORS):
+                try:
+                    frames = frames_of(module, color.upper() + "_AWAY")
+                    first = named_frame(frames, name, "AwayA")
+                except (AssetError, KeyError):
+                    continue
+                yield f"record-{index}", frames, first
+            continue
         if kind is None:
-            kind = slug(name) if name in FOODS else TOY_KINDS[name]
+            kind = slug(name) if name in FOODS or name == "Record Player" else TOY_KINDS[name]
         try:
             strip = f"SEED_{name[0]}1" if name in SEEDS else module_string(module, 1002).upper()
             frames = frames_of(module, strip + "_AWAY")
-            frame = frames[named_frame(frames, name, "AwayA")]
+            first = named_frame(frames, name, "AwayA")
         except (AssetError, KeyError):
-            # A toy with only its room strip can still be put away.
-            picture = ""
+            # Only the chest has a fallback to the room drawing (SpriteCabinet::MoveAlpoInside, 0x65cbb3).
+            if not cabinet:
+                yield kind, [], None
         else:
+            yield kind, frames, first
+
+
+def chest_pictures(game_dir: Path, colors: list[str]) -> str:
+    """One storage picture per kind for the whole house, including copies made later by the closets."""
+    entries = []
+    for kind, frames, first in storage_strips(game_dir):
+        picture = ""
+        if first is not None:
+            frame = frames[first]
             picture = (f'<image x="0" y="0" width="{frame["width"]}" height="{frame["height"]}" '
                        f'href="{frame_source(frame, colors)}"/>')
         entries.append(f'<g id="chest-picture-{kind}">{picture}</g>')

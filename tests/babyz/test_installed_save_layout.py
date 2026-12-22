@@ -120,6 +120,19 @@ class InstalledSaveLayoutTests(unittest.TestCase):
                                          (0x5eba6b, 0x310, -1), (0x5eba78, 0x314, 0)):
             self.assertEqual(self.read(address + 2, 8), struct.pack("<ii", offset, default))
 
+    def test_new_babies_keep_the_adopted_flag_when_the_original_reads_them_back(self):
+        # The first CreateBaby call is unconditional. Twins get another call with the same true argument.
+        for address in (0x60fc86, 0x60fcc9):
+            self.assertEqual(self.read(address, 2), b"\x6a\x01")
+            self.assertEqual(self.read(address + 8, 5), b"\xe8" + struct.pack("<i", 0x60ffb7 - address - 13))
+        # CreateBaby copies the argument into LoadInfo at EBP - 0x5f0. StreamOut and StreamIn use one byte.
+        self.assertEqual(self.read(0x610088, 9), b"\x8a\x55\x08\x88\x95" + struct.pack("<i", 0x530 - 0x5f0))
+        self.assertEqual(self.read(0x5ebce2, 11).hex(), "6a018b4dfc81c130050000")
+        self.assertEqual(self.read(0x5ebdaf, 11).hex(), "6a018b4df481c130050000")
+        # CheckForAdoptedBabyz skips adopted babies. After accepting a new name it sets the flag.
+        self.assertEqual(self.read(0x60f0ee, 13).hex(), "8a840a3005000085c07402ebbe")
+        self.assertEqual(self.read(0x60f2e6, 8).hex(), "c684103005000001")
+
     def test_headshot_dimensions_dib_fields_and_both_portrait_loads(self):
         # CreateHeadShot calls Snapshot, which takes its DIB from MakePictureFromBuffer.
         self.assertEqual(self.read(0x588b9f, 14), b"\xc7\x45\xe8" + struct.pack("<I", 200) +

@@ -18,8 +18,15 @@ The [lesson](../../../../web/babyz/entry-playback.mjs) asks the room for
 its visible visitors. It follows the same visitor through a move and ends
 if the visitor disappears. Both animals stay out of the baby's hands.
 
+After a lesson the original searches for the word again at `0x54f108`.
+A match adds goal 23 at priority 98 and starts the [wait before repeating
+a word](repeating-a-word-after-a-toy-lesson.md). The butterfly can lead to
+[ordinary play](ordinary-butterfly-play.md). The bunny fails the strong
+container check (`0x54aeaa–0x54aeee`). Both visitors can still start a
+chase through event 21, the same event as [looking around](looking-around-the-room.md).
+
 [Generated lessons](../../../../tests/babyz/idle-goal.test.mjs) check
-selection, a crawl toward the moving animal, departure, and praise.
+selection, a crawl toward the moving animal, departure, praise and the search after a lesson.
 The [bunny](../../../../tests/babyz/bunny.test.mjs) and
 [butterfly](../../../../tests/babyz/butterflies.test.mjs) checks cover
 the actual room queries. Exact timing in the running original is unverified.

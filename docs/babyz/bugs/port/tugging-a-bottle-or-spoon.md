@@ -1,0 +1,9 @@
+# Tugging a bottle or Spoon from a baby
+
+Pressing a Milk Bottle or Spoon in a baby's hand took it immediately. A short press could interrupt play, and the baby missed the usual [reaction to losing a toy](../../autonomous-play.md#the-crying-stage).
+
+The [Spoon](../../../../web/babyz/spoon.mjs) and [Milk Bottle](../../../../web/babyz/milk-bottle.mjs) now use the [movable toys' tug count](../../../../web/babyz/intercom.mjs). A press reserves the hand while the baby keeps moving the utensil. Only the holding baby's updates count. Moving outside the drawn rectangle pauses the count. Letting go, losing capture or the baby [putting the utensil down](../../../../web/babyz/kitchen-fridge.mjs) cancels the tug. At ten updates the hand takes the same copy. The player can [feed the baby](../../feeding.md#reaching-for-the-tray) with it, including a serving already on the Spoon.
+
+In the original, state 36 attaches a tray or floor toy at universal ball 20 (`0x55ca5b–0x55ca87`). The seventh argument to `AttachSprite` selects shift mode zero in `SetControlSprite` (`0x5d80bc–0x5d80d8`). This places the sprite at `+0x39fc` (`0x4d603c–0x4d6078`). Both utensils pass the character exclusion at `0x55b148`. With that grip set, `HandleUserTugging` counts inside presses and detaches the toy on the tenth update (`0x55b16f–0x55b322`).
+
+[Kitchen tests](../../../../tests/babyz/kitchen-spoon.test.mjs) exercise both utensils, a moving grip, early releases, interruptions, a visiting baby and feeding after a transfer. [Chair tests](../../../../tests/babyz/kitchen-feeding.test.mjs) cover the seated baby's updates. [Installed checks](../../../../tests/babyz/test_installed_tickling.py) compare the pickup, grip and transfer instructions. The browser follows the grip between pointer moves because it cannot move the cursor as the original does. Timing has not been compared against a running original game.

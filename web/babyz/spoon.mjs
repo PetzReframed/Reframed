@@ -109,21 +109,31 @@ export function bindSpoon(doc, clock = globalThis) {
   const chest = doc.getElementById("babyz-chest");
   const frame = chest && doc.getElementById("chest-picture-spoon")?.firstElementChild;
   const rooms = frame ? Array.from(doc.querySelectorAll(".scene")) : [scene];
-  // The Watering Can's GetHostList(0) sees loose Spoons and food containers. The same food frame
-  // that accepts a dip also determines where water lands, even after a meal travels to another room.
-  for (const room of rooms) room.addEventListener("babyz-toy-pour", ({detail: {rect: [l, t, r, b], under}}) => {
-    for (const toy of room.querySelectorAll("[data-mouth-ball], [data-capacity]")) {
-      if (toy.getAttribute("display") === "none" || toy.dataset.held || toy.dataset.babyHolder ||
-          toy.dataset.chairSlot !== undefined || toy.dataset.chestSlot !== undefined) continue;
-      if (toy.dataset.mouthBall) {
-        const [x, y] = translationOf(toy), [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
-        if (x + left < r && y + top < b && l < x + right && t < y + bottom) under.push(toy);
-      } else {
-        const box = foodRect(toy);
-        if (box && box[0] < r && box[1] < b && l < box[2] && t < box[3]) under.push(toy);
+  const pushes = new WeakMap();
+  for (const room of rooms) {
+    // GetHostList(8) visits the high chair's tray. The Watering Can's GetHostList(0) sees only
+    // loose toys. Both use the current Spoon pose and the food frame that accepts a dip.
+    function targets({detail: {rect: [l, t, r, b], under, hits}}) {
+      for (const toy of room.querySelectorAll("[data-mouth-ball], [data-capacity]")) {
+        if (toy.getAttribute("display") === "none") continue;
+        const free = !toy.dataset.held && !toy.dataset.babyHolder;
+        if (under && (!free || toy.dataset.chairSlot !== undefined || toy.dataset.chestSlot !== undefined)) continue;
+        if (toy.dataset.mouthBall) {
+          const [x, y] = translationOf(toy), [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
+          if (x + left >= r || y + top >= b || x + right <= l || y + bottom <= t) continue;
+          // The car tests size < 100. A new Spoon has size 55 to 65 (Spoon RVA 0x1187).
+          if (hits) hits.push({toy, size: 65, free, push: pushes.get(toy)});
+        } else {
+          const box = foodRect(toy);
+          if (!box || box[0] >= r || box[1] >= b || box[2] <= l || box[3] <= t) continue;
+          if (hits) hits.push({toy, size: 100});
+        }
+        if (under) under.push(toy);
       }
     }
-  });
+    room.addEventListener("babyz-toy-bump", targets);
+    room.addEventListener("babyz-toy-pour", targets);
+  }
   let count = 0;
   function makeSpoon(take, target = scene) {
     // InitToyExtraCode clears the food before it checks whether the Spoon is new (Spoon RVA 0x1149).
@@ -138,7 +148,7 @@ export function bindSpoon(doc, clock = globalThis) {
     }
     if (spoon !== first || target !== scene) target.append(view);
     spoon.removeAttribute("display");
-    bindSpoonCopy(spoon, {doc, clock, svg: view, live, model, chest, frame}, take);
+    pushes.set(spoon, bindSpoonCopy(spoon, {doc, clock, svg: view, live, model, chest, frame}, take));
     return spoon;
   }
   doc.addEventListener("babyz-closet-take", event => {
@@ -436,13 +446,20 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
         scene.dispatchEvent(new Event("babyz-spoon-placed"));
       },
       // Without its model the page draws the Spoon unturned only.
-      ...model && {rotation: {rotationYZ: 0, yaw: 0, roll: 0}, resting: restingTurns, freeAim: ["roll", "rotationYZ"],
-                   turn: turnFree},
+      ...model && {rotation: turnedAngles ?? {rotationYZ: 0, yaw: 0, roll: 0}, resting: restingTurns,
+                   freeAim: ["roll", "rotationYZ"], turn: turnFree},
     };
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
     motion = request.stop ? request : null;
   }
-  spoon.addEventListener("babyz-chair-fall", ({detail}) => fall(detail.dx ?? 0, detail.dy ?? 0));
+  spoon.addEventListener("babyz-utensil-grip", () => {
+    motion?.stop();
+    endTurn();
+  });
+  spoon.addEventListener("babyz-chair-fall", ({detail}) => {
+    motion?.stop();
+    fall(detail.dx ?? 0, detail.dy ?? 0);
+  });
   spoon.addEventListener("babyz-clean-up-toy", () => {
     motion?.stop();
     putAway();
@@ -668,14 +685,25 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     follow(event);
     return true;
   }
+  function takeSpoon(event, point = roomPoint(event)) {
+    if (!point) return false;
+    previous = translationOf(spoon);
+    grab(event, point);
+    return true;
+  }
   hit.addEventListener("pointerdown", event => {
     // One hand: the spoon cannot be taken while the baby or another toy is held.
     if (pointer !== null || spoon.getAttribute("display") === "none" || scene.dataset.heldToy ||
         scene.querySelector('[data-held="true"]') || !event.isPrimary || event.button !== 0) return;
+    if (spoon.dataset.babyHolder) {
+      doc.dispatchEvent(new CustomEvent("babyz-utensil-tug", {detail: {
+        toy: spoon, hit, event, point: roomPoint, take: takeSpoon,
+      }}));
+      return;
+    }
     const point = roomPoint(event);
     if (!point || (onFood(point) && takeServing(event, point))) return;
-    previous = translationOf(spoon);
-    grab(event, point);
+    takeSpoon(event, point);
   });
   hit.addEventListener("pointermove", move);
   hit.addEventListener("pointerup", event => {
@@ -706,6 +734,18 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     pose();
   });
   if (take) grab(take.pointer, take.point);
+  // BumpLove adds to the current velocity before SetUsed tests for speed 30. A tray Spoon
+  // sounds at any speed and stays in its slot (0x643068–0x6431cf, 0x641190).
+  return (dx, dy) => {
+    if (spoon.dataset.chairSlot !== undefined) return sound("drop");
+    if (motion?.addVelocity) {
+      if (motion.addVelocity(dx, dy) >= 30) sound("drop");
+    } else if (dx || dy) {
+      motion?.stop();
+      if (Math.hypot(dx, dy) >= 30) sound("drop");
+      fall(dx, dy);
+    }
+  };
 }
 
 if (typeof document !== "undefined") bindSpoon(document);

@@ -15,8 +15,10 @@ without treating that partial outfit as a replacement for the saved one.
 The [storage regression](../../../../tests/babyz/babyz-storage.test.mjs)
 imports a generated baby with unavailable socks between a diaper and a hat.
 It checks both visible pieces, a change of clothes, a care restore and
-rejection of an edited unknown slot. Download preserves all slots, remembered
-names and both portraits. A ZIP keeps the changed clothes, while File Manager
-can still download the original outfit. The
+rejection of an edited unknown slot. Download and File Manager carry the
+removal of the hat while preserving the unavailable socks, the related
+clothes, remembered names and both portraits. A ZIP keeps the entire
+browser outfit. The [transfer rules](../../clothing.md#taking-an-outfit-with-a-saved-baby)
+describe which changes travel together. The
 [installed comparison](../../../../tests/babyz/test_installed_clothing.py)
 checks the loader call, error report and jump back to the slot increment.

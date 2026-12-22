@@ -74,6 +74,8 @@ An accepted spin requests foley type 16 with flavor −1 on the cursor (Nursery 
 | Pink Rag Doll | (870, 492) | (491, 419) |
 | Rattle | (761, 570) | (370, 429) |
 
+Open the red [toy chest](rooms.md#the-travelling-toy-chest) against the left wall beside the bookshelf. Let go of a closed [picture book](toys.md#the-picture-books) over the chest to pack it. The [toy module](../../web/babyz/intercom.mjs) tests the frame in the hand before fitting a loose toy inside the room. A book let go in the gap between chest and shelf opens on the floor, with the full spread in reach.
+
 A saved Nursery can contain multiple Rubber Star Balls, Intercoms, Rattles or [picture books](toys.md#the-picture-books). Each imported instance has its own position, saved physics values and pickup target. Two balls can therefore be put down in different places and restored independently on reload. The native loader restores the signed session ID from record offset `0x20c`, calls `FixSessionID` to detect collisions, and then applies the draw rectangle (`0x5e2d23–0x5e2d59`, `0x64018c–0x640208`). The preview uses that ID to distinguish duplicates, adding the record occurrence when two IDs coincide. Two Milk Bottles or dolls of one kind also keep IDs of their own. Imported Red Picture Frames also use the session ID and occurrence. Each opens its own file chooser, draws into its own inset, reports its own file errors and restores its own selected picture after reload. The native frame stores its image path per instance under PictFile (VA `0x6a2b79–0x6a2beb`). A picture chooser opens only while the hand is free.
 
 The playable Nursery remembers where the player leaves the Rubber Star Ball, the Intercom, the Rattle, each doll and each picture book. Each imported toy uses its session ID even when it is the only toy of its kind. Adding a companion preserves the first toy’s browser placement if its imported starting geometry and physics are unchanged. A replacement with a different session ID starts at its own saved rectangle. Older generated pages retain their original browser records. Previously stored single-toy placements lack a session ID, so newly prepared imports start from the native rectangle when no matching ID-scoped placement exists. Reload restores the free draw rectangle silently, along with the ball’s elasticity and friction. Navigation during a roll records the latest free position. A cancelled grab retains the previous position. Invalid or out-of-room rectangles fall back to the prepared layout.
@@ -367,5 +369,6 @@ The [authored checks](../../tests/babyz/test_nursery_props.py) cover the circle 
 
 ## Bugs
 
+- [A closed book missed the chest beside the Nursery shelf](bugs/port/book-missed-chest.md)
 - [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md)
 - [Toys fell through the Nursery crib](bugs/port/crib-play-toys.md)

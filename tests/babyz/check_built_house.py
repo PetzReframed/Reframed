@@ -134,7 +134,17 @@ def pickup_point(page, pose, *, touch=False):
         }""", touch)
         if point:
             break
-    assert point, f"No reachable baby in the room at {pose.get_attribute('transform')}"
+    if not point:
+        details = pose.evaluate("""pose => {
+          const frame = document.getElementById(pose.getAttribute("href").slice(1))?.dataset;
+          const [x, y] = (frame?.grabCenter ?? "0,0").split(",").map(Number);
+          const target = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM());
+          const under = document.elementsFromPoint(target.x, target.y).slice(0, 5);
+          return {frame: pose.getAttribute("href"), position: pose.getAttribute("transform"),
+            contact: [target.x, target.y], grab: frame?.grabCenter,
+            under: under.map(node => node.closest(".movable-toy")?.id || node.id || node.localName)};
+        }""")
+        raise AssertionError(f"No reachable baby in the room. {details}")
     return point
 
 
@@ -383,6 +393,21 @@ def check_progress(page):
     page.keyboard.press("Escape")
     page.locator("#house-adopt-button").click()
     expect(page.locator("#house-adopt")).to_be_visible()
+    preview = page.locator("#house-adopt-portrait")
+    another = page.locator("#house-adopt-variation")
+    expect(preview).to_be_visible()
+    expect(another).to_be_disabled()
+    face = "canvas => canvas.toDataURL()"
+    default_face = preview.evaluate(face)
+    appearance = page.locator("#house-adopt-appearance")
+    appearance.select_option(selected)
+    expect(another).to_be_enabled()
+    another.click()
+    assert preview.evaluate("""canvas =>
+      canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.some(value => value !== 0)""")
+    appearance.select_option("")
+    expect(another).to_be_disabled()
+    assert preview.evaluate(face) == default_face
     page.locator("#house-adopt-name").fill(new_name)
     page.locator("#house-adopt button[type=submit]").click()
     expect(page.locator("#house-adopt-error")).to_contain_text("another name")
@@ -535,7 +560,11 @@ def check_progress(page):
     assert page.evaluate("window.returnFrames") == ["#held-reference-0", "#landing-0"]
     expect(roster.locator("option")).to_have_count(2)
 
-    # The second baby is now inactive. Its original book should still open by name.
+    playmate = page.locator('.scene[data-room="Kitchen"] svg[data-playmate]')
+    expect(playmate).to_have_attribute("aria-label", other_name)
+    expect(playmate.locator("use[data-playmate]")).to_be_visible()
+
+    # The second baby has joined the visitor. Its original book still opens by name.
     open_menu(page, "files")
     page.locator("#babyz-book-open").click()
     chooser = page.get_by_role("dialog", name="Choose Baby Book")
@@ -736,6 +765,7 @@ def check_code_adoption(page):
     confirm.click()
     expect(page.locator("#adoption-error")).to_have_text("Wardrobe quota")
     expect(roster).to_have_value(before)
+    assert page.evaluate('sessionStorage.getItem("babyz:playmates")') is None
     with page.expect_navigation(timeout=60000):
         confirm.click()
     expect(roster.locator("option")).to_have_count(count + 2)
@@ -867,7 +897,7 @@ def check_native_export(page):
 
 
 def download_twin(page):
-    """Take the fed twin alone and check that the same household refuses its occupied name."""
+    """Take the fed twin alone and decline a numbered copy in the same household."""
     roster = page.locator("#babyz-stock-list")
     name = baby_name("two")
     source, count = roster.input_value(), roster.locator("option").count()
@@ -882,11 +912,19 @@ def download_twin(page):
     for private in (source, baby_name("first twin"), TWIN_CODE):
         assert private.encode() not in data
     upload = {"name": file.suggested_filename, "mimeType": "application/json", "buffer": data}
-    # Stop the next tick from replacing the refusal with a routine message about saved care.
+    questions = []
+
+    def decline(dialog):
+        questions.append(dialog.message)
+        dialog.dismiss()
+
+    # Stop the next tick from replacing the cancellation with a routine message about saved care.
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     page.clock.pause_at(now + timedelta(seconds=1))
+    page.once("dialog", decline)
     page.locator("#babyz-stock-file").set_input_files(upload)
-    expect(page.locator("#babyz-storage-status")).to_contain_text("separate Baby Book")
+    expect(page.locator("#babyz-storage-status")).to_contain_text("Import cancelled")
+    assert name in questions[0] and name[:10] + " 2" in questions[0]
     expect(roster).to_have_value(source)
     expect(roster.locator("option")).to_have_count(count)
     page.clock.resume()
@@ -1039,9 +1077,9 @@ def check_gallery_restore(browser, house, archive):
         page.close()
 
 
-def move_playing_turntable(page, cabinet):
+def move_playing_turntable(page):
     """Carry the player by its exposed corner. The spinning disc stays on it."""
-    player = cabinet.locator("[data-record-player]")
+    player = page.locator("[data-record-player]")
     grip, above = player.evaluate("""node => {
       const [l, t, r, b] = node.dataset.drawRect.split(",").map(Number);
       const svg = node.ownerSVGElement, {width, height} = svg.viewBox.baseVal;
@@ -1102,7 +1140,7 @@ def check_records(page):
       });
       window.recordGoals = [];
       document.addEventListener("babyz-resume-after-held", ({detail}) => recordGoals.push(detail.goal));
-      svg.addEventListener("babyz-event-to-all", ({detail}) => {
+      svg.closest(".scene").addEventListener("babyz-event-to-all", ({detail}) => {
         if (detail.event !== 17) return;
         window.recordStart = detail.sprite.type;
         // Choose reaction 27 over playing with a toy in this event's weighted search.
@@ -1116,7 +1154,7 @@ def check_records(page):
     }""")
     page.mouse.move(*slot)
     page.mouse.down()
-    held = cabinet.locator('[data-record][data-held="true"]')
+    held = page.locator('[data-record-layer] [data-record][data-held="true"]')
     expect(held).to_have_count(1)
     url = held.get_attribute("data-audio")
     page.mouse.move(*player)
@@ -1145,14 +1183,15 @@ def check_records(page):
                              f"Goals {page.evaluate('recordGoals.slice(0,8)')}, "
                              f"pose {pose.get_attribute('href')} at {pose.get_attribute('transform')}") from error
 
-    move_playing_turntable(page, cabinet)
+    move_playing_turntable(page)
     visit(page, "Playroom")
     assert page.evaluate("window.recordMusic.paused"), "A record kept playing after leaving the Family Room"
     visit(page, "Family Room")
     assert page.evaluate("window.recordMusic.paused"), "A record restarted on its own"
     page.reload(timeout=60000)
     expect(page.locator("#house-room")).to_have_text("Family Room")
-    expect(cabinet.locator('[data-record]:not([display="none"])')).to_have_attribute("data-audio", url)
+    record = page.locator('[data-record-layer] [data-record]:not([display="none"])')
+    expect(record).to_have_attribute("data-audio", url)
     expect(slots).to_have_count(14)
     slot, player = cabinet.evaluate("""svg => {
       document.addEventListener("babyz-audio", ({detail}) => {
@@ -1169,7 +1208,6 @@ def check_records(page):
     page.wait_for_function("() => window.recordMusic?.currentTime > 0.1 && !window.recordMusic.paused", timeout=8000)
 
     # Lift the spinning record and put it back into the cabinet.
-    record = cabinet.locator('[data-record]:not([display="none"])')
     page.mouse.move(*record.evaluate("""node => {
       const box = node.getBoundingClientRect();
       return [box.x + box.width / 2, box.y + box.height / 2];
@@ -1306,6 +1344,10 @@ def check_touch(browser, house, adoption):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.clock.install()
     page.goto(urljoin(house, "/games/"))
+    # Keep the house at entry through the viewport and menu checks. Otherwise
+    # their wall time lets a baby crawl behind a toy before the first touch.
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
     with page.expect_navigation(url=house, timeout=60000):
         page.locator('a[data-game="babyz"]').tap()
     expect(page.locator("#house-room")).to_have_text("Playroom")
@@ -1330,10 +1372,9 @@ def check_touch(browser, house, adoption):
     page.locator("#house-fit").tap()
     expect(scene).to_have_js_property("inert", False)
     assert scene.bounding_box() == initial
-    name_baby(page, "touch")
+    # The independent household already uses the incoming twin's name.
+    name_baby(page, "two")
     pose = page.locator("#room-entry-pose")
-    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
-    page.clock.pause_at(now + timedelta(seconds=1))
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     expect(scene).to_have_css("touch-action", "none")
     point = pickup_point(page, pose, touch=True)
@@ -1407,19 +1448,28 @@ def check_touch(browser, house, adoption):
 
 
 def import_twin(page, file, source, stamp):
-    """Bring the one download into the independent phone household."""
+    """Accept the proposed name and keep both babies in the phone household."""
     roster = page.locator("#babyz-stock-list")
     previous = roster.input_value()
-    page.once("dialog", lambda dialog: dialog.accept())
+    name = baby_name("two")
+    proposed = name[:10] + " 2"
+    questions = []
+
+    def accept(dialog):
+        questions.append(dialog.message)
+        dialog.accept()
+
+    page.once("dialog", accept)
     open_menu(page, "babies")
     with page.expect_file_chooser() as picker:
         page.locator("#babyz-stock-import").tap()
     with page.expect_navigation(timeout=60000):
         picker.value.set_files(file)
+    assert name in questions[0] and proposed in questions[0]
     expect(roster.locator("option")).to_have_count(2)
-    assert set(roster.locator("option").all_text_contents()) == {baby_name("touch"), baby_name("two")}
+    assert set(roster.locator("option").all_text_contents()) == {name, proposed}
     assert roster.input_value() not in (previous, source)
-    expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("two"))
+    expect(page.locator("#babyz-stock-name")).to_have_value(proposed)
     expect(page.locator("#house-room")).to_have_text("Nursery")
     expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
     live = page.locator("#baby-live")
@@ -1446,24 +1496,32 @@ def check_teaching(page):
       window.lessons = [];
       document.addEventListener("babyz-resume-after-held", e => lessons.push(e.detail.goal));
     }""")
-    # A baby already playing with one toy can learn the name of the other.
+    # The baby may be busy with one toy or give up reaching it. The ordinary
+    # praise buttons also become enabled when a lesson ends without a reply.
+    # Only answer during an actual turn, after observing the wait for that word.
     for i in range(16):
         word.select_option(label="rattle" if i % 2 == 0 else "ball")
         page.locator("#babyz-teach").press("Enter")
         page.clock.run_for(300)
-        if page.evaluate("lessons.includes('teach')") and yes.is_disabled():
+        if not yes.is_disabled():
+            continue
+        expect(progress).not_to_contain_text("picture book")
+        expect(progress).to_contain_text("Wait")
+        expect(no).to_be_disabled()
+        for _ in range(180):
+            page.clock.run_for(90)
+            if yes.is_enabled():
+                break
+        if "Yes or No now" in progress.text_content():
             break
+        if yes.is_disabled():
+            raise AssertionError(("Lesson did not advance", page.evaluate("lessons"), progress.text_content()))
     else:
-        raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content()))
-    expect(progress).not_to_contain_text("picture book")
-    expect(progress).to_contain_text("Wait")
-    expect(no).to_be_disabled()
-    # An answer can expire if given as soon as the baby starts a lesson.
-    for _ in range(60):
-        page.clock.run_for(90)
-        if yes.is_enabled():
-            break
+        raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content(),
+                              progress.text_content()))
+    assert page.evaluate("lessons.includes('teach')")
     expect(progress).to_contain_text("Yes or No now")
+    expect(yes).to_be_enabled()
     expect(no).to_be_enabled()
     yes.press("Enter")
     page.clock.run_for(150)

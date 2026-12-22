@@ -12,6 +12,7 @@ export const BABY_NAMES = Object.freeze({
   kept: "K" + letters(3) + " " + letters(4),
   other: "O" + letters(4) + " " + letters(4),
   source: letters(4),
+  visitor: "V" + letters(6),
 });
 export const CARE_OFFSETS = Object.freeze({lastMeal: 0x435 + 9 + 50, saved: 0x435 + 9 + 66, brains: 0x435 + 9 + 74 + 0x960});
 const encoder = new TextEncoder();

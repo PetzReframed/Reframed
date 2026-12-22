@@ -696,6 +696,50 @@ export function toyTurns({rotation, resting, freeAim = []}, draw) {
 // A ZIP with room settings replaces the house before the old page finishes closing.
 const roomsRestored = doc => doc?.getElementById?.("babyz-storage")?.dataset?.roomsRestored === "true";
 
+const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
+
+// HandleUserTugging (0x55b0f9) tests the baby's control sprite, including a Spoon or Milk Bottle.
+// The hand is reserved, but the baby moves the toy until the tenth update gives it to the player.
+function bindTug(toy, hit, handPoint, drawRect, gone, take) {
+  let tug = null;
+  function inside(event) {
+    const at = handPoint(event);
+    return at && within(at, drawRect());
+  }
+  function start(event) {
+    if (tug || !inside(event)) return;
+    hit.setPointerCapture(event.pointerId);
+    toy.dataset.held = "true";
+    tug = {press: event, count: 0, moved: false};
+  }
+  function move(event) {
+    if (!tug || event.pointerId !== tug.press.pointerId) return false;
+    tug.press = event;
+    tug.moved = true;
+    return true;
+  }
+  function end(event, keepCapture = false) {
+    if (!tug || (event && event.pointerId !== tug.press.pointerId)) return;
+    const {pointerId} = tug.press;
+    tug = null;
+    delete toy.dataset.held;
+    if (!keepCapture && hit.hasPointerCapture?.(pointerId)) hit.releasePointerCapture(pointerId);
+  }
+  toy.addEventListener("babyz-toy-tug", ({detail}) => {
+    if (!tug || detail.actor !== toy.dataset.babyHolder) return;
+    if (detail.cancel || gone()) return end();
+    // The browser cannot move the pointer. Follow the grip until the player moves it.
+    // Outside the rectangle the count pauses while the button stays down.
+    if (tug.moved && !inside(tug.press)) return;
+    tug.moved = false;
+    if (++tug.count < 10) return;
+    const {press} = tug;
+    end(null, true);
+    if (take(press)) detail.taken = true;
+  });
+  return {start, move, end};
+}
+
 // The Kitchen's Milk Bottle, Spoon and foods are bound by their own modules and fall, rebound and roll by the same
 // physics (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Such a module asks for a motion with a babyz-toy-motion
 // event on the document, whose detail gives
@@ -711,6 +755,18 @@ const roomsRestored = doc => doc?.getElementById?.("babyz-storage")?.dataset?.ro
 // When an update is to come the listener gives the detail `stop`, which holds the motion as a grab does, and `resume`,
 // which lets a held motion go on. While the toy moves, a car can also add to its velocity through addVelocity.
 export function bindToyMotion(doc, clock = globalThis) {
+  // The Kitchen modules own the rectangle that captures the pointer and the grab after a tug.
+  // Copies can appear in any room after this listener starts. Bind each on its first tug.
+  const tugs = new WeakMap();
+  doc.addEventListener("babyz-utensil-tug", ({detail: {toy, hit, event, point, take}}) => {
+    if (!tugs.has(toy)) {
+      const tug = bindTug(toy, hit, point, () => shownRect(toy), () => toy.closest("[hidden]"), take);
+      hit.addEventListener("pointermove", tug.move);
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(type, tug.end);
+      tugs.set(toy, tug);
+    }
+    tugs.get(toy).start(event);
+  });
   // The motions under way, each as the function that runs its next update, and the 3D toys that have bounced.
   const moving = new Set(), bouncedToys = new WeakSet();
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
@@ -792,6 +848,7 @@ export function bindToyMotion(doc, clock = globalThis) {
   });
   // A page that closes runs each motion to its end at once, so the Kitchen keeps the place where the toy comes to rest.
   clock.addEventListener?.("pagehide", () => {
+    for (const toy of doc.querySelectorAll?.('[data-held="true"]') ?? []) tugs.get(toy)?.end();
     if (roomsRestored(doc)) return;
     for (const run of [...moving]) while (moving.has(run)) run();
   });
@@ -812,6 +869,8 @@ function sloshToy(float, draw) {
 
 // A travelling first-fill toy can also be the model for copies from its original shelf.
 const toyHomes = new WeakMap();
+// A box can keep a different kind of item above its usual supply. Copies from another room may bind first.
+const boxContents = new WeakMap(), waitingForBox = new WeakMap();
 
 // The room prefix "clothes-closet-" also occurs on the cabinet's original models.
 const isClosetCopy = toy => /-closet-\d+$/.test(toy.id);
@@ -970,11 +1029,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   }
   const [room, entry] = toyEntry(toy);
   const storageKey = "babyz:" + room + ":toy:" + entry;
+  const largerOnly = toy.dataset?.largerOnly !== undefined;
   let saved;
   try {
     saved = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
-    // First-fill toys keep their last place even when put away. Don't recreate an obsolete chest slot.
-    if (caseable && (saved?.destination || saved?.chest !== undefined) && readMembership(room, clock).away.includes(entry)) {
+    // First-fill toys keep their last place even when put away. Never bring one back from an obsolete record.
+    if (saved && (largerOnly || (caseable && (saved.destination || saved.chest !== undefined))) &&
+        readMembership(room, clock).away.includes(entry)) {
       saved = null;
     }
   } catch {
@@ -1142,6 +1203,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
     rect[2] - rect[0] === right - left && rect[3] - rect[1] === bottom - top &&
     rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height;
+  // A hidden letter has no closet copies. Leave it out of the door's show/hide list until it has a saved place.
+  if (magnet && largerOnly && !validRect) return;
   // The book's registry record keeps its spread (VA 0x6a4439, 0x6a44b5). All five have the same bounds.
   if (book && validRect && Number.isInteger(saved.page) && saved.page >= 1 && saved.page <= pages.length) {
     page = saved.page;
@@ -1311,7 +1374,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // the friction it rests with.
   let {friction} = physics;
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
-  let previousSlot, previousCribX, previousFloat, floating = null, fromChest = null;
+  let previousSlot, previousCribX, previousFloat, floating = null, fromSlot = null;
+  let insideBox = null, fromBox = null;
   const pending = new Map();
   // The room requests one update every 30 ms. Its conversion of 14 completed updates
   // to a game second does not set the cadence of a toy's motion or filmstrip.
@@ -1334,7 +1398,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // A toy put back in a closet keeps no place.
   let away = false;
   const babyHolds = () => Boolean(toy.dataset?.babyHolder);
-  let tug = null;
+  const tug = bindTug(toy, toy, handPoint, drawRect, () => scene.closest?.("[hidden]") || away, press => {
+    if (!pick(press.pointerId)) return false;
+    handId = null;
+    move(press);
+    return true;
+  });
   // The Rattle's roll and its fudger, its speed and whether it has bounced, the point the hand holds it by, its last
   // draw point, and its state before a grab that may be cancelled.
   const restRoll = turning ? Number(rest.getAttribute("data-roll")) : 0;
@@ -1355,8 +1424,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   let stacker = null;
   // The Cuckoo Clock's update, once web/babyz/cuckoo-clock.mjs runs it.
   let timekeeper = null;
-  if (validRect) toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
-  else if (doll && toy.dataset.placement) {
+  if (validRect) {
+    toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
+    // The smaller first fill leaves this toy out. Only a saved place brings it back, including
+    // a destination room or slot that the ordinary travel handlers restore below.
+    if (largerOnly) svg.removeAttribute("display");
+  } else if (doll && toy.dataset.placement) {
     // Imported dolls have only a centre until the first live pose is drawn. Fit its bounds as ClipToPlaypen
     // does, without treating the starting placement as a move by the player (babyz/nursery.md).
     const [x, y] = translation();
@@ -1387,6 +1460,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (floating) record.tub = floating.slot;
     if (toy.dataset?.chestSlot !== undefined) record.chest = Number(toy.dataset.chestSlot);
     else if (scene !== home) record.destination = scene.dataset.room;
+    if (toy.dataset?.shelfSlot !== undefined) record.shelf = Number(toy.dataset.shelfSlot);
+    if (insideBox) record.box = [...toyEntry(insideBox.holder), insideBox.index];
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
     if (physics.adjectives) record.adjectives = physics.adjectives;
@@ -1411,7 +1486,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // A page that closes runs the toy's motion to its end at once, so the room keeps the place where the toy comes to
   // rest, as the Kitchen keeps its toys', and not a place in the air.
   clock.addEventListener?.("pagehide", () => {
-    endTug();
+    tug.end();
     if (roomsRestored(toy.ownerDocument)) return;
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
       timers.clearTimeout(motion.id);
@@ -1701,11 +1776,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (at) sampleHand(event, at);
   }, {capture: true, passive: true});
   function move(event) {
-    if (tug && event.pointerId === tug.press.pointerId) {
-      tug.press = event;
-      tug.moved = true;
-      return;
-    }
+    if (tug.move(event)) return;
     if (event.pointerId === keysPointer) keysAt = handPoint(event) ?? keysAt;
     if (event.pointerId !== pointer) return;
     const at = handPoint(event);
@@ -1903,7 +1974,6 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (index + 1 < sequence.length) liftTimer = timers.setTimeout(() => lift(index + 1, sequence), updateMs);
     else if (pillow || bowl) liftTimer = timers.setTimeout(() => lift(0), 30);
   }
-  const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
   function drawRect() {
     const [x, y] = translation(), {left, top, right, bottom} = frameBounds(current);
     return [x + left, y + top, x + right, y + bottom];
@@ -2065,9 +2135,46 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     `.movable-toy [data-toy-kind="${treatKind ?? seedKind ?? "block"}"]:not([id*="-closet-"])`)) : [];
   const drawClass = () => treats.length > 1 ? draw(treats.length) : 0;
   let treatClass = drawClass();
+  // Both constructors set GetSBoxable and GetTBoxable (VA 0x6a8718, 0x6a9e08). Only the box's usual kind is
+  // deleted on return. The other kind joins the host at the end (0x6a9818, 0x6aa199, 0x5e669c).
+  function storeInBox(holder) {
+    const contents = boxContents.get(holder);
+    if (!contents || (treat ? !BOX_SEEDS[holder.dataset.toyKind] : !BOX_TREATS[holder.dataset.toyKind])) return false;
+    if (holder.ownerSVGElement.getAttribute("display") === "none" &&
+        holder.dataset.chestSlot === undefined && holder.dataset.shelfSlot === undefined) return false;
+    insideBox = {holder, index: contents.length};
+    contents.push({toy, discard() { away = true; putAway(); }});
+    svg.setAttribute("display", "none");
+    timers.clearTimeout(growTimer);
+    growTimer = null;
+    return true;
+  }
+  if (box || seedBox) boxContents.set(toy, []);
+  if (validRect && isClosetCopy(toy) && (treat || (sown && phase === "seed")) && !supported() &&
+      Array.isArray(saved.box) && saved.box.length === 3) {
+    const [source, name, index] = saved.box;
+    if (typeof source === "string" && typeof name === "string" && Number.isSafeInteger(index) && index >= 0) {
+      const waiting = waitingForBox.get(toy.ownerDocument) ?? [];
+      waiting.push({index, restore(toys) {
+        if (storeInBox(toys.get(source + "\n" + name))) return;
+        // A missing box leaves its contents loose at their last saved positions.
+        lastFreePosition = translation();
+        positionDirty = true;
+        savePosition();
+      }});
+      waitingForBox.set(toy.ownerDocument, waiting);
+    }
+  }
   // AlpoSprite::RunClicks gives the treat to the hand and moves it into the room, and the empty box makes the next
   // one, whose MoveAlpoInside is followed by the box's foley type 1, a slow drop (VA 0x64029f, 0x6aa5c7).
   function takeTreat(press) {
+    // Host::RunClicks asks the last child first. Removing it leaves the normal treat or seed inside, so the
+    // box makes no replacement and plays no refill sound (VA 0x5e3873, 0x6aa25f, 0x6a98de).
+    const stored = boxContents.get(toy)?.at(-1);
+    if (stored) {
+      stored.toy.dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: press}));
+      return true;
+    }
     const model = treats[treatClass];
     if (!model) return false;
     giveCopy(toy.ownerDocument, model, press, clock, undefined, bucket ? toy : null);
@@ -2075,15 +2182,25 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (box) dropSound(translation());
     return true;
   }
-  // Sprite_TBox::GetDropTest answers 2 for a toy whose draw point lies in the band when GetTBoxable allows it, as it
-  // does a treat, and GetMoreRoom, which is always true for a box (VA 0x6aa08f, 0x67e920). The released treat then goes
-  // inside (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
-  // Sprite_SBox::GetDropTest answers 2 the same way for a toy that GetSBoxable allows, a seed that has not sprouted,
-  // whichever box made it (VA 0x6a970e, 0x40e640), and its MoveAlpoInside deletes a seed, type 52, that the hand
-  // brings (VA 0x6a9818).
+  // Sprite_TBox and Sprite_SBox::GetDropTest (VA 0x6aa08f, 0x6a970e) both stop the search inside a room box's
+  // band. Only the last drawn box gets to take a matching toy (2). Even a refusal (1) shields the sprites below.
+  // Sprite_Block_Bucket_X1::GetDropTest (VA 0x615b7d) only answers a block overlapping its full draw rectangle.
+  if (box || seedBox || bucket) {
+    inRoom("babyz-drop-test", ({detail}) => {
+      if (away || pointer !== null || babyHolds() || supported() || floating || svg.getAttribute("display") === "none") {
+        return;
+      }
+      if (bucket) {
+        if (detail.kind !== "block") return;
+        const [l, t, r, b] = detail.rect, [left, top, right, bottom] = drawRect();
+        if (l >= right || t >= bottom || left >= r || top >= b) return;
+      } else if (!within(detail.point, band())) return;
+      detail.offer(toy);
+    });
+  }
   if (box || seedBox) {
     inRoom(box ? "babyz-treat-drop" : "babyz-seed-drop", event => {
-      if (!away && svg.getAttribute("display") !== "none" && within(event.detail.point, band())) event.preventDefault();
+      if (event.detail.receiver === toy) event.preventDefault();
     });
   }
   // AlpoSprite::SetUsed (VA 0x642f7b): a pillow with no frame to come shows UsedA and then RestingA, and either way it
@@ -2174,14 +2291,6 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
           scene.closest?.("[hidden]")) return;
       const model = treats[drawClass()];
       if (model) detail.block = keptCopy(toy.ownerDocument, model, clock, undefined, toy);
-    });
-    inRoom("babyz-bucket-drop", event => {
-      const [l, t, r, b] = event.detail.rect;
-      if (away || pointer !== null || svg.getAttribute("display") === "none") return;
-      const [left, top, right, bottom] = drawRect();
-      if (l < right && t < bottom && left < r && top < b) {
-        event.detail.bucketLevel = Math.max(event.detail.bucketLevel, drawLevel(toy));
-      }
     });
   }
   function keyUnder(at) {
@@ -2759,8 +2868,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         ({shownRoll, friction, speed, drawn} = beforeGrab);
         Object.assign(fudger, beforeGrab.fudger);
       }
-      if (fromChest !== null) restoreSlot(fromChest);
-      fromChest = null;
+      if (fromSlot) restoreSlot(fromSlot.slot, fromSlot.key);
+      fromSlot = null;
+      if (fromBox) storeInBox(fromBox);
+      fromBox = null;
       for (const [kind, {callback, addVelocity}] of pending) nextTick(kind, callback, undefined, addVelocity);
       // The grab took a block out of its structure. It stands on it again where it can, and falls where it cannot.
       if (stacker && !supported() && toy.dataset.chestSlot === undefined && stacker.drop() !== "stack" && !pending.has("motion")) {
@@ -2769,13 +2880,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       }
       return;
     }
-    fromChest = null;
+    fromSlot = null;
+    fromBox = null;
     blower?.reset();
     timekeeper?.drop();
     pending.clear();
     // A successful offer clears the hand while the baby keeps the toy (0x55e902, 0x55ed30).
     if (babyHolds()) return;
-    if (toy.dataset?.chestSlot !== undefined) {
+    if (insideBox || toy.dataset?.chestSlot !== undefined || toy.dataset?.shelfSlot !== undefined) {
       if (turnTimer !== null) timers.clearTimeout(turnTimer);
       turnTimer = null;
       if (doll) {
@@ -2883,6 +2995,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // SpriteCloset::MoveAlpoInside deletes the toy (VA 0x6615c1). A copy from a closet goes with its place, and the
     // room's own toy stays hidden, as the model of the closet's copies, also after a reload
     // (babyz/rooms.md#the-closets).
+    // Host::~Host marks the remaining children for deletion with their box (VA 0x5e2f84).
+    for (const item of boxContents.get(toy) ?? []) item.discard();
+    boxContents.delete(toy);
     stacker?.remove(cleaning);
     blower?.stop();
     if (plushTimer !== null) timers.clearTimeout(plushTimer);
@@ -2918,43 +3033,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     putAway(true);
     detail.count++;
   });
-  // HandleUserTugging (0x55b0f9) follows the baby's toy with the cursor for the
-  // first nine updates. Keep the pointer captured and reserve the hand, but let
-  // the baby move the toy until its tenth update actually gives it to the hand.
-  function endTug(keepCapture = false) {
-    if (!tug) return;
-    const {pointerId} = tug.press;
-    tug = null;
-    delete toy.dataset.held;
-    if (!keepCapture && toy.hasPointerCapture?.(pointerId)) toy.releasePointerCapture(pointerId);
-  }
-  toy.addEventListener("babyz-toy-tug", ({detail}) => {
-    if (!tug || detail.actor !== toy.dataset.babyHolder) return;
-    if (detail.cancel || scene.closest?.("[hidden]") || away) return endTug();
-    // A browser cannot warp the pointer. Follow the grip until the player moves
-    // it. Outside the rectangle the count pauses while the button stays down.
-    if (tug.moved) {
-      const at = handPoint(tug.press);
-      if (!at || !within(at, drawRect())) return;
-      tug.moved = false;
-    }
-    if (++tug.count < 10) return;
-    const {press} = tug;
-    endTug(true);
-    if (!pick(press.pointerId)) return;
-    detail.taken = true;
-    handId = null;
-    move(press);
-  });
   toy.addEventListener("pointerdown", event => {
     if (!event.isPrimary || event.button !== 0) return;
     if (babyHolds()) {
-      const at = handPoint(event);
-      if (tug || pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
-          scene.querySelector('[data-held="true"]') || !at || !within(at, drawRect())) return;
-      toy.setPointerCapture(event.pointerId);
-      toy.dataset.held = "true";
-      tug = {press: event, count: 0, moved: false};
+      if (pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
+          scene.querySelector('[data-held="true"]')) return;
+      tug.start(event);
       return;
     }
     let key = 0, beating = false;
@@ -3064,21 +3148,20 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   });
   toy.addEventListener("pointermove", move);
   toy.addEventListener("pointerup", event => {
-    if (tug?.press.pointerId === event.pointerId) endTug();
+    tug.end(event);
     releaseKeys(event.pointerId);
     if (pointer !== event.pointerId) return;
     // Measure and clip the loose Rattle in the same frame its release will show.
     releaseRattlePose();
-    const at = handPoint(event);
+    const at = handPoint(event), origin = at && carry(at);
     let placed;
-    if (at) {
-      const origin = carry(at);
-      // Keep the resting toy reachable when the captured pointer leaves the page.
-      const {width, height} = svg.viewBox.baseVal;
-      const box = key => Number((magnet || wallFrame ? current : rest).getAttribute(key));
-      placed = [Math.max(-box("x"), Math.min(width - box("x") - box("width"), origin[0])),
-                Math.max(-box("y"), Math.min(height - box("y") - box("height"), origin[1]))];
-      place(placed);
+    if (origin) {
+      // RunClicks tests the held frame before RunClicksDropped opens a book or changes the toy's pose
+      // (VA 0x6409e6–0x640c83). Keep the resting position inside the room for a free landing or a reload.
+      place(origin);
+      const {left, top, right, bottom} = frameBounds(magnet || wallFrame ? current : rest);
+      placed = [Math.max(-left, Math.min(width - right, origin[0])),
+                Math.max(-top, Math.min(height - bottom, origin[1]))];
       lastFreePosition = placed;
       positionDirty = true;
     }
@@ -3092,7 +3175,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const [left, top, right, bottom] = drawRect();
     const detail = {kind, point: [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], scene};
     if (slow && placed && canStow() && stow(event.pointerId, detail.point, at)) return;
-    // The Clothes Closet's diaper genie, drawn above the closets, takes a dirty diaper released in its drop rectangle.
+    // The Clothes Closet's diaper genie takes a dirty diaper released in its drop rectangle.
     // Its MoveAlpoInside deletes the diaper and plays the genie's own sound, not the diaper's (Clothes Closet RVA
     // 0x16a0-0x17de, diaper-genie.mjs).
     const intoGenie = new CustomEvent("babyz-genie-drop", {bubbles: true, cancelable: true, detail});
@@ -3107,14 +3190,18 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // stops at the first that answers (VA 0x6409e6-0x640a98). A bucket that a block overlaps takes it in and deletes
     // it, without a sound. A structure that the block can stand on or beside takes it in, and the block keeps its
     // place there: its release handler does not run, so no drop sounds. A block whose draw rectangle it only overlaps
-    // ends the asking, and the block falls as any toy. Only a block drawn above the frontmost overlapping bucket
-    // can answer before that bucket (babyz/toys.md#the-blocks).
+    // ends the asking, and the block falls as any toy. A box can stop the block before either one does.
+    if (slow && placed) {
+      const offer = other => {
+        if (!detail.receiver || drawLevel(other) >= drawLevel(detail.receiver)) detail.receiver = other;
+      };
+      scene.dispatchEvent?.(new CustomEvent("babyz-drop-test",
+        {detail: {kind, point: detail.point, rect: [left, top, right, bottom], offer}}));
+    }
     let stacked;
     if (block && slow && placed) {
-      const target = {rect: [left, top, right, bottom], bucketLevel: -1};
-      toy.dispatchEvent(new CustomEvent("babyz-bucket-drop", {bubbles: true, detail: target}));
-      stacked = stacker?.drop(null, target.bucketLevel);
-      if (!stacked && target.bucketLevel !== -1) {
+      stacked = stacker?.drop(null, detail.receiver ? drawLevel(detail.receiver) : -1);
+      if (!stacked && detail.receiver?.dataset.toyKind === "block-bucket") {
         away = true;
         release(event.pointerId, false);
         putAway();
@@ -3132,24 +3219,39 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // A seed box takes a seed that has not sprouted the same way (Sprite_SBox::MoveAlpoInside, VA 0x6a9818).
     const intoBox = new CustomEvent(seed ? "babyz-seed-drop" : "babyz-treat-drop",
                                     {bubbles: true, cancelable: true, detail});
-    if ((treat || (seed && phase === "seed")) && slow && placed) toy.dispatchEvent(intoBox);
+    if ((treat || (seed && phase === "seed")) && slow && placed) {
+      toy.dispatchEvent(intoBox);
+      if (!intoBox.defaultPrevented && storeInBox(detail.receiver)) {
+        release(event.pointerId, false);
+        savePosition();
+        return;
+      }
+    }
     // AlpoSprite::RunClicks asks the sprites from the last drawn to the first (VA 0x6409e6-0x640a98). A free pillow's
     // update sorts it below every toy and above the room's closets (Sprite_Pill::RunUpdate, VA 0x6a5895), so of the
     // pillows the toy lies over the last drawn answers, before any closet, and the toy stays in the room. That pillow
     // plays its part before the toy's own release (VA 0x640c83). Only a room that holds a pillow asks.
     const onto = [];
-    if (!intoBox.defaultPrevented && !stacked && slow && placed &&
+    if (!detail.receiver && !stacked && slow && placed &&
         scene.querySelector('[data-toy-kind$="-pillow"]')) {
       toy.dispatchEvent(new CustomEvent("babyz-pillow-drop",
                                         {bubbles: true, detail: {toy, rect: [left, top, right, bottom], onto}}));
     }
     const pillowBelow = onto.sort((a, b) => drawLevel(a.toy) - drawLevel(b.toy)).at(-1);
     pillowBelow?.press();
-    if (!intoBox.defaultPrevented && !stacked && !pillowBelow && slow && placed &&
+    if (!detail.receiver && !stacked && !pillowBelow && slow && placed &&
         (scene.querySelector(".closet-contents[data-keeps]") || scene.querySelector("#kitchen-fridge"))) {
       // A cabinet uses the hand to choose a shelf even when the toy started in another room (0x65cc19).
       detail.hand = at;
+      if (scene !== home && canStow() && scene.querySelector("#kitchen-fridge")) detail.roomToy = toy;
       toy.dispatchEvent(ask);
+      if (detail.shelf !== undefined) {
+        storeInSlot(detail.shelf, "shelf");
+        release(event.pointerId, false);
+        dropSound(lastFreePosition);
+        savePosition();
+        return;
+      }
     }
     if (ask.defaultPrevented || intoBox.defaultPrevented || dressesBaby()) {
       away = true;
@@ -3180,6 +3282,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         detail: {toy, point: detail.point, rect: [left, top, right, bottom]}}));
       if (toy.dataset.chairSlot !== undefined) lastFreePosition = translation();
     }
+    if (placed && !supported() && (placed[0] !== origin[0] || placed[1] !== origin[1])) place(placed);
     release(event.pointerId, false, slow);
     if (turning || doll) letGo(Math.hypot(dx, dy));
     if (beach) beachRelease(dx, dy);
@@ -3189,7 +3292,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
     toy.addEventListener(type, event => {
-      if (tug?.press.pointerId === event.pointerId) endTug();
+      tug.end(event);
       releaseKeys(event.pointerId);
       release(event.pointerId, true);
     });
@@ -3262,9 +3365,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       fixtures = rectangles(scene.dataset.wallBlockers);
     }
   }
-  function storeInSlot(slot) {
+  function storeInSlot(slot, key = "chest") {
     blower?.stop();
-    toy.dataset.chestSlot = String(slot);
+    toy.dataset[key + "Slot"] = String(slot);
     svg.setAttribute("display", "none");
   }
   function chestFrame(fallback) {
@@ -3274,12 +3377,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (stacker || !validRect || !Number.isInteger(saved.face)) return current;
     return toy.querySelectorAll("[data-neutral]")[saved.face] ?? current;
   }
-  function freeSavedSlot(slot, offered = false) {
+  function freeSavedSlot(slot, key, offered = false) {
     if (roomsRestored(toy.ownerDocument)) return;
     try {
       const kept = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
-      if (kept?.chest !== slot) return; // Leave a newer placement alone.
-      delete kept.chest;
+      if (kept?.[key] !== slot) return; // Leave a newer placement alone.
+      delete kept[key];
       if (offered) {
         // A baby takes the toy without a drop. For a reload during the hold, keep its packed
         // resting pose (a doll's held frame can be larger) on the floor under the hand.
@@ -3293,18 +3396,19 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       }
       clock.localStorage.setItem(storageKey, JSON.stringify(kept));
     } catch {
-      // The toy still leaves the chest when storage is blocked.
+      // The toy still leaves the slot when storage is blocked.
     }
   }
-  function restoreSlot(slot) {
+  function restoreSlot(slot, key = "chest") {
+    const container = key === "chest" ? chest : scene.querySelector("#kitchen-fridge");
     const detail = {toy, slot, frame: chestFrame(rest), accepted: false};
-    toy.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
-    if (detail.accepted || chest.dataset?.ready === undefined) storeInSlot(slot);
+    toy.dispatchEvent(new CustomEvent("babyz-" + key + "-restore", {bubbles: true, detail}));
+    if (detail.accepted || (container && container.dataset?.ready === undefined)) storeInSlot(slot, key);
     else {
-      delete toy.dataset.chestSlot;
+      delete toy.dataset[key + "Slot"];
       svg.removeAttribute("display");
-      // A smaller chest or an occupied slot returns this toy to its room.
-      freeSavedSlot(slot);
+      // A missing container, smaller cabinet or occupied slot leaves this toy in its room.
+      freeSavedSlot(slot, key);
     }
   }
   function stow(id, point, hand) {
@@ -3317,10 +3421,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     return true;
   }
   if (caseable) {
-    if (validRect && Number.isInteger(saved.chest) && canStow() && svg.getAttribute("display") !== "none") {
-      restoreSlot(saved.chest);
+    if (validRect && canStow() && svg.getAttribute("display") !== "none") {
+      if (Number.isInteger(saved.chest)) restoreSlot(saved.chest);
+      else if (Number.isInteger(saved.shelf)) restoreSlot(saved.shelf, "shelf");
     }
     toy.addEventListener("babyz-chest-sync", () => restoreSlot(Number(toy.dataset.chestSlot)));
+    toy.addEventListener("babyz-shelf-sync", () => restoreSlot(Number(toy.dataset.shelfSlot), "shelf"));
     toy.addEventListener("babyz-chest-transfer", ({detail: {scene: target, slot, point}}) => {
       if (slot !== null) {
         storeInSlot(slot);
@@ -3349,16 +3455,17 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       checkBrush();
       startToyMotion(lastFreePosition, 0, 0, true);
     });
-    toy.addEventListener("babyz-chest-take", ({detail}) => {
+    for (const key of ["chest", "shelf"]) toy.addEventListener("babyz-" + key + "-take", ({detail}) => {
       const {scene: target, pointer: press} = detail;
-      if (toy.dataset.chestSlot === undefined || target.dataset.heldToy || target.querySelector('[data-held="true"]')) return;
+      const stored = toy.dataset[key + "Slot"];
+      if (stored === undefined || target.dataset.heldToy || target.querySelector('[data-held="true"]')) return;
       arriveIn(target);
-      fromChest = Number(toy.dataset.chestSlot);
-      delete toy.dataset.chestSlot;
+      fromSlot = {slot: Number(stored), key};
+      delete toy.dataset[key + "Slot"];
       svg.removeAttribute("display");
       if (!pick(press.pointerId)) {
-        storeInSlot(fromChest);
-        fromChest = null;
+        storeInSlot(fromSlot.slot, key);
+        fromSlot = null;
         return;
       }
       detail.taken = true;
@@ -3369,7 +3476,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   }
   toy.addEventListener("babyz-closet-grab", event => {
     const press = event.detail;
-    const target = followsContainer && press.target?.closest(".scene");
+    const target = insideBox?.holder.closest(".scene") ?? (followsContainer && press.target?.closest(".scene"));
     if (target && target !== scene) {
       arriveIn(target);
       if (sown) {
@@ -3384,6 +3491,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // Bottle RVA 0x1433-0x1441).
     const sequence = pictureFrame || cuckoo ? mounted : [...takeOut, ...grabbed];
     if (!pick(press.pointerId, sequence, dropper ? "in" : "pickup")) return;
+    if (insideBox) {
+      fromBox = insideBox.holder;
+      boxContents.get(fromBox).pop();
+      insideBox = null;
+      svg.removeAttribute("display");
+      growSoon();
+    }
     toy.setPointerCapture(press.pointerId);
     if (press.pointerType !== "mouse") handId = null;
     move(press);
@@ -3405,7 +3519,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     toy.ownerDocument.addEventListener("babyz-treat-eaten", event => {
       if (!named(event) || heldByAnother(event)) return;
       away = true;
-      endTug();
+      tug.end();
       delete toy.dataset.babyHolder;
       if (pointer !== null) release(pointer, false);
       putAway();
@@ -3481,7 +3595,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (detail.actor) detail.accepted = accepted;
     if (!accepted || babyHolds()) return;
     toy.dataset.babyHolder = detail.actor || "main";
-    if (fromChest !== null) freeSavedSlot(fromChest, true);
+    if (fromSlot) freeSavedSlot(fromSlot.slot, fromSlot.key, true);
     if (pointer !== null) release(pointer, false);
     if (kind === "rattle") {
       // RunUpdate checks the shake even in a baby's hand (0x6a82e6). End the cursor swing and leave
@@ -3528,7 +3642,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const accepted = !heldByAnother(event) && (!event.detail.actor || babyHolds());
     if (event.detail.actor) event.detail.accepted = accepted;
     if (!accepted) return;
-    endTug();
+    tug.end();
     delete toy.dataset.babyHolder;
     if (pointer !== null) return;
     releaseRattlePose();
@@ -3957,6 +4071,8 @@ function copyToy(model, id, clock, above = model.ownerSVGElement, bucket) {
   delete toy.dataset.cribX;
   delete toy.dataset.tubSlot;
   delete toy.dataset.chestSlot;
+  delete toy.dataset.shelfSlot;
+  delete toy.dataset.largerOnly;
   toy.setAttribute("aria-pressed", "false");
   // The copy is a new toy at rest. The model may show the last frame of a roll, a drop or a beat, and the Rattle any
   // roll, so the copy shows only the frame its model rested on when it was bound
@@ -4024,12 +4140,22 @@ export function tossGarment(doc, {scene, toy: kind, point, dx, dy}, clock = glob
 }
 
 // The camera can give any room its own copy, including rooms whose closet holds no frames.
-export function putPhotoInFrame(doc, {scene, photo}, clock = globalThis) {
+export function putPhotoInFrame(doc, detail, clock = globalThis) {
+  const {scene, photo} = detail;
   const template = scene?.querySelector("template[data-camera-frame]");
-  if (!template) return false;
+  if (!template || roomsRestored(doc)) return false;
   const model = template.content.querySelector("[role=button]");
   const toy = keptCopy(doc, model, clock, template);
   toy.dispatchEvent(new CustomEvent("babyz-camera-drop", {detail: photo}));
+  // A copy can still be played with when either room write was refused.
+  // A reload needs both the copy in the room list and its photo in the toy record.
+  const [room, entry] = toyEntry(toy);
+  try {
+    const saved = JSON.parse(clock.localStorage?.getItem("babyz:" + room + ":toy:" + entry) ?? "null")?.photo;
+    detail.saved = saved?.key === photo.key && saved.id === photo.id && readMembership(room, clock).copies.includes(entry);
+  } catch {
+    detail.saved = false;
+  }
   return true;
 }
 
@@ -4059,6 +4185,11 @@ export function restoreMembership(doc, clock = globalThis) {
         toys.set(room + "\n" + entry, copyToy(model, entry.split(":")[0], clock, holders.get(model)));
       }
     }
+  }
+  const waiting = waitingForBox.get(doc);
+  if (waiting) {
+    waitingForBox.delete(doc);
+    for (const item of waiting.sort((a, b) => a.index - b.index)) item.restore(toys);
   }
 }
 

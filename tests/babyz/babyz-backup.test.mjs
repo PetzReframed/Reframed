@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {keepBook} from "../../web/babyz/book-plan.mjs";
-import {BABYZ_ROOMS, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, babyzBabyKey, babyzEntries, houseBabies,
+import {BABYZ_ROOMS, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, IMPORT_PREFIX, babyzBabyKey, babyzEntries, houseBabies,
   houseBaby, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {babyDownloadName, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {importHouseBaby} from "../../web/babyz/house-import.mjs";
@@ -190,6 +190,30 @@ test("Grandma's House rejects missing, active or malformed visitors before repla
       settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
     await assert.rejects(restoreBabyzBackup({file, storage}), /Grandma/);
     assert.deepEqual(babyzEntries(storage), [first]);
+  }
+});
+
+test("a Play Together archive can only select distinct babies at home in the same ZIP", async () => {
+  const first = await sha256(authoredBaby()), guest = await sha256(authoredBaby({role: "other"}));
+  const care = {energy: 45, fullness: 68, fatness: 30, sickness: 0, illness: 0,
+    medicine: 0, chickenPox: 0, savedTime: 123, lastMealTime: 100};
+  const lead = ["babyz:adoption:" + first, JSON.stringify({version: 1, name: BABY_NAMES.kept, room: "Kitchen", care})];
+  const other = {version: 1, name: BABY_NAMES.other, room: "Playroom", care};
+  const child = ["babyz:adoption:" + guest, JSON.stringify({...other, house: true})];
+  const group = ids => ({active: first, ids});
+  const storage = memoryStorage([lead, child]), before = babyzEntries(storage);
+  for (const [choice, records = [child]] of [
+    [null], [group([])], [group([first])], [group([guest, guest])], [group([guest, first, guest])],
+    [{active: guest, ids: [first]}], [{...group([guest]), extra: true}],
+    [group([guest]), []], [group([guest]), [[child[0], JSON.stringify(other)]]],
+    [group([guest]), [child, [GRANDMA_PREFIX + guest, "1"]]],
+  ]) {
+    const entries = [lead, ...records, [HOUSE_PLAYMATES_KEY, JSON.stringify(choice)]];
+    const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+    const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+      settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
+    await assert.rejects(restoreBabyzBackup({file, storage, houseFirst: first}), /Play Together/);
+    assert.deepEqual(babyzEntries(storage), before);
   }
 });
 
