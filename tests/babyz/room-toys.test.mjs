@@ -2115,7 +2115,7 @@ test("a press on the Cracker Box below its top lifts the box by (300, 300) with 
   page.box.pointerdown({...HAND, clientX: 110, clientY: 125});
   assert.deepEqual([page.scene.dataset.heldToy, page.box.transform], ["kitchen-cracker-box", "translate(-190 -175)"]);
   page.box.pointerup({...HAND, clientX: 110, clientY: 125});
-  // A box is no treat: no box is asked to take it.
+  // A treat box cannot take itself back.
   assert.deepEqual(sounds, ["babyz-cracker-box-pickup", "babyz-cracker-box-drop"]);
   const {friction, elasticity} = JSON.parse(records.get("babyz:Kitchen:toy:kitchen-cracker-box"));
   assert.deepEqual([friction, elasticity], [29, 7]);
@@ -2126,6 +2126,27 @@ function letGo(toy, x, y) {
   toy.pointermove({...HAND, clientX: x, clientY: y});
   toy.pointerup({...HAND, clientX: x, clientY: y, timeStamp: 31});
 }
+
+test("only the open Cookie Jar on the floor can stop a Cracker Box from going back into the closet", () => {
+  for (const state of ["open", "closed", "hidden", "held", "tray"]) {
+    const {clock} = clockWith(keptIn(new Map()), () => 0);
+    const {doc, scene, box, jar} = kitchenBoxPage([]);
+    const find = scene.querySelector;
+    scene.querySelector = selector => selector === ".closet-contents[data-keeps]" ? {} : find(selector);
+    let asked = false;
+    doc.addEventListener("babyz-closet-drop", event => { asked = true; event.preventDefault(); });
+    for (const toy of [box, jar]) bindNurseryToy(toy, clock);
+    if (state !== "closed") jar.pointerdown({...HAND, clientX: 110, clientY: 166});
+    if (state === "hidden") jar.ownerSVGElement.display = "none";
+    if (state === "held") jar.dataset.babyHolder = "1";
+    if (state === "tray") jar.dataset.chairSlot = "1";
+    box.pointerdown({...HAND, clientX: 110, clientY: 125});
+    // (118, 150) lies in the open jar's band and the dropped box's own band.
+    letGo(box, 400, 432);
+    assert.equal(asked, state !== "open", state);
+    assert.equal(box.ownerSVGElement.display === "none", state !== "open", state);
+  }
+});
 
 for (const [kind, lift, take, x, y] of [["box", 125, 124, 400, 392], ["jar", 180, 140, 415, 440]]) {
   test(`the Kitchen's ${kind} gives and takes snacks where the chest left it, including after a reload`, () => {

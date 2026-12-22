@@ -2084,15 +2084,25 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (box) dropSound(translation());
     return true;
   }
-  // Sprite_TBox::GetDropTest answers 2 for a toy whose draw point lies in the band when GetTBoxable allows it, as it
-  // does a treat, and GetMoreRoom, which is always true for a box (VA 0x6aa08f, 0x67e920). The released treat then goes
-  // inside (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
-  // Sprite_SBox::GetDropTest answers 2 the same way for a toy that GetSBoxable allows, a seed that has not sprouted,
-  // whichever box made it (VA 0x6a970e, 0x40e640), and its MoveAlpoInside deletes a seed, type 52, that the hand
-  // brings (VA 0x6a9818).
+  // Sprite_TBox and Sprite_SBox::GetDropTest (VA 0x6aa08f, 0x6a970e) both stop the search inside a room box's
+  // band. Only the last drawn box gets to take a matching toy (2). Even a refusal (1) shields the sprites below.
+  // Sprite_Block_Bucket_X1::GetDropTest (VA 0x615b7d) only answers a block overlapping its full draw rectangle.
+  if (box || seedBox || bucket) {
+    inRoom("babyz-drop-test", ({detail}) => {
+      if (away || pointer !== null || babyHolds() || supported() || floating || svg.getAttribute("display") === "none") {
+        return;
+      }
+      if (bucket) {
+        if (detail.kind !== "block") return;
+        const [l, t, r, b] = detail.rect, [left, top, right, bottom] = drawRect();
+        if (l >= right || t >= bottom || left >= r || top >= b) return;
+      } else if (!within(detail.point, band())) return;
+      detail.offer(toy);
+    });
+  }
   if (box || seedBox) {
     inRoom(box ? "babyz-treat-drop" : "babyz-seed-drop", event => {
-      if (!away && svg.getAttribute("display") !== "none" && within(event.detail.point, band())) event.preventDefault();
+      if (event.detail.receiver === toy) event.preventDefault();
     });
   }
   // AlpoSprite::SetUsed (VA 0x642f7b): a pillow with no frame to come shows UsedA and then RestingA, and either way it
@@ -2183,14 +2193,6 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
           scene.closest?.("[hidden]")) return;
       const model = treats[drawClass()];
       if (model) detail.block = keptCopy(toy.ownerDocument, model, clock, undefined, toy);
-    });
-    inRoom("babyz-bucket-drop", event => {
-      const [l, t, r, b] = event.detail.rect;
-      if (away || pointer !== null || svg.getAttribute("display") === "none") return;
-      const [left, top, right, bottom] = drawRect();
-      if (l < right && t < bottom && left < r && top < b) {
-        event.detail.bucketLevel = Math.max(event.detail.bucketLevel, drawLevel(toy));
-      }
     });
   }
   function keyUnder(at) {
@@ -3116,14 +3118,18 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // stops at the first that answers (VA 0x6409e6-0x640a98). A bucket that a block overlaps takes it in and deletes
     // it, without a sound. A structure that the block can stand on or beside takes it in, and the block keeps its
     // place there: its release handler does not run, so no drop sounds. A block whose draw rectangle it only overlaps
-    // ends the asking, and the block falls as any toy. Only a block drawn above the frontmost overlapping bucket
-    // can answer before that bucket (babyz/toys.md#the-blocks).
+    // ends the asking, and the block falls as any toy. A box can stop the block before either one does.
+    if (slow && placed) {
+      const offer = other => {
+        if (!detail.receiver || drawLevel(other) >= drawLevel(detail.receiver)) detail.receiver = other;
+      };
+      scene.dispatchEvent?.(new CustomEvent("babyz-drop-test",
+        {detail: {kind, point: detail.point, rect: [left, top, right, bottom], offer}}));
+    }
     let stacked;
     if (block && slow && placed) {
-      const target = {rect: [left, top, right, bottom], bucketLevel: -1};
-      toy.dispatchEvent(new CustomEvent("babyz-bucket-drop", {bubbles: true, detail: target}));
-      stacked = stacker?.drop(null, target.bucketLevel);
-      if (!stacked && target.bucketLevel !== -1) {
+      stacked = stacker?.drop(null, detail.receiver ? drawLevel(detail.receiver) : -1);
+      if (!stacked && detail.receiver?.dataset.toyKind === "block-bucket") {
         away = true;
         release(event.pointerId, false);
         putAway();
@@ -3147,14 +3153,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // pillows the toy lies over the last drawn answers, before any closet, and the toy stays in the room. That pillow
     // plays its part before the toy's own release (VA 0x640c83). Only a room that holds a pillow asks.
     const onto = [];
-    if (!intoBox.defaultPrevented && !stacked && slow && placed &&
+    if (!detail.receiver && !stacked && slow && placed &&
         scene.querySelector('[data-toy-kind$="-pillow"]')) {
       toy.dispatchEvent(new CustomEvent("babyz-pillow-drop",
                                         {bubbles: true, detail: {toy, rect: [left, top, right, bottom], onto}}));
     }
     const pillowBelow = onto.sort((a, b) => drawLevel(a.toy) - drawLevel(b.toy)).at(-1);
     pillowBelow?.press();
-    if (!intoBox.defaultPrevented && !stacked && !pillowBelow && slow && placed &&
+    if (!detail.receiver && !stacked && !pillowBelow && slow && placed &&
         (scene.querySelector(".closet-contents[data-keeps]") || scene.querySelector("#kitchen-fridge"))) {
       // A cabinet uses the hand to choose a shelf even when the toy started in another room (0x65cc19).
       detail.hand = at;

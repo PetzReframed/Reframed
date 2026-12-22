@@ -344,13 +344,13 @@ function grab(block) {
 // The drop tests of a block let go gently (AlpoSprite::RunClicks, VA 0x64029f, Sprite_Block_X1::GetDropTest,
 // VA 0x6179d8). The blocks that lie in the room, each for the structure it holds, answer from the last to the first:
 // a block that can take the one let go on top or beside it takes it in ("stack"), and one whose draw rectangle it
-// only overlaps ends the asking ("stop"). An overlapping bucket answers before the blocks behind it.
+// only overlaps ends the asking ("stop"). A box or bucket answers before the blocks behind it.
 // BabyStateDropBlock instead asks just the base the baby has been building on (0x5beb62-0x5beb77).
-function drop(block, base, bucketLevel = -1) {
+function drop(block, base, containerLevel = -1) {
   const mine = rect(block), drawn = block.body.drawRect();
   const host = base && hostOf(roomOf(block).find(other => other.body.toy.id === base));
   const others = roomOf(block).filter(other => (!base || other === host) &&
-    other !== block && !other.host && usable(other) && !other.body.held() && other.body.level > bucketLevel);
+    other !== block && !other.host && usable(other) && !other.body.held() && other.body.level > containerLevel);
   // Before the first draw, ties keep the order in which the sprites joined the room.
   others.sort((a, b) => a.body.level - b.body.level);
   for (const other of others.reverse()) {
@@ -467,6 +467,16 @@ function blocksIn(scene) {
   if (!rooms.has(scene)) {
     rooms.set(scene, []);
     scene.addEventListener?.("babyz-block-bump", event => bumpBlocks(scene, event.detail));
+    // Sprite_Block_X1::GetDropTest (0x6179d8) checks the type only for stacking. A loose block or a tower's
+    // host also stops a different toy on overlap. For a dropped block, drop() checks both answers together.
+    scene.addEventListener?.("babyz-drop-test", ({detail}) => {
+      if (detail.kind === "block") return;
+      for (const block of roomBlocks(scene)) {
+        if (!block.host && usable(block) && !block.body.held() && overlaps(block.body.drawRect(), detail.rect)) {
+          detail.offer(block.body.toy);
+        }
+      }
+    });
     scene.addEventListener?.("babyz-block-side", ({detail}) => { detail.base = landingBase(scene, detail); });
     scene.addEventListener?.("babyz-block-top", ({detail}) => { detail.top = closestTop(scene, detail); });
     scene.addEventListener?.("babyz-draw-order", ({detail}) => blockDrawings(scene, detail));
@@ -527,7 +537,7 @@ export function bindBlock(body) {
       blocks = blocksIn(scene);
       blocks.push(block);
     },
-    drop: (base, bucketLevel) => drop(block, base, bucketLevel),
+    drop: (base, containerLevel) => drop(block, base, containerLevel),
     // Sprite_Block_X1::FixBounce (VA 0x619efe), which the default physics call at a bounce: the block takes a speed of
     // 11.25 to 18.6 along a heading of 0 to 3.14, plays its foley type 7, one of the nine recordings blocksfall1 to
     // blocksfall9, and rolls through ShortRollR29 for a heading below a quarter of pi and through ShortRollL29 for

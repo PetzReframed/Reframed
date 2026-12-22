@@ -425,6 +425,44 @@ test("the chest carries a rose box to the Back Yard and a picked flower back ind
   assert.deepEqual(shown(indoors), ["RestingB 0"]);
 });
 
+test("the front box can take a seed or cracker or leave it loose before the other box can take it", () => {
+  for (const seed of [false, true]) {
+    for (const seedInFront of [false, true]) {
+      const records = new Map(), {clock} = clockWith(records, () => 0);
+      const {page, model, box} = yard([]);
+      const cracker = page.add("cracker", "cracker", BOX);
+      cracker.ownerSVGElement.setAttribute("display", "none");
+      const snacks = page.add("snacks", "cracker-box", BOX, [116, 100]);
+      box.ownerSVGElement.style = {zIndex: seedInFront ? "6" : "2"};
+      snacks.ownerSVGElement.style = {zIndex: "4"};
+      for (const toy of [model, box, cracker, snacks]) bindNurseryToy(toy, clock);
+      // Press outside the overlap and let go at (118, 110), in both bands. Binding order stays the same.
+      if (seed) press(box, 110, 110);
+      else press(snacks, 142, 110);
+      const toy = page.doc.getElementById(page.scene.dataset.heldToy);
+      if (seed) letGo(toy, 228, 182);
+      else letGo(toy, 400, 392);
+      const taken = seed === seedInFront;
+      assert.equal(page.doc.getElementById(toy.id), taken ? null : toy);
+      assert.equal(records.has("babyz:Back Yard:toy:" + toy.id), !taken);
+    }
+  }
+});
+
+test("the seed box uses a half-open band and only tests releases slower than 30", () => {
+  for (const [x, y, speed, taken] of [[100, 100, 29, true], [135, 119, 0, true], [136, 119, 0, false],
+                                     [135, 120, 0, false], [110, 110, 30, false]]) {
+    const {clock} = clockWith(new Map(), () => 0);
+    const {page, model, box} = yard([]);
+    for (const toy of [model, box]) bindNurseryToy(toy, clock);
+    press(box, 110, 110);
+    const toy = page.doc.getElementById(SEED_ID);
+    carry(toy, x + 110 - speed, y + 72);
+    toy.listeners.pointerup({...HAND, clientX: x + 110, clientY: y + 72, timeStamp: 31});
+    assert.equal(page.doc.getElementById(SEED_ID), taken ? null : toy, String([x, y, speed]));
+  }
+});
+
 test("a seed box gives a seed from its top, the seed grows on the ground, and only its bloom is picked", () => {
   const records = new Map(), sounds = [], draws = [];
   const {clock, advance, run, idle} = clockWith(records, () => (draws.shift() ?? 0) / 32768);
@@ -507,7 +545,7 @@ test("a press on a seed box below its top lifts the box with the friction and bo
   assert.deepEqual([page.scene.dataset.heldToy, box.attributes.transform],
                    ["back-yard-tulip-seeds", "translate(-18 30)"]);
   letGo(box, 228, 190);
-  // A box is no seed: no box is asked to take it.
+  // A seed box cannot take itself back.
   assert.deepEqual(sounds, ["babyz-tulip-seeds-pickup", "babyz-tulip-seeds-drop"]);
   assert.deepEqual(JSON.parse(records.get("babyz:Back Yard:toy:back-yard-tulip-seeds")),
                    {rect: [100, 100, 136, 136], friction: 29, elasticity: 7});
