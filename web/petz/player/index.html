@@ -76,12 +76,42 @@
           <label><input type="checkbox" name="toy" value="7">Red feather</label>
           <label><input type="checkbox" name="toy" value="8">Wool chew doll</label>
         </fieldset>
-        <h2>Background</h2>
-        <div class="row">
-          <label class="button">Choose a picture…<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-          <button type="button" id="clear" hidden>Remove picture</button>
-        </div>
-        <p id="photo-status" role="status"></p>
+        <fieldset id="design">
+          <legend>Appearance</legend>
+          <label for="frame">Frame</label>
+          <select id="frame">
+            <option value="none">None</option>
+            <option value="line">Thin border</option>
+            <option value="95">Windows 95</option>
+            <option value="xp">Windows XP</option>
+          </select>
+          <div class="colors" id="bar-colors" hidden>
+            <label>Left <input id="left" type="color" value="#000080" aria-label="Left title bar color"></label>
+            <label>Right <input id="right" type="color" value="#1084d0" aria-label="Right title bar color"></label>
+          </div>
+          <label for="caption">Caption</label>
+          <input id="caption" type="text" maxlength="64" autocomplete="off" placeholder="Optional">
+          <div class="colors" id="caption-colors" hidden>
+            <label>Text <input id="text" type="color" value="#ffffff"></label>
+            <label>Outline <input id="outline" type="color" value="#15264a"></label>
+          </div>
+          <label for="background">Background</label>
+          <select id="background">
+            <option value="sky">Sky blue</option>
+            <option value="tile">Playpen wallpaper</option>
+            <option value="daily">New wallpaper each day</option>
+            <option value="solid">Solid color</option>
+            <option value="clear">Transparent</option>
+            <option value="photo">My picture</option>
+          </select>
+          <select id="wallpaper" aria-label="Playpen wallpaper" hidden></select>
+          <input id="color" type="color" value="#d3e7ff" aria-label="Background color" hidden>
+          <div id="picture" hidden>
+            <label class="button">Choose a picture…<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <button type="button" id="clear" hidden>Remove</button>
+          </div>
+          <p id="photo-status" role="status"></p>
+        </fieldset>
       </section>
       <section class="preview">
         <h2>Preview <span id="dimensions"></span></h2>
@@ -113,7 +143,7 @@
       </details>
       <details>
         <summary>About Petz Player</summary>
-        <p>Visitors can copy the player, including your pet’s markings, textures and background. Your .pet file, family tree and original hex files stay on your device.</p>
+        <p>Visitors can copy the player, including the caption, your pet’s markings, textures and background. Your .pet file, family tree and original hex files stay on your device.</p>
         <p>Petz Player doesn’t support clothes or sound.</p>
       </details>
     </section>

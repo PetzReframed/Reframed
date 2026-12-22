@@ -65,8 +65,12 @@ export async function launch(root, program, media) {
       const source = parts.map(part => typeof part === "number" ? urls[part] : part);
       urls.push(URL.createObjectURL(new Blob(source, { type: "text/javascript" })));
     }
-    const { play } = await import(urls.at(-1));
-    return play(root, media);
+    const { play, createPlayerFrame } = await import(urls.at(-1));
+    const frame = createPlayerFrame(root);
+    frame.update(media.design, media.wallpaper, media.size);
+    const host = document.createElement("div");
+    frame.pen.append(host);
+    return play(host, media);
   } finally {
     for (const url of urls) URL.revokeObjectURL(url);
   }

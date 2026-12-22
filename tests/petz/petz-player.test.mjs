@@ -10,6 +10,7 @@ import { headingTo, turnPlan, walkYaws } from "../../web/petz/player/heading.js"
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../../web/petz/motion.js";
 import { runInNewContext } from "node:vm";
 import { playerPackage } from "../../web/petz/player/package.js";
+import { dailyIndex, playerDesign } from "../../web/petz/player/frame.js";
 import { playerHex, HexFileError } from "../../web/petz/player/hex.js";
 import { playerDefinitions } from "../../web/petz/player/saved-colors.js";
 import { CHECK_PALETTE, paletteBitmap, makeHexedBreed } from "./custom-breed-fixture.mjs";
@@ -42,6 +43,45 @@ test("the sandboxed block contains the same offline program, visual data and sel
     assert.equal(html.split(packet).length - 1, 3);
     assert.doesNotMatch(html, /private-|[.]pet\b|https?:|fetch\(|XMLHttpRequest|localStorage|indexedDB/);
     assert.match(html, /default-src 'none'/);
+  }
+});
+
+test("only Windows frames add a title bar and captions stay plain text inside the offline script", () => {
+  const caption = 'A walk & a ball 🐾 </script><img src="x">';
+  for (const frame of ["none", "line", "95", "xp"]) {
+    const options = { frame, caption, left: "#104080", right: "#ff7777", text: "#ffffff", outline: "#000011" };
+    const { html, block } = playerPackage(fixture(), null, 300, { ...options, name: "private-name" });
+    const height = ["95", "xp"].includes(frame) ? 328 : 300;
+    assert.ok(block.includes(`width="300" height="${height}"`));
+    assert.ok(block.includes(`aspect-ratio:300/${height}`));
+    assert.equal(html.split("</script>").length, 2);
+    assert.doesNotMatch(html, /<img|private-/);
+    assert.doesNotMatch(block, /[^ -~]/);
+    const payload = JSON.parse(html.split(',"H4sIBBBB",')[1].split(");</script>")[0]);
+    assert.deepEqual(payload.design, playerDesign(options));
+  }
+});
+
+test("a fixed wallpaper adds one image and only daily rotation includes the collection", () => {
+  const pack = (background, selection) => playerPackage(fixture(), selection, 200, { background }).html;
+  const tiles = [wallpaper, "data:image/png;base64,Ag=="];
+  for (const background of ["clear", "solid", "sky"]) assert.ok(pack(background, tiles).includes('"wallpaper":null'));
+  for (const background of ["tile", "photo"]) assert.ok(pack(background, wallpaper).includes('"wallpaper":"' + wallpaper + '"'));
+  assert.ok(pack("daily", tiles).includes('"wallpaper":' + JSON.stringify(tiles)));
+  for (const selection of [null, [], wallpaper, Array(65).fill(wallpaper), [wallpaper, "https://example.invalid/image"]]) {
+    assert.throws(() => pack("daily", selection));
+  }
+  for (const style of [{ frame: "other" }, { background: "url" }, { text: "red" }, { left: "url(x)" }, { caption: "x".repeat(65) }]) {
+    assert.throws(() => playerPackage(fixture(), null, 200, style), /Invalid player style/);
+  }
+});
+
+test("the wallpaper changes at local midnight, including across month and year boundaries", () => {
+  for (const [month, day] of [[1, 29], [2, 10], [10, 3], [11, 31]]) {
+    const index = dailyIndex(61, new Date(2024, month, day));
+    assert.equal(dailyIndex(61, new Date(2024, month, day, 23, 59, 59)), index);
+    assert.equal(dailyIndex(61, new Date(2024, month, day + 1)), (index + 1) % 61);
+    assert.equal(dailyIndex(61, new Date(2024, month, day + 61)), index);
   }
 });
 

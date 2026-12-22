@@ -1,6 +1,7 @@
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { playerPackage } from "./package.js";
 import { play } from "./player.js";
+import { createPlayerFrame, frameHeight, playerDesign } from "./frame.js";
 
 const byId = id => document.getElementById(id);
 const drop = byId("drop"), status = byId("status"), result = byId("result");
@@ -9,7 +10,10 @@ const details = byId("embed");
 const size = () => Number(document.querySelector('input[name="size"]:checked').value);
 const petting = byId("petting"), pickup = byId("pickup");
 const toyOptions = [...byId("toys").querySelectorAll("input")];
-let pet, timer, task, rendered, dispose, wallpaper, output, revision = 0;
+const stage = byId("stage"), frame = createPlayerFrame(stage);
+frame.pen.append(status, byId("player"));
+const background = byId("background"), tiles = byId("wallpaper"), note = byId("photo-status");
+let pet, timer, task, rendered, dispose, photo, wallpapers, loading, output, exportTimer, revision = 0;
 
 function message(text, error = false) {
   status.textContent = text;
@@ -20,13 +24,36 @@ function selectedMedia() {
   return { ...rendered, petting: petting.checked, pickup: pickup.checked, toys,
     chew: toys[3] || toys[8] ? rendered.chew : null };
 }
-function updateExport() {
+function updateFrame() {
+  const design = playerDesign(Object.fromEntries(["frame", "background", "left", "right", "color", "text", "outline", "caption"]
+    .map(key => [key, byId(key).value])));
   const pixels = size();
-  byId("dimensions").textContent = pixels + " × " + pixels;
-  byId("stage").style.maxWidth = pixels + "px";
-  output = dispose ? playerPackage(selectedMedia(), wallpaper, pixels) : null;
+  const height = frameHeight(design.frame, pixels);
+  byId("dimensions").textContent = pixels + " × " + height;
+  stage.style.maxWidth = pixels + "px";
+  stage.classList.toggle("transparent", design.background === "clear");
+  byId("bar-colors").hidden = design.frame !== "95";
+  byId("caption-colors").hidden = !design.caption && height === pixels;
+  byId("caption").placeholder = height === pixels ? "Optional" : "Petz Player";
+  byId("picture").hidden = design.background !== "photo";
+  byId("color").hidden = design.background !== "solid";
+  if (["tile", "daily"].includes(design.background) && !wallpapers) {
+    note.textContent = "Loading wallpapers…";
+    if (!loading) loadWallpapers();
+  }
+  tiles.hidden = design.background !== "tile" || !wallpapers;
+  const wallpaper = design.background === "photo" ? photo : design.background === "tile" ? wallpapers?.[tiles.selectedIndex] :
+    design.background === "daily" ? wallpapers : null;
+  frame.update(design, wallpaper, pixels);
+  return { design, wallpaper, pixels };
+}
+function updateExport() {
+  clearTimeout(exportTimer);
+  exportTimer = null;
+  const { design, wallpaper, pixels } = updateFrame();
+  output = dispose && !background.disabled && wallpaper !== undefined ? playerPackage(selectedMedia(), wallpaper, pixels, design) : null;
   copy.disabled = download.disabled = details.hidden = !output;
-  byId("hint").hidden = !output;
+  byId("hint").hidden = !dispose;
   result.textContent = output ? Math.ceil(output.block.length / 1024) + " KB" : "";
   if (!output) details.open = false;
   code.value = details.open ? output.block : "";
@@ -45,7 +72,7 @@ async function preview() {
   message("Opening preview…");
   const id = revision;
   const host = document.createElement("div");
-  const stop = await play(host, { ...selectedMedia(), wallpaper });
+  const stop = await play(host, selectedMedia());
   if (id !== revision) return stop();
   status.hidden = true;
   byId("player").replaceChildren(host);
@@ -149,17 +176,51 @@ resetHex.onclick = () => {
   refreshHex();
 };
 
+// Decode the Playpen tiles off the animation thread, only on first use.
+function loadWallpapers() {
+  const worker = new Worker(new URL("./wallpapers.js", import.meta.url), { type: "module" });
+  loading = true;
+  function finish(rows) {
+    worker.terminate();
+    loading = false;
+    const active = ["tile", "daily"].includes(background.value);
+    if (rows.length) {
+      tiles.replaceChildren(...rows.map(row => new Option(row.name, row.name)));
+      tiles.value = "Paw Print";
+      if (tiles.selectedIndex < 0) tiles.selectedIndex = 0;
+      wallpapers = rows.map(row => row.image);
+      if (active) note.textContent = "";
+    } else if (active) {
+      note.textContent = "Couldn’t load the wallpapers. Choose another background or try again.";
+      background.value = "sky";
+    }
+    if (active) updateExport();
+  }
+  worker.onmessage = event => finish(event.data);
+  worker.onerror = () => finish([]);
+}
+byId("design").oninput = event => {
+  if (event.target.type !== "color" && event.target.id !== "caption") return;
+  updateFrame();
+  // Rebuilding a large HTML block on every keystroke can stall the animation.
+  clearTimeout(exportTimer);
+  exportTimer = setTimeout(updateExport, 150);
+};
+byId("design").onchange = event => {
+  if (event.target === background) note.textContent = "";
+  updateExport();
+};
+
 // Bake a square copy so the export never includes the source file's metadata.
 byId("photo").onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;
-  const note = byId("photo-status");
   event.target.value = "";
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 16 * 1024 * 1024) {
     note.textContent = "Choose a JPEG, PNG or WebP picture no larger than 16 MB.";
     return;
   }
-  event.target.disabled = byId("clear").disabled = true;
+  event.target.disabled = byId("clear").disabled = background.disabled = true;
   try {
     const bitmap = await createImageBitmap(file);
     const side = Math.min(bitmap.width, bitmap.height);
@@ -168,24 +229,29 @@ byId("photo").onchange = async event => {
       side, side, 0, 0, 800, 800);
     const cropped = bitmap.width !== bitmap.height;
     bitmap.close();
-    wallpaper = canvas.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.9);
+    photo = canvas.toDataURL(file.type === "image/png" ? "image/png" : "image/jpeg", 0.9);
     byId("clear").hidden = false;
     note.textContent = cropped ? "Cropped to a square." : "";
-    await preview();
   } catch {
     note.textContent = "Couldn’t open that picture. Try another one.";
   } finally {
-    event.target.disabled = byId("clear").disabled = false;
+    event.target.disabled = byId("clear").disabled = background.disabled = false;
+    updateExport();
   }
 };
-byId("clear").onclick = async () => {
-  wallpaper = null;
+byId("clear").onclick = () => {
+  photo = undefined;
+  background.value = "sky";
   byId("clear").hidden = true;
-  byId("photo-status").textContent = "";
-  await preview();
+  note.textContent = "";
+  updateExport();
 };
-details.ontoggle = () => { code.value = details.open && output ? output.block : ""; };
+details.ontoggle = () => {
+  if (exportTimer) updateExport();
+  else code.value = details.open && output ? output.block : "";
+};
 copy.onclick = async () => {
+  if (exportTimer) updateExport();
   const current = output;
   try {
     await navigator.clipboard.writeText(current.block);
@@ -199,6 +265,7 @@ copy.onclick = async () => {
   }
 };
 download.onclick = () => {
+  if (exportTimer) updateExport();
   const link = document.createElement("a");
   link.download = "petz-player.html";
   link.href = URL.createObjectURL(new Blob([output.html], { type: "text/html;charset=utf-8" }));

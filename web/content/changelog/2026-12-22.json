@@ -55,6 +55,10 @@
     {
       "type": "tweak",
       "message": "The game chooser now has the same Windows XP look as Petz Player. Use the green Play in browser buttons to start a game or choose a download below."
+    },
+    {
+      "type": "add",
+      "message": "Give Petz Player a caption, a thin border or a Windows 95 or XP frame. Pick a Playpen wallpaper or have it change each day. You can also choose a solid color or let your website show through."
     }
   ]
 }

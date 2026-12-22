@@ -13,7 +13,7 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
    preview and exported player. Both start enabled. Visitors can still call the pet and play with toys.
    Under **Toyz**, choose any combination of toys. The star ball, yarn ball and milk bottle
    start selected. Clear all the boxes for an empty pen. Only selected toys add pictures to the HTML.
-   Under **Background**, you can choose a JPEG, PNG or WebP picture. The player uses a square crop from the center.
+   Under [**Appearance**](#frames-and-backgrounds), choose a frame, caption and background.
 3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
    Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
    Tap a ball to send it rolling. Drag and release to throw it, or hold it still before letting go to place it.
@@ -27,6 +27,23 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
    The site must allow a sandboxed iframe with `srcdoc`, inline scripts and JavaScript modules loaded from `blob:` URLs.
    Editors with length limits may truncate the block.
 5. **Download for offline play** saves a complete HTML page. You can also host that file on your site and link to it.
+
+## Frames and backgrounds
+
+The [frame](../../../web/petz/player/frame.js) can be plain, a thin border, Windows 95 or Windows XP.
+Both Windows styles add a 28-pixel title bar above the square pen. Windows 95 lets you choose a color for
+each end of the bar. Type a caption and pick the text and outline colors. A blank Windows title bar reads
+**Petz Player**. With either plain style, a caption appears over the pen only if you enter one.
+
+* **Playpen wallpaper** repeats one of the game's [61 wallpapers](../../../web/petz/player/wallpapers.js).
+* **New wallpaper each day** includes all 61 in the HTML. The wallpaper changes at the visitor's local
+  midnight, even if the page stays open. The same pet keeps playing. Pick one wallpaper for a smaller file.
+* **Transparent** lets your website show through. The checkerboard appears only in the preview.
+* **My picture** takes the center square of a JPEG, PNG or WebP image from your device.
+* **Solid color** uses the color you choose. **Sky blue** is the default.
+
+The frame, color and daily wallpaper options draw on [Petz Park](https://skissors.github.io/PetzPark/).
+Petz Player uses Reframed's Playpen artwork and keeps the chosen backgrounds in the offline player.
 
 ## Hexed pets
 
@@ -56,10 +73,11 @@ The [HTML packager](../../../web/petz/player/package.js) includes a small [playe
 and the [Reframed modules it imports](../../../web/petz/player/modules.js). The browser unpacks the code and
 drawing data locally. The [appearance data](../../../web/petz/player/appearance.js) describes the pet's
 shape at its current age, markings, palette, sampled texture tiles and poses for the selected actions.
-The player includes the hand, optional wallpaper and pictures of the selected toys.
+The player includes the hand, caption, chosen background and pictures of the selected toys.
 The preview and exported player are silent. The HTML contains no audio clips.
 
-The HTML leaves out the original files, breed definitions, genealogy, personality, pet name and source filenames.
+The HTML leaves out the original files, breed definitions, genealogy, personality and source filenames.
+The pet's name only appears if you type it in the caption.
 Visitors can copy the player, inspect its appearance data or recreate a similar pet. Only publish a look and
 wallpaper you are comfortable sharing.
 
@@ -140,7 +158,7 @@ stock Calico or Scottie resources for its species, and a missing coat texture le
 The preview warns about substitutions. Some nonstandard definitions cannot be drawn by the editor.
 
 [Save layout checks](../../../tests/petz/browser-export-target.test.mjs) cover both versions and damaged checksums.
-[Player checks](../../../tests/petz/petz-player.test.mjs) cover companion files, the shared document, markup escaping,
+[Player checks](../../../tests/petz/petz-player.test.mjs) cover companion files, frame sizes, daily wallpaper changes, caption escaping,
 exclusion of extra data, walks, strokes, picking up, toy selection, ball movement and feeding. Other tests check the
 [drawing data](../../../tests/petz/petz-player-appearance.test.mjs),
 [head movement](../../../tests/petz/petz-player-look.test.mjs), [turns](../../../tests/petz/petz-player-heading.test.mjs)

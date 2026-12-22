@@ -1,34 +1,26 @@
 import { chooseGoalRequest } from "../goal-selection.js";
 import { createPlayerHand } from "./hand.js";
 import { createPlayerActor } from "./scene.js";
+import { base64Bytes, imageBlob } from "./frame.js";
 import { createYarnStrand } from "./yarn.js";
 import { createPlayerToy, playerToys } from "./ball.js";
 import { nativeMouthDistance } from "../native-toy-mouth-distance.js";
 import { headingTo, turnPlan, walkYaws } from "./heading.js";
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../motion.js";
 
-function bytes(data) {
-  const raw = atob(data), out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-function imageBlob(url) {
-  const [header, data] = url.split(",");
-  return new Blob([bytes(data)], { type: header.slice(5, -7) });
-}
+export { createPlayerFrame } from "./frame.js";
 
 function decode(url) {
   return createImageBitmap(imageBlob(url));
 }
 
 async function unpack(data) {
-  const stream = new Blob([bytes(data)]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const stream = new Blob([base64Bytes(data)]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Response(stream).json();
 }
 
 // This module runs both on the generator page and inside the offline widget.
-export async function play(root, { data, toys, wallpaper, hand, petting, pickup, chew }) {
+export async function play(root, { data, toys, hand, petting, pickup, chew }) {
   const appearance = await unpack(data);
   if (chew) appearance.clips.chew = await unpack(chew);
   const actor = createPlayerActor(appearance);
@@ -38,7 +30,6 @@ export async function play(root, { data, toys, wallpaper, hand, petting, pickup,
     toy.image = await decode(toy.image);
     return toy;
   }));
-  const scene = wallpaper && await decode(wallpaper);
   // Native cursor hotspots stay in CSS pixels at every player size.
   const cursors = hand.map(({ image, hotspotX, hotspotY }) => {
     const url = URL.createObjectURL(imageBlob(image));
@@ -48,14 +39,14 @@ export async function play(root, { data, toys, wallpaper, hand, petting, pickup,
   });
   try {
     await Promise.all(cursors.map(cursor => cursor.image.decode()));
-    return mountPlayer(root, actor, { icons, scene, cursors, petting, pickup });
+    return mountPlayer(root, actor, { icons, cursors, petting, pickup });
   } catch (error) {
     for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
     throw error;
   }
 }
 
-export function mountPlayer(root, actor, { icons, scene, cursors, petting = true, pickup = true }) {
+export function mountPlayer(root, actor, { icons, cursors, petting = true, pickup = true }) {
   const { clips, fit, margin, species } = actor;
   const cursor = createPlayerHand(root, cursors, species);
   const stage = document.createElement("canvas");
@@ -75,7 +66,7 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
   ctx.scale(2, 2);
   const bar = document.createElement("div");
   Object.assign(bar.style, { position: "absolute", inset: "0", pointerEvents: "none" });
-  Object.assign(root.style, { position: "relative", overflow: "clip", background: "linear-gradient(#b7d7fe, #f2f8ff)" });
+  Object.assign(root.style, { position: "relative", width: "100%", overflow: "clip" });
   root.replaceChildren(stage, bar);
 
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -795,8 +786,6 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
     }
     place();
     ctx.clearRect(0, 0, 400, 400);
-    ctx.imageSmoothingEnabled = true;
-    if (scene) ctx.drawImage(scene, 0, 0, 400, 400);
     ctx.imageSmoothingEnabled = false;
 
     for (const item of items) if (item && behind(item)) drawItem(item);
@@ -825,7 +814,6 @@ export function mountPlayer(root, actor, { icons, scene, cursors, petting = true
     cancelAnimationFrame(animation);
     actor.dispose();
     for (const icon of icons) icon?.image.close();
-    scene?.close();
     root.style.cursor = "";
     for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
     root.replaceChildren();
