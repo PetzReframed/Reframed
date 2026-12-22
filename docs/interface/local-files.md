@@ -416,7 +416,8 @@ Select the file to see a compatibility notice.
 A garment with its own ID can replace one Add Clothing model with another.
 It can use a different clothing slot and its own connected geometry.
 Cats and dogs can share the same three size values and anchor or use
-separate ones. This import path accepts up to 16 textures, 64 balls
+separate ones. A size row can end with `-1 -1` to keep all the balls
+and lines. This import path accepts up to 16 textures, 64 balls
 including the anchor and 128 lines. It expects no remap table. Stock
 replacements still keep the original slot and attachments.
 

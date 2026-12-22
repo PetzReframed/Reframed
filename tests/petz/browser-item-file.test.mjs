@@ -309,6 +309,34 @@ test('custom clothing checks both species scales and anchors before accepting tr
  }
 });
 
+test('custom bows can use automatic ball and line counts and thin right outlines',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const base='[Add Clothing]\nHat\nend\n100 100 60\n-24 0 0 0 20 35 0 0 1 5 -1\nend\nend\n';
+ const model='[Add Clothing]\nHat\nend\n100 103 77 -1 -1\n'+
+  '#2.A\n-52 0 0 0 20 35 1 0 1 35 -1\n#1\n-24 0 0 0 20 35 1 0 1 35 -1\n##\n'+
+  '0 50,20,3 20 35 0 0 -2 19 -1\nend\n0 1 0 -1 25 25 40 100 0\nend\n';
+ const custom=alias(garmentModule(t,'Pink Bow.clo',model),30001);
+ changeText(custom,'CLZ','50,20,3','51,20,3');
+ const info=inspectItemFile('Bow.clo',custom);
+ const resources=file=>itemResources(info,file,garmentRows(info,base));
+ const [edit]=resources(custom);
+ for(const species of ['cat','dog']){
+  const outfit=decodeClothingDefinition({bytes:edit.bytes,species,resolveTexture:()=>null});
+  assert.deepEqual(outfit.scale,{pet:100,ball:103,baseBallSize:77});
+  assert.deepEqual(outfit.addedBalls.map(ball=>ball.parent),[species==='dog'?-52:-24,0]);
+  assert.deepEqual(outfit.addedBalls[1].position,[51,20,3]);
+  assert.equal(outfit.addedBalls[1].outlineType,-2);
+  assert.deepEqual(outfit.lines[0].slice(0,2),[0,1]);
+ }
+ for(const [from,to] of [
+  ['77 -1 -1','77 -1   '],['77 -1 -1','77 99 -1'],['77 -1 -1','77 -1 99'],['-2 19','-3 19']
+ ]){
+  const invalid=new Uint8Array(custom);
+  changeText(invalid,'CLZ',from,to);
+  assert.throws(()=>resources(invalid),refusal('appearance'),to);
+ }
+});
+
 // A Petz 4 garment can contain a private BMP absent from its stock program.
 function texturedGarment(t,definition,width=4,height=1){
  const source=garmentModule(t,'Arrow Hat.clo',definition);

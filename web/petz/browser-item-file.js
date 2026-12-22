@@ -306,15 +306,21 @@ function remodelClothing(rows){
   balls.splice(0,balls[4]==='##'?5:4);
   return rows;
  }
- const sizes=pair(true).map(row=>checkRow(row,[scale,scale,[1,200]])[2]);
- const slot=[-1,textures.length-1];
+ // The optional -1 -1 pair keeps all balls and lines. Explicit counts
+ // would resize the geometry when the garment is attached to a pet.
+ const sizes=pair(true).map(row=>{
+  const values=checkRow(row,[scale,scale,[1,200],[-1,-1],[-1,-1]],3);
+  valid(values.length===3||values.length===5);
+  return values[2];
+ });
+ const slot=[-1,textures.length-1],clothingOutline=[-2,64];
  const anchors=pair(false).map((row,i)=>
-  checkRow(row,[[-66,66],position,position,position,color,color,fuzz,group,outline,[1-sizes[i],200],slot]).slice(1,4));
+  checkRow(row,[[-66,66],position,position,position,color,color,fuzz,group,clothingOutline,[1-sizes[i],200],slot]).slice(1,4));
  // The pet and its other garments share the added-ball and line storage.
  valid(balls.length<64&&lines.length<=128);
  const points=[[0,0,0]];
  for(const row of balls){
-  const values=checkRow(row,[[0,points.length-1],position,position,position,color,color,fuzz,group,outline,[0,200],slot]);
+  const values=checkRow(row,[[0,points.length-1],position,position,position,color,color,fuzz,group,clothingOutline,[0,200],slot]);
   const point=points[values[0]].map((v,i)=>v+values[i+1]);
   valid(anchors.every(anchor=>point.every((v,i)=>Math.abs(v+anchor[i])<=512)));
   points.push(point);
