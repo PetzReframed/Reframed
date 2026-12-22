@@ -11,6 +11,7 @@ import {buildBrowserCheatPanel,buildBrowserPetManagerPanel} from './browser-chea
 import {buildBrowserRoomItemsPanel} from './browser-cheat-room-items-panel.js';
 import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
 import {buildBrowserBehaviorPanel} from './browser-behavior-panel.js';
+import {buildReframedHex} from './browser-reframed-hex.js';
 import {buildBrowserMutationPanel} from './browser-mutation-panel.js';
 import {buildBrowserBreedPanel} from './browser-breed-panel.js';
 import {buildBrowserPetEditorPanel} from './browser-pet-editor-panel.js';
@@ -108,27 +109,29 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    p.controls.push({element:select,allowed:()=>fields.enablePaletteSwaps.checked});
    check(palettes,'unlockPalette');palettes.appendChild(node('p',t('hex.note')));
    const genes=group('genetics');check(genes,'tweakEyelidColors');genes.appendChild(node('p',t('hex.genesNote')));
+   const reframed=buildReframedHex(p.body,{node,t,changed:()=>apply()});
+   p.controls.push({element:reframed.group,allowed:()=>initial!==null});
    const choice=(name,text)=>{const item=node('option',text);item.value=name;select.appendChild(item);};
    choice('',t('hex.game'));
    const apply=()=>{
     if(!isActive()||p.closing||!initial)return;
     changed=true;enabled(p);
     const value={defaultPalette:select.value};for(const [key,box] of Object.entries(fields))value[key]=box.checked;
-    pending=hexWrites.write(value);
+    pending=hexWrites.write(reframed.withSettings(value));
     pending.then(()=>{if(isActive())p.error.textContent='';},error=>{if(isActive())p.error.textContent=String(error.message??error);});
    };
    for(const field of [...Object.values(fields),select])field.addEventListener('change',apply);
    p.dismiss=()=>{if(!p.closing){cancel=true;return close();}};
-   p.beforeClose=()=>{p.busy=true;enabled(p);return cancel&&changed?hexWrites.write(initial):pending;};
+   p.beforeClose=()=>{if(!cancel)reframed.commit();p.busy=true;enabled(p);return cancel&&changed?hexWrites.write(initial):pending;};
    p.closeFailed=()=>{cancel=false;p.busy=!initial;enabled(p);};
    p.dialog.addEventListener('keydown',event=>{
-    if(event.key==='Enter'&&!event.defaultPrevented&&event.target!==select&&event.target?.tagName!=='BUTTON'){event.preventDefault();void close();}
+    if(event.key==='Enter'&&!event.defaultPrevented&&event.target!==select&&event.target!==reframed.part&&event.target?.tagName!=='BUTTON'){event.preventDefault();void close();}
    });
    footer(p,{cancel:true,cancelLabel:t('messageBox.cancel'),help:'hex-options'});
    p.busy=true;enabled(p);
    try{
     await hexWrites.flush();const state=await hex.snapshot();if(!isActive()||p.closing)return;
-    initial=state.options;
+    initial=state.options;reframed.load(initial.reframed);
     for(const name of state.palettes)choice(name,name);
     if(initial.defaultPalette&&!state.palettes.includes(initial.defaultPalette))choice(initial.defaultPalette,t('hex.missing',{name:initial.defaultPalette}));
     select.value=initial.defaultPalette;

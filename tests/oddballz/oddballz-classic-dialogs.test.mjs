@@ -80,12 +80,12 @@ test('each planned dialog is laid out by the shared code from its template',()=>
   // A group box all of whose controls are left out (below) is left out too, and what stands below it in its column is
   // that much higher (classic-dialogs.js withoutEmptyGroups). General Options: Sound Effects (102, y 91) and Camera
   // Options (104) are empty, and so is System Options (103: its box 10053 is not shown). The port's Name Tags, Backups
-  // Display and Game Speed groups and their controls, under the template's last control (183 to 299), rise 92 units into
-  // their room (30 for Camera Options, 31 each for System Options and Sound Effects), to 91, 121, 151 and 181. The Game Speed group (181 to 207) is the lowest shown control and the window is 214 units high, the
+  // Display, Game Speed and Creature Opacity groups, under the template's last control (183 to 329), rise 92 units into
+  // their room (30 for Camera Options, 31 each for System Options and Sound Effects), to 91, 121, 151, 181 and 211. The window is 244 units high, the
   // template's margin of 7 under it kept. Toy Options: the Pop Box group (104) is empty; Robo Pogo's group and its two
   // shown controls stand 63 units higher, and its buttons keep the window's height.
   const port=Object.values(ODDBALLZ_GENERAL_PORT_CONTROLS);
-  const emptied={613:{groups:[102,103,104],risen:Object.fromEntries(port.map(id=>[id,92])),height:214},606:{groups:[104],risen:{105:63,2008:63,3008:63}}}[plan.id];
+  const emptied={613:{groups:[102,103,104],risen:Object.fromEntries(port.map(id=>[id,92])),height:244},606:{groups:[104],risen:{105:63,2008:63,3008:63}}}[plan.id];
   // The 3-pixel frame, the 18-pixel caption and its line, then the client area of the template's size, or of the
   // height the dialog has once its empty groups are left out.
   assert.deepEqual([node.style.width,node.style.height],[u.x(template.width)+6+'px',u.y(emptied?.height??template.height)+25+'px'],name);
@@ -120,9 +120,9 @@ test('each planned dialog is laid out by the shared code from its template',()=>
 
 test('General Options 613 has its original places, its page check boxes, the background picker in its frames and a default OK',()=>{
  const {doc,dialog}=page(),node=dialog('odd-general-dialog',{get '#odd-general-background'(){return [node.querySelector('#odd-general-background')];}}),layout=layoutOddballzDialog(doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)),at=id=>layout.controls.find(c=>c.id===id);
- // 268 by 214 units: the template's 186 and the port's four groups (120) less the groups left out (below), the margin
- // under the Game Speed group kept.
- assert.deepEqual([node.style.width,node.style.height],['408px','373px']);assert.equal(layout.client,node.querySelector('form'));
+ // 268 by 244 units: the template's 186 and the port's five groups (150) less the groups left out (below), the margin
+ // under the Creature Opacity group kept.
+ assert.deepEqual([node.style.width,node.style.height],['408px',layout.units.y(244)+25+'px']);assert.equal(layout.client,node.querySelector('form'));
  assert.equal(at(1).node,node.querySelector('#odd-general-ok'));assert.equal(at(2).node,node.querySelector('#odd-general-cancel'));assert.equal(layout.defaultId,1);
  assert.deepEqual([1,2,10].map(id=>[at(id).node.style.left,at(id).node.style.top]),[['258px','206px'],['258px','237px'],['258px','267px']]);
  // Each check box is the page's own row; the keyboard goes to its input.
@@ -152,6 +152,11 @@ test('General Options 613 has its original places, its page check boxes, the bac
  assert.ok(at(nameTags).node.classList.contains('nd-check'));
  assert.ok(at(ODDBALLZ_GENERAL_PORT_CONTROLS.speed).node.classList.contains('nd-scrollbar'));
  assert.equal(at(ODDBALLZ_GENERAL_PORT_CONTROLS.speedValue).node,node.querySelector('#odd-general-speed-value'));
+ const {opacityGroup,opacity,opacityValue,opacityReset}=ODDBALLZ_GENERAL_PORT_CONTROLS;
+ assert.equal(at(opacityGroup).node.children[1].textContent,'Creature Opacity (Reframed)');
+ assert.ok(at(opacity).node.classList.contains('nd-scrollbar'));
+ assert.equal(at(opacityValue).node,node.querySelector('#odd-general-opacity-value'));
+ assert.equal(at(opacityReset).node,node.querySelector('#odd-general-opacity-reset'));
 });
 
 test('Photo 614 is laid out as Petz 5\'s Petz Photo dialog, from the layout both games share: no Save, Cancel, Help or Auto Save Photos, and the port\'s boxes and Gallery once the page has made them',()=>{

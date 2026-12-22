@@ -1,3 +1,4 @@
+import {createReframedBallz} from './native-reframed-ballz.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {createNativeBallzIris} from './native-ballz-iris.js';
@@ -76,17 +77,19 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
  }
  //Breed palettes (port addition; native-pet-palettes.js): a pet of a player's breed that names a palette is drawn
  //with that palette's colours. world.nativePetPalettes exists only while such a breed is in the game.
- function draw(actor,ballz,destination,bounds,state){
+ function draw(actor,ballz,destination,bounds,state,live=true){
   const palettes=world.nativePetPalettes;
-  return palettes===undefined?drawBallz(actor,ballz,destination,bounds,state):palettes.around(actor,()=>drawBallz(actor,ballz,destination,bounds,state),ballz);
+  return palettes===undefined?drawBallz(actor,ballz,destination,bounds,state,live):palettes.around(actor,()=>drawBallz(actor,ballz,destination,bounds,state,live),ballz);
  }
- function drawBallz(actor,ballz,destination,bounds,state){
-  const transparent=(world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.enableTransparency;
+ function drawBallz(actor,ballz,destination,bounds,state,live){
+  const options=world.nativeHexForPet?.(actor)??world.nativeHexOptions,transparent=options?.enableTransparency;
+  const effects=live?options?.reframed:undefined;
   if(transparent||nativeTransparencyActive())return withNativeTransparentPalette(transparent?world.global662cd8:null,
-   ()=>paintBallz(actor,ballz,destination,bounds,state),transparent?world.nativePetPalettes?.parts:null);
-  return paintBallz(actor,ballz,destination,bounds,state);
+   ()=>paintBallz(actor,ballz,destination,bounds,state,effects),transparent?world.nativePetPalettes?.parts:null);
+  return paintBallz(actor,ballz,destination,bounds,state,effects);
  }
- function paintBallz(actor,ballz,destination,bounds,state){
+ function paintBallz(actor,ballz,destination,bounds,state,options){
+  let layers;
   const memory=nativeRuntimeMemoryFor(ballz);if(!memory)fail('actual Ballz receiver');
   const raw=call('getNativeBallzDrawingStackBytes',0x294);
   if(!(raw instanceof Uint8Array)||raw.length!==0x294)fail('explicit 0x294 stack bytes');
@@ -136,7 +139,8 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
   if(b(ballz,0x78e8)){sort.sort(ballz,frame,0);data(ballz).setUint8(0x78e8,0);}else sort.sort(ballz,frame,4);
   // The same loop over per-draw storage views when the Ballz is canonical.
   const parts=world.nativePetPalettes?.parts;
-  const kernel=createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack);
+  if(options)layers=createReframedBallz(world,options,destination,ballz,frame,bounds,offset,data);
+  const kernel=layers?null:createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack);
   if(kernel)effect=drawNativeBallzKernelLoop(kernel,{actor,destination,state,frame,total,drawn,stack,views,pen,point,offset,lineFlags,call,invoke,resource,resourceRow,
    paint:index=>drawPaint(actor,ballz,destination,index,pen,state,frame),
    effectDraw:()=>{if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);}});
@@ -159,6 +163,7 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
    const points=frame.field544;point.field0=(offset.field0+w(points,index*10))|0;point.field4=(offset.field4+w(points,index*10+2))|0;
    rect??=views.record(0x60,16,undefined,base);
    rect.field0=(point.field0-radius)|0;rect.field4=(point.field4-radius)|0;rect.field8=(point.field0+radius)|0;rect.fieldc=(point.field4+radius)|0;
+   layers?.begin(index,iris?i(state,0x78):0);
    if(i(ballz.field184,0x87d4+index*40)>0)call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);
    const expansion=i(state,0x78);if(expansion&&iris){rect.field0=(rect.field0-expansion)|0;rect.field4=(rect.field4-expansion)|0;rect.field8=(rect.field8+expansion)|0;rect.fieldc=(rect.fieldc+expansion)|0;}
    model=ballz.field184;pen.field1c=i(model,0xefd4+index*4);let color=i(model,0xd7d4+index*4);
@@ -169,18 +174,27 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
    const rendered=call('drawNativeSurfaceCircle467500',destination,pen);
    if(Number(rendered)&255){
     if(i(ballz.field184,0x8e8+index*20)>0)drawPaint(actor,ballz,destination,index,pen,state,frame);
+    const split=iris&&layers?.splitIris(index);
     if(iris)call('drawNativeBallzIris459ba0',actor,ballz,destination,frame,state,index,pen,radius,point);
-    if(i(ballz.field184,0x100d4+index*12)>0)call('drawNativeBallzWhiskers458f00',actor,ballz,destination,state,frame,index,offset);
+    if(i(ballz.field184,0x100d4+index*12)>0){
+     if(split){layers.finish();layers.begin(index);}
+     call('drawNativeBallzWhiskers458f00',actor,ballz,destination,state,frame,index,offset);
+    }
    }
+   layers?.finish();
    drawn[index]=1;
    const r=resource(state,index);if(!nil(r))invoke(actor,r,0x70,destination,0);
-   model=ballz.field184;if(b(model,0x87f8+index*40)&&i(model,0x87d4+index*40)>0)call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);
+   model=ballz.field184;if(b(model,0x87f8+index*40)&&i(model,0x87d4+index*40)>0){
+    layers?.begin(index);
+    call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);
+    layers?.finish();
+   }
   }
   if(b(state,0xe8)&&!effect){if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);}
   if(!nil(temporary))invoke(actor,temporary,0,1);
   memory.releaseStackStorage(stack);
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(stack);throw error;}
-  finally{world.nativeBallzDraws?.drawn(actor);world.nativeBallzPoseFrames?.drawn(actor);}
+  finally{layers?.restore();world.nativeBallzDraws?.drawn(actor);world.nativeBallzPoseFrames?.drawn(actor);}
  }
  return {draw,restoreClip,hostServices:{drawNativeBallz459140:draw}};
 }

@@ -5,6 +5,8 @@
 // Petz 4 installation can also be checked with PETZ_VERIFY_RETAIL=1 and PETZ4_GAME_DIR.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';
 import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
+import {createBrowserHexSettings} from '../../web/petz/browser-hex-options.js';
+import {browserHexPetKey} from '../../web/petz/browser-hex-pets.js';
 import {identifyLocalPetFile} from '../../web/petz/browser-local-pet-files.js';
 import {readRehomingPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
@@ -78,6 +80,19 @@ authored('a pet written for Petz 4 is the same pet in Petz 4\'s layout: three sp
   // A file already in Petz 4's form is checked and answered as it is.
   assert.equal(savedPetForPetz4(bytes).bytes,bytes);
  }
+});
+
+authored('Reframed Hex overrides leave both classic pet exports byte-exact',()=>{
+ const file={name:FIRST+'.pet',bytes:buildPet()},before=file.bytes.slice();
+ const key=browserHexPetKey(file.bytes.subarray(0x320,0x330)),rows=[{file:file.name,hexPetKey:key}];
+ const hex=createBrowserHexSettings({storage:storage(),palettes:()=>[]});
+ hex.service.apply({...hex.options,reframed:{eyePairs:4,heads:2}});
+ const personal={reframed:{tails:4,addBallOpacity:30,opacity:{0:0}}};
+ hex.petApply(rows,file.name,personal,key);
+ assert.deepEqual(exportTargetFile('petz4','petz',file).bytes,buildPet({version:0x0acb0002}));
+ assert.deepEqual(exportTargetFile('petz5','petz',file).bytes,before);
+ assert.deepEqual(file.bytes,before);
+ assert.deepEqual(hex.petSnapshot(rows).pets[0].options,personal);
 });
 
 authored('Petz 4 downloads and backups use the stock dog and cat breeds for pigs and bunnies',async()=>{

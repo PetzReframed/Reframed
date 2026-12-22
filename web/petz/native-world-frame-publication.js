@@ -1,3 +1,4 @@
+import {reframedDrawBounds} from './native-reframed-ballz.js';
 import {WIDE_ROOM_WING,WIDE_ROOM_WIDTH} from './wide-room-geometry.js';
 import {wideDoorBounds} from './native-wide-kitchen-door.js';
 import {isWideBeachWave,wideBeachWaveBounds} from './native-wide-beach-wave.js';
@@ -111,7 +112,11 @@ export function createNativeWorldFramePublication(world) {
         if (s.field140 !== s.field150 || s.field144 !== s.field154 || s.field148 !== s.field158 || s.field14c !== s.field15c)
           add(region(actor, 0x194), rectangle(actor, 0x150));
         actor = entry(vector, i); s = actorRecord(actor);
-        if (s.field138 !== 0 || s.flag13c !== 0) add(region(actor, 0x160), rectangle(actor, 0x140));
+        if (s.field138 !== 0 || s.flag13c !== 0) {
+          const bounds = rectangle(actor, 0x140);
+          const effects = world.nativeHexForPet?.(actor)?.reframed;
+          add(region(actor, 0x160), effects ? reframedDrawBounds(bounds, effects) : bounds);
+        }
       }
       if ((state.fieldb8 >>> 0) !== 0x3f800000 || !equalOrUnordered(float(world.global6443bc), 1)) {
         if (nil(shell()) || shell().flag2b === 0) state.flag10 = 1;

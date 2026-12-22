@@ -1128,8 +1128,10 @@ page in Edge. No run of that check with this window, and no phone run, is record
 
 ## Hex Options
 
-Use **Options > Hex Options** for shared palette defaults and the breeding
-rule. Only **Enable Palette Swaps** starts checked.
+Use **Options > Hex Options** for shared palette defaults, appearance and the
+breeding rule. Only **Enable Palette Swaps** starts checked. The
+[Reframed Hex settings](reframed-hex.md) control eye pairs, heads, tails
+and Ballz opacity. Each pet can override those choices in File Manager.
 
 Open **File > File Manager > Petz** and click a pet's name to override
 any of the three palette settings or switch on textured irises and

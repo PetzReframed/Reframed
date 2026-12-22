@@ -73,7 +73,8 @@ export function createNativeBallzBitmapRendering(world){
      }
     }
     try{
-     overlay(under);if(world.drawNativeBallz459140===undefined)createNativeBallzDrawing(world,beforeStacked).draw(actor,ballz,surface,src,pose);else call('drawNativeBallz459140',actor,ballz,surface,src,pose);overlay(over);
+     // A portrait is stored in the classic pet. Leave display-only copies and opacity out of it.
+     overlay(under);if(world.drawNativeBallz459140===undefined)createNativeBallzDrawing(world,beforeStacked).draw(actor,ballz,surface,src,pose,false);else call('drawNativeBallz459140',actor,ballz,surface,src,pose);overlay(over);
     }finally{if(beforeStacked)finishStackedPortrait(surface);}
     const coverage=finishCoverage?.();
     var result=world.exportNativeSurfaceDib440a60===undefined?createNativeSurfaceDibExport(world).exportBitmap(surface,dst):call('exportNativeSurfaceDib440a60',surface,dst);
