@@ -4509,6 +4509,50 @@ const toyDictionary = {concepts: [
 // One recognized sound, a duplicate with another score, then a sound outside the dictionary.
 const partialWords = [3, 17, 40, 2, 3, 5, 18, 65, 2, 3, 5, 12, 4, 1, 9];
 
+for (const list of ["unlocated", "unreadable"]) {
+  test("imported word practice survives an " + list + " word list without changing the file", async () => {
+    const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+    const open = (target = storage, options) => fileManagerHouse(first, target, {
+      dictionary: toyDictionary, download: file => files.push(file), ...options});
+    const bytes = list === "unlocated" ? authoredBaby({role: "other"}) :
+      fullBaby({role: "other", wordMemory: [1, 9, 101, 1, 3]});
+    assert.equal(Boolean(savedBabyLayout(bytes)), list === "unreadable");
+    await open().importBaby(new File([bytes], readBabySave(bytes) + ".baby"));
+    const page = open(), id = page.list.value;
+    const phrase = visit => {
+      visit.nodes["baby-voice"] = {dataset: {babble: "103"}};
+      return createBabyState(visit.doc, () => 0).voice.words.heard.get(0);
+    };
+    page.develop(speechStage);
+    const before = readKeptBaby(storage, id).save;
+    page.learn(practiceWord(phrase(page), 1));
+    page.learn([{id: 9, phonemes: [5], strength: 100}]);
+    assert.equal(phrase(open()).alternatives[0].strength, 20);
+    page.take.click();
+    assert.match(page.status(), /Back Up.*word/i);
+    assert.deepEqual(new Uint8Array(await files[0].arrayBuffer()), before);
+    const later = open(), chooser = later.nodes["babyz-restore-file"];
+    later.learn(practiceWord(phrase(later), 1));
+    chooser.files = [files[0]];
+    await chooser.change();
+    assert.equal(later.reloads, 1, later.status());
+    assert.equal(phrase(open()).alternatives[0].strength, 40);
+    open().switch(first);
+    const {files: manager} = open();
+    assert.match(manager.read(manager.list().find(member => member.id === id)).done, /Back Up.*word/i);
+    const guest = roomPage("Nursery");
+    guest.nodes["babyz-voice-words"] = {textContent: JSON.stringify(toyDictionary)};
+    const host = open(storage, {bindPlaymates(doc, {bind}) { return bind(guest.doc, id); }});
+    assert.equal(phrase(host).alternatives[0].strength, 0);
+    guest.learn(practiceWord(phrase(guest), 1));
+    const {file} = await exportBabyzBackup({storage}), restored = memoryStorage();
+    await restoreBabyzBackup({file, storage: restored, houseFirst: first});
+    open(restored).switch(id);
+    assert.equal(phrase(open(restored)).alternatives[0].strength, 50);
+  });
+}
+
 test("a toy goal adds only that object's missing words to partial memory across visits, backups and downloads", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];

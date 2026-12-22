@@ -604,8 +604,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   }
   if (companion && !kept) return null;
-  const speech = baby && (adoptionId || memory || naming) && speechDictionary(doc);
-  if (speech && (adoptionId || memory)) {
+  // The house teaches from the stock dictionary even when it cannot read
+  // the imported baby's words. Keep that practice in the browser alone.
+  const speech = baby && (adoptionId || memory || imported) && speechDictionary(doc);
+  if (speech) {
     const key = babyzWordsKey(baby.id), saved = memory ? memory.read(baby.save) : [];
     bindWordStrengths(doc, section, speech, saved, previous.get(key), (json, update) => {
       if (update) {
@@ -1517,14 +1519,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     let bytes = dressed || save, note = "";
     if (changes && changes !== "[]") {
       const layout = savedBabyLayout(bytes);
-      if (layout) {
-        const saved = nativeWordMemory(bytes, layout.wordsAt, layout.spotLists)?.read(bytes);
-        const words = saved?.length ? speech?.unpack(changes) : speech?.complete(changes);
-        const expanded = words && (!saved?.length || speech.partial(saved).accepts(words)) &&
-          transferFirstWords(bytes, layout, words, HOUSE_SAVE_BYTES, saved?.length);
-        if (expanded) bytes = expanded;
-        else note = " This copy keeps the original word list. Back Up keeps browser scores.";
-      }
+      const saved = layout && readSavedCare(bytes, layout.spotLists) &&
+        nativeWordMemory(bytes, layout.wordsAt, layout.spotLists)?.read(bytes);
+      const words = saved && (saved.length ? speech?.unpack(changes) : speech?.complete(changes));
+      const expanded = words && (!saved.length || speech.partial(saved).accepts(words)) &&
+        transferFirstWords(bytes, layout, words, HOUSE_SAVE_BYTES, saved.length);
+      if (expanded) bytes = expanded;
+      else note = " This copy keeps the original word list. Use Back Up to keep new word practice.";
     }
     if (familiar?.length) {
       const expanded = transferFamiliarToys(bytes, familiar, HOUSE_SAVE_BYTES);
@@ -1697,6 +1698,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           (familiar ? "The file replaces the list of new toys this baby recognizes. " : "") +
           (meetings ? "This updates the baby's memories of the playmates changed in this file. " : "") +
           (memory?.length || learned ? "The file replaces the baby's learned word strengths. " : "") +
+          (imported && !memory && section.dataset.wordStrengthChanges ? "New word practice stays in this browser. " : "") +
           (care?.age != null ? "The file sets the age. " : "") +
           (care?.visits != null ? "The visit count starts from the file. " : "") +
           (choices ? "The file also sets the current " + choices + ". " : "") +
