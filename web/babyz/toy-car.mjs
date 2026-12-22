@@ -102,15 +102,27 @@ export function driveCar(body, keys) {
   // so BumpLove's extra copy at the end cannot change the first hit. Its size of 100 prevents a push.
   function hit(rect) {
     const scene = body.scene, hits = [];
+    // GetHostList adds a chair before it visits the tray. Use the current pose's rectangle,
+    // including while the chair moves. Older pages paint the first chair into the room.
+    function furniture(view, bounds) {
+      if (bounds && view?.getAttribute("display") !== "none" && overlaps(rect, bounds.split(",").map(Number))) {
+        hits.push({view});
+      }
+    }
+    if (scene.dataset?.chairRect) {
+      furniture(scene.babyzChairs?.[0]?.view ?? null, scene.dataset.chairRect);
+      const second = scene.babyzChairs?.[1]?.view ?? scene.querySelector("#second-chair");
+      if (second) furniture(second, scene.dataset.secondChairRect);
+    }
     scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
     for (const [view, baby] of body.roomBabies()) {
       if (overlaps(rect, baby.rect)) hits.push({view: view ?? scene.querySelector(":scope > svg.entry-centers")});
     }
     const chest = scene.querySelector("#babyz-chest");
-    if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none" &&
-        overlaps(rect, chest.dataset.drawRect.split(",").map(Number))) hits.push({view: chest});
-    // The player's needle and mounted record share the player's level.
-    const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex ?? Number.MAX_SAFE_INTEGER);
+    if (chest) furniture(chest, chest.dataset.drawRect);
+    // The painted chair is at level zero. The player's needle and mounted record share the player's level.
+    const level = ({toy, view = toy?.ownerSVGElement}) =>
+      view === null ? 0 : Number(view?.style.zIndex ?? Number.MAX_SAFE_INTEGER);
     return hits.sort((a, b) => level(a) - level(b))[0];
   }
   // BumpLove (0x10002ea0), while the car drives: its drawn rectangle less 20 pixels at the sides and the bottom and

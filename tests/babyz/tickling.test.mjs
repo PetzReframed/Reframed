@@ -49,7 +49,7 @@ const NO = 396, YES = 0;
 // where it is, so its draw rectangle is (483, 543) to (517, 607). `word` is the word every random draw gives, which a
 // test changes between updates. With `voice` the pose view holds the baby's voice, and `brain3` is brain value 3. The
 // page draws the baby's eyelids, as asks() tells, and with `feels` the baby keeps its emotions.
-function tickleBaby({voice = false, brain3 = "50", feels = false, gestures = false} = {}) {
+function tickleBaby({voice = false, brain3 = "50", feels = false, gestures = false, trait} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -93,6 +93,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false, gestures = fal
                                   children: [{dataset: {layerFrame: "0", sound, script: "0"}}]};
   }
   if (voice) nodes["baby-voice"] = {dataset: {babble: Array(22).fill(27).join(",")}};
+  if (trait) nodes["babyz-storage"] = {dataset: {}, attitudes: {goals: {1: {drift: 0, rate: 0, ...trait}}}};
   // A toy of the kind in the hand, 36 pixels square, away from the baby unless a test moves it.
   const image = {getAttribute: key => ({x: "0", y: "0", width: "36", height: "36"})[key] ?? null};
   const toy = kind => nodes[kind] ??= {
@@ -487,6 +488,45 @@ test("a tickled baby looks at the player as each state starts, and forward once 
     shown.push(...baby.looks().flat());
   }
   assert.deepEqual(shown, ["user", "user", "user", "user", "forward"]);
+});
+
+// Stroke ball 63 while staying in region 1. Draws of 14 and 15 both miss the
+// ordinary 5 percent look and keep playing action 686 through its three frames.
+function firstForwardLook(trait, draw = 14, rag = false) {
+  const baby = tickleBaby({trait});
+  baby.land();
+  baby.looks();
+  baby.word = draw * 4;
+  if (rag) baby.hold("rag", 500, 565);
+  else {
+    baby.press(540, 565);
+    baby.move(500, 565);
+  }
+  assert.deepEqual(baby.updates(3), [["planner-1"], ["reach-24-3-0"], ["tickle-3-69-0"]]);
+  assert.deepEqual(baby.looks(), [["user"]]);
+  for (let action = 1; action <= 11; action++) {
+    assert.deepEqual(baby.updates(2), [["tickle-686-0"], ["tickle-686-1"]]);
+    if (baby.looks().some(([kind]) => kind === "forward")) return action;
+    if (!rag) baby.move(action % 2 ? 503 : 500, 565);
+    assert.deepEqual(baby.update(), ["tickle-686-2"]);
+  }
+  return null;
+}
+
+test("a sustained stroke can turn the baby forward after six to ten matching modes by personality", () => {
+  assert.equal(firstForwardLook({value: 100}), 6);
+  assert.equal(firstForwardLook({value: 75}), 7);
+  assert.equal(firstForwardLook({value: 75, drift: 1}), 6);
+  assert.equal(firstForwardLook(), 8);
+  assert.equal(firstForwardLook({value: 25}), 9);
+  assert.equal(firstForwardLook({value: 0}), 10);
+  assert.equal(firstForwardLook({value: 100}, 15), null);
+});
+
+test("a Rag records an extra matching mode on each stroke before the baby looks forward", () => {
+  // Entry sets mode 2 once. Each failed attempt with the Rag adds two more.
+  assert.equal(firstForwardLook({value: 100}, 14, true), 4);
+  assert.equal(firstForwardLook({value: 0}, 14, true), 6);
 });
 
 test("a baby that is not tired giggles with action 26 or PickFrom3(24, 22, 21)", () => {

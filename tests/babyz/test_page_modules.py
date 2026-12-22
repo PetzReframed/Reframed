@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from tools.babyz.hosted_nursery import write_hosted_nursery
+from tools.babyz.kitchen_fridge import fridge_scripts
 from tools.babyz.page_modules import (BUTTERFLY_MODULE, HOUSE_MODULES, ROOM_MODULES, SPECIFIER, SPEECH_MODULE,
                                       import_map, inline_module,
                                       module_script, module_sources)
@@ -127,6 +128,14 @@ class PageModuleTests(unittest.TestCase):
         script = inline_module(SPEECH_MODULE.with_name("entry-playback.mjs"))
         self.assertIn(f'from "{name}"', script)
         for modules in ((SPEECH_MODULE,), ROOM_MODULES, HOUSE_MODULES):
+            self.assertIn(name, module_sources(modules))
+
+    def test_feeding_controls_can_import_the_crib_in_room_and_house_pages(self):
+        name = "babyz-module/babyz/crib-toys.mjs"
+        self.assertIn(f'from "{name}"', fridge_scripts({}))
+        for script in ("milk-bottle.mjs", "spoon.mjs"):
+            self.assertIn(f'from "{name}"', inline_module(SPEECH_MODULE.with_name(script)))
+        for modules in (ROOM_MODULES, HOUSE_MODULES):
             self.assertIn(name, module_sources(modules))
 
     def test_the_butterflies_reach_the_bubbles_walks_through_a_bare_name(self):

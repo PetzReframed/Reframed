@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBlocks, bumpBlocks, canStackOnTop, canStackToTheSide, physicsRect, restOn, roomBlocks, topple}
   from "../../web/babyz/blocks.mjs";
+import {roomToyPlan} from "../../web/babyz/room-restore.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
 import {bindToyCars} from "../../web/babyz/toy-car.mjs";
+import {tubBubble} from "../../web/babyz/bubbles.mjs";
 import {bindNurseryToy, restoreMembership} from "../../web/babyz/intercom.mjs";
 
 test("a block is measured by the middle of its frame without the left 10 columns and the top 9 rows", () => {
@@ -156,6 +159,7 @@ function playroom(sounds, asked = []) {
           for (const fn of heard[event.type] ?? []) fn(event);
         } else if (event.bubbles) toy.closest(".scene").dispatchEvent(event);
       },
+      querySelector(selector) { return toy.querySelectorAll(selector)[0] ?? null; },
       querySelectorAll(selector) {
         const [, name, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
         return frames.filter(({attributes}) => (
@@ -286,6 +290,35 @@ function unpack(toy, scene) {
   assert.equal(detail.taken, true);
   assert.equal(scene.dataset.heldToy, toy.id);
 }
+
+test("original loose blocks get distinct copies, keep their motion settings and can join a tower", async () => {
+  function loose(x, kind = 6, type = 0) {
+    const item = roomRecord("Block", [x, 300, x + 32, 333], {type, friction: 31, elasticity: 44});
+    item.setInt32(0x228, kind, true);
+    item.setInt32(0x240, 42, true);
+    return item.buffer;
+  }
+  const file = roomFile("Playroom", loose(100), loose(200), loose(300, 8), loose(400, 6, 1));
+  const other = roomFile("Back Yard", loose(250));
+  const {changes, placed, skipped} = await roomToyPlan(room().doc, [file, other], new Map());
+  assert.equal(placed, "2 toys in the Playroom, 1 toy in the Back Yard");
+  assert.equal(skipped, 2);
+  const {copies} = JSON.parse(changes.get("babyz:Playroom:toys"));
+  assert.equal(new Set(copies).size, 3);
+  const next = room(changes, undefined, true);
+  const [base, top, visitor] = copies.map(id => next.doc.getElementById(id));
+  assert.deepEqual([place(base), place(top), place(visitor)], [[100, 300], [200, 300], [250, 300]]);
+  assert.equal(visitor.closest(".scene"), next.yard);
+  assert.equal(top.dataset.toySize, "42");
+  top.listeners.pointerdown({...HAND, clientX: 210, clientY: 310});
+  next.letGo(top, 100, 270);
+  const {stack, friction, elasticity} = record(changes, top);
+  assert.deepEqual([stack, friction, elasticity], [base.id, 31, 44]);
+  await assert.rejects(roomToyPlan(next.doc, [other, file], new Map(changes)), /No new toys/);
+  const last = room(changes, undefined, true);
+  assert.equal(inStructure(last.doc.getElementById(top.id)), true);
+  assert.equal(roomBlocks(last.yard).length, 1);
+});
 
 test("the bucket gives both hands blocks in the destination and takes them back there", () => {
   const records = new Map();
@@ -674,6 +707,32 @@ test("a toy that rolls into the base of a structure knocks the base away, and th
   assert.equal(place(base)[1], 300);
   assert.ok(place(top)[1] >= 300, `the upper block lies at ${place(top)}`);
   assert.ok(sounds.includes("babyz-block-fall"), sounds.join(" "));
+});
+
+test("even a drifting bubble at rest can dislodge a tower's base but leaves the upper row alone", () => {
+  const {scene, clock, advance, run, drop, asked} = room();
+  const base = drop(100, 300), top = drop(100, 270);
+  // The bottom block spans [105, 127) by [304, 328). With all draws zero the bubble stays at the given point.
+  function blow(x, y) {
+    tubBubble({
+      scene, clock, rect: [x - 10, y - 10, x + 50, y + 30], draw: () => 0, cursor: () => null, hidden: () => false,
+      bubbles: {
+        bubble: () => ({used: [0], pop: [1], place() {}, show() {}, remove() {},
+                        rect: ([cx, cy]) => [cx - 3, cy - 3, cx + 3, cy + 3]}),
+        event() {}, sound() {}, shell: () => [0, 0, 640, 480],
+      },
+    });
+  }
+  blow(116, 290);  // Only the upper block.
+  blow(102, 315);  // Exactly against the left edge of the base.
+  advance();
+  assert.ok(inStructure(base) && inStructure(top));
+  blow(103, 315);  // One pixel inside, at the bubble's fixed speed of 1.
+  advance();
+  assert.ok(!inStructure(base) && !inStructure(top));
+  run(110);
+  assert.ok(place(top)[1] >= 300);
+  assert.equal(asked.filter(type => type === "babyz-block-bump").length, 2);
 });
 
 function carInPlayroom({doc, add, clock, scene}, at) {

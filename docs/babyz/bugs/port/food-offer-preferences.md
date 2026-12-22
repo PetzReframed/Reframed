@@ -1,0 +1,9 @@
+# Food offers ignored the baby’s preferences
+
+Hold a Milk Bottle near a baby on the floor. A baby can decide to drink after a glance at the bottle. In the house, the draw between [play and a feed](../../autonomous-play.md#how-the-baby-weighs-play) used each baby's preferences for play but always gave eating and suckling the same two neutral matches.
+
+The original `BabyGoalEat` and `BabyGoalSuckleSprite` filters call `Personality::MatchAttitude` twice. They compare the offered item first (`0x544963`, `0x54dcc6`) and the cursor second (`0x544cc3`, `0x54e0d6`). Each match contributes its integer third. The cursor has class 100 (`0x41ae30`) and kind 4 (`0x5dcbe2`, `0x63ff03`). Its other adjectives start at −1, the unknown value.
+
+At a glance at the hand, the base weights are 2000 for eating and 500 for suckling. With two neutral matches of 51 the totals are 2034 and 534. A glance at a loose treat starts at 50. A hungry baby with enough energy gets the tenfold weight on the total, so 84 becomes 840 (`0x545011–0x545036`, `0x545175–0x5451fd`). The [check for passing up an offer](../../feeding.md#passing-up-an-offer) still has its own draws.
+
+[Playback](../../../../web/babyz/entry-playback.mjs) now uses the available adjectives and the saved class associations for both matches. Missing adjective data leaves the class adjustment on a neutral base. The [goal tests](../../../../tests/babyz/goal-manager.test.mjs) cover separate rounding, hunger and cursor preferences. The [room test](../../../../tests/babyz/idle-goal.test.mjs) gives a baby the same bottle and random draw with different associations. The [installed comparison](../../../../tests/babyz/test_installed_event_search.py) reads the original instructions and constants. A feed with these associations has not been compared with a running original game.

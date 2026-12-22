@@ -387,18 +387,23 @@ function moveInside(host, block) {
 // along the sprite's heading and leaves the structure, a block above the floor line falling to that line, and the
 // blocks the structure then lets fall take their part of that speed. `detail` names the moving toy, its draw
 // rectangle, its velocity and whether it rolls on the ground.
-export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling}) {
-  const speed = Math.hypot(vx, vy);
+export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling, bubbles}) {
+  // Sprite_Bubble::GetSpeed always answers exactly 1 (0x615640), even while the bubble drifts more slowly.
+  // Each base piece takes the direction of the first bubble touching it (Block.toy RVA 0x1956–0x1977).
+  const speed = bubbles ? 1 : Math.hypot(vx, vy);
   if (speed < 1) return;
   let changed = false;
   for (const block of [...(rooms.get(scene) ?? [])]) {
     if (block.body.toy === toy || !inStructure(block) || !usable(block)) continue;
     const mine = rect(block), floor = floorHeight(block), base = mine[3] === floor;
-    if (!overlaps(hit, mine) || rolling !== base) continue;
+    if (rolling !== base) continue;
+    const bubble = bubbles?.find(item => overlaps(item.rect, mine));
+    if (bubbles ? !bubble : !overlaps(hit, mine)) continue;
     const pace = speed * (50 + block.body.draw(25)) * 0.01;
-    block.velocity = [vx / speed * pace, vy / speed * pace];
+    const heading = bubble?.heading ?? Math.atan2(vy, vx);
+    block.velocity = bubble ? [Math.cos(heading) * pace, Math.sin(heading) * pace] : [vx / speed * pace, vy / speed * pace];
     if (!base) block.fallFloor = floor;
-    push = {speed: pace, heading: Math.atan2(vy, vx)};
+    push = {speed: pace, heading};
     if (block.members.length) rehost(block, true);
     leave(block);
     push = null;

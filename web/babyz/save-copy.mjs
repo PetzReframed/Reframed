@@ -60,48 +60,72 @@ export function hasDependentPortrait(bytes, bodyEnd) {
 // MakePictureFromBuffer writes a 40-byte header, 256 palette entries and padded
 // bottom-up rows (0x47cb4f–0x47cbe7). Only fresh headshots require the exact
 // 200 by 150 rectangle. XDib::Write can include spare GlobalSize bytes (0x499d1e).
+// Return only the header, palette and complete rows when reading a saved picture.
 function stockDib(bytes, generated = false) {
-  if (!bytes || bytes.length < 1064) return false;
+  if (!bytes || bytes.length < 1064) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getInt32(4, true), height = view.getInt32(8, true);
   const size = view.getUint32(20, true), colors = view.getUint32(32, true);
   if (view.getUint32(0, true) !== 40 || width <= 0 || height <= 0 ||
       view.getUint16(12, true) !== 1 || view.getUint16(14, true) !== 8 ||
-      view.getUint32(16, true) !== 0 || view.getUint32(36, true) > 256) return false;
+      view.getUint32(16, true) !== 0 || view.getUint32(36, true) > 256) return null;
   const pixels = Math.ceil(width / 4) * 4 * height;
-  if (generated) return width === 200 && height === 150 && size === pixels && colors === 0 &&
-    bytes.length === 1064 + pixels;
-  return (size === 0 || size === pixels) && (colors === 0 || colors === 256) && bytes.length >= 1064 + pixels;
+  if (generated && (width !== 200 || height !== 150 || size !== pixels || colors !== 0 ||
+      bytes.length !== 1064 + pixels)) return null;
+  if ((size !== 0 && size !== pixels) || (colors !== 0 && colors !== 256) || bytes.length < 1064 + pixels) return null;
+  return bytes.subarray(0, 1064 + pixels);
 }
 
 // The checksums exclude both pictures. LoadAPet asks XDib::Load for each
 // (0x5fd5f6, 0x5fd778). Keep unfamiliar portraits available for backup.
-export function hasStockPortraits(bytes) {
+export function savedPortraitDibs(bytes) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const portraits = [];
   let at = bodyEnd + portraitMarker.length;
   while (at < bytes.length) {
     const end = at + 4 + view.getUint32(at, true);
-    if (!stockDib(bytes.subarray(at + 4, end))) return false;
+    portraits.push(stockDib(bytes.subarray(at + 4, end)));
     at = end;
   }
-  return true;
+  return portraits;
+}
+
+export function hasStockPortraits(bytes) {
+  return savedPortraitDibs(bytes).every(Boolean);
 }
 
 // CreateHeadShot replaces just the first picture. The dependent's length and DIB
 // follow it, outside the two checksums, even when the new DIB is a different size.
-export function replaceBabyPortrait(bytes, portrait, limit) {
-  if (!stockDib(portrait, true)) throw new Error("The house could not draw the baby's portrait.");
+function firstPortrait(bytes) {
   const at = readBabySaveParts(bytes).bodyEnd + portraitMarker.length;
   const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(at, true);
-  const size = bytes.length - length + portrait.length;
+  return {at, dib: bytes.subarray(at + 4, at + 4 + length)};
+}
+
+function withPortrait(bytes, {at, dib}, portrait, limit) {
+  const size = bytes.length - dib.length + portrait.length;
   if (size > limit) throw new Error("This copy would be too large. Choose Download .baby to keep the original picture.");
   const copy = new Uint8Array(size);
   copy.set(bytes.subarray(0, at));
   new DataView(copy.buffer).setUint32(at, portrait.length, true);
   copy.set(portrait, at + 4);
-  copy.set(bytes.subarray(at + 4 + length), at + 4 + portrait.length);
+  copy.set(bytes.subarray(at + 4 + dib.length), at + 4 + portrait.length);
   return copy;
+}
+
+export function replaceBabyPortrait(bytes, portrait, limit) {
+  if (!stockDib(portrait, true)) throw new Error("The house could not draw the baby's portrait.");
+  return withPortrait(bytes, firstPortrait(bytes), portrait, limit);
+}
+
+// Restore checks added records by length, so first put back the original picture.
+// The caller must reproduce the entire retake from the checked care and clothes.
+export function separateBabyRetake(original, copy, limit) {
+  const {dib} = firstPortrait(original), first = firstPortrait(copy);
+  if (first.dib.length === dib.length && matches(first.dib, 0, dib)) return {copy};
+  if (!stockDib(first.dib, true)) throw new Error("This picture does not match a retake from this house.");
+  return {copy: withPortrait(copy, first, dib, limit), portrait: first.dib};
 }
 
 export function readBabySave(bytes) {

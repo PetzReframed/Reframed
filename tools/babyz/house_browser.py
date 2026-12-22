@@ -27,7 +27,7 @@ from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, STORAGE_MODULE, module_script
 from tools.babyz.pose_preview import holds_frames
 from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PETTING_HAND, PLEDGE, PLEDGE_FILE,
-                                 SUPPORT_HAND, block_string, hand_path, hand_resource)
+                                 SUPPORT_HAND, TOY_GRIPS, TOY_HAND, block_string, hand_path, hand_resource)
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 from tools.babyz.voice_words import voice_words
@@ -88,6 +88,7 @@ body { padding:0 }
 #babyz-house[data-original] .room-viewport { overflow:auto; overscroll-behavior:contain;
   max-height:calc(100svh - 2 * var(--bar-height)) }
 #babyz-house[data-original] .scene { width:var(--native-width) }
+#babyz-house .scene[data-toy-hand], #babyz-house .scene[data-toy-hand] * { cursor:var(--toy-hand) !important }
 #babyz-house[data-panning] .room-viewport { cursor:grab; touch-action:none }
 #babyz-house[data-panning] .room-viewport:active { cursor:grabbing }
 #house-viewbar:not([hidden]) { display:flex; height:var(--bar-height); gap:1px; background:#bcaf9a }
@@ -100,7 +101,7 @@ body { padding:0 }
 #babyz-progress ul { padding-left:1.25rem }
 #babyz-progress li { margin:.25rem 0 }
 #house-toolbar button, .house-menu { color:inherit; font:.92rem system-ui,sans-serif }
-#house-toolbar button, #house-files button, #house-settings button {
+#house-toolbar button, :is(#house-files, #house-settings, #house-goto) button {
   padding:0 .7rem; margin:0; background:transparent; border:0; text-align:left; cursor:pointer }
 #house-toolbar button:is(:hover, :focus-visible), .house-menu > button:enabled:is(:hover, :focus-visible) {
   background:#183e78; color:white }
@@ -111,17 +112,19 @@ body { padding:0 }
     clamp(0px, calc((100vw - var(--room-width)) / 2 + var(--shift, 0px)), calc(100vw - var(--panel) - 1vw));
   max-height:calc(100dvh - var(--bar-height) - .5rem); overflow:auto; overflow-wrap:anywhere;
   background:#f6f2e9; padding:.6rem; border:1px solid #af9d83; box-shadow:0 .25rem .5rem #3021134d }
-#house-files, #house-settings { --panel:min(15rem, 98vw); padding:.2rem }
+#house-files, #house-settings, #house-goto { --panel:min(15rem, 98vw); padding:.2rem }
 #house-settings { --shift:3rem }
-#house-babies { --shift:8rem }
-#house-speech { --shift:12rem }
+#house-goto { --shift:8rem }
+#house-babies { --shift:12rem }
+#house-speech { --shift:16rem }
 .house-menu :is(button, input, select) { font:inherit; box-sizing:border-box; max-width:100%; min-height:2rem }
 .house-menu button:enabled, .house-menu summary { cursor:pointer }
-#house-files > button, #house-settings > button { width:100%; font:inherit; color:inherit }
-#house-files button:disabled, #house-settings button:disabled { color:#716d66; cursor:default }
+:is(#house-files, #house-settings, #house-goto) > button { width:100%; font:inherit; color:inherit }
+:is(#house-files, #house-settings, #house-goto) button:disabled { color:#716d66; cursor:default }
+#house-goto [aria-current] { font-weight:bold; text-decoration:underline }
 #babyz-stock-form { display:grid; grid-template-columns:1fr 1fr; gap:.4rem }
 #babyz-stock-form label { display:grid; grid-column:1/-1; grid-template-columns:6rem minmax(0,1fr); align-items:center }
-#babyz-stock-choice, #babyz-stock-form button[type=submit] { grid-column:1/-1 }
+#babyz-stock-choice, #babyz-stock-editing, #babyz-stock-form button[type=submit] { grid-column:1/-1 }
 #babyz-stock-choice { display:grid; grid-template-columns:auto minmax(0,1fr); row-gap:.4rem }
 #babyz-stock-portrait { grid-row:1/3; width:min(6rem, 26vw); align-self:center; margin-right:.4rem;
   background:#e9dfca; border:1px solid #bcaf9a }
@@ -135,10 +138,12 @@ body { padding:0 }
 #house-speech p { margin:.25rem 0 }
 #house-speech :is(button, select) { margin:.2rem 0 }
 #house-speech #babyz-say-word { width:100% }
+#babyz-say-calls:not([hidden]) { display:flex; flex-wrap:wrap; column-gap:.4rem }
+#babyz-say-calls button { overflow-wrap:anywhere; white-space:normal }
 #babyz-say-progress { white-space:pre-line; overflow-wrap:anywhere }
 #babyz-house #babyz-storage { margin:.25rem 0 }
 #babyz-house :is(#babyz-storage, #house-cleanup-status, #baby-touch) { overflow-wrap:anywhere }
-@media (max-width:30rem), (max-height:24rem) {
+@media (max-width:35rem), (max-height:28rem) {
   #house-toolbar nav { flex:1 }
   #house-toolbar button { font-size:.825rem; padding:0 .2rem; flex:auto; text-align:center }
   #house-room { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
@@ -157,12 +162,13 @@ VOICE_LINE = ('<p id="babyz-say" hidden>Say to <span id="babyz-say-one">the baby
               '<button type="button" id="babyz-say-go" hidden>Say</button> '
               '<button type="button" id="babyz-teach" hidden>Teach with toy</button> '
               '<output id="babyz-say-progress" aria-live="polite"></output>'
-              '<output id="babyz-lesson" aria-live="polite"></output></p>'
+              '<output id="babyz-lesson" aria-live="polite"></output>'
+              '<span id="babyz-say-calls" role="group" aria-label="Call by name" hidden></span></p>'
               '<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
               '<button type="button" id="babyz-voice-options">Voice Rec…</button> '
               '<output id="babyz-voice-heard" aria-live="polite"></output></p>')
-INSTRUCTIONS = ("Press the House Navigation button on the bar in the corner to open the house, then press a room to go "
-                "there. The baby comes along. Drag the bar by its end to move it to another corner.")
+INSTRUCTIONS = ("Choose a room from Go To or press House Navigation on the corner bar and pick a room in the house. "
+                "The baby comes along. Drag the bar by its end to move it to another corner.")
 # The pose view steps through the baby's frames one by one, a tool for checking its drawing. The house page keeps it
 # closed below the rooms, which draw the baby from its frames whether it is open or not.
 POSE_VIEW = "<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>{}</details>"
@@ -331,7 +337,7 @@ def pickup_hands(library: PeFile, colors: list[str]) -> str:
 
 
 def support_hand(game_dir: Path) -> str:
-    """Keep each frame's hotspot while helping a baby stand or stroking a baby."""
+    """Keep each frame's hotspot while helping a baby stand, stroking a baby or carrying a toy."""
     original = game_dir / EXECUTABLE
     program = PeFile(original) if original.is_file() else None
     if program:
@@ -351,8 +357,10 @@ def support_hand(game_dir: Path) -> str:
 
     support = [cursor(n) for n in SUPPORT_HAND]
     petting = {n: cursor(n) for n in PETTING_HAND}
+    grips = {"frames": {n: petting.get(n) or cursor(n) for n in TOY_HAND}, **TOY_GRIPS}
     return (f'<script type="application/json" id="babyz-support-hand">{json.dumps(support)}</script>'
-            f'<script type="application/json" id="babyz-petting-hand">{json.dumps(petting)}</script>')
+            f'<script type="application/json" id="babyz-petting-hand">{json.dumps(petting)}</script>'
+            f'<script type="application/json" id="babyz-toy-hands">{json.dumps(grips)}</script>')
 
 
 def house_banner(library: PeFile, colors: list[str], width: int, height: int, *, voice: bool) -> str:
@@ -610,6 +618,9 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
                             stock_house=stock_house, outfits=outfits, house=True)
     if stock_house:
         storage += adoption_certificate(game_dir)
+    room_import = ("<p>To bring toys from the original game, choose File → Restore and select a room file like "
+                   "Host Attic's AlpoInfo.lkv in Resource/Keys. You can check the count before placing the toys.</p>"
+                   if stock_house else "")
     help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
 <h2 id="house-help-title">Playing in the <span id="house-help-room"></span></h2>
 <p id="house-help-hints"></p>
@@ -620,6 +631,7 @@ Hold a toy near the baby to offer it.</p>
 <p>On a small screen, choose Options → Original Room Size to see more detail. Choose Move View and drag to look
 around. Choose Play to handle toys or Fit Room to see the whole room.</p>
 <p>Use File → Back Up to keep a copy of your family and rooms. Choose File → Restore to bring them back.</p>
+{room_import}
 <form method="dialog"><button autofocus>Close</button></form></dialog>
 <dialog id="house-cleanup" class="house-panel" aria-labelledby="house-cleanup-title" aria-describedby="house-cleanup-prompt">
 <h2 id="house-cleanup-title">Clean Up Toyz</h2>
@@ -636,10 +648,12 @@ You can get toys back from the supply closets.</p>
     babies = '<button type="button" popovertarget="house-babies">Babyz</button>' if stock_house else ""
     speak = '<button type="button" popovertarget="house-speech">Voice Rec</button>' if voice else ""
     speech = f'<div popover id="house-speech" class="house-menu" aria-label="Voice Rec">{VOICE_LINE}</div>' if voice else ""
+    destinations = "".join(f'<button type="button" data-go-to="{part.room}">{part.room}</button>' for part in order)
     main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-width:min({width}px, calc((100svh - var(--bar-height)) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
+<button type="button" popovertarget="house-goto">Go To</button>
 {babies}{speak}<button type="button" id="house-help-open" aria-haspopup="dialog" aria-controls="house-help">Help</button>
 </nav><h1 id="house-room">{FIRST_ROOM}</h1></header>
 <div id="house-viewbar" hidden>
@@ -648,7 +662,9 @@ You can get toys back from the supply closets.</p>
 <button type="button" id="house-original">Original Room Size</button>
 <button type="button" id="house-options-button" aria-haspopup="dialog" aria-controls="house-options">General Options…</button>
 <button type="button" id="house-cleanup-button" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz…</button>
-</div>{speech}{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
+</div>
+<nav popover id="house-goto" class="house-menu" aria-label="Go To">{destinations}</nav>
+{speech}{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
 {rooms_html}
 {portrait_image}{named}<output id="house-cleanup-status" aria-live="polite"></output>
 {storage}{book_artwork(game_dir)}{photo_palette(colors)}

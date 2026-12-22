@@ -13,8 +13,8 @@ A fresh Nursery enters the baby as adopted index 0, which plays action 2 of `SCP
 For the pages, `live_frames` converts every frame that a pose view shows into one form: the fields the frames share once, the number of base balls, each added ball's group, which the order needs ([added balls](#added-balls)), and its place, and each frame's records of the base balls by the frame's number. A frame whose size changes give a ball another diameter than the first frame's carries its diameters too, as 65 of the house page's 2,661 frames do. Action 2 changes no size.
 
 - **The pose.** Species 3's `BabyModifyRawBallzData` moves the balls by the appearance's `[Move]` rows and then projects them by `[Project Ball]` (VA `0x47fad7–0x47fafe`, [pickup and landing](poses-and-saves.md#pickup-and-landing)). The converter does so at preparation, with the Python code of the prepared pictures, as for the dolls. A ball's diameter is its skeleton size plus its `[Ballz Info]` difference and the frame's size change (`DoDynamicBallSizeMods`, VA `0x488bd4–0x488c59`).
-- **The added balls.** `CU` adds 18 balls, 120 to 137. An added ball lies at its base ball, by the offset of its row turned by that ball's frame angles, so a frame holds no record of it. The form's `attached` names the base ball and the offset of each ball that has a place, and the page puts the ball there (`babyFrameModel` in [`live-models.mjs`](../../web/babyz/live-models.mjs)). These are the balls of group 0 and the tears. Of group 0, 130 and 131 are drawn, `BABYMASTER` omits 120 and 121, and ball 123 shows no pixel of its texture, but food and drink are measured from it. The tears 132 to 137, in groups 4 and 5, are drawn while a cry has them up ([the tears](#the-tears)). The hidden landing point 122 follows ball 4. The pages leave out the teeth 124 to 129 ([added balls](#added-balls)).
-- **The lines.** `CU`'s 75 `[Linez]` rows, all of draw mode −1 or 0. Three of them join teeth the pages leave out, so they are not drawn, and four join the tears and are drawn with them. The form keeps each line's draw mode, and the drawing places the modes 2 and 3 of a saved appearance too ([a saved appearance](#a-saved-appearance)). The converter leaves out a line of another outline mode than −1, 0 and 1, which draws nothing.
+- **The added balls.** `CU` adds 18 balls, 120 to 137. An added ball lies at its base ball, by the offset of its row turned by that ball's frame angles, so a frame holds no record of it. The form's `attached` names the base ball and the offset of each ball that has a place, and the page puts the ball there (`babyFrameModel` in [`live-models.mjs`](../../web/babyz/live-models.mjs)). These are the balls of group 0 and the tears. Of group 0, 130 and 131 are drawn, `BABYMASTER` omits 120 and 121, and ball 123 shows no pixel of its texture, but food and drink are measured from it. The tears 132 to 137, in groups 4 and 5, are drawn while a cry has them up ([the tears](#the-tears)). The hidden landing point 122 follows ball 4. `BABYMASTER` omits teeth 124 to 129 ([added balls](#added-balls)).
+- **The lines.** `CU`'s 75 `[Linez]` rows, all of draw mode −1 or 0. Three of them join teeth the stock form omits, so they are not drawn, and four join the tears and are drawn with them. The form keeps each line's draw mode, and the drawing places the modes 2 and 3 of a saved appearance too ([a saved appearance](#a-saved-appearance)). The converter leaves out a line of another outline mode than −1, 0 and 1, which draws nothing.
 - **The faces and the eyes.** The five faces of the mouth, on balls 73 to 78 and 110 to 115, of palette index 49. `BABYMASTER`'s `[Eyes]` pairs the eyes 36 and 35 with the irises 69 and 68.
 - **The fields.** `BABYMASTER`'s scales are 100 and 100, and its `[Draw Linez Before Ballz]` is 0. It has no `[Draw Small Balls]`, so a small ball is drawn.
 
@@ -75,6 +75,8 @@ A frame drawn alone is sorted at threshold 0 from ball order, as the first drawi
 `InitAddedBallz` gives group 0 the level 100 and groups 1 to 15 the level −1, then sets the level of each group that an added ball names to 0 and gives that group's balls no offset and no diameter. It then morphs group 0 to 100 and sets the fatness 50. `MorphAddedBallz` scales a group's offsets, and the diameters of its balls without a size reference, by the group's level over 100. A ball of a group whose level is not above 0 is inactive, and `GetCartesianCoordinates` parks it (VA `0x487a00–0x487a1f`). `ScriptSprite::UpdateFudgers` (VA `0x4e5b6b`) carries the level of each of groups 1 to 15 through fudgers `0x34` to `0x42` and morphs the group to the fudger's value. In a fresh baby group 0 is active, with `CU`'s balls 120, 121, 123, 130 and 131.
 
 `InitBabySprite` also sets controller `0x34` to 100 at `0x5837d0`. This activates group 1 on the controller update. The stock model keeps ball 122 in that group as the landing point for [action 538](poses-and-saves.md). Its omission from the picture does not remove its position.
+
+Balls 124 and 125 belong to that same group. They attach to ball 112. All 16 adoption forms omit this pair and lack the line that joins it in `CU`. An edited save can uncover the pair and supply the line. The house checks the omission list against the saved hairstyle before placing the pair. The shared `CLEAR` texture lets a line appear between two invisible ends. The [adoption check](../../tests/babyz/test_installed_adoption.py) opens the mouth with the pair exposed, then adds the line and checks that only the second change affects the picture.
 
 ### Body size
 
@@ -430,13 +432,17 @@ Four fudgers of the sprite move the lids: fudger types 15 and 16 the closure of 
 | The spoon and hand feeding | Normal as the mouth opens and as the feeding ends, closed at 80 percent of the bites, normal at each completed action | `0x59fa3a–0x59faa3`, `0x59eb23`, `0x5a0b15`, `0x59f60a` |
 | The tickle | Normal as it starts. At 5 percent of the updates with the button down, normal or pleased. Normal, wide or twice as often sad as it may end, and the reset at its end. | `0x5cce79`, `0x5cd31b`, `0x5cd33a`, `0x5cde3e`, `0x5cde63`, `0x5cde82`, `0x5ced7d` |
 
-**Checked by hand.** The original's `DrawEyeball` was run by itself in an emulator on 4,500 eyes with random turns, closures, slants and irises. `drawnEyes` gives the same place of the iris, the same lids and the same height and angle of each, for every one. `XFillRotatedCircle` was run the same way on 1,500 lids, and `eyelidHeightRows` gives its pixels. `DrawEyeball` was then run with all that it calls on 1,500 eyes, and `drawEye` gives the same picture of each, 337,433 pixels in all. The irises of those eyes had outline mode −1 or 2 to 4. One of outline mode 1 gave other pixels, and no appearance of the reference installation gives an iris that mode. No tracked check runs an emulator. [`eyes.test.mjs`](../../tests/babyz/eyes.test.mjs) holds seven of the eyes of the first run and three pictures of the last.
+**Checked by hand.** The original's `DrawEyeball` was run by itself in an emulator on 4,500 eyes with random turns, closures, slants and irises. `drawnEyes` gives the same place of the iris, the same lids and the same height and angle of each, for every one. `XFillRotatedCircle` was run the same way on 1,500 lids, and `eyelidHeightRows` gives its pixels. `DrawEyeball` was then run with all that it calls on 1,500 eyes, and `drawEye` gives the same picture of each, 337,433 pixels in all. The irises of those eyes had outline mode −1 or 2 to 4. One of outline mode 1 gave other pixels, and no appearance of the reference installation gives an iris that mode. [`eyes.test.mjs`](../../tests/babyz/eyes.test.mjs) holds seven of the eyes of the first run and three pictures of the last.
 
-The pages leave these parts out:
+**Repeat the placement check.** With `BABYZ_GAME_DIR` set to an original installation and `unicorn==2.1.4` installed, run `python -m tests.babyz.check_original_eyes`. The [comparison](../../tests/babyz/check_original_eyes.py) runs `DrawEyeball` on 700 generated eyes. The two eyes have independent closures and slants, read from a generated baby's saved portrait settings. It supplies the two basis rows, records the iris and lid requests at `XFillCircleEx`, then checks the iris offset, upper angle and height and the lid spans computed from those requests. Both sides use the same span routine, so this checks placement only.
 
-- **The eyes of plans that the pages do not play.** The emotional plan (`0x56bf3a`, `0x56bf62`) and the reaction to a sound (`0x57535a–0x578700`) ask for their own.
-- **A walk with closed eyes.** The original resets both lids when a baby starts to walk while they are shut (`0x560f3c`).
-- **A still picture.** The pictures that the preparer draws have no lids and no lashes, and a page shows neither until its modules run.
+The comparison gives both sides JavaScript's sines and cosines. With different math libraries, one of the generated irises moved by one pixel horizontally at an angle of 32. The sine at that angle differed in the last bit. Squaring it put the offset on opposite sides of the half-pixel rounding threshold. Which pixel the running game draws in that case is still unverified.
+
+A baby playing one of the three [entry actions](autonomous-play.md#fresh-entry) gets the sad lid expression once, after the first ordinary facial expression. Goal 8 gives plan 10 the value zero at `+0x30`, which selects that expression. A value of one would select mean eyes. Listening to the player can open the eyes wide and return them to normal as part of [the voice response](voice-recognition.md#goals-28-29-and-36).
+
+At the start of a walk or crawl, state 27 checks whether the baby is awake and both current closures are 100 (`0x560f0d–0x560f3c`). If so, it aims both lids at closure 20 with no slant. A request to close them or a single shut eye is insufficient. The playback reads the two positions from the baby's own live model when movement begins.
+
+The still pictures that the preparer draws have no lids and no lashes. A page shows neither until its modules run.
 
 ### The yawn, the burp and the hiccups
 
@@ -482,7 +488,13 @@ The original turns the baby's head apart from its body and moves its irises, so 
 
 `XBallz::GetCartesianCoordinates` (VA `0x487475`) turns the balls of the head about the neck before it scales the frame. The neck is key ball 2, ball 81 of `BABYMASTER`. `XBallz::DoBodypartRotation` (VA `0x486dc0`) turns a ball by the tilt to the side in x and y, then by the nod in y and z, then by the turn in x and z, and the places are kept as signed shorts. `XBallz::RotateBallPoint` (VA `0x4871c2`) turns the frame angles of such a ball with the head, before the sprite's own turn, so the textures and the paint balls of the head go with it.
 
-A ball belongs to the head by its body area, whose marks lie at `0x6cc3f0`. The game's own table gives the base balls of `BABYMASTER`'s `[Head Balls]` such an area (`0x6cc8c8`). An added ball has the area that its row names, or its parent's where the row names none, and an omitted one has none (`Linez::SetBodyAreaDefaults`, VA `0x4b89b2`). The stock baby's head holds 68 of its 138 balls, the tears among them. That routine also takes an added ball out of the head when a line joins it to an arm or a leg. No baby of the reference installation has such a ball, and the converter does not test for one.
+A ball belongs to the head by its body area, whose marks lie at `0x6cc3f0`. The game's own table gives the base balls of `BABYMASTER`'s `[Head Balls]` such an area (`0x6cc8c8`). An added ball has the area that its row names, or its parent's where the row names none, and an omitted one has none (`Linez::SetBodyAreaDefaults`, VA `0x4b89b2`). The stock baby's head holds 68 of its 138 balls, the tears among them. All 16 original adoption styles keep their default head and arm assignments.
+
+[Saved attachments](bugs/port/saved-attachment-turns.md) can follow a different part of the baby. The house first assigns the area from the saved row or the parent. For area 8 only, `SetBodyAreaDefaults` checks connected points in reverse line order, keeping the last match it visits. That gives priority to the first line in the file that joins the attachment to an area other than 1 or 8. Omitted endpoints do not take part. A later attachment can follow an earlier one whose area already changed.
+
+The [face comparison](../../tests/babyz/check_original_faces.py) also runs `AddLineSpec`, `SetBodyAreaDefaults` and the three original turn tests for 672 generated attachments. It checks every area from 0 to 20, four parents and four connection patterns. Each point must follow the corresponding head, reaching arm, torso or stationary point. The check stops before the original counts the assignments. It does not load custom body-area lists.
+
+The same comparison runs `FirstTimeBallMods` across 16 appearances with 25 combinations of head and foot size per appearance. All 120 base diameters in each case must match before clothing, body weight and frame adjustments. The original body-area table assigns some arm balls to the group affected by foot size.
 
 `baby_head` of [`baby_appearance.py`](../../tools/babyz/baby_appearance.py) reads the neck, the balls and the limits of an appearance, and a baby's form carries them once. [`ball-model-drawing.mjs`](../../web/babyz/ball-model-drawing.mjs) turns the balls with `rotateHeadPoint` of [`texture-orientation.js`](../../web/shared/texture-orientation.js), which turns Petz 5's heads too. `turned_head` of [`pose_tears.py`](../../tools/babyz/pose_tears.py) is the preparer's own turn of a point, for the pictures that the live frames are compared with. An appearance without a neck or without the limits keeps its head as the frames have it.
 
@@ -688,11 +700,11 @@ This is one frame of one save, drawn outside a page, and no tracked check repeat
 
 ### Drawing a save portrait
 
-`babyHeadshot` in [the live renderer](../../web/babyz/live-models.mjs) draws the stock `[Head Shot]` pose above from a private copy of frame 1123. `houseHeadshot` takes the house's original packed model and eye colours so a portrait of a playmate leaves the active baby alone. The drawing uses the chosen appearance, variation seed, supported saved materials, body size, spots and clothing. It draws the irises and lids into each eye's visible pixels, leaving the outline and any hair over the eye in place.
+`babyHeadshot` in [the live renderer](../../web/babyz/live-models.mjs) uses a private copy of the frame in `[Head Shot]`. If that frame is unavailable, the section is absent or malformed, or the chosen appearance differs from the saved one, the house uses the stock pose on frame 1123. `houseHeadshot` takes the house's original packed model and eye colours so a portrait of a playmate leaves the active baby alone. The drawing uses the chosen appearance, variation seed, supported saved materials, body size, spots and clothing. It draws the irises and lids into each eye's visible pixels, leaving the outline and any hair over the eye in place.
 
 [The bitmap writer](../../web/babyz/game-dib.mjs) shares the camera's palette and row order. It uses the drawing's outline mask to keep index 244 on the outline, since the palette has several entries for black. The portrait has a 40-byte header, 256 blue, green, red and zero entries and 150 bottom-up rows of 200 palette indices. The save writer supplies the length before those 31,064 bytes. A missing pose, an unknown appearance or garment, a missing eye or a projected frame larger than 1,024 by 768 yields no replacement portrait. The size check precedes allocation of the drawing surfaces.
 
-[The portrait checks](../../tests/babyz/baby-headshot.test.mjs) use a generated packed frame and wardrobe to check centring, eye clipping, the changes to the picture and the DIB bytes. With `BABYZ_GAME_DIR` set, [the stock comparison](../../tests/babyz/test_installed_adoption.py) converts the same pose and White Diaper from rebuilt files or an installation and decodes each picture for CU and all 16 adoption appearances. Custom head poses and loading the new portrait in the original game remain unverified.
+[The portrait checks](../../tests/babyz/baby-headshot.test.mjs) use a generated packed frame and wardrobe to check centring, eye clipping, the changes to the picture and the DIB bytes. With `BABYZ_GAME_DIR` set, [the stock comparison](../../tests/babyz/test_installed_adoption.py) converts the same pose and White Diaper from rebuilt files or an installation and decodes each picture for CU and all 16 adoption appearances. It also checks a second pose with unequal eyelids for every appearance. Opening a new portrait in the running original game remains unverified.
 
 ## On the pages
 
@@ -755,7 +767,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 ## What the drawing leaves out
 
 - **A gaze target.** A pose view prepared with a gaze target ([irises](poses-and-saves.md#pickup-and-landing)) keeps its prepared frames. The looks that the pages play, and those that they leave out, are under [the turn of the head](#the-turn-of-the-head). The turns are under [fresh entry](autonomous-play.md#fresh-entry), [the turn in the hand](autonomous-play.md#the-turn-in-the-hand), [turning back into the room](autonomous-play.md#turning-back-into-the-room) and [turning in place](autonomous-play.md#turning-in-place).
-- **The teeth.** The pages leave out the three pairs in groups 1 to 3. The stock omissions include the pair in group 1.
+- **The teeth.** The pairs in groups 2 and 3 stay inactive. No automatic tooth growth is established.
 - **Frames of other actions.** The house page carries 3,187 of the baby's 7,444 frames, those of the actions that the pages play. All of them would take about 11 MB packed, so a page that played many more actions would fetch the frames of an animation group, about 18 frames, when its script first reaches the group.
 
 ## Checks
@@ -790,7 +802,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 ## Not established
 
-- When the original changes the levels and omissions of the teeth in groups 1 to 3.
+- Whether the original lifts a tooth omission during play or activates groups 2 and 3.
 - Whether a press on ball 123, which draws nothing, reaches the baby in the original. Both hit lists leave it out.
 - What the original draws for a line to an iris. Both pictures leave it out.
 - Which size a newly created baby uses before the first biorhythm update in a running original game.
@@ -832,6 +844,11 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 | Bug | Summary |
 | --- | --- |
+| [A missing bitmap hid saved details](bugs/port/missing-bitmap-fill.md) | The body, extra curls and paint keep their own fill even when the corresponding texture is missing. |
+| [A pattern turned despite a saved texture lock](bugs/port/fixed-textures.md) | A saved baby can keep one or all of its textures still while turning. |
+| [Retaking a picture lost the saved pose](bugs/port/saved-portrait-pose.md) | The retake and Babyz menu use the saved head angles, gaze and eyelids when the matching frame is available. |
+| [The entry pose missed its first eyelid expression](bugs/port/entry-eyelids.md) | Each baby asks for the entry expression once while playing the opening action. |
+| [A baby could set off with both eyes shut](bugs/port/walking-with-shut-eyes.md) | Starting a walk or crawl reopens two closed eyes on an awake baby. |
 | [Drawing an iris without a ring could stop a portrait](bugs/port/iris-without-a-ring.md) | An iris with no outline now uses just its fill colour. |
 | [Imported babies turned past their saved limits](bugs/port/imported-head-movement.md) | The house reads each range independently and constrains the head as the baby looks around. |
 | [The house lost a saved face shape](bugs/port/imported-face-placement.md) | Carry head and eye offsets into poses and expressions. |
@@ -839,6 +856,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | [An imported baby appeared at the stock size](bugs/port/imported-body-scale.md) | The house keeps supported point spacing, diameters, minimum radius and line order. |
 | [An imported baby changed shape like the stock baby](bugs/port/saved-body-size.md) | The house uses saved weight changes for live poses, pickup areas and new portraits. |
 | [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | The upper body follows the hand while the baby drinks and returns to rest on release. |
+| [Saved details moved with the wrong part of the baby](bugs/port/saved-attachment-turns.md) | A detail on a sleeve follows the reaching arm. |
 | [Babies reached past an offered toy](bugs/port/reach-arm.md) | The right arm follows the toy and the moving hand determines contact. |
 | [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | The hand can flex while the arm tracks a toy and the baby speaks. |
 | [The stock baby missed landings at a book or instrument](bugs/port/hidden-landing-point.md) | The landing point follows the baby even when omitted from the drawing. |

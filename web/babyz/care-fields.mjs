@@ -53,7 +53,7 @@ function replayPlay(save, copy) {
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
 // care writer can reproduce it from that save, including both checksums and every portrait byte.
-export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writableWords) {
+export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writableWords, currentOutfit) {
   const before = readCareFields(original), after = readCareFields(copy);
   const fields = {};
   for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
@@ -69,13 +69,17 @@ export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writa
   // token id, count and phoneme, even when this room has no dictionary.
   if (memory?.length) save = memory.write(save, memory.read(copy), writableWords);
   const clothes = wardrobe?.read(copy);
-  const expected = clothes ? wardrobe.dress(save, clothes) : save;
-  if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
+  const matches = expected => expected?.length === copy.length && expected.every((byte, i) => copy[i] === byte);
+  if (!matches(clothes ? wardrobe.dress(save, clothes) : save)) {
     throw new Error("This file belongs to a different baby or has other edits. Choose a copy downloaded from this page.");
   }
-  // A partial transfer proves the file belongs to this baby but cannot reconstruct
-  // the whole browser outfit. Restore just the care and keep the source garments.
-  if (wardrobe?.preview) return {...care, save};
+  // A partial download omits some browser choices. Keep them only in the
+  // browser and require the combined outfit to produce the same download.
+  if (wardrobe?.preview) {
+    const merged = clothes && wardrobe.merge(clothes, currentOutfit);
+    if (!merged || !matches(wardrobe.dress(save, merged))) return {...care, save};
+    return {...care, clothes: merged, save};
+  }
   // Keep the outfit in the existing browser setting. A room without a full wardrobe can read the same care record.
   return clothes ? {...care, clothes, save} : care;
 }
@@ -570,7 +574,9 @@ export function nativeWardrobe(original, spotLists, offsets, garments, allowPart
       const at = slots + kind * size;
       if (!bytes.subarray(at, at + size).some(Boolean)) continue;
       const path = text(bytes, at + 4, 64), art = text(bytes, at + 68, 128);
-      if (!path || !art || view.getInt32(at, true) !== kind) return null;
+      // LoadClothingSpec skips an empty path (0x4416c9). Protect that slot as unavailable.
+      // Both strings must still terminate inside their own fields.
+      if (path === null || art === null || view.getInt32(at, true) !== kind) return null;
       const name = modules.get(path);
       if (!name || garments[name].kind !== kind || art !== description(garments[name].art)) {
         // LoadClothingSpec reports an unavailable garment and tries the next
@@ -597,6 +603,7 @@ export function nativeWardrobe(original, spotLists, offsets, garments, allowPart
   // IsBeingWorn (0x440afb) checks accessories 8–17 by their own kind. The
   // other clothes can displace one another or the suit and recall earlier names.
   const keepClothes = [...missing].some(kind => kind <= 7);
+  const transferable = kind => !missing.has(kind) && (!keepClothes || (kind >= 8 && kind <= 17));
   // InitBabySprite (0x585d1b) removes the suit on load. Match the live drawing for the next download,
   // leaving the browser setting alone until someone changes the clothes.
   function afterLoad(state) {
@@ -611,7 +618,7 @@ export function nativeWardrobe(original, spotLists, offsets, garments, allowPart
     // The prepared catalog contains only ASCII paths that fit, including their terminating NUL.
     const write = (at, value) => copy.set(new TextEncoder().encode(value + "\0"), at);
     for (let kind = 1; kind <= 20; kind++) {
-      if (missing.has(kind) || (keepClothes && (kind <= 7 || kind >= 18))) continue;
+      if (!transferable(kind)) continue;
       const sameKind = name => garments[name].kind === kind;
       const name = state.worn.find(sameKind);
       if (name === before.worn.find(sameKind)) continue;
@@ -635,9 +642,24 @@ export function nativeWardrobe(original, spotLists, offsets, garments, allowPart
       "bubble suit stay as saved." :
       "Unavailable accessories stay as saved in the .baby file. Changes to the other clothes travel with the baby.") +
       " Back Up keeps the full browser outfit.";
+    const restoreNotice = (keepClothes ?
+      "This restores only the available accessories. Your other clothes, bubble suit, last diaper and socks stay here." :
+      "This restores the available accessories, body clothes, bubble suit, last diaper and socks.") +
+      ([...missing].some(kind => kind >= 8) ?
+        " Your choices for accessory slots with unavailable garments stay as they are." : "");
+    function merge(state, current) {
+      if (!current || !checked(current)) return null;
+      // Keep the drawing order of pieces that stay on. Add new ones in file order.
+      const worn = current.worn.filter(name => !transferable(garments[name].kind) || state.worn.includes(name));
+      for (const name of state.worn) {
+        if (transferable(garments[name].kind) && !worn.includes(name)) worn.push(name);
+      }
+      const {diaper, socks} = keepClothes ? current : state;
+      return {worn, diaper, socks};
+    }
     // Restore reads a proposed copy with a fresh set. Only the original can
     // decide which slots the writer may change for the full byte comparison.
-    return {preview, notice, read: bytes => read(bytes, new Set()), dress};
+    return {preview, notice, restoreNotice, read: bytes => read(bytes, new Set()), dress, merge};
   }
   return {read, afterLoad, dress};
 }

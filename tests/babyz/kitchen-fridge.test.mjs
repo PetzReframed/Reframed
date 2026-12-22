@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {restoreRoomToys} from "../../web/babyz/backup.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
+import {memoryStorage} from "./kept-baby-fixture.mjs";
 import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
 import {bindSpoon} from "../../web/babyz/spoon.mjs";
@@ -480,6 +483,49 @@ test("a stain from the original room loads settled and stays gone after a wipe a
   assert.deepEqual(kept.map(mark => mark.dataset.foodStain), ["195,600"]);
   kept[0].dispatchEvent(new Event("babyz-wipe"));
   assert.deepEqual(load(), []);
+});
+
+function savedStain(point, floor, variant, color = 184) {
+  const [x, y] = point;
+  const view = roomRecord("", [x - 5, y - 7, x + 6, y + 7], {type: 1});
+  [29, color, floor, 0, variant].forEach((value, i) => view.setInt32(0x2bc + i * 4, value, true));
+  return view;
+}
+
+test("Restore places original wall and floor stains once and respects an empty room after sponging", async () => {
+  const store = memoryStorage(), open = () => kitchen(store, {stains: true});
+  const file = roomFile("Kitchen", savedStain([145, 200], 0, 8), savedStain([195, 600], 1, 1),
+    savedStain([130, 400], 1, 2), savedStain([145, 200], 0, 5, 183), savedStain([400, 200], 0, 8));
+  const restore = confirm => restoreRoomToys({doc: open().doc, file, storage: store, confirm});
+  await restore(prompt => {
+    assert.match(prompt, /2 food stains in the Kitchen/);
+    assert.match(prompt, /3 records skipped/);
+    return true;
+  });
+  const marks = open().scene.querySelectorAll("[data-food-stain]");
+  assert.deepEqual(marks.map(mark => [mark.dataset.foodStain, mark.getAttribute("href")]),
+    [["145,200", stainImage(8)], ["195,600", stainImage(10)]]);
+  await assert.rejects(restore(assert.fail), /unchanged/);
+  for (const mark of marks) mark.dispatchEvent(new Event("babyz-wipe"));
+  await assert.rejects(restore(assert.fail), /unchanged/);
+  assert.deepEqual(open().scene.querySelectorAll("[data-food-stain]"), []);
+});
+
+test("room import counts up to twenty supported stains and leaves a concurrent cleanup intact", async () => {
+  const store = memoryStorage(), {doc} = kitchen(store, {stains: true});
+  const key = "babyz:Kitchen:stains", file = roomFile("Kitchen", savedStain([123, 400], 0, -1),
+    ...Array.from({length: 22}, (_, i) => savedStain([102 + i, 310], 0, i % 9)));
+  await assert.rejects(restoreRoomToys({doc, file, storage: store, confirm(prompt) {
+    assert.match(prompt, /20 food stains in the Kitchen/);
+    assert.match(prompt, /3 records skipped/);
+    store.setItem(key, "[]");
+    return true;
+  }}), /changed/);
+  assert.equal(store.getItem(key), "[]");
+  store.removeItem(key);
+  await restoreRoomToys({doc, file, storage: store, confirm: () => true});
+  assert.deepEqual(JSON.parse(store.getItem(key)).map(mark => mark.point[0]),
+    Array.from({length: 20}, (_, i) => 102 + i));
 });
 
 test("only in-room stain records using a prepared palette and matching variant can reload", () => {

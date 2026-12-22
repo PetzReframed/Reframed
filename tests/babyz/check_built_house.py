@@ -13,6 +13,7 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
 from tests.babyz.check_playmates import check_playmates, open_menu
 from tests.babyz.check_stains import check_stains
+from tests.babyz.test_room_inventory import saved
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
 from tools.babyz.adoption import parse_adoption_code
 from tools.babyz.care_fields import read_care_fields
@@ -33,12 +34,12 @@ def check_menu_bar(page):
     bar = page.locator("#house-toolbar")
     room = page.locator('.scene[data-room="Playroom"]')
     expect(room).to_be_visible()
-    expect(bar.locator("button")).to_have_text(["File", "Options", "Babyz", "Voice Rec", "Help"])
+    expect(bar.locator("button")).to_have_text(["File", "Options", "Go To", "Babyz", "Voice Rec", "Help"])
     before = room.bounding_box()
     assert before["y"] >= bar.bounding_box()["height"] - 1
     assert before["y"] + before["height"] <= page.viewport_size["height"] + 1
     assert bar.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-    for menu in ("files", "settings", "babies", "speech"):
+    for menu in ("files", "settings", "goto", "babies", "speech"):
         open_menu(page, menu)
         assert room.bounding_box() == before
     page.keyboard.press("Escape")
@@ -964,6 +965,12 @@ def move_ball(page, *, stow):
         expect(lid).to_have_attribute("aria-expanded", "true")
     ball = page.locator("#playroom-star-ball")
     lift_toy(page, ball)
+    # A grab uses the ball's second grip even over a toy's own pointer cursor.
+    assert ball.evaluate("""toy => {
+      const hands = JSON.parse(document.getElementById("babyz-toy-hands").textContent);
+      return toy.closest(".scene").dataset.toyHand === "5" &&
+             getComputedStyle(toy).cursor.includes(new URL(hands.frames[1000].src, document.baseURI).href);
+    }""")
     target = chest.evaluate("""(view, stow) => {
       const [l,t,r,b] = view.dataset.drawRect.split(",").map(Number);
       // A gentle release over the closet puts the ball away. Drop it above open floor.
@@ -1071,10 +1078,76 @@ def check_gallery_restore(browser, house, archive):
         combined = photos(back_up(page))
         assert len(combined) == 4 and existing.items() <= combined.items()
         assert sorted(data for name, data in combined.items() if name not in existing) == sorted(incoming.values())
+
+        # Two host records can share a session. The first replaces the prepared pillow
+        # and the second must come back as a movable copy in the same room.
+        pillows = b"".join(saved(r"\Resource\Toyz\White Pillow.toy", "White Pillow", 1, (x, 610, x + 119, 648))
+                           for x in (71, 419))
+        questions = []
+
+        def accept_room(dialog):
+            questions.append(dialog.message)
+            dialog.accept()
+
+        # Restore checks every room's toy records during the file read. Keep the
+        # Nursery still until the Attic has reopened and both pillows are measured.
+        now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+        page.clock.pause_at(now + timedelta(seconds=1))
+        page.once("dialog", accept_room)
+        restore(page, {"name": "Host Attic's AlpoInfo.lkv", "mimeType": "application/octet-stream", "buffer": pillows})
+        assert len(questions) == 1 and "2 toys in the Attic" in questions[0], questions
+        expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("two"))
+        expect(ball).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
+        # Go To enters at once, while the house map counts two updates before travel.
+        page.locator('button[popovertarget="house-goto"]').press("Enter")
+        page.locator('[data-go-to="Attic"]').press("Enter")
+        expect(page.locator("#house-room")).to_have_text("Attic")
+        expect(page.locator('section.house-room[data-room="Attic"]')).to_be_visible()
+        for suffix, x in (("", 71), ("-closet-1", 419)):
+            frame = page.locator(f"#attic-white-pillow{suffix} [data-toy-rest]")
+            expect(frame).to_be_visible()
+            rect = frame.evaluate("""frame => {
+              const box = frame.getBoundingClientRect(), inverse = frame.ownerSVGElement.getScreenCTM().inverse();
+              const start = new DOMPoint(box.left, box.top).matrixTransform(inverse);
+              const end = new DOMPoint(box.right, box.bottom).matrixTransform(inverse);
+              return [start.x, start.y, end.x, end.y];
+            }""")
+            expected = (x, 610, x + 119, 648)
+            assert all(abs(a - b) < 1 for a, b in zip(rect, expected, strict=True)), (rect, expected)
+        page.clock.resume()
         assert page.evaluate("keys => keys.map(key => localStorage.getItem(key))", list(others)) == list(others.values())
         assert not errors, errors
     finally:
         page.close()
+
+
+def check_bathtub(page):
+    """Drag the real Back frame and measure the visible slosh through its SVG use."""
+    tub = page.locator("#bathtub")
+    lift_toy(page, tub)
+    target = tub.evaluate("""node => {
+      const p = new DOMPoint(720, 300).matrixTransform(node.ownerSVGElement.getScreenCTM());
+      return [p.x, p.y];
+    }""")
+    page.mouse.move(*target)
+    page.clock.run_for(90)
+    offsets = tub.evaluate("""node => {
+      const scene = node.closest(".scene"), inverse = node.ownerSVGElement.getScreenCTM().inverse();
+      const [l,t,r,b] = scene.dataset.bathtubRect.split(",").map(Number);
+      const [sx,sy] = scene.dataset.bathtub.split(",").map(Number);
+      const back = node.getBoundingClientRect();
+      const water = scene.querySelector("#bathtub-rim").getBoundingClientRect();
+      const room = (x,y) => new DOMPoint(x,y).matrixTransform(inverse);
+      const start = room(back.left,back.top), end = room(back.right,back.bottom);
+      const rim = room(water.left,water.bottom);
+      return [start.x-l, start.y-t, end.x-r, end.y-b, rim.x-l, rim.y-b, sx-l-119, sy-t-65, l-600, t-245];
+    }""")
+    assert all(abs(delta) < 1 for delta in offsets[:8]) and all(abs(delta) < 3 for delta in offsets[8:]), offsets
+    # Leave the hand free and the usual house clock running for the next room.
+    page.wait_for_timeout(65)
+    page.mouse.up()
+    expect(tub).to_have_attribute("aria-pressed", "false")
+    page.clock.resume()
 
 
 def move_playing_turntable(page):
@@ -1354,21 +1427,31 @@ def check_touch(browser, house, adoption):
     check_menu_bar(page)
     scene = page.locator('.scene[data-room="Playroom"]')
     initial = scene.bounding_box()
-    open_menu(page, "settings")
-    page.locator("#house-original").tap()
+    cdp = page.context.new_cdp_session(page)
     view = page.locator(".room-viewport:visible")
-    native_width = int(page.locator("#house-controls").get_attribute("data-size").split(",")[0])
-    assert scene.bounding_box()["width"] == native_width
-    left = view.evaluate("node => node.scrollLeft")
-    assert left > 0
-    page.locator("#house-pan").tap()
-    expect(scene).to_have_js_property("inert", True)
-    point = view.bounding_box()
-    page.mouse.move(point["x"] + 100, point["y"] + 100)
-    page.mouse.down()
-    page.mouse.move(point["x"] + 200, point["y"] + 100, steps=5)
-    page.mouse.up()
-    assert view.evaluate("node => node.scrollLeft") < left
+
+    def pan_room(room):
+        open_menu(page, "settings")
+        page.locator("#house-original").tap()
+        native_width = int(page.locator("#house-controls").get_attribute("data-size").split(",")[0])
+        assert room.bounding_box()["width"] == native_width
+        left = view.evaluate("node => node.scrollLeft")
+        assert left > 0
+        page.locator("#house-pan").tap()
+        expect(room).to_have_js_property("inert", True)
+        expect(view).to_have_css("touch-action", "none")
+        point = view.bounding_box()
+        top = page.evaluate("visualViewport.pageTop")
+        start = {"x": point["x"] + 100, "y": point["y"] + 100}
+        end = {"x": start["x"] + 100, "y": start["y"]}
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [start]})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [end]})
+        expect(view).not_to_have_js_property("scrollLeft", left)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        assert view.evaluate("node => node.scrollLeft") < left
+        assert page.evaluate("visualViewport.pageTop") == top
+
+    pan_room(scene)
     page.locator("#house-fit").tap()
     expect(scene).to_have_js_property("inert", False)
     assert scene.bounding_box() == initial
@@ -1395,7 +1478,6 @@ def check_touch(browser, house, adoption):
       }
     }""")
     top = page.evaluate("visualViewport.pageTop")
-    cdp = page.context.new_cdp_session(page)
     cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": point[0], "y": point[1]}]})
     try:
         expect(pose).to_have_attribute("data-held", "true")
@@ -1443,6 +1525,18 @@ def check_touch(browser, house, adoption):
     check_teaching(page)
     page.clock.resume()
     import_twin(page, *adoption)
+    # Releasing a pan must allow Go To immediately, before Fit Room resets the drag.
+    pan_room(page.locator('.scene[data-room="Nursery"]'))
+    page.locator('button[popovertarget="house-goto"]').tap()
+    expect(page.locator('#house-goto [aria-current="location"]')).to_have_text("Nursery")
+    page.locator('[data-go-to="Family Room"]').tap()
+    expect(page.locator("#house-goto")).to_be_hidden()
+    expect(page.locator("#house-room")).to_have_text("Family Room")
+    family = page.locator('.scene[data-room="Family Room"]')
+    expect(family).to_have_js_property("inert", True)
+    assert view.evaluate("node => node.scrollLeft") > 0
+    page.locator("#house-fit").tap()
+    expect(family).to_have_js_property("inert", False)
     assert not errors, errors
     page.close()
 
@@ -1591,7 +1685,9 @@ def check(url):
             except (PlaywrightTimeoutError, AssertionError) as error:
                 status = page.evaluate('document.getElementById("babyz-storage-status")?.textContent')
                 raise RuntimeError(f"House check failed. Storage reported {status!r}. Load errors {errors[:5]}") from error
-            for room in ("Clothes Closet", "Back Yard", "Attic", "Family Room", "Playroom"):
+            visit(page, "Clothes Closet")
+            check_bathtub(page)
+            for room in ("Back Yard", "Attic", "Family Room", "Playroom"):
                 visit(page, room)
             print("Babyz: Play records, carry a spoon and build with blocks", flush=True)
             check_records(page)

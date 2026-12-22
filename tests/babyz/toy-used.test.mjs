@@ -23,8 +23,10 @@ function heldToy(kind, groups, draws = [], roomMaterials = "dddd,d55d,dddd,dddd"
     clearTimeout(fn) { timers.delete(fn); },
   };
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials}};
-  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
-                 querySelectorAll: () => [], addEventListener() {}};
+  const scene = Object.assign(new EventTarget(), {
+    dataset: {}, querySelectorAll: () => [],
+    querySelector: s => s === "[data-room-floors]" ? surface : s === '.movable-toy [data-toy-kind="toy-car"]' ? {} : null,
+  });
   const frames = Object.fromEntries(groups.map(([group, count]) => [group, Array.from({length: count}, (_, index) => ({
     getAttribute: key => ({x: 0, y: 0, width: 36, height: 36})[key] ?? null,
     setAttribute() {}, removeAttribute() { shown.push(group + " " + index); },
@@ -33,7 +35,8 @@ function heldToy(kind, groups, draws = [], roomMaterials = "dddd,d55d,dddd,dddd"
   const toy = {
     id, dataset: {toyKind: kind, room: "Playroom"}, transform: "translate(100 20)",
     ownerDocument: {addEventListener(type, fn) { (heard[type] ??= []).push(fn); }}, closest: () => scene,
-    ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
+    ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getAttribute: () => null,
+                      getScreenCTM: () => ({inverse() {}}),
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
     querySelectorAll: selector => frames[selector.split('"')[1]] ?? [],
     setPointerCapture() {}, dispatchEvent(event) { sounds.push(event.type); },
@@ -159,6 +162,65 @@ function roomToy(kind, groups) {
 }
 const at = toy => /^translate\((\S+) (\S+)\)$/.exec(toy.transform).slice(1).map(Number);
 
+function carTarget(toy) {
+  const hits = [];
+  toy.closest().dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: {}, rect: [0, 0, 256, 240], hits}}));
+  assert.equal(hits.length, 1);
+  return hits[0];
+}
+
+test("a car squeezes the Stuffed Man once while two bumps add their motion", () => {
+  const {toy, advance, shown, sounds} = roomToy("stuffed-man", [...A, ["UsedA", 16]]);
+  const [x, y] = at(toy);
+  const first = carTarget(toy);
+  assert.ok(first.free && first.size < 100);
+  first.push(3, 0);
+  carTarget(toy).push(2, 0);
+  assert.deepEqual([shown, sounds], [["UsedA 0"], ["babyz-stuffed-man-use"]]);
+  advance();
+  assert.deepEqual(at(toy), [x + 5, y]);
+  for (let update = 1; update < 16; update++) advance();
+  assert.deepEqual(shown, Array.from({length: 16}, (_, index) => "UsedA " + index));
+});
+
+test("a slow car hit makes the Ducky squeak and the Rag play its drop sound", () => {
+  for (const kind of ["ducky", "rag"]) {
+    const {toy, shown, sounds, advance} = roomToy(kind, A);
+    toy.dataset.toySize = kind === "ducky" ? "35" : "13";
+    const [x, y] = at(toy);
+    carTarget(toy).push(4, 0);
+    assert.deepEqual([shown, sounds], [[], [`babyz-${kind}-drop`]]);
+    advance();
+    assert.deepEqual(at(toy), [x + 4, y]);
+  }
+});
+
+test("a car cannot push a toy held by the player or by a baby", () => {
+  // The Stuffed Man's (128, 90) grip keeps the authored frame inside the room under HAND.
+  const {toy} = roomToy("stuffed-man", A);
+  toy.pointerdown(HAND);
+  assert.equal(carTarget(toy).free, false);
+  toy.pointercancel(HAND);
+  assert.equal(carTarget(heldToy("stuffed-man", A).toy).free, false);
+});
+
+test("a car can push a loose cracker or cookie but only rattles one on a tray", () => {
+  for (const kind of ["cracker", "cookie"]) {
+    const loose = roomToy(kind, A), [x, y] = at(loose.toy);
+    const hit = carTarget(loose.toy);
+    assert.ok(hit.free && hit.size < 100);
+    hit.push(4, 0);
+    loose.advance();
+    assert.deepEqual([at(loose.toy), loose.shown, loose.sounds], [[x + 4, y], [], []]);
+    const tray = roomToy(kind, A);
+    tray.toy.dataset.chairSlot = "0";
+    carTarget(tray.toy).push(4, 0);
+    tray.advance();
+    assert.deepEqual([at(tray.toy), tray.toy.dataset.chairSlot, tray.shown], [[x, y], "0", ["DroppedA 0", "DroppedA 1"]]);
+    assert.equal(tray.sounds.at(-1), `babyz-${kind}-drop`);
+  }
+});
+
 test("the baby's swat plays one use of a train or plush while a throw only pushes it", () => {
   const groups = [...A, ["UsedA", 2]];
   const train = roomToy("train", groups);
@@ -191,6 +253,23 @@ test("a swat of the offered Train plays its UsedA sequence in the hand and a can
   advance();
   assert.equal(scene.dataset.heldToy, undefined);
   assert.equal(shown.at(-1), "RestingA 0");
+});
+
+test("a swat of a waved chew toy squeaks in the hand while the Blue Brush comes loose", () => {
+  for (const kind of ["ducky", "stuffed-man", "blue-brush"]) {
+    const {toy, sounds, shown, tell} = roomToy(kind, kind === "ducky" ? A : [...A, ["UsedA", 2]]);
+    toy.dataset.toySize = "50";
+    toy.pointerdown(HAND);
+    shown.length = sounds.length = 0;
+    tell("babyz-toy-swat", {dx: 75, dy: 0, use: true, offered: true});
+    if (kind === "blue-brush") assert.equal(toy.closest().dataset.heldToy, undefined);
+    else {
+      assert.equal(toy.closest().dataset.heldToy, toy.id);
+      assert.deepEqual(sounds, [kind === "ducky" ? "babyz-ducky-drop" : "babyz-stuffed-man-use"]);
+      assert.deepEqual(shown, kind === "ducky" ? [] : ["UsedA 0"]);
+      toy.pointercancel(HAND);
+    }
+  }
 });
 
 test("a swat knocks the offered Drum from the hand and a later pointer release cannot drop it again", () => {

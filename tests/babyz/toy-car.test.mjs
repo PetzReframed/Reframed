@@ -71,7 +71,7 @@ function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], be
       }
     }
   };
-  return {state, groups, sounds, tick, events, toy, shown: () => state.current.name};
+  return {state, groups, sounds, tick, events, toy, scene, shown: () => state.current.name};
 }
 
 test("an arrow key gives its goal and twenty goals of control, which then pass as rests", () => {
@@ -231,6 +231,51 @@ test("an arrow-driven car ignores a hidden chest and keeps driving after a crash
   assert.deepEqual(car.sounds, ["start", "crash", "crash"]);
   assert.deepEqual(car.state.at, [591, 159]);
   assert.equal(car.shown(), "DrivingSW 6");
+});
+
+test("the car backs off from a high chair moved into its path", () => {
+  const car = carBody({draws: [2, 0]});
+  car.scene.dataset = {chairRect: "100,213,265,488"};
+  car.scene.babyzChairs = [{view: {style: {zIndex: "4"}, getAttribute: () => null}}];
+  car.tick(6);
+  assert.deepEqual(car.sounds, ["start"]);
+  car.scene.dataset.chairRect = "600,213,765,488";
+  car.tick();
+  assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+  assert.deepEqual(car.state.at, [594, 156]);
+  car.tick(11);
+  assert.equal(car.shown(), "BeepingSW 0");
+});
+
+test("the second high chair only meets an arrow-driven car while visible", () => {
+  const car = carBody({keys: new Set(["ArrowUp"])});
+  let hidden = true;
+  car.scene.dataset = {chairRect: "100,180,265,455", secondChairRect: "600,180,765,455"};
+  car.scene.babyzChairs = [
+    {view: {style: {zIndex: "4"}, getAttribute: () => null}},
+    {view: {style: {zIndex: "6"}, getAttribute: key => key === "display" && hidden ? "none" : null}},
+  ];
+  car.tick(5);
+  assert.deepEqual(car.sounds, ["start"]);
+  hidden = false;
+  car.tick(2);
+  assert.deepEqual(car.sounds, ["start", "crash", "crash"]);
+  assert.deepEqual(car.state.at, [591, 159]);
+});
+
+test("a chair shields its tray except where a toy extends past the chair's edge", () => {
+  // The car's inset reaches x = 656 on update six. A loose toy behind the chair comes first.
+  for (const [left, level, expected] of [[655, "4", 0], [656, "4", 1], [655, "6", 1], [655, null, 0]]) {
+    let pushes = 0;
+    const toy = {ownerSVGElement: {style: {zIndex: "5"}}};
+    const others = [{toy, rect: [630, 213, 700, 260], size: 65, free: true, push: () => pushes++}];
+    const car = carBody({draws: [2, 0], others});
+    car.scene.dataset = {chairRect: [left, 213, left + 165, 488].join(",")};
+    if (level) car.scene.babyzChairs = [{view: {style: {zIndex: level}, getAttribute: () => null}}];
+    car.tick(6);
+    assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+    assert.equal(pushes, expected);
+  }
 });
 
 test("a car pushes a small toy only when it comes before the chest and baby in drawing order", () => {

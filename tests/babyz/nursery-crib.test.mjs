@@ -464,6 +464,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       ...Array.from({length: DRIP}, (_, index) => index)
         .filter(index => nodes["bathtub-drip-" + index].getAttribute("display") !== "none")],
     later: seconds => { time += 1000 * seconds; },
+    tubEvent: (type, detail) => handlers["babyz-tub-" + type]({detail}),
     press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
     // A garment let go with its draw point at (x, y): whether the baby takes it.
     drop(garment, x, y) {
@@ -2719,6 +2720,21 @@ function putInTub(baby) {
   return baby;
 }
 
+test("a baby gliding into the bath keeps the outfit on an early lift and cannot take another garment", () => {
+  const worn = ["White Diaper", "Plaid Shirt"];
+  const clothes = createWardrobe({garments: CLOTHES, worn});
+  const baby = putInTub(nursery({words: [0, 200, 12], bath: true, clothes}));
+  assert.equal(baby.href(), "bath-drop-0");
+  assert.equal(baby.drop("Plain Pants", 500, 450), false);
+  // This point hits the shirt and lies just outside the diaper's clothing margin.
+  baby.press(500, 439);
+  assert.equal(baby.room.dataset.held, "true");
+  assert.deepEqual(baby.kinds("bathtub-sound"), [{sound: "water", index: 3}]);
+  assert.deepEqual([baby.kinds("closet-take"), baby.kinds("garment-toss")], [[], []]);
+  assert.deepEqual(clothes.state().worn, worn);
+  assert.equal(baby.diaper(), "1");
+});
+
 test("the bath reads the transition and places the visible frame by its own landing ball", () => {
   const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0], bath: true}));
   const first = baby.nodes["bath-499-2-0"];
@@ -2729,6 +2745,29 @@ test("the bath reads the transition and places the visible frame by its own land
   assert.equal(baby.tick(), "bath-499-2-1");
   assert.deepEqual(baby.kinds("resume"), ["bathtub"]);
   assert.equal(baby.transform(), "translate(497 603)");
+  assert.deepEqual(baby.words, []);
+});
+
+test("the hand's slosh continues as the baby enters a moved tub with its own seat, drip and bubble positions", () => {
+  // The grab draws state 2. Neither release restarts that slosh. The drop draws the drip's
+  // horizontal position and sit turn. The tub then passes its first bubble chance.
+  const baby = nursery({bath: true, tub: true, bubbles: {}, words: [8, 876, 200, 196]});
+  const rect = [283, 410, 521, 520];
+  baby.tubEvent("slosh");
+  assert.deepEqual(baby.slosh(), ["2-0"]);
+  baby.tubEvent("move", {seat: [402, 475], rect});
+  baby.tubEvent("slosh");
+  baby.press(500, 300);
+  baby.move(402, 320);
+  baby.release(402, 320);
+  assert.equal(baby.href(), "bath-drop-0");
+  assert.equal(baby.drawing().tubBaby, baby.room.ownerSVGElement);
+  assert.deepEqual(baby.drip(), ["translate(502 445)", 0]);
+  baby.tick();
+  assert.deepEqual(baby.slosh(), ["2-1"]);
+  const [step] = descentPositions([402, 320], [402, 470], 18);
+  assert.equal(baby.transform(), `translate(${step.join(" ")})`);
+  assert.deepEqual(baby.kinds("bubble-tub").map(request => request.rect), [rect]);
   assert.deepEqual(baby.words, []);
 });
 
@@ -2932,6 +2971,10 @@ test("the baby lifted out of the tub asks for the bubble suit's update, which a 
   const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 320, 320, 4, 0, 84, ...DROP, 0, 0], bath: true,
                                  clothes, bubbles}));
   baby.ticks(22);
+  // Dressing in the water would clear status 2 and prevent the suit on pickup.
+  assert.equal(baby.drop("Other Diaper", 500, 605), false);
+  assert.equal(baby.drop("Plaid Shirt", 500, 605), false);
+  assert.deepEqual([baby.diaper(), clothes.state().worn], ["2", []]);
   assert.deepEqual(baby.kinds("bubble-suit-bind"), []);
   baby.press(500, 605);
   const asked = baby.kinds("bubble-suit-bind");
@@ -3005,6 +3048,32 @@ test("the tub sends the bubble suit away without its burst and tosses none of it
   baby.tick();
   assert.deepEqual([gone, clothes.state().worn, baby.kinds("garment-toss").length], [[false], [], 1]);
   assert.deepEqual(baby.words, []);
+});
+
+test("leaving for Grandma from the bath adds a clean diaper only after the tub has undressed the baby", () => {
+  for (const visit of ["clothed", "just undressed", "bathing", "in the bubble suit"]) {
+    const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper", "Plaid Shirt"]});
+    const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 0, 0, 8, 0, 320, 320, 4, 8, ...DROP, 0, 0], bath: true,
+                                   clothes}));
+    baby.ticks(visit === "clothed" ? 8 : visit === "just undressed" ? 9 : 22);
+    if (visit === "in the bubble suit") {
+      baby.press(500, 605);
+      baby.move(300, 590);
+      baby.release(300, 590);
+      assert.ok(clothes.suited());
+    }
+    const worn = clothes.state().worn, status = baby.diaper();
+    assert.equal(status, visit === "clothed" ? "1" : "2");
+    baby.nodes["room-entry-pose"] = baby.room;
+    const event = new CustomEvent("babyz-grandma-depart", {cancelable: true, detail: {done() {}}});
+    baby.listeners["babyz-grandma-depart"](event);
+    assert.equal(event.defaultPrevented, true, visit);
+    assert.equal(baby.room.dataset.container, undefined);
+    const changed = visit === "just undressed" || visit === "bathing";
+    assert.deepEqual(clothes.state().worn, changed ? ["White Diaper"] : worn, visit);
+    assert.equal(baby.diaper(), changed ? "0" : status, visit);
+    baby.binding.stop();
+  }
 });
 
 test("a baby that leaves the room after a bath loses the bubble suit without a burst and arrives in a clean diaper", () => {

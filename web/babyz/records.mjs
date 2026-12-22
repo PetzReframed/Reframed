@@ -3,7 +3,7 @@
 // puts a new record of that song in the hand (SpriteRecordCloset::RunClicks, VA 0x675366). A gentle release over the
 // Record Player while it holds no record puts the record on and plays its song (Sprite_Record_Player_X1::GetDropTest,
 // VA 0x6397cd, MoveAlpoInside, VA 0x6398ef), one over the cabinet puts the record away (SpriteCloset::GetDropTest,
-// VA 0x6618b3, MoveAlpoInside, VA 0x6615c1), and any other release lets it fall to the floor. A press on the record on
+// VA 0x6618b3, MoveAlpoInside, VA 0x6615c1). The crib and high chairs take loose records too. A press on the record on
 // the player takes it off and stops the song (Sprite_Record_X1::RemInHostExtraCode, VA 0x63b595), and a right press on
 // the player plays the song again once it has ended (Sprite_Record_Player_X1::RunClicks, VA 0x639b72). The preparer
 // gives the geometry, the frames and the songs (tools/babyz/record_player.py). The cabinet counts its slots and scrolls
@@ -92,7 +92,12 @@ export function bindRecords(doc, clock = globalThis) {
   }
   const rack = svg.querySelector("[data-records]");
   const nodes = Array.from(rack.querySelectorAll("[data-record]"));
+  let nextDisc = 0;
   function discFor(node, {file, banner, audio, color}) {
+    // Copies share a song and a word (Record.toy RVA 0x1273), but a swat hits just one disc.
+    node.id = "loose-record-" + nextDisc++;
+    node.concept = 104;
+    node.dataset.toySize = "100";
     return {file, banner, audio, color, node,
             use: node.querySelector("use"), title: node.querySelector("title"), where: "cabinet", frame: null,
             at: null, timer: null};
@@ -113,6 +118,9 @@ export function bindRecords(doc, clock = globalThis) {
     delete node.dataset.audio;
     delete node.dataset.chestSlot;
     delete node.dataset.shelfSlot;
+    delete node.dataset.chairSlot;
+    delete node.dataset.cribX;
+    node.style.translate = "";
     delete node.dataset.fall;
     shown(node, false);
     rack.append(node);
@@ -178,6 +186,10 @@ export function bindRecords(doc, clock = globalThis) {
   function dispatch(type, node = svg) {
     node.dispatchEvent(new CustomEvent(type, {bubbles: true}));
   }
+  // Both music toys call AlpoSprite's hand handlers (0x63bb49, 0x63b95a, 0x639feb, 0x63a13d).
+  function handEvent(event, record) {
+    doc.dispatchEvent(new CustomEvent("babyz-event-to-all", {detail: {event, toy: record.node, fromHand: true}}));
+  }
   function available(slot) {
     const song = songAt(slot);
     if (!song || closet.counts[slot]) return false;
@@ -204,6 +216,7 @@ export function bindRecords(doc, clock = globalThis) {
   }
   const translationOf = record =>
     /^translate\((\S+) (\S+)\)$/.exec(record.node.getAttribute("transform")).slice(1).map(Number);
+  const homePosition = translationOf(body);
   // Draw moves both attachments with the player's current midpoint (VA 0x63a534, 0x63a645). Their prepared offsets
   // refer to the initial midpoint. FixRects copies the current body rectangle to the drop target (VA 0x639a65).
   function attach(part, [, x, y]) {
@@ -239,6 +252,10 @@ export function bindRecords(doc, clock = globalThis) {
       }
       record.frame = index;
       record.use.href.baseVal = `#record-${record.color}-${index}`;
+      // A seated baby can look at any occupied place, even when the toy is too big to pick up.
+      const [x, y, w, h] = rects[index];
+      record.node.dataset.drawRect = [x, y, x + w, y + h].join(",");
+      if (record.where === "fixture") positionDisc(record, index);
     }
   }
   function frameRect(record) {
@@ -389,6 +406,7 @@ export function bindRecords(doc, clock = globalThis) {
         const location = [record.file, ...record.at];
         if (roomOf(record) !== home) location.push(roomOf(record).dataset.room);
         if (record.node.dataset.shelfSlot !== undefined) location.push(Number(record.node.dataset.shelfSlot));
+        else if (record.fixture) location.push(record.fixture);
         saved.floor.push(location);
       } else continue;
       // Older saves allowed just one disc per file. Keep rejecting duplicate entries in those saves.
@@ -454,7 +472,16 @@ export function bindRecords(doc, clock = globalThis) {
       place(record, record.at);
       show(record, groups.resting[0]);
       shown(record.node, true);
-      if (shelf !== undefined && !restoreSlot(record, shelf, "shelf")) rejected = true;
+      if (shelf?.tray !== undefined || shelf?.crib === true) {
+        if (shelf.tray !== undefined && scene === kitchen && scene.dataset.chairTray && fridge.dataset.ready === undefined) {
+          // Keep the claim in any intervening save. Local toys get first choice of their places.
+          const pending = record.fixture = {tray: shelf.tray};
+          fridge.addEventListener("babyz-chair-ready", () => {
+            record.fixture = null;
+            if (!placeDisc(record, null, pending)) savePlaces();
+          }, {once: true});
+        } else if (!placeDisc(record, midpoint(drawnRect(record)), shelf)) rejected = true;
+      } else if (shelf !== undefined && !restoreSlot(record, shelf, "shelf")) rejected = true;
     }
     // Wait for the whole cabinet and floor before forgetting an occupied or missing slot.
     if (rejected) savePlaces();
@@ -462,6 +489,25 @@ export function bindRecords(doc, clock = globalThis) {
   // The player hosts its own record (MoveAlpoInside, 0x639a12). Only loose records belong to the room.
   for (const scene of rooms) scene.addEventListener("babyz-clean-up-room", ({detail}) => {
     let changed = false;
+    // CleanUpPlaypen exempts the player only in the Family Room (0x683765).
+    // Its Host takes the mounted record with it (0x5e31c0). Reuse the empty
+    // player at the place InitTempAlpo gives its replacement (Family Room RVA 0x2533).
+    if (scene !== home && roomOf(body) === scene && body.where === "floor") {
+      stopPlaying();
+      if (onTurntable) {
+        putAway(onTurntable);
+        onTurntable = nextTurn = null;
+      }
+      body.motion?.stop();
+      timersOf(body).clearTimeout(body.timer);
+      body.at = body.motion = body.timer = null;
+      delete playerNode.dataset.fall;
+      travel(body, home);
+      place(body, homePosition);
+      show(body, data.body.groups.resting[0]);
+      detail.count++;
+      changed = true;
+    }
     for (const record of byNode.values()) {
       if (record.where !== "floor" || roomOf(record) !== scene) continue;
       record.motion?.stop();
@@ -476,7 +522,7 @@ export function bindRecords(doc, clock = globalThis) {
     return [Math.max(-left, Math.min(width - left - w, x)), Math.max(-top, Math.min(height - top - h, y))];
   }
   function setDown(record, translation) {
-    record.where = "floor";
+    record.where = record.fixture ? "fixture" : "floor";
     place(record, translation);
     if (record === body) {
       // RunClicksDropped always drops the body. A playing needle keeps its own animation (VA 0x63a22c).
@@ -487,6 +533,43 @@ export function bindRecords(doc, clock = globalThis) {
       record.title.textContent = record.banner;
       play(record, groups.dropped, () => show(record, groups.resting[0]));
     }
+  }
+  // Sprite_Crib::Draw clamps each frame ten pixels inside the sides and rests it 90 pixels
+  // above the bottom (0x671b00–0x671cbc). The Kitchen positions each frame on its own tray.
+  function positionDisc(record, frame) {
+    const scene = roomOf(record), toy = record.node;
+    const [x, y, w, h] = rects[frame];
+    if (toy.dataset.cribX !== undefined) {
+      const [left, , right, bottom] = scene.dataset.cribDrop.split(",").map(Number);
+      const half = Math.trunc(w / 2);
+      const center = Math.max(left + 10 + half, Math.min(right - 10 - half, Number(toy.dataset.cribX)));
+      toy.dataset.cribX = String(center);
+      place(record, [center - half - x, bottom - 90 - y - h]);
+    } else {
+      scene.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy, rect: [x, y, x + w, y + h]}}));
+    }
+  }
+  // Only the disc sets GetBaskable (0x63adaf, player 0x638cea). Use the held centre for a drop
+  // and keep a resting position for saves even during DroppedS.
+  function placeDisc(record, point, saved) {
+    const scene = roomOf(record), toy = record.node;
+    if (scene.dataset.cribDrop && (!saved || saved.crib === true)) {
+      if (!inside(scene.dataset.cribDrop.split(",").map(Number), point) ||
+          scene.querySelectorAll("[data-crib-x]").length >= 10) return false;
+      toy.dataset.cribX = String(point[0]);
+      positionDisc(record, groups.resting[0]);
+      record.fixture = {crib: true};
+    } else if (scene === kitchen && scene.dataset.chairTray && (!saved || Number.isInteger(saved.tray))) {
+      const [x, y, w, h] = rects[groups.resting[0]];
+      scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true,
+        detail: {toy, point, rect: [x, y, x + w, y + h], slot: saved?.tray}}));
+      if (toy.dataset.chairSlot === undefined) return false;
+      record.fixture = {tray: Number(toy.dataset.chairSlot)};
+    } else return false;
+    record.where = "fixture";
+    record.motion = null;
+    record.at = translationOf(record);
+    return true;
   }
   // A record on the floor falls, rebounds and slides by the default physics of the movable toys, which it asks for
   // with babyz-toy-motion (web/babyz/intercom.mjs bindToyMotion), with the rectangle of the frame it shows.
@@ -549,6 +632,13 @@ export function bindRecords(doc, clock = globalThis) {
   }
   doc.addEventListener("babyz-toy-swat", pushPlayer);
   doc.addEventListener("babyz-toy-nudge", pushPlayer);
+  doc.addEventListener("babyz-toy-swat", ({detail}) => {
+    // Sprite_Record_X1::SetUsed returns without releasing the hand (0x63bcfa).
+    const disc = byNode.get(doc.getElementById(detail.toy));
+    if (disc?.where !== "floor") return;
+    disc.motion?.stop();
+    fall(disc, detail.dx, detail.dy);
+  });
   function hold(record, point) {
     const [x, y] = record === body ? data.body.holdMagic : holdMagic;
     place(record, [point[0] - x, point[1] - y]);
@@ -561,13 +651,19 @@ export function bindRecords(doc, clock = globalThis) {
     pointer = event.pointerId;
     from = origin;
     previous = translationOf(record);
+    if (record.fixture) {
+      delete record.node.dataset.cribX;
+      delete record.node.dataset.chairSlot;
+      record.node.style.translate = "";
+    }
     handTick = -1;
     hand = previousHand = null;
     sample(event, point);
     record.where = "hand";
     const scene = roomOf(record), timers = timersOf(record);
     travel(record, scene);
-    scene.dataset.heldToy = record === body ? "record-player" : "record";
+    scene.dataset.heldToy = record.node.id;
+    if (record !== body) record.node.babyzGrip = {held: true};
     record.node.dataset.held = "true";
     timers.clearTimeout(record.timer);
     record.timer = null;
@@ -588,6 +684,7 @@ export function bindRecords(doc, clock = globalThis) {
     scene.setPointerCapture(event.pointerId);
     refreshCabinet();
     dispatch("babyz-record-pickup", record.node);
+    handEvent(2, record);
   }
   function displayItem(item, visible) {
     shown(item.node, visible);
@@ -669,6 +766,8 @@ export function bindRecords(doc, clock = globalThis) {
     held = pointer = null;
     delete scene.dataset.heldToy;
     delete record.node.dataset.held;
+    if (record.node.babyzGrip) record.node.babyzGrip.held = false;
+    delete record.node.babyzGrip;
   }
   function release(event, cancel) {
     if (held === null || event.pointerId !== pointer) return;
@@ -679,10 +778,19 @@ export function bindRecords(doc, clock = globalThis) {
       if (stored(from)) {
         if (!restoreSlot(record, Number(record.node.dataset[from + "Slot"]), from)) leaveStorage(record, scene);
       } else if (record === body) {
+        body.where = "floor";
         place(body, previous);
         show(body, data.body.groups.resting[0]);
         if (!playing()) show(arm, needle.resting[0]);
         body.motion?.resume();
+      } else if (from === "fixture") {
+        const saved = record.fixture;
+        record.fixture = null;
+        record.where = "floor";
+        record.title.textContent = record.banner;
+        place(record, record.at);
+        show(record, groups.resting[0]);
+        if (!placeDisc(record, midpoint(drawnRect(record)), saved)) savePlaces();
       } else if (from === "cabinet") putAway(record);
       else if (from === "player" && !onTurntable) putOnPlayer(record, wasPlaying);
       else {
@@ -693,10 +801,11 @@ export function bindRecords(doc, clock = globalThis) {
     }
     delete record.node.dataset.chestSlot;
     delete record.node.dataset.shelfSlot;
+    record.fixture = null;
     const point = roomPoint(event, scene) ?? hand;
     const prior = sample(event, point), slow = gentle(point, prior);
     // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
-    const drawPoint = midpoint(drawnRect(record));
+    const rect = drawnRect(record), drawPoint = midpoint(rect);
     if (record !== body && slow && playerHere(scene) && !onTurntable && inside(player, drawPoint)) {
       putOnPlayer(record, true);
       savePlaces();
@@ -710,20 +819,30 @@ export function bindRecords(doc, clock = globalThis) {
         savePlaces();
         return;
       }
-      if (scene === kitchen) {
-        const request = {kind: record.kind, roomToy: record.node, point: drawPoint, hand: point, scene};
-        record.node.dispatchEvent(new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail: request}));
-        if (request.shelf !== undefined) {
-          // If a layout loses the shelf, restore the toy in the Kitchen at the point of release.
-          record.at = restingPosition(record);
-          pack(record, request.shelf, "shelf");
-          savePlaces();
-          dispatch("babyz-record-drop", record.node);
-          return;
-        }
+    }
+    // Sprite_Pill::GetDropTest answers 1 for either music sprite (0x6a5974). The last
+    // drawn pillow presses first and stops the remaining drop tests, but the toy still falls.
+    let pillow;
+    if (slow) {
+      const onto = [];
+      record.node.dispatchEvent(new CustomEvent("babyz-pillow-drop", {bubbles: true, detail: {toy: record.node, rect, onto}}));
+      const level = hit => Number(hit.toy.ownerSVGElement.style.zIndex);
+      pillow = onto.sort((a, b) => level(a) - level(b)).at(-1);
+      pillow?.press();
+    }
+    if (slow && !pillow && record.picture && scene === kitchen) {
+      const request = {kind: record.kind, roomToy: record.node, point: drawPoint, hand: point, scene};
+      record.node.dispatchEvent(new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail: request}));
+      if (request.shelf !== undefined) {
+        // If a layout loses the shelf, restore the toy in the Kitchen at the point of release.
+        record.at = restingPosition(record);
+        pack(record, request.shelf, "shelf");
+        savePlaces();
+        dispatch("babyz-record-drop", record.node);
+        return;
       }
     }
-    if (record !== body && slow && scene === home && inside(cabinet, drawPoint)) {
+    if (record !== body && slow && !pillow && scene === home && inside(cabinet, drawPoint)) {
       dispatch("babyz-record-drop", record.node);
       putAway(record);
       savePlaces();
@@ -732,8 +851,11 @@ export function bindRecords(doc, clock = globalThis) {
     // The base drop handler plays the drop below 30 (AlpoSprite::RunClicksDropped, VA 0x641224). The record falls from
     // where the hand let it go with the hand's move since the previous update (RunClicks, VA 0x640873).
     const at = translationOf(record);
-    setDown(record, record === body ? at : clip(at));
+    if (record !== body && slow && !pillow) placeDisc(record, drawPoint);
+    setDown(record, record.fixture ? record.at : record === body ? at : clip(at));
     if (slow) dispatch("babyz-record-drop", record.node);
+    if (record.fixture) return savePlaces();
+    handEvent(slow ? 3 : 5, record);
     fall(record, point[0] - prior[0], point[1] - prior[1], stored(from));
   }
   function press(scene, event) {
@@ -772,12 +894,13 @@ export function bindRecords(doc, clock = globalThis) {
   }
   for (const scene of rooms) {
     // The car's GetHostList(8) visits the player's needle and mounted disc (host mode 3, 0x639198).
-    // Player and disc have size 100 (0x639de8, 0x63bf2e). Water reaches only direct room toys.
-    function targets({detail: {rect: [l, t, r, b], under, hits}}) {
+    // Player and disc have size 100 (0x639de8, 0x63bf2e). Water and wall drops (0x697b97, 0x6a2e12)
+    // check only direct room toys, so the player's children don't extend its rectangle.
+    function targets({detail: {rect: [l, t, r, b], under, hits, blockers}}) {
       function check(node, [left, top, right, bottom]) {
         if (left >= r || top >= b || right <= l || bottom <= t) return false;
         if (hits) hits.push({toy: node, size: 100});
-        else under.push(node);
+        else (under ?? blockers).push(node);
         return true;
       }
       if (playerHere(scene) && (hits || body.where === "floor")) {
@@ -785,12 +908,14 @@ export function bindRecords(doc, clock = globalThis) {
         if (hits && !onBody) check(playerNode, drawnRect(arm));
       }
       for (const record of byNode.values()) {
-        const extra = hits && (record.where === "hand" || record.where === "player" && playerHere(scene));
+        const extra = hits && (record.where === "hand" || record.where === "fixture" ||
+          record.where === "player" && playerHere(scene));
         if ((record.where === "floor" || extra) && roomOf(record) === scene) check(record.node, drawnRect(record));
       }
     }
     scene.addEventListener("babyz-toy-bump", targets);
     scene.addEventListener("babyz-toy-pour", targets);
+    scene.addEventListener("babyz-wall-test", targets);
     scene.addEventListener("pointerdown", event => press(scene, event));
     scene.addEventListener("pointermove", event => {
       if (held === null || event.pointerId !== pointer) return;

@@ -3,11 +3,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBackYard} from "../../web/babyz/back-yard.mjs";
-import {bunnyVisit, inReach, nearBunny} from "../../web/babyz/bunny.mjs";
+import {bunnyTurn, bunnyVisit, inReach, nearBunny} from "../../web/babyz/bunny.mjs";
 import {aimFudger, bindEntryPlayback, pointAngle, runMetascript, transitionPath} from "../../web/babyz/entry-playback.mjs";
 
 const player = {aimFudger, pointAngle, runMetascript, transitionPath};
 const middle = ([left, top, right, bottom]) => [(left + right) / 2, (top + bottom) / 2];
+
+test("the bunny stops turning at a half turn but keeps its speed when it turns past one", () => {
+  for (const sign of [-1, 1]) {
+    const turn = {target: -50 * sign, top: 10, step: 10 / 3, velocity: 0};
+    assert.equal(bunnyTurn(aimFudger, turn, 125 * sign), 128 * sign);
+    assert.equal(turn.velocity, 0);
+    assert.equal(bunnyTurn(aimFudger, turn, 128 * sign), -125 * sign);
+    assert.equal(turn.velocity, 3 * sign);
+  }
+});
 
 function form() {
   const ball = {diameter: 10, shown: true, fill: 0, outline: -1, outlineColor: -1, fuzz: 0, texture: null};

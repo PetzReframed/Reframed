@@ -121,11 +121,13 @@ An action that starts in the other of states 6 and 62 plays behind the transitio
 
 ## Sleeping on the floor
 
-A tired baby can sit down, yawn and fall asleep without being picked up. On the floor, the [biorhythm check](autonomous-play.md#poop-on-the-pages) searches context 1 every 141 updates with no event and two empty sprites (`0x55ab64–0x55ab91`). `BabyGoalSleep::Filter` (VA `0x54cdad`) takes part if the baby's rectangle is at least 100 pixels inside the left, right and bottom edges and shell field `+0x30` is set. Two empty sprites skip the attitude and Soft tests (`0x54ce39–0x54d384`).
+A tired baby can sit down, yawn and fall asleep without being picked up. On the floor or a pillow, the [biorhythm check](autonomous-play.md#poop-on-the-pages) searches context 1 every 141 updates with no event and two empty sprites (`0x55ab64–0x55ab91`). `BabyGoalSleep::Filter` (VA `0x54cdad`) takes part if the baby's rectangle is at least 100 pixels inside the left, right and bottom edges and shell field `+0x30` is set. Two empty sprites skip the attitude and Soft tests (`0x54ce39–0x54d384`).
 
 - Below energy 10, sleep has weight 250 and priority 99. It can interrupt a babble.
 - From 10 through 29, sleep has weight 25 and priority 75. It can interrupt a babble at the same priority under the [goal manager's priority rules](autonomous-play.md).
 - At 30 or above, sleep has no weight (`0x54d617–0x54d6f7`).
+
+**On a pillow.** An awake baby [sitting on the White or Blue Pillow](toys.md#the-white-and-blue-pillow) can start the same nap. Below 10 energy the nap can interrupt the sit at priority 99. At 10 through 29 it waits for the sit to end. A baby already asleep when put down skips the sit and goes straight to sleep on the pillow (`0x5ca763`, `0x5ca8a9`).
 
 **Seeing a soft toy.** A baby [looking around](autonomous-play.md#lookaroundattoys) or [finding a wanted toy](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can send itself event 21 with that toy first and the empty sprite second. Sleep can join the draw with ordinary play. The baby settles where it is. A glance that names the cursor second cannot start sleep. A [pillow landing](toys.md#the-white-and-blue-pillow) has its own goals.
 
@@ -218,7 +220,7 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 ### What the pages leave out
 
 - The standalone Nursery lacks the shared couch scripts. It plays the looks and sits without the extra gestures or cry of 630. The house draws a variant of 577 or 628 as for the couch. The complete sequence of script choices through sleep has yet to be compared with the running game.
-- How the baby learns new associations with soft toys during play. The page uses the associations it loads.
+- How a familiar soft toy becomes comforting through play. A baby can [discover a new toy](autonomous-play.md#investigating-an-unfamiliar-toy) and remember its class. This first association has a score of zero. The house can also use positive associations from a save.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
 - Only the powered Intercom is available on the page.
 - The two rectangles in the list at offset `0x784`.
@@ -248,6 +250,7 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 - [A sleeping baby drifted on the wrong update](bugs/port/crib-clock.md)
 - [A baby waking on its tummy skipped a gesture and always crawled the same way](bugs/port/tummy-wake-up.md)
 - [Stroking a baby could never wake it from a floor nap](bugs/port/waking-a-baby-on-the-floor.md)
+- [A baby on a pillow could miss a nap, a cry or a dirty diaper](bugs/port/care-on-a-pillow.md)
 
 ### Original
 

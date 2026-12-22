@@ -1197,6 +1197,36 @@ class InstalledClothingTests(unittest.TestCase):
                 targets = [struct.unpack("<I", self.code(cases + 4 * case, 4))[0] for case in picked]
                 self.assertEqual(targets, [STEP_CASES[plan].get(step, SHARED_TAILS[plan]) for step in range(17)])
 
+    def test_saved_clothing_adjustments_scale_then_shift_the_attached_balls(self):
+        # StreamInCache for both forms. LoadLinezFile calls ReallyLoadLinezFile, which passes
+        # the saved stream at +0xad4 to SetupCache and looks for the tag StreamOut writes.
+        for at, callee in ((0x5e84c6, 0x4b9fb3), (0x5e84d8, 0x4b9fb3), (0x5e903f, 0x4bbee5), (0x5e9097, 0x4bbee5),
+                           (0x4bbf0d, 0x4bc096), (0x4bc364, 0x4603b6), (0x4c0587, 0x45f76a), (0x4c05c2, 0x442a70),
+                           (0x442c0a, 0x43bce0), (0x4bbe78, 0x442dce), (0x4c2797, 0x442f04)):
+            self.assertEqual(self.called(at), callee, hex(at))
+        for at in (0x4c0579, 0x442ddf):
+            self.assertEqual(self.data_string(self.operand(at)), "[Adjust Clothing]")
+        self.assertEqual(self.code(0x4bc300, 6).hex(), "8b88d40a0000")
+        self.assertEqual(self.code(0x4c05f8, 6).hex(), "8988c03e0000")
+        # AddClothingInfo::DoPutOn -> AddXtraBallz -> FixupAddBalls. Kind * 24 indexes the
+        # adjustment at +0x3ec0. Its double at +16 multiplies the fit before either scale.
+        self.assertEqual(self.called(0x440034), 0x4c0aa3)
+        self.assertEqual(self.called(0x4c0bb1), 0x4c063b)
+        self.assertEqual(self.code(0x4c075a, 3).hex(), "6bc918")
+        self.assertEqual(self.code(0x4c0766, 10).hex(), "dd45e0dc4c0810dd5de0")
+        self.assertEqual(self.code(0x4c0770, 18).hex(), "dd45e8dc4de0dd5de8dd45f4dc4de0dd5df4")
+        # Each coordinate uses the point scale. X and Y call the rounding helper and Z
+        # rounds inline. Add the three integers at +4 only after those conversions.
+        for at in (0x4c0835, 0x4c0856, 0x4c0878):
+            self.assertEqual(self.code(at, 3).hex(), "dc4de8", hex(at))
+        for at in (0x4c0843, 0x4c0864):
+            self.assertEqual(self.called(at), 0x492cb0, hex(at))
+        self.assertEqual(self.code(0x4c0971, 4).hex(), "8d541104")
+        for at, expected in ((0x4c0996, "030a"), (0x4c09a6, "035004"), (0x4c09b8, "034108")):
+            self.assertEqual(self.code(at, len(expected) // 2).hex(), expected, hex(at))
+        # The diameter at +0x27698 uses the ball scale and receives no translation.
+        self.assertEqual(self.code(0x4c09cd, 10).hex(), "db840198760200dc4df4")
+
     def test_wardrobe_transfers_identify_clothing_by_its_module_and_description(self):
         # ForceFlatClothingOn constructs the module path, InitClot the description from its art name twice.
         def strings(*addresses):

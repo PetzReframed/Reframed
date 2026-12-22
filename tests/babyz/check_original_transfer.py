@@ -8,8 +8,10 @@ import struct
 
 from server.petz.assets import PeFile
 from tests.babyz.test_adoption_transfer import AdoptionTransferTests
+from tests.babyz.test_installed_adoption import stock_headshot
 from tools.babyz.adoption import APPEARANCES
 from tools.babyz.care_fields import BODY, BRAIN_COUNT, read_care_fields
+from tools.babyz.nursery_browser import saved_body_and_portraits, saved_header_checksum
 from tools.babyz.save_layout import save_layout
 
 
@@ -28,7 +30,7 @@ def compare(exe, save):
         cpu.mem_write(address, exe.data[start:start + size])
 
     # Pages reached by LoadAPet, LoadInfo, PetzInfo and their nested records. No Windows process or disk I/O.
-    for page in (0x412, 0x42f, 0x430, 0x432, 0x433, 0x474, 0x489, 0x493, 0x4a0, 0x4b9, 0x4ba, 0x599,
+    for page in (0x405, 0x412, 0x42f, 0x430, 0x432, 0x433, 0x474, 0x489, 0x493, 0x4a0, 0x4b9, 0x4ba, 0x599,
                  0x57d, 0x5a8, 0x5b6, 0x5b8, 0x5b9, 0x5ba, 0x5bb, 0x5dc, 0x5df, 0x5e0, 0x5e1, 0x5e2, 0x5e8,
                  0x5eb, 0x5fb, 0x5fc, 0x5fd, 0x601, 0x602, 0x603, 0x604, 0x60a, 0x60b, 0x60c, 0x68a, 0x6b4):
         original(page << 12, 4096, UC_PROT_READ | UC_PROT_EXEC)
@@ -59,14 +61,23 @@ def compare(exe, save):
     store(file, file + 32, 0, 0)
     store(file + 32, 0, 16)
     store(file + 20, file + 64, 0)
-    brains = allocate(0x2c * BRAIN_COUNT)
     table = allocate(12)
     store(table, 0, 0x60135c, 0x601c0a)  # PetzInfo stream writer and reader.
-    store(info, table)
-    store(info + 0x9b8, brains)
-    for index in range(BRAIN_COUNT):
-        store(brains + index * 0x2c, 0x6c8784, 0xffffffff)
-    store(info + 0x16b8 + 0x93cf4, allocate(0x1028))
+
+    def prepare(baby, arg=None):
+        brains = allocate(0x2c * BRAIN_COUNT)
+        store(baby, table)
+        store(baby + 0x9b8, brains)
+        for index in range(BRAIN_COUNT):
+            store(brains + index * 0x2c, 0x6c8784, 0xffffffff)
+        store(baby + 0x16b8 + 0x93cf4, allocate(0x1028))
+        # PetzInfo::StreamIn links the dependent back to the first record.
+        for offset in (0x16ac, 0x95428):
+            link = baby + offset
+            store(link, 0x6cd9b4, link, link)
+        return baby
+
+    prepare(info)
 
     def stub(address, popped, callback):
         def invoke(machine, pc, size, data):
@@ -167,6 +178,7 @@ def compare(exe, save):
 
     stub(0x4a0ca4, 0, lambda t, a: allocate(a(1)))
     stub(0x4a0cb5, 0, lambda t, a: None)
+    stub(0x5fbe93, 0, prepare)  # Same preallocated members on the nested PetzInfo.
     stub(0x4b9e48, 0, cache)
     stub(0x6b4ff0, 0, lambda t, a: int(cpu.mem_read(a(1), a(3)) != cpu.mem_read(a(2), a(3))))
     imported(0x6c8304, 2, read)
@@ -212,7 +224,8 @@ def compare(exe, save):
     observed = {}
 
     def record(machine, address, size, data):
-        observed[checkpoints[address]] = stream.tell()
+        key = checkpoints[address]
+        observed[("dependent." if key in observed else "") + key] = stream.tell()
 
     for address in checkpoints:
         cpu.hook_add(UC_HOOK_CODE, record, begin=address, end=address)
@@ -223,35 +236,38 @@ def compare(exe, save):
         original(page << 12, 4096, UC_PROT_READ | UC_PROT_EXEC)
     if save[end:end + 9] != b"pfmagic2\0":
         raise AssertionError("Missing portrait marker")
-    picture = save[end + 9:]
-    dib = picture[4:]
-    if len(dib) != 31064 or struct.unpack_from("<IiiHHII", dib) != (40, 200, 150, 1, 8, 0, 30000):
-        raise AssertionError("Expected a single 200 by 150 adoption portrait")
+    _, portraits = saved_body_and_portraits(save)
+    dib_size = 31064
+    for dib in portraits:
+        if len(dib) != dib_size or struct.unpack_from("<IiiHHII", dib) != (40, 200, 150, 1, 8, 0, 30000):
+            raise AssertionError("Expected a 200 by 150 adoption portrait")
     cpu.mem_map(0x7be000, 4096, UC_PROT_READ | UC_PROT_WRITE)  # Saved cursor and palette.
     # Use a distinct game palette to tell the two sources apart. The original
     # copies just the destination index from the game palette (0x4773e4–0x4773f7).
     palette = b"".join(bytes((37, i, 137, 0)) for i in range(256))
     cpu.mem_write(0x7be940, palette)
-    display = bytearray(dib)
-    display[40 + 243 * 4:40 + 244 * 4] = palette[243 * 4:244 * 4]
-    display[1064:] = dib[1064:].replace(b"\xfd", b"\xf3")
+    pending = iter(portraits)
     sizes = {}
 
     def global_alloc(this, arg):
         size = arg(2)
-        if size != len(dib):
+        if size != dib_size:
             raise AssertionError("Unexpected portrait allocation")
         handle = allocate(size)
         sizes[handle] = size
         return handle
 
     def duplicate(this, arg):
-        if arg(3) != len(dib):
+        if arg(3) != dib_size:
             raise AssertionError("Unexpected display copy length")
         cpu.mem_write(arg(1), bytes(cpu.mem_read(arg(2), arg(3))))
         return arg(1)
 
     def create_bitmap(this, arg):
+        dib = next(pending)
+        display = bytearray(dib)
+        display[40 + 243 * 4:40 + 244 * 4] = palette[243 * 4:244 * 4]
+        display[1064:] = dib[1064:].replace(b"\xfd", b"\xf3")
         # Check the complete display buffer at the Windows GDI boundary.
         if (arg(2) != arg(5) or arg(3) != 4 or arg(4) != arg(2) + 1064 or arg(6) != 0 or
                 cpu.mem_read(arg(2), len(dib)) != display):
@@ -273,22 +289,27 @@ def compare(exe, save):
     stub(0x6b4fea, 0, duplicate)
     missing = allocate(4)
     store(stack, stop, file, header, info, 0, 0, missing)
-    run(0x5fcf9b, len(save), 2300000)
-    if observed != {key: layout[key].start for key in checkpoints.values()}:
+    run(0x5fcf9b, len(save), 2300000 * len(portraits))
+    if observed != {key: section.start for key, section in layout.items()
+                    if key.removeprefix("dependent.") in checkpoints.values()}:
         raise AssertionError(f"Original reader disagrees with the record boundaries: {observed}")
     # LoadAPet clears the header sum before writing the header to the checksum stream.
     if list(records.values()) != [save[:0x31c] + bytes(2) + save[0x31e:BODY], save[BODY:end]]:
         raise AssertionError("Original writer changed the generated header or body")
-    bitmap = word(info + 0x16a8)
-    if word(missing) or not bitmap or not word(bitmap):
-        raise AssertionError("Original loader did not restore the baby and portrait")
+    dependent = word(info + 0x95434)
+    if word(missing) or bool(dependent) != (len(portraits) == 2) or next(pending, None) is not None:
+        raise AssertionError("Original loader did not restore all babies and portraits")
     stream = BytesIO()
-    store(file + 8, 0)
-    store(stack, stop, file)
-    cpu.reg_write(UC_X86_REG_ECX, bitmap)
-    run(0x499cde, len(picture), 250000)
-    if stream.getvalue() != picture:
-        raise AssertionError("Original writer changed the portrait")
+    for baby in (info, dependent) if dependent else (info,):
+        bitmap = word(baby + 0x16a8)
+        if not bitmap or not word(bitmap):
+            raise AssertionError("Missing portrait")
+        store(file + 8, 0)
+        store(stack, stop, file)
+        cpu.reg_write(UC_X86_REG_ECX, bitmap)
+        run(0x499cde, stream.tell() + dib_size + 4, 250000)
+    if stream.getvalue() != save[end + 9:]:
+        raise AssertionError("Original writer changed the portraits")
     if save[0xe10]:
         # Feed the original reader's PetSavedColorInfo to XBallz::_loadColorInfo.
         # A nonzero stored fill on an unmarked ball must leave its Linez color alone.
@@ -308,14 +329,32 @@ def compare(exe, save):
     return len(save)
 
 
+def paired(primary, dependent):
+    """Exercise the original dependent branch using two independently generated saves."""
+    layout = save_layout(primary)
+    second = save_layout(dependent)
+    body = (primary[BODY:layout["dependentFlag"].start] + b"\x01" +
+            dependent[BODY:second["portraits"].start] + primary[layout["tail"]])
+    header = bytearray(primary[:BODY])
+    struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
+    struct.pack_into("<H", header, 0x31c, saved_header_checksum(header))
+    return bytes(header) + body + primary[layout["portraits"]] + dependent[second["portraits"].start + 9:]
+
+
 def check(game, all_forms=False):
     exe = PeFile(game / "Babyz.exe")
     module = PeFile(game / "Resource/BabyzRez.dll")
+    model, _, _ = stock_headshot(game, module)
     forms = APPEARANCES if all_forms else (APPEARANCES[0], APPEARANCES[-1])
+    first = None
     for index, form in enumerate(forms):
         words = [[7, [3, 5], 90], [9, [3], 20]] if index % 2 else []
-        original, changed = AdoptionTransferTests().check_transfer(module, form, words)
-        print(f"{form} matched {compare(exe, original)} bytes before import and {compare(exe, changed)} after play.")
+        original, changed = AdoptionTransferTests().check_transfer(module, form, words, model=model)
+        if index == 0:
+            first = changed
+        print(f"{form} matched {compare(exe, original)} bytes before import "
+              f"and {compare(exe, changed)} after play and a retake.")
+    print(f"Two babies and portraits matched {compare(exe, paired(first, changed))} bytes.")
 
 
 if __name__ == "__main__":

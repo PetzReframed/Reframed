@@ -30,8 +30,8 @@ BOTTLE_FLAVOR, BOTTLE_MEDICINE = 5, -1
 # table 0x1330). Type 4 is a floor contact of the bottle's fall, which therefore plays the drop's recordings
 # (babyz/kitchen.md#the-fall-of-the-kitchens-toys).
 BOTTLE_SOUNDS = {"pickup": range(0, 3), "drop": range(3, 6), "popout": range(6, 7)}
-# The high chair's SetUsed plays foley type 5, slot 7 + (rand() >> 2) % 6 (VA 0x62c38a, 0x62c244-0x62c26d).
-CHAIR_SOUNDS = {"tray": range(7, 13)}
+# Sprite_HighChair_X1::PlayFoleySound takes types 5, 0 and 1 for a tray tap, pickup and drop (VA 0x62c1bb).
+CHAIR_SOUNDS = {"tray": range(7, 13), "pickup": range(3, 7), "drop": range(3)}
 # The Spoon forwards to AlpoSprite::PlayFoleySound. Empty, it has flavor 13. With any of the Kitchen foods
 # it takes the default case for flavor 0 or 2 (VA 0x643bf0, 0x643c27, 0x643d2c, 0x643d67). A floor contact, type 4,
 # plays the drop's slots in both cases (VA 0x643cca, 0x643e18).
@@ -43,7 +43,7 @@ TREAT_COLOR = 184
 FRESH_CARE = (50, 50, 0)
 INSTRUCTIONS = (" Release the baby above the high chair to seat it, then carry the Milk Bottle to its mouth and hold "
                 "it there to feed it. Release the bottle slowly over the tray to set it down. Lift the baby out "
-                "to put it back on the floor.")
+                "to put it back on the floor. Drag the top of the high chair to move it with its tray and baby.")
 SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag out a Milk Bottle, the Spoon or a jar or bowl "
                       "of food. Release it slowly over the open closet to put it away. Dip the Spoon into a food set "
                       "down on the floor, then hold it at the seated baby's mouth until the baby bites.")
@@ -181,6 +181,8 @@ def portion_views(game_dir: Path, colors: list[str], width: int, height: int, fo
                       f'<svg class="movable-toy" viewBox="0 0 {width} {height}">'
                       f'<g data-toy-kind="food-blob" data-edible="100" data-food-color="{color}" transform="translate(0 0)" '
                       f'data-draw-rect="{left - x},{top - y},{right - x},{bottom - y}">'
+                      f'<rect data-serving-hit="" x="{left - x}" y="{top - y}" width="{right - left}" '
+                      f'height="{bottom - top}" fill="none" pointer-events="none" cursor="grab"/>'
                       f'{blob["shapes"]}</g></svg></template>')
     if not models:
         return ""
@@ -246,6 +248,8 @@ const portionSounds = JSON.parse(document.getElementById("portion-audio").textCo
 const spoonSounds = JSON.parse(document.getElementById("spoon-audio").textContent);
 document.addEventListener("babyz-spoon-sound", event => playFoley(spoonSounds, event.detail));
 document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));
+document.addEventListener("babyz-chair-pickup", () => playFoley(chairSounds, "pickup"));
+document.addEventListener("babyz-chair-drop-sound", () => playFoley(chairSounds, "drop"));
 document.addEventListener("babyz-food-grab", () => playFoley(portionSounds, "grab"));
 document.addEventListener("babyz-food-splat", () => playFoley(portionSounds, "splat"));
 document.addEventListener("babyz-milk-bottle-pickup", () => playFoley(bottleSounds, "pickup"));

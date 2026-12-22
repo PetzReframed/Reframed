@@ -481,6 +481,34 @@ test("a baby released near the high chair glides onto the seat during action 435
   assert.deepEqual(baby.words, []);
 });
 
+test("moving a high chair carries the landing baby and tray together and shifts the next seat target", () => {
+  const baby = kitchenBaby({words: [0], tray: true});
+  const move = point => {
+    const detail = {chair: 0, point};
+    baby.handlers["babyz-chair-move"]({detail});
+    return detail.occupied;
+  };
+  assert.equal(move([240, 100]), undefined);
+  baby.carry(240, 60);
+  assert.equal(baby.room.href, "#chair-drop-0");
+  assert.equal(move([200, 110]), true);
+  assert.equal(baby.room.transform, "translate(200 70)");
+  assert.equal(baby.overlays[1].attributes.transform, baby.room.transform);
+  const glide = [...descentPositions([240, 60], [240, 95], 18)];
+  assert.equal(baby.tick(), "chair-drop-1");
+  assert.equal(baby.room.transform, `translate(200 ${glide[0][1] + 10})`);
+  baby.tick();
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.equal(baby.room.transform, "translate(200 105)");
+  assert.equal(move([165, 120]), true);
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.equal(baby.room.transform, "translate(165 115)");
+  assert.equal(baby.overlays[1].attributes.transform, baby.room.transform);
+  baby.press(165, 115);
+  assert.equal(baby.room.href, "#chair-lift-0");
+  assert.equal(move([150, 100]), undefined);
+});
+
 test("the high chair reads an alignment cue without showing an extra frame on the seat", () => {
   const baby = kitchenBaby({words: [0]});
   // The drop starts with an empty stack. Action 433 follows it on the same stack.
@@ -838,6 +866,26 @@ test("the second chair uses its own seat, tray drawing and three local reaches",
     assert.equal(baby.toy.position, "translate(284 103)");
     assert.equal(other.dataset.chairSlot, String(slot));
   }
+});
+
+test("the reversed chair carries a seated playmate and a held Spoon without moving the other baby", () => {
+  const baby = holdingFromTray("spoon", 4);
+  const other = kitchenBaby({shared: baby, second: true, words: [0]});
+  other.carry(150, 60);
+  for (let i = 0; i < 3; i++) other.tick();
+  assert.equal(other.room.transform, "translate(150 95)");
+  const detail = {chair: 1, point: [235, 110]};
+  baby.handlers["babyz-chair-move"]({detail});
+  assert.equal(detail.occupied, true);
+  assert.equal(other.room.transform, "translate(150 95)");
+  assert.equal(baby.room.transform, "translate(235 105)");
+  assert.equal(baby.toy.position, "translate(236 115)");
+  assert.equal(baby.toy.dataset.food, "banana-food-jar");
+  baby.scene.babyzChairs = [{}, {}];
+  const {chairBabies} = baby.drawn();
+  assert.equal(chairBabies[0].view, other.room.ownerSVGElement);
+  assert.equal(chairBabies[1].view, baby.room.ownerSVGElement);
+  assert.equal(chairBabies[1].holds, baby.toy);
 });
 
 test("the second chair receives its own tap and returned toy", () => {

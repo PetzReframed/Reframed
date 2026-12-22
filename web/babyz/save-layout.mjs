@@ -19,6 +19,46 @@ function savedEyelashes(rows) {
   return color < 0 || !lengths.length ? null : {lengths, angle, spacing, color, brows: [left, right]};
 }
 
+// ClothingInfo::GetType compares the case-sensitive names at 0x77c2a8.
+// ClothingAdjustment::StreamOut writes one row per kind (0x442dce).
+const clothingKinds = ["Diaper", "Coveralls", "Jumper", "Onesie", "Pants", "Shirt", "Socks", "Hat", "Hat2",
+  "NoseThing", "NoseThing2", "Glasses", "EarringL", "EarringR", "EarringL2", "EarringR2", "Tail",
+  "Bubble1", "Bubble2", "Bubble3"];
+
+function savedClothingAdjustments(rows) {
+  if (!rows?.length || rows.length > clothingKinds.length) return;
+  const adjustments = {};
+  for (const row of rows) {
+    const [name, ...fields] = row.split(/\s*,\s*|\s+/, 6);
+    const kind = clothingKinds.indexOf(name) + 1;
+    if (!kind || row[name.length] === "," || adjustments[kind] || fields.length !== 4 ||
+        !fields.slice(0, 3).every(value => /^[+-]?\d{1,3}$/.test(value)) ||
+        !/^\+?(?:\d{1,3}(?:\.\d{0,12})?|\.\d{1,12})$/.test(fields[3])) return;
+    // Bound the translation and multiplier like [Move] and [Default Scales].
+    const values = fields.map(Number);
+    if (values.slice(0, 3).some(value => Math.abs(value) > 96) || values[3] < .5 || values[3] > 1.5) return;
+    adjustments[kind] = values;
+  }
+  return adjustments;
+}
+
+// ReallyLoadLinezFile (0x4bc6a5) reads seven single values and three pairs.
+// BABYMASTER follows the numbers with captions, including "R / L eyelid height".
+function savedHeadShot(rows) {
+  if (rows?.length !== 10) return;
+  const values = [];
+  for (const [i, row] of rows.entries()) {
+    const fields = row.replace(/\s+[A-Za-z(].*$/, "").split(/[,\s]+/);
+    if (fields.length !== (i < 7 ? 1 : 2) || !fields.every(field => /^[+-]?\d{1,6}$/.test(field))) return;
+    values.push(...fields.map(Number));
+  }
+  const [number, yaw, roll, tilt, turn, nod, cock, rightClosure, leftClosure, rightSlant, leftSlant, x, y] = values;
+  if (number < 0 || [yaw, roll, tilt, turn, nod, cock, rightSlant, leftSlant, x, y].some(n => Math.abs(n) > 256) ||
+      [rightClosure, leftClosure].some(n => n < 0 || n > 100)) return;
+  return {number, yaw, roll, tilt, head: [turn, nod, cock],
+          lids: {rightClosure, leftClosure, rightSlant, leftSlant}, iris: [x, y]};
+}
+
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
 function savedLinez(cache, formOnly = false) {
@@ -40,7 +80,8 @@ function savedLinez(cache, formOnly = false) {
       if (!formOnly && (section === "[default scales]" || section === "[draw small balls]" ||
           section === "[draw linez before ballz]" || section === "[head rotation limits]" ||
           section === "[head tilt limits]" || section === "[omissions]" || section === "[move]" ||
-          section === "[project ball]")) {
+          section === "[project ball]" || section === "[adjust clothing]" || section === "[no texture rotate]" ||
+          section === "[head enlargement]" || section === "[feet enlargement]" || section === "[head shot]")) {
         // Keep one copy of each setting. A duplicate invalidates only that setting.
         rows = display.has(section) ? null : [];
         display.set(section, rows);
@@ -63,12 +104,17 @@ function savedLinez(cache, formOnly = false) {
       paint.push(fields.every((text, i) => i >= 2 && i <= 4 ?
         /^[+-]?(?:\d{1,8}(?:\.\d{0,12})?|\.\d{1,12})(?:e[+-]?\d{1,2})?$/i.test(text) :
         /^[+-]?\d{1,6}$/.test(text)) ? fields.map(Number) : []);
+    } else if (line && rows && rows === display.get("[head shot]")) {
+      if (rows.length <= 10) rows.push(line);
+    } else if (line && rows && rows === display.get("[adjust clothing]")) {
+      if (rows.length <= clothingKinds.length) rows.push(line);
     } else if (line && rows) {
       // Keep one excess row and field so an oversized section fails as a whole.
       const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines || rows === thinFat ||
-        rows === display.get("[omissions]") ? 645 :
+        rows === display.get("[omissions]") || rows === display.get("[no texture rotate]") ? 645 :
         rows === lashes ? 6 : rows === display.get("[move]") ? 5 :
-        rows === display.get("[default scales]") || rows === display.get("[project ball]") ? 2 : 1;
+        rows === display.get("[default scales]") || rows === display.get("[project ball]") ||
+        rows === display.get("[head enlargement]") || rows === display.get("[feet enlargement]") ? 2 : 1;
       if (rows.length > limit) continue;
       // BABYMASTER labels its six hidden teeth with a word after the index.
       const fields = rows === display.get("[omissions]") ? line.replace(/\s+tooth$/i, "") : line;
@@ -82,6 +128,16 @@ function savedLinez(cache, formOnly = false) {
     result.form = forms[0].slice(0, -4).toUpperCase();
   }
   if (formOnly) return result;
+  const headShot = savedHeadShot(display.get("[head shot]"));
+  if (headShot) result.headShot = headShot;
+  const adjustments = savedClothingAdjustments(display.get("[adjust clothing]"));
+  if (adjustments) result.clothingAdjustments = adjustments;
+  for (const area of ["head", "feet"]) {
+    const pair = display.get("[" + area + " enlargement]");
+    if (pair?.length !== 2 || !pair.every(row => row.length === 1)) continue;
+    const percent = pair[0][0] + pair[1][0];
+    if (percent !== 100 && percent >= 50 && percent <= 150) (result.enlargement ??= {})[area] = percent;
+  }
   const scales = display.get("[default scales]");
   // Limit imported point spacing and diameters to half through one and a half times stock.
   if (scales?.length === 2 && scales.every(row => row.length === 1 && row[0] >= 50 && row[0] <= 150)) {
@@ -110,6 +166,11 @@ function savedLinez(cache, formOnly = false) {
       new Set(moves.map(row => row[0])).size === moves.length) result.moves = moves.map(row => row.slice(0, 4));
   const project = display.get("[project ball]");
   if (project?.length && project.length <= 2 && project.every(row => row.length === 3)) result.project = project;
+  const fixed = display.get("[no texture rotate]");
+  if (fixed?.length && fixed.length <= 645 && fixed.every(row =>
+      row.length === 1 && ((row[0] >= 0 && row[0] < 645) || (row[0] === -1 && fixed.length === 1)))) {
+    result.fixedTextures = fixed.flat();
+  }
   const omissions = display.get("[omissions]");
   if (omissions?.length && omissions.length <= 645 &&
       omissions.every(row => row.length === 1 && row[0] >= 0 && row[0] < 645)) {

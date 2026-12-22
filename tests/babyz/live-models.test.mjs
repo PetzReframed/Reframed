@@ -1051,6 +1051,7 @@ test("the irises and the lids of the frame shown are drawn on the eyes' pixels, 
     own.step();
     check("entry-reference-0", own.lids);
   }
+  assert.equal(elements["baby-eyes"].bothShut(), false);
   // The expressions and the aims the playback asks for reach the eyes.
   page.ask({expression: "closed", tired: 20, now: false});
   own.ask("closed", 20);
@@ -1063,9 +1064,12 @@ test("the irises and the lids of the frame shown are drawn on the eyes' pixels, 
   // Another frame takes the lids as they are when it is shown, and the frame before keeps the ones it had.
   page.show("held-still-0");
   check("held-still-0", own.lids);
+  assert.equal(elements["baby-eyes"].bothShut(), true);
   page.ask({fudger: 16, target: 40});
   own.aim(16, 40);
+  assert.equal(elements["baby-eyes"].bothShut(), true);
   page.update();
+  assert.equal(elements["baby-eyes"].bothShut(), false);
   own.step();
   check("held-still-0", own.lids);
   assert.throws(() => check("entry-reference-0", own.lids));

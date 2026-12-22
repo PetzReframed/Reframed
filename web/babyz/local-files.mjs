@@ -3,9 +3,9 @@
 // (../shared/browser-local-files-window.js) with Babyz's folders. The forms of the files are local-files-plan.mjs's.
 // - In a stock house, Babyz and Grandma's House use the same roster, transfers and checks as the Babyz menu.
 //   Adding a file leaves the current baby in play. Switch Baby and Bring Home change who is playing.
-// - Photos: the Picture Gallery's photos. Upload... takes Windows bitmaps, each kept in the gallery as it came under
-//   its own name; a name the gallery holds with another picture is asked about (Replace / Skip). Download gives an
-//   imported bitmap back byte for byte, and a photo the camera took as the original's camera writes one.
+// - Photos: Upload... keeps Windows bitmaps in the Picture Gallery. A collision with a linked, starred or renamed
+//   picture gives the incoming file a numbered name. For other conflicts the player chooses Replace or Skip.
+//   Download returns an imported bitmap byte for byte and a camera photo as the original's camera writes one.
 // - Baby Books: the kept books. Upload... takes a .babybook file with the bitmaps its pages name, given with it or
 //   added before: a page takes the bitmap of its file name from the same upload, or else the gallery's photo of that
 //   name, or else has no photo. A book of a name already kept is asked about. Download gives a ZIP of the book's
@@ -13,11 +13,11 @@
 // Photos and books are renamed or deleted in their own windows. The window is a dialog of the page
 // that leaves the game running: a press beside it reaches the page. It exists where the page keeps photos and carries
 // the game's palette (#babyz-photo-palette, tools/babyz/baby_book.py), which is the house page.
-import {bookNames, keepBook, loadBook, pagePhoto, storedBookText} from "./book-plan.mjs";
+import {bookNames, keepBook, loadBook, missingPhotoName, pagePhoto, snapshotInUse, storedBookText} from "./book-plan.mjs";
 import {canFramePhoto, frameGalleryPhoto, frameScene} from "./camera.mjs";
 import {babyBookArchive, babyBookName, BabyzFileError, checkBitmap, gameBitmap, gamePalette, PHOTO_BYTES,
   PHOTO_NAME_LIMIT, photoName, readBabyBook} from "./local-files-plan.mjs";
-import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, loadShared} from "./photos.mjs";
+import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, galleryBitmapName, loadShared} from "./photos.mjs";
 
 const IDS = Object.freeze({open: "babyz-local-files-open", layer: "babyz-local-files", palette: "babyz-photo-palette",
   book: "babyz-book-open", photos: "babyz-photos-open"});
@@ -39,24 +39,6 @@ function refusal(error, t) {
     return t("localFiles.refused." + error.code, {detail: error.detail});
   }
   return String(error?.message ?? error);
-}
-
-// Keep other pages' filenames free. A numbered copy from a previous import
-// can serve the same bitmap again. Gallery IDs cover the original bitmap bytes.
-async function galleryBitmapName({name, bytes}, photos, reserved, load, pending) {
-  const original = photos.get(lower(name));
-  if (!original && !pending) return name;
-  const {localFileDigest} = await load("browser-local-files-store-core.js");
-  const id = await localFileDigest(bytes);
-  if (original && !original.damaged && original.id === id) return name;
-  const stem = name.slice(0, -4);
-  for (let number = 2; ; number++) {
-    const suffix = ` (${number}).bmp`;
-    const candidate = stem.slice(0, PHOTO_NAME_LIMIT - suffix.length) + suffix;
-    if (reserved.has(lower(candidate))) continue;
-    const item = photos.get(lower(candidate));
-    if (!item || (!item.damaged && item.id === id)) return candidate;
-  }
 }
 
 // Add Page starts in BabyPix (0x500ee1). Only a § snapshot belongs under
@@ -86,7 +68,7 @@ function babyPixFolders(rows) {
   // Read the books first so unrelated BabyPix files still go through the
   // usual gallery import, including the question before replacing a photo.
   rows.sort((a, b) => Number(books.has(b.file)) - Number(books.has(a.file)));
-  return {pictures, books, archives: new Map(rows.map(row => [row.file, row.archiveIndex]))};
+  return {pictures, books};
 }
 
 // options: storage, the page's localStorage; indexedDB; load(name), a module of the game's server's /shared/
@@ -141,15 +123,25 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     let group, folders;
     // In a folder upload a book and its bitmaps may arrive before the baby's
     // directory. Keep their local bitmap names together until all babies are known.
-    function companions(names, pix, rows) {
-      if ((!house && !pix) || !books || !names.some(name => /\.babybook$/i.test(name))) return;
+    function upload(names, pix, rows) {
+      // A numbered photo must leave every explicit filename free, including those in later folders.
+      const given = {reserved: new Set(names.map(lower)), left: names.length};
+      if (!books || !names.some(name => /\.babybook$/i.test(name))) return given;
+      // A book ZIP can contain just the book and its own snapshots, without BabyPix.
+      if (rows?.some(row => row.archiveIndex)) {
+        given.archives = new Map(rows.map(row => [row.file, row.archiveIndex]));
+        const pictures = rows.filter(row => /\.(?:babybook|bmp)$/i.test(row.file.name));
+        given.mixed = new Set(pictures.map(row => row.archiveIndex)).size > 1;
+      }
+      if (!house && !pix) return given;
       const babies = names.flatMap((file, index) => {
         if (!house || !BABY_FILE.test(file)) return [];
         const stem = file.replace(BABY_FILE, ""), input = rows?.[index].file;
-        return [{file, input, archive: pix?.archives.get(input),
+        return [{file, input, archive: given.archives?.get(input),
           name: /\.json$/i.test(file) ? stem.replace(/^Babyz-/i, "") : stem}];
       });
-      if (babies.length || pix) return {babies, books: [], left: names.length, pix};
+      if (babies.length || pix) given.batch = {babies, books: [], pix};
+      return given;
     }
     function matchBook(book, batch) {
       const source = lower(book.name);
@@ -215,7 +207,9 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       }
       checkBook();
       const shelf = await getGallery();
-      const photos = new Map((await shelf.items()).filter(item => item.kind === "photo").map(item => [item.key, item]));
+      const catalog = async () => new Map((await shelf.items()).filter(item => item.kind === "photo")
+        .map(item => [item.key, item]));
+      const photos = await catalog();
       const reserved = new Set([...named, ...bitmaps.keys()]);
       for (const file of book.pix?.keys() ?? []) reserved.add(file);
       const chosen = new Map(), adding = [];
@@ -225,14 +219,15 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         const file = source(page);
         if (file === null || chosen.has(file)) continue;
         const bitmap = page.external ?? bitmaps.get(file);
-        if (!bitmap && page.own && book.pix) continue;
+        // In a mixed upload even a numbered gallery name could come from a different archive.
+        if (!bitmap && (book.mixed || (page.own && book.pix))) continue;
         const pending = bitmap && adding.find(item => lower(item.bitmap.name) === lower(bitmap.name));
         if (pending && same(pending.bitmap.bytes, bitmap.bytes)) {
           pending.files.push(file);
           chosen.set(file, null);
           continue;
         }
-        const name = bitmap ? await galleryBitmapName(bitmap, photos, reserved, load, pending) : page.file;
+        const name = bitmap ? await galleryBitmapName(bitmap, photos, load, reserved, pending) : page.file;
         const item = photos.get(lower(name));
         chosen.set(file, item && {key: item.key, id: item.id});
         if (bitmap && !item) {
@@ -246,15 +241,21 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         const kept = await shelf.keep({name, bytes: bitmap.bytes});
         for (const file of files) chosen.set(file, {key: kept.key, id: kept.id});
       }
+      // Comparing or adding a bitmap can give another tab time to replace a picture.
+      // Recheck the selections together before keeping the book. A name alone cannot repair a stale link.
+      const current = bitmaps.size || book.pix?.size ? await catalog() : photos;
       const record = book.pages.map(page => {
-        const photo = chosen.get(source(page));
+        const wanted = chosen.get(source(page)), item = wanted && current.get(wanted.key);
+        const photo = item && !item.damaged && item.id === wanted.id ? wanted : null;
+        if (!photo && missingPhotoName(page.file)) return {photo: null, caption: page.caption, missing: page.file};
         return {photo: photo ? {...photo, own: page.own} : null, caption: page.caption};
       });
       checkBook();
       keepBook(storage, owner, record, expected);
       const missing = record.filter(page => !page.photo).length;
       const note = (book.id ? " Added to the Baby Book for " + owner + "." : "") +
-        (missing ? ` ${missing === 1 ? "1 page has" : missing + " pages have"} no photo. No matching bitmap was found.` : "");
+        (missing ? ` ${missing === 1 ? "1 page has" : missing + " pages have"} no photo. ` +
+          "Use Change Photo in the Baby Book to fill in a missing picture." : "");
       result(existing ? "replaced" : "added", book.file, t("localFiles.result." + (existing ? "replaced" : "added"),
         {name: book.file, folder: t("localFiles.folder." + BOOKS), note}), {folder: BOOKS, ready: true});
       p.folder = BOOKS;
@@ -264,7 +265,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     async function addFile(file, bytes, conflicts) {
       // The window groups equal parent paths. Separate their contents when
       // independent archives both carry a folder with that path.
-      const {batch, sources} = group, archive = batch?.pix?.archives.get(file);
+      const {batch, sources} = group, archive = group.archives?.get(file);
       if (!sources.has(archive)) sources.set(archive, {bitmaps: new Map(), books: [], conflicts});
       const given = sources.get(archive);
       if (house && BABY_FILE.test(file.name)) {
@@ -295,7 +296,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
             if (page.external) page.external.used = true;
           }
         }
-        given.books.push({file: file.name, name, pages, pix, archive});
+        given.books.push({file: file.name, name, pages, pix, archive, mixed: group.mixed});
         return;
       }
       if (!/\.bmp$/i.test(file.name)) throw new BabyzFileError("kind",
@@ -317,30 +318,45 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       }
       given.bitmaps.set(key, {name: file.name, bytes});
     }
+    const protectedPhoto = item => item.favorite || item.label || snapshotInUse(storage, item);
     // The bitmaps that no book of the upload names are photos of their own; then the books.
-    async function addPhotos(bitmaps, named, conflicts) {
-      let shelf = null, photos = [];
+    async function addPhotos(bitmaps, named, conflicts, reserved) {
+      let shelf = null, photos;
+      for (const file of named) reserved.add(file);
       for (const [file, bitmap] of bitmaps) {
         if (!bitmap || named.has(file)) continue;
         try {
           if (!shelf) {
             shelf = await getGallery();
-            photos = (await shelf.items()).filter(item => item.kind === "photo");
+            photos = new Map((await shelf.items()).filter(item => item.kind === "photo").map(item => [item.key, item]));
           }
-          const item = photos.find(photo => lower(photo.name) === file);
+          const item = photos.get(file);
+          let name = bitmap.name;
           if (item) {
             if (same(await shelf.file(item), bitmap.bytes)) {
               result("kept", bitmap.name, `${bitmap.name}: the Picture Gallery already keeps this photo.`,
                 {folder: PHOTOS});
-            } else conflicts.push({found: {kind: "photo", name: bitmap.name, bytes: bitmap.bytes, item}, key: item.key,
-              mine: true, game: false});
-            continue;
+              continue;
+            }
+            if (!protectedPhoto(item)) {
+              conflicts.push({found: {kind: "photo", name, bytes: bitmap.bytes, item}, key: item.key,
+                mine: true, game: false});
+              continue;
+            }
+            name = await galleryBitmapName(bitmap, photos, load, reserved);
+            const copy = photos.get(lower(name));
+            if (copy) {
+              result("kept", bitmap.name, `${bitmap.name}: the Picture Gallery already keeps this photo as ${copy.name}.`,
+                {folder: PHOTOS});
+              continue;
+            }
           }
-          if (photos.length >= BABYZ_PHOTO_LIMIT) throw new BabyzFileError("full", FULL);
-          const kept = await shelf.keep({name: bitmap.name, bytes: bitmap.bytes});
-          photos.push({name: kept.name, key: kept.key, id: kept.id});
-          result("added", bitmap.name, t("localFiles.result.added", {name: bitmap.name,
-            folder: t("localFiles.folder." + PHOTOS), note: ""}), {folder: PHOTOS, ready: true});
+          if (photos.size >= BABYZ_PHOTO_LIMIT) throw new BabyzFileError("full", FULL);
+          const kept = await shelf.keep({name, bytes: bitmap.bytes});
+          photos.set(kept.key, kept);
+          const note = item ? ` Kept the original ${item.name}.` : "";
+          result("added", kept.name, t("localFiles.result.added", {name: kept.name,
+            folder: t("localFiles.folder." + PHOTOS), note}), {folder: PHOTOS, ready: true});
           p.folder = PHOTOS;
           p.chosen = "photo:" + kept.key;
         } catch (error) {
@@ -349,18 +365,18 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       }
     }
     async function addEnd() {
-      const {batch, sources} = group;
+      const {batch, sources, reserved, left} = group;
       group = null;
       let pending = [];
       for (const {books, bitmaps, conflicts} of sources.values()) {
         const named = new Set(books.flatMap(book => book.pages.filter(page => page.external === undefined)
           .map(page => lower(page.file))));
-        await addPhotos(bitmaps, named, conflicts);
+        await addPhotos(bitmaps, named, conflicts, reserved);
         for (const book of books) pending.push({book, bitmaps, named, conflicts});
       }
       if (batch) {
         batch.books.push(...pending);
-        if (batch.left) return;
+        if (left) return;
         pending = batch.books;
       }
       for (const {book: incoming, bitmaps, named, conflicts} of pending) {
@@ -388,6 +404,11 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     async function keep(found) {
       if (found.kind === "book") return keepUploadedBook(found);
       const shelf = await getGallery();
+      // A new link or a gallery edit leaves the photo's content ID unchanged.
+      const current = (await shelf.items()).find(item => item.key === found.item.key);
+      if (!current || current.id !== found.item.id || protectedPhoto(current)) {
+        throw new BabyzFileError("changed", "The photo changed or is now in use. Upload the file again.");
+      }
       const kept = await shelf.keep({name: found.item.name, bytes: found.bytes, expectedId: found.item.id});
       result("replaced", found.name, t("localFiles.result.replaced", {name: found.name,
         folder: t("localFiles.folder." + PHOTOS), note: ""}), {folder: PHOTOS, ready: true});
@@ -428,15 +449,13 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     return {entries, texts, addFile, addEnd, keep, replaceQuestion, read, refresh,
       prepareFolders: rows => {
         const pix = books && babyPixFolders(rows);
-        folders = companions(rows.map(row => row.file.name), pix, rows);
+        folders = rows.length ? upload(rows.map(row => row.file.name), pix, rows) : undefined;
       },
       addBegin: names => {
-        const batch = folders ?? companions(names);
-        if (batch) {
-          batch.left -= names.length;
-          if (!batch.left) folders = undefined;
-        }
-        group = {sources: new Map(), batch};
+        const given = folders ?? upload(names);
+        given.left -= names.length;
+        if (!given.left) folders = undefined;
+        group = {sources: new Map(), ...given};
       },
       count: folder => folder.id === PHOTOS ? p.photos.length : folder.id === BOOKS ? p.books.length : entries(folder.id).length,
       check: () => null,

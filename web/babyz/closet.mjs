@@ -229,9 +229,9 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
 // The closet that takes back a toy of `kind` released gently with its draw point at `point`, or null.
 // AlpoSprite::RunClicks asks the room's sprites from the last drawn to the first (VA 0x640a78-0x640afc), and
 // SpriteCloset::GetDropTest (VA 0x6618b3) answers while the door is open or the closet has none, when the point lies
-// in the closet's EntireArea rectangle (data-drop) and the toy's flags share a bit with the closet's category. Every
-// toy the pages carry is caseable and holds no character, so the closet takes it. The preparer lists the kinds whose
-// flags match as data-keeps.
+// in its drop rectangle (EntireArea plus a margin for the Nursery shelf, VA 0x67fdcc) and the toy's flags share
+// a bit with the closet's category. Every toy the pages carry is caseable and holds no character, so the closet
+// takes it. The preparer lists the kinds whose flags match as data-keeps.
 // The Clothes Closet's genie shares the closets' -50000 offset, so Host::FixZOrder (VA 0x5e61fc) draws it in
 // front of the medicine cabinet and behind the diaper closet. Only a closet in front can take a toy over the genie.
 export function closetTaking(scene, kind, point, genieBottom = -Infinity) {

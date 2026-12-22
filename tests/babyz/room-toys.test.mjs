@@ -213,6 +213,7 @@ test("the Frog chest moves the same ball to another room and back, including a r
   assert.equal(second.view.parentElement, second.family);
   assert.equal(second.view.display, undefined);
   assert.equal(second.ball.dataset.chestSlot, undefined);
+  assert.equal(second.ball.babyzSpecialHand, true);
   assert.equal(second.family.dataset.heldToy, second.ball.id);
   assert.deepEqual(second.home.sounds, ["babyz-star-ball-pickup"]);
   assert.equal(second.home.dataset.heldToy, undefined);
@@ -350,6 +351,93 @@ test("a short tug, lost capture, a drop and leaving the page each free the hand 
   assert.equal(home.dataset.heldToy, undefined);
   ball.pointerdown(hand);
   assert.equal(home.dataset.heldToy, ball.id);
+});
+
+function waveBall() {
+  const room = travellingBall(new Map()), {ball, advance, doc} = room, waves = [];
+  doc.addEventListener("babyz-event-to-all", ({detail}) => {
+    if (detail.event === 4) waves.push(detail);
+  });
+  let x = HAND.clientX;
+  ball.pointerdown(HAND);
+  function move(dx) {
+    x += dx;
+    ball.pointermove({...HAND, type: "pointermove", clientX: x});
+  }
+  function step(dx) {
+    move(dx);
+    advance();
+  }
+  return {...room, move, step, waves};
+}
+
+test("a stationary ball in the hand gets a new grip on every grab", () => {
+  const {ball} = travellingBall(new Map());
+  ball.pointerdown(HAND);
+  const first = ball.babyzGrip;
+  assert.ok(first.held);
+  ball.pointercancel(HAND);
+  assert.equal(first.held, false);
+  assert.equal(ball.babyzGrip, undefined);
+  ball.pointerdown(HAND);
+  const second = ball.babyzGrip;
+  assert.ok(second.held);
+  assert.notEqual(second, first);
+  ball.pointerup(HAND);
+  assert.equal(second.held, false);
+});
+
+test("waving a ball counts updates, ignores intermediate pointer events and clears on handoff", () => {
+  const {ball, home, doc, step, move, waves, advance, pending} = waveBall();
+  const grip = ball.babyzGrip;
+  for (let i = 0; i < 40; i++) move(i % 2 ? -1 : 1);
+  assert.equal(waves.length, 0);
+  // Exactly ten changes. The cursor checks the preceding twenty samples before adding another.
+  for (let i = 0; i < 11; i++) step(i % 2 ? -1 : 1);
+  for (let i = 0; i < 9; i++) advance();
+  assert.equal(waves.length, 0);
+  advance();
+  assert.equal(waves.length, 1);
+  assert.equal(waves[0].toy, ball);
+  assert.equal(waves[0].wave, grip);
+  assert.ok(waves[0].fromHand && waves[0].wave.held);
+  let capture = HAND.pointerId;
+  ball.hasPointerCapture = id => capture === id;
+  ball.releasePointerCapture = () => { capture = null; };
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {actor: "main", toy: ball.id, offered: true}}));
+  assert.equal(capture, null);
+  assert.equal(home.dataset.heldToy, undefined);
+  assert.equal(waves[0].wave.held, false);
+  ball.pointerup(HAND);
+  assert.equal(ball.dataset.babyHolder, "main");
+  assert.equal(pending(), 0);
+});
+
+test("a long run contributes no change and five more updates can complete a wave", () => {
+  const {ball, step, waves, advance, pending} = waveBall();
+  for (let i = 0; i < 5; i++) step(1);
+  for (let i = 0; i < 10; i++) step(i % 2 ? 1 : -1);
+  for (let i = 0; i < 5; i++) step(1);
+  // The first change follows five identical directions, leaving only nine.
+  for (let i = 0; i < 5; i++) step(i % 2 ? 1 : -1);
+  assert.equal(waves.length, 0);
+  advance();
+  assert.equal(waves.length, 1);
+  ball.pointercancel(HAND);
+  assert.equal(waves[0].wave.held, false);
+  assert.equal(pending(), 0);
+});
+
+test("a hidden room and a cancelled drag discard unfinished waves", () => {
+  for (const hidden of [false, true]) {
+    const {ball, home, step, waves, advance, pending} = waveBall();
+    for (let i = 0; i < 20; i++) step(i % 2 ? 1 : -1);
+    if (hidden) home.closest = selector => selector === "[hidden]" ? home : null;
+    else ball.pointercancel(HAND);
+    advance();
+    assert.deepEqual(waves, []);
+    assert.equal(pending(), 0);
+  }
 });
 
 test("only one baby gets the offered ball and a late drop cannot move it in another baby's hands", () => {
@@ -978,12 +1066,13 @@ function bathRoom(records = new Map(), random = () => 0) {
   const toys = [], time = clockWith(keptIn(records), random);
   const scene = ballToy("fixture", {}).closest();
   scene.dataset.bathtubRect = "40,50,278,160";
+  scene.dataset.bathtub = "159,115";
   scene.closest = () => scene.hidden ? scene : null;
   const query = scene.querySelector;
   scene.querySelector = selector => toys.find(t => t.dataset.tubSlot !== undefined &&
     selector === `[data-tub-slot="${t.dataset.tubSlot}"]`) ?? query(selector);
-  function add(id, toyKind = "ducky", toySize = "35") {
-    const toy = ballToy(id, {toyKind, toySize, room: "Clothes Closet"});
+  function add(id, toyKind = "ducky", toySize = "35", sounds) {
+    const toy = ballToy(id, {toyKind, toySize, room: "Clothes Closet"}, sounds);
     toy.closest = () => scene;
     toy.ownerSVGElement.viewBox.baseVal.width = 320;
     toy.querySelectorAll = selector => [{
@@ -999,8 +1088,144 @@ function bathRoom(records = new Map(), random = () => 0) {
     toy.pointerdown({...hand, clientX: hand.clientX - speed});
     toy.pointerup(hand);
   }
-  return {...time, add, drop, scene};
+  function addTub(width = 320) {
+    // The prepared fixture lies in a nursery-prop SVG, outside the room's movable-toy list.
+    const doc = Object.assign(new EventTarget(), {
+      documentElement: {dataset: {}}, querySelectorAll: () => [],
+      getElementById: id => id === "bathtub" ? tub : null,
+    });
+    const water = {setAttribute(name, value) { this[name] = value; }}, slosh = [];
+    const tub = ballToy("bathtub", {room: "Clothes Closet", unsaved: "", toySize: "100"});
+    Object.assign(tub, {closest: () => scene, ownerDocument: doc, transform: "translate(-140 -195)"});
+    tub.ownerSVGElement.viewBox.baseVal.width = width;
+    tub.ownerSVGElement.getAttribute = () => null;
+    tub.querySelectorAll = selector => selector === '[data-toy-frame="Back"]' ? [{
+      getAttribute: key => ({x: 180, y: 245, width: 238, height: 110})[key], setAttribute() {}, removeAttribute() {},
+    }] : [];
+    const find = scene.querySelector;
+    scene.querySelector = selector => selector === "#bathtub-water" ? water :
+      selector === '[data-container="bathtub"]' ? scene.occupant : find(selector);
+    scene.querySelectorAll = selector => selector === "[data-tub-slot]" ?
+      toys.filter(toy => toy.dataset.tubSlot !== undefined) : [];
+    scene.dispatchEvent = event => {
+      if (event.type === "babyz-tub-slosh") slosh.push(tub["aria-pressed"]);
+      if (event.type === "babyz-tub-move") water.place = event.detail;
+    };
+    bindMovableToys(doc, time.clock);
+    bindMovableToys(doc, time.clock);
+    assert.equal(tub.listeners.pointerdown, 1);
+    return {tub, water, slosh};
+  }
+  return {...time, add, addTub, drop, scene};
 }
+
+test("the car finds the bathtub's current back frame before and after a drag", () => {
+  const bath = bathRoom(), {scene} = bath, query = scene.querySelector;
+  const events = new EventTarget(), car = {};
+  scene.addEventListener = events.addEventListener.bind(events);
+  scene.querySelector = selector => selector === '.movable-toy [data-toy-kind="toy-car"]' ? car : query(selector);
+  const {tub} = bath.addTub();
+  function bump(left) {
+    const hits = [];
+    const detail = {toy: car, rect: [left, 110, left + 40, 130], hits};
+    events.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail}));
+    return hits.map(hit => [hit.toy.id, hit.size, hit.free]);
+  }
+  assert.deepEqual(bump(278), []);
+  assert.deepEqual(bump(277), [["bathtub", 100, true]]);
+  const drag = {...HAND, clientX: 190, clientY: 135, timeStamp: 31};
+  tub.pointerdown({...HAND, clientX: 160, clientY: 105});
+  tub.pointermove(drag);
+  assert.deepEqual(bump(278), [["bathtub", 100, false]]);
+  tub.pointerup({...drag, timeStamp: 61});
+  assert.deepEqual(bump(278), [["bathtub", 100, true]]);
+  assert.deepEqual(bump(30), []);
+});
+
+test("only a baby locks the bathtub and two toys keep bobbing on a drag, cancel and release", () => {
+  const records = new Map(), bath = bathRoom(records), {scene} = bath;
+  const left = bath.add("ducky"), right = bath.add("ducky-closet-1");
+  bath.drop(left, 105, 80);
+  bath.drop(right, 213, 80);
+  bath.advance();
+  bath.advance();
+  const {tub, water, slosh} = bath.addTub();
+  const press = {...HAND, clientX: 160, clientY: 105}, drag = {...HAND, clientX: 190, clientY: 135, timeStamp: 31};
+  scene.occupant = {};
+  tub.pointerdown(press);
+  tub.keydown({key: "Enter", preventDefault() {}});
+  assert.deepEqual([scene.dataset.heldToy, slosh], [undefined, []]);
+  delete scene.occupant;
+  tub.pointerdown(press);
+  tub.pointermove(drag);
+  assert.equal(scene.dataset.heldToy, "bathtub");
+  assert.deepEqual(water.place, {rect: [70, 80, 308, 190], seat: [189, 145]});
+  assert.deepEqual([tub.transform, water.transform, left.transform, right.transform],
+    ["translate(-110 -165)", "translate(30 30)", "translate(-156 -206)", "translate(-48 -206)"]);
+  tub.pointercancel(drag);
+  assert.deepEqual([scene.dataset.bathtubRect, scene.dataset.bathtub, water.transform, left.transform],
+    ["40,50,278,160", "159,115", "translate(0 0)", "translate(-186 -236)"]);
+  tub.pointerdown(press);
+  tub.pointermove(drag);
+  tub.pointerup({...drag, timeStamp: 61});
+  assert.deepEqual([scene.dataset.heldToy, slosh], [undefined, ["true", "true", "false"]]);
+  const clean = {scene, count: 0};
+  tub["babyz-clean-up-toy"]({detail: clean});
+  assert.equal(clean.count, 0);
+  scene.hidden = true;
+  bath.advance();
+  scene.hidden = false;
+  assert.equal(scene.dataset.bathtub, "189,145");
+  bath.advance();
+  bath.advance();
+  assert.equal(right.transform, "translate(-48 -207)");
+  bath.pagehide();
+  assert.equal(records.has("babyz:Clothes Closet:toy:bathtub"), false);
+  const reopened = bathRoom(records);
+  reopened.addTub();
+  assert.equal(reopened.scene.dataset.bathtub, "159,115");
+  assert.deepEqual(["ducky", "ducky-closet-1"].map(id => reopened.add(id).dataset.tubSlot), ["0", "1"]);
+});
+
+test("a thrown tub rolls with its guest at speed 40 then slows by its own friction", () => {
+  const bath = bathRoom(), guest = bath.add("ducky");
+  bath.drop(guest, 105, 80);
+  const {tub, water} = bath.addTub(1024);
+  tub.pointerdown({...HAND, clientX: 160, clientY: 105});
+  tub.pointerup({...HAND, clientX: 400, clientY: 105});
+  assert.deepEqual(water.place.rect, [280, 50, 518, 160]);
+  bath.advance();
+  assert.deepEqual(water.place.rect, [320, 50, 558, 160]);
+  assert.equal(guest.transform, "translate(94 -235)");
+  bath.advance();
+  assert.deepEqual(water.place.rect, [332, 50, 570, 160]);
+  assert.equal(guest.transform, "translate(106 -236)");
+  assert.equal(water.transform, "translate(292 0)");
+});
+
+test("a tub clipped at the room edge takes the held toy before a closet and only in its new drop rectangle", () => {
+  const bath = bathRoom(), {scene} = bath, {tub, water} = bath.addTub();
+  const beyond = {...HAND, clientX: 350, clientY: 250};
+  tub.pointerdown(beyond);
+  tub.pointerup(beyond);
+  assert.deepEqual(water.place, {rect: [82, 130, 320, 240], seat: [201, 195]});
+  assert.equal(water.transform, "translate(42 80)");
+  const find = scene.querySelector;
+  scene.querySelector = selector => selector === ".closet-contents[data-keeps]" ? {} : find(selector);
+  const sounds = [], guest = bath.add("ducky", "ducky", "35", sounds);
+  bath.drop(guest, 255, 160);
+  assert.equal(guest.dataset.tubSlot, "1");
+  const other = bath.add("ducky-closet-1", "ducky", "35", sounds);
+  bath.drop(other, 255, 160);
+  assert.equal(other.dataset.tubSlot, undefined);
+  assert.ok(!sounds.includes("babyz-closet-drop"));
+  bath.drop(guest, 105, 80);
+  assert.equal(guest.dataset.tubSlot, undefined);
+  assert.ok(sounds.includes("babyz-closet-drop"));
+  // Clipping the Ducky first would move its centre inside the right edge.
+  bath.drop(guest, 320, 160);
+  assert.equal(guest.dataset.tubSlot, undefined);
+});
 
 test("a Ducky floats at the waterline through a frame change, a room visit, a cancelled lift and a reload", () => {
   const records = new Map(), bath = bathRoom(records);

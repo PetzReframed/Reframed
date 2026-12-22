@@ -166,7 +166,7 @@
   "voice.timing": " ({seconds} s)",
   "voice.practicePrompt": "Try speaking the word: {word}{message}",
   "voice.noPracticeWord": "(none)",
-  "babyz.voice.intro": "Talk to your baby: press the microphone on the bar, then say a word the baby knows, such as “mama”, “ball” or “good”. The page shows what it heard, but the baby does not answer yet. Audio stays in this browser.",
+  "babyz.voice.intro": "Press the microphone and try saying “ball” or “good”. Your baby may answer. Choose Practice to test your voice without talking to the babies. Audio stays in this browser.",
   "babyz.voice.downloadingProgress": "Downloading the speech engine ({percent}%)… This is done once: this browser keeps it.",
   "babyz.voice.error.storage": "Voice commands were turned off: the browser could not store the speech engine (about 76 MB). Free some space and turn them on again.",
   "babyz.localFiles.houseIntro": "Your babies, pictures and books stay in this browser. Back Up keeps a copy of the whole house.",

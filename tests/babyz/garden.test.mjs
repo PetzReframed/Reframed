@@ -5,6 +5,8 @@
 // it only in bloom and stays a picked plant from then on.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {roomToyPlan} from "../../web/babyz/room-restore.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
 import {SEED_STAGES, bindNurseryToy, bloomGroup, inRegion, restoreMembership, seedWait, takeFromCloset}
   from "../../web/babyz/intercom.mjs";
 
@@ -511,6 +513,83 @@ test("stored seeds wait in order through a fresh visit and a cancelled pickup, t
   assert.ok(next.sounds.includes("babyz-cracker-box-drop"));
 });
 
+test("Back Yard Restore takes two saved plants through their final wait without putting a seed box in the room", async () => {
+  const records = new Map();
+  function restored(random) {
+    const {page: {doc, scene}, model, box} = yard([], {ground: "0,90,256,240"});
+    const timer = clockWith(records, random);
+    doc.querySelectorAll = selector => selector === ".movable-toy [role=button]" ? [model, box] :
+      selector === ".scene" ? [scene] : [];
+    for (const toy of [model, box]) bindNurseryToy(toy, timer.clock);
+    restoreMembership(doc, timer.clock);
+    return {doc, ...timer};
+  }
+  const plant = (x, type = 1, kind = 52) => {
+    const record = roomRecord("Tulip Seeds", [x, 128, x + 36, 164], {type});
+    record.setInt32(0x228, kind, true);
+    return record.buffer;
+  };
+  const first = restored(() => 0);
+  const file = roomFile("Back Yard", plant(30), plant(110), plant(130, 2), plant(140, 1, 51));
+  const {changes, placed, skipped} = await roomToyPlan(first.doc, [file], new Map());
+  assert.equal(placed, "2 toys in the Back Yard");
+  assert.equal(skipped, 2);
+  assert.equal(JSON.parse(changes.get("babyz:Back Yard:toys")).copies.length, 2);
+  for (const [key, value] of changes) records.set(key, value);
+  assert.deepEqual(JSON.parse(records.get(SEED_KEY)).rect, [30, 128, 66, 164]);
+  assert.equal(JSON.parse(records.get(SEED_KEY)).wait, 896);
+  const next = restored(() => 0.5);
+  const seed = next.doc.getElementById(SEED_ID);
+  assert.deepEqual(shown(seed), ["UsedAB 1"]);
+  assert.equal(seed.getAttribute("transform"), "translate(30 128)");
+  next.run(50);
+  next.pagehide();
+  assert.equal(JSON.parse(records.get(SEED_KEY)).wait, 846);
+  await assert.rejects(roomToyPlan(next.doc, [file], new Map(records)), /No new toys/);
+  const last = restored(() => 0.75);
+  last.run(847);
+  assert.deepEqual(shown(last.doc.getElementById(SEED_ID)), ["BloomAA 0"]);
+});
+
+test("an original rose and daisy grow in the yard using the Attic models", async () => {
+  const records = new Map();
+  function house() {
+    const {doc, scene: attic, add} = garden([], {room: "Attic", chest: {dataset: {}}});
+    const {scene: yard} = garden([], {ground: "0,90,256,240"});
+    const models = [add("attic-rose-seed", "rose-seed", SEED), add("attic-daisy-seed", "daisy-seed", SEED)];
+    const timing = clockWith(records, () => 8 / 32768);
+    const find = doc.getElementById;
+    doc.getElementById = id => id.startsWith("chest-picture-") ? {} : find(id);
+    doc.querySelectorAll = selector => selector === ".movable-toy [role=button]" ? models :
+      selector === ".scene" ? [attic, yard] : selector === "section.house-room" ? [attic, yard].map(scene => ({
+        dataset: scene.dataset, querySelector: () => scene,
+      })) : [];
+    for (const model of models) {
+      model.ownerSVGElement.setAttribute("display", "none");
+      bindNurseryToy(model, timing.clock);
+    }
+    restoreMembership(doc, timing.clock);
+    return {doc, yard, ...timing};
+  }
+  const source = house();
+  const flowers = ["Rose", "Daisy"].map((name, i) => {
+    const x = 90 + i * 60;
+    const record = roomRecord(name + " Seeds", [x, 140, x, 140], {type: 1});
+    record.setInt32(0x228, 52, true);
+    return record.buffer;
+  });
+  const {changes} = await roomToyPlan(source.doc, [roomFile("Back Yard", ...flowers)], new Map());
+  for (const [key, value] of changes) records.set(key, value);
+  const home = house();
+  for (const kind of ["rose", "daisy"]) {
+    const flower = home.doc.getElementById("attic-" + kind + "-seed-closet-1");
+    assert.equal(flower.scene, home.yard);
+    assert.deepEqual(shown(flower), ["UsedCB 1"]);
+  }
+  home.run(900);
+  assert.deepEqual(shown(home.doc.getElementById("attic-rose-seed-closet-1")), ["BloomCA 0"]);
+});
+
 test("the Cookie Jar keeps a seed under the lid until the player opens it again", () => {
   const sounds = [], {clock} = clockWith(new Map(), () => 0);
   const {page, box, model} = yard(sounds);
@@ -774,6 +853,21 @@ test("Clean Up Toyz keeps a rooted plant growing and puts away loose seeds and p
     if (phase === "live") assert.equal(saved().wait, 9);
     else assert.equal(saved(), undefined);
   }
+});
+
+test("a Red Toy Car stirs a rooted plant without pushing it out of the ground", () => {
+  const sounds = [], {page} = yard(sounds, {chest: {dataset: {}}, ground: "150,100,256,240"});
+  const plant = page.add(SEED_ID, "tulip-seed", SEED);
+  const time = clockWith(new Map([[SEED_KEY, JSON.stringify(growing)]]), () => 0);
+  bindNurseryToy(plant, time.clock);
+  const hits = [];
+  page.scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: {}, rect: [180, 90, 200, 120], hits}}));
+  assert.ok(hits[0].free && hits[0].size === growing.size);
+  hits[0].push(8, 0);
+  assert.deepEqual([shown(plant), sounds], [["UsedBC 0"], []]);
+  time.run(2);
+  assert.deepEqual([shown(plant), plant.attributes.transform, plant.dataset.moving],
+                   [["PlantedBC 0"], "translate(190 100)", undefined]);
 });
 
 test("a crawl through a live plant stirs its leaves and it settles in place through a reload", () => {

@@ -55,9 +55,15 @@ The water prop's constructor also receives the group names `Water_Start`, `Water
 
 The chairs are created on every entry while their fields are empty and are not part of the saved Kitchen. The installation comparison decodes both points and the adopted-baby test. How the baby is put into a chair and fed there is described in [Feeding: high chairs, bottles, spoons and care fields](feeding.md#getting-the-baby-into-a-high-chair).
 
+**Moving a high chair.** The chair inherits the grab flag and `AlpoSprite::RunClicks` (`0x63f0f5`, `0x64029f`). `FixRects` gives it a grab area the width of the chair and twice the distance from its top to the top of the tray's drop area, or 40 pixels (`0x62e072`, `0x62e2f6–0x62e33e`). Both orientations use (300, 300) in the filmstrip as the point under the hand (`0x598b90`). The same routine that places the tray shifts each occupant by the change in the chair's centre (`0x62de21–0x62de80`).
+
+`IsChairEmpty` tests the baby and all three places on the tray (`0x62ce92`). Only an empty chair switches to `GrabbedA` on pickup and `DroppedA` on release (`0x62c516`, `0x62c558`). A loaded chair keeps `RestingA`, so the tray stays visible. `PlayFoleySound` selects slots 3–6 on pickup and 0–2 on a gentle drop (`0x62c1bb`). `InitToyExtraCode` gives the chair friction 70–74 and elasticity 5–15 (`0x62bd68`, `0x62bdfc`). Its update limits speed to 40 before the shared motion (`0x62c409–0x62c423`).
+
 **Putting something on the tray.** On a gentle release the chair's `GetDropTest` checks the toy's draw point against its tray rectangle, including the left and top edges only. With the chair in the room, the toy's `GetBaskable` flag and the chair's slot `+0x264` must both be true for an answer of 2 (`0x62cefa–0x62cfee`). The chair's slot always answers true (`0x67e927`). The Spoon, Milk Bottle and food containers set the flag at `0x3dcc` in their constructors (`0x63c6c6`, `0x69ff46`, `0x69d951`).
 
 The two treat boxes also set that flag (`Sprite_TBox`, VA `0x6a9fe3`). So do the four crackers (Cracker Box module RVAs `0x120b`, `0x15db`, `0x19ab`, `0x1d7b`), the cookie (Cookie Jar RVA `0x120b`), the Sponge (RVAs `0x16dc`, `0x16e9`), the Rag (RVAs `0x17bc`, `0x17c9`) and the Towel (RVAs `0x17cc`, `0x17d9`). The [feeding](../../tests/babyz/test_installed_feeding.py) and [chest](../../tests/babyz/test_installed_chest.py) comparisons read these writes from the executable and the modules.
+
+A [record](songs.md#the-prepared-family-room) fits on either tray. A seated baby can look at it and shake it by hitting the tray. Its size of 100 rules out picking it up. The disc's `SetUsed` returns immediately (`0x63bcfa`), so tapping the tray leaves the song silent.
 
 The same check applies to toys brought from other rooms. The constructors for balls, chew toys, the Rattle and dolls set that byte (`0x691c26`, `0x697446`, `0x6a80e6`, `0x69c638`). Big Teddy Bear clears it again at module RVA `0x1245`. The [installation checks](../../tests/babyz/test_installed_feeding.py) also cover the Block Bucket and loose blocks, instruments, vehicles, the Intercom, Bubble Machine, Blue Brush, Thermometer, Medicine Bottle, Cuckoo Clock, Flowers and seed boxes. The size check belongs to the [baby's reach](feeding.md#reaching-for-the-tray).
 
@@ -252,7 +258,7 @@ Either way the routine marks the door and `g_kitchen_food_closet` dirty. The clo
 
 ## Microwave
 
-Press the microwave to open it. Lower a jar, a bowl or a Milk Bottle into the opening and let go gently. Press beside the food to close the door and start heating. The light comes on, the microwave beeps and the motor hums. Press again to interrupt it or wait for the light to go out. With the door open, press the food itself to take it out.
+Press the microwave to open it. Lower a jar, bowl, Milk Bottle, cracker or cookie into the opening and let go gently. Press beside the food to close the door and start heating. The light comes on, the microwave beeps and the motor hums. Press again to interrupt it or wait for the light to go out. With the door open, press the food itself to take it out.
 
 `Kitchen_Microwave::GetDropTest` (RVA `0x3230`) accepts a dropped sprite only while the microwave holds no item at offset `0x473c` and its byte at `0x4738` is set. The sprite's adjective 12 must be positive and its adjective 2 neither 17 nor 50. Its draw point must lie inside the microwave's rectangle. The microwave's host must be an Area. The test then returns 2. In the adjective name table of the room modules, read as Type at index 0 onward, index 12 is Edible and index 2 is Toyz. That pairing agrees with Flavor at 7, Friction at 10 and Bounce at 26 on the Nursery page. `MoveAlpoInside` (RVA `0x3300`) stores the sprite at `0x473c`, moves it to Limbo, sets the byte at `0x4738`, calls `on_state_changed(true)` and marks the microwave dirty.
 
@@ -270,9 +276,13 @@ Press the microwave to open it. Lower a jar, a bowl or a Milk Bottle into the op
 
 On a first visit the microwave is shut and off. Its constructor clears the door byte at `0x4738` (RVA `0x2fc6`), and the shared bi-state constructor sets state 0 (VA `0x6588d4`). `Kitchen_Microwave::Init` (RVA `0x3380`) gives it the depth offset −50,000 (RVA `0x33d0`), jumps to `MWave_Entire` and takes that frame's bounds, (690, 71)–(847, 181), as its rectangle (RVA `0x3482–0x350a`). Shut and off, `Draw` (RVA `0x3b10`) draws the stored item, then `MWave_Closed` 37 pixels right of and 8 below the rectangle's top-left (RVA `0x3bc5–0x3c42`). The closed door therefore lands at (727, 79), two pixels left of the frame's own bounds. The light, `MWave_On`, goes behind the food at the same point. The open door goes at (694, 79), an offset of (4, 8) (RVAs `0x3a20–0x3b8b`).
 
-**The food.** The stored item's second `AwayA` frame, or its first if there is only one, sits in the middle of the opening with its bottom 15 pixels above the bottom of `MWave_Entire`. The pickup rectangle always uses the first frame at that alignment. Taking the item back sets its temperature delta to −1 (RVAs `0x3650–0x388d`, `0x3ef9–0x4154`).
+**The food.** A jar, bowl or bottle's second `AwayA` frame, or its first if there is only one, sits in the middle of the opening with its bottom 15 pixels above the bottom of `MWave_Entire`. The pickup rectangle always uses the first frame at that alignment. Taking the item back sets its temperature delta to −1 (RVAs `0x3650–0x388d`, `0x3ef9–0x4154`).
+
+**Heating a snack.** Take a cracker or cookie from its [box or jar](toys.md#the-cracker-box-and-the-cookie-jar) and let go with the snack centred inside the open microwave. Both are edible at 100 and have type 55. The four crackers and the cookie load only their ordinary filmstrip at `+0x44b4`. The constructor clears the Away filmstrip at `+0x4524` (VA `0x678f2c`). With that field empty, the microwave draws the first `DroppedA` frame and uses the same frame for pickup (Kitchen RVAs `0x36d7`, `0x3f23`). The snack keeps its own room record. Its `shelf` is the extra place after the cabinet slots, shared with all microwave foods.
 
 **On the pages.** The [preparer](../../tools/babyz/kitchen_fridge.py) supplies the frames and all nine recordings to the [Kitchen controls](../../web/babyz/kitchen-fridge.mjs). A heated item gives off [steam](feeding.md#temperature), which follows it out of the microwave and fades as it cools. Leaving the room or reloading ends the cycle, clears the heat and shuts the door. Keeping the one item inside the [microwave](storage.md#what-the-browser-keeps) across visits is a port addition. The original moves it into Limbo and deletes the temporary microwave on exit (RVA `0x6e65–0x6e75`).
+
+**Reheating.** Open the door and close it again while the food is still steaming. The cycle restarts and the steam keeps moving. This also works if you take out the food and put it back while it is hot. The food cools after pickup until the new cycle reaches update 29.
 
 The [control tests](../../tests/babyz/kitchen-spoon.test.mjs) cover the timed cycle, interruption, pickup rectangle, heating and cooling, and a stored Milk Bottle or separate food closet copy over a reload. The [installation comparison](../../tests/babyz/test_installed_kitchen.py) checks the original instructions, frames and sound slots.
 
@@ -332,6 +342,8 @@ The reference installation's `Host Kitchen's AlpoInfo.lkv` holds nine records: t
 
 `C Kitchen_Fridge_Cabinet.flm's Sprites.lkv` holds nine slot records: the Milk Bottle in slot 0, the Veggies Food Bowl in slot 2, the Banana Food Jar in slot 4 and the Carrot Food Jar in slot 5. `C Kitchen_Freezer_Cabinet.flm's Sprites.lkv` holds three empty slots. `Host Limbo's AlpoInfo.lkv` repeats the four stored foods with the same session IDs and adds a Medicine Bottle and a Sponge. The installation comparison checks these contents. They are the first contents that `initfill_contained_sprites` gives the refrigerator, the left cabinet and the middle cabinet, as described under [Food closet and cabinets](#food-closet-and-cabinets). The reference installation keeps no saved record for the left and middle cabinets, and why is not established.
 
+When you [restore the Kitchen room file](storage.md#bring-toys-from-an-original-room), the [Kitchen](../../web/babyz/kitchen-fridge.mjs) uses its usual save routine to take a copy of the starting inventory. It adds the loose food to that copy before asking you to confirm. Each jar and bowl gets its own place. Bottles return full and Spoons return empty. The first food save in this browser takes priority over further room imports. The original cabinet files keep one record for each slot and are separate from the room file.
+
 ### Saved magnets, plant and doll
 
 A Kitchen page prepared with `--toy-placements` draws each saved Kitchen Magnet in its own place. The Z in the reference file is centred at (233, 205). This accounts for its position on reload. How it moved there after the first fill is unknown.
@@ -359,6 +371,8 @@ The Cracker Box, Cookie Jar, Sponge, Rag and Medicine Bottle use the room's save
 **Magnets.** A magnet takes its point while in Limbo, so leaving Limbo it shows `RestingA` centred there. `on_drop_onto_fridge` then pushes `Stuck`, and `Filmstrip::MoveFrameRect` moves the rectangle by the change of artwork origin between the two frames (VA `0x4ab9be`). The saved magnets of letter types 0, 2, 1 and 3 lie exactly where this puts them, see [Saved records](#saved-records).
 
 **High chairs.** The first chair shows `RestingA` centred on (583, 421), with its seat 50 pixels above at (583, 371). On the larger [house page](travel.md#the-prepared-house-page), choosing a playmate brings out the reversed chair centred on (200, 550). Its seat is at (200, 500). Drop a baby over each chair to [feed them together](feeding.md#getting-the-baby-into-a-high-chair). If a saved item needs its tray, the second chair stays visible for that visit even when the baby returns alone. A hidden chair neither seats a baby nor catches a falling toy. A page without the second chair restores its tray items along the bottom of the floor.
+
+Drag the top of either chair to move it. A baby settling onto the seat or sitting in it, any toy in its hands and the items on the tray move together. Release the chair gently to hear it land, or give it a push. The [Kitchen controls](../../web/babyz/kitchen-fridge.mjs) move the seat and all three drop targets with it. The [room sort](../../web/babyz/draw-order.mjs) raises the whole group above loose toys while the hand carries it. The house keeps each chair's new place during the visit. Reloading starts the chairs at their original places and restores saved items to their tray slots. Pages prepared without separate chair poses keep fixed chairs.
 
 The [prepared Kitchen](../../tools/babyz/kitchen_browser.py) draws each tray's twelve frames separately from the chair. The reversed tray uses `BangingRev` through `RestingARev` (`0x62e7af–0x62e7d8` and `0x62e879–0x62e8a2`). A tap starts the first frame immediately and advances one frame per 30 ms update. Another tap restarts the animation. The page uses the same update for the tray and the movement of the toys. The original advances the tray when drawn and moves toys on update. The relative timing of those two calls has not been compared in a running game.
 
@@ -464,7 +478,9 @@ The motion lands a toy on the three short ledges that the [preparer](../../tools
 
 The bottle and the Spoon turn as `Toss` and `Rest` turn them. The movable toy module steps their three rotations in each update of the motion and afterwards until each has reached its aim (`toyTurns`), and the toy's own module draws the frame of those turns from its model in a group of its own. While the toy moves, the frame keeps the middle of the rectangle, as `PopScriptOnHoldPoint` keeps it (VA `0x4d5ed1`), and the toy meets the floor with that frame's rectangle. Once the toy lies still, a new frame keeps the rectangle's bottom, as [the Rattle](toys.md#the-rattle) does. `AlpoSprite::ClipToPlaypen` (VA `0x64268f`), which `SetDrawRect`, `SetDrawPoint` and `SetHoldPoint` call, moves a toy whose rectangle leaves the room back in, past the right and bottom edges first and then past the left and top ones. While the toy moves, the motion keeps it in the room, and once it lies still the page moves a toy that a new frame takes past an edge back in (`turnedPlace`). Back at its resting turns the toy shows its resting drawing again.
 
-The page keeps the toy's place under `babyz:Kitchen:foods` when the hand lets it go and again when it comes to rest. A page that closes during a fall first runs the motion to its end, so a reload shows the toy where it would have come to rest. This is a port choice. The record keeps no velocity, and a toy restored in the air would hang there.
+After a Milk Bottle, Spoon, jar or bowl settles, the room checks its support again on consecutive draws. Above the floor, a toy whose bottom no longer lines up with a ledge starts falling. A toy resting in front of a baby can also fall farther when the baby moves behind it. The [room's support check](nursery.md#what-a-falling-toy-meets) follows a toy through travel and applies to restored placements. It leaves the initial bottle displays alone until moved. A baby, the hand, a tray, a cabinet, the crib and the Toy Chest keep their contents.
+
+The page keeps the toy's place under `babyz:Kitchen:foods` when the hand lets it go and again when it comes to rest. A page that closes during a fall first runs the motion to its end, so a reload shows the toy where it would have come to rest. This is a port choice. The record keeps no velocity.
 
 These deviations follow from what the page has:
 
@@ -490,7 +506,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 - The routine that lifts the Yellow Flowers Plant onto the counter after `InitFillToyz` centred it.
 - Where the toys and chair appear in a shell narrower than 950 pixels, which `AdjustClipping` scrolls.
 - The caller of `AwfulSetDirtyHack`, what uses the ledges besides a falling toy ([what a falling toy meets](nursery.md#what-a-falling-toy-meets)), and the meaning of the region rows.
-- Whether the high chair's draw rectangle, which the case of a falling toy takes, changes while the baby sits in the chair or the tray bangs. The page takes the chair's resting rectangle.
+- Whether the high chair's draw rectangle, which the case of a falling toy takes, changes while the baby sits in the chair or the tray bangs. The page uses the current body frame, which stays at `RestingA` with a baby seated.
 - What the foods' number at `0x3e08`, their field at `0x4528` and their adjectives other than flavor, size, friction and bounce mean.
 
 ## Bugs
@@ -505,6 +521,8 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 
 | Bug | Summary |
 | --- | --- |
+| [The Kitchen skipped loose food on Restore](bugs/port/kitchen-room-food.md) | Milk Bottles, Spoons, bowls and jars can come back without emptying the fridge. |
+| [Loose feeding toys could stay in midair](bugs/port/feeding-toys-stayed-in-the-air.md) | A placed bottle, Spoon, jar or bowl can fall again when it loses support. |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
 | [The Kitchen shelves refused records and the player](bugs/port/records-in-cabinets.md) | A shelf can hold a loose disc or the player with a disc on it. |
 | [Changing layouts hid moved toys](bugs/port/first-fill-toys-between-layouts.md) | The smaller Kitchen restores magnets you moved in the larger house. |
@@ -515,10 +533,13 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |
 | [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md) | The Sponge can wipe away a mark on each room update. |
 | [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | Fling food in another room and use a Sponge to wipe it up. |
+| [The high chairs were fixed to the Kitchen](bugs/port/moving-high-chairs.md) | Drag either chair with its seated baby and tray items. |
 | [Play toys fell through the high chair tray](bugs/port/high-chair-play-toys.md) | Bring toys to the Kitchen and leave them on either tray for a seated baby. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |
 | [The sink and refrigerator ran slowly](bugs/port/slow-kitchen-sounds.md) | The water animation and drip took too long. The refrigerator also waited too long between chances to start. |
 | [Unchecked picture references](bugs/port/unchecked-picture-references.md) | Food stains now discard image sources outside the two PNG formats used by the game. |
+| [Reheating food made its steam disappear](bugs/port/reheating-food.md) | A second heating cycle keeps the current steam animation while the food is hot. |
+| [The microwave refused crackers and cookies](bugs/port/microwave-snacks.md) | A snack can heat, steam and come out in the hand. |
 | [The microwave took too long](bugs/port/slow-microwave.md) | Heating a meal took over ten seconds. The microwave, food and steam now advance together every 30 ms. |
 | [Dragging a toy out of the food closet selected the room](bugs/port/dragging-a-toy-out-of-the-food-closet-selected-the-room.md) | The press that took a toy from the food closet also started a selection, so the browser painted its selection color over the room while the hand carried the toy. |
 | [The high chair's tray was drawn under the seated baby](bugs/port/the-high-chairs-tray-was-drawn-under-the-seated-baby.md) | The Kitchen drew the tray below the whole baby, where the original draws it after the seated baby's belly and before the rest of the baby. |

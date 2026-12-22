@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindToyChest, chestSlot} from "../../web/babyz/chest.mjs";
+import {bindToyMotion} from "../../web/babyz/intercom.mjs";
 import {memoryStorage} from "./kept-baby-fixture.mjs";
 
 const slots = [[80, 134], [115, 134], [80, 136], [115, 136], [80, 138], [115, 138]];
@@ -30,7 +31,7 @@ test("the Frog fills the nearest free slot in room coordinates and refuses a sev
 
 function element(dataset = {}, attributes = {}) {
   return Object.assign(new EventTarget(), {
-    dataset, children: [],
+    dataset, children: [], style: {},
     getAttribute: name => attributes[name] ?? null,
     setAttribute(name, value) { attributes[name] = String(value); },
     removeAttribute(name) { delete attributes[name]; },
@@ -100,13 +101,21 @@ function house(storage = memoryStorage(), multiple = false, form = null) {
   scene.querySelector = () => null;
   view.querySelectorAll = selector => selector === "[data-chest]" ? groups : [];
   view.closest = selector => selector === ".scene" ? scene : null;
-  const sounds = [], timers = [];
+  const sounds = [], timers = new Set();
   doc.addEventListener("babyz-chest-sound", event => sounds.push(event.detail.sound));
-  bindToyChest(doc, {localStorage: storage, Math: {random: () => 0},
-                     setTimeout(callback) { timers.push(callback); return callback; }});
+  const clock = {localStorage: storage, Math: {random: () => 0},
+    setTimeout(callback) { timers.add(callback); return callback; },
+    clearTimeout(callback) { timers.delete(callback); }};
+  bindToyChest(doc, clock);
   const key = key => selected().dispatchEvent(Object.assign(new Event("keydown"), {key}));
-  const press = (type, x, y, node = selected()) => node.dispatchEvent(Object.assign(new Event(type),
-    {isPrimary: true, button: 0, pointerId: 1, clientX: 10 + x / 2, clientY: 20 + y / 2}));
+  const press = (type, x, y, node = selected(), time = 0, pointerType = "mouse") => {
+    const {left, top, width, height} = view.getBoundingClientRect();
+    const event = Object.defineProperty(new Event(type, {cancelable: true}), "timeStamp", {value: time});
+    node.dispatchEvent(Object.assign(event, {isPrimary: true, button: 0, pointerId: 1, pointerType,
+      clientX: left + x * width / 1024, clientY: top + y * height / 768,
+      stopPropagation() { this.stopped = true; }}));
+    return event;
+  };
   function send(type, data, height = 20) {
     const attrs = {x: "-12", y: "-10", width: "24", height: String(height), display: "none"};
     const frame = Object.assign(element({}, attrs), {cloneNode: () => element({}, {...attrs})});
@@ -116,8 +125,11 @@ function house(storage = memoryStorage(), multiple = false, form = null) {
   }
   const drop = (point = [680, 550]) => send("babyz-chest-drop", {point, hand: [746, 599], slot: null});
   const restore = (slot, height) => send("babyz-chest-restore", {slot, accepted: false}, height);
+  function tick() {
+    for (const task of [...timers]) if (timers.delete(task)) task();
+  }
   return {...models.Frog, models, doc, view, scene, choice, previews, choose, key, press, drop, restore, sounds,
-          tick: () => timers.shift()()};
+          clock, timers, tick};
 }
 
 test("the travelling chest publishes its room bounds and takes a baby's nudge unless held", () => {
@@ -125,10 +137,10 @@ test("the travelling chest publishes its room bounds and takes a baby's nudge un
   const {view, key, press} = house(storage);
   const bump = () => view.dispatchEvent(new CustomEvent("babyz-chest-bump", {detail: {dx: 1, dy: -1}}));
   assert.equal(view.dataset.drawRect, "631,465,804,645");
-  press("pointerdown", 680, 550);
+  press("pointerdown", 710, 480);
   bump();
   assert.equal(view.dataset.drawRect, "631,465,804,645");
-  press("pointercancel", 680, 550);
+  press("pointercancel", 710, 480);
   key("Enter");
   assert.equal(view.dataset.drawRect, "631,413,804,645");
   bump();
@@ -151,6 +163,22 @@ test("a closed Frog checks the toy's point, chooses by the hand and chomps befor
     assert.deepEqual(shown(), [frame]);
   }
   assert.deepEqual(sounds, ["chomp"]);
+});
+
+test("the chest sends event 1 only for an accepted hand drop and names the copy put away", () => {
+  const {doc, drop, key, restore} = house(), heard = [];
+  doc.addEventListener("babyz-event-to-all", ({detail}) => heard.push(detail));
+  key("Enter");
+  assert.equal(restore(0).accepted, true);
+  assert.equal(drop([804, 550]).slot, null);
+  const accepted = drop();
+  assert.equal(accepted.slot, 5); // The open Frog raises the slots by 52 pixels.
+  for (let i = 1; i < accepted.slot; i++) restore(i);
+  assert.equal(drop().slot, null);
+  assert.equal(heard.length, 1);
+  assert.equal(heard[0].event, 1);
+  assert.equal(heard[0].toy, accepted.toy);
+  assert.equal(heard[0].fromHand, true);
 });
 
 test("the Towel sits low in its slot and comes out in the room the Frog has reached", () => {
@@ -218,16 +246,16 @@ test("a full Frog keeps unavailable toys and frees a slot only after the room ta
 test("a cancelled drag restores the Frog and a release keeps the room-scaled position and frees the hand", () => {
   const storage = memoryStorage();
   const {chest, scene, press, shown, tick} = house(storage);
-  press("pointerdown", 680, 550);
-  press("pointermove", 700, 560);
+  press("pointerdown", 710, 480);
+  press("pointermove", 730, 490);
   assert.equal(scene.dataset.heldToy, "babyz-chest");
   assert.equal(chest.getAttribute("transform"), "translate(651 475)");
-  press("pointercancel", 700, 560);
+  press("pointercancel", 730, 490);
   assert.equal(chest.getAttribute("transform"), "translate(631 465)");
   assert.equal(scene.dataset.heldToy, undefined);
-  press("pointerdown", 680, 550);
-  press("pointermove", 700, 560);
-  press("pointerup", 700, 560);
+  press("pointerdown", 710, 480);
+  press("pointermove", 730, 490);
+  press("pointerup", 730, 490);
   assert.equal(scene.dataset.heldToy, undefined);
   assert.deepEqual(shown(), ["DroppedA0"]);
   tick();
@@ -237,6 +265,163 @@ test("a cancelled drag restores the Frog and a release keeps the room-scaled pos
   const again = house(storage);
   assert.equal(again.chest.getAttribute("transform"), "translate(651 475)");
   assert.deepEqual(again.shown(), ["Open0", "OpenFront0"]);
+});
+
+test("each closed chest offers a grip on the top strip, a wider lid and no grip on its body", () => {
+  for (const name of ["Frog", "Hippo", "Chest"]) {
+    const {models, view, choose, press, scene} = house(memoryStorage(), true);
+    choose(name);
+    const {chest} = models[name], rect = view.dataset.drawRect;
+    const [x, y, right, bottom] = rect.split(",").map(Number);
+    for (const [a, b, cursor] of [[x + 50, y, "grab"], [right - 51, y + 29, "grab"],
+      [x + 49, y, "pointer"], [right - 50, y + 29, "pointer"], [x + 50, y + 30, "pointer"],
+      [x + 65, bottom - 1, "default"]]) {
+      press("pointerenter", a, b);
+      assert.equal(chest.style.cursor, cursor, name);
+      const down = press("pointerdown", a, b);
+      assert.ok(down.stopped && down.defaultPrevented, "the cabinet behind the chest must not receive the press");
+      if (cursor === "grab") {
+        assert.equal(scene.dataset.heldToy, view.id);
+        assert.equal(chest.style.cursor, "grabbing");
+        press("pointercancel", a, b);
+      } else {
+        assert.equal(scene.dataset.heldToy, undefined);
+        press("pointermove", a + 20, b);
+        press("pointerup", a + 20, b);
+      }
+      assert.equal(view.dataset.drawRect, rect);
+      assert.equal(chest.getAttribute("aria-expanded"), "false");
+    }
+    press("pointerdown", x + 70, y + 10);
+    press("pointerup", x + 70, y + 10);
+    assert.equal(chest.getAttribute("aria-expanded"), "true");
+    const [left, top] = view.dataset.drawRect.split(",").map(Number);
+    press("pointermove", left + 70, top + 10);
+    assert.equal(chest.style.cursor, "pointer");
+    press("pointerdown", left + 70, top + 10);
+    assert.equal(scene.dataset.heldToy, undefined);
+    press("pointerup", left + 70, top + 10);
+    assert.equal(chest.getAttribute("aria-expanded"), "false");
+  }
+});
+
+test("the touch grip grows inside the lid at phone size and allows drift during a tap", () => {
+  for (const width of [1024, 512, 375]) {
+    const {models, view, choose, press, scene} = house(memoryStorage(), true);
+    choose("Chest");
+    const {chest} = models.Chest;
+    view.getBoundingClientRect = () => ({left: 10, top: 20, width, height: width * 3 / 4});
+    const [x, y] = view.dataset.drawRect.split(",").map(Number);
+    const point = (type, a, b, tool = "touch") => press(type, x + a, y + b, chest, 0, tool);
+    const last = width === 1024 ? 29 : width === 512 ? 47 : 59;
+    const first = width === 375 ? 44 : 50;
+    for (const [a, b, tool] of [[first - 1, last], [first, last + 1], [70, 30, "pen"]]) {
+      point("pointerdown", a, b, tool);
+      assert.equal(scene.dataset.heldToy, undefined);
+      point("pointercancel", a, b, tool);
+    }
+    point("pointerdown", first, last);
+    assert.equal(scene.dataset.heldToy, view.id);
+    point("pointermove", first + 20, last);
+    assert.equal(view.dataset.drawRect.split(",")[0], String(x + 20));
+    point("pointercancel", first + 20, last);
+    // Four CSS pixels of drift still give a tap on the grip at each scale.
+    point("pointerdown", 70, 12);
+    point("pointerup", 70 + Math.round(4 * 1024 / width), 12);
+    assert.equal(scene.dataset.heldToy, undefined);
+    assert.equal(chest.getAttribute("aria-expanded"), "true");
+    assert.equal(view.dataset.drawRect.split(",")[0], String(x));
+  }
+});
+
+function movingHouse() {
+  const page = house(memoryStorage(), true);
+  const {scene, doc, clock, chest, timers, tick} = page;
+  const floor = height => selector => selector === "[data-room-floors]" ? {dataset: {
+    roomFloors: String(height), roomMaterials: "0", floorCell: "1024", roomLedges: "0,250,1024,300",
+  }} : null;
+  scene.querySelector = floor(500);
+  const drop = chest.querySelectorAll("[data-chest-frame]").find(frame => frame.dataset.chestFrame === "DroppedA");
+  for (const [name, value] of Object.entries({x: 0, y: -18, width: 174, height: 180})) drop.setAttribute(name, value);
+  bindToyMotion(doc, clock);
+  function settle() {
+    for (let i = 0; i < 60 && timers.size; i++) tick();
+    assert.equal(timers.size, 0);
+  }
+  return {...page, settle, floor, bounds: () => page.view.dataset.drawRect.split(",").map(Number)};
+}
+
+test("a loaded Frog dropped on a ledge falls past it and the next visit keeps the landing place", () => {
+  const {restore, press, view, bounds, settle, clock, items, key, sounds} = movingHouse();
+  restore(0);
+  const slot = items.children[0];
+  press("pointerdown", 710, 480);
+  press("pointermove", 210, 103, undefined, 30);
+  press("pointerup", 210, 103, undefined, 60);
+  assert.deepEqual(bounds(), [131, 70, 305, 250]);
+  settle();
+  assert.ok(bounds()[3] >= 520 && bounds()[3] < 590);
+  assert.equal(view.dataset.moving, undefined);
+  assert.equal(view.dataset.fall, undefined);
+  assert.deepEqual(sounds, ["noise", "noise"]); // The Frog draws pickup and drop from the same bank.
+  assert.equal(house(clock.localStorage).view.dataset.drawRect, view.dataset.drawRect);
+  key("Enter");
+  assert.equal(items.getAttribute("display"), "inline");
+  assert.equal(items.children[0], slot);
+});
+
+test("each chest limits a fast throw to 15 and slides with friction 70", () => {
+  for (const name of ["Frog", "Hippo", "Chest"]) {
+    const {choose, press, tick, settle, bounds, view} = movingHouse();
+    choose(name);
+    const [x, y] = bounds();
+    press("pointerdown", x + 65, y + 15);
+    press("pointermove", x + 165, y + 15, undefined, 30);
+    press("pointerup", x + 165, y + 15, undefined, 30);
+    assert.equal(view.dataset.moving, "");
+    tick();
+    assert.equal(bounds()[0], x + 115);
+    tick();
+    assert.equal(bounds()[0], x + 119);
+    settle();
+    assert.equal(bounds()[0], x + 121);
+    assert.equal(bounds()[1], y);
+  }
+});
+
+test("catching the dropping chest stops it and lost capture resumes just the interrupted fall", () => {
+  const {press, tick, bounds, settle, view, timers} = movingHouse();
+  press("pointerdown", 710, 480);
+  press("pointermove", 210, 103, undefined, 30);
+  press("pointerup", 210, 103, undefined, 60);
+  press("pointerdown", 210, 90, undefined, 75);
+  press("pointermove", 390, 140, undefined, 105);
+  const caught = view.dataset.drawRect;
+  tick();
+  assert.equal(timers.size, 0);
+  assert.equal(view.dataset.drawRect, caught);
+  press("lostpointercapture", 390, 140, undefined, 120);
+  assert.deepEqual(bounds(), [131, 88, 304, 268]);
+  settle();
+  assert.ok(bounds()[3] >= 520);
+  assert.ok(bounds()[0] < 155);
+});
+
+test("a travelling chest leaves its old room's timer and lands on the new floor even on a solo visit", () => {
+  for (const type of ["babyz-room-enter", "babyz-house-visit"]) {
+    const {press, tick, settle, bounds, timers, doc, view, floor} = movingHouse();
+    press("pointerdown", 710, 480);
+    press("pointermove", 510, 105, undefined, 30);
+    press("pointerup", 510, 105, undefined, 60);
+    tick();
+    const next = element({room: "Playroom"});
+    next.querySelector = floor(380);
+    view.closest = () => next;
+    doc.dispatchEvent(new Event(type));
+    assert.equal(timers.size, 1);
+    settle();
+    assert.ok(bounds()[3] >= 400 && bounds()[3] < 480);
+  }
 });
 
 function assertSelected(page, name) {
@@ -269,10 +454,10 @@ test("the red Chest needs an open lid, accepts four toys and uses its own pickup
   assert.equal(drop().slot, null);
   assert.equal(Chest.items.children.length, 0);
   assert.deepEqual(sounds, []);
-  press("pointerdown", 680, 550);
-  press("pointermove", 690, 550);
+  press("pointerdown", 710, 490);
+  press("pointermove", 720, 490);
   assert.deepEqual(Chest.shown(), ["GrabbedA0"]);
-  press("pointerup", 690, 550);
+  press("pointerup", 720, 490);
   tick();
   key("Enter");
   const places = Array.from({length: 4}, () => drop().slot);
@@ -293,12 +478,12 @@ test("Hippo moves its ears and finishes chewing without a belch before the chest
   choose("Hippo");
   assertSelected(page, "Hippo");
   assert.deepEqual(Hippo.shown(), ["RestingA0", "RestingEar0"]);
-  press("pointerdown", 680, 550);
-  press("pointermove", 700, 560);
+  press("pointerdown", 710, 470);
+  press("pointermove", 730, 480);
   assert.deepEqual(Hippo.shown(), ["GrabbedA0", "GrabEar0"]);
   choose("Chest");
   assertSelected(page, "Hippo");
-  press("pointercancel", 700, 560);
+  press("pointercancel", 730, 480);
   assert.deepEqual(Hippo.shown(), ["RestingA0", "RestingEar0"]);
   assert.notEqual(drop().slot, null);
   assert.deepEqual(Hippo.shown(), ["Chomp0"]);
@@ -317,9 +502,9 @@ test("changing the open chest keeps its displayed centre, selection and thumbnai
   const storage = memoryStorage(), page = house(storage, true);
   const {choose, models, press, key, tick} = page;
   assertSelected(page, "Frog");
-  press("pointerdown", 680, 550);
-  press("pointermove", 700, 560);
-  press("pointerup", 700, 560);
+  press("pointerdown", 710, 480);
+  press("pointermove", 730, 490);
+  press("pointerup", 730, 490);
   tick();
   key("Enter");
   // The open Frog at (651,475) centres on (737,539). The alternatives have

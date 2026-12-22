@@ -157,11 +157,11 @@ test("the playback updates the baby before each frame of the entry and before it
   const seen = [], timers = [];
   const clock = {setTimeout(callback) { timers.push(callback); return timers.length; }, clearTimeout() {}};
   const playback = createEntryPlayback(2, frame => seen.push(frame), clock);
-  playback.onUpdate = () => seen.push("update");
+  playback.onUpdate = first => seen.push(first ? "start" : "update");
   playback.onEnd = () => seen.push("end");
   playback.play();
   while (timers.length) timers.shift()();
-  assert.deepEqual(seen, ["update", 0, "update", 1, "update", "end"]);
+  assert.deepEqual(seen, ["start", 0, "update", 1, "update", "end"]);
   // A frame the player chooses is shown without an update.
   seen.length = 0;
   playback.seek(1);

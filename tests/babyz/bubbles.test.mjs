@@ -16,6 +16,9 @@ import {
 } from "../../web/babyz/bubbles.mjs";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
 
+const INIT_BUBBLE = [300, 10, 11, 11, 5, 11, 11, 11, 11, 11];
+const SUIT_BUBBLE = [...INIT_BUBBLE, 41, 41, 41, 21];
+
 // A machine's body whose draw rectangle is 66 pixels square about `at`, with six UsedA frames as the installed
 // filmstrip has. `pick` answers each draw from its range, 0 unless given. A bubble's view is 6 pixels square for size
 // class 0 and two more for each class above, with four Used frames and one Pop frame. The shell's rectangle is 640 by
@@ -340,12 +343,12 @@ test("a room that the page hides keeps its bubbles as they are", () => {
 test("the machine sends event 5 about its new bubble at a draw below 20 in 100, after the bubble's draws", () => {
   // The bubble is a sprite of toy type 10, Flies 10 and Mouselike 20, which the hand cannot take.
   assert.deepEqual(BUBBLE_SPRITE, {type: 10, flies: 10, mouselike: 20, grabable: false});
-  // The bubble draws its life and its class, and the machine then its chance (0x100015fb-0x1000160f).
+  // The machine draws the launch angle after InitBubble and then the event chance (0x100015ae-0x1000160f).
   for (const [chance, events] of [[20, []], [19, [[5, {...BUBBLE_SPRITE, rect: [287, 179, 293, 185]}]]]]) {
     still();
     const fixture = machine({pick: range => range === 100 ? chance : 0});
     fixture.advance();
-    assert.deepEqual([fixture.asked, fixture.events, fixture.heard], [[300, 10, 100], events, ["pump"]]);
+    assert.deepEqual([fixture.asked, fixture.events, fixture.heard], [[...INIT_BUBBLE, 3, 100], events, ["pump"]]);
     fixture.drain();
   }
 });
@@ -359,8 +362,9 @@ test("a bubble inside the shell's rectangle sends event 19 at a draw below 10 in
   const {state, asked, events, advance, run, drain} = machine({pick});
   advance();
   state.away = true;
+  const made = asked.length;
   run(41);
-  assert.deepEqual([asked.slice(3).includes(100), events], [false, []]);
+  assert.deepEqual([asked.slice(made).includes(100), events], [false, []]);
   // The 42nd update draws the chance before the walks of its speed, its angle and the wind's.
   chance = 9;
   let before = asked.length;
@@ -531,33 +535,33 @@ test("the bubble suit makes a bubble at a chance of 5 in 100 in each update, abo
   // A draw of 5 from 100 fails the chance and one of 4 passes it. The bubble draws its life and its class, and the
   // suit then its offsets, rand2(-20, 20) each: 40 puts it 20 pixels right of the point and 5 puts it 15 above.
   let chance = 5;
-  const offsets = [40, 5];
+  const offsets = [40, 5, 20];
   const pick = range => range === 100 ? chance : range === 41 ? offsets.shift() : 0;
   const {views, asked, advance, drain} = suit({pick});
   advance();
   assert.deepEqual([asked, views.length], [[100], 0]);
   chance = 4;
   advance();
-  assert.deepEqual(asked, [100, 100, 300, 10, 41, 41]);
+  assert.deepEqual(asked, [100, 100, ...SUIT_BUBBLE]);
   assert.deepEqual([views.length, views[0].size, views[0].at, views[0].shown], [1, 0, [320, 185], ["Used0 0"]]);
   // The next update draws the suit's chance, and then the bubble's update its random walks.
   chance = 5;
   advance();
-  assert.deepEqual(asked.slice(6), [100, 2, 2, 2, 2]);
+  assert.deepEqual(asked.slice(2 + SUIT_BUBBLE.length), [100, 2, 2, 2, 2]);
   drain();
 });
 
 test("the bubble suit goes away with a burst of rand2(4, 8) bubbles or without one, and blows no more", () => {
   still();
-  // Every chance fails, and a draw of 2 from five makes six bubbles, each with its life, its class and its offsets.
+  // Every chance fails, and a draw of 2 from five makes six bubbles, each with its own launch velocity.
   const {state, views, asked, advance, drain} = suit({pick: range => range === 100 ? 99 : range === 5 ? 2 : 0});
   advance();
   state.hooks.goAway(true);
-  assert.deepEqual(asked, [100, 5, ...Array.from({length: 6}, () => [300, 10, 41, 41]).flat()]);
+  assert.deepEqual(asked, [100, 5, ...Array(6).fill(SUIT_BUBBLE).flat()]);
   assert.equal(views.length, 6);
   // The suit's update has ended, and only the bubbles draw.
   advance();
-  assert.equal(asked.slice(26).includes(100), false);
+  assert.equal(asked.slice(2 + 6 * SUIT_BUBBLE.length).includes(100), false);
   drain();
   // Sent away without its burst, the suit draws nothing.
   const quiet = suit();
@@ -667,9 +671,46 @@ test("a bubble of the tub draws its adjectives, its place above the tub and its 
   // 15, and draws its speed, rand2(-20, 20) and rand2(10, 30).
   const {views, asked, blow, drain} = tub({pick: range => range === 219 ? 9 : range === 31 ? 15 : 0});
   blow();
-  assert.deepEqual(asked, [300, 10, 11, 11, 5, 11, 11, 11, 11, 11, 219, 31, 41, 21]);
+  assert.deepEqual(asked, [...INIT_BUBBLE, 219, 31, 41, 21]);
   assert.deepEqual([views.length, views[0].size, views[0].at, views[0].shown], [1, 0, [400, 575], ["Used0 0"]]);
   drain();
+});
+
+test("only a visible tower gets the room's bubbles with their launch angles, once per update", t => {
+  still();
+  const pump = machine({pick: range => range === 3 ? 2 : 0});
+  const worn = suit({pick: range => range === 41 ? 40 : 0});
+  const bath = tub({pick: range => range === 21 ? 20 : 0});
+  pump.advance();
+  pump.state.away = true;
+  worn.advance();
+  worn.state.hooks.goAway(false);
+  bath.blow();
+  bath.blow();
+  for (const [fixture, heading, count] of [[pump, Math.PI + 0.2, 1], [worn, Math.fround(Math.atan2(-10, 20)), 1],
+                                          [bath, Math.fround(Math.atan2(-30, -20)), 2]]) {
+    const {body: {scene}, state, advance, drain} = fixture;
+    t.after(() => { state.hidden = false; drain(); });
+    const hits = [];
+    scene.dispatchEvent = event => hits.push([event.type, event.detail]);
+    advance();
+    scene.babyzHasBlockStructure = true;
+    state.hidden = true;
+    advance();
+    assert.deepEqual(hits, []);
+    state.hidden = false;
+    advance();
+    const bubbles = roomBubbles(scene);
+    assert.equal(bubbles.length, count);
+    assert.notEqual(bubbles[0].angle, heading);
+    assert.deepEqual(hits, [["babyz-block-bump", {rolling: true,
+      bubbles: bubbles.map(({sprite}) => ({rect: sprite.rect, heading}))}]]);
+    state.cursor = bubbles[0].at;
+    advance();
+    assert.equal(hits.length, 2);  // Pop still draws.
+    advance();
+    assert.equal(hits.length, 2);
+  }
 });
 
 test("the tub makes no bubble and draws nothing for one while 40 exist", () => {
@@ -753,6 +794,15 @@ test("the visible empty tub gets one chance every 30 ms and a draw below 3 makes
   run(30);
   assert.deepEqual([state.draws, bubbles[0].life], [115, 102]);
   state.hidden = false;
+  drain();
+});
+
+test("a bubble starts at the moved waterline even when the tub is empty", () => {
+  const {state, scene, run, drain, bubbles} = emptyTub();
+  scene.dataset.bathtubRect = "283,410,521,520";
+  state.roll = 2;
+  run(1);
+  assert.deepEqual(bubbles[0].at, [295, 453]);
   drain();
 });
 

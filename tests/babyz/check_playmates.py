@@ -72,13 +72,20 @@ def lift(page, scene, prefix):
           const [gx, gy] = data.grabCenter.split(",").map(Number);
           const other = [...scene.querySelectorAll("use[data-house-baby]")].filter(p => p !== pose)
             .map(p => p.getBoundingClientRect());
+          const matrix = pose.getScreenCTM(), offsets = [-2, 0, 2];
+          // A press rounded to whole pixels can land on a nearby toy or
+          // on the edge of the baby in front.
+          function clear(x, y) {
+            const hit = document.elementFromPoint(x, y);
+            return hit?.closest(".scene") === scene &&
+              !hit.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest,#house-controls");
+          }
           for (const [, x, y, radius] of JSON.parse(data.hitBalls).sort((a, b) => b[3] - a[3])) {
             if (radius < 4 || Math.abs(gx - x) > 70 || Math.abs(gy - y) > 70) continue;
-            const p = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM());
-            if (other.some(r => r.left <= p.x && p.x <= r.right && r.top <= p.y && p.y <= r.bottom)) continue;
-            const hit = document.elementFromPoint(p.x, p.y);
-            if (hit?.closest(".scene") === scene &&
-                !hit.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest")) return [p.x, p.y];
+            const p = new DOMPoint(x, y).matrixTransform(matrix);
+            const px = Math.round(p.x), py = Math.round(p.y);
+            if (other.some(r => r.left - 2 <= px && px <= r.right + 2 && r.top - 2 <= py && py <= r.bottom + 2)) continue;
+            if (offsets.every(dx => offsets.every(dy => clear(px + dx, py + dy)))) return [px, py];
           }
           return null;
         }""")
@@ -197,7 +204,13 @@ def check_playmates(browser, house, *, visit, name_baby):
         for name in (active, first):
             expect(hints).not_to_contain_text(name + " —")
         page.keyboard.press("Escape")
-        visit(page, "Nursery")
+        # The list and the pictured house send the same group to the next room.
+        go_to = page.locator('button[popovertarget="house-goto"]')
+        go_to.press("Enter")
+        expect(page.locator('[data-go-to="Playroom"]')).to_be_disabled()
+        page.locator('[data-go-to="Nursery"]').press("Enter")
+        expect(page.locator("#house-goto")).to_be_hidden()
+        expect(go_to).to_be_focused()
         see_group(page, guests, "Nursery")
         expect(scene.locator('use[data-playmate][display="none"]')).to_have_count(2)
         for room in ("Attic", "Back Yard", "Family Room", "Clothes Closet", "Kitchen", "Playroom"):

@@ -1891,6 +1891,26 @@ class InstalledMediaTests(unittest.TestCase):
             self.assertGreaterEqual(address - self.base, data.VirtualAddress + data.SizeOfRawData)
             self.assertLess(address - self.base, data.VirtualAddress + data.Misc_VirtualSize)
 
+    def test_microphone_practice(self):
+        # Dialog 242 loads the vocabulary and resets the attempt count only on entry.
+        self.assertEqual(self.called(0x51cdf4), 0x5080eb)
+        self.assertEqual(self.code(0x51cdf9, 10).hex(), "c70524627c0000000000")
+        # Try another word (1266) picks a new place, redrawing a repeat if there are at least two.
+        self.assertEqual(self.code(0x51cf5c, 16).hex(), "81bd70fffffff20400000f84b6000000")
+        self.assertEqual(self.code(0x51d046, 26).hex(), "8b4da43b0d28627c00752c8b15c45d7c00895584837d84027c1d")
+        # The recognized text is compared with the target. A match presses Try another word.
+        self.assertEqual(self.called(0x51d25c), STRCMP)
+        self.assertEqual(self.code(0x51d2a0, 12).hex(), "6a0068f20400006811010000")
+        self.assertEqual(self.called(0x51d2b2), 0x51cd52)
+        self.assertEqual(self.text(0x51d1a3), "Try %d: Failed to recognize anything.")
+        self.assertEqual(self.text(0x51d272), "Try %d: Recognized %s!  Now let's try another word.")
+        self.assertEqual(self.text(0x51d2c4), "Try %d: Recognized %s!")
+        self.assertEqual(self.code(0x51d30c, 15).hex(), "8b1524627c0083c201891524627c00")
+        # Done and window close both clear the handle checked by UpdateVoiceRecPracticeDialog.
+        for at in (0x51cf71, 0x51d0a1):
+            self.assertEqual(self.code(at, 10).hex(), "c70520627c0000000000")
+        self.assertEqual(self.code(0x51d153, 9).hex(), "833d20627c00007505")
+
     def test_strings_dialogs_and_menus(self):
         pe = PeFile(GAME / EXE)
         self.assertEqual({number: string(pe, number) for number in STRINGS}, STRINGS)
@@ -2106,6 +2126,16 @@ class InstalledMediaTests(unittest.TestCase):
                           for row in converted["concepts"] if row["name"] in GLOBAL_WORDS}, GLOBAL_WORDS)
 
     def test_photable_room_sprites(self):
+        # DoPhotoDialog passes the control sprite (+0x174) separately from the babies' rectangle.
+        self.assertEqual(self.code(0x505c1c, 7).hex(), "ff927401000050")
+        self.assertEqual(self.called(0x505c29), self.exports[PHOTO_RECT])
+        # Save left, right, top and bottom at -30h, -28h, -2ch, -24h before taking the control's bounds.
+        self.assertEqual(self.code(0x504e75, 56).hex(),
+                         "8b450c8b08894dd08b550c8b42088945d88b4d0c8b51048955d48b450c8b480c894ddc"
+                         "837d08000f84d90000008b55088b028b4d08ff5038")
+        # Compare against those saved edges. Touching an edge alone fails the overlap test.
+        self.assertEqual(self.code(0x505144, 32).hex(),
+                         "8b45d03b45e87d248b4dd43b4dec7d1c8b55d83b55e07e148b45dc3b45e47e0c")
         # GetPhotoRectAndList requests the room's direct sprites. The player draws its own attachments.
         self.assertEqual(self.code(0x504fa4, 4).hex(), "6a006a00")
         self.assertEqual(self.called(0x504fb7), 0x506140)
@@ -2131,6 +2161,19 @@ class InstalledMediaTests(unittest.TestCase):
         self.assertEqual(flowers.get_data(0x5684 + 0x1f4, 4).hex(), "b8410010")
         self.assertEqual(flowers.get_data(0x41b8, 6).hex(), "ff2550520010")
         self.assertEqual(imports[0x10005250], b"?GetPhotable@AlpoSprite@@UBE_NXZ")
+
+    def test_only_the_disc_can_go_in_the_crib_or_on_a_high_chair(self):
+        # Record clicks use the common hand release. GetBaskable reads the byte that the
+        # disc constructor sets and the player's clears. Both fixtures ask the same slot.
+        self.assertEqual(self.called(0x63bed8), 0x64029f)
+        self.assertEqual(self.code(0x40e58a, 6).hex(), "8a80cc3d0000")
+        self.assertEqual(self.code(0x63adaf, 7).hex(), "c680cc3d000001")
+        self.assertEqual(self.code(0x638cea, 7).hex(), "c681cc3d000000")
+        for at in (0x6710aa, 0x62cfc8):
+            self.assertEqual(self.code(at, 6).hex(), "ff92c0010000")
+        # The disc has size 100. Its SetUsed returns immediately when the tray shakes.
+        self.assertEqual(self.code(0x63bf2e, 18).hex(), "6a646a088b45fc8b108b4dfcff923c020000")
+        self.assertEqual(self.code(0x63bcfa, 13).hex(), "558bec51894dfc8be55dc20400")
 
     def test_the_record_colour_table(self):
         colours = [self.data_string(struct.unpack("<I", self.code(COLOUR_TABLE + 4 * index, 4))[0])

@@ -28,7 +28,9 @@ import {readFileSync} from "node:fs";
 import {BABY_NAMES, memoryStorage} from "./tests/babyz/kept-baby-fixture.mjs";
 import assert from "node:assert/strict";
 import {savedBabyLayout, savedToyMatrix} from "./web/babyz/save-layout.mjs";
-import {adoptionUuid, frameBabySave, readBabySaveParts} from "./web/babyz/save-copy.mjs";
+import {adoptionUuid, frameBabySave, readBabySaveParts, replaceBabyPortrait, separateBabyRetake}
+  from "./web/babyz/save-copy.mjs";
+import {babyHeadshot} from "./web/babyz/live-models.mjs";
 import {adoptionSave} from "./web/babyz/adoption-save.mjs";
 import {writeGameDib} from "./web/babyz/game-dib.mjs";
 import {babyJustAteSomething} from "./web/babyz/meals.mjs";
@@ -38,7 +40,7 @@ import {HOUSE_SAVE_BYTES, keepBaby, readKeptBaby, ADOPTION_PREFIX, babyzClothesK
   babyzDiaperKey, babyzFamiliarKey, babyzFavoriteFoodKey,
   babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey} from "./web/babyz/storage.mjs";
 
-const {cache, baby, progress, catalog, words} = JSON.parse(readFileSync(0, "utf8"));
+const {cache, baby, progress, catalog, words, model} = JSON.parse(readFileSync(0, "utf8"));
 baby.name = BABY_NAMES.kept;
 const id = randomBytes(32).toString("hex");
 const records = new Map([[ADOPTION_PREFIX + id, JSON.stringify(baby)]]);
@@ -115,13 +117,25 @@ const encounters = new Map([[peer, {value: 72, lastInteraction: now, lastThrow: 
 const played = transferPlaymates(changed, new Map([[uuid, peer]]), encounters, HOUSE_SAVE_BYTES);
 assert.equal(played.partial, false);
 changed = played.bytes;
+if (model) {
+  // Retake only after the variable-length words, encounters and toy records have moved the portrait.
+  const {materials, variationSeed} = savedBabyLayout(changed);
+  const retake = babyHeadshot(model, {appearance: baby.appearance, seed: variationSeed, materials,
+    outfit: progress.clothes, fatness: readCareFields(changed).fatness, spots: progress.illness.spots});
+  const download = replaceBabyPortrait(changed, retake, HOUSE_SAVE_BYTES);
+  const separated = separateBabyRetake(save, download, HOUSE_SAVE_BYTES);
+  assert.deepEqual(separated.copy, changed);
+  assert.deepEqual(separated.portrait, retake);
+  assert.equal(typeof model.frames[1123].frame, "string");
+  changed = download;
+}
 assert.deepEqual(readKeptBaby(house, id).save, save);
 process.stdout.write(JSON.stringify([baby.name, ...[save, changed].map(bytes => Buffer.from(bytes).toString("base64"))]));
 """
 
 
 class TransferChecks:
-    def check_transfer(self, module, form, words):
+    def check_transfer(self, module, form, words, *, model=None):
         seed = 16777317
         care = dict(energy=61, fullness=75, fatness=64, sickness=15, medicine=11, illness=6, chickenPox=30,
                     lastMealTime=1000000001, savedTime=1000000123)
@@ -138,7 +152,8 @@ class TransferChecks:
         if words:
             # One changed strength, plus an unpractised word in the complete dictionary.
             progress["words"] = words[:1]
-        inputs = dict(cache=adoption_cache_runs(module), baby=baby, progress=progress, catalog=catalog, words=words)
+        inputs = dict(cache=adoption_cache_runs(module), baby=baby, progress=progress, catalog=catalog, words=words,
+                      model=model)
         result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", TRANSFER],
                                 cwd=Path(__file__).resolve().parents[2], input=json.dumps(inputs), encoding="utf-8",
                                 stdout=subprocess.PIPE, check=True, timeout=10)
@@ -229,7 +244,14 @@ class TransferChecks:
         self.assertEqual(struct.unpack_from("<ii16sh", learned, 4 + (count - 1) * 26), (1, count - 1, bytes(16), 142))
         scores_at = 4 + count * 26 + 8 + count * 4 + 2
         self.assertEqual(struct.unpack_from("<6i", learned, scores_at), (5, 0, 0, -42 if words else 0, 0, 0))
-        self.assertEqual(copy[after["portraits"]], save[layout["portraits"]])
+        if model is None:
+            self.assertEqual(copy[after["portraits"]], save[layout["portraits"]])
+        else:
+            _, (retake,) = saved_body_and_portraits(copy)
+            width, height, pixels, _ = indexed_bitmap(retake)
+            self.assertEqual((width, height, pixels[0]), (200, 150, 177))
+            self.assertNotEqual(pixels[75 * width + 100], 177)
+            self.assertGreater(pixels.count(244), 0)
         return save, copy
 
 

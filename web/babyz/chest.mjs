@@ -24,7 +24,8 @@ export function bindToyChest(doc, clock = globalThis) {
   const occupied = new Map();
   const [, , width, height] = view.getAttribute("viewBox").split(" ").map(Number);
   let chest, items, frames, slots, sounds, opened, closed;
-  let x, y, open = false, drag = null, timer = null;
+  let x, y, open = false, drag = null, timer = null, motion = null, dropFrame = null;
+  view.dataset.floorOffset = "20"; // Sprite_Case::InitCase, adjective 22 (0x681386).
 
   function preview() {
     for (const picture of doc.querySelectorAll("[data-chest-preview]")) {
@@ -42,6 +43,7 @@ export function bindToyChest(doc, clock = globalThis) {
       preview();
     }
     items = chest.querySelector("[data-chest-items]");
+    items.setAttribute("cursor", "grab");
     frames = Array.from(chest.querySelectorAll("[data-chest-frame]"));
     for (const image of frames) {
       if (image.dataset.chestFrame === "OpenFront") image.setAttribute("pointer-events", "none");
@@ -62,7 +64,7 @@ export function bindToyChest(doc, clock = globalThis) {
     }
   }
   function bounds() {
-    const [left, top, right, bottom] = open ? opened : closed;
+    const [left, top, right, bottom] = dropFrame ?? (open ? opened : closed);
     view.dataset.drawRect = [x + left, y + top, x + right, y + bottom].join(",");
   }
   function move(a, b) {
@@ -85,6 +87,15 @@ export function bindToyChest(doc, clock = globalThis) {
     }
     items.setAttribute("display", open ? "inline" : "none");
     chest.setAttribute("aria-expanded", String(open));
+    // The grip is rectangular even where the top row of the picture is transparent.
+    chest.setAttribute("pointer-events", open ? "visiblePainted" : "visible");
+    // The first DroppedA of the Frog ends 18 pixels above its resting frame.
+    dropFrame = null;
+    if (frame?.dataset.chestFrame === "DroppedA" && frame.getAttribute("width")) {
+      const [l, t, w, h] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
+      dropFrame = [l, t, l + w, t + h];
+    }
+    bounds();
   }
   function play(...groups) {
     const sequence = frames.filter(image => groups.includes(image.dataset.chestFrame));
@@ -97,13 +108,13 @@ export function bindToyChest(doc, clock = globalThis) {
     }
     advance();
   }
-  function busy() {
+  function busy(catchDrop = false) {
     const scene = view.closest(".scene");
-    return drag || timer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]');
+    return drag || (timer !== null && !(catchDrop && motion && dropFrame)) ||
+      scene.dataset.heldToy || scene.querySelector('[data-held="true"]');
   }
   function toggle() {
     open = !open;
-    bounds();
     sound(open ? "open" : "close");
     draw();
     save();
@@ -145,6 +156,8 @@ export function bindToyChest(doc, clock = globalThis) {
     }
     add(detail, slot);
     detail.slot = slot;
+    // AddInHostExtraCode sends event 1 with the former holder only on a real drop (0x641cbc).
+    doc.dispatchEvent(new CustomEvent("babyz-event-to-all", {detail: {event: 1, toy: detail.toy, fromHand: true}}));
     if (!open) {
       sound("chomp");
       play("Chomp", "Belch");
@@ -159,8 +172,25 @@ export function bindToyChest(doc, clock = globalThis) {
 
   function point(event) {
     const bounds = view.getBoundingClientRect();
-    return [Math.round((event.clientX - bounds.left) * width / bounds.width),
-            Math.round((event.clientY - bounds.top) * height / bounds.height)];
+    const sx = width / bounds.width, sy = height / bounds.height;
+    return [Math.round((event.clientX - bounds.left) * sx), Math.round((event.clientY - bounds.top) * sy), sx, sy];
+  }
+  function controls(event) {
+    const [a, b, sx, sy] = point(event), u = a - x, v = b - y;
+    const [left, top, right] = dropFrame ?? closed;
+    const lid = numbers(open ? chest.dataset.openToggle : chest.dataset.toggle);
+    const button = inside([u, v], dropFrame ? [left + lid[0], top, right - lid[0], top + lid[3]] : lid);
+    // FixRects insets the closed grip 50 pixels on both sides and ends it 30 below the top
+    // (0x682b83–0x682bc2). Allow a finger 24 CSS pixels where the lid has room.
+    const touch = event.pointerType === "touch";
+    const inset = touch ? Math.min(50, (right - left - 24 * sx) / 2) : 50;
+    const grip = !open && button && left + inset <= u && u < right - inset && v < top + (touch ? Math.max(30, 24 * sy) : 30);
+    return {a, b, button, grip, threshold: touch ? Math.max(3, 5 * sx) : 3};
+  }
+  function hover(event) {
+    if (drag || event.pointerType === "touch") return;
+    const {grip, button} = controls(event);
+    chest.style.cursor = grip ? "grab" : button ? "pointer" : "default";
   }
   function keydown(event) {
     if (event.target !== chest || event.repeat || !["Enter", " "].includes(event.key)) return;
@@ -168,43 +198,91 @@ export function bindToyChest(doc, clock = globalThis) {
     if (!busy()) toggle();
   }
   function press(event) {
-    if (!event.isPrimary || event.button !== 0 || busy()) return;
-    const [a, b] = point(event);
-    const button = inside([a - x, b - y], numbers(open ? chest.dataset.openToggle : chest.dataset.toggle));
+    if (!event.isPrimary || event.button !== 0 || busy(true)) return;
+    const control = controls(event), {a, b, button, grip} = control;
     if (open && !button) return;
+    // On the closed body RunClicks sets s_UserStop before testing the grip
+    // (0x640535). A press must not reach a cabinet behind the chest.
     event.preventDefault();
     event.stopPropagation();
-    drag = {id: event.pointerId, x, y, a, b, button, moved: false};
+    if (!button) return;
+    motion?.stop();
+    if (timer !== null) {
+      clock.clearTimeout(timer);
+      timer = null;
+      draw();
+    }
+    drag = {id: event.pointerId, scene: view.closest(".scene"), x, y, ...control, moved: false,
+      tick: Math.floor(event.timeStamp / 30), at: [a, b], previous: [a, b]};
     chest.setPointerCapture(event.pointerId);
-    view.closest(".scene").dataset.heldToy = view.id;
+    if (grip) {
+      drag.scene.dataset.heldToy = view.id;
+      chest.style.cursor = "grabbing";
+    }
   }
   function slide(event) {
-    if (event.pointerId !== drag?.id || open) return;
+    if (!drag) return hover(event);
+    if (event.pointerId !== drag.id) return;
     const [a, b] = point(event), dx = a - drag.a, dy = b - drag.b;
+    const tick = Math.floor(event.timeStamp / 30);
+    if (tick !== drag.tick) drag.previous = drag.at;
+    drag.tick = tick;
+    drag.at = [a, b];
     if (!drag.moved) {
-      if (Math.hypot(dx, dy) < 3) return;
+      if (Math.hypot(dx, dy) < drag.threshold) return;
+      if (!drag.grip) {
+        drag.button = false;
+        return;
+      }
       drag.moved = true;
       sound("pickup");
       draw();
     }
     move(drag.x + dx, drag.y + dy);
   }
+  // AlpoSprite::DoDefaultPhysics caps the active case at 15 (0x645625).
+  // InitCase sets friction 70. The constructor disables ledges (0x680a05).
+  function fall(dx = 0, dy = 0, fromRest = false) {
+    motion?.stop();
+    const scale = Math.min(1, 15 / Math.hypot(dx, dy));
+    const detail = {
+      toy: view, scene: view.closest(".scene"), width, height, dx: dx * scale, dy: dy * scale, fromRest,
+      landsOnLedges: false, elasticity: 0, friction: () => 70, position: () => [x, y], place: at => move(...at),
+      bounds() {
+        const [left, top, right, bottom] = dropFrame ?? (open ? opened : closed);
+        return {left, top, right, bottom};
+      },
+      contact() {},
+      rest() { motion = null; save(); },
+    };
+    doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail}));
+    motion = detail.stop ? detail : null;
+  }
   function release(event) {
     if (event.pointerId !== drag?.id) return;
+    if (event.type === "pointerup") slide(event);
     const before = drag;
     drag = null;
-    delete view.closest(".scene").dataset.heldToy;
+    if (before.grip) delete before.scene.dataset.heldToy;
     if (event.type !== "pointerup") {
       move(before.x, before.y);
       draw();
+      motion?.resume();
     } else if (before.moved) {
       sound("drop");
       play("DroppedA");
+      fall(before.at[0] - before.previous[0], before.at[1] - before.previous[1]);
       save();
-    } else if (before.button) toggle();
+    } else {
+      if (before.button) toggle();
+      motion?.resume();
+    }
+    chest.style.cursor = "default";
+    if (event.type === "pointerup") hover(event);
   }
   for (const node of chests.values()) {
     node.addEventListener("keydown", keydown);
+    node.addEventListener("pointerenter", hover);
     node.addEventListener("pointerdown", press);
     node.addEventListener("pointermove", slide);
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) node.addEventListener(type, release);
@@ -215,6 +293,15 @@ export function bindToyChest(doc, clock = globalThis) {
     move(x + dx, y + dy);
     save();
   });
+
+  // The house moves the same chest to the next room. Leave no motion queued
+  // on the old room's clock that could move it again on a later visit.
+  function arrive() {
+    const scene = view.closest(".scene");
+    if (drag && drag.scene !== scene) release({type: "pointercancel", pointerId: drag.id});
+    if (motion && motion.scene !== scene) fall(0, 0, true);
+  }
+  for (const type of ["babyz-room-enter", "babyz-house-visit"]) doc.addEventListener(type, arrive);
 
   function centre() {
     const [a, b, c, d] = open ? opened : closed;
@@ -244,6 +331,7 @@ export function bindToyChest(doc, clock = globalThis) {
       item.toy.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail}));
     });
     draw();
+    if (motion) fall(0, 0, true);
     save();
   }
   const form = doc.getElementById("house-options-form");

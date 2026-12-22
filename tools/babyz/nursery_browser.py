@@ -189,6 +189,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
     # select the first baby by omitting babyz:house-baby.
     house_first = sha256(b"Babyz Reframed stock house").hexdigest()
     if stock_house:
+        accept += ",.lkv"
         development += f' data-adoption-id="{house_first}" data-adoption-name="Baby"'
         # baby.dat gives the appearances in code order and uses a different outfit list for each sex.
         options = ['<option value="">Default (CU)</option>']
@@ -198,6 +199,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
                            for index, name in enumerate(choices, 1))
         download = ('<button type="button" id="babyz-download-baby" hidden disabled>Download .baby</button>'
                     '<button type="button" id="babyz-download-portrait" hidden disabled>Download with new picture...</button>'
+                    '<button type="button" id="babyz-restore-adoption" hidden disabled '
+                    'title="Restore this baby’s progress from a household ZIP. Save a first baby before backing up.">'
+                    'Restore this baby from ZIP...</button>'
+                    '<input hidden id="babyz-restore-adoption-file" type="file" accept=".zip,application/zip">'
                     '<button type="button" id="babyz-download-adoption" hidden disabled '
                     'title="Save this baby’s name, appearance, care, clothes and learning in a Babyz Reframed file. '
                     'Books, photos and other babies stay here.">Download adoption</button>'
@@ -218,9 +223,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <form id="babyz-stock-form">
 <div id="babyz-stock-choice">
 <canvas id="babyz-stock-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
-<label>Baby <select id="babyz-stock-list" disabled></select></label>
+<label>Baby <select id="babyz-stock-list" aria-describedby="babyz-stock-editing" disabled></select></label>
 <button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
 </div>
+<output id="babyz-stock-editing" aria-live="polite"></output>
 <label>Name
 <input id="babyz-stock-name" maxlength="255" required disabled></label>
 <label>Appearance <select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
@@ -901,6 +907,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
     elif toy_name in NEW_TOY_GRAVITY:
         settings += f' data-gravity="{NEW_TOY_GRAVITY[toy_name]}"'
+    if toy_name in CARRIED_MODULES and not garment and toy_name != "Medicine Dropper":
+        settings += f' data-toy-module="{escape(toy_name)}"'
+        if hidden and not larger_only:
+            settings += ' data-closet-model=""'
     adjectives = placement.adjectives if placement is not None else ()
     if not adjectives and (fixed := FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name)):
         # InitToy sets kind 6. AlpoSprite starts with gravity 50, floor offset 0 and slot 38 at 0.

@@ -337,18 +337,37 @@ function layerRoom(layer, clock) {
     ? [pane(scene.querySelector("[data-nursery-window]"), numbers(frame), layer.getAttribute("data-sill").split(" ").map(numbers))]
     : JSON.parse(layer.getAttribute("data-windows") ?? "[]").map(([name, rect, sill]) =>
         pane(scene.querySelector(`[data-nursery-window="${name}"]`), rect, sill));
+  // PetModule::DoDrawFrame sets the cursor sprite's draw point from the hand (0x61166a).
+  // Moving the cursor changes its position directly, leaving GetSpeed at zero.
   let hand = null;
-  scene.addEventListener("pointermove", event => {
+  function trackHand(event) {
+    if (event.isPrimary === false) return;
     const box = scene.getBoundingClientRect(), scale = width / box.width;
     hand = [Math.round((event.clientX - box.left) * scale), Math.round((event.clientY - box.top) * scale)];
-  });
-  for (const event of ["pointerleave", "pointercancel"]) scene.addEventListener(event, () => { hand = null; });
+  }
+  for (const type of ["pointermove", "pointerdown"]) scene.addEventListener(type, trackHand, {capture: true});
+  for (const type of ["pointerleave", "pointercancel", "pointerup"]) scene.addEventListener(type, event => {
+    // Capture also sees a pointer leaving one drawing for another in the same room.
+    if (type === "pointerleave" && event.target !== scene) return;
+    if (event.isPrimary !== false && (type !== "pointerup" || event.pointerType === "touch")) hand = null;
+  }, {capture: true});
 
   // A butterfly aims halfway across and a quarter down the target (0x1000209e-0x100020ee).
   function perch(toy) {
     // A butterfly keeps its target while its room is hidden. The chest may have carried that toy elsewhere.
+    const data = toy.dataset;
     if (!toy.isConnected || toy.closest(".scene") !== scene || toy.closest('[display="none"]') ||
-        toy.dataset.held || toy.dataset.babyHolder || scene.dataset.heldToy === toy.id || Number(toy.dataset.fall)) return null;
+        data.held || data.babyHolder || scene.dataset.heldToy === toy.id || data.moving !== undefined ||
+        Number(data.fall) || data.toyKind === "toy-car" || data.blockStructure === "member" ||
+        data.cribX !== undefined || data.chairSlot !== undefined || data.tubSlot !== undefined ||
+        data.chestSlot !== undefined || data.shelfSlot !== undefined) return null;
+    if (data.record !== undefined || data.recordPlayer !== undefined) {
+      // A disc put back on the player or in its cabinet no longer has a drawing of its own.
+      const view = toy.ownerSVGElement;
+      if (view?.firstElementChild !== toy) return null;
+      const [left, top, right, bottom] = view.babyzRecordRect();
+      return [left + Math.trunc((right - left) / 2), top + Math.trunc((bottom - top) / 4)];
+    }
     const box = scene.getBoundingClientRect(), scale = width / box.width, rect = toy.getBoundingClientRect();
     return [Math.round((rect.left - box.left) * scale) + Math.trunc(rect.width * scale / 2),
             Math.round((rect.top - box.top) * scale) + Math.trunc(rect.height * scale / 4)];
@@ -369,8 +388,10 @@ function layerRoom(layer, clock) {
       return false;
     },
     perches() {
-      const choices = [];
-      for (const toy of scene.querySelectorAll(".movable-toy > [data-toy-kind]")) {
+      // Flowers.toy takes the room's direct sprites at speed zero and explicitly includes
+      // g_CursorSprite (0x10001dcc–0x10001e64). The Red Toy Car always reports speed 10.
+      const choices = hand ? [() => hand] : [];
+      for (const toy of scene.querySelectorAll(".movable-toy > [data-toy-kind], [data-record-layer] > :first-child")) {
         if (!perch(toy)) continue;
         const target = () => perch(toy);
         choices.push(target);

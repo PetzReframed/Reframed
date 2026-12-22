@@ -106,7 +106,11 @@ Between labels, the banner cycles through 32 tips from `BCYCLE_GLOBAL`. [The hou
 
 **Adoption Center, Web and Help.** In the stock house, press the Adoption Center button to give a new baby a name and appearance. Check the [adoption certificate](storage.md#adoption-certificate) and press **Adopt** to welcome the baby. Cancelling leaves edits to the current baby alone. For twins or a particular outfit use [Adopt with a code](storage.md#enter-a-code-in-the-stock-house) above the room. A house prepared for just one baby has no Adoption Center.
 
-Help shows the current room's instructions and how to move around the house. Open a baby's name in Help to see what the baby wants right now and any favorite toy or food. Picking up a baby who wants attention clears that request. A favorite stays on the card until the baby changes their mind. The same card suggests activities that suit their [movement, grasp, speech and music skills](autonomous-play.md#the-development-stages). Each baby in group play has a separate entry. The minutes update as you play. Five game minutes count for the day. Music and standing also improve through practice. A baby without readable development data has no entry.
+Help shows the current room's instructions and how to move around the house. Open a baby's name in Help to see what the baby wants right now and any favorite toy or food. Picking up a baby who wants attention clears that request. A favorite stays on the card until the baby changes their mind. The same card suggests activities that suit their [movement, grasp, speech and music skills](autonomous-play.md#the-development-stages). Each baby in group play has a separate entry.
+
+When a baby starts trying syllables, the card lists familiar words for toys, food and animals. **Voice Rec** uses the same words. The card lists one pronunciation per object and follows changes during a lesson. An early syllable needs less practice than a whole word. A word may move back to the practice list when a baby starts trying whole words.
+
+The minutes update as you play. Five game minutes count for the day. Music and standing also improve through practice. A baby without readable development data has no entry.
 
 Web offers links to the project and the Babyz guide. The browser only opens a site when the player chooses a link. These dialogs replace the original program's adoption command, external website and help viewer. They leave play running.
 
@@ -125,6 +129,14 @@ The house still runs its own navigation and crib checks. A closet discards the o
 **Care.** Fullness and energy stay below the active room. You can watch them change when a baby drinks from a bottle on the Nursery floor or takes a nap outside the crib.
 
 **Return and reload.** While the page stays open, every room stays as the player left it, because the page keeps all seven. The Family Room's fire goes out and its switch turns off when the player leaves, because the original deletes both and builds them again, out and off, on the next entry ([the fireplace](rooms.md#the-fireplace)). A reload starts in the selected house baby's saved entry room. With no such selection the page uses `babyz:area`, or the Playroom by default. A baby left in the Nursery crib enters the room where the player left off, awake, through its usual entry action. It brings back what the browser keeps: the baby, that room, the Nursery's picture frames, the windows in the Nursery, Attic, Family Room and Playroom, where the movable toys in each room came to rest ([saved effects](toys.md#saved-effects)), and which of them went back in a closet or came out of one ([the closets](rooms.md#the-closets)). The Kitchen restores [food and bottle positions](kitchen.md#the-prepared-kitchen), including the contents of all four cabinets. Their doors start shut on reload.
+
+### Go To
+
+Choose **Go To** above the room to travel by name, even when the corner bar is outside the view. The list marks the current room and disables its button. Use Tab and Enter to choose another room or Escape to close the list. Put down any baby or toy you're holding and finish moving the bar or view first.
+
+This choice replaces any unfinished selection on the house map. The same group comes along and a baby in the crib stays in the Nursery. In **Original Room Size** the new room opens in the centre. **Move View** stays on until you choose **Play** or **Fit Room**.
+
+The toolbar placement is a port addition. The original shell builds a popup from menu 122 in `WinMenu::BuildGotoMenu` (VA `0x514a86`). `Sprite_Adpt::RunClicks` calls `Oberon::PickArea` (VA `0x5f47f4`), which disables the current location through `SetGotoMenuEnableState` (VA `0x514f7b`). `WinMenu::SetAreaByMenuText` (VA `0x514e32`) looks up a destination by name. The [house page](../../tools/babyz/house_browser.py) lists the seven playable rooms in map order. The [travel module](../../web/babyz/house-travel.mjs) sends the choice straight to the same room change the map uses after its two updates.
 
 ### General Options
 
@@ -160,6 +172,8 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 - What `RealExitArea` does to steaming toys and to field `0x4564`, the Nursery's cursor byte `0x4571` and the Kitchen's scroll offsets.
 
 ## Checks
+
+- [Go To checks](../../tests/babyz/house-travel.test.mjs) cover a saved start room, a busy hand, a pending choice on the map, a crib visit and panning between rooms. The hosted checks exercise [keyboard travel with three babies](../../tests/babyz/check_playmates.py) and [touch travel on a phone](../../tests/babyz/check_built_house.py).
 
 - [Playmate checks](../../tests/babyz/house-playmates.test.mjs) exercise each entry lane, separate actor state, the roster limit, Grandma’s House and blocked storage. The [hosted check](../../tests/babyz/check_playmates.py) adopts twins alongside a third baby and exercises all three pickups, travel and the return to solo play.
 

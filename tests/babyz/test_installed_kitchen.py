@@ -40,6 +40,8 @@ FINGERPRINTS = {
     "Resource/Toyz/High Chair.toy": "223b0504064d7243c09c569a32bd69d8a9024d0118f3cbe4561e5206d7fa1533",
 }
 CODE = (
+    # ToySprite starts without an Away filmstrip at +0x4524. The snack classes leave it empty.
+    (EXE, 0x678f2c, "8b4dd8c7812445000000000000"),
     # The right cabinet, freezer, refrigerator, middle and left cabinet doors' Draw routines return at once.
     *((KITCHEN_MODULE, address, "c21000") for address in (0x10001500, 0x10001c00, 0x10002180, 0x100026e0, 0x10002b10)),
     # Area_Right_Cabinet::RunClicks plays the door's foley type 1 as it shuts and type 0 as it opens (slot +0x384).
@@ -451,6 +453,10 @@ class InstalledKitchenTests(KitchenInputs):
         for address, expected in (
             # RunAlways alters the temperature then checks whether to push another loop.
             (0x64107d, "e8ff8703008b4d9c81e9503b0000e8d4880300"),
+            # Reheating changes only the delta. A missing steam sprite above 49 starts again.
+            (0x6795ce, "558bec51894dfc8b45fc8b4d088b118990204500008be55dc20400"),
+            (0x679964, "558bec83ec40894dc48b45c48b8818450000894dfc837dfc000f84e4010000"),
+            (0x679b67, "8b4dc483b91c450000327c088b4dc4e86efaffff"),
             # A negative delta needs percentChance(20). Clamp to 0–100 and start or stop at a crossing of 50.
             (0x6798a9, "83b820450000007d456a148b4df88b118b4df8ff929403000025ff00000085c0"),
             (0x4113d7, "ff152c846c00c1f80299b964000000f7f933c03b55080f9cc0"),
@@ -661,6 +667,34 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertEqual(len(bank.pop("clips")), 9)
         self.assertEqual(bank, {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": [5], "open": [6, 7, 8],
                                 "areaSound": True})
+
+    def test_microwave_uses_the_first_drop_frame_of_all_five_snacks(self):
+        room = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
+        # With +0x4524 empty, Draw and RunClicks both ask +0x44b4 for DroppedA.
+        self.assertEqual(room.get_data(0x366a, 10).hex(), "8bb02445000085f67463")
+        self.assertEqual(room.get_data(0x3ef9, 10).hex(), "8b88244500003bcf7420")
+        self.assertEqual(room.get_string_at_rva(0x136a4), b"DroppedA")
+        for rva in (0x36d7, 0x3f23):
+            self.assertEqual(room.get_data(rva, 21).hex(), "8b80b44400008b1dc494001068a43601108bc8ffd3")
+        for name, tables, rects in (
+                ("Cracker Box", (0x5314, 0x4eb8, 0x4a5c, 0x4600),
+                 ((286, 294, 315, 317), (290, 294, 317, 315), (290, 295, 322, 317), (289, 293, 318, 317))),
+                ("Cookie Jar", (0x3a90,), ((293, 301, 318, 311),))):
+            path = GAME / "Resource/Toyz" / f"{name}.toy"
+            toy, module = PeFile(path), pefile.PE(str(path), fast_load=True)
+            base = module.OPTIONAL_HEADER.ImageBase
+            for index, (table, rect) in enumerate(zip(tables, rects), 1):
+                film = name.split()[0].upper() + "_X" + str(index)
+                load = module.get_dword_at_rva(table + 0x3e4) - base
+                init = module.get_dword_at_rva(table + 0x3e8) - base
+                resources = module.get_data(load, init - load)
+                self.assertIn(bytes.fromhex("898eb4440000"), resources, film)
+                self.assertNotIn(bytes.fromhex("24450000"), resources, film)
+                # Toy type 55 and Edible 100 pass GetDropTest.
+                self.assertEqual(module.get_data(init + 0x2b, 10).hex(), "6a376a02ff903c020000", film)
+                self.assertEqual(module.get_data(init + 0xc4, 12).hex(), "6a646a0c8bcdff923c020000", film)
+                frame = frames_of(toy, film)[0]
+                self.assertEqual((frame["name"], bounds(frame)), ("DroppedA", rect), film)
 
     def test_food_stain_groups_and_kitchen_regions(self):
         area = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)

@@ -97,6 +97,12 @@ DROP_CODE = (
     (0x42c6f7, "8b410c8b55e4034204992bc2d1f88945e88b45e48b40088b4de40301992bc2d1f88945ec"),
     # SpriteContainer::GetContainerDropTestRect gives the rectangle at 0x4554.
     (0x52b190, "558bec51894dfc8b45fc05544500008b4d088b1089118b50048951048b50088951088b400c89410c8b45088be55dc20400"),
+    # SpriteNurseryBookShelf replaces the base table, then its slot +0x3f0 copies the same rectangle and
+    # moves the left and right out 30 each, the top and bottom 50 each.
+    (0x67fd25, "8b4dd4c70124466e008b55d4c782503b0000ec456e00"),
+    (0x67fdcc, "558bec83ec14894dec8b45ec05544500008b08894df08b50048955f48b4808894df88b500c8955fc8b45f083e81e8945f0"
+               "8b4df883c11e894df88b55f483ea328955f48b45fc83c0328945fc8b4d088b55f089118b45f48941048b55f88951088b45"
+               "fc89410c8b45088be55dc20400"),
     # GetCaseable and GetSaveable read bytes 0x3dcd and 0x3de0, and slot +0x30 of the toys answers true.
     (0x40e5a0, "558bec51894dfc8b45fc8a80cd3d00008be55dc3"), (0x40e7a0, "558bec51894dfc8b45fc8a80e03d00008be55dc3"),
     (0x67e920, "558bec51894dfcb0018be55d"),
@@ -111,6 +117,7 @@ VTABLE_SLOTS = (
     (0x6e141c, {0x30: 0x67e920, 0x40: 0x42c6e0, 0x7c: 0x642af6, 0x1c4: 0x40e5a0, 0x204: 0x40e7a0, 0x2f4: 0x410740,
                 0x384: 0x643791}),
     (0x6dd434, {0x260: 0x6618b3, 0x3f0: 0x52b190}), (0x6dd3fc, {0x18: 0x6615c1}),
+    (0x6e4624, {0x260: 0x6618b3, 0x268: 0x6650ae, 0x3f0: 0x67fdcc}), (0x6e45ec, {0x18: 0x6615c1}),
 )
 # The modules that build their toy with ToySprite's constructor set byte 0x3dcd to 1 themselves (module RVAs).
 MODULE_CASEABLE = (
@@ -246,7 +253,7 @@ class InstalledClosetTests(unittest.TestCase):
                  'data-drop="411,0,697,352"'),
                 ("kitchen-closet", {"Spoon": "spoon"}, ' data-keeps="spoon" data-drop="681,210,923,358"'),
                 ("nursery-bookshelf", TOY_KINDS,
-                 ' data-keeps="alphabet-book,color-book,number-book,shape-book,toy-book" data-drop="153,276,513,379"'),
+                 ' data-keeps="alphabet-book,color-book,number-book,shape-book,toy-book" data-drop="123,226,543,429"'),
                 ("attic-closet", TOY_KINDS,
                  ' data-keeps="blue-picture-frame,blue-pillow,cuckoo-clock,daisy-seeds,flowers,red-picture-frame,'
                  'rose-seeds,tulip-seeds,'

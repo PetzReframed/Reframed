@@ -304,6 +304,44 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("cmp", "eax, 0x19"), ("je", "0x6058a7"), ("mov", "edx, dword ptr [ecx + 0x540c]"),
                           ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"), ("call", "dword ptr [edx + 0x49c]")])
 
+    def test_the_drum_attaches_without_a_shift_sprite(self):
+        # Drum.toy accepts a press on a character's control sprite with no shift sprite
+        # (RunClicks, RVA 0x13e0–0x1678, covered by test_installed_toys).
+        for offset, target in ((0x49c, 0x5d7cea), (0x4a8, 0x5d8114), (0x170, 0x4d5f6d), (0x174, 0x42d760)):
+            self.assertEqual(self.slot(BABY_VTABLE, offset), target)
+        # The landing and state 39 both pass false as argument 7 of AttachSprite and attach at ball 24.
+        for address, call in ((0x60520c, 0x605238), (0x605875, 0x6058a1)):
+            self.assertEqual(self.read(address, 14).hex(), "6a006a006a006aff6a006a006a18")
+            self.assertEqual(self.at(call), [("call", "dword ptr [edx + 0x49c]")])
+        # AttachSprite turns that byte into -1. SetControlSprite skips both shift modes (0 and 1).
+        self.assertEqual(self.read(0x5d80bc, 16).hex(), "8b452025ff000000f7d81bc0f7d84850")
+        self.assertEqual(self.at(0x5d80d8), [("call", "dword ptr [eax + 0x170]")])
+        self.assertEqual(self.read(0x4d6003, 27).hex(), "8b450c8945d0837dd000740f837dd0010f84ba000000e904020000")
+        # GetControlSprite returns +0x39ec. HandleUserTugging also requires the shift sprite at +0x39fc.
+        self.assertEqual(self.at(0x42d76c, 0x55b12b, 0x55b16f),
+                         [("mov", "ecx, dword ptr [eax + 0x39ec]"), ("call", "dword ptr [edx + 0x174]"),
+                          ("mov", "edx, dword ptr [ecx + 0x39fc]")])
+        self.assertEqual(self.read(0x55b17b, 14).hex(), "83bd60ffffff007505e94c040000")
+        # AttachedToGrabbing, after DetachSprites, sets the holder and the hand position immediately.
+        self.assertEqual(self.at(0x642f1e, 0x642f4b),
+                         [("call", "dword ptr [edx + 0x290]"), ("call", "dword ptr [eax + 0x4c]")])
+
+    def test_a_babys_piano_strike_replaces_the_key_and_restarts_the_release(self):
+        # SetUsed and HitPiano call play_key directly even while the button is down, then set
+        # the same timer. The installed Floor Piano module's own code is in test_installed_toys.
+        self.assertEqual(self.at(0x633b7f, 0x633b87, 0x633ba9, 0x633bb1),
+                         [("call", "0x63439e"), ("mov", "dword ptr [ecx + 0x45a4], 4"),
+                          ("call", "0x63439e"), ("mov", "dword ptr [edx + 0x45a4], 4")])
+        # PlaySoundIndex and the shared count precede the key and playing flag.
+        self.assertEqual(self.at(0x6343c4, 0x6343cd, 0x6343d9, 0x63476c, 0x634775),
+                         [("call", "dword ptr [edx + 0x380]"), ("mov", "ecx, dword ptr [eax + 0x45a0]"),
+                          ("mov", "dword ptr [edx + 0x45a0], ecx"), ("mov", "dword ptr [ecx + 0x459c], eax"),
+                          ("mov", "byte ptr [ecx + 0x4598], 1")])
+        # Oberon calls RunClicks (sample the held key) before RunAlways and RunUpdate (release).
+        self.assertEqual(self.at(0x5f32b4, 0x5f32cd, 0x5f32e7),
+                         [("call", "dword ptr [edx]"), ("call", "dword ptr [edx + 4]"),
+                          ("call", "dword ptr [edx + 8]")])
+
     def test_state_39_s_update(self):
         # Each update counts fields 0x7564 and 0x761c up, looks for partners to jam with, counts the countdown down
         # until it lies below 0 and, in the update that takes it from 0, takes the state's emotion away and gives a baby

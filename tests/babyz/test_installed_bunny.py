@@ -45,7 +45,8 @@ ROUTINES = {
 # Slots of the module's vtables and the routines of Babyz.exe that their thunks reach through the module's imports.
 ROUTES = {
     SPRITE_VTABLE: {0x18: 0x419810, 0x38: 0x42c660, 0x40: 0x42c6e0, 0x44: 0x641f9e, 0x7c: 0x642af6, 0x84: 0x67d47b,
-                    0x98: 0x4d4997, 0xa4: 0x4da140, 0xc4: 0x4d8c29, 0x110: 0x4dbc50, 0x138: 0x42d660, 0x13c: 0x4dae26,
+                    0x98: 0x4d4997, 0xa4: 0x4da140, 0xc4: 0x4d8c29, 0xd8: 0x4d8ee7, 0x110: 0x4dbc50,
+                    0x12c: 0x4d67b3, 0x130: 0x4d68d1, 0x138: 0x42d660, 0x13c: 0x4dae26,
                     0x238: 0x40f340, 0x23c: 0x40f360, 0x240: 0x40f570, 0x294: 0x40fe40, 0x298: 0x40fe60,
                     0x2c8: 0x63ff03, 0x338: 0x419810, 0x394: 0x4113d0, 0x3c8: 0x6790e7,
                     0x440: 0x621fbf, 0x444: 0x6228a6, 0x448: 0x622ed2, 0x44c: 0x622ffb, 0x450: 0x62325e},
@@ -307,6 +308,18 @@ class InstalledBunnyTests(unittest.TestCase):
         self.assertEqual(self.exe_imports[0x6c842c], "rand")
         # A baby is a character, the hand is not.
         self.assertEqual((self.slot(BABY_VTABLE, 0x18), self.slot(CURSOR_VTABLE, 0x18)), (0x67e920, 0x419810))
+
+    def test_the_bunnys_heading_and_its_separate_focus_rectangle(self):
+        # ScriptSprite sets the angular rate. The bunny sets limits on rotation 0.
+        self.same([
+            (0x4d0f50, "push", "1"), (0x4d0f6e, "push", "0"), (0x4d0f70, "push", "0x5a"),
+            (0x4d0f72, "push", "3"), (0x4d0f74, "push", "0x3e8"), (0x4d0f8b, "call", "0x4ae569"),
+            (0x622198, "push", "-0x80"), (0x62219a, "xor", "eax, eax"), (0x6221af, "call", "0x4ae427"),
+            (0x6221f5, "push", "0x80"), (0x6221fa, "xor", "eax, eax"), (0x62220f, "call", "0x4ae43d"),
+            (0x4e3a6b, "call", "dword ptr [edx + 0xd8]"), (0x4e3ab6, "mov", "eax, dword ptr [edx + 0x36fc]"),
+            (0x4e3ac3, "mov", "edx, dword ptr [ecx + 0x36f8]"), (0x4e3ad0, "mov", "ecx, dword ptr [eax + 0x36f4]"),
+            (0x4e3af0, "call", "dword ptr [edx + 0x130]"), (0x622d92, "and", "eax, 1"),
+        ])
 
     def test_the_states_and_the_reach(self):
         self.same(STATES)

@@ -111,11 +111,12 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
         getStorage().setItem(key, url);
       } catch {
         // A storage quota or file-origin restriction preserves the current visit's picture.
+        return false;
       }
     }
   }
   const read = key && (() => getStorage().getItem(key));
-  return bindPicker({frame, choose, input, canvas, status, display, read}, decode, decodeInset);
+  return bindPicker({document, frame, choose, input, canvas, status, display, read}, decode, decodeInset);
 }
 
 // Each closet or camera copy has its own file selection and keeps the inset in its movable toy record.
@@ -131,44 +132,70 @@ export function bindPictureCopy(document, {frame, width, height, picture, show},
   canvas.dataset.border = palette[96];
   const read = picture && (() => picture);
   const display = restored => show(canvas.toDataURL("image/png"), restored);
-  return bindPicker({frame, input, canvas, status: document.getElementById("baby-touch"), display, read},
+  return bindPicker({document, frame, input, canvas, status: document.getElementById("baby-touch"), display, read},
                     decode, decodeInset);
 }
 
-function bindPicker({frame, choose, input, canvas, status, display, read}, decode, decodeInset) {
-  let selection = 0, shown = false;
+function bindPicker({document, frame, choose, input, canvas, status, display, read}, decode, decodeInset) {
+  let selection = 0, shown = false, fileScene;
   // A copy's hidden input belongs in the document only while its file dialog is open.
   const temporary = input.isConnected === false;
   if (temporary) input.addEventListener("cancel", () => input.remove());
+  function available(scene) {
+    return frame?.isConnected !== false && frame?.closest(".scene") === scene &&
+      !scene?.closest?.("section.house-room")?.hidden && !scene?.dataset.heldToy &&
+      !scene?.querySelector('[data-held="true"]') && frame?.dataset?.chestSlot === undefined &&
+      frame?.ownerSVGElement?.getAttribute("display") !== "none";
+  }
   function choosePicture() {
     const scene = frame?.closest(".scene");
-    if (scene?.dataset.heldToy || scene?.querySelector('[data-held="true"]')) return;
+    if (!available(scene)) return;
+    // Select a Picture starts in BabyPix (0x522319). The hosted house can
+    // offer the gallery here. Standalone rooms retain the direct file picker.
+    const detail = {available: () => available(scene)};
+    document.dispatchEvent?.(new CustomEvent("babyz-select-picture", {detail}));
+    if ("choice" in detail) return detail.choice && select(detail.choice, scene);
+    fileScene = scene;
     if (temporary) input.ownerDocument.body.append(input);
     input.click();
   }
   // Sprite_Pict::RunClicksClicked opens the chooser on a right press (VA 0x64053f, 0x6a2de2).
   frame?.addEventListener("contextmenu", event => {
     event.preventDefault();
-    choosePicture();
+    return choosePicture();
   });
   choose?.addEventListener("click", choosePicture);
-  input.addEventListener("change", async () => {
+  input.addEventListener("change", () => {
     const file = input.files[0];
     if (temporary) input.remove();
     if (!file) return;
-    const request = ++selection;
     input.value = "";
+    return select({file}, fileScene ?? frame?.closest(".scene"));
+  });
+  async function select(choice, scene) {
+    const request = ++selection;
     let bitmap;
     try {
-      const header = await file.slice(0, 54).arrayBuffer();
-      const reason = pictureHeaderError(header);
-      if (reason) {
-        if (request === selection) status.textContent = reason;
+      const picked = await choice;
+      if (!picked) return;
+      const {file} = picked;
+      if (file) {
+        const header = await file.slice(0, 54).arrayBuffer();
+        const reason = pictureHeaderError(header);
+        if (reason) {
+          if (request === selection) status.textContent = reason;
+          return;
+        }
+        const palette = canvas.dataset.palette;
+        bitmap = await decode(palette ? await pictureWithRoomPalette(file, header, palette.split(",")) : file);
+      } else {
+        bitmap = picked.bitmap;
+      }
+      if (request !== selection) return;
+      if (!available(scene)) {
+        status.textContent = "The frame is no longer available here. Choose the picture again.";
         return;
       }
-      const palette = canvas.dataset.palette;
-      bitmap = await decode(palette ? await pictureWithRoomPalette(file, header, palette.split(",")) : file);
-      if (request !== selection) return;
       const [x, y, w, h] = pictureRect(canvas.width, canvas.height, bitmap.width, bitmap.height);
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = canvas.dataset.mat;
@@ -177,15 +204,15 @@ function bindPicker({frame, choose, input, canvas, status, display, read}, decod
       ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
       ctx.imageSmoothingEnabled = false;
       if (w && h) ctx.drawImage(bitmap, x, y, w, h);
-      display(false);
+      const saved = display(false);
       shown = true;
-      status.textContent = "";
+      status.textContent = saved === false ? "The picture is showing, but could not be saved. Try again before leaving." : "";
     } catch {
       if (request === selection) status.textContent = "The picture could not be read. Choose another BMP.";
     } finally {
-      bitmap?.close();
+      bitmap?.close?.();
     }
-  });
+  }
   if (read) return restore();
 
   async function restore() {

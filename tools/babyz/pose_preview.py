@@ -14,7 +14,7 @@ from server.petz.assets import (AssetError, PeFile, default_scale_specs, draw_sm
 from server.petz.assets import _key_ball_references
 from tools.babyz.adoption import AdoptionCode, adoption_appearance, adoption_outfit
 from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
-                                         shown_texture)
+                                         enlarged_sizes, fixed_textures, shown_texture)
 from tools.babyz.ball_raster import Material, texture_turn
 from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import WHITE_DIAPER, adoption_clothes, dressed_sections, read_garments, wardrobe_catalog
@@ -238,8 +238,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     # Clothes Closet's `table` (tools/babyz/clothing.py, babyz/clothing.md#in-the-browser).
     garments = read_garments(game_dir, None if table or adoption else worn)
     worn = adoption_clothes(worn, garments) if adoption else [name for name in worn if name in garments]
-    sections = dressed_sections(undressed, [garments[name] for name in worn],
-                                animation_layout(module.get("BHD", "BABY"))[0]) if garments else undressed
+    enlarge = "head enlargement" in undressed or "feet enlargement" in undressed
+    base_sizes = enlarged_sizes(undressed, animation_layout(module.get("BHD", "BABY"))[0]) if garments else ()
+    sections = dressed_sections(undressed, [garments[name] for name in worn], base_sizes) if garments else undressed
     # With `live` the page draws the baby's frames itself, unturned and without a gaze the frames do not convert
     # (below). The crawl turns the baby back into the room, and the prepared frames exist at turn 0 only, so a
     # pose view that draws live holds the crawl only for a baby it draws live
@@ -360,7 +361,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         drawn |= {ball.index: Material(ball.outline, ball.edge, ball.fuzz, ball.color,
                                        shown_texture(textures, ball.texture, ball.color)) for ball in attachments}
         carriers = {ball.index: ball.parent for ball in attachments}
-        textured = [ball for ball, material in drawn.items() if material.textured()]
+        fixed = set(fixed_textures(sections["no texture rotate"])) if "no texture rotate" in sections else set()
+        textured = [ball for ball, material in drawn.items() if material.textured() and -1 not in fixed and ball not in fixed]
         # The paint balls the pages draw. milk_materials imports this module, so it is imported here.
         from tools.babyz.milk_materials import frame_angles, resting_paint
         paint_specs = baby_paints(sections, len(materials) + len(sections.get("add ball", [])), colors)
@@ -492,6 +494,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         reference = {}
         base_half_widths = []
         moved = moved_pose_balls(pose["balls"], moves, projections)
+        sizes = enlarged_sizes(undressed, (ball["size"] for ball in moved)) if enlarge else None
         if prepared:
             # The baby's turn and the after-tilt that the turn and this frame's facer give it.
             tilt = after_tilt(entry_rotation, moved[facer]["words"] if facer >= 0 else None)
@@ -507,7 +510,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         for ball_id, ball in enumerate(moved):
             x, y, z = ball["position"]
             row = materials[ball_id]
-            diameter = ball["size"] + int(row[5]) + adjustments.get(ball_id, 0)
+            size = sizes[ball_id] if enlarge else ball["size"]
+            diameter = size + int(row[5]) + adjustments.get(ball_id, 0)
             if prepared:
                 raw_half = c_int32(diameter * scales["balls"]).value >> 9
                 half = c_int16(1 if small and raw_half <= 0 and diameter > 0 else raw_half).value

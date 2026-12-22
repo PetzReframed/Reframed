@@ -31,6 +31,14 @@ export function inReach(point, target, turn) {
   return distance(point, target) <= Math.trunc(200 / (Math.abs(size - 64) * k / 64 + 1));
 }
 
+// InitBunnyLnzAndScp sets the rotation limits to both half turns. DoFudgeModeAim
+// normalizes first, then stops at either limit. Crossing it without landing on it keeps the speed.
+export function bunnyTurn(aimFudger, rotation, turn) {
+  const next = aimFudger(rotation, turn);
+  if (Math.abs(next) === 128) rotation.velocity = 0;
+  return next;
+}
+
 export function bunnyVisit(room, player, rand15) {
   const {form, width, height} = room;
   const draw = range => (rand15() >> 2) % range;
@@ -82,7 +90,7 @@ export function bunnyVisit(room, player, rand15) {
       index = 0;
     }
     const frame = frames[index];
-    if (rotation.target !== null) turn = player.aimFudger(rotation, turn);
+    if (rotation.target !== null) turn = bunnyTurn(player.aimFudger, rotation, turn);
     look.step({neck, turn});
     const head = look.head(), picture = drawBabyFrame(form, frame, depth, turn, null, "", head);
     depth = picture.depthOrder;

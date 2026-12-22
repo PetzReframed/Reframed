@@ -12,6 +12,14 @@ reporting an unavailable garment, it continues with the next slot
 can now display the [recognized garments](../../../../web/babyz/care-fields.mjs)
 without treating that partial outfit as a replacement for the saved one.
 
+The same routine (`0x4416c9`) skips a slot when the first byte of either
+path is zero. The house used to treat a blank path like an unterminated
+string and leave out the rest of the outfit. With the right kind in the
+slot and a terminator in each field, the house now treats the piece as
+unavailable. The [partial wardrobe cases](../../../../tests/babyz/partial-wardrobe.test.mjs)
+check both paths on socks and a hat. Download and Restore protect the
+whole slot, including any bytes after the terminators.
+
 The [storage regression](../../../../tests/babyz/babyz-storage.test.mjs)
 imports a generated baby with unavailable socks between a diaper and a hat.
 It checks both visible pieces, a change of clothes, a care restore and

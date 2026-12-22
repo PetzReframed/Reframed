@@ -72,14 +72,12 @@ export function photoSubjects(babies, last, kind) {
 const union = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 export const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-// BabyPhotos::GetPhotoRectAndList (VA 0x504e17): the babies' rectangle, then every sprite that can be photographed and
-// overlaps that first rectangle, each widening the photo to hold it whole. The right edge is then rounded up to a
-// multiple of 4 (VA 0x5052ab). babies: their rectangles; sprites: [{rect}]; rectangles are [left, top, right, bottom]
-// in room pixels. Answers the photo's rectangle and the sprites that joined it. The original keeps a crib out unless
-// the background is included. The Nursery uses the visible front of the crib for that check.
-export function photoRect(babies, sprites) {
+// GetPhotoRectAndList saves the babies' bounds before it widens the crop for a held toy (0x504e75).
+// Each room sprite must overlap those saved bounds (0x505144). The right edge rounds up to a multiple
+// of 4 (0x5052ab). Rectangles are [left, top, right, bottom] in room pixels.
+export function photoRect(babies, sprites, held = []) {
   const first = babies.reduce(union);
-  let rect = first;
+  let rect = held.reduce(union, first);
   const joined = [];
   for (const sprite of sprites) {
     if (!overlaps(sprite.rect, first)) continue;

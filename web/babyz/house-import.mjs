@@ -63,6 +63,7 @@ function checkAdoption(data, catalog, matches) {
   if (clothes !== undefined) {
     const wardrobe = catalog && createWardrobe({garments: JSON.parse(catalog.textContent), worn: []}, 0);
     if (!only(clothes, ["worn", "diaper", "socks"]) || !Array.isArray(clothes.worn) ||
+        typeof clothes.diaper !== "string" || typeof clothes.socks !== "string" ||
         !clothes.worn.every(name => typeof name === "string") || !wardrobe?.wear(clothes)) {
       throw new Error("This house cannot use the baby's clothes.");
     }
@@ -99,6 +100,18 @@ export function adoptionData(storage, source, id, catalog, matches, day, savedTi
   }
   checkAdoption(data, catalog, matches);
   return data;
+}
+
+// A ZIP preserves the household identity. The single adoption download deliberately
+// takes a new identity, so it can only add a copy. Validate progress by the same rules.
+export function adoptionProgress(settings, id, catalog, matches, day) {
+  const records = new Map(settings);
+  const data = adoptionData({getItem: key => records.get(key) ?? null}, id, id, catalog, matches, day);
+  const progress = new Map();
+  for (const [field, keyOf] of Object.entries(fields)) {
+    progress.set(keyOf(id), Object.hasOwn(data, field) ? JSON.stringify(data[field]) : null);
+  }
+  return progress;
 }
 
 export function adoptionFile(storage, source, id, catalog, matches, day, savedTime) {

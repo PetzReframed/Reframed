@@ -13,7 +13,7 @@
 import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
   from "../shared/renderer.js";
 import {rotateRawOffset} from "../shared/texture-orientation.js";
-import {afterTilt, alignToyDepth, drawBallModel, drawEye, eyeBasis, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
+import {afterTilt, alignToyDepth, drawBallModel, drawEye, eyeBasis, keptIris, projectBallModel, savedAttachmentTurns} from "./ball-model-drawing.mjs";
 import {createWardrobe, dressedForm, garmentModel} from "./clothing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
 import {gamePalette, writeGameDib} from "./game-dib.mjs";
@@ -334,12 +334,14 @@ export function houseAppearance(source, name, saved, seed) {
   let placement;
   let {form, lids, garmentSizes} = choice;
   if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
-  // Match slots only to converted stock tiles. An unknown texture leaves
-  // the seeded material in place. Never look up a path from a save.
+  // Match only converted stock tiles. CleanupTextureInfo (0x4b879e) clears
+  // a missing bitmap on balls and paint alike. Keep unsupported rows separate.
   function savedTexture(textures, slot, fill) {
     if (slot < 0 || fill < 10 || fill > 229) return null;
-    const tile = appearances.textureNames?.indexOf(saved.textureNames?.[slot]) ?? -1;
-    if (tile < 0) return -1;
+    const name = saved.textureNames?.[slot];
+    if (!name) return -1;
+    const tile = appearances.textureNames?.indexOf(name) ?? -1;
+    if (tile < 0) return null;
     const entry = appearances.textures[tile], index = textures.indexOf(entry);
     return index < 0 ? textures.push(entry) - 1 : index;
   }
@@ -378,46 +380,93 @@ export function houseAppearance(source, name, saved, seed) {
   }
   // Use the seeded form's attachment order. Its hidden landing, mouth and
   // tear anchors control play and must never move with a cosmetic edit.
-  if (saved?.added && saved.added.length === form.balls.length - form.baseBallCount) {
+  const sameForm = saved && (!saved.form || saved.form === name) && (!saved.balls || materials);
+  const fixed = form.balls.length - form.baseBallCount;
+  // The same number can name a different attachment on another hairstyle.
+  function sameBall(index, count = form.balls.length) {
+    if (index < form.baseBallCount) return true;
+    const offset = index - form.baseBallCount;
+    return index < count && saved.added?.length === count - form.baseBallCount &&
+      form.attached[index]?.[0] === saved.added[offset][0];
+  }
+  function validOmissions(count) {
+    return saved.omissions?.every(index => index !== headBall && index < count &&
+      (!form.balls[index]?.shown || sameBall(index, count)));
+  }
+  function extendsStyle(rows) {
+    return sameForm && rows.length > fixed && form.addedGroups.every((group, i) => {
+      const attachment = form.attached[form.baseBallCount + i];
+      return group === rows[i][12] && (!attachment || rows[i][0] === attachment[0]);
+    });
+  }
+  let attachmentAreas;
+  if (saved?.added && (saved.added.length === fixed || extendsStyle(saved.added))) {
+    // InitBabySprite sets group 1 to 100 (0x5837d0). It includes the hidden landing
+    // point and the first tooth. All stock forms omit both ends of that line.
+    const omissions = sameForm && validOmissions(form.baseBallCount + saved.added.length);
     const attached = {...form.attached}, balls = form.balls.slice(), textures = [...(form.textures ?? [])];
+    const addedGroups = form.addedGroups.slice(), areas = new Map();
     for (const [offset, row] of saved.added.entries()) {
       const index = form.baseBallCount + offset;
-      const [parent, x, y, z, fill, outlineColor, , fuzz, , outline, diameter, , group, slot, reference = -1] = row;
-      if (!balls[index].shown || group !== 0 || form.addedGroups[offset] !== 0 ||
-          attached[index]?.[0] !== parent || reference !== -1 || diameter < 1 || diameter > 100 ||
+      const [parent, x, y, z, fill, outlineColor, , fuzz, , outline, diameter, area, group, slot, reference = -1] = row;
+      const tooth = group === 1 && addedGroups[offset] === 1 && (index === 124 || index === 125) &&
+        parent === 112 && form.baseBallCount === 120 && omissions && !saved.omissions.includes(index);
+      if (group !== 0 && !tooth) continue;
+      if (offset < fixed && !tooth) {
+        if (!balls[index].shown || addedGroups[offset] !== 0 || attached[index]?.[0] !== parent) continue;
+      } else if (parent < 0 || parent >= form.baseBallCount) break;
+      if (reference !== -1 || diameter < 1 || diameter > 100 || area < 0 || area > 20 ||
           Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 256 || fill < 0 || fill > 255 ||
           outlineColor < -1 || outlineColor > 255 || fuzz < -1 || fuzz > 8 || outline < -2 || outline > 3 ||
           slot < -1 || slot >= 256) continue;
       const texture = savedTexture(textures, slot, fill);
       if (texture === -1) continue;
+      if (offset >= fixed) {
+        if (offset !== addedGroups.length) break;
+        addedGroups.push(0);
+      }
+      areas.set(index, area);
       attached[index] = [parent, x, y, z];
-      balls[index] = {...balls[index], diameter, fill, outlineColor, fuzz, outline, texture};
+      balls[index] = {...balls[index], shown: true, diameter, fill, outlineColor, fuzz, outline, texture};
     }
-    form = {...form, balls, attached, textures};
+    // Lines and omissions address absolute indices. Never compact a partial extension.
+    if (addedGroups.length === saved.added.length) {
+      form = {...form, balls, attached, textures, addedGroups};
+      if (form.head && areas.size) attachmentAreas = areas;
+    }
   }
   const originalScales = form.scales ?? stock.scales;
   // Resolve endpoints on this hairstyle before clothing adds any new balls.
-  if (saved && (!saved.form || saved.form === name) && (!saved.balls || materials)) {
+  if (sameForm) {
+    // FirstTimeBallMods (0x47ff3c) scales the BHD diameters alone. Apply the
+    // difference to the form and garment anchors before frame and weight changes.
+    if (saved.enlargement && appearances.baseSizes) {
+      const balls = form.balls.slice();
+      garmentSizes = {...garmentSizes};
+      for (const [area, percent] of Object.entries(saved.enlargement)) {
+        for (const i of (area === "head" ? form.head?.balls : appearances.feet) ?? []) {
+          if (i >= form.baseBallCount) continue;
+          const size = appearances.baseSizes[i];
+          const delta = Math.trunc(size * percent / 100) - size;
+          balls[i] = {...balls[i], diameter: balls[i].diameter + delta};
+          if (Object.hasOwn(garmentSizes, i)) garmentSizes[i] += delta;
+        }
+      }
+      form = {...form, balls};
+    }
     placement = savedFace(projection, branch, saved, form);
     if (saved.scales && (saved.scales.points !== originalScales.points || saved.scales.balls !== originalScales.balls)) {
       form = {...form, scales: saved.scales};
     }
     if (saved.headLimits && form.head) form = {...form, head: {...form.head, ...saved.headLimits}};
+    if (saved.fixedTextures) form = {...form, fixedTextures: saved.fixedTextures};
     if (saved.drawSmallBalls !== undefined) form = {...form, drawSmallBalls: saved.drawSmallBalls};
     if (saved.drawLinesBeforeBalls !== undefined) form = {...form, drawLinesBeforeBalls: saved.drawLinesBeforeBalls};
     const count = form.balls.length;
-    // The same number can name a different attachment on another hairstyle.
-    function sameBall(index) {
-      if (index < form.baseBallCount) return true;
-      const offset = index - form.baseBallCount;
-      return index < count && saved.added?.length === count - form.baseBallCount &&
-        form.attached[index]?.[0] === saved.added[offset][0];
-    }
     if (saved.thinFat?.every(([index]) => sameBall(index))) form = {...form, thinFat: saved.thinFat};
     // Omission leaves the attachment in the pose. Keep stock anchors hidden and
     // require a visible head so even a malformed list cannot erase the frame.
-    if (saved.omissions?.every(index => index !== headBall && index < count &&
-        (!form.balls[index].shown || sameBall(index)))) {
+    if (validOmissions(count)) {
       const hidden = new Set(saved.omissions);
       const balls = form.balls.map((ball, i) => ball.shown && hidden.has(i) ? {...ball, shown: false} : ball);
       const tears = (form.tears ?? stock.tears).filter(i => !hidden.has(i));
@@ -428,6 +477,7 @@ export function houseAppearance(source, name, saved, seed) {
     }
     if (saved.lines && (!saved.added || saved.added.length === count - form.baseBallCount) &&
         saved.lines.every(({start, end}) => start < count && end < count)) form = {...form, lines: saved.lines};
+    if (attachmentAreas) form = savedAttachmentTurns(form, attachmentAreas);
     if (saved.eyelashes === null || saved.eyelashes?.brows.every(side => side.every(ball => ball < count))) {
       form = {...form, eyelashes: saved.eyelashes};
     }
@@ -472,6 +522,8 @@ export function houseAppearance(source, name, saved, seed) {
   for (const [item, garment] of Object.entries(clothing?.garments ?? {})) {
     if (!garment.added) continue;
     const fitted = clothing.garments[item] = {...garment, size: garmentSizes[garment.parent]};
+    const adjustment = sameForm && saved.form === name && saved.clothingAdjustments?.[garment.kind];
+    if (adjustment) fitted.adjustment = adjustment;
     // The packed factors are relative to the baby's scales (baby_model.py clothing_form).
     if (garment.scales && form.scales && form.scales !== originalScales) {
       const [points, balls, base] = garment.scales;
@@ -707,10 +759,18 @@ export function adoptionPortrait(model, number, {appearance, seed, outfit, fatne
   return drawBabyFrame({...baby, lids: createEyes(() => 0).lids}, number);
 }
 
-// BabySprite::CreateHeadShot (0x588b3c) uses BABYMASTER's [Head Shot] pose. Work on a private frame
+const STOCK_HEAD_SHOT = {
+  number: 1123, yaw: -43, roll: 0, tilt: -1, head: [43, 7, 0],
+  lids: {leftClosure: 32, rightClosure: 32, leftSlant: 26, rightSlant: 26}, iris: [1, -2],
+};
+
+// BabySprite::CreateHeadShot (0x588b3c) uses the [Head Shot] pose. Work on a private frame
 // so taking a portrait cannot unpack or move the playing baby's frame or alter the clothes it wears.
 function headshotPixels(model, {appearance, seed, materials, outfit, fatness, spots} = {}) {
-  const entry = model?.frames?.[1123];
+  const saved = !materials?.form || materials.form === appearance ? materials?.headShot : null;
+  const shot = saved && model?.frames?.[saved.number] ? saved : STOCK_HEAD_SHOT;
+  const {number, yaw, head, lids} = shot;
+  const entry = model?.frames?.[number];
   if (!entry || !Array.isArray(model.palette) ||
       (appearance && !Object.hasOwn(model.appearances?.forms ?? {}, appearance))) return null;
   let palette;
@@ -719,7 +779,7 @@ function headshotPixels(model, {appearance, seed, materials, outfit, fatness, sp
   } catch {
     return null;
   }
-  const single = {...model, frames: {1123: {...entry}}};
+  const single = {...model, frames: {[number]: {...entry}}};
   const form = houseAppearance(single, appearance, materials, seed);
   const colors = form.lidColors;
   if (!form.head || form.eyes?.length !== 2 || !colors?.skin || !colors.upper ||
@@ -728,9 +788,8 @@ function headshotPixels(model, {appearance, seed, materials, outfit, fatness, sp
   if (outfit && (!wardrobe?.wear(outfit) || wardrobe.state().worn.length !== outfit.worn.length)) return null;
   if (!outfit) wardrobe?.need();
   const dressed = dressedForm(spottedForm(form, spots ?? ""), wardrobe?.state().worn);
-  const lids = {leftClosure: 32, rightClosure: 32, leftSlant: 26, rightSlant: 26};
-  const pose = {...sizedBody(dressed, bodyLevel(fatness)), lids, roll: 0, rotationYZ: -1, outline: true};
-  const frame = babyFrameModel(pose, 1123, -43, "", [43, 7, 0]);
+  const pose = {...sizedBody(dressed, bodyLevel(fatness)), lids, roll: shot.roll, rotationYZ: shot.tilt, outline: true};
+  const frame = babyFrameModel(pose, number, yaw, "", head);
   const {actor, bounds: [left, top, right, bottom]} = projectBallModel(frame);
   // A full room is already larger than the stock pose. Bound the work before allocating the frame's surfaces.
   if (!(right > left && bottom > top && right - left <= 1024 && bottom - top <= 768)) return null;
@@ -740,12 +799,12 @@ function headshotPixels(model, {appearance, seed, materials, outfit, fatness, sp
   const pixels = new Uint32Array(data.buffer);
 
   // The live picture leaves the irises and lids to the gaze overlay. Keep its clipping mask so hair,
-  // lashes and the outline still cover the eyes. The head's turn cancels the body's turn for the lids.
+  // lashes and the outline still cover the eyes. Both turns contribute to the side lids.
   const [up, across] = eyeBasis(frame, actor);
   for (const eye of irises) {
     const {half, eyeX, eyeY, clip} = eye;
-    const drawn = drawnEyes({half, left: eye.eye === Number(colors.left), up, across, turn: 0,
-                             iris: keptIris([1, -2], half)}, lids);
+    const drawn = drawnEyes({half, left: eye.eye === Number(colors.left), up, across, turn: yaw + head[0],
+                             iris: keptIris(shot.iris, half)}, lids);
     const overlay = drawEye(half, {...eye, x: drawn.iris[0], y: drawn.iris[1]},
       [[colors.skin, drawn.lids.lower], [colors.upper, drawn.lids.upper], [colors.skin, drawn.lids.side]]);
     const ink = new Uint32Array(overlay.data.buffer);
@@ -787,6 +846,15 @@ function houseModel(doc) {
   if (!source?.textContent) return null;
   const {model, lids} = liveSource(main, source);
   return {...model, lidColors: lids};
+}
+
+// Earlier downloads skipped material rows whose bitmaps were missing.
+// Reconstruct just those unsupported slots when checking the old picture.
+export function earlierPictureMaterials(doc, materials) {
+  if (!materials?.textureNames) return materials;
+  const stock = houseModel(doc)?.appearances?.textureNames ?? [];
+  if (!materials.textureNames.some(name => name && !stock.includes(name))) return materials;
+  return {...materials, textureNames: materials.textureNames.map(name => stock.includes(name) ? name : null)};
 }
 
 export function houseHeadshot(doc, options) {
@@ -972,7 +1040,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       group.innerHTML = pictureMarkup(drawBallModel({...models[group.dataset.liveModel], palette}));
     }
   }
-  const data = doc.getElementById("baby-live"), lidColors = doc.getElementById("baby-eyes")?.dataset;
+  const data = doc.getElementById("baby-live"), eyeData = doc.getElementById("baby-eyes");
+  const lidColors = eyeData?.dataset;
   if (!data && !lidColors) return;
   const base = data && liveSource(doc.mainDocument ?? doc, source ?? data);
   let form = data && houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials,
@@ -1254,6 +1323,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     }
   });
   if (!eyes) return;
+  eyeData.bothShut = () => eyes.lids.leftClosure === 100 && eyes.lids.rightClosure === 100;
   doc.addEventListener("babyz-baby-eyes", ({detail}) => {
     if (detail.blink) eyes.blink();
     if (detail.fudger === undefined) eyes.ask(detail.expression, detail.tired, detail.now);

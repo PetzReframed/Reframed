@@ -204,6 +204,19 @@ class InstalledSaveLayoutTests(unittest.TestCase):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
 
+    def test_a_new_object_adds_only_missing_pronunciations_to_the_saved_word_memory(self):
+        # PossibleNewObjectWord visits every entry and every talk token of the object's concept.
+        for at, expected in (
+            (0x435396, "ff92400200008945d4837dd4ff7507"), (0x4353c8, "e89c8f0100"),
+            (0x43543c, "3b55a40f8d3a010000"), (0x43546a, "3b4da00f8d07010000"),
+            # GetWord looks up token +4 in PetzInfo +0x9543c. A match skips the append.
+            (0x4354a5, "8b440204508b4d9c81c13c540900e8e2411600"), (0x4354bd, "85c0754a"),
+            # Copy the token to [ebp-0x48], set its strength at +0x14 to zero and call AddWord.
+            (0x4354da, "e82ffb0300c745cc00000000"), (0x4354fc, "81c13c540900e8133f1600c645d801"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
+
     def test_the_saved_variation_seed_follows_the_save_time_and_overrides_the_code(self):
         self.assertEqual(pod_offset(0x54), 0x484)
         for at, expected in (

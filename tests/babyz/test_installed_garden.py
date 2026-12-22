@@ -48,6 +48,15 @@ EXE_CODE = (
                "00018b55e8c6822d450000008b45e8c78030450000050000008b4de8c78134450000050000008b55e8c78238450000010000"
                "008b45e8c7803c45000000000000ff152c846c00c1f80299b980030000f7f983c2708b45e88990404500008b4de8c7814445"
                "00000a000000c745fcffffffff8b45e88b4df464890d000000008be55dc20400"),
+    # InitToyExtraCode(false) on a loaded flower calls SetLive, sets stage 1,
+    # draws a new wait of 896 to 1007 updates and uses the growth table.
+    (0x6a88d9, "85c00f85c7000000"),
+    (0x6a88e9, "ff92f4030000"),
+    (0x6a88f2, "c7803445000001000000"),
+    (0x6a893b, "b970000000"),
+    (0x6a8942, "81c280030000"),
+    (0x6a894b, "899040450000"),
+    (0x6a8968, "8b148d48587b00"),
     # Sprite_Seed::RunAlways, on the Host part, which lies 0x3b50 into the seed. A seed (0x9dc) whose host (0x8a0) is
     # an Area and which nothing grabs (slot +0x28c) counts its wait (0x9f0) down to 0. At 0, when its draw point (slot
     # +0x40) lies in a rectangle of the Area's region row 2 (slot +0x54 of the Area at 0x7c7420, helper 0x658170), it
@@ -345,7 +354,7 @@ class InstalledGardenTests(unittest.TestCase):
 
         # A seed under the water takes the toy branch (+0x30 only). SetUsed and SetRush are different slots.
         for slot, address in ((0x18, 0x419810), (0x2c, 0x419810), (0x30, 0x67e920),
-                              (0x354, 0x6a8f74), (0x3fc, 0x6a908c)):
+                              (0x354, 0x6a8f74), (0x3f4, 0x6a91f5), (0x3fc, 0x6a908c)):
             self.assertEqual(exe.get_dword_at_rva(0x6eec44 + slot - base), address)
         self.assertEqual(exe.get_data(0x419817 - base, 2).hex(), "32c0")
         self.assertEqual(exe.get_data(0x67e927 - base, 2).hex(), "b001")
@@ -537,6 +546,9 @@ class RebuiltGardenTests(unittest.TestCase):
                     for slot, routine in slots.items():
                         self.assertEqual(struct.unpack("<I", module.get_data(table - base + slot, 4))[0], routine,
                                          f"{table:#x}+{slot:#x}")
+                # Each module hands the load flag to the base seed initializer.
+                imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+                self.assertEqual(imports[0x10003060], b"?InitToyExtraCode@Sprite_Seed@@UAEX_NPAVHost@@@Z")
                 # The three modules share the code the page cites.
                 for address, expected in SEED_CODE:
                     self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))

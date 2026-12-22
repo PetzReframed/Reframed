@@ -87,20 +87,46 @@ export function bindDrawOrder(doc, clock = globalThis) {
     const babies = detail.babies ?? new Map();
     if (!detail.babies && detail.rect) babies.set(views.find(view => view.matches(".entry-centers")), detail);
     const held = new Set(Array.from(babies.values(), baby => baby.holds));
-    let chest;
+    // Sprite_HighChair_X1::Draw draws the seated baby, then the toys on its tray
+    // (0x62e41d). A grab raises all of them together, even over an overlapping toy.
+    const chairs = scene.babyzChairs?.map(({toy, view, rectKey}, index) => {
+      if (view.getAttribute("display") === "none") return;
+      const rect = scene.dataset[rectKey].split(",").map(Number);
+      const offset = toy.dataset.held ? HELD : -50000;
+      const layers = [view], baby = detail.chairBabies?.[index];
+      if (baby) layers.push(baby.view);
+      if (baby?.holds) {
+        held.add(baby.holds);
+        layers.push(baby.holds.ownerSVGElement);
+      }
+      const now = offset === HELD && offsets.get(view) !== HELD;
+      offsets.set(view, offset);
+      sprites.set(view, {view, rect, key: rect[3] + offset, now, layers, chair: toy});
+      return layers;
+    });
+    let chest, tub;
     for (const view of views) {
       const toy = view.firstElementChild;
+      if (chairs && toy?.dataset?.chairSlot !== undefined && !toy.dataset.held && !held.has(toy)) {
+        const layers = chairs[Math.floor(Number(toy.dataset.chairSlot) / 3)];
+        if (layers) {
+          layers.push(view);
+          continue;
+        }
+      }
       let sprite = null;
       if (view.matches(".entry-centers")) {
         const baby = babies.get(view);
         if (baby?.rect) sprite = babySprite(view, baby);
       } else if (view.babyzRecordRect && toy.getAttribute("display") !== "none") {
-        sprite = toySprite(view, toy, view.babyzRecordRect());
+        if (toy.dataset.cribX !== undefined) inCrib.push(view);
+        else sprite = toySprite(view, toy, view.babyzRecordRect());
       } else if (view.id === "babyz-chest" && view.dataset.drawRect && view.getAttribute("display") !== "none") {
         chest = view;
         const rect = view.dataset.drawRect.split(",").map(Number);
         const offset = scene.dataset.heldToy === view.id ? HELD : 0;
-        sprite = {view, rect, key: rect[3] + offset, now: offset === HELD && offsets.get(view) !== HELD};
+        const fall = offset ? 0 : Number(view.dataset.fall ?? 0);
+        sprite = {view, rect, key: rect[3] + offset + fall, now: offset === HELD && offsets.get(view) !== HELD};
         offsets.set(view, offset);
       } else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && !held.has(toy) &&
                [view, toy].every(node => node.getAttribute("display") !== "none")) {
@@ -109,7 +135,10 @@ export function bindDrawOrder(doc, clock = globalThis) {
         if (toy.dataset.blockStructure === "member") continue;
         if (toy.dataset.cribX !== undefined) inCrib.push(view);
         else if (toy.dataset.tubSlot !== undefined) floating.push(view);
-        else sprite = toySprite(view, toy, detail.blocks?.get(toy)?.rect);
+        else {
+          sprite = toySprite(view, toy, detail.blocks?.get(toy)?.rect);
+          if (toy.id === "bathtub") tub = view;
+        }
       }
       if (sprite) sprites.set(view, sprite);
     }
@@ -126,6 +155,12 @@ export function bindDrawOrder(doc, clock = globalThis) {
       if (!sprites.has(view)) continue;
       if (baby.toyInFront) mark(baby.toyInFront, view, true);
       if (baby.toyBehind) mark(baby.toyBehind, view, false);
+      // HandleDodging marks the crawler itself (0x558e8c, 0x558fd9). A pickup or a move
+      // to a different host between its update and this sort breaks the link.
+      const fix = baby.peerFix;
+      if (fix && baby.offset < HELD && babies.get(fix.baby)?.offset < HELD && sprites.has(fix.baby)) {
+        Object.assign(sprites.get(view), {now: true, fix});
+      }
     }
     // A sprite that joins the room comes last (Host::AddAlpo, VA 0x5e669c).
     const kept = order.filter(view => sprites.has(view));
@@ -145,16 +180,30 @@ export function bindDrawOrder(doc, clock = globalThis) {
         order.splice(to, 0, drawing);
       }
     }
-    // Host::FixZFixes moves the toy to the baby's index only from the wrong side.
-    // In mode 0 the toy ends up just behind the baby, in mode 3 just in front (0x5e6f52, 0x5e6d93).
+    // Each baby names at most one peer. A loop asking for the same side at every step
+    // cannot be satisfied. Keep the depth sort for those links so tied babies stay still.
+    function contradictory(view, front) {
+      let peer = view;
+      for (let i = 0; i < babies.size; i++) {
+        const fix = sprites.get(peer)?.fix;
+        if (fix?.front !== front) return false;
+        peer = fix.baby;
+        if (peer === view) return true;
+      }
+      return false;
+    }
+    // Host::FixZFixes moves the marked sprite to the baby's index only from the wrong side.
+    // Mode 0 puts it just behind the baby, mode 3 just in front (0x5e6f52, 0x5e6d93).
     for (const {view, fix} of sorted) {
-      if (!fix) continue;
+      if (!fix || (babies.has(view) && contradictory(view, fix.front))) continue;
       const from = order.indexOf(view), at = order.indexOf(fix.baby);
       if ((from > at) === fix.front) continue;
       order.splice(from, 1);
       order.splice(at, 0, view);
     }
     const drawn = order.flatMap(view => {
+      const chair = sprites.get(view).layers;
+      if (chair) return chair;
       const toy = babies.get(view)?.holds;
       return toy ? [view, toy.ownerSVGElement] : detail.blocks?.get(view.firstElementChild)?.layers ?? [view];
     });
@@ -169,7 +218,11 @@ export function bindDrawOrder(doc, clock = globalThis) {
       }
     }
     // Sprite_BathTub_X1::Draw draws its guests before the tub's front (BathTub RVA 0x2f44–0x2fb0).
-    if (floating.length) drawn.unshift(...floating, scene.querySelector("#bathtub-front").ownerSVGElement);
+    // Move the whole group through the room together. A seated baby's layer draws the front over it too.
+    if (tub || floating.length) {
+      const front = scene.querySelector("#bathtub-front").ownerSVGElement;
+      drawn.splice(drawn.indexOf(tub) + 1, 0, ...floating, front, ...(detail.tubBaby ? [detail.tubBaby] : []));
+    }
     drawn.push(...views.filter(view => view.matches(".toy-bubbles")));
     // Sprite_Crib::Draw puts its toys above a seated baby and behind the bars (0x671ce2).
     if (scene.dataset.cribDrop) {
@@ -186,14 +239,16 @@ export function bindDrawOrder(doc, clock = globalThis) {
     }
     // A baby can move behind a stationary toy without changing the order. Use the two draws the
     // physics compares (0x6486e5, 0x648922), even when every layer kept its level.
-    // Fixed chairs lie below the sorted drawings, even when no baby is seated.
+    // Pages without separate chair bodies have fixed chairs below the sorted drawings.
     const behind = [];
-    if (scene.dataset.chairRect) behind.push(scene.dataset.chairRect.split(",").map(Number));
-    if (scene.dataset.secondChairRect && scene.querySelector("#second-chair")?.getAttribute("display") !== "none") {
+    if (scene.dataset.chairRect && !chairs?.[0]) behind.push(scene.dataset.chairRect.split(",").map(Number));
+    if (scene.dataset.secondChairRect && !chairs?.[1] && scene.querySelector("#second-chair")?.getAttribute("display") !== "none") {
       behind.push(scene.dataset.secondChairRect.split(",").map(Number));
     }
     for (const view of order) {
-      const {rect} = sprites.get(view), before = previous.get(view)?.rect;
+      const {rect, chair} = sprites.get(view), before = previous.get(view)?.rect;
+      if (chair && (chair.dataset.held || chair.dataset.moving !== undefined)) continue;
+      if (view === chest && (offsets.get(view) === HELD || view.dataset.moving !== undefined)) continue;
       const toy = view.firstElementChild;
       if (toy?.babyzCheckRest && before && rect.every((side, i) => side === before[i])) {
         toy.babyzCheckRest(rect, behind);

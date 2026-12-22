@@ -2,14 +2,17 @@
 
 [Build and play the seven-room house](assets.md) from a fresh checkout. On a server that [offers Babyz in the game chooser](assets.md#offer-the-house-in-the-game-chooser), select **Play in browser**. Other servers show **Coming soon**.
 
-Open **Babyz**, enter a name, choose a look and press **Save**. Press the house on the [corner bar](travel.md#the-button-bar) to change rooms. Hold a toy out to the baby or drag the baby to a new spot. **Help** suggests things to try in the current room. Open a baby's card to see what they want now, which toys and foods they like, and which skills to practice next.
+Open **Babyz**, enter a name, choose a look and press **Save**. Choose [Go To](travel.md#go-to) or press the house on the [corner bar](travel.md#the-button-bar) to change rooms. Hold a toy out to the baby or drag the baby to a new spot. **Help** suggests things to try in the current room. Open a baby's card to see what they want now, which toys and foods they like, and which skills to practice next.
 
 | Menu | What you can do |
 | --- | --- |
-| File | Back up or restore the whole family, rooms and books. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. |
+| File | Back up the whole family, rooms and books. [Restore one adoption](storage.md#restore) or the whole house from a ZIP. [Bring in toys and food](storage.md#bring-toys-from-an-original-room) from the original game’s room and cabinet files. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. |
 | Options | Set tips, sound, bubbles, photo saving and the toy chest. Clean Up Toyz returns loose toys in this room. |
+| Go To | Pick any of the seven rooms by name. Put down a baby or toy before leaving. |
 | Babyz | Preview a face, choose **Another Look** for a variation, [use a code for an outfit or twins](storage.md#enter-a-code-in-the-stock-house), [import a saved baby](storage.md#import-a-baby-into-the-house), switch babies or send one to [Grandma’s House](storage.md#grandmas-house). Choose **Play Together** to invite up to two more babies. Reopening the house or restoring a ZIP brings the group back together. |
 | Voice Rec | Name a picture, teach with a toy or choose who to talk to. You can use these controls without a microphone. |
+
+Open the [Baby Book](photos-and-baby-book.md), add a page and press **Choose File...**. Choose a bitmap or a portrait from a `.baby` file, check the preview and press **Use Photo**. Using a portrait leaves the baby in its original home.
 
 The house [saves care and clothes](storage.md#the-stock-house-baby) in this browser. Close a menu with Escape or click in the room. A private prepared house for one baby has no adoption menu. The individual room tools can also use a local Babyz installation.
 
@@ -40,11 +43,11 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 | --- | --- | --- |
 | [Game chooser](https://github.com/PetzReframed/Reframed/issues/39) | Enable the packaged house with [BABYZ_ENABLED](assets.md#offer-the-house-in-the-game-chooser). Open tabs can still load assets from the last two distinct builds. | A tab left open through three newer house builds may need a reload. |
 | [Nursery furnishings](https://github.com/PetzReframed/Reframed/issues/31) | [Nursery props](nursery.md), the Milk Bottle and a camera photo on the wall persist across reloads. The shelf checks cover toy order and hit areas at both original room sizes. | Compare clipping and grab points when toys overlap in a running original game. |
-| [Appearance](https://github.com/PetzReframed/Reframed/issues/32) | All sixteen stock forms have seeded sizes, colors, hair and brows. Matching stock forms also use saved paint spots, colors, textures and individual hair strands. | Compare silhouette, gaze, eyelids and motion against frames from a running original game. |
-| [Pickup and landing](https://github.com/PetzReframed/Reframed/issues/33) | Carry the baby by mouse or touch. The rebuilt house checks a phone-sized Playroom drop followed by autonomous play. | Compare grip offsets, landing cues and collisions in a running original game. |
+| [Appearance](https://github.com/PetzReframed/Reframed/issues/32) | All sixteen stock forms have seeded sizes, colors, hair and brows. Matching imports can keep changes to the head, eyes, body proportions, eyelashes, paint, hair and textures. | Compare silhouette, gaze, eyelids and motion against frames from a running original game. |
+| [Pickup and landing](https://github.com/PetzReframed/Reframed/issues/33) | Carry a baby by mouse or touch. The grip stays within reach near the edges. After a drop, the baby can crawl, follow a toy or join another baby. | Compare grip offsets, landing cues and collisions in a running original game. |
 | [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | Choose [up to three babies for group play](storage.md#play-together), switch babies, send one to Grandma's House, import a saved baby, download a copy with care changes, and restore a ZIP with separate rooms, preferences and books. | Imports can use saved colors, sizes and recognized texture names on a stock model. Use `.babyz.json` for a stock adoption. The [experimental .baby export](storage.md#export-an-adoption-for-the-original-game) covers the sixteen adoption forms. Loading it in the original game remains unverified. |
-| [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Bottle and Spoon feeding, treats, toys and food on both trays, learned food words, spitting, [throwing food and walking away](feeding.md#after-hand-feeding-on-the-floor) | [Chewing decisions, meals and save calculations](feeding.md#comparing-a-meal-with-the-original) match the original routines. Compare the timing of chews and splats during live play. |
-| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in any room with the Record Player, where a baby can ask for another song | The hosted house checks the baby's reaction, record pickup, playback, travel and replay. Compare the timing of the reaction with an original session. |
+| [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Offer a bottle or Spoon, warm a snack in the microwave or put food on a high chair tray. Babies learn food words and can [throw food or walk away](feeding.md#after-hand-feeding-on-the-floor). | [Chewing decisions, meals and save calculations](feeding.md#comparing-a-meal-with-the-original) match the original routines. Compare the timing of chews and splats during live play. |
+| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Move the empty bathtub in the Clothes Closet, grow flowers in the Back Yard or play [fifteen records](songs.md#reframed-arrangements) anywhere. Babies can ask for another song or play a duet. | The hosted house checks the baby's reaction, record pickup, playback, travel and replay. Compare the timing of the reaction with an original session. |
 
 ## Prepare and serve a room
 
@@ -398,6 +401,81 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby ignored the toy in a playmate’s hand during ordinary play](bugs/port/playing-with-a-playmates-toy.md) | Babies can approach favorite or familiar toys and play with them after release. |
 | [Records disappeared behind room objects](bugs/port/records-behind-toys.md) | Sort the player with its disc and needle, and give every loose disc its own place. |
 | [Portraits left out records, butterflies and food stains](bugs/port/photo-missing-records.md) | Include the visible room objects and account for their bounds in the photo. |
+| [A baby sitting on a pillow could miss a playmate’s greeting](bugs/port/visits-on-a-pillow.md) | A visitor can approach an awake baby on the White or Blue Pillow. The seated baby can answer when the sit ends. |
+| [Tapping a baby’s Drum started a tug](bugs/port/drum-tug.md) | Beat the head in place or press the body to take the Drum. |
+| [A baby on a pillow missed gifts](bugs/port/gifts-on-a-pillow.md) | A named gift can end the sit and give the baby a chance to learn the toy's name before playing. |
+| [Holding a Floor Piano key silenced the baby](bugs/port/floor-piano-duets.md) | A baby can strike a key while the player holds a note or slides between keys. |
+| [Restore refused a download with a new picture](bugs/port/restore-new-portrait.md) | The house checks the retaken portrait before restoring the baby's care. The stored picture stays in place. |
+| [A baby could abandon a word lesson for a new request](bugs/port/interrupted-word-practice.md) | A baby can finish responding to a word or No while an ordinary request or a due diaper waits. |
+| [A baby could set off with both eyes shut](bugs/port/walking-with-shut-eyes.md) | An awake baby reopens both closed eyes on the way to a playmate. |
+| [Taking a serving from a baby](bugs/port/taking-a-serving.md) | Hold onto a portion for ten updates to take it, put it on a Spoon or offer it to another baby. |
+| [Restore skipped clothes a partial download could carry](bugs/port/restore-partial-wardrobe.md) | Available clothes return with the saved care while protected garment choices stay in the browser. |
+| [A baby on a pillow could miss a nap, a cry or a dirty diaper](bugs/port/care-on-a-pillow.md) | Urgent care interrupts sitting. A less urgent nap waits behind it. |
+| [The entry pose missed its first eyelid expression](bugs/port/entry-eyelids.md) | Each starting place uses the same eyelid request on its opening frame. |
+| [Records fell through the crib and high chair trays](bugs/port/records-in-the-crib-and-on-the-tray.md) | A loose disc can stay inside the crib or on either tray as it moves. |
+| [A visiting toy could block a room restore](bugs/port/room-restore-visitor.md) | A copy that moved to another room no longer hides the one at home. Importing the two rooms in either order keeps both. |
+| [The Kitchen skipped loose food on Restore](bugs/port/kitchen-room-food.md) | Restoring loose utensils, jars and bowls keeps the food on the shelves. |
+| [A baby could overlook a toy in a playmate's hand](bugs/port/noticing-a-playmates-toy.md) | A baby looking around can identify and approach the toy, then take it if the other baby lets go. |
+| [Butterflies missed the hand and records](bugs/port/butterflies-missed-the-hand-and-records.md) | Butterflies can follow the hand or land on a loose record or Record Player. |
+| [Records and the player skipped pillows](bugs/port/records-dropped-through-pillows.md) | A gentle drop presses the front pillow before a cabinet can take a loose record. |
+| [A word lesson could skip a toy in hand](bugs/port/held-toys-in-word-lessons.md) | Name a doll from across the room or practice the word while the baby plays with it. |
+| [A baby could wear a fresh diaper in the bath](bugs/port/dressing-in-the-bath.md) | Lifting a baby still in the tub takes the baby and leaves the bubble suit available. |
+| [Waving a toy went unnoticed](bugs/port/waving-a-toy.md) | A baby can respond to a wave and take or swat the toy while it is still in the hand. |
+| [A baby could miss the toy in your hand after asking for it](bugs/port/playing-with-a-toy-in-hand.md) | A baby can take a toy from you after a request or a word lesson. |
+| [A new photo could leave a book or frame blank](bugs/port/gallery-replacement.md) | File Manager keeps linked, starred and renamed photos and gives a conflicting upload a numbered name. |
+| [A baby left for Grandma without a smile or a pickup sound](bugs/port/grandma-pickup.md) | The trip starts with a pickup, including a clean diaper for a baby leaving the bath undressed. |
+| [Bubbles passed through block towers](bugs/port/bubbles-and-blocks.md) | A bubble that touches the bottom row can knock out a support. |
+| [A baby could overlook a bottle or food held across the room](bugs/port/teaching-with-food-in-hand.md) | A lesson can start before you bring the bottle or spoonful close enough to offer. |
+| [Saved details moved with the wrong part of the baby](bugs/port/saved-attachment-turns.md) | A sleeve detail follows the reaching arm even when the baby looks away. |
+| [Milk and medicine could not interrupt a pillow sit](bugs/port/medicine-and-milk-on-a-pillow.md) | An awake baby seated on either pillow can drink or refuse a dose and go back to sitting. |
+| [Changing playmates could change a baby's favorite food](bugs/port/favorites-on-switch.md) | Only babies starting a visit get the initial request and favorite food draws. |
+| [A short visit could leave the chicken pox spots unset](bugs/port/hidden-spots-on-entry.md) | The house prepares hidden spots on a second visit even before the first care update. |
+| [A full or unavailable gallery could cost a baby photo](bugs/port/blocked-camera-save.md) | The camera can download the picture as a bitmap even if the gallery cannot keep it. |
+| [A prepared house could lose newly learned words on Restore](bugs/port/prepared-word-download.md) | A verified copy carries new pronunciations, and restoring older prepared copies preserves browser additions. |
+| [The bunny turned too quickly after facing away](bugs/port/bunny-half-turn.md) | Landing on either half turn clears the speed before the next frame. |
+| [A camera portrait could lose its subject after travel](bugs/port/camera-after-travel.md) | The camera follows a visiting baby between rooms and verifies the baby's book again when saving. |
+| [The bathtub could not move](bugs/port/moving-the-bathtub.md) | Move an empty tub with its floating toys. A baby in the tub keeps it in place. |
+| [Restore skipped growing plants](bugs/port/loading-yard-plants.md) | Tulips, daisies and roses can resume growth in the Back Yard. |
+| [A loose record could not teach the baby to say music](bugs/port/loose-record-lessons.md) | A lesson can follow a loose record taken out of the Toy Chest until the player puts it away or mounts it. |
+| [A car hit missed the toy's own action](bugs/port/car-impact-effects.md) | The Red Toy Car can squeeze a toy or shake a rooted flower without pulling it out of the soil. |
+| [The Baby Book could open with controls off the screen](bugs/port/baby-book-out-of-reach.md) | The whole book and photo chooser fit on a phone and respond to a turn of the screen. |
+| [The microwave refused loose crackers and cookies](bugs/port/microwave-snacks.md) | Put a snack in the open microwave and take it out again to offer it warm. |
+| [Previewing a different baby could rename the baby in play](bugs/port/roster-edit-target.md) | The roster identifies the baby being edited and locks the fields while another baby is on display. |
+| [A second microwave cycle hid the steam](bugs/port/reheating-food.md) | Restarting the microwave keeps the steam moving while the food stays hot. |
+| [Babies missed the hand moving a record](bugs/port/noticing-records.md) | A baby can recognize another disc after discovering the first and can investigate the silent player separately. |
+| [A book released beside the Nursery shelf opened on the floor](bugs/port/books-missed-shelf.md) | Return a book just beyond the shelf or put it in the open Toy Chest where the two overlap. |
+| [An imported baby's accessories lost their fit](bugs/port/imported-accessory-fit.md) | Saved adjustments move and size worn accessories in the room, their pickup areas and new portraits. |
+| [A pillow kept a baby out of a playmate's throw](bugs/port/pillow-throws.md) | A baby can choose a toy while seated or react to a hit on the pillow. |
+| [A baby missed recovery when storage was blocked](bugs/port/offline-recovery.md) | A long absence now updates the prepared room and the downloadable copy together. |
+| [Loose feeding toys could stay in midair](bugs/port/feeding-toys-stayed-in-the-air.md) | A bottle, spoon, jar or bowl drops again when its support moves away. |
+| [A held toy widened the camera's search](bugs/port/camera-held-toy-crop.md) | A photo keeps the whole held toy while nearby objects must overlap the chosen baby or group. |
+| [A newer bitmap could leave a blank page in the original game](bugs/port/extended-book-bitmaps.md) | The Baby Book ZIP uses compatible headers while individual downloads keep the original files. |
+| [A clock or picture could hang through a record](bugs/port/records-did-not-block-wall.md) | Loose records and the Record Player keep a clock or picture from hanging through them in the current room. |
+| [Putting a toy away left activities for that copy in the queue](bugs/port/chest-goals.md) | Each baby can give up a lesson, a discovery or another plan when the player puts that toy in the chest. |
+| [Travelling feeding items were lost during room import](bugs/port/travelling-food-restore.md) | Restore keeps the bottles, Spoons, jars and bowls left in other rooms. |
+| [Microphone practice could keep running after its window closed](bugs/port/microphone-practice-after-close.md) | Closing practice returns the microphone to the babies and ends its prompts. |
+| [Milk Bottles fell through the bath](bugs/port/milk-bottles-in-the-bath.md) | A bottle can bob in either free place and travel with the tub. |
+| [Crawling through a playmate](bugs/port/crawling-through-a-playmate.md) | A crawler stops at another baby and can go around to reach a toy. |
+| [A Baby Book lost the names of missing photos](bugs/port/missing-book-photo-names.md) | Find a missing bitmap after an import without losing page order or captions. |
+| [A fallen Cuckoo Clock came back hanging](bugs/port/fallen-clock-restore.md) | Restore the floor pose when the saved rectangle identifies it. |
+| [A new picture frame could appear in the wrong room](bugs/port/frame-after-travel.md) | If the room changes during a save, keep the picture in the gallery and leave the new room alone. |
+| [Clean Up missed the Record Player outside the Family Room](bugs/port/visiting-record-player-cleanup.md) | Cleaning a room returns a loose visiting player to its usual place and leaves packed players alone. |
+| [Stroking ignored the baby’s personality](bugs/port/stroking-ignored-personality.md) | The baby’s saved trait and its changes determine how many matching strokes can prompt a look at the player. |
+| [Calling a baby left in another room](bugs/port/absent-name-cue.md) | Only babies in the current room answer a name cue. |
+| [A favorite Milk Bottle or Spoon could go unnoticed](bugs/port/favorite-feeding-toys.md) | Babies can ask for a favorite feeding toy even after a meal. |
+| [Food offers ignored the baby’s preferences](bugs/port/food-offer-preferences.md) | Each baby considers the offered item and the player’s hand separately. |
+| [The high chairs were fixed to the Kitchen](bugs/port/moving-high-chairs.md) | Drag either chair by its back to move the baby and tray together. |
+| [A Baby Book could take a snapshot from a different ZIP](bugs/port/mixed-book-archives.md) | Files from separate archives keep their own pictures, even if the archives have identical names. |
+| [A baby missed the chance to ask for a clean diaper](bugs/port/missing-diaper-request.md) | The baby can ask again if the first request goes unanswered. |
+| [Retaking a picture lost the saved pose](bugs/port/saved-portrait-pose.md) | Retakes and the Babyz menu can keep a wink, the eye target and a supported portrait pose. |
+| [The Toy Chest could hang in the air](bugs/port/toy-chest-in-the-air.md) | A closed chest falls with its contents when released. |
+| [A baby gathering toys missed the one in the hand](bugs/port/collecting-a-toy-from-the-hand.md) | A baby with enough grasp skill can reach for a toy in the hand. |
+| [A pattern turned despite a saved texture lock](bugs/port/fixed-textures.md) | The house respects the saved list of textures that stay still. |
+| [Babbling made every baby sit the same way](bugs/port/babbling-pose.md) | A baby can keep the resting pose from a crawl or a visit while babbling. |
+| [The Red Toy Car drove through furniture](bugs/port/car-through-furniture.md) | The car can hit either high chair and the bathtub after you move them. |
+| [A missing bitmap hid saved details](bugs/port/missing-bitmap-fill.md) | A curl and its paint keep the saved color and position even when the bitmap is missing. |
+| [Picking up a toy kept the browser cursor](bugs/port/a-toy-kept-the-browser-cursor.md) | The hand closes around the toy and opens when the player lets go or a baby takes it. |
+| [A baby on a pillow could not ask for a pickup](bugs/port/pillow-requests.md) | An awake baby can reach out for a lift or spot a wanted ball and leave the pillow to play. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

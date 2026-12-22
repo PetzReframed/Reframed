@@ -267,8 +267,8 @@ def closet_buttons(room: PeFile, colors: list[str], closet: Closet) -> str:
 
 def closet_keeps(game_dir: Path, closet: Closet, area: dict, takes: dict[str, str]) -> str:
     """The attributes that let the closet take back the carried toys and the garments whose kinds `takes` gives.
-    SpriteCloset::GetDropTest (VA 0x6618b3) takes one whose draw point lies in the closet's rectangle, the EntireArea
-    frame's bounds (SpriteContainer::FixRects, VA 0x6650ae), and whose LoadInfo flags (AlpoSprite::SetLoadInfo,
+    SpriteCloset::GetDropTest (VA 0x6618b3) takes one whose draw point lies in the closet's drop rectangle
+    (GetContainerDropTestRect, slot +0x3f0), and whose LoadInfo flags (AlpoSprite::SetLoadInfo,
     VA 0x63ff80) share a bit with the closet's category or with its second mask. The diaper closet's own test refuses a
     dirty diaper (VA 0x67e3cc), which has a kind of its own here that no closet's `takes` holds."""
     kinds = []
@@ -279,7 +279,13 @@ def closet_keeps(game_dir: Path, closet: Closet, area: dict, takes: dict[str, st
             for entry in module_entries(game_dir, path):
                 if entry.flags & (closet.category | closet.also) and (kind := entry.kind(takes)):
                     kinds.append(kind)
-    return f' data-keeps="{",".join(sorted(kinds))}" data-drop="{rect_list([bounds(area)])}"' if kinds else ""
+    # SpriteContainer uses EntireArea (VA 0x52b190, 0x6650ae). SpriteNurseryBookShelf widens only the
+    # return target (VA 0x67fdcc). The clip and pickup slots still use the original frame.
+    drop = bounds(area)
+    if closet is CLOSETS["nursery-bookshelf"]:
+        left, top, right, bottom = drop
+        drop = (left - 30, top - 50, right + 30, bottom + 50)
+    return f' data-keeps="{",".join(sorted(kinds))}" data-drop="{rect_list([drop])}"' if kinds else ""
 
 
 def door_regions(rect: tuple[int, int, int, int]):

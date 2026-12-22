@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {gameBitmap, gamePalette} from "../../web/babyz/local-files-plan.mjs";
 import {babyHeadshot, drawBabyFrame, houseHeadshot} from "../../web/babyz/live-models.mjs";
-import {portraitHouse as house} from "./kept-baby-fixture.mjs";
+import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {fullBaby, portraitHouse as house} from "./kept-baby-fixture.mjs";
 
 test("the save portrait centres the stock head pose and clips the lids and irises to the eyes", () => {
   const model = house(), dib = babyHeadshot(model);
@@ -62,6 +63,35 @@ test("the house draws each baby's own variations, save materials, size, spots an
   assert.deepEqual(pixels(), plain);
   assert.deepEqual(houseHeadshot({mainDocument: doc}), babyHeadshot(house()));
   assert.deepEqual(model, house());
+});
+
+test("a retake uses the saved pose and separate eyelids only for the matching baby", () => {
+  const model = house();
+  model.frames[92] = {frame: model.frames[1123].frame};
+  const stock = babyHeadshot(model, {appearance: "AB"});
+  const read = (pose, name = "AB") => {
+    const cacheText = "[Little one]\n" + name + ".lnz\n[Head Shot]\n" + pose + "\n";
+    return savedBabyLayout(fullBaby({cacheText})).materials;
+  };
+  const picture = (pose, name) => babyHeadshot(model, {appearance: "AB", materials: read(pose, name)});
+  const rows = "92\tframe number\n12\n-7\n2\n-11\n-10\n8\n84, 22\tR / L eyelid height\n9, -20\n3, -1\t(X, Y) eye target";
+  const pose = read(rows).headShot;
+  assert.deepEqual(pose, {number: 92, yaw: 12, roll: -7, tilt: 2, head: [-11, -10, 8],
+    lids: {rightClosure: 84, leftClosure: 22, rightSlant: 9, leftSlant: -20}, iris: [3, -1]});
+  const actual = picture(rows);
+  assert.ok(actual && !Buffer.from(actual).equals(stock));
+  for (const change of ["22, 84", "84, 100", "84, 35"]) {
+    assert.ok(!Buffer.from(picture(rows.replace("84, 22", change))).equals(actual));
+  }
+  assert.ok(!Buffer.from(picture(rows.replace("3, -1", "-2, 1"))).equals(actual));
+  for (const bad of [rows + "\n1", rows + "\n[Head Shot]\n" + rows, rows.replace("84, 22", "-1, 22"),
+      rows.replace("84, 22", "84, 200"), rows.replace("84, 22", "84"), rows.replace("92", "-1"),
+      rows.replace("-7", "900"), rows.replace("-10", "bad")]) {
+    assert.equal(read(bad).headShot, undefined);
+  }
+  assert.deepEqual(picture(rows, "AG"), stock);
+  assert.deepEqual(picture(rows.replace("92", "93")), stock);
+  assert.deepEqual(babyHeadshot(model, {appearance: "AB"}), stock);
 });
 
 test("missing or unsupported portrait data gives the save writer no replacement", () => {

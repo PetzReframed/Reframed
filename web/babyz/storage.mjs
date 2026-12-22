@@ -120,6 +120,9 @@ export function babyzRelations(id, raw, save, imported) {
 }
 
 export const babyzStorageKey = key => typeof key === "string" && key.startsWith(BABYZ_STORAGE_PREFIX);
+export const BABYZ_KITCHEN_FOODS = "babyz:Kitchen:foods";
+export const babyzToyKey = key => babyzStorageKey(key) &&
+  (key.endsWith(":toys") || key.endsWith(":stains") || key.includes(":toy:") || key === BABYZ_KITCHEN_FOODS);
 export const babyzRoomStateKey = key => babyzStorageKey(key) && !key.startsWith(BABY);
 // The id of a baby's name, or null for any other name.
 export const babyzBabyId = key => typeof key === "string" && key.startsWith(BABY) && ID.test(key.slice(BABY.length)) ?

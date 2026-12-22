@@ -61,9 +61,10 @@ PLAY_FOLEY = (0x61681f, "558bec83ec30894dd48b45088945d0837dd0057408837dd0077430e
                         "02008be55dc20800")
 # The slots of the block's main vtable that hold routines of its own, and the Drum's hold anchor at +0x2e8.
 VTABLE = 0x6d2734
-SLOTS = {0x84: 0x61a843, 0x224: 0x554e10, 0x250: 0x61947e, 0x260: 0x6179d8, 0x268: 0x619715, 0x290: 0x619613,
+SLOTS = {0x84: 0x61a843, 0x1ac: 0x40e570, 0x1b0: 0x40e570, 0x204: 0x40e7a0,
+         0x224: 0x554e10, 0x250: 0x61947e, 0x260: 0x6179d8, 0x268: 0x619715, 0x290: 0x619613,
          0x2a0: 0x554d80, 0x2ac: 0x619efe, 0x2c4: 0x619bce, 0x2dc: 0x61934d, 0x2e8: 0x598b90, 0x354: 0x61952b,
-         0x384: 0x61681f, 0x3c4: 0x61a1d4}
+         0x384: 0x61681f, 0x3c4: 0x61a1d4, 0x3c8: 0x6790e7, 0x3e4: 0x616621}
 # The doubles the routines read: a hundredth, the speed below which a rolling block stops, 3, 1000, the factor of a
 # bounce's speed, and pi.
 EXE_DOUBLES = {0x6d2b38: 0.01, 0x6d2b40: 7.5, 0x6d2b48: 3.0, 0x6d2b50: 1000.0, 0x6d2b58: 15.0,
@@ -113,6 +114,10 @@ class InstalledBlockTests(unittest.TestCase):
             self.assertEqual(struct.unpack("<I", exe.get_data(VTABLE + slot - base, 4))[0], routine, hex(slot))
         for address, value in EXE_DOUBLES.items():
             self.assertEqual(struct.unpack("<d", exe.get_data(address - base, 8))[0], value, hex(address))
+        # Both per-sprite save calls return immediately. InitToy calls InitToyResources
+        # again on load, which draws another of the twelve designs from Block.toy.
+        self.assertEqual(exe.get_data(0xe570, 13).hex(), "558bec51894dfc8be55dc20400")
+        self.assertEqual(exe.get_data(0x279142, 6).hex(), "ff92e4030000")
         address, names = EXE_NAMES
         self.assertEqual(exe.get_data(address - base, len(names)), names)
 
@@ -150,6 +155,44 @@ class InstalledBlockTests(unittest.TestCase):
         same(0x6198f1, "e87da1fdffa158487c008b887805000083c1018b1558487c00898a78050000")
         same(0x61b37b, "83b878050000017d05e96b1d0000")
         same(0x61d12d, "83b878050000017d05e9b8080000")
+
+    def test_bubbles_against_block_structures(self):
+        game = Path(GAME_DIR)
+
+        def same(module, address, code):
+            data = module.get_data(address - module.OPTIONAL_HEADER.ImageBase, len(code) // 2)
+            self.assertEqual(data.hex(), code, hex(address))
+
+        # The installed Block.toy checks the room's sprites for speed >= 1, no grabber and mode other than 3.
+        block = pefile.PE(str(game / MODULE), fast_load=True)
+        same(block, 0x100017f3, "ff15c0800010")
+        same(block, 0x10001877, "ff9058030000dc1df8850010dfe0f6c4010f85bb020000")
+        same(block, 0x100085f8, struct.pack("<d", 1.0).hex())
+        same(block, 0x10001897, "ff928c02000085c00f85a4020000")
+        same(block, 0x100018ae, "ff921c02000083f8030f848c020000")
+        # Mode 1 must match the floor row. The push takes speed and angle separately.
+        same(block, 0x1000190d, "ff921c0200008a4c241383f8010f94c03ac10f8524020000")
+        same(block, 0x10001956, "ff92580300008b44243c8b4c2414dc4c2424")
+        same(block, 0x10001971, "ff9260030000dd5c2424")
+
+        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
+        # Sprite_Bubble overrides GetSpeed. GetPhysicsMode and GetAngle are still AlpoSprite's.
+        for slot, address in ((0x1fc, 0x40e760), (0x21c, 0x40f070), (0x28c, 0x40fe20), (0x358, 0x615640),
+                              (0x360, 0x4111e0), (0x36c, 0x643467), (0x374, 0x643285)):
+            same(exe, 0x6dc134 + slot, struct.pack("<I", address).hex())
+        same(exe, 0x615640, "558bec51894dfcdd05e8ae6c008be55dc3")
+        same(exe, 0x6caee8, struct.pack("<d", 1.0).hex())
+        same(exe, 0x63f839, "c781a044000001000000")  # Mode 1 at construction.
+        same(exe, 0x659e20, "c680df3d000000")  # The bubble switches physics off.
+        same(exe, 0x40f070, "558bec51894dfc8b45fc8b80a04400008be55dc3")
+        same(exe, 0x4111e0, "558bec51894dfc8b45fcdd80684400008be55dc3")
+
+        # SetVelocity then MoveAlpoToHere for the suit, machine and tub.
+        same(exe, 0x65b4d7, "ff92740300006aff8b45f050b910747c00e88685f9ff")
+        pump = pefile.PE(str(game / "Resource/Toyz/Bubble Machine.toy"), fast_load=True)
+        same(pump, 0x100015e4, "ff956c0300008b0ddc3400106aff56ff15d8340010")
+        tub = pefile.PE(str(game / "Resource/Toyz/BathTub.toy"), fast_load=True)
+        same(tub, 0x10002c84, "ff92740300008b0d745400106aff56ff15ec540010")
 
     def test_block_module_carries_its_own_copy_of_the_class(self):
         module = pefile.PE(str(Path(GAME_DIR) / MODULE))

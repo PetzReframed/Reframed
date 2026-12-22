@@ -2775,6 +2775,28 @@ def check_camera(browser, url):
         with ZipFile(BytesIO(pending.value.path().read_bytes())) as archive:
             photo = archive.read("Babyz/Photos/babyz0.jxl")
         assert photo[:2] == b"\xff\x0a" or photo[:12] == b"\0\0\0\x0cJXL \r\n\x87\n", photo[:12]
+        # The bitmap command stays reachable on a phone. The fixture has no game palette.
+        page.set_viewport_size({"width": 320, "height": 480})
+        page.evaluate("document.dispatchEvent(new CustomEvent('babyz-house-camera-press'))")
+        expect(dialog).to_be_visible()
+        button = dialog.get_by_role("button", name="Save Bitmap...")
+        expect(button).to_be_in_viewport(ratio=1)
+        expect(preview).to_be_in_viewport(ratio=1)
+        button.click()
+        destination = page.get_by_role("dialog", name="Select Photo Destination")
+        name = destination.get_by_label("File name")
+        expect(name).to_have_value("babyz1.bmp")
+        name.fill("Play time")
+        with page.expect_download() as pending:
+            destination.get_by_role("button", name="Download").click()
+        expect(dialog).to_be_hidden()
+        assert pending.value.suggested_filename == "Play time.bmp"
+        bitmap = pending.value.path().read_bytes()
+        assert bitmap[:2] == b"BM" and struct.unpack_from("<iiHH", bitmap, 18) == (width, height, 1, 24)
+        stride = (width * 3 + 3) & ~3
+        for (x, y, _), rgb in zip(CAMERA_POINTS, camera_expected(True)):
+            offset = 54 + (height - 1 - y) * stride + 3 * x
+            assert bitmap[offset:offset + 3] == bytes(reversed(rgb))
         assert not refused, refused
         assert not errors, errors
     finally:
@@ -2895,7 +2917,7 @@ def check_book(browser, url):
     from playwright.sync_api import expect
 
     name, _ = saved_baby_identity(authored_kept_save())
-    context = browser.new_context(viewport={"width": 640, "height": 720}, accept_downloads=True)
+    context = browser.new_context(viewport={"width": 640, "height": 720}, has_touch=True, accept_downloads=True)
     try:
         page = context.new_page()
         errors, refused = [], []
@@ -2937,7 +2959,20 @@ def check_book(browser, url):
         page.keyboard.press("Control+KeyZ")
         expect(book).to_be_visible()
         opened("First bath")
-        book.get_by_role("button", name="Close").click()
+        # Turn the page on a phone and rotate while the book is open.
+        viewport = page.viewport_size
+        try:
+            page.set_viewport_size({"width": 320, "height": 480})
+            expect(book).to_be_in_viewport(ratio=1)
+            book.get_by_role("button", name="Previous Page").tap()
+            expect(book.get_by_text("Cover Page", exact=True)).to_be_visible()
+            page.set_viewport_size({"width": 480, "height": 320})
+            expect(book).to_be_in_viewport(ratio=1)
+            book.get_by_role("button", name="Next Page").tap()
+            expect(book.get_by_role("textbox", name="Caption")).to_have_value("First bath")
+            book.get_by_role("button", name="Close").tap()
+        finally:
+            page.set_viewport_size(viewport)
         expect(book).to_be_hidden()
         with page.expect_download() as pending:
             page.get_by_role("button", name="Back Up").click()
@@ -3704,11 +3739,11 @@ def authored_food_closet_server():
     sounds = dict(zip(("sponge", "contact"), clip_sources([authored_tone(660), authored_tone(220)])))
     toy_sounds = {"sponge": {"clips": [sounds["sponge"]], "own": [0]},
                   "plastic": {"clips": [sounds["contact"]], "contact": [0]}}
-    modules = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
+    modules = "".join(inline_module(root / "web/babyz" / name)
                       for name in ("intercom.mjs", "kitchen-fridge.mjs"))
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{import_map((CLOSET_MODULE,))}
+{import_map((CLOSET_MODULE, root / "web/babyz/crib-toys.mjs"))}
 <title>Authored food closet fixture</title>
 <style>
   body {{ margin: 0 }}

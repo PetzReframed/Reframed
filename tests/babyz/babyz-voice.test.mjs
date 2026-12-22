@@ -52,7 +52,7 @@ function page({words = WORDS, books = false} = {}) {
   const events = [];
   const visible = "section.house-room:not([hidden]) .scene";
   const doc = node({body: node(), getElementById: id => ids[id] ?? null,
-                    createElement: tag => (assert.equal(tag, "option"), node()),
+                    createElement: tag => (assert.ok(["option", "button"].includes(tag)), node({hidden: false})),
                     querySelector: selector => selector === "[data-book-lessons]" ? books :
                       (assert.equal(selector, visible), scene)});
   for (const type of ["babyz-voice-word", "babyz-house-bar-press"]) {
@@ -191,12 +191,66 @@ function practicePage(adoptionId, dataset = {}, learnObjectWord) {
   ]}, books: true});
   const menu = node({matches: selector => selector === ":popover-open" && !menu.hidden});
   const hint = node(), audience = node({value: "", children: []});
+  const calls = node({children: [], replaceChildren(...buttons) { this.children = buttons; }});
   Object.assign(p.ids, {"baby-voice": node({dataset: {babble: "27,28"}}), "babyz-say-to": audience,
+    "babyz-say-calls": calls,
     "house-speech": menu, "babyz-say-progress": hint, "babyz-storage": node({dataset: {adoptionId, ...dataset}, learnObjectWord})});
   p.select.value = "1";
   const state = createBabyState(p.doc, () => 0, () => null);
-  return {...p, hint, audience, state, toggle() { menu.hidden = !menu.hidden; menu.dispatchEvent(new Event("toggle")); }};
+  return {...p, hint, calls, audience, state, toggle() { menu.hidden = !menu.hidden; menu.dispatchEvent(new Event("toggle")); }};
 }
+
+test("calling a playmate without a microphone reaches the previous learner before changing Say to", async () => {
+  const p = practicePage("primary"), {audience, calls} = p;
+  const first = {value: "primary", textContent: BABY_NAMES.kept}, guest = {value: "guest", textContent: BABY_NAMES.other};
+  audience.hidden = false;
+  audience.children = [{value: ""}, first, guest];
+  const heard = [];
+  p.doc.addEventListener("babyz-voice-word", () => heard.push(audience.value));
+  await bindBabyzVoice(p.doc, {view: {location: {protocol: "file:"}}});
+  p.toggle();
+  assert.equal(calls.hidden, false);
+  assert.deepEqual(calls.children.map(button => button.textContent), [first, guest].map(baby => "Call " + baby.textContent));
+  audience.value = first.value;
+  audience.dispatchEvent(new Event("change"));
+  assert.deepEqual(p.events, []);
+  calls.children[1].dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events, [["babyz-voice-word", {word: 1001, text: guest.textContent, concept: 1, address: guest.value}]]);
+  assert.equal(audience.value, guest.value);
+  p.yes.dispatchEvent(new Event("click"));
+  assert.deepEqual(heard, [first.value, guest.value]);
+  // The baby who stayed in the crib still occupies the first slot.
+  first.disabled = true;
+  p.doc.dispatchEvent(new Event("babyz-house-visit"));
+  assert.deepEqual(calls.children.map(button => button.textContent), ["Call " + guest.textContent]);
+  calls.children[0].dispatchEvent(new Event("click"));
+  assert.equal(p.events.at(-1)[1].word, 1001);
+  assert.equal(p.say.dataset.mic, undefined);
+});
+
+test("a solo call follows a rename, disappears while the baby stays behind and returns in the Nursery", async () => {
+  const p = practicePage("primary", {adoptionName: BABY_NAMES.kept});
+  const pose = p.ids["room-entry-pose"] = {dataset: {}};
+  const {voiceOptions} = babyzVoiceGame(p.doc, []);
+  await bindBabyzVoice(p.doc, {view: {}});
+  p.toggle();
+  assert.equal(p.calls.children[0].textContent, "Call " + BABY_NAMES.kept);
+  p.toggle();
+  p.ids["babyz-storage"].dataset.adoptionName = BABY_NAMES.other;
+  p.toggle();
+  const [button] = p.calls.children;
+  assert.equal(button.textContent, "Call " + BABY_NAMES.other);
+  pose.dataset.babyAbsent = "true";
+  p.doc.dispatchEvent(new Event("babyz-house-visit"));
+  assert.equal(p.calls.hidden, true);
+  assert.deepEqual(voiceOptions.snapshot().names, []);
+  button.dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events, []);
+  delete pose.dataset.babyAbsent;
+  p.doc.dispatchEvent(new Event("babyz-house-visit"));
+  p.calls.children[0].dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events, [["babyz-voice-word", {word: 1000, text: BABY_NAMES.other, concept: 1, address: undefined}]]);
+});
 
 test("the selected word follows practice, a new speech stage and correction while the Say panel is open", async () => {
   const p = practicePage("primary");
@@ -424,6 +478,105 @@ test("a heard word becomes the page's babyz-voice-word event and the line that s
   options.application.voiceOptions.words({ids: [2], level: 6});
   assert.deepEqual(p.events, [["babyz-voice-word", {word: 2, text: "ball", concept: 88, name: "ball"}]]);
   assert.equal(p.heard.textContent, "Heard “ball”.");
+});
+
+async function microphonePage(words = WORDS) {
+  const p = page({words}), {shared, set, calls} = fakeShared();
+  const create = p.doc.createElement;
+  let box, panel;
+  p.doc.createElement = tag => tag === "option" ? create(tag) : node({
+    hidden: false, children: [], append(...nodes) { this.children.push(...nodes); },
+    showModal() { this.open = true; },
+    close() { this.open = false; this.dispatchEvent(new Event("close")); },
+    remove() { box = null; },
+  });
+  p.doc.body.append = dialog => { box = dialog; };
+  const menu = p.ids["house-speech"] = node({hidden: false,
+    matches: name => name === ":popover-open" && !menu.hidden, hidePopover() { this.hidden = true; }});
+  shared.createBrowserVoicePanel = ({voice}) => ({open() {
+    assert.ok(menu.hidden);
+    panel = voice;
+  }});
+  await bindBabyzVoice(p.doc, {view: SERVED, load: async () => shared});
+  p.options.dispatchEvent(new Event("click"));
+  const [, {application}] = calls.find(call => call[0] === "commands");
+  const listen = (ids, level = 0) => application.voiceOptions.words({ids, level});
+  const start = () => {
+    panel.practice(true);
+    assert.ok(box.open);
+    assert.equal(box.attributes.get("aria-label"), "Voice Recognition Practice Mode");
+    const [, prompt, result, another, done] = box.children;
+    assert.equal(another.textContent, "Try another word");
+    assert.equal(done.textContent, "Done");
+    return {prompt, result, another, done, dialog: box};
+  };
+  return {...p, panel, start, set, listen, open: () => Boolean(box)};
+}
+
+test("microphone practice listens to the last word, skips to a different one and leaves the babies alone", async () => {
+  const p = await microphonePage();
+  const audience = p.ids["babyz-say-to"] = node({value: "primary", hidden: false,
+    children: [{value: ""}, {value: "primary", textContent: BABY_NAMES.kept},
+      {value: "guest", textContent: BABY_NAMES.other}]});
+  const sounds = [];
+  p.doc.addEventListener("babyz-voice-sound", event => sounds.push(event.detail.loud));
+  await p.panel.enable();
+  await p.panel.micOn();
+  p.set({level: 6});
+  p.listen([], 6);
+  const {prompt, result, another, done} = p.start();
+  const target = () => voiceWords(WORDS).find(word => prompt.textContent === "Try speaking the word: " + word.text);
+  const first = target();
+  assert.ok(first);
+  another.dispatchEvent(new Event("click"));
+  const second = target();
+  assert.notEqual(first.id, second.id);
+  p.listen([], 0);
+  p.listen([], 9);
+  p.listen([-2]);
+  assert.equal(result.textContent, "Try 0: Failed to recognize anything.");
+  p.listen([second.id, first.id]);
+  assert.equal(result.textContent, "Try 1: Recognized " + first.text + "!");
+  assert.equal(target().id, second.id);
+  p.listen([1001, second.id]);
+  assert.equal(result.textContent, "Try 2: Recognized " + second.text + "! Now let's try another word.");
+  assert.notEqual(target().id, second.id);
+  assert.equal(audience.value, "primary");
+  assert.deepEqual(sounds, [true, false]);
+  assert.deepEqual(p.events, []);
+  assert.equal(p.heard.textContent, "");
+  done.dispatchEvent(new Event("click"));
+  assert.ok(!p.open());
+  assert.equal(p.panel.snapshot().mic, "on");
+  p.listen([1001, second.id]);
+  assert.equal(audience.value, "guest");
+  assert.equal(p.events[0][1].word, second.id);
+});
+
+test("practice needs an active microphone and returns to ordinary speech on close or mute", async () => {
+  const p = await microphonePage({concepts: [WORDS.concepts[1]]});
+  await p.panel.enable();
+  const warning = p.start();
+  assert.match(warning.prompt.textContent, /Mic On/);
+  assert.ok(warning.another.hidden);
+  warning.done.dispatchEvent(new Event("click"));
+  assert.equal(p.panel.snapshot().mic, "off");
+  await p.panel.micOn();
+  const practice = p.start();
+  practice.another.dispatchEvent(new Event("click"));
+  p.listen([0]);
+  assert.equal(practice.prompt.textContent, "Try speaking the word: ball");
+  assert.match(practice.result.textContent, /Recognized ball/);
+  practice.dialog.close();
+  p.listen([0]);
+  assert.equal(p.events.length, 1);
+  const again = p.start();
+  assert.equal(again.result.textContent, "");
+  p.panel.micOff();
+  assert.ok(!p.open());
+  await p.panel.micOn();
+  p.listen([0]);
+  assert.equal(p.events.length, 2);
 });
 
 test("with the shared capture, turning the voice on keeps Babyz's option under babyz:voice and fetches no word list",

@@ -539,6 +539,42 @@ class InstalledCrawlTests(CrawlInputs):
                           ("mov", "al, byte ptr [edx + 0x760c]"), ("je", "0x53cab8"),
                           ("call", "dword ptr [edx + 0x7f4]"), ("call", "dword ptr [edx + 0xf4]")])
 
+    def test_another_baby_stops_the_crawler_but_cannot_be_nudged(self):
+        # BabySprite::BabySprite clears bump and use, then sets GetDodgeable.
+        self.assertEqual(self.at(0x580e44, 0x580e51, 0x580e5e),
+                         [("mov", "byte ptr [edx + 0x3dd7], 0"), ("mov", "byte ptr [eax + 0x3dd8], 0"),
+                          ("mov", "byte ptr [ecx + 0x3dd9], 1")])
+        self.assertEqual(struct.unpack("<3I", self.read(BABY_VTABLE + 0x224, 12)),
+                         (0x40f0b0, 0x40f0d0, 0x40f0f0))
+        # HandleDodging searches the direct Area list with DodgeMatch. Test calls +0x22c on each sprite.
+        self.assertEqual(self.at(0x557e93, 0x557eb7, 0x557ed9, 0x411cdf),
+                         [("mov", "dword ptr [ebp - 0xc0], 0x6c8a10"), ("mov", "ecx, dword ptr [0x7c7420]"),
+                          ("call", "0x506140"), ("call", "dword ptr [edx + 0x22c]")])
+        self.assertEqual(struct.unpack("<I", self.read(0x6c8a10 + 0x14, 4))[0], 0x411cd0)
+        # Skip this baby and sprites held by the cursor or on another host. Restore the previous
+        # draw point on contact before testing whether the obstacle can move.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x438, 4))[0], 0x5d60c9)
+        self.assertEqual(self.at(0x557f31, 0x557f37, 0x557f53, 0x557f60, 0x557fe7, 0x558631, 0x558726),
+                         [("cmp", "eax, dword ptr [ebp - 0x218]"), ("jne", "0x557f3b"),
+                          ("call", "dword ptr [edx + 0x438]"), ("je", "0x557f64"), ("je", "0x557fee"),
+                          ("call", "dword ptr [edx + 0x44]"), ("call", "dword ptr [eax + 0x224]")])
+
+    def test_the_crawler_sets_its_draw_order_against_another_baby(self):
+        # AlpoSprite enables GetDodgeZFixable. The baby's table uses this getter at +0x230.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x230, 4))[0], 0x40f110)
+        self.assertEqual(self.at(0x63f16a, 0x40f11a, 0x558cda),
+                         [("mov", "byte ptr [eax + 0x3dda], 1"), ("mov", "al, byte ptr [eax + 0x3dda]"),
+                          ("call", "dword ptr [edx + 0x230]")])
+        # Side 2 requests mode 0 behind the peer. Side 1 requests mode 3 in front.
+        # The mark at +0x4404 also lets the normal sort compare overlapping drawings.
+        self.assertEqual(self.at(0x558d03, 0x558d1b, 0x558d58, 0x558d72),
+                         [("cmp", "dword ptr [ecx + 0x5218], 2"), ("cmp", "dword ptr [edx + 0x5218], 1"),
+                          ("cmp", "eax, dword ptr [ebp - 0x58]"), ("je", "0x558ec6")])
+        self.assertEqual(self.at(0x558e8c, 0x558eae, 0x558eba, 0x558fd9, 0x558ffb, 0x559007),
+                         [("mov", "dword ptr [ebp - 0x29c], 0"), ("mov", "dword ptr [ecx + 0x4418], edx"),
+                          ("mov", "byte ptr [eax + 0x4404], 1"), ("mov", "dword ptr [ebp - 0x2a0], 3"),
+                          ("mov", "dword ptr [eax + 0x4418], ecx"), ("mov", "byte ptr [edx + 0x4404], 1")])
+
     def test_the_toy_chest_stops_the_baby_and_can_be_pushed_a_pixel(self):
         # Sprite_Case is a prop (kind 4), bumpable and dodgeable but not used on contact.
         self.assertEqual(self.at(0x680645, 0x68097e, 0x68098b, 0x680998, 0x6812ec, 0x681308),

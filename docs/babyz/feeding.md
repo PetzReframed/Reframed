@@ -399,6 +399,8 @@ A baby on the floor can ignore an offer of food, milk or [medicine](illness.md#t
 
 The eating and suckling goals each check their own comfort and sprite conditions first. Both require the cursor as the second sprite and call `IFeelFinickyAbout` for it (`0x544ac2`, `0x54de22`). A glance at a loose treat still names the cursor. The baby's own look around in state 28 leaves the second sprite empty, so the eating goal stops before these draws.
 
+An offer that passes these checks still competes with play. The baby [weighs both the item and the hand](autonomous-play.md#how-the-baby-weighs-play). Two babies of the same fullness can make different choices about the same Milk Bottle.
+
 The [original comparison](../../tests/babyz/test_installed_event_search.py) checks both calls and the two draws at `0x560ab3–0x560b50`. The [goal tests](../../tests/babyz/goal-manager.test.mjs) cover the thresholds and the [floor tests](../../tests/babyz/idle-goal.test.mjs) follow an offered Milk Bottle with a temporary adjustment to trait 5.
 
 ### The Milk Bottle on the floor
@@ -425,6 +427,8 @@ Drop a Milk Bottle gently into the [Toy Chest](rooms.md#the-travelling-toy-chest
 
 The Milk Bottle module calls the `Sprite_Milk` constructor at RVA `0x13f3`. The constructor sets the chest flag at offset `0x3dcd` (VA `0x69ff50`). The chest shows the 17 × 42 `AwayA` frame of `MILK_X1_AWAY`. The [bottle controls](../../web/babyz/milk-bottle.mjs) move the bottle's own layer into the destination room. The hand, floor and nearby toys use that room's coordinates.
 
+In the Clothes Closet, lower the bottle gently into either side of the [bath](toys.md#floating-toys-in-the-bath). A bottle from the Nursery or Kitchen can bob beside a Rubber Ducky and move with the tub. If that side is full, the bottle falls. Lift the bottle out to offer it to a baby or carry it away in the Toy Chest. **Clean Up Toyz** leaves floating bottles in place.
+
 The [Kitchen inventory](../../web/babyz/kitchen-fridge.mjs) keeps a Kitchen bottle's chest slot or the room and position where it landed. A Nursery bottle keeps its separate placement record through a chest trip. Putting it on a Kitchen shelf, in the microwave or on a tray retires that placement and the Kitchen keeps the bottle. Returning it to the food closet or cleaning it up leaves the Nursery placement empty. A reload keeps one bottle for each occupied place.
 
 ### Taking jars and bowls to another room
@@ -433,9 +437,11 @@ Drop a food container and a Spoon gently into separate slots of the [Toy Chest](
 
 The Banana, Carrot and Peas jars and the Veggies, Oatmeal and Meat With Gravy bowls all travel this way. A partly empty container keeps its remaining portions through the trip. Putting it in the chest clears steam. The Kitchen can supply another of the same kind while the first is away.
 
+You can also leave a container in the [Nursery crib](nursery.md#toys-in-the-crib). Dip a Spoon there or carry the container back to a shelf or tray. The baby skips that container when choosing food for a floor fight. `Sprite_Spoon::RunUpdate` searches for `BowlMatch` with flag 8 through `0x506140`. This includes hosts of type 3 (`Host::GetHostList`, `0x5e3f8b–0x5e40dd`), the type `Sprite_Crib::InitCrib` gives its toy host (`0x670c08`).
+
 Each of the six toy modules calls the `Sprite_Food_Container` constructor at RVA `0x161d` and sets a capacity of ten at `0x1530`. The constructor clears the number taken at VA `0x69d8f9` and sets the chest flag at `0x69d95b`. The [chest pictures](../../tools/babyz/chest.py) use each toy's first `AwayA` frame. The bowls are 41 × 19 pixels, the Banana and Carrot jars 25 × 25 and the Peas jar 25 × 26.
 
-The [Kitchen inventory](../../web/babyz/kitchen-fridge.mjs) keeps each container's identity in `babyz:Kitchen:foods`. A stored container has a chest slot. A loose one has a resting rectangle and, outside the Kitchen, a room. Reloading restores the place and starts the container full. The placement record holds no portion count.
+The [Kitchen inventory](../../web/babyz/kitchen-fridge.mjs) keeps each container's identity in `babyz:Kitchen:foods`. A stored container has a chest slot. A loose one has a resting rectangle and, outside the Kitchen, a room. A container in the crib also has a crib flag. Reloading restores the place and starts the container full. The placement record holds no portion count.
 
 ### The spoon in the browser
 
@@ -443,8 +449,8 @@ When the pose view holds action 443's frames and all three layered actions, the 
 
 In the page, [the spoon](../../web/babyz/spoon.mjs) and [entry playback](../../web/babyz/entry-playback.mjs) follow the rules above:
 
-- Each take from the [food closet](kitchen.md#the-food-closet) gives a new empty Spoon. Other Spoons keep their food, dip times and places on the floor or tray. The live drawing moves to the Spoon in the hand. The bite and restore events identify the Spoon that started that feeding.
-- The hand holds the Spoon at ball 2 until a bite. While it holds it, the spoon dips ball 18 into the frame a food on the floor shows, at most once in 28 updates. The wait continues on the floor and tray without testing the dip ball there. After 28 updates a resting Spoon needs no more updates until it is picked up. The page assumes the first 28 shell updates have passed by the time the closet gives a new Spoon. An empty spoon takes a portion while the food has one of its ten left, and a full spoon is emptied. Either way the food plays its dip foley. The [refrigerator module](../../web/babyz/kitchen-fridge.mjs) plays the `Eating` group of the level below and then the `Resting` group of the food's new level, and the food's later groups follow its level.
+- Each take from the [food closet](kitchen.md#the-food-closet) gives a new empty Spoon. Other Spoons keep their food, dip times and places on the floor, on a tray or in the crib. The live drawing moves to the Spoon in the hand. The bite and restore events identify the Spoon that started that feeding.
+- The hand holds the Spoon at ball 2 until a bite. While it holds it, the spoon dips ball 18 into the visible frame of a jar or bowl, at most once in 28 updates. The wait continues on the floor, tray and in the crib without testing the dip ball there. After 28 updates a resting Spoon needs no more updates until it is picked up. The page assumes the first 28 shell updates have passed by the time the closet gives a new Spoon. An empty spoon takes a portion while the food has one of its ten left, and a full spoon is emptied. Either way the food plays its dip foley. The [refrigerator module](../../web/babyz/kitchen-fridge.mjs) plays the `Eating` group of the level below and then the `Resting` group of the food's new level, and the food's later groups follow its level.
 - With the seated baby [drawn live](live-drawing.md#on-the-pages), the held Spoon turns toward the nearest food container or the mouth. Each `babyz-spoon-turn` gives the angles and hand distance for the same model that supplies the draw rectangle and balls 2, 4 and 18. The page measures the grip and mouth balls twice to adjust the Spoon's depth. The hand alone can shrink the depth. During a bite it can also increase with the distance from the hand to the mouth. Its food keeps the color of the serving. On release the closet and tray test the draw point of the turned Spoon. On the tray the Spoon shows the prepared pose. In [its fall](kitchen.md#the-fall-of-the-kitchens-toys) and on the floor it shows the turns of its toss and its rest.
 - Every 7th update of the seated baby, the Spoon in the hand becomes the offered sprite while the middle of its draw rectangle lies within 50 pixels of the baby's draw rectangle. It stops being offered when it lies further away or the hand lets it go.
 - State 25 ends after its third update for an offered spoon with food, and the page enters state 23, which pushes action 433 behind the rest of the current action.
@@ -481,6 +487,12 @@ Set down a full Spoon. Drag the food itself to leave the Spoon where it is. Offe
 
 `Sprite_FoodBlob::RunClicksDropped` tests the centre of the serving against jars and bowls first, then against empty Spoons. The fallback is the ordinary drop (`0x6276a0–0x627b2d`). The [Spoon controls](../../web/babyz/spoon.mjs) use the live model's draw order and the [Kitchen's serving](../../web/babyz/kitchen-fridge.mjs) for the whole gesture. Cancelling returns the food to the Spoon. A baby that already took the bite keeps it. A preview with only fixed pictures has no ball positions for picking up food separately.
 
+### Taking a serving from a baby
+
+Wait for a baby to reach into a jar or bowl on the [tray](#reaching-for-the-tray) or during a [food fight](#food-fights). Press the serving and hold for ten of that baby's updates. You can also take a bite the baby has [put back in its hand](#when-food-leaves-the-mouth). Letting go early leaves it with the baby. A bite or throw can end the tug first.
+
+The serving keeps its own flavor and color. Offer it to a playmate, put it on an empty Spoon or drop it into a jar or bowl. Taking it costs no extra portion. Cancel after taking it and it falls from the hand. A loose splat can still be caught with a Spoon.
+
 ### A treat from the hand
 
 The Kitchen's page gives the hand a cracker from the Cracker Box and a cookie from the Cookie Jar ([the treat boxes on the pages](toys.md#the-treat-boxes-on-the-pages)). A cracker or a cookie is a treat: edible 100, of flavor −1, which no initializer changes. When the pose view also holds layered action 344, which plays the chomp, slots 2420 to 2423, in no frame, the [preparer](../../tools/babyz/entry_animation.py) gives it as `layered-hand-bite`, and [entry playback](../../web/babyz/entry-playback.mjs) lets the seated baby eat a treat from the hand by the rules of state 23 above:
@@ -509,7 +521,7 @@ Every 15th update, a baby with at least two chews left can spit food out. The ch
 - The chair uses script 465 and the floor uses 352. Cue 0 starts layer 351. Cue 3 sends the serving from the mouth at speed 20 to 40 within 20 turn units of the face. The bite no longer counts as a meal.
 - In the chair, cue 3 of action 677 puts the serving into the hand. On the floor, plan 14 goes to step 36 and uses cue 2 of action 393. Until the hand takes the serving the baby has 15 chews left.
 - Moving a full Spoon more than 150 pixels in one update throws its food at speed 100. The [Kitchen](../../web/babyz/kitchen-fridge.mjs) uses the same motion for food from the Spoon, hand and mouth. Once the serving stops it [splats](#the-food-splat) and disappears.
-- After checking jars and bowls, an empty Spoon can catch the first loose serving under ball 18 (`0x63cc82–0x63cf58`). This stops the flight or the removal timer, plays a pickup sound and starts another 28-update wait. The baby keeps food held in its hand.
+- After checking jars and bowls, an empty Spoon can catch the first loose serving under ball 18 (`0x63cc82–0x63cf58`). This stops the flight or the removal timer, plays a pickup sound and starts another 28-update wait. To [take a serving from the baby's hand](#taking-a-serving-from-a-baby), use a free hand.
 
 The [chair](../../tests/babyz/kitchen-spoon.test.mjs), [floor](../../tests/babyz/idle-goal.test.mjs) and [Kitchen](../../tests/babyz/kitchen-fridge.test.mjs) checks follow the cues through pickup, release and cleanup. [Script tests](../../tests/babyz/test_food_reactions.py) build short action lists and check both complete and missing reactions.
 
@@ -619,10 +631,12 @@ Compare the chew and splat timing with playback in the running original. Check w
 | --- | --- |
 | [Taking food off the Spoon](bugs/port/taking-food-off-the-spoon.md) | Clicking a serving picked up the whole Spoon. |
 | [Tugging a bottle or Spoon from a baby](bugs/port/tugging-a-bottle-or-spoon.md) | The baby keeps the utensil until the tenth update and can react when the hand takes it. |
+| [Taking a serving from a baby](bugs/port/taking-a-serving.md) | Food in a baby's hand could be seen but could not be taken. |
 | [Changing playmates could cost a baby another point of fullness](bugs/port/extra-care-step-on-switch.md) | A baby that stays in play keeps its own deadline for fullness, energy and medicine. |
 | [A baby overlooked food on the floor](bugs/port/loose-feeding-objects.md) | A baby can pick up a loose bottle or Spoon and swat a jar or bowl. |
 | [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md) | Thrown food and drips now advance with the baby. |
 | [The Milk Bottle could not travel](bugs/port/milk-bottle-travel.md) | A bottle can travel in the Toy Chest and feed a baby in another room. |
+| [Milk Bottles fell through the bath](bugs/port/milk-bottles-in-the-bath.md) | A bottle can float on either side of the tub. |
 | [Food containers stayed in the Kitchen](bugs/port/food-container-travel.md) | The Toy Chest carries jars and bowls so a Spoon can refill in another room. |
 | [A second baby gave up on the bottle](bugs/port/a-second-baby-gave-up-on-the-bottle.md) | Babies can take turns without a second offer. |
 | [Spoon stays in the chest after a room change](bugs/port/spoon-clock-on-chest-pickup.md) | Taking a Spoon out could stop before the hand grabbed it. |

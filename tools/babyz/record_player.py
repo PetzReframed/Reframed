@@ -200,12 +200,18 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
     cabinet_records = "".join(
         f'<g data-slot="{slot}" display="none" pointer-events="all" cursor="grab" transform="translate({dx} {dy})">'
         f'<title></title><use/></g>' for slot, (dx, dy) in enumerate(places))
+    # Both music toys are too large for a baby's pickup. Each song uses the same disc class
+    # and adjectives (Sprite_Record_X1::InitToyExtraCode, 0x63bee1).
+    record_class = toy_class_setting(record)
+    disc = {0: 6, 2: 48, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 23: 10, 24: 10, 26: 10}
+    disc_adjectives = ",".join(str(disc.get(i, -1)) for i in range(39))
     loose = "".join(
-        f'<g data-record="{index}" data-audio="{song_audio(songs, file)}" display="none" pointer-events="all" '
+        f'<g data-record="{index}" data-audio="{song_audio(songs, file)}"{record_class} '
+        f'data-toy-adjectives="{disc_adjectives}" display="none" pointer-events="all" '
         f'cursor="grab" transform="translate(0 0)"><title></title><use/></g>' for index, file in enumerate(files))
     [resting_needle, dx, dy], = data["needle"]["resting"]
-    # InitToyExtraCode (0x639d9b) fills the player's adjectives. Its size rules out a baby's pickup.
-    values = {0: 6, 2: 47, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 21: 50, 22: 0, 23: 10, 24: 10, 26: 10, 38: 0}
+    # Sprite_Record_Player_X1::InitToyExtraCode (0x639d9b).
+    values = {**disc, 2: 47, 21: 50, 22: 0, 38: 0}
     adjectives = ",".join(str(values.get(i, -1)) for i in range(39))
     layer = (f'<svg class="closet-contents" id="family-room-records" viewBox="0 0 {width} {height}">'
              f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g>'

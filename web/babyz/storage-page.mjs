@@ -22,6 +22,7 @@
 // - Download .baby saves the current copy of the page's baby, including care changes made during this visit.
 // - Back Up downloads the ZIP of backup.mjs. Restore accepts a ZIP or the prepared or imported baby's own downloaded
 //   .baby file. Restoring a single baby leaves the other babies and room settings in place.
+//   In the stock house a host file can bring in the original room's loose toys.
 // - A page the game's server serves (http or https) with IndexedDB keeps photos (photos.mjs): Back Up and Restore carry
 //   them, and the Picture Gallery button opens them. On the house page the bar's camera takes them (camera.mjs) and
 //   the Baby Book shows them (book.mjs), and File Manager transfers babies, photos and books
@@ -35,18 +36,18 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {adoptionUuid, babyDownloadName, parseAdoptionCode, readBabySaveParts, renameBabySave, replaceBabyPortrait,
-        savedBabyAppearance, savedBabyCode} from "./save-copy.mjs";
+        savedBabyAppearance, savedBabyCode, separateBabyRetake} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {adoptionLinez} from "./adoption-cache.mjs";
-import {drawRosterPortrait, houseHeadshot} from "./live-models.mjs";
+import {drawRosterPortrait, earlierPictureMaterials, houseHeadshot} from "./live-models.mjs";
 import {adoptionClothes, adoptionData, adoptionFile, importHouseBaby, portraitNotice, readAdoptionFile} from "./house-import.mjs";
 import {bindHousePlaymates, selectPlaymates} from "./house-playmates.mjs";
 import {adoptionDraws} from "./adoption-traits.mjs";
-import {initialWordStrength} from "./speech.mjs";
+import {initialWordStrength, knowsWord, topicWord} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzEntries, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings}
+  babyzEntries, babyzToyKey, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings}
   from "./storage.mjs";
 
 // Carry the result of a house change across a single reload in this tab.
@@ -287,14 +288,36 @@ const PREFERENCES = [
   "oatmeal", "meat with gravy", "vegetables",
 ];
 
-function showDevelopment(panel, name, progress) {
+function showDevelopment(panel, name, progress, section) {
   const make = tag => panel.ownerDocument.createElement(tag);
   const card = make("details"), title = make("summary"), time = make("p"), skills = make("ul");
   const items = Array.from({length: 4}, () => make("li"));
   skills.append(...items);
   const request = make("p"), likes = make("p");
   request.hidden = likes.hidden = true;
-  card.append(title, request, likes, time, skills);
+  const vocabulary = make("p");
+  vocabulary.hidden = true;
+  card.append(title, request, likes, time, skills, vocabulary);
+  let speechStage;
+  function words() {
+    if (!card.open) return;
+    const ready = new Set(), practice = new Set();
+    const memory = section.liveSpeech?.words;
+    if (speechStage && memory) for (let concept = 88; concept <= 116; concept++) {
+      const best = topicWord(memory, concept);
+      if (!best) continue;
+      const entry = memory.concepts.get(concept).entries.find(item => item.talk.some(([id]) => id === best.id));
+      const label = entry?.words[0]?.[1];
+      if (label) (knowsWord(speechStage, best) ? ready : practice).add(label);
+    }
+    const lines = [];
+    if (ready.size) lines.push((speechStage === 1 ? "Ready to try a syllable of " : "Ready to say words like ") +
+      [...ready].join(", ") + ".");
+    if (practice.size) lines.push("Practice " + [...practice].join(", ") + " in Voice Rec.");
+    vocabulary.textContent = lines.join(" ");
+    vocabulary.hidden = !lines.length;
+  }
+  card.addEventListener("toggle", words);
   panel.append(card);
   function wants(concept) {
     const item = PREFERENCES[concept - 88];
@@ -309,6 +332,8 @@ function showDevelopment(panel, name, progress) {
   }
   function update({minutes, stages: [move, talk, music, grasp]}) {
     title.textContent = "What can " + name() + " do?";
+    speechStage = talk;
+    words();
     time.textContent = minutes < 5 ? minutes + " of 5 minutes today. Play for five minutes to help your baby learn new skills." :
       "Today's 5 minutes of play count toward new skills. Keep practicing together.";
     items[0].textContent = move >= 6 ? "Give your baby space to try a few steps." :
@@ -324,7 +349,7 @@ function showDevelopment(panel, name, progress) {
       music >= 1 ? "Try taking turns playing notes on the Floor Piano." : "Tap a note on the Floor Piano for your baby to hear.";
   }
   update(progress);
-  return {update, wants, favorites};
+  return {update, wants, favorites, words};
 }
 
 // getIndexedDB answers the browser's IndexedDB; loadShared(name), a module of the game's server's /shared/ (photos.mjs).
@@ -366,7 +391,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       return undefined; // A damaged starter cannot identify a playmate.
     }
   }
-  const originalStarter = imported && starterIdentity();
+  const originalStarter = imported || (naming && active?.id !== first) ? starterIdentity() : undefined;
   const header = imported && readBabySaveParts(active.save);
   if (active) {
     section.dataset.adoptionId = active.id;
@@ -393,7 +418,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy, development;
-  let age, visits, keepProgress, progressRecord, progressCard, memory, rested = false;
+  let age, visits, keepProgress, progressRecord, progressCard, memory, preparedWords = false, rested = false;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
@@ -529,6 +554,22 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     illness = record;
     keepSetting(babyzIllnessKey(baby.id), JSON.stringify(record), changed && spotLists !== undefined);
   }
+  function readCare() {
+    try {
+      return careFields();
+    } catch {
+      // A framed save with a shorter body can still be kept and backed up.
+    }
+  }
+  function afterAbsence(fields, savedTime) {
+    if (!fields || !longAbsence(savedTime, fields.savedTime)) return null;
+    rested = true;
+    const before = illness ?? {sick: false, spots: null};
+    const result = restedIllness(fields, before, diaper === 1, random);
+    illness = result.illness;
+    if (kept && illness.sick !== before.sick) keepIllness(illness);
+    return {...result.changes, energy: 100};
+  }
   const babyLabel = () => adoptionName ?? readBabySaveParts(baby.save).name;
   const keptLine = () => babyLabel() + " is kept in this browser, in the " + (cribRoom ?? room) + "." +
     (cribRoom ? " Play resumes in the " + room + " on reload." : "") +
@@ -543,7 +584,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const {initialSick, initialSpots} = section.dataset;
       if (section.dataset.spotLists !== undefined) {
         const at = Number(section.dataset.spotLists);
-        if (!imported) section.attitudes = savedBabyLayout(original)?.attitudes;
+        if (!imported) {
+          const layout = savedBabyLayout(original);
+          section.attitudes = layout?.attitudes;
+          // The preparer can supply individual offsets even when the browser cannot
+          // verify the whole file. Only a matching layout allows a longer word list.
+          preparedWords = layout && layout.wordsAt === Number(section.dataset.wordsAt) && layout.spotLists === at;
+        }
         savedCare = readSavedCare(original, at);
         if (savedCare) {
           spotLists = at;
@@ -558,7 +605,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       recordKey = babyzBabyKey(baby.id);
     }
     diaper = initialDiaper(savedCare?.diaper);
-    if (storage && !recovery) {
+    if (!storage && original) {
+      const savedTime = now(), changes = afterAbsence(readCare(), savedTime);
+      if (changes) saveBaby(changes, savedTime);
+    } else if (storage && !recovery) {
       let found;
       try {
         if (naming) previousGroup = storage.getItem(HOUSE_PLAYMATES_KEY);
@@ -614,13 +664,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         kept = true;
         if (found?.care) baby.care = found.care;
         if (found?.save) baby.save = found.save;
-        let fields;
-        try {
-          fields = careFields();
-          hasCare = true;
-        } catch {
-          // A framed save with a shorter body can still be kept and backed up.
-        }
+        const fields = readCare();
+        hasCare = !!fields;
         const savedDiaper = savedCare?.diaper ?? null;
         diaper = initialDiaper(savedDiaper, previous.get(babyzDiaperKey(baby.id)));
         const browser = readIllness(storage, baby.id);
@@ -630,12 +675,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         illness = browser ?? illness;
         try {
           const savedTime = now();
-          rested = fields && longAbsence(savedTime, fields.savedTime);
-          const before = illness ?? {sick: false, spots: null};
-          let changes = null;
-          if (rested) ({changes, illness} = restedIllness(fields, before, diaper === 1, random));
-          if (illness && illness.sick !== before.sick) keepIllness(illness);
-          if (!found || found.room !== room || rested) saveBaby(rested ? {...changes, energy: 100} : null, savedTime);
+          const changes = afterAbsence(fields, savedTime);
+          if (!found || found.room !== room || rested) saveBaby(changes, savedTime);
           else if (updateCopy) saveNative({});
           said = kept ? keptLine() : status.textContent;
         } catch (error) {
@@ -648,6 +689,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // The house teaches from the stock dictionary even when it cannot read
   // the imported baby's words. Keep that practice in the browser alone.
   const speech = baby && (adoptionId || memory || imported) && speechDictionary(doc);
+  const canAddWords = speech && memory && (imported || preparedWords);
   if (speech) {
     const key = babyzWordsKey(baby.id), saved = memory ? memory.read(baby.save) : [];
     bindWordStrengths(doc, section, speech, saved, previous.get(key), (json, update) => {
@@ -660,6 +702,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
       }
       if (json) keepSetting(key, json, false);
+      progressCard?.words();
     });
   }
   // A house import can have readable basic care without a writable set of stages.
@@ -707,7 +750,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     const savedClock = adoptionId || browserClock ? prior?.diaperClock : savedCare?.diaperClock;
     if (validDiaperClock(savedClock)) {
-      if (!storage && original) rested = longAbsence(now(), readCareFields(original).savedTime);
       section.dataset.diaperTime = String(savedClock.time);
       if (!rested) section.dataset.diaperCountdown = String(savedClock.countdown);
     }
@@ -728,12 +770,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const counted = !rested && visits > 0 && prior?.day === day && visit?.count === visits &&
         visit.time === careFields().savedTime;
       if (!counted) visits = Math.min(0x7fffffff, visits + 1);
+      section.dataset.continuingVisit = String(counted);
       section.dataset.visits = String(visits);
     }
     if (development) {
       if (reset) development.minutes = 0;
       const panel = doc.getElementById("babyz-progress");
-      if (panel) progressCard = showDevelopment(panel, babyLabel, development);
+      if (panel) progressCard = showDevelopment(panel, babyLabel, development, section);
       Object.assign(section.dataset, {development: development.stages.join(","), minutesOut: String(development.minutes),
                                       daysOut: String(development.days)});
     }
@@ -1014,8 +1057,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // A browser that refuses IndexedDB keeps no photo.
   }
   // The photos need the codec's files from the game's server (photos.mjs), so a page opened from disk keeps none.
-  const photos = storage && indexedDB && /^https?:$/.test(doc.location?.protocol ?? "") ?
-    babyzPhotoStore({indexedDB, load: loadShared}) : null;
+  const hosted = /^https?:$/.test(doc.location?.protocol ?? "");
+  // Single-baby recovery validates the ZIP without opening a gallery.
+  const photoReader = storage && hosted ? babyzPhotoStore({indexedDB, load: loadShared}) : null;
+  const photos = indexedDB ? photoReader : null;
   let notice = "";
   try {
     const session = getSession();
@@ -1042,6 +1087,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
   const downloadBaby = doc.getElementById("babyz-download-baby");
+  function currentBaby() {
+    if (!kept || houseBaby(storage, first)?.id !== baby.id || !sameProgress()) throw new Error(stale);
+  }
+  const recover = doc.getElementById("babyz-restore-adoption");
+  const single = doc.getElementById("babyz-restore-adoption-file");
   const downloadAdoption = doc.getElementById("babyz-download-adoption");
   const exportBaby = doc.getElementById("babyz-export-baby");
   const retake = doc.getElementById("babyz-download-portrait");
@@ -1054,9 +1104,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const switchBaby = doc.getElementById("babyz-stock-switch");
   const send = doc.getElementById("babyz-grandma-send"), bring = doc.getElementById("babyz-grandma-bring");
   const home = doc.getElementById("babyz-grandma-home"), away = doc.getElementById("babyz-grandma-list");
-  const sendChoice = () => Array.from(home.options).find(item => item.value === home.value);
+  const choiceOf = select => Array.from(select.options).find(item => item.value === select.value);
   function updateSend() {
-    const option = sendChoice();
+    const option = choiceOf(home);
     send.disabled = home.disabled || !option || option.disabled;
     send.title = option?.disabled ? "A baby with a dependent must stay home." :
       home.options.length < 2 ? "Keep at least one baby at home." : "";
@@ -1066,6 +1116,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const codeControls = doc.getElementById("babyz-code-controls");
   const importButton = doc.getElementById("babyz-stock-import");
   const importFile = doc.getElementById("babyz-stock-file");
+  const editing = doc.getElementById("babyz-stock-editing");
+  let editorBusy = false;
+  function updateEditor() {
+    // The portrait follows the list. These fields still belong to the active baby's draft.
+    const preview = kept && list.value !== baby.id;
+    nameInput.disabled = appearanceInput.disabled = naming.querySelector("button[type=submit]").disabled =
+      add.disabled = editorBusy || !kept || preview;
+    if (editing) editing.textContent = !kept ? "" : preview ?
+      "Switch Baby to edit this baby. The fields below are for " + adoptionName + "." : "Editing " + adoptionName + ".";
+  }
   const busy = value => {
     backUp.disabled = restore.disabled = value || !storage;
     if (downloadBaby) {
@@ -1074,6 +1134,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     if (naming) {
       const disabled = value || !kept;
+      if (recover) {
+        recover.hidden = !adoptionId;
+        recover.disabled = disabled || !adoptionId || !nativeId();
+      }
       if (downloadAdoption) {
         downloadAdoption.hidden = !adoptionId;
         downloadAdoption.disabled = disabled || !adoptionId;
@@ -1086,8 +1150,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         exportBaby.hidden = !canExport;
         exportBaby.disabled = disabled || !canExport;
       }
-      nameInput.disabled = appearanceInput.disabled = naming.querySelector("button[type=submit]").disabled = disabled;
-      add.disabled = disabled;
+      editorBusy = value;
+      updateEditor();
       if (adoptButton) adoptButton.disabled = disabled;
       if (codeControls) codeControls.disabled = disabled || !catalog;
       if (importButton) importButton.disabled = disabled;
@@ -1145,10 +1209,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         // A damaged record or unavailable canvas must not prevent switching babies.
       }
     }
-    if (portrait) {
-      menu.addEventListener("beforetoggle", event => { if (event.newState === "open") preview(); });
-      list.addEventListener("change", preview);
-    }
+    if (portrait) menu.addEventListener("beforetoggle", event => { if (event.newState === "open") preview(); });
+    list.addEventListener("change", () => {
+      updateEditor();
+      if (portrait) preview();
+    });
     function refreshList() {
       const visiting = new Map(), blocked = new Set();
       const babies = houseBabies(storage, first, visiting, blocked);
@@ -1156,6 +1221,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       fill(home, babies, blocked);
       fill(away, visiting);
       if (!recovery) home.value = list.value = baby.id;
+      updateEditor();
       if (portrait && menu.matches(":popover-open")) preview();
       updateSend();
     }
@@ -1203,6 +1269,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (imported) baby.save = save;
         if (identity) {
           baby.nativeId = identity;
+          if (recover) recover.disabled = false;
           if (selected) section.relations.uuid = hex(adoptionUuid(identity));
         }
       } catch (error) {
@@ -1246,11 +1313,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         // The baby is already home. Only the greeting needs session storage.
       }
     }
+    function checkChoice(option, roster) {
+      if (!option || roster.get(option.value) !== option.textContent ||
+          (option.value === first && starterIdentity() !== (kept && baby.id === first ? baby.nativeId : originalStarter))) {
+        throw new Error(stale);
+      }
+    }
     function recoverSelection(select, returning) {
-      const id = select.value, choice = Array.from(select.options).find(option => option.value === id);
+      const id = select.value;
       const visiting = new Map(), home = houseBabies(storage, first, visiting);
-      if (!choice || (returning ? visiting : home).get(id) !== choice.textContent ||
-          storage.getItem(HOUSE_BABY_KEY) !== recovery.selected || houseBaby(storage, first)) throw new Error(stale);
+      checkChoice(choiceOf(select), returning ? visiting : home);
+      if (storage.getItem(HOUSE_BABY_KEY) !== recovery.selected || houseBaby(storage, first)) throw new Error(stale);
       selectPlaymates({storage, getSession, first, active: recovery.selected ?? first, previous: recovery.group, returning}, id, []);
       if (returning) rememberReturn(id);
       busy(true);
@@ -1281,9 +1354,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
       continueHouse(id);
     }
-    function currentBaby() {
-      if (!kept || houseBaby(storage, first)?.id !== baby.id || !sameProgress()) throw new Error(stale);
-    }
     downloadAdoption?.addEventListener("click", () => {
       if (downloadAdoption.disabled || !adoptionId) return;
       try {
@@ -1302,7 +1372,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       try {
         currentBaby();
         if (!confirm("Download " + babyLabel() + " with a new picture?\n\n" +
-          "Only the downloaded copy gets a new picture. Use Download .baby or Back Up for a copy you can Restore.")) return;
+          "Only the downloaded copy gets a new picture. Restore can recover care if this house can redraw " +
+          "the picture exactly. Keep a regular .baby download or ZIP backup too.")) return;
         currentBaby();
         const {file, done} = currentFile(true);
         download(file);
@@ -1355,6 +1426,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             throw error;
           }
           baby.nativeId = id;
+          if (recover) recover.disabled = false;
           section.relations.uuid = hex(adoptionUuid(id));
         }
         download(file);
@@ -1546,7 +1618,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     center?.addEventListener("submit", event => {
       event.preventDefault();
-      if (add.disabled || !kept) return;
+      if (add.disabled || !kept || list.value !== baby.id) return;
       try {
         const name = uniqueName(true, doc.getElementById("house-adopt-name").value);
         adopt([name], null, choice.value, variation);
@@ -1596,12 +1668,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (send.disabled || !kept) return;
       try {
         const id = home.value;
-        const chosen = sendChoice();
+        const chosen = choiceOf(home);
         if (!chosen || chosen.disabled || !confirm("Send " + chosen.textContent + " to Grandma's House?")) return;
         // Other tabs can change the family while the confirmation is open.
         currentBaby();
         const blocked = new Set(), babies = houseBabies(storage, first, null, blocked);
-        if (babies.size < 2 || babies.get(id) !== chosen.textContent || blocked.has(id)) throw new Error(stale);
+        checkChoice(chosen, babies);
+        if (babies.size < 2 || blocked.has(id)) throw new Error(stale);
         const [next, ...guests] = playing().filter(other => other !== id && babies.has(other));
         const lead = next ?? [...babies.keys()].find(other => other !== id);
         playWith(lead, [[GRANDMA_PREFIX + id, "1"]], {departing: id, guests});
@@ -1616,7 +1689,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (!kept) return;
         const visiting = new Map();
         houseBabies(storage, first, visiting);
-        if (!visiting.has(away.value)) throw new Error(stale);
+        checkChoice(choiceOf(away), visiting);
         playWith(away.value, [], {returning: true});
       } catch (error) {
         show(error.message);
@@ -1627,7 +1700,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       try {
         if (recovery) return recoverSelection(list, false);
         if (!kept || list.value === baby.id) return;
-        if (!houseBabies(storage, first).has(list.value)) throw new Error(stale);
+        checkChoice(choiceOf(list), houseBabies(storage, first));
         playWith(list.value);
       } catch (error) {
         show(error.message);
@@ -1635,7 +1708,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     });
     naming.addEventListener("submit", event => {
       event.preventDefault();
-      if (!kept || nameInput.disabled) return;
+      if (!kept || nameInput.disabled || list.value !== baby.id) return;
       // The Baby Book also uses this name when it creates a book.
       try {
         const name = uniqueName(false), selected = appearanceInput.value;
@@ -1707,14 +1780,18 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const {bytes, partial} = transferPlaymates(save, housePlaymates(storage, first), meetings, HOUSE_SAVE_BYTES);
     return {bytes, note: partial ? " Some playmate memories stayed here. Back Up keeps them." : ""};
   }
+  function importedPortrait(save, outfit, spots, materials = savedMaterials) {
+    return houseHeadshot(doc, {appearance, seed: importedSeed, materials,
+      outfit, fatness: readCareFields(save).fatness, spots});
+  }
   function nativeFile(save, state, outfit, changes, familiar, browserSpots, meetings,
-                      {newPicture, localGrowth, localVisits, localClock}) {
+                      {newPicture, localGrowth, localVisits, localClock, fixedWords}) {
     const {name} = readBabySaveParts(save);
     const {filename, nameWarning} = babyDownloadName(name);
     const dressed = state && outfit?.dress(save, state);
     let bytes = dressed || save, note = "";
     if (changes && changes !== "[]") {
-      const layout = savedBabyLayout(bytes);
+      const layout = !fixedWords && savedBabyLayout(bytes);
       const saved = layout && readSavedCare(bytes, layout.spotLists) &&
         nativeWordMemory(bytes, layout.wordsAt, layout.spotLists)?.read(bytes);
       const words = saved && (saved.length ? speech?.unpack(changes) : speech?.complete(changes));
@@ -1749,8 +1826,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (!dressed || outfit.preview) {
         throw new Error("This outfit cannot travel with a new picture. Choose Download .baby instead.");
       }
-      const portrait = houseHeadshot(doc, {appearance, seed: importedSeed, materials: savedMaterials,
-        outfit: state, fatness: readCareFields(copy.bytes).fatness, spots: illness?.spots});
+      const portrait = importedPortrait(copy.bytes, state, illness?.spots);
       copy.bytes = replaceBabyPortrait(copy.bytes, portrait, HOUSE_SAVE_BYTES);
     }
     const file = new File([copy.bytes], filename, {type: "application/octet-stream"});
@@ -1773,9 +1849,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const meetings = imported && section.relations.changes();
     const replaced = imported && meetings.has(first) && starterIdentity() !== originalStarter;
     if (replaced) meetings.delete(first);
-    const result = nativeFile(nativeVisit(), outfit, savedOutfit, imported && section.dataset.wordStrengthChanges,
+    const result = nativeFile(nativeVisit(), outfit, savedOutfit, section.dataset.wordStrengthChanges,
       imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots, meetings,
-      {newPicture, localGrowth: browserGrowth, localVisits: browserVisits, localClock: browserClock});
+      {newPicture, localGrowth: browserGrowth, localVisits: browserVisits, localClock: browserClock, fixedWords: !canAddWords});
     if (replaced) result.done += " This copy omits playmate memories of the first baby because their identity changed.";
     return result;
   }
@@ -1798,10 +1874,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         return null;
       }
     };
-    book = bindBabyzBook(doc, {storage, indexedDB, say: show, load: loadShared, download, babyName});
-    bindBabyzCamera(doc, {storage, indexedDB, say: show, load: loadShared, book});
-    bindFiles(doc, {storage, indexedDB, say: show, load: loadShared, download, confirm, books: book !== null, house: houseFiles});
+    // A first Save here can give the active starter a native identity. A visiting
+    // starter keeps the identity that joined this group, even after a ZIP restore elsewhere.
+    const house = naming && kept ? {active: baby.id, first,
+      starterId: () => baby.id === first ? baby.nativeId : originalStarter} : null;
+    book = bindBabyzBook(doc, {storage, indexedDB, say: show, load: loadShared, download, babyName, house});
   }
+  // The hosted camera can still download the current bitmap when browser storage is blocked.
+  if (hosted) bindBabyzCamera(doc, {storage, indexedDB, say: show, load: loadShared, book, download});
+  if (photos) bindFiles(doc, {storage, indexedDB, say: show, load: loadShared, download, confirm,
+    books: book !== null, house: houseFiles});
   // The stock house starts in the selected baby's saved room. InitOberon uses the
   // player's area there (0x5f2140), with a fresh crib list (0x5dcb10). A visit
   // without the baby changes the next entry room without advancing its care clock.
@@ -1845,22 +1927,50 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       throw new Error(stale);
     }
   }
+  if (naming) chooser.multiple = true;
   restore.addEventListener("click", () => chooser.click());
-  chooser.addEventListener("change", async () => {
-    const file = chooser.files[0];
-    chooser.value = "";
+  chooser.addEventListener("change", () => loadRestore(chooser));
+  recover?.addEventListener("click", () => single.click());
+  single?.addEventListener("change", () => loadRestore(single));
+  async function loadRestore(input) {
+    const files = Array.from(input.files), [file] = files;
+    input.value = "";
     if (!file) return;
     busy(true);
     show("Checking the file…");
     try {
       let result;
-      if (/\.baby$/i.test(file.name)) {
+      const roomFile = /\.lkv$/i.test(file.name);
+      if (files.length > 1 && !files.every(item => /\.lkv$/i.test(item.name))) {
+        throw new Error("Choose a single backup or baby, or select the original room files together.");
+      }
+      if (input === single) {
+        if (!naming || !adoptionId || !nativeId() || !/\.zip$/i.test(file.name) || files.length !== 1) {
+          throw new Error("Choose a household ZIP made after saving this adoption.");
+        }
+        const {restoreAdoptionFromBackup} = await loadBackup();
+        result = await restoreAdoptionFromBackup({file, storage, photos: photoReader, houseFirst: first, id: adoptionId,
+          catalog, matches: speech?.matches, day: launchDay(now()), confirm, currentBaby, liveVisits});
+      } else if (roomFile) {
+        if (!naming || !kept || !baby) throw new Error("Open a baby in the stock house before restoring a room.");
+        const atStart = babyzEntries(storage, babyzToyKey);
+        const {restoreRoomToys} = await loadBackup();
+        result = await restoreRoomToys({doc, storage, files, atStart, confirm, beforeCommit() {
+          if (!kept || houseBaby(storage, first)?.id !== baby.id) throw new Error(stale);
+          flushProgress(true);
+          if (!kept) throw new Error(stale);
+        }});
+      } else if (/\.baby$/i.test(file.name)) {
         if (naming && !imported) throw new Error("Use Import baby to add a saved copy to this house.");
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
-        const larger = imported && file.size > original.length && file.size <= HOUSE_SAVE_BYTES;
-        if (file.size !== original.length && !larger) throw new Error("The file size does not match this page's baby.");
-        let copy = new Uint8Array(await file.arrayBuffer()), learned, familiar, spots, meetings, peers;
+        const mayResize = file.size <= HOUSE_SAVE_BYTES && (canRetake ||
+          (file.size > original.length && (imported || canAddWords)));
+        if (file.size !== original.length && !mayResize) throw new Error("The file size does not match this page's baby.");
+        let copy = new Uint8Array(await file.arrayBuffer()), portrait, learned, familiar, spots, meetings, peers;
+        if (copy.length !== file.size) throw new Error("The whole .baby file could not be read.");
         checkSelectedImport();
+        if (canRetake) ({copy, portrait} = separateBabyRetake(original, copy, HOUSE_SAVE_BYTES));
+        const larger = imported && copy.length > original.length;
         if (imported) {
           ({copy, changes: meetings} = restorePlaymates(original, copy, () => peers = housePlaymates(storage, first)));
         }
@@ -1873,20 +1983,38 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         const partial = memory?.length && speech?.partial(memory.read(original));
         if (copy.length !== original.length) {
-          if (!larger || !memory || !speech) throw new Error("The file size does not match this page's baby.");
+          if (!canAddWords || copy.length < original.length) throw new Error("The file size does not match this page's baby.");
           const layout = savedBabyLayout(copy);
           const list = layout && nativeWordMemory(copy, layout.wordsAt, layout.spotLists);
           learned = list?.read(copy).slice(memory.length);
           if (!(partial || speech).accepts(learned)) throw new Error("The word list does not match this house.");
           copy = transferFirstWords(copy, layout, [], HOUSE_SAVE_BYTES, memory.length);
-        } else if (partial && (pending.get(babyzWordsKey(baby.id)) ?? previous.get(babyzWordsKey(baby.id)))) {
-          // This earlier copy predates all the new object words.
+        } else if (imported && partial && (pending.get(babyzWordsKey(baby.id)) ?? previous.get(babyzWordsKey(baby.id)))) {
+          // Older prepared pages always left additions in the browser. Only a house
+          // import treats an unchanged partial list as a copy from before practice.
           learned = [];
         }
         // A house rename can change the header during this visit. Match the current name too.
         const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, savedOutfit, memory,
-          partial?.writable ?? new Set());
+          partial?.writable ?? new Set(), savedOutfit?.preview && (liveOutfit() ?? clothes));
         if (spots) care.illness.spots = spots;
+        // Draw only from the checked copy. The clothes and spots in the current room can be different.
+        if (portrait) {
+          const matches = materials => {
+            const picture = care?.clothes && importedPortrait(copy, care.clothes, care.illness.spots, materials);
+            return picture?.length === portrait.length && picture.every((byte, i) => byte === portrait[i]);
+          };
+          // Earlier downloads turned every texture. Older ones also used the stock pose and header sizes.
+          // Accept those exact renderings too. Restore never replaces the stored picture.
+          const prior = earlierPictureMaterials(doc, savedMaterials);
+          const turning = prior?.fixedTextures ? {...prior, fixedTextures: undefined} : prior;
+          if (!matches(savedMaterials) && !(prior !== savedMaterials && matches(prior)) &&
+              !(turning !== prior && matches(turning)) &&
+              !((turning?.headShot || turning?.enlargement) &&
+                matches({...turning, headShot: undefined, enlargement: undefined}))) {
+            throw new Error("This house cannot redraw the new picture exactly. Choose a regular .baby download or ZIP backup.");
+          }
+        }
         // The illness flag is independent of chicken pox. With no writable sizes, only this
         // baby's browser record knows the pattern. Level 0 precedes the pox and 100 ends it.
         const pox = care?.illness.spots === null && illness?.spots ? readCareFields(copy).brains[6] : 0;
@@ -1896,6 +2024,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           .filter(Boolean).join(" and ");
         const name = readBabySaveParts(copy).name;
         if (!confirm("Replace the saved care progress for " + name + " with this copy? " +
+          (portrait ? "The house will keep the original picture. " : "") +
           (keepSpots ? "This replaces the illness and keeps this baby's spots in the browser. " :
             care ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
           (care?.diaper != null ? "The diaper status comes from the file. " : "") +
@@ -1906,13 +2035,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           (familiar ? "The file replaces the list of new toys this baby recognizes. " : "") +
           (meetings ? "This updates the baby's memories of the playmates changed in this file. " : "") +
           (memory?.length || learned ? "The file replaces the baby's learned word strengths. " : "") +
-          (imported && !memory && section.dataset.wordStrengthChanges ? "New word practice stays in this browser. " : "") +
+          (!learned && section.dataset.wordStrengthChanges ? "New word practice stays in this browser. " : "") +
           (care?.age != null ? "The file sets the age. " : "") +
           (care?.visits != null ? "The visit count starts from the file. " : "") +
           (browserVisits ? "This baby's visit count stays in the browser. " : "") +
           (choices ? "The file also sets the current " + choices + ". " : "") +
-          (care?.clothes ? "This replaces the outfit, including the last diaper and socks. Older downloads have the " +
-            "original clothes. The room, photos and books will stay as they are." :
+          (care?.clothes ? (savedOutfit.restoreNotice ?? "This replaces the outfit, including the last diaper and socks.") +
+            " Older downloads can have the original clothes. The room, photos and books will stay as they are." :
             "The room, clothes, photos and books will stay as they are."))) {
           show("Restore cancelled.");
           busy(false);
@@ -1932,7 +2061,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           settings.push([key, JSON.stringify({...saved, ...Object.fromEntries(meetings)})]);
         }
         if (familiar) settings.push([babyzFamiliarKey(baby.id), JSON.stringify(familiar)]);
-        if (learned) settings.push([babyzWordsKey(baby.id), JSON.stringify(learned)]);
+        const wordsKey = babyzWordsKey(baby.id);
+        if (learned) settings.push([wordsKey, JSON.stringify(learned)]);
+        else if (pending.has(wordsKey)) settings.push([wordsKey, pending.get(wordsKey)]);
         if (care) settings.push([babyzIllnessKey(baby.id), JSON.stringify(care.illness)]);
         if (care?.clothes) settings.push([babyzClothesKey(baby.id), JSON.stringify(care.clothes)]);
         if (care?.diaper != null) settings.push([babyzDiaperKey(baby.id), String(care.diaper)]);
@@ -1988,14 +2119,15 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       } catch {
         // The restored page still shows what it keeps.
       }
-      reload();
+      if (roomFile) continueHouse(baby.id);
+      else reload();
     } catch (error) {
       show(error.message);
       busy(false);
     } finally {
       savesDuringRestore = undefined;
     }
-  });
+  }
 }
 
 if (typeof document !== "undefined") {

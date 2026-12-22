@@ -106,13 +106,23 @@ def magnet_view(layer: dict, colors: list[str], width: int, height: int, *, larg
 
 
 def tray_view(layer: dict, colors: list[str], width: int, height: int, *, reverse: bool = False) -> str:
-    """One Banging sequence. The group-only chair shares its tray's visibility, so keep it off the backdrop."""
+    """A high chair and its tray. The tray also draws between the seated baby's balls."""
     prefix = "second-chair" if reverse else "chair"
-    attributes = chair = ""
-    if reverse:
-        attributes = ' id="second-chair" display="none"'
-        frame, dx, dy = layer["draws"][0][1]
-        chair = frame_image(frame, colors, f'transform="translate({dx} {dy})" style="image-rendering:pixelated"')
+    attributes = ' id="second-chair" display="none"' if reverse else ""
+    frame, dx, dy = layer["draws"][0][1]
+    face = f'<use href="#{prefix}-tray-frames"/>'
+    if frames := layer.get("chair_frames"):
+        body = frame_image(frame, colors, 'data-chair-pose="RestingA"')
+        for group in ("GrabbedA", "DroppedA"):
+            for pose in filmstrip_group(frames, named_frame(frames, "High Chair", group)):
+                body += frame_image(pose, colors, f'data-chair-pose="{group}" display="none"')
+        # FixRects doubles the distance from the chair's top to the top of the tray's drop area.
+        grab = (f'<rect data-chair-grab="" x="{frame["left"]}" y="{frame["top"]}" width="{frame["width"]}"'
+                ' height="40" fill="none" pointer-events="all" style="cursor:grab;touch-action:none"/>')
+        face = (f'<g id="{prefix}-body" style="image-rendering:pixelated">'
+                f'<g transform="translate({dx} {dy})">{body}{grab}</g>{face}</g>')
+    elif reverse:
+        face = frame_image(frame, colors, f'transform="translate({dx} {dy})" style="image-rendering:pixelated"') + face
     # DrawExtraHackedStacked offsets each frame by the first frame's dimensions less its own, so the lower right
     # corner stays in place (VA 0x62e95e-0x62ea36).
     first = layer["tray"][0]
@@ -129,7 +139,7 @@ def tray_view(layer: dict, colors: list[str], width: int, height: int, *, revers
     # is not one of the layer's own groups, which the camera photographs as sprites (web/babyz/camera.mjs).
     return (f'<svg class="nursery-prop"{attributes} aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'
             f'<g id="{prefix}-tray-frames" style="image-rendering:pixelated">{"".join(images)}</g></defs>'
-            f'{chair}<use href="#{prefix}-tray-frames"/></svg>')
+            f'{face}</svg>')
 
 
 def saved_foods(room, cabinet: bytes | None, freezer: bytes | None = None, *,
@@ -345,8 +355,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         for layer in toys:
             if "tray" in layer:
                 tray = tray_view(layer, colors, width, height)
-                # Only the chair remains in the static image, so a moving frame can uncover the room behind it.
-                layer["draws"] = layer["draws"][:1]
+                # A partial scene with no grab or drop frames keeps the chair in the backdrop.
+                layer["draws"] = [] if "chair_frames" in layer else layer["draws"][:1]
         if larger and stock_house:
             second = high_chair_layer(game_dir, reverse=True)
             tray += tray_view(second, colors, width, height, reverse=True)

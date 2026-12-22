@@ -721,6 +721,47 @@ test("AddGoal places a goal by priority, refuses repeats and priority 0, and tri
   assert.deepEqual(goalsOf(goals).slice(-2).map(([id]) => id), [2, 3]);
 });
 
+test("putting a toy in the chest removes each mention in the goal and plan, keeping a second copy", () => {
+  const view = page(), goals = createGoalManager(view);
+  const toy = {dataset: {toyKind: "block"}}, second = {dataset: {...toy.dataset}};
+  goals.addGoal({id: 21, priority: 99, sprite: toy});
+  goals.addGoal({id: 21, priority: 98, sprite: second, peer: toy});
+  goals.addGoal({id: 23, priority: 75, sprite: second});
+  goals.addGoal({id: 37, priority: 60});
+  goals.addGoal({id: 2, priority: 50});
+  goals.addGoal({id: 4, priority: 25, sprite: {toy}});
+  goals.slots[3].plan.target = toy;
+  goals.slots[4].plan.held = toy;
+  // The active plan is deleted directly. Only a dispatch to CleanUp would end its emotion.
+  goals.active().status = 1;
+  view.unfeel = () => assert.fail("unexpected plan cleanup");
+  goals.putAway(toy);
+  assert.deepEqual(goalsOf(goals), [[23, 75, 0]]);
+  assert.equal(goals.active().sprite, second);
+  assert.deepEqual(view.calls, []);
+});
+
+test("a chest drop can make a baby put down another toy unless the next goal protects it", () => {
+  for (const [word, id] of [[96, 6], [100, 37]]) {
+    const view = page(), goals = createGoalManager(view);
+    const held = {}, stored = {};
+    goals.addGoal({id: 23, priority: 75, sprite: held});
+    goals.addGoal({id: 15, priority: 100});
+    view.heldSprite = () => held;
+    goals.putAway(stored);
+    assert.deepEqual(goalsOf(goals), [[15, 100, 0], [23, 75, 0]]);
+    goals.deleteAll(-1);
+    goals.addGoal({id: 23, priority: 75, sprite: held});
+    goals.putAway(stored);
+    assert.deepEqual(goalsOf(goals), [[23, 75, 0]]);
+    goals.deleteAll(-1);
+    view.words.push(word);
+    goals.putAway(stored);
+    assert.deepEqual(goalsOf(goals), [[id, 99, 0]]);
+    assert.equal(goals.active().sprite, id === 6 ? null : held);
+  }
+});
+
 test("an asleep baby takes only priority 100 or goal 9, or a goal into an empty manager", () => {
   const goals = createGoalManager(page({asleep: true}));
   goals.addGoal({id: 14, priority: 75});
@@ -903,6 +944,21 @@ test("the babble and LookAroundAtToys turn a baby turned 60 or more either way b
   goals.addGoal({id: 0, priority: 75});
   goals.update();
   assert.deepEqual(view.calls, [["started", "babble"], ["playScript", 2]]);
+});
+
+test("Babble saves the resting pose before a turn and reuses it on the next repeat", () => {
+  const view = page({words: [28]});
+  // The baby starts in state 2 (action 1). The spin takes it to state 4 (action 3).
+  let pose = 1;
+  Object.assign(view, {turn: () => 90, babblePose: () => pose, locomoteToCursor() { pose = 3; return true; }});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 0, priority: 75});
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "babble"], ["lookAtUser"]]);
+  assert.equal(pose, 3);
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(2), [["playScript", 1], ["playScript", 1]]);
 });
 
 // The page of the goal that plays with a toy (babyz/autonomous-play.md#walking-toward-a-toy): a toy with its size,
@@ -1145,6 +1201,9 @@ test("the cursor halves play weight on pickup and release and a throw raises pri
     assert.deepEqual(search(event, {type: 39, kind: 6, toy: {}}), []);
   }
   assert.deepEqual(search(2, treat, {fullness: 95, activeTarget: treat}), [["playWithSprite", 25, 26]]);
+  assert.deepEqual(search(4, ball, {inHand: true}), [["playWithSprite", 98, 26]]);
+  assert.deepEqual(search(4, block, {inHand: true}), [["playWithSprite", 98, 26]]);
+  assert.deepEqual(search(4, {type: 39, kind: 6, toy: {}}, {inHand: true}), []);
   assert.deepEqual(search(5, ball, {fromHand: false}), [["playWithSprite", 75, 52]]);
 });
 
@@ -3337,6 +3396,32 @@ test("a finicky baby can pass up food, milk or medicine in the player's hand", (
   assert.deepEqual(offer(cracker, 9, [10, 50, 49], {event: 21}), ["eat", "playWithSprite"]);
   assert.deepEqual(offer(cracker, 9, [50, 49], {event: 21, afterLook: true}), ["playWithSprite"]);
   assert.deepEqual(offer({mouthBall: "0,-4", food: ""}, 91, [50, 49]), ["playWithSprite"]);
+});
+
+test("the eat goal weighs both the offered food and the hand before multiplying for hunger", () => {
+  const spoon = {dataset: {mouthBall: "0,-12", food: "banana-food-jar", toyClass: "10071"}};
+  const treat = {dataset: {toyKind: "cookie", edible: "100", toyClass: "10012"}};
+  const eat = (event, toy, fullness) =>
+    searchEventGoals(event, toy, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, () => true,
+                     {fullness, spriteAssociations: new Map([[10071, 50], [10012, -1], [100, -1]])})
+      .find(goal => goal.name === "eat");
+  // Matches of 100 and 50 add 33 and 16. Two matches of 50 add 32 after separate divisions.
+  assert.deepEqual(eat(20, spoon, 100), {name: "eat", weight: 2049, priority: 98, sprite: spoon});
+  assert.deepEqual(eat(21, treat, 10), {name: "eat", weight: 82, priority: 75, sprite: treat});
+  assert.deepEqual(eat(21, treat, 9), {name: "eat", weight: 820, priority: 99, sprite: treat});
+});
+
+test("an attitude towards kind 4 affects suckling without changing the play weight", () => {
+  const dropper = {dataset: {suckle: "", toyAdjectives: "6", toyClass: "10035"}};
+  const spriteTraits = [{mask: true, value: 1 << 4, weight: 100, mode: 1}];
+  function weights(cursor) {
+    const spriteAssociations = new Map([[100, cursor], [10035, -50]]);
+    return searchEventGoals(20, dropper, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null,
+                            () => true, {spriteTraits, spriteAssociations}).map(({name, weight}) => [name, weight]);
+  }
+  // The hand matches kind 4 exactly. A negative association can offset that preference.
+  assert.deepEqual(weights(0), [["playWithSprite", 17], ["suckleSprite", 533]]);
+  assert.deepEqual(weights(-100), [["playWithSprite", 17], ["suckleSprite", 500]]);
 });
 
 test("a loose treat competes with play at the hunger and energy boundaries", () => {

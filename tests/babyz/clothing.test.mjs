@@ -96,6 +96,9 @@ test("an added garment brings balls and lines of its own, fitted to the ball it 
   assert.deepEqual([grown.attached[4], grown.balls[4].diameter, grown.balls[1].diameter], [[1, 7, -9, 4], 25, 42]);
   form.clothing.garments.Shirt.balls[0][5] = 1;
   assert.deepEqual(form, before);
+  // The combined factor .7 * 1.25 gives 10.5 exactly. Scaling 12 by .7 first loses the half.
+  form.clothing.garments.Hat = {...hat, size: 14, scales: [.5, .7, 8]};
+  assert.equal(dressedForm(form, ["Hat"]).balls[4].diameter, 11);
 });
 
 test("a garment goes on only over the kinds it can be worn with", () => {
