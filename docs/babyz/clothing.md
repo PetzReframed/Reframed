@@ -337,7 +337,9 @@ A [fully parsed save](save-layout.md#illness-in-an-existing-file) supplies the d
 
 ## Taking an outfit with a saved baby
 
-In the house or the standalone Clothes Closet, **Download .baby** can carry what the baby wears, including the last diaper and socks under a jumper. This requires a [complete save](save-layout.md#variable-records) with matching appearance caches and a live drawing with the wardrobe. The page offers the current outfit even when browser storage is unavailable. If **Restore** will replace the outfit, the confirmation says so. A copy downloaded before clothing transfers can bring back the original outfit.
+In the house or the standalone Clothes Closet, **Download .baby** can carry what the baby wears, including the last diaper and socks under a jumper. This requires a [complete save](save-layout.md#variable-records) and a live drawing with the wardrobe. The page offers the current outfit even when browser storage is unavailable. If **Restore** will replace the outfit, the confirmation says so. A copy downloaded before clothing transfers can bring back the original outfit.
+
+The stock house reads each appearance cache up to its own end marker. Both must start with `[Texture List]`, but they can differ in content and length. The original reads them separately (`0x5e84c6`, `0x5e84d8`), loads one wardrobe (`0x5e933b`) and copies it to the second form (`0x5e936d`). Pages prepared for a specific save still require matching caches to build their live model.
 
 The [catalog](../../tools/babyz/clothing.py) pairs each converted garment's module name with its art name from string 1002. Both paths must fit the original buffers. `ForceFlatClothingOn` (`0x59788f–0x5978a9`) builds the module path from the file name. `Clot::InitClot` (`0x698e82–0x698ea0`) uses the art name for both the directory and the description. `LoadClothingSpec` checks the module and loads that description (`0x4415cf–0x441603`).
 
@@ -392,6 +394,7 @@ The [writer](../../web/babyz/care-fields.mjs) handles garment kinds 1 through 17
 - [Bath water slowed after a lift](bugs/port/slow-empty-tub.md)
 - [Removing a garment behind another](bugs/port/removing-a-garment-behind-another.md)
 - [Imported babies arrived without their saved outfit](bugs/port/stock-house-wardrobe.md)
+- [Different appearance records hid clothes and saved colors](bugs/port/different-appearance-caches.md)
 - [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
 
 ### Original

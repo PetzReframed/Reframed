@@ -13,7 +13,8 @@ function savedMaterials(cache, colors, view) {
   const balls = [], lids = [], names = [], paint = [], added = [];
   const forms = [];
   let rows, formSections = 0;
-  for (const raw of new TextDecoder("windows-1252").decode(cache).split(/[\r\n]+/)) {
+  const text = cache && new TextDecoder("windows-1252").decode(cache);
+  for (const raw of text?.split(/[\r\n]+/) ?? []) {
     const line = raw.split(/;|\/\//, 1)[0].trim();
     if (line.startsWith("[")) {
       const section = line.toLowerCase();
@@ -70,7 +71,8 @@ function savedMaterials(cache, colors, view) {
   if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
     result.lid = color(lids[0][0]);
   }
-  // LoadChangedColors (0x4899cf) ignores stale arrays and the older two-flag format.
+  // UpdateLinezFileStuff applies these binary colors after averaging both forms
+  // (0x58bf48). They remain usable even when neither text cache can stand for both.
   if (view.getUint8(colors.flags) && !view.getUint8(colors.flags + 1)) {
     const lid = view.getInt32(colors.flags + 2, true);
     if (lid >= 0 && lid <= 255) result.lid = lid;
@@ -161,7 +163,7 @@ export function savedBabyLayout(bytes) {
 // slots and extra list. Only the primary baby's empty pair of counts can grow.
 export function emptySpotLists(bytes, record) {
   return readLayout(bytes, ({records, spotLists}) => {
-    if (!records || bytes.subarray(spotLists, spotLists + 8).some(Boolean)) return null;
+    if (!records?.cache || bytes.subarray(spotLists, spotLists + 8).some(Boolean)) return null;
     const stock = record.subarray(0, record.length - 21 * 196 - 4);
     if (records.slots - records.first !== stock.length ||
         !stock.every((value, i) => value === bytes[records.first + i]) ||
@@ -272,21 +274,22 @@ function readLayout(bytes, select) {
     expect(cacheEnd);
   }
   function appearance() {
-    // LnzInfo::StreamOut (0x5e89b9) can write different caches. Only a matching
-    // pair fits the page's wardrobe, even when the rest of the save is readable.
+    // LnzInfo::StreamIn reads each cache separately. LoadClothes (0x5e933b)
+    // uses the single wardrobe after both, even when the forms differ.
     const first = at;
     cache();
     const second = at;
     cache();
-    const paired = at - second === second - first && matches(first, textures) &&
-      matches(second, body.subarray(first, second));
+    const known = matches(first, textures) && matches(second, textures);
+    const paired = at - second === second - first && matches(second, body.subarray(first, second));
     take(4);
     const slots = take(21 * 196);
     for (let n = count(); n > 0; n--) {
       take(2);
       array(1);
     }
-    return paired ? {first, slots, cache: body.subarray(first, second - cacheEnd.length)} : null;
+    if (!known) return null;
+    return {first, slots, cache: paired ? body.subarray(first, second - cacheEnd.length) : null};
   }
   function genome() {
     for (let i = 0; i < 2; i++) {

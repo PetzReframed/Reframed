@@ -4655,6 +4655,42 @@ test("a playmate's adoption file uses that baby's live wardrobe only while playi
   assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), bare);
 });
 
+test("different appearance caches keep the imported outfit and independent colors through play and Restore", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
+  const source = fullBaby({role: "source", dependent: true, ancestry: true, code: "0-bbaa-aaaq-gbd",
+    cacheText: "[Little one]\nAB.lnz\n[256 Eyelid Color]\n51\n"});
+  const {spotLists, wardrobeAt} = savedBabyLayout(source);
+  const wardrobe = nativeWardrobe(source, spotLists, String(wardrobeAt), catalog);
+  const before = {worn: ["White Diaper", "Hat"], diaper: "White Diaper", socks: ""};
+  const after = {worn: ["Blue Diaper", "Socks"], diaper: "Blue Diaper", socks: "Socks"};
+  const bytes = wardrobe.dress(source, before), end = readBabySaveParts(bytes).bodyEnd;
+  const text = Buffer.from(bytes), second = text.indexOf("AB.lnz", text.indexOf("AB.lnz") + 1);
+  bytes[second] = 66; // BB.lnz in the second cache. Neither text cache can now select colors.
+  bytes[0xe10] = 1;
+  new DataView(bytes.buffer).setInt32(0xe12, 74, true);
+  const downloads = [];
+  function open() {
+    const page = stockHouse(first);
+    page.nodes["babyz-wardrobe"].textContent = JSON.stringify(catalog);
+    return bound(page, storage, {confirm: () => true, reload() {}, download: file => downloads.push(file)});
+  }
+  await open().importBaby(new File([withChecksums(bytes, end)], readBabySave(source) + ".baby"));
+  const page = open(), live = page.nodes["baby-live"];
+  assert.deepEqual(JSON.parse(live.dataset.clothes ?? "null"), before);
+  assert.deepEqual(live.savedMaterials, {lid: 74});
+  page.clothes(after);
+  page.take.click();
+  const copy = new Uint8Array(await downloads[0].arrayBuffer());
+  assert.deepEqual(wardrobe.read(copy), after);
+  assert.deepEqual(copy.slice(0xe10, wardrobeAt[0]), bytes.slice(0xe10, wardrobeAt[0]));
+  assert.deepEqual(copy.slice(wardrobeAt[1] + 256), bytes.slice(wardrobeAt[1] + 256));
+  page.clothes(before);
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = downloads;
+  await chooser.change();
+  assert.deepEqual(JSON.parse(open().nodes["baby-live"].dataset.clothes), after);
+});
+
 test("an imported playmate downloads in the diaper given on arrival until the table takes it off", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), {catalog} = await wardrobeFixture();
   const source = fullBaby({role: "source"}), {spotLists, wardrobeAt} = savedBabyLayout(source);

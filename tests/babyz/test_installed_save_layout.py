@@ -44,6 +44,18 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         head_balls, = struct.unpack("<I", self.read(0x6cc3f0 + 8 * 8, 4))
         self.assertEqual(self.read(head_balls, 13), b"[Head Balls]\0")
 
+    def test_saved_clothes_and_binary_colors_load_separately_from_the_two_linez_caches(self):
+        for at, target in (
+            # LnzInfo::StreamIn reads the two caches in order.
+            (0x5e84c6, 0x4b9fb3), (0x5e84d8, 0x4b9fb3),
+            # LoadClothes loads one ClothingSpec array and copies the clothing to the other form.
+            (0x5e933b, 0x4416c9), (0x5e936d, 0x440d2d),
+            # UpdateLinezFileStuff averages the forms before applying PetSavedColorInfo.
+            (0x58beb4, 0x4c234e), (0x58bf48, 0x4899cf),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - at - 5))
+
     def test_stock_linez_reuses_the_seed_and_initializes_empty_garment_slots(self):
         # Load the first form and pass the resolved seed to its [Little one].
         for at, target in ((0x5e903f, 0x4bbee5), (0x5e9057, 0x4b7b20), (0x5e9077, 0x4b7afe),

@@ -367,6 +367,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby with a dependent left new toy memories and spots behind](bugs/port/dependent-save-progress.md) | Downloads can add both to the first baby's records without changing the dependent or either portrait. |
 | [A baby floated without hands during pickup](bugs/port/pickup-hands.md) | The two original hand sprites close around the baby and open on release. |
 | [Dolls slipped in a baby's hands](bugs/port/dolls-slip-in-a-babys-hands.md) | The hidden grip now follows the baby's hand as both poses change. |
+| [Different appearance records hid clothes and saved colors](bugs/port/different-appearance-caches.md) | Imported babies can keep a recognized outfit and binary colors even when the two appearance records differ. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

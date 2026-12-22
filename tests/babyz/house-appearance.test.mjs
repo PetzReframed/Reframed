@@ -195,7 +195,14 @@ test("saved color changes follow the marked balls, connecting lines, paint group
   assert.equal(original.paintBalls[0].fill, 7);
   assert.equal(original.lidColors.upper, source.palette[7]);
   assert.deepEqual(shown(1, 1), original);
-  assert.deepEqual(shown(1, 0, 234, -1, false), houseAppearance(source, "AB"));
+  // Binary overrides are separate from both text caches. Never borrow a
+  // texture, outline or paint group from just one of two different forms.
+  const separate = shown(1, 0, 234, 8, false);
+  assert.deepEqual(separate.balls.map(b => [b.fill, b.outlineColor]), [[234, -1], [20, -1]]);
+  assert.deepEqual(separate.lidColors, {skin: source.palette[234], upper: source.palette[8], left: 3});
+  assert.deepEqual(separate.paintBalls, []);
+  assert.deepEqual(shown(1, 1, 234, 8, false), houseAppearance(source, "AB"));
+  assert.deepEqual(shown(0, 0, 234, 8, false), houseAppearance(source, "AB"));
   assert.equal(shown(1, 0, 256, -1).balls[0].fill, 61);
   assert.equal(shown(1, 0, 22, -1).lidColors.upper, source.palette[7]);
   assert.equal(shown(1, 0, 22, 999).lidColors.upper, source.palette[7]);
