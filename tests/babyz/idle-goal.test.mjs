@@ -1110,7 +1110,7 @@ test("a tickled playmate gets an answer from the crib or couch without making th
   }
 });
 
-test("a glance from the couch makes an impression and leaves the greeting for the floor", () => {
+test("a glance from the couch makes an impression without making the observer stand up", () => {
   const [first, listener] = tickledGroup(74, [undefined], "couch");
   // Only the observer updates. No tickle has been sent.
   first.moveTo(200, 375);
@@ -1121,6 +1121,117 @@ test("a glance from the couch makes an impression and leaves the greeting for th
   assert.deepEqual(first.state.relations.get(listener.state), {value: 100, lastInteraction: 0});
   assert.equal(listener.resumes().at(-1), "sitOnCouch");
   assert.equal(first.sent("tickled").length, 0);
+});
+
+function ledgeVisit(ledge, y = 650) {
+  let seconds = 142;
+  const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true,
+                   glance: true, greetings: true, now: () => seconds * 1000};
+  const visitor = idleBaby({...options, words: Array(640).fill(296)});
+  visitor.scene.dataset[ledge === "crib" ? "cribLedges" : "couch"] = `450,100,620,320,530,${y + 5},2`;
+  const seated = idleBaby({...options, shared: visitor, voice: true, cry: true, words: Array(640).fill(0)});
+  for (const [baby, other, x] of [[visitor, seated, 480], [seated, visitor, 530]]) {
+    unmindful(baby.state);
+    baby.state.attention.noticed.set(other.room, Infinity);
+    baby.moveTo(x, 650);
+    baby.entered();
+  }
+  seated.updates(14);
+  seated.state.voice.wait = 100;
+  seated.pointer("pointerdown", 530, 650, {stopImmediatePropagation() {}});
+  seated.pointer("pointermove", 530, 250);
+  seated.pointer("pointerup", 530, 250);
+  seated.updates(3);
+  assert.equal(seated.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+  return {visitor, seated, sleep() {
+    // Age the crib list out of the room, then let the crib take up its asleep status.
+    seated.nodes["crib-sleep-tummy-0"] = seated.nodes["crib-sit-0"];
+    seated.nodes["crib-stir-tummy-0"] = seated.nodes["crib-sit-0"];
+    assert.equal(seated.binding.staysBehind(), true);
+    seconds += 660;
+    seated.state.awayTicks = 21;
+    seated.words.unshift(0, 0, 0, 200, 0, 0, 0, 0, 200);
+    seated.update();
+    seated.binding.resume();
+    seated.update();
+    assert.equal(seated.href(), "#crib-sleep-tummy-0");
+  }};
+}
+
+test("a floor visitor can greet an awake playmate on a low ledge without an answer", () => {
+  for (const ledge of ["crib", "couch"]) {
+    const {visitor, seated} = ledgeVisit(ledge);
+    visitor.state.attention.noticed.delete(seated.room);
+    const shown = visitor.updates(16).flat();
+    assert.ok(shown.includes("greet-403-0"), shown.join(", "));
+    assert.equal(visitor.resumes().at(-1), "faceToFace");
+    assert.deepEqual(visitor.state.relations.get(seated.state), {value: 100, lastInteraction: 142});
+    assert.deepEqual(seated.state.relations.get(visitor.state), {value: 100, lastInteraction: 0});
+    seated.updates(3);
+    assert.equal(seated.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+    assert.ok(!seated.resumes().includes("faceToFace"));
+  }
+});
+
+test("a raised crib invites a floor visitor who leaves if that baby is lifted or hidden", () => {
+  for (const lift of [false, true]) {
+    const {visitor, seated} = ledgeVisit("crib", 440);
+    seated.state.attention.noticed.delete(visitor.room);
+    seated.update();
+    visitor.update();
+    assert.equal(visitor.resumes().at(-1), "faceToFace");
+    assert.equal(seated.resumes().at(-1), "inCrib");
+    if (lift) seated.pointer("pointerdown", 530, 440, {stopImmediatePropagation() {}});
+    else seated.room.setAttribute("display", "none");
+    visitor.update();
+    assert.notEqual(visitor.resumes().at(-1), "faceToFace");
+    assert.equal(visitor.state.relations.get(seated.state).lastInteraction, 0);
+  }
+});
+
+test("a floor visitor waits below a raised crib and can leave without recording a gesture", () => {
+  // The crib baby's rectangle ends at y 597, just above the horizon at y 600.
+  const {visitor, seated} = ledgeVisit("crib", 580);
+  visitor.moveTo(530, 625);
+  visitor.state.attention.noticed.delete(seated.room);
+  visitor.update();
+  assert.equal(visitor.resumes().at(-1), "faceToFace");
+  visitor.state.attention.noticed.set(seated.room, Infinity);
+  visitor.words.fill(0);
+  const shown = visitor.updates(32).flat();
+  assert.ok(!shown.some(frame => frame.startsWith("greet-")), shown.join(", "));
+  assert.notEqual(visitor.resumes().at(-1), "faceToFace");
+  assert.equal(visitor.state.relations.get(seated.state).lastInteraction, 0);
+});
+
+test("a couch invitation keeps the sender's identity when a nearer playmate is in view", () => {
+  const {visitor, seated} = ledgeVisit("couch");
+  const nearer = idleBaby({shared: visitor, entry: "24,24", crawl: true, greetings: true, words: Array(400).fill(0)});
+  nearer.moveTo(500, 650);
+  nearer.entered();
+  visitor.state.attention.noticed.set(nearer.room, Infinity);
+  seated.state.attention.noticed.delete(visitor.room);
+  seated.update();
+  assert.ok(visitor.updates(16).flat().includes("greet-403-0"));
+  assert.ok(visitor.looks().some(([kind, point]) => kind === "follow" && point?.[0] === 530));
+  assert.equal(visitor.state.relations.get(seated.state).lastInteraction, 142);
+  assert.ok(!visitor.state.relations.has(nearer.state));
+});
+
+test("a sleeping baby in the crib cannot start a visit or keep a pending invitation", () => {
+  for (const invited of [true, false]) {
+    const {visitor, seated, sleep} = ledgeVisit("crib");
+    if (invited) {
+      seated.state.attention.noticed.delete(visitor.room);
+      seated.update();
+      assert.ok(visitor.state.relations.has(seated.state));
+    }
+    sleep();
+    visitor.state.attention.noticed.delete(seated.room);
+    visitor.update();
+    assert.ok(!visitor.resumes().includes("faceToFace"));
+    assert.equal(visitor.state.relations.has(seated.state), invited);
+  }
 });
 
 test("a first tickle makes a shared impression without taking a stranger out of the crib", () => {

@@ -250,6 +250,8 @@ Scatter small toys around a baby who has reached [grasp stage 7](#the-developmen
 
 With Play Together, put two babies on the floor near one another. When one [notices the other](live-drawing.md#the-glance) for the first time, the pair can approach and exchange gestures and sounds. They may be happy to meet or make unhappy faces. Lifting one ends the exchange. Moving to another room keeps the pair's first impression. They can greet each other again after a while or when they next play together.
 
+**Visiting a playmate.** Place one baby in the [crib](sleep.md#in-the-crib) or on the couch and another on the floor nearby. While the seated baby is awake, either baby's glance can start a visit. The visitor can approach and gesture without an answer. If the seated baby's whole drawing lies above the floor, the visitor can wait below and give up. Lifting the seated baby or letting it fall asleep ends the visit.
+
 **The introduction.** The glance sends event 19 with the other baby second. With shell byte `+0x2b` clear and field `+0x30` set, `HandleEvents` checks that the other sprite is a different baby and the event is outside 28–32 (`0x530a04–0x530a95`). A relationship value of −1 means this baby does not know the other one. If the other baby already has a value, copy it. Otherwise a single 75 percent chance gives both babies 100, with 0 on a miss (`0x530aa7–0x530b52`).
 
 Goal 10 goes into the queue at priority 98 with action 664 for a positive value and 665 otherwise. The other baby gets event 24 (`0x530b58–0x530dbe`) and requests its own greeting on its update (`EventBaby`, `0x5317ef–0x5318a6`). Another glance during the greeting cannot add a second one about the same partner (`AlreadyInvolvedWith`, `0x5605d8–0x5606b2`).
@@ -262,7 +264,7 @@ Goal 10 goes into the queue at priority 98 with action 664 for a positive value 
 
 Step 5 remembers a partner greeting this baby back and ends the plan in failure if that reply stops. Step 6 repeats step 4 for the first ten seconds of the greeting and then at an 80 percent chance. Step 8 succeeds (`0x56c7be–0x56c957`). The plan starts with an expression and can renew it at 1 percent in a running step. Relationship 0 gives emotion 2 at strength 1. A positive relationship gives emotion 0 at a 90 percent chance and otherwise 4, at strength `rand2(1, 75)` (`0x56c96c–0x56ca4d`).
 
-**On the pages.** [Entry playback](../../web/babyz/entry-playback.mjs) uses the house page's start time for launch. Both babies must be visible on the floor, outside hand feeding and eating a held snack. A held baby or one in a seat can still attract a glance. The reward at the end of a greeting remains outside this part of play. The [script checks](../../tests/babyz/test_installed_crawl.py) cover the stock house's prepared actions. [Installed comparisons](../../tests/babyz/test_installed_glance.py) cover the instructions. [Two babies in one scene](../../tests/babyz/idle-goal.test.mjs) and the [goal manager](../../tests/babyz/goal-manager.test.mjs) exercise the exchange and its interruption.
+**On the pages.** [Entry playback](../../web/babyz/entry-playback.mjs) uses the house page's start time for launch. Both babies must be visible. Each visitor needs to be on the floor, free of feeding, drinking and eating a held snack. An awake baby in a crib or on a couch stays on its priority 100 goal and can [invite a visitor](bugs/port/visiting-a-crib.md). A held baby can attract a glance. The reward at the end of a greeting remains outside this part of play. The [script checks](../../tests/babyz/test_installed_crawl.py) cover the stock house's prepared actions. [Installed comparisons](../../tests/babyz/test_installed_glance.py) cover the instructions. [Playmates in one scene](../../tests/babyz/idle-goal.test.mjs) and the [goal manager](../../tests/babyz/goal-manager.test.mjs) exercise the exchange and its interruption.
 
 ### Bringing a toy to a playmate
 
@@ -1434,6 +1436,7 @@ These deviations remain:
 | [Animation choices changed the next decision](bugs/port/script-choices.md) | Babies draw script variants from their own repeating tables. |
 | [The petting hand was missing](bugs/port/the-petting-hand-was-missing.md) | A bare stroke turns the hand and plays one of four sounds. |
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
+| [A baby missed a visit to the crib or couch](bugs/port/visiting-a-crib.md) | A baby on the floor can approach an awake playmate who stays seated. |
 | [A tickled baby missed a chance to ask for a diaper change](bugs/port/diaper-tickle.md) | A touch on a dirty diaper can prompt a word or an attempt. |
 | [Babies skipped ordinary play with a butterfly](bugs/port/ordinary-butterfly-play.md) | A baby can try to pick up or swat a butterfly. The visitor keeps flying. |
 | [A two-button release could leave the petting hand active](bugs/port/petting-with-two-buttons.md) | Releasing the left button ends a bare stroke even while another button is held. |

@@ -872,7 +872,7 @@ const PLANS = {
   // follows that baby on cue 5. Step 5 remembers a reply and fails if the partner stops
   // greeting this baby after replying (0x56c7be-0x56c895).
   12(goals, plan, page, {sprite, action}, start) {
-    const other = page.meeting(sprite);
+    const other = page.meeting(sprite, true);
     if (!other) return goals.planFailure();
     goals.free.talk = false;
     goals.free.look = 1;
@@ -3746,8 +3746,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       return partners;
     },
-    meeting(pose) {
-      const other = playmateOnFloor(pose);
+    meeting(pose, greeting = false) {
+      // Plan 12 permits a gesture without an answer (0x56c7be–0x56c895).
+      // Carrying a gift or aiming a throw still needs two babies on the floor.
+      const other = greeting && seat?.state === "floor" ? visiblePlaymate(pose) : playmateOnFloor(pose);
       const relation = other && baby.relations.get(other.baby);
       if (!relation) return null;
       return {value: relation.value, together: other.greeting(roomPose), get rect() { return other.peer(); }};
@@ -10820,7 +10822,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
   }
   function meet(pose, event = 19) {
-    const other = event === 19 || event === 27 ? visiblePlaymate(pose) : playmateOnFloor(pose);
+    const other = visiblePlaymate(pose);
     if (!other) return;
     const relation = baby.relations.get(other.baby);
     if (!relation) {
@@ -10833,9 +10835,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // HandleEvents starts an introduction before EventBaby sees the tickle.
       if (event === 27) event = 19;
     }
-    // Only a tickle from the floor can get a reply on a ledge. Priority 100
-    // takes the look and sound below without drawing a greeting (0x531f12).
-    if (other.seat().state !== "floor" || (seat.state !== "floor" && event !== 27)) return;
+    // An awake baby on a ledge can invite a visitor (0x530dbe). Its own
+    // priority 100 goal keeps it seated while the visitor approaches at 98.
+    const onFloor = seat.state === "floor", partnerOnFloor = other.seat().state === "floor";
+    if (!partnerOnFloor && (!onFloor || event === 27)) return;
     if ((event === 19 || event === 27) && alreadyInvolvedWith(pose, event === 19)) return;
     let priority = 98;
     if (event === 19) {
@@ -10846,15 +10849,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (now() - relation.lastInteraction <= 45 || !actions[667] || !actions[668] || !percentChance(4)) return;
         if (!percentChance(80)) {
           // BringSpriteToSprite starts with an empty toy slot (0x5316c9-0x53176e).
-          if (holdsLive) goals.addGoal({id: 2, peer: pose, priority: 98});
+          if (holdsLive && onFloor && partnerOnFloor) goals.addGoal({id: 2, peer: pose, priority: 98});
           return;
         }
         reply = 25;
       }
       event = reply;
-      // The partner handles the reply on its own update even if looking
-      // elsewhere. Leaving the floor discards pending replies.
-      (other.seat().greetings ??= []).push({pose: roomPose, event});
+      // The mobile partner receives the invitation on its own update even
+      // if it has just looked away. Keep the sender's current placement.
+      if (partnerOnFloor) (other.seat().greetings ??= []).push({pose: roomPose, event, source: seat});
     } else if (event === 27) {
       // A tickled playmate can draw a look at the player and a sound of
       // type 5 or 1, or a familiar gesture without a reply (0x531ef1-0x5322df).
@@ -10874,6 +10877,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       priority = Math.max(priority, active);
       event = 25;
     }
+    if (!onFloor) return;
     // Each partner chooses its own gesture (0x5317ef and 0x531927).
     const action = (event === 25 ? 667 : 664) + (baby.relations.get(other.baby).value > 0 ? 0 : 1);
     goals.addGoal({id: 10, priority, sprite: pose, action});
@@ -10904,7 +10908,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // searchEventGoals). The page takes fields 0x4788, 0x46b8 and 0x4744, whose tests come first, as clear.
     // With the cursor second, events 20 and 21 count as play. Event 19 does not (0x53100b–0x531030).
     if (seat?.greetings) {
-      for (const {pose, event, toy} of seat.greetings) {
+      for (const {pose, event, toy, source} of seat.greetings) {
+        if (source && hands.get(pose)?.seat() !== source) continue;
         if (event === 26) receiveGift(pose, toy);
         else meet(pose, event);
       }
