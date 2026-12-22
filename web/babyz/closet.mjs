@@ -232,10 +232,14 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
 // in the closet's EntireArea rectangle (data-drop) and the toy's flags share a bit with the closet's category. Every
 // toy the pages carry is caseable and holds no character, so the closet takes it. The preparer lists the kinds whose
 // flags match as data-keeps.
-export function closetTaking(scene, kind, point) {
+// The Clothes Closet's genie shares the closets' -50000 offset, so Host::FixZOrder (VA 0x5e61fc) draws it in
+// front of the medicine cabinet and behind the diaper closet. Only a closet in front can take a toy over the genie.
+export function closetTaking(scene, kind, point, genieBottom = -Infinity) {
   for (const svg of Array.from(scene.querySelectorAll(".closet-contents[data-keeps]")).reverse()) {
     const closet = closets.get(svg.id);
-    if (closet?.isOpen() && inside(rects(svg.dataset.drop)[0], point) &&
+    if (!closet?.isOpen()) continue;
+    const area = rects(svg.dataset.drop)[0];
+    if (area[3] >= genieBottom && inside(area, point) &&
         svg.dataset.keeps.split(",").includes(kind)) return closet;
   }
   return null;
@@ -246,8 +250,8 @@ export function closetTaking(scene, kind, point) {
 // kitchen-fridge.mjs).
 export function bindClosetDrops(doc) {
   doc.addEventListener("babyz-closet-drop", event => {
-    const {kind, point, scene} = event.detail;
-    if (closetTaking(scene, kind, point)) event.preventDefault();
+    const {kind, point, scene, genieBottom} = event.detail;
+    if (closetTaking(scene, kind, point, genieBottom)) event.preventDefault();
   });
 }
 

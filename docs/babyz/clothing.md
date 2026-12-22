@@ -205,7 +205,11 @@ Where the Clothes Closet's page holds the diapers, the [genie's preparer](../../
 - While the hand carries a dirty diaper whose draw point lies in the drop rectangle, a shut genie opens. The page asks at each move of the pointer.
 - A dirty diaper let go gently in the drop rectangle goes inside. The copy leaves the room together with its place in storage, and the genie shuts with its closing sound. The page takes the gentle release of the closets, a move of less than 30 pixels between the hand's last two samples ([the closets](rooms.md#the-closets)).
 
-The page keeps the state under `babyz:Clothes Closet:genie`, `1` while the genie is open and `0` while it is shut ([storage](storage.md#what-the-browser-keeps)), and the next load shows a kept open genie without its sound, as `Init` does. It writes the state at each change, where the original writes it as the player leaves the room, because a page can close without a moment to write in. A genie left open in the original game starts shut on the page: the preparer does not read the original's settings for it, as it reads the Nursery's windows with `--window-settings`. In the house, opening the pail displays the [disposal tip](travel.md#the-prepared-house-page). It asks the genie only about a dirty diaper. The answer of 1 for any other sprite keeps that sprite in the room, which the page leaves out: where the genie's drop rectangle reaches into the left edge of the medicine cabinet, by 16 pixels, and of the diaper closet, by 3, a toy or a clean diaper let go gently goes into that closet.
+- A towel released gently where the pail overlaps the open [medicine cabinet](rooms.md#the-medicine-cabinet) falls into the room. This also applies to a towel brought in the toy chest. The [closet module](../../web/babyz/closet.mjs) still takes a clean diaper where the diaper closet overlaps the pail.
+
+The pail's drop rectangle reaches 16 pixels into the medicine cabinet and 3 into the diaper closet. `AlpoSprite::RunClicks` asks from front to back and stops at the first answer of 1 or 2 (VA `0x6409e6–0x640afc`). The closets and pail all have sorting offset −50000 (`SpriteContainer::initialize_container`, VA `0x664ad5`, and `DiaperGenie::Init`, room RVA `0x18e1`). For these fixed props `Host::FixZOrder` (VA `0x5e61fc`) sorts by the bottom of the drawn frame. The diaper closet at 383 gets first choice and refuses dirty diapers (VA `0x67e3cc`). The pail at 338 comes next in both states. Its extra 90 pixels count only for the drop test. The cabinet at 327 comes last.
+
+The page keeps the state under `babyz:Clothes Closet:genie`, `1` while the genie is open and `0` while it is shut ([storage](storage.md#what-the-browser-keeps)), and the next load shows a kept open genie without its sound, as `Init` does. It writes the state at each change, where the original writes it as the player leaves the room, because a page can close without a moment to write in. A genie left open in the original game starts shut on the page: the preparer does not read the original's settings for it, as it reads the Nursery's windows with `--window-settings`. In the house, opening the pail displays the [disposal tip](travel.md#the-prepared-house-page).
 
 ## The cry on the changing table
 
@@ -416,6 +420,7 @@ The suit requires the three modules named by the bath and no garment of kinds 1 
 
 ## Bugs
 
+- [The medicine cabinet took toys through the diaper pail](bugs/port/diaper-genie-cabinet-overlap.md)
 - [Lifting a baby out of the bath left the water silent](bugs/port/lifting-a-baby-out-of-the-bath.md)
 - [Bath water slowed after a lift](bugs/port/slow-empty-tub.md)
 - [Removing a garment behind another](bugs/port/removing-a-garment-behind-another.md)
