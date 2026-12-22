@@ -248,7 +248,7 @@ export function houseBabies(storage, first, visiting = null, dependents = null) 
 }
 
 // A second import of the same file makes its UUID ambiguous, even at Grandma's.
-// Bound the number of lookups in the two native lists to the backup's setting limit.
+// Keep native relationship lookups bounded independently of the number of settings in a backup.
 export function housePlaymates(storage, first) {
   const ids = new Map();
   for (const {id, save, appearance, nativeId} of houseRecords(storage, first)) {

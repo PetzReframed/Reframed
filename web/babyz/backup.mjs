@@ -34,9 +34,11 @@ import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
 export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ_BACKUP_SETTINGS_FORMAT = "babyz-browser-settings";
 // photoBytes is the photo store's own bound on a photo (browser-native-photo-storage.js BROWSER_PHOTO_MAX_BYTES).
+// A baby can have twelve entries including care, clothes, words and a book.
+// Leave space for 64 such sets alongside 256 room and household settings.
 // settingsBytes holds the Baby Books with the rooms: two full books of long captions pass 1 MiB, and 16 MiB hold more
 // than ten full books of the longest captions.
-export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: HOUSE_SAVE_COUNT, babyBytes: HOUSE_SAVE_BYTES, settingsKeys: 256, settingsBytes: 16 * 1048576,
+export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: HOUSE_SAVE_COUNT, babyBytes: HOUSE_SAVE_BYTES, settingsKeys: 1024, settingsBytes: 16 * 1048576,
   photos: BABYZ_PHOTO_LIMIT, photoBytes: 64 * 1024 * 1024});
 const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json|Babyz\/Photos\/[^/\\\x00-\x1f]+)$/;
 const ID = /^[0-9a-f]{64}$/;

@@ -2160,6 +2160,37 @@ test("an unreadable meeting record does not displace other playmates or overwrit
   assert.deepEqual(JSON.parse(storage.getItem(key)), {[second]: entry});
 });
 
+test("Back Up carries a household with more than 256 care, book and room keys", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = target => bound(withSpeech(stockHouse(first)), target, {reload() {}, random: () => 4});
+  let page = open(storage);
+  for (let n = 1; n <= 24; n++) {
+    page.add(BABY_NAMES.other + n);
+    page = open(storage);
+    const state = createBabyState(page.doc);
+    state.relations.set({houseId: first}, {value: n, lastInteraction: n});
+    state.rememberToy(138);
+    page.favorite(112);
+    page.toy(92, 333);
+    page.diaper(1);
+    page.illness({sick: true, spots: visible});
+    page.clothes({worn: ["Socks"]});
+    page.develop(speechStage);
+    page.learn(learned);
+    keepBook(storage, page.nodes["babyz-stock-name"].value, [{photo: null, caption: String(n)}]);
+  }
+  assert.equal(page.list.options.length, 25);
+  assert.ok(storage.length > 256);
+  const {file, settings} = await exportBabyzBackup({storage});
+  assert.equal(settings, storage.length);
+  assert.ok(file.size < 128 * 1024);
+  const target = memoryStorage();
+  await restoreBabyzBackup({storage: target, file, houseFirst: first});
+  assert.deepEqual(babyzEntries(target), babyzEntries(storage));
+  assert.equal(open(target).list.options.length, 25);
+});
+
 test("quota rescue backs up all live playmates and rejects changes from another tab", async () => {
   const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const {storage, first, second, selected, record, actors, play} = await playmateHouse();

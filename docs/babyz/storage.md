@@ -224,7 +224,9 @@ The house dates the selected baby and playing guests in the ZIP at the moment of
 | `Babyz/Settings/storage.json` | The rooms' states, `{"format":"babyz-browser-settings","version":1,"entries":[[key,value],…]}` in key order. Its `settings` entry gives the member's SHA-256, size and key count |
 | `Babyz/Photos/<name>` | A photo of the Picture Gallery as its file, `babyz<n>.jxl`. Its `photos` entry is `{"id","path","size","ctime","mtime"}` with the path `Photos\<name>`, as Petz 5's and Oddballz's backups list their photos. The photo's gallery name and star are no part of its file and are not carried |
 
-A section with nothing in it has neither an entry nor a member. The Baby Books are room states in the settings member, so they need no field of their own and a version 2 Restore that knows no books restores them. Back Up refuses to make a backup whose room states are more than Restore takes, 256 names in 16 MiB, with "The rooms and Baby Books of this browser are more than a backup carries." The books are the largest room states, and the bound is set for them: two full books of long captions beyond ASCII pass 1 MiB, and a full book of the captions longest in bytes takes about 1.2 MB, so 16 MiB carry thirteen of them. Version 2 added the photos, and a browser without a photo database, or a page opened from disk, backs up none. A kept baby whose value cannot be read is left out, the line counts it, and it stays in the browser as it is. With nothing to back up, the line says so and no file is made. The format is the game's mark in the shared table (`GAME_BACKUP_FORMATS.babyz` in [`browser-backup-core.js`](../../web/shared/browser-backup-core.js)), and the archive is written by the shared writer (`createBackupArchiveWriter` in [`browser-file-backup.js`](../../web/shared/browser-file-backup.js)): members stored without compression, `backup.json` first, fixed times.
+Back Up and Restore allow 1,024 settings in a total of 16 MiB. This is one shared allowance for rooms, books, adoptions and individual settings such as clothes, favorite toys and learned words. A baby can use up to twelve entries, including a book. A book full of long captions can take about 1.2 MB on its own. For a backup with more than 256 settings, use a version that supports the higher limit when restoring.
+
+An empty section has no entry or archive member. A browser without a photo database or a page opened from disk backs up no photos. Back Up counts any unreadable saved babies, leaves them in the browser and omits them from the ZIP. With nothing to back up, it explains why and makes no file. The format uses `GAME_BACKUP_FORMATS.babyz` in [the shared format table](../../web/shared/browser-backup-core.js). The [shared archive writer](../../web/shared/browser-file-backup.js) stores uncompressed members with fixed timestamps and writes `backup.json` first.
 
 ## Restore
 
@@ -242,7 +244,7 @@ For a full backup, select the **ZIP** from **Back Up**. The whole archive is che
 - The settings member is checked by the shared `readBackupSettingsMember`: its size and SHA-256, its format and that every name is a room's state of Babyz, once. A baby's name or another game's name in it refuses the backup.
 - Each photo entry must name a SHA-256 in lower case and a path `Photos\<name>`, and its member must have that SHA-256. The photo store then checks each photo as it checks a photo it keeps: its name, its size and the header of its file format (`browserPhotoBackupEntries` in [`browser-native-photo-storage.js`](../../web/shared/browser-native-photo-storage.js)).
 - A backup with photos is refused on a page that keeps none, with "This backup has photos, which this page cannot keep. Open the page from the game's server, then restore again."
-- A backup holds at most 16 babies of 1 MiB each, 256 room-state names in a member of 16 MiB and 256 photos of 64 MiB each, the photo store's own bound.
+- A backup holds at most 16 native saves of 1 MiB each, 1,024 settings in a member of 16 MiB and 256 photos of 64 MiB each. Adoptions count toward settings.
 
 A playing baby that stays in the house keeps its current visit, diaper countdown and any care or clothing changes still waiting to be saved. Restore dates that baby at the end of the visit. It checks that the stored records still match the open page before including these changes. If another tab saved a newer meal for that baby, its save takes precedence. A baby included in the ZIP takes its progress and save time from the archive.
 
@@ -327,6 +329,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
 - [Full browser storage blocked downloads of the latest visit](bugs/port/storage-full-export.md)
+- [A household with many adoptions could not back up](bugs/port/backup-care-record-limit.md)
 - [An imported baby could use the wrong variation seed](bugs/port/saved-variation-seed.md)
 - [A backup of rooms could erase a saved baby's belongings](bugs/port/restore-kept-belongings.md)
 - [A backup could contain a baby too large to restore](bugs/port/backup-baby-size.md)

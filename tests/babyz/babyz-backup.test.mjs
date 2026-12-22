@@ -250,6 +250,17 @@ test("imports from separate houses cannot share an incoming book just because th
   assert.deepEqual(babyzEntries(storage), before);
 });
 
+test("too many settings stop both a download and a restore before any changes", async () => {
+  const entries = Array.from({length: BABYZ_BACKUP_LIMITS.settingsKeys + 1}, (_, i) => ["babyz:room:" + i, "0"]);
+  await assert.rejects(exportBabyzBackup({storage: memoryStorage(entries)}), /more than a backup carries/);
+  const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+  const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+    settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
+  const storage = memoryStorage([["babyz:area", "Kitchen"]]), before = babyzEntries(storage);
+  await assert.rejects(restoreBabyzBackup({file, storage}), /Settings backup holds more/);
+  assert.deepEqual(babyzEntries(storage), before);
+});
+
 test("restoring settings cannot leave retained imports too large for the next backup", async () => {
   const source = memoryStorage(), storage = memoryStorage();
   for (let n = 0; n < BABYZ_BACKUP_LIMITS.settingsKeys; n++) source.setItem("babyz:room:" + n, "0");
