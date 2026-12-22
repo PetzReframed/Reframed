@@ -612,6 +612,8 @@ The Playroom's toy closet holds a Block Bucket. Its LoadInfo flags, `0x1003`, ho
 
 **A new bucket.** `InitToyExtraCode` (VA `0x615a13`) gives a new bucket the type 7, adjective 6 of 0, the flavor 8, the size 100, adjective 9 of 60 + (rand() >> 2) % 11, the friction 60 + (rand() >> 2) % 5, adjective 19 of 50 + (rand() >> 2) % 11, adjective 23 of 15 + (rand() >> 2) % 11, adjective 24 of 20 + (rand() >> 2) % 11 and the bounce 50 + (rand() >> 2) % 11.
 
+The [Intercom](nursery.md#first-entry-toy-placement) draws the same six values in the same order (`Intercom.toy` RVAs `0x19c7–0x1a75`). The baby can compare each toy's Mass, Chew, Soft and Fuzzy values along with its friction and bounce when [choosing what to play with](autonomous-play.md#how-the-baby-weighs-play).
+
 **The block in the bucket.** The bucket is a host, and it always holds one block. `InitToyHostStuff` (VA `0x615b56`) sets up the host part and calls `get_new_block` (VA `0x615f84`), which loads `\Resource\Toyz\Block.toy`, initialises the toy and adds it to the bucket's host part. `MoveAlpoInside` (VA `0x615c28`) puts a block that comes in without a giver at the middle of the bucket's block rectangle. `FixRects` (VA `0x615d0e`) sets that rectangle when the bucket's slot `+0x30c` answers yes or the routine's argument is set: the bucket's own rectangle, cut off 35 pixels below its top. It puts every sprite of the bucket at the rectangle's middle and gives the last one the rectangle through slot `+0x300`, `AlpoSprite::SetGrabRect` (VA `0x410a10`), as its grab rectangle. `Host::RunClicks` runs the sprite inside before the bucket (VA `0x5e3873`), so a new press on those 35 rows gives the hand the block, and a press below them the bucket. A block inside a bucket draws nothing ([the blocks](#the-blocks)): the bucket's own frames show its blocks. When a sprite leaves the bucket and the bucket is then empty, `RemAlpoExtraCode` (VA `0x615cd9`) makes the next block, so the bucket never runs out. `get_new_block` then calls slot `+0x354`, `AlpoSprite::SetUsed` (VA `0x642f7b`), on a bucket whose rectangle ends above the bottom of the shell's rectangle. The bucket's filmstrip names no `UsedA`, so that call plays a slow drop only for a bucket that moves at 30 or faster, and a bucket at rest gives its block without a sound.
 
 **A block let go over the bucket.** `GetDropTest` (VA `0x615b7d`) answers 2 for a sprite of type 6, which a block's `InitToyExtraCode` sets (VA `0x6164cb`), whose rectangle overlaps the bucket's, and 0 for any other sprite. For a block that something gives it, `MoveAlpoInside` calls the block's slot `+0x7c`, `AlpoSprite::SetShouldIBeDeleted` (VA `0x642af6`), with 1 and holds nothing more: the block is deleted, and no sound plays.
@@ -1364,6 +1366,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ### Port
 
+- [The Intercom and Block Bucket had incomplete play traits](bugs/port/missing-toy-traits.md)
 - [The Watering Can missed loose room toys](bugs/port/watering-can-room-toys.md)
 - [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md)
 - [A toy a baby accepted could reappear in the chest](bugs/port/chest-offer-save.md)

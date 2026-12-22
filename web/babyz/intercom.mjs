@@ -1253,9 +1253,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       draw(11);
       return {friction: 40, elasticity: bounce};
     }
-    if (drum || trainOrPlane) {
-      // Drum RVA 0x1817-0x18ca and Train and Plane RVA 0x1329-0x13dc draw Mass, Friction, Chew,
-      // Soft, Fuzzy and Bounce in this order. Older records can already supply friction and bounce.
+    if (drum || trainOrPlane || bucket || kind === "intercom") {
+      // Drum RVA 0x1817, Train and Plane RVA 0x1329, Block Bucket VA 0x615a13 and Intercom RVA 0x19c7
+      // draw Mass, Friction, Chew, Soft, Fuzzy and Bounce in this order. Older records can already supply
+      // friction and bounce.
       const value = (previous, low, count = 11) =>
         Number.isInteger(previous) && previous >= low && previous < low + count ? previous : low + draw(count);
       const old = Array.isArray(stored.adjectives) ? stored.adjectives : [];
@@ -1277,9 +1278,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // babyz/toys.md#the-blue-brush, babyz/toys.md#the-thermometer, babyz/toys.md#the-medicine-bottle). The Watering
     // Can's draws 28 to 32 and 15 to 25 (Watering Can RVA 0x118a-0x11c3), and a seed box's 28 to 32 and 5 to 15 (Tulip,
     // Daisy and Rose Seeds RVA 0x13ba-0x13d6, 0x1410-0x142c). The Bubble Machine's draws 21 to 25 and 25 to 35
-    // (Bubble Machine RVA 0x13da-0x13f6, 0x13f7-0x1413). The Block Bucket's draws the Intercom's (VA 0x615a13,
-    // babyz/toys.md#the-block-bucket), and a block's 28 to 32 and 35 to 45 (VA 0x6164cb). The Cuckoo Clock's draws 28
-    // to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240). A Kitchen Magnet draws 70 to 74 and 45 to 55 (RVAs 0x1540, 0x15b4).
+    // (Bubble Machine RVA 0x13da-0x13f6, 0x13f7-0x1413). A block's draws 28 to 32 and 35 to 45 (VA 0x6164cb).
+    // The Cuckoo Clock's draws 28 to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240). A Kitchen Magnet draws 70 to 74
+    // and 45 to 55 (RVAs 0x1540, 0x15b4).
     // Both potted plants draw 70 to 74 and 5 to 15 (module RVAs 0x1234, 0x12a8).
     const [low, bounce] = magnet ? [70, 45] : plant ? [70, 5] : block ? [28, 35]
       : kind === "firetruck" || ducky || stuffed || treat || pictureFrame || can || cuckoo ? [28, 15]

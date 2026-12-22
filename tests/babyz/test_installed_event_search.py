@@ -1293,6 +1293,16 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5909e7, "cmp", "dword ptr [ebp + 8], eax"), (0x5909ea, "sete", "cl"),
                    (0x590a14, "jne", "0x590a1f")])
 
+    def test_intercom_uses_the_same_six_trait_ranges_as_the_block_bucket(self):
+        # InitToyExtraCode draws each adjective in order. The bucket's initializer is in test_installed_block_bucket.
+        intercom = PeFile(Path(GAME_DIR) / "Resource/Toyz/Intercom.toy")
+        for index, (slot, low, count) in enumerate([("9", 60, "0xb"), ("0xa", 60, "5"), ("0x13", 50, "0xb"),
+                                                    ("0x17", 15, "0xb"), ("0x18", 20, "0xb"), ("0x1a", 50, "0xb")]):
+            start = 0x100019d1 + index * 0x1d
+            self.same([(start, "sar", "eax, 2"), (start + 4, "mov", "ecx, " + count), (start + 9, "idiv", "ecx"),
+                       (start + 13, "add", f"edx, {low:#x}"), (start + 17, "push", slot),
+                       (start + 19, "call", "dword ptr [ebx + 0x23c]")], intercom, MODULE_BASE)
+
     def test_find_play_toy_uses_an_all_match_for_the_four_upper_limits(self):
         # FindPlayToy builds a mode-zero selector. A failed percentChance(50) gives it
         # four triples of value, operator and adjective index instead of kind 6.

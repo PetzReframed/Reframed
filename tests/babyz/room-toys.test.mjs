@@ -739,6 +739,35 @@ test("the Playroom's Firetruck hangs from the ball's anchor and keeps the fricti
   assert.equal(reopened.transform, "translate(88 154)");
 });
 
+test("the Intercom and Block Bucket keep their own play traits across reloads", () => {
+  for (const [room, kind] of [["Nursery", "intercom"], ["Playroom", "block-bucket"]]) {
+    const records = new Map(), key = `babyz:${room}:toy:${kind}`;
+    function open(draws) {
+      const {clock, advance, pagehide} = clockWith(keptIn(records), () => {
+        assert.ok(draws.length, "redrew a saved toy trait");
+        return draws.shift() / 8192;
+      });
+      const toy = ballToy(kind, {toyKind: kind, room, toyAdjectives: Array(39).fill(-1).join()});
+      toy.closest().addEventListener = () => {};
+      toy.transform = "translate(0 0)";
+      bindNurseryToy(toy, clock);
+      assert.deepEqual(draws, []);
+      const fields = toy.dataset.toyAdjectives.split(",").map(Number);
+      return {toy, traits: [9, 10, 19, 23, 24, 26].map(i => fields[i]), advance, pagehide};
+    }
+    const {toy, traits, advance, pagehide} = open([10, 9, 8, 7, 6, 5]);
+    assert.deepEqual(traits, [70, 64, 58, 22, 26, 55]);
+    toy.pointerdown({...HAND, clientX: 400, clientY: 400});
+    toy.pointerup({...HAND, clientX: 400, clientY: 400});
+    advance();
+    pagehide();
+    assert.deepEqual(open([]).traits, traits);
+    // Earlier records saved only friction and bounce. Draw just the four missing values.
+    records.set(key, JSON.stringify({rect: [40, 90, 76, 126], friction: 62, elasticity: 54}));
+    assert.deepEqual(open([1, 2, 3, 4]).traits, [61, 62, 52, 18, 24, 54]);
+  }
+});
+
 test("the Family Room's Train and Plane hang from their own (300, 300) and keep the friction and bounce they draw", () => {
   for (const kind of ["train", "plane"]) {
     const records = new Map(), sounds = [];
