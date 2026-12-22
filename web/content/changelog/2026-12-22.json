@@ -39,6 +39,10 @@
     {
       "type": "add",
       "message": "In Petz Player, choose whether visitors can pet your cat or dog and whether they can pick it up. Both options start enabled under Pet interactions."
+    },
+    {
+      "type": "add",
+      "message": "Petz Player now offers 200 px and 300 px sizes for smaller spaces. The live preview shrinks to show the size you choose."
     }
   ]
 }

@@ -8,7 +8,8 @@ roll a yarn ball or offer milk.
 ## Make a player
 
 1. Choose or drop a save in the browser. The page needs a connection to load Reframed's game resources.
-2. Pick a 400, 500 or 600 pixel square. The player shrinks to fit narrower pages.
+2. Choose a square player of 200, 300, 400, 500 or 600 pixels. The default is 400 pixels.
+   The preview and exported player shrink to fit narrower spaces.
    Under **Pet interactions**, uncheck **Petting** or **Picking up** to disable either action in the
    preview and exported player. Both start enabled. Visitors can still call the pet and play with toys.
    Under **Toyz in the scene**, uncheck any toys you want to leave out. Uncheck all three for an empty pen.

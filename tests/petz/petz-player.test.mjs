@@ -26,10 +26,11 @@ function fixture() {
 }
 
 test("the sandboxed block contains the same offline program, visual data and selected toy packets", () => {
-  for (const size of [400, 500, 600]) {
+  for (const size of [200, 300, 400, 500, 600]) {
     const { html, block } = playerPackage(fixture(), size === 400 ? null : wallpaper, size);
     assert.ok(block.startsWith('<iframe title="Petz Player" sandbox="allow-scripts"'));
     assert.ok(block.includes(`width="${size}" height="${size}"`));
+    assert.ok(html.includes(`width:min(100%,${size}px)`));
     const encoded = block.match(/srcdoc="([^"]*)"><\/iframe>$/)[1];
     assert.doesNotMatch(block, /[^ -~]/);
     const decoded = encoded.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))

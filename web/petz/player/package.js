@@ -11,7 +11,7 @@ function picture(url) {
 // The program comes only from shipped modules. The separate gzip payload
 // contains the converted drawing data, never the original input files.
 export function playerPackage({ data, program, toys, hand, petting, pickup }, wallpaper, size) {
-  if (![400, 500, 600].includes(size)) throw RangeError("Invalid player size.");
+  if (![200, 300, 400, 500, 600].includes(size)) throw RangeError("Invalid player size.");
   const selected = [toys[0], toys[1], toys[2]];
   const frames = handFrames.map((_, index) => hand[index]);
   if (![program, data, ...selected.filter(value => value !== null)].every(value =>

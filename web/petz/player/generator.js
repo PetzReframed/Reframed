@@ -23,8 +23,10 @@ function selectedMedia() {
     toys: toyOptions.map(input => input.checked ? rendered.toys[input.value] : null) };
 }
 function updateExport() {
-  byId("dimensions").textContent = size() + " × " + size();
-  output = dispose ? playerPackage(selectedMedia(), wallpaper, size()) : null;
+  const pixels = size();
+  byId("dimensions").textContent = pixels + " × " + pixels;
+  byId("stage").style.maxWidth = pixels + "px";
+  output = dispose ? playerPackage(selectedMedia(), wallpaper, pixels) : null;
   copy.disabled = download.disabled = details.hidden = !output;
   result.textContent = output ? Math.ceil(output.block.length / 1024) + " KB" : "";
   if (output) message("Your player is ready.");

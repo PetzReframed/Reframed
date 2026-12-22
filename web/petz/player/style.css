@@ -24,6 +24,7 @@ fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 13px 0; paddin
 legend { margin: 0; padding: 0 4px; }
 fieldset label { display: inline-flex; align-items: center; gap: 4px; }
 fieldset input { margin: 0; accent-color: #29960c; }
+#size { column-gap: 8px; }
 #hex { font-size: 13px; background: #f6f5ec; border: 1px solid #b8b4a3; border-radius: 4px; box-shadow: 0 1px white; }
 #hex[open] { padding: 0 10px 10px; }
 #hex summary { padding: 7px 10px; font-weight: bold; background: linear-gradient(white,#dbe8fb); }
@@ -48,9 +49,9 @@ button:disabled { border-color: #aca899; background: #f3f2ed; color: #747263; cu
 #photo-status:not(:empty), #hint, #notice { margin-top: 8px; }
 #notice, .error { color: #91250e; }
 .preview h2 { display: flex; justify-content: space-between; }
-#stage, #empty { width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
-#stage { border: 2px inset #faf9ef; background: linear-gradient(#b7d7fe,#f2f8ff); }
-#empty { align-content: center; padding: 1rem; gap: 1rem; text-align: center; }
+#stage, #empty { aspect-ratio: 1; display: grid; place-items: center; }
+#stage { box-sizing: content-box; margin-inline: auto; border: 2px inset #faf9ef; background: linear-gradient(#b7d7fe,#f2f8ff); }
+#empty { width: 100%; align-content: center; padding: 1rem; gap: 1rem; text-align: center; }
 #empty[hidden], #player:empty { display: none; }
 #player { width: 100%; }
 #player canvas:focus-visible { outline-offset: -4px; }
