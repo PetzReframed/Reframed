@@ -1266,25 +1266,42 @@ def check_records(page):
     record = page.locator('[data-record-layer] [data-record]:not([display="none"])')
     expect(record).to_have_attribute("data-audio", url)
     expect(slots).to_have_count(14)
-    slot, player = cabinet.evaluate("""svg => {
+    slot = cabinet.evaluate("""svg => {
       document.addEventListener("babyz-audio", ({detail}) => {
         if (detail.group === "music") window.recordMusic = detail.audio;
       });
       svg.scrollIntoView({block: "center"});
       const data = JSON.parse(document.getElementById("family-room-record-data").textContent);
-      return [data.slots[0], data.player].map(([l,t,r,b]) => {
-        const point = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(svg.getScreenCTM());
-        return [point.x, point.y];
-      });
+      const [l,t,r,b] = data.slots[0];
+      const point = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(svg.getScreenCTM());
+      return [point.x, point.y];
     }""")
-    page.mouse.click(*player, button="right")
+    # The baby can land in front of the player after reload. Aim both presses at a visible
+    # part of the mounted disc. Baby hit areas are model balls, separate from SVG hit testing.
+    def disc_point():
+        return page.wait_for_function("""disc => {
+          const layer = disc.ownerSVGElement, box = disc.getBoundingClientRect();
+          const pose = document.getElementById("room-entry-pose");
+          const front = pose && pose.getAttribute("display") !== "none" &&
+                        Number(pose.ownerSVGElement.style.zIndex) >= Number(layer.style.zIndex);
+          const frame = front && document.getElementById(pose.getAttribute("href").slice(1));
+          const balls = JSON.parse(frame?.dataset?.hitBalls || "[]");
+          for (const dx of [0.5, 0.75, 0.25]) for (const dy of [0.5, 0.75]) {
+            const x = Math.round(box.x + box.width * dx), y = Math.round(box.y + box.height * dy);
+            if (document.elementFromPoint(x, y)?.closest("[data-record-layer]") !== layer) continue;
+            if (balls.length) {
+              const p = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM().inverse());
+              if (balls.some(([,bx,by,r]) => Math.abs(bx-p.x) <= r+2 && Math.abs(by-p.y) <= r+2)) continue;
+            }
+            return [x, y];
+          }
+        }""", arg=record.element_handle()).json_value()
+
+    page.mouse.click(*disc_point(), button="right")
     page.wait_for_function("() => window.recordMusic?.currentTime > 0.1 && !window.recordMusic.paused", timeout=8000)
 
     # Lift the spinning record and put it back into the cabinet.
-    page.mouse.move(*record.evaluate("""node => {
-      const box = node.getBoundingClientRect();
-      return [box.x + box.width / 2, box.y + box.height / 2];
-    }"""))
+    page.mouse.move(*disc_point())
     page.mouse.down()
     expect(held).to_have_attribute("data-audio", url)
     assert page.evaluate("window.recordMusic.paused"), f"Record {url} continued playing after pickup"
