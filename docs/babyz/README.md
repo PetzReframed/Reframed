@@ -358,6 +358,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Animation choices changed the next decision](bugs/port/script-choices.md) | Babies draw script variants from their own repeating tables. |
 | [Picked flowers stayed in the Back Yard](bugs/port/picked-flowers-in-the-toy-chest.md) | The chest, tray and crib treated a picked flower as a loose seed. |
 | [Bubbles left in another room stopped new bubbles](bugs/port/hidden-room-bubbles.md) | At most four bubbles wait in the room you leave, freeing space for bubbles in other rooms. |
+| [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |
 | [Babies missed a chance to name an offered toy](bugs/port/offer-speech.md) | A baby can say a toy's name, babble as it reaches, or ask for the next block. |

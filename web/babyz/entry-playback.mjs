@@ -11672,6 +11672,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const raised = heldPointer !== null || (lifted && (!seat || seat.state === "sleepdrop"));
     const drawing = {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried};
     if (seat?.state === "slide" && !seat.finished && seat.elapsed > 0 && !raised) drawing.sliding = true;
+    if (!raised && !detail.toyTargets) {
+      // States 10 and 18 keep the food in front (0x532f9c, 0x53376a). Of the two drops
+      // in state 8 only the bucket gets this mark. A tower has type 6 (0x5bef72).
+      const play = seat?.play, landing = seat?.state === "toydrop";
+      const food = landing && seat.bowl ? seat.toy : play?.fight && play.toy;
+      if (food && floorFood(food)) drawing.toyInFront = food;
+      // State 38 marks the base behind and the bucket in front (0x5bdb7a, 0x5bdc7d).
+      // Picking up, setting down and throwing switch to states 35, 6 and 48.
+      const tower = play?.tower && !play.throw && ![552, 559, 627, 643].includes(play.action) && play.tower;
+      const bucket = landing && seat.bucket ? seat.toy : tower?.bucket;
+      if (bucket && !inHand(bucket) && toyThere(bucket)) drawing.toyInFront = bucket;
+      if (tower?.base && !baseMoved(tower)) drawing.toyBehind = tower.base;
+    }
     if (detail.toyTargets) {
       drawing.bathtub = inTub();
       if (detail.food) {

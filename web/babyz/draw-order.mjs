@@ -106,10 +106,25 @@ export function bindDrawOrder(doc, clock = globalThis) {
       }
       if (sprite) sprites.set(view, sprite);
     }
+    // States 8, 10, 18 and 38 set byte 0x4404 on the toy before each sort, even when it
+    // overlaps another drawing. A grab clears the fix (AlpoSprite::SetGrabbing, 0x642b58).
+    function mark(toy, baby, front) {
+      const sprite = sprites.get(toy.ownerSVGElement);
+      if (!sprite || sprite.view.firstElementChild !== toy || offsets.get(sprite.view) === HELD ||
+          toy.dataset.babyHolder || toy.dataset.chairSlot !== undefined) return;
+      sprite.now = true;
+      sprite.fix = {baby, front};
+    }
+    for (const [view, baby] of babies) {
+      if (!sprites.has(view)) continue;
+      if (baby.toyInFront) mark(baby.toyInFront, view, true);
+      if (baby.toyBehind) mark(baby.toyBehind, view, false);
+    }
     // A sprite that joins the room comes last (Host::AddAlpo, VA 0x5e669c).
     const kept = order.filter(view => sprites.has(view));
     const joined = views.filter(view => sprites.has(view) && !kept.includes(view));
-    order = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length).map(({view}) => view);
+    const sorted = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length);
+    order = sorted.map(({view}) => view);
     // A toy in the baby's hands is drawn with the baby, and the bubbles, whose offset is 20,000, lie over the toys.
     // HandleDodging keeps the chest on the side from which the baby approached it (0x558cda).
     if (chest && offsets.get(chest) !== HELD) {
@@ -122,6 +137,15 @@ export function bindDrawOrder(doc, clock = globalThis) {
         const [drawing] = order.splice(move, 1);
         order.splice(to, 0, drawing);
       }
+    }
+    // Host::FixZFixes moves the toy to the baby's index only from the wrong side.
+    // In mode 0 the toy ends up just behind the baby, in mode 3 just in front (0x5e6f52, 0x5e6d93).
+    for (const {view, fix} of sorted) {
+      if (!fix) continue;
+      const from = order.indexOf(view), at = order.indexOf(fix.baby);
+      if ((from > at) === fix.front) continue;
+      order.splice(from, 1);
+      order.splice(at, 0, view);
     }
     const drawn = order.flatMap(view => {
       const toy = babies.get(view)?.holds;

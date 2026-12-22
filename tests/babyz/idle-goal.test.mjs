@@ -6084,6 +6084,7 @@ function fightAtBowl(options = {}) {
 test("a food fight starts at a floor bowl and throws its last portion on the release cue", () => {
   const {baby, bowl} = fightAtBowl();
   assert.equal(baby.href(), "#landing-0");
+  assert.equal(baby.drawn().toyInFront, bowl);
   baby.updates(26);
   assert.deepEqual(baby.resumes(), ["foodFight"]);
   assert.equal(baby.at(), "translate(500 620)"); // ball 122 ends 25 pixels above the food
@@ -6093,6 +6094,7 @@ test("a food fight starts at a floor bowl and throws its last portion on the rel
   baby.update();
   assert.equal(bowl.dataset.taken, "10");
   assert.equal(baby.heldBall(), "119");
+  assert.equal(baby.drawn().toyInFront, bowl);
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: "food-blob-1"}]);
   baby.words.fill(20 * 4);
   assert.ok(baby.updates(2).flat().includes("food-650-0"));
@@ -6138,9 +6140,11 @@ test("a food fight skips a held or tray jar and stops if its bowl moves over 25 
   bowl.setAttribute("transform", "translate(525 680)");
   baby.update();
   assert.equal(baby.heldBall(), "119");
+  assert.equal(baby.drawn().toyInFront, bowl);
   bowl.setAttribute("transform", "translate(526 680)");
   baby.update();
   assert.equal(baby.heldBall(), undefined);
+  assert.equal(baby.drawn().toyInFront, undefined);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "food-blob-1"}]);
 });
 
@@ -6408,13 +6412,15 @@ function dropByBucket({right = false, stage = 7, x = 500, y = 600, book = false}
 
 test("a baby dropped above the Block Bucket reaches in on the turned side and takes one fresh block at cue 2", () => {
   for (const right of [false, true]) {
-    const {baby, toys} = dropByBucket({right, book: true});
+    const {baby, bucket, toys} = dropByBucket({right, book: true});
+    assert.equal(baby.drawn().toyInFront, bucket);
     baby.updates(26);
     assert.deepEqual(baby.resumes(), ["playBlocks"]);
     assert.equal(baby.at(), "translate(520 610)");
     assert.equal(baby.turn(), right ? "60" : "-60");
     const reach = right ? "block-643-" : "block-627-";
     untilBlockFrame(baby, reach + "1");
+    assert.equal(baby.drawn().toyInFront, undefined);
     assert.equal(toys.length, 2);
     assert.deepEqual(baby.update(), [reach + "2"]);
     assert.equal(toys.length, 3);
@@ -6476,7 +6482,9 @@ function dropByTower({piano = false, book = false, right = false} = {}) {
 
 test("a reachable tower takes the landing before a book and the baby starts empty-handed", () => {
   for (const right of [false, true]) {
-    const {baby, checks} = dropByTower({book: true, right});
+    const {baby, checks, toys} = dropByTower({book: true, right});
+    assert.equal(baby.drawn().toyBehind, undefined);
+    assert.equal(baby.drawn().toyInFront, undefined);
     assert.equal(checks.length, 1);
     assert.deepEqual(checks[0].room, [0, 0, 1024, 768]);
     assert.equal(Math.sign(checks[0].turn), right ? 1 : -1);
@@ -6485,6 +6493,10 @@ test("a reachable tower takes the landing before a book and the baby starts empt
     assert.equal(baby.turn(), right ? "60" : "-60");
     assert.deepEqual(baby.resumes(), ["playBlocks"]);
     assert.deepEqual(baby.sent("toy-baby-hold"), []);
+    for (let i = 0; i < 8 && !baby.drawn().toyBehind; i++) baby.update();
+    assert.equal(baby.drawn().toyBehind, toys[0]);
+    baby.handTakes(toys[0].id);
+    assert.equal(baby.drawn().toyBehind, undefined);
   }
 });
 

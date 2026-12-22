@@ -175,6 +175,26 @@ CODE = (
                     "4da48b500c3b51047e0cc78520ffffff00000000eb0ac78520ffffff0100000033c083bd20ffffff000f94c025ff00000085"
                     "c07571"),
     (EXE, 0x40fb90, "558bec51894dfc8b45fc8a4d08888804440000"), (EXE, 0x5e6437, "c6810444000000"),
+    # DroppedAtFoodBowl and FoodFight write mode 3 and the mark to the landing and play targets respectively.
+    (EXE, 0x532f9c, "c7850cfeffff03000000eb0ac7850cfeffffffffffff8b8d40feffff8b950cfeffff899118440000"
+                    "8b45ec8b88b8470000898d3cfeffff8b953cfeffffc6820444000001"),
+    (EXE, 0x53376a, "c785dcfdffff03000000eb0ac785dcfdffffffffffff8b8de4feffff8b95dcfdffff899118440000"
+                    "8b45e88b880c540000898de0feffff8b95e0feffffc6820444000001"),
+    # DroppedAtBlocks skips the mark for adjective 2 equal to 6 (a block). The bucket gets mode 3.
+    (EXE, 0x5bef72, "6a028b959cfcffff8b028b8d9cfcffffff903802000033c983f8060f94c1884dec"),
+    (EXE, 0x5bf240, "8b55ec81e2ff00000085d2756e8b45e88b88b8470000"),
+    (EXE, 0x5bf277, "c78594fcffff03000000eb0ac78594fcffffffffffff8b85b8fcffff8b8d94fcffff898818440000"
+                    "8b55e88b82b84700008985b4fcffff8b8db4fcffffc6810444000001"),
+    # PlayBlocks marks the base at +0x541c with mode 0 and the bucket at +0x7668 with mode 3.
+    (EXE, 0x5bdb7a, "c78534ffffff00000000eb0ac78534ffffffffffffff8b8574ffffff8b8d34ffffff898818440000"
+                    "8b55f48b821c540000898568ffffff8b8d68ffffffc6810444000001"),
+    (EXE, 0x5bdc7d, "c78530ffffff03000000eb0ac78530ffffffffffffff8b8d60ffffff8b9530ffffff899118440000"
+                    "8b45f48b8868760000898d54ffffff8b9554ffffffc6820444000001"),
+    # Host::FixZFixes switches on +0x4418. Mode 0 skips a toy already behind, mode 3 one already in front.
+    (EXE, 0x5e6c4b, "8b82184400008945c4837dc4030f870c0300008b4dc4ff248d706f5e00"),
+    (EXE, 0x5e6f70, "526f5e002a6e5e00686c5e00936d5e00"),
+    (EXE, 0x5e6f52, "8b45083b45fc7e108b4dfc518b5508528b4d0ce816000000"),
+    (EXE, 0x5e6d93, "8b45083b45fc0f8d860000008b4d083b4dfc747e8b550c8b028b4d088b14888955d8"),
 )
 # Babyz.exe string literals the code above pushes.
 LITERALS = {0x7b216c: "HangingA", 0x7b219c: "RestingA", 0x7b21a8: "HangingA", 0x7b21b4: "GrabbedA", 0x7b21c0: "MountedA",
