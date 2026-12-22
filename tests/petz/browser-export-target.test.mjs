@@ -7,6 +7,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
 import {identifyLocalPetFile} from '../../web/petz/browser-local-pet-files.js';
 import {readRehomingPet} from '../../web/petz/browser-rehoming-pet-file.js';
+import {inspectPetAppearance,PET_STATE_BYTES,replacePetLnz,sealPetCopy} from '../../web/petz/pet-save.js';
+import {playerAppearance} from '../../web/petz/player/render.js';
 import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
 // The player's cat is named by the role adopted and the dog by the male dog's role (tests/petz/test-pets.js); the other
 // pets of the backup tests carry the word of their case (Newer, Dressed, Mother, Nurse, Torn, Gone, Dandy).
@@ -24,14 +26,17 @@ const picture=()=>{const d=new Uint8Array(40+25920+5024),v=new DataView(d.buffer
 // (Petz 4: one); child: a dependent newborn kept in her file; worn: a byte in a clothing slot; wear: garments as the
 // game records them, [slot, clothes file, the name of its clothing text]; scores: the 64 bytes.
 const garment=(slot,file,name)=>{const s=zeros(196);new DataView(s.buffer).setInt32(0,slot,true);s.set(enc(`\\Resource\\Clothes\\${file}.clo`),4);s.set(enc(`\\Art\\Sprites\\Toyz\\${name}\\${name}.clz`),0x44);return s;};
-function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',folder='Catz',ending='cat',species=0,unborn=0,sire='Tabby',child=false,worn=null,wear=[],scores=0}={}){
+function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',folder='Catz',ending='cat',species=0,unborn=0,sire='Tabby',child=false,worn=null,wear=[],scores=0,fatness=50,metabolism=50}={}){
  const old=version===0x0acb0002,header=new Uint8Array(0x330),view=new DataView(header.buffer);view.setInt16(0,3000,true);header.set(enc(name),2);header.set(enc(breed),0x102);header.set(enc(`\\Resource\\${folder}\\${breed}.${ending}`),0x202);
  view.setInt32(0x310,species,true);view.setUint32(0x314,1,true);view.setUint32(0x318,version,true);header.fill(9,0x320,0x330);
  const slots=()=>{const s=zeros(old?0xd04:0xdc8);for(const [slot,...names] of wear)s.set(garment(slot,...names),slot*196);if(worn!==null)s[worn]=1;return s;};
  const aggregate=()=>cat(enc('[Species]\n1\n'),zeros(1),LNZ_END,enc('[Species]\n2\n'),zeros(1),LNZ_END,fill(4,6),slots(),i32(1),Uint8Array.of(4,0),text('record'));
- const info=({dependent=0,carried=0,kids=[]})=>cat(STATE,fill(1+32+1+32+0x960,1),...Array.from({length:9},()=>i32(50)),fill(10,2),i32(512),fill(512,3),i32(15),fill(60,4),i32(512),fill(2048,5),fill(4,6),STATE,aggregate(),STATE,Uint8Array.of(1,0,dependent,carried?1:0),
+ // Trait 15 is Metabolism. Its saved base and modifier set the neutral range for the Fatness need.
+ const traits=fill(22*23,3);
+ traits.set(cat(i32(metabolism),zeros(15),i32(60)),15*23);
+ const info=({dependent=0,carried=0,kids=[]})=>cat(STATE,fill(1+32+1+32+0x960,1),...Array.from({length:9},(_,i)=>i32(i===2?fatness:50)),fill(10,2),i32(512),fill(512,3),i32(15),fill(60,4),i32(512),fill(2048,5),fill(4,6),STATE,aggregate(),STATE,Uint8Array.of(1,0,dependent,carried?1:0),
   i32(1),fill(8,7),i32(1),i32(11),i32(0),i32(1),fill(40,8),genome(),...(old?[]:[i32(carried)]),...(carried?[genome(),...Array.from({length:carried},aggregate),ancestry(TEST_PETS.maleCat.name,sire),fill(5,1)]:[]),
-  STATE,i32(41),fill(41*23,2),i32(22),fill(22*23,3),i32(1),i32(1),i32(9),fill(18,4),i32(0),i32(1),i32(12),i32(0),i32(1),fill(33,5),FAMILY,fill(4,6),ancestry(name,breed),text('Owner Alpha'),text('Likes yarn'),fill(4,7),i32(1),text('a row'),fill(4,8),
+  STATE,i32(41),fill(41*23,2),i32(22),traits,i32(1),i32(1),i32(9),fill(18,4),i32(0),i32(1),i32(12),i32(0),i32(1),fill(33,5),FAMILY,fill(4,6),ancestry(name,breed),text('Owner Alpha'),text('Likes yarn'),fill(4,7),i32(1),text('a row'),fill(4,8),
   Uint8Array.of(kids.length?1:0),...kids,...(old?[]:[fill(64,scores)]),fill(13,9),i32(1),fill(24,1),i32(0),i32(0));
  const payload=info({carried:child?1:unborn,kids:child?[info({dependent:1})]:[]});
  view.setUint16(0x31e,sum(payload),true);view.setUint16(0x31c,sum(header),true);
@@ -40,6 +45,76 @@ function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',folder='Catz',en
 const refused=(work,code,detail)=>assert.throws(work,error=>error instanceof ExportTargetError&&error.code===code&&(detail===undefined||error.detail===detail));
 const storage=()=>{const kept=new Map();return{kept,getItem:key=>kept.get(key)??null,setItem:(key,value)=>{kept.set(key,String(value));},removeItem:key=>{kept.delete(key);}};};
 const authored = (name, run) => test(`authored Petz 4 export: ${name}`, run);
+
+test('Petz Player reads either clothing slot layout without relaxing the regular save reader',()=>{
+ for(const made of [{},{name:DOG,breed:'Scottie',folder:'Dogz',ending:'dog',species:1}]){
+  const pet=buildPet(made),old=savedPetForPetz4(pet).bytes;
+  assert.throws(()=>inspectPetAppearance(old));
+  const appearance=playerAppearance(pet);
+  assert.deepEqual(playerAppearance(old),appearance);
+  assert.equal(appearance.species,made.species?'dog':'cat');
+  assert.equal(appearance.age,50);
+  assert.equal(appearance.fatness,50);
+  assert.equal(appearance.adult,'[Species]\n1\n');
+  assert.equal(appearance.juvenile,'[Species]\n2\n');
+  assert.ok(!('name' in appearance));
+  for(const bytes of [old,pet]){
+   for(const at of [5,0x400]){
+    const damaged=bytes.slice();
+    damaged[at]^=1;
+    assert.throws(()=>playerAppearance(damaged));
+   }
+  }
+ }
+});
+
+test('Petz Player adjusts the same saved Fatness need for Metabolism in both formats',()=>{
+ for(const [fatness,metabolism,expected] of [[10,0,50],[10,50,25],[90,50,80],[90,100,75]]){
+  const pet=buildPet({fatness,metabolism});
+  for(const bytes of [pet,savedPetForPetz4(pet).bytes])assert.equal(playerAppearance(bytes).fatness,expected);
+ }
+});
+
+test('Petz Player keeps the saved lid and only masked base and added ball fills in both formats',()=>{
+ const definition=(base,added,lid)=>`[Ballz Info]\n${base}, 25, 1, 1, 1, 0, 0, -1\n35, 15, 1, 1, 1, 0, 0, -1\n[Add Ball]\n1, 0, 0, -5, ${added}, 25, 0, 0, 0, 0, 10, 0, 0\n[256 Eyelid Color]\n${lid}, 3\n`;
+ const adult=definition(55,65,75),juvenile=definition(45,55,65);
+ const original=replacePetLnz(buildPet(),[
+  {stage:'adult',before:enc('[Species]\n1\n'),after:enc(adult)},
+  {stage:'juvenile',before:enc('[Species]\n2\n'),after:enc(juvenile)},
+ ]);
+ const {payloadOffset,payloadBytes}=inspectPetAppearance(original);
+ function paint(enabled,suppressed,lid,balls){
+  const pet=original.slice(),view=new DataView(pet.buffer);
+  const start=PET_STATE_BYTES+4,mask=start+6+4,colors=mask+512+4+15*4+4;
+  pet.set([enabled,suppressed],start);
+  view.setInt32(start+2,lid,true);
+  pet.fill(0,mask,mask+512);
+  for(const [ball,color] of balls){
+   pet[mask+ball]=2;
+   view.setInt32(colors+ball*4,color,true);
+  }
+  return sealPetCopy(pet,payloadOffset+payloadBytes);
+ }
+ const both=(pet,expectedAdult,expectedJuvenile)=>{
+  const plain=inspectPetAppearance(pet).appearance;
+  assert.ok(!('ballColors' in plain));
+  assert.equal(plain.adult.text,adult);
+  assert.equal(plain.juvenile.text,juvenile);
+  for(const bytes of [pet,savedPetForPetz4(pet).bytes]){
+   const copy=bytes.slice(),result=playerAppearance(bytes);
+   assert.equal(result.adult,expectedAdult);
+   assert.equal(result.juvenile,expectedJuvenile);
+   assert.deepEqual(bytes,copy);
+  }
+ };
+ const painted=[[0,95],[2,105]];
+ both(paint(1,0,125,painted),definition(95,105,125),definition(95,105,125));
+ both(paint(1,0,-1,painted),definition(95,105,75),definition(95,105,65));
+ both(paint(1,0,224,[]),definition(55,65,224),definition(45,55,224));
+ both(paint(1,0,0,[[0,255],[2,9]]),definition(244,248,245),definition(244,248,245));
+ both(paint(0,0,125,painted),adult,juvenile);
+ both(paint(1,1,125,painted),adult,juvenile);
+});
 
 authored('the choice is Reframed unless another game was chosen, is kept as a port preference, and both windows show the one drop-down',()=>{
  const s=storage();assert.deepEqual(BROWSER_EXPORT_TARGETS,['reframed','petz5','petz4']);assert.equal(BROWSER_EXPORT_TARGET_KEY,'petz-port.export-target');

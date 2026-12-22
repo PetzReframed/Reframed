@@ -184,9 +184,11 @@ export class NativeSurfaceLookups {
   }
 }
 
-function lineMaterial({ color, leftColor, rightColor, outline, lookup }) {
-  const fill = rgbColor(color), left = leftColor === null ? fill : rgbColor(leftColor);
-  const right = rightColor === null ? fill : rgbColor(rightColor);
+function lineMaterial({ color, leftColor, rightColor, outline, lookup, transparentIndex = null,
+  colorIndex, leftColorIndex, rightColorIndex }) {
+  const ink = (value, index) => transparentIndex !== null && index === transparentIndex ? [0, 0, 0, 0] : rgbColor(value);
+  const fill = ink(color, colorIndex), left = leftColor === null ? fill : ink(leftColor, leftColorIndex);
+  const right = rightColor === null ? fill : ink(rightColor, rightColorIndex);
   if (outline === -2) outline = leftColor === null && rightColor === null ? -1 : 0;
   if (![-1, 0, 1].includes(outline)) throw new Error("Native line outline must be -2 (automatic), -1, 0 or 1.");
   if (!(lookup instanceof NativeLineFuzzLookup)) throw new Error("Native lines require an initialized line-fuzz lookup.");
@@ -194,8 +196,9 @@ function lineMaterial({ color, leftColor, rightColor, outline, lookup }) {
 }
 
 export function rasterNativeLine({ color, leftColor = null, rightColor = null, outline = -2, lookup,
-  source = null, ...options }) {
-  const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
+  transparentIndex = null, colorIndex, textureColorIndex, leftColorIndex, rightColorIndex, source = null, ...options }) {
+  const material = lineMaterial({ color, leftColor, rightColor, outline, lookup,
+    transparentIndex, colorIndex: textureColorIndex ?? colorIndex, leftColorIndex, rightColorIndex });
   const geometry = nativeLineGeometry(options);
   if (!geometry) return null;
   if (source !== null) {
@@ -263,8 +266,8 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   }
   if (outline === 1) {
     // This mode overlays straight, unfuzzed sides after the fuzzy fill.
-    walkEdge(vertices[0], vertices[3], (x, y) => pixel(x, y, left));
-    walkEdge(vertices[1], vertices[2], (x, y) => pixel(x, y, right));
+    if (left[3] !== 0) walkEdge(vertices[0], vertices[3], (x, y) => pixel(x, y, left));
+    if (right[3] !== 0) walkEdge(vertices[1], vertices[2], (x, y) => pixel(x, y, right));
   }
   return { width, height, data, placement };
 }

@@ -20,6 +20,7 @@ on:
       - 'tests/petz/browser-photo-encoding.test.mjs'
       - 'tests/petz/decode_browser_photo.ps1'
       - 'web/shared/browser-photo-encoding.js'
+      - 'web/shared/browser-picture-png.js'
       - 'web/vendor/fflate.js'
       - 'web/shared/browser-refusal.js'
       - 'web/shared/browser-i18n.js'
@@ -80,6 +81,7 @@ jobs:
             /tests/petz/browser-photo-encoding.test.mjs
             /tests/petz/decode_browser_photo.ps1
             /web/shared/browser-photo-encoding.js
+            /web/shared/browser-picture-png.js
             /web/vendor/fflate.js
             /web/shared/browser-refusal.js
             /web/shared/browser-i18n.js

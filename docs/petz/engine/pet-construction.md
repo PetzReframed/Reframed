@@ -802,7 +802,8 @@ implements the pinned legacy CRT double scanner, including its28-byte token
 limit and destination retention. Incomplete-exponent putback still needs an
 uninitialized native scratch byte and fails explicitly. Zero paint directions
 retain native negative-indefinite NaNs rather than receiving a fallback vector.
-Direction normalization preserves the startup53-bit significand precision and
+The parser and age interpolation share [direction normalization](../../../web/petz/paintball-direction.js).
+It preserves the startup 53-bit significand precision and
 extended x87 exponent range, including the separate final subnormal store.
 Windows tests compare exact output bytes against the recovered x87 arithmetic
 sequence for extreme magnitudes, signed zero, infinities and256 seeded finite

@@ -424,6 +424,7 @@ test('the game\'s draw order and depth shading read key balls and head members f
  const master=speciesResource(reader,breed)('LNZ','CATMASTER');
  assert.deepEqual(nativePassSpecs(loaded.base,APPEARANCE,master),{depthOrder:{headBall:24,mouthBalls:[-1,-1,55,56]},shading:{referenceBalls:[6,3],contrast:0},
   headRotation:{pivot:36,balls:[...CAT_HEAD,25].sort((a,b)=>a-b)}},'the master\'s keys; the head\'s base members and the whisker end; the added ball is a body ball');
+ assert.equal(nativePassSpecs(loaded.base,{...APPEARANCE,adult:APPEARANCE.adult+'[Z Shade Slope]\r\n-12\r\n'},master).shading.contrast,-12);
  assert.deepEqual(nativePassSpecs(loaded.base,{...APPEARANCE,adult:APPEARANCE.adult+'[Key Balls]\r\n52\r\n'},master).depthOrder,{headBall:52,mouthBalls:[-1,-1,-1,-1]},
   'a definition\'s own [Key Balls] replace the master\'s');
  for(const passes of [{depthOrder:true,shading:false},{depthOrder:false,shading:true},{depthOrder:true,shading:true}]){

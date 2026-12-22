@@ -161,7 +161,8 @@ export function nativeClippedCircleGeometry(parent, geometry, fuzz) {
   return { extent, size, fuzz, left, top, firstY, endY, inset, parentExtent, parentSize, parentFuzz, parentLeft, parentTop };
 }
 
-export function rasterNativeClippedCircle({ parent, geometry, material, lookup, source = null, horizontal = 0, vertical = 0 }) {
+export function rasterNativeClippedCircle({ parent, geometry, material, lookup, source = null, horizontal = 0, vertical = 0,
+  transparentIndex = null }) {
   validateClippedMaterial(material);
   if (!(lookup instanceof NativeFuzzLookup)) throw new Error("Clipped circles require the parent's initialized native fuzz lookup.");
   if (source !== null) validateTextureSource(source);
@@ -187,7 +188,10 @@ export function rasterNativeClippedCircle({ parent, geometry, material, lookup, 
       if (placement) {
         data.set(nativeTexturePixel(source, placement, x - left, row), at);
       } else {
-        data.set(x - left >= middle.start && x - left < middle.end ? fill : edge, at);
+        const inside = x - left >= middle.start && x - left < middle.end;
+        const index = inside || material.outlineColor === null ? material.colorIndex : material.outlineColorIndex;
+        if (transparentIndex !== null && index === transparentIndex) continue;
+        data.set(inside ? fill : edge, at);
         data[at + 3] = 255;
       }
       paintedPixels++;
@@ -209,6 +213,7 @@ export function nativeViewportContains(bounds, viewport) {
 }
 
 export function rasterNativeBall({ radius, fuzz, color, lookup, source = null, horizontal = 0, vertical = 0,
+  transparentIndex = null, colorIndex, outlineColorIndex,
   outline = -1, outlineColor = null, palette = null, viewport = null }) {
   const { extent, size, fuzz: level, diameter, samplesTexture } = nativeBallSize(radius, fuzz, outline);
   if (extent === 0) throw new Error("Zero-radius native balls must be skipped before rasterization.");
@@ -277,6 +282,7 @@ export function rasterNativeBall({ radius, fuzz, color, lookup, source = null, h
         // Native tiles and draw-port rows are bottom-up; decoded RGBA is top-down.
         data.set(nativeTexturePixel(source, placement, x - (outline === 0 ? 1 : 0), row), to);
       } else {
+        if (transparentIndex !== null && (fill ? colorIndex : outlineColorIndex) === transparentIndex) continue;
         data.set(fill ? rgb : material.edge, to);
         data[to + 3] = 255;
       }

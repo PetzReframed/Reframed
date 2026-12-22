@@ -25,10 +25,9 @@ import {createNativeSpriteBttl,NATIVE_SPRITE_BTTL_SLOTS} from './native-sprite-b
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {ftol,diskPasses,diskSpeed,diskLoop,diskDrift,diskReturnY,diskLandingTicks} from './native-disk-flight.js';
 
 const nil=value=>value===null||value===0||value===undefined;
-// _ftol keeps only the low dword; invalid conversions yield 0 (masked x87).
-const ftol=value=>!Number.isFinite(value)||value< -(2**63)||value>=2**63?0:Math.trunc(value)|0;
 const kinds=new Set(['snwb','flag','chew','toss','beach','ragdoll','plush','boom','crab','bttl','fthr','fbug','hoop']);
 // Beach Ball group table10004140, indexed by level + sector*2.
 const BEACH_GROUPS=['Aggressive','UsedA','UsedB','UsedE','UsedF','UsedC','UsedD','UsedG','UsedH','Sprite_Ball_B2','XDownload','XDownload'];
@@ -111,7 +110,7 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
  }
  //4a5890: copy UsedB when looping, otherwise UsedA one time in four, into +3c7d.
  function setFlyingLoop(actor,loop){
-  const name=Number(loop)&255?'UsedB':rand()%4?'UsedB':'UsedA',bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3c7d,6);
+  const name=diskLoop(loop,rand),bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3c7d,6);
   for(let i=0;i<name.length;i++)bytes[i]=name.charCodeAt(i);bytes[name.length]=0;
  }
  //4ac660: offset the hold point by (r cos a, r sin a), carrying fractions in +3be0/+3be8
@@ -142,9 +141,9 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
   if(30>speed){release(actor,dropped,resting);v(actor,0x164,1);v(actor,0x174,1);return;}
   v(actor,0x164,0);v(actor,0x174,0);s.field3c68=0;
   const from=shell(),to=shell(),dx=to.field300-from.field2f8,dy=to.field304-from.field2fc;
-  const steps=Math.trunc(ftol(Math.sqrt(dx*dx+dy*dy)-30)/25),passes=((steps<7?steps:7)+1)|0;
+  const passes=diskPasses(Math.sqrt(dx*dx+dy*dy));
   s.field3c70=0;s.field3c6c=passes;s.field3c74=0;s.field3c78=0;d.setUint8(0x3c7c,0);
-  d.setFloat64(0x3bd0,Math.imul(passes,2)+20,true);
+  d.setFloat64(0x3bd0,diskSpeed(passes),true);
   v(actor,0x2ec,1);reset(s.field3c24);select(s.field3c24,groupName(actor));
   notify(5,actor,s.field3c48);
  }
@@ -158,9 +157,9 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
   if(s.field3c70!==0){s.field3c70=(s.field3c70-1)|0;return v(actor,0x1f8);}
   frame(actor,0x18,views=>{
    const step=d.getUint8(0x3c7c)?(s.field3c74-1)|0:(s.field3c74+1)|0;s.field3c74=step>0?step:0;
-   const speed=Math.imul(s.field3c6c,2)+20;d.setFloat64(0x3bd0,speed,true);
+   const speed=diskSpeed(s.field3c6c);d.setFloat64(0x3bd0,speed,true);
    v(actor,0x2c8,speed,d.getFloat64(0x3bd8,true));
-   const lower=d.getUint8(0x3c7c)?0:-5;let fall=(rand()%3+s.field3c68-1)|0;fall=fall<5?fall:5;fall=fall>lower?fall:lower;s.field3c68=fall;
+   const final=d.getUint8(0x3c7c),roll=rand(),fall=diskDrift(s.field3c68,final,roll);s.field3c68=fall;
    const point=v(actor,0x34,views.record(8,8));point.field4=(point.field4+fall)|0;
    const saved=views.record(0x10,8);saved.field0=point.field0;saved.field4=point.field4;
    v(actor,0x38,views.record(8,8),saved.field0,saved.field4);
@@ -180,7 +179,7 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
    v(actor,0x2ec,0);
    screen=rect();const quarter=Math.trunc((screen.bottom-screen.top)/4);
    if(quarter===0)fail('nonzero screen height (integer division)');
-   let y=(rand()%(quarter*2)-quarter+saved.field4)|0;y=y<quarter*3?y:quarter*3;y=y>quarter?y:quarter;
+   const heightRoll=rand(),y=diskReturnY(saved.field4,quarter,heightRoll);
    let direction=d.getFloat64(0x3bd8,true),x;
    // x87 C0 is also set for unordered operands, so NaN takes the first branch.
    if(!(-Math.PI/2>=direction)&&!(direction>=Math.PI/2)){screen=rect();draw=v(actor,0x28);x=(Math.trunc((draw.field8-draw.field0)/2)+screen.right+2)|0;direction=Math.PI;}
@@ -193,7 +192,7 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
    if(s.field3c6c!==0)s.field3c74=0;
    else{
     // Last pass: land with a short roll somewhere at or below the area floor.
-    const roll=s.field3c74;s.field3c74=roll>10?(rand()%Math.trunc(roll/2)+Math.trunc(roll/4))|0:10;d.setUint8(0x3c7c,1);
+    s.field3c74=diskLandingTicks(s.field3c74,rand);d.setUint8(0x3c7c,1);
     const area=world.global66a820,floor=createNativePetRestoredAdmission(world).floor(area,area.field0,saved);
     if(saved.field4<floor)saved.field4=(rand()%100+floor+100)|0;
    }
