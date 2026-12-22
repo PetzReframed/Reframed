@@ -501,7 +501,11 @@ function putToBed(baby) {
 test("a baby let go above the crib glides to the ledge's sit point during action 20, under the crib's front", () => {
   // The crib's sound, then action 577's look, the first of four for word 0, its rand2(3, 8), 5 for word 8, and the
   // rand2(60, 120) wait drawn after it.
-  const baby = putToBed(nursery({words: [9, 0, 8, 0]}));
+  const baby = nursery({words: [9, 0, 8, 0]});
+  baby.press(500, 300);
+  baby.move(600, 325);
+  // The final movement reaches the crib only on pointerup. Count it once, before the glide.
+  baby.release(800, 200);
   assert.equal(baby.href(), "landing-0");
   assert.equal(baby.transform(), "translate(800 200)");
   assert.deepEqual(baby.layers(), ["backdrop", "baby", "crib front", "toy"]);

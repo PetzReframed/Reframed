@@ -194,6 +194,8 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 **Playing.** [Entry playback](../../web/babyz/entry-playback.mjs) follows the rules above with the page's random draws:
 
 - The crib has three places. Release each baby above the same point near the middle, where the three [ledge bounds](#putting-the-baby-to-bed) overlap, to fill the middle, left and right places in that order. A place is taken as soon as the glide starts and becomes free when the baby is lifted. A release outside the bounds of every free place follows the ordinary drop rules.
+- The original moves the drawing by the hand's last movement on entry to state 14. The page moves the held baby to the release point before checking ledges. This accounts for the last pointer movement even if there was no separate move event.
+- A baby in the hand can [speak between activities](autonomous-play.md#the-voice-off-the-floor) at a held sleep level of 60 or less. The landing keeps that permission.
 - A release whose ball 70 lies inside a free ledge starts action 20 and the 25-update glide, moves the baby's layer before the crib's front, dispatches `babyz-crib-sound` with the slot five updates before the glide's end, and enters the crib in the update that finds the action finished, dispatching `babyz-resume-after-held` with `detail.goal` `inCrib`. The baby's layer goes back to its place when the hand lifts the baby out.
 - In the crib the page keeps the status, the counts and the wish to get out, and runs the sleepy test, `HandleSleepScripts`, the crying and the placement. Each action follows the transitions from the end state of the one before it (`transitionPath`, as `BuildTransition` searches, [the script queue](autonomous-play.md#the-script-queue)).
 - In the house a baby can gesture before sitting and cry aloud when it wants out. The crib plays the same six scripts of 577 and five of 628 as the couch. It keeps its own sitting frames and places ball 70 at the ledge's sit point even as the baby raises its arms.
@@ -211,11 +213,9 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 
 ### What the pages leave out
 
-- Spontaneous chatter in the hand. The landing keeps the freedom to talk set by the held sleep level ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
 - The standalone Nursery lacks the shared couch scripts. It plays the looks and sits without the extra gestures or cry of 630. The house draws a variant of 577 or 628 as for the couch. The complete sequence of script choices through sleep has yet to be compared with the running game.
 - How the baby learns new associations with soft toys during play. The page uses the associations it loads.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
-- State 14's first update moves the baby by the hand's last movement, which the page does not do.
 - Only the powered Intercom is available on the page.
 - The two rectangles in the list at offset `0x784`.
 

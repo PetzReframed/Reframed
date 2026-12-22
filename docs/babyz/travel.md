@@ -175,7 +175,6 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 ## Not established
 
 - What a toy's field `0x4564` holds on departure and what the cursor's byte `0x4571` is.
-- How the plan chooses the height of a second or third baby.
 - Where the game's data file keeps `Oberon's Area` and `BBar_X1 Position`.
 
 ## Bugs
