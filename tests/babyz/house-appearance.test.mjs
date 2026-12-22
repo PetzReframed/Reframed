@@ -322,7 +322,8 @@ test("an unsupported saved section leaves that part of the selected house form i
 test("loading a renderer for the toys waits for storage before reading the baby", async t => {
   // A doll, Spoon or bottle imports the shared renderer before the house has chosen a baby.
   const reads = [];
-  globalThis.document = {getElementById(id) { reads.push(id); return null; }};
+  globalThis.document = new EventTarget();
+  document.getElementById = id => { reads.push(id); return null; };
   t.after(() => { delete globalThis.document; });
   await import("../../web/babyz/live-models.mjs?before-storage");
   assert.deepEqual(reads, []);
