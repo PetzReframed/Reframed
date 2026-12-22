@@ -102,15 +102,16 @@ class RebuiltLiveBabyTests(unittest.TestCase):
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
 class RebuiltLiveEntryTests(unittest.TestCase):
+    # Even without the reach animation, pickup needs the head as well as the seat and grab center.
+    entry_points = {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63}
+
     def test_the_turned_frames_match_the_frames_prepared_at_the_same_turns(self):
         # The entry's frames at turns InitBabySprite can draw, rand2(-32, 32), each drawn about the first frame's
         # center at that turn as the prepared frames are (babyz/live-drawing.md#the-turn).
         game = Path(GAME_DIR)
         colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
         options = {"room_pose": True, "interactive": True}
-        # Without the reach the prepared groups give the landing ball and the pickup center. The converted form asks
-        # for the baby's outline (tools/babyz/baby_model.py baby_form).
-        form = {**converted_entry(game, colors)[0], "ballPoints": {"data-landing-ball": 70, "data-grab-center": 81}}
+        form = {**converted_entry(game, colors)[0], "ballPoints": self.entry_points}
         frames = [str(number) for number in range(5691, 5710)]
         self.assertEqual(list(form["frames"]), frames)
         for yaw in (-32, -9, 16, 32):
@@ -127,7 +128,7 @@ class RebuiltLiveEntryTests(unittest.TestCase):
         # (babyz/live-drawing.md#the-turn-of-the-head).
         game = Path(GAME_DIR)
         colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-        form = {**converted_entry(game, colors)[0], "ballPoints": {"data-landing-ball": 70, "data-grab-center": 81}}
+        form = {**converted_entry(game, colors)[0], "ballPoints": self.entry_points}
         head = form["head"]
         self.assertEqual((head["neck"], head["yaw"], head["pitch"]), (81, [-35, 35], [-20, 25]))
         frames = [str(number) for number in range(5691, 5710)]
@@ -149,7 +150,7 @@ class RebuiltLiveEntryTests(unittest.TestCase):
         # with the tears at the sizes of their first level (babyz/live-drawing.md#the-tears).
         game = Path(GAME_DIR)
         colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-        form = {**converted_entry(game, colors)[0], "ballPoints": {"data-landing-ball": 70, "data-grab-center": 81}}
+        form = {**converted_entry(game, colors)[0], "ballPoints": self.entry_points}
         tears = list(range(132, 138))
         self.assertEqual(form["tears"], tears)
         self.assertEqual([(form["balls"][ball]["diameter"], form["balls"][ball]["fill"], form["attached"][str(ball)][0])

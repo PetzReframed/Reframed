@@ -3319,7 +3319,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roll = 0;
     if (shownRoll) roomPose.setAttribute("data-roll", String(shownRoll = 0));
   }
-  const grip = pickupHands(doc.mainDocument ?? doc, roomPose, clock, () => {
+  const grip = pickupHands(doc, roomPose, clock, () => {
     const frame = doc.getElementById(shownId())?.dataset;
     if (frame?.headBall && frame.landingBall) {
       return {head: ballPoint("headBall"), seat: ballPoint("landingBall"), turned: turn > 0};
