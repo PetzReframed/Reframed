@@ -7047,13 +7047,14 @@ test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy
   assert.deepEqual(baby.words, []);
 });
 
-function seekingBaby(words, {ticks = 0, held = 0, away = 0, visits = 1, concept, toys = [], fromGrandma = false} = {}) {
+function seekingBaby(words, {ticks = 0, held = 0, away = 0, visits = 1, concept, toys = [], fromGrandma = false,
+                             shared = null} = {}) {
   const stored = {visits: String(visits), fromGrandma: String(fromGrandma)};
   const doc = {getElementById: id => id === "babyz-storage" ? {dataset: stored} : null};
   const state = createBabyState(doc, () => 0, () => null);
   Object.assign(state, {ticks, carriedTicks: held, developmentTicks: ticks + held, awayTicks: away});
   if (concept !== undefined) state.want = {concept, strength: 50, start: ticks + held + away};
-  const baby = idleBaby({state, toys, words, seeking: true, entry: "24,24", sit: 3,
+  const baby = idleBaby({state, toys, words, seeking: true, entry: "24,24", sit: 3, shared, prefix: shared ? "playmate2-" : "",
                          crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
   baby.moveTo(500, 650);
   baby.entered();
@@ -7380,6 +7381,73 @@ test("a search on the tenth update finds the nearer ball and switches to play", 
   baby.updates(10);
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toys[1].id}]);
   assert.equal(state.want, null);
+});
+
+function lookingForMilk() {
+  const bottle = kitchenGift("bottle");
+  const {left} = giftPair({foods: [bottle], carry: true, stage: 1, prefix: "playmate1-"});
+  for (let i = 0; i < 32 && !left.heldBall(); ++i) left.update();
+  assert.equal(left.heldBall(), "119");
+  // The bottle listener records the holder. A third baby wants milk as the gift is being carried.
+  bottle.dataset.babyHolder = "main";
+  const {baby, state} = seekingBaby(Array(300).fill(1804), {concept: 108, shared: left});
+  // Otherwise the giver can spot the newcomer and interrupt the walk with an introduction.
+  left.state.attention.noticed.set(baby.room, Infinity);
+  showFeedingObjects(baby, bottle);
+  baby.updates(9);
+  assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
+  return {holder: left, bottle, baby, state};
+}
+
+test("a baby asking for milk approaches a playmate's bottle once and leaves it in their hand", () => {
+  for (const draw of [0, 200]) {
+    const {holder, baby, state} = lookingForMilk();
+    // Select a swat or a pickup after the match.
+    baby.words.fill(draw);
+    baby.update();
+    assert.deepEqual(state.dramaFive, [10]);
+    // At arm's length the attempt can finish and start Babble in the same update.
+    assert.deepEqual(baby.resumes().slice(0, 2), ["wantAndSeekSprite", "playWithSprite"]);
+    baby.updates(60);
+    assert.equal(baby.resumes().filter(goal => goal === "playWithSprite").length, 1);
+    for (const event of ["toy-baby-hold", "toy-swat", "toy-used"]) assert.deepEqual(baby.sent(event), []);
+    assert.equal(holder.heldBall(), "119");
+    assert.equal(state.want?.concept, 108);
+  }
+});
+
+test("a baby can pick up the bottle a playmate puts down during the approach", () => {
+  const {holder, bottle, baby, state} = lookingForMilk();
+  // Keep the bottle straight in front of the baby, initially outside its 50-pixel reach.
+  bottle.setAttribute("transform", "translate(500 740)");
+  baby.update();
+  assert.equal(baby.resumes().at(-1), "playWithSprite");
+  for (let i = 0; i < 40 && !holder.sent("toy-baby-drop").length; ++i) holder.update();
+  assert.deepEqual(holder.sent("toy-baby-drop"), [{toy: bottle.id}]);
+  delete bottle.dataset.babyHolder;
+  bottle.setAttribute("transform", "translate(500 690)");
+  const shown = [];
+  for (let i = 0; i < 40 && !baby.heldBall(); ++i) shown.push(...baby.update());
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: bottle.id}], [baby.resumes(), baby.at(), shown].join(" "));
+  assert.equal(state.want, null);
+});
+
+test("a loose bottle wins a tie with one a playmate holds", () => {
+  const {bottle, baby} = lookingForMilk();
+  const loose = kitchenGift("bottle");
+  loose.id = "loose-bottle";
+  bottle.setAttribute("transform", loose.getAttribute("transform"));
+  showFeedingObjects(baby, bottle, loose);
+  baby.updates(11);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: loose.id}]);
+});
+
+test("a bottle that leaves with a playmate is no longer a match for milk", () => {
+  const {holder, baby, state} = lookingForMilk();
+  holder.room.setAttribute("display", "none");
+  baby.update();
+  assert.deepEqual(state.dramaFive, []);
+  assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
 });
 
 // State 28 watches the first toy, then picks the second for event 21. Word 1004 starts
@@ -7953,7 +8021,11 @@ test("a baby can learn a word from a doll or Milk Bottle still in a playmate's h
     right.hear(3, 2);
     right.updates(10);
     assert.equal(right.sent("word-strength").length, 1);
+    for (let i = 0; i < 40 && right.sent("lesson-turn").at(-1).turn !== "ready"; ++i) right.update();
+    // As in a group lesson, hearing another baby's name ends the conversation.
+    right.hear(2, 1000);
     right.updates(100);
+    assert.equal(right.resumes().filter(goal => goal === "playWithSprite").length, 1, right.resumes().join(", "));
     assert.deepEqual(right.sent("toy-baby-hold"), []);
     assert.equal(left.heldBall(), "119");
   }

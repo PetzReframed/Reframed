@@ -1508,7 +1508,7 @@ const PLANS = {
       return goals.planFailure();
     }
     if (plan.step === 0) {
-      if (!page.toyThere(goal.sprite)) goals.planFailure();
+      if (!page.toyThere(goal.sprite, true)) goals.planFailure();
       else if (!page.locomoteToSprite(goal.sprite, {reach: 100, tolerance: 32, area: 2, sit: percent(page) < 10})) {
         goals.planFailure();
       }
@@ -1726,11 +1726,12 @@ const PLANS = {
     if (butterflyGone(goal.sprite)) return goals.planFailure();
     if (start) plan.value = rand2(30, 50, page.random);
     if (plan.step === 0) {
-      if (!page.toyThere(goal.sprite) || page.toyAboveHorizon(goal.sprite, 100) ||
+      if (!page.toyThere(goal.sprite, true) || page.toyAboveHorizon(goal.sprite, 100) ||
           !page.locomoteToSprite(goal.sprite, {reach: 86, tolerance: 32, area: 1, sit: false})) goals.planFailure();
       return;
     }
     if (plan.step === 4) {
+      if (goal.concept >= 0 && !page.toyThere(goal.sprite)) return goals.planFailure();
       plan.resume = 0;
       if (!page.swat(goal.sprite)) goals.planSuccess();
       return;
@@ -2208,7 +2209,7 @@ export function createGoalManager(page) {
       if (toy) {
         deleteAll(0);
         goal.priority = 100;
-        addGoal({id: 23, priority: 98, sprite: toy});
+        addGoal({id: 23, priority: 98, sprite: toy, concept: toy.dataset?.babyHolder ? goal.lesson.concept : -1});
       }
     }
     if (goal.id === 39 && goal.status === 3 && goal.plan.target) {
@@ -2217,7 +2218,8 @@ export function createGoalManager(page) {
       deleteAll(0);
       goal.priority = 100;
       const sprite = page.foundWant(goal.plan.target);
-      addGoal({id: sprite.noisy > 0 ? 22 : 23, priority: 98, sprite});
+      addGoal({id: sprite.noisy > 0 ? 22 : 23, priority: 98, sprite,
+               concept: goal.plan.target.dataset?.babyHolder ? page.want() : -1});
     }
     if (goal.id === 26 && goal.status === 3) {
       // BabyGoalReactToCursorHeldSprite clears the waiting goals and adds goal 21 for a block, 23 otherwise
@@ -2395,7 +2397,9 @@ export function createGoalManager(page) {
       } else goal.status = 5;
     } else if (goal.status === 4) {
       const draw = rand2(2, 3, page.random);
-      if (goal.phase < draw && !page.toyAboveHorizon(goal.sprite, 0) && ++goal.tries < 4) again(goal);
+      // A playmate can put the toy down during the walk. Stop after one approach if it is still unavailable.
+      if (goal.phase < draw && (goal.concept < 0 || page.toyThere(goal.sprite)) &&
+          !page.toyAboveHorizon(goal.sprite, 0) && ++goal.tries < 4) again(goal);
       else goal.status = 5;
     }
     if (goal.status !== 0) return;
@@ -7862,7 +7866,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // A butterfly can leave between aim frames. Check before a pop reads its next position.
       // BabyStateWaitBelowHorizon also checks every other target before each pop (0x5638e9).
       if (butterflyGone(move.toy) ||
-          (move.state === 54 && ((move.toy && !toyThere(move.toy)) || (move.sprite && !move.sprite.rect)))) {
+          (move.state === 54 && ((move.toy && !toyThere(move.toy, true)) || (move.sprite && !move.sprite.rect)))) {
         endLocomotion();
         goals.setPlanStepStatus(4);
         return;
@@ -7895,7 +7899,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           goals.setPlanStepStatus(4);
           return;
         }
-        if (!move.detour && (!move.toy || toyThere(move.toy))) move.detour = aroundObstacle(move);
+        if (!move.detour && (!move.toy || toyThere(move.toy, true))) move.detour = aroundObstacle(move);
       }
       if (!popFloor()) return;
       if (move.state !== 33) {
@@ -8271,19 +8275,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return Array.from(scene.querySelectorAll?.("[data-nipple-ball], [data-mouth-ball], [data-food-kind]") ?? [])
       .filter(looseFeedingToy);
   }
-  function toyThere(toy) {
+  function toyThere(toy, approaching = false) {
     if (toy?.nonGrabbableFlyingSprite) return Boolean(toy.rect);
+    const goal = goals.active();
+    // After a concept search the walk can follow a playmate's possession (0x54af1c, 0x56fb4f).
+    // Pickup and swat require the same toy to be free when the baby arrives.
+    if (goal.id === 23 && goal.phase === 1 && goal.concept >= 0 && goal.sprite === toy && toy !== carried) {
+      if (inHand(toy) || toy.dataset.blockStructure === "member" || wantConcept(toy) !== goal.concept) return false;
+      if (approaching && toy.dataset.babyHolder) return peerToys(goal.concept).includes(toy);
+    }
     if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) {
-      const goal = goals.active();
       return goal.id === 36 && goal.sprite === toy && !goal.lesson.offered &&
-        peerLessonToys(goal.lesson.concept).includes(toy);
+        peerToys(goal.lesson.concept).includes(toy);
     }
     if (utensil(toy) || toy?.dataset?.foodKind) {
       if (doc.getElementById(toy.id) !== toy) return false;
       if (toy === carried || toy === flight?.toy || (inChair() && toy.dataset.chairSlot !== undefined)) return true;
       // A lesson on an offer ends on withdrawal (0x59a46a, 0x5782b7). A
       // Spoon on the floor must still carry the same food when the baby looks.
-      const goal = goals.active();
       if (goal.id === 36 && goal.sprite === toy &&
           (inHand(toy) !== goal.lesson.offered || wantConcept(toy) !== goal.lesson.concept)) return false;
       // Plan 37 can approach the held bottle while another baby drinks.
@@ -8306,9 +8315,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                   worn <= 49 || percentChance(100 - worn)];
     return !fine.includes(false);
   }
-  function peerLessonToys(concept) {
+  function peerToys(concept) {
     // GetAllToys includes a character's possessions (0x5d7043). IsSpriteInContainer1
-    // exempts a toy in a baby's hand (0x5d6528). Only the lesson can use it.
+    // exempts a toy in a baby's hand (0x5d6528).
     const toys = [];
     for (const [pose, peer] of hands) {
       if (pose === roomPose || !peer.inArea() || !inView(pose)) continue;
@@ -8320,18 +8329,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function lessonTarget(concept) {
     // The toy word search (0x59a4bc) can find a butterfly or the Back Yard
     // bunny. They have live rectangles but cannot join the pickup after a lesson.
-    if (concept !== 101 && concept !== 102) {
-      const free = findWant(concept);
-      const held = peerLessonToys(concept);
-      return held.length ? nearestToy(free ? [free, ...held] : held) : free;
-    }
+    if (concept !== 101 && concept !== 102) return findWant(concept);
     const detail = {sprites: []};
     scene.dispatchEvent?.(new CustomEvent("babyz-lesson-visitors", {detail}));
     return nearestToy(detail.sprites.filter(sprite => sprite.concept === concept && sprite.rect));
   }
   function findWant(concept) {
-    // GenericFindDesktopConceptMatch takes the first nearest matching draw point
-    // (0x594b40-0x594e43). Only free toys on the page can start the play that follows.
+    // GenericFindDesktopConceptMatch (0x594b40–0x594eb6) keeps the first match on a tie.
+    // The room list comes before the possessions of characters.
+    const free = findFreeWant(concept);
+    const held = peerToys(concept);
+    return held.length ? nearestToy(free ? [free, ...held] : held) : free;
+  }
+  function findFreeWant(concept) {
     const toys = shownToys();
     if (concept >= BOTTLE_CONCEPT && concept <= 116) toys.push(...looseFeedingToys());
     return nearestToy(toys.filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
@@ -8428,7 +8438,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (voice?.cry) {
       // FilterCryingForIt fills the empty slot with GenericFindDesktopConceptMatch (0x55179d–0x551871).
       // The match passes even if the fresh comfort draws miss. No ordinary toy search follows.
-      const toy = voice.cry.concept >= 0 ? findWant(voice.cry.concept) : null;
+      const toy = voice.cry.concept >= 0 ? findFreeWant(voice.cry.concept) : null;
       if (!toy) return null;
       comforting(toy);
       const data = toy.dataset, values = data.toyAdjectives?.split(",", 3);
@@ -8629,7 +8639,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 4 after the tired draw instead (locomote). The page fails the step for a toy that is no longer shown in the room.
     // It answers whether the walk goes on, and keeps the rounded distance from the baby's location to the target's for
     // the look (lookOnTheWay).
-    if (move.toy && !toyThere(move.toy)) {
+    if (move.toy && !toyThere(move.toy, true)) {
       endLocomotion();
       goals.setPlanStepStatus(4);
       return false;

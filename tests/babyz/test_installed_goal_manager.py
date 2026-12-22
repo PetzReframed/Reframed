@@ -2169,7 +2169,13 @@ WANT_PLAN = (
     (0x57a67f, ("call", "dword ptr [edx + 0x9e8]")),
     (0x594bcc, ("call", "dword ptr [edx + 0x488]")), (0x594c56, ("call", "dword ptr [edx + 0x240]")),
     (0x594e12, ("call", "0x492cb0")), (0x594e20, ("cmp", "edx, dword ptr [ebp - 0x3c]")),
-    (0x594e23, ("jge", "0x594e31")), (0x57a77a, ("push", "5")), (0x57a785, ("call", "0x453870")),
+    (0x594e23, ("jge", "0x594e31")),
+    # The closest match skips the redraw when IsSpriteInContainer1 returns false.
+    # Play and pickup use the same slot, which exempts a character's possessions.
+    (0x594e58, ("call", "dword ptr [edx + 0x460]")), (0x594e65, ("je", "0x594eb6")),
+    (0x594ea0, ("call", "dword ptr [edx + 0x460]")), (0x54af1c, ("call", "dword ptr [eax + 0x460]")),
+    (0x56fb4f, ("call", "dword ptr [edx + 0x460]")), (0x56fb5c, ("je", "0x56fb77")),
+    (0x57a77a, ("push", "5")), (0x57a785, ("call", "0x453870")),
     (0x57a7ed, ("call", "dword ptr [edx + 0x54]")),
     # Missing food and the voice and look waits.
     (0x57a7f8, ("cmp", "dword ptr [eax + 0x74cc], 0x6b")), (0x57a804, ("cmp", "dword ptr [ecx + 0x74cc], 0x74")),
