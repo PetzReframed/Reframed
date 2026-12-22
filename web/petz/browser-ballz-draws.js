@@ -211,7 +211,7 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
    if(!isNativeBreedVtable(actor?.execution?.field0))return false;
    seen.add(actor);
    if(!active||world.nativeBallzPoseFrames?.capturing||world.nativeBallzPoseFrames?.rendering||world.nativePetPalettes?.parts||
-      transparentNativeColor(world.global662cd8,253))return false;
+      transparentNativeColor(world.global662cd8,253)||(world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.reframed)return false;
    const s=slots.get(actor)??admit(actor);
    if(!s)return false;
    s.last=tick;

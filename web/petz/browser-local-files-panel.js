@@ -70,6 +70,7 @@
 // File names are untrusted text: they are only ever set as text. Nothing is sent anywhere.
 // Drawn as the other port panels (browser-classic-dialog-style.js); the phone layout reflows it through
 // data-browser-options (browser-mobile-layout.js).
+import {buildReframedHex} from './browser-reframed-hex.js';
 import {createRecycleBin} from './browser-recycle-bin.js';
 import {openCaseTextColorPicker} from './browser-case-text-color-picker.js';
 import {identifyLocalPetFile} from './browser-local-pet-files.js';
@@ -442,21 +443,31 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     else{option('true',state(true));option('false',state(false));}
     select.value=Object.hasOwn(pet.options,key)?String(pet.options[key]):personal?'false':inherit;
     fields[key]=select;line.append(node('span',name),select);box.append(line);
-    select.addEventListener('change',async()=>{
-     if(!alive()||p.busy||!box.isConnected)return;
-     if(!hexAllowed()){render();return;}
-     const before=pet.options,next={...before};
+    select.addEventListener('change',()=>{
+     const next={...pet.options};
      if(select.value===inherit||personal&&select.value==='false')delete next[key];else next[key]=palette?select.value:select.value==='true';
-     pet.options=next;sync();
-     try{await game().hexApply(entry.file,next,pet.key);}
-     catch(error){
-      if(pet.options===next){pet.options=before;if(alive())render();}
-      if(alive())refuse(error);
-     }
+     void save(next);
     });
    }
-   function sync(){for(const [key,field] of Object.entries(fields))field.disabled=p.busy||Boolean(p.question)||key==='defaultPalette'&&!(pet.options.enablePaletteSwaps??hex.options.enablePaletteSwaps);}
    soundChoice(box,'pets',pet.key);
+   const reframed=buildReframedHex(box,{node,t,inherit:hex.options,changed:()=>void save(reframed.withSettings(pet.options))});
+   reframed.load(pet.options.reframed);
+   async function save(next){
+    if(!alive()||p.busy||p.question||!box.isConnected)return;
+    if(!hexAllowed()){render();return;}
+    const before=pet.options;
+    pet.options=next;sync();
+    try{await game().hexApply(entry.file,next,pet.key);}
+    catch(error){
+     if(pet.options===next){pet.options=before;if(alive())render();}
+     if(alive())refuse(error);
+    }
+   }
+   function sync(){
+    const busy=p.busy||Boolean(p.question);
+    reframed.group.disabled=busy;
+    for(const [key,field] of Object.entries(fields))field.disabled=busy||key==='defaultPalette'&&!(pet.options.enablePaletteSwaps??hex.options.enablePaletteSwaps);
+   }
    sync();return box;
   }
   let editorRows=[],editorFailed=false;

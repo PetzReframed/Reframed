@@ -109,6 +109,7 @@ Commands in these guides run from the root of the repository.
 - [Menus and the pointer](petz/interface/menus.md)
 - [Mods catalog and resource packs](petz/interface/mods.md)
 - [Options windows](petz/interface/options-windows.md)
+- [Reframed Hex settings](petz/interface/reframed-hex.md)
 - [The pet editor (Tools > Basic Petz Editor)](petz/interface/pet-editor.md)
 - [Petz Photo, postcards and pictures](petz/interface/petz-photo.md)
 - [The pet picture renderer](petz/interface/pet-picture-renderer.md)

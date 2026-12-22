@@ -455,6 +455,10 @@ its profile row).
 - **The Playpen Background slider** shows a background in the playpen as soon as its picture has loaded and saves row
   `toy/46` (`background-options.js`). Opening the window only shows the current one; a picture still loading when the
   window closes is not shown.
+- **Creature Opacity (Reframed)** changes every creature in the playpen from invisible at 0% to solid at 100%.
+  The [renderer](../../web/oddballz/world.js) blends each creature with the scene and uses the nearest available
+  color in the displayed palette. Held toys, hit regions and egg profiles keep their normal behavior.
+  The change appears on the next game frame. Resume play to see it when paused. Reset selects 100%.
 - **Game Speed** pauses play or adjusts the time between updates from half speed to triple speed. [Game Speed](playpen-and-creature-drawing.md#game-speed)
 - **Draw name tags on Oddballz**, **Backup reminders** and **Show FPS / TPS overlay**, the port's three options on or
   off, are boxes of this window, each in a group of its own with the words of Petz 5's General Options groups for
@@ -1160,6 +1164,7 @@ countdown stamp, which is this browser's own).
 | Master, Oddballz, Toys and effects, Music volume; Mute | Options → Sound Options; the Pop Box panel's volume bar (Music) | preference `sound-output` | at each change (Cancel writes the opening values back) | `createBrowserSoundOutput`, when the sound output is made |
 | Mute when the game is in the background | Sound Options | preference `petz-port.background-mute` | at the change | `createBrowserBackgroundMute`, in `mountOddballzPlaypen` |
 | Mute Oddballz in their eggs | Sound Options | preference `sound-no-creature-mute` | at the change | `createOddballzNoCreatureMute` |
+| Creature Opacity | Options → General Options → Creature Opacity | preference `creature-opacity` | at the change (Cancel restores the opening value) | `oddballzCreatureOpacity` |
 | Game Speed | Options → General Options → Game Speed | preference `game-speed` | at the choice | `createOddballzGameSpeed` (`oddballzGameSpeedOf`) |
 | The menu bar shown or hidden | the Shelf's gear ([The Shelf's gear](#the-shelfs-gear)) | preference `petz-port.menu-bar-visible` (shown unless `false`) | at the press | `createBrowserMenuBarSwitch`, in `bindOddballzMenubar` when the page is mounted |
 | Draw name tags on Oddballz | Options → General Options | preference `name-tags` | at the change (Cancel writes the opening value back) | `createOddballzNameTagsSetting` (`oddballzNameTagsOf`) |

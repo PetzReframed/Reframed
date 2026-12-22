@@ -96,6 +96,15 @@ test('only the first draw of the submitted pet commits its completed result',()=
  f.draws.end();f.draws.close();
 });
 
+test('a finished worker draw cannot replace a newly enabled Reframed effect',()=>{
+ const f=fixture(),job=f.start();
+ publish(job);
+ f.world.nativeHexForPet=actor=>actor===f.actors[0]?{reframed:{eyePairs:2}}:{};
+ assert.equal(f.draw(),false);
+ unchanged(f);
+ f.draws.end();f.draws.close();
+});
+
 test('a nested draw inherits the transparency key from the enclosing draw',()=>{
  const f=fixture();
  f.world.global662cd8=f.heap.hostServices.allocateNativePetConstruction(1024);

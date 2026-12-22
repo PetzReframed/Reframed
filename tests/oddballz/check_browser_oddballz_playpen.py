@@ -1337,7 +1337,15 @@ def phone_menu_geometry(page):
         assert slider.get_attribute('aria-valuetext') == 'Pause'
         slider.press('ArrowRight')
         assert slider.get_attribute('aria-valuetext') == '0.5×'
+        opacity = page.locator('#odd-general-opacity')
+        assert opacity.input_value() == '100'
+        tap_control(opacity)
+        opacity.press('Home')
+        assert opacity.get_attribute('aria-valuetext') == '0%'
+        opacity.press('ArrowRight')
+        assert page.evaluate("localStorage.getItem('oddballz.creature-opacity')") == '1'
         tap_control(page.locator('#odd-general-cancel'))
+        assert page.evaluate("localStorage.getItem('oddballz.creature-opacity')") == '100'
         assert page.evaluate("localStorage.getItem('oddballz.game-speed')") == 'timer'
         tap_heading('help')
         tap_control(menu_row(page, 108))

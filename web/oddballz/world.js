@@ -45,6 +45,7 @@ import {createOddballzCatSliderBank,initializeOddballzCatSliderBank,saveOddballz
 import {emptyOddballzLnzModel} from './lnz.js';
 import {reconstructOddballzAgeModel,reconstructOddballzSameParentModel} from './model.js';
 import {drawOddballzBallzFrame,prepareOddballzStageWhiskers} from './draw.js';
+import {oddballzColourKey,oddballzColourLookup} from './art.js';
 import {ODDBALLZ_SHELF_STRIP,ODDBALLZ_SHELF_TOYS,oddballzShelfPlace,oddballzShelfKeptInside,drawOddballzShelf,drawOddballzFrame,drawOddballzBackground,createOddballzSurface} from './playpen.js';
 import {bindOddballzPopBoxTunes} from './pop-box-tunes.js';
 import {bindOddballzToySettings} from './toy-settings.js';
@@ -1050,6 +1051,49 @@ function publishCompactShelfSlot(w,owner,icon,base,slot){
  return rect;
 }
 
+// The playpen is indexed. Blend once per creature, after its overlapping balls, then use the nearest
+// colour in the displayed palette. Retain one clipped work area per world. Drawing even at zero opacity
+// keeps the depth order, whisker clock and random stream in step with an opaque draw.
+const creatureLayers=new WeakMap();
+function drawTranslucentCreature(w,surface,being,frame,lightsOn){
+ const {scene,creatureOpacity:opacity}=w,{pixels,width,height}=surface,r=being.rect;
+ const pad=7+Math.max(0,frame.state.eyeWiden??0); // fur can reach seven pixels beyond the ball
+ const left=Math.max(0,r.left-pad),right=Math.min(width,r.right+pad);
+ const top=Math.max(0,r.top-pad),bottom=Math.min(height,r.bottom+pad);
+ if(left>=right||top>=bottom)return drawOddballzBallzFrame(surface,being.scene,frame,lightsOn,w);
+ const rgb=scene.shown??scene.rgb,count=(right-left)*(bottom-top);
+ let layer=creatureLayers.get(w);
+ if(!layer||layer.rgb!==rgb){
+  layer={rgb,lookup:scene.shown?oddballzColourLookup(rgb).lookup:scene.colours.lookup};
+  creatureLayers.set(w,layer);
+ }
+ function copy(key){
+  if(!layer[key]||layer[key].length<count)layer[key]=new Uint8Array(count);
+  for(let y=top;y<bottom;y++)layer[key].set(pixels.subarray(y*width+left,y*width+right),(y-top)*(right-left));
+  return layer[key];
+ }
+ const under=copy('under'),attachment=frame.drawAttachment;
+ if(attachment)frame.drawAttachment=()=>{
+  // A toy held between two layers of the creature is still opaque beneath the nearer balls.
+  // Draw against the filmstrip key so a held pixel the same colour as a rear ball still covers it.
+  const before=copy('before'),clear=scene.colours.index(253);
+  for(let y=top;y<bottom;y++)pixels.fill(clear,y*width+left,y*width+right);
+  attachment();
+  let i=0;
+  for(let y=top;y<bottom;y++)for(let p=y*width+left,end=y*width+right;p<end;p++,i++)
+   if(pixels[p]===clear)pixels[p]=before[i];else under[i]=pixels[p];
+ };
+ drawOddballzBallzFrame(surface,being.scene,frame,lightsOn,w);
+ const blend=(a,b)=>Math.round((rgb[a]*(100-opacity)+rgb[b]*opacity)/100);
+ let i=0;
+ for(let y=top;y<bottom;y++)for(let p=y*width+left,end=y*width+right;p<end;p++,i++){
+  if(pixels[p]===under[i])continue;
+  if(opacity===0){pixels[p]=under[i];continue;}
+  const a=under[i]*3,b=pixels[p]*3;
+  pixels[p]=layer.lookup[oddballzColourKey(blend(a,b),blend(a+1,b+1),blend(a+2,b+2))];
+ }
+}
+
 export function drawOddballzWorld(w,background=null,surface=null){
  const {scene,stage}=w,clear=scene.colours.index(253),lightsOn=w.lightsOn??true;
  surface??=createOddballzSurface(stage.width,stage.height);
@@ -1186,7 +1230,8 @@ export function drawOddballzWorld(w,background=null,surface=null){
      drawOddballzBallzFrame(surface,scene.drawing,attached,lightsOn,w);
     };
    }
-   drawOddballzBallzFrame(surface,s.being.scene,frame,lightsOn,w);
+   if(w.creatureOpacity<100)drawTranslucentCreature(w,surface,s.being,frame,lightsOn);
+   else drawOddballzBallzFrame(surface,s.being.scene,frame,lightsOn,w);
   }
   else if(s.shown&&((s.type>=9&&s.type<=13)||((oddballzToyOf(s,w.lollipop)||s.type===29)&&s.holder===null))){
    const r=s.rect;

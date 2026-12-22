@@ -35,6 +35,37 @@ function fixture({help=null,hex=null}={}){
  const grid=()=>every().find(e=>e.style.display==='grid'),type=(key,text)=>{const e=box(key);e.value=text;e.fire('change');};
  return{...f,api,values,settings,mutations,applied,overlay,dialog,every,button,box,grid,type};
 }
+test('Reframed Hex settings edit one part at a time and preserve the opening values on Cancel',async()=>{
+ let record=null;const storage={getItem:()=>record,setItem:(key,value)=>{record=value;}};
+ const load=()=>createBrowserHexSettings({storage,palettes:()=>[]}),f=fixture({hex:load().service});
+ const field=key=>f.every().find(element=>element.dataset.reframedHex===key);
+ const set=(key,value)=>{const box=field(key);box.value=value;box.fire('change');};
+ await f.api.open('hex');
+ const mark=f.every().find(e=>e.dataset.reframed==='true');
+ assert.equal(mark.textContent,'(Reframed)');
+ assert.equal(field('eyePairs').getAttribute('aria-describedby'),mark.id);
+ assert.equal(field('eyePairs').className,'nd-edit nd-sunken');
+ assert.equal(field('eyeY').value,'-110');
+ set('eyePairs','2');set('eyeY','-201');assert.equal(field('eyeY').value,'-110');
+ set('eyeY','-120');set('part','heads');set('heads','3');set('headX','90');
+ set('part','tails');set('tails','5');assert.equal(field('tails').value,'1');set('tails','4');
+ set('tailScale','24');assert.equal(field('tailScale').value,'100');set('tailScale','25');
+ set('part','opacity');set('ballOpacity','80');set('addBallOpacity','0');set('index','511');set('opacity','25');
+ set('index','512');assert.equal(field('index').value,'511');
+ set('index','0');assert.equal(field('opacity').value,'');set('opacity','100');
+ set('index','511');assert.equal(field('opacity').value,'25');field('opacity').value='45';
+ f.every().find(e=>e.className==='nd-close').fire('click');await settle();
+ const saved={eyePairs:2,eyeY:-120,heads:3,headX:90,tails:4,tailScale:25,ballOpacity:80,addBallOpacity:0,opacity:{0:100,511:45}};
+ assert.deepEqual(load().options.reframed,saved);
+ await f.api.open('hex');set('part','opacity');set('index','511');f.button('Clear Ball').fire('click');await settle();
+ assert.deepEqual(load().options.reframed.opacity,{0:100});
+ set('part','heads');f.button('Defaults').fire('click');await settle();
+ assert.equal(load().options.reframed.heads,undefined);assert.equal(load().options.reframed.headX,undefined);
+ f.button('Cancel').fire('click');await settle();
+ assert.deepEqual(load().options.reframed,saved);
+ f.api.dispose();
+});
+
 test('Hex Options saves all choices, restores them on Cancel, and keeps the default palette when its file is disabled',async()=>{
  let record=null,palettes=['Blue'];const storage={getItem:key=>key===BROWSER_HEX_OPTIONS_KEY?record:null,setItem:(key,value)=>{assert.equal(key,BROWSER_HEX_OPTIONS_KEY);record=value;}};
  const load=()=>createBrowserHexSettings({storage,palettes:()=>palettes}),{service,options}=load(),asked=[];
@@ -43,7 +74,7 @@ test('Hex Options saves all choices, restores them on Cancel, and keeps the defa
  await f.api.open('hex');
  assert.equal(f.dialog().getAttribute('aria-label'),'Hex Options');
  assert.deepEqual(options,{enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,tweakEyelidColors:false});
- assert.deepEqual(f.every().filter(e=>e.tag==='legend').map(e=>e.textContent),['Palettes','Breeding']);
+ assert.deepEqual(f.every().filter(e=>e.tag==='legend').map(e=>e.textContent),['Palettes','Breeding','Appearance']);
  for(const name of ['Textured Irises','Enable Transparency'])assert.equal(field(name),undefined);
  f.button('Help').fire('click');assert.deepEqual(asked,['hex-options']);
  const select=field('Default Palette');assert.equal(select.className,'nd-combo');assert.deepEqual(select.children.map(e=>e.textContent),['Game Palette','Blue']);

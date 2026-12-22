@@ -168,7 +168,7 @@ test('Petz rows expand for eligible files only and keep file shortcuts out of th
  assert.equal(row().getAttribute('aria-controls'),details.id);assert.equal(row().getAttribute('aria-expanded'),'true');
  assert.equal(row().getAttribute('aria-pressed'),'true');assert.equal(doc.activeElement,row());
  assert.equal(row().parentElement.children[row().parentElement.children.indexOf(row())+1],details);
- assert.equal(details.querySelectorAll('select').length,5);
+ assert.equal(details.querySelectorAll('select').length,6);
  const palette=field('defaultPalette');assert.equal(palette.children[0].textContent,'Inherit From Pet, Breed Or Default');
  palette.focus();for(const key of ['ArrowDown','Home','Delete','Enter'])assert.equal(palette.fire('keydown',{key}).defaultPrevented,false);
  assert.equal(doc.activeElement,palette);assert.equal(view.question(),null);
@@ -178,7 +178,7 @@ test('Petz rows expand for eligible files only and keep file shortcuts out of th
  panel.close();
 });
 
-test('only palettes inherit, while iris textures and transparency switch on and off for one pet',async()=>{
+test('palettes inherit, while iris textures and transparency switch on and off for one pet',async()=>{
  const {view,panel,pets,writes,field,set}=await fixture(),[first,second]=pets;
  view.row(first.file).click();
  set('defaultPalette','');set('enablePaletteSwaps','false');
@@ -196,6 +196,27 @@ test('only palettes inherit, while iris textures and transparency switch on and 
  }
  view.row(second.file).click();set('texturedIrises','true');
  assert.deepEqual(writes.at(-1),{name:second.file,options:{defaultPalette:'Missing',texturedIrises:true}});
+ panel.close();
+});
+
+test('a pet inherits Reframed fields separately and clearing one ball restores its shared opacity',async()=>{
+ const {view,panel,pets,writes,owner}=await fixture(),initial=await owner.snapshot();
+ initial.hex.options.reframed={heads:3,headX:75,opacity:{0:50}};
+ owner.snapshot=async()=>initial;
+ panel.close();await panel.open();
+ view.row(pets[0].file).click();
+ const field=key=>view.one('[data-reframed-hex='+key+']');
+ const set=(key,value)=>{const box=field(key);box.value=value;box.fire('change');};
+ set('part','heads');
+ assert.equal(field('heads').placeholder,'Inherit (3)');assert.equal(field('headX').placeholder,'Inherit (75)');
+ set('heads','1');set('headX','0');
+ assert.deepEqual(writes.at(-1).options,{reframed:{heads:1,headX:0}});
+ set('headX','');assert.deepEqual(writes.at(-1).options,{reframed:{heads:1}});
+ set('part','opacity');assert.equal(field('opacity').placeholder,'Inherit (50)');
+ set('opacity','0');assert.deepEqual(writes.at(-1).options,{reframed:{heads:1,opacity:{0:0}}});
+ view.button('Clear Ball').click();assert.equal(field('opacity').placeholder,'Inherit (50)');
+ set('part','heads');view.button('Inherit').click();assert.deepEqual(writes.at(-1).options,{});
+ assert.ok(writes.every(row=>row.name===pets[0].file));
  panel.close();
 });
 

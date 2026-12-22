@@ -1269,6 +1269,12 @@ export function bindOddballzRestoreColors(doc,world,redraw){
  }
 }
 
+const CREATURE_OPACITY='creature-opacity';
+export function oddballzCreatureOpacity(storage){
+ const value=storage?.getItem(CREATURE_OPACITY);
+ return /^(?:100|[1-9]?\d)$/.test(value)?Number(value):100;
+}
+
 // Dialog 613, General Options. The original publishes its check boxes on OK (retail control 14 reads shell+43a at
 // 11b8:685b and saves it to profile row 0x30 at 6b65). In the port every option takes effect as it is changed, as in
 // Petz 5's General Options. A check box sets its Shell word and saves its
@@ -1280,7 +1286,7 @@ export function bindOddballzRestoreColors(doc,world,redraw){
 // the window opened with and saves the rows it put back; the caption's X, Escape and Enter close it and keep it all. A
 // save that failed is made again with the window's next save: a change, Cancel or a close that keeps.
 // Play Sound Effects (control 10064, shell +432, row 0x2b) is not shown: retireOddballzSoundEffectsChoice.
-export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backupReminders=null,rateOverlay=null,gameSpeed=null,t=createBrowserI18n().t}={}){
+export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backupReminders=null,rateOverlay=null,gameSpeed=null,storage=null,t=createBrowserI18n().t}={}){
  const button=doc.getElementById('oddballz-general'),dialog=doc.getElementById('odd-general-dialog');
  if(!button||!dialog)return;
  const background=world.retail&&world.scene.backgroundNames?.length>1&&bindOddballzBackgroundOptions(doc,dialog,world.scene,redraw,()=>{
@@ -1302,7 +1308,23 @@ export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backu
   doc.getElementById('odd-general-speed-group').hidden=false;
   speed.addEventListener('input',()=>{if(dialog.open){gameSpeed.chooseRate(Number(speed.value));showSpeed();}});
  }
- if(!world.textTips&&!world.foodOwners&&!world.slimeFood&&!background&&!popup&&!tags&&!reminders&&!rates&&!speed)return;
+ const opacity=world.creatureOpacity!==undefined&&doc.getElementById('odd-general-opacity');
+ function showOpacity(value){
+  // A stage draw advances the shared random stream. Show the change on the next ordinary draw.
+  if(value!==world.creatureOpacity){
+   world.creatureOpacity=value;
+   keepOddballzPreference(storage,CREATURE_OPACITY,String(value));
+  }
+  opacity.value=String(value);
+  doc.getElementById('odd-general-opacity-value').textContent=value+'%';
+  opacity.setAttribute('aria-valuetext',value+'%');
+ }
+ if(opacity){
+  doc.getElementById('odd-general-opacity-group').hidden=false;
+  opacity.addEventListener('input',()=>{if(dialog.open)showOpacity(Number(opacity.value));});
+  doc.getElementById('odd-general-opacity-reset').addEventListener('click',()=>{if(dialog.open)showOpacity(100);});
+ }
+ if(!world.textTips&&!world.foodOwners&&!world.slimeFood&&!background&&!popup&&!tags&&!reminders&&!rates&&!speed&&!opacity)return;
  if(popup)doc.getElementById('odd-general-popup-row').hidden=false;
  const tips=world.textTips&&doc.getElementById('odd-general-tips');
  if(!tips)doc.getElementById('odd-general-tips-row').hidden=true;
@@ -1343,7 +1365,8 @@ export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backu
   }
   for(const [input,setting] of settings){input.checked=setting.enabled;opening.set(setting,setting.enabled);}
   if(speed){opening.set(gameSpeed,gameSpeed.speed);showSpeed();}
-  dialog.show();if(background)background.open();(grub||feed||popup||tips||tags||reminders||rates||speed||background.control).focus();
+  if(opacity){opening.set(opacity,world.creatureOpacity);showOpacity(world.creatureOpacity);}
+  dialog.show();if(background)background.open();(grub||feed||popup||tips||tags||reminders||rates||speed||opacity||background.control).focus();
  });
  for(const [input,field,id] of checkboxes)input.addEventListener('change',()=>{
   if(!dialog.open)return;
@@ -1360,6 +1383,7 @@ export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backu
   }
   for(const [input,setting] of settings){setting.set(opening.get(setting));input.checked=setting.enabled;}
   if(speed){gameSpeed.choose(opening.get(gameSpeed));showSpeed();}
+  if(opacity)showOpacity(opening.get(opacity));
   if(background)background.revert(changes);
   cancelled=true;dialog.close();
   void save(changes);
@@ -1370,7 +1394,7 @@ export function bindOddballzGeneralOptions(doc,world,redraw,{nameTags=null,backu
  // The original dialog uses Alt plus its underlined letter. Browser
  // accesskey modifiers vary, so handle that exact chord while the form owns it.
  form.addEventListener('keydown',event=>{
-  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,tags,reminders,rates,speed,background?.control].includes(event.target)){
+  if(dialog.open&&event.key==='Enter'&&[grub,feed,popup,tips,tags,reminders,rates,speed,opacity,background?.control].includes(event.target)){
    submitOptionOnEnter(event,form);return;
   }
   if(!dialog.open||event.defaultPrevented||event.isComposing||!event.altKey||event.shiftKey||event.ctrlKey||event.metaKey)return;
@@ -1913,6 +1937,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
     // Port addition (units.js): several creatures may be out together, as many as the page was started with
     // (a number, or a function asked now, when the playpen is made).
     playpen=createOddballzPlaypen(scene,stage,{retainTrace:false,creatures:typeof creatures==='function'?creatures():creatures,toyCopies});
+    playpen.world.creatureOpacity=oddballzCreatureOpacity(palettePreferences);
     soundWorld=playpen.world;
     const buttons=playpen.world.shelf.staticButtons?.entries;
     if(buttons?.[10]||buttons?.[11])playpen.world.scene.textPlatform=createOddballzTextCanvas(doc,scene);
@@ -1978,7 +2003,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const generalDialog=bindOddballzGeneralOptions(doc,playpen.world,()=>{
    canvas.dataset.background=playpen.world.scene.background;
    paint(playpen.draw(indexedSurface));
-  },{nameTags,backupReminders:oddballzBackupRemindersOf(doc),rateOverlay,gameSpeed,t});
+  },{nameTags,backupReminders:oddballzBackupRemindersOf(doc),rateOverlay,gameSpeed,storage:palettePreferences,t});
   let eggInfoData;
   const dispatchEggInfo=bindOddballzEggInfo(doc,playpen.world,t,()=>{
    eggInfoData??=loadOddballzEggInfo(bundle).catch(error=>{eggInfoData=undefined;throw error;});

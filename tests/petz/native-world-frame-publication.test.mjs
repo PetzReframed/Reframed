@@ -7,6 +7,7 @@ import {createNativeWeatherParticles} from '../../web/petz/native-weather-partic
 import {registerOutdoorWeatherParticle,fitOutdoorWeatherParticle} from '../../web/petz/native-wide-weather.js';
 import {createBrowserNativeStage} from '../../web/petz/browser-native-stage.js';
 
+import {resolveReframedHex} from '../../web/petz/reframed-hex.js';
 function fixture() {
   const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
   const world = { ...memory.hostServices, global668e20: 7, global6443bc: 0x3f800000, global663500: {} };
@@ -216,6 +217,20 @@ test('first actor region callback reloads the actual vector before dirty flag re
     [a.raw.byteOffset + 0x194, a.raw.byteOffset + 0x150],
     [b.raw.byteOffset + 0x160, b.raw.byteOffset + 0x140],
   ]);
+});
+
+test('extra heads publish a larger damage rectangle without moving the pet or changing contact bounds',()=>{
+ const f=fixture(),pet=f.alloc(0x1c8);
+ f.memory.pointerWords(f.vector.field0)[0]=pet.raw;f.vector.field4=1;
+ Object.assign(pet.record,{field138:1,field140:100,field144:60,field148:180,field14c:140,
+  field150:100,field154:60,field158:180,field15c:140});
+ const effects=resolveReframedHex({heads:2});
+ f.world.nativeHexForPet=actor=>actor===pet.raw?{reframed:effects}:undefined;
+ const added=[];
+ f.world.addNativeFramePublicationRegion=(_,r)=>added.push([r.field0,r.field4,r.field8,r.fieldc]);
+ f.api.publish(f.renderer.raw,f.vector);
+ assert.equal(added.length,1);assert.ok(added[0][2]>180);
+ assert.deepEqual([pet.record.field140,pet.record.field144,pet.record.field148,pet.record.field14c],[100,60,180,140]);
 });
 
 test('partial publication preserves two actors’ rectangle order without re-registering their region pointers', () => {

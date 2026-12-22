@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {TEST_PETS} from './test-pets.js';
+import {createBrowserHexSettings} from '../../web/petz/browser-hex-options.js';
+import {browserHexPetKey} from '../../web/petz/browser-hex-pets.js';
 import {authoredCurrentSave} from './native-authored-save-fixture.mjs';
 // The backed-up pet is the test male cat: its file names, storage keys, runaway name (the name with the game's
 // collision number) and upper-case short name all come from its name.
@@ -516,6 +518,19 @@ test('export carries every game settings key in key order; restore replaces the 
  const result=await restoreBrowserPlayerBackup({...target,settings:{...store,restoreEntries(entries){order=target.calls.length;return store.restoreEntries(entries);}},file:first.file});
  assert.deepEqual(result.settings,{keys:5});assert.equal(order,3,'settings are replaced after pets, playscenes and photos');
  assert.deepEqual(Object.fromEntries(other.map),{'unrelated.site-key':'theirs',...Object.fromEntries(playedEntries)});
+});
+
+test('a backup with settings restores shared and per-pet Hex effects separately from the saved pet',async()=>{
+ const bytes=authoredCurrentSave(TEST_PETS.maleCat),pet=await file('Adopted Petz',FILE,bytes,{ctime:1,mtime:2});
+ const key=browserHexPetKey(bytes.subarray(0x320,0x330)),rows=[{file:FILE,hexPetKey:key}];
+ const source=webStorage(),target=webStorage(),load=storage=>createBrowserHexSettings({storage,palettes:()=>[]});
+ const hex=load(source);
+ hex.service.apply({...hex.options,reframed:{heads:2,ballOpacity:75}});
+ hex.petApply(rows,FILE,{reframed:{heads:1,tails:3,opacity:{4:0}}},key);
+ const backup=await exportBrowserPlayerBackup({...stores([pet]),settings:createBrowserSettingsBackupStore(source)});
+ assert.deepEqual((await unzip(backup.file))['Pets/'+FILE],bytes);
+ await restoreBrowserPlayerBackup({...stores(),settings:createBrowserSettingsBackupStore(target),file:backup.file});
+ assert.deepEqual(load(target).petSnapshot(rows),hex.petSnapshot(rows));
 });
 
 test('settings are left alone when declined, absent from the backup, or empty in this browser',async()=>{
