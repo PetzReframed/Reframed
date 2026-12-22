@@ -206,8 +206,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         naming = f"""<dialog id="house-adopt" class="house-panel" aria-labelledby="house-adopt-title">
 <h2 id="house-adopt-title">Babyz Adoption Center</h2>
 <form id="house-adopt-form">
+<canvas id="house-adopt-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
 <label>Name <input id="house-adopt-name" maxlength="255" required autofocus></label>
 <label>Appearance <select id="house-adopt-appearance">{"".join(options)}</select></label>
+<button type="button" id="house-adopt-variation" disabled>Another Look</button>
 <output id="house-adopt-error" role="alert"></output>
 </form>
 <div><button form="house-adopt-form" type="submit">Adopt</button>
@@ -1891,6 +1893,8 @@ p {{ margin:.4em 0 1em }}
   #adoption-portraits {{ top:21cqw; height:40cqw }}
   #adoption-portraits svg {{ width:48% }}
 }}
+#house-adopt-portrait:not([hidden]) {{ display:block; margin:auto; max-width:100%; height:auto }}
+#house-adopt-variation {{ display:block; margin:0 auto .6rem }}
 #house-adopt div {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem }}
 #house-bar-grip {{ cursor:grab; touch-action:none }}
 #house-bar-grip:active {{ cursor:grabbing }}

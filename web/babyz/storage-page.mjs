@@ -1456,7 +1456,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
       });
     }
-    function adopt(names, code, look = appearanceInput.value) {
+    function adopt(names, code, look = appearanceInput.value, previewSeed) {
       const outfit = code && adoptionClothes(code, JSON.parse(doc.getElementById("babyz-outfits").textContent),
         JSON.parse(catalog.textContent));
       const ids = names.map(newId), additions = [], portraits = [];
@@ -1464,7 +1464,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         // InitNewBabySprite (0x58f574–0x58f5c8) tries one food per baby at 75%. A Milk Bottle adds no dislike.
         const food = (random() >> 2) % 100 < 75 ? 108 + (random() >> 2) % 9 : 108;
         const appearance = code?.appearance || look || undefined;
-        const seed = code ? code.seed || Math.max(1, random()) : undefined;
+        const seed = code ? code.seed || Math.max(1, random()) : previewSeed;
         // PetModule::CreateBaby draws a child script independently for each baby (PickFrom3, 0x6100b7).
         const loadType = 1 + (random() >> 2) % 3;
         portraits.push({appearance, seed, outfit, fatness: code?.fatness});
@@ -1488,12 +1488,35 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     // The room button opens an independent form. A failed adoption or Cancel must leave edits to
     // the current baby alone. The same checks and transaction handle both ways to adopt.
+    const choice = doc.getElementById("house-adopt-appearance");
+    const previewFace = doc.getElementById("house-adopt-portrait");
+    let variation;
+    if (previewFace) {
+      const another = doc.getElementById("house-adopt-variation");
+      function showFace() {
+        previewFace.hidden = true;
+        drawRosterPortrait(doc, previewFace, {appearance: choice.value, seed: variation, fatness: defaultFatness});
+        another.disabled = !choice.value || previewFace.hidden;
+      }
+      doc.getElementById("house-adopt").addEventListener("beforetoggle", event => {
+        if (event.newState === "open") showFace();
+      });
+      choice.addEventListener("change", () => {
+        variation = undefined;
+        showFace();
+      });
+      another.addEventListener("click", () => {
+        if (!choice.value || another.disabled) return;
+        variation = Math.max(1, random());
+        showFace();
+      });
+    }
     center?.addEventListener("submit", event => {
       event.preventDefault();
       if (add.disabled || !kept) return;
       try {
         const name = uniqueName(true, doc.getElementById("house-adopt-name").value);
-        adopt([name], null, doc.getElementById("house-adopt-appearance").value);
+        adopt([name], null, choice.value, variation);
       } catch (error) {
         doc.getElementById("house-adopt-error").textContent = error.message;
       }

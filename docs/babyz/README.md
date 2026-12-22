@@ -8,7 +8,7 @@ Open **Babyz**, enter a name, choose a look and press **Save**. Press the house 
 | --- | --- |
 | File | Back up or restore the whole family, rooms and books. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. |
 | Options | Set tips, sound, bubbles, photo saving and the toy chest. Clean Up Toyz returns loose toys in this room. |
-| Babyz | Adopt another baby, [use a code for an outfit or twins](storage.md#enter-a-code-in-the-stock-house), [import a saved baby](storage.md#import-a-baby-into-the-house), switch babies or send one to [Grandma’s House](storage.md#grandmas-house). Choose **Play Together** to invite up to two more babies. Reopening the house or restoring a ZIP brings the group back together. |
+| Babyz | Preview a face, choose **Another Look** for a variation, [use a code for an outfit or twins](storage.md#enter-a-code-in-the-stock-house), [import a saved baby](storage.md#import-a-baby-into-the-house), switch babies or send one to [Grandma’s House](storage.md#grandmas-house). Choose **Play Together** to invite up to two more babies. Reopening the house or restoring a ZIP brings the group back together. |
 | Voice Rec | Name a picture, teach with a toy or choose who to talk to. You can use these controls without a microphone. |
 
 The house [saves care and clothes](storage.md#the-stock-house-baby) in this browser. Close a menu with Escape or click in the room. A private prepared house for one baby has no adoption menu. The individual room tools can also use a local Babyz installation.

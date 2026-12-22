@@ -393,6 +393,21 @@ def check_progress(page):
     page.keyboard.press("Escape")
     page.locator("#house-adopt-button").click()
     expect(page.locator("#house-adopt")).to_be_visible()
+    preview = page.locator("#house-adopt-portrait")
+    another = page.locator("#house-adopt-variation")
+    expect(preview).to_be_visible()
+    expect(another).to_be_disabled()
+    face = "canvas => canvas.toDataURL()"
+    default_face = preview.evaluate(face)
+    appearance = page.locator("#house-adopt-appearance")
+    appearance.select_option(selected)
+    expect(another).to_be_enabled()
+    another.click()
+    assert preview.evaluate("""canvas =>
+      canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.some(value => value !== 0)""")
+    appearance.select_option("")
+    expect(another).to_be_disabled()
+    assert preview.evaluate(face) == default_face
     page.locator("#house-adopt-name").fill(new_name)
     page.locator("#house-adopt button[type=submit]").click()
     expect(page.locator("#house-adopt-error")).to_contain_text("another name")

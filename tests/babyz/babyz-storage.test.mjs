@@ -3614,6 +3614,53 @@ test("the Adoption Center gives a new baby its own name and appearance without c
   assert.equal(open().appearance.value, page.appearance.value);
 });
 
+test("the Adoption Center keeps the variation the player previewed until they change appearances", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), page = stockHouse(first);
+  const model = portraitHouse(), frames = [];
+  page.nodes["baby-live"].textContent = JSON.stringify(model);
+  page.nodes["baby-eyes"] = {dataset: model.lidColors};
+  const listen = node => Object.assign(node, {addEventListener(type, handler) { this[type] = handler; }});
+  const context = {
+    createImageData: (width, height) => ({data: new Uint8ClampedArray(width * height * 4)}),
+    putImageData: frame => frames.push(frame.data),
+  };
+  const preview = page.nodes["house-adopt-portrait"] = {hidden: true, getContext: () => context};
+  const panel = page.nodes["house-adopt"] = listen({});
+  const look = page.nodes["house-adopt-appearance"] = listen({value: ""});
+  const another = page.nodes["house-adopt-variation"] = listen({});
+  let reloaded = 0;
+  bound(page, storage, {random: () => 20, reload() { reloaded++; }});
+  const before = [...storage.values];
+  assert.equal(frames.length, 0);
+  panel.beforetoggle({newState: "open"});
+  assert.equal(preview.hidden, false);
+  assert.equal(another.disabled, true);
+  look.value = "AB";
+  look.change();
+  assert.equal(another.disabled, false);
+  another.click();
+  assert.notDeepEqual(frames[1], frames[2]);
+  panel.beforetoggle({newState: "closed"});
+  panel.beforetoggle({newState: "open"});
+  assert.deepEqual(frames[3], frames[2]);
+  look.value = "";
+  look.change();
+  assert.equal(another.disabled, true);
+  assert.deepEqual(frames[4], frames[0]);
+  look.value = "AB";
+  look.change();
+  assert.deepEqual(frames[5], frames[1]);
+  another.click();
+  assert.deepEqual([...storage.values], before);
+  page.nodes["house-adopt-name"].value = BABY_NAMES.other;
+  page.center.submit({preventDefault() {}});
+  assert.equal(reloaded, 1, page.status());
+  const next = bound(stockHouse(first), storage);
+  assert.equal(next.appearance.value, "AB");
+  assert.equal(next.nodes["baby-live"].dataset.seed, "20");
+  assert.equal(page.nodes["baby-live"].dataset.seed, undefined);
+});
+
 test("the certificate shows the prospective baby and only acceptance changes the household", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), page = stockHouse(first);
   const listen = node => Object.assign(node, {addEventListener(type, handler) { this[type] = handler; }});
