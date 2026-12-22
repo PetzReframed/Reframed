@@ -8327,9 +8327,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const x = rand2(left + 100, right - 100, random);
     return [x, rand2(floorAt(x) + 25, bottom - 100, random)];
   }
-  function looseToys() {
-    return shownToys().filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
-      toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy));
+  function looseToys(limit) {
+    const toys = shownToys().filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
+      Number(toy.dataset.toySize) <= limit && toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy));
+    // The Kitchen draws its own toys. Every Spoon and Milk Bottle is size 55–65,
+    // inside the 80 and 99 limits. Jars and bowls are 100. Keep the size draw
+    // for the first play with a particular copy (babyz/autonomous-play.md).
+    if (limit >= 65) toys.push(...looseFeedingToys().filter(utensil));
+    return toys;
   }
   // GetHaulToPoint uses the same bounds as the play point. Keep one per visit
   // (0x583dc3, 0x58e90b, 0x58ef20), drawing it only on the first eligible search.
@@ -8338,17 +8343,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [x, y] = haulTo ??= drawPlayPoint();
     // GetHoardingSprite (0x58ea40) takes toys of size at most 99 whose
     // location is more than 100 pixels from the point, after rounding.
-    return looseToys().filter(toy => {
-      const [tx, ty] = toyTranslation(toy);
-      return Number(toy.dataset.toySize) <= 99 && Math.round(Math.hypot(tx - x, ty - y)) > 100;
+    return looseToys(99).filter(toy => {
+      const [tx, ty] = drawPoint(heldRect(toy));
+      return Math.round(Math.hypot(tx - x, ty - y)) > 100;
     });
   }
   function findGift() {
     // FindSmallDesktopToy passes AdjMatch 2 (size <= limit) with favorites disabled.
     // GenericFindDesktopToyMatch picks one random match (0x596f45, 0x5970dd, 0x594a46).
-    const toys = looseToys();
     for (const limit of [40, 80]) {
-      const matches = toys.filter(toy => Number(toy.dataset.toySize) <= limit);
+      const matches = looseToys(limit);
       if (matches.length) return matches[(random() >> 2) % matches.length];
     }
     return null;

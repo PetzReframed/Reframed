@@ -240,7 +240,7 @@ On pages with live walking the baby checks that the chosen toy is still availabl
 
 Scatter small toys around a baby who has reached [grasp stage 7](#the-development-stages). The baby can pick one up, carry it to a spot on the floor, put it down and go back for another. Each baby has its own spot. In the original, goal 13 enters the ordinary draw before Idle with weight 50 and priority 75. The baby must be awake, well enough to play, free of crying and have at least 25 energy (`0x546316–0x54643e`, `0x5467a0`).
 
-**The spot and the toy.** `InitBabySprite` and `SwitchToNewEnvironment` call `GetHaulToPoint` (`0x583dc3`, `0x58e90b`, `0x58ef20`). It draws x at least 100 pixels in from either side, then y from 25 below the floor's horizon there to 100 above the bottom. `GetHoardingSprite` (`0x58ea40`) chooses at random among toys of size 99 or less whose location is more than 100 pixels from the spot after rounding the distance.
+**The spot and the toy.** `InitBabySprite` and `SwitchToNewEnvironment` call `GetHaulToPoint` (`0x583dc3`, `0x58e90b`, `0x58ef20`). It draws x at least 100 pixels in from either side, then y from 25 below the floor's horizon there to 100 above the bottom. `GetHoardingSprite` (`0x58ea40`) chooses at random among toys of size 99 or less whose location is more than 100 pixels from the spot after rounding the distance. A loose Spoon or Milk Bottle qualifies. The distance uses the centre of the drawing (`0x58ec51–0x58ec75`), which can lie several pixels from the grip.
 
 **The trip.** Goal 13 (`0x546841`) uses the ordinary [pickup](#walking-toward-a-toy), plan 23, then plan 16 (`0x56e21e`). Step 0 moves toward the spot. Step 1 fails if the baby loses the toy. Step 4 puts the toy down with action 37 or 588. In a running step a 1 percent draw lets the baby say a known word for the toy with tone 0 or 4 (`0x56e3ba–0x56e4d8`). Success at step 8 starts another search. Running out of toys or failing a plan ends the goal.
 
@@ -270,6 +270,8 @@ Step 5 remembers a partner greeting this baby back and ends the plan in failure 
 
 Leave a small toy near two babies who have already met. On a later approach, one baby can pick it up, offer it, put it down and gesture to the other baby. With the [speech dictionary](voice-recognition.md), the giver may name the toy. The other baby can answer and try to play with it.
 
+Try leaving a Milk Bottle or a Spoon on the floor with the smaller toys put away. A baby that knows the word for milk or for the food on the Spoon can pass the word on to a playmate. The serving stays on the Spoon. A jar or bowl is too big for a gift.
+
 **Choosing a gift.** The remaining 20 percent of familiar approaches add goal 2 at priority 98 with the partner as the second sprite and no first sprite (`0x5316c9–0x53176e`). `FindSmallDesktopToy` asks for a toy of size at most 40. If there is none, it tries again with 80. Both searches use adjective 8 and comparison 2, exclude rooted toys and choose a random match without testing favorites (`0x596f45–0x597149`, `0x5edd1c–0x5edd29`, `0x5948bc–0x594ab5`). The house searches loose, measurable toys in the room. The goal keeps the same toy through [pickup](toys.md#playing-with-the-toy) and delivery. It can retry a failed plan up to three times if the toy remains outside containers and below the horizon (`0x543346–0x543715`).
 
 **Offering it.** Plan 2 approaches within 200 pixels and 50 units of turn. A concept above 30 that the giver knows supplies a word in tone 0 or 4 at equal chances. The baby may say it on the way at 1 percent. At the destination, an 80 percent chance with that word sends event 26 to the other baby. The giver asks to say the word and watches the recipient, repeating at 75 percent. With or without that exchange, the giver puts down the toy, records the interaction time and plays gesture 667 toward the recipient (`0x56907d–0x5694dc`, [plan comparisons](../../tests/babyz/test_installed_toys.py)).
@@ -283,6 +285,8 @@ Even a baby who has never said the toy's name can try to answer. Event 26 checks
 ### Throwing a toy at a playmate
 
 A baby who took a dislike to a playmate can pick up a small toy and throw it at that baby. This takes grasping stage 4 or higher. Both babies must be on the floor in the room. A baby busy eating or being fed stays out of this exchange.
+
+The same [choice of small toys](#bringing-a-toy-to-a-playmate) includes a loose Spoon or Milk Bottle. A baby cannot take one from the high chair tray, the player's hand or a playmate's grip for a throw.
 
 **Choosing whom to aim at.** Before the ordinary search, `GenerateNewGoal` skips the baby itself, a playmate already involved in a goal and any relationship value other than zero (`0x453d46–0x453da6`). A goal at priority 98 or higher counts if it names that playmate in either sprite field, even while queued (`AlreadyInvolvedWith`, `0x560613–0x5606a9`). A new toy appearing during a throw therefore cannot start a second throw at the same playmate on the next care check. The baby checks the [throw histories](save-layout.md#relationships-with-other-babies) in both directions, taking the last matching record in each. Without a previous hit recorded for this baby, the search goes ahead. Otherwise the other baby must have thrown more recently and more than ten whole minutes ago. The game compares the elapsed minutes after truncating both times (`0x453dd1–0x453fef`).
 
@@ -1437,6 +1441,7 @@ These deviations remain:
 | [The petting hand was missing](bugs/port/the-petting-hand-was-missing.md) | A bare stroke turns the hand and plays one of four sounds. |
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [A baby missed a visit to the crib or couch](bugs/port/visiting-a-crib.md) | A baby on the floor can approach an awake playmate who stays seated. |
+| [Babies passed over Spoons and Milk Bottles when choosing gifts](bugs/port/kitchen-gifts.md) | A loose Spoon or Milk Bottle can be offered or thrown to a playmate, or gathered with other toys. |
 | [A tickled baby missed a chance to ask for a diaper change](bugs/port/diaper-tickle.md) | A touch on a dirty diaper can prompt a word or an attempt. |
 | [Babies skipped ordinary play with a butterfly](bugs/port/ordinary-butterfly-play.md) | A baby can try to pick up or swat a butterfly. The visitor keeps flying. |
 | [A two-button release could leave the petting hand active](bugs/port/petting-with-two-buttons.md) | Releasing the left button ends a bare stroke even while another button is held. |

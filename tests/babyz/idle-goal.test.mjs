@@ -1285,11 +1285,12 @@ test("later tickle updates repeat the call only below one percent", () => {
 
 function collectingBaby({toy = movableToy(500, 690, 99), stage = 7, energy = 25, draw = 225, held = false} = {}) {
   const baby = idleBaby({entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true,
-                         play: true, hold: true, carry: true, greetings: true, toys: [toy],
+                         play: true, hold: true, carry: true, greetings: true, toys: toy.dataset.toyKind ? [toy] : [],
                          stored: {development: `1,0,0,${stage}`, energy: String(energy)}, words: Array(640).fill(0)});
   unmindful(baby.state);
   baby.state.emotions = null;
-  baby.nodes[toy.id] = toy;
+  if (toy.dataset.toyKind) baby.nodes[toy.id] = toy;
+  else showFeedingObjects(baby, toy);
   if (held) baby.handTakes(toy.id);
   baby.moveTo(500, 650);
   // GetHaulToPoint picks (780,650). The ordinary draw passes Babble at 201.
@@ -1373,9 +1374,10 @@ test("a baby gathers a loose toy, crawls with it and puts it down by the chosen 
 });
 
 function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false, poop = false,
-                        drinking = false, reaction = false} = {}) {
-  const toy = movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
-    walk: true, play: true, hold: true, carry: true, greetings: true, standing: reaction, toys: [toy], now: () => 4_000_000};
+                        drinking = false, reaction = false, tool = null} = {}) {
+  const toy = tool ?? movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
+    walk: true, play: true, hold: true, carry: true, greetings: true, standing: reaction, toys: tool ? [] : [toy],
+    now: () => 4_000_000};
   const left = idleBaby({...options, poop, stored: {development: `1,0,0,${grasp}`}, words: Array(800).fill(0)});
   const drawLeft = left.handlers["babyz-draw-order"];
   const feeding = drinking && floorBottle(50, left);
@@ -1384,7 +1386,8 @@ function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away 
   for (const baby of [left, right]) {
     unmindful(baby.state);
     baby.state.emotions = null;
-    baby.nodes[toy.id] = toy;
+    if (tool) showFeedingObjects(baby, tool);
+    else baby.nodes[toy.id] = toy;
   }
   if (feeding) left.nodes[feeding.bottle.id] = feeding.bottle;
   else {
@@ -1542,12 +1545,13 @@ test("after a hit the other baby must have thrown more recently and over ten who
   assert.equal(directedThrow({lastThrow: 2000, reply: 4000 - 660}).left.resumes()[0], "throwSpriteAtSprite");
 });
 
-function giftPair({sizes, speech = false, busy = false, strength = 75, carry = false, stage = 0}) {
+function giftPair({sizes = [], speech = false, busy = false, strength = 75, carry = false, stage = 0,
+                   foods = [], dictionary = lesson, choice = 0}) {
   let seconds = 142;
   const toys = [];
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
                    greetings: true, play: true, hold: true, carry, toys, now: () => seconds * 1000,
-                   voice: speech, dictionary: speech ? lesson : null};
+                   voice: speech, dictionary: speech ? dictionary : null};
   const stored = value => ({development: `${stage},7,0,0`, wordStrengths: JSON.stringify([[0, [0, 1], value], [1, [1], 0]])});
   const left = idleBaby({...options, stored: stored(strength), words: Array(800).fill(0)});
   const right = idleBaby({...options, stored: stored(75), words: Array(800).fill(0), shared: left});
@@ -1571,10 +1575,16 @@ function giftPair({sizes, speech = false, busy = false, strength = 75, carry = f
     }
     toys.push(toy);
   }
+  if (foods.length) {
+    for (const baby of [left, right]) {
+      showFeedingObjects(baby, ...foods);
+      for (const food of foods) baby.state.attention.noticed.set(food, Infinity);
+    }
+  }
   seconds += 46;
   left.state.attention.noticed.delete(right.room);
-  // Glance length and wait, 3 percent to approach, 80 to bring a toy, first match.
-  left.words.unshift(0, 0, 3 * 4, 80 * 4, 0);
+  // Glance length and wait, 3 percent to approach, 80 to bring a toy, choice among matches.
+  left.words.unshift(0, 0, 3 * 4, 80 * 4, choice * 4);
   left.update();
   return {left, right};
 }
@@ -1671,6 +1681,108 @@ test("a baby with a partial vocabulary can answer the first gift before playing 
       assert.ok(right.resumes().includes("playWithSprite"), right.resumes().join(", "));
     }
   }
+});
+
+// A loose Kitchen tool has a grip and a word, but no ordinary movable-toy drawing or size yet.
+function kitchenGift(kind, extra = {}) {
+  const data = kind === "bottle" ? {nippleBall: "0,-24", suckle: "", medicine: "-1"} :
+    {mouthBall: "0,-12", food: "banana-food-jar", edible: "99"};
+  return feedingObject(kind, {...data, holdBall: "0,0", ...extra});
+}
+
+test("a Kitchen gift joins the size 80 draw only when no size 40 toy is free", () => {
+  for (const size of [40, 41]) {
+    const bottle = kitchenGift("bottle");
+    const {left} = giftPair({sizes: [size], foods: [bottle], choice: 1});
+    const expected = size === 40 ? "toy-40" : bottle.id;
+    assert.equal(left.resumes().at(-1), "bringSpriteToSprite");
+    const shown = left.updates(32).flat();
+    assert.deepEqual(left.sent("toy-baby-hold"), [{toy: expected}], shown.join(", "));
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: expected}]);
+    assert.ok(shown.includes("greet-46-0"));
+    if (size === 40) assert.equal(bottle.dataset.toySize, undefined);
+    else assert.ok(Number(bottle.dataset.toySize) >= 55 && Number(bottle.dataset.toySize) <= 65);
+  }
+});
+
+test("a named Kitchen gift teaches milk or the Spoon's food word without taking a bite", () => {
+  for (const [kind, concept, word] of [["bottle", 108, "milk"], ["spoon", 111, "banana"]]) {
+    const tool = kitchenGift(kind);
+    const dictionary = {concepts: [{concept, entries: [{words: [[0, word]], talk: [[0, [0, 1]]]}]}]};
+    const {left, right} = giftPair({foods: [tool], speech: true, dictionary});
+    const stored = {wordStrengths: JSON.stringify([[2, [1], 75]])};
+    right.state.voice.words = speechMemory(dictionary, stored, heard => heard === concept ? [[0, [0, 1], 0]] : []);
+    const {alternatives} = right.state.voice.words.concepts.get(concept);
+    assert.deepEqual(alternatives, []);
+    left.updates(36);
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: tool.id}]);
+    right.update();
+    assert.equal(right.resumes().at(-1), "talkAboutSprite", right.resumes().join(", "));
+    assert.deepEqual(alternatives.map(entry => entry.id), [0]);
+    right.updates(95);
+    assert.ok(right.resumes().includes("playWithSprite"), right.resumes().join(", "));
+    if (kind === "spoon") assert.equal(tool.dataset.food, "banana-food-jar");
+    for (const baby of [left, right]) {
+      assert.deepEqual(baby.sent("meal"), []);
+      assert.deepEqual(baby.sent("spoon-bite"), []);
+      assert.deepEqual(baby.sent("suckle-start"), []);
+    }
+  }
+});
+
+test("a Kitchen gift or rivalry throw skips containers, tray and stored copies and other hands", () => {
+  const foods = [feedingObject("jar", {foodKind: "peas-food-jar"}), kitchenGift("spoon", {chairSlot: "1"}),
+    kitchenGift("bottle", {chestSlot: "2"}), kitchenGift("spoon", {held: "true"}),
+    kitchenGift("bottle", {babyHolder: "playmate1-"})];
+  for (const [index, item] of foods.entries()) item.id += "-" + index;
+  const {left} = giftPair({foods});
+  assert.ok(!left.resumes().includes("bringSpriteToSprite"));
+  for (const tool of foods) {
+    assert.ok(!directedThrow({tool}).left.resumes().includes("throwSpriteAtSprite"), tool.id);
+  }
+});
+
+test("a Kitchen gift taken by a playmate during the reach stays with that playmate", () => {
+  const spoon = kitchenGift("spoon");
+  const {left, right} = giftPair({foods: [spoon]});
+  assert.equal(left.resumes().at(-1), "bringSpriteToSprite");
+  spoon.dataset.babyHolder = "playmate1-";
+  left.updates(24);
+  assert.deepEqual(left.sent("toy-baby-hold"), []);
+  assert.deepEqual(left.sent("toy-baby-drop"), []);
+  assert.equal(left.state.relations.get(right.state).lastInteraction, 142);
+  assert.equal(spoon.dataset.food, "banana-food-jar");
+});
+
+test("a Kitchen rivalry throw can send a loose Spoon or Milk Bottle at the intended playmate", () => {
+  for (const kind of ["spoon", "bottle"]) {
+    const tool = kitchenGift(kind);
+    const {left, right} = directedThrow({tool});
+    assert.equal(left.resumes()[0], "throwSpriteAtSprite");
+    for (let i = 0; i < 45 && left.href() !== "#hold-392-1"; i++) left.update();
+    assert.equal(left.href(), "#hold-392-1", left.resumes().join(", "));
+    assert.deepEqual(left.sent("toy-baby-hold"), [{toy: tool.id}]);
+    left.updates(10);
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: tool.id}]);
+    assert.equal(left.state.throwHit, true);
+    assert.equal(left.state.relations.get(right.state).lastThrow, 0);
+    assert.equal(right.state.relations.get(left.state).lastThrow, undefined);
+    assert.deepEqual(left.sent("meal"), []);
+  }
+});
+
+test("a Kitchen collection uses the tool's draw point for the 100 pixel limit", () => {
+  for (const offset of [0, 1]) {
+    const tool = kitchenGift("spoon", {drawRect: `-20,-10,${-2 * offset},10`});
+    // The chosen gathering point is (780,650). Both grips are at (690,650).
+    tool.setAttribute("transform", "translate(690 650)");
+    assert.equal(collectingBaby({toy: tool}).resumes()[0] === "hoardSprites", offset === 1);
+  }
+  const bottle = kitchenGift("bottle");
+  const baby = collectingBaby({toy: bottle});
+  for (let i = 0; i < 64 && !baby.sent("toy-baby-drop").length; ++i) baby.update();
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: bottle.id}]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: bottle.id}]);
 });
 
 test("each playmate finishes its own entry before its follow-up and a pickup cancels only that entry", () => {
