@@ -1,3 +1,4 @@
+import { nativeBodyFatness } from "./native-fatness-offsets.js";
 import { patchLnzRegions } from "./byte-patches.js";
 import { BrowserRefusal } from "../shared/browser-refusal.js";
 
@@ -171,10 +172,12 @@ export function inspectPetAppearance(bytes, options = {}) {
     return take(count * stride, "savedColorArray");
   }
   const mask = colorArray(512, 1);
-  colorArray(15, 4); // Dye groups
+  const groups = colorArray(15, 4);
   const values = colorArray(512, 4);
-  // Petz Player needs the individual painted balls. Other readers keep the original definitions.
+  // Preview readers can request the paint layer separately from the original definitions.
   const ballColors = options.savedColors && enabled ? new Map() : null;
+  const groupColors = ballColors ? Array.from({ length: 15 }, (_, index) =>
+    view.getInt32(groups.byteOffset - bytes.byteOffset + index * 4, true)) : null;
   if (ballColors) {
     const palette = new DataView(values.buffer, values.byteOffset, values.byteLength);
     mask.forEach((active, index) => {
@@ -193,7 +196,7 @@ export function inspectPetAppearance(bytes, options = {}) {
     return { offset, byteLength: end, text };
   }
   const adult = definition("adult"), juvenile = definition("juvenile");
-  // Petz Player can read the earlier 17-slot appearance. Petz 5 added a pants slot.
+  // The earlier appearance has 17 slots. Petz 5 added a pants slot.
   take(4 + (state.formatVersion === "0x0acb0002" ? 0xd04 : 0xdc8), "appearanceBinaryFields");
   const records = int32("appearanceRecordCount");
   if (records < 0 || records > Math.floor((payloadEnd - position) / 6)) {
@@ -209,7 +212,7 @@ export function inspectPetAppearance(bytes, options = {}) {
     payloadOffset: PET_HEADER_BYTES, payloadBytes: payloadEnd - PET_HEADER_BYTES,
     pictureOffset: payloadEnd + PICTURE_MARKER.length,
     pictureBytes: bytes.length - payloadEnd - PICTURE_MARKER.length,
-    appearance: { adult, juvenile, records, endOffset: position, eyelidOverride, ...(ballColors && { ballColors }) },
+    appearance: { adult, juvenile, records, endOffset: position, eyelidOverride, ...(ballColors && { ballColors, groupColors }) },
     undecodedPayloadBytes: payloadEnd - position };
 }
 
@@ -285,8 +288,23 @@ export function replacePetLnz(bytes, replacements, options = {}) {
   return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes + delta, options);
 }
 
-export function inspectPetBehavior(bytes) {
-  const appearance = inspectPetAppearance(bytes);
+// Use the saved trait without advancing the live pet's clock. Appearance-only
+// previews can still draw files whose behavior records cannot be identified.
+export function savedBodyFatness(bytes, appearance) {
+  const need = appearance.biorhythms.find(item => item.name === "Fatness").value;
+  const value = Math.max(0, Math.min(100, need));
+  let traits;
+  try { traits = behaviorSnapshot(bytes, appearance).behavior.traits; }
+  catch { return value; }
+  return nativeBodyFatness(value, (index, first, last) =>
+    map0To100ToRange(traits[index].storedValue, first, last));
+}
+
+export function inspectPetBehavior(bytes, options) {
+  return behaviorSnapshot(bytes, inspectPetAppearance(bytes, options));
+}
+
+function behaviorSnapshot(bytes, appearance) {
   const payloadEnd = appearance.payloadOffset + appearance.payloadBytes;
   const familyMarker = new TextEncoder().encode("PfMaGiCpEtZIII\0");
   function uniqueMarker(expected, end, label) {
@@ -333,8 +351,8 @@ export function inspectPetBehavior(bytes) {
       opaqueDescriptorTailBytes: familyOffset - position, spriteRecords: 41, spriteDescriptor, traits } };
 }
 
-export function inspectPetAssociations(bytes) {
-  const snapshot = inspectPetBehavior(bytes);
+export function inspectPetAssociations(bytes, options) {
+  const snapshot = inspectPetBehavior(bytes, options);
   const start = snapshot.behavior.endOffset;
   const end = start + snapshot.behavior.opaqueDescriptorTailBytes;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -398,7 +416,10 @@ function readPetWhole(file, inspect) {
   if (file.size > PET_INSPECTION_MAX_BYTES) {
     throw new BrowserRefusal("petFile.tooLarge");
   }
-  return readPetPrefix(file, file.size, inspect);
+  return readPetPrefix(file, file.size, bytes => {
+    const pet = inspect(bytes, { allowPetz4: true, savedColors: true });
+    return { ...pet, bodyFatness: savedBodyFatness(bytes, pet) };
+  });
 }
 
 export function readPetAppearance(file) {
@@ -412,4 +433,4 @@ export function readPetBehavior(file) {
 export function readPetAssociations(file) {
   return readPetWhole(file, inspectPetAssociations);
 }
-import { BEHAVIOR_TRAIT_NAMES, ASSOCIATION_ITEM_LIMIT, validateGoalAssociations } from "./goal-selection.js";
+import { BEHAVIOR_TRAIT_NAMES, map0To100ToRange, ASSOCIATION_ITEM_LIMIT, validateGoalAssociations } from "./goal-selection.js";

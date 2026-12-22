@@ -323,8 +323,12 @@ function headMembers(base, definition) {
 // Read these keys only for renderers that turn the head, sort balls by depth or shade the coat.
 export function previewPassSpecs(base, definition, masterSections) {
   const count = base.baseBallCount, order = keyBalls(masterSections, definition, count, [0, 3, 6, 4, 5]), neck = keyBalls(masterSections, definition, count, [2])[0];
+  // Scalar LNZ fields use the signed decimal prefix of the first row.
+  const slope = definition.get("z shade slope")?.[0] ?? masterSections.get("z shade slope")?.[0];
+  const contrast = Number.parseInt(slope, 10) || 0;
+  if (!int32(contrast)) fail("model.integers", { section: "Z Shade Slope", count: 1 });
   return { depthOrder: { headBall: order[0], mouthBalls: order.slice(1) },
-    shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8]) },
+    shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8]), contrast },
     headRotation: { pivot: neck >= 0 ? neck : null, balls: headMembers(base, definition) } };
 }
 
@@ -546,6 +550,21 @@ function anatomyParameters(sections, species, sizes, ballCount, added) {
     thinFat: thinFatSpecs(sections, ballCount), projections: projectBallSpecs(sections, ballCount), added };
 }
 
+// native-lnz-loading.js reads one integer per line, replacing the master's whole list if the section is present.
+// The table has 512 slots even when the model draws only a subset of them.
+function applyNoTextureRotate(balls, adult, master) {
+  const list = adult.get("no texture rotate") ?? rows(master, "no texture rotate");
+  for (const [index, line] of list.entries()) {
+    const ball = Number.parseInt(line, 10) || 0;
+    if (index === 0 && ball === -1) {
+      for (const item of balls) item.noTextureRotate = true;
+      return;
+    }
+    if (ball < 0 || ball >= 512) fail("model.groupBall", { section: "No Texture Rotate" });
+    if (ball < balls.length) balls[ball].noTextureRotate = true;
+  }
+}
+
 // The compact individual model (individual_model without the four raw fields the raw-frame cache restores: raw frames,
 // frame rotations, frame flags and size changes). adult, juvenile and master are section maps; directory the decoded
 // species BHD, group the animation's BDT bytes, palette the breed's colours.
@@ -573,6 +592,7 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
       ball.radius = Math.max(0, ball.sizeValue / 2 + (ball.sizeReference !== null ? balls[ball.sizeReference].radius : 0));
     }
   }
+  applyNoTextureRotate(balls, adult, master);
   const own = balls.slice(0, count), inBase = row => row.start < count && row.end < count;
   const model = {
     baseBallCount: count, geometryVersion: 2, breed: file.replace(/\.[^.]*$/, ""), species,

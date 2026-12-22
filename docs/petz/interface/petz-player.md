@@ -49,6 +49,12 @@ colors beside **Caption**. The colors you choose stay in place when you switch f
 * **Solid color** uses the color you choose. **Sky blue** is the default.
 
 The frame, color and daily wallpaper options draw on [Petz Park](https://skissors.github.io/PetzPark/).
+The generator calculates the pet's build from Fatness and Metabolism before export.
+The player keeps the coat's texture rotation settings, depth shading slope, saved paint and fur seed.
+It turns the head before scaling the body. It also carries the draw order and coat movement
+between poses so overlapping parts and markings stay in place during a turn.
+The recipient gets the visible result without the pet's needs or behaviour records.
+
 Petz Player uses Reframed's Playpen artwork and keeps the chosen backgrounds in the offline player.
 
 ## Website link
@@ -97,7 +103,7 @@ Remove a selection with its **×** button. **Reset hex options** clears all sele
 
 The combined limit is 64 companion files and 32 MB. The selection stays active when you switch pets.
 The tool uses the definitions inside the save. It applies color, texture, fuzz, outline and added ball
-position overrides before [saved paint and eyelid colors](../../../web/petz/player/saved-colors.js).
+position overrides before [saved paint and eyelid colors](../../../web/petz/editor/saved-appearance.js).
 
 ## What visitors receive
 

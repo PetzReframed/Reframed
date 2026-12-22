@@ -31,7 +31,7 @@ export function visibleModel(model) {
   const eye = row => material(row, ["ball", "iris"], ["color", "irisColor"]);
   const coat = ["colorIndex", "outlineColorIndex", "texture", "fuzz", "outline"];
   const balls = Array.from(model.balls, row => material(row,
-    [...coat, "radius", "addGroup"], ["color", "outlineColor"], ["visible", "whiskerTip"]));
+    [...coat, "radius", "addGroup"], ["color", "outlineColor"], ["visible", "whiskerTip", "noTextureRotate"]));
   return {
     species, baseBallCount: number(baseBallCount), balls, attachmentMode: "raw-parent-offsets",
     // Native frame bounds and head rotation check the number of added balls.
@@ -52,6 +52,6 @@ export function visibleModel(model) {
     headRotation: { pivot: headRotation.pivot === null ? null : number(headRotation.pivot),
       balls: Array.from(headRotation.balls, number) },
     depthOrder: { headBall: number(depthOrder.headBall), mouthBalls: Array.from(depthOrder.mouthBalls, number) },
-    shading: { referenceBalls: Array.from(shading.referenceBalls, number) },
+    shading: { referenceBalls: Array.from(shading.referenceBalls, number), contrast: number(shading.contrast ?? 0) },
   };
 }

@@ -18,12 +18,29 @@ export function gripHeight(points, radii, scruff, skull) {
   return d > 0 ? Math.min(top, hy - Math.round(Math.sqrt(d))) : top;
 }
 
+// Apply the neck turn on original coordinates, then the age scale and actor turn.
+// Ground travel is measured in scaled pixels before the actor turns.
+export function playerPoseGeometry(model, clip, index, head, actorRotations) {
+  let body = { ...model, frames: [clip.frames[index]], frameRotations: [clip.frameRotations[index]],
+    frameRadii: [clip.frameRadii[index]] };
+  if (model.headRotation.pivot !== null) body = prepareNativeLiveHeadRotationModel(body, [head]);
+  let pointScale = clip.pointScale ?? 256;
+  if (clip.travel) {
+    body.frames = prepareNativeLiveCoordinateTransform(body, { pointScale });
+    for (const point of body.frames[0]) point[2] += Math.round(clip.travel[index]);
+    pointScale = 256;
+  }
+  body.frames = prepareNativeLiveCoordinateTransform(body, { pointScale, actorRotations });
+  body.actorRotationFrames = actorRotations;
+  return body;
+}
+
 // Anatomy and the selected age have already been applied locally. Keep
 // one live surface for the pet and remap coat tiles only as shades appear.
-export function createPlayerActor({ model, clips, textures, texturedIrises, enableTransparency }) {
+export function createPlayerActor({ model, clips, textures, texturedIrises, enableTransparency, furSeed = 1 }) {
   const cat = model.species === "cat", scruff = cat ? 36 : 54, tongue = cat ? 55 : 63;
   const { headBall } = model.depthOrder, skull = model.balls[headBall]?.visible ? headBall : null;
-  const random = new NativeRandom(1), next = () => random.next();
+  const random = new NativeRandom(furSeed), next = () => random.next();
   const surfaces = new NativeSurfaceLookups(next).forPort(true);
   const tiles = new Map(textures.map(([index, width, height, indices, remaps]) => [index, {
     width, height, indices: Uint8Array.from(indices), remaps: Uint8Array.from(remaps),
@@ -36,26 +53,29 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
   for (const clip of Object.values(clips)) clip.count = clip.frames.length;
   // Transfer walk displacement from the species frames to the ground
   // path before turning them. Only the stride between entry and exit loops.
-  const centers = walk.frames.map(p => (p[cat ? 6 : 50][2] + p[cat ? 3 : 49][2]) / 2);
+  const scaled = (clip, i) => prepareNativeLiveCoordinateTransform({ ...model, frames: [clip.frames[i]] },
+    { pointScale: clip.pointScale })[0];
+  const centers = walk.frames.map((_, i) => {
+    const p = scaled(walk, i);
+    return (p[cat ? 6 : 50][2] + p[cat ? 3 : 49][2]) / 2;
+  });
   walk.travel = centers.map(n => centers[0] - n);
   walk.entry = cat ? 10 : 15;
   walk.exit = 30;
-  walk.frames.forEach((frame, i) => {
-    for (const point of frame) point[2] += Math.round(walk.travel[i]);
-  });
   carry.entry = cat ? 13 : 21;
   carry.exit = cat ? 26 : 39;
   play.contact = cat ? 6 : 9;
+  const contactFrame = scaled(play, play.contact);
   play.reach = Math.max(1, ...(cat ? [22, 23] : [13, 37]).map(id =>
-    -play.frames[play.contact][id][2] + play.frameRadii[play.contact][id]));
-  drink.reach = Math.max(1, -drink.frames[0][tongue][2]);
+    -contactFrame[id][2] + play.frameRadii[play.contact][id]));
+  drink.reach = Math.max(1, -scaled(drink, 0)[tongue][2]);
   const mouth = cat ? 7 : 51;
   // CAT300 lowers the muzzle to investigate. DOG21 picks up the toy and
   // shakes it from side to side before the walk back.
   if (clips.chew) {
     const clip = clips.chew;
     clip.contact = cat ? 10 : 5;
-    clip.reach = Math.max(1, -clip.frames[clip.contact][mouth][2]);
+    clip.reach = Math.max(1, -scaled(clip, clip.contact)[mouth][2]);
   }
   // State 67 hides universal ball 19 while it touches the bottle tip.
   const feeding = model.balls.slice();
@@ -64,18 +84,19 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     // DOG246 lowers the jaw at cue 2. DOG146 sets the ball down at cue 3.
     for (const [clip, contact] of [[clips.fetch, 6], [clips.give, 8]]) {
       clip.contact = contact;
-      clip.reach = Math.max(1, -clip.frames[contact][mouth][2]);
+      clip.reach = Math.max(1, -scaled(clip, contact)[mouth][2]);
     }
   }
 
   let extent = 1, span = 1;
   for (const clip of [idle, walk, clips.rest, carry]) {
-    clip.frames.forEach((frame, index) => {
+    clip.frames.forEach((_, index) => {
+      const frame = scaled(clip, index);
       let top = Infinity, bottom = -Infinity;
       frame.forEach(([x, y, z], i) => {
         if (!model.balls[i].visible) return;
         const r = clip.frameRadii[index][i];
-        extent = Math.max(extent, Math.hypot(x, z) + r);
+        extent = Math.max(extent, Math.hypot(x, z + Math.round(clip.travel?.[index] ?? 0)) + r);
         top = Math.min(top, y - r);
         bottom = Math.max(bottom, y + r);
       });
@@ -89,6 +110,8 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
   const needs = { shellField30: 1, asleep: false, fullness: 50, fatness: 50 };
   let look, eyes = normal, lastKey, lastPose;
   let shading;
+  // Each pose renders one frame. Keep only the last basis and offsets per ball and paint row.
+  const textureHistory = { balls: [], paint: [] }, depthHistory = {};
   function pose(action, index, yaw, pitch, watch, lead) {
     const clip = clips[action];
     // Reframed's actor pitch rotates XY. Roll rotates YZ into the screen.
@@ -109,14 +132,10 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     const key = [action, index, yaw, pitch, ...head, gaze.mode, gaze.x, gaze.y, ...Object.values(eyelids)].join("/");
     if (key === lastKey) return lastPose;
 
-    let body = { ...model, frames: [clip.frames[index]], frameRotations: [clip.frameRotations[index]],
-      frameRadii: [clip.frameRadii[index]] };
+    const body = playerPoseGeometry(model, clip, index, head, actorRotations);
     if (action === "drink" || action === "pull" || action === "nurse") body.balls = feeding;
-    if (model.headRotation.pivot !== null) body = prepareNativeLiveHeadRotationModel(body, [head]);
-    body.frames = prepareNativeLiveCoordinateTransform(body, { actorRotations });
-    body.actorRotationFrames = actorRotations;
     const { left, right, top, bottom } = nativeFrameBounds(body, 0).computed;
-    const prepared = prepareNativeShading(prepareNativeDepthOrder(body), 0, shading);
+    const prepared = prepareNativeShading(prepareNativeDepthOrder(body, depthHistory), model.shading.contrast ?? 0, shading);
     shading = prepared.nativeShading.states[0];
     const requests = bodyTextureRequests(prepared, {
       lineCoats: true, paintballs: true, eyePass: true, texturedIrises,
@@ -126,12 +145,12 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     }
     // Keep at most one preview's worth of remapped shades during long visits.
     if (pixels.size > 64) for (const key of pixels.keys()) if (!requests.has(key)) pixels.delete(key);
-    const renderer = new BaseTexturePreview(prepared, pixels, { ...surfaces, paintballs: true, nativeWhiskers: true,
+    const renderer = new BaseTexturePreview(prepared, pixels, { ...surfaces, paintballs: true, nativeWhiskers: true, textureHistory,
       eyelids, gaze, texturedIrises, transparentIndex: enableTransparency ? 253 : null });
     for (const side of ["left", "right"]) {
       const eye = model.eyes[side];
       if (body.headRotationBalls?.includes(eye.ball) && body.headRotationBalls.includes(eye.iris)) {
-        const offset = pupilOffset(clip.frames[index], eye, head, actorRotations[0]);
+        const offset = pupilOffset(clip.frames[index], eye, head, actorRotations[0], clip.pointScale);
         renderer.eyelids.offsets[0][side] = irisGazeOffset(offset, gaze);
       }
     }
@@ -172,6 +191,7 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
   }
   function dispose() {
     pixels.clear();
+    textureHistory.balls.length = textureHistory.paint.length = 0;
     buffer = null;
     image.width = image.height = 0;
   }

@@ -2566,7 +2566,7 @@ test("paint texture offsets persist across culled frames and rebase after native
     frameRadii: [[10],[10],[10],[10]],
     frameRotations: [[[0,0,0]],[[0,0,0]],[[0,-128,0]],[[0,-128,0]]] };
   const pixels = new Map([["1:65",lineTextureFixture]]);
-  const parentTextures = new Map([[0,{ trace: Array.from({length:4},()=>({horizontal:1000,vertical:0})) }]]);
+  const parentTextures = new Map([[0,{ trace: Array.from({length:4},()=>({deltaX:1000,deltaY:0})) }]]);
   const before = JSON.stringify(model), prepared = preparePaintballRendering(model,pixels,parentTextures);
   assert(prepared.frames[0][0] === null && prepared.frames[1][0] === null && prepared.frames[2][0].horizontal === 3000,
     "Culled marks reset or skipped parent angle accumulation");
@@ -2582,7 +2582,7 @@ test("viewport-rejected paint parents freeze offsets while back-facing marks sti
     paintballs:[{...paintMaterial,direction:[0,0,1],project:true,texture:1}],
     frameRadii:[[10],[10],[10],[10]],frameRotations:[[[0,0,0]],[[0,0,0]],[[0,-128,0]],[[0,-128,0]]]};
   const pixels=new Map([["1:65",lineTextureFixture]]);
-  const traces=new Map([[0,{trace:Array.from({length:4},()=>({horizontal:1000,vertical:0}))}]]);
+  const traces=new Map([[0,{trace:Array.from({length:4},()=>({deltaX:1000,deltaY:0}))}]]);
   const admission=[[true],[false],[true],[true]],before=JSON.stringify({model,admission});
   const result=preparePaintballRendering(model,pixels,traces,0,admission);
   assert(result.frames[0][0]===null && result.frames[1][0]===null && result.frames[2][0].horizontal===2000,
@@ -4553,6 +4553,31 @@ test("color snapshot material requests and painted pixels use resolved groups wi
   reset.draw(ctx,0,false);
   assert(reset.paintballs.rows[0].colorIndex===65 && restored.balls[0].colorIndex===75,"Group fallback or inactive ball semantics changed");
   assert(JSON.stringify(model)===before,"Snapshot rendering mutated original breed model");
+});
+test("both whisker passes keep the definition's tip ink when the ball is painted and shaded", () => {
+  const palette=Array.from({length:256},(_,i)=>"#"+i.toString(16).padStart(6,"0"));
+  const ball={radius:6,color:palette[65],colorIndex:65,texture:-1,visible:true,fuzz:0,outline:-1,outlineColor:null};
+  const model={baseBallCount:2,palette,balls:[ball,{...ball,whiskerTip:true}],attachments:{balls:[],lines:[]},
+    lines:[],whiskers:[{start:0,end:1}],shading:{referenceBalls:[0,1]},
+    frames:[[[0,0,-20],[30,0,20]]],frameRotations:[[[0,0,0],[0,0,0]]],frameRadii:[[6,6]]};
+  const bytes=new Uint8Array(NATIVE_COLOR_STATE_BYTES),view=new DataView(bytes.buffer);
+  bytes[8+1]=1;view.setInt32(0x244+4,75,true);
+  const shaded=prepareNativeShading(applyNativeColorState(model,bytes),0);
+  assert(shaded.balls[1].colorIndex===75 && shaded.nativeShading.frames[0].balls[1].colorIndex!==75,
+    "The tip's ball must still take its paint and depth shade");
+  for(const nativeWhiskers of [false,true]) {
+    const preview=new BaseTexturePreview(shaded,new Map(),{fur:paintLookup,nativeWhiskers});
+    const ctx=new OffscreenCanvas(120,80).getContext("2d");
+    let stroke;
+    ctx.stroke=()=>{stroke=ctx.strokeStyle;};
+    try {
+      preview.draw(ctx,0,true);
+      if(nativeWhiskers) {
+        const ink=preview.whiskerSurfaces.get(0).image.getContext("2d").getImageData(0,0,1,1).data;
+        assert(ink.join()==="0,0,65,255","The pixel whisker changed color");
+      } else assert(stroke===palette[65],"The Canvas whisker changed color");
+    } finally {preview.dispose();}
+  }
 });
 test("shaded body, line and paint coats use their frame remaps with exact flat toggles and replay", () => {
   const palette=Array.from({length:256},(_,i)=>`#${i.toString(16).padStart(6,"0")}`);

@@ -1,9 +1,9 @@
-import { inspectPetAppearance } from "../pet-save.js";
+import { inspectPetAppearance, savedBodyFatness } from "../pet-save.js";
 import { openNativeApplicationBundle } from "../native-application-loader.js";
 import { createBrowserPictureKeeper } from "../../shared/browser-picture-keep.js";
 import { nativeBunnyLooksPacket } from "../native-bunny-looks.js";
 import { createPreviewModels } from "../editor/preview-model.js";
-import { playerDefinitions } from "./saved-colors.js";
+import { previewDefinitions } from "../editor/saved-appearance.js";
 import { playerHex, HexFileError } from "./hex.js";
 import { prepareBodyModel } from "../texture-body.js";
 import { visibleModel } from "./appearance.js";
@@ -28,8 +28,8 @@ const spriteToys = [
 export function playerAppearance(bytes) {
   const pet = inspectPetAppearance(bytes, { needs: "report", allowPetz4: true, savedColors: true });
   const need = name => Math.max(0, Math.min(100, pet.biorhythms.find(row => row.name === name).value));
-  return { species: pet.species, breedName: pet.breedName, age: need("Age"), fatness: need("Fatness"),
-    ...playerDefinitions(pet) };
+  return { species: pet.species, breedName: pet.breedName, age: need("Age"), fatness: savedBodyFatness(bytes, pet),
+    furSeed: pet.lnzVariationSeed, ...previewDefinitions(pet) };
 }
 
 async function picture(canvas) {
@@ -109,6 +109,12 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
       if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
     }
   }
+  // Each clothing packet lists the complete common bitmap library. Only
+  // fetch the saved coat's remaining textures after the breed libraries.
+  for (const row of payload.clothes?.[0]?.modules[1].resources ?? []) {
+    const name = row.name.toUpperCase();
+    if (row.type === "BMP" && names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
+  }
   const rows = [...sprites, ...milk, ...bone, palette, ...library, ...stock.values()];
   if (!custom) rows.push(packet.breedModule);
   // Keep just the selected references. The loader can then skip making copies of
@@ -170,7 +176,7 @@ export async function renderPlayer(appearance, options, onDraw) {
     const loaded = await models.load({ ...appearance, breed, animation });
     const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
       attachments: true, projections: true, moves: true, head: true, extensions: true,
-      legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
+      legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness, retainUnscaledFrames: true,
     });
     if (!model) {
       if (loaded.missingTextures.length) {
@@ -185,10 +191,11 @@ export async function renderPlayer(appearance, options, onDraw) {
         Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 1024))) {
       throw new HexFileError("Part of this pet is too far from its body for Petz Player to draw.");
     }
-    clips[action] = { frames, frameRotations, frameRadii };
+    // Keep the checked radii. The head must turn before point scale rounds its coordinates.
+    clips[action] = { frames: body.unscaledFrames, pointScale: body.scaleStats.points, frameRotations, frameRadii };
   }
   const chew = await compress(clips.chew);
   delete clips.chew;
-  const data = await compress({ model, clips, textures, texturedIrises, enableTransparency });
+  const data = await compress({ model, clips, textures, texturedIrises, enableTransparency, furSeed: appearance.furSeed });
   return { data, chew, hand, program: await playerProgram(), toys, notices };
 }

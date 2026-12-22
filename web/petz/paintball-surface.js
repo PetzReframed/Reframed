@@ -1,6 +1,6 @@
 import { nativeBallSize, nativeClippedCircleGeometry, rasterNativeClippedCircle, validateClippedMaterial } from "../shared/ball-surface.js";
 import { preparePaintballFrames } from "../shared/paintball-geometry.js";
-import { texturePlacement, validateTextureSource } from "../shared/texture-placement.js";
+import { traceTexturePlacement, validateTextureSource } from "../shared/texture-placement.js";
 import { nativePaintballColor } from "./color-state.js";
 import { validateAddedActivityFrames, ballVisibleAtFrame } from "../shared/renderer.js";
 
@@ -72,7 +72,7 @@ export function rasterNativePaintball({ parent, geometry, mark, lookup, source =
     material: mark, lookup, source, horizontal, vertical, transparentIndex });
 }
 
-export function preparePaintballRendering(model, pixels, parentTextures, cameraAngle = 0, parentAdmission = null) {
+export function preparePaintballRendering(model, pixels, parentTextures, cameraAngle = 0, parentAdmission = null, history = null) {
   if (parentAdmission !== null && (!Array.isArray(parentAdmission) || parentAdmission.length !== model.frameRadii?.length ||
       !Array.from(parentAdmission).every(frame => Array.isArray(frame) && frame.length === model.balls.length &&
         Array.from(frame).every(value => typeof value === "boolean")))) {
@@ -105,7 +105,8 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
       sourceFrames[frame].set(index, source);
     }
   }
-  const offsets = rows.map(() => ({ horizontal: 0, vertical: 0 }));
+  const offsets = history ?? [];
+  for (let i = 0; i < rows.length; i++) offsets[i] ??= { horizontal: 0, vertical: 0 };
   const frames = geometry.map((frame, frameIndex) => frame.map((candidate, index) => {
     const mark = rowFrames[frameIndex][index], ball = model.balls[mark.ball];
     const parent = { ...ball, radius: model.frameRadii[frameIndex][mark.ball] };
@@ -115,23 +116,22 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
     const source = sourceFrames[frameIndex].get(index), state = offsets[index], trace = parentTextures.get(mark.ball)?.trace;
     if (source && trace) {
       const angles = trace[frameIndex];
-      if (!angles || ![angles.horizontal, angles.vertical].every(value =>
+      if (!angles || ![angles.deltaX, angles.deltaY].every(value =>
         Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff)) {
-        throw new Error("Paintball texture offsets require an explicit signed-integer parent trace per frame.");
+        throw new Error("Paintball texture offsets require signed-integer parent rotation changes per frame.");
       }
-      // Native paint offsets persist, including when CalcBounds later culls a back-facing mark.
-      state.horizontal = (state.horizontal + angles.horizontal) | 0;
-      state.vertical = (state.vertical + angles.vertical) | 0;
+      // Native paint adds the parent's change at 0x10e8 before culling. Each mark wraps its own offsets.
+      state.horizontal = (state.horizontal + angles.deltaX) | 0;
+      state.vertical = (state.vertical + angles.deltaY) | 0;
     }
     const clip = paintballClipGeometry(parent, candidate, mark.fuzz);
     if (!clip) return null;
     const horizontal = state.horizontal, vertical = state.vertical;
-    const placement = source ? texturePlacement(source.width, source.height, clip.size + clip.fuzz, horizontal, vertical) : null;
-    if (placement) {
-      state.horizontal = placement.horizontal;
-      state.vertical = placement.vertical;
-    }
-    return { geometry: candidate, horizontal, vertical, placement };
+    if (!source) return { geometry: candidate, horizontal, vertical, placement: null };
+    const sample = traceTexturePlacement(source.width, source.height, clip.size + clip.fuzz, horizontal, vertical, history !== null);
+    state.horizontal = sample.placement.horizontal;
+    state.vertical = sample.placement.vertical;
+    return { geometry: candidate, ...sample };
   }));
   return { rows, rowFrames, sources: sourceFrames[0], sourceFrames, byBall, frames };
 }

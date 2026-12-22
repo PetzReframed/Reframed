@@ -12,7 +12,7 @@ import { runInNewContext } from "node:vm";
 import { playerPackage } from "../../web/petz/player/package.js";
 import { dailyIndex, labelShadow, playerDesign } from "../../web/petz/player/frame.js";
 import { playerHex, HexFileError } from "../../web/petz/player/hex.js";
-import { playerDefinitions } from "../../web/petz/player/saved-colors.js";
+import { previewDefinitions } from "../../web/petz/editor/saved-appearance.js";
 import { CHECK_PALETTE, paletteBitmap, makeHexedBreed } from "./custom-breed-fixture.mjs";
 import { gameFilesAvailable, gameFile } from "./game-files.mjs";
 
@@ -964,12 +964,24 @@ test("Petz Player uses a breed's embedded bitmaps and declaration, with explicit
     await assert.rejects(playerHex({ species: "dog", adult: "[Species]\n2" }, { breed }), /breed file for this dog/);
   });
 
+test("a player uses saved dye groups and inherited line fills on both ages", () => {
+  const text = ["[Ballz Info]", "15 1 0 0 1 0 0 -1", "18 1 0 0 1 0 0 -1",
+    "[Linez]", "0 1 0 35 -1 -1 100 100", "[Paint Ballz]", "1 40 1 0 0 60 -1 0 -1 0 -1"].join("\n");
+  for (const ballColors of [new Map(), new Map([[0, 25]])]) {
+    const { adult, juvenile } = previewDefinitions({ appearance: { adult: { text }, juvenile: { text },
+      ballColors, groupColors: [8], eyelidOverride: null } });
+    assert.equal(adult, juvenile);
+    assert.ok(adult.includes(ballColors.size ? "0 1 0 -2 " : "0 1 0 35 "));
+    assert.match(adult, /1 40 1 0 0 7 -1 0 -1 0 -1/);
+  }
+});
+
 test("player definition overrides apply to base and added balls before saved paint", () => {
   const text = ["[Ballz Info]", "15 1 0 0 1 0 0 -1", "[Add Ball]", "0 1 2 3 25 1 0 1 0 0 9 0 0",
     "[Color Info Override]", "0 60 0 1", "1 30 0 0", "1 40", "[Outline Color Override]", "1 9",
-    "[Add Ball Override]", "1 -5 6 7", "[Fuzz Override]", "0 3"].join("\n");
-  const { adult, juvenile } = playerDefinitions({ appearance: { adult: { text }, juvenile: { text },
-    ballColors: new Map([[0, 75]]), eyelidOverride: null } });
+    "[Add Ball Override]", "1 -5 6 7", "[Fuzz Override]", "0 3", "[Whiskers]", "0 1", "0 0", "1 0"].join("\n");
+  const { adult, juvenile } = previewDefinitions({ appearance: { adult: { text }, juvenile: { text },
+    ballColors: new Map([[0, 75], [1, 76]]), eyelidOverride: null } });
   assert.equal(adult, juvenile);
   assert.match(adult, /75 1 0 3 1 0 0 1\n/);
   assert.match(adult, /0 -5 6 7 40 248 0 1 0 0 9 0 0 0\n/);

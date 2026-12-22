@@ -72,8 +72,8 @@ export function createPlayerLook(initialYaw, random = Math.random) {
 
 // Rotate a pupil relative to its eye. Rounding the two screen positions
 // independently makes a fixed gaze jitter when the head bobs.
-export function pupilOffset(frame, { ball, iris }, head, actor) {
-  const offset = frame[iris].map((v, i) => (v - frame[ball][i]) * 64);
+export function pupilOffset(frame, { ball, iris }, head, actor, pointScale = 256) {
+  const offset = frame[iris].map((v, i) => Math.trunc((v - frame[ball][i]) * pointScale / 4));
   const [x, y] = rotateNativeActorPoint(rotateHeadPoint(offset, head), actor);
   return [Math.round(x / 64) || 0, Math.round(y / 64) || 0];
 }

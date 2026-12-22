@@ -63,7 +63,11 @@ test("the hand clears the face only where the head crosses the scruff", () => {
 
 test("player materials keep the draw passes working without source records or attachment rules", () => {
   const source = appearance();
+  source.balls[0].noTextureRotate = true;
+  source.shading.contrast = 100;
   const model = visibleModel(source);
+  assert.equal(model.shading.contrast, 100);
+  assert.equal(model.balls[0].noTextureRotate, true);
   assert.doesNotMatch(JSON.stringify(model), /private|frameIds|rawFrames|sizing|parent"|offset"|sizeValue|breed/);
   assert.deepEqual(model.attachments.balls, [null]);
   assert.deepEqual(model.lines[0].extra, [-2]);
@@ -77,7 +81,8 @@ test("player materials keep the draw passes working without source records or at
     frames: [[[0, 0, 0], [10, 0, 3], [0, 1, 0], [10, 1, 3], [20, 0, 4]]],
     frameRotations: [model.balls.map(() => [0, 0, 0])], frameRadii: [model.balls.map(ball => ball.radius)],
   }, [[8, 0, 0]]);
-  const shaded = prepareNativeShading(prepareNativeDepthOrder(pose), 0);
+  const shaded = prepareNativeShading(prepareNativeDepthOrder(pose), pose.shading.contrast);
+  assert.equal(shaded.nativeShading.contrast, 100);
   assert.equal(shaded.nativeDepthOrder.activeCount, 5);
   assert.equal(shaded.nativeShading.frames[0].paintballs.length, 1);
 });
@@ -85,6 +90,8 @@ test("player materials keep the draw passes working without source records or at
 test("appearance fields cannot carry filenames, objects or arbitrary strings into a player", () => {
   for (const change of [
     m => m.species = "private",
+    m => m.shading.contrast = "private",
+    m => m.balls[0].noTextureRotate = "private",
     m => m.balls[0].texture = { path: "private" },
     m => m.lines[0].extra[0] = "private",
     m => m.paintballs[0].direction[1] = "private",

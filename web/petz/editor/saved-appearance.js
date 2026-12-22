@@ -1,6 +1,6 @@
 import { nativeCircleColor } from "../color-state.js";
-import { inspectLnzFields } from "../editor/lnz-fields.js";
-import { encodeLnzText } from "../editor/lnz-text.js";
+import { inspectLnzFields } from "./lnz-fields.js";
+import { encodeLnzText } from "./lnz-text.js";
 
 // PetSavedColorInfo applies after LNZ parsing. Use the final palette entry
 // so the preview's definition aliases cannot change an already resolved color.
@@ -9,10 +9,10 @@ function paletteEntry(color) {
   return nativeCircleColor(color);
 }
 
-export function playerDefinitions({ appearance }) {
-  const { ballColors, eyelidOverride } = appearance;
+export function previewDefinitions({ appearance }) {
+  const { ballColors, groupColors, eyelidOverride } = appearance;
   function painted({ text }) {
-    if (!ballColors?.size && eyelidOverride === null && !/\[(?:Color Info|Outline Color|Fuzz|Add Ball) Override\]/i.test(text)) {
+    if (!ballColors?.size && !groupColors?.some(color => color >= 0) && eyelidOverride === null && !/\[(?:Color Info|Outline Color|Fuzz|Add Ball) Override\]/i.test(text)) {
       return text;
     }
     const fields = inspectLnzFields(encodeLnzText(text)), changes = new Map();
@@ -47,9 +47,27 @@ export function playerDefinitions({ appearance }) {
         }
       }
     }
+    // Whisker ink comes from the definition, before the save paints the body.
+    const tips = new Set();
+    for (const { tokens } of fields.sections.get("whiskers") ?? []) {
+      const [start, end] = tokens;
+      if (start?.value === end?.value) break;
+      tips.add(end?.value);
+    }
     for (const [index, color] of ballColors ?? []) {
+      if (tips.has(index)) continue;
       const ball = fields.balls[index];
       if (ball) set(fields.token(ball.section, ball.row, ball.color), paletteEntry(color));
+    }
+    // A painted endpoint makes a flat line inherit the second ball's coat.
+    // Explicit first/second-ball fills already select the correct endpoint.
+    for (const { tokens } of fields.sections.get("linez") ?? []) {
+      const [start, end, , fill] = tokens;
+      if (fill?.value >= 0 && (ballColors?.has(start.value) || ballColors?.has(end.value))) set(fill, -2);
+    }
+    for (const { tokens } of fields.sections.get("paint ballz") ?? []) {
+      const color = groupColors?.[tokens[9]?.value];
+      if (color >= 0) set(tokens[5], paletteEntry(color));
     }
     const lid = "256 eyelid color";
     let suffix = "";

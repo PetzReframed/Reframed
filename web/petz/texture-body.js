@@ -1959,7 +1959,7 @@ export function prepareNativeShading(model, contrast, initialState = createNativ
   return { ...model, nativeShading: { contrast, states, frames } };
 }
 
-export function prepareNativeDepthOrder(model) {
+export function prepareNativeDepthOrder(model, history = null) {
   if (model.frameAddedActivity !== undefined) {
     throw new Error("Changing activity requires explicit command/reset history, not reset-once order preparation.");
   }
@@ -1977,10 +1977,10 @@ export function prepareNativeDepthOrder(model) {
         Number.isInteger(index) && index >= 0 && index < model.balls.length))) {
     throw new Error("Inactive ordering slots require explicit native head membership.");
   }
-  let { state } = setNativeDepthOrderGroup(createNativeDepthOrderState(model.baseBallCount, model.balls.length), {
+  let state = history?.state ?? setNativeDepthOrderGroup(createNativeDepthOrderState(model.baseBallCount, model.balls.length), {
     group: 0, value: 1, force: true,
     addedGroups: added.map(ball => ball.addGroup), headBalls: members ?? [],
-  });
+  }).state;
   const frames = model.frames.map((_, frame) => {
     nativeFrameBounds(model, frame);
     state = stepNativeDepthOrderState(state, {
@@ -1989,6 +1989,7 @@ export function prepareNativeDepthOrder(model) {
     });
     return state.order;
   });
+  if (history) history.state = state;
   return { ...model, nativeDepthOrder: { activeCount: state.activeCount, frames } };
 }
 
@@ -3110,7 +3111,7 @@ export function prepareBodyModel(base, {
   attachments = false, projections = false, moves = false, head = false, extensions = false, legs = false,
   ears = false, feet = false, sizes = false, scales = false, fatness = 50, age = null, ageAnatomy = false,
   headRotations = null, secondaryFrames = null, actorRotations = null, coordinateTransforms = null,
-  nativeAddedPoseMetadata = null,
+  nativeAddedPoseMetadata = null, retainUnscaledFrames = false,
 } = {}) {
   if (base.nativeShading !== undefined || base.nativeDepthOrder !== undefined || base.frameAddedActivity !== undefined ||
       base.actorRotationFrames !== undefined || base.coordinateTransformFrames !== undefined) {
@@ -3155,6 +3156,7 @@ export function prepareBodyModel(base, {
     base = rawMoveModel(base, { rotate: moves });
   }
   let model = projectBodyModel(base, { attachments, projections, nativeAddedPoseMetadata });
+  if (retainUnscaledFrames) model = { ...model, unscaledFrames: model.frames };
   if (headRotations !== null) {
     bodyTextureRequests(model);
     model = prepareNativeLiveHeadRotationModel(model, headRotations);
@@ -3314,7 +3316,7 @@ export class BaseTexturePreview {
   constructor(model, pixels, { eyelids = null, gaze = null, eyeBallStates = null,
     fur = null, lineFur = null, paintballs = false, ballViewport = null, lineViewport = null,
     nativeWhiskers = false, whiskerViewport = null, whiskerTwitchFrames = null,
-    preparedGeometryCache = null, texturedIrises = false, transparentIndex = null } = {}) {
+    preparedGeometryCache = null, texturedIrises = false, transparentIndex = null, textureHistory = null } = {}) {
     if (preparedGeometryCache !== null &&
         (typeof preparedGeometryCache?.get !== "function" || typeof preparedGeometryCache?.dispose !== "function")) {
       throw new Error("Prepared geometry caching requires a synchronous disposable frame cache.");
@@ -3539,17 +3541,20 @@ export class BaseTexturePreview {
         throw new Error("Per-frame ball remaps must retain the original texture dimensions.");
       }
       const diameter = diameters ? diameters[0] : Math.max(1, Math.round(ball.radius * BODY_SCALE * 2));
-      const trace = rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
-        source.width, source.height, diameters || diameter,
-        headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
-        model.actorRotationFrames ?? null);
+      // With no angle pointer the pen samples the center and adds no motion to paint textures.
+      const trace = ball.noTextureRotate ? model.frames.map(() => ({ horizontal: 0, vertical: 0, deltaX: 0, deltaY: 0 }))
+        : rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
+          source.width, source.height, diameters || diameter,
+          headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
+          model.actorRotationFrames ?? null, null, textureHistory ? (textureHistory.balls[index] ??= {}) : null);
       // Sources were validated above. Check the window without copying a
       // texture for every ball before the native surface pass samples it.
       texturePlacement(source.width, source.height, diameters ? diameters.find(value => value > 0) : diameter);
       this.traces.set(index, { source, sources, diameter, diameters, trace });
     });
     this.paintballModel = paintballs ? paintballDispatchModel(model, this.eyelids !== null) : null;
-    this.paintballs = paintballs ? preparePaintballRendering(this.paintballModel, pixels, this.traces, 0, this.ballAdmission) : null;
+    this.paintballs = paintballs ? preparePaintballRendering(this.paintballModel, pixels, this.traces, 0,
+      this.ballAdmission, textureHistory?.paint) : null;
     this.paintballPixels = paintballs ? pixels : null;
     this.paintballAngle = 0;
     this.paintballStats = null;
@@ -3595,8 +3600,12 @@ export class BaseTexturePreview {
     const cached = useCache ? this.preparedGeometryCache.get(frame) : null;
     const framePoints = useCache ? cached.points : this.model.frames[frame];
     const radii = useCache ? cached.radii : this.model.frameRadii?.[frame];
-    const balls = radii
-      ? material.balls.map((ball, index) => ({ ...ball, radius: radii[index] })) : material.balls;
+    const balls = radii || this.model.nativeColorState ? material.balls.map((ball, index) => {
+      const drawn = { ...ball, radius: radii?.[index] ?? ball.radius };
+      // Both whisker passes use the tip color stored by the LNZ reader, independent of depth.
+      if (ball.whiskerTip) drawn.color = ball.whiskerColor ?? this.model.balls[index].color;
+      return drawn;
+    }) : material.balls;
     const drawFrames = useCache ? this.model.frames.slice() : this.model.frames;
     if (useCache) drawFrames[frame] = framePoints;
     const frameModel = { ...this.model, balls, lines: material.lines, frames: drawFrames };
@@ -3604,7 +3613,7 @@ export class BaseTexturePreview {
       const points = framePoints, surfaces = new Map();
       const irises = new Set(this.eyelids ? ["left", "right"].map(side => this.eyelids.eyes[side].iris) : []);
       validateWhiskers(this.model).forEach(({ start, end }, index) => {
-        const tip = material.balls[end];
+        const tip = balls[end];
         const inactive = this.model.frameAddedActivity === undefined
           ? tip.addGroup !== undefined && tip.addGroup !== 0 : !ballActiveAtFrame(this.model, end, frame);
         if (!ballVisibleAtFrame(this.model, start, frame) || !radii[start] ||
