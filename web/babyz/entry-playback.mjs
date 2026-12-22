@@ -996,7 +996,6 @@ const PLANS = {
       goals.setupGoToStep(plan, 4);
     } else if (plan.step === 8) {
       page.listenEyes(false);
-      page.lessonFinished(sprite);
       goals.planSuccess();
     } else if (plan.step % 4 === 1) {
       if (!sprite.rect && !page.toyThere(sprite)) return goals.planFailure();
@@ -2205,6 +2204,7 @@ export function createGoalManager(page) {
     if (goal.id === 36 && goal.status === 3) {
       // Recheck the room after teaching. A second copy can now be closest.
       const toy = page.findWant(goal.lesson.concept);
+      page.lessonFinished(goal.sprite, toy);
       if (toy) {
         deleteAll(0);
         goal.priority = 100;
@@ -3105,7 +3105,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
                           dramaOne: [], dramaTwo: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
                           cry: null, soothed: 0, soothedAt: -Infinity, disciplined: 0, wanted: -1,
                           tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: [],
-                          dramaSix: []} : null;
+                          dramaSix: [], repeatAfterLesson: 0} : null;
   if (voice) {
     // Stock house actors share the CU body actions. SH and CR have their own layered
     // scripts and sound lists. A private page already carries the chosen child.
@@ -3135,6 +3135,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
       if (lesson) lesson.textContent = !teach || section?.liveSpeech?.lesson ? "" :
         result === "teach" ? "Wait for the baby to try the word. Yes or No comes later." :
         result === "repeat" ? "Place a matching toy nearby. The baby can still repeat the word." :
+        result === "playing" ? "Give the baby a moment after the last lesson." :
         result === "picture" ? "That matches a picture on this page." :
         result === "page" ? "Try a word for a picture on the open page." :
         "Try again when the baby is playing on the floor.";
@@ -3919,8 +3920,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     lookAtSprite: sprite => sprite.rect ? lookAtTarget({sprite}) : lookAt(sprite.toy ?? sprite),
     looksAt: toy => baby.follows === toy, lookAt,
-    lessonFinished(toy) {
+    lessonFinished(toy, playToy) {
       seat.lookedAtToy = toy;
+      // Goal 36 sets +0x75c4 only when the new search finds a toy for play (0x54f438).
+      // RunUpdate counts down once per baby update, including time in the hand (0x5876d8–0x58770b).
+      if (playToy) voice.repeatAfterLesson = baby.developmentTicks + 42;
     },
     speechStage: () => baby.development[1],
     phrase: () => voice.phrase, loud: () => voice.loud,
@@ -5335,6 +5339,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
             reportLesson(goals.active());
             return "teach";
           }
+          // Only the fallback to goal 29 waits. A fresh toy lesson can start sooner (0x59a811–0x59a82f).
+          if (baby.developmentTicks < voice.repeatAfterLesson) return "playing";
           goals.addGoal({id: 29, priority});
           return "repeat";
         }

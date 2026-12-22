@@ -814,6 +814,19 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "byte ptr [eax + 0x15f], 1"), ("mov", "dword ptr [ecx + 0x44], 0x20"),
                           ("mov", "dword ptr [edx + 0x34], 5")])
 
+    def test_play_after_a_toy_lesson_postpones_goal_29_for_42_updates(self):
+        # After the new search finds a toy, goal 36 sets the counter before it finishes.
+        self.assertEqual(self.at(0x54f438), [("mov", "dword ptr [ecx + 0x75c4], 0x2a")])
+        # RunUpdate uses a pointer 0x3b50 into the baby. Decrement once, stopping at zero.
+        self.assertEqual(self.at(0x5876d8, 0x5876de, 0x5876e7, 0x5876f3, 0x5876fa, 0x587702),
+                         [("mov", "eax, dword ptr [edx + 0x3a74]"), ("sub", "eax, 1"),
+                          ("mov", "dword ptr [ecx + 0x3a74], eax"), ("cmp", "dword ptr [edx + 0x3a74], 0"),
+                          ("jge", "0x58770c"), ("mov", "dword ptr [eax + 0x3a74], 0")])
+        # Restore the baby pointer for HandleVoiceRecognition. Goal 29 waits for the same field.
+        self.assertEqual(self.at(0x588068, 0x58807a, 0x59a828, 0x59a82f),
+                         [("sub", "ecx, 0x3b50"), ("call", "dword ptr [edx + 0x79c]"),
+                          ("cmp", "dword ptr [eax + 0x75c4], 0"), ("jg", "0x59aaa3")])
+
     def test_plan_32_promotes_a_beginner_before_the_next_word_can_train_it(self):
         # One skill read precedes promotion and training. The latter uses the saved stage.
         self.assertEqual([self.slot(BABY_VTABLE, off) for off in (0x624, 0x628)], [0x44a03c, 0x44a074])

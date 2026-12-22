@@ -7943,8 +7943,69 @@ function groupLesson(wait = 45) {
   learner.hear(93, 0, true);
   learner.updates(wait);
   assert.equal(learner.resumes().at(-1), "teach");
-  return {audience, learner, other};
+  return {audience, learner, other, toys};
 }
+
+function playAfterLesson() {
+  const {audience, learner, other, toys} = groupLesson();
+  // Hearing the other baby's name ends the lesson. Stop on the first update of the new play goal.
+  learner.hear(2, 1000);
+  for (let i = 0; i < 10 && learner.resumes().at(-1) === "teach"; i++) learner.update();
+  assert.equal(learner.resumes().at(-1), "playWithSprite", learner.resumes().join(", "));
+  audience.value = "learner";
+  return {audience, learner, other, toys};
+}
+
+test("play after a toy lesson postpones ordinary repetition for 42 updates even if the toy goes away", () => {
+  const {learner, toys} = playAfterLesson();
+  const status = learner.nodes["babyz-lesson"] = {};
+  learner.hear(93, 0, true);
+  assert.match(status.textContent, /moment/);
+  learner.hear(93, 1);
+  toys.length = 0;
+  learner.updates(41);
+  assert.equal(learner.resumes().includes("reactToSound"), false);
+  assert.deepEqual(learner.sent("word-strength"), []);
+  learner.hear(93, 1, true);
+  assert.match(status.textContent, /moment/);
+  learner.update();
+  learner.hear(93, 1, true);
+  assert.match(status.textContent, /repeat/);
+  learner.updates(6);
+  assert.equal(learner.resumes().at(-1), "reactToSound");
+  assert.equal(learner.sent("word-strength").length, 1);
+});
+
+test("play after a toy lesson still allows praise, a second matching toy and another listener", () => {
+  const {audience, learner, other, toys} = playAfterLesson();
+  learner.hear(3, 2);
+  assert.equal(learner.state.voice.soothed, 1);
+  const second = movableToy(500, 666);
+  second.dataset.toyKind = "pink-rag-doll";
+  second.id = "second-doll";
+  toys.splice(0, 1, second);
+  learner.hear(93, 0, true);
+  learner.updates(5);
+  assert.equal(learner.resumes().at(-1), "teach");
+  audience.value = "other";
+  other.hear(93, 0);
+  other.updates(5);
+  assert.equal(other.resumes().at(-1), "reactToSound");
+});
+
+test("a toy lesson without follow-up play leaves ordinary repetition available", () => {
+  const {learner, toys, audience} = groupLesson();
+  // Remove the only matching toy before a new search can find it.
+  toys.length = 0;
+  learner.hear(2, 1000);
+  learner.updates(5);
+  assert.equal(learner.sent("lesson-turn").at(-1).turn, "");
+  assert.equal(learner.state.voice.repeatAfterLesson, 0);
+  audience.value = "learner";
+  learner.hear(93, 0);
+  learner.updates(5);
+  assert.ok(learner.resumes().includes("reactToSound"), learner.resumes().join(", "));
+});
 
 test("recognizing a name during a lesson ends the turn for a different baby", () => {
   const {audience, learner} = groupLesson();
