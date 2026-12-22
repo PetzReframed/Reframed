@@ -30,10 +30,13 @@ const GROUPS = {
   "follow-46-1-": [2, "13,13"], "follow-3-13-": [1, "3,13"], "follow-13-3-": [1, "13,3"], "poop-64-": [2, "13,13"],
   "tickle-686-": [3, "69,69"], "tickle-3-69-": [1, "3,69"], "tickle-69-3-": [1, "69,3"], "tickle-683-": [2, "67,67"],
   "tickle-3-67-": [1, "3,67"], "tickle-67-3-": [1, "67,3"], "tickle-689-": [2, "70,70"], "tickle-3-70-": [1, "3,70"],
-  "tickle-70-3-": [1, "70,3"],
+  "tickle-70-3-": [1, "70,3"], "idle-3-2-": [1, "3,2"], "idle-2-": [1, "2,2"], "idle-2-3-": [1, "2,3"],
+  "follow-2-10-": [1, "2,10"], "follow-10-2-": [1, "10,2"], "follow-43-0-": [2, "10,10"],
+  "follow-43-1-": [2, "10,10"], "music-60-": [2, "10,10"],
 };
 const SCRIPTS = {
-  actions: {}, frames: {64: "poop-64-"}, variants: {46: ["follow-46-0-", "follow-46-1-"]},
+  actions: {10: [[["playAction2", 1, 1]]]}, frames: {1: "idle-2-", 64: "poop-64-"},
+  variants: {46: ["follow-46-0-", "follow-46-1-"]},
   tickle: {groups: {686: "tickle-686-", 683: "tickle-683-", 689: "tickle-689-"}},
 };
 // The first sound of each giggle, which names it in the tests: a layered action of three frames.
@@ -46,7 +49,7 @@ const NO = 396, YES = 0;
 // where it is, so its draw rectangle is (483, 543) to (517, 607). `word` is the word every random draw gives, which a
 // test changes between updates. With `voice` the pose view holds the baby's voice, and `brain3` is brain value 3. The
 // page draws the baby's eyelids, as asks() tells, and with `feels` the baby keeps its emotions.
-function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
+function tickleBaby({voice = false, brain3 = "50", feels = false, gestures = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -75,8 +78,10 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12],[63,0,-30,10],[35,0,-38,4]]", grabCenter: "0,0",
                                      holdCenter: "0,0", landingBall: "0,5", frameHeight: "24", headBall: "0,-30",
                                      handBall: "0,20", pickupSequence: "held-reference-", ...extra}});
+  const scripts = gestures ? {...SCRIPTS, variants: {...SCRIPTS.variants,
+    43: ["follow-43-0-", "follow-43-1-"], 60: ["music-60-"]}} : SCRIPTS;
   const nodes = {
-    "baby-touch": {}, "baby-eyes": {}, "baby-scripts": {dataset: {scripts: JSON.stringify(SCRIPTS)}},
+    "baby-touch": {}, "baby-eyes": {}, "baby-scripts": {dataset: {scripts: JSON.stringify(scripts)}},
     "baby-energy": {dataset: {energy: "50", brain3}},
   };
   for (const id of ["entry-reference-0", "held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
@@ -130,12 +135,15 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
       return detail;
     },
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws Babble,
-    // the goal word 0 draws, which plays action 2 again each time it ends.
-    land() {
+    // the goal word 0 draws, which plays action 2 again each time it ends. Word 804 draws Idle instead,
+    // whose short action 10 here takes the baby to action 1, sitting in state 2.
+    land(idle = false) {
       handlers.pointerdown(event("pointerdown", 500, 300, 1));
       handlers.pointermove(event("pointermove", 500, 590, 1));
       handlers.pointerup(event("pointerup", 500, 590, 0));
-      assert.deepEqual(baby.updates(2), [["landing-1"], ["planner-0"]]);
+      if (idle) baby.word = 804;
+      assert.deepEqual(baby.updates(2), [["landing-1"], [idle ? "idle-3-2-0" : "planner-0"]]);
+      if (idle) assert.deepEqual(baby.update(), ["idle-2-0"]);
     },
     // The movable toy module marks the toy the hand holds on the scene, and the pointer that holds it moves.
     hold(kind, x, y) {
@@ -313,6 +321,46 @@ test("a Rag held on the baby's head starts the tickle, which plays by the region
   assert.deepEqual(baby.update(), ["crib-sit-0"]);
   assert.deepEqual(baby.kinds("resume"), ["babble", "babble"]);
   assert.deepEqual(baby.updates(2), [["crib-sit-0"], ["crib-sit-0"]]);
+});
+
+test("the tickle keeps the baby's sitting pose for slow and fast gestures and for settling back down", () => {
+  const baby = tickleBaby({gestures: true});
+  baby.land(true);
+  baby.word = NO;
+  baby.hold("rag", 500, 590);
+  // The first movement counts as 1. In region 6 the baby goes straight to the general gesture.
+  assert.deepEqual(baby.updates(3), [["follow-2-10-0"], ["follow-43-1-0"], ["follow-43-1-1"]]);
+  assert.equal(baby.state.action, 43);
+  baby.move(510, 590);
+  assert.deepEqual(baby.updates(2), [["music-60-0"], ["music-60-1"]]);
+  assert.equal(baby.state.action, 60);
+  baby.release(510, 590);
+  baby.word = YES;
+  assert.deepEqual(baby.updates(2), [["follow-10-2-0"], ["idle-2-0"]]);
+});
+
+test("the tickle redraws its sitting pose below five percent only after pushing the chosen action", () => {
+  for (const draw of [4, 5]) {
+    const baby = tickleBaby({gestures: true});
+    baby.land(true);
+    baby.word = 4 * draw;
+    baby.hold("rag", 500, 590);
+    // Both draws are below 10 and play the current pose. Only 4 redraws, choosing 2 with a draw below 50.
+    assert.deepEqual(baby.update(), ["idle-2-0"]);
+    assert.equal(baby.state.action, 1);
+    baby.word = NO;
+    assert.deepEqual(baby.update(), [draw === 4 ? "idle-2-3-0" : "follow-2-10-0"]);
+    assert.equal(baby.state.action, draw === 4 ? 46 : 43);
+  }
+});
+
+test("the tickle uses action 2 on a limited page missing the first pose's gestures", () => {
+  const baby = tickleBaby();
+  baby.land(true);
+  baby.word = NO;
+  baby.hold("rag", 500, 590);
+  assert.deepEqual(baby.updates(3), [["idle-2-3-0"], ["follow-3-13-0"], ["follow-46-1-0"]]);
+  assert.equal(baby.state.action, 46);
 });
 
 test("a tickled baby looks wide-eyed or pleased, and normal, wide-eyed or sad once its tickle may end", () => {

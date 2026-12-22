@@ -623,7 +623,7 @@ With fewer than five frames left and byte `0x7568` set, the state keeps the curs
 - Otherwise `HasUserStoppedTickling` (slot `+0x740`, VA `0x5cebc2`) answers false only when the cursor moved or the hand holds a brush-type toy, the cursor lies in the baby's draw rectangle grown by 10 pixels and the button was down in one of the last four updates. A stop at a 20 percent draw enters state 30.
 - Otherwise byte `0x7568` is set. `IsPetGettingMoreIntimate` (slot `+0x734`, VA `0x5ce4d7`) compares the newest modes, as many as `MapTraitToRange(1, 10, 6)` gives, and for equal modes of 2 draws 15 percent. When it fails or the player stopped, the mode stays, and otherwise the baby looks forward. A hand with a brush-type toy sets mode 2.
 - Region 0 plays the core pose. Regions 1, 7 and 3 play their action at an 80 percent draw each (pushes at `0x5cdb4b`, `0x5cdb8b`, `0x5cdbcb`). Otherwise a 10 percent draw plays the core pose, and failing that the baby plays action 46 or 64 for core pose 2, and 43 or 60 for core pose 1: the first of each pair when the cursor moved less than 10 pixels.
-- A 5 percent draw then draws the core pose again, 1 or 2 at even odds.
+- Only after pushing this general response does a 5 percent draw choose the next pose. A draw below 50 gives action 2, otherwise action 1 (`0x5cdc7a–0x5cdccc`).
 
 The exit frees mood and talk, removes the emotion and, unless state 30 follows, adds emotion 0 of strength 25 and priority 50 for `rand2(4, 10)` seconds.
 
@@ -655,7 +655,7 @@ A stranger starts with the [usual introduction](#greeting-a-playmate). A baby al
 The page differs in these ways:
 
 - A toy follows the pointer only while the button is down, so the hand's point is the pointer's while a toy is held by the pointer. A toy carried with the keyboard has no point and tickles nothing.
-- The core pose is always action 2. Actions 43 and 60, core pose 1's, are not held, and the draws that would choose them are still made.
+- The [sitting pose and tickle gestures](bugs/port/tickling-gestures.md) follow the baby's script state at the start of the tickle. States 2, 10, 22, 29 and 37 to 39 give action 1. The house reuses the music scripts for gestures 43 and 60. A limited preview missing that pose or its gestures keeps action 2 and its gestures 46 and 64. State 30 uses the last chosen pose when the hand stops.
 - Releasing the button or leaving a seat restores the browser cursor immediately. Standalone room previews without the house cursor data keep the default pointer. The tickle [counts as play](bugs/port/saved-play-time.md). Its separate reward is left out. The face, the eyes and the looks are drawn ([the emotions on the pages](live-drawing.md#the-emotions-on-the-pages), [the lids on the pages](live-drawing.md#the-lids-on-the-pages), [the looks on the pages](live-drawing.md#the-looks-on-the-pages)).
 - A [tug on a held toy](toys.md#playing-with-the-toy) takes precedence over tickling (`0x588110–0x58812e`, `0x55b5f5`). The [toy tests](../../tests/babyz/room-toys.test.mjs) check the count, hand reservation and cancellation. The [baby tests](../../tests/babyz/idle-goal.test.mjs) check the reaction and leaving the room. The [installation comparison](../../tests/babyz/test_installed_tickling.py) checks the calls, rectangle and draws.
 - Outside [standing practice](#standing-practice), bytes `0x51e0` to `0x51e2` are taken as clear, and the can's check for the [travelling toy chest](rooms.md#the-travelling-toy-chest) at global `0x7c905c` is left out.
@@ -1428,6 +1428,7 @@ These deviations remain:
 | [The petting hand was missing](bugs/port/the-petting-hand-was-missing.md) | A bare stroke turns the hand and plays one of four sounds. |
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [A tickled baby missed a chance to ask for a diaper change](bugs/port/diaper-tickle.md) | A touch on a dirty diaper can prompt a word or an attempt. |
+| [Tickling always used the same sitting pose](bugs/port/tickling-gestures.md) | A tickled baby's gestures depend on the sitting pose and how far the hand moved. |
 | [Babies missed feeding tools, flowers and butterflies](bugs/port/learning-care-tools-and-flowers.md) | A baby can recognize a feeding tool in the hand, a rooted flower or a butterfly in flight. |
 | [Idle play ignored toy values](bugs/port/toy-choice-filters.md) | The baby checks each copy of a toy before choosing one for ordinary play. |
 | [Idle play skipped toy discovery](bugs/port/idle-play-and-toy-familiarity.md) | A baby can discover an unfamiliar toy before learning its name and choose familiar toys during ordinary play. |

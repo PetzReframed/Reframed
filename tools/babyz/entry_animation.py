@@ -451,8 +451,9 @@ HAND_BITE = ("hand-bite", 344)
 # head's ball 63, 683 for one in that of the diaper's balls and 689 for one in that of the feet's balls 59 and 60
 # (VA 0x5cdb47-0x5cdbd7, WhichRegionBeingPet at VA 0x5ce90d), each in a state of its own, which
 # BuildTransition reaches from the sitting state 3 and leaves for it. Each action's script shows its first frame, cue 24
-# and the rest. Otherwise the state pushes action 2, or action 46 or 64 in state 13, which the follow-up's and the
-# poop's groups play, and it giggles with the layered actions 21, 22, 24 and 26 (VA 0x5cd3c9-0x5cd41a).
+# and the rest. The general response uses the sitting pose or a gesture (VA 0x5cdbe3-0x5cdc7a). Music supplies
+# actions 43 and 60 in state 10 for pose 1. The follow-up and poop supply 46 and 64 in state 13 for pose 2.
+# The giggles use the layered actions 21, 22, 24 and 26.
 TICKLE_ACTIONS = {686: 69, 683: 67, 689: 70}
 TICKLE_GIGGLES = (21, 22, 24, 26)
 # The reaction to music (babyz/autonomous-play.md#reacting-to-music). BabyPlanDanceSingOrListen plays metascript 382,

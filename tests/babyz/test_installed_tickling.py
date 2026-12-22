@@ -186,6 +186,31 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5cdb8b, "68ab020000")
         self.same(0x5cdbcb, "68b1020000")
 
+    def test_the_sitting_pose_and_movement_choose_the_tickle_gesture(self):
+        # State 49 keeps GetNearestActionForCorePose(0) at +0x7614, replacing anything but 2 and 1 with 2.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x994, 4))[0], 0x5942ad)
+        self.same(0x5ccfa1, "6a008b4de88b118b4de8ff92940900008b4de8898114760000")
+        self.same(0x5ccfbd, "83ba147600000274198b45e883b81476000001740d8b4de8c7811476000002000000")
+        # Region 0 pushes the pose directly. A general response uses the pose below 10 percent.
+        self.same(0x5cdb00, "837dec00751d8b4de88b911476000052")
+        self.same(0x5cdb18, "ff92e8080000e9af010000")
+        self.same(0x5cdbf6, "83fa0a0f9cc025ff00000085c07414")
+        self.same(0x5cdc0b, "8b8214760000898120540000eb4f")
+        # Below 10 pixels the choice is 46 minus 3 unless the pose is 2, otherwise 64 minus 4 by the same rule.
+        self.same(0x5cdc19, "837de40a7d1e")
+        self.same(0x5cdc22, "8b911476000083ea02f7da1bd283e2fd83c22e")
+        self.same(0x5cdc40, "8b881476000083e902f7d91bc983e1fc83c140")
+        # Push +0x5420, then below 5 percent draw again. Below 50 gives pose 2, the rest pose 1.
+        self.same(0x5cdc6b, "8b9120540000528b45e88b108b4de8ff92e8080000ff152c846c00")
+        self.same(0x5cdc93, "83fa050f9cc025ff00000085c07430ff152c846c00")
+        self.same(0x5cdcb5, "83fa320f9cc025ff000000f7d81bc0f7d883c0018b4de8898114760000")
+        # Every entry mode from 2 to 6 in state 30 uses the retained pose.
+        self.same(0x5ce16a, "83e802898564ffffff83bd64ffffff047759")
+        self.assertEqual(struct.unpack("<5I", self.read(0x5ce213, 20)), (0x5ce189, 0x5ce1a3) + (0x5ce1bd,) * 3)
+        self.same(0x5ce18c, "8b821476000050")
+        self.same(0x5ce1a6, "8b881476000051")
+        self.same(0x5ce1c0, "8b911476000052")
+
     def test_tickling_can_ask_for_a_dirty_diaper_to_be_changed(self):
         # BabyStateTickling::Execute checks layer 0 before PetzInfo's dirty diaper byte.
         self.same(0x5cd386, "6a00")

@@ -10169,6 +10169,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // the Rag, the Towel, the Blue Brush or the Watering Can.
   const tickles = scripts?.tickle;
   const ticklePlays = Boolean(tickles) && Boolean(scripts.variants?.["46"]) && Boolean(scripts.frames?.["64"]);
+  // Limited previews can lack the alternate sitting pose or its follow-up and music gestures.
+  const firstTicklePose = scripts?.frames?.[1] && scripts.variants?.[43]?.length && scripts.variants?.[60]?.length;
   // A press on the room background that did not lift the baby can stroke it. Capture that pointer so a release
   // outside the room ends the stroke too. A press on a control or a toy never starts a bare stroke.
   let hand = null;
@@ -10369,14 +10371,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // set, which no routine sets, and enters state 49. Its entry clears byte 0x7568, the cursor's point at 0x5354 and
     // the two counts, draws once, looks at the player, takes the baby's freedom of mood and talk, adds emotion 0 of
     // strength rand2(25, 75) about the player and takes the action of core pose 0 nearest the script state, or action 2
-    // when that is neither 1 nor 2. It also asks for normal eyes (0x5cce79). The page plays action 2 whatever the
-    // state: it holds actions 46 and 64, which follow action 2, and not 43 and 60, which follow action 1. The state's
-    // first update runs in the same call.
+    // when that is neither 1 nor 2 (0x5ccfab–0x5ccfd5, field 0x7614). It also asks for normal eyes (0x5cce79).
+    // The state's first update runs in the same call.
     setPetMode(2);
     leaveTickle(49);
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
-    seat.tickle = {state: 49, count: 0, played: 0, point: null, entry: 0};
+    const pose = firstTicklePose && corePose() === 1 ? 1 : 2;
+    seat.tickle = {state: 49, count: 0, played: 0, point: null, entry: 0, pose};
     turnedBack = false;
     random();
     look("user");
@@ -10458,10 +10460,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 20. Otherwise byte 0x7568 is set, the mode is kept, or the baby looks forward as the petting gets more intimate,
     // and a hand that holds one of the four toys sets mode 2. Then the baby pushes an action by the region the hand
     // pets: the core pose's for no region, action 686 for region 1, 683 for region 7 and 689 for region 3, each at a
-    // percent draw below 80, and otherwise the core pose's at a percent draw below 10 and else action 46 for a cursor
-    // that moved less than 10 pixels and action 64 for one that moved more, which field 0x5420 keeps. After those a
-    // percent draw below 5 draws the core pose again, 1 or 2, of which the page makes the draws. The count of actions
-    // rises (0x7564) and the state pops.
+    // percent draw below 80. Otherwise field 0x5420 takes the pose at a draw below 10 or a gesture for that pose
+    // and the distance moved. Only after pushing this action can the baby switch poses (0x5cdc7a–0x5cdccc).
+    // The count of actions rises (0x7564) and the state pops.
     const moved = cursorMovement(tickle);
     const region = petRegion(petBall());
     if (petModes[0] === 2 && percentChance(30) && region > 2 && region < 6) {
@@ -10485,14 +10486,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!moreIntimate() || stopped) setPetMode(petModes[0]);
     else look("forward");
     if (petToy()) setPetMode(2);
-    if (region === 0) pushPlay(2);
+    if (region === 0) pushPlay(tickle.pose);
     else if (region === 1 && percentChance(80)) push(tickles.groups["686"]);
     else if (region === 7 && percentChance(80)) push(tickles.groups["683"]);
     else if (region === 3 && percentChance(80)) push(tickles.groups["689"]);
     else {
-      baby.action = percentChance(10) ? 2 : moved < 10 ? 46 : 64;
+      if (percentChance(10)) baby.action = tickle.pose;
+      else if (tickle.pose === 1) baby.action = moved < 10 ? 43 : 60;
+      else baby.action = moved < 10 ? 46 : 64;
       pushPlay(baby.action);
-      if (percentChance(5)) percentChance(50);
+      if (percentChance(5)) tickle.pose = percentChance(50) || !firstTicklePose ? 2 : 1;
     }
     tickle.played++;
     popFloor();
@@ -10521,7 +10524,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     if ((mode !== 2 && percentChance(75)) || percentChance(37)) setPetMode(mode - 1);
-    if (tickle.entry >= 2 && tickle.entry <= 6) pushPlay(2);
+    if (tickle.entry >= 2 && tickle.entry <= 6) pushPlay(tickle.pose);
     popFloor();
   }
   function cleanUpAfterTickling() {
