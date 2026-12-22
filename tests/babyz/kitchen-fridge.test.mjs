@@ -135,7 +135,7 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
   }
   const timers = [];
   const clock = {
-    setTimeout(callback, delay) { assert.equal(delay, stains ? 1000 / 14 : 30); timers.push(callback); return callback; },
+    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     localStorage,
   };
@@ -545,6 +545,21 @@ test("the delay counts moving updates before a serving can hit the wall", () => 
   assert.deepEqual(words, [0, 7]);
   tick();
   assert.equal(marks()[0].getAttribute("href"), "7");
+  assert.equal(timers.length, 0);
+});
+
+test("a spat serving can start a drip on its fourth 30 ms update", () => {
+  const {tick, fling, marks, words, timers} = stainKitchen();
+  // PossiblyVomitOrThrowFood sets the delay to four (0x5a130a). The fling includes the first update.
+  fling([145, 60], [19, 0], {delay: 4, dx: 2});
+  tick();
+  tick();
+  assert.deepEqual(words, [19, 0]);
+  assert.equal(marks().length, 0);
+  tick();
+  assert.equal(marks()[0].getAttribute("href"), "drip");
+  tick();
+  assert.equal(marks()[0].getAttribute("href"), "0");
   assert.equal(timers.length, 0);
 });
 

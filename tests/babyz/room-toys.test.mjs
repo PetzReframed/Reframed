@@ -1069,9 +1069,9 @@ function kitchenRag(sounds) {
   return {rag, pose, shown, scene};
 }
 
-test("a held Sponge wipes only visible stain centres inside its frame inset by five", () => {
+test("a held Sponge checks visible stain centres inside its frame inset by five every 30 ms", () => {
   const sounds = [], draws = [], wiped = [];
-  const {clock, advance} = clockWith(keptIn(new Map()), () => (draws.shift() ?? 0) * 4 / 32768, 1000 / 14);
+  const {clock, advance} = clockWith(keptIn(new Map()), () => (draws.shift() ?? 0) * 4 / 32768);
   const {rag: sponge, scene, shown} = kitchenRag(sounds);
   sponge.id = "kitchen-sponge-closet-1";
   sponge.dataset.toyKind = "sponge";
@@ -1092,7 +1092,7 @@ test("a held Sponge wipes only visible stain centres inside its frame inset by f
   scene.querySelectorAll = selector => selector === "[data-food-stain]" ? marks : [];
   bindNurseryToy(sponge, clock);
   sponge.listeners.pointerdown({...HAND, clientX: 400, clientY: 400});
-  draws.push(25, 24);
+  draws.push(25, 24, 24);
   advance();
   assert.deepEqual(sounds, ["babyz-sponge-pickup", "babyz-sponge-scrub"]);
   assert.deepEqual(wiped, [[130, 130]]);
@@ -1100,6 +1100,7 @@ test("a held Sponge wipes only visible stain centres inside its frame inset by f
   // The other mark can disappear on the next update, before the filmstrip runs out.
   advance();
   assert.deepEqual(wiped, [[130, 130], [105, 105]]);
+  assert.deepEqual(draws, []);
   for (let i = 0; i < 3; i++) {
     assert.deepEqual(shown(), ["Scrubbing " + i]);
     advance();

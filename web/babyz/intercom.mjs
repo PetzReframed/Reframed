@@ -729,7 +729,7 @@ export function bindToyMotion(doc, clock = globalThis) {
       waiting = update;
       detail.addVelocity = addVelocity;
       moving.add(run);
-      timer = timers.setTimeout(run, detail.collide ? 1000 / 14 : 30);
+      timer = timers.setTimeout(run, 30);
     }
     const position = () => /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
     // A portion can stick to rows 10 or 11 between moves, including on the update it comes to rest.
@@ -1313,7 +1313,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   let previousSlot, previousCribX, previousFloat, floating = null, fromChest = null;
   const pending = new Map();
   const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
-  const frameTime = book || (sponge && scene.querySelector(".food-stains")) ? 1000 / 14 : motionTime;
+  const frameTime = book ? 1000 / 14 : motionTime;
   function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime, addVelocity) {
     // The Red Toy Car takes its physics step before it drives and only while its room is shown.
     if (car && kind === "motion") {

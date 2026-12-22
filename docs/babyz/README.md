@@ -360,6 +360,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | Babies can flex their fingers while reaching for a toy and talking. |
 | [Bringing a baby home played the ordinary room entrance](bugs/port/visitor-landing.md) | Visitors arrive from the left and greet the player as they settle. |
 | [A baby missed a chance to answer a first gift](bugs/port/first-gift-word.md) | A playmate can learn a missing toy word when accepting a gift and reply before playing. |
+| [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md) | The Sponge can wipe away a mark on each room update. |
 | [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | A travelling Spoon can leave marks in another room. A Sponge wipes them away. |
 | [Carrying a baby paused the wait between requests](bugs/port/request-waits-while-held.md) | Request waits continue in the hand. Answering a request starts the next wait. |
 | [A crying baby finished a request in its ordinary voice](bugs/port/crying-voice.md) | A spoken request keeps the crying tone while the baby is upset. |

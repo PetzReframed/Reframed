@@ -310,7 +310,7 @@ The far right rectangle extends off screen. The second spans both middle panes. 
 
 ## Food stains
 
-Flick a loaded Spoon or watch a baby throw food. You can take the Spoon and Sponge to another room in the [toy chest](rooms.md#the-travelling-toy-chest). A serving can stick to a door, a window, the wall or the floor. It can leave a drip that runs down a little before it stops. Hold the [Sponge](toys.md#the-sponge) over the mark to wipe it away. Each room keeps up to 20 stains, including those on an open door or pane. Reloading returns a drip in its final shape at its saved centre.
+Flick a loaded Spoon or watch a baby throw food. You can take the Spoon and Sponge to another room in the [toy chest](rooms.md#the-travelling-toy-chest). A serving can stick to a door, a window, the wall or the floor. It can leave a drip that runs down a little before it stops. Hold the [Sponge](toys.md#the-sponge) over the mark to wipe it away. The drip and the Sponge advance on the same [30 ms updates](autonomous-play.md#update-timing) as the flying food. Each room keeps up to 20 stains, including those on an open door or pane. Reloading returns a drip in its final shape at its saved centre.
 
 The [Kitchen controls](../../web/babyz/kitchen-fridge.mjs) follow `Sprite_FoodBlob::HandleBabyCollisions` (`0x62682d`). On a [collision check](feeding.md#the-food-splat) the entire drawn rectangle must fit row 10 or row 11 of [the current room](rooms.md#ledges-and-adjacency-regions). Adjacent rectangles can cover it together. The game tries the wall first, skipping a point on a prop in state 1, then the floor (`0x626e9e–0x627280`). It counts existing marks of type 29 including hidden ones before creating a new one (`0x627350–0x627538`).
 
@@ -504,6 +504,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | [Kitchen cabinets refused a Rag or Medicine Bottle from another room](bugs/port/visiting-cabinet-toys.md) | A free shelf now takes either item from the Clothes Closet and keeps it across reloads. |
 | [A rejected Spoon slot](bugs/port/rejected-chest-slot.md) | A Spoon could reclaim a chest slot on a later visit. |
 | [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |
+| [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md) | The Sponge can wipe away a mark on each room update. |
 | [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | Fling food in another room and use a Sponge to wipe it up. |
 | [Play toys fell through the high chair tray](bugs/port/high-chair-play-toys.md) | Bring toys to the Kitchen and leave them on either tray for a seated baby. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |

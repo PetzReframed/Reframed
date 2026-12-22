@@ -348,7 +348,7 @@ The Kitchen's food closet lists the Sponge in its slot 1 ([the food closet](kitc
 
 **On the pages.** The Kitchen and the [house](travel.md#the-prepared-house-page) keep a hidden Sponge model for the closet's copies. A copy hangs from (300, 300). The page keeps its size, friction and bounce with its position. Releasing it gently over the open closet puts it back. The [toy chest](rooms.md#the-travelling-toy-chest) can take it to another room. It wipes [food stains](kitchen.md#food-stains) in the current room and leaves babies alone.
 
-The [toy controls](../../web/babyz/intercom.mjs) check every visible stain under the held Sponge 14 times a second. Each mark has its own 25 percent chance of disappearing on each check, even during the eight pickup frames or a wipe already in progress. When the filmstrip is free, the first hit starts the 15 scrubbing frames and one of the six wipe sounds. The [room toy tests](../../tests/babyz/room-toys.test.mjs) check the edges, overlapping marks and the timing of those draws.
+The [toy controls](../../web/babyz/intercom.mjs) check every visible stain under the held Sponge on each [room update](autonomous-play.md#update-timing), requested every 30 ms. Each mark has its own 25 percent chance of disappearing on each check, even during the eight pickup frames or a wipe already in progress. When the filmstrip is free, the first hit starts the 15 scrubbing frames and one of the six wipe sounds. The [room toy tests](../../tests/babyz/room-toys.test.mjs) check the edges, overlapping marks and the timing of those draws.
 
 ### The Rag
 
@@ -1365,6 +1365,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 ### Port
 
 - [The Watering Can missed loose room toys](bugs/port/watering-can-room-toys.md)
+- [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md)
 - [A toy a baby accepted could reappear in the chest](bugs/port/chest-offer-save.md)
 - [Babies missed a chance to name an offered toy](bugs/port/offer-speech.md)
 - [Babies reached past an offered toy](bugs/port/reach-arm.md)

@@ -531,7 +531,7 @@ If a serving comes to rest without leaving a mark, its balls spread out and shri
 
 **Timing.** `Sprite_FoodBlob::RunUpdate` compares the draw point with two copies of the last one. When it stops moving, the loose serving starts a five-update countdown and plays foley 5 (`0x6266ab–0x626823`). Each update first pops the frame around its hold point, then decrements the count. At zero it marks the sprite for deletion. Otherwise it sets fudgers 27 and 26 for the next frame (`0x6265d4–0x6266a1`). The original draws before removing sprites (`0x5f331b`, `0x5f34bb`).
 
-The first update after the sound keeps the resting shape. The next four show the point scale increased by 150 times the update number and the ball scale decreased by 9 times that number. For the installed model's defaults of 55 and 80, the four pairs are (355, 62), (505, 53), (655, 44) and (805, 35). `UpdateFudgers` applies those changes before `MoveFrameRect` (`0x4dd400–0x4dd42c`, `0x4e5d20–0x4e5e6e`). The page starts the countdown one update after floor motion ends and keeps the resting orientation in flight. The stock Kitchen advances the loose serving and the drips at 14 updates a second.
+The first update after the sound keeps the resting shape. The next four show the point scale increased by 150 times the update number and the ball scale decreased by 9 times that number. For the installed model's defaults of 55 and 80, the four pairs are (355, 62), (505, 53), (655, 44) and (805, 35). `UpdateFudgers` applies those changes before `MoveFrameRect` (`0x4dd400–0x4dd42c`, `0x4e5d20–0x4e5e6e`). The page starts the countdown one update after floor motion ends and keeps the resting orientation in flight. The house advances a loose serving and its drips on the [room update](autonomous-play.md#update-timing), requested every 30 ms.
 
 **Colors and textures.** Both `SetFood` routines copy the list at `0x3d98` in entries of `0x108` bytes. The Kitchen's jars and bowls carry names for peas, vegetables and carrots. The drawing calls use the palette color at `0x3da4`. The Spoon colors balls 19–22 (`0x63e283–0x63e3fc`) and the Food Blob colors balls 0–10 (`0x627c08–0x627d79`). The Food Blob and stain filmstrips remap ten palette entries starting at 135 (`0x627d9a`, `0x628adb`). The installed Food Blob has no texture assigned to any ball. No call applying a separate texture from that list to either 3D model was found.
 
@@ -614,6 +614,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 | Bug | Summary |
 | --- | --- |
 | [Taking food off the Spoon](bugs/port/taking-food-off-the-spoon.md) | Clicking a serving picked up the whole Spoon. |
+| [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md) | Thrown food and drips now advance with the baby. |
 | [The Milk Bottle could not travel](bugs/port/milk-bottle-travel.md) | A bottle can travel in the Toy Chest and feed a baby in another room. |
 | [Food containers stayed in the Kitchen](bugs/port/food-container-travel.md) | The Toy Chest carries jars and bowls so a Spoon can refill in another room. |
 | [A second baby gave up on the bottle](bugs/port/a-second-baby-gave-up-on-the-bottle.md) | Babies can take turns without a second offer. |

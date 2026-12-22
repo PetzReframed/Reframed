@@ -436,7 +436,7 @@ function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
       mark.setAttribute("href", src);
       record.point = [x + l + Math.trunc(w / 2), y + t + Math.trunc(h / 2)];
       mark.dataset.foodStain = record.point.join(",");
-      if (index + 1 < frames.length) timer = timers.setTimeout(() => show(index + 1), 1000 / 14);
+      if (index + 1 < frames.length) timer = timers.setTimeout(() => show(index + 1), 30);
       else if (index && !restoring) save();
     }
     mark.addEventListener("babyz-wipe", () => {
@@ -736,14 +736,14 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         doc.dispatchEvent(new CustomEvent("babyz-food-frame", {detail: {portion: toy, step, width, height}}));
       }
       step++;
-      timer = servingTimers.setTimeout(settle, stain ? 1000 / 14 : 30);
+      timer = servingTimers.setTimeout(settle, 30);
     }
     const motion = {
       toy, scene: room, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
       bounds: () => ({left, top, right, bottom}),
       collide: stain ? collide : undefined,
       contact() {},
-      rest() { timer = servingTimers.setTimeout(() => { if (!motion.checkHit?.()) settle(); }, stain ? 1000 / 14 : 30); },
+      rest() { timer = servingTimers.setTimeout(() => { if (!motion.checkHit?.()) settle(); }, 30); },
     };
     toy.addEventListener("babyz-food-lift", () => {
       motion.stop?.();
