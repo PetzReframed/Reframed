@@ -583,9 +583,11 @@ with sync_playwright() as p:
     expect(page.locator("#error")).to_contain_text("Enable breed details")
     page.locator("#body-attachments").check()
     page.locator("#body-paintballs").check()
-    page.locator("#body-load").click()
+    with page.expect_response(lambda response: "/api/texture-model/" in response.url) as model:
+        page.locator("#body-load").click()
+    contrast = model.value.json()["shading"].get("contrast", 0)
     expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
-    expect(page.locator("#body-status")).to_contain_text("Prepared native depth shading enabled at contrast 0")
+    expect(page.locator("#body-status")).to_contain_text(f"Prepared native depth shading enabled at contrast {contrast}.")
     shaded = page.locator("#body-canvas").screenshot()
     assert shaded != baseline, "Prepared shade control did not change pixels"
     page.locator("#body-frame").fill("4")

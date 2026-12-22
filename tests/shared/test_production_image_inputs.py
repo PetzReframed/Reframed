@@ -396,6 +396,56 @@ class ImageInputsTests(unittest.TestCase):
         for word in ('continue-on-error', '|| true', 'shell:'):
             self.assertNotIn(word, gate)
 
+    @unittest.skipUnless(shutil.which('bash') and shutil.which('jq'), 'The PR gate runs in Bash with jq')
+    def test_pr_gate_waits_for_long_javascript_analysis(self):
+        build = (ROOT / '.github/workflows/game-build.yml').read_text(encoding='utf-8')
+        gate = build.split('  pr-gate:\n', 1)[1].split('\n  announce-changelog:', 1)[0]
+        script = self.step_running(gate, 'gh api --paginate').split('        run: |\n', 1)[1]
+        # Advance the gate clock past the usual limit, a long successful scan, then the final deadline.
+        commands = r"""
+        poll=0
+        gh() {
+          if (( poll < 2 )); then echo "$pending"; else echo "$final"; fi | jq -c "${!#}"
+        }
+        sleep() {
+          case "$poll" in
+            0) SECONDS=4201 ;;
+            1) SECONDS=20880 ;;
+            2) SECONDS=21301 ;;
+            *) exit 99 ;;
+          esac
+          poll=$((poll + 1))
+        }
+        """
+        def response(names, result=None, failed=False):
+            rows = [dict(name=name, status='completed' if result else 'in_progress', conclusion=result)
+                    for name in names]
+            if failed:
+                rows.append(dict(name='wiki', status='completed', conclusion='failure'))
+            return json.dumps({'check_runs': rows + [dict(name='pr-gate', status='in_progress')]})
+
+        analysis = 'Analyze (javascript-typescript)'
+        for pending, final, expected, message in [
+            (response([analysis]), response([analysis], 'success'), 0, f'success {analysis}'),
+            (response([analysis]), response([analysis], 'failure'), 1, f'Not passed: {analysis}'),
+            (response([analysis]), response([analysis], 'cancelled'), 1, f'Not passed: {analysis}'),
+            (response([analysis]), response([analysis]), 1, f'Still running: {analysis}'),
+            (response(['Petz']), response(['Petz'], 'success'), 1, 'Still running: Petz'),
+            (response(['Petz', analysis]), response([analysis], 'success'), 1, 'Still running: Petz'),
+            (response([analysis], failed=True), response([analysis], 'success'), 1, 'Not passed: wiki'),
+        ]:
+            with self.subTest(pending=pending, final=final):
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', commands + script],
+                                        env={**os.environ, 'pending': pending, 'final': final},
+                                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                self.assertEqual(result.returncode, expected, result.stdout)
+                self.assertIn(message, result.stdout)
+                if pending == response([analysis]):
+                    self.assertIn(f'70 of 355 minutes: {analysis}', result.stdout)
+                if pending == final:
+                    self.assertIn(f'348 of 355 minutes: {analysis}', result.stdout)
+        self.assertIn('timeout-minutes: 360', gate)
+
     def test_publication_pushes_only_the_two_checked_images_under_matching_tags(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
         step = self.step_running(workflow, 'docker push')

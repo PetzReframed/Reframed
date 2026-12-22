@@ -201,6 +201,13 @@ export function rasterNativeLine({ color, leftColor = null, rightColor = null, o
     transparentIndex, colorIndex: textureColorIndex ?? colorIndex, leftColorIndex, rightColorIndex });
   const geometry = nativeLineGeometry(options);
   if (!geometry) return null;
+  if (source !== null) {
+    validateTextureSource(source);
+    if (geometry.width > TILE_SIZE || geometry.height > TILE_SIZE) {
+      if (options.skipOversizedTexture) return null;
+      throw new Error("Native line texture window cannot fit inside the 256-pixel tile.");
+    }
+  }
   return { ...fillQuad(geometry, material, source),
     offsetX: geometry.left - options.a.x, offsetY: geometry.top - options.a.y };
 }
@@ -223,10 +230,6 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   const { width, height, fuzz } = geometry;
   let placement = null;
   if (source !== null) {
-    validateTextureSource(source);
-    if (width > TILE_SIZE || height > TILE_SIZE) {
-      throw new Error("Native line texture window cannot fit inside the 256-pixel tile.");
-    }
     placement = { x: Math.trunc((TILE_SIZE - width) / 2), y: Math.trunc((TILE_SIZE - height) / 2),
       width, height };
   }

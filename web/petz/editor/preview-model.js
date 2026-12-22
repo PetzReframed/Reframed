@@ -594,9 +594,17 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
   }
   applyNoTextureRotate(balls, adult, master);
   const own = balls.slice(0, count), inBase = row => row.start < count && row.end < count;
+  const lines = [], addedLines = [], linePositions = [];
+  geometry.lines.forEach((line, index) => {
+    if (inBase(line)) lines.push(line);
+    else {
+      addedLines.push(line);
+      linePositions.push(index);
+    }
+  });
   const model = {
     baseBallCount: count, geometryVersion: 2, breed: file.replace(/\.[^.]*$/, ""), species,
-    balls: own, lines: geometry.lines.filter(inBase), whiskers: geometry.whiskers.filter(inBase),
+    balls: own, lines, whiskers: geometry.whiskers.filter(inBase),
     paintballs: geometry.paintballs.filter(row => row.ball < count),
     frames: geometry.frames.map(frame => frame.slice(0, count)),
     frameHeadings: frames.map(() => null), animation, animationCount: animations.length, frameIds: null,
@@ -611,18 +619,21 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
       thinFat: thinFatSpecs(adult, geometry.balls.length) },
     moves: moveSpecs(adult, count), projections: projectBallSpecs(adult, geometry.balls.length),
     attachments: {
-      balls: balls.slice(count), lines: geometry.lines.filter(line => !inBase(line)),
+      balls: balls.slice(count), lines: addedLines,
+      ...(linePositions.length && linePositions[0] < lines.length ? { linePositions } : {}),
       whiskers: geometry.whiskers.filter(row => !inBase(row)), paintballs: geometry.paintballs.filter(row => row.ball >= count),
     },
   };
   // The juvenile definition is checked as a complete geometry of the same skeleton.
-  breedGeometry(juvenile, sizes, [frames[0]], palette);
+  const child = breedGeometry(juvenile, sizes, [frames[0]], palette);
   const adultAdded = addedAnatomySpecs(adult, sizes.length), juvenileAdded = addedAnatomySpecs(juvenile, sizes.length);
   model.ageScales = {
     scope: "partial-anatomy", adult: defaultScaleSpecs(adult), juvenile: defaultScaleSpecs(juvenile),
     anatomy: {
       adult: anatomyParameters(adult, species, sizes, sizes.length + adultAdded.length, adultAdded),
-      juvenile: anatomyParameters(juvenile, species, sizes, sizes.length + juvenileAdded.length, juvenileAdded),
+      juvenile: { ...anatomyParameters(juvenile, species, sizes, sizes.length + juvenileAdded.length, juvenileAdded),
+        baseFuzz: child.balls.slice(0, count).map(ball => ball.fuzz),
+        paintballs: child.paintballs.map(({ ball, sizePercent, direction, fuzz }) => ({ ball, sizePercent, direction, fuzz })) },
     },
   };
   return model;

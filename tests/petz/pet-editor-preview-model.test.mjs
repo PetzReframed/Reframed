@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {rawOrientationTrace} from '../../web/shared/texture-orientation.js';
+import {modelDrawSequence,projectModel} from '../../web/shared/renderer.js';
+import {rawAttachmentModel} from '../../web/petz/texture-body.js';
+import {preparePaintballRendering} from '../../web/petz/paintball-surface.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
@@ -105,9 +109,9 @@ const CAT_HEAD=[4,5,7,8,9,10,11,14,15,24,27,28,29,30,31,36,37,40,55,56,57,58,59,
 const CAT_FEET=[16,17,18,19,20,21,22,23,34,35,41,42,49,50,51,52,53,54];
 const sorted=values=>[...values].sort((a,b)=>a-b);
 
-function assembled(adult=ADULT,juvenile=JUVENILE,animation=0){
+function assembled(adult=ADULT,juvenile=JUVENILE,animation=0,master=MASTER){
  return assemblePreviewModel({species:'cat',file:'Testcat.cat',adult:previewDefinition(adult,'adult','cat'),juvenile:previewDefinition(juvenile,'juvenile','cat'),
-  master:lnzSections(encodeLnzText(MASTER)),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[animation]),animation,palette:PALETTE});
+  master:lnzSections(encodeLnzText(master)),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[animation]),animation,palette:PALETTE});
 }
 
 test('a definition is read as the server reads a saved pet\'s: resolved, complete, of the breed\'s species, at most 512 balls',()=>{
@@ -203,10 +207,50 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
   master:new Map(),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[0]),animation:2,palette:PALETTE}),/Animation must be between 0 and 1/);
 });
 
+test('interleaved base and added lines draw in reverse definition order at their shared endpoint',()=>{
+ const first=[row(0,67,0,20,-1,-1,100,100),row(0,2,0,21,-1,-1,100,100),row(0,67,0,22,-1,-1,100,100)];
+ const base=assembled(ADULT.replace('[Linez]',['[Linez]',...first].join('\r\n')));
+ assert.deepEqual(base.attachments.linePositions,[0,2,4]);
+ assert.equal(Object.hasOwn(assembled().attachments,'linePositions'),false);
+ const complete=rawAttachmentModel({...base,frameRotations:CLIPS[0].map(frame=>frame.rotations)});
+ assert.deepEqual(complete.lines.map(line=>line.colorIndex),[20,21,22,-1,15]);
+ const points=projectModel(complete,0,0,1,0);
+ const sequence=modelDrawSequence(complete,points,{ballOrder:points.map(point=>point.index)});
+ assert.deepEqual(sequence.slice(0,4).map(shape=>shape.line.colorIndex),[-1,22,21,20]);
+ assert.equal(sequence[4].point.index,0);
+});
+
 test('a definition holds at most the 512 lines the game keeps',()=>{
  const linez=count=>ADULT.replace('[Linez]\r\n',`[Linez]\r\n${Array(count).fill(row(0,1,0,-1,-1,-1,100,100)).join('\r\n')}\r\n`);
  assert.equal(assembled(linez(510)).lines.length,511,'512 rows: 511 between base balls, one to the added ball');
  assert.throws(()=>assembled(linez(511)),/512-line limit/);
+});
+
+test('[No Texture Rotate] selects base and added balls and replaces the master list even when empty',()=>{
+ const master=MASTER+'[No Texture Rotate]\r\n2\r\n';
+ const selected=extra=>{
+  const model=assembled(definition({extra}),JUVENILE,0,master);
+  return [...model.balls,...model.attachments.balls].flatMap((ball,index)=>ball.noTextureRotate?[index]:[]);
+ };
+ assert.deepEqual(selected([]),[2]);
+ assert.deepEqual(selected(['[No Texture Rotate]']),[]);
+ assert.deepEqual(selected(['[No Texture Rotate]','0, 1',String(BALLS),'511']),[0,BALLS]);
+ assert.deepEqual(selected(['[No Texture Rotate]','-1','512']),Array.from({length:BALLS+1},(_,i)=>i));
+ for(const value of ['-1','512'])assert.throws(()=>selected(['[No Texture Rotate]','1',value]),/Invalid \[No Texture Rotate\] ball index/);
+});
+
+test('paint follows each turn once, stays fixed during a held pose and returns with the parent',()=>{
+ const {balls,paintballs}=assembled();
+ const mark={...paintballs[0],ball:0,direction:[0,0,-1],project:false,texture:0};
+ const pixels=new Map([['0:'+mark.colorIndex,{width:4,height:2,data:new Uint8ClampedArray(32)}]]);
+ for(const [turn,expected] of [[[0,32,0],[32,0]],[[-32,0,0],[0,-32]]]){
+  const rotations=[turn,turn,[0,0,0]];
+  const model={balls:[balls[0]],paintballs:[mark],frameRadii:[[10],[10],[10]],frameRotations:rotations.map(r=>[r])};
+  const trace=rawOrientationTrace(rotations,4,2,20);
+  const {frames}=preparePaintballRendering(model,pixels,new Map([[0,{trace}]]));
+  assert.deepEqual(frames.map(([row])=>[row.horizontal,row.vertical]),[expected,expected,[0,0]]);
+  assert.deepEqual(frames[1][0].placement,frames[0][0].placement);
+ }
 });
 
 test('coat textures: the requested colours, their indexed sources and remaps, and the raw frames restored through the native cache',()=>{
@@ -315,9 +359,15 @@ test('the whole preview from the game\'s resources: the breeds it lists, copies 
  // signed shorts, and every ball is active), no radius changes, and the eye pass draws with the turn.
  const eyelids=eyelidExpressionTargets({leftClosure:20,rightClosure:20,leftSlant:10,rightSlant:10},'normal');
  const rotation={yaw:21,pitch:-37,roll:50,tilt:0};
+ const fixed=await models.load({breed,adult:definition({extra:['[No Texture Rotate]','0']}),juvenile:JUVENILE,animation:0});
  const flat=individualRenderer({...loaded.base},loaded.pixels,100,50,null,{eyelids});
  const turned=individualRenderer({...loaded.base},loaded.pixels,100,50,null,{eyelids,actorRotation:rotation});
+ const centered=individualRenderer(fixed.base,fixed.pixels,100,50,null,{eyelids,actorRotation:rotation});
  try{
+  assert.deepEqual(centered.model.frames,turned.model.frames,'the ball still turns with the pet');
+  const offsets=preview=>preview.traces.get(0).trace.map(({horizontal,vertical})=>[horizontal,vertical]);
+  assert.deepEqual(offsets(centered),[[0,0],[0,0]],'the coat samples the center in both frames');
+  assert.notDeepEqual(offsets(turned),offsets(centered),'the default coat follows the rotation');
   turned.model.frames.forEach((points,frame)=>points.forEach((point,ball)=>assert.deepEqual(point,
    rotateNativeActorPoint(flat.model.frames[frame][ball],rotation).map(value=>(value<<16)>>16),`frame ${frame}, ball ${ball}`)));
   assert.deepEqual(turned.model.frameRadii,flat.model.frameRadii,'the turn changes no radius');
@@ -326,7 +376,7 @@ test('the whole preview from the game\'s resources: the breeds it lists, copies 
   assert.deepEqual(turned.eyelids.poses,turned.model.frameRotations.map(rotations=>
    eyelidPose(eyelids,rotations[left.ball],rotations[right.ball],null,null,rotation)),'the eye pass takes the turn');
   assert.notDeepEqual(turned.eyelids.poses,flat.eyelids.poses,'the eyelids turn with the pet');
- }finally{flat.dispose();turned.dispose();}
+ }finally{flat.dispose();turned.dispose();centered.dispose();}
 });
 
 test('hex options keep iris coats separate from lids and key palette index 253 even with duplicate colours',async()=>{

@@ -4074,6 +4074,27 @@ const baseBody = {
   lines: [], frames: [[[0, 0, 0]], [[10, 0, 0]]],
   frameRotations: [[[0, 0, 0]], [[0, 32, 0]]],
 };
+test("a turn outside the viewport advances the coat without wrapping it until the next visible frame", () => {
+  const turns = [64, 128, -64, 0, 0];
+  const model = {
+    baseBallCount: 1, balls: [{ color: "#00ff00", colorIndex: 65, texture: 0, outline: -1, outlineColor: null,
+      fuzz: 1, radius: 32, visible: true }], lines: [],
+    frames: turns.map((_, i) => [[i === 3 ? 100 : 0, 0, 0]]),
+    frameRadii: turns.map((_, i) => [i === 4 ? 16 : 32]),
+    frameRotations: turns.map(() => [[0, 0, 0]]),
+    actorRotationFrames: turns.map(yaw => ({ yaw, pitch: 0, roll: 0, tilt: 0 })),
+  };
+  const pixels = new Map([["0:65", { width: 8, height: 8, data: new Uint8ClampedArray(256) }]]);
+  const preview = new BaseTexturePreview(model, pixels, {
+    fur: new NativeFuzzLookup(() => 0), ballViewport: { left: -40, top: -40, right: 40, bottom: 40 },
+  });
+  try {
+    const { trace } = preview.traces.get(0);
+    assert(trace[3].placement === null && trace[3].horizontal === 256 && trace[4].placement.x === 176,
+      "An offscreen texture was sampled or its rotation was lost");
+  } finally { preview.dispose(); }
+});
+
 function viewportBodyFixture() {
   const eye={...nativeEyeFixture.eye,fuzz:0,colorIndex:65,texture:0,visible:true};
   const iris={...nativeEyeFixture.iris,colorIndex:244,texture:-1,visible:true};

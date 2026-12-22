@@ -5,6 +5,11 @@ import { createNativeBallzTextures } from "./native-ballz-textures.js";
 import { createNativeBallzHeaderData } from "./native-ballz-header-data.js";
 import { createNativeBaseBallSizes } from "./native-base-ball-sizes.js";
 import { createNativeAddedBallInitialization } from "./native-added-ball-initialization.js";
+import { createNativeFatnessOffsets, nativeBodyFatness } from "./native-fatness-offsets.js";
+import { isNativeBreedVtable } from "./native-breed-startup-values.js";
+import { nativePetzInfoTraits } from "./native-petz-info-storage.js";
+import { storedNativeTraitValue } from "./native-trait-mapping.js";
+import { map0To100ToRange } from "./goal-selection.js";
 import { createNativeLnzCopy } from "./native-lnz-copy.js";
 import { createNativeLnzClothingAttachment } from "./native-lnz-clothing-attachment.js";
 
@@ -28,9 +33,10 @@ import { createNativeLnzClothingAttachment } from "./native-lnz-clothing-attachm
 //
 // createNativeGeometryRebuild(actor,world): actor is the opaque host actor.
 // reload(nodeKey,linez) stores the supplied live Linez reference (or null/0)
-// AFTER purging the entire live field4 ring. clothesChanged(nodeKey) only
+// AFTER purging the entire live field4 ring. clothesChanged(nodeKey)
 // initializes added balls, loads clothing textures, and invalidates Cartesian
-// frames. Both return undefined. Receivers may be actual Ballz pointers;
+// frames. The port restores a pet's body size after added-ball initialization.
+// Both return undefined. Receivers may be actual Ballz pointers;
 // legacy nonempty string keys continue through getRawFrameNode.
 //
 // All world callbacks are synchronous, actor-first, with world as `this`:
@@ -95,9 +101,29 @@ export function createNativeGeometryRebuild(actor, world) {
     ? createNativeBallzTextures(actor, world).load(node, clothesOnly)
     : call("loadTextures", nodeKey, clothesOnly);
   const headerData = createNativeBallzHeaderData(actor, world);
-  const added = (nodeKey, node) => world?.initAddedBallz === undefined
-    ? createNativeAddedBallInitialization(actor, { getRawFrameNode: () => node }).initialize(nodeKey)
-    : call("initAddedBallz", nodeKey);
+  function added(nodeKey, node) {
+    if (world?.initAddedBallz !== undefined) return call("initAddedBallz", nodeKey);
+    const receiver = { getRawFrameNode: () => node };
+    createNativeAddedBallInitialization(actor, receiver).initialize(nodeKey);
+    // InitAddedBallz resets the offsets to neutral. A pet may be pictured before
+    // its first tick, and the next tick skips a need unchanged by growth or dress.
+    // Restore only the pet's own body, without advancing its personality clock.
+    const state = actor?.execution, table = state?.field0;
+    if (!isNativeBreedVtable(table) && ![0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address)) return;
+    const info = state.field4b64;
+    if (!info?.field1414 || !samePointer(state.field3080, node) || !samePointer(info.field1414, node.field184)) return;
+    const needs = info.field9b0;
+    if (needs?.field4 !== 9 || !needs.field0) return;
+    const heap = nativeRuntimeMemoryFor(needs.field0);
+    if (heap && heap.bytes(needs.field0).length < 9 * 0x2c) return;
+    const need = nativePetzInfoTraits(needs.field0)?.[2];
+    if (need?.field0?.address !== 0x5a95bc || !Number.isInteger(need.field4)) return;
+    const metabolism = storedNativeTraitValue(info, 15);
+    if (metabolism === null) return;
+    const fatness = nativeBodyFatness(need.field4, (_index, first, last) =>
+      map0To100ToRange(metabolism, first, last));
+    if (Number.isInteger(fatness) && fatness !== 50) createNativeFatnessOffsets(actor, receiver).setFatness(nodeKey, fatness);
+  }
 
   function reload(nodeKey, linez) {
     const node = lookup(nodeKey);

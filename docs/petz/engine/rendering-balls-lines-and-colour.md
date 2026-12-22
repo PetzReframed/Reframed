@@ -795,8 +795,9 @@ using its entire fuzzy bounding rectangle:
 `x=trunc((256-width)/2)`, `y=trunc((256-height)/2)`. Source texels retain their
 original resolution, bottom-up tile orientation and repeat period. This is a
 rectangular crop, not the ball's square/rotated placement; endpoint rotation
-does not move the line coat. The adapter rejects windows exceeding the tile
-rather than stretching them. Native code logs and skips such oversized lines.
+does not move the line coat. Petz previews skip lines whose windows
+exceed the tile, as the native drawing routine does. The skipped line consumes
+no fuzz samples. Other callers of the shared rasterizer retain strict size checks.
 
 Mode `0` keeps side colors, uses only the left color for rows of width 1..2,
 and samples the interior at its actual X coordinate. It does **not** inherit
