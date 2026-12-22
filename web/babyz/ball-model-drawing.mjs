@@ -225,10 +225,16 @@ function torsoTurnOf({torsoTurn, head, rightArmExtras, leftArmExtras}, index) {
     rightArmExtras?.includes(index) || leftArmExtras?.includes(index)) ? torsoTurn : null;
 }
 
+// The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
+function actorRotation(model) {
+  return {yaw: model.yaw ?? 0, pitch: model.roll, roll: model.rotationYZ ?? 0,
+          tilt: model.tilt ?? afterTilt(model)};
+}
+
 // The way the two eyes of a model look, which the eyelids and the lashes follow: the rows of the eyes' average basis
 // that give the up and the across direction, each component truncated as DrawEyeball truncates it (XBallz::CalcEyeDir,
 // VA 0x48e2a7), for the model's actor rotation `actor` (projectBallModel). Null for a model without two eyes.
-export function eyeBasis(model, actor) {
+export function eyeBasis(model, actor = actorRotation(model)) {
   if (model.eyes?.length !== 2) return null;
   const turnOf = headTurns(model);
   const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), turnOf(eye), actor, torsoTurnOf(model, eye)));
@@ -247,9 +253,7 @@ export function eyeBasis(model, actor) {
 // keep their places as signed shorts (DoBodypartRotation, VA 0x486dc0).
 export function projectBallModel(model) {
   const {balls, frame} = model;
-  // The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
-  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: model.rotationYZ ?? 0,
-                 tilt: model.tilt ?? afterTilt(model)};
+  const actor = actorRotation(model);
   const turnOf = partTurns(model);
   const points = frame.map((record, index) => {
     if (record === null) return [PARKED, PARKED, PARKED];

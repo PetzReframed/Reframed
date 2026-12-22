@@ -359,6 +359,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Changing the group could wake a baby in the crib](bugs/port/keeping-the-crib-on-group-changes.md)
 - [Changing the play group could restart care timers](bugs/port/play-together-care-clocks.md)
 - [Babies waiting at home could miss a day of growth](bugs/port/household-launch-day.md)
 

@@ -588,6 +588,38 @@ export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall
   return drawBallModel(model, depthOrder ?? babyDepthOrder(form), overBall, inPlace);
 }
 
+// A portrait and the Back Yard visitor draw the gaze into the picture itself. Use the same eye
+// clips as the live overlay so nearer balls and the outline still cover the irises and lids.
+function paintEyes(picture, frame, gaze, actor) {
+  const {width, data, irises, bounds: [left, top]} = picture, {lidColors: colors, lids} = frame;
+  const pixels = new Uint32Array(data.buffer);
+  const turn = frame.yaw + (frame.headTurn?.[0] ?? 0);
+  const [up, across] = eyeBasis(frame, actor);
+  for (const eye of irises) {
+    const {half, eyeX, eyeY, clip} = eye;
+    const drawn = drawnEyes({half, left: eye.eye === Number(colors.left), up, across, turn,
+                             iris: keptIris(gaze(eye.from), half)}, lids);
+    const overlay = drawEye(half, {...eye, x: drawn.iris[0], y: drawn.iris[1]},
+      [[colors.skin, drawn.lids.lower], [colors.upper, drawn.lids.upper], [colors.skin, drawn.lids.side]]);
+    const ink = new Uint32Array(overlay.data.buffer);
+    for (let y = 0; y < overlay.height; y++) {
+      const row = (eyeY - top - half + y) * width + eyeX - left - half;
+      for (let x = 0; x < overlay.width; x++) {
+        const i = y * overlay.width + x;
+        if (clip[row + x] && overlay.data[i * 4 + 3]) pixels[row + x] = ink[i];
+      }
+    }
+  }
+  picture.irises = []; // pictureMarkup must not draw the SVG circles over the lids.
+}
+
+export function drawGazingFrame(form, number, depthOrder, yaw, head, lids, gaze) {
+  const frame = babyFrameModel({...form, lids}, number, yaw, "", head);
+  const picture = drawBallModel(frame, depthOrder ?? babyDepthOrder(form));
+  if (frame.lidColors && picture.irises.length) paintEyes(picture, frame, gaze);
+  return picture;
+}
+
 // The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
 // tools/babyz/pose_preview.py entry_pose_view writes it for a prepared group. Drawn balls are deepest first in the
 // displayed order, or sorted from ball order for a pose read ahead of time. Each gives [ball, x, y, half-width].
@@ -793,29 +825,10 @@ function headshotPixels(model, {appearance, seed, materials, outfit, fatness, sp
   const {actor, bounds: [left, top, right, bottom]} = projectBallModel(frame);
   // A full room is already larger than the stock pose. Bound the work before allocating the frame's surfaces.
   if (!(right > left && bottom > top && right - left <= 1024 && bottom - top <= 768)) return null;
-  const {width, height, data, irises, outlineMask} = drawBallModel({...frame, keepOutlineMask: true},
-                                                                  babyDepthOrder(frame));
-  if (irises.length !== 2) return null;
-  const pixels = new Uint32Array(data.buffer);
-
-  // The live picture leaves the irises and lids to the gaze overlay. Keep its clipping mask so hair,
-  // lashes and the outline still cover the eyes. Both turns contribute to the side lids.
-  const [up, across] = eyeBasis(frame, actor);
-  for (const eye of irises) {
-    const {half, eyeX, eyeY, clip} = eye;
-    const drawn = drawnEyes({half, left: eye.eye === Number(colors.left), up, across, turn: yaw + head[0],
-                             iris: keptIris(shot.iris, half)}, lids);
-    const overlay = drawEye(half, {...eye, x: drawn.iris[0], y: drawn.iris[1]},
-      [[colors.skin, drawn.lids.lower], [colors.upper, drawn.lids.upper], [colors.skin, drawn.lids.side]]);
-    const ink = new Uint32Array(overlay.data.buffer);
-    for (let y = 0; y < overlay.height; y++) {
-      const row = (eyeY - top - half + y) * width + eyeX - left - half;
-      for (let x = 0; x < overlay.width; x++) {
-        const i = y * overlay.width + x;
-        if (clip[row + x] && overlay.data[i * 4 + 3]) pixels[row + x] = ink[i];
-      }
-    }
-  }
+  const picture = drawBallModel({...frame, keepOutlineMask: true}, babyDepthOrder(frame));
+  if (picture.irises.length !== 2) return null;
+  paintEyes(picture, frame, () => shot.iris, actor);
+  const {width, height, data, outlineMask} = picture, pixels = new Uint32Array(data.buffer);
 
   // Snapshot centres a 200 by 150 rectangle on the frame's midpoint, truncating toward zero
   // (0x588cbf–0x588d7f). XDib stores just the DIB. The .baby writer supplies the length.

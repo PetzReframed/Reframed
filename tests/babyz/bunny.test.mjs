@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBackYard} from "../../web/babyz/back-yard.mjs";
 import {bunnyTurn, bunnyVisit, inReach, nearBunny} from "../../web/babyz/bunny.mjs";
+import {drawGazingFrame, pictureMarkup} from "../../web/babyz/live-models.mjs";
 import {aimFudger, bindEntryPlayback, pointAngle, runMetascript, scriptChoices, transitionPath}
   from "../../web/babyz/entry-playback.mjs";
 
@@ -36,6 +37,41 @@ function form() {
               66: [[["playAction2", 42, 1]]], 67: [[["lookForward0"], ["playAction2", 7, 2]]]},
   };
 }
+
+test("the bunny opens with level lids and aims them on every update without a baby's random blink", () => {
+  const model = form();
+  model.palette.push("#ffffff", "#2654ab");
+  model.lidColors = {upper: "#df9523", skin: "#674900", left: 2};
+  model.eyes = [{eye: 1, iris: 3}, {eye: 2, iris: 4}];
+  model.baseBallCount = 5;
+  for (const [fill, diameter] of [[1, 32], [2, 10]]) {
+    for (const z of [-24, 24]) {
+      model.balls.push({...model.balls[0], fill, diameter});
+      model.frames[9].frame.push([0, 0, z, 0, 0, 0]);
+    }
+  }
+  // Hold one pose so only the lids change. The initial script draw happens before RunUpdate.
+  model.scripts[2] = [Array(11).fill(9)];
+  const shown = [], draws = visitDraws(0);
+  const room = {form: model, width: 640, height: 600, floor: () => 0, points: () => ({}),
+                show: picture => shown.push(picture)};
+  const visit = bunnyVisit(room, player, () => {
+    assert.ok(draws.length);
+    return draws.shift() << 2;
+  });
+  for (let tick = 141; tick <= 150; tick++) visit.update(tick);
+  const pose = (closure, slant) => drawGazingFrame(model, 9, null, -64, null,
+    {leftClosure: closure, rightClosure: closure, leftSlant: slant, rightSlant: slant}, from => from).data;
+  assert.deepEqual(shown[0].data, pose(30, 0));
+  assert.deepEqual(shown[1].data, pose(32, 3));
+  assert.deepEqual(shown.at(-1).data, pose(32, 15));
+  assert.notDeepEqual(shown[0].data, shown.at(-1).data);
+  const markup = pictureMarkup(shown.at(-1));
+  assert.match(markup, /#df9523/);
+  assert.match(markup, /#674900/);
+  assert.match(markup, /#2654ab/);
+  assert.doesNotMatch(markup, /data-eye|<circle/);
+});
 
 test("the Watering Can takes precedence, then the nearest baby or hand, with the baby first in a tie", () => {
   const point = [0, 0], find = points => nearBunny(point, points);

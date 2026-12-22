@@ -215,7 +215,7 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 - The baby turns to the ledge's turn as it falls and while it is awake, to the turn it draws as it lies down, and back as it wakes ([the turn in the hand](autonomous-play.md#the-turn-in-the-hand)). Awake it looks where its scripts look, and asleep ahead ([the looks on the pages](live-drawing.md#the-looks-on-the-pages)).
 - The crib checks the sleeping baby's position every 14th update of that baby's running frame count. It includes the time in the hand before the drop and the cursor's updates while the player is away. The cursor uses the same count for the interval between looks and elapsed minutes for the [status changes](#the-crib-and-travel).
 - Wait for the baby to settle in the crib before leaving the Nursery. The baby can stay behind from state 26, after the glide. Each baby in [Play Together](../../web/babyz/house-playmates.mjs) can stay independently. The [travel module](../../web/babyz/house-travel.mjs) checks the selected baby with `babyz-baby-leave` and signals its return with `babyz-baby-return`. Guests use their own `staysBehind` and `resume` calls.
-- Away from the Nursery, one timer checks each entry in the crib list (`watchCrib`). Each baby keeps its own status, time and next check. The [house page](../../tools/babyz/house_browser.py) plays `babyz-crib-intercom` when both Intercoms are out. A hidden model of a cabinet toy does not count. On return the next Nursery update applies each change to that baby's pose and energy. [Reloading](#the-crib-and-travel) starts a fresh crib list.
+- Away from the Nursery, one timer checks each entry in the crib list (`watchCrib`). Each baby keeps its own status, time and next check. The [house page](../../tools/babyz/house_browser.py) plays `babyz-crib-intercom` when both Intercoms are out. A hidden model of a cabinet toy does not count. On return the next Nursery update applies each change to that baby's pose and energy. Changing the group keeps settled babies in their places. [Starting a fresh visit](#the-crib-and-travel) clears the list.
 
 ### What the pages leave out
 
@@ -246,6 +246,7 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 
 ## Bugs
 
+- [Changing the group could wake a baby in the crib](bugs/port/keeping-the-crib-on-group-changes.md)
 - [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
 - [A sleeping baby drifted on the wrong update](bugs/port/crib-clock.md)
 - [A baby waking on its tummy skipped a gesture and always crawled the same way](bugs/port/tummy-wake-up.md)

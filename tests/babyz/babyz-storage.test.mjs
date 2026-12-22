@@ -3273,6 +3273,19 @@ test("Play Together keeps the care block and illness clocks of each continuing b
   assert.equal(fresh.dirtySince, null);
 });
 
+test("an applied group restores the crib only for the same baby and only once", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage), current = enter([second]);
+  const stay = {index: 1, status: 1, action: 574};
+  current.friends[0].nodes["babyz-storage"].cribStay = () => stay;
+  current.apply();
+  const group = enter([first, second]);
+  assert.equal(group.main.nodes["babyz-storage"].resumeCrib, undefined);
+  assert.equal(group.friends[0].nodes["babyz-storage"].resumeCrib, undefined);
+  assert.deepEqual(group.friends[1].nodes["babyz-storage"].resumeCrib, stay);
+  assert.equal(enter([second]).friends[0].nodes["babyz-storage"].resumeCrib, undefined);
+});
+
 test("saving a new appearance continues care only for the same starter and never through a backup", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), session = memoryStorage(), storage = memoryStorage();

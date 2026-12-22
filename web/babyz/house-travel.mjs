@@ -612,6 +612,13 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
 
   enter(current).removeAttribute("display");
+  doc.addEventListener("babyz-crib-resumed", () => {
+    if (current === "Nursery" || !sections.has("Nursery")) return;
+    babyRoom = "Nursery";
+    const place = baby(current);
+    place.dataset.babyAbsent = "true";
+    place.setAttribute("display", "none");
+  });
   controls.hidden = false;
   const grip = doc.getElementById("house-bar-grip");
   let drag = null;

@@ -1,8 +1,8 @@
 // The visitor the Back Yard sends for (babyz/toys.md#the-bunny). tools/babyz/bunny.py prepares the model, the
 // actions of SCP/BUNNY and their transitions. The bunny shares the baby's script commands and drawing, with its
 // own queue, head, turn and depth order. Addresses are Babyz.exe's unless the module is named.
-import {keptIris} from "./ball-model-drawing.mjs";
-import {drawBabyFrame, pictureMarkup, turnShift} from "./live-models.mjs";
+import {createEyelids} from "./eyes.mjs";
+import {drawGazingFrame, pictureMarkup, turnShift} from "./live-models.mjs";
 import {createLook} from "./look.mjs";
 
 const center = ([l, t, r, b]) => [Math.trunc((l + r) / 2), Math.trunc((t + b) / 2)];
@@ -52,7 +52,7 @@ export function bunnyVisit(room, player, rand15) {
   let turn = left ? -64 : 64, aiming = false, watching = false, leaving = false, near = null;
   const rotation = {top: 10, step: 10 / 3, velocity: 0, target: null};
   const sprite = {type: 12, kind: 6, grabable: false, comforting: 100, concept: 102, rect: [x, y, x, y]};
-  const look = createLook(form.head);
+  const look = createLook(form.head), eyelids = createEyelids();
   let origin, previous, chest, neck, depth = null;
   const eyes = {
     room: () => [0, 0, width, height],
@@ -89,6 +89,8 @@ export function bunnyVisit(room, player, rand15) {
 
   let queue = actions(2), frames = [], index = 0, last = -1;
   function pop() {
+    // PopScript calls UpdateFudgers even when it finds the end of the action (0x4e3964, 0x4e4dfc).
+    eyelids.step();
     if (index === frames.length) {
       const next = queue.next();
       if (next.done) return false;
@@ -100,7 +102,7 @@ export function bunnyVisit(room, player, rand15) {
     const frame = frames[index];
     if (rotation.target !== null) turn = bunnyTurn(player.aimFudger, rotation, turn);
     look.step({neck, turn});
-    const head = look.head(), picture = drawBabyFrame(form, frame, depth, turn, null, "", head);
+    const head = look.head(), picture = drawGazingFrame(form, frame, depth, turn, head, eyelids.lids, look.iris);
     depth = picture.depthOrder;
     const ball = number => picture.balls.find(([id]) => id === number).slice(1, 3);
     // Glue each action to the preceding one at the chest, ball 6 (GetGlueBall, 0x4d48af). Within the action
@@ -123,11 +125,6 @@ export function bunnyVisit(room, player, rand15) {
       const angle = player.pointAngle(at(ball(form.belly)), target);
       if (angle !== 0x7fff) rotation.target = angle;
     }
-    for (const iris of picture.irises) {
-      const [dx, dy] = keptIris(look.iris(iris.from), iris.half);
-      iris.x = iris.eyeX + dx;
-      iris.y = iris.eyeY + dy;
-    }
     room.show(picture, origin, sprite.rect);
     index++;
     return true;
@@ -147,6 +144,8 @@ export function bunnyVisit(room, player, rand15) {
   }
   pop(); // Entry to state 1 in InitToyExtraCode.
   function update(now) {
+    // RunUpdate asks for EyesNormal(0) before the proximity check, after the initial hop frame.
+    eyelids.ask("normal");
     if (!(now % 5)) {
       near = nearBunny(center(sprite.rect), room.points());
       if (!leaving && near?.flee) {

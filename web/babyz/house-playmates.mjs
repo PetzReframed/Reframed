@@ -94,7 +94,7 @@ function placeIn(original, id, prefix) {
   const pose = original.cloneNode(false);
   pose.removeAttribute("id");
   pose.dataset.adoptionId = id;
-  for (const field of ["turn", "roll", "held", "heldBall", "layers", "selectedBall"]) delete pose.dataset[field];
+  for (const field of ["turn", "roll", "held", "heldBall", "layers", "selectedBall", "babyAbsent"]) delete pose.dataset[field];
   layer.dataset.playmate = pose.dataset.playmate = pose.dataset.houseBaby = prefix;
   pose.setAttribute("href", "#" + prefix + "entry-reference-0");
   pose.setAttribute("display", "none");
@@ -107,11 +107,15 @@ function join(doc, rooms, current, bind, id, index, count) {
   const prefix = "playmate" + index + "-";
   const places = new Map();
   for (const [room, original] of rooms) places.set(room, placeIn(original, id, prefix));
-  const {pose} = places.get(current);
+  let {pose} = places.get(current);
   const actor = playmateScope(doc, pose, prefix, Array.from(places.values(), place => place.pose));
   actor.selectRoom(pose, current);
   const storage = bind(actor, id);
   if (!storage) return null;
+  if (actor.getElementById("babyz-storage").resumeCrib && places.has("Nursery")) {
+    pose = places.get("Nursery").pose;
+    actor.selectRoom(pose, "Nursery");
+  }
   for (const [room, {layer}] of places) {
     layer.setAttribute("aria-label", actor.getElementById("babyz-storage").dataset.adoptionName);
     rooms.get(room).ownerSVGElement.parentNode.append(layer);
@@ -125,7 +129,8 @@ function join(doc, rooms, current, bind, id, index, count) {
     storage.stop();
     return null;
   }
-  let staying = null;
+  let staying = binding.restoredCrib ? "Nursery" : null;
+  if (staying && staying !== current) binding.staysBehind();
   return {
     id, actor, storage, stop: binding.stop, present: () => !staying,
     leave(room) {
@@ -240,7 +245,8 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
       if (guests.length < ids.length) show("A playmate could not join. Check the saved babies and choose again.");
     }
     for (const guest of guests) guest.start(room, event.type !== "DOMContentLoaded");
-    updateListeners(event.type !== "babyz-house-visit" || event.detail.babyRoom === room);
+    updateListeners(event.type === "babyz-house-visit" ? event.detail.babyRoom === room :
+      doc.getElementById("room-entry-pose")?.dataset.babyAbsent !== "true");
   }
   // Wait for the primary actor to finish binding all seven rooms before adding places to the scene.
   if (ids.length) {

@@ -7067,7 +7067,49 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.status = status;
     seat.list = {status, time: now(), next: 0};
   }
+  // During a group change the current room can be somewhere else. The crib
+  // owns the last visible status, and the cursor may already have changed it.
+  const visit = doc.getElementById("babyz-storage");
+  if (visit && ledges.some(ledge => ledge.goal === 15)) visit.cribStay = () => {
+    if (seat?.state !== "crib") return;
+    const {ledge, status, action, sleepy, wantsOut, count, wait, turn, list} = seat;
+    return {index: ledge.index, status, action, sleepy, wantsOut, count, wait, turn,
+            list: {...list, next: Math.max(-21, list.next - shellFrame())}};
+  };
+  function restoreCrib() {
+    const saved = visit?.resumeCrib;
+    if (!saved || seat) return false;
+    const ledge = ledges.find(place => place.goal === 15 && place.index === saved.index);
+    if (!ledge || occupied(other => other?.ledge?.goal === 15 && other.ledge.index === ledge.index)) return false;
+    const {status, action, sleepy, wantsOut, count, wait, list} = saved;
+    const valid = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
+    if (!valid(status, 1, 3) || !valid(list?.status, 1, 3) || !valid(list.next, -21, 50) ||
+        !valid(list.time, 0, 0xffffffff) || !valid(count, 0, 0x7fffffff) || !valid(wait, 60, 120) ||
+        !valid(saved.turn, -128, 127) || ![566, 568, 569, 570, 571, 572, 574, 575, 577, 628].includes(action)) return false;
+    const asleep = action === 574 || action === 575;
+    seat = {state: "returning-crib", ledge, status, action, asleep, count, wait, turn: saved.turn,
+            sleepy: sleepy === true, wantsOut: wantsOut === true, list: {...list}, snore: 0,
+            queue: [], neutral: null, shown: null, ticks: 0, offered: null, suppress: true};
+    roomPose.removeAttribute("display");
+    tieToCrib(true);
+    goals.addGoal({id: 15, priority: 100});
+    goals.update();
+    turn = seat.turn;
+    aimTurn(turn);
+    Object.assign(goals.free, {look: asleep ? 1 : 2, talk: !asleep && action !== 628});
+    askEyes(asleep ? "closed" : "normal", tiredLevel(), true);
+    pop();
+    placeInCrib(true);
+    descentTimer = clock.setTimeout(seatUpdate, 30);
+    return true;
+  }
+
   function enterCrib() {
+    if (seat.state === "returning-crib") {
+      seat.state = "crib";
+      pushAction(seat.action);
+      return;
+    }
     // InCrib0 keeps the rest of the current action (VA 0x52c24b). BabyStateInCrib's entry lets the baby stay behind
     // when the player leaves, gives it status 2, awake, pushes action 577 and then draws the rand2(60, 120) seconds it
     // waits before it wants out (VA 0x5c8056-0x5c8135).
@@ -12701,7 +12743,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     suitAway(false);
   }
   loadIllness();
-  const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, bringHome, startCompanion, restart,
+  const binding = {stop: leave, arrive, staysBehind, resume, restoreCrib, enter, entered, bringHome, startCompanion, restart,
                    update: updateEntry,
                    hear: hearWord, blink: blinked, pushed};
   return binding;
@@ -12835,6 +12877,7 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
     target.setAttribute("transform", `translate(${x} ${y})`);
   }
   return {
+    restoredCrib: binding.restoreCrib(),
     staysBehind: () => binding.staysBehind(),
     resume: () => binding.resume(),
     start(travel) {
@@ -12908,8 +12951,9 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   const state = createBabyState(doc, random, shownBaby, clock.performance?.now());
   state.chooseScript = scriptChoices(random);
   const bind = pose => bindActor(doc, pose, playback.stop, clock, state);
+  let inCrib = false;
   doc.addEventListener("babyz-bind-playmate", ({detail}) => {
-    detail.binding = bindPlaymate(detail, clock, roomPose);
+    detail.binding = bindPlaymate(detail, clock, inCrib ? null : roomPose);
   });
   // The house page holds the baby's place in each of its rooms. Every place is bound here, before the rooms' own
   // modules, so that the baby takes a press first in whichever room it is (babyz/travel.md).
@@ -12956,6 +13000,18 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   // The baby's expression and its blinks run in the entry's updates too.
   if (babies.get(roomPose)) playback.onEnd = () => shownBaby()?.entered();
   playback.onUpdate = first => shownBaby()?.update(first);
+  if (doc.getElementById("babyz-storage")?.resumeCrib) {
+    for (const [pose, binding] of babies) {
+      if (!binding?.restoreCrib()) continue;
+      inCrib = true;
+      if (pose !== roomPose) {
+        binding.staysBehind();
+        play.disabled = true;
+        doc.dispatchEvent(new CustomEvent("babyz-crib-resumed"));
+      }
+      return;
+    }
+  }
   if (state.fromGrandma && shownBaby()?.bringHome()) return;
   if (roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
   else if (roomPose) {

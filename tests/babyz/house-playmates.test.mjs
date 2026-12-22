@@ -317,6 +317,41 @@ test("a Play Together ZIP reopens the chosen import and adoption without adding 
   assert.deepEqual(choices(), []);
 });
 
+test("a continuing guest in a crib waits in the Nursery before the first listener list opens", async () => {
+  const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
+  const guest = await adoption("other", storage), before = panel(active, storage, session);
+  before.choices[0].checked = true;
+  before.apply();
+  const {doc} = panel(active, storage, session, undefined, active.id, actor => {
+    actor.getElementById("babyz-storage").resumeCrib = {index: 1};
+    return {stop() {}};
+  });
+  let here = "Kitchen";
+  const places = ["Nursery", "Kitchen"].map(room => {
+    const scene = Object.assign(node(), {dataset: {room}});
+    const clone = () => Object.assign(node(), {setAttribute() {}, removeAttribute() {},
+      closest: selector => selector === ".scene" ? scene : here !== room});
+    return Object.assign(clone(), {cloneNode: clone, ownerSVGElement: {parentNode: scene, cloneNode: clone}});
+  });
+  const find = doc.getElementById, audience = find("babyz-say-to");
+  doc.getElementById = id => id === "room-entry-pose" ? places[Number(here === "Kitchen")] : find(id);
+  doc.querySelectorAll = () => places;
+  const events = [];
+  doc.addEventListener("babyz-bind-playmate", ({detail}) => {
+    assert.equal(detail.pose.closest(".scene").dataset.room, "Nursery");
+    detail.binding = {restoredCrib: true, staysBehind: () => events.push("stay"),
+                      start: () => events.push("enter"), resume: () => events.push("resume")};
+  });
+  doc.dispatchEvent(new Event("DOMContentLoaded"));
+  assert.deepEqual(events, ["stay"]);
+  const choice = audience.children.find(item => item.value === guest.id);
+  assert.equal(choice.disabled, true);
+  here = "Nursery";
+  doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room: here}}));
+  assert.deepEqual(events, ["stay", "resume"]);
+  assert.equal(choice.disabled, false);
+});
+
 test("a baby in the crib stays while another follows the player across several rooms", async () => {
   const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
   const guests = [await adoption("other", storage), await adoption("source", storage)];

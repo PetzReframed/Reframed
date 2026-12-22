@@ -46,7 +46,7 @@ ROUTINES = {
 ROUTES = {
     SPRITE_VTABLE: {0x18: 0x419810, 0x38: 0x42c660, 0x40: 0x42c6e0, 0x44: 0x641f9e, 0x7c: 0x642af6, 0x84: 0x67d47b,
                     0x98: 0x4d4997, 0xa4: 0x4da140, 0xc4: 0x4d8c29, 0xd8: 0x4d8ee7, 0x110: 0x4dbc50,
-                    0x12c: 0x4d67b3, 0x130: 0x4d68d1, 0x138: 0x42d660, 0x13c: 0x4dae26,
+                    0x12c: 0x4d67b3, 0x130: 0x4d68d1, 0x138: 0x42d660, 0x13c: 0x4dae26, 0x198: 0x4e5b6b,
                     0x238: 0x40f340, 0x23c: 0x40f360, 0x240: 0x40f570, 0x294: 0x40fe40, 0x298: 0x40fe60,
                     0x2c8: 0x63ff03, 0x338: 0x419810, 0x394: 0x4113d0, 0x3c8: 0x6790e7,
                     0x440: 0x621fbf, 0x444: 0x6228a6, 0x448: 0x622ed2, 0x44c: 0x622ffb, 0x450: 0x62325e},
@@ -107,7 +107,7 @@ AIM = [
 # Sprite_Bunny::RunUpdate, whose this is the Host part at 0x3b50: the near sprite every 5th update, the rounded
 # distance against 200 or 400 by GetIsChrz, the aim beyond an edge, event 19 every 28th update and the state.
 UPDATE = [
-    (0x62241b, "call", "0x67abfb"), (0x622434, "call", "dword ptr [edx + 0x110]"),
+    (0x62241b, "call", "0x67abfb"), (0x622420, "push", "0"), (0x622434, "call", "dword ptr [edx + 0x110]"),
     (0x62243a, "mov", "eax, dword ptr [0x7c4858]"), (0x62243f, "mov", "eax, dword ptr [eax + 0x67c]"),
     (0x622446, "mov", "ecx, 5"), (0x62244f, "jne", "0x6227cc"), (0x622467, "call", "dword ptr [eax + 0x450]"),
     (0x622473, "add", "ecx, 0xa6c"), (0x622523, "mov", "ecx, dword ptr [eax + 0xa78]"),
@@ -310,6 +310,19 @@ class InstalledBunnyTests(unittest.TestCase):
         # A baby is a character, the hand is not.
         self.assertEqual((self.slot(BABY_VTABLE, 0x18), self.slot(CURSOR_VTABLE, 0x18)), (0x67e920, 0x419810))
 
+    def test_the_bunny_aims_its_lids_before_popping_its_motion(self):
+        # InitBunnyLnzAndScp reaches the script sprite's initial closure and rates.
+        self.same([
+            (0x62215c, "call", "0x4d0a59"), (0x4d0cd5, "call", "0x4d0cea"),
+            (0x4d1619, "push", "0x1388"), (0x4d1646, "mov", "dword ptr [edx + ecx + 0x200], 0x1e"),
+            (0x4d1678, "push", "0x1388"), (0x4d16a5, "mov", "dword ptr [edx + ecx + 0x200], 0x1e"),
+            (0x4d16d7, "push", "0x3e8"), (0x4d1736, "push", "0x3e8"),
+            # EyesNormal at level zero. PopScript steps the fudgers even on reaching the end of the queue.
+            (0x4dbc59, "mov", "dword ptr [ebp - 4], 0x20"), (0x4dbcec, "push", "0xf"),
+            (0x4dbd08, "push", "0xf"), (0x4dd657, "jmp", "0x4e3964"),
+            (0x4e4dfc, "call", "dword ptr [edx + 0x198]"),
+        ])
+
     def test_the_bunnys_heading_and_its_separate_focus_rectangle(self):
         # ScriptSprite sets the angular rate. The bunny sets limits on rotation 0.
         self.same([
@@ -351,6 +364,8 @@ class InstalledBunnyTests(unittest.TestCase):
         form = bunny_form(module, colors, bunny_actions(script))
         self.assertEqual((form["start"], form["glue"], form["belly"], form["head"]["neck"]), (79, 6, 2, 36))
         self.assertEqual((len(form["balls"]), len(form["lines"]), len(form["frames"])), (94, 45, 394))
+        self.assertEqual(form["eyes"], [{"eye": 15, "iris": 28}, {"eye": 14, "iris": 27}])
+        self.assertEqual(form["lidColors"], {"upper": colors[62], "skin": colors[64], "left": 14})
         self.assertEqual(form["scripts"]["2"], [list(range(9, 22))])
         self.assertEqual(form["scripts"]["69"], [list(range(328, 335))])
         self.assertEqual(form["scripts"]["5"], [list(range(56, 89)), list(range(114, 135))])

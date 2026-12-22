@@ -915,6 +915,8 @@ For every bunny the module sets field `0x3e08` to 102 (`0x1000124a`, `0x1000125a
 
 The [preparer](../../tools/babyz/bunny.py) reads the 394 frames of the bunny's actions and transitions from the installed skeleton and packs them with its appearance for the [live renderer](../../web/babyz/live-models.mjs). Its eight-field lines use the default outline of −1 where both edge colors are −1 and 0 otherwise (`Linez::ParseALineSpec`, VA `0x4c169e–0x4c16c9`). The [bunny module](../../web/babyz/bunny.mjs) asks [entry playback](../../web/babyz/entry-playback.mjs) for the script and turn functions once through `babyz-script-player`. This lets each sprite keep its own queue without starting the baby's playback twice. The chest joins successive actions. The frames themselves move the bunny, including the upward part of a hop. The room sorts its rectangle with the toys and the pointer passes through it.
 
+**The eyes.** The bunny starts with level lids, 30 percent closed. Each update aims them at 32 percent closure and a slant of 15. The [lid movement](live-drawing.md#the-eyelids) follows each call to `PopScript`, including a second call when a new hop starts. The [live picture](bugs/port/bunny-eyelids.md) uses the head color for the lower and side lids. A bunny has no baby blink timer.
+
 Every 28th update the bunny sends `babyz-event-to-all` with event 19 and the same sprite until it leaves, when the rectangle clears. `InitAlpoSprite` sets its kind to 6 (VA `0x6790fc–0x67910f`, `0x63ff16–0x63ff24`). Its slot `+0x338` uses `AlpoSprite::GetNonGrabbableFlyingSprite` (VA `0x419810`), which answers no. A baby on the floor can [follow it](autonomous-play.md#chasing-a-flying-sprite).
 
 **Steering.** `PopScript` first aims from the belly to the target (`SetTargetLocation`, slot `+0xd8`, call at `0x4e3a6b`). The three arguments 100, 100 and 3 go to `MakeFocusRectBall` (slot `+0x130`, call at `0x4e3af0`). They set the width, height and distance divisor of a box ahead of the bunny. A target in the box sets bit 1 of the result. The bunny checks only bit 0 for the end of its action (`0x622d92`).
@@ -1287,7 +1289,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ## What remains
 
-- **The bunny.** Its eyelid motion and the order of the original's random draws remain open ([the bunny](#the-bunny)).
+- **The bunny.** The exact order of the original's random draws remains open ([the bunny](#the-bunny)).
 - **Tickling.** Press on empty space beside a baby on the floor and drag across the baby with the primary mouse button or a finger. The bare hand can [tickle the baby or hurry a cry](autonomous-play.md#tickling). Pressing directly on the baby still picks it up. A Rag, a Towel or a Blue Brush also tickles a baby on the floor. Use the same gesture to scrub in the tub, on the changing table or on the Family Room couch. In the high chair, stroke the upper half of the baby to hurry a cry. In the house the [petting hand](bugs/port/the-petting-hand-was-missing.md) turns and strokes the baby.
 - **The treat boxes.** A baby on the floor can [eat a treat from the hand](feeding.md#a-treat-from-the-hand). The deviations of [the treat boxes on the pages](#the-treat-boxes-on-the-pages) remain.
 - **The baby and the garden.** The baby answers the Watering Can's water with the tickle ([tickling](autonomous-play.md#tickling)) and eats no seed. The pages omit `SetRush` and `Eat` because their callers are not established ([the seed boxes and their seeds](#the-seed-boxes-and-their-seeds)).

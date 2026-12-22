@@ -486,6 +486,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Babies waiting at home could miss a day of growth](bugs/port/household-launch-day.md) | Opening the house on a new day also ages the babies at home outside the play group. |
 | [The Back Yard bunny repeated the same movements](bugs/port/bunny-script-choices.md) | Each visit uses its own sequence of animation choices for watching and hopping. |
 | [Garments did not tip when the hand moved up or down](bugs/port/garment-swing.md) | A held hat can tilt while it swings from side to side. |
+| [Changing the group could wake a baby in the crib](bugs/port/keeping-the-crib-on-group-changes.md) | Play Together keeps each settled baby in its own crib place and carries over the next check while the Nursery is out of view. |
+| [The Back Yard bunny was missing its eyelids](bugs/port/bunny-eyelids.md) | The eyelids follow the eyes and respect the parts of the face in front of them. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

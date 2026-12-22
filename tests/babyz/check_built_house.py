@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
-from tests.babyz.check_playmates import check_playmates, open_menu
+from tests.babyz.check_playmates import apply_guests, check_playmates, open_menu
 from tests.babyz.check_stains import check_stains
 from tests.babyz.test_room_inventory import saved
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
@@ -734,6 +734,28 @@ def check_import(page):
     assert (width, height) == (200, 150)
     assert pixels[0] == 177 and pixels[75 * width + 100] != 177
     assert updated.count(cache) == 2
+
+    # The imported baby stayed asleep in the Nursery. Add and remove a guest
+    # from the Kitchen without moving the sleeper or restarting a visit.
+    friend = roster.evaluate("(select, id) => [...select.options].find(option => option.value === id).textContent", before)
+    pose = page.locator("#room-entry-pose")
+    sleeping = page.locator('.scene[data-room="Nursery"] use[data-house-baby=""]')
+    visits = page.locator("#babyz-storage").get_attribute("data-visits")
+    for joining in (True, False):
+        apply_guests(page, (friend,), joining, room="Kitchen")
+        expect(pose).to_have_attribute("data-baby-absent", "true")
+        expect(pose).to_have_attribute("display", "none")
+        expect(sleeping).to_have_attribute("href", re.compile("^#crib-(sleep|stir)-"))
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-visits", visits)
+        expect(page.locator("#baby-energy")).to_have_attribute("data-energy", str(energy))
+        if joining:
+            expect(page.locator('.scene[data-room="Kitchen"] use[data-playmate]')).to_be_visible()
+    visit(page, "Nursery")
+    expect(pose).to_be_visible()
+    expect(pose).to_have_attribute("href", re.compile("^#crib-"))
+    page.reload(timeout=60000)
+    expect(pose).not_to_have_attribute("data-baby-absent", "true")
+    expect(pose).to_be_visible()
 
 
 def check_code_adoption(page):

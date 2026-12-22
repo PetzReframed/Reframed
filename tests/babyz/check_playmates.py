@@ -18,7 +18,7 @@ def open_menu(page, name):
     }"""), name
 
 
-def apply_guests(page, names, playing):
+def apply_guests(page, names, playing, room="Playroom"):
     open_menu(page, "babies")
     form = page.locator("#babyz-playmates")
     if not form.is_visible():
@@ -30,7 +30,7 @@ def apply_guests(page, names, playing):
         option.set_checked(playing)
     with page.expect_navigation(timeout=60000):
         form.locator("button[type=submit]").click()
-    expect(page.locator("#house-room")).to_have_text("Playroom")
+    expect(page.locator("#house-room")).to_have_text(room)
 
 
 def see_group(page, names, room="Playroom"):

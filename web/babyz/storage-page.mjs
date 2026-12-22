@@ -820,6 +820,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (counted) {
         section.resumeCareAt = visit.due;
         section.resumeRhythms = visit.rhythms;
+        section.resumeCrib = visit.crib;
       } else visits = Math.min(0x7fffffff, visits + 1);
       section.dataset.continuingVisit = String(counted);
       section.dataset.visits = String(visits);
@@ -1093,7 +1094,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   function visitRecord() {
     return [careKey(), {count: visits, time: careFields().savedTime, due: section.nextCareAt?.(),
-                        rhythms: section.biorhythms?.()}];
+                        rhythms: section.biorhythms?.(), crib: section.cribStay?.()}];
   }
   if (companion) {
     return {flushProgress, currentFile, visitRecord, stop() {
@@ -1974,7 +1975,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   }
   doc.addEventListener("babyz-room-enter", rememberRoom);
-  if (naming) doc.addEventListener("babyz-house-visit", rememberRoom);
+  if (naming) {
+    doc.addEventListener("babyz-house-visit", rememberRoom);
+    doc.addEventListener("babyz-crib-resumed", () => {
+      cribRoom = "Nursery";
+      if (kept) show(keptLine());
+    });
+  }
   backUp.addEventListener("click", async () => {
     busy(true);
     show("Preparing the backup…");
