@@ -529,6 +529,9 @@ class InstalledRoomTests(unittest.TestCase):
                 (0x564e3d, "c7822054000062020000"), (0x564e6f, "c7821476000001000000"),
                 (0x564e83, "6a036a01"), (0x565275, "83fa50"), (0x565290, "6a016a13"),
                 (0x434eaa, "c78018750000a9020000"),
+                # The riding baby takes the Dino at Area_BackYard +0xa50 as the target for Z fix 1.
+                (0x56507a, "8b91500a0000"), (0x56509b, "c78554ffffff01000000"),
+                (0x5650ba, "899118440000"), (0x5650c3, "c6800444000001"),
                 # The landing byte skips both the three looks and the movement, leaving the pop.
                 (0x564fad, "8a916875000085d20f85a3010000"),
                 (0x5650dd, "83fa02"), (0x5650f4, "ff92fc000000"),

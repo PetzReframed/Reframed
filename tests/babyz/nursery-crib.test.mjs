@@ -413,6 +413,11 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   const baby = {
     room, nodes, events, timers, words, binding, listeners, looks, state, clock, line: nodes["baby-energy"],
     layers: () => children.map(node => node.name),
+    drawing() {
+      const detail = {};
+      handlers["babyz-draw-order"]({detail});
+      return detail;
+    },
     href: () => attributes.get("href").slice(1), transform: () => attributes.get("transform"),
     // The turn the page shows the baby at, which it gives the place once it changes, and so its roll.
     turn: () => attributes.get("data-turn") ?? "0", roll: () => attributes.get("data-roll") ?? "0",
@@ -1019,6 +1024,8 @@ test("leaving the Back Yard takes the baby along during the glide, ride and land
     // Each phase updates the displayed baby's own pose and position, which the camera reads at the shutter.
     assert.equal(baby.room.getAttribute("href"), "#" + frame);
     assert.equal(baby.kinds("baby-frame").at(-1).place, baby.room);
+    // Only the descent is behind the dinosaur, between the glide and the landing.
+    assert.equal(Boolean(baby.drawing().sliding), ticks === 35);
     // The body is still turning to the ledge on the fifth update.
     assert.equal(baby.turn(), ticks === 5 ? "-3" : "-26");
     const leave = new CustomEvent("babyz-baby-leave", {detail: {baby: baby.room}, cancelable: true});

@@ -48,7 +48,7 @@ function drawnRect(toy) {
 export function bindDrawOrder(doc, clock = globalThis) {
   const scenes = Array.from(doc.querySelectorAll(".scene"));
   // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
-  let scene = null, order = [], offsets = new Map(), previous = new Map();
+  let scene = null, slideFront, order = [], offsets = new Map(), previous = new Map();
   // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
   function toySprite(view, toy, rect = drawnRect(toy)) {
     const kind = toy.dataset.toyKind;
@@ -69,7 +69,10 @@ export function bindDrawOrder(doc, clock = globalThis) {
   }
   function update() {
     const shown = scenes.find(node => !node.closest("[hidden]"));
-    if (shown !== scene) [scene, order, offsets, previous] = [shown, [], new Map(), new Map()];
+    if (shown !== scene) {
+      [scene, order, offsets, previous] = [shown, [], new Map(), new Map()];
+      slideFront = scene?.dataset.slide && scene.querySelector("img[data-slide-front]");
+    }
     if (!scene) return;
     // Each playback answers for its own drawing. A baby in a crib, chair or tub has no entry here.
     // A single-baby page can still give just that baby's rectangle, offset and held toy.
@@ -124,6 +127,16 @@ export function bindDrawOrder(doc, clock = globalThis) {
       const toy = babies.get(view)?.holds;
       return toy ? [view, toy.ownerSVGElement] : detail.blocks?.get(view.firstElementChild)?.layers ?? [view];
     });
+    // State 44 sets Z fix 1 against the Dino on descent (0x56507a–0x5650c3).
+    // Host::FixZFixes puts this baby immediately before the prop, after sorting (0x5e6bc0).
+    if (slideFront) {
+      views.push(slideFront);
+      const rider = drawn.findIndex(view => babies.get(view)?.sliding);
+      if (rider >= 0) {
+        const [baby] = drawn.splice(rider, 1);
+        drawn.unshift(baby, slideFront);
+      }
+    }
     // Sprite_BathTub_X1::Draw draws its guests before the tub's front (BathTub RVA 0x2f44–0x2fb0).
     if (floating.length) drawn.unshift(...floating, scene.querySelector("#bathtub-front").ownerSVGElement);
     drawn.push(...views.filter(view => view.matches(".toy-bubbles")));

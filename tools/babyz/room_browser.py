@@ -312,13 +312,15 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     draw_layers(foreground, width, height, layers)
     backdrop = image_source(png_image(width, height, indices, colors))
     props = image_source(sprite_png({"width": width, "height": height, "indices": foreground}, colors))
+    # The Dino is the Back Yard's only fixed prop. Use its transparent layer in the ride's draw order.
+    slide_front = " data-slide-front" if room == "Back Yard" else ""
     # The baby enters as the playable Nursery's does: adopted index 0 of one baby, action variant 0, unturned. It is
     # drawn above the toys, as in the Nursery.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
         *([butterfly_layer] if butterfly_layer else []),
         *([window_layer] if window_layer else []),
-        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([mirror_layer] if mirror_layer else []),
+        f'<img{slide_front} style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([mirror_layer] if mirror_layer else []),
         *([tub_front] if tub_front else []),
         *([genie_layer] if genie_layer else []),
         *([fire_layer] if fire_layer else []),

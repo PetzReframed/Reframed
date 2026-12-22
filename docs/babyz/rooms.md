@@ -384,7 +384,7 @@ The [animation preparer](../../tools/babyz/entry_animation.py) uses the floor's 
 
 ### The dinosaur slide
 
-Let go of the baby over the top of the dinosaur in the Back Yard. The [room page](../../tools/babyz/room_browser.py) and the [house](travel.md#the-prepared-house-page) use the same [tall ledge](#ledges-and-adjacency-regions). The release takes ball 70 inside the ledge, including the left and top edges. The baby glides to (250, 220) over 25 updates of action 20 and turns to −26. Lifting the baby partway through ends the ride. The dinosaur itself stays in the room picture.
+Let go of the baby over the top of the dinosaur in the Back Yard. The [room page](../../tools/babyz/room_browser.py) and the [house](travel.md#the-prepared-house-page) use the same [tall ledge](#ledges-and-adjacency-regions). The release takes ball 70 inside the ledge, including the left and top edges. The baby glides to (250, 220) over 25 updates of action 20 and turns to −26. Lifting the baby partway through ends the ride.
 
 **The ride.** At the end of the glide, state 14 adds goal 33 at priority 100 and resumes the planner (VA `0x5c39c2–0x5c3b01`). `BabyGoalSlideDownSlide` selects plan 36, whose first step calls `SlideDownSlide1` through slot `+0x828` to enter state 44 (`0x54d7ba`, `0x576187`, `0x52d1b9`). [Entry playback](../../web/babyz/entry-playback.mjs) runs the glide and ride at the [usual 30 ms interval](autonomous-play.md#update-timing).
 
@@ -396,7 +396,7 @@ Let go of the baby over the top of the dinosaur in the Back Yard. The [room page
 
 The [animation preparer](../../tools/babyz/entry_animation.py) supplies the groups together, sharing the walk's transition out of state 23 and the crib's lift where present. Only pages with the slide frames offer the ride. The [installed checks](../../tests/babyz/test_installed_rooms.py) compare the ledge, instructions and animation frames with the original. The [ledge tests](../../tests/babyz/nursery-crib.test.mjs) cover the release edges, acceleration, loop, cheer, both landings, the gestures and their sounds, and an interrupted ride.
 
-**Draw order.** During the descent the original sets the baby's draw order relative to the Dino sprite from Area field `0xa50` (`0x56507a–0x5650ba`). Mode 1 puts the baby immediately before the dinosaur in the draw list (`Host::FixZFixes`, VA `0x5e6bc0`). The page still draws the dinosaur in the room picture behind the baby throughout the ride.
+**Draw order.** During the descent the original sets the baby's draw order relative to the Dino sprite from Area field `0xa50` (`0x56507a–0x5650ba`). Mode 1 puts the baby immediately before the dinosaur in the draw list (`Host::FixZFixes`, VA `0x5e6bc0`). The room and camera put the rider behind the dinosaur's near rail from the first moving update until landing or pickup. The dinosaur stays behind everyone else.
 
 ### The outdoor recordings
 
@@ -536,6 +536,7 @@ Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to
 | [The Back Yard ran slowly](bugs/port/slow-back-yard.md) | The bunny moved slowly and had too few chances to visit. The same delay stretched the waits between outdoor sounds. |
 | [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | The couch and slide now use the same update interval as the crib. |
+| [The baby rode in front of the slide rail](bugs/port/slide-rail.md) | The dinosaur covers the rider during descent in the yard and in photos. |
 | [The slide skipped the baby's landing gestures](bugs/port/slide-landing.md) | The baby stops looking around and plays one gesture sitting or two on its back. |
 | [Pictures and clocks fell off clear walls](bugs/port/missing-wall-regions.md) | A room now keeps its hanging spots when a frame or clock arrives in the Toy Chest. |
 | [A toy could return to the chest after a rejected slot](bugs/port/rejected-chest-slot.md) | A saved slot that no longer fit or was already taken could reclaim a toy on a later visit. |

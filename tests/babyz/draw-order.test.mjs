@@ -2,6 +2,7 @@
 // babyz/rooms.md#the-draw-order-on-the-pages), on a model of the scene and with the updates run by hand.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {photoLayers} from "../../web/babyz/camera-plan.mjs";
 import {bindDrawOrder, sortSprites} from "../../web/babyz/draw-order.mjs";
 
 const sprite = (name, rect, {key = rect[3], now = false} = {}) => ({name, rect, key, now});
@@ -125,6 +126,29 @@ test("two babies can pass the chest on opposite sides in the same update", () =>
   scene.dataset.heldToy = chest.id;
   update();
   assert.deepEqual(order(scene), ["first", "second", "chest"]);
+});
+
+test("only the rider goes behind the dinosaur and the camera follows the same order", () => {
+  const rider = drawing("rider", {kind: "entry-centers"}), guest = drawing("guest", {kind: "entry-centers"});
+  const front = drawing("dinosaur", {kind: "prop"});
+  const babies = new Map([[rider, {rect: [225, 200, 325, 325], offset: 50}],
+                          [guest, {rect: [130, 330, 230, 430], offset: 50}]]);
+  const {scene} = room([guest, rider, drawing("ball", {at: [0, 90]})], {babies});
+  scene.dataset.slide = "150,100,325,225,250,220,-26";
+  scene.querySelector = selector => selector === "img[data-slide-front]" ? front : null;
+  for (const view of scene.views) view.localName = "svg";
+  front.localName = "img";
+  scene.children = [front, ...scene.views];
+  const shot = () => names(photoLayers(scene, () => true));
+  const update = page(scene);
+  assert.deepEqual(shot(), ["dinosaur", "ball", "rider", "guest"]);
+  babies.get(rider).sliding = true;
+  update();
+  assert.deepEqual(shot(), ["rider", "dinosaur", "ball", "guest"]);
+  delete babies.get(rider).sliding;
+  babies.get(rider).offset = 20000;
+  update();
+  assert.deepEqual(shot(), ["dinosaur", "ball", "guest", "rider"]);
 });
 
 test("a baby in the hand is drawn over every toy", () => {

@@ -11386,6 +11386,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!detail.toyTargets && (untiedBefore !== undefined || inChair() || inTub())) return;
     const raised = heldPointer !== null || (lifted && (!seat || seat.state === "sleepdrop"));
     const drawing = {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried};
+    if (seat?.state === "slide" && !seat.finished && seat.elapsed > 0 && !raised) drawing.sliding = true;
     if (detail.toyTargets) {
       drawing.bathtub = inTub();
       if (detail.food) {
