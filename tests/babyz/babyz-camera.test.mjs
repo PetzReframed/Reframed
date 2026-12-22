@@ -16,6 +16,7 @@ import {BABYZ_GALLERY_DATABASE} from "../../web/babyz/storage.mjs";
 import * as gameGallery from "../../web/shared/browser-game-photo-gallery.js";
 import * as nativePhotos from "../../web/shared/browser-native-photo-storage.js";
 import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.js";
+import {browserPictureGalleryBmp} from "../../web/shared/browser-picture-gallery.js";
 import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
 import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
 import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
@@ -395,12 +396,54 @@ test("a frame centres a small photo and leaves six pixels per edge when scaling 
   assert.deepEqual(framePlace(100, 300, 100, 70), [41, 6, 19, 58]);
 });
 
+test("a frame draws a saved bitmap from its original bytes with the camera's border and placement", async () => {
+  const page = housePage({frame: true}), {doc} = page;
+  const bytes = browserPictureGalleryBmp(2, 1, Uint8Array.of(255, 0, 0, 255, 0, 0, 255, 255));
+  const reference = {key: "garden.bmp", id: "first"};
+  const shelf = {
+    watch() {},
+    items: async () => [{...reference, format: "bmp"}],
+    file: async () => bytes,
+  };
+  let closed = false, drawn, backing;
+  const source = {width: 2, height: 1, close() { closed = true; }};
+  doc.defaultView = {Blob, URL: {createObjectURL: () => "blob:frame"}, async createImageBitmap(file) {
+    assert.equal(file.type, "image/bmp");
+    assert.deepEqual(new Uint8Array(await file.arrayBuffer()), bytes);
+    return source;
+  }};
+  const get = doc.getElementById;
+  const palette = Array(256).fill("#111111");
+  palette[96] = "#222222";
+  doc.getElementById = id => id === "babyz-photo-palette" ? {dataset: {palette: palette.join(",")}} : get(id);
+  const context = {
+    createImageData: (w, h) => ({data: new Uint8ClampedArray(w * h * 4)}),
+    putImageData({data}) { backing = data; },
+    drawImage(...args) { drawn = args; },
+  };
+  doc.createElement = name => name === "canvas" ? {getContext: () => context, toBlob: done => done({})} : element(name);
+  bindBabyzCamera(doc, {storage: memoryStorage(), say: page.say,
+    load: name => name === "browser-game-photo-gallery.js" ? {createGamePhotoGallery: () => shelf} : load(name)});
+  const image = element("image");
+  image.isConnected = true;
+  image.removeAttribute = name => image.attributes.delete(name);
+  await doc.dispatchEvent(new CustomEvent("babyz-frame-inset",
+    {detail: {image, photo: reference, width: 20, height: 20}}));
+  assert.deepEqual(page.said, []);
+  assert.deepEqual(drawn, [source, 9, 10, 2, 1]);
+  assert.equal(context.imageSmoothingEnabled, false);
+  assert.equal(backing[0], 0x11);
+  assert.equal(backing[(10 * 20 + 8) * 4], 0x22);
+  assert.equal(closed, true);
+  assert.equal(image.attributes.get("href"), "blob:frame");
+});
+
 test("removing a gallery photo clears its frames and cancels a pending draw even when its name is reused", async () => {
   const page = housePage({frame: true});
   const {doc} = page;
   const reference = {key: "photo", id: "first"};
   const shown = [], revoked = [], loading = [];
-  let changed, items = [reference];
+  let changed, items = [{...reference, format: "jxl"}];
   const shelf = {
     watch(listener) { changed = listener; },
     items: async () => items,
@@ -471,6 +514,7 @@ test("putting a photo in a new frame keeps both options and places the saved gal
   page.doc.addEventListener("babyz-frame-photo", ({detail}) => {
     frames.push(detail);
     detail.placed = true;
+    detail.saved = false;
   });
   bindBabyzCamera(page.doc, {storage, indexedDB, say: page.say, load, capture: page.capture});
   await page.press();
@@ -481,6 +525,7 @@ test("putting a photo in a new frame keeps both options and places the saved gal
   page.box("Auto Save Photos").checked = true;
   await frame.fire("click");
   assert.equal(page.dialog().open, false);
+  assert.match(page.said.at(-1), /this visit only/);
   assert.equal(storage.getItem("babyz:petz-port.photo-background"), "true");
   assert.equal(storage.getItem("babyz:petz-port.photo-auto-save"), "true");
   assert.equal(frames.length, 1);

@@ -13,7 +13,7 @@ import {addPage, appendBookPhoto, BOOK_MENU, BOOK_NAME_LIMIT, BOOK_PAGES, BOOK_W
   previousPage, readBook, setCaption, storedBookText, typedBookName} from "./book-plan.mjs";
 import {dialogPixels} from "./camera-plan.mjs";
 import {gameBitmap, gamePalette} from "./local-files-plan.mjs";
-import {createBabyzPhotoGallery, loadShared} from "./photos.mjs";
+import {createBabyzPhotoGallery, galleryBitmap, loadShared} from "./photos.mjs";
 import {bookOwners} from "./storage.mjs";
 
 const IDS = Object.freeze({art: "babyz-book-art", open: "babyz-book-open", window: "babyz-book",
@@ -323,14 +323,13 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     context.clearRect(0, 0, canvas.width, canvas.height);
     if (at < 0) return;
     const page = pages[at];
+    let bitmap;
     try {
       const shelf = await getGallery();
       const item = pagePhoto(page, (await shelf.items()).filter(entry => entry.kind === "photo"));
       let source, width, height;
       if (item?.format === "bmp") {
-        // A bitmap that Local Files took in is kept as it came (local-files.mjs), and the browser decodes it.
-        const view = doc.defaultView ?? globalThis;
-        source = await view.createImageBitmap(new view.Blob([await shelf.file(item)], {type: "image/bmp"}));
+        source = bitmap = await galleryBitmap(doc, shelf, item);
         ({width, height} = source);
       } else if (item) {
         const pixels = await shelf.pixels(item);
@@ -351,6 +350,8 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       context.drawImage(source, ...photoPlace(width, height, canvas.width, canvas.height));
     } catch (error) {
       if (turn === drawing) say("The page's photo could not be shown: " + error.message);
+    } finally {
+      bitmap?.close?.();
     }
   }
 

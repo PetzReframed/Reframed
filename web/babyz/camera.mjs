@@ -17,7 +17,7 @@ import {AUTO_SAVE_HINT, autoSaveFull, clipShapes, covered, dialogPixels, drawing
   NO_BABY, paintItems, paintRuns, PHOTO_DIALOG, PHOTO_FILL, PHOTO_KINDS, photoLayers, photoMatrix, photoNote, photoRect,
   photoSubjects, previewPlace, referencedIds, RESOURCES, rgbOf, roomBox, saveFull, snapped,
   takeButtons} from "./camera-plan.mjs";
-import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, loadShared} from "./photos.mjs";
+import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, galleryBitmap, loadShared} from "./photos.mjs";
 import {BABYZ_STORAGE_PREFIX} from "./storage.mjs";
 
 const SVG = "http://www.w3.org/2000/svg", XLINK = "http://www.w3.org/1999/xlink";
@@ -317,6 +317,18 @@ function photoDialog(doc, book) {
   return {dialog, ...parts, topic: help};
 }
 
+// Both the camera and File Manager give the frame a reference to one saved photo.
+export const frameScene = doc => doc.querySelector("section.house-room:not([hidden])")?.querySelector(".scene");
+export const canFramePhoto = item => !item?.damaged && ["bmp", "jxl", "png"].includes(item?.format);
+
+export function frameGalleryPhoto(doc, scene, {key, id}) {
+  const detail = {scene, photo: {key, id}, placed: false};
+  doc.dispatchEvent(new CustomEvent("babyz-frame-photo", {detail}));
+  if (!detail.placed) return "The photo is in the Picture Gallery, but a frame could not be placed.";
+  if (!detail.saved) return "The frame can show this photo for this visit only. The photo stays in the Picture Gallery.";
+  return "";
+}
+
 // options: storage, the page's localStorage; indexedDB; say(text), the page's status line; load(name), a module of the
 // game's server's /shared/ (photos.mjs); capture, capturePhoto by default; book, the page's Baby Book (book.mjs) or
 // null. Answers null where the page has no camera button.
@@ -369,13 +381,15 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
   }
   doc.addEventListener("babyz-frame-inset", async ({detail: {image, photo, width, height}}) => {
     framed.set(image, photo);
+    let bitmap;
     try {
       const shelf = await getGallery();
       watchFrames(shelf);
       image.setAttribute("data-framed-photo", "");
       const item = (await shelf.items()).find(row => row.key === photo.key && row.id === photo.id);
-      if (!item || !framed.has(image)) return;
-      const pixels = await shelf.pixels(item);
+      if (!canFramePhoto(item) || !framed.has(image)) return;
+      if (item.format === "bmp") bitmap = await galleryBitmap(doc, shelf, item);
+      const pixels = bitmap ?? await shelf.pixels(item);
       const canvas = doc.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
@@ -390,6 +404,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         for (let col = 0; col < width; col++) {
           const u = col - x, v = row - y, at = (row * width + col) * 4;
           if (u >= 0 && u < w && v >= 0 && v < h) {
+            if (bitmap) continue;
             const src = (Math.floor(v * pixels.height / h) * pixels.width + Math.floor(u * pixels.width / w)) * 4;
             data.data.set(pixels.rgba.subarray(src, src + 4), at);
           } else {
@@ -398,6 +413,10 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         }
       }
       ctx.putImageData(data, 0, 0);
+      if (bitmap) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bitmap, x, y, w, h);
+      }
       // Hosted pages permit blob: pictures. Keep the URL live so another photo of the room
       // can draw this one too, until the frame leaves the room or the document closes.
       const blob = await new Promise(resolve => canvas.toBlob(resolve));
@@ -410,6 +429,8 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
       if (image.isConnected && framed.has(image)) {
         say("The framed photo could not be shown: " + error.message);
       }
+    } finally {
+      bitmap?.close?.();
     }
   });
   // The kind the camera button takes, the kind of the dialog's default button, the baby photographed last, and the
@@ -467,10 +488,8 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         if (!saved) return say(saveFull(BABYZ_PHOTO_LIMIT));
         close();
         if (framed) {
-          const scene = doc.querySelector("section.house-room:not([hidden])")?.querySelector(".scene");
-          const detail = {scene, photo: {key: saved.key, id: saved.id}, placed: false};
-          doc.dispatchEvent(new CustomEvent("babyz-frame-photo", {detail}));
-          if (!detail.placed) return say("The photo is in the Picture Gallery, but a frame could not be placed.");
+          const warning = frameGalleryPhoto(doc, frameScene(doc), saved);
+          if (warning) return say(warning);
         }
         say(`The photo is kept in the Picture Gallery as ${saved.name}.`);
       } catch (error) {

@@ -4140,12 +4140,22 @@ export function tossGarment(doc, {scene, toy: kind, point, dx, dy}, clock = glob
 }
 
 // The camera can give any room its own copy, including rooms whose closet holds no frames.
-export function putPhotoInFrame(doc, {scene, photo}, clock = globalThis) {
+export function putPhotoInFrame(doc, detail, clock = globalThis) {
+  const {scene, photo} = detail;
   const template = scene?.querySelector("template[data-camera-frame]");
-  if (!template) return false;
+  if (!template || roomsRestored(doc)) return false;
   const model = template.content.querySelector("[role=button]");
   const toy = keptCopy(doc, model, clock, template);
   toy.dispatchEvent(new CustomEvent("babyz-camera-drop", {detail: photo}));
+  // A copy can still be played with when either room write was refused.
+  // A reload needs both the copy in the room list and its photo in the toy record.
+  const [room, entry] = toyEntry(toy);
+  try {
+    const saved = JSON.parse(clock.localStorage?.getItem("babyz:" + room + ":toy:" + entry) ?? "null")?.photo;
+    detail.saved = saved?.key === photo.key && saved.id === photo.id && readMembership(room, clock).copies.includes(entry);
+  } catch {
+    detail.saved = false;
+  }
   return true;
 }
 

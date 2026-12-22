@@ -249,17 +249,31 @@ function browserDatabases() {
 }
 
 // The house page's buttons and palette with File Manager bound, and the window once it is open.
-function housePage({books = true, house, confirm} = {}) {
+function housePage({books = true, house, confirm, frames = false} = {}) {
   const {doc, add} = localFilesDocument();
   const beside = add("babyz-book-open", "button");
   beside.after = node => doc.body.append(node);
   add("babyz-photo-palette").dataset.palette = COLORS.join(",");
+  const room = {scene: {}, frames: [], saved: true};
+  if (frames) {
+    add("babyz-photo-frame", "template");
+    add("house-camera-button", "button");
+    add("house-controls");
+    doc.querySelector = selector => selector === "section.house-room:not([hidden])" ?
+      {querySelector: part => part === ".scene" ? room.scene : null} : null;
+    doc.dispatchEvent = ({type, detail}) => {
+      if (type !== "babyz-frame-photo") return;
+      room.frames.push({scene: detail.scene, photo: detail.photo});
+      detail.placed = true;
+      detail.saved = room.saved;
+    };
+  }
   const storage = memoryStorage(), indexedDB = browserDatabases(), downloads = [], said = [];
   const bound = bindBabyzLocalFiles(doc, {storage, indexedDB, load, books, house, confirm, say: text => said.push(text),
     download: file => downloads.push(file)});
   const layer = doc.body.children.find(node => node.id === "babyz-local-files");
   const view = localFilesWindowView(layer);
-  return {doc, storage, downloads, said, bound, layer, view, model: indexedDB.model,
+  return {doc, storage, downloads, said, bound, layer, view, room, model: indexedDB.model,
     gallery: () => createBabyzPhotoGallery({indexedDB, load}),
     async open() {
       bound.opener.click();
@@ -286,9 +300,66 @@ test("only a page with the palette and a book or gallery button has File Manager
       ["photos", "books"]);
     const photosOnly = housePage({books: false});
     await photosOnly.open();
+    assert.equal(photosOnly.view.button("Put in new picture frame"), null);
     assert.deepEqual(photosOnly.view.all("[data-local-files-folder]").map(node => node.dataset.localFilesFolder),
       ["photos"]);
   });
+
+test("File Manager frames an imported bitmap or a camera photo even in a full gallery and keeps the selection", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage({frames: true}), {room, view} = page, gallery = await page.gallery();
+  const imported = await gallery.keep({name: "Garden.bmp", bytes: bitmapFile()});
+  const taken = await gallery.save(encodePhotoPng(browserPictureGalleryBmp(1, 1, Uint8Array.of(0, 0, 255, 255))
+    .subarray(14)));
+  const store = page.model(BABYZ_GALLERY_DATABASE), [row] = store.rows("files");
+  for (let index = 2; index < BABYZ_PHOTO_LIMIT; index++) {
+    const name = "photo" + index + ".bmp";
+    store.put("files", {...row, ordinal: 1000 + index, key: name, name});
+  }
+  await page.open();
+  const frame = view.button("Put in new picture frame");
+  for (const {name, key, id} of [imported, taken]) {
+    view.row(name).click();
+    assert.equal(frame.disabled, false);
+    frame.click();
+    await localFilesIdle(view);
+    assert.deepEqual(room.frames.at(-1), {scene: room.scene, photo: {key, id}});
+    assert.match(view.status().textContent, room.saved ? /new Red Picture Frame/ : /this visit only/);
+    assert.equal(view.row(name).dataset.fileCursor, "true");
+    room.saved = false;
+  }
+  assert.equal(room.frames.length, 2);
+  assert.equal(store.rows("files").length, BABYZ_PHOTO_LIMIT);
+  assert.deepEqual(await gallery.file((await gallery.items()).find(item => item.key === imported.key)), bitmapFile());
+});
+
+test("File Manager refuses to frame a photo after a room change, replacement, deletion or damage", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage({frames: true}), {room, view} = page, gallery = await page.gallery();
+  const {name, id} = await gallery.keep({name: "Garden.bmp", bytes: bitmapFile()});
+  const store = page.model(BABYZ_GALLERY_DATABASE), [row] = store.rows("files");
+  store.put("files", {...row, name: "Broken.bmp", key: "broken.bmp", ordinal: 1000, jxl: Uint8Array.of(0)});
+  await page.open();
+  const frame = view.button("Put in new picture frame");
+  view.row("Broken.bmp").click();
+  assert.equal(frame.disabled, true);
+  view.row(name).click();
+  frame.click();
+  room.scene = {};
+  await localFilesIdle(view);
+  assert.match(view.status().textContent, /room changed/);
+  await gallery.keep({name, bytes: bitmapFile({seed: 2}), expectedId: id});
+  frame.click();
+  await localFilesIdle(view);
+  assert.equal(view.status().dataset.code, "gone");
+  view.row(name).click();
+  await gallery.remove((await gallery.items()).find(item => item.name === name));
+  frame.click();
+  await localFilesIdle(view);
+  assert.equal(view.status().dataset.code, "gone");
+  assert.equal(view.row(name), null);
+  assert.deepEqual(room.frames, []);
+});
 
 test("house folders offer a download and the action for the selected baby's location", async () => {
   const bytes = authoredBaby({role: "source"}), name = readBabySaveParts(bytes).name;

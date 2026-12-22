@@ -14,6 +14,7 @@
 // that leaves the game running: a press beside it reaches the page. It exists where the page keeps photos and carries
 // the game's palette (#babyz-photo-palette, tools/babyz/baby_book.py), which is the house page.
 import {bookNames, keepBook, loadBook, pagePhoto, storedBookText} from "./book-plan.mjs";
+import {canFramePhoto, frameGalleryPhoto, frameScene} from "./camera.mjs";
 import {babyBookArchive, babyBookName, BabyzFileError, checkBitmap, gameBitmap, gamePalette, PHOTO_BYTES,
   PHOTO_NAME_LIMIT, photoName, readBabyBook} from "./local-files-plan.mjs";
 import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, loadShared} from "./photos.mjs";
@@ -450,6 +451,34 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       usage: () => `The Picture Gallery keeps ${p.photos.length} of its ${BABYZ_PHOTO_LIMIT} photos.`};
   };
 
+  const folderActions = house ? [BABIES, GRANDMA].map(folder => ({
+    folder, label: folder === BABIES ? "Switch Baby" : "Bring Home",
+    allowed: entry => entry?.member && !entry.current,
+    open: (_, {entry, run}) => run(() => house.play(entry.member)),
+  })) : [];
+  if (doc.getElementById("babyz-photo-frame") && doc.getElementById("house-camera-button") &&
+      doc.getElementById("house-controls")) {
+    folderActions.push({
+      folder: PHOTOS, label: "Put in new picture frame",
+      allowed: entry => canFramePhoto(entry?.item),
+      open: (_, {entry, run, alive}) => run(async () => {
+        const scene = frameScene(doc), {item} = entry;
+        // A gallery read checks the file and the selected content ID. The room and
+        // the gallery can both change while the bitmap is being unpacked.
+        const shelf = await getGallery();
+        const bytes = await shelf.file(item);
+        if (item.format === "bmp") checkBitmap(bytes);
+        const current = (await shelf.items()).find(row => row.key === item.key);
+        if (!alive()) return;
+        if (!canFramePhoto(current) || current.id !== item.id) {
+          return "The photo changed. Choose a photo again.";
+        }
+        if (!scene || frameScene(doc) !== scene) return "The room changed. Try again in the room you want.";
+        return frameGalleryPhoto(doc, scene, item) || "The photo is in a new Red Picture Frame in this room.";
+      }),
+    });
+  }
+
   let panel = null, loading = null;
   opener.addEventListener("click", () => {
     if (panel) {
@@ -462,11 +491,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         panel = createLocalFilesWindow({container: layer, tree: createFileManagerFolders({storage, game: "babyz"}),
           folders: [...house ? [{id: BABIES, accepts: true}, {id: GRANDMA, accepts: true, uploads: false}] : [],
             {id: PHOTOS, accepts: true}, ...books ? [{id: BOOKS, accepts: true}] : []],
-          folderActions: house ? [BABIES, GRANDMA].map(folder => ({
-            folder, label: folder === BABIES ? "Switch Baby" : "Bring Home",
-            allowed: entry => entry?.member && !entry.current,
-            open: (_, {entry, run}) => run(() => house.play(entry.member)),
-          })) : [],
+          folderActions,
           bounds: {fileBytes: PHOTO_BYTES, nameLength: PHOTO_NAME_LIMIT}, openStore: async () => ({close() {}}),
           download: ({name, bytes}) => download(new File([bytes], name)), reload: false, refusal, session,
           introKey: house ? "babyz.localFiles.houseIntro" : "babyz.localFiles.intro", i18n: createBrowserI18n()});
