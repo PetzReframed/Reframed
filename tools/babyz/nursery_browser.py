@@ -1072,12 +1072,15 @@ def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, ins
             + "".join(images) + "</g></svg>")
 
 
-def garment_model(width: int, height: int, garment: str, room: str) -> str:
+def garment_model(game_dir: Path, width: int, height: int, garment: str, room: str) -> str:
     """The model of the copies that the hand takes of an added garment, a 3D toy without pictures of its own: the page
     draws it as it draws the baby (web/babyz/live-models.mjs, babyz/clothing.md#a-garment-in-the-hand)."""
     # closet imports this module, so it is imported here.
     from tools.babyz.closet import slug
     settings = f' data-gravity="{GARMENT_GRAVITY}" data-garment="{garment}" data-model=""'
+    path = game_dir / "Resource/Clothes" / f"{garment}.clo"
+    if path.is_file():
+        settings += toy_banner(PeFile(path))
     return movable_toy_element(width, height, garment, slug(garment), "", room, settings, width // 2, height // 2, [])
 
 
@@ -1212,7 +1215,7 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         worn = [(name, name) for name in garments] + [(f"Dirty {name}", name) for name, garment in garments.items()
                                                       if garment.kind == KINDS.index("Diaper") + 1]
         views.append('<template data-toy-models="">' + "".join(
-            garment_model(width, height, garment, room) if isinstance(garments[garment], AddedGarment) else
+            garment_model(game_dir, width, height, garment, room) if isinstance(garments[garment], AddedGarment) else
             movable_toy_view(game_dir, width, height, colors, toy, None, "", (width // 2, height // 2), room,
                              garment=garment) for toy, garment in worn) + "</template>")
     intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"

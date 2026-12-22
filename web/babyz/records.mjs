@@ -8,7 +8,7 @@
 // the player plays the song again once it has ended (Sprite_Record_Player_X1::RunClicks, VA 0x639b72). The preparer
 // gives the geometry, the frames and the songs (tools/babyz/record_player.py). The cabinet counts its slots and scrolls
 // with its buttons as every category closet does (closet.mjs).
-import {TAKEN_UPDATES, UPDATE, bindCloset, inside} from "./closet.mjs";
+import {TAKEN_UPDATES, UPDATE, bindCloset, inside, showGrabTip} from "./closet.mjs";
 
 export {inside, TAKEN_UPDATES};
 export const COLORS_KEY = "babyz:Family Room:record-colors";
@@ -663,6 +663,7 @@ export function bindRecords(doc, clock = globalThis) {
     const scene = roomOf(record), timers = timersOf(record);
     travel(record, scene);
     scene.dataset.heldToy = record.node.id;
+    showGrabTip(doc, record.node, record.banner);
     if (record !== body) record.node.babyzGrip = {held: true};
     record.node.dataset.held = "true";
     timers.clearTimeout(record.timer);

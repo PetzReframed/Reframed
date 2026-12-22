@@ -30,7 +30,7 @@ from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRA
                                          larger_layout_toys, matching_saved_appearance, movable_dolls,
                                          movable_toy_element, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits, saved_center,
-                                         saved_stains, saved_toy_placements, sound_bank, storage_panel, window_audio)
+                                         saved_stains, saved_toy_placements, sound_bank, storage_panel, toy_banner, window_audio)
 from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
@@ -105,7 +105,7 @@ def magnet_view(layer: dict, colors: list[str], width: int, height: int, *, larg
                                hidden=larger_only, kind="kitchen-magnet")
 
 
-def tray_view(layer: dict, colors: list[str], width: int, height: int, *, reverse: bool = False) -> str:
+def tray_view(layer: dict, colors: list[str], width: int, height: int, tip: str, *, reverse: bool = False) -> str:
     """A high chair and its tray. The tray also draws between the seated baby's balls."""
     prefix = "second-chair" if reverse else "chair"
     attributes = ' id="second-chair" display="none"' if reverse else ""
@@ -119,7 +119,7 @@ def tray_view(layer: dict, colors: list[str], width: int, height: int, *, revers
         # FixRects doubles the distance from the chair's top to the top of the tray's drop area.
         grab = (f'<rect data-chair-grab="" x="{frame["left"]}" y="{frame["top"]}" width="{frame["width"]}"'
                 ' height="40" fill="none" pointer-events="all" style="cursor:grab;touch-action:none"/>')
-        face = (f'<g id="{prefix}-body" style="image-rendering:pixelated">'
+        face = (f'<g id="{prefix}-body" style="image-rendering:pixelated"{tip}>'
                 f'<g transform="translate({dx} {dy})">{body}{grab}</g>{face}</g>')
     elif reverse:
         face = frame_image(frame, colors, f'transform="translate({dx} {dy})" style="image-rendering:pixelated"') + face
@@ -352,14 +352,16 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     foreground = [None] * (width * height)
     tray = ""
     if feeding:
+        chair = game_dir / "Resource/Toyz/High Chair.toy"
+        tip = toy_banner(PeFile(chair)) if chair.is_file() else ""
         for layer in toys:
             if "tray" in layer:
-                tray = tray_view(layer, colors, width, height)
+                tray = tray_view(layer, colors, width, height, tip)
                 # A partial scene with no grab or drop frames keeps the chair in the backdrop.
                 layer["draws"] = [] if "chair_frames" in layer else layer["draws"][:1]
         if larger and stock_house:
             second = high_chair_layer(game_dir, reverse=True)
-            tray += tray_view(second, colors, width, height, reverse=True)
+            tray += tray_view(second, colors, width, height, tip, reverse=True)
             feeding += scene_attribute(second["rect"], pose_view, reverse=True)
             feeding += f' data-second-chair-rect="{",".join(map(str, second["rect"]))}"'
     draw_layers(foreground, width, height, [layer for layer in toys if layer["name"] not in carried])

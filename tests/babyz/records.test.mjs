@@ -269,7 +269,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     return event;
   };
   return {
-    files, songs, slots, records, player, needle, scene, carried, audios, memory, saves, events, pushes, sprites,
+    doc, files, songs, slots, records, player, needle, scene, carried, audios, memory, saves, events, pushes, sprites,
     handEvents, other,
     dropClock(point) {
       const frames = [["HangingA", 41, 63, 71], ["GrabbedA", 41, 63, 101], ["MountedA", 41, 63, 101],
@@ -370,6 +370,20 @@ test("the cabinet shows a record of each song in the colour that the stored tabl
   const blocked = () => { throw new Error("blocked"); };
   const unkept = familyRoom({storage: {getItem: blocked, setItem: blocked}});
   assert.deepEqual(unkept.slots.map(unkept.href), room.slots.map(room.href));
+});
+
+test("only successful grabs post the selected song or the player's own tip", () => {
+  const room = familyRoom(), tips = [];
+  const tip = {text: "Put a record on the turntable.", chance: 1, ticks: 70};
+  room.player.dataset.banner = JSON.stringify(tip);
+  room.records[1].dataset.banner = JSON.stringify({...tip, text: "Record"});
+  room.doc.addEventListener("babyz-banner", event => tips.push(event.detail));
+  room.press([260, 20], 1000);
+  room.press([100, 200], 1100);
+  assert.deepEqual(tips, [{...tip, text: room.songs[1].banner}]);
+  room.release([55, 163], 1200);
+  room.press([100, 200], 1300);
+  assert.deepEqual(tips, [{...tip, text: room.songs[1].banner}, tip]);
 });
 
 test("a press on a slot puts its record in the hand, and the slot stays empty while the record is out", () => {

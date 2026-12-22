@@ -1,3 +1,4 @@
+import {showGrabTip} from "./closet.mjs";
 import {cribPlace, dropInCrib, finishCribLift, liftFromCrib, restoreFeedingToy} from "./crib-toys.mjs";
 
 // The Kitchen's four cabinets (babyz/kitchen.md#food-closet-and-cabinets). A press on the shut door's opening
@@ -698,6 +699,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       timers.clearTimeout(timer);
       grip = {id: event.pointerId, origin: translation(toy)};
       scene.dataset.heldToy = group.id;
+      showGrabTip(doc, group);
       toy.dataset.held = "true";
       hit.setPointerCapture(event.pointerId);
       // RunClicksGrabbed and RunClicksDropped keep RestingA on a loaded chair (0x62c516, 0x62c558).
@@ -1026,6 +1028,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       hand = previousHand = null;
       sample(pointerEvent, point);
       room.dataset.heldToy = toy.id;
+      showGrabTip(doc, toy);
       toy.dataset.held = "true";
       shown(toy, true);
       // The rectangle, which takes pointer events itself, holds the capture, as the bottle's does.

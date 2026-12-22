@@ -581,6 +581,49 @@ class InstalledTravelTests(unittest.TestCase):
             self.assertIn("&quot;ticks&quot;: 70", banner)
         self.assertEqual(toy_banner(PeFile(GAME / "Resource/Toyz/Dogz Plush.toy")), "")
 
+    def test_medicine_food_chair_garment_and_record_grabs_use_the_first_banner(self):
+        def grab(sprite):
+            return f"?RunClicksGrabbed@{sprite}@@UAEXPBD@Z"
+
+        for garment, sprite in (("Flat", "ToySprite"), ("More", "ToySprite3D"), ("Diaper", "Sprite_Clot_Diaper")):
+            slot = self.exports[f"??_7Sprite_Clot_{garment}@@6BXSound@@@"] + 0x250
+            self.assertEqual(self.exe.get_dword_at_rva(slot - self.base), self.exports[grab(sprite)])
+        for sprite, offset in (("ToySprite3D", 0x10), ("Sprite_Food_Container", 0x36), ("Sprite_Clot_Diaper", 0x2f)):
+            self.assertEqual(self.called(self.exports[grab(sprite)] + offset), self.exports[grab("ToySprite")])
+
+        # Main table RVA, offset of the imported grab in slot +0x250 (zero for a jump),
+        # and offset of a local banner copy when the grab bypasses ToySprite.
+        meals = ("Banana Food Jar", "Carrot Food Jar", "Peas Food Jar", "Oatmeal Food Bowl", "Veggies Food Bowl")
+        for name, table, target, call, copy, words in (
+            ("Medicine Bottle", 0x35c4, "AlpoSprite", 0x0a, 0x8d, "High Chair"),
+            ("Medicine Dropper", 0x25f0, "ToySprite3D", 0, 0, "High Chair"),
+            ("Milk Bottle", 0x25f0, "ToySprite3D", 0, 0, "Milk Bottle"),
+            ("Spoon", 0x2600, "ToySprite3D", 0, 0, "scoop food"),
+            ("Food Blob", 0x25f0, "ToySprite3D", 0, 0, "Sponge"),
+            *((meal, 0x35c0, "Sprite_Food_Container", 0, 0, meal.split()[0]) for meal in meals),
+            ("Bowl of Meat With Gravy", 0x35c0, "Sprite_Food_Container", 0, 0, "Meat With Gravy"),
+            ("High Chair", 0x4600, "ToySprite", 0x1c, 0, "High Chair"),
+            ("Record", 0x3664, "AlpoSprite", 0x13, 0xad, "Put this Record on the Record Player to hear some music."),
+            ("Record Player", 0x4aa4, "AlpoSprite", 0x0a, 0xc6,
+             "Put a Record on the Record Player and watch your Babyz dance!"),
+        ):
+            path = GAME / "Resource/Toyz" / (name + ".toy")
+            with pefile.PE(str(path), fast_load=True) as pe:
+                pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+                imports = {item.address: item.name.decode() for entry in pe.DIRECTORY_ENTRY_IMPORT
+                           for item in entry.imports if item.name}
+                start = pe.get_dword_at_rva(table + 0x250) - pe.OPTIONAL_HEADER.ImageBase
+                self.assertEqual(pe.get_data(start + call, 2), b"\xff\x15" if call else b"\xff\x25", name)
+                self.assertEqual(imports[pe.get_dword_at_rva(start + call + 2)], grab(target), name)
+                if copy:
+                    code = pe.get_data(start + copy, 29)
+                    self.assertEqual(code[:18].hex(), "8b86903d000085c074138bb68c3d00008b3d", name)
+                    self.assertEqual(imports[struct.unpack_from("<I", code, 18)[0]], "?s_BEvent@BannerAble@@2UBanner@@A")
+                    self.assertEqual(code[22:].hex(), "b98f000000f3a5", name)
+            banner = toy_banner(PeFile(path))
+            self.assertIn(words, banner, name)
+            self.assertIn("&quot;ticks&quot;: 70", banner, name)
+
     def test_banner_caps_and_bar_labels(self):
         frames = frames_of(PeFile(GAME / LIBRARY), "FONTBAR")
         self.assertEqual({f["name"]: (f["width"], f["height"], f["top"]) for f in frames},

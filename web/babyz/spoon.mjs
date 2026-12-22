@@ -1,3 +1,4 @@
+import {showGrabTip} from "./closet.mjs";
 import {nativeAngleTrig} from "../shared/texture-orientation.js";
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
 import {dropInCrib, finishCribLift, liftFromCrib, restoreFeedingToy} from "./crib-toys.mjs";
@@ -151,6 +152,7 @@ function holdServing(doc, {portion, hit, event, point, roomPoint, restore}) {
     portion.ownerSVGElement.remove();
   }
   scene.dataset.heldToy = portion.id;
+  showGrabTip(doc, portion);
   portion.dataset.held = "true";
   portion.dataset.foodConcept = portion.dataset.serving;
   hit.setPointerCapture(pointerId);
@@ -433,6 +435,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     if (live) spoon.append(live);
     pointer = event.pointerId;
     scene.dataset.heldToy = spoon.id;
+    showGrabTip(doc, spoon);
     spoon.dataset.held = "true";
     hit.setPointerCapture(event.pointerId);
     spoon.dataset.hand = point.join(",");

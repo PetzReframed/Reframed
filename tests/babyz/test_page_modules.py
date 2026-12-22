@@ -130,13 +130,14 @@ class PageModuleTests(unittest.TestCase):
         for modules in ((SPEECH_MODULE,), ROOM_MODULES, HOUSE_MODULES):
             self.assertIn(name, module_sources(modules))
 
-    def test_feeding_controls_can_import_the_crib_in_room_and_house_pages(self):
-        name = "babyz-module/babyz/crib-toys.mjs"
-        self.assertIn(f'from "{name}"', fridge_scripts({}))
-        for script in ("milk-bottle.mjs", "spoon.mjs"):
-            self.assertIn(f'from "{name}"', inline_module(SPEECH_MODULE.with_name(script)))
-        for modules in (ROOM_MODULES, HOUSE_MODULES):
-            self.assertIn(name, module_sources(modules))
+    def test_feeding_controls_can_import_crib_and_pickup_tips_in_room_and_house_pages(self):
+        for module in ("crib-toys.mjs", "closet.mjs"):
+            name = f"babyz-module/babyz/{module}"
+            self.assertIn(f'from "{name}"', fridge_scripts({}))
+            for script in ("milk-bottle.mjs", "spoon.mjs"):
+                self.assertIn(f'from "{name}"', inline_module(SPEECH_MODULE.with_name(script)))
+            for modules in (ROOM_MODULES, HOUSE_MODULES):
+                self.assertIn(name, module_sources(modules))
 
     def test_the_butterflies_reach_the_bubbles_walks_through_a_bare_name(self):
         # The house page's map carries the Attic's butterflies, which take their random walks from the bubbles'

@@ -18,6 +18,15 @@ export const TAKEN_UPDATES = 14;
 export const REPEAT_UPDATES = 8;
 export const UPDATE = 30;
 
+// A jar, bottle or disc can be lifted from several different containers. Post
+// the sprite's first tip only once the player has actually taken the object.
+export function showGrabTip(doc, toy, caption) {
+  if (!toy.dataset?.banner) return;
+  const tip = JSON.parse(toy.dataset.banner);
+  if (caption) tip.text = caption;
+  doc.dispatchEvent(new CustomEvent("babyz-banner", {detail: tip}));
+}
+
 export function rects(text) {
   return text ? text.split(";").map(rect => rect.split(",").map(Number)) : [];
 }

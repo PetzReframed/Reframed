@@ -1,3 +1,4 @@
+import {showGrabTip} from "./closet.mjs";
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
 import {dropInCrib, finishCribLift, liftFromCrib, restoreFeedingToy} from "./crib-toys.mjs";
 import {pictureMarkup, turnedPlace} from "./live-models.mjs";
@@ -387,6 +388,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
     handTick = -1;
     lastHand = prior = null;
     bodies.get(toy).scene.dataset.heldToy = toy.id;
+    showGrabTip(doc, toy);
     toy.dataset.held = "true";
     // The glance and the walk to the held bottle use its draw point, as for a Spoon (entry-playback.mjs heldRect).
     toy.dataset.drawRect = rect.join(",");

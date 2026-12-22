@@ -9,7 +9,7 @@ from pathlib import Path
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.closet import Closet, closet_buttons, closet_sounds, scroll_limit
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
-from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank, toy_class_setting
+from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank, toy_banner, toy_class_setting
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.page_modules import inline_module
 from tools.babyz.room_preview import NEEDLE_CORNER, NEEDLE_FILMSTRIP, RESTING_FILMSTRIPS
@@ -202,7 +202,7 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
         f'<title></title><use/></g>' for slot, (dx, dy) in enumerate(places))
     # Both music toys are too large for a baby's pickup. Each song uses the same disc class
     # and adjectives (Sprite_Record_X1::InitToyExtraCode, 0x63bee1).
-    record_class = toy_class_setting(record)
+    record_class = toy_class_setting(record) + toy_banner(record)
     disc = {0: 6, 2: 48, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 23: 10, 24: 10, 26: 10}
     disc_adjectives = ",".join(str(disc.get(i, -1)) for i in range(39))
     loose = "".join(
@@ -216,7 +216,7 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
     layer = (f'<svg class="closet-contents" id="family-room-records" viewBox="0 0 {width} {height}">'
              f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g>'
              f'<g id="record-player" data-record-player="" data-toy-kind="record-player" '
-             f'data-toy-size="{values[8]}"{toy_class_setting(player)} data-toy-adjectives="{adjectives}" '
+             f'data-toy-size="{values[8]}"{toy_class_setting(player)}{toy_banner(player)} data-toy-adjectives="{adjectives}" '
              f'data-draw-rect="{left},{top},{right},{bottom}" pointer-events="all" '
              f'cursor="grab" transform="translate({body_x} {body_y})"><use href="#record-player-{resting_body}"/></g>'
              f'<g data-records="">{loose}</g>'
