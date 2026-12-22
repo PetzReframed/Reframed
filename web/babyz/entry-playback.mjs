@@ -4919,7 +4919,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // while it lies near the baby. An empty hand clears it (0x5570cc). On the floor, test a movable toy from
     // the 14th update after it became the offer (0x5566a1, babyz/toys.md#the-offer-test). A seated baby has
     // priority 100 and tests the offer in state 25 instead.
-    const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
+    const toy = areWeAsleep() ? null : doc.getElementById(scene.dataset?.heldToy ?? "");
     // A Milk Bottle can supply the word for a lesson (+0x5430, 0x59a46a). Keep it out of
     // the ordinary reach and refusal tests. The glance offers the drink separately.
     if (seat.lessonBottle !== toy) seat.lessonBottle = null;
@@ -4934,8 +4934,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     const chairToy = seat.state === "seated" && variants[460] && pick && !toy?.dataset.nippleBall &&
       Number(toy?.dataset.toySize) < 100;
-    const movable = (seat.state === "floor" || chairToy) && Boolean(toy?.dataset.toyKind) && !edible;
-    if (seat.offered !== toy && (seat.offered?.dataset.mouthBall || seat.state === "seated")) seat.offered = null;
+    // Jars and bowls have a food word and size 100. Their Edible value is below
+    // the threshold for a bite from the hand, but the baby can swat the container.
+    const container = seat.state === "floor" && toy?.dataset.foodKind && measurable(toy);
+    const movable = container || ((seat.state === "floor" || chairToy) && toy?.dataset.toyKind && !edible);
+    if (seat.offered !== toy) seat.offered = null;
     if (!toy?.dataset.mouthBall && !movable && !edible) {
       seat.offered = null;
       return;
@@ -5308,8 +5311,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           // Teach with toy requests a single lesson without changing microphone permissions or state.
           const teaching = voice.tones && walksLive && !voice.cry &&
             (teach || doc.getElementById("babyz-say")?.dataset.mic === "on");
-          const bottle = seat.lessonBottle;
-          const offered = bottle && inHand(bottle) && toyThere(bottle) ? bottle : seat.offered;
+          const offer = seat.lessonBottle ?? seat.offered;
+          const offered = offer && inHand(offer) && toyThere(offer) ? offer : null;
           const target = teaching && (offered && wantConcept(offered) === concept ? offered : lessonTarget(concept));
           if (target && !(goal.id === 23 && goal.sprite === target)) {
             goals.addGoal({id: 36, priority, sprite: target, lesson: {...phrase, offered: target === offered}});
@@ -8379,6 +8382,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return (!values || (Number(values[0]) === 6 && Number(values[2]) !== 31)) &&
         scene.dataset?.heldToy !== toy.id && toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy);
     });
+    // The Kitchen draws these toys in separate layers. Recognizing their class
+    // during an investigation puts them in the ordinary pool for future play.
+    toys.push(...looseFeedingToys().filter(toy => baby.spriteAssociations.has(Number(toy.dataset.toyClass)) && measurable(toy)));
     if (!toys.length) return null;
     // GetAFavoriteConcept(1, 1) takes a draw among the matching toys, one entry per toy (0x59005f-0x590185).
     // GetAFavoriteSprite then draws among all copies with that concept (0x590566-0x590647). A 25 percent
@@ -8660,18 +8666,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function testOffer(toy) {
     // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 and its priority lies
     // below 99 (0x5566e3-0x55673e). A crying baby checks the cry's concept before drawing for comfort
-    // (0x556954-0x5569e5). The 75 percent draw follows even on a refusal, and a toy the baby wants passes
-    // that draw (0x556a39-0x556a96). The Medicine Dropper waits for the suckle goal (0x556b0d-0x556b18).
+    // (0x556954-0x5569e5). A requested toy passes the first 75 percent test. Edible toys
+    // get a separate draw unless goal 7 is already at priority 98 or higher (0x55675b–0x556b4c).
     // Size 100 selects play (23) instead of a reach (26), even for a musical toy. Both have priority 99
     // (0x556b8d-0x556ce5). A toy in the hand still has the room as host (0x640643-0x640745), so goal 23
     // takes phase 1 and selects the swat (0x54af1c-0x54af89, 0x54b044-0x54b0bf).
     const active = goals.active();
-    if (active.id === 26 || active.priority >= 99 ||
+    if (active.id === 36 || active.plan.id === 31 || active.id === 26 || active.priority >= 99 ||
         !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)), faceTurn())) return;
-    const refused = voice?.cry && voice.cry.concept !== toyConcept(toy) && !comforting(toy);
-    if ((percentChance(75) && !wantsToy(toy)) || refused || toy.dataset.suckle !== undefined) return;
+    const refused = voice?.cry && voice.cry.concept !== wantConcept(toy) && !comforting(toy);
+    const unwanted = (active.id === 39 || percentChance(75)) && !wantsToy(toy);
+    if (positiveEdible(toy) && (goals.slots.some(goal => goal.id === 7 && goal.priority >= 98) || percentChance(75))) return;
+    if (unwanted || refused || active.id === 21 || toy.dataset.suckle !== undefined) return;
     seat.offered = null;
-    const large = Number(toy.dataset.toySize) === 100;
+    const large = toySize(toy) === 100;
     if (large && (!swatsLive || !toyThere(toy))) return;
     goals.deleteAll(-1);
     goals.addGoal({id: large ? 23 : 26, priority: 99, sprite: toy});
@@ -9510,7 +9518,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (done === null) return;
     // A new pickup still protects a floor toy from an old swat. An offer has priority 99.
     const held = inHand(play.toy);
-    const offered = held && goals.active().priority === 99 && Number(play.toy.dataset.toySize) === 100;
+    const offered = held && goals.active().priority === 99 && toySize(play.toy) === 100;
     if (seat.cues & (1 << 6) && toyThere(play.toy) && (!held || offered)) {
       const [x, y] = ballPoint("handBall");
       const [left, top, right, bottom] = heldRect(play.toy);

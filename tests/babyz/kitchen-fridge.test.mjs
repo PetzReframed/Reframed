@@ -1101,6 +1101,25 @@ test("a reload puts the food back in its slot or where it came to rest, or keeps
 // the words 16 and 40: (word >> 2) % 5 and (word >> 2) % 11.
 const floored = () => ({materials: "0000,0000,0000", words: [16, 40]});
 
+test("an offered jar plays the drop sound while the hand keeps control and all portions remain", () => {
+  const k = kitchen(undefined, floored());
+  k.press([40, 50]);
+  k.press([62, 40], 1000);
+  k.move([150, 100], 1100);
+  const position = k.jar.getAttribute("transform"), taken = k.jar.dataset.taken;
+  const detail = {toy: k.jar.id, dx: 45, dy: -20, use: true};
+  k.doc.dispatchEvent({type: "babyz-toy-swat", detail});
+  assert.ok(!k.events.some(([type]) => type === "food-drop"));
+  k.doc.dispatchEvent({type: "babyz-toy-swat", detail: {...detail, offered: true}});
+  assert.deepEqual(k.events.at(-1), ["food-drop", {food: k.jar.dataset.foodKind}]);
+  while (k.timers.length) k.tick();
+  assert.equal(k.scene.dataset.heldToy, k.jar.id);
+  assert.equal(k.jar.getAttribute("transform"), position);
+  assert.equal(k.jar.dataset.taken, taken);
+  k.move([175, 100], 1200);
+  assert.notEqual(k.jar.getAttribute("transform"), position);
+});
+
 test("a swat moves a loose jar and sounds its drop without taking a portion", () => {
   const k = kitchen(undefined, floored());
   const swat = () => k.doc.dispatchEvent({type: "babyz-toy-swat", detail: {toy: k.jar.id, dx: 45, dy: -20, use: true}});

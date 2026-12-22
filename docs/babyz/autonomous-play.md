@@ -692,6 +692,8 @@ A new baby can discover a loose toy before it knows a word for it. [Looking arou
 
 **Feeding and the garden.** Hold a Spoon, Milk Bottle or Medicine Dropper where an awake baby on the floor can see it. When the investigation gets its turn, the baby recognizes the tool without taking it. A loose Spoon, bottle, food jar or bowl can also catch the baby's attention after a landing or on the regular 42-update glance. The [Kitchen reader](../../tools/babyz/kitchen_fridge.py) supplies the food container's class from its module, so learning about a Peas Food Jar makes another copy familiar.
 
+Once the baby recognizes the class, it can choose a loose copy for [ordinary play](#walking-toward-a-toy). It can pick up the Spoon or Milk Bottle and swat a jar or bowl. You can also [offer a container](toys.md#the-offer-test) to a baby on the floor. No portion is taken by a swat.
+
 A baby can also study a flower where it grows or recognize a butterfly in flight. The [toy reader](../../tools/babyz/nursery_browser.py) uses the second class in each seed module for the seed and the plant it becomes. The box has its own class. [Butterflies](../../tools/babyz/butterflies.py) likewise use the second class in `Flowers.toy`. Recognizing one visitor makes other butterflies familiar and leaves the Flowers bowl a separate discovery.
 
 **The investigation.** `BabyGoalInvestigateSprite` sends a toy outside a container to plan 18 (`0x5470c6–0x547254`). A toy in the player's hand still has the room as its host (`0x640643–0x640745`). A rooted plant passes both container checks (`0x54714f`, `0x5471a8`). The plan starts at `0x56e777` with a step table at `0x56ef6b`.

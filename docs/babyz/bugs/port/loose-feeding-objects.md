@@ -1,6 +1,6 @@
 # A baby overlooked food on the floor
 
-A baby could cry for a Milk Bottle beside it or miss a lesson about a nearby Banana Food Jar. The room search looked for ordinary toy drawings. The Kitchen gives bottles, Spoons and food containers their own drawings to show the grip, the serving or the level left in the container.
+A baby could cry for a Milk Bottle beside it or miss a lesson about a nearby Banana Food Jar. Holding up the jar could also leave the baby looking at a different copy. The room search and the offer check looked for ordinary toy drawings. The Kitchen gives bottles, Spoons and food containers their own drawings to show the grip, the serving or the level left in the container.
 
 ## What the game checks
 
@@ -12,7 +12,9 @@ Below fullness 10, any positive value of Edible can comfort a crying baby (`0x52
 
 ## On the page
 
-[Entry playback](../../../../web/babyz/entry-playback.mjs) includes the separate drawings in room glances and searches. A baby can recognize a class before knowing its name. A lesson follows the chosen copy while it remains available. The house skips objects held by another baby, stored copies and high chair slots. It leaves the original's extra search among contained sprites open.
+[Entry playback](../../../../web/babyz/entry-playback.mjs) includes the separate drawings in room glances and searches. A baby can recognize a class and pick it for ordinary play before knowing its name. A lesson follows the chosen copy while it remains available. The house skips objects held by another baby, stored copies and high chair slots. It leaves the original's extra search among contained sprites open.
+
+When the player holds up a jar or bowl, the baby checks the offer for a lesson first. Listening for an answer blocks the [ordinary offer test](../../toys.md#the-offer-test) at `0x5566be`. Otherwise a baby can swat the container in the player's hand. A requested food passes the first chance check. Edible above zero adds a second 75 percent chance of leaving it alone (`0x556a29–0x556b0b`). A successful swat runs the container's drop effect and leaves it in the hand (`0x69dfe9–0x69e12b`).
 
 [Kitchen controls](../../../../web/babyz/kitchen-fridge.mjs) stop a moving [Spoon](../../../../web/babyz/spoon.mjs) or [Milk Bottle](../../../../web/babyz/milk-bottle.mjs) at pickup. The house draws the tool's size from 55 to 65 at first play and keeps it on that copy. Size 100 sends a jar or bowl to the swat. Playing with food leaves the [meal rules](../../feeding.md#spoon-and-hand-feeding) in force.
 

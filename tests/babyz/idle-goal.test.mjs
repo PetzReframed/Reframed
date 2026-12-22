@@ -2061,6 +2061,21 @@ test("ordinary idle play draws among copies of familiar classes, even at zero or
   assert.deepEqual(pick(0, 0, false, false), [{toy: "rattle"}]);
 });
 
+test("ordinary play can pick up a familiar Spoon while an unfamiliar Bottle waits for investigation", () => {
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  state.spriteAssociations.set(10071, 0);
+  const baby = idleBaby({state, investigate: true, crawl: true, live: true, spins: true, walk: true, play: true,
+                         entry: "24,24", words: [...PLAY_WORDS, ...Array(20).fill(0)]});
+  const spoon = feedingObject("spoon", {mouthBall: "0,-12", toyClass: "10071", toySize: "60", holdBall: "0,0"});
+  const bottle = feedingObject("bottle", {nippleBall: "0,-12", toyClass: "10072", toySize: "60", holdBall: "0,0"});
+  showFeedingObjects(baby, bottle, spoon);
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.updates(5);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: spoon.id}]);
+  assert.deepEqual(baby.sent("spoon-bite"), []);
+});
+
 test("ordinary play checks all four toy values at 50 percent and a favorite bypasses that match", () => {
   function pick(draw, changes, favorite = false) {
     const first = personalityToy("first", "star-ball", 10003, 2);
@@ -5168,6 +5183,38 @@ test("a large toy held low in front of the baby can be swatted straight from an 
   }
 });
 
+test("a wanted bowl in the hand still needs the second offer draw to reach 75 before a swat", () => {
+  for (const foodDraw of [74, 75]) {
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    const toy = feedingObject("bowl", {foodKind: "oatmeal-food-bowl", held: "true"}, 500, 720);
+    const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, play: true, entry: "24,24",
+                           words: Array(400).fill(0)});
+    for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.headBall = "0,-10";
+    baby.moveTo(500, 690);
+    baby.entered();
+    showFeedingObjects(baby, toy);
+    baby.handTakes(toy.id);
+    baby.words.fill(300);
+    baby.updates(20);
+    // At update 21 the requested word passes the first draw (74). Only the food draw changes.
+    state.want = {concept: 114, strength: 25, start: state.ticks};
+    baby.words.unshift(296, foodDraw * 4);
+    baby.update();
+    assert.equal(baby.resumes().includes("playWithSprite"), foodDraw === 75,
+                 [foodDraw, baby.at(), baby.turn(), baby.href(), baby.resumes()].join(" "));
+    if (foodDraw === 74) continue;
+    for (let i = 0; i < 14 && baby.href() !== "#swat-422-1"; i++) baby.update();
+    assert.equal(baby.href(), "#swat-422-1");
+    const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).map(Number);
+    toy.setAttribute("transform", `translate(${x} ${y + 30})`);
+    baby.words.fill(0);
+    baby.update();
+    assert.deepEqual(baby.sent("toy-swat"), [{toy: toy.id, dx: 0, dy: 50, use: true, offered: true}]);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+    assert.deepEqual(baby.sent("meal"), []);
+  }
+});
+
 test("a swat at a newly rooted seed can use it but cannot move it", () => {
   for (const chance of [89, 90]) {
     const toy = movableToy(500, 720, 100);
@@ -7325,7 +7372,7 @@ test("a microphone or Teach with toy starts a lesson only for a matching room to
   }
 });
 
-function bananaLesson(...onFloor) {
+function bananaLesson(...foods) {
   const dictionary = {concepts: [
     {concept: 111, entries: [{words: [[0, "banana"]], talk: [[0, [0, 1]]]}]},
     {concept: 3, entries: [{words: [[1, "yes"]], talk: []}]},
@@ -7337,8 +7384,11 @@ function bananaLesson(...onFloor) {
   baby.moveTo(500, 650);
   baby.entered();
   baby.updates(5);
-  if (onFloor.length) showFeedingObjects(baby, ...onFloor);
-  else {
+  if (foods.length) {
+    showFeedingObjects(baby, ...foods);
+    const offered = foods.find(toy => toy.dataset.held);
+    if (offered) baby.handTakes(offered.id);
+  } else {
     const spoon = feedingObject("spoon", {mouthBall: "0,-12", food: "banana-food-jar", edible: "99", hand: "500,666"}, 500, 666);
     baby.nodes[spoon.id] = spoon;
     baby.handTakes(spoon.id);
@@ -7360,6 +7410,18 @@ test("a lesson can use a loose food jar or the word left on a Spoon after the fo
     assert.deepEqual(baby.sent("word-strength"), [{changes: [{id: 0, phonemes: [0, 1], strength: 20}]}]);
     assert.deepEqual(baby.sent("meal"), []);
   }
+});
+
+test("a lesson follows the jar held up to the baby even when a closer copy remains on the floor", () => {
+  const near = feedingObject("floor", {foodKind: "banana-food-jar"}, 500, 650);
+  const held = feedingObject("offered", {foodKind: "banana-food-jar", held: "true"}, 500, 676);
+  const baby = bananaLesson(near, held);
+  assert.deepEqual(baby.sent("toy-swat"), []);
+  baby.handTakes("");
+  delete held.dataset.held;
+  baby.updates(5);
+  assert.equal(baby.sent("lesson-turn").at(-1).turn, "");
+  assert.deepEqual(baby.sent("word-strength"), []);
 });
 
 test("putting the nearer Spoon away ends its lesson even when a jar of the same food remains", () => {
