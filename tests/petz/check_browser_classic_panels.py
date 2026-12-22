@@ -255,6 +255,22 @@ def run(browser, origin, runtime):
                 poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'", kind)
             page.wait_for_timeout(300)
             rows[kind] = help_row(page, kind, first)
+            if kind == 'hex':
+                assert node.locator('#hex-reframed').is_visible()
+                part = node.locator('[data-reframed-hex="part"]')
+                part.select_option('heads')
+                total = node.locator('[data-reframed-hex="heads"]')
+                assert total.input_value() == '1'
+                total.fill('3')
+                total.press('Tab')
+                poll("()=>JSON.parse(localStorage.getItem('petz-port.hex-options'))?.options.reframed?.heads===3")
+                part.select_option('opacity')
+                assert node.locator('[data-reframed-hex="addBallOpacity"]').input_value() == '100'
+                game_shot(page, f'hex-appearance-{runtime}.png')
+                node.get_by_role('button', name='Cancel', exact=True).click()
+                node.wait_for(state='detached')
+                poll("()=>!JSON.parse(localStorage.getItem('petz-port.hex-options'))?.options.reframed")
+                continue
             if kind == 'mutation':
                 # The classic number boxes, 60 by 21 pixels and unrounded, in one column with room for "100", and the
                 # "?" of every line in one column too.
