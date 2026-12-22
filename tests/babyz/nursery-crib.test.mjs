@@ -270,9 +270,13 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   if (pillow) {
     const actions = {577: [[["playAction2", 2, 3]]]};
     nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({pillow: true, actions, frames: {2: "crib-sit-"}})}};
+    if (careVoice) {
+      const entries = [{talk: [[0, [0]]], words: [[0, "ball"]]}];
+      nodes["babyz-voice-words"] = {textContent: JSON.stringify({concepts: [{concept: 88, entries}]})};
+    }
     nodes["planner-0"].dataset.states = "3,24";
     for (let i = 0; i < 17; i++) nodes["table-drop-" + i] = frame({states: "6,27", pickupSequence: "crib-lift-tummy-"});
-    for (const action of [34, 111, 118]) {
+    for (const action of [24, 25, 34, 111, 112, 118]) {
       nodes["layered-" + action] = {dataset: {frames: "0", voice: ""},
                                     children: [{dataset: {layerFrame: "0", script: "0", sound: String(action)}}]};
     }
@@ -755,8 +759,8 @@ function roomPillow(kind = "blue-pillow") {
           getAttribute(key) { return key === "transform" ? `translate(${this.x} ${this.y})` : null; }};
 }
 
-function sitOnPillow(pillow, x = 300, y = 605) {
-  const baby = nursery({pillow, words: Array(500).fill(244)});
+function sitOnPillow(pillow, x = 300, y = 605, careVoice = false) {
+  const baby = nursery({pillow, careVoice, words: Array(1200).fill(244)});
   baby.press(500, 300);
   baby.move(x, y);
   baby.release(x, y);
@@ -794,6 +798,50 @@ test("a landing presses the pillow on the tenth contact update and the baby can 
   assert.deepEqual(baby.kinds("resume"), ["onPillow", "babble"]);
   assert.equal(baby.kinds("toy-used").length, 1);
   assert.equal(baby.clock.delay, 30);
+});
+
+test("praise and Shh reach a baby sitting on a pillow without interrupting the sit", () => {
+  const baby = sitOnPillow(roomPillow(), 300, 605, true);
+  baby.ticks(27);
+  const {voice} = baby.state, before = voice.soothed;
+  sayToBaby(baby, 7);
+  sayToBaby(baby, 3);
+  assert.deepEqual([voice.soothed, voice.token], [before + 4, 24]);
+  assert.equal(baby.tick(), "crib-sit-0");
+  assert.deepEqual(baby.kinds("baby-voice"), ["24"]);
+  assert.deepEqual(baby.kinds("resume"), ["onPillow"]);
+  baby.room.setAttribute("display", "none");
+  sayToBaby(baby, 7);
+  assert.equal(voice.soothed, before + 4);
+});
+
+test("a baby on a pillow responds to No and notices movement after sitting again", () => {
+  const pillow = roomPillow(), baby = sitOnPillow(pillow, 300, 605, true);
+  baby.ticks(27);
+  sayToBaby(baby, 4);
+  baby.tick();
+  assert.deepEqual(baby.kinds("resume"), ["onPillow", "reactToNo"]);
+  assert.equal(baby.state.voice.disciplined, 1);
+  // The displaced sit cannot react to this movement. After five seconds the No ends and
+  // plan 22 starts again, measuring the next movement from the new center.
+  pillow.x += 11;
+  baby.ticks(80);
+  assert.deepEqual(baby.kinds("resume"), ["onPillow", "reactToNo"]);
+  assert.equal(baby.kinds("toy-used").length, 1);
+  pillow.x += 11;
+  baby.words.fill(0);
+  baby.tick();
+  assert.deepEqual(baby.kinds("resume"), ["onPillow", "reactToNo", "babble"]);
+});
+
+test("a baby on a pillow can practice the pronunciation of a word heard in the room", () => {
+  const baby = sitOnPillow(roomPillow(), 300, 605, true);
+  baby.state.development[1] = 1;
+  baby.ticks(27);
+  baby.listeners["babyz-voice-word"]({detail: {concept: 88, word: 0}});
+  baby.tick();
+  assert.deepEqual(baby.kinds("resume"), ["onPillow", "reactToSound"]);
+  assert.deepEqual(baby.kinds("word-strength"), [{changes: [{id: 0, phonemes: [0], strength: 20}]}]);
 });
 
 test("a lift from a pillow keeps goal 18 so a floor landing resumes the sit without a second glide", () => {

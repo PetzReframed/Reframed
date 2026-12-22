@@ -47,9 +47,15 @@ EXE_CODE = (
     (0x5ca54a, "83b8647500000a7533"), (0x5ca580, "ff9054030000"),
     # Goal 32 asleep, 18 awake, both at 99. The latter takes plan 22, calls OnPillow1 and enters state 32.
     (0x5ca763, "6a636a20"), (0x5ca8a9, "6a636a12"),
-    # Goal 18's status 0 jumps straight to the plan assignment, leaving +0x15c clear for a lift and return.
+    # InternalInitialize makes the goal resumable and enables both voice reactions. Goal 18's
+    # status 0 jumps straight to the plan assignment, preserving all three bytes.
+    (0x5aa281, "c6815c01000000"), (0x5aa28b, "c6825d01000001"), (0x5aa295, "c6805e01000001"),
     (0x547851, "837df800740e"), (0x547865, "8b550cc7424416000000"), (0x547874, "c7403405000000"),
-    (0x56f712, "ff92f8070000"), (0x52c5ce, "6a20"), (0x5cabc0, "6841020000"),
+    # ReactToVoiceInterpretation keeps priority 99. From 98, AddGoal inserts at equal
+    # priority and marks the old goal waiting. OnPillow1 keeps the current action on return.
+    (0x599cb7, "8a805d010000"), (0x599cdd, "8a805e010000"), (0x599d74, "837dc4647d0f837dc4627d07"),
+    (0x5ab83f, "837de8627c1d"), (0x5ab85a, "3b5408387c02eb1f"), (0x5ab921, "c744023402000000"),
+    (0x56f712, "ff92f8070000"), (0x52c5bc, "6a056a00"), (0x52c5c8, "ff92980000006a20"), (0x5cabc0, "6841020000"),
     # When the movement exceeds 10 pixels, choose a sound and an emotion. Give the emotion 56 updates
     # at strength 25 and fail the step. Otherwise at each completed script, end at 50 percent or repeat 577.
     (0x5cad93, "83bd60ffffff0a0f8e5c020000"), (0x5cadd0, "c745e001000000c745dc02000000"),

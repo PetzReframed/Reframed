@@ -5304,27 +5304,39 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The ledges keep that host (0x5c35f7–0x5c3655), even in the crib (0x67122b). The chair and tub take
     // the baby inside. Floor sleep keeps the baby in the room and turns off automatic looks (0x564c91).
     const floor = seat?.state === "floor";
-    if (!voice || (!floor && heldPointer === null &&
+    // A pillow leaves the baby in the Area. Goal 18 starts at 99 and keeps both voice flags
+    // (0x5ca8a9, 0x54783f–0x547880). The sleepy landing starts goal 32 instead.
+    const canReply = floor || seat?.state === "pillow";
+    if (!voice || (!canReply && heldPointer === null &&
         !["crib", "couch", "table", "slide", "sleep"].includes(seat?.state))) return;
     const goal = goals.active();
     if (!floor && (scene.closest?.("[hidden]") || roomPose.getAttribute("display") === "none")) return;
     // Keep the phrase for the lesson, but skip ordinary word and noise reactions in either
     // custom listening context (0x599bc7–0x599c25, 0x599c53–0x599c72, 0x59ba48–0x59ba5d).
     // A name has no dictionary entry. Both listening plans still read its concept (0x5753fc, 0x59b042).
-    const phrase = floor && (word >= 1000 && word < 10000 ? {concept} : word < 1000 && voice.words?.heard.get(word));
+    const phrase = canReply && (word >= 1000 && word < 10000 ? {concept} : word < 1000 && voice.words?.heard.get(word));
     if (phrase && phrase.concept === concept) voice.phrase = {...phrase, frame: baby.ticks};
     if (goal.id === 36 || goal.plan.id === 31) return;
-    // ReactToVoiceInterpretation (0x599c76) can soothe or discipline without starting a goal. The page runs new
-    // voice goals on the floor. InternalInitialize sets byte 0x15e, which the entry's goal 8, the high chair's,
+    // ReactToVoiceInterpretation (0x599c76) can soothe or discipline without starting a goal.
+    // InternalInitialize sets byte 0x15e, which the entry's goal 8, the high chair's,
     // the crib's and sleep's clear (0x5aa24c, 0x545a4b, 0x546203, 0x547026, 0x54d70e). The rectangle and the
     // active goal's priority can also prevent a new goal (0x599cb7–0x599d8d).
     let mayStart = false;
-    if (floor) {
+    if (canReply) {
       const box = roomPose.ownerSVGElement.viewBox.baseVal;
       const [left, , right, bottom] = drawRect();
       mayStart = ![1, 3, 6, 8, 12, 15, 20, 28, 31, 32, 33].includes(goal.id)
         && goal.priority < 100 && left - box.x >= -20
         && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
+    }
+    function startReaction(reaction) {
+      goals.addGoal({...reaction, priority: Math.max(98, goal.priority)});
+      // At equal priority 99 the sit waits (0x5ab83f, 0x5ab921). Let the new plan use the floor
+      // scripts, keeping the current frame and queue for PlayScript3 or LocomoteToSprite1.
+      if (seat.state === "pillow" && goals.active().id !== 18) {
+        seat.state = "floor";
+        seat.script = seat.shown.action.start;
+      }
     }
     // Positive feedback, concept 3: HandleRewarded(cursor, empty sprite, false, true) (0x59a12d-0x59a14c), which
     // soothes the baby once (0x5cf118-0x5cf128), then, free to look around, a giggle, PickFrom4(24, 24, 24, 26)
@@ -5338,7 +5350,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x59a030-0x59a109). The shh of concept 7 soothes the baby three times (IncrementSoothed(3), 0x59a3f2-0x59a402).
     // A baby free to look around first glances at the player with its head cocked, each time with such a sound
     // (0x59a0ef, 0x59a38a).
-    if (floor && word !== undefined && voice.words) {
+    if (canReply && word !== undefined && voice.words) {
       // A recognized name also breaks the quiet spell while reading. Raw noise has no word.
       if (phrase?.concept === concept) {
         voice.recognized = phrase;
@@ -5351,7 +5363,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         const plan = goal.plan;
         if (concept > 30 && mayStart && goal.id !== 26 && goal.id !== 38 && ![25, 41].includes(plan.id)
             && !(plan.id === 14 && plan.step >= 4) && !(plan.id === 37 && plan.step === 9)) {
-          const priority = Math.max(98, goal.priority);
           // Teach with toy requests a single lesson without changing microphone permissions or state.
           const teaching = voice.tones && walksLive && !voice.cry &&
             (teach || doc.getElementById("babyz-say")?.dataset.mic === "on");
@@ -5359,13 +5370,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           const offered = offer && inHand(offer) && toyThere(offer) ? offer : null;
           const target = teaching && (offered && wantConcept(offered) === concept ? offered : findWant(concept));
           if (target && !(goal.id === 23 && goal.sprite === target)) {
-            goals.addGoal({id: 36, priority, sprite: target, lesson: {...phrase, offered: target === offered}});
+            startReaction({id: 36, sprite: target, lesson: {...phrase, offered: target === offered}});
             reportLesson(goals.active());
             return "teach";
           }
           // Only the fallback to goal 29 waits. A fresh toy lesson can start sooner (0x59a811–0x59a82f).
           if (baby.developmentTicks < voice.repeatAfterLesson) return "playing";
-          goals.addGoal({id: 29, priority});
+          startReaction({id: 29});
           return "repeat";
         }
       }
@@ -5387,7 +5398,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     } else if (concept === 4) {
       disciplined();
-      if (mayStart) goals.addGoal({id: 28, priority: Math.max(98, goal.priority)});
+      if (mayStart) startReaction({id: 28});
       else if (goals.free.look) {
         divert("player", true);
         requestSound(112);
@@ -6797,7 +6808,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function enterPillow(pillow) {
     // State 32 keeps the pillow's center as it starts 577 (0x5cab7c-0x5cabcd). A lift leaves goal 18
-    // waiting, so the plan can start again after an ordinary landing with the pillow it remembers.
+    // waiting, as does a voice reaction. OnPillow1 keeps only the current action (0x52c5bc–0x52c5cd).
+    resetStack();
     const origin = toyThere(pillow) ? drawPoint(heldRect(pillow)) : null;
     Object.assign(seat, {state: "pillow", action: 577, pillow, origin});
     goals.free.look = 2;
