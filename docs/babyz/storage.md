@@ -141,6 +141,8 @@ A download of a baby in play counts time away from the moment you download it. T
 
 Choose **Import baby...** in the stock house and select an original `.baby` file. The browser checks the file and asks before keeping a new copy. If the name is taken it offers the next free name. Cancel leaves both babies alone. Each import has its own random identifier. The backup format allows 16 saved files of up to 1 MiB each, subject to available browser storage.
 
+To bring a [Baby Book](photos-and-baby-book.md#local-files) with the baby, use **File Manager** and select both files and the book's bitmaps in one upload. If you accept a new name, File Manager asks before giving the book to that baby.
+
 The [importer](../../web/babyz/house-import.mjs) reads the adoption code in the checked header to select one of the 16 stock forms. If the code is missing or invalid, the importer checks whether [both appearance records name the same stock form](bugs/port/missing-adoption-form.md). It offers the current appearance if neither identifies a form. On the identified form, the house prefers the [variation saved with the baby](bugs/port/saved-variation-seed.md) for details such as hair and head position. A zero saved seed or an unrecognized body layout leaves the code's variation in use. When both appearance caches agree byte for byte, the [house renderer](../../web/babyz/live-models.mjs) applies the saved base colors, outlines, size differences, painted markings, [connecting lines and eyelashes](live-drawing.md#a-saved-appearance) and upper eyelid color to the matching form. Size changes in each animation frame and the fit of attached clothes are relative to that baby. The skin under the eyelids follows the head.
 
 If the two appearance records differ, the house can still dress the baby in recognized clothes. When the adoption code or both filenames identify the selected form, the house also uses the [separately saved colors](save-layout.md#saved-colors) for individual balls and upper eyelids. Matching records are still required for painted markings and their color groups.
@@ -335,6 +337,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [An open tab could transfer a meeting to the wrong first baby](bugs/port/stale-starter-download.md)
 - [A baby with a dependent left new toy memories and spots behind](bugs/port/dependent-save-progress.md)
 - [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)
+- [An imported Baby Book could go to another baby](bugs/port/numbered-import-book.md)
 - [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)
 - [File Manager downloaded a playmate's previous outfit](bugs/port/playmate-download-outfit.md)
 

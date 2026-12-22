@@ -123,11 +123,12 @@ function importName(storage, base) {
   return choice;
 }
 
-export async function readAdoptionFile(file, storage, catalog, matches) {
+export async function readAdoptionFile(file, storage, catalog, matches, identify) {
   if (!file.size || file.size > LIMIT) throw new Error("Choose a Babyz Reframed adoption file up to 64 KiB.");
   const bytes = await file.arrayBuffer();
   if (bytes.byteLength !== file.size) throw new Error("The whole adoption file could not be read.");
   const data = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
+  if (typeof data?.baby?.name === "string") identify?.(typedBookName(data.baby.name));
   checkAdoption(data, catalog, matches);
   const {id, baby} = data, name = importName(storage, baby.name);
   const additions = [[ADOPTION_PREFIX + id, JSON.stringify({...baby, name})]];
@@ -142,17 +143,19 @@ export function portraitNotice(save) {
     "A saved portrait differs from the usual Babyz format. The original game may not open this file. ";
 }
 
-export async function importHouseBaby(file, storage, selected, confirm, catalog) {
+export async function importHouseBaby(file, storage, selected, confirm, catalog, identify) {
   if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");
   if (!file.size || file.size > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
   const save = new Uint8Array(await file.arrayBuffer());
   if (save.length !== file.size) throw new Error("The whole .baby file could not be read.");
   const {name} = readBabySaveParts(save);
+  // File Manager must recognize the accompanying book even on a cancelled import.
+  const base = typedBookName(name);
+  identify?.(base);
   readCareFields(save);
   if (keptBabies(storage).babies.length >= HOUSE_SAVE_COUNT) {
     throw new Error("This browser already keeps the maximum of " + HOUSE_SAVE_COUNT + " saved babies.");
   }
-  const base = typedBookName(name);
   if (!base) throw new Error("The saved baby's name cannot be used for a Baby Book.");
   const choice = importName(storage, base);
   const layout = savedBabyLayout(save);

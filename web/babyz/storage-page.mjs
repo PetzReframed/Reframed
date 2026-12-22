@@ -1323,7 +1323,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show("Could not export this baby. " + error.message);
       }
     });
-    async function importBaby(file, switchToBaby) {
+    async function importBaby(file, switchToBaby, identify) {
       currentBaby();
       if (importButton.disabled) throw new Error("Finish the current transfer first.");
       busy(true);
@@ -1331,7 +1331,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         let id, name, additions;
         if (/\.babyz\.json$/i.test(file.name)) {
           let originalName;
-          ({id, name, originalName, additions} = await readAdoptionFile(file, storage, catalog, speech?.matches));
+          ({id, name, originalName, additions} = await readAdoptionFile(file, storage, catalog, speech?.matches, identify));
           function available() {
             currentBaby();
             const keys = [ADOPTION_PREFIX + id, babyzBabyKey(id), ...babyzBabySettingsKeys(id)];
@@ -1348,7 +1348,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
                        "appearance, care, development, clothes, favorite things and learned words.")) return null;
           available();
         } else {
-          const source = await importHouseBaby(file, storage, appearanceInput.value, confirm, catalog);
+          const source = await importHouseBaby(file, storage, appearanceInput.value, confirm, catalog, identify);
           if (!source) return null;
           currentBaby();
           id = newId();
@@ -1388,7 +1388,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     if (kept) houseFiles = {
       list: members,
-      add: file => importBaby(file, false),
+      add: (file, identify) => importBaby(file, false, identify),
       play(member) {
         checkMember(member);
         if (member.id !== baby.id) playWith(member.id, [], {returning: member.away});
@@ -1729,7 +1729,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     };
     book = bindBabyzBook(doc, {storage, indexedDB, say: show, load: loadShared, download, babyName});
     bindBabyzCamera(doc, {storage, indexedDB, say: show, load: loadShared, book});
-    bindFiles(doc, {storage, indexedDB, say: show, load: loadShared, download, books: book !== null, house: houseFiles});
+    bindFiles(doc, {storage, indexedDB, say: show, load: loadShared, download, confirm, books: book !== null, house: houseFiles});
   }
   // The stock house starts in the selected baby's saved room. InitOberon uses the
   // player's area there (0x5f2140), with a fresh crib list (0x5dcb10). A visit

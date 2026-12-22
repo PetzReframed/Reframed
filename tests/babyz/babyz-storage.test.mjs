@@ -1128,12 +1128,34 @@ test("a refused, incomplete or cancelled File Manager upload leaves the active h
   const storage = memoryStorage();
   const page = fileManagerHouse(first, storage, {confirm: () => false});
   const before = [...storage.values];
-  assert.equal(await page.files.add(file), null);
+  const names = [], identify = name => names.push(name);
+  assert.equal(await page.files.add(file, identify), null);
+  const save = authoredBaby({role: "visitor"});
+  assert.equal(await page.files.add(new File([save], BABY_NAMES.source + ".baby"), identify), null);
   await assert.rejects(page.files.add(new File([authoredBaby().slice(0, 8)], BABY_NAMES.source + ".baby")));
+  assert.deepEqual(names, [JSON.parse(await file.text()).baby.name, readBabySave(save)]);
   assert.deepEqual([...storage.values], before);
   assert.equal(page.list.value, first);
   assert.equal(page.reloads, 0);
   assert.equal(page.nodes["babyz-stock-import"].disabled, false);
+});
+
+test("File Manager identifies the uploaded baby's book before confirming a numbered name", async () => {
+  const {file, first} = await portableAdoption();
+  const save = fullBaby({role: "other"}), name = readBabySave(save);
+  for (const input of [new File([save], BABY_NAMES.source + ".baby"), file]) {
+    const storage = memoryStorage(), names = [];
+    const pages = [{caption: "Existing pages", photo: null}];
+    keepBook(storage, name.toUpperCase(), pages);
+    const page = fileManagerHouse(first, storage, {confirm() {
+      assert.deepEqual(names, [name]);
+      return true;
+    }});
+    const added = await page.files.add(input, original => names.push(original));
+    assert.equal(added.name, name + " 2");
+    assert.deepEqual(loadBook(storage, name), pages);
+    assert.deepEqual(loadBook(storage, added.name), []);
+  }
 });
 
 test("a Babyz Reframed adoption carries just one baby into an occupied house", async () => {

@@ -376,6 +376,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Changing playmates could cost a baby another point of fullness](bugs/port/extra-care-step-on-switch.md) | Babies staying in play keep their next care update when the group or appearance changes. |
 | [A baby missed a wanted toy in a playmate’s hand](bugs/port/wanted-toy-with-playmate.md) | A baby can spot the toy and try to pick it up if the playmate lets go. |
 | [Crawling after a lift](bugs/port/crawling-after-a-lift.md) | After landing a baby can nudge toys, stop at furniture and react to a playmate’s throw. |
+| [A book could go to another baby with the same name](bugs/port/numbered-import-book.md) | When you import a baby under a numbered name, File Manager asks before attaching the matching book. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |
