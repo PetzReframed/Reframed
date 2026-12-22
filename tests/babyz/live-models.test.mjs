@@ -847,6 +847,31 @@ test("a high chair frame keeps both foreground groups as the hand passes the tra
   assert.ok(chair.innerHTML.includes(tray));
 });
 
+test("live drawing only uses local frame names and numeric held and tray ball references", () => {
+  const frame = {dataset: {liveFrame: "10"}, innerHTML: "", setAttribute() {}};
+  const other = {...frame};
+  const invalid = 'pose" title="extra';
+  const {place, listeners} = shownPlace({"entry-reference-0": {dataset: {}}, pose: frame, [invalid]: other,
+                                         "baby-live": {textContent: JSON.stringify(form())}});
+  function show(id, held) {
+    Object.assign(place.attributes, {href: "#" + id, "data-held-ball": held});
+    listeners["babyz-baby-frame"]({detail: {place, shift: [0, 0]}});
+  }
+  show(invalid, "0");
+  assert.equal(other.innerHTML, "");
+  show("pose", "0.0");
+  assert.doesNotMatch(frame.innerHTML, /over-toy|id="undefined"/);
+  show("pose", "0");
+  assert.match(frame.innerHTML, /id="pose-over-toy"/);
+  frame.dataset.trayBall = "1";
+  show("pose", "0");
+  assert.match(frame.innerHTML, /id="pose-over-tray"/);
+  frame.dataset.trayBall = "1.0";
+  show("pose", "0");
+  assert.doesNotMatch(frame.innerHTML, /over-tray|id="undefined"/);
+  assert.match(frame.innerHTML, /id="pose-over-toy"/);
+});
+
 test("a high chair frame's drawing ends with what it draws after the tray's ball, in a group named after the frame", () => {
   // Frame 10 draws ball 1 and then ball 0 over it. The pose view names the ball the chair's tray follows on a chair
   // frame's group (data-tray-ball, babyz/kitchen.md#the-prepared-kitchen): ball 1 here.

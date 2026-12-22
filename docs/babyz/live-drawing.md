@@ -828,6 +828,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | The hand can flex while the arm tracks a toy and the baby speaks. |
 | [The stock baby missed landings at a book or instrument](bugs/port/hidden-landing-point.md) | The landing point follows the baby even when omitted from the drawing. |
 | [The baby and the 3D toys were drawn without the after-tilt](bugs/port/the-baby-and-the-3d-toys-were-drawn-without-the-after-tilt.md) | The pages turned the balls of the baby and the 3D toys without the tilt that the original gives every ball model by its turn. |
+| [Unchecked picture references](bugs/port/unchecked-picture-references.md) | Live drawing now uses local frame names and numeric ball references for foreground layers. |
 | [The baby's face never moved](bugs/port/the-babys-face-never-moved.md) | A baby drawn in the browser kept the mouth and the brows of its action's frames, so its mouth never opened for food and its chews and its voice moved nothing. |
 | [The baby and the dolls were drawn without their outline](bugs/port/the-baby-and-the-dolls-were-drawn-without-their-outline.md) | The pages drew the baby and the dolls without the outline of one pixel that the original puts around their whole shape. |
 | [A plain adoption stopped the renderer](bugs/port/empty-adoption-seed.md) | Selecting a stock look without entering a code left the previous baby's colors on screen. |

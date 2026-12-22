@@ -94,7 +94,10 @@ function element({dataset = {}, hidden = false} = {}) {
 // shows it where the page keeps photos.
 const CAMERA = "10,729,45,764";
 
-function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips, messages, options = false} = {}) {
+const barPicture = (corner, i) => "data:image/png;base64," + btoa(corner + i);
+
+function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips, messages,
+                                  options = false, picture = barPicture} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -180,7 +183,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
       const move = rect => rect.split(",").map((v, i) => Number(v) + (i % 2 ? dy : dx));
       corners[corner] = {
         bar: "bar-" + corner, house: "house-" + corner, grip: "grip-" + corner,
-        pictures: bar.querySelectorAll("img").map((_, i) => ["position-" + i, corner + i]),
+        pictures: bar.querySelectorAll("img").map((_, i) => ["position-" + i, picture(corner, i)]),
         camera: ["camera-" + corner, move(CAMERA)], nav: ["nav-" + corner, move(NAV)],
         mic: ["mic-" + corner, move("190,729,225,764")],
         rooms: Object.fromEntries(BUTTONS.map(([room, rect]) => [room, move(rect)])),
@@ -545,7 +548,7 @@ test("dragging the grip moves the same bar, camera, meter controls and all house
   assert.equal(controls.dataset.corner, "TR");
   assert.equal(storage.getItem("babyz:bar-corner"), "TR");
   assert.equal(bar.getAttribute("style"), "bar-TR");
-  assert.equal(page.barImages[0].getAttribute("src"), "TR2");
+  assert.equal(page.barImages[0].getAttribute("src"), barPicture("TR", 2));
   assert.equal(navButton.dataset.rect, "734,197,769,232");
   assert.equal(house.getAttribute("style"), "house-TR");
   assert.equal(buttons.get("Attic").dataset.rect, "774,38,877,70");
@@ -563,6 +566,17 @@ test("dragging the grip moves the same bar, camera, meter controls and all house
   page.tick();
   assert.deepEqual(page.shown(), ["Attic"]);
   assert.equal(controls.dataset.corner, "TR");
+});
+
+test("moving the house bar accepts hosted PNGs and ignores other picture sources", () => {
+  const hosted = "./assets/" + "a".repeat(64) + ".png";
+  for (const invalid of ["./other/picture.png", "data:text/plain,example", hosted + "#fragment", [hosted]]) {
+    const {barImages} = housePage([["babyz:bar-corner", "TR"]], {
+      movable: true, picture: (_, i) => i % 2 ? hosted : invalid,
+    });
+    assert.equal(barImages[0].getAttribute("src"), null);
+    assert.equal(barImages[1].getAttribute("src"), hosted);
+  }
 });
 
 test("a kept corner survives cancelled moves and a busy hand, and the arrow keys change it", () => {
