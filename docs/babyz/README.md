@@ -370,6 +370,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A record in another room kept its slot empty](bugs/port/record-cabinet-travel.md) | Leave a song in another room and the Family Room cabinet offers a new copy. |
 | [A book unpacked elsewhere kept the Nursery shelf empty](bugs/port/book-shelf-travel.md) | A book in the Toy Chest travels with you. Leave it in another room to take a second copy. |
 | [Stroking a baby on the floor could not interrupt a nap](bugs/port/waking-a-baby-on-the-floor.md) | A stroke can tickle a baby awake on the floor. The crib still protects a sleeping baby. |
+| [Unrelated taps could interrupt a solo](bugs/port/spaced-piano-taps.md) | The player can join a jam by tapping an instrument in quick succession. |
 | [Repeating a word interrupted play just after a lesson](bugs/port/repeating-a-word-after-a-toy-lesson.md) | A baby that finds the toy gets three seconds to play before ordinary word practice can interrupt. |
 | [The Kitchen shelves refused records and the player](bugs/port/records-in-cabinets.md) | A stored player stops playing and keeps its disc mounted. A loose record keeps its own colour and place. |
 | [Putting a bottle away left a baby following it](bugs/port/drinking-and-refusal.md) | A baby now stops approaching a packed bottle and can still hear words when refusing medicine. |

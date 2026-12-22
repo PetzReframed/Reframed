@@ -380,6 +380,13 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("cmp", "eax, dword ptr [0x7c71a0]"), ("je", "0x53274a"),
                           ("mov", "eax, dword ptr [edx + 0x7440]"), ("add", "eax, 1"),
                           ("mov", "dword ptr [ecx + 0x7440], eax")])
+        # RunUpdate's pointer starts 0x3b50 into the baby. Every 14th shell update removes a hand hit.
+        self.assertEqual(self.at(0x587712, 0x587719, 0x58771e, 0x587722, 0x58772a, 0x587730, 0x587739,
+                                 0x587745, 0x58774c, 0x587754),
+                         [("mov", "eax, dword ptr [ecx + 0x67c]"), ("mov", "ecx, 0xe"), ("idiv", "ecx"),
+                          ("jne", "0x58775e"), ("mov", "eax, dword ptr [edx + 0x38f0]"), ("sub", "eax, 1"),
+                          ("mov", "dword ptr [ecx + 0x38f0], eax"), ("cmp", "dword ptr [edx + 0x38f0], 0"),
+                          ("jge", "0x58775e"), ("mov", "dword ptr [eax + 0x38f0], 0")])
         # The Drum and the Floor Piano forward the playing baby to PushEvent for the baby's own notes.
         self.assertEqual(self.at(0x606558, 0x60655b, 0x606562, 0x6260cb, 0x6260d5, 0x606646, 0x606649, 0x60665d,
                                  0x633b9e, 0x633ba9, 0x6343fa, 0x634404),

@@ -3179,6 +3179,27 @@ test("only two hand hits can start a jam with a lone stage-seven baby", () => {
   }
 });
 
+test("delayed taps do not reserve a turn in a baby's piano solo", () => {
+  const {baby, piano, keys} = atPiano(7, 0);
+  for (let i = 0; i < 120 && !keys.length; ++i) baby.update();
+  assert.deepEqual(keys, [1]);
+  baby.words.push(...Array(1400).fill(0));
+  const hit = () => baby.binding.pushed({event: 13, toy: piano, playedByHand: true,
+                                         sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
+  hit();
+  baby.updates(14);
+  hit();
+  baby.updates(90);
+  assert.ok(keys.length > 1);
+  assert.ok(!keys.includes(3), keys.join(", "));
+  // A fresh run of taps still gets a part, even across a counter decrement.
+  hit();
+  hit();
+  hit();
+  baby.updates(90);
+  assert.ok(keys.includes(3), keys.join(", "));
+});
+
 test("a tap during single notes can teach a solo, but a hit on a different instrument cannot", () => {
   for (const event of [13, 17]) {
     // Skill 1 can progress on a hit even with grasping at 0, which rules out learning between phrases.

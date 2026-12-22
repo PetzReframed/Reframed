@@ -4094,7 +4094,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if ((event === 13 || event === 17) && seat?.play?.music) {
       if (toy && seat.play.toy === toy) seat.play.music.tapped = true;
       // EventMusicalInstrument counts every hit by the hand on either instrument (0x532701–0x532744).
-      if (playedByHand && sprite?.noisy > 0) seat.play.music.handHits++;
+      if (playedByHand && sprite?.noisy > 0) seat.play.music.pendingHits++;
     }
     if ((event === 13 || event === 17) && goals.free.look) {
       if (toy) lookAt(toy);
@@ -9755,7 +9755,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const countdown = partner ? -1 : stage < 2 ? rand2(1, 10, random) : 0;
     pushPlay(action);
     seat.play = {toy, music: {at: toy && drawPoint(heldRect(toy)), partner, drum, stage, action, count: 0, sinceHit: 0,
-                              tapped: false, sing, countdown, emotion: null, handHits: 0, pose: roomPose, face: facePlayer}};
+                              tapped: false, sing, countdown, emotion: null, handHits: 0, pendingHits: 0,
+                              pose: roomPose, face: facePlayer}};
     musicUpdate();
     return true;
   }
@@ -9837,6 +9838,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x60606a-0x606079). Cue 4 turns the baby's head to the instrument (SetHeadTracking, slot +0x13c,
     // 0x6064b5-0x60651f), which the page shows as its look at the instrument (lookAt).
     const {toy, music} = seat.play;
+    // RunUpdate takes one hit off the count every 14 shell updates before handling new events
+    // (0x58770c–0x587754). The musician's own 14-update beat can start between those ticks.
+    if (shellFrame() % 14 === 0 && music.handHits) music.handHits--;
+    music.handHits += music.pendingHits;
+    music.pendingHits = 0;
     music.count++;
     music.sinceHit++;
     // A musician who has left state 39 ends the other players' parts (0x60632f–0x6063ef).
