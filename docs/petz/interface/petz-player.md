@@ -65,6 +65,8 @@ The [save reader](../../../web/petz/pet-save.js) checks both checksums. The gene
 [editor preview](../../../web/petz/editor/preview-model.js) with the saved definitions, age and fatness.
 The [live renderer](../../../web/petz/player/scene.js) rotates the head and body, orders the parts by depth
 and draws shading, fur, markings and eyes for the current pose. Preview and exported HTML use the same code.
+The player [combines the layers](../../../web/petz/player/pixels.js) in draw order and sends the finished
+pose to the canvas once. Clicks use the same pixels to tell the pet apart from the background.
 The widget plays the species animations at 20 updates per second. The [turn controller](../../../web/petz/player/heading.js)
 aims toward the destination. The pet steers during small corrections and steps around a rear paw on larger turns.
 Walks repeat the middle stride between the start and stop.

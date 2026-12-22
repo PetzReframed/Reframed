@@ -8,6 +8,7 @@ import { NativeRandom } from "../../shared/native-random.js";
 import { eyelidAimTrace, eyelidExpressionTargets, stepBlink } from "../eyelids.js";
 import { headTargetFromScreen } from "../../shared/look-targets.js";
 import { headAimTrace, normalizePetzAngle } from "../motion.js";
+import { PosePixels } from "./pixels.js";
 
 // When the head obscures the scruff, bring the fingertips up to the
 // visible coat on that same vertical line, clear of the face.
@@ -29,8 +30,9 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     width, height, indices: Uint8Array.from(indices), remaps: Uint8Array.from(remaps),
     transparentIndex: enableTransparency ? 253 : null,
   }]));
-  const pixels = new Map(), scratch = new Map(), image = new OffscreenCanvas(1, 1);
+  const pixels = new Map(), image = new OffscreenCanvas(1, 1);
   const ctx = image.getContext("2d", { willReadFrequently: true });
+  let buffer;
   const { idle, walk, carry, play, drink } = clips;
   for (const clip of Object.values(clips)) clip.count = clip.frames.length;
   // Transfer walk displacement from the species frames to the ground
@@ -112,14 +114,19 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     }
     // Keep at most one preview's worth of remapped shades during long visits.
     if (pixels.size > 64) for (const key of pixels.keys()) if (!requests.has(key)) pixels.delete(key);
-    const renderer = new BaseTexturePreview(prepared, pixels, { ...surfaces, paintballs: true,
+    const renderer = new BaseTexturePreview(prepared, pixels, { ...surfaces, paintballs: true, nativeWhiskers: true,
       eyelids, gaze, texturedIrises, transparentIndex: enableTransparency ? 253 : null });
     const anchor = 8 - left, baseline = 8 - top;
     try {
-      if (image.width !== right - left + 16) image.width = right - left + 16;
-      if (image.height !== bottom - top + 16) image.height = bottom - top + 16;
-      renderer.draw(ctx, 0, true, { angle: 0, viewScale: 1, shadow: false, scratch,
+      const width = right - left + 16, height = bottom - top + 16;
+      if (!buffer || image.width < width || image.height < height) {
+        image.width = Math.max(image.width, width);
+        image.height = Math.max(image.height, height);
+        buffer = new PosePixels(new ImageData(image.width, image.height));
+      } else buffer.words.fill(0);
+      renderer.draw(buffer, 0, true, { angle: 0, viewScale: 1, shadow: false, clear: false, surface: layer => layer,
         x: anchor + (left + right) / 2, y: baseline + bottom - 5 });
+      ctx.putImageData(buffer.image, 0, 0);
     } finally {
       renderer.dispose();
     }
@@ -129,12 +136,11 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     return lastPose;
   }
   function hit(x, y) {
-    return x >= 0 && y >= 0 && x < image.width && y < image.height &&
-      ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data[3] > 48;
+    return buffer.hit(x, y);
   }
   function dispose() {
     pixels.clear();
-    scratch.clear();
+    buffer = null;
     image.width = image.height = 0;
   }
   return { pose, hit, dispose, species: model.species, fit, margin: extent * fit, clips, scruff, tongue };

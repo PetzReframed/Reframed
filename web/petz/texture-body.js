@@ -3,7 +3,7 @@ import { drawModel, modelDrawSequence, projectModel, validateWhiskers, validateN
   validateNativeDepthOrderState, validateAddedActivityFrames, ballActiveAtFrame, ballVisibleAtFrame } from "../shared/renderer.js";
 import { rawOrientationTrace, rotateRawPoint, rotateRawOffset, rotateNativeAddedOffset, rotateHeadPoint,
   transformNativeActorPoint, validateNativeCoordinateTransforms, validateNativeActorRotations, nativeActorTilt } from "../shared/texture-orientation.js";
-import { sampleTexture, validateTextureSource } from "../shared/texture-placement.js";
+import { sampleTexture, texturePlacement, validateTextureSource } from "../shared/texture-placement.js";
 import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye, applyScriptLookCommand, retargetScriptLookAfterGlue,
   nativeBallScreenPoint, refreshTrackedLookTargets } from "./eyelids.js";
 import { randomSample } from "./goal-selection.js";
@@ -3303,6 +3303,13 @@ function projectBodyModel(base, { attachments, projections, nativeAddedPoseMetad
   };
 }
 
+function canvasSurface({ data, width, height }) {
+  const image = new OffscreenCanvas(width, height), target = image.getContext("2d");
+  if (!target) throw new Error("Canvas 2D is required for native surfaces.");
+  target.putImageData(new ImageData(data, width, height), 0, 0);
+  return image;
+}
+
 export class BaseTexturePreview {
   constructor(model, pixels, { eyelids = null, gaze = null, eyeBallStates = null,
     fur = null, lineFur = null, paintballs = false, ballViewport = null, lineViewport = null,
@@ -3536,8 +3543,9 @@ export class BaseTexturePreview {
         source.width, source.height, diameters || diameter,
         headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
         model.actorRotationFrames ?? null);
-      // Validate pixel payloads before any partial body can be drawn.
-      sampleTexture(source, diameters ? diameters.find(value => value > 0) : diameter);
+      // Sources were validated above. Check the window without copying a
+      // texture for every ball before the native surface pass samples it.
+      texturePlacement(source.width, source.height, diameters ? diameters.find(value => value > 0) : diameter);
       this.traces.set(index, { source, sources, diameter, diameters, trace });
     });
     this.paintballModel = paintballs ? paintballDispatchModel(model, this.eyelids !== null) : null;
@@ -3555,7 +3563,7 @@ export class BaseTexturePreview {
 
   draw(context, frame, textured = true, {
     clear = true, x = context.canvas.width / 2, y = context.canvas.height - 45,
-    angle = 0, viewScale = BODY_SCALE, shadow = true, scratch = null,
+    angle = 0, viewScale = BODY_SCALE, shadow = true, surface = canvasSurface,
   } = {}) {
     if (this.disposed) throw new Error("Cannot draw a disposed body preview.");
     if (![x, y, angle, viewScale].every(Number.isFinite) || viewScale <= 0 || viewScale > 4) {
@@ -3581,19 +3589,6 @@ export class BaseTexturePreview {
       this.paintballs = preparePaintballRendering(this.paintballModel, this.paintballPixels, this.traces, angle, this.ballAdmission);
       this.paintballAngle = angle;
       this.lastSurfaceFrame = -1;
-    }
-    // A succession of single-frame previews can share the backing stores.
-    // Each pass overwrites its complete rectangle before composition.
-    function surface(key, { width, height }) {
-      if (!scratch) return new OffscreenCanvas(width, height);
-      let image = scratch.get(key);
-      if (!image) {
-        image = new OffscreenCanvas(width, height);
-        scratch.set(key, image);
-      }
-      if (image.width !== width) image.width = width;
-      if (image.height !== height) image.height = height;
-      return image;
     }
     const material = this.model.nativeShading?.frames[frame] ?? this.model;
     const useCache = this.preparedGeometryCache !== null;
@@ -3625,10 +3620,7 @@ export class BaseTexturePreview {
             return sample;
           } } : null });
         if (result === null) { surfaces.set(index, null); return; }
-        const image = surface("whisker" + index, result), target = image.getContext("2d");
-        if (!target) throw new Error("Canvas 2D is required for native whiskers.");
-        target.putImageData(new ImageData(result.data, result.width, result.height), 0, 0);
-        surfaces.set(index, { image, offsetX: result.offsetX, offsetY: result.offsetY });
+        surfaces.set(index, { image: surface(result), offsetX: result.offsetX, offsetY: result.offsetY });
       });
       this.whiskerSurfaces = surfaces;
       this.lastWhiskerFrame = frame;
@@ -3653,10 +3645,7 @@ export class BaseTexturePreview {
           outline: line.extra?.[0] ?? -2,
           startRadius: radii[line.start], endRadius: radii[line.end] });
         if (result === null) continue;
-        const image = surface("line" + index, result), target = image.getContext("2d");
-        if (!target) throw new Error("Canvas 2D is required for native line fur.");
-        target.putImageData(new ImageData(result.data, result.width, result.height), 0, 0);
-        surfaces.set(index, { image, placement: result.placement,
+        surfaces.set(index, { image: surface(result), placement: result.placement,
           offsetX: result.offsetX + a.x - points[line.start].x,
           offsetY: result.offsetY + a.y - points[line.start].y });
       }
@@ -3705,11 +3694,7 @@ export class BaseTexturePreview {
           paintballStats.pixels += paint.paintedPixels;
         }
         if (eyeColors.has(index)) eyeBases.set(index, result);
-        const image = surface("ball" + index, result);
-        const target = image.getContext("2d");
-        if (!target) throw new Error("Canvas 2D is required for native ball fur.");
-        target.putImageData(new ImageData(result.data, result.width, result.height), 0, 0);
-        surfaces.set(index, { image, offsetX: result.offsetX, offsetY: result.offsetY });
+        surfaces.set(index, { image: surface(result), offsetX: result.offsetX, offsetY: result.offsetY });
       });
       this.surfaces = surfaces;
       this.eyeBases = eyeBases;
@@ -3744,10 +3729,7 @@ export class BaseTexturePreview {
             irisVertical: texture?.trace[frame].vertical ?? 0,
           }) : rasterEye(input);
           if (this.fur) placement = { offsetX: result.offsetX, offsetY: result.offsetY };
-          image = surface(side, result);
-          const target = image.getContext("2d");
-          if (!target) throw new Error("Canvas 2D is required for eyelid rendering.");
-          target.putImageData(new ImageData(result.data, result.width, result.height), 0, 0);
+          image = surface(result);
         }
         images.set(ball, { image, iris, ...placement });
       }

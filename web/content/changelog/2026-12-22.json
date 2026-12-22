@@ -15,6 +15,10 @@
     {
       "type": "tweak",
       "message": "Petz Player now draws your pet live with Reframed. Pets step into turns, walk at any angle and swing from the hand at their scruff. Generate a fresh block or file to update your player. Visitors can copy the visual data, but the HTML leaves out your original files and family history."
+    },
+    {
+      "type": "fix",
+      "message": "Petz Player draws the preview and exported pet more smoothly in Edge. The X in the title bar is now centered."
     }
   ]
 }

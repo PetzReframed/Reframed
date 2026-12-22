@@ -32,7 +32,8 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   stage.setAttribute("aria-label", "Stroke the pet or tap the ground to call it. Hold still on the pet or right-drag to lift. Arrow keys move and Space pets.");
   stage.title = "Rub to pet • Hold still or right-drag to lift • Tap the ground to call";
   Object.assign(stage.style, { display: "block", width: "100%", touchAction: "none", cursor: "pointer" });
-  const ctx = stage.getContext("2d");
+  // Keep the stage on the same software drawing path as the pet pixels.
+  const ctx = stage.getContext("2d", { willReadFrequently: true });
   ctx.scale(2, 2);
   const bar = document.createElement("div");
   Object.assign(bar.style, { display: "flex", position: "absolute", bottom: "3%", left: "50%",
@@ -49,6 +50,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   let route, turn, toy, drag, pointer, paused = false, previous, animation;
   let wait = 56, energy = 0.4, curiosity = 0;
   let hand, landing, swing, dirty = true, remainder = 0;
+  let presented, drewDrag = false;
   let view = actor.pose("idle", 0, yaw, 0, null, -yaw);
   const ground = view.bottom;
   function change(next) {
@@ -410,6 +412,15 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   function frame(now) {
     remainder += Math.min(150, now - (previous ?? now));
     previous = now;
+    // High-refresh screens can request many identical frames per game
+    // tick. Only interpolate movement between poses. Input draws at once.
+    const moving = action === "walk" || action === "drop" || (toy && toy.time < toy.flight);
+    if (!dirty && remainder < 50 && !hand && !drag && !drewDrag && (!moving || now - presented < 15)) {
+      animation = requestAnimationFrame(frame);
+      return;
+    }
+    presented = now;
+    drewDrag = !!drag;
     if (dirty) {
       remainder = 0;
       pose();

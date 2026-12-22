@@ -5,7 +5,7 @@ main { max-width: 840px; margin: auto; background: #ece9d8; border: 3px solid #0
 h1, h2, p { margin: 0; }
 header { display: flex; align-items: center; gap: 7px; color: #fff; padding: 5px 6px; margin-inline: -3px; border: 1px solid #0042ae; border-radius: 9px 9px 0 0; background: linear-gradient(#4598ff,#0864f2 14%,#0055e6 40%,#0754da 80%,#0042c0); box-shadow: inset 0 1px 2px #98c9ff; }
 h1 { font: bold 16px "Trebuchet MS", Tahoma, sans-serif; text-shadow: 1px 1px 1px #003697; }
-header a { margin-left: auto; text-decoration: none; background: linear-gradient(130deg,#ffad88,#ed5737 55%,#ce3214); box-shadow: inset 0 0 3px #fff; border: 1px solid #fff; border-radius: 4px; text-align: center; width: 24px; height: 24px; color: white; font: bold 22px/20px Arial,sans-serif; }
+header a { margin-left: auto; display: grid; place-items: center; background: linear-gradient(130deg,#ffad88,#ed5737 55%,#ce3214); box-shadow: inset 0 0 3px #fff; border: 1px solid #fff; border-radius: 4px; width: 24px; height: 24px; color: white; }
 header a:hover { filter: brightness(1.15); }
 .intro { display: flex; align-items: center; gap: 13px; background: #fff; border-bottom: 1px solid #aca899; padding: 12px 20px; }
 .intro strong { display: block; font: bold 18px "Trebuchet MS", Tahoma, sans-serif; color: #003c91; }

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { visibleModel } from "../../web/petz/player/appearance.js";
 import { gripHeight } from "../../web/petz/player/scene.js";
+import { PosePixels } from "../../web/petz/player/pixels.js";
 import { prepareNativeLiveHeadRotationModel } from "../../web/petz/native-live-head-rotation.js";
 import { prepareNativeDepthOrder, prepareNativeShading } from "../../web/petz/texture-body.js";
 
@@ -27,6 +28,29 @@ function appearance() {
     shading: { referenceBalls: [0, 1] },
   };
 }
+
+test("the player composites native layers in order and hit tests only visible pixels", () => {
+  const image = { width: 3, height: 2, data: new Uint8ClampedArray(24) };
+  const ctx = new PosePixels(image);
+  const layer = { width: 2, height: 2, data: Uint8ClampedArray.of(
+    1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 0) };
+  ctx.save();
+  ctx.translate(1, 1);
+  ctx.drawImage(layer, -2, -1, 2, 2);
+  ctx.save();
+  ctx.translate(1, 0);
+  ctx.drawImage(layer, 0, -2, 2, 2);
+  ctx.restore();
+  ctx.drawImage(layer, 0, 0, 2, 2);
+  ctx.restore();
+  ctx.drawImage(layer, 1, 0, 2, 2);
+  assert.deepEqual([...image.data], [
+    4, 5, 6, 255, 1, 2, 3, 255, 4, 5, 6, 255,
+    0, 0, 0, 0, 7, 8, 9, 255, 4, 5, 6, 255,
+  ]);
+  assert.ok(ctx.hit(2.9, 1.5));
+  assert.ok(!ctx.hit(0, 1) && !ctx.hit(3, 0) && !ctx.hit(-1, 1));
+});
 
 test("the hand clears the face only where the head crosses the scruff", () => {
   const grip = (x, y) => gripHeight([[0, -52, -38], [x, y, -48]], [14, 25], 0, 1);

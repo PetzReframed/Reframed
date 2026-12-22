@@ -85,6 +85,15 @@ function widget(alpha = 255) {
   return { stage, poses, grips, advance };
 }
 
+test("a stationary player only paints new poses and responds immediately to a press", () => {
+  const { stage, poses, advance } = widget();
+  advance(225);
+  assert.equal(poses.length, 5);
+  stage.onpointerdown({ isPrimary: true, button: 2, pointerId: 1, clientX: 200, clientY: 230 });
+  advance(25);
+  assert.equal(poses.at(-1).key, "carry");
+});
+
 test("a reversal plants the rear paw and steps before walking to the requested point", () => {
   const { stage, poses, advance } = widget();
   stage.onkeydown({ key: "ArrowLeft", preventDefault() {} });
