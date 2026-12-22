@@ -2036,6 +2036,18 @@ test("a private code backup leaves the house import or adoption in play until a 
   }
 });
 
+function withPlaymateChoices(page) {
+  page.choices = [];
+  page.nodes["babyz-playmates"] = {closest: () => ({}), addEventListener(type, handle) { this[type] = handle; }};
+  page.nodes["babyz-playmates-list"] = {append: label => page.choices.push(label.input)};
+  page.doc.createElement = tag => tag === "label" ? {append(input) { this.input = input; }} : {};
+  page.invite = id => {
+    page.choices.find(box => box.value === id).checked = true;
+    page.nodes["babyz-playmates"].submit({preventDefault() {}});
+  };
+  return page;
+}
+
 test("the stock first baby can lead or join a Play Together group across a ZIP and a private page", async () => {
   const first = await sha256(authoredBaby());
   const privateSave = authoredBaby({role: "visitor"}), privateId = await sha256(privateSave);
@@ -2043,12 +2055,7 @@ test("the stock first baby can lead or join a Play Together group across a ZIP a
     const storage = memoryStorage(), files = [];
     const options = {reload() {}, download: file => files.push(file), confirm: () => true};
     function open(target, session = memoryStorage()) {
-      const page = stockHouse(first);
-      page.choices = [];
-      page.nodes["babyz-playmates"] = {closest: () => ({}), addEventListener(type, handle) { this[type] = handle; }};
-      page.nodes["babyz-playmates-list"] = {append: label => page.choices.push(label.input)};
-      page.doc.createElement = tag => tag === "label" ? {append(input) { this.input = input; }} : {};
-      return bound(page, target, {...options, session});
+      return bound(withPlaymateChoices(stockHouse(first)), target, {...options, session});
     }
     function privatePage(target) {
       const page = adoptionPage(privateId, privateSave);
@@ -2063,8 +2070,7 @@ test("the stock first baby can lead or join a Play Together group across a ZIP a
     assert.equal(form.list.value, lead);
     assert.deepEqual(form.choices.map(box => box.value), [guest]);
     await form.nodes["babyz-back-up"].click();
-    form.choices[0].checked = true;
-    form.nodes["babyz-playmates"].submit({preventDefault() {}});
+    form.invite(guest);
     const group = {active: lead, ids: [guest]};
     assert.deepEqual(JSON.parse(storage.getItem(HOUSE_PLAYMATES_KEY)), group, form.status());
     const source = leading ? open(storage) : privatePage(storage);
@@ -2584,6 +2590,74 @@ test("Play Together and a change of appearance continue the same minute only onc
   assert.equal(createBabyState(open().doc).minuteOffset, 0);
 });
 
+for (const count of ["native", "browser"]) {
+  test("a continuing " + count + " visit survives Play Together, Grandma and a change of lead", async () => {
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage(), files = [];
+    const save = count === "native" ? fullBaby({role: "other"}) : authoredBaby({role: "other"});
+    const slots = savedBabyLayout(save)?.spotLists;
+    const visits = page => Number(page.nodes["babyz-storage"].dataset.visits);
+    function open(guest) {
+      const page = stockHouse(first);
+      return bound(page, storage, {session, reload() {}, confirm: () => true, download: file => files.push(file),
+        bindPlaymates(doc, {bind}) {
+          if (!guest) return;
+          page.friend = roomPage("Playroom");
+          const actor = bind(page.friend.doc, guest);
+          assert.ok(actor);
+          return {guestIds: () => [guest], flushProgress: actor.flushProgress, stop: actor.stop};
+        }});
+    }
+    await open().importBaby(new File([save], readBabySave(save) + ".baby"));
+    const solo = bound(withPlaymateChoices(stockHouse(first)), storage, {session, reload() {}});
+    const id = solo.list.value;
+    assert.notEqual(id, first);
+    const expected = (readSavedCare(save, slots)?.visits ?? 0) + 1;
+    assert.equal(visits(solo), expected);
+    solo.invite(first);
+    const together = open(first), resident = visits(together.friend);
+    assert.equal(visits(together), expected);
+    assert.equal(resident, 2);
+    together.send.click();
+    const home = open();
+    assert.equal(home.list.value, first);
+    assert.equal(visits(home), resident);
+    home.away.value = id;
+    home.bring.click();
+    const returned = open(first);
+    assert.equal(returned.list.value, id);
+    assert.equal(returned.nodes["babyz-storage"].dataset.fromGrandma, "true");
+    assert.equal(visits(returned), expected + 1);
+    assert.equal(visits(returned.friend), resident);
+    returned.take.click();
+    const bytes = new Uint8Array(await files[0].arrayBuffer());
+    assert.deepEqual(bytes, editCareFields(save, {}, slots, {visits: expected + 1}));
+    returned.switch(first);
+    assert.equal(visits(open()), resident);
+    assert.equal(visits(open()), resident + 1, "a fresh load starts another visit");
+  });
+}
+
+test("a continuing visit cannot mask a newer save, a long absence or a blocked tab handoff", async () => {
+  const first = await sha256(authoredBaby());
+  for (const change of ["save", "absence", "blocked"]) {
+    const storage = memoryStorage(), session = memoryStorage();
+    const open = (elapsed = 0) => bound(stockHouse(first), storage, {session, reload() {},
+      now: () => 1_000_000_000 + elapsed, random: () => 396});
+    const page = open();
+    if (change === "blocked") session.setItem = () => { throw new Error("Blocked"); };
+    page.appearance.value = "ABX";
+    page.rename(page.nodes["babyz-stock-name"].value);
+    const key = "babyz:adoption:" + first;
+    if (change === "save") {
+      const record = JSON.parse(storage.getItem(key));
+      record.care.savedTime++;
+      storage.setItem(key, JSON.stringify(record));
+    }
+    const loaded = open(change === "absence" ? 181 * 60 : 1);
+    assert.equal(loaded.nodes["babyz-storage"].dataset.visits, "2", change);
+  }
+});
+
 test("only continuing babies keep their own care deadline through Play Together and a change of lead", async () => {
   const {first, second, storage} = await playmateHouse();
   const session = memoryStorage();
@@ -2627,10 +2701,13 @@ test("saving a new appearance continues care only for the same starter and never
   page.rename(page.nodes["babyz-stock-name"].value);
   const changed = open(storage);
   assert.equal(createBabyState(changed.doc).careDeadline, 1200);
+  assert.equal(changed.nodes["babyz-storage"].dataset.visits, "1");
   changed.appearance.value = "AB";
   changed.rename(changed.nodes["babyz-stock-name"].value);
   // Both starters use the same roster key. A different adoption cannot inherit this visit.
-  assert.equal(createBabyState(open(other).doc).careDeadline, 0);
+  const replacement = open(other);
+  assert.equal(createBabyState(replacement.doc).careDeadline, 0);
+  assert.equal(replacement.nodes["babyz-storage"].dataset.visits, "2");
   const {file} = await exportBabyzBackup({storage});
   await restoreBabyzBackup({file, storage: restored});
   assert.equal(createBabyState(open(restored).doc).careDeadline, 0);
@@ -4763,10 +4840,16 @@ for (const layout of ["missing", "negative"]) {
     const third = open();
     assert.equal(data(third).visits, "3");
     third.switch(first);
+    // Switch Baby opens a solo page. Only a later invitation starts the next visit.
+    const solo = bound(withPlaymateChoices(stockHouse(first)), storage, {session, reload() {}});
+    assert.equal(solo.list.value, first);
+    assert.equal(storage.getItem(HOUSE_PLAYMATES_KEY), null);
+    solo.invite(id);
     const guest = roomPage("Nursery");
     const host = open(storage, {bindPlaymates(doc, {bind}) { return bind(guest.doc, id); }});
     assert.equal(data(guest).visits, "4");
     host.switch(id);
+    assert.equal(data(open()).visits, "4", "the guest stays in play as the new lead");
     const {file} = await exportBabyzBackup({storage}), fresh = memoryStorage();
     await restoreBabyzBackup({file, storage: fresh, houseFirst: first});
     assert.equal(data(open(fresh)).visits, "5");
