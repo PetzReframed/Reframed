@@ -18,7 +18,7 @@ function clipName(name,seen){
 }
 // Breed recordings can use either of the two original mono ADPCM formats.
 // Feed them through the same converter as WaveFile, keeping the pack PCM-only.
-function decodeRecording(format,data){
+export function decodeRecording(format,data){
  const acm=createBrowserAcmPlatform({bytes:value=>value}).hostServices;
  const pcm=new Uint8Array(20),view=new DataView(pcm.buffer),handle={},size={};
  view.setUint16(0,1,true);view.setUint16(2,1,true);view.setUint32(4,22050,true);view.setUint16(14,16,true);

@@ -9,6 +9,8 @@ import { prepareBodyModel } from "../texture-body.js";
 import { visibleModel } from "./appearance.js";
 import { playerProgram } from "./modules.js";
 import { scan } from "../browser-item-sprites.js";
+import { milkImage } from "./milk.js";
+import { toySoundRows, toySounds } from "./toy-sounds.js";
 
 // State 6's actions 37–40 use distinct small and large stepping turns.
 const actions = {
@@ -17,11 +19,7 @@ const actions = {
   dog: { idle: 0, walk: 390, turn37: 280, turn38: 281, turn39: 282, turn40: 283,
     rest: 427, pet: 61, play: 377, fetch: 246, give: 146, drink: 338, pull: 339, carry: 294 },
 };
-const toys = [
-  ["Rubber Star Ball", "BALL_S1", "RestingA"],
-  ["Yarn Ball", "BALL_Y1", "RestingA"],
-  ["Milk Bottle", "MILK_X1", "InShelfA"],
-];
+const balls = [["Rubber Star Ball", "BALL_S1"], ["Yarn Ball", "BALL_Y1"]];
 
 export function playerAppearance(bytes) {
   const pet = inspectPetAppearance(bytes, { needs: "report", allowPetz4: true, savedColors: true });
@@ -34,17 +32,28 @@ async function picture(canvas) {
   return new FileReaderSync().readAsDataURL(await canvas.convertToBlob());
 }
 
-function toyImage(row, sequence, palette) {
-  const groups = scan(row.encoded, (name, index) => name === sequence && index === 0);
-  const { width, height, data } = groups.find(group => group.sequence === sequence).frames[0];
-  const image = new ImageData(width, height);
-  for (let i = 0; i < width * height; i++) {
-    const start = 54 + 4 * data[i * 2];
-    image.data.set([palette[start + 2], palette[start + 1], palette[start], data[i * 2 + 1]], i * 4);
+// Fast and reverse strips reuse the slow strip's artwork. Store each
+// distinct frame once and preserve the game's playback order by index.
+function ballSheet(bytes, palette) {
+  const groups = scan(bytes, () => true), frames = [], ids = new Map(), strips = {};
+  for (const { sequence, frames: strip } of groups) {
+    strips[sequence] = strip.map(frame => {
+      const key = String.fromCharCode(...frame.runs);
+      if (!ids.has(key)) ids.set(key, frames.push(frame) - 1);
+      return ids.get(key);
+    });
   }
-  const tile = new OffscreenCanvas(width, height);
-  tile.getContext("2d").putImageData(image, 0, 0);
-  return tile;
+  const size = frames[0].width, columns = 8;
+  const sheet = new OffscreenCanvas(columns * size, Math.ceil(frames.length / columns) * size);
+  const ctx = sheet.getContext("2d"), image = new ImageData(size, size);
+  frames.forEach(({ data }, index) => {
+    for (let i = 0; i < size * size; i++) {
+      const start = 54 + 4 * data[i * 2];
+      image.data.set([palette[start + 2], palette[start + 1], palette[start], data[i * 2 + 1]], i * 4);
+    }
+    ctx.putImageData(image, index % columns * size, Math.floor(index / columns) * size);
+  });
+  return { sheet, size, strips };
 }
 
 // Resolve only names in the game manifest. Nothing from the save is used
@@ -60,9 +69,13 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
     packet.modules[0].container.split("/").pop().split(".")[0].toLowerCase() === name.toLowerCase());
   const own = matches(custom?.parent ?? breedName);
   const packet = nativeBunnyLooksPacket(own ?? matches(species === "cat" ? "Calico" : "Scottie"), payload.bunnyLooks);
-  const sprites = toys.map(([toy, key]) => payload.adoptionToys.modules
+  const sprites = balls.map(([toy, key]) => payload.adoptionToys.modules
     .find(module => module.container === "Toyz/" + toy + ".toy").resources
     .find(row => row.type === "SPR" && row.name === key));
+  const shared = payload.adoptionToys.modules.find(module => module.container === "Petz 5 Rez.dll");
+  const milk = ["LNZ:MILK", "BHD:MILK", "BDT:MILK0"].map(key =>
+    shared.resources.find(row => row.type + ":" + row.name === key));
+  const sounds = toySoundRows(payload);
   const palette = payload.palette.resources.find(row => row.name === "PALETTE");
   const library = packet.modules[1].resources.filter(row => wanted.has(row.type + ":" + row.name.toUpperCase()));
   // Each stock packet lists only the shared textures its breed needs. A hex
@@ -78,7 +91,8 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
       if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
     }
   }
-  const rows = [...sprites, palette, ...library, ...stock.values()];
+  const rows = [...sprites, ...milk, ...sounds.flatMap(groups => Object.values(groups).flat()),
+    palette, ...library, ...stock.values()];
   if (!custom) rows.push(packet.breedModule);
   // Keep just the selected references. The loader can then skip making copies of
   // every other toy, sound and animation when rebuilding these same byte files.
@@ -89,15 +103,28 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
     else for (const child of Object.values(value)) discard(child);
   }
   discard(payload);
-  const files = new Set(rows.map(row => row.encoded.$nativeBytes[0]));
+  // Small resources such as MILK0 are inline in the manifest.
+  const files = new Set(rows.filter(row => row.encoded.$nativeBytes).map(row => row.encoded.$nativeBytes[0]));
   for (const file of files) await bundle.loadModules([file]);
   bundle.attach(rows);
-  const images = sprites.map((row, i) => toyImage(row, toys[i][2], palette.encoded));
+  for (const row of rows) {
+    if (typeof row.encoded === "string") row.encoded = Uint8Array.from(atob(row.encoded), c => c.charCodeAt(0));
+  }
+  const images = sprites.map(row => ballSheet(row.encoded, palette.encoded));
+  images[1].colors = [80, 89].map(index => {
+    const offset = 54 + 4 * index;
+    return "#" + [2, 1, 0].map(c => palette.encoded[offset + c].toString(16).padStart(2, "0")).join("");
+  });
+  images.push(milkImage(milk, palette.encoded));
+  const toys = [];
+  for (const [i, { sheet, ...model }] of images.entries()) {
+    toys.push(await compress({ ...model, image: await picture(sheet), sounds: toySounds(sounds[i]) }));
+  }
   const breed = { id: packet.breedId, species, container: packet.modules[0].container };
   for (const [name, row] of stock) pictures.set(name, row.encoded);
   const { hotspotX, hotspotY } = payload.cursor.manifest.frames.find(row => row.frame === 1);
   const hand = { image: "data:image/png;base64," + payload.cursor.images[1], hotspotX, hotspotY };
-  return { library, hand, module: custom?.bytes ?? packet.breedModule.encoded, breed, fallback: !own, images };
+  return { library, hand, module: custom?.bytes ?? packet.breedModule.encoded, breed, fallback: !own, toys };
 }
 
 // Only the geometry of the selected life stage and the sampled colour
@@ -112,7 +139,7 @@ export async function renderPlayer(appearance, options, progress) {
   const hex = await playerHex(appearance, options);
   const { pictures, notices, paletteOverride, texturedIrises, enableTransparency } = hex;
   const keeper = createBrowserPictureKeeper({ slots: 1, Worker: null });
-  const { library, hand, module, breed, images, fallback } = await resources(appearance, hex, keeper).finally(() => keeper.close());
+  const { library, hand, module, breed, toys, fallback } = await resources(appearance, hex, keeper).finally(() => keeper.close());
   if (fallback) notices.push("Using " + breed.container.split("/").pop() + " resources. Add the breed file for " + appearance.breedName + ".");
   const models = createPreviewModels(request => ({ ready: true, module,
     resources: request.resources.map(({ type, name }) => ({ type, name, bytes: type === "BMP"
@@ -144,5 +171,5 @@ export async function renderPlayer(appearance, options, progress) {
   }
   progress("package");
   const data = await compress({ model, clips, textures, texturedIrises, enableTransparency });
-  return { data, hand, program: await playerProgram(), toys: await Promise.all(images.map(picture)), notices };
+  return { data, hand, program: await playerProgram(), toys, notices };
 }

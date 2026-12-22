@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chooseGoalRequest } from "../../web/petz/goal-selection.js";
 import { mountPlayer } from "../../web/petz/player/player.js";
-import { createPlayerBall } from "../../web/petz/player/ball.js";
+import { createYarnStrand } from "../../web/petz/player/yarn.js";
+import { createPlayerToy } from "../../web/petz/player/ball.js";
 import { nativeMouthDistance } from "../../web/petz/native-toy-mouth-distance.js";
 import { headingTo, turnPlan, walkYaws } from "../../web/petz/player/heading.js";
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../../web/petz/motion.js";
@@ -13,16 +14,17 @@ import { playerDefinitions } from "../../web/petz/player/saved-colors.js";
 import { CHECK_PALETTE, paletteBitmap, makeHexedBreed } from "./custom-breed-fixture.mjs";
 import { gameFilesAvailable, gameFile } from "./game-files.mjs";
 
+const packet = "H4sICCCC";
 const image = "data:image/png;base64,AA==";
 const wallpaper = "data:image/jpeg;base64,AQ==";
 function fixture() {
-  return { data: "H4sIAAAA", program: "H4sIBBBB", toys: [image, image, image, "private-toy"],
+  return { data: "H4sIAAAA", program: "H4sIBBBB", toys: [packet, packet, packet, "private-toy"],
     hand: { image, hotspotX: 13, hotspotY: 25, name: "private-file" },
     file: "private-save", name: "private-name", appearance: { adult: "private-layers" },
     notices: ["private-texture.bmp"], custom: { bytes: "private-breed" }, paletteOverride: ["private-palette"] };
 }
 
-test("the sandboxed block contains the same offline program, visual data and selected pictures", () => {
+test("the sandboxed block contains the same offline program, visual data and selected toy packets", () => {
   for (const size of [400, 500, 600]) {
     const { html, block } = playerPackage(fixture(), size === 400 ? null : wallpaper, size);
     assert.ok(block.startsWith('<iframe title="Petz Player" sandbox="allow-scripts"'));
@@ -33,7 +35,8 @@ test("the sandboxed block contains the same offline program, visual data and sel
       .replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
     assert.equal(decoded, html);
     assert.equal(html.includes(wallpaper), size !== 400);
-    assert.equal(html.split(image).length - 1, 4);
+    assert.equal(html.split(image).length - 1, 1);
+    assert.equal(html.split(packet).length - 1, 3);
     assert.doesNotMatch(html, /private-|[.]pet\b|https?:|fetch\(|XMLHttpRequest|localStorage|indexedDB/);
     assert.match(html, /default-src 'none'/);
   }
@@ -41,17 +44,17 @@ test("the sandboxed block contains the same offline program, visual data and sel
 
 test("only compressed program and media strings and numeric cursor offsets enter the document", () => {
   for (const fields of [{ hand: { image, hotspotX: "private", hotspotY: 1 } },
-    { data: "H4sI</script>" }, { program: "https://example.invalid/player.js" }, { data: new Uint8Array(3) }]) {
+    { toys: [null, "private", null] }, { data: "H4sI</script>" }, { program: "https://example.invalid/player.js" }, { data: new Uint8Array(3) }]) {
     assert.throws(() => playerPackage({ ...fixture(), ...fields }, null, 400), /Invalid player package/);
   }
 });
 
-test("disabled toys leave no picture in the offline player or its toolbar", () => {
+test("disabled toys leave no media in the offline player or its toolbar", () => {
   const media = fixture();
-  media.toys = [null, image, null];
+  media.toys = [null, packet, null];
   const { html } = playerPackage(media, null, 400);
-  assert.equal(html.split(image).length - 1, 2);
-  assert.match(html, /"toys":\[null,"data:image\/png;base64,AA==",null\]/);
+  assert.equal(html.split(packet).length - 1, 1);
+  assert.match(html, /"toys":\[null,"H4sICCCC",null\]/);
   const { buttons } = widget(0, media.toys);
   assert.deepEqual(buttons.map(b => b.title), ["Roll the yarn ball", "Pause"]);
   buttons[1].onclick();
@@ -63,28 +66,113 @@ test("disabled toys leave no picture in the offline player or its toolbar", () =
 
 test("Playpen motion predicts the actual path across all four edges and preserves a placed ball", () => {
   for (const [i, x, y, vx, vy] of [[0, 370, 365, 11, 10], [1, 23, 122, -12, -10], [0, 150, 141, 0, 0]]) {
-    const ball = createPlayerBall(i, x, y, vx, vy, 120);
+    const ball = createPlayerToy(i, x, y, vx, vy, 120);
     const forecast = ball.predict(15);
     assert.deepEqual([ball.x, ball.y], [x, y]);
     const path = [];
     for (let tick = 1; tick <= 180; tick++) {
       ball.step();
-      const { x, y, angle, speed } = ball;
+      const { x, y, height, speed } = ball;
       assert.ok(x >= 10 && x <= 390 && y >= 110 && y <= 394);
-      path.push({ x, y, angle, speed });
+      path.push({ x, y, height, speed });
     }
-    const { x: tx, y: ty, speed, angle } = forecast;
-    assert.deepEqual(path[14], { x: tx, y: ty, speed, angle });
+    const { x: tx, y: ty, speed, height } = forecast;
+    assert.deepEqual(path[14], { x: tx, y: ty, speed, height });
     assert.equal(ball.speed, 0);
-    if (vx) assert.ok(path.some(p => (p.x - x) * vx < 0 && (p.y - y) * vy < 0));
-    else assert.deepEqual([ball.x, ball.y], [x, y]);
+    if (vx) {
+      assert.ok(path.some((p, i) => i && (p.x - path[i - 1].x) * vx < 0));
+      assert.ok(path.some((p, i) => i && (p.y - path[i - 1].y) * vy < 0));
+    } else assert.deepEqual([ball.x, ball.y], [x, y]);
+  }
+});
+
+test("a tap settles in the pen, with less travel for yarn and a shorter second bounce for rubber", () => {
+  function tap(index) {
+    const b = createPlayerToy(index, 65, 332, 11, -4, 120, 0, index ? 0 : 12);
+    let ticks = 0, arc = 0;
+    const peaks = [];
+    while (b.speed && ticks++ < 40) {
+      b.step();
+      assert.ok(b.height >= 0);
+      if (b.height) arc = Math.max(arc, b.height);
+      else if (arc) { peaks.push(arc); arc = 0; }
+    }
+    assert.equal(b.speed, 0);
+    assert.ok(ticks <= 30 && b.x > 95 && b.x < 265);
+    return { x: b.x, peaks };
+  }
+  const rubber = tap(0), yarn = tap(1);
+  assert.ok(rubber.peaks.length >= 2 && rubber.peaks[0] > rubber.peaks[1]);
+  assert.ok(yarn.x < rubber.x);
+  assert.deepEqual(yarn.peaks, []);
+});
+
+test("a vertical drop falls to the chosen ground point and a wall takes speed out of a throw", () => {
+  const drop = createPlayerToy(0, 200, 145, 0, 0, 145, 100);
+  const next = drop.predict(5);
+  assert.ok(next.height > 0 && next.height < drop.height);
+  for (let tick = 0; tick < 35; tick++) drop.step();
+  assert.deepEqual([drop.x, drop.y, drop.height, drop.speed], [200, 145, 0, 0]);
+  const strike = createPlayerToy(0, 376, 200, 12, 0, 110);
+  strike.step();
+  strike.step();
+  assert.ok(strike.speed > 0 && strike.speed < 8);
+});
+
+test("both rolling speeds select the game strip for each direction and advance its frames", () => {
+  const strips = { RestingA: [0] };
+  for (const [vx, vy, name] of [[-1, 1, "AB"], [1, 1, "CD"], [1, -1, "EF"], [-1, -1, "GH"]]) {
+    for (const [i, speed] of [3, 7].entries()) {
+      const ball = createPlayerToy(i, 200, 200, speed * vx, speed * vy, 100);
+      const strip = "Used" + name[i];
+      strips[strip] = [3, 4, 5];
+      ball.step(strips);
+      assert.deepEqual([ball.strip, ball.frame], [strip, 0]);
+      ball.step(strips);
+      assert.equal(ball.frame, 1);
+    }
+  }
+});
+
+test("yarn trails the moving ball and winds in over ten stationary ticks", () => {
+  const strand = createYarnStrand(["light", "dark"]);
+  const pixels = [];
+  const ctx = { save() {}, restore() {}, fillRect(x) { pixels.push([x, this.fillStyle]); } };
+  strand.step(130, 200);
+  strand.step(170, 200);
+  strand.draw(ctx, 170, 200);
+  assert.ok(pixels.some(([x]) => x === 130));
+  assert.deepEqual(new Set(pixels.map(([, color]) => color)), new Set(["light", "dark"]));
+  pixels.length = 0;
+  for (let tick = 0; tick < 10; tick++) strand.step(170, 200);
+  strand.draw(ctx, 170, 200);
+  assert.equal(pixels.length, 0);
+});
+
+test("a high throw stays inside the pen and a bottle settles without bouncing", () => {
+  for (const [i, size] of [36, 32, 69].entries()) {
+    const item = createPlayerToy(i, 140, 132, 8, -5, 132, 128, 15, size);
+    let contacts = 0;
+    for (let tick = 0; tick < 40 && item.speed; tick++) {
+      item.step();
+      if (item.landed) contacts++;
+      assert.ok(item.y - item.height >= size);
+    }
+    assert.equal(item.speed, 0);
+    assert.equal(item.height, 0);
+    if (i === 0) assert.ok(contacts >= 2);
+    else assert.equal(contacts, 1);
   }
 });
 
 function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "cat") {
   const poses = [], grips = [], glove = {};
-  const buttons = [], toys = [];
-  const icons = selection.map((src, index) => src && ({ index, width: 32, height: 32 }));
+  const buttons = [], toys = [], bottleFrames = [];
+  const strips = Object.fromEntries(["RestingA", "GrabbedA", "DroppedA",
+    ...Array.from("ABCDEFGH", letter => "Used" + letter)].map(name => [name, [0]]));
+  const icons = selection.map((src, index) => src && (index === 2
+    ? { image: { index, width: 56, height: 69 }, width: 28, tip: 5, grip: 55 }
+    : { image: { index, width: index ? 256 : 288 }, size: index ? 32 : 36, strips, colors: [] }));
   const actor = {
     fit: 1.6, margin: 80, species, scruff: 36, tongue: 55, mouth: 51, hit: () => alpha > 48,
     clips: { idle: { count: 21 }, rest: { count: 44 }, pet: { count: 40 },
@@ -107,17 +195,20 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   let position;
   const ctx = {
     save() {}, restore() {}, rotate() {}, translate(x, y) { position = { x, y }; },
-    scale() {}, clearRect() {}, fillText() {}, beginPath() {}, ellipse() {}, fill() {},
-    drawImage(picture, x, y) {
+    scale() {}, clearRect() {}, fillRect() {}, fillText() {}, beginPath() {}, ellipse() {}, fill() {},
+    drawImage(picture, x, y, w, h, dx, dy) {
       if (picture === glove) grips.push([x + 13, y + 25]);
-      else if (position && icons.includes(picture)) toys.push({ index: picture.index, ...position });
       else if (picture.key) poses.push({ ...picture, center: x + 48, y: y + 112 });
+      else if (picture.index === 2) {
+        toys.push({ index: 2, ...position });
+        bottleFrames.push(x / w);
+      } else if (picture.index !== undefined) toys.push({ index: picture.index, x: dx + w / 2, y: dy + h / 2 });
     },
   };
   let stage, frame;
   const root = { style: {}, replaceChildren(canvas) { stage = canvas; } };
   runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
-    root, actor, media: { glove, icons, cursor: fixture().hand }, createPlayerBall, nativeMouthDistance, chooseGoalRequest,
+    root, actor, media: { glove, icons, cursor: fixture().hand }, createPlayerToy, createYarnStrand, nativeMouthDistance, chooseGoalRequest,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     document: { querySelector: () => root, createElement: () => ({
@@ -131,14 +222,14 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   function advance(ms) {
     for (let time = 0; time < ms; time += 25) frame(now += 25);
   }
-  return { stage, poses, grips, advance, toys, buttons };
+  return { stage, poses, grips, advance, toys, buttons, bottleFrames };
 }
 
 const pointer = (clientX, clientY, timeStamp = 0) => ({ pointerId: 1, isPrimary: true, button: 0,
   type: "pointerup", clientX, clientY, timeStamp });
 
 test("a chased ball stays in play and can be picked up and tossed again", () => {
-  const { stage, poses, advance, toys, buttons } = widget(255, [image, null, null]);
+  const { stage, poses, advance, toys, buttons } = widget(0, [packet, null, null]);
   buttons[0].onclick({ detail: 0 });
   advance(7000);
   assert.ok(poses.some(p => p.key === "play" && p.index === 6));
@@ -168,6 +259,33 @@ test("toys share a persistent room and a dog retrieves the star ball", () => {
   }
 });
 
+test("interrupting fetch drops the star ball from the dog's mouth", () => {
+  const { stage, buttons, advance, toys, poses } = widget(255, [packet, null, null], "dog");
+  buttons[0].onclick({ detail: 0 });
+  for (let i = 0; i < 100 && !poses.some(p => p.key === "fetch" && p.index === 6); i++) advance(50);
+  assert.equal(poses.at(-1).key, "fetch");
+  const carried = toys.at(-1);
+  stage.onkeydown({ key: " ", preventDefault() {} });
+  advance(600);
+  assert.equal(toys.at(-1).x, carried.x);
+  assert.ok(toys.at(-1).y > carried.y + 15);
+});
+
+test("the bottle can be grabbed by its tip and falls when released above the pen", () => {
+  const { stage, advance, toys } = widget(0, [null, null, packet]);
+  const { x, y } = toys.at(-1);
+  stage.onpointerdown(pointer(x, y - 48));
+  stage.onpointermove(pointer(95, 40, 90));
+  stage.onpointerup(pointer(95, 40, 215));
+  advance(25);
+  const start = toys.at(-1);
+  advance(425);
+  assert.equal(start.x, 95);
+  const half = 69 * 1.6 / 2;
+  assert.equal(start.y, half);
+  assert.equal(toys.at(-1).y + half, 120);
+});
+
 test("a pet can find a loose ball by itself and follow a toy across the pen", () => {
   const { buttons, poses, advance, toys } = widget(0);
   advance(5100);
@@ -184,17 +302,20 @@ test("a pet can find a loose ball by itself and follow a toy across the pen", ()
 
 test("holding milk at the mouth sustains a drink, with a hands-free finish for a cat", () => {
   for (const species of ["cat", "dog"]) {
-    const { buttons, poses, advance } = widget(0, undefined, species);
+    const { buttons, poses, advance, bottleFrames } = widget(0, undefined, species);
     const bottle = buttons[2];
     bottle.onpointerdown(pointer(215, 360));
     bottle.onpointermove(pointer(274, 196, 80));
     advance(3600);
     assert.equal(poses.at(-1).key, "drink");
+    assert.equal(bottleFrames.at(-1), 1);
     bottle.onpointerup(pointer(274, 196, 3700));
     advance(500);
     assert.equal(poses.at(-1).key, species === "cat" ? "nurse" : "idle");
+    assert.equal(bottleFrames.at(-1), species === "cat" ? 1 : 0);
     advance(3500);
     assert.ok(poses.at(-1).key !== "drink" && poses.at(-1).key !== "nurse");
+    assert.equal(bottleFrames.at(-1), 0);
   }
 });
 

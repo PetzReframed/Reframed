@@ -27,6 +27,10 @@
     {
       "type": "add",
       "message": "Choose which Toyz appear in your Petz Player pen. Toss a ball, watch your pet chase it or hold the milk bottle by its mouth. Dogs can fetch the star ball and cats can finish a drink on their own."
+    },
+    {
+      "type": "fix",
+      "message": "Toyz in Petz Player use the game's rolling animations, yarn strand, milk bottle and sounds. Throws settle sooner, the star ball bounces and yarn slows to a stop. Generate a new block or file to update an existing player."
     }
   ]
 }

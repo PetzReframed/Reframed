@@ -49,7 +49,7 @@ The [HTML packager](../../../web/petz/player/package.js) includes a small [playe
 and the [Reframed modules it imports](../../../web/petz/player/modules.js). The browser unpacks the code and
 drawing data locally. The [appearance data](../../../web/petz/player/appearance.js) describes the pet's
 shape at its current age, markings, palette, sampled texture tiles and poses for the selected actions.
-The pictures include the selected toys, hand and optional wallpaper.
+The player includes the hand, optional wallpaper and the pictures and sounds of the selected toys.
 
 The HTML leaves out the original files, breed definitions, genealogy, personality, pet name and source filenames.
 Visitors can copy the player, inspect its appearance data or recreate a similar pet. Only publish a look and
@@ -86,10 +86,18 @@ During a stepping turn the controller accounts for the head rotation already in 
 ## Play in the pen
 
 Each selected toy starts on the ground and stays in the pen between activities.
-The [balls](../../../web/petz/player/ball.js) use Reframed's [Playpen](../world/playpen.md)
-[2D movement](../../../web/petz/native-alpo-physics-motion.js). They roll in any direction and bounce off
-the four edges. Yarn slows sooner than rubber. Pets can follow a held toy and aim for a rolling ball's
-predicted position. They swat balls, and dogs can pick up the star ball and bring it back.
+The [toys](../../../web/petz/player/ball.js) use Reframed's [Playpen](../world/playpen.md)
+[2D movement](../../../web/petz/native-alpo-physics-motion.js) and individual drag values.
+The widget adds height above the floor, gravity and extra speed loss on the ground and at the edges
+to keep throws short in the small pen. The star ball bounces. Yarn rolls a shorter distance
+and the bottle settles quickly. Pets follow held toys and aim for a rolling ball's predicted position.
+They swat balls, and dogs can pick up the star ball and bring it back.
+
+The [rolling sequences](../../../web/petz/native-ball-filmstrip.js) depend on speed and direction.
+The [yarn strand](../../../web/petz/native-yarn-strand.js) follows the ball's last ten movements.
+The generator draws the [bottle](../../../web/petz/player/milk.js) from the game's milk model and
+keeps its nipple and grip positions. [Toy sounds](../../../web/petz/player/toy-sounds.js) start
+after the visitor first uses a toy, subject to browser audio settings.
 The [mouth distance](../../../web/petz/native-toy-mouth-distance.js) controls feeding.
 Cats can finish a drink on their own after you let go.
 
@@ -98,7 +106,7 @@ choices for one pet. A pet can approach the pointer, explore, rest or return to 
 The full game's plans, saved traits and relationships are omitted. The pen resets when the page reloads.
 Generate a fresh block or file to update an existing player.
 
-Clothes and sound are omitted. Salon dye groups and texture changes can look different. An unknown breed uses the
+Clothes and pet voices are omitted. Salon dye groups and texture changes can look different. An unknown breed uses the
 stock Calico or Scottie resources for its species, and a missing coat texture leaves the underlying color visible.
 The preview warns about substitutions. Some nonstandard definitions cannot be drawn by the editor.
 
@@ -108,3 +116,7 @@ exclusion of extra data, walks, strokes, picking up, toy selection, ball movemen
 [drawing data](../../../tests/petz/petz-player-appearance.test.mjs),
 [head movement](../../../tests/petz/petz-player-look.test.mjs), [turns](../../../tests/petz/petz-player-heading.test.mjs)
 and [offline modules](../../../tests/petz/petz-player-modules.test.mjs).
+
+## Bugs
+
+- [Toyz drifted across the pen after a throw](bugs/port/player-toy-motion.md)

@@ -11,11 +11,13 @@ function picture(url) {
 // contains the converted drawing data, never the original input files.
 export function playerPackage({ data, program, toys, hand }, wallpaper, size) {
   if (![400, 500, 600].includes(size)) throw RangeError("Invalid player size.");
-  if (![program, data].every(value => typeof value === "string" && /^H4sI[A-Za-z0-9+/]+=*$/.test(value)) ||
+  const selected = [toys[0], toys[1], toys[2]];
+  if (![program, data, ...selected.filter(value => value !== null)].every(value =>
+      typeof value === "string" && /^H4sI[A-Za-z0-9+/]+=*$/.test(value)) ||
       ![hand.hotspotX, hand.hotspotY].every(Number.isSafeInteger)) {
     throw new Error("Invalid player package.");
   }
-  const media = { data, toys: [0, 1, 2].map(index => toys[index] === null ? null : picture(toys[index])),
+  const media = { data, toys: selected,
     hand: { image: picture(hand.image), hotspotX: hand.hotspotX, hotspotY: hand.hotspotY },
     wallpaper: wallpaper ? picture(wallpaper) : null };
   const html = `<!doctype html>

@@ -50,6 +50,9 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
     -play.frames[play.contact][id][2] + play.frameRadii[play.contact][id]));
   drink.reach = Math.max(1, -drink.frames[0][tongue][2]);
   const mouth = cat ? 7 : 51;
+  // State 67 hides universal ball 19 while it touches the bottle tip.
+  const feeding = model.balls.slice();
+  feeding[tongue] = { ...feeding[tongue], visible: false };
   if (!cat) {
     // DOG246 lowers the jaw at cue 2. DOG146 sets the ball down at cue 3.
     for (const [clip, contact] of [[clips.fetch, 6], [clips.give, 8]]) {
@@ -101,6 +104,7 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
 
     let body = { ...model, frames: [clip.frames[index]], frameRotations: [clip.frameRotations[index]],
       frameRadii: [clip.frameRadii[index]] };
+    if (action === "drink" || action === "pull" || action === "nurse") body.balls = feeding;
     if (model.headRotation.pivot !== null) body = prepareNativeLiveHeadRotationModel(body, [head]);
     body.frames = prepareNativeLiveCoordinateTransform(body, { actorRotations });
     body.actorRotationFrames = actorRotations;
