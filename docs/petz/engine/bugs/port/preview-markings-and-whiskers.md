@@ -11,7 +11,12 @@ number in each of the three direction columns. When opposite child and
 adult directions cancel during growth, the
 [projection](../../../../../web/shared/paintball-geometry.js) follows the
 game's signed rotation and clipping rules. Falling back to the adult
-direction made the marking jump at that age.
+direction made the marking jump at that age. For unprojected paint,
+the game centres the previous rectangle again on the next draw. Even a
+clipped rectangle can affect that calculation when the sum of its edges
+wraps. The [placement test](../../../../../tests/petz/native-ballz-paint.test.mjs)
+checks a continuous clip and individual Player poses against the game,
+including a skipped draw and a change in parent size.
 
 The [circle renderer](../../../../../web/shared/ball-surface.js) clips
 paint against the parent's original fur even when the underlying highlight

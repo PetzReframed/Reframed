@@ -77,7 +77,9 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
         Array.from(frame).every(value => typeof value === "boolean")))) {
     throw new Error("Paintball parent admission requires one boolean per ball and geometry frame.");
   }
-  const materials = markingFrames(model), rows = materials[0], geometry = preparePaintballFrames(model, cameraAngle);
+  const materials = markingFrames(model), rows = materials[0], offsets = history ?? [];
+  for (let i = 0; i < rows.length; i++) offsets[i] ??= { horizontal: 0, vertical: 0 };
+  const geometry = preparePaintballFrames(model, cameraAngle, offsets, parentAdmission);
   const rowFrames = geometry.map((_, frame) => materials[model.nativeShading === undefined ? 0 : frame]);
   if (rowFrames.some(frame => frame.length !== rows.length ||
       frame.some((mark, index) => mark.ball !== rows[index].ball || mark.texture !== rows[index].texture))) {
@@ -104,8 +106,6 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
       sourceFrames[frame].set(index, source);
     }
   }
-  const offsets = history ?? [];
-  for (let i = 0; i < rows.length; i++) offsets[i] ??= { horizontal: 0, vertical: 0 };
   const frames = geometry.map((frame, frameIndex) => frame.map((candidate, index) => {
     const mark = rowFrames[frameIndex][index], ball = model.balls[mark.ball];
     const parent = { ...ball, radius: model.frameRadii[frameIndex][mark.ball] };

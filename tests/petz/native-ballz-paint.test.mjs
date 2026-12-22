@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {preparePaintballRendering} from '../../web/petz/paintball-surface.js';
 import {nativePaintballGeometry} from '../../web/shared/paintball-geometry.js';
 import {createNativeBallzPaint} from '../../web/petz/native-ballz-paint.js';
 function fixture(){
@@ -25,6 +26,30 @@ test('opposed age normals reach the native signed offset sentinel and cull the n
  const mark={parentExtent:21,sizePercent:50,direction:[0,0,-1],project:true};
  assert.ok(nativePaintballGeometry(mark));
  assert.equal(nativePaintballGeometry({...mark,cancelledDirection:true}),null);
+});
+test('unprojected paint carries the clipped signed rectangle between poses until the parent changes size',()=>{
+ const {api,paint,d}=fixture(),point={};
+ for(const offset of [0,8,16])d.setFloat64(offset,NaN,true);
+ const radii=[10,10,10,10,11,11],admitted=radii.map((_,i)=>[i!==1]);
+ const expected=radii.map((r,i)=>{
+  if(!admitted[i][0])return null;
+  api.prepare(paint,2*r-1,point);
+  const parent={field0:0,field4:0,field8:2*r,fieldc:2*r};
+  assert.ok(api.place(paint,point,parent));
+  const bounds=[0x6c,0x70,0x74,0x78].map(offset=>d.getInt32(offset,true)-r);
+  return bounds[2]<-r?null:bounds;
+ });
+ assert.deepEqual(expected,[null,null,[-5,-5,5,5],null,null,[-5,-5,6,6]]);
+ const mark={ball:0,sizePercent:50,direction:[0,0,-1],cancelledDirection:true,project:false,
+  color:'#ffffff',colorIndex:24,texture:-1,outline:-1,outlineColor:null,fuzz:0};
+ const render=(sizes,admission,history=null)=>{
+  const model={balls:[{visible:true,fuzz:0}],paintballs:[mark],frameRadii:sizes.map(r=>[r]),frameRotations:sizes.map(()=>[[0,0,0]])};
+  return preparePaintballRendering(model,new Map(),new Map(),0,admission,history).frames.map(([state])=>
+   state?Object.values(state.geometry.bounds):null);
+ };
+ assert.deepEqual(render(radii,admitted),expected);
+ const history=[];
+ assert.deepEqual(radii.flatMap((r,i)=>render([r],[admitted[i]],history)),expected);
 });
 test('placement rejects projected back face before rectangle writes and retains center prefix on front-axis rejection',()=>{
  const f=fixture(),point={};f.api.prepare(f.paint,10,point);const parent={field0:10,field4:20,field8:30,fieldc:40};
