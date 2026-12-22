@@ -2407,7 +2407,9 @@ CRY_GOAL_CODE = (
     (0x56a19d, ("cmp", "dword ptr [ecx + 0x54a8], 0x69")),
     (0x56a1a9, ("cmp", "dword ptr [edx + 0x54a8], 0x6b")), (0x56a1e1, ("mov", "cl, byte ptr [eax + 0x8f]")),
     (0x56a215, ("call", "dword ptr [edx + 0x98]")), (0x56a22e, ("cmp", "edx, 0x32")),
-    (0x56a23d, ("add", "eax, 0x187")), (0x56a28f, ("mov", "ecx, 0x1c")),
+    (0x56a23d, ("add", "eax, 0x187")),
+    (0x56a282, ("mov", "ecx, dword ptr [0x7c4858]")), (0x56a288, ("mov", "eax, dword ptr [ecx + 0x67c]")),
+    (0x56a28f, ("mov", "ecx, 0x1c")), (0x56a294, ("idiv", "ecx")),
     (0x56a2a1, ("cmp", "dword ptr [edx + 0xd4], 0x15b")), (0x56a2b4, ("mov", "ecx, dword ptr [eax + 0x5430]")),
     # Test the offered sprite separately, after the draw. A matching concept skips the refusal.
     (0x56a2c7, ("call", "dword ptr [0x6c842c]")), (0x56a2da, ("cmp", "edx, 0x50")),
@@ -2423,7 +2425,9 @@ CRY_GOAL_CODE = (
     (0x56a3e5, ("and", "edx, 0xffffffba")), (0x56a3e8, ("add", "edx, 0x5a")),
     (0x56a42a, ("call", "dword ptr [eax + 0x68]")), (0x56a471, ("call", "dword ptr [edx + 0x8dc]")),
     # HandleMiscEnvironment: SearchAndAddGoal(3) every 70 frames while crying, and the tears dry without a cry.
-    (0x5572ea, ("cmp", "dword ptr [edx + 0x5490], -1")), (0x5572ff, ("mov", "ecx, 0x46")),
+    (0x5572ea, ("cmp", "dword ptr [edx + 0x5490], -1")), (0x5572f3, ("mov", "eax, dword ptr [0x7c4858]")),
+    (0x5572f8, ("mov", "eax, dword ptr [eax + 0x67c]")), (0x5572ff, ("mov", "ecx, 0x46")),
+    (0x557304, ("idiv", "ecx")),
     (0x55731b, ("push", "3")), (0x557337, ("call", "dword ptr [edx + 0x3c]")),
     (0x557351, ("mov", "dl, byte ptr [ecx + 0x54c5]")), (0x55736b, ("call", "dword ptr [edx + 0x5f4]")),
     # The end of a cry dries tears that aim at 100, and drama variable 3 has a period of 30 and the draw rand2(1, 2).

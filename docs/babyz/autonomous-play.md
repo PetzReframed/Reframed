@@ -1494,6 +1494,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
+| [Crying and other responses ran on a shorter clock](bugs/port/house-clock-and-care.md) | Time spent in the hand or another room counts toward the next response. |
 | [Music skipped seated listeners and chose a busy dance partner](bugs/port/music-and-playmates.md) | A first note can introduce an awake baby on a ledge. A dancer waits for a successful throw to finish. |
 | [A completed toy delivery skipped the final reward](bugs/port/toy-delivery-reward.md) | Taking a toy to the hand or a playmate now consumes the original draw after the watch or gesture. |
 | [Babbling made every baby sit the same way](bugs/port/babbling-pose.md) | A baby can keep the resting pose from a crawl or a visit while babbling. |

@@ -1385,9 +1385,9 @@ test("a due diaper interrupts a pillow sit and the baby can resume it after soil
 test("an urgent cry can break a pillow sit at either care check", () => {
   for (const periodic of [false, true]) {
     const {baby} = pillowCare("white-pillow");
-    // The regular crying search runs every 70 updates, between biorhythm checks.
+    // Time in another room advances the shell's 70-frame search, not the sit on the pillow.
     if (periodic) {
-      baby.state.ticks = 69;
+      baby.state.awayTicks = 69 - baby.state.developmentTicks;
       baby.state.diaper.block = 20;
     }
     baby.state.voice.cry = cryingState({start: baby.state.ticks}).voice.cry;
@@ -3196,7 +3196,7 @@ for (const placed of [false, true]) {
       baby.update();
       assert.ok(state.attention.noticed.has(toy));
       // Babble runs for at least five seconds. Draw 90 to finish it on the next completed action.
-      state.ticks = 70;
+      state.ticks = state.developmentTicks = 70;
       baby.words.fill(360);
       for (let i = 0; i < 6 && baby.resumes().length === 1; i++) baby.update();
       assert.equal(baby.resumes()[1], "investigateSprite", baby.resumes().join(", "));
@@ -4624,7 +4624,7 @@ test("the 42nd update can introduce an unnamed jar and remember its class withou
   baby.updates(2);
   assert.ok(state.attention.noticed.has(jar));
   // Finish the current babble to let the investigation run.
-  state.ticks = 70;
+  state.ticks = state.developmentTicks = 70;
   baby.words.fill(360);
   for (let i = 0; i < 6 && baby.resumes().length === 1; i++) baby.update();
   assert.equal(baby.resumes()[1], "investigateSprite");
@@ -4930,21 +4930,25 @@ function milkBottle(baby) {
 }
 
 test("a baby crying for milk follows the bottle before the hand brings it close enough to offer", () => {
-  // The cry passes at 25 percent, wins the draw and plays the first script of 358.
-  const state = cryingState({concept: 108});
-  const baby = idleBaby({voice: true, cry: true, state, live: true, crawl: true, entry: "24,24",
-                         words: [0, 0, 0, 100, ...Array(32).fill(0)]});
-  const bottle = milkBottle(baby);
-  baby.moveTo(500, 640);
-  baby.entered();
-  baby.update();
-  assert.deepEqual(baby.resumes(), ["cry"]);
-  baby.looks();
-  bottle.dataset.hand = "850,320";
-  baby.handTakes(bottle.id);
-  baby.update();
-  assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 850 && point[1] === 320));
-  assert.equal(state.voice.cry.concept, 108);
+  for (const away of [0, 54, 55]) {
+    // The cry passes at 25 percent, wins the draw and plays the first script of 358.
+    const state = cryingState({concept: 108});
+    const baby = idleBaby({voice: true, cry: true, state, live: true, crawl: true, entry: "24,24",
+                           words: [0, 0, 0, 100, ...Array(32).fill(0)]});
+    const bottle = milkBottle(baby);
+    baby.moveTo(500, 640);
+    baby.entered();
+    baby.update();
+    assert.deepEqual(baby.resumes(), ["cry"]);
+    baby.looks();
+    bottle.dataset.hand = "850,320";
+    state.awayTicks = away;
+    baby.handTakes(bottle.id);
+    baby.update();
+    const follows = baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 850 && point[1] === 320);
+    assert.equal(follows, away + 1 < 56, "look for milk through second three of the cry");
+    assert.equal(state.voice.cry.concept, 108);
+  }
 });
 
 test("a baby crying for milk notices the offered bottle and stops crying when it reaches the mouth", () => {
@@ -6989,6 +6993,7 @@ test("a stage 5 baby gains the next stage after its own standing attempt, never 
   untilPractice(baby, "stand-395-0-1");
   // At the 15 second threshold this attempt can be the last one in the plan.
   baby.state.ticks += 15 * 14;
+  baby.state.developmentTicks += 15 * 14;
   baby.words.unshift(14 * 4, 50 * 4, 0);
   baby.update();
   assert.deepEqual(baby.sent("development").map(change => change.stages), [[6, 1, 4, 7]]);
@@ -7169,7 +7174,7 @@ test("stage 6 yields to the baby's own wish to sleep at the end of a balance", (
 test("stage 6 releases the goal in a quiet room after the 30 second retry threshold", () => {
   const baby = uprightBaby(6);
   // No toys, events or biorhythm search. Finish one more balancing action at the time limit.
-  baby.state.ticks = 30 * 14 - 2;
+  baby.state.ticks = baby.state.developmentTicks = 30 * 14 - 2;
   baby.words.unshift(0);
   baby.updates(2);
   assert.equal(baby.href(), "#stand-473-0-1");
@@ -7185,6 +7190,7 @@ test("stage 6 can learn from a completed fall after 30 uninterrupted seconds of 
   for (const [choice, action, gain, next] of [[0, 510, 39, 7], [1, 503, 40, 6], [2, 470, 0, 7]]) {
     const baby = uprightBaby(6);
     baby.state.ticks += 30 * 14;
+    baby.state.developmentTicks += 30 * 14;
     baby.words.unshift(29 * 4, choice * 4);
     untilPractice(baby, `stand-${action}-0-1`);
     assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
@@ -7202,6 +7208,7 @@ test("interrupting the stage 6 fall with pickup or sleep leaves the stage alone"
   for (const sleep of [false, true]) {
     const baby = uprightBaby(6, 30, sleep);
     baby.state.ticks += 30 * 14;
+    baby.state.developmentTicks += 30 * 14;
     baby.words.unshift(0, 0);
     untilPractice(baby, "stand-510-0-1");
     assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
@@ -7265,6 +7272,7 @@ test("help reduces the fall chance and the gain after a walking attempt", () => 
     untilPractice(baby, "stand-503-0-1");
     // Let the plan end at the 30-second limit instead of going straight into another attempt.
     baby.state.ticks += 30 * 14;
+    baby.state.developmentTicks += 30 * 14;
     baby.words.unshift(4, draw * 4, 50 * 4, 0, 0, 0);
     baby.update();
     assert.equal(baby.sent("development").length, gains);
@@ -8995,7 +9003,7 @@ test("a newborn can watch a playmate's doll and learn its class while the playma
     baby.updates(2);
     assert.equal(baby.state.attention.to, doll);
     // Let the first babble end. At 90 the investigation starts with an approach.
-    baby.state.ticks = 70;
+    baby.state.ticks = baby.state.developmentTicks = 70;
     baby.words.fill(360);
     for (let i = 0; i < 6 && baby.resumes().length === 1; i++) baby.update();
     assert.equal(baby.resumes()[1], "investigateSprite");
@@ -10441,6 +10449,7 @@ test("pause cue 25 calls to the player with a sound, an attempt or the full word
 test("pause cue 25 respects the script draw, recent calls and an already waiting sound", () => {
   const skipped = pauseVoice(7, 50), recent = pauseVoice(7), busy = pauseVoice(7);
   recent.state.voice.dramaZero.push(0);
+  busy.state.awayTicks = 28;
   Object.assign(busy.state.voice, {token: 111, drama: 1});
   for (const baby of [skipped, recent, busy]) {
     baby.update();
@@ -10448,7 +10457,7 @@ test("pause cue 25 respects the script draw, recent calls and an already waiting
   }
   assert.deepEqual(recent.state.voice.dramaZero, [0]);
   assert.equal(busy.state.layer.name, "111");
-  assert.deepEqual(busy.state.voice.dramaOne, [1]);
+  assert.deepEqual(busy.state.voice.dramaOne, [29]);
 });
 
 test("a lift can ask for the player before the pickup finishes or burp while that request is recent", () => {
@@ -11966,9 +11975,10 @@ test("a crying baby's goal plays metascript 358, and action 390 or 391 while the
   // The update that finds the metascript at its end ends the step. The first end marks drama variable 3, and as no
   // action 390 or 391 has played, step 4 plays metascript 358 again: its first script (word 0) and action 2 twice
   // (word 0).
+  state.awayTicks = 14;
   baby.words.push(0, 0, 0);
   assert.deepEqual(baby.update(), ["idle-sit-0"]);
-  assert.deepEqual(state.voice.dramaThree, [7]);
+  assert.deepEqual(state.voice.dramaThree, [7 + 14]);
   assert.deepEqual(baby.words, []);
   // With sound 105 the plan keeps the rest of the shown action, which drops the second action 2, and draws action 391
   // for word 200, a 50. The step ends in the same update, and step 4 plays action 391 behind the transition from state
@@ -12133,8 +12143,10 @@ test("a garment put on within 30 seconds of the last reaction starts another onl
     const baby = idleBaby({voice: true, crawl: true, live: true, spins: true, walk: true, clothes: true, state,
                            entry: "24,24", words: [0, 0, 0]});
     baby.entered();
-    // The reaction before this one came `seconds` ago.
-    state.voice.dramaSix = [-14 * seconds];
+    // The reaction came before a lift and a visit to another room.
+    state.voice.dramaSix = [0];
+    state.carriedTicks = state.developmentTicks = 14;
+    state.awayTicks = 14 * (seconds - 1);
     baby.words.push(...draws);
     assert.equal(baby.dress(), true);
     assert.deepEqual(baby.words, []);
@@ -12147,7 +12159,7 @@ test("a garment put on within 30 seconds of the last reaction starts another onl
   assert.equal(reacts(29, 0, 0), false);
   assert.equal(reacts(29, 4, 196), true);
   assert.equal(reacts(29, 4, 200), false);
-  assert.equal(reacts(31, 0, 396), true);
+  assert.equal(reacts(30, 0, 396), true);
 });
 
 test("the fourth complete word can be followed by a fresh sound, even when the word has two syllables", () => {

@@ -1162,7 +1162,7 @@ const PLANS = {
       if (plan.step < 8) return;
       // At every tenth shell update an unsuccessful search for food can start a cry
       // (0x57a645-0x57a866). Success supplies the toy to the goal's Execute.
-      if (!player && (page.shellFrame?.() ?? page.frames()) % 10 === 0) {
+      if (!player && page.frames() % 10 === 0) {
         plan.target = page.findWant(concept);
         if (plan.target) {
           goal.grip = plan.target.babyzGrip;
@@ -2027,7 +2027,7 @@ const PLANS = {
         plan.along = percent(page) < (plan.value ? 50 : 0);
       }
     }
-    if (plan.step !== 17 && (page.shellFrame?.() ?? page.frames()) % 14 === 0 && !player.playing()) {
+    if (plan.step !== 17 && page.frames() % 14 === 0 && !player.playing()) {
       goals.setupGoToStep(plan, 16);
     }
   },
@@ -3829,7 +3829,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // BabySprite::AreWeAsleep (slot +0x418, VA 0x58e202): asleep in the crib or on the floor.
   const areWeAsleep = () => Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep"));
   const goals = createGoalManager({
-    frames: () => baby.ticks,
+    // Plan and step ages both use the house frame, including time held or in another room (0x5adeff).
+    frames: shellFrame,
     asleep: areWeAsleep,
     objectWord(concept) {
       if (baby?.voice?.words?.objectWord?.(concept)) doc.dispatchEvent(new Event("babyz-new-word"));
@@ -3892,7 +3893,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Plan 43. Mark the request to the player separately from the search itself.
     want: () => baby.want?.concept ?? -1,
     markPlayerWant: () => setJustOccurred(baby.dramaEight, shellFrame(), DRAMA_EIGHT.period),
-    markSearch, shellFrame,
+    markSearch,
     corePose, babblePose, findWant, searchPoint, fullness: () => fullness(),
     foundWant(toy) {
       seat.lookedAtToy = {toy};
@@ -3987,7 +3988,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     hasRefusal: () => Boolean(scripts?.actions[347]),
     soil,
     beginLesson(phrase) {
-      setJustOccurred(voice.dramaTwo, baby.ticks, 60);
+      setJustOccurred(voice.dramaTwo, shellFrame(), 60);
       const attempt = beginTeaching(phrase, voice.tones, random);
       if (attempt) wantWord(phrase.concept, false);
       return attempt;
@@ -4045,12 +4046,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     offered: () => seat?.offered ?? null,
     scriptState: () => seat?.script,
     markCry() {
-      setJustOccurred(voice.dramaThree, baby.ticks, DRAMA_THREE.period);
+      setJustOccurred(voice.dramaThree, shellFrame(), DRAMA_THREE.period);
     },
     // The reaction to clothes (PLANS[30]): SetJustOccured of drama variable 6, its sounds, the draw point of the room's
     // mirror, its distance from the baby's, rounded, LookForward and the steps at the mirror.
     markClothed() {
-      setJustOccurred(voice.dramaSix, baby.ticks, DRAMA_SIX.period);
+      setJustOccurred(voice.dramaSix, shellFrame(), DRAMA_SIX.period);
     },
     clothesSound, goToMirror, admire,
     mirror: () => mirror,
@@ -5315,7 +5316,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     if (voice?.drama === 0) setJustOccurred(voice.dramaZero, shellFrame(), DRAMA_ZERO.period);
-    if (voice?.drama === 1) setJustOccurred(voice.dramaOne, activeTicks(), DRAMA_ONE.period);
+    if (voice?.drama === 1) setJustOccurred(voice.dramaOne, shellFrame(), DRAMA_ONE.period);
     pendingVoice.token = -1;
     pendingVoice.drama = -1;
     if (voice?.cry) voice.cry.speaking = false;
@@ -5425,7 +5426,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // custom listening context (0x599bc7–0x599c25, 0x599c53–0x599c72, 0x59ba48–0x59ba5d).
     // A name has no dictionary entry. Both listening plans still read its concept (0x5753fc, 0x59b042).
     const phrase = canReply && (word >= 1000 && word < 10000 ? {concept} : word < 1000 && voice.words?.heard.get(word));
-    if (phrase && phrase.concept === concept) voice.phrase = {...phrase, frame: baby.ticks};
+    if (phrase && phrase.concept === concept) voice.phrase = {...phrase, frame: shellFrame()};
     if (goal.id === 36 || goal.plan.id === 31) return;
     // ReactToVoiceInterpretation (0x599c76) can soothe or discipline without starting a goal.
     // InternalInitialize sets byte 0x15e, which the entry's goal 8, the high chair's,
@@ -5491,7 +5492,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (concept === -2 || concept === 0 || concept === 2) {
       if (percentChance(25)) soothe(1);
-      const urgency = urgencyOfOccurring(voice.dramaOne, activeTicks(), DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
+      const urgency = urgencyOfOccurring(voice.dramaOne, shellFrame(), DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
                                          random);
       const action = urgency === 100 ? 111 : curiousSound(random);
       if (goals.free.look) {
@@ -11073,7 +11074,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Below 100 the goal answers only context 3 (0x543f2c), unless the active goal already targets the sprite the
     // baby cries for, at a percent draw of 100 less the urgency or more (0x543f77-0x543fb7). At 100 it answers at
     // a percent draw of 25 or more (0x543fce-0x543fe1).
-    const urgency = urgencyOfOccurring(voice.dramaThree, baby.ticks, DRAMA_THREE.period, DRAMA_THREE.low,
+    const urgency = urgencyOfOccurring(voice.dramaThree, shellFrame(), DRAMA_THREE.period, DRAMA_THREE.low,
                                        DRAMA_THREE.high, random);
     const target = goals.active().sprite;
     if (urgency < 100 && (context !== 3 || (wantConcept(target) >= 0 && voice.cry.concept === wantConcept(target)))) return false;
@@ -11575,7 +11576,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!voice) return;
     if (!voice.cry) {
       if (voice.tears.up) tearsWellUp(false);
-    } else if (canSearchForCare() && baby.ticks % 70 === 0) searchAndAdd(goalsHere(3));
+    } else if (canSearchForCare() && shellFrame() % 70 === 0) searchAndAdd(goalsHere(3));
   }
   function handBorderPoint(chest) {
     // GetHandBorderPoint (0x559114) compares the hands, except that near the
@@ -12183,7 +12184,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // EventClothed (slot +0x8b4, VA 0x532320) adds goal 25 at priority 99 at a chance of drama variable 6's urgency
     // (babyz/clothing.md#the-reaction-on-the-pages).
     if (scripts?.actions["479"] && voice &&
-        percentChance(urgencyOfOccurring(voice.dramaSix, baby.ticks, DRAMA_SIX.period, DRAMA_SIX.low, DRAMA_SIX.high,
+        percentChance(urgencyOfOccurring(voice.dramaSix, shellFrame(), DRAMA_SIX.period, DRAMA_SIX.low, DRAMA_SIX.high,
                                          random))) goals.addGoal({id: 25, priority: 99});
     return true;
   }

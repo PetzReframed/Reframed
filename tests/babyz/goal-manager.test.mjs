@@ -474,6 +474,26 @@ test("a cry follows the requested toy through plan second three and skips its re
   }
 });
 
+test("a cry tests an offer on the next two-second boundary even after time away", () => {
+  const view = page({words: [0]});
+  Object.assign(view, {
+    crying: () => true, cryingSound: () => 106, cryConcept: () => -1,
+    offered: () => ({dataset: {toyKind: "rattle"}}), scriptState: () => 24,
+    resetStack: () => view.calls.push(["stop"]),
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 5, priority: 99});
+  goals.update();
+  view.tick(14); // Time away advances the clock without running the plan.
+  view.tick(13);
+  goals.update();
+  assert.deepEqual(view.words, [0]);
+  view.tick();
+  goals.update();
+  assert.equal(goals.active().plan.value, 347);
+  assert.deepEqual(view.words, []);
+});
+
 function seekingPlan({concept = 108, fullness = 9, offered = null, upset = 100, tone = 0, syllables} = {}) {
   const view = page({words: [0, upset, ...(concept === 31 ? [0, 0] : []), 0, tone, 200, 200]});
   Object.assign(view, {
@@ -2646,7 +2666,7 @@ test("a blocked walk fails the reaction to music, and a song that ends on the wa
   const view = musicPage();
   const walking = reactToMusic(view);
   view.playing = false;
-  view.shellFrame = () => view.frames() + 1;
+  view.tick(); // A held update.
   view.tick(13);
   view.calls.length = 0;
   view.words.push(396);
