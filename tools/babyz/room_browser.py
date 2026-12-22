@@ -23,10 +23,11 @@ from tools.babyz.fireplace import FIRE, fireplace_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.mirror import mirror_view
-from tools.babyz.nursery_browser import (BLOCKS, BOOK_INSTRUCTIONS, FRAME_PICTURES, SEEDS, WINDOW_SCRIPT, HouseRoom,
-                                         RoomParts, food_stain_layer, frame_source, held_audio, image_source,
+from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRAME_PICTURES, WINDOW_SCRIPT, HouseRoom,
+                                         RoomParts, container_models, food_stain_layer, frame_source, held_audio,
+                                         image_source,
                                          matching_saved_appearance,
-                                         movable_dolls, play_foley, room_page, room_toys, saved_baby_identity,
+                                         movable_dolls, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits,
                                          saved_center, saved_toy_placements, script_sounds, storage_panel, window_audio)
 from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS
@@ -55,9 +56,9 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket",
                "Flowers": "the bowl of flowers", "Panda Bear": "the panda bear",
                "Clown Doll": "the clown doll", "Pink Rag Doll": "the pink rag doll",
-               "Yellow Flowers Plant": "the yellow flowers plant"}
+               "Yellow Flowers Plant": "the yellow flowers plant", "Sponge": "the sponge",
+               "Cracker Box": "the cracker box", "Cookie Jar": "the cookie jar"}
 TOY_LABELS = CARRIED | CLOSET_ONLY
-SAVED_TOYS = (*TOY_LABELS, *PICTURE_BOOKS)
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
                     "back, and the left or right arrow key to turn it.")
@@ -190,9 +191,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         # image and let room_toys draw each saved copy of a movable toy separately.
         spec = ROOMS[room]
         still = {toy for toy, _ in (*spec.larger, *spec.smaller) if toy not in CARRIED}
-        placements = saved_toy_placements(toy_placements.read_bytes(), (*SAVED_TOYS, *still), room)
+        placements = saved_toy_placements(toy_placements.read_bytes(), (*CARRIED_MODULES, *still), room)
         carried = [(toy, saved_center(records[0].rect, toy)) for toy, records in placements.items()
-                   if toy in SAVED_TOYS and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+                   if toy in CARRIED_MODULES and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
         saved = sorted((p.record, toy, p.rect) for toy, records in placements.items() if toy in still for p in records)
         layers = room_layers(game_dir, room, module, colors, width, height, larger,
                              saved=[(toy, saved_center(rect, toy), rect) for _, toy, rect in saved])
@@ -201,33 +202,22 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     held = closet_toys(game_dir, room, module)
     books = any(toy in PICTURE_BOOKS for toy, _ in carried)
     models = [toy for toy in held if placements is not None or toy not in dict(carried)]
-    # The Medicine Bottle gives the hand copies of the hidden model of its Medicine Dropper, which the medicine cabinet
-    # takes back (babyz/toys.md#the-medicine-dropper).
-    droppers = (["Medicine Dropper"] if "Medicine Bottle" in {*dict(carried), *models}
-                and (game_dir / "Resource/Toyz/Medicine Dropper.toy").is_file() else [])
+    seeds, blocks, droppers, treats = container_models(game_dir, {*dict(carried), *models})
     # The Clothes Closet's closets and the baby give the hand garments, and the diaper genie takes a dirty diaper
     # (babyz/clothing.md#in-the-browser, babyz/clothing.md#the-diaper-genie-on-the-pages). The bubble suit's garments
     # never come into the hand (babyz/clothing.md#the-bath-on-the-pages).
     garments = ({name: garment for name, garment in read_garments(game_dir).items() if garment.kind <= len(KINDS)}
                 if room == "Clothes Closet" else {})
-    # A seed box gives the hand copies of the hidden model of its seed (babyz/toys.md#the-seed-boxes-and-their-seeds).
-    seeds = [seed for seed, (box, _) in SEEDS.items() if box in {*dict(carried), *models}]
-    # The Block Bucket gives the hand copies of the hidden models of its blocks, one for each filmstrip of Block.toy
-    # (babyz/toys.md#the-blocks).
-    blocks = (list(BLOCKS) if "Block Bucket" in {*dict(carried), *models}
-              and (game_dir / "Resource/Toyz/Block.toy").is_file() else [])
     toy_layer = toy_data = toy_lines = ""
     if carried or models or garments:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
-                                                   models + seeds + blocks + droppers, garments, placements=placements)
+                                                   models + seeds + blocks + droppers + treats, garments,
+                                                   placements=placements)
     pictures = set(FRAME_PICTURES) & {*dict(carried), *models}
     # The Attic is the first section in the house. Install one chooser before intercom.mjs binds the
     # rooms' toys, including restored copies, and even if only the camera can supply a frame.
     if (house is None and pictures) or (house is not None and room == "Attic"):
-        picker = Path(__file__).with_name("picture_frame.mjs").read_text(encoding="utf-8")
-        toy_layer = (f'<template id="picture-tools"><input hidden type="file" accept=".bmp,image/bmp">'
-                     f'<canvas data-palette="{",".join(colors)}"></canvas></template>'
-                     f'<script type="module">{picker}</script>' + toy_layer)
+        toy_layer = picture_tools(colors) + toy_layer
     dolls = tuple(sorted({*dict(carried), *models} & DOLLS))
     if house is None:
         toy_data += movable_dolls(game_dir, colors, dolls)

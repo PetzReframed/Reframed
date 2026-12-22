@@ -692,6 +692,36 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertNotIn("Select the red frame", html)
         self.assertNotIn('id="star-ball"', html)
 
+    def test_saved_nursery_keeps_toys_carried_in_from_other_rooms(self):
+        from tests.babyz.test_kitchen_scene import filmstrip
+        from tests.babyz.test_room_inventory import saved
+        from tests.babyz.test_nursery_props import bitmap
+
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): bitmap(80, 60, [bytes(80)] * 60)})[0])
+        toys = self.root / "Resource/Toyz"
+        toys.mkdir()
+        for name, strip in (("Train", "TRAIN_X1"), ("Plane", "PLANE_X1")):
+            frames = [(group, (0, 0, 10, 6), n) for n, group in enumerate(("RestingA", "GrabbedA", "DroppedA"), 1)]
+            (toys / f"{name}.toy").write_bytes(resource_pe(filmstrip(strip, frames))[0])
+
+        def record(name, x, y):
+            return saved(f"\\Resource\\Toyz\\{name}.toy", name, 12, (x, y, x + 10, y + 6))
+
+        host = self.root / "room.lkv"
+        host.write_bytes(record("Train", 24, 20) + record("Plane", 34, 12) + record("Train", 44, 12)
+                         + record("Firetruck", 18, 18))
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value="")):
+            rooms = []
+            write_browser_preview(self.root, None, toy_placements=host, pose_view="", house=rooms)
+        room, = rooms
+        self.assertEqual(re.findall(r'<g id="([^"]+)" data-toy-kind=', room.parts.scene),
+                         ["plane-12", "train-12-2", "train-12"])
+        self.assertIn('data-placement="44,12,54,18,0,0,0"', room.parts.scene)
+        self.assertIn('transform="translate(44 12)"', room.parts.scene)
+        self.assertEqual(room.parts.data.count('id="nursery-toy-audio"'), 1)
+        self.assertEqual(room.parts.lines.count('"babyz-train-pickup"'), 1)
+
     def test_saved_room_draws_its_first_fill_toys_by_the_bottoms_of_their_rectangles(self):
         # A saved Nursery's records place the resting Milk Bottle and dolls about their rectangles' midpoints and the
         # carried Rattle and Intercom, and the page draws them by their rectangles' bottoms, the records' order deciding

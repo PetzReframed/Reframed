@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
-from tests.babyz.test_kitchen_scene import COLORS, filmstrip, string_block
+from tests.babyz.test_kitchen_scene import COLORS, filmstrip, string_block, write_cookie_jar
 from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import RATTLE, bitmap, single_pose
@@ -163,6 +163,19 @@ class RoomToyTests(unittest.TestCase):
                              struct.unpack_from("<39i", record, 0x220))
         self.assertEqual((first["data-gravity"], first["data-floor-offset"]), ("29", "-2"))
         self.assertEqual(html.count('toyScene.addEventListener("babyz-beach-ball-drop",'), 1)
+
+    def test_carried_toys_have_a_label_in_every_room(self):
+        self.assertEqual(set(room_browser.CARRIED_MODULES), set(room_browser.TOY_LABELS) | set(room_browser.PICTURE_BOOKS))
+
+    def test_cookie_jar_saved_in_the_playroom_can_still_give_a_cookie(self):
+        write_cookie_jar(self.toys)
+        host = self.root / "room.lkv"
+        host.write_bytes(saved(r"\Resource\Toyz\Cookie Jar.toy", "Cookie Jar", 7, (26, 18, 34, 24)))
+        html, _ = self.page(toy_placements=host)
+        self.assertIn('id="playroom-cookie-jar-7"', html)
+        self.assertIn('id="playroom-cookie" data-toy-kind="cookie"', html)
+        self.assertIn('"babyz-cookie-pickup"', html)
+        self.assertIn('the cookie jar', html)
 
     def test_saved_playroom_replaces_the_first_fill_and_skips_missing_or_other_classes(self):
         host = self.root / "Host Playroom's AlpoInfo.lkv"

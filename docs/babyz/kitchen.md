@@ -338,6 +338,8 @@ Each Yellow Flowers Plant draws at its saved rectangle. The Pink Rag Doll's rest
 
 ## The prepared Kitchen
 
+Toys carried in from another room can start on the [saved floor](rooms.md#saved-room-records) without adding a choice to the Food Closet or cupboards.
+
 Use `--toy-placements` to start the Kitchen page with the room's original host records, `--fridge-placements` to read the refrigerator's nine slots and `--freezer-placements` to read the freezer's three. Use `--left-cabinet-placements` and `--middle-cabinet-placements` for the single slots of `C Kitchen_L_Cabinet.flm's Sprites.lkv` and `C Kitchen_M_Cabinet.flm's Sprites.lkv`. Their filenames follow the installed filmstrip names and the `C %s's Sprites` format at VA `0x6dc9a8`. The [house](travel.md) can read any of these from one folder. A missing file keeps that part of the first visit. An empty host or a full set of blank slot records leaves that part empty. A later browser save of the foods takes precedence, even if every item has been put away.
 
 The Cracker Box, Cookie Jar, Sponge, Rag and Medicine Bottle use the room's saved copies. Take either snack container to another room in the chest. A loose snack stays out of the chest. Each food closet take still starts with a fresh model. Milk Bottles, Spoons, jars and bowls go through the [refrigerator's restore routine](../../web/babyz/kitchen-fridge.mjs). It places each resting drawing at the midpoint of its saved rectangle and keeps each shelf or floor copy separate. The records do not supply a live roll, an unfinished bite or a dip in progress. The import skips the duplicate records in Limbo.
@@ -497,6 +499,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 
 | Bug | Summary |
 | --- | --- |
+| [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
 | [A rejected Spoon slot](bugs/port/rejected-chest-slot.md) | A Spoon could reclaim a chest slot on a later visit. |
 | [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | Fling food in another room and use a Sponge to wipe it up. |
 | [Play toys fell through the high chair tray](bugs/port/high-chair-play-toys.md) | Bring toys to the Kitchen and leave them on either tray for a seated baby. |

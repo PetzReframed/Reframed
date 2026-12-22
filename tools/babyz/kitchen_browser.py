@@ -23,10 +23,11 @@ from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, FREEZER,
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_points,
                                          high_chair_layer, kitchen_layers, larger_layout)
 from tools.babyz.kitchen_sink import sink_view
-from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, PLASTIC_DROP, PLASTIC_PICKUP, TREATS, WINDOW_SCRIPT,
+from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRAME_PICTURES, PLASTIC_DROP,
+                                         PLASTIC_PICKUP, WINDOW_SCRIPT, container_models,
                                          HouseRoom, RoomParts, filmstrip_group, frame_source, held_audio, image_source,
                                          matching_saved_appearance, movable_dolls,
-                                         movable_toy_element, play_foley, room_page, room_toys, saved_baby_identity,
+                                         movable_toy_element, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits, saved_center,
                                          saved_toy_placements, sound_bank, storage_panel, window_audio)
 from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS, named_frame
@@ -208,11 +209,12 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "KITCHEN"))
     larger = not smaller_layout and larger_layout(width, height)
     host = toy_placements.read_bytes() if toy_placements is not None else None
-    placements = (saved_toy_placements(host, (*CARRIED, "Medicine Bottle", "Milk Bottle", "Spoon", "Yellow Flowers Plant",
-                                              *sorted(DOLLS), *FOODS, *PICTURE_BOOKS), "Kitchen")
+    placements = (saved_toy_placements(host, (*CARRIED_MODULES, "Milk Bottle", "Spoon", *FOODS), "Kitchen")
                   if host is not None else None)
-    books = [name for name in placements or {} if name in PICTURE_BOOKS and
-             (game_dir / "Resource/Toyz" / f"{name}.toy").is_file()]
+    restored = [toy for toy in placements or {} if toy in CARRIED_MODULES
+                and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+    books = [name for name in restored if name in PICTURE_BOOKS]
+    has_blocks = "Block Bucket" in restored and (game_dir / "Resource/Toyz/Block.toy").is_file()
     layers = kitchen_layers(game_dir, room, colors, width, height, larger, saved=host)
     # The refrigerator's cabinet is the last prop. Each magnet draws separately above it so it can move between doors.
     index = next(i for i, layer in enumerate(layers) if layer["name"] == CABINET)
@@ -232,8 +234,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     stock_house = house is not None and saved_baby is None and adoption is None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib,
-                                reach=crib or bool(books), table=crib, live=True, crawl=crib, music=crib,
-                                books=crib or bool(books), blocks=crib, slide=crib, couch=crib, pillow=crib,
+                                reach=crib or bool(restored), table=crib, live=True, crawl=crib or has_blocks, music=crib,
+                                books=crib or bool(books), blocks=crib or has_blocks, slide=crib, couch=crib, pillow=crib,
                                 speech=speech, standing=crib, worn=worn,
                                 adoption=adoption.code if adoption else None,
                                 stock_house=stock_house)
@@ -270,28 +272,29 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         loose = [("Cracker Box", dict(first_fill_points(larger))["Cracker Box"])] if "Cracker Box" in carried else []
         hidden = [toy for toy in carried if toy != "Cracker Box"]
     else:
-        loose = [(toy, saved_center(placements[toy][0].rect, toy)) for toy in carried if toy in placements]
+        # The host can contain a toy carried from another room. It belongs on the floor,
+        # without becoming a new choice in the Food Closet or a cabinet.
+        loose = [(toy, saved_center(placements[toy][0].rect, toy)) for toy in restored]
         hidden = list(carried)
-    hidden += [treat for treat, (module, _) in TREATS.items() if module in carried]
-    if "Medicine Bottle" in carried and (game_dir / "Resource/Toyz/Medicine Dropper.toy").is_file():
-        hidden.append("Medicine Dropper")
-    # The preview puts the Yellow Flowers Plant's bottom on the counter. Use that rectangle's centre so that
-    # picking up the plant reveals the counter without leaving another copy in the room's picture.
+        carried.extend(toy for toy in restored if toy not in carried)
+    seeds, blocks, droppers, treats = container_models(game_dir, set(carried))
+    hidden += treats + droppers + seeds + blocks
+    # The preview puts the Yellow Flowers Plant on the counter. Draw each carried toy only once.
     plant = next((layer for layer in toys if layer["name"] == "Yellow Flowers Plant"), None)
-    if plant:
-        loose.append((plant["name"], draw_point(plant["rect"])))
-        carried.append(plant["name"])
-    # Dolls can also come from first fill. Books come only from the saved floor. Neither comes from a cabinet.
-    points = dict(first_fill_points(larger))
-    dolls = tuple(name for name in (points if placements is None else placements) if name in DOLLS and
-                  (game_dir / "Resource/Toyz" / f"{name}.toy").is_file())
-    for name in (*dolls, *books):
-        point = points[name] if placements is None else saved_center(placements[name][0].rect, name)
-        loose.append((name, point))
-        carried.append(name)
+    if placements is None:
+        if plant:
+            loose.append((plant["name"], draw_point(plant["rect"])))
+            carried.append(plant["name"])
+        for name, center in first_fill_points(larger):
+            if name in DOLLS and (game_dir / "Resource/Toyz" / f"{name}.toy").is_file():
+                loose.append((name, center))
+                carried.append(name)
+    dolls = tuple(name for name in carried if name in DOLLS)
     toy_layer, toy_data, toy_lines = (room_toys(game_dir, "Kitchen", loose, width, height, colors, language, hidden,
                                                 placements=placements) if carried else ("", "", ""))
     if house is None:
+        if set(FRAME_PICTURES).intersection(restored):
+            toy_layer = picture_tools(colors) + toy_layer
         toy_data += movable_dolls(game_dir, colors, dolls)
     zones = ""
     if magnets:

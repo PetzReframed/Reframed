@@ -434,6 +434,24 @@ class RebuiltNurseryPropTests(unittest.TestCase):
                 self.assertTrue(used <= allowed)
                 self.assertGreaterEqual(len(used), len(allowed) - 2)
 
+    def test_carried_containers_keep_their_contents_in_a_saved_nursery(self):
+        rows = [toy_record(fr"\Resource\Toyz\{name}.toy", name, i, (180, 300, 180, 300))
+                for i, name in enumerate(("Block Bucket", "Cookie Jar", "Rose Seeds", "Blue Picture Frame",
+                                          "Red Picture Frame", "Medicine Bottle", "Red Toy Car"), 1)]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "placement.lkv"
+            path.write_bytes(b"".join(rows))
+            html = nursery_page(toy_placements=path)
+        for kind in ("block-bucket-1", "cookie-jar-2", "rose-seeds-3", "blue-picture-frame-4", "red-picture-frame-5",
+                     "medicine-bottle-6", "toy-car-7", "medicine-dropper", "rose-seed", "cookie"):
+            with self.subTest(toy=kind):
+                self.assertEqual(html.count(f'<g id="{kind}"'), 1)
+        self.assertEqual(html.count('<template id="picture-tools">'), 1)
+        self.assertEqual(html.count('id="nursery-toy-audio"'), 1)
+        self.assertEqual(html.count('data-toy-kind="block" tabindex="0"'), 12)
+        for kind in ("cookie", "rose-seed", "blue-picture-frame", "red-picture-frame", "medicine-bottle"):
+            self.assertEqual(html.count(f'toyScene.addEventListener("babyz-{kind}-pickup"'), 1, kind)
+
     def test_generated_nursery_preserves_every_toy_and_the_order_of_equal_depths(self):
         # Save the seven large-layout points, shift the dolls together and put
         # a second bottle level with the first one in reverse session order.
