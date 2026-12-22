@@ -3153,16 +3153,15 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (pointer !== event.pointerId) return;
     // Measure and clip the loose Rattle in the same frame its release will show.
     releaseRattlePose();
-    const at = handPoint(event);
+    const at = handPoint(event), origin = at && carry(at);
     let placed;
-    if (at) {
-      const origin = carry(at);
-      // Keep the resting toy reachable when the captured pointer leaves the page.
-      const {width, height} = svg.viewBox.baseVal;
-      const box = key => Number((magnet || wallFrame ? current : rest).getAttribute(key));
-      placed = [Math.max(-box("x"), Math.min(width - box("x") - box("width"), origin[0])),
-                Math.max(-box("y"), Math.min(height - box("y") - box("height"), origin[1]))];
-      place(placed);
+    if (origin) {
+      // RunClicks tests the held frame before RunClicksDropped opens a book or changes the toy's pose
+      // (VA 0x6409e6–0x640c83). Keep the resting position inside the room for a free landing or a reload.
+      place(origin);
+      const {left, top, right, bottom} = frameBounds(magnet || wallFrame ? current : rest);
+      placed = [Math.max(-left, Math.min(width - right, origin[0])),
+                Math.max(-top, Math.min(height - bottom, origin[1]))];
       lastFreePosition = placed;
       positionDirty = true;
     }
@@ -3176,7 +3175,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const [left, top, right, bottom] = drawRect();
     const detail = {kind, point: [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], scene};
     if (slow && placed && canStow() && stow(event.pointerId, detail.point, at)) return;
-    // The Clothes Closet's diaper genie, drawn above the closets, takes a dirty diaper released in its drop rectangle.
+    // The Clothes Closet's diaper genie takes a dirty diaper released in its drop rectangle.
     // Its MoveAlpoInside deletes the diaper and plays the genie's own sound, not the diaper's (Clothes Closet RVA
     // 0x16a0-0x17de, diaper-genie.mjs).
     const intoGenie = new CustomEvent("babyz-genie-drop", {bubbles: true, cancelable: true, detail});
@@ -3283,6 +3282,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         detail: {toy, point: detail.point, rect: [left, top, right, bottom]}}));
       if (toy.dataset.chairSlot !== undefined) lastFreePosition = translation();
     }
+    if (placed && !supported() && (placed[0] !== origin[0] || placed[1] !== origin[1])) place(placed);
     release(event.pointerId, false, slow);
     if (turning || doll) letGo(Math.hypot(dx, dy));
     if (beach) beachRelease(dx, dy);

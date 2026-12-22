@@ -183,6 +183,36 @@ test("each copy remembers its own page through a lift, cancellation and reload, 
   assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toys")), {away: [], copies: [second.id]});
 });
 
+test("a closed book fits the red chest beside the Nursery shelf before it opens to its full width", () => {
+  for (const [x, target] of [[34, "chest"], [104, "floor"], [109, "shelf"]]) {
+    const room = nursery(new Map(), null, true);
+    // The last GrabbedA frame of the Alphabet Book. Its centre is 44 pixels right and 70 below the grip.
+    Object.assign(room.model.frames[9].attrs, {x: 276, y: 298, width: 137, height: 144});
+    const book = room.take(), offers = [];
+    // The open red chest stands flush left, five pixels from the bookshelf at (153,276)–(513,379).
+    book.addEventListener("babyz-chest-drop", ({detail}) => {
+      offers.push(detail.point);
+      const [cx, cy] = detail.point;
+      if (cx >= 0 && cx < 148 && cy >= 205 && cy < 375) detail.slot = 0;
+    });
+    book.pointermove(hand(x, 250, 31));
+    book.pointerup(hand(x, 250, 61));
+    // Fitting the 247-pixel spread on screen first would move all three centres to x 159, on the shelf.
+    assert.deepEqual(offers, [[x + 44, 320]]);
+    assert.equal(room.copies.has(id), target !== "shelf");
+    if (target === "shelf") {
+      assert.equal(room.records.has(key), false);
+    } else if (target === "chest") {
+      assert.equal(JSON.parse(room.records.get(key)).chest, 0);
+      assert.equal(book.ownerSVGElement.getAttribute("display"), "none");
+    } else {
+      room.tick();
+      assert.deepEqual(book.shown(), [0]);
+      assert.equal(JSON.parse(room.records.get(key)).rect[0], 0);
+    }
+  }
+});
+
 test("a book unpacked in the Kitchen keeps its spread while the Nursery offers a fresh copy", () => {
   const records = new Map([
     ["babyz:Nursery:toys", JSON.stringify({away: [], copies: [id]})],

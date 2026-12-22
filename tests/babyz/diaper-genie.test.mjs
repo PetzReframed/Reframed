@@ -202,9 +202,8 @@ test("a dirty diaper carried over the genie opens it, and let go gently there it
   room.move(42, 362, 31);
   assert.deepEqual(room.shown(), ["Genie_State1"]);
   assert.equal(room.genie.getAttribute("aria-pressed"), "true");
-  // Let go where the last update left it, the diaper rests no lower than its resting frame allows, at
-  // translate(-258 42), and its draw point (42, 366) lies in the open genie's Genie_State1, (0, 292)-(48, 338),
-  // widened. The genie plays its own sound, and the diaper none.
+  // The grabbed diaper at translate(-258 62) has its draw point (42, 386) in the open genie's widened
+  // Genie_State1 rectangle. The genie plays its own sound, and the diaper none.
   room.diaper.pointerup({...HAND, timeStamp: 61, clientX: 42, clientY: 362});
   advance();
   pagehide();
@@ -215,6 +214,24 @@ test("a dirty diaper carried over the genie opens it, and let go gently there it
   assert.equal(room.view.removed, true);
   assert.equal(room.scene.dataset.heldToy, undefined);
   assert.deepEqual([...records], [[GENIE_KEY, "0"]]);
+});
+
+test("the pail tests the held diaper's centre before a loose diaper moves back inside the room", () => {
+  for (const y of [403, 404]) {
+    const records = new Map(), room = clothesCloset("dirty-white-diaper");
+    bindNurseryToy(room.diaper, clockWith(records).clock);
+    bindDiaperGenie(room.genie, genieStorage(records));
+    room.diaper.pointerdown({...HAND, timeStamp: 1, clientX: 200, clientY: 100});
+    room.move(42, 360, 31);
+    room.move(42, y, 61);
+    room.diaper.pointerup({...HAND, timeStamp: 91, clientX: 42, clientY: y});
+    // GrabbedDirty ends at y + 51 and its centre at y + 24. RestingDirty would move either centre up to 366.
+    assert.deepEqual(room.shown(), [y === 403 ? "Closed" : "Genie_State1"]);
+    assert.equal(Boolean(room.view.removed), y === 403);
+    const saved = records.get(`babyz:Clothes Closet:toy:${room.diaper.id}`);
+    if (y === 403) assert.equal(saved, undefined);
+    else assert.equal(JSON.parse(saved).rect[3], 480);
+  }
 });
 
 test("a dirty diaper carried away again leaves the genie open, and a clean one leaves it shut", () => {

@@ -393,6 +393,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [An unreadable selection could change the wrong baby and block downloads](bugs/port/unreadable-house-selection.md) | Switch to a healthy baby, bring one home or restore a backup from an unsaved preview. |
 | [Tugging a bottle or Spoon from a baby](bugs/port/tugging-a-bottle-or-spoon.md) | A baby keeps the utensil until the player completes the tug. |
 | [The house lost a saved face shape](bugs/port/imported-face-placement.md) | Keep the saved placement of the head, eyes and irises in poses and expressions. |
+| [A closed book missed the chest beside the Nursery shelf](bugs/port/book-missed-chest.md) | Test the picture book or dirty diaper at the release point before fitting a loose item inside the room. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |
