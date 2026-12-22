@@ -420,7 +420,7 @@ def open_looking(page, poll, tick, phone=False):
     assert kind == 'looking', kind
     # The return button is usable before the server has answered.
     panel = page.locator('[data-rehoming=looking]')
-    panel.get_by_role('listbox').or_(panel.get_by_role('button', name='OK', exact=True)).wait_for()
+    panel.locator('[role=listbox][aria-busy=false]').or_(panel.get_by_role('button', name='OK', exact=True)).wait_for()
     return return_button(page)
 
 
@@ -558,6 +558,15 @@ def run(browser, runtime):
         rehome = open_looking(a, a_poll, a_tick)
         a.locator('[data-rehoming=looking]').get_by_role('button', name='OK', exact=True).wait_for()
         a.screenshot(path=str(OUT / f'desktop-{runtime}-looking-empty.png'))
+        # One pointer position reaches both switches, including the empty list.
+        bounds = rehome.bounding_box()
+        x, y = bounds['x'] + bounds['width'] / 2, bounds['y'] + bounds['height'] / 2
+        a.mouse.click(x, y)
+        back = a.locator('[data-rehoming=rehome] [data-rehoming-choice=adopt]')
+        back.wait_for()
+        assert back.text_content() == 'Petz Looking for a Home'
+        a.mouse.click(x, y)
+        rehome.wait_for()
         rehome.press('Escape'); a.locator('[data-rehoming]').wait_for(state='detached'); ticks(a, a_poll, a_tick, 4)
         # A failed list request must still let the player reach their own pets.
         a.route('**/api/rehoming/pets', lambda route: route.fulfill(status=503, json={'error': 'busy'}), times=1)

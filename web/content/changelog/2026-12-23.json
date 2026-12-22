@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Use the lower-left button to switch between Petz Looking for a Home and your own petz without closing Rehome."
+    },
+    {
+      "type": "fix",
+      "message": "Rehome opens the full pet list and portrait panel right away. The buttons stay in place while the petz load."
+    }
+  ]
+}
