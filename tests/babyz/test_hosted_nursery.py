@@ -107,6 +107,20 @@ class HostedNurseryTests(unittest.TestCase):
             self.assertEqual((output / "index.html").read_text(),
                              comment + f'\n<script type="module" src="./assets/{asset.name}"></script>')
 
+    def test_bar_and_stain_frame_data_use_the_hosted_png_path(self):
+        embedded = "data:image/png;base64,AQID"
+        corners = {"TR": {"pictures": [["left:10px", embedded]]}}
+        stains = {"184": [[[0, 0, 12, 8, embedded]]]}
+        page = (f'<script type="application/json" id="house-bar-corners">{json.dumps(corners)}</script>'
+                f'<script type="application/json" id="food-stain-frames">{json.dumps(stains)}</script>')
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "babyz"
+            write_hosted_nursery(page, output)
+            html = (output / "index.html").read_text(encoding="utf-8")
+            hosted = f"./assets/{sha256(bytes([1, 2, 3])).hexdigest()}.png"
+            self.assertEqual(html, page.replace(embedded, hosted))
+            self.assertTrue((output / hosted).is_file())
+
     def test_materializes_assets_and_keeps_audio_slot_references(self):
         page = '''<style>img { display:block }</style>
 <img style="left:10%" src="data:image/png;base64,AQID">

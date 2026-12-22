@@ -184,8 +184,8 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 | Bug | Summary |
 | --- | --- |
-| [Unchecked picture references](bugs/port/unchecked-picture-references.md) | The house bar now accepts only the embedded and hosted PNG formats. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
+| [Unchecked picture references](bugs/port/unchecked-picture-references.md) | The house bar now accepts only the embedded and hosted PNG formats. |
 | [A baby carried away mid-landing stopped playing](bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md) | A baby let go and carried to another room before its landing ended drew no goal there until the player lifted it again. |
 | [Hidden rooms kept animating](bugs/port/hidden-rooms-kept-animating.md) | Toys moved, frames advanced and sound cues fired after the player left a room. |
 | [The baby kept a separate voice in each room](bugs/port/the-baby-kept-a-separate-voice-in-each-room.md) | Each room held its own copy of the baby's voice and update count, so a baby carried to another room lost its sound history there. |
