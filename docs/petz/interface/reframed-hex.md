@@ -37,8 +37,15 @@ The table describes the formats and implementations in this repository. An edito
 [Hex settings](../../../web/petz/browser-hex-options.js) keep optional `reframed` fields in version 2 of `petz-port.hex-options`. Personal choices follow the [saved GUID](../../../web/petz/browser-hex-pets.js) through renames. [Defaults and ranges](../../../web/petz/reframed-hex.js) apply to missing fields. With no effects active, the game uses its usual drawing path.
 
 - A [Reframed backup](../../../web/petz/browser-player-backup.js) carries the settings in `Settings/storage.json`. Restore settings along with the pets to recover both levels of choices.
-- A standalone `.pet` carries the underlying pet. [Petz 4 and 5 exports](../../../web/petz/browser-export-target.js) use the same conversion rules as before. The effects add no records to pet or breed files. Existing restrictions on breeds, garments and litters still apply.
+- Choose **Reframed** in File Manager or use Basic Petz Editor to download one `.pet` with its appearance. The file combines shared Reframed effects and personal overrides, including individual Ballz, textured irises, transparency and any personal palette selection. A field left blank in both places follows the recipient's defaults. Custom breed, palette and texture files still need to be installed separately.
+- [Petz 4 and 5 exports](../../../web/petz/browser-export-target.js) remove the extension before converting the pet or its breed path. Keep the Reframed copy to recover the effects. Existing restrictions on breeds, garments and litters still apply.
 - [Rehome](../../../web/petz/browser-rehoming-files.js) can collect palette and sound dependencies. The receiving player sees the pet with their own Hex settings.
+
+### Single-file format
+
+The [file reader and writer](../../../web/petz/pet-hex-file.js) place a versioned record after the original pixels and padding inside the first portrait's length. It contains up to 8,192 bytes of UTF-8 JSON followed by a CRC32, a two-byte length, a version byte and a signature. This leaves the saved traits, both classic checksums and the pictures of dependent newborns intact. No settings means no extra bytes. The reader ignores damaged or unknown records.
+
+[Pet storage](../../../web/petz/browser-native-pet-persistence.js) mounts the original picture for the game. After the roster resolves duplicate identities, the imported choices become personal overrides for the admitted pet. The source file identifier and import number prevent a reload from undoing a later reset. [Round-trip tests](../../../tests/petz/browser-export-target.test.mjs) compare both classic downloads and backups with classic fixtures.
 
 ## Extension plan
 

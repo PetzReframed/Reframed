@@ -308,7 +308,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // window over this page, which stays in memory, inert and unscrolled until Back to the game.
  let pageOverflow=null;
  const petEditor=createBrowserPetEditorSession({application:()=>application,save:()=>savePets(),
-  mount:async({name,bytes,source,onBack,onPutBack})=>(await import('./editor/pet-editor.js')).mountPetEditor({document:doc,name,bytes,t,download:downloadFile,onBack,preview:request=>application.petEditor.preview(request),kind:source,putBack:onPutBack}),
+  mount:async({name,bytes,source,download,onBack,onPutBack})=>(await import('./editor/pet-editor.js')).mountPetEditor({document:doc,name,bytes,t,download,onBack,preview:request=>application.petEditor.preview(request),kind:source,putBack:onPutBack}),
   cover:on=>{const style=doc.documentElement.style;page.inert=on;if(on){pageOverflow=style.overflow;style.overflow='hidden';}else{style.overflow=pageOverflow??'';pageOverflow=null;}},
   confirm:text=>view.confirm(text),notify:text=>gameStatus.show(text,'status',{duration:9000}),t,
   // Put back into the game for one of the player's pets: the game's own save and close (as Local Files' Reload game),

@@ -4,9 +4,13 @@
 // Every pet file is built here in the game's layout (none is a player's); the pet files and the clothes modules of a
 // Petz 4 installation can also be checked with PETZ_VERIFY_RETAIL=1 and PETZ4_GAME_DIR.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';
-import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
-import {createBrowserHexSettings} from '../../web/petz/browser-hex-options.js';
+import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportBrowserFilesForPetz5,exportTargetLines} from '../../web/petz/browser-export-target.js';
+import {createBrowserHexSettings,portablePetHex} from '../../web/petz/browser-hex-options.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
 import {browserHexPetKey} from '../../web/petz/browser-hex-pets.js';
+import {readPetHexFile,writePetHexFile} from '../../web/petz/pet-hex-file.js';
+import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
+import {localFilesDocument,localFilesWindowView,localFilesIdle} from '../shared/local-files-window-dom.mjs';
 import {identifyLocalPetFile} from '../../web/petz/browser-local-pet-files.js';
 import {readRehomingPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
@@ -82,17 +86,102 @@ authored('a pet written for Petz 4 is the same pet in Petz 4\'s layout: three sp
  }
 });
 
-authored('Reframed Hex overrides leave both classic pet exports byte-exact',()=>{
- const file={name:FIRST+'.pet',bytes:buildPet()},before=file.bytes.slice();
- const key=browserHexPetKey(file.bytes.subarray(0x320,0x330)),rows=[{file:file.name,hexPetKey:key}];
- const hex=createBrowserHexSettings({storage:storage(),palettes:()=>[]});
+authored('File Manager puts the current shared and personal Hex appearance only in the Reframed download',async()=>{
+ const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container),saved=storage(),downloads=[];
+ const name=FIRST+'.pet',bytes=buildPet(),before=bytes.slice();
+ const key=browserHexPetKey(bytes.subarray(0x320,0x330)),pets=[{file:name,name:FIRST,kind:'cat',size:bytes.length,hexPetKey:key}];
+ const hex=createBrowserHexSettings({storage:saved,palettes:()=>[]});
  hex.service.apply({...hex.options,reframed:{eyePairs:4,heads:2}});
  const personal={reframed:{tails:4,addBallOpacity:30,opacity:{0:0}}};
- hex.petApply(rows,file.name,personal,key);
- assert.deepEqual(exportTargetFile('petz4','petz',file).bytes,buildPet({version:0x0acb0002}));
- assert.deepEqual(exportTargetFile('petz5','petz',file).bytes,before);
+ hex.petApply(pets,name,personal,key);
+ const owner={snapshot:async()=>({pets,failed:[],folders:[],mounted:[],hex:hex.petSnapshot(pets)}),
+  pets:async action=>{assert.equal(action,'read');return {ok:true,name,bytes};}};
+ const panel=createBrowserLocalFilesPanel({container,storage:saved,game:()=>owner,download:file=>downloads.push(file),
+  openStore:async()=>({list:async()=>[],close(){}})});
+ await panel.open();view.row(name).click();
+ for(const target of ['reframed','petz5','petz4']){
+  writeBrowserExportTarget(saved,target);
+  view.button('Download').click();await localFilesIdle(view);
+ }
+ panel.close();
+ assert.equal(downloads.length,3);
+ const packed=readPetHexFile(downloads[0].bytes);
+ assert.equal(packed.appearance.reframed.eyePairs,4);
+ assert.equal(packed.appearance.reframed.heads,2);
+ assert.equal(packed.appearance.reframed.tails,4);
+ assert.equal(packed.appearance.reframed.addBallOpacity,30);
+ assert.equal(packed.appearance.reframed.opacity[0],0);
+ assert.deepEqual(packed.bytes,before);
+ assert.deepEqual(downloads[1].bytes,before);
+ assert.deepEqual(downloads[2].bytes,buildPet({version:0x0acb0002}));
+ assert.deepEqual(bytes,before);
+ assert.deepEqual(hex.petSnapshot(pets).pets[0].options,personal);
+});
+
+test('the single downloaded pet restores its appearance on a fresh startup and after a live duplicate import',async()=>{
+ const bytes=buildPet(),guid=bytes.subarray(0x320,0x330),key=browserHexPetKey(guid);
+ const name=FIRST+'.pet',rows=[{file:name,hexPetKey:key}],path='C:\\Petz\\Adopted Petz\\'+name;
+ const actor=id=>({execution:{field0:{address:0x5b7e28},field4b64:{field5bbb4:{field1c:id}}}});
+ const settings=store=>createBrowserHexSettings({storage:store,palettes:()=>[]});
+ const source=settings(storage());
+ const download=hex=>writePetHexFile(bytes,portablePetHex(hex.petSnapshot(rows),bytes));
+ assert.equal(download(source),bytes);
+ source.service.apply({...source.options,reframed:{heads:3,eyePairs:4,opacity:{1:0,511:45}}});
+ assert.deepEqual(readPetHexFile(download(source)).appearance,{reframed:source.options.reframed});
+ source.petApply(rows,name,{texturedIrises:true,reframed:{heads:1,tails:2,tailX:40,ballOpacity:30,opacity:{1:90}}},key);
+ const portable=download(source),file={name,path,bytes:portable,stat:{ctime:1,mtime:1},id:createHash('sha256').update(portable).digest('hex'),ordinal:1};
+ assert.equal(identifyLocalPetFile(name,portable).version,'petz5');
+ assert.deepEqual(readRehomingPet(portable,{ownPet:true}),readRehomingPet(bytes,{ownPet:true}));
+ const expected=source.forPet(actor(guid)),saved=storage();
+ async function mount(hex,live=false,admission=file){
+  const mounted=[];
+  const persistence=await createBrowserNativePetPersistence({
+   store:{loadFiles:async()=>live?[]:[admission],commit:async()=>admission},
+   filesystem:{mountFile:f=>mounted.push(f)},migrateAppearance:hex.migrateAppearance,importAppearance:hex.importAppearance,
+  });
+  if(live)await persistence.importPet(name,portable);
+  assert.deepEqual(mounted[0].bytes,bytes);
+  return (...pets)=>persistence.applyAppearances({descriptors:{field4:pets.length},
+   descriptorRows:()=>pets.map(([pet,id])=>({field2:enc(pet+'\0'),field320:id})),
+   infoRows:()=>pets.map(([,id,dependent])=>({fieldc:{flag5bbb2:dependent}}))});
+ }
+ const fresh=settings(saved),apply=await mount(fresh);
+ apply([FIRST,guid,true]);
+ assert.equal(fresh.forPet(actor(guid)).reframed,undefined);
+ apply([FIRST,guid]);
+ assert.deepEqual(fresh.forPet(actor(guid)),expected);
+ assert.equal(fresh.options.reframed,undefined);
+ assert.deepEqual(download(settings(saved)),portable);
+ fresh.petApply(rows,name,{},key);
+ const reset=settings(saved);
+ (await mount(reset))([FIRST,guid]);
+ assert.equal(download(reset),bytes);
+ (await mount(reset,false,{...file,ordinal:2}))([FIRST,guid]);
+ assert.deepEqual(reset.forPet(actor(guid)),expected);
+
+ const duplicate=new Uint8Array(16).fill(6),recipient=settings(storage());
+ recipient.petApply(rows,name,{reframed:{heads:2}},key);
+ const accept=await mount(recipient,true);
+ accept([DOG,guid],[FIRST,duplicate]);
+ assert.equal(recipient.forPet(actor(guid)).reframed.heads,2);
+ assert.deepEqual(recipient.forPet(actor(duplicate)),expected);
+});
+
+authored('classic downloads and ZIPs remove portable Hex while preserving the original picture bytes',async()=>{
+ const clean=buildPet({unborn:1}),bytes=writePetHexFile(clean,{reframed:{eyePairs:2}}),before=bytes.slice();
+ const file={directory:'Adopted Petz',name:FIRST+'.pet',bytes};
+ const old=buildPet({unborn:1,version:0x0acb0002}),path=file.directory+'/'+file.name;
+ assert.notDeepEqual(bytes,clean);
+ assert.equal(exportTargetFile('reframed','petz',file),file);
+ assert.deepEqual(exportTargetFile('petz4','petz',file).bytes,old);
+ assert.deepEqual(exportTargetFile('petz5','petz',file).bytes,clean);
+ const four=await exportBrowserFilesForPetz4(stores({pets:[file]}));
+ const five=await exportBrowserFilesForPetz5({pets:{loadFiles:async()=>[file]},playscenes:{loadFiles:async()=>[]},photos:{catalog:async()=>[]},keeper:{}});
+ assert.deepEqual((await members(four.file)).get(path),old);
+ assert.deepEqual((await members(five.file)).get(path),clean);
+ const mother=writePetHexFile(buildPet({child:true}),{reframed:{tails:2}});
+ assert.deepEqual(savedPetForPetz4(mother,{force:true}).bytes,old);
  assert.deepEqual(file.bytes,before);
- assert.deepEqual(hex.petSnapshot(rows).pets[0].options,personal);
 });
 
 authored('Petz 4 downloads and backups use the stock dog and cat breeds for pigs and bunnies',async()=>{

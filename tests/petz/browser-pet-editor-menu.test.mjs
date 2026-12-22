@@ -113,7 +113,7 @@ test('the Editor is wired: the page\'s gate and services, the game\'s service, t
  assert.match(host,/petEditor:\{snapshot:\(\)=>command\('petEditorSnapshot'\),template:value=>command\('petEditorTemplate',value\),preview:value=>command\('petEditorPreview',value\),adopt:value=>command\('petEditorAdopt',value\),replace:value=>command\('petEditorReplace',value\)\}/);
  // The editor window reads the game's resources for its preview through the same service, never from the server, and
  // puts the copy back through the session (Put back into the game).
- assert.match(page,/mountPetEditor\(\{document:doc,name,bytes,t,download:downloadFile,onBack,preview:request=>application\.petEditor\.preview\(request\),kind:source,putBack:onPutBack\}\)/);
+ assert.match(page,/mount:async\(\{name,bytes,source,download,onBack,onPutBack\}\).*mountPetEditor\(\{document:doc,name,bytes,t,download,onBack,preview:request=>application\.petEditor\.preview\(request\),kind:source,putBack:onPutBack\}\)/);
  assert.match(page,/close:\(\)=>closeGame\(null,\{reset:true\}\),storage:\(\)=>openBrowserNativePetStorage\(\),download:downloadFile,/);
  // The source server answers every file of web/petz and of its editor folder at the address of its own path (web_files
  // in server/shared/server.py).

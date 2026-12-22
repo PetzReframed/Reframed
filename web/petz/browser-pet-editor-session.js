@@ -1,4 +1,6 @@
 import {nativeUnixTime} from '../shared/browser-system-time.js';
+import {portablePetHex} from './browser-hex-options.js';
+import {readPetHexFile,writePetHexFile} from './pet-hex-file.js';
 // Tools > Editor (port addition): what the page does when the player opens a pet in the editor, when the player puts
 // the edited copy back into the game, and when the player goes back. The port's menus and windows never pause the game;
 // the editor is the one exception, by design: it works on the pet's saved file, so the game is first paused and saved,
@@ -24,7 +26,7 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 //      name and saved GUID, is replaced, and the page starts again with a notice (reload). A replacement that fails
 //      downloads the edited copy and says why; the pet keeps its previous file.
 // A failure in 1-4 resumes a pause the editor made, and answers {refused: {code, args}} for the chooser window.
-// application(): the running game's services; save(): the page's savePets; mount({name, bytes, source, onBack,
+// application(): the running game's services; save(): the page's savePets; mount({name, bytes, source, download, onBack,
 // onPutBack}): the window ({root, edited(), focus(), dispose()}); cover(on): the page under the window; confirm(text),
 // notify(text), t; close(): the game's own save and close (true when it closed); storage(): the pet storage, opened;
 // download({name, bytes}); reload(notice): the page starts again and shows the notice.
@@ -42,11 +44,12 @@ export function createBrowserPetEditorSession({application,save,mount,cover,conf
    if(answer?.busy)throw refusal('busy');
    if(answer?.refused)throw refusal('template.'+answer.refused.code,answer.refused.args);
    if(!(answer?.made?.bytes instanceof Uint8Array))throw refusal('template.save');
-   return{name:answer.made.name+'.pet',bytes:answer.made.bytes};
+   const hex=portablePetHex(await application().hexOptions?.snapshot(),answer.made.bytes);
+   return{name:answer.made.name+'.pet',bytes:answer.made.bytes,hex};
   }
-  const answer=await application().localFiles.pets('read',{file:request.file});
+  const answer=await application().localFiles.pets('read',{file:request.file,hex:true});
   if(answer?.ok!==true||!(answer.bytes instanceof Uint8Array))throw refusal('read');
-  return{name:answer.name,bytes:answer.bytes};
+  return{name:answer.name,bytes:answer.bytes,hex:answer.hex};
  }
  // request: {source: 'template', breed, sex, age} or {source: 'pet', file}. {opened: true} or {refused: {code, args}}.
  async function open(request){
@@ -61,10 +64,13 @@ export function createBrowserPetEditorSession({application,save,mount,cover,conf
    const saved=await save();
    if(!saved)throw refusal('save');
    if(saved.cancelled)throw refusal('saveCancelled');
-   const file=await pet(request);
-   try{editor=await mount({...file,source:request.source,onBack:back,onPutBack:putBack});}
+   // Keep the same appearance for every download, including recovery after the game closes.
+   const {hex,...file}=await pet(request);
+   const forDownload=bytes=>hex===undefined?bytes:writePetHexFile(bytes,hex);
+   const downloadCopy=({name,bytes})=>download({name,bytes:forDownload(bytes)});
+   try{editor=await mount({...file,source:request.source,download:downloadCopy,onBack:back,onPutBack:putBack});}
    catch(cause){throw refusal('window',{message:String(cause?.message??cause)});}
-   opened={...file,source:request.source};pausedByEditor=paused;paused=false;
+   opened={...file,source:request.source,forDownload};pausedByEditor=paused;paused=false;
    cover(true);editor.focus();
    return{opened:true};
   }catch(error){
@@ -114,6 +120,8 @@ export function createBrowserPetEditorSession({application,save,mount,cover,conf
   busy=true;
   try{
    const file=opened,pet=file.name.replace(/\.pet$/i,'');
+   // Open a saved copy can supply a portable file. Only native bytes go back into the game.
+   bytes=readPetHexFile(bytes).bytes;
    if(file.source==='template'){
     aside(true);let answer=null;
     try{answer=await application().petEditor.adopt({name:String(name??''),bytes});}
@@ -126,7 +134,7 @@ export function createBrowserPetEditorSession({application,save,mount,cover,conf
    const answer=await application().petEditor.replace({bytes});
    if(!(answer?.replaced?.bytes instanceof Uint8Array))return refused(answer);
    const written=answer.replaced.bytes;
-   if(keep)download({name:file.name,bytes:file.bytes});
+   if(keep)download({name:file.name,bytes:file.forDownload(file.bytes)});
    aside(true);let closed=false;
    try{closed=await close()===true;}
    finally{if(!closed)aside(false);}
@@ -135,8 +143,11 @@ export function createBrowserPetEditorSession({application,save,mount,cover,conf
    const shown=editor;editor=null;opened=null;pausedByEditor=false;shown.dispose();
    try{await replaceFile(written);}
    catch(error){
-    download({name:pet+'.edited.pet',bytes:written});
-    notify(t('petEditor.putBack.failed',{name:pet,message:String(error?.message??error)}));
+    // Even a portrait with no room for Hex settings must yield a recoverable copy.
+    let recovery=written,message=String(error?.message??error);
+    try{recovery=file.forDownload(written);}catch(reason){message+=' '+String(reason?.message??reason);}
+    download({name:pet+'.edited.pet',bytes:recovery});
+    notify(t('petEditor.putBack.failed',{name:pet,message}));
     return{done:false};
    }
    reload(t('petEditor.putBack.replaced',{name:pet}));

@@ -1188,7 +1188,7 @@
   "hex.auto": "Auto",
   "hex.copiesNote": "Copies follow the original. X and Y use its width and height. Clear a value to reset it.",
   "hex.opacityNote": "0% is invisible. 100% is solid. Enter a ball number from 0 to 511 to override its group.",
-  "hex.exportNote": "Reframed backups keep these settings. Petz 4 and 5 exports use the original appearance.",
+  "hex.exportNote": "Reframed downloads save these effects in the .pet file. Petz 4 and 5 exports keep the classic model.",
   "hex.genetics": "Breeding",
   "hex.tweakEyelidColors": "Use Alternate Eyelid Gene Colors",
   "hex.genesNote": "Read eyelid colors 91 and 30 as 45 and 115, even for existing carriers. Mutation chances stay the same.",

@@ -71,6 +71,8 @@
 // Drawn as the other port panels (browser-classic-dialog-style.js); the phone layout reflows it through
 // data-browser-options (browser-mobile-layout.js).
 import {buildReframedHex} from './browser-reframed-hex.js';
+import {portablePetHex} from './browser-hex-options.js';
+import {writePetHexFile} from './pet-hex-file.js';
 import {createRecycleBin} from './browser-recycle-bin.js';
 import {openCaseTextColorPicker} from './browser-case-text-color-picker.js';
 import {identifyLocalPetFile} from './browser-local-pet-files.js';
@@ -132,8 +134,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
  const {t}=i18n,limits=localFileLimits(configuration);
  let storageSummary=null; //the open window's storage summary (createBrowserStorageSummary), which its session tells what it lists
  // "Ignore errors" stands under the game a download is made for, at the toolbar's right end; it is greyed unless
- // that game is Petz 4: a download for Reframed or for the original Petz 5 is the file as this game holds it, never
- // refused for its form.
+ // that game is Petz 4, where a conversion can leave out unsupported features.
  const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The desktop editor uses the same accepts values to group drafts, across all build targets.
  const folders=[...LOCAL_FILE_FOLDERS];
@@ -843,7 +844,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // A pet's download is its saved file as the game's folder holds it (game().pets read).
   async function petFile(entry){const owner=game();if(typeof owner?.pets!=='function')throw new LocalFileError('game-unavailable');const made=await owner.pets('read',petRequest(entry));if(made?.ok!==true||!(made.bytes instanceof Uint8Array))throw new LocalFileError('missing');return made;}
   // Download gives the file for the game chosen at the first line's right end (browser-export-target.js): with
-  // Reframed the stored file, with Petz 5 the original breed path, and with Petz 4
+  // Reframed a copy with the current Hex appearance, with Petz 5 the original breed path, and with Petz 4
   // a pet in Petz 4's form and a song as it is; a file Petz 4 has no form of is refused with the reason, before it is
   // read. With "Ignore errors" ticked such a file is downloaded all the same, and the status line says what was
   // passed over.
@@ -851,6 +852,10 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    const target=readBrowserExportTarget(storage),folder=petsFolder(p.folder)?'petz':p.folder,force=ignore.box?.checked===true;
    try{if(target==='petz4'&&folder!=='petz')exportTargetFile(target,folder,null,{force});
     const file=petsFolder(p.folder)?await petFile(entry):external(p.folder)?await scene('read',{name:entry.name}):await p.store.read(entry.key);
+    if(file&&folder==='petz'&&target==='reframed'){
+     const appearance=portablePetHex(p.game?.hex,file.bytes);
+     return appearance===undefined?file:{...file,bytes:writePetHexFile(file.bytes,appearance)};
+    }
     const made=file&&exportTargetFile(target,folder,file,{force});
     return made?.ignored?{...made,done:t('localFiles.done.forced',{name:made.name,items:made.ignored.map(row=>t('localFiles.forced.'+row.code,{detail:row.detail})).join('; ')})}:made;
    }catch(error){if(error instanceof ExportTargetError)throw new LocalFileError(target+'-'+error.code,error.detail);throw error;}

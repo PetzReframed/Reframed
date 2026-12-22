@@ -23,11 +23,12 @@ import {listLocalFilesFolder} from './browser-local-files-runtime.js';
 import {localFileOffKey,localFilesOff} from './browser-local-files-types.js';
 import {localPetKind,identifyLocalPetFile} from './browser-local-pet-files.js';
 import {browserHexPetKey} from './browser-hex-pets.js';
+import {portablePetHex} from './browser-hex-options.js';
 const RUNAWAY='C:\\Petz\\RunAway Petz';
 const RETURNED='C:\\Petz\\Returned Petz';
 const FOLDER='C:\\Petz\\Adopted Petz';
 const text=bytes=>{const end=bytes.indexOf(0);return nativeAnsiText(end<0?bytes:bytes.subarray(0,end));};
-export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persistence}){
+export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persistence,hexSettings}){
  if(!filesystem||typeof filesystem.fileBytes!=='function'||typeof cheatPets?.remove!=='function'||typeof cheatPets?.owned!=='function')throw TypeError('Local Files pets require the game filesystem and the pet removal.');
  const files=(folder=FOLDER)=>listLocalFilesFolder(filesystem,folder).filter(row=>/\.pet$/i.test(row.name));
  const allowed=action=>!world.nativeUiAvailability||[browserCheatControlKey(action),'command.61202'].every(key=>world.nativeUiAvailability.allowed(key));
@@ -73,7 +74,14 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persiste
   }).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.file<b.file?-1:1));
  }
  const find=(name,folder)=>typeof name==='string'?files(folder).find(row=>nativeAnsiDisplay(row.name).toLowerCase()===name.toLowerCase())??null:null;
- function read({file,returned=false,runaway=false}={}){const folder=runaway?RUNAWAY:returned?RETURNED:FOLDER,found=find(file,folder);if(!found)return{ok:false,code:'missing'};const bytes=filesystem.fileBytes(folder+'\\'+found.name);return bytes?{ok:true,name:nativeAnsiDisplay(found.name),bytes}:{ok:false,code:'missing'};}
+ function read({file,returned=false,runaway=false,hex=false}={}){const folder=runaway?RUNAWAY:returned?RETURNED:FOLDER,found=find(file,folder);if(!found)return{ok:false,code:'missing'};const bytes=filesystem.fileBytes(folder+'\\'+found.name);if(!bytes)return{ok:false,code:'missing'};
+  const result={ok:true,name:nativeAnsiDisplay(found.name),bytes};
+  if(hex&&hexSettings){
+   const hexPetKey=browserHexPetKey(bytes.subarray(0x320,0x330));
+   result.hex=portablePetHex(hexSettings.petSnapshot([{file,hexPetKey}]),bytes);
+  }
+  return result;
+ }
  const CODES={window:'pet-window',newborn:'pet-newborn',mother:'pet-mother',missing:'busy','put-away':'pet-put-away',failed:'pet-delete-failed'};
  async function remove({file,id,hexPetKey,returned=false,runaway=false}={}){
   if(runaway)return{ok:false,code:'pet-delete-not-allowed'};

@@ -23,8 +23,23 @@ function copy(value,global=false){
  }
  return result;
 }
-function appearance(value){
+export function validPetHexAppearance(value){
  return value&&typeof value==='object'&&!Array.isArray(value)&&!Object.hasOwn(value,'tweakEyelidColors')&&valid({...legacy,...value},legacy);
+}
+// Carry explicit choices, including shared effects, without exporting any other pet's settings.
+// Blank fields still inherit at the destination. A pet palette has precedence over its breed's palette.
+export function portablePetHex(snapshot,bytes){
+ if(!snapshot?.options)return;
+ const key=browserHexPetKey(bytes.subarray(0x320,0x330));
+ const personal=key?snapshot.pets?.find(pet=>pet.key===key)?.options:undefined;
+ const {reframed:shared}=snapshot.options;
+ const value={...personal};
+ if(shared){
+  const opacity={...shared.opacity,...value.reframed?.opacity};
+  value.reframed={...shared,...value.reframed};
+  if(Object.keys(opacity).length)value.reframed.opacity=opacity;
+ }
+ return Object.keys(value).length?copy(value):null;
 }
 function itemKey(folder,file){
  if(typeof file!=='string'||/[\\/\0]/.test(file)||file.length>255)return null;
@@ -33,7 +48,7 @@ function itemKey(folder,file){
 }
 export function createBrowserHexSettings({storage,palettes}){
  // Pet overrides follow a saved identity. Item palettes follow the module file across all copies.
- const options={...defaults},resolved=new Map();let overrides=new Map(),items=new Map(),previous=null;
+ const options={...defaults},resolved=new Map(),imports=new Map();let overrides=new Map(),items=new Map(),previous=null;
  try{
   const record=JSON.parse(storage?.getItem(BROWSER_HEX_OPTIONS_KEY)??'null');
   const old=record?.version===1&&valid(record.options,legacy,false);
@@ -47,8 +62,11 @@ export function createBrowserHexSettings({storage,palettes}){
     const added=id.startsWith('addballz/'),key=added?id.slice('addballz/'.length):id;
     if(itemKey(...key.split('/'))===key&&(added||name)&&valid({...defaults,defaultPalette:name}))items.set(id,name);
    }
+   for(const [key,source] of Object.entries(record.imports??{})){
+    if(/^[0-9a-f]{32}$/.test(key)&&typeof source==='string'&&source.length<=96)imports.set(key,source);
+   }
    for(const [id,value] of Object.entries(record.pets??{})){
-    if(/^[0-9a-f]{32}$/.test(id)&&appearance(value))overrides.set(id,value);
+    if(/^[0-9a-f]{32}$/.test(id)&&validPetHexAppearance(value))overrides.set(id,value);
    }
   }
  }catch{}
@@ -64,10 +82,25 @@ export function createBrowserHexSettings({storage,palettes}){
  refresh();
  const snapshot=()=>({options:copy(options),palettes:palettes()});
  function save(value,pets,choices=items){
-  storage?.setItem(BROWSER_HEX_OPTIONS_KEY,JSON.stringify({version:2,options:value,pets:Object.fromEntries(pets),items:Object.fromEntries(choices)}));
+  storage?.setItem(BROWSER_HEX_OPTIONS_KEY,JSON.stringify({version:2,options:value,pets:Object.fromEntries(pets),items:Object.fromEntries(choices),...(imports.size?{imports:Object.fromEntries(imports)}:{})}));
  }
- // Convert old global drawing choices once, before adoptions or imports can add new pets.
+ // A reset must survive reopening an imported file before its first ordinary save.
+ // The browser gives a fresh ordinal to a new admission even for byte-identical files.
+ const sourceOf=file=>(file.ordinal??file.stat.ctime)+'/'+file.id;
+ function importAppearance(key,value,file){
+  const source=sourceOf(file);
+  if(!key||imports.get(key)===source)return;
+  imports.set(key,source);
+  overrides.set(key,copy(value));
+  resolved.delete(key);
+  try{save(options,overrides);}catch(error){console.error(error);}
+ }
  function migrateAppearance(files){
+  if(imports.size){
+   const mounted=new Set(files.map(sourceOf));
+   for(const [key,source] of imports)if(!mounted.has(source))imports.delete(key);
+  }
+  // Convert old global drawing choices once, before adoptions or imports can add new pets.
   if(!previous)return;
   for(const {path,bytes} of files){
    if(!/[\\/]Adopted Petz[\\/][^\\/]+\.pet$/i.test(path))continue;
@@ -99,7 +132,7 @@ export function createBrowserHexSettings({storage,palettes}){
   items=next;
  }
  function petApply(rows,name,value,key){
-  if(!key||!rows.some(row=>row.file===name&&row.hexPetKey===key)||!appearance(value))throw TypeError('Invalid pet appearance');
+  if(!key||!rows.some(row=>row.file===name&&row.hexPetKey===key)||!validPetHexAppearance(value))throw TypeError('Invalid pet appearance');
   const next=new Map(overrides),personal=copy(value);
   if(Object.keys(personal).length)next.set(key,personal);else next.delete(key);
   save(options,next);
@@ -120,5 +153,5 @@ export function createBrowserHexSettings({storage,palettes}){
   }
   return resolved.get(key);
  }
- return {options,forPet,migrateAppearance,petSnapshot,petApply,itemApply,get items(){return items;},service:Object.freeze({snapshot,apply})};
+ return {options,forPet,migrateAppearance,importAppearance,petSnapshot,petApply,itemApply,get items(){return items;},service:Object.freeze({snapshot,apply})};
 }

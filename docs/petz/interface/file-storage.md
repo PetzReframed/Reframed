@@ -341,8 +341,8 @@ that game itself.
 
 | Choice | Backup makes | Local Files' Download gives |
 | --- | --- | --- |
-| **Reframed**, the default | the player backup, `petz-player-backup-<timestamp>.zip`, the one download Restore reads ([backing up and restoring](../../interface/backup-and-restore.md#backing-up-and-restoring)) | the file as this game holds it |
-| **Petz 5** | the files for the original Petz 5, `petz-5-files-<timestamp>.zip` ([below](#files-for-the-original-petz-5)) | the stored file with the original breed path for pigs and bunnies |
+| **Reframed**, the default | the player backup, `petz-player-backup-<timestamp>.zip`, the one download Restore reads ([backing up and restoring](../../interface/backup-and-restore.md#backing-up-and-restoring)) | a single `.pet` including its [Hex appearance](reframed-hex.md#saving-and-transferring), or any other file as stored |
+| **Petz 5** | the files for the original Petz 5, `petz-5-files-<timestamp>.zip` ([below](#files-for-the-original-petz-5)) | a classic pet with the original breed path for pigs and bunnies, or any other file as stored |
 | **Petz 4** | the files for Petz 4, `petz-4-files-<timestamp>.zip` ([below](#files-for-petz-4)) | a pet in Petz 4's form, a song as it is, and for any other kind a refusal with its reason |
 
 **Custom paint.** The Paint Can's **Classic** preview shows the nearest of 180

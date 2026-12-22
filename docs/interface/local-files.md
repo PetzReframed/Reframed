@@ -156,8 +156,8 @@ trying says so. For a playscene these are done by the running game, which may
 refuse one that is in use ([the folders](#the-folders)); Download gives the stored file's exact bytes.
 In Petz 5 the first line ends with the Backup window's drop-down, **Make files for:**
 ([the choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for)): with
-*Reframed* or *Petz 5* Download gives the file as this game holds it, which is the original's own form
-already. With *Petz 4* it gives a pet in Petz 4's form and a song as it is, and refuses any other kind with its
+*Reframed* Download includes the pet's [Hex appearance](../petz/interface/reframed-hex.md#saving-and-transferring) in its `.pet` file.
+*Petz 5* Download uses the classic pet and original breed paths. With *Petz 4* it gives a pet in Petz 4's form and a song as it is, and refuses any other kind with its
 reason unless **Ignore errors** is ticked ([files for Petz 4](../petz/interface/file-storage.md#files-for-petz-4)).
 Oddballz's window has no such line.
 

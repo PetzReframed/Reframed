@@ -32,7 +32,9 @@ In **Options > Hex Options**, use **Appearance** to change the look of all petz.
 
 Copies follow the original animation, including blinking and tail motion. The original parts still handle clicks and clothing. Hidden parts still respond to clicks.
 
-Retaking a saved portrait keeps the classic appearance. A Reframed backup with settings keeps these choices. An individual pet file, including a Petz 4 or 5 export, keeps its classic model. The recipient sees their own Hex settings.
+To share a pet with its effects, open **File > File Manager > Petz**, choose **Reframed** under **Make files for** and click **Download**. Send the single `.pet` file. Importing it in Reframed applies the effects to that pet. Basic Petz Editor downloads include them too. Custom breeds, palettes and texture files still need to be installed separately.
+
+Choose **Petz 4** or **Petz 5** for the original games. These downloads and the saved portrait use the classic model. Keep a Reframed copy to preserve the effects.
 
 ## Settings for one pet
 
