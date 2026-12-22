@@ -666,6 +666,18 @@ def check_import(page):
     check, body = struct.unpack_from("<HH", result, 0x31c)
     assert sum(result[:0x31c] + result[0x31e:0x435]) & 0xffff == check
     assert sum(result[0x435:portraits]) & 0xffff == body
+    open_menu(page, "files")
+    page.once("dialog", accept)
+    with page.expect_download() as pending:
+        page.locator("#babyz-download-portrait").click()
+    assert "new picture" in questions[-1]
+    updated = pending.value.path().read_bytes()
+    _, (picture, dependent) = saved_body_and_portraits(updated)
+    assert dependent == saved_body_and_portraits(source)[1][1]
+    width, height, pixels, _ = indexed_bitmap(picture)
+    assert (width, height) == (200, 150)
+    assert pixels[0] == 177 and pixels[75 * width + 100] != 177
+    assert updated.count(cache) == 2
 
 
 def check_code_adoption(page):

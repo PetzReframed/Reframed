@@ -189,6 +189,10 @@ For a house import or a page prepared with `--saved-baby`, **Download .baby** gi
 
 For a [fully parsed save](save-layout.md), the page updates the dirty diaper flag and the [illness flag and spot sizes](illness.md#on-the-pages) in the same copy used for **Download .baby** and **Back Up**. Each existing spot keeps its size and paint number. Only the sign changes to show or hide it. Changing just these flags or spots leaves the stored care time intact. Taking off a diaper without replacing it clears the dirty flag for the next load.
 
+For an imported baby whose saved form, variation and wardrobe match the house, **File > Download with new picture** draws a [new portrait](live-drawing.md#drawing-a-save-portrait) in a separate copy. Choose **Download .baby** or **Back Up** for a copy you can Restore. The new picture stays out of the house save, and Restore still requires the original portraits.
+
+The original game sometimes calls `CreateHeadShot(243)` before `SavePetzInfo` when removing a saveable baby (`0x5811fd–0x58127c`). The house lets you choose when to retake the picture. The [copy writer](../../web/babyz/save-copy.mjs) changes only the first length and picture in the completed download. A dependent's picture remains byte-for-byte intact. The two checksums cover the header and body before the pictures.
+
 A baby can develop chicken pox after arriving with empty spot lists. If the [saved appearance matches a stock form](save-layout.md#illness-in-an-existing-file), **Download .baby** and File Manager can put the baby's new spots in the copy. This includes a baby with a dependent. The dependent and both portraits stay unchanged. The browser keeps the pattern alongside the original save. If the copy cannot carry the spots, use **Back Up** to take them with you.
 
 A [clean diaper](autonomous-play.md#poop-on-the-pages) resumes its countdown on a short return. A dirty diaper starts a new one. The `babyz-diaper-clock` event reads the current countdown and time from the playing baby when saving, downloading or backing up. A normal exit saves the last few updates. If the browser closes abruptly the baby resumes from the last successful save.

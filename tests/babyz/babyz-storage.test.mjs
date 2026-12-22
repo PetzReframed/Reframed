@@ -7,7 +7,7 @@ import {checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSaved
   from "../../web/babyz/care-fields.mjs";
 import {adoptionLinez} from "../../web/babyz/adoption-cache.mjs";
 import {savedBabyLayout, savedBabyRelations, savedToyMatrix} from "../../web/babyz/save-layout.mjs";
-import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, savedBabyCode}
+import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, replaceBabyPortrait, savedBabyCode}
   from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {createBabyState, createGoalManager} from "../../web/babyz/entry-playback.mjs";
@@ -353,6 +353,7 @@ function stockHouse(id) {
     twin.value = other;
     adoption.submit({preventDefault() {}});
   };
+  page.retake = page.nodes["babyz-download-portrait"] = listen({hidden: true, disabled: true});
   page.take = page.nodes["babyz-download-baby"] = listen({hidden: true, disabled: true});
   page.exportBaby = page.nodes["babyz-export-baby"] = listen({hidden: true, disabled: true});
   page.transfer = page.nodes["babyz-download-adoption"] = listen({disabled: true});
@@ -386,6 +387,7 @@ function stockHouse(id) {
 
 function exportHouse(first, storage, options) {
   const page = stockHouse(first), model = portraitHouse();
+  model.clothing.garments["White Diaper"] = {...model.clothing.garments.Top, kind: 1};
   page.nodes["baby-live"].textContent = JSON.stringify(model);
   page.nodes["babyz-wardrobe"].textContent = JSON.stringify({"White Diaper": {kind: 1, art: "Clot_DiaperWhite"}});
   page.nodes["babyz-adoption-cache"] = {textContent: JSON.stringify({
@@ -714,6 +716,56 @@ test("an experimental solo transfer needs consent and the current adoption, and 
   const copy = new Uint8Array(await downloads[1].arrayBuffer());
   assert.equal(readBabySave(copy), BABY_NAMES.source);
   assert.equal(downloads[1].name, readBabySave(copy) + ".baby");
+});
+
+test("retaking only the first portrait leaves both babies, checksums and the dependent picture intact", async () => {
+  const {babyHeadshot} = await import("../../web/babyz/live-models.mjs");
+  const source = fullBaby({dependent: true}), dib = babyHeadshot(portraitHouse());
+  const start = readBabySaveParts(source).bodyEnd + 9;
+  const untouched = source.slice(), picture = new Uint8Array(source.length + 12).subarray(12);
+  picture.set(source);
+  const result = replaceBabyPortrait(picture, dib, HOUSE_SAVE_BYTES);
+  assert.deepEqual(result.slice(0, start), source.slice(0, start));
+  assert.equal(new DataView(result.buffer).getUint32(start, true), dib.length);
+  assert.deepEqual(result.slice(start + 4, start + 4 + dib.length), dib);
+  assert.deepEqual(result.slice(start + 4 + dib.length), source.slice(start + 4 + 3));
+  assert.deepEqual(readBabySaveParts(result), readBabySaveParts(source));
+  assert.deepEqual(picture, untouched);
+  assert.throws(() => replaceBabyPortrait(source, dib.subarray(1), HOUSE_SAVE_BYTES), /portrait/);
+  assert.throws(() => replaceBabyPortrait(source, dib, result.length - 1), /large/);
+});
+
+test("a matching import can download a new portrait without changing the kept picture or the regular copy", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  const open = (confirm = () => true) => exportHouse(first, storage, {confirm, download: file => downloads.push(file)});
+  const house = open();
+  assert.equal(house.retake.hidden, true);
+  house.appearance.value = "AB";
+  house.add(BABY_NAMES.source);
+  open().exportBaby.click();
+  const source = new Uint8Array(await downloads[0].arrayBuffer());
+  const start = readBabySaveParts(source).bodyEnd + 9 + 4;
+  source.fill(72, start + 1064);
+  await open().importBaby(new File([source], downloads[0].name));
+  const cancel = open(message => {
+    assert.match(message, /new picture/);
+    return false;
+  });
+  assert.equal(cancel.retake.hidden, false);
+  cancel.retake.click();
+  assert.equal(downloads.length, 1);
+  const room = open();
+  room.feed({fatness: 100});
+  room.retake.click();
+  assert.equal(downloads.length, 2, room.status());
+  const fresh = new Uint8Array(await downloads[1].arrayBuffer());
+  const photo = bytes => bytes.subarray(readBabySaveParts(bytes).bodyEnd + 9 + 4);
+  assert.equal(readCareFields(fresh).fatness, 100);
+  assert.ok(photo(fresh).subarray(1064).includes(80));
+  open().take.click();
+  const kept = new Uint8Array(await downloads[2].arrayBuffer());
+  assert.deepEqual(photo(kept), photo(source));
+  assert.equal(readBabySave(kept), readBabySave(fresh));
 });
 
 test("a second long stock name keeps a free twelve-byte download name without claiming another book", async () => {

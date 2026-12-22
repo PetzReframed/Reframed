@@ -34,7 +34,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
-import {adoptionUuid, babyDownloadName, parseAdoptionCode, readBabySaveParts, renameBabySave,
+import {adoptionUuid, babyDownloadName, parseAdoptionCode, readBabySaveParts, renameBabySave, replaceBabyPortrait,
         savedBabyAppearance, savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
@@ -877,6 +877,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const downloadBaby = doc.getElementById("babyz-download-baby");
   const downloadAdoption = doc.getElementById("babyz-download-adoption");
   const exportBaby = doc.getElementById("babyz-export-baby");
+  const retake = doc.getElementById("babyz-download-portrait");
+  const canRetake = imported && importedSeed != null && wardrobe;
   const canExport = transferable && cache && catalog && live;
   const nameInput = doc.getElementById("babyz-stock-name");
   const appearanceInput = doc.getElementById("babyz-stock-appearance");
@@ -908,6 +910,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (downloadAdoption) {
         downloadAdoption.hidden = !adoptionId;
         downloadAdoption.disabled = disabled || !adoptionId;
+      }
+      if (retake) {
+        retake.hidden = !canRetake;
+        retake.disabled = disabled || !canRetake;
       }
       if (exportBaby) {
         exportBaby.hidden = !canExport;
@@ -1041,6 +1047,20 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show("Downloading " + file.name + ". This adoption leaves books, photos and other babies here.");
       } catch (error) {
         show("Could not download this adoption. " + error.message);
+      }
+    });
+    retake?.addEventListener("click", () => {
+      if (!canRetake || retake.disabled) return;
+      try {
+        currentBaby();
+        if (!confirm("Download " + babyLabel() + " with a new picture?\n\n" +
+          "Only the downloaded copy gets a new picture. Use Download .baby or Back Up for a copy you can Restore.")) return;
+        currentBaby();
+        const {file, done} = currentFile(true);
+        download(file);
+        show(done);
+      } catch (error) {
+        show(error.message);
       }
     });
     exportBaby?.addEventListener("click", () => {
@@ -1398,7 +1418,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const {bytes, partial} = transferPlaymates(save, housePlaymates(storage, first), meetings, HOUSE_SAVE_BYTES);
     return {bytes, note: partial ? " Some playmate memories stayed here. Back Up keeps them." : ""};
   }
-  function nativeFile(save, state, outfit, changes, familiar, browserSpots, meetings) {
+  function nativeFile(save, state, outfit, changes, familiar, browserSpots, meetings, newPicture = false) {
     const {name} = readBabySaveParts(save);
     const {filename, nameWarning} = babyDownloadName(name);
     const dressed = state && outfit?.dress(save, state);
@@ -1428,6 +1448,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     }
     const copy = withMeetings(bytes, meetings);
+    if (newPicture) {
+      if (!dressed) throw new Error("This outfit cannot travel with a new picture. Choose Download .baby instead.");
+      const portrait = houseHeadshot(doc, {appearance, seed: importedSeed, materials: savedMaterials,
+        outfit: state, fatness: readCareFields(copy.bytes).fatness, spots: illness?.spots});
+      copy.bytes = replaceBabyPortrait(copy.bytes, portrait, HOUSE_SAVE_BYTES);
+    }
     const file = new File([copy.bytes], filename, {type: "application/octet-stream"});
     const warning = portraitNotice(copy.bytes);
     return {file, done: "Started downloading " + filename + "." + (warning ? " " + warning.trimEnd() : "") + note + copy.note + nameWarning +
@@ -1440,7 +1466,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     return imported || spotLists !== undefined ?
       editCareFields(baby.save, changes, spotLists, transferFields()) : baby.save;
   }
-  function currentFile() {
+  function currentFile(newPicture = false) {
     if (companion && (!kept || !sameProgress())) throw new Error(stale);
     if (adoptionId) return {file: copyAdoption(adoptionId)};
     const outfit = imported && wardrobe ? liveOutfit() ?? clothes : clothes;
@@ -1448,7 +1474,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const replaced = imported && meetings.has(first) && starterIdentity() !== originalStarter;
     if (replaced) meetings.delete(first);
     const result = nativeFile(nativeVisit(), outfit, wardrobe, imported && section.dataset.wordStrengthChanges,
-      imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots, meetings);
+      imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots, meetings, newPicture);
     if (replaced) result.done += " This copy omits playmate memories of the first baby because their identity changed.";
     return result;
   }

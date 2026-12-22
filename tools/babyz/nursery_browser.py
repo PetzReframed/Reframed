@@ -197,6 +197,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
             options.extend(f'<option value="{name}">{sex} {index} ({name})</option>'
                            for index, name in enumerate(choices, 1))
         download = ('<button type="button" id="babyz-download-baby" hidden disabled>Download .baby</button>'
+                    '<button type="button" id="babyz-download-portrait" hidden disabled>Download with new picture...</button>'
                     '<button type="button" id="babyz-download-adoption" hidden disabled '
                     'title="Save this baby’s name, appearance, care, clothes and learning in a Babyz Reframed file. '
                     'Books, photos and other babies stay here.">Download adoption</button>'

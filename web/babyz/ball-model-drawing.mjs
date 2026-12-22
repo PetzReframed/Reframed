@@ -52,7 +52,7 @@ export function drawEye(half, {x, y, radius, color, ring, ringColor}, lids) {
   const size = 2 * half, bounds = {left: x - radius, top: y - radius, right: x + radius, bottom: y + radius};
   const data = rasterNativeClippedCircle({parent: {radius: half, fuzz: 0, outline: -1},
     geometry: {extent: 2 * radius, bounds}, lookup: surfaceLookups().fur,
-    material: {color, outlineColor: ringColor, fuzz: 0, outline: ring ? ring + 1 : -1}})?.data ??
+    material: {color, outlineColor: ring ? ringColor : null, fuzz: 0, outline: ring ? ring + 1 : -1}})?.data ??
     new Uint8ClampedArray(size * size * 4);
   for (const [fill, runs] of lids) {
     const pixel = [...rgbColor(fill), 255];

@@ -88,6 +88,22 @@ export function hasStockPortraits(bytes) {
   return true;
 }
 
+// CreateHeadShot replaces just the first picture. The dependent's length and DIB
+// follow it, outside the two checksums, even when the new DIB is a different size.
+export function replaceBabyPortrait(bytes, portrait, limit) {
+  if (!stockDib(portrait, true)) throw new Error("The house could not draw the baby's portrait.");
+  const at = readBabySaveParts(bytes).bodyEnd + portraitMarker.length;
+  const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(at, true);
+  const size = bytes.length - length + portrait.length;
+  if (size > limit) throw new Error("This copy would be too large. Choose Download .baby to keep the original picture.");
+  const copy = new Uint8Array(size);
+  copy.set(bytes.subarray(0, at));
+  new DataView(copy.buffer).setUint32(at, portrait.length, true);
+  copy.set(portrait, at + 4);
+  copy.set(bytes.subarray(at + 4 + length), at + 4 + portrait.length);
+  return copy;
+}
+
 export function readBabySave(bytes) {
   return readBabySaveParts(bytes).name;
 }
