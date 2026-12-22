@@ -463,14 +463,17 @@ Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`,
 
 **The required check is `pr-gate`**, and only it. Its first step is green when `source` succeeded and `image` either
 succeeded or was skipped because the scope step answered no. A failed, cancelled or unexpectedly skipped `image` makes
-it red. Its second step reads every other check of the pull request's head commit from the checks API. It waits while
-one is queued or running, for at most 70 minutes, and fails when one ended with anything other than success, skipped
-or neutral. That covers browser checks, platform tests, the wiki and code scanning.
+it red. Its second step reads every other check of the pull request's head commit from the checks API every 30 seconds.
+It reports the pending checks, elapsed time and current limit every five minutes. The limit is 70 minutes unless
+the only pending check is CodeQL's `Analyze (javascript-typescript)`. In that case the gate can wait up to 355 minutes
+from the start of polling, leaving five minutes before the [hosted job limit](https://docs.github.com/en/actions/reference/limits).
+The gate fails as soon as any completed check has a result other than success, skipped or neutral.
+That covers browser checks, platform tests, the wiki and code scanning.
 Those workflows have path filters, so they do not report on every pull request and cannot be required checks
 themselves. Without the second step a pull request set to merge automatically merged as soon as `pr-gate` passed,
 with another workflow's check still red.
 
-The gate reads the checks once they have all ended. When a failed check of another workflow is run again and passes,
+When a failed check of another workflow is run again and passes,
 run `pr-gate` again too, or push a new commit. The check list holds the latest run of each check, so the new result
 counts.
 
@@ -653,9 +656,15 @@ Cleanup removes this run's containers and named volumes; the approved source bun
 
 ## Code scanning
 
-GitHub runs CodeQL separately from the component tests. Check the JavaScript analysis job for the commit under review.
+GitHub runs CodeQL through its default setup. Check the JavaScript analysis job for the commit under review.
 CodeQL can classify scripts as minified and skip them, so a successful scan alone does not establish coverage for
 every file.
+
+A line that says `Evaluation done` identifies a query that finished. The next result can take hours to appear.
+In [one successful incremental scan](https://github.com/PetzReframed/Reframed/actions/runs/51055899154/job/157639529380),
+87 of 89 queries finished in about 16 minutes. The last two, `PrototypePollutingAssignment` and
+`UnvalidatedDynamicMethodCall`, took about 240 and 343 minutes respectively. Their evaluations overlapped.
+The longer wait in `pr-gate` lets CodeQL report its result without changing which queries run.
 
 Earlier scans timed out on the prototype-polluting assignment and unvalidated dynamic method call queries when
 analysing [the browser runtime](../../web/petz/browser-native-application.js). Both queries completed in
