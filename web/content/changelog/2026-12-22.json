@@ -63,6 +63,10 @@
     {
       "type": "add",
       "message": "Add a name and credit to your pet’s pen in Petz Player. Pick a size and color for each line, then choose the font, outline and position under Text options."
+    },
+    {
+      "type": "tweak",
+      "message": "Moving the pointer over the pen in Petz Player no longer brings up a tooltip with the controls."
     }
   ]
 }

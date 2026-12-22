@@ -56,7 +56,6 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
   if (petting) hints.push("Drag the hand to stroke your pet");
   if (pickup) hints.push("Press and hold or right-click to pick up your pet");
   hints.push("Tap the ground to call your pet");
-  stage.title = hints.join(". ") + ".";
   hints.push("Use the arrow keys to move your pet");
   if (petting) hints.push("Press Space or Enter to stroke your pet");
   stage.setAttribute("aria-label", hints.join(". ") + ".");

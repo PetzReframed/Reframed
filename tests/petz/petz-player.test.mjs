@@ -417,11 +417,17 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
 const pointer = (clientX, clientY, timeStamp = 0) => ({ pointerId: 1, isPrimary: true, button: 0,
   type: "pointerup", clientX, clientY, timeStamp });
 
+test("the pen exposes its controls to screen readers without a hover tooltip", () => {
+  const { stage } = widget();
+  assert.ok(!stage.title);
+  assert.match(stage["aria-label"], /stroke.*pick up.*call your pet.*arrow keys/i);
+});
+
 test("turning off pickup keeps strokes but blocks a hold, a long drag and a right press", () => {
   const { stage, poses, grips, advance } = widget(255, undefined, "cat", { pickup: false });
   const press = pointer(200, 222);
-  assert.match(stage.title, /stroke/i);
-  assert.doesNotMatch(stage.title + stage["aria-label"], /pick up|right-click/i);
+  assert.match(stage["aria-label"], /stroke/i);
+  assert.doesNotMatch(stage["aria-label"], /pick up|right-click/i);
   stage.onpointerdown({ ...press, button: 2 });
   advance(100);
   assert.equal(poses.at(-1).key, "idle");
@@ -437,8 +443,8 @@ test("turning off pickup keeps strokes but blocks a hold, a long drag and a righ
 test("without petting, taps, rubs and keyboard shortcuts never stroke the pet and pickup still works", () => {
   const { stage, poses, frames, advance } = widget(255, undefined, "cat", { petting: false });
   const press = pointer(200, 222);
-  assert.match(stage.title, /pick up/i);
-  assert.doesNotMatch(stage.title + stage["aria-label"], /stroke|Space|Enter/i);
+  assert.match(stage["aria-label"], /pick up/i);
+  assert.doesNotMatch(stage["aria-label"], /stroke|Space|Enter/i);
   for (const key of [" ", "Enter"]) stage.onkeydown({ key, preventDefault: assert.fail });
   stage.onpointerdown(press);
   stage.onpointerup(press);
