@@ -384,6 +384,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A toy slipped through a box](bugs/port/a-toy-slips-through-a-box.md) | Overlapping boxes, buckets and blocks get first refusal in drawing order. |
 | [Changing playmates counted extra visits](bugs/port/extra-visit-on-switch.md) | Only new arrivals start a visit when the group changes. |
 | [Crying for a playmate's toy](bugs/port/crying-for-a-playmates-toy.md) | A crying baby can follow a matching toy and settle after picking it up. |
+| [Seeds and snacks in other boxes](bugs/port/seeds-and-snacks-in-other-boxes.md) | A box can return the same item on the next press, including after a reload. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

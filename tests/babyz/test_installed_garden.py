@@ -355,6 +355,48 @@ class InstalledGardenTests(unittest.TestCase):
         self.assertEqual(exe.get_data(0x4ab12c - base, 4).hex(), "668b45e4")
         self.assertEqual(set(SEED_GROUPS[6:]), set().union(*EXE_TABLES.values()) - {"PlantedDE", "PlantedDF"})
 
+    def test_seed_and_treat_boxes_keep_the_other_kind_on_top_of_their_own_supply(self):
+        with pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"), fast_load=True) as exe:
+            base = exe.OPTIONAL_HEADER.ImageBase
+            for addresses, code in (
+                # Both constructors set both flags. SetLive clears them when a seed sprouts.
+                ((0x6a87f0, 0x6a9ee0), "c680d13d0000018b4de8c681d23d000001"),
+                ((0x6a9206,), "8b4dfcc681d13d0000008b55fcc682d23d000000"),
+                ((0x40e640,), "558bec51894dfc8b45fc8a80d13d00008be55dc3"),
+                ((0x40e660,), "558bec51894dfc8b45fc8a80d23d00008be55dc3"),
+                # Each initializes a mode 1 host with no fixed slots. MoveAlpoInside deletes one type only.
+                ((0x6a96e1, 0x6aa062), "558bec51894dfc6a006a006a018b4dfc81c1503b0000"),
+                ((0x6a9831,), "83f834751a837d0c0074146a018b45088b108b4d08ff527c"),
+                ((0x6aa1b2,), "83f837751a837d0c0074146a018b45088b108b4d08ff527c"),
+                # Otherwise set the grab rectangle and call Host::MoveAlpoInside (0x5e5f80).
+                ((0x6a98c2,), "ff92000300008b450c508b4d08518b4dd8e8a8c6f3ff"),
+                ((0x6aa243,), "ff92000300008b450c508b4d08518b4dd8e827bdf3ff"),
+                # Give the last child the grab band. RunClicks starts with the last child.
+                ((0x6a9b92, 0x6aa513), "44e96affffff8b45e8894588837d880074318b8d74ffffff81c128450000518b55e8"
+                                       "8b45e48b4c90fc898d64ffffff8b9564ffffff8b028b8d64ffffffff9000030000"),
+                ((0x5e38db,), "83e8018945fc837dfc007c448b4df08b91100100008b45fc833c82007430"),
+                # RemAlpoExtraCode draws a replacement at +0x3f0 only when the size reached zero.
+                ((0x6a98ef, 0x6aa270), "85c075188b4dfc81e9503b00008b45fc8b90b0c4ffffff92f0030000"),
+                # Host::~Host marks each remaining child for deletion.
+                ((0x5e31b2,), "8b85a4feffff8b108b8da4feffffff527c"),
+            ):
+                for address in addresses:
+                    self.assertEqual(exe.get_data(address - base, len(code) // 2).hex(), code, hex(address))
+
+        # All three seed varieties, the cookie and all four crackers use both AlpoSprite getters.
+        for name, tables in [
+            *((f"{flower} Seeds", (0x364c,)) for flower in FLOWERS),
+            ("Cookie Jar", (0x3a90,)), ("Cracker Box", (0x4600, 0x4a5c, 0x4eb8, 0x5314)),
+        ]:
+            with self.subTest(toy=name), pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy")) as module:
+                imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+                for table in tables:
+                    for slot, expected in ((0x1d8, b"?GetSBoxable@AlpoSprite@@UBE_NXZ"),
+                                           (0x1dc, b"?GetTBoxable@AlpoSprite@@UBE_NXZ")):
+                        routine = module.get_dword_at_rva(table + slot) - module.OPTIONAL_HEADER.ImageBase
+                        self.assertEqual(module.get_data(routine, 2), b"\xff\x25")
+                        self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected)
+
     def test_watering_can_checks_the_baby_behind_the_chest_in_room_draw_order(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase

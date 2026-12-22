@@ -812,6 +812,8 @@ function sloshToy(float, draw) {
 
 // A travelling first-fill toy can also be the model for copies from its original shelf.
 const toyHomes = new WeakMap();
+// A box can keep a different kind of item above its usual supply. Copies from another room may bind first.
+const boxContents = new WeakMap(), waitingForBox = new WeakMap();
 
 // The room prefix "clothes-closet-" also occurs on the cabinet's original models.
 const isClosetCopy = toy => /-closet-\d+$/.test(toy.id);
@@ -1316,6 +1318,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   let {friction} = physics;
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
   let previousSlot, previousCribX, previousFloat, floating = null, fromSlot = null;
+  let insideBox = null, fromBox = null;
   const pending = new Map();
   // The room requests one update every 30 ms. Its conversion of 14 completed updates
   // to a game second does not set the cadence of a toy's motion or filmstrip.
@@ -1396,6 +1399,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (toy.dataset?.chestSlot !== undefined) record.chest = Number(toy.dataset.chestSlot);
     else if (scene !== home) record.destination = scene.dataset.room;
     if (toy.dataset?.shelfSlot !== undefined) record.shelf = Number(toy.dataset.shelfSlot);
+    if (insideBox) record.box = [...toyEntry(insideBox.holder), insideBox.index];
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
     if (physics.adjectives) record.adjectives = physics.adjectives;
@@ -2074,9 +2078,46 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     `.movable-toy [data-toy-kind="${treatKind ?? seedKind ?? "block"}"]:not([id*="-closet-"])`)) : [];
   const drawClass = () => treats.length > 1 ? draw(treats.length) : 0;
   let treatClass = drawClass();
+  // Both constructors set GetSBoxable and GetTBoxable (VA 0x6a8718, 0x6a9e08). Only the box's usual kind is
+  // deleted on return. The other kind joins the host at the end (0x6a9818, 0x6aa199, 0x5e669c).
+  function storeInBox(holder) {
+    const contents = boxContents.get(holder);
+    if (!contents || (treat ? !BOX_SEEDS[holder.dataset.toyKind] : !BOX_TREATS[holder.dataset.toyKind])) return false;
+    if (holder.ownerSVGElement.getAttribute("display") === "none" &&
+        holder.dataset.chestSlot === undefined && holder.dataset.shelfSlot === undefined) return false;
+    insideBox = {holder, index: contents.length};
+    contents.push({toy, discard() { away = true; putAway(); }});
+    svg.setAttribute("display", "none");
+    timers.clearTimeout(growTimer);
+    growTimer = null;
+    return true;
+  }
+  if (box || seedBox) boxContents.set(toy, []);
+  if (validRect && isClosetCopy(toy) && (treat || (sown && phase === "seed")) && !supported() &&
+      Array.isArray(saved.box) && saved.box.length === 3) {
+    const [source, name, index] = saved.box;
+    if (typeof source === "string" && typeof name === "string" && Number.isSafeInteger(index) && index >= 0) {
+      const waiting = waitingForBox.get(toy.ownerDocument) ?? [];
+      waiting.push({index, restore(toys) {
+        if (storeInBox(toys.get(source + "\n" + name))) return;
+        // A missing box leaves its contents loose at their last saved positions.
+        lastFreePosition = translation();
+        positionDirty = true;
+        savePosition();
+      }});
+      waitingForBox.set(toy.ownerDocument, waiting);
+    }
+  }
   // AlpoSprite::RunClicks gives the treat to the hand and moves it into the room, and the empty box makes the next
   // one, whose MoveAlpoInside is followed by the box's foley type 1, a slow drop (VA 0x64029f, 0x6aa5c7).
   function takeTreat(press) {
+    // Host::RunClicks asks the last child first. Removing it leaves the normal treat or seed inside, so the
+    // box makes no replacement and plays no refill sound (VA 0x5e3873, 0x6aa25f, 0x6a98de).
+    const stored = boxContents.get(toy)?.at(-1);
+    if (stored) {
+      stored.toy.dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: press}));
+      return true;
+    }
     const model = treats[treatClass];
     if (!model) return false;
     giveCopy(toy.ownerDocument, model, press, clock, undefined, bucket ? toy : null);
@@ -2772,6 +2813,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       }
       if (fromSlot) restoreSlot(fromSlot.slot, fromSlot.key);
       fromSlot = null;
+      if (fromBox) storeInBox(fromBox);
+      fromBox = null;
       for (const [kind, {callback, addVelocity}] of pending) nextTick(kind, callback, undefined, addVelocity);
       // The grab took a block out of its structure. It stands on it again where it can, and falls where it cannot.
       if (stacker && !supported() && toy.dataset.chestSlot === undefined && stacker.drop() !== "stack" && !pending.has("motion")) {
@@ -2781,12 +2824,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       return;
     }
     fromSlot = null;
+    fromBox = null;
     blower?.reset();
     timekeeper?.drop();
     pending.clear();
     // A successful offer clears the hand while the baby keeps the toy (0x55e902, 0x55ed30).
     if (babyHolds()) return;
-    if (toy.dataset?.chestSlot !== undefined || toy.dataset?.shelfSlot !== undefined) {
+    if (insideBox || toy.dataset?.chestSlot !== undefined || toy.dataset?.shelfSlot !== undefined) {
       if (turnTimer !== null) timers.clearTimeout(turnTimer);
       turnTimer = null;
       if (doll) {
@@ -2894,6 +2938,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // SpriteCloset::MoveAlpoInside deletes the toy (VA 0x6615c1). A copy from a closet goes with its place, and the
     // room's own toy stays hidden, as the model of the closet's copies, also after a reload
     // (babyz/rooms.md#the-closets).
+    // Host::~Host marks the remaining children for deletion with their box (VA 0x5e2f84).
+    for (const item of boxContents.get(toy) ?? []) item.discard();
+    boxContents.delete(toy);
     stacker?.remove(cleaning);
     blower?.stop();
     if (plushTimer !== null) timers.clearTimeout(plushTimer);
@@ -3147,7 +3194,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // A seed box takes a seed that has not sprouted the same way (Sprite_SBox::MoveAlpoInside, VA 0x6a9818).
     const intoBox = new CustomEvent(seed ? "babyz-seed-drop" : "babyz-treat-drop",
                                     {bubbles: true, cancelable: true, detail});
-    if ((treat || (seed && phase === "seed")) && slow && placed) toy.dispatchEvent(intoBox);
+    if ((treat || (seed && phase === "seed")) && slow && placed) {
+      toy.dispatchEvent(intoBox);
+      if (!intoBox.defaultPrevented && storeInBox(detail.receiver)) {
+        release(event.pointerId, false);
+        savePosition();
+        return;
+      }
+    }
     // AlpoSprite::RunClicks asks the sprites from the last drawn to the first (VA 0x6409e6-0x640a98). A free pillow's
     // update sorts it below every toy and above the room's closets (Sprite_Pill::RunUpdate, VA 0x6a5895), so of the
     // pillows the toy lies over the last drawn answers, before any closet, and the toy stays in the room. That pillow
@@ -3396,7 +3450,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   }
   toy.addEventListener("babyz-closet-grab", event => {
     const press = event.detail;
-    const target = followsContainer && press.target?.closest(".scene");
+    const target = insideBox?.holder.closest(".scene") ?? (followsContainer && press.target?.closest(".scene"));
     if (target && target !== scene) {
       arriveIn(target);
       if (sown) {
@@ -3411,6 +3465,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // Bottle RVA 0x1433-0x1441).
     const sequence = pictureFrame || cuckoo ? mounted : [...takeOut, ...grabbed];
     if (!pick(press.pointerId, sequence, dropper ? "in" : "pickup")) return;
+    if (insideBox) {
+      fromBox = insideBox.holder;
+      boxContents.get(fromBox).pop();
+      insideBox = null;
+      svg.removeAttribute("display");
+      growSoon();
+    }
     toy.setPointerCapture(press.pointerId);
     if (press.pointerType !== "mouse") handId = null;
     move(press);
@@ -4088,6 +4149,11 @@ export function restoreMembership(doc, clock = globalThis) {
         toys.set(room + "\n" + entry, copyToy(model, entry.split(":")[0], clock, holders.get(model)));
       }
     }
+  }
+  const waiting = waitingForBox.get(doc);
+  if (waiting) {
+    waitingForBox.delete(doc);
+    for (const item of waiting.sort((a, b) => a.index - b.index)) item.restore(toys);
   }
 }
 
