@@ -266,7 +266,9 @@ function placePhotos(entries, catalog, records) {
   const moved = new Map();
   for (const entry of entries) {
     const previous = current.get(entry.key);
-    if (!previous || previous.id === entry.id) continue;
+    // A damaged photo still has its old ID. Preserve that row and recover
+    // the backup under a different number so the gallery can open it.
+    if (!previous || (previous.id === entry.id && !previous.damaged)) continue;
     const extension = entry.key.slice(entry.key.lastIndexOf("."));
     let key = catalog.find(item => !reserved.has(item.key) && item.id === entry.id &&
       item.key.endsWith(extension) && !item.damaged)?.key;

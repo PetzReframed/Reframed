@@ -129,6 +129,7 @@ Babyz keeps its photos as Oddballz keeps its own, in a gallery of its own that u
 - A photo is named as `GetUniquePhotoName` names its bitmap: `babyz<n>` with the first free number below 256, the default of Max Auto Save Photos. With every name taken nothing is kept. The photo is kept as a JPEG XL file, `babyz<n>.jxl`, because the project keeps pictures as JPEG XL inside the game.
 - A **Picture Gallery** button beside Back Up and Restore opens the shared gallery panel in a dialog of the page, in its photo-album form, as Oddballz's File > Picture Gallery... does. The opener is shared with Oddballz ([`browser-photo-library.js`](../../web/shared/browser-photo-library.js)). The panel keeps its choices, such as the sort order, under Babyz's `babyz:` names ([What the browser keeps](storage.md#what-the-browser-keeps)).
 - Back Up and Restore carry the photos, and the reset removes them ([Storage](storage.md#back-up)).
+- If the Picture Gallery marks a local photo as damaged, Restore keeps that entry and recovers the backup photo under another number. Restored book pages and frames use the recovered copy. If the damaged entry blocks a later Back Up, check the recovered photo before deleting the damaged entry in the gallery.
 
 The gallery's modules and the JPEG XL codec are loaded from the game's server, at `/shared/`, when they are first needed. The codec finds its worker and its WebAssembly beside its own module, and a module of a prepared page's import map is a `data:` URL or a file among the page's assets, so the codec cannot run from the map. A page the game's server serves therefore shows the button and keeps photos. A page opened from disk does not show the button, keeps no photo and refuses to restore a backup with photos.
 
@@ -256,6 +257,7 @@ The page supplies its own instructions. The wording in the original Windows help
 - [Changing a baby's name could leave the book behind](bugs/port/book-after-rename.md)
 - [An imported Baby Book could go to another baby](bugs/port/numbered-import-book.md)
 - [Restore could remove the Baby Book of a baby it kept](bugs/port/restore-retained-book.md)
+- [Restore could skip a usable backup of a damaged gallery photo](bugs/port/restore-damaged-gallery-photo.md)
 - [A Baby Book import could give two photos the same filename](bugs/port/book-photo-import.md)
 - [An open Baby Book could overwrite newer pages and captions](bugs/port/open-book-edits.md)
 - [Removing a Baby Book page could erase a photo still in use](bugs/port/book-snapshot-deletion.md)

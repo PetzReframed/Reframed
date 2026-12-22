@@ -169,6 +169,57 @@ test("restoring over a different photo keeps both pictures and repairs the incom
   }
 });
 
+async function damagedGalleryPhoto() {
+  await loadBrowserPictureJxl({encoder: true});
+  const {storage, photos, gallery, model} = await browser(), album = await gallery();
+  const {key, id, file: bytes} = await album.save(RED);
+  const toy = "babyz:Nursery:toy:nursery-camera-frame-closet-1";
+  const frame = {rect: [100, 20, 236, 96], physical: false, photo: {key, id}};
+  storage.setItem(toy, JSON.stringify(frame));
+  keepBook(storage, BABY_NAMES.kept, [{caption: "On the wall", photo: {key, id, own: true}}]);
+  const {file} = await exportBabyzBackup({storage, photos});
+  // The gallery can still list the name and ID after the JPEG XL file is truncated.
+  const files = model(BABYZ_GALLERY_DATABASE), [row] = files.rows("files");
+  const damaged = {...row, bytes: row.bytes.slice(0, 1)};
+  files.put("files", damaged);
+  assert.equal((await album.items())[0].damaged, true);
+  storage.removeItem(toy);
+  return {storage, photos, album, files, damaged, bytes, file, toy, frame};
+}
+
+test("Restore recovers a damaged gallery photo once and repairs only the incoming book and frame", async () => {
+  const {storage, photos, album, files, damaged, bytes, file, toy, frame} = await damagedGalleryPhoto();
+  const save = authoredBaby({role: "other"}), other = await sha256(save);
+  keepBaby(storage, other, {room: "Nursery", save});
+  storage.setItem(IMPORT_PREFIX + other, "AB");
+  const retained = [{caption: "Added later", photo: {...frame.photo, own: false}}];
+  keepBook(storage, BABY_NAMES.other, retained);
+  for (const expected of [1, 0]) {
+    const result = await restoreBabyzBackup({file, storage, photos});
+    assert.equal(result.photos, expected);
+    const items = await album.items(), [page] = loadBook(storage, BABY_NAMES.kept);
+    assert.equal(items.length, 2);
+    assert.deepEqual(files.rows("files").find(row => row.key === damaged.key), damaged);
+    assert.deepEqual(loadBook(storage, BABY_NAMES.other), retained);
+    assert.deepEqual(page, {caption: "On the wall", photo: {key: "babyz1.jxl", id: damaged.id, own: true}});
+    assert.deepEqual(JSON.parse(storage.getItem(toy)), {...frame, photo: {key: page.photo.key, id: damaged.id}});
+    assert.deepEqual((await album.download(pagePhoto(page, items))).bytes, bytes);
+  }
+});
+
+test("a full gallery of damaged copies stops Restore before replacing any pages or rooms", async () => {
+  const {storage, photos, files, damaged, file} = await damagedGalleryPhoto();
+  for (let n = 1; n < BABYZ_PHOTO_LIMIT; n++) {
+    const name = "babyz" + n + ".jxl";
+    files.put("files", {...damaged, ordinal: 1000 + n, key: name, name});
+  }
+  keepBook(storage, BABY_NAMES.kept, [{caption: "After the backup", photo: null}]);
+  const before = babyzEntries(storage), rows = files.rows("files");
+  await assert.rejects(restoreBabyzBackup({file, storage, photos}), /Gallery is full/);
+  assert.deepEqual(babyzEntries(storage), before);
+  assert.deepEqual(files.rows("files"), rows);
+});
+
 test("a full gallery or a photo added by another tab stops Restore before writing the rooms", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const source = await browser(), album = await source.gallery();
