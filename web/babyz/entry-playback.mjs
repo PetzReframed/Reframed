@@ -3414,7 +3414,61 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     playFrames("landing-", resumeAfterLanding, watchedToy);
     rotation.on = true;
   }
-  function entered(followUp = scripts?.followUp) {
+  function comingHomeRequest() {
+    // BabyStateGrandmaReturn calls to the player on landing. Visit 1 or half of visits 2–4
+    // add goal 39 directly, before its ordinary filter can draw it (0x567e2c–0x567f65).
+    if (!baby.fromGrandma || !seeksLive) return false;
+    baby.fromGrandma = false;
+    if (voice) callForPlayer();
+    if (baby.visits !== 1 && !(baby.visits < 5 && percentChance(50))) return false;
+    setWant(31, 50);
+    return true;
+  }
+  function bringHome() {
+    if (!baby.fromGrandma || !seeksLive || !floors || !doc.getElementById("held-reference-0") ||
+        !doc.getElementById("held-still-0") || !doc.getElementById("landing-0")) return false;
+    // BabyStateGrandmaReturn (0x56733a–0x567905) brings universal ball 17 in from the left.
+    // The solo visitor checks the floor at x 250, then lands 50 pixels below that horizon.
+    const left = roomPose.ownerSVGElement.viewBox.baseVal.x, horizon = floorAt(250);
+    const start = [left - 250, horizon - 50], target = [left + 300, horizon + 50];
+    const motion = {release: [0, 0], glide: descentPositions(start, target, 30)};
+    enter();
+    turn = -64;
+    let step = 0, group = "held-reference-", frame = 0;
+    function carry() {
+      descentTimer = null;
+      if (step) carriedUpdate();
+      if (step === 30 || reduced()) {
+        // The hold ends and the greeting starts with action 20. Let the landing finish
+        // before the floor planner acts on the request (0x567dc6–0x567e54).
+        rotation.target = rand2(-10, 10, random);
+        const ask = comingHomeRequest();
+        playFrames("landing-", () => {
+          rotation.target = null;
+          rotation.on = false;
+          entered(null, ask);
+        });
+        rotation.on = true;
+      } else {
+        // After the pickup, repeat the still hold (action 19) until the landing.
+        if (!doc.getElementById(group + frame)) {
+          group = "held-still-";
+          frame = 0;
+        }
+        showFrame(group + frame++);
+        descentTimer = clock.setTimeout(carry, 30);
+      }
+      if (step || reduced()) glide(motion);
+      else {
+        const [x, y] = pairOf(shownId(), "landingBall");
+        roomPose.setAttribute("transform", `translate(${start[0] - x} ${start[1] - y})`);
+      }
+      step++;
+    }
+    carry();
+    return true;
+  }
+  function entered(followUp = scripts?.followUp, request) {
     // The update after the entry action's last frame. Plan 10 plays the entry action and its follow-up in state 31,
     // whose pop finds the queue empty there and ends the step with status 3 (0x539b89-0x539b9f). The plan succeeds,
     // BabyGoalEmotional::Execute gives the goal status 5 (0x545a4b), and UpdateGoals deletes it and draws the next goal
@@ -3427,13 +3481,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       enterFloor();
       // State 31's entry clears byte 0x7568 (playScript).
       turnedBack = false;
-      // BabyStateGrandmaReturn calls to the player on landing. Visit 1 or half of visits 2–4
-      // add goal 39 directly, before its ordinary filter can draw it (0x567e2c–0x567f65).
-      const returning = baby.fromGrandma && seeksLive;
-      baby.fromGrandma = false;
-      if (returning && voice) callForPlayer();
-      if (returning && (baby.visits === 1 || (baby.visits < 5 && percentChance(50)))) {
-        setWant(31, 50);
+      if (request ?? comingHomeRequest()) {
         goals.addGoal({id: 39, priority: 99});
         goals.update();
       } else if (followUp) {
@@ -11607,7 +11655,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     suitAway(false);
   }
   loadIllness();
-  const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, startCompanion, restart, update: faceUpdate,
+  const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, bringHome, startCompanion, restart,
+                   update: faceUpdate,
                    hear: hearWord, blink: blinked, pushed};
   return binding;
 }
@@ -11861,6 +11910,7 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   // The baby's expression and its blinks run in the entry's updates too.
   if (babies.get(roomPose)) playback.onEnd = () => shownBaby()?.entered();
   playback.onUpdate = () => shownBaby()?.update();
+  if (state.fromGrandma && shownBaby()?.bringHome()) return;
   if (roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
   else if (roomPose) {
     shownBaby()?.enter();

@@ -1011,6 +1011,28 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("mov", "ecx, dword ptr [eax + 0xb78]"), ("add", "ecx, 1"),
                           ("mov", "dword ptr [edx + 0xb78], ecx")])
 
+    def test_a_visitors_pickup_and_hold_cross_the_left_edge_in_thirty_updates(self):
+        # The solo visitor checks the horizon at x 250, starts 250 left of the play area
+        # and ends 300 inside it, 100 pixels below the start. Universal ball 17 follows the glide.
+        self.assertEqual(self.at(0x56733a, 0x56734d, 0x56736b, 0x56736e, 0x567822, 0x567828, 0x567834,
+                                 0x56785f, 0x567868, 0x567871, 0x567877, 0x56787d, 0x567887, 0x567890),
+                         [("mov", "dword ptr [ebp - 0x3c], 0xfa"), ("lea", "eax, [ebp - 0x3c]"),
+                          ("call", "dword ptr [eax + 0x78]"), ("mov", "dword ptr [ebp - 0x34], eax"),
+                          ("mov", "ecx, dword ptr [eax + 0x5c0]"), ("sub", "ecx, 0xfa"), ("sub", "edx, 0x32"),
+                          ("add", "ecx, 0x12c"), ("mov", "dword ptr [edx + 0x745c], ecx"), ("add", "eax, 0x64"),
+                          ("mov", "dword ptr [ecx + 0x7460], eax"), ("push", "0x11"),
+                          ("call", "dword ptr [eax + 0x154]"), ("mov", "dword ptr [ecx + 0x7464], eax")])
+        # The state starts turned to -64. GetNearestActionForCorePose(1) supplies
+        # the pickup. The empty stack pushes 19 until the scheduled landing.
+        self.assertEqual(self.at(0x5678d2, 0x5678df, 0x567905, 0x567a97, 0x567aa0, 0x567ad9, 0x567ae3,
+                                 0x567af2, 0x567db7, 0x567dbd, 0x5685e5, 0x5685ef),
+                         [("mov", "dword ptr [ecx + 0x7474], 0x1e"), ("mov", "dword ptr [edx + 0x7620], 0xffffffc0"),
+                          ("call", "0x4ae3f7"), ("add", "ecx, dword ptr [edx + 0x7474]"),
+                          ("mov", "dword ptr [eax + 0x7648], ecx"), ("push", "1"),
+                          ("call", "dword ptr [edx + 0x994]"), ("call", "dword ptr [edx + 0x8e8]"),
+                          ("cmp", "ecx, dword ptr [eax + 0x7648]"), ("jl", "0x568174"),
+                          ("push", "0x13"), ("call", "dword ptr [edx + 0x8e8]")])
+
     def test_coming_home_from_grandma_can_ask_to_be_held_before_the_goal_draw(self):
         # InitBabySprite can enter state 22 after the shell's first frame. Its class is
         # BabyStateGrandmaReturn. The request happens once at the start of the landing.

@@ -101,7 +101,7 @@ In **Babyz > Grandma's House**, select a baby under **At home**, press **Send to
 
 A visit sets `babyz:grandma:<id>` to `1`. Only the list for play changes. The baby's name, care, clothes, file and Baby Book stay in this browser. **Back Up** includes visitors. **Restore** checks that each visitor has a record and that the active baby is at home. The stock house counts visiting adoptions with the rest of the family in its restore notice.
 
-A returning baby can [call to the player and ask to be held](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). **Bring Home** and opening a visitor in File Manager put the selected identifier in this tab's `sessionStorage` under `babyz:grandma-return` after the switch succeeds. The next stock house removes it and uses it only for that baby, with a known visit count. If the browser blocks session storage the baby still comes home. A backup carries no pending greeting.
+A returning baby comes in from the left and can [call to the player and ask to be held](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). **Bring Home** and opening a visitor in File Manager put the selected identifier in this tab's `sessionStorage` under `babyz:grandma-return` after the switch succeeds. The next stock house removes it and uses it only for that baby, with a known visit count. If the browser blocks session storage the baby still comes home. A backup carries no pending greeting.
 
 ### Download an adoption
 
@@ -289,6 +289,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md)
 - [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md)
 - [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md)
+- [Bringing a baby home played the ordinary room entrance](bugs/port/visitor-landing.md)
 - [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md)
 - [Babies mistook a new first baby for an old playmate](bugs/port/starter-inherited-meetings.md)
 - [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)

@@ -6069,6 +6069,64 @@ test("a new baby can ask to be held and the pickup answers the request", () => {
   assert.equal(state.want, null);
 });
 
+function returningBaby(reduced = false) {
+  const state = poopState(null, {visits: "1", fromGrandma: "true"});
+  const baby = idleBaby({state, words: Array(700).fill(0), seeking: true, entry: "24,24", voice: true,
+                         sit: 3, crawl: true, live: true, spins: true, walk: true, play: true, hold: true, reduced});
+  baby.nodes["held-reference-0"].dataset.liveFrame = "100";
+  baby.nodes["held-still-0"].dataset.liveFrame = "101";
+  baby.nodes["held-still-0"].dataset.landingBall = "3,8";
+  return baby;
+}
+
+test("a visitor glides in from the left for 30 updates and greets the player on landing", () => {
+  const baby = returningBaby();
+  assert.ok(baby.binding.bringHome());
+  assert.equal(baby.href(), "#held-reference-0");
+  assert.equal(baby.at(), "translate(-250 545)");
+  assert.equal(baby.turn(), "-64");
+  baby.updates(15);
+  assert.equal(baby.href(), "#held-still-0");
+  assert.equal(baby.turn(), "-64");
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).map(Number);
+  assert.ok(x > 0 && x < 100 && y > 590 && y < 610);
+  baby.updates(14);
+  assert.deepEqual(baby.state.dramaEight, []);
+  assert.equal(baby.state.voice.drama, -1);
+  baby.update();
+  assert.equal(baby.href(), "#landing-0");
+  assert.equal(baby.state.voice.drama, 0);
+  assert.equal(baby.state.fromGrandma, false);
+  assert.equal(baby.at(), "translate(300 645)");
+  baby.updates(2);
+  assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
+  assert.equal(baby.binding.bringHome(), false);
+});
+
+test("a visit can end without motion or be interrupted without a second greeting", () => {
+  const reduced = returningBaby(true);
+  assert.ok(reduced.binding.bringHome());
+  assert.equal(reduced.href(), "#landing-1");
+  assert.equal(reduced.at(), "translate(300 645)");
+  reduced.update();
+  assert.deepEqual(reduced.resumes(), ["wantAndSeekSprite"]);
+  for (const action of ["lift", "stop"]) {
+    const baby = returningBaby();
+    baby.binding.bringHome();
+    baby.updates(22);
+    if (action === "lift") {
+      const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).map(Number);
+      baby.pointer("pointerdown", x, y);
+      assert.equal(baby.room.dataset.held, "true");
+    } else {
+      baby.binding.stop();
+      assert.equal(baby.timers.length, 0);
+    }
+    assert.equal(baby.binding.bringHome(), false);
+    assert.equal(baby.state.voice.drama, -1);
+  }
+});
+
 test("coming home from Grandma can start a direct request to be held before the ordinary goal draw", () => {
   for (const [visits, draw, asks] of [[1, 99, true], [2, 49, true], [4, 49, true], [4, 50, false], [5, 0, false]]) {
     // Start with another want. A direct request replaces it. The ordinary draw would pick Babble.

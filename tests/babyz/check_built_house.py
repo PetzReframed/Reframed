@@ -496,9 +496,24 @@ def check_progress(page):
         manager.get_by_role("button", name="Download", exact=True).click()
     assert pending.value.suggested_filename == "Babyz-" + new_name + ".babyz.json"
     expect(roster).to_have_value(other_id)
+    # Observe the actual room's carry and landing even if loading the rest of the page
+    # takes longer than the return. Only watch this navigation.
+    page.evaluate("sessionStorage.setItem('observe-return', '1')")
+    page.add_init_script("""if (window === top && sessionStorage.getItem("observe-return")) {
+      sessionStorage.removeItem("observe-return");
+      window.returnFrames = [];
+      document.addEventListener("babyz-baby-frame", function record({detail: {place}}) {
+        if (place.id !== "room-entry-pose") return;
+        const frame = place.getAttribute("href");
+        if (frame === "#held-reference-0" || frame === "#landing-0") window.returnFrames.push(frame);
+        if (frame === "#landing-0") document.removeEventListener("babyz-baby-frame", record);
+      });
+    }""")
     with page.expect_navigation(timeout=60000):
         manager.get_by_role("button", name="Bring Home", exact=True).click()
     check_kept("Kitchen", new_name, stamp, selected)
+    page.wait_for_function("() => window.returnFrames.includes('#landing-0')", timeout=10000)
+    assert page.evaluate("window.returnFrames") == ["#held-reference-0", "#landing-0"]
     expect(roster.locator("option")).to_have_count(2)
 
     # The second baby is now inactive. Its original book should still open by name.
