@@ -51,6 +51,10 @@
     {
       "type": "tweak",
       "message": "Look for the star ball in the Petz Player title bar. When you choose a pet, tips for the controls and Toyz you’ve selected appear below the preview."
+    },
+    {
+      "type": "tweak",
+      "message": "The game chooser now has the same Windows XP look as Petz Player. Use the green Play in browser buttons to start a game or choose a download below."
     }
   ]
 }

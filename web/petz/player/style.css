@@ -1,10 +1,4 @@
-:root { font: 14px/1.45 Tahoma, "Segoe UI", sans-serif; color: #111; background: #3d79b8; }
-* { box-sizing: border-box; }
-body { margin: 0; padding: clamp(.45rem,3vw,2.25rem); min-height: 100vh; background: linear-gradient(153deg,#679fdb,#2a68ae 80%); }
-main { max-width: 840px; margin: auto; background: #ece9d8; border: 3px solid #0758dc; border-top: 0; border-radius: 9px 9px 4px 4px; box-shadow: 2px 6px 18px #00275770, inset 0 0 0 1px #fff; }
 h1, h2, p { margin: 0; }
-header { display: flex; align-items: center; gap: 7px; color: #fff; padding: 5px 6px; margin-inline: -3px; border: 1px solid #0042ae; border-radius: 9px 9px 0 0; background: linear-gradient(#4598ff,#0864f2 14%,#0055e6 40%,#0754da 80%,#0042c0); box-shadow: inset 0 1px 2px #98c9ff; }
-h1 { font: bold 16px "Trebuchet MS", Tahoma, sans-serif; text-shadow: 1px 1px 1px #003697; }
 header a { margin-left: auto; display: grid; place-items: center; background: linear-gradient(130deg,#ffad88,#ed5737 55%,#ce3214); box-shadow: inset 0 0 3px #fff; border: 1px solid #fff; border-radius: 4px; width: 24px; height: 24px; color: white; }
 header a:hover { filter: brightness(1.15); }
 .workspace { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1fr); gap: 20px; padding: 18px; }
@@ -37,7 +31,7 @@ fieldset input { margin: 0; accent-color: #29960c; }
 #hex p { color: #49483c; margin: 8px 0; }
 #reset-hex { margin-top: 10px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-button, .button, #filename { padding: 5px 14px; min-width: 90px; border: 1px solid #003c74; box-shadow: inset 1px 1px white, inset -1px -1px #ccc5b2; border-radius: 4px; background: linear-gradient(#fff,#f8f8f6 44%,#e3e1d5); font: inherit; color: #111; text-align: center; }
+button, .button, #filename { padding: 5px 14px; min-width: 90px; border: 1px solid #003c74; box-shadow: inset 1px 1px white, inset -1px -1px #ccc5b2; border-radius: 4px; background: var(--button-face); font: inherit; color: #111; text-align: center; }
 #filename { overflow-wrap: anywhere; max-width: 100%; box-shadow: inset 0 0 0 2px #98c2f5; }
 button:hover:enabled, .button:hover, #drop:hover #filename { box-shadow: inset 0 0 0 2px #ffc75f; }
 button:active:enabled, .button:active { background: #d8d6c9; box-shadow: inset 1px 1px 2px #777; }
@@ -53,7 +47,7 @@ button:disabled { border-color: #aca899; background: #f3f2ed; color: #747263; cu
 #player canvas:focus-visible { outline-offset: -4px; }
 .export { margin: 0 18px 14px; padding-top: 12px; border-top: 1px solid #aca899; box-shadow: inset 0 1px white; }
 .export .row, details { margin-top: 10px; }
-#copy:enabled { background: linear-gradient(#86cf63,#3ca32f 42%,#248519 76%,#3ba933); border-color: #155b14; color: #fff; text-shadow: 1px 1px #185715; font-weight: bold; box-shadow: inset 0 1px 2px #c4ff9e; }
+#copy:enabled { background: var(--green-button-face); border-color: #155b14; color: #fff; text-shadow: 1px 1px #185715; font-weight: bold; box-shadow: inset 0 1px 2px #c4ff9e; }
 #copy:hover:enabled { filter: brightness(1.1); }
 summary, footer a { color: #003c91; text-underline-offset: 2px; }
 .export details p { margin-top: 4px; }
