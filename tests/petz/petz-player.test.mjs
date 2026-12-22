@@ -10,7 +10,7 @@ import { headingTo, turnPlan, walkYaws } from "../../web/petz/player/heading.js"
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../../web/petz/motion.js";
 import { runInNewContext } from "node:vm";
 import { playerPackage } from "../../web/petz/player/package.js";
-import { dailyIndex, labelShadow, penButtonStyle, playerDesign } from "../../web/petz/player/frame.js";
+import { dailyIndex, labelShadow, playerDesign } from "../../web/petz/player/frame.js";
 import { playerHex, HexFileError } from "../../web/petz/player/hex.js";
 import { playerDefinitions } from "../../web/petz/player/saved-colors.js";
 import { CHECK_PALETTE, paletteBitmap, makeHexedBreed } from "./custom-breed-fixture.mjs";
@@ -193,8 +193,10 @@ test("disabled toys leave no media in the offline player or its toolbar", () => 
   assert.deepEqual(buttons.map(b => b.title), ["Roll the yarn ball", "Pause"]);
   buttons[1].onclick();
   assert.equal(buttons[1].title, "Resume");
+  assert.equal(buttons[1].paused, true);
   buttons[1].onclick();
   assert.equal(buttons[1].title, "Pause");
+  assert.equal(buttons[1].paused, false);
   assert.deepEqual(widget(0, [null, null, null]).buttons.map(b => b.title), ["Pause"]);
 });
 
@@ -424,9 +426,16 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   const cursors = fixture().hand.map(({ hotspotX, hotspotY }, i) => ({
     hotspotX, hotspotY, css: String(handFrames[i]), image: { cursor: handFrames[i], hotspotX, hotspotY },
   }));
+  const controls = {
+    addPause(button, cursor) {
+      assert.equal(cursor, "0");
+      buttons.push(button);
+    },
+    showPaused(button, paused) { button.paused = paused; },
+  };
   runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
-    root, actor, media: { icons, cursors, ...interactions }, createPlayerHand, createPlayerToy, playerToys,
-    createYarnStrand, nativeMouthDistance, chooseGoalRequest, penButtonStyle,
+    root, actor, media: { icons, cursors, controls, ...interactions }, createPlayerHand, createPlayerToy, playerToys,
+    createYarnStrand, nativeMouthDistance, chooseGoalRequest,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     document: { querySelector: () => root, createElement: () => ({

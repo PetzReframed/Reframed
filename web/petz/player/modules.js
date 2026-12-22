@@ -70,7 +70,7 @@ export async function launch(root, program, media) {
     frame.update(media.design, media.wallpaper, media.size);
     const host = document.createElement("div");
     frame.pen.append(host);
-    return play(host, media);
+    return play(host, media, frame);
   } finally {
     for (const url of urls) URL.revokeObjectURL(url);
   }

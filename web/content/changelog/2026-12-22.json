@@ -90,7 +90,7 @@
     },
     {
       "type": "add",
-      "message": "Petz Player can show a link beside Pause. Choose Reframed, enter your own website address or leave the button off."
+      "message": "The button beside Pause opens Petz Player so visitors can make their own player. Under Link, you can choose the Reframed homepage, enter your own website or hide the button. Windows frames put both buttons in the title bar."
     }
   ]
 }

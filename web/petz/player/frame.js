@@ -14,11 +14,24 @@ export function websiteLink(value) {
   }
 }
 
-export const penButtonStyle = {
-  background: "linear-gradient(white, #e4e2d6)", border: "1px solid #636d80", borderRadius: "4px",
-  color: "#11489a", font: "bold 16px sans-serif", boxSizing: "border-box", width: "30px", height: "30px",
-  position: "absolute", top: "2%", boxShadow: "1px 2px 3px #0d36733d",
-};
+// Use the same 12-unit grid for all three icons, independent of installed fonts.
+function control(button, path) {
+  Object.assign(button.style, { boxSizing: "border-box", display: "grid", placeItems: "center", padding: "0",
+    minWidth: "0", width: "var(--side)", height: "var(--side)", color: "inherit", background: "var(--face)",
+    border: "var(--rim)", borderRadius: "var(--corner)", boxShadow: "var(--bevel)",
+    pointerEvents: "auto", touchAction: "manipulation" });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 12 12");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.width = "min(12px, 75%)";
+  const shape = document.createElementNS(svg.namespaceURI, "path");
+  shape.setAttribute("fill", "currentColor");
+  shape.setAttribute("d", path);
+  svg.append(shape);
+  button.append(svg);
+  button.onpointerenter = () => { button.style.filter = "brightness(1.15)"; };
+  button.onpointerleave = () => { button.style.filter = ""; };
+}
 
 export function playerDesign(options = {}) {
   const link = websiteLink(options.link);
@@ -93,18 +106,18 @@ function createPetLabel(pen) {
     fit(credit, style.creditSize);
   }
   new ResizeObserver(resize).observe(pen);
-  return (options, floatingCaption) => {
+  return (options, inTitleBar) => {
     style = options;
     const [side, align] = style.position.split(" ");
     const top = side === "top";
-    const belowControls = floatingCaption || style.link;
-    const inset = top && !belowControls ? "calc(2% + 38px)" : "9px";
+    const belowControls = !inTitleBar && (style.caption || style.link);
+    const inset = top && !inTitleBar && !belowControls ? "34px" : "9px";
     label.hidden = !style.petName && !style.credit;
     name.textContent = style.petName;
     name.style.color = style.nameColor;
     credit.textContent = style.credit;
     credit.style.color = style.creditColor;
-    Object.assign(label.style, { textAlign: align, top: top ? (belowControls ? "calc(2% + 38px)" : "7px") : "auto",
+    Object.assign(label.style, { textAlign: align, top: top ? (belowControls ? "36px" : "7px") : "auto",
       bottom: top ? "auto" : "7px", left: align === "center" ? inset : "9px", right: inset,
       fontFamily: '"' + style.font + '", ' + (style.font === "Georgia" ? "serif" : "sans-serif"),
       fontStyle: style.italic ? "italic" : "normal", fontWeight: style.bold ? "bold" : "normal",
@@ -118,19 +131,27 @@ export function createPlayerFrame(root) {
   const pen = document.createElement("div"), edge = document.createElement("div");
   Object.assign(root.style, { position: "relative", overflow: "hidden", containerType: "inline-size" });
   Object.assign(pen.style, { position: "relative", aspectRatio: "1", display: "grid", placeItems: "center" });
-  Object.assign(title.style, { pointerEvents: "none", width: "100%", zIndex: "1" });
-  Object.assign(label.style, { position: "absolute", top: "50%", transform: "translateY(-50%)",
-    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
+  Object.assign(title.style, { pointerEvents: "none", cursor: "pointer", width: "100%", zIndex: "2", boxSizing: "border-box",
+    display: "flex", alignItems: "center", gap: "3px", padding: "0 6px 0 9px" });
+  Object.assign(label.style, { flex: "1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
   Object.assign(edge.style, { position: "absolute", inset: "0", pointerEvents: "none", zIndex: "2" });
   title.append(label);
   root.append(title, pen, edge);
   const updateLabel = createPetLabel(pen);
   const link = document.createElement("a");
+  control(link, "M0 2H5V4H2V10H8V7H10V12H0Z M6 0H12V6H10V3.4L5.7 7.7 4.3 6.3 8.6 2H6Z");
+  link.style.cursor = "inherit";
   link.target = "_blank";
   link.rel = "noopener noreferrer";
-  link.textContent = "↗︎";
-  Object.assign(link.style, penButtonStyle, { right: "calc(2% + 34px)", display: "grid", placeItems: "center",
-    zIndex: "2", textDecoration: "none", cursor: "pointer", fontSize: "19px" });
+  const pausePath = "M2 1H5V11H2Z M7 1H10V11H7Z";
+  function addPause(button, cursor) {
+    title.style.cursor = cursor;
+    control(button, pausePath);
+    title.append(button);
+  }
+  function showPaused(button, paused) {
+    button.querySelector("path").setAttribute("d", paused ? "M2 0L12 6 2 12Z" : pausePath);
+  }
   let previous, url, midnight;
   function update(style, wallpaper, size) {
     const { frame, background, left, right, color, caption, text, outline } = style;
@@ -139,21 +160,26 @@ export function createPlayerFrame(root) {
     edge.style.boxShadow = xp ? "inset 0 0 0 3px #0758dc, inset 0 0 0 4px #9ac0fa" :
       classic ? "inset 1px 1px white, inset -1px -1px black, inset 3px 3px #c0c0c0, inset -3px -3px #808080" :
       frame === "line" ? "inset 0 0 0 1px #222" : "none";
-    title.hidden = !bar && !caption;
+    title.style.setProperty("--side", bar ? "clamp(14px," + 2000 / size + "cqw,20px)" : "22px");
+    title.style.setProperty("--face", classic ? "#c0c0c0" : "linear-gradient(135deg,#80baff,#3586fa 32%,#1254dc 78%,#3477ec)");
+    title.style.setProperty("--rim", classic ? "0" : "1px solid white");
+    title.style.setProperty("--corner", classic ? "0" : "4px");
+    title.style.setProperty("--bevel", classic ? "inset 1px 1px white, inset -1px -1px black, inset 2px 2px #dfdfdf, inset -2px -2px #808080" :
+      "inset 1px 1px 1px #cde6ff, inset -1px -1px 1px #0239b6, 0 1px 2px #00286277");
+    title.style.color = classic ? "black" : "white";
     Object.assign(title.style, { position: bar ? "relative" : "absolute", top: "0", left: "0",
-      aspectRatio: bar ? size + " / 28" : "auto", height: bar ? "auto" : "38px",
+      aspectRatio: bar ? size + " / 28" : "auto", height: bar ? "auto" : "34px",
       background: xp ? "linear-gradient(#4598ff,#0864f2 14%,#0055e6 45%,#0042c0)" :
         classic ? "linear-gradient(to right," + left + "," + right + ")" : "transparent" });
-    label.textContent = caption || "Petz Player";
+    label.textContent = caption || (bar ? "Petz Player" : "");
     if (style.link) {
       link.href = style.link;
       link.setAttribute("aria-label", "Open " + link.host + " in a new tab");
-      if (!link.parentNode) pen.append(link);
+      if (!link.parentNode) label.after(link);
     } else link.remove();
-    updateLabel(style, !bar && caption);
-    Object.assign(label.style, { color: text, left: bar ? "9px" : "3%",
-      right: bar ? "9px" : style.link ? "calc(2% + 72px)" : "calc(2% + 38px)",
-      font: "bold min(15px," + (bar ? 1500 / size : style.link ? 6 : 7) + "cqw) " + (xp ? "'Trebuchet MS', " : "") + "Tahoma, sans-serif",
+    updateLabel(style, bar);
+    Object.assign(label.style, { color: text,
+      font: "bold min(15px," + (bar ? 1500 / size : 7) + "cqw) " + (xp ? "'Trebuchet MS', " : "") + "Tahoma, sans-serif",
       textShadow: [[-1,-1],[1,-1],[-1,1],[1,1]].map(([x,y]) => x + "px " + y + "px " + outline).join(",") });
 
     clearTimeout(midnight);
@@ -172,5 +198,5 @@ export function createPlayerFrame(root) {
     pen.style.background = url ? 'url("' + url + '") ' + (background === "photo" ? "center / cover no-repeat" : "repeat") :
       background === "solid" ? color : background === "clear" ? "transparent" : "linear-gradient(#b7d7fe, #f2f8ff)";
   }
-  return { pen, update };
+  return { pen, update, addPause, showPaused };
 }

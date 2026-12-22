@@ -49,9 +49,13 @@ Petz Player uses Reframed's Playpen artwork and keeps the chosen backgrounds in 
 
 ## Website link
 
-**No link** is the default. Choose **Reframed** to link to the [Reframed homepage](https://reframed.petzonline.party/)
-or **Custom site** to enter a full HTTP or HTTPS address. The ↗ button to the left of Pause
-opens the site in a new tab. Tapping the ground still calls the pet.
+The button beside Pause opens a website in a new tab. With a Windows frame, both controls sit in the
+title bar. In a plain pen they sit in the upper-right corner. Tapping the ground still calls the pet.
+
+* **Petz Player** opens the [generator](https://reframed.petzonline.party/tools/petz-player/). This is the default.
+* **Reframed** opens the [Reframed homepage](https://reframed.petzonline.party/).
+* **Custom site** takes a full HTTP or HTTPS address.
+* **No link** removes the website button.
 
 Only players with a link request permission to open a new tab from the embedded frame.
 The destination receives no referrer or access to the player window. Selecting **No link**

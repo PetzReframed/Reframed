@@ -86,7 +86,7 @@ async function preview() {
   message("Opening preview…");
   const id = revision;
   const host = document.createElement("div");
-  const stop = await play(host, selectedMedia());
+  const stop = await play(host, selectedMedia(), frame);
   if (id !== revision) return stop();
   status.hidden = true;
   byId("player").replaceChildren(host);

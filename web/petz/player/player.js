@@ -1,7 +1,7 @@
 import { chooseGoalRequest } from "../goal-selection.js";
 import { createPlayerHand } from "./hand.js";
 import { createPlayerActor } from "./scene.js";
-import { base64Bytes, imageBlob, penButtonStyle } from "./frame.js";
+import { base64Bytes, imageBlob } from "./frame.js";
 import { createYarnStrand } from "./yarn.js";
 import { createPlayerToy, playerToys } from "./ball.js";
 import { nativeMouthDistance } from "../native-toy-mouth-distance.js";
@@ -20,7 +20,7 @@ async function unpack(data) {
 }
 
 // This module runs both on the generator page and inside the offline widget.
-export async function play(root, { data, toys, hand, petting, pickup, chew }) {
+export async function play(root, { data, toys, hand, petting, pickup, chew }, controls) {
   const appearance = await unpack(data);
   if (chew) appearance.clips.chew = await unpack(chew);
   const actor = createPlayerActor(appearance);
@@ -39,14 +39,14 @@ export async function play(root, { data, toys, hand, petting, pickup, chew }) {
   });
   try {
     await Promise.all(cursors.map(cursor => cursor.image.decode()));
-    return mountPlayer(root, actor, { icons, cursors, petting, pickup });
+    return mountPlayer(root, actor, { icons, cursors, petting, pickup, controls });
   } catch (error) {
     for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
     throw error;
   }
 }
 
-export function mountPlayer(root, actor, { icons, cursors, petting = true, pickup = true }) {
+export function mountPlayer(root, actor, { icons, cursors, petting = true, pickup = true, controls }) {
   const { clips, fit, margin, species } = actor;
   const cursor = createPlayerHand(root, cursors, species);
   const stage = document.createElement("canvas");
@@ -340,7 +340,7 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
     release();
     cursor.reset();
     paused = !paused;
-    pauseButton.textContent = paused ? "▶" : "Ⅱ";
+    controls.showPaused(pauseButton, paused);
     label(pauseButton, paused ? "Resume" : "Pause");
     if (paused) cancelAnimationFrame(animation);
     else {
@@ -352,33 +352,31 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
     button.title = text;
     button.setAttribute("aria-label", text);
   }
-  let pauseButton;
-  for (const [index, { title }] of [...playerToys, { title: "Pause" }].entries()) {
-    if (index < playerToys.length && !icons[index]) continue;
+  for (const [index, { title }] of playerToys.entries()) {
+    if (!icons[index]) continue;
     const button = document.createElement("button");
     button.type = "button";
     label(button, title);
     Object.assign(button.style, { position: "absolute", padding: "0", minWidth: "0", boxShadow: "none", cursor: "inherit",
       borderRadius: "4px", touchAction: "none", pointerEvents: "auto" });
-    if (index === playerToys.length) {
-      pauseButton = button;
-      Object.assign(button.style, penButtonStyle, { right: "2%" });
-      button.textContent = "Ⅱ";
-      button.onclick = pause;
-    } else {
-      // Keep keyboard focus and the touch target over the actual toy.
-      Object.assign(button.style, { width: "10%", height: "10%", transform: "translate(-50%, -50%)",
-        background: "transparent", border: "none" });
-      button.onpointerdown = event => grabToy(index, event, button);
-      button.onpointermove = moveToy;
-      button.onpointercancel = button.onlostpointercapture = button.onpointerup = releaseToy;
-      button.onclick = event => {
-        if (!paused && !hand && !drag && event.detail === 0) offer(index);
-      };
-    }
+    // Keep keyboard focus and the touch target over the actual toy.
+    Object.assign(button.style, { width: "10%", height: "10%", transform: "translate(-50%, -50%)",
+      background: "transparent", border: "none" });
+    button.onpointerdown = event => grabToy(index, event, button);
+    button.onpointermove = moveToy;
+    button.onpointercancel = button.onlostpointercapture = button.onpointerup = releaseToy;
+    button.onclick = event => {
+      if (!paused && !hand && !drag && event.detail === 0) offer(index);
+    };
     buttons[index] = button;
     bar.append(button);
   }
+  const pauseButton = document.createElement("button");
+  pauseButton.type = "button";
+  pauseButton.style.cursor = "inherit";
+  label(pauseButton, "Pause");
+  pauseButton.onclick = pause;
+  controls.addPause(pauseButton, root.style.cursor);
   function lift() {
     leaveToy();
     swing = { mode: "idle", forceTarget: false, target: 0, value: 0, previousValue: 0,
@@ -809,6 +807,7 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
   frame(performance.now());
   return () => {
     cancelAnimationFrame(animation);
+    pauseButton.remove();
     actor.dispose();
     for (const icon of icons) icon?.image.close();
     root.style.cursor = "";
