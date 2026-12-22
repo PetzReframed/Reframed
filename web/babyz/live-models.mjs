@@ -600,7 +600,7 @@ export function adoptionPortrait(model, number, {appearance, seed, outfit, fatne
 
 // BabySprite::CreateHeadShot (0x588b3c) uses BABYMASTER's [Head Shot] pose. Work on a private frame
 // so taking a portrait cannot unpack or move the playing baby's frame or alter the clothes it wears.
-export function babyHeadshot(model, {appearance, seed, materials, outfit, fatness, spots} = {}) {
+function headshotPixels(model, {appearance, seed, materials, outfit, fatness, spots} = {}) {
   const entry = model?.frames?.[1123];
   if (!entry || !Array.isArray(model.palette) ||
       (appearance && !Object.hasOwn(model.appearances?.forms ?? {}, appearance))) return null;
@@ -660,18 +660,39 @@ export function babyHeadshot(model, {appearance, seed, materials, outfit, fatnes
     portrait.set(pixels.subarray(start, stop), to);
     outline.set(outlineMask.subarray(start, stop), to);
   }
-  const dib = new Uint8Array(40 + 1024 + portrait.length);
-  writeGameDib(dib, 200, 150, new Uint8Array(portrait.buffer), palette, {background: 177, outlineMask: outline});
+  return {rgba: new Uint8Array(portrait.buffer), outline, palette};
+}
+
+export function babyHeadshot(model, options) {
+  const pixels = headshotPixels(model, options);
+  if (!pixels) return null;
+  const dib = new Uint8Array(40 + 1024 + 200 * 150);
+  writeGameDib(dib, 200, 150, pixels.rgba, pixels.palette, {background: 177, outlineMask: pixels.outline});
   return dib;
 }
 
 // The unmodified house model and original CU eyelid colours are shared by the playing baby and its guests.
-export function houseHeadshot(doc, options) {
+function houseModel(doc) {
   const main = doc.mainDocument ?? doc;
   const source = main.getElementById("baby-live");
   if (!source?.textContent) return null;
   const {model, lids} = liveSource(main, source);
-  return babyHeadshot({...model, lidColors: lids}, options);
+  return {...model, lidColors: lids};
+}
+
+export function houseHeadshot(doc, options) {
+  return babyHeadshot(houseModel(doc), options);
+}
+
+// The menu uses the same pose without quantizing it or creating a save.
+export function drawRosterPortrait(doc, canvas, options) {
+  const pixels = headshotPixels(houseModel(doc), options);
+  if (!pixels) return;
+  const context = canvas.getContext("2d");
+  const picture = context.createImageData(200, 150);
+  picture.data.set(pixels.rgba);
+  context.putImageData(picture, 0, 0);
+  canvas.hidden = false;
 }
 
 function showAdoptionPortraits(doc, base, choices) {

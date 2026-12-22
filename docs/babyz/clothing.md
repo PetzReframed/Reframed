@@ -164,7 +164,7 @@ The house page holds 101 more frames for this: action 431's 17, action 428's 17,
 
 At the next completed action the baby takes 634. Its four scripts can play the giggle through action 66, then one of actions 428, 427, 441 and 582. The [preparer](../../tools/babyz/entry_animation.py) shares those frames with the table and its [cry](#the-cry-on-the-changing-table). Once contact ends the baby returns to 356 at the end of 634. A baby that already wanted to leave skips this choice (`0x5c4e69–0x5c4f20`). The [installation comparison](../../tests/babyz/test_installed_diaper_changing.py) checks both branches and the scripts.
 
-The page leaves out the new head shot of a take-off (VA `0x586f4d`) and the cursor's changes.
+After taking off a garment, open the [Babyz menu](storage.md#the-stock-house-baby) to see the changed outfit. The original takes a new head shot at the moment of removal (VA `0x586f4d`). The page draws it when the menu opens. The cursor changes remain unimplemented.
 
 ## A garment in the hand
 
@@ -328,7 +328,7 @@ The [misc closet](rooms.md#the-closets) has seven scroll positions for 33 access
 
 The pages leave out:
 
-- The new head shot. The baby's reaction plays in the Clothes Closet of the house page alone ([the reaction on the pages](#the-reaction-on-the-pages)).
+- Automatic replacement of the saved head shot. The baby's reaction plays in the Clothes Closet of the house page alone ([the reaction on the pages](#the-reaction-on-the-pages)).
 - What [the bath on the pages](#the-bath-on-the-pages) leaves out.
 
 When a baby arrives in a jumper, taking it off can reveal the diaper and socks from its [original save](save-layout.md#variable-records). The page reads the two names separately from what the baby wears. A visible garment takes precedence over a remembered name. A later outfit kept in the browser has its own remembered names. A missing, unterminated or unreadable name, or one that does not match a garment of the right kind on the page, leaves the default of White Diaper if available and no socks.

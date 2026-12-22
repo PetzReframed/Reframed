@@ -652,7 +652,14 @@ def check_import(page):
     stamp = feed(page)
     saved = back_up(page)
     open_menu(page, "babies")
+    portrait = page.locator("#babyz-stock-portrait")
+    expect(portrait).to_be_visible()
+    # Only the selected baby changes here. Neither choice should start a visit or replace a saved headshot.
+    imported_picture = portrait.evaluate("canvas => canvas.toDataURL()")
     roster.select_option(value=before)
+    expect(portrait).to_be_visible()
+    assert portrait.evaluate("canvas => canvas.toDataURL()") != imported_picture
+    expect(page.locator("#babyz-stock-name")).to_have_value(name)
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-stock-switch").click()
     expect(download).to_have_js_property("hidden", True)

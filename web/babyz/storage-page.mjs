@@ -39,7 +39,7 @@ import {adoptionUuid, babyDownloadName, parseAdoptionCode, readBabySaveParts, re
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {adoptionLinez} from "./adoption-cache.mjs";
-import {houseHeadshot} from "./live-models.mjs";
+import {drawRosterPortrait, houseHeadshot} from "./live-models.mjs";
 import {adoptionClothes, adoptionData, adoptionFile, importHouseBaby, portraitNotice, readAdoptionFile} from "./house-import.mjs";
 import {bindHousePlaymates} from "./house-playmates.mjs";
 import {adoptionDraws} from "./adoption-traits.mjs";
@@ -1021,6 +1021,44 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         select.append(option);
       }
     }
+    const menu = doc.getElementById("house-babies"), portrait = doc.getElementById("babyz-stock-portrait");
+    function preview() {
+      portrait.hidden = true;
+      try {
+        if (!kept) return;
+        if (list.value === baby.id) {
+          drawRosterPortrait(doc, portrait, {appearance, seed: imported ? importedSeed : baby.seed,
+            materials: savedMaterials, outfit: liveOutfit() ?? clothes, fatness: careFields().fatness, spots: illness?.spots});
+          return;
+        }
+        // Reading a different member must not enter the house, advance a visit or write a new portrait.
+        const member = houseBaby(storage, first, list.value);
+        if (!member) return;
+        const {id, save, appearance: form} = member;
+        const options = {appearance: form, seed: member.seed, fatness: member.care?.fatness,
+          outfit: JSON.parse(storage.getItem(babyzClothesKey(id))), spots: readIllness(storage, id)?.spots};
+        if (save) {
+          const layout = savedBabyLayout(save);
+          if (form && form === savedBabyAppearance(save, layout)) {
+            options.seed = layout?.variationSeed ?? savedBabyCode(save)?.seed;
+            options.materials = layout?.materials;
+          }
+          options.fatness = readCareFields(save).fatness;
+          options.spots ??= readSavedCare(save, layout?.spotLists)?.illness.spots;
+          if (!options.outfit && layout?.wardrobeAt && catalog) {
+            const clothes = nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent), true);
+            options.outfit = clothes?.preview ?? clothes?.read(save);
+          }
+        }
+        drawRosterPortrait(doc, portrait, options);
+      } catch {
+        // A damaged record or unavailable canvas must not prevent switching babies.
+      }
+    }
+    if (portrait) {
+      menu.addEventListener("beforetoggle", event => { if (event.newState === "open") preview(); });
+      list.addEventListener("change", preview);
+    }
     function refreshList() {
       const visiting = new Map(), blocked = new Set();
       const babies = houseBabies(storage, first, visiting, blocked);
@@ -1028,6 +1066,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       fill(home, babies, blocked);
       fill(away, visiting);
       home.value = list.value = baby.id;
+      if (portrait && menu.matches(":popover-open")) preview();
       updateSend();
     }
     if (kept) refreshList();
@@ -1120,7 +1159,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const actor = departing === baby.id ? doc : guest;
         const event = new CustomEvent("babyz-grandma-depart", {cancelable: true, detail: {done: reload}});
         if (actor?.dispatchEvent?.(event) === false) {
-          const menu = doc.getElementById("house-babies");
           if (menu?.matches(":popover-open")) menu.hidePopover();
           return;
         }

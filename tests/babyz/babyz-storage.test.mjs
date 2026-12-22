@@ -837,6 +837,51 @@ test("retaking only the first portrait leaves both babies, checksums and the dep
   assert.throws(() => replaceBabyPortrait(source, dib, result.length - 1), /large/);
 });
 
+test("the Babyz menu previews one baby at a time in the current outfit without starting another visit", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const firstHouse = exportHouse(first, storage);
+  firstHouse.appearance.value = "AB";
+  firstHouse.add(BABY_NAMES.source);
+  const active = storage.getItem(HOUSE_BABY_KEY);
+  const page = stockHouse(first), model = portraitHouse();
+  const canvas = page.nodes["babyz-stock-portrait"] = {hidden: true, getContext: () => context};
+  const frames = [];
+  const context = {
+    createImageData: (width, height) => ({width, height, data: new Uint8ClampedArray(width * height * 4)}),
+    putImageData: frame => frames.push(frame),
+  };
+  const menu = page.nodes["house-babies"] = {matches: () => false, addEventListener(type, handler) { this[type] = handler; }};
+  page.list.addEventListener = menu.addEventListener;
+  page.nodes["baby-live"].textContent = JSON.stringify(model);
+  page.nodes["baby-eyes"] = {dataset: model.lidColors};
+  bound(page, storage);
+  assert.equal(frames.length, 0);
+  menu.beforetoggle({newState: "open"});
+  assert.equal(canvas.hidden, false);
+  assert.deepEqual([frames[0].width, frames[0].height], [200, 150]);
+  menu.beforetoggle({newState: "closed"});
+  page.clothes({worn: ["Top"], diaper: "", socks: ""});
+  assert.equal(frames.length, 1);
+  menu.beforetoggle({newState: "open"});
+  assert.ok(frames[1].data.some((value, i) => !(i % 4) && value === 80));
+  assert.notDeepEqual(frames[0].data, frames[1].data);
+  const before = babyzEntries(storage);
+  page.list.value = first;
+  page.list.change();
+  assert.equal(frames.length, 3);
+  assert.notDeepEqual(frames[2].data, frames[1].data);
+  page.list.value = active;
+  page.list.change();
+  assert.deepEqual(frames[3].data, frames[1].data);
+  assert.deepEqual(babyzEntries(storage), before);
+  // A second tab can move or remove a baby between opening the menu and picking a name.
+  storage.removeItem("babyz:adoption:" + first);
+  page.list.value = first;
+  page.list.change();
+  assert.equal(canvas.hidden, true);
+  assert.equal(frames.length, 4);
+});
+
 test("a matching import can download a new portrait without changing the kept picture or the regular copy", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
   const open = (confirm = () => true) => exportHouse(first, storage, {confirm, download: file => downloads.push(file)});

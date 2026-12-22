@@ -121,7 +121,12 @@ body { padding:0 }
 #house-files button:disabled, #house-settings button:disabled { color:#716d66; cursor:default }
 #babyz-stock-form { display:grid; grid-template-columns:1fr 1fr; gap:.4rem }
 #babyz-stock-form label { display:grid; grid-column:1/-1; grid-template-columns:6rem minmax(0,1fr); align-items:center }
-#babyz-stock-switch, #babyz-stock-form button[type=submit] { grid-column:1/-1 }
+#babyz-stock-choice, #babyz-stock-form button[type=submit] { grid-column:1/-1 }
+#babyz-stock-choice { display:grid; grid-template-columns:auto minmax(0,1fr); row-gap:.4rem }
+#babyz-stock-portrait { grid-row:1/3; width:min(6rem, 26vw); align-self:center; margin-right:.4rem;
+  background:#e9dfca; border:1px solid #bcaf9a }
+#babyz-stock-choice label, #babyz-stock-switch { grid-column:2 }
+#babyz-stock-choice label { grid-template-columns:auto minmax(0,1fr); gap:.4rem }
 .house-menu :is(details, fieldset) { min-width:0; margin:.45rem 0 0 }
 .house-menu summary { padding:.45rem 0; border-top:1px solid #bcaf9a; font-weight:600 }
 .house-menu fieldset label:not([hidden]) { display:block }

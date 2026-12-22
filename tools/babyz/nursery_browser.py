@@ -213,8 +213,12 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <div><button form="house-adopt-form" type="submit">Adopt</button>
 <form method="dialog"><button>Cancel</button></form></div></dialog>
 <div popover id="house-babies" class="house-menu" aria-label="Babyz">
-<form id="babyz-stock-form"><label>Baby <select id="babyz-stock-list" disabled></select></label>
+<form id="babyz-stock-form">
+<div id="babyz-stock-choice">
+<canvas id="babyz-stock-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
+<label>Baby <select id="babyz-stock-list" disabled></select></label>
 <button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
+</div>
 <label>Name
 <input id="babyz-stock-name" maxlength="255" required disabled></label>
 <label>Appearance <select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>

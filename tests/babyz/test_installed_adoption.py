@@ -390,10 +390,22 @@ for (const seed of [1, 2, 3, 1]) {
         script = """
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {babyHeadshot} from "./web/babyz/live-models.mjs";
-const stock = JSON.parse(readFileSync(0));
+import {babyHeadshot, drawRosterPortrait} from "./web/babyz/live-models.mjs";
+const source = {textContent: readFileSync(0, "utf8")};
+const stock = JSON.parse(source.textContent);
+const doc = {getElementById: id => id === "baby-live" ? source : id === "baby-eyes" ? {dataset: stock.lidColors} : null};
+const context = {
+  createImageData: (width, height) => ({data: new Uint8ClampedArray(width * height * 4)}),
+  putImageData: image => { context.image = image; },
+};
 for (const appearance of ["", ...Object.keys(stock.appearances.forms)]) {
-  const dib = babyHeadshot(stock, {appearance, seed: 20, fatness: 50});
+  const options = {appearance, seed: 20, fatness: 50};
+  const canvas = {hidden: true, getContext: () => context};
+  drawRosterPortrait(doc, canvas, options);
+  assert.equal(canvas.hidden, false, appearance || "CU");
+  assert.equal(context.image.data.length, 200 * 150 * 4);
+  assert.equal(context.image.data[(75 * 200 + 100) * 4 + 3], 255);
+  const dib = babyHeadshot(stock, options);
   assert.equal(dib?.length, 31064, appearance || "CU");
   process.stdout.write(dib);
 }

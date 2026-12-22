@@ -306,6 +306,9 @@ class HousePageTests(unittest.TestCase):
                 self.assertIn("popover", menu)
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
+            (_, portrait), = page.having("id", "babyz-stock-portrait")
+            self.assertEqual((portrait["width"], portrait["height"]), ("200", "150"))
+            self.assertIn("hidden", portrait)
             for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits",
                              "babyz-playmates", "babyz-playmates-list"):
                 self.assertEqual(len(page.having("id", panel_id)), 1)
