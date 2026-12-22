@@ -2716,11 +2716,21 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       chest.getAttribute("display") !== "none" && chest.dataset.drawRect.split(",").map(Number);
     const under = [];
     if (reaches(cover)) under.push(chest);
+    // GetHostList(0) sees a high chair or tub but skips its contents (0x6aab3e, 0x5e41ef).
+    // The tub reports its own back frame. Older pages paint the first chair into the room.
+    if (scene.dataset.chairRect) {
+      const first = scene.babyzChairs?.[0]?.view;
+      const second = scene.babyzChairs?.[1]?.view ?? scene.querySelector("#second-chair");
+      if (first?.getAttribute("display") !== "none" &&
+          reaches(scene.dataset.chairRect.split(",").map(Number))) under.push(first ?? scene);
+      if (second && second.getAttribute("display") !== "none" && scene.dataset.secondChairRect &&
+          reaches(scene.dataset.secondChairRect.split(",").map(Number))) under.push(second);
+    }
     // The can clears its one target each update. Each exposed baby replaces it as the room is scanned
     // (0x6aaa0c, 0x6ab05d, 0x6ab2b5). Keep the last in drawing order. A covered baby still sustains the pour.
     let wet = false, target;
-    for (const [view, {rect: baby}] of roomBabies()) {
-      if (!reaches(baby)) continue;
+    for (const [view, {rect: baby, inChair, bathtub}] of roomBabies()) {
+      if (inChair || bathtub || !reaches(baby)) continue;
       wet = true;
       if (pouring && cover && behindChest(baby, cover, view)) continue;
       target = view;

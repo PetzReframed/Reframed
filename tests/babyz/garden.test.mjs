@@ -237,6 +237,63 @@ test("the chest starts a pour on its own and a hidden chest does not", () => {
   assert.equal(sounds.at(-1), "babyz-watering-can-pour");
 });
 
+test("the Watering Can follows both high chairs and skips a hidden second chair", () => {
+  const sounds = [], {scene, add} = garden(sounds, {room: "Kitchen"});
+  const first = element(), second = element({display: "none"});
+  scene.babyzChairs = [{view: first}, {view: second}];
+  scene.dataset.chairRect = "101,100,137,136";
+  scene.dataset.secondChairRect = "100,100,136,136";
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const can = add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(can, clock);
+  // The patch ends at x = 101 before a pour and at 110 during one.
+  press(can, 220, 180);
+  advance();
+  assert.deepEqual(shown(can), ["GrabbedA 0"]);
+  second.removeAttribute("display");
+  advance();
+  assert.deepEqual(shown(can), ["PourA 0"]);
+  scene.dataset.secondChairRect = "150,100,186,136";
+  advance();
+  advance();
+  assert.deepEqual(shown(can), ["PourB 0"]);
+  scene.dataset.chairRect = "110,100,146,136";
+  advance();
+  advance();
+  assert.deepEqual(shown(can), ["PourC 0"]);
+  assert.deepEqual(sounds, ["babyz-watering-can-pickup", "babyz-watering-can-pour", "babyz-watering-can-pour-end"]);
+});
+
+test("a chair or tub starts a pour but its occupant cannot take the water from a baby on the floor", () => {
+  for (const inChair of [true, false]) {
+    const {scene, add} = garden([], {room: inChair ? "Kitchen" : "Clothes Closet"});
+    const {clock, advance} = clockWith(new Map(), () => 0);
+    const can = add("back-yard-watering-can", "watering-can", CAN);
+    if (inChair) scene.dataset.chairRect = "110,100,146,136";
+    else bindNurseryToy(add("bathtub", "bathtub", [["Back", 1]], [110, 100]), clock);
+    const seated = {style: {zIndex: "4"}}, floor = {style: {zIndex: "2"}};
+    const rect = [100, 75, 140, 125];
+    const babies = new Map([[seated, {rect, inChair, bathtub: !inChair}]]);
+    scene.addEventListener("babyz-draw-order", ({detail}) => { detail.babies = babies; });
+    const hits = [];
+    scene.addEventListener("babyz-toy-pour", ({detail}) => hits.push(detail.under.filter(view => babies.has(view))));
+    bindNurseryToy(can, clock);
+    press(can, 220, 180);
+    advance(); // Only the baby's head extends into the water.
+    assert.deepEqual(shown(can), ["GrabbedA 0"]);
+    carry(can, 230, 180);
+    advance();
+    assert.deepEqual(shown(can), ["PourA 0"]);
+    babies.set(floor, {rect});
+    advance();
+    advance();
+    assert.deepEqual(shown(can), ["PourB 0"]);
+    babies.set(seated, {rect}); // Both babies are on the floor again.
+    advance();
+    assert.deepEqual(hits, [[], [], [floor], [floor], [seated]]);
+  }
+});
+
 test("a chest in front can shield the baby from a tickle while the water continues", () => {
   // The baby covers (175, 75) to (225, 125). Cover just one pixel in both directions.
   const chest = {...element(), dataset: {drawRect: "224,124,390,245"}, style: {zIndex: "10"}};

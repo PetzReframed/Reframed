@@ -12062,6 +12062,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (detail.toyTargets) {
       drawing.bathtub = inTub();
+      drawing.inChair = inChair();
       if (detail.food) {
         drawing.foodHit = view => {
           const thrower = [...hands.keys()].find(other => other !== roomPose && other.ownerSVGElement === view);

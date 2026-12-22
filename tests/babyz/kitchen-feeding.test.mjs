@@ -639,6 +639,7 @@ test("a food hit makes just the seated baby follow the thrower and ask for one s
     const other = kitchenBaby({shared: target, state: from});
     const {babies} = target.drawn({toyTargets: true, food: true});
     const thrower = other.room.ownerSVGElement;
+    assert.deepEqual([babies.get(target.room.ownerSVGElement).inChair, babies.get(thrower).inChair], [true, false]);
     babies.get(thrower).foodHit(thrower);
     assert.ok(!from.throwHit);
     babies.get(target.room.ownerSVGElement).foodHit(thrower);
