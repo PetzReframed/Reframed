@@ -173,12 +173,13 @@ STATES = [
     # StateBunnyWatching: the entry's action, the head's turn, the set-off and the next action.
     (0x622eea, "mov", "edx, dword ptr [ecx + 0x45c8]"), (0x622ef9, "mov", "dword ptr [ebp - 0x1c], 0x43"),
     (0x622f02, "push", "0x2a"), (0x622f04, "push", "0x42"), (0x622f06, "call", "0x4f8f5f"),
+    (0x622f11, "push", "0"), (0x622f13, "push", "-1"),
     (0x622f21, "call", "dword ptr [edx + 0xc4]"), (0x622f58, "push", "0x9c4"), (0x622f63, "push", "1"),
     (0x622f6d, "call", "dword ptr [edx + 0x13c]"), (0x622f78, "mov", "cl, byte ptr [eax + 0x45f4]"),
     (0x622f82, "push", "5"), (0x622f84, "push", "2"), (0x622f8e, "call", "dword ptr [eax + 0x98]"),
     (0x622f94, "push", "1"), (0x622f99, "call", "0x622818"), (0x622fa3, "call", "0x4dd52c"),
     (0x622fae, "and", "ecx, 1"), (0x622fc7, "mov", "dword ptr [ebp - 0x20], 0x43"), (0x622fd4, "call", "0x4f8f5f"),
-    (0x622fef, "call", "dword ptr [eax + 0xc4]"),
+    (0x622fdf, "push", "0"), (0x622fe1, "push", "-1"), (0x622fef, "call", "dword ptr [eax + 0xc4]"),
 ]
 # The constructors' grab byte, GetGrabable and SetGrabable, and RunClicks' test of the Host's byte 0x28d.
 HAND = [
@@ -352,7 +353,13 @@ class InstalledBunnyTests(unittest.TestCase):
         self.assertEqual((len(form["balls"]), len(form["lines"]), len(form["frames"])), (94, 45, 394))
         self.assertEqual(form["scripts"]["2"], [list(range(9, 22))])
         self.assertEqual(form["scripts"]["69"], [list(range(328, 335))])
+        self.assertEqual(form["scripts"]["5"], [list(range(56, 89)), list(range(114, 135))])
         self.assertEqual(len(form["scripts"]["43"]), 3)
+        self.assertEqual(form["scripts"]["66"][0][1], ["playAction2", 43, ["rand2", 0, 1]])
+        self.assertEqual(form["scripts"]["67"][0][-1], ["playAction2", 5, ["rand2", 2, 3]])
+        # PushStoredAction takes ScriptRand before requesting transitions. Each transition also asks for -1.
+        self.same([(0x4d8cc7, "call", "0x4d2126"), (0x4d8dae, "call", "0x4d8330"),
+                   (0x4d82ff, "push", "-1"), (0x4d8311, "call", "dword ptr [edx + 0xc4]")])
         self.assertIn([68, 40, 189], form["transitions"])
         self.assertEqual(form["scripts"]["42"][0][0], ["setFudgerRate2", 3, 2000])
         self.assertTrue(form["drawLinesBeforeBalls"] and form["outline"])

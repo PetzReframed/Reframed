@@ -4,9 +4,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBackYard} from "../../web/babyz/back-yard.mjs";
 import {bunnyTurn, bunnyVisit, inReach, nearBunny} from "../../web/babyz/bunny.mjs";
-import {aimFudger, bindEntryPlayback, pointAngle, runMetascript, transitionPath} from "../../web/babyz/entry-playback.mjs";
+import {aimFudger, bindEntryPlayback, pointAngle, runMetascript, scriptChoices, transitionPath}
+  from "../../web/babyz/entry-playback.mjs";
 
-const player = {aimFudger, pointAngle, runMetascript, transitionPath};
+const player = {aimFudger, pointAngle, runMetascript, scriptChoices, transitionPath};
+// The table, starting index, entry side and two target coordinates, all after the shift by two.
+const visitDraws = (side, ...words) => [...words, ...Array(150 - words.length).fill(0), 0, side, 50, 0];
 const middle = ([left, top, right, bottom]) => [(left + right) / 2, (top + bottom) / 2];
 
 test("the bunny stops turning at a half turn but keeps its speed when it turns past one", () => {
@@ -62,7 +65,7 @@ test("the reach depends on the body's turn, including its change at 70", () => {
 
 test("the left and right starts differ in height and the hop travels by the frame's own depth", () => {
   for (const [side, x, y, end] of [[49, -200, 470, 120], [50, 840, 400, 520]]) {
-    const shown = [], draws = [side, 50, 0];
+    const shown = [], draws = visitDraws(side);
     const room = {form: form(), width: 640, height: 600, floor: () => 0,
                   show: (_, origin, rect) => shown.push(middle(rect))};
     const visit = bunnyVisit(room, player, () => (draws.shift() ?? 0) << 2);
@@ -76,6 +79,29 @@ test("the left and right starts differ in height and the hop travels by the fram
     visit.update(144); // The first watching frame keeps the last frame's chest in place.
     assert.deepEqual(shown.at(-1), [end, y - 5]);
     assert.deepEqual(middle(visit.sprite.rect), [end, y - 5]);
+  }
+});
+
+test("each visit picks its own watching motions without drawing again from the yard", () => {
+  const model = form();
+  model.scripts[66] = [[["playAction2", 43, 1]]];
+  model.scripts[43] = [[["playAction2", 7, 1]], [["playAction2", 7, 1]], [["playAction2", 5, 2]]];
+  model.actions[5] = [130, 130];
+  model.scripts[5] = [[22, 23], [24, 25]];
+  for (const first of [1, 0]) {
+    // Hop 2, watch 66, the third script of 43, first motion 5, transition 3, second motion 5.
+    const draws = [...visitDraws(0, 0, 0, 2, first, first, 1 - first), 0]; // The yard picks 66 over 42.
+    const heights = [];
+    const room = {form: model, width: 640, height: 600, floor: () => 0, points: () => ({}),
+                  show: (_, origin, rect) => heights.push(middle(rect)[1])};
+    const visit = bunnyVisit(room, player, () => {
+      assert.ok(draws.length);
+      return draws.shift() << 2;
+    });
+    for (let tick = 141; tick <= 147; tick++) visit.update(tick);
+    assert.equal(draws.length, 0);
+    const y = first ? 470 : 460;
+    assert.deepEqual(heights, [470, 470, 470, 465, 465, y, y, 465]);
   }
 });
 
@@ -144,7 +170,7 @@ test("the yard shares the baby's script functions once, draws on tick 140 and de
   const run = count => { while (count-- > 0) tick(); };
   run(139);
   assert.equal(bunny.attributes.display, "none");
-  draws.push(4, 0, 50, 0); // The visit draw precedes the birds and machines.
+  draws.push(4, ...visitDraws(0)); // The visit draw precedes the birds and machines.
   tick();
   assert.equal(elapsed, 4200);
   assert.deepEqual(middle(bunny.dataset.hitRect.split(",").map(Number)), [-200, 470]);

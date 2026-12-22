@@ -12863,7 +12863,7 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   // The Back Yard runs the bunny's own queue on these same routines. Share only the functions, once, before the
   // yard binds. Importing a second copy of this inline module would also bind a second baby to the room.
   if (doc.getElementById?.("yard-bunny-model")) doc.addEventListener("babyz-script-player", event => {
-    Object.assign(event.detail, {runMetascript, transitionPath, pointAngle, aimFudger});
+    Object.assign(event.detail, {runMetascript, transitionPath, pointAngle, aimFudger, scriptChoices});
   }, {once: true});
   const frames = doc.querySelectorAll("#baby-pose g[data-frame]");
   if (!frames.length) return;

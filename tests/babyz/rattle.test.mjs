@@ -407,7 +407,7 @@ test("a new Rattle draws its bounce, and a kept bounce outside 45 to 55 is drawn
 // The copy of an added garment's model, like rattleToy but without a frame: the page's live drawing answers the
 // garment's question for each roll with a new frame, which the garment puts in itself and takes out again. `drawn`
 // keeps the rolls asked for.
-function garmentToy({sounds = [], drawn = []} = {}) {
+function garmentToy({sounds = [], drawn = [], tilts = []} = {}) {
   const toy = rattleToy({sounds, hold: () => [0, 0]}), made = toy.frames.splice(0);
   Object.assign(toy, {
     id: "playroom-hat", dataset: {toyKind: "hat", garment: "Hat", model: "", gravity: "15", room: "Playroom"},
@@ -419,6 +419,7 @@ function garmentToy({sounds = [], drawn = []} = {}) {
       if (event.type !== "babyz-garment-frame") return sounds.push(event.type);
       assert.equal(event.detail.garment, "Hat");
       drawn.push(event.detail.roll);
+      tilts.push(event.detail.rotationYZ);
       const [{attributes}] = made.filter(frame => frame.attributes["data-roll"] === String(event.detail.roll));
       const own = {...attributes, display: "none"};
       event.detail.frame = {attributes: own, getAttribute: key => own[key] ?? null,
@@ -429,6 +430,34 @@ function garmentToy({sounds = [], drawn = []} = {}) {
   });
   return toy;
 }
+
+test("vertical hand movement tips a hat in depth without changing its roll or center grip", () => {
+  // The target starts at -25. The upward move takes it to -2, the downward one to -34
+  // (signed division of -209 by 6 truncates toward zero).
+  for (const [y, tilt] of [[12, 6], [209, -2]]) {
+    for (const cancel of [false, true]) {
+      const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+      const sounds = [], tilts = [], hat = garmentToy({sounds, tilts});
+      bindNurseryToy(hat, clock);
+      const upright = hat.frames[0];
+      hat.pointerdown({...HAND, clientX: 100, clientY: 150});
+      advance();
+      hat.pointermove({...HAND, clientX: 100, clientY: y});
+      advance();
+      assert.deepEqual(tilts, [0, tilt]);
+      assert.deepEqual(shown(hat), [0]);
+      assert.equal(hat.transform, `translate(100 ${y})`);
+      assert.equal(hat.frames.length, 2);
+      assert.equal(upright.getAttribute("display"), "none");
+      assert.deepEqual(sounds, ["babyz-garment-pickup"]);
+      if (cancel) hat.pointercancel(HAND);
+      else hat.pointerup({...HAND, clientX: 100, clientY: y});
+      assert.deepEqual(shown(hat), [0]);
+      assert.deepEqual(hat.frames, [upright]);
+      if (cancel) assert.equal(hat.transform, "translate(100 150)");
+    }
+  }
+});
 
 test("a hat hangs from its middle, swings against the Rattle's way and rests near upright", () => {
   const records = new Map(), sounds = [], drawn = [];

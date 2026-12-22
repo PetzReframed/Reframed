@@ -1295,7 +1295,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       doc.dispatchEvent(new CustomEvent("babyz-clothes", {detail: detail.state}));
     });
     doc.addEventListener("babyz-garment-frame", ({detail}) => {
-      detail.frame = toyFrame(doc, {...garmentModel(form, detail.garment), roll: detail.roll});
+      const {garment, roll, rotationYZ} = detail;
+      detail.frame = toyFrame(doc, {...garmentModel(form, garment), roll, rotationYZ});
     });
     doc.dispatchEvent(new Event("babyz-garments-ready"));
   }

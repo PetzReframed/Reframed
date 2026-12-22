@@ -1456,7 +1456,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // draw point, and its state before a grab that may be cancelled.
   const restRoll = turning ? Number(rest.getAttribute("data-roll")) : 0;
   let shownRoll = restRoll, speed = 0, bounced = false, heldAt = null, drawn = null, turnTimer = null;
-  let beforeGrab = null, rattleDropped = false, rattlePose = null, depthSwing = null;
+  let beforeGrab = null, rattleDropped = false, rattlePose = null, depthSwing = null, shownTilt = 0;
   const fudger = {mode: "none", target: restRoll, velocity: 0, drift: 0, anchor: 0, omega: 0};
   // The grabbed frame that shows next, the Floor Piano's key that plays, 0 for none, and the press that plays its keys
   // with the point where that press is.
@@ -1882,18 +1882,21 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
   }
   // Shows a frame of a turning toy. Of a garment's frames only the upright one stays in the page.
-  function showTurn(frame) {
+  function showTurn(frame, rotationYZ = 0) {
     const last = current;
+    shownTilt = rotationYZ;
     if (modelled) toy.append(frame);
     show(frame);
     if (modelled && last !== rest && last !== frame) last.remove();
   }
-  function turnTo(next) {
+  function turnTo(next, rotationYZ = 0) {
     shownRoll = next;
     const roll = ((next + 128) & 255) - 128;
-    if (Number(current.getAttribute("data-roll")) === roll) return;
-    const frame = byRoll.get(roll) ?? garmentFrame(toy, roll), before = frameBounds(current);
-    showTurn(frame);
+    if (Number(current.getAttribute("data-roll")) === roll && shownTilt === rotationYZ) return;
+    const before = frameBounds(current);
+    // The upright garment frame is reusable only when both angles are zero.
+    const frame = (!rotationYZ && byRoll.get(roll)) || garmentFrame(toy, roll, rotationYZ);
+    showTurn(frame, rotationYZ);
     if (floating || supported()) return;
     if (pointer !== null) {
       place(carry(heldAt));
@@ -2025,12 +2028,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     const roll = updateRoll(fudger, shownRoll);
     if (depthSwing) {
-      // UpdateSwing (Rattle RVA 0x13da) divides y by GetInvSinAfterTilt. XBallz sets it to
-      // round(1 / sin(7 * 2π / 256)) = 6 at 0x4839a6–0x483a10.
-      swingRoll(depthSwing, Math.trunc(heldAt[1] / 6));
+      // UpdateSwing divides y (Rattle RVA 0x13da) or -y (ScriptSprite VA 0x4dd36d) by
+      // GetInvSinAfterTilt, round(1 / sin(7 * 2π / 256)) = 6 at 0x4839a6–0x483a10.
+      swingRoll(depthSwing, Math.trunc((modelled ? -heldAt[1] : heldAt[1]) / 6));
       depthSwing.angle = updateRoll(depthSwing, depthSwing.angle);
     }
-    if (depthSwing?.angle) alignRattle(heldAt, 0, roll, depthSwing.angle);
+    if (modelled) turnTo(roll, depthSwing?.angle);
+    else if (depthSwing?.angle) alignRattle(heldAt, 0, roll, depthSwing.angle);
     else {
       if (depthSwing) releaseRattlePose();
       turnTo(roll);
@@ -2919,7 +2923,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       beforeGrab = {shownRoll, friction, speed, drawn, fudger: {...fudger}, turning: turnTimer !== null};
       const [x, y] = translation(), [holdX, holdY] = holdPoint(current);
       heldAt = [x + holdX, y + holdY];
-      if (toy.dataset?.rattleModel) depthSwing = {angle: 0};
+      if (modelled || toy.dataset?.rattleModel) depthSwing = {angle: 0};
       speed = 0;
       if (doll) {
         doll.grab();
@@ -2973,6 +2977,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     thermometerQueue = [];
     reading = {count: 0, step: -1, value: -1};
     depthSwing = null;
+    if (shownTilt && !cancel) {
+      // A garment's grip stays at its center. Keep the drop position and roll as it leaves the hand.
+      const roll = Number(current.getAttribute("data-roll"));
+      showTurn(byRoll.get(roll) ?? garmentFrame(toy, roll));
+    }
     releaseRattlePose();
     pointer = null;
     heldAt = null;
@@ -4211,10 +4220,10 @@ function changeMembership(room, clock, change) {
 // browser loads their pictures with the first copy (tools/babyz/nursery_browser.py room_toys).
 const templates = root => Array.from(root.querySelectorAll?.("template[data-toy-models]") ?? []);
 
-// The frame of an added garment at a roll, which the page's live drawing makes (web/babyz/live-models.mjs), or null on
+// The frame of an added garment at a roll and tilt, which the page's live drawing makes (web/babyz/live-models.mjs), or null on
 // a page that does not draw the baby live.
-function garmentFrame(toy, roll) {
-  const detail = {garment: toy.dataset.garment, roll, frame: null};
+function garmentFrame(toy, roll, rotationYZ = 0) {
+  const detail = {garment: toy.dataset.garment, roll, rotationYZ, frame: null};
   toy.dispatchEvent(new CustomEvent("babyz-garment-frame", {bubbles: true, detail}));
   return detail.frame;
 }

@@ -300,6 +300,26 @@ test("a press where a hat and glasses overlap takes off the one drawn in front a
   assert.equal(ask({take: press()}).taken, "Glasses");
 });
 
+test("a hat drawn in the hand combines depth swing with roll around its center", () => {
+  const {form, start, listeners} = clothingPage();
+  // Two visible balls at different depths make the pitch visible even after centering the drawing.
+  form.clothing.garments.Hat.added.push([-8, 7, -15, 10, 80, 53, 0, -1, -1]);
+  start();
+  const pictures = [];
+  for (const rotationYZ of [0, 16]) {
+    const detail = {garment: "Hat", roll: -5, rotationYZ};
+    listeners["babyz-garment-frame"]({detail});
+    const picture = drawBallModel({...garmentModel(form, "Hat"), roll: -5, rotationYZ});
+    const [x, y] = [-(picture.width >> 1), -(picture.height >> 1)];
+    assert.equal(detail.frame.attributes["data-hold"], "0,0");
+    assert.equal(detail.frame.innerHTML,
+      `<rect x="${x}" y="${y}" width="${picture.width}" height="${picture.height}" fill="none"/>` +
+      pictureMarkup(picture, {dx: x - picture.bounds[0], dy: y - picture.bounds[1]}));
+    pictures.push(detail.frame.innerHTML);
+  }
+  assert.notEqual(pictures[0], pictures[1]);
+});
+
 test("the page draws the baby shown in the clothes it wears as they change, and answers about them", () => {
   const {form, start, place, listeners, changes, ask, group} = clothingPage();
   start();

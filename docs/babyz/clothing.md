@@ -184,10 +184,10 @@ An added garment is a 3D toy, as [the Rattle](toys.md#the-rattle) is: the hand, 
 
 - **Its start.** `Sprite_Clot_More::InitToy` sets adjective 0 to 1 and the gravity to 15, as a flat garment does (VA `0x699f71–0x699fa0`), and its module sets the same flavor, friction and bounce. It asks for an outline around the model, bytes `0x3981` and `0x3982` (VA `0x69a06d–0x69a086`).
 - **Its model.** `CLOTHES` is one ball without a size and without a species. `AddClothingInfo::DoPutOn` (VA `0x43f8fd`) therefore hangs the garment from that ball without the offset of the garment's first ball and gives the colours 10 to 229 of its balls the third of their ramp, and `Linez::FixupAddBalls` (VA `0x4c063b`) keeps the garment's own size. The model is drawn at the 100 and 130 percent of a file that names no scales.
-- **How it hangs.** For a 3D toy `AlpoSprite::GetHoldPoint` (VA `0x642140`, slot `+0x48`) asks `ScriptSprite::GetHoldPoint` (VA `0x4d5df6`), and a toy without a ball to be held by hangs from the middle of its draw rectangle. `ScriptSprite::UpdateSwing` (VA `0x4dd238`, slot `+0x19c`) swings its roll by the hand's x with the sign turned (VA `0x4dd310–0x4dd32b`), where the Rattle's own passes the x as it is. The garment therefore tips to the other side than the Rattle, and it falls back toward upright under a still hand.
+- **How it hangs.** For a 3D toy `AlpoSprite::GetHoldPoint` (VA `0x642140`, slot `+0x48`) asks `ScriptSprite::GetHoldPoint` (VA `0x4d5df6`), and a toy without a ball to be held by hangs from the middle of its draw rectangle. Moving the hand sideways rolls the garment. Moving it up and down swings the garment toward and away from the player. `ScriptSprite::UpdateSwing` (VA `0x4dd238`, slot `+0x19c`) sends −x to the roll control at `+0x288` and −y divided by 6 to the depth control at `+0x340`, rounding toward zero (VA `0x4dd310–0x4dd38c`). Both swings run in the opposite direction from the Rattle's and settle when the hand stops.
 - **How it rests.** `ToySprite3D` rests and tosses it as it does the Rattle, and nothing aims it at a resting roll of its own. Its resting roll is drawn from −8 to 8 (`GetRestingZ`, slot `+0x43c`, VA `0x58b890–0x58b8b2`).
 
-The [movable toy module](../../web/babyz/intercom.mjs) gives a copy of such a model the same roll as the Rattle. It asks the page for each frame it turns to with `babyz-garment-frame`, and the [live drawing](../../web/babyz/live-models.mjs) answers with the picture of the garment's model at that roll (`garmentModel` in [`clothing.mjs`](../../web/babyz/clothing.mjs)). The project chose to draw the frames as they are needed, because 256 prepared ones for each of 36 garments would outweigh the rest of the page. The copy keeps its upright frame and the one it shows. A page that does not draw its baby live has no such pictures, so its closets keep these garments. The page swings the roll only, as it does the Rattle's, and leaves out the second swing toward and away from the player.
+The [movable toy module](../../web/babyz/intercom.mjs) asks for a new frame through `babyz-garment-frame` when either angle changes. The [live drawing](../../web/babyz/live-models.mjs) draws the [garment model](../../web/babyz/clothing.mjs) with both angles and centers it on the hand. The copy keeps its upright frame and the one it shows. On release it keeps its roll and loses the depth tilt. A page without live drawing keeps these garments in the closet.
 
 ## The diaper genie on the pages
 
@@ -442,6 +442,7 @@ The suit requires the three modules named by the bath and no garment of kinds 1 
 
 ## Bugs
 
+- [Garments did not tip when the hand moved up or down](bugs/port/garment-swing.md)
 - [The bathtub was fixed to the floor](bugs/port/moving-the-bathtub.md)
 - [A baby could wear a fresh diaper in the bath](bugs/port/dressing-in-the-bath.md)
 - [A baby left for Grandma without a smile or a pickup sound](bugs/port/grandma-pickup.md)

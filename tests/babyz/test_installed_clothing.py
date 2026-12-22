@@ -318,9 +318,12 @@ CODE = (
     (0x67a6b4, "8d85f4fdffff508d8df4fdffff516870a57a006884a57a008d95f4feffff52ff15e0836c00"),
     # Sprite_Clot_More::InitToy sets adjective 0 to 1 and adjective 21, the gravity, to 15 ...
     (0x699f71, "6a016a008b8decfeffff8b85ecfeffff8b10ff923c0200006a0f6a158b8decfeffff8b85ecfeffff8b10ff923c020000"),
-    # ... ScriptSprite::UpdateSwing swings the roll by the hand's x with the sign turned, and ToySprite3D::GetRestingZ
-    # draws the resting roll from -8 to 8.
+    # ScriptSprite::UpdateSwing passes -x to the roll fudger at +0x288, then reads GetInvSinAfterTilt
+    # from XBallz +0xbac0 and passes -y divided by it (signed) to the YZ fudger at +0x340.
     (0x4dd310, "8b4df8f7d951ba0100000069d2b80000008b45cc8d8c10d0010000e84c14fdff"),
+    (0x4dd330, "8b4dcc8b91183700008955d48b45d48b88c0ba0000894dd0"),
+    (0x4dd36d, "8b45fcf7d899f77dd050b80200000069c0b80000008b4dcc8d8c01d0010000e8eb13fdff"),
+    # ToySprite3D::GetRestingZ draws the resting roll from -8 to 8.
     (0x58b890, "558bec51894dfcff152c846c00c1f80299b911000000f7f98bc283e8088be55dc20400"),
     # Sprite_Clot_More::InitToy loads the Clothes model through slot +0x424 and, when the species 2 reading has a part,
     # dresses the model with Clothing::AddTo and Clothing::PutOnAll.

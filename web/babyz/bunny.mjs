@@ -42,6 +42,8 @@ export function bunnyTurn(aimFudger, rotation, turn) {
 export function bunnyVisit(room, player, rand15) {
   const {form, width, height} = room;
   const draw = range => (rand15() >> 2) % range;
+  // InitBunnyLnzAndScp loads the sprite's own ScriptRand table before rolling the entry side.
+  const choose = player.scriptChoices(rand15);
   // InitBunnyLnzAndScp and InitToyExtraCode (0x6222dd-0x6223f9, 0x621f07-0x621fa9). Only a start on the left
   // has the minimum y of 470. The first hop has no targetSprite4. Later hops and runs take the aim below.
   const left = draw(100) < 50, x = left ? -200 : width + 200, y = left ? Math.max(height - 200, 470) : height - 200;
@@ -61,21 +63,27 @@ export function bunnyVisit(room, player, rand15) {
   // Each action starts in a script state. BuildTransition (0x4d6a86) puts up to four actions in front of it.
   // A metascript instead plays its subactions, resolving its random operands only when their commands are reached.
   let state = form.start;
-  function* actions(number, variant = 0) {
-    const script = form.scripts[number][variant];
+  function scriptFor(number) {
+    const variants = form.scripts[number];
+    return variants[choose(variants.length)];
+  }
+  function* actions(number) {
+    const script = scriptFor(number);
     if (form.actions[number]) {
       const [start] = form.actions[number];
       if (state !== start) {
-        for (const step of player.transitionPath(form.transitions, state, start)) yield [step, form.scripts[step][0]];
+        for (const step of player.transitionPath(form.transitions, state, start)) yield [step, scriptFor(step)];
       }
       yield [number, script];
       return;
     }
     const program = {ops: script, pos: 0, loops: []};
     for (;;) {
-      const plays = player.runMetascript(program, form.scripts, {}, rand15, null, eyes);
+      // BUNNY uses playAction2 only. Defer each choice until the action is queued. The first play chooses
+      // its script, then any transitions (0x4d8cc7, 0x4d8dae, 0x4d82ff), before the next repeat chooses.
+      const plays = player.runMetascript(program, form.scripts, {}, rand15, null, eyes, () => -1);
       if (!plays) return;
-      for (const [id, index] of plays) yield* actions(id, index);
+      for (const [id] of plays) yield* actions(id);
     }
   }
 

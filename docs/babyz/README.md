@@ -484,6 +484,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A word lesson could skip the baby's own Milk Bottle or Spoon](bugs/port/held-utensil-lesson.md) | The baby considers the one in hand alongside copies on the floor and in a playmate's hand. |
 | [Changing the play group could restart care timers](bugs/port/play-together-care-clocks.md) | Each baby who stays in play keeps the time to the next care check and the time already spent hungry or in a dirty diaper. |
 | [Babies waiting at home could miss a day of growth](bugs/port/household-launch-day.md) | Opening the house on a new day also ages the babies at home outside the play group. |
+| [The Back Yard bunny repeated the same movements](bugs/port/bunny-script-choices.md) | Each visit uses its own sequence of animation choices for watching and hopping. |
+| [Garments did not tip when the hand moved up or down](bugs/port/garment-swing.md) | A held hat can tilt while it swings from side to side. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |
