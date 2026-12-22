@@ -391,7 +391,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
 | [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md) | A baby left in the house keeps its visit count and current diaper countdown. |
 | [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md) | A baby in play keeps its current energy and illness when downloaded and immediately imported. |
-| [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md) | Restore asks before replacing a first baby with a different export identity. |
+| [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md) | Restore asks before replacing a saved first baby with a different identity, even before export. |
 | [A second baby gave up on the bottle](bugs/port/a-second-baby-gave-up-on-the-bottle.md) | Babies can take turns without a second offer. |
 | [A baby kept babbling after choosing a toy](bugs/port/a-new-activity-waited-behind-babble.md) | New play and sleep requests can interrupt a babble. A loose toy can still wait for investigation. |
 | [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md) | A duplicate import could make a valid name too long for the original game. |

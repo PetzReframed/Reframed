@@ -399,6 +399,51 @@ function exportHouse(first, storage, options) {
   return bound(page, storage, {reload() {}, random: () => 4, ...options});
 }
 
+test("Save protects the first baby from another house's backup before any .baby export", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
+  const open = storage => bound(stockHouse(first), storage, {reload() {}});
+  for (const appearance of ["", "WGX"]) {
+    const source = memoryStorage(), target = memoryStorage();
+    for (const storage of [source, target]) {
+      const page = open(storage);
+      page.feed({fullness: storage === target ? 71 : 82});
+      assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
+      page.appearance.value = appearance;
+      page.rename(BABY_NAMES.source);
+    }
+    const {file} = await exportBabyzBackup({storage: source}), before = babyzEntries(target);
+    await assert.rejects(restoreBabyzBackup({file, storage: target, houseFirst: first}), /cancelled/i);
+    assert.deepEqual(babyzEntries(target), before);
+    const {nativeId} = JSON.parse(source.getItem(key));
+    assert.equal(nativeId.slice(0, 8), first.slice(0, 8));
+    assert.notEqual(JSON.parse(target.getItem(key)).nativeId, nativeId);
+    await restoreBabyzBackup({file, storage: target, houseFirst: first, confirm: () => true});
+    const restored = open(target);
+    assert.equal(restored.appearance.value, appearance);
+    assert.equal(restored.nodes["baby-care"].dataset.fullness, "82");
+    restored.rename(BABY_NAMES.other);
+    assert.equal(JSON.parse(target.getItem(key)).nativeId, nativeId);
+    await restoreBabyzBackup({file, storage: target, houseFirst: first});
+    assert.equal(JSON.parse(target.getItem(key)).name, BABY_NAMES.source);
+  }
+});
+
+test("a refused first Save cannot commit an identity during a later meal", async () => {
+  const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first, storage = memoryStorage();
+  const page = bound(stockHouse(first), storage), start = JSON.parse(storage.getItem(key));
+  const write = fullStore(storage);
+  page.rename(BABY_NAMES.source);
+  storage.setItem = write;
+  page.feed({fullness: 72});
+  const retry = JSON.parse(storage.getItem(key));
+  assert.equal(retry.name, start.name);
+  assert.equal(retry.nativeId, undefined);
+  assert.equal(retry.care.fullness, 72);
+  page.rename(start.name);
+  assert.ok(JSON.parse(storage.getItem(key)).nativeId);
+});
+
 test("two named starters keep distinct .baby identities across rename, reloading and a full backup", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
@@ -420,10 +465,12 @@ test("two named starters keep distinct .baby identities across rename, reloading
   }
   const storage = memoryStorage();
   starter(storage);
+  const saved = JSON.parse(storage.getItem(key)).nativeId;
+  assert.ok(saved);
   const cancelled = open(storage, () => false);
   cancelled.exportBaby.click();
   assert.equal(downloads.length, 0);
-  assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
+  assert.equal(JSON.parse(storage.getItem(key)).nativeId, saved);
   const page = open(storage);
   page.feed({fullness: 69});
   const bytes = await take(page), uuid = bytes.slice(0x320, 0x330);
@@ -431,6 +478,7 @@ test("two named starters keep distinct .baby identities across rename, reloading
   assert.equal(readCareFields(bytes).fullness, 69);
   assert.equal(page.list.value, first);
   const record = JSON.parse(storage.getItem(key)), {nativeId} = record;
+  assert.equal(nativeId, saved);
   for (const bad of [{nativeId: first}, {nativeId: null}, {nativeId: "0"}, {house: true},
                      {nativeId: (first[0] === "1" ? "2" : "1") + nativeId.slice(1)}]) {
     assert.throws(() => readAdoption(key, JSON.stringify({...record, ...bad})), /Invalid starter identity/);
@@ -577,6 +625,14 @@ test("a starter whose export identity cannot be kept stays playable without down
   const start = open();
   start.appearance.value = "AB";
   start.rename(BABY_NAMES.source);
+  // Earlier houses could name the first baby without allocating a separate identity.
+  const key = "babyz:adoption:" + first, legacy = JSON.parse(storage.getItem(key));
+  delete legacy.nativeId;
+  storage.setItem(key, JSON.stringify(legacy));
+  const cancelled = exportHouse(first, storage, {confirm: () => false, download: file => files.push(file)});
+  cancelled.exportBaby.click();
+  assert.equal(files.length, 0);
+  assert.equal(JSON.parse(storage.getItem(key)).nativeId, undefined);
   const page = open();
   const save = storage.setItem;
   storage.setItem = (key, value) => {

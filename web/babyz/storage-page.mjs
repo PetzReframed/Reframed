@@ -996,14 +996,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // Copy first. If the adoption fails its stale-tab or quota check, the old
       // book is still intact and only the provisional copy needs removing.
       const save = imported && name !== adoptionName ? renameBabySave(baby.save, name) : baby.save;
+      // Opening a new stock house also creates a record. Only an explicit Save
+      // gives the first baby a separate identity, including the default CU form.
+      const identity = adoptionId === first ? baby.nativeId ?? freshIdentity(first) : undefined;
       const choiceKey = IMPORT_PREFIX + baby.id;
       const changing = imported && selected !== appearance;
       if (move) storage.setItem(to, storage.getItem(from));
       try {
         if (changing) write(choiceKey, selected);
-        if (kept) write(recordKey, imported ? babyRecord({room, save}) : adoptionRecord(name, selected));
+        if (kept) write(recordKey, imported ? babyRecord({room, save}) : adoptionRecord(name, selected, identity));
         if (!kept) throw new Error(stale);
         if (imported) baby.save = save;
+        if (identity) {
+          baby.nativeId = identity;
+          if (selected) section.relations.uuid = hex(adoptionUuid(identity));
+        }
       } catch (error) {
         if (move) storage.removeItem(to);
         if (changing) {
@@ -1121,7 +1128,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           catalog: JSON.parse(catalog.textContent), words});
         const {bytes, note} = withMeetings(save, section.relations.changes());
         const file = new File([bytes], child.name + ".baby", {type: "application/octet-stream"});
-        // Keep the UUID only after the entire file is ready. A refused write must not leave an
+        // An older starter can still lack an identity. A refused write must not leave an
         // untracked download or an identity waiting to be written by a later, unrelated save.
         if (!nativeId()) {
           try {

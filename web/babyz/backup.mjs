@@ -341,7 +341,7 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
   const adoptions = checkAdoptions(settings ?? [], babies ?? []);
-  // The starter shares a storage key across houses. Two individually exported starters
+  // The starter shares a storage key across houses. Two individually saved starters
   // have separate identities even when both households chose the same name.
   const displaced = new Set();
   for (const [key, value] of settings ?? []) {
