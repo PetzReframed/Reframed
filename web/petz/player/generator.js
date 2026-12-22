@@ -20,7 +20,7 @@ for (const select of [byId("nameSize"), byId("creditSize")]) {
   for (let px = 8; px <= 36; px++) select.add(new Option(px + " px", px));
   select.value = playerDesign()[select.id];
 }
-let pet, timer, task, rendered, dispose, photo, wallpapers, loading, output, exportTimer, revision = 0;
+let pet, timer, task, rendered, player, photo, wallpapers, loading, output, exportTimer, revision = 0;
 
 function message(text, error = false) {
   status.textContent = text;
@@ -59,23 +59,25 @@ function updateFrame() {
   const wallpaper = design.background === "photo" ? photo : design.background === "tile" ? wallpapers?.[tiles.selectedIndex] :
     design.background === "daily" ? wallpapers : null;
   frame.update(design, wallpaper, pixels);
+  player?.setPauseVisible(design.showPause);
   return { design, wallpaper, pixels, ready: (!custom || link) && !background.disabled && wallpaper !== undefined };
 }
 function updateExport() {
   clearTimeout(exportTimer);
   exportTimer = null;
   const { design, wallpaper, pixels, ready } = updateFrame();
-  output = dispose && ready ? playerPackage(selectedMedia(), wallpaper, pixels, design) : null;
+  output = player && ready ? playerPackage(selectedMedia(), wallpaper, pixels, design) : null;
   copy.disabled = download.disabled = details.hidden = !output;
-  byId("hint").hidden = !dispose;
+  byId("hint").hidden = !player;
   result.textContent = output ? Math.ceil(output.block.length / 1024) + " KB" : "";
   if (!output) details.open = false;
   code.value = details.open ? output.block : "";
 }
 function resetPreview() {
   revision++;
-  dispose?.();
-  dispose = null;
+  player?.dispose();
+  player = null;
+  byId("player").replaceChildren();
   byId("notice").hidden = true;
   updateExport();
   status.hidden = false;
@@ -86,11 +88,11 @@ async function preview() {
   message("Opening preview…");
   const id = revision;
   const host = document.createElement("div");
-  const stop = await play(host, selectedMedia(), frame);
-  if (id !== revision) return stop();
+  const previewPlayer = await play(host, selectedMedia(), frame);
+  if (id !== revision) return previewPlayer.dispose();
   status.hidden = true;
   byId("player").replaceChildren(host);
-  dispose = () => { stop(); host.remove(); };
+  player = previewPlayer;
   if (rendered.notices.length) {
     byId("notice").textContent = rendered.notices.join(" ");
     byId("notice").hidden = false;

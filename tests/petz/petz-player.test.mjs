@@ -74,6 +74,17 @@ test("player links require an absolute HTTP or HTTPS address without credentials
   }
 });
 
+test("the pause button is optional in both exports with or without a website link", () => {
+  assert.equal(playerDesign().showPause, true);
+  assert.throws(() => playerDesign({ showPause: "false" }), /Invalid player style/);
+  for (const link of ["", "https://example.invalid/"]) {
+    const { html, block } = playerPackage(fixture(), null, 200, { link, showPause: false });
+    assert.equal(blockPage(block), html);
+    assert.equal(exportedDesign(html).showPause, false);
+    assert.equal(exportedDesign(html).link, link);
+  }
+});
+
 test("only Windows frames add a title bar and captions stay plain text inside the offline script", () => {
   const caption = 'A walk & a ball 🐾 </script><img src="x">';
   for (const frame of ["none", "line", "95", "xp"]) {
@@ -433,7 +444,7 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
     },
     showPaused(button, paused) { button.paused = paused; },
   };
-  runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
+  const player = runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
     root, actor, media: { icons, cursors, controls, ...interactions }, createPlayerHand, createPlayerToy, playerToys,
     createYarnStrand, nativeMouthDistance, chooseGoalRequest,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
@@ -456,7 +467,7 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
       return id;
     });
   }
-  return { root, stage, poses, grips, advance, toys, buttons, bottleFrames, frames };
+  return { root, stage, poses, grips, advance, toys, buttons, bottleFrames, frames, player };
 }
 
 const pointer = (clientX, clientY, timeStamp = 0) => ({ pointerId: 1, isPrimary: true, button: 0,
@@ -466,6 +477,24 @@ test("the pen exposes its controls to screen readers without a hover tooltip", (
   const { stage } = widget();
   assert.ok(!stage.title);
   assert.match(stage["aria-label"], /stroke.*pick up.*call your pet.*arrow keys/i);
+});
+
+test("hiding Pause resumes the preview and leaves the toys available", () => {
+  const { buttons: [toy, pause], player } = widget(0, [packet], "cat", { showPause: false });
+  assert.equal(pause.style.display, "none");
+  assert.equal(pause.disabled, true);
+  player.setPauseVisible(true);
+  assert.equal(pause.disabled, false);
+  pause.onclick();
+  player.setPauseVisible(true);
+  assert.equal(pause.paused, true);
+  player.setPauseVisible(false);
+  assert.equal(pause.paused, false);
+  assert.equal(pause.style.display, "none");
+  assert.ok(!toy.disabled);
+  player.setPauseVisible(true);
+  assert.equal(pause.title, "Pause");
+  assert.equal(pause.style.display, "grid");
 });
 
 test("turning off pickup keeps strokes but blocks a hold, a long drag and a right press", () => {

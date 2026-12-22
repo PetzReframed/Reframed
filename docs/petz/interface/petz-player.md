@@ -14,7 +14,7 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
    Under **Toyz**, choose any combination of toys. The star ball, yarn ball and milk bottle
    start selected. Clear all the boxes for an empty pen. Only selected toys add pictures to the HTML.
    Under [**Appearance**](#frames-and-backgrounds), choose a frame, caption and background.
-   Use [**Link**](#website-link) to add a website button beside Pause.
+   Choose where the [website button](#website-link) leads and whether to show the pause button.
    Under [**Pet label**](#pet-label), add a name or credit to the pen.
 3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
    Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
@@ -24,7 +24,7 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
    Over the pen, the mouse uses the game's [pointing hand](menus.md#the-pointer).
    The hand beckons when you call, strokes or scratches as you rub, and closes around a pet or toy.
    With keyboard focus on the scene, use arrow keys to move. Space or Enter strokes the pet if **Stroke your pet** is enabled.
-   Tab reaches the toys and pause button.
+   Tab reaches the toys and any buttons you include.
 4. **Copy HTML** gives one block to paste into a custom HTML area. **Show HTML** lets you select it yourself.
    The site must allow a sandboxed iframe with `srcdoc`, inline scripts and JavaScript modules loaded from `blob:` URLs.
    Editors with length limits may truncate the block.
@@ -49,13 +49,16 @@ Petz Player uses Reframed's Playpen artwork and keeps the chosen backgrounds in 
 
 ## Website link
 
-The button beside Pause opens a website in a new tab. With a Windows frame, both controls sit in the
-title bar. In a plain pen they sit in the upper-right corner. Tapping the ground still calls the pet.
+The website button opens a new tab. It sits beside Pause in the Windows title bar or in the upper-right
+corner of a plain pen. Tapping the ground still calls the pet.
 
 * **Petz Player** opens the [generator](https://reframed.petzonline.party/tools/petz-player/). This is the default.
 * **Reframed** opens the [Reframed homepage](https://reframed.petzonline.party/).
 * **Custom site** takes a full HTTP or HTTPS address.
 * **No link** removes the website button.
+
+Under **Appearance**, clear **Show pause button** to hide Pause. If the preview is paused, it resumes.
+Choose **No link** as well to hide both buttons.
 
 Only players with a link request permission to open a new tab from the embedded frame.
 The destination receives no referrer or access to the player window. Selecting **No link**

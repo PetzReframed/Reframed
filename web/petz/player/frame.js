@@ -36,11 +36,11 @@ function control(button, path) {
 export function playerDesign(options = {}) {
   const link = websiteLink(options.link);
   if (!link && options.link !== undefined && options.link !== "") throw new Error("Invalid player link.");
-  const { frame = "none", background = "sky", caption = "", text = "#ffffff", outline = "#15264a",
+  const { frame = "none", background = "sky", caption = "", showPause = true, text = "#ffffff", outline = "#15264a",
     left = "#000080", right = "#1084d0", color = "#d3e7ff", petName = "", credit = "",
     nameSize = 16, creditSize = 10, nameColor = "#ffffff", creditColor = "#ffffff", labelOutline = "#000000",
     stroke = 2, font = "Tahoma", bold = true, italic = false, position = "bottom center" } = options;
-  if (!["none", "line", "95", "xp"].includes(frame) ||
+  if (!["none", "line", "95", "xp"].includes(frame) || typeof showPause !== "boolean" ||
       !["sky", "solid", "clear", "photo", "tile", "daily"].includes(background) ||
       ![left, right, color, text, outline, nameColor, creditColor, labelOutline].every(value =>
         typeof value === "string" && /^#[a-f0-9]{6}$/i.test(value)) ||
@@ -49,7 +49,7 @@ export function playerDesign(options = {}) {
       ![nameSize, creditSize].every(px => Number.isInteger(px) && px >= 8 && px <= 36) ||
       ![0, 1, 2, 3].includes(stroke) || !["Tahoma", "Arial", "Comic Sans MS", "Georgia", "Trebuchet MS", "Verdana"].includes(font) ||
       typeof position !== "string" || !/^(top|bottom) (left|center|right)$/.test(position)) throw new Error("Invalid player style.");
-  return { frame, background, caption, text, outline, left, right, color, petName, credit, link,
+  return { frame, background, caption, showPause, text, outline, left, right, color, petName, credit, link,
     nameSize, creditSize, nameColor, creditColor, labelOutline, stroke, font, bold, italic, position };
 }
 
@@ -110,8 +110,8 @@ function createPetLabel(pen) {
     style = options;
     const [side, align] = style.position.split(" ");
     const top = side === "top";
-    const belowControls = !inTitleBar && (style.caption || style.link);
-    const inset = top && !inTitleBar && !belowControls ? "34px" : "9px";
+    const belowControls = !inTitleBar && (style.caption || (style.link && style.showPause));
+    const inset = top && !inTitleBar && !belowControls && (style.link || style.showPause) ? "34px" : "9px";
     label.hidden = !style.petName && !style.credit;
     name.textContent = style.petName;
     name.style.color = style.nameColor;

@@ -20,7 +20,7 @@ async function unpack(data) {
 }
 
 // This module runs both on the generator page and inside the offline widget.
-export async function play(root, { data, toys, hand, petting, pickup, chew }, controls) {
+export async function play(root, { data, toys, hand, petting, pickup, chew, design }, controls) {
   const appearance = await unpack(data);
   if (chew) appearance.clips.chew = await unpack(chew);
   const actor = createPlayerActor(appearance);
@@ -39,14 +39,14 @@ export async function play(root, { data, toys, hand, petting, pickup, chew }, co
   });
   try {
     await Promise.all(cursors.map(cursor => cursor.image.decode()));
-    return mountPlayer(root, actor, { icons, cursors, petting, pickup, controls });
+    return mountPlayer(root, actor, { icons, cursors, petting, pickup, controls, showPause: design?.showPause });
   } catch (error) {
     for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
     throw error;
   }
 }
 
-export function mountPlayer(root, actor, { icons, cursors, petting = true, pickup = true, controls }) {
+export function mountPlayer(root, actor, { icons, cursors, petting = true, pickup = true, controls, showPause = true }) {
   const { clips, fit, margin, species } = actor;
   const cursor = createPlayerHand(root, cursors, species);
   const stage = document.createElement("canvas");
@@ -377,6 +377,12 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
   label(pauseButton, "Pause");
   pauseButton.onclick = pause;
   controls.addPause(pauseButton, root.style.cursor);
+  function setPauseVisible(visible) {
+    if (!visible && paused) pause();
+    pauseButton.disabled = !visible;
+    pauseButton.style.display = visible ? "grid" : "none";
+  }
+  setPauseVisible(showPause);
   function lift() {
     leaveToy();
     swing = { mode: "idle", forceTarget: false, target: 0, value: 0, previousValue: 0,
@@ -805,7 +811,7 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
     animation = requestAnimationFrame(frame);
   }
   frame(performance.now());
-  return () => {
+  function dispose() {
     cancelAnimationFrame(animation);
     pauseButton.remove();
     actor.dispose();
@@ -813,5 +819,6 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
     root.style.cursor = "";
     for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
     root.replaceChildren();
-  };
+  }
+  return { dispose, setPauseVisible };
 }
