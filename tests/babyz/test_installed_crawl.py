@@ -654,6 +654,32 @@ class InstalledCrawlTests(CrawlInputs):
                           ("cmp", "edx, 0x32"), ("je", "0x563a3d"), ("call", "dword ptr [edx + 0x6dc]"),
                           ("call", "dword ptr [edx + 0xf4]"), ("call", "dword ptr [edx + 0x578]")])
 
+    def test_floor_checks_resume_after_the_landing_update(self):
+        # InitBabySprite and ResetCharacter start with the floor check on. Both the hand
+        # and an ordinary drop clear it before the state's entry check.
+        self.assertEqual(self.at(0x583a18, 0x58e470, 0x539ca7, 0x53bde5),
+                         [("mov", "byte ptr [edx + 0x51ec], 1"), ("mov", "byte ptr [eax + 0x51ec], 1"),
+                          ("mov", "byte ptr [ecx + 0x51ec], 0"), ("mov", "byte ptr [ecx + 0x51ec], 0")])
+        # Drops at a food bowl, book, blocks, chair or tub, and instrument do likewise.
+        self.assertEqual(self.at(0x533002, 0x5bbcb9, 0x5bef96, 0x5c3d52, 0x604ea5),
+                         [("mov", f"byte ptr [{reg} + 0x51ec], 0") for reg in ("eax", "edx", "edx", "eax", "edx")])
+        # RunUpdate executes the state and calls HandleDodging and HandleCollisions.
+        # Its incoming pointer is 0x3b50 into the baby. The final +0x169c restores +0x51ec.
+        self.assertEqual(self.at(0x5881df, 0x5881e2, 0x5881e8, 0x5881fa, 0x588218, 0x5885bf, 0x5885c5),
+                         [("call", "dword ptr [edx + 0x10]"), ("mov", "ecx, dword ptr [ebp - 0x4e4]"),
+                          ("sub", "ecx, 0x3b50"), ("call", "dword ptr [edx + 0x68c]"),
+                          ("call", "dword ptr [edx + 0x690]"), ("mov", "edx, dword ptr [ebp - 0x4e4]"),
+                          ("mov", "byte ptr [edx + 0x169c], 1")])
+        # The skipped dodge saves the draw point. Both handlers read +0x51ec.
+        self.assertEqual(self.at(0x557ae4, 0x557c86, 0x557c94, 0x557c9a, 0x5594f5),
+                         [("mov", "cl, byte ptr [eax + 0x51ec]"), ("call", "dword ptr [edx + 0x40]"),
+                          ("mov", "dword ptr [eax + 0x469c], ecx"), ("mov", "dword ptr [eax + 0x46a0], edx"),
+                          ("mov", "al, byte ptr [edx + 0x51ec]")])
+        # GetShouldIDoHorizon separately checks the ledge and the high chair or tub.
+        self.assertEqual(self.at(0x58cc57, 0x58cc81, 0x58ccb0),
+                         [("mov", "cl, byte ptr [eax + 0x51ec]"), ("mov", "ecx, dword ptr [eax + 0x5454]"),
+                          ("mov", "ecx, dword ptr [eax + 0x5444]")])
+
     def test_the_addresses_the_crawl_cites(self):
         # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18
         # (byte table at VA 0x59450a by state less 2, jump table at VA 0x5944d2).
@@ -666,16 +692,6 @@ class InstalledCrawlTests(CrawlInputs):
         # The default glue ball is key ball 1, BABYMASTER's chest.
         master = lnz_sections(self.module.get("LNZ", "BABYMASTER"))
         self.assertEqual(master["key balls"][1].split()[0], "10")
-        # Only InitBabySprite and ResetCharacter set byte 0x51ec, which GetShouldIDoHorizon, HandleCollisions and
-        # HandleDodging need, and the held state clears it: every `mov byte ptr [register + 0x51ec], value` of the
-        # code section, the one that holds InitBabySprite.
-        start, size, offset = next(section for section in self.exe.sections
-                                   if 0 <= 0x583a18 - IMAGE_BASE - section[0] < section[1])
-        stores = {IMAGE_BASE + start + found.start(): found.group()[-1]
-                  for found in re.finditer(rb"\xc6[\x80-\x83\x85-\x87]\xec\x51\x00\x00.",
-                                           self.exe.data[offset:offset + size], re.DOTALL)}
-        self.assertEqual({address for address, value in stores.items() if value}, {0x583a18, 0x58e470})
-        self.assertIn(0x539ca7, stores)
         # HandleDodging matches a sprite whose slot 0x22c answers true (DodgeMatch::Test, VA 0x411cd0), in the baby's
         # table AlpoSprite::GetDodgeable, which reads byte 0x3dd9.
         self.assertEqual(self.at(0x411cdf), [("call", "dword ptr [edx + 0x22c]")])

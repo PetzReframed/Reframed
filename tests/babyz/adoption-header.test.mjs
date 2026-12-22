@@ -29,7 +29,10 @@ test("a generated solo transfer has the Baby personality, a stable UUID and one 
   assert.deepEqual([0x308, 0x30c, 0x310, 0x314].map(at => view.getInt32(at, true)), [-1, -1, 5, 0]);
   assert.equal(bytes[0x327] >> 4, 4);
   assert.equal(bytes[0x328] >> 6, 2);
-  assert.equal(bytes[0x430], 0);
+  assert.equal(bytes[0x430], 1);
+  const changed = bytes.slice();
+  changed[0x430] = 0;
+  assert.throws(() => readBabySaveParts(changed), /header/);
   assert.deepEqual(bytes.slice(0x435, bodyEnd), new Uint8Array(input.body));
   assert.equal(hasDependentPortrait(bytes, bodyEnd), false);
   assert.equal(hasStockPortraits(bytes), true);

@@ -294,6 +294,11 @@ EXPORTS = {
     "?on_choose_baby_book_page_ok_button_pressed@ChooseBabyBookPageToMoveToDialog@@AAEXXZ": 0x502620,
     "?Find@FindFiles@@QAEXPBD0H@Z": 0x4ca496,
     "?InitToyResources@Sprite_Record_X1@@UAEXXZ": 0x63b018,
+    "?GetLevitateRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ": 0x4103b0,
+    "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z": 0x642b58,
+    "?Draw@AlpoSprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x649942,
+    "?InitToyResources@ToySprite@@UAEXXZ": 0x6791ac,
+    "?GetContainsChrz@AlpoSprite@@UBE_NXZ": 0x410740,
     "?update_banner_info@Sprite_Record_X1@@IAEXXZ": 0x63aef5,
     "?does_song_file_exist@Sprite_Record_X1@@KA?B_NPBD@Z": 0x63afb7,
     "?RemInHostExtraCode@Sprite_Record_X1@@MAEXAAVHost@@PBD1@Z": 0x63b595,
@@ -422,22 +427,37 @@ VTABLES = {
         0x8e0: "?HandleDisciplined@BabySprite@@UAEXPAVAlpoSprite@@0_N@Z",
         0x528: "?IsMicOn@CharacterSprite@@UBE_NXZ",
     },
+    "??_7Sprite_Stain@@6BXSound@@@": {
+        0x1f4: "?GetPhotable@AlpoSprite@@UBE_NXZ",
+    },
     "??_7Sprite_Record_Player_X1@@6BXSound@@@": {
         0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
+        0x84: "?Draw@Sprite_Record_Player_X1@@MAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z",
         0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
+        0x1f4: "?GetPhotable@AlpoSprite@@UBE_NXZ",
         0x250: "?RunClicksGrabbed@Sprite_Record_Player_X1@@UAEXPBD@Z",
         0x254: "?RunClicksDropped@Sprite_Record_Player_X1@@UAEXPBD0@Z",
         0x25c: "?on_move_into_alpo_sprite@Sprite_Record_Player_X1@@MAEXAAVAlpoSprite@@@Z",
         0x260: "?GetDropTest@Sprite_Record_Player_X1@@MBE?AW4EDrop@@ABVAlpoSprite@@@Z",
         0x268: "?FixRects@Sprite_Record_Player_X1@@UAEX_N@Z",
         0x26c: "?FixSound@Sprite_Record_Player_X1@@MAEXXZ",
+        0x290: "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z",
         0x294: "?GetGrabable@AlpoSprite@@UBE_NXZ",
+        0x2c4: "?GetLevitateRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ",
         0x2e8: "?GetHoldMagic@Sprite_Record_Player_X1@@MBE?AU?$XTPoint@H@@XZ",
+        0x2f4: "?GetContainsChrz@AlpoSprite@@UBE_NXZ",
+        0x3e4: "?InitToyResources@ToySprite@@UAEXXZ",
         0x3f0: "?GetRecordOnPlayer@Sprite_Record_Player_X1@@UAEPAVSprite_Record_X1@@XZ",
         0x3f4: "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ",
     },
     "??_7Sprite_Record_X1@@6BXSound@@@": {
+        0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
         0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
+        0x1f4: "?GetPhotable@AlpoSprite@@UBE_NXZ",
+        0x290: "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z",
+        0x2c4: "?GetLevitateRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ",
+        0x2f4: "?GetContainsChrz@AlpoSprite@@UBE_NXZ",
+        0x3e4: "?InitToyResources@Sprite_Record_X1@@UAEXXZ",
         0x3f0: "?GetMusicStyle@Sprite_Record_X1@@UAE?AW4EMusicStyle@@XZ",
         0x7c: "?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z",
     },
@@ -1069,6 +1089,9 @@ CODE = (
     (0x50af52, "8b0d58487c008b55b48a42218881ec050000"),
     # Both constructors set GetCaseable's byte. After MoveAlpoInside the dropped item's +0x25c sees its new host.
     (0x638cf4, "c682cd3d000001"), (0x63adb9, "c681cd3d000001"), (0x40e5aa, "8a80cd3d0000"),
+    # The player and disc put the Away filmstrip at +0x4524, the pointer SpriteCabinet::MoveAlpoInside checks.
+    (0x679383, "8b95e4fdffff8991244500008d85f4feffff508b8dd4fdffff8b8924450000"),
+    (0x63b2d2, "8b8de4fcffff8988244500008d95f4feffff528b85d0fcffff8b8824450000"),
     (0x640ad7, "ff50188b4df08b55e48b048a508b8d18ffffff81e9503b00008b9518ffffff8b82b0c4ffffff905c020000"),
     # The player initializes its own Host (mode 3) and sets the disc's mounted flag before moving the disc inside.
     (0x639198, "6a006a006a038b4dfc81c1503b0000"), (0x6399ef, "8b55f0c6822845000001"),
@@ -1092,6 +1115,8 @@ CODE = (
                "41048b4dec8b55e88b420c89410c"),
     (0x6397e2, "ff52408945f08b45e005384500008945f48b4df08b55f48b013b027c328b4df08b55f48b013b42087d258b4df08b55f48b"
                "41043b42047c178b4df08b55f48b41043b420c7d09"),
+    # After the body, Draw calls slot +0x80 first on the mounted disc and then on the needle.
+    (0x63a5bc, "ff9080000000"), (0x63a6b4, "ff9280000000"),
     # The needle's top-right corner lies 54 pixels right of and 35 above the player's midpoint.
     (0x63a645, "8b45e083c0368945e08b4de483e923894de4"),
     # The player's Draw puts the record's draw point 25 pixels left of and 17 above its own (slots +0x40 and +0x44).
@@ -1323,6 +1348,7 @@ CALLS = {
     0x639b4e: PUSH_EVENT, 0x639d01: "?start_playing@Sprite_Record_Player_X1@@QAEXXZ",
     0x639d92: "?RunClicks@AlpoSprite@@UAEXXZ", 0x639fce: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
     0x639feb: "?RunClicksGrabbed@AlpoSprite@@UAEXPBD@Z", 0x63a13d: "?RunClicksDropped@AlpoSprite@@UAEXPBD0@Z",
+    0x63a52c: "?Draw@AlpoSprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z",
     0x63a082: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a0d7: "?PushGroup@Filmstrip@@QAEXF_N@Z",
     0x63a1d4: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a21f: "?PushGroup@Filmstrip@@QAEXF_N@Z",
     0x63a274: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a2b2: "?PushGroup@Filmstrip@@QAEXF_N@Z",
@@ -2078,6 +2104,33 @@ class InstalledMediaTests(unittest.TestCase):
         self.assertEqual(len({text for _, text in words}), WORD_COUNT)
         self.assertEqual({row["name"]: [text for entry in row["entries"] for _, text in entry["words"]]
                           for row in converted["concepts"] if row["name"] in GLOBAL_WORDS}, GLOBAL_WORDS)
+
+    def test_photable_room_sprites(self):
+        # GetPhotoRectAndList requests the room's direct sprites. The player draws its own attachments.
+        self.assertEqual(self.code(0x504fa4, 4).hex(), "6a006a00")
+        self.assertEqual(self.called(0x504fb7), 0x506140)
+        self.assertEqual(self.called(0x5061fb), 0x5e3a9f)
+        # GetPhotable checks the default-on flag in AlpoSprite. The player and loose disc construct
+        # ToySprite, which calls AlpoSprite. A stain sets the same flag explicitly.
+        self.assertEqual(self.code(0x40e72a, 6).hex(), "8a80de3d0000")
+        self.assertEqual([self.called(at) for at in (0x638c42, 0x63ad2d)], [0x678d58, 0x678d58])
+        self.assertEqual(self.called(0x678de1), 0x63ec5c)
+        for at in (0x63f102, 0x627e88):
+            self.assertEqual(self.code(at, 7).hex(), "c681de3d000001")
+        # A door changes the stain's separate drawing flag. Draw calls AlpoSprite only while set.
+        self.assertEqual(self.code(0x659309, 6).hex(), "888810450000")
+        self.assertEqual(self.code(0x65932e, 6).hex(), "889110450000")
+        self.assertEqual(self.code(0x628b7e, 10).hex(), "8a881045000085c97418")
+        self.assertEqual(self.called(0x628b9b), 0x649942)
+        # The butterfly constructs ToySprite and leaves +0x3dde between the bytes it clears.
+        flowers = pefile.PE(str(GAME / "Resource/Toyz/Flowers.toy"))
+        imports = {item.address: item.name for entry in flowers.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        self.assertEqual(flowers.get_data(0x118f, 6).hex(), "ff1550540010")
+        self.assertEqual(imports[0x10005450], b"??0ToySprite@@QAE@XZ")
+        self.assertEqual(flowers.get_data(0x11ea, 24).hex(), "889edb3d0000889edd3d0000889edf3d0000889ee03d0000")
+        self.assertEqual(flowers.get_data(0x5684 + 0x1f4, 4).hex(), "b8410010")
+        self.assertEqual(flowers.get_data(0x41b8, 6).hex(), "ff2550520010")
+        self.assertEqual(imports[0x10005250], b"?GetPhotable@AlpoSprite@@UBE_NXZ")
 
     def test_the_record_colour_table(self):
         colours = [self.data_string(struct.unpack("<I", self.code(COLOUR_TABLE + 4 * index, 4))[0])

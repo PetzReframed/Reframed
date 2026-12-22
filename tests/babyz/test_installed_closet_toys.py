@@ -1180,6 +1180,20 @@ class InstalledClosetToyTests(unittest.TestCase):
         rest = frames[named_frame(frames, "SPONGE_X1", "RestingA")]
         self.assertEqual((rest["left"], rest["top"], rest["right"], rest["bottom"]), (249, 315, 304, 344))
 
+    def test_treat_and_seed_boxes_stop_a_mismatched_drop_in_a_room(self):
+        # Both GetDropTest routines use the draw point (+0x40) and the half-open band at +0x4528. Inside it
+        # they return 2 for an eligible sprite with room (+0x264), otherwise 1 for an Area host and 0 elsewhere.
+        with pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"), fast_load=True) as exe:
+            for address, flag, cast in ((0x6aa08f, "dc01", "69ae"), (0x6a970e, "d801", "eab7")):
+                code = (
+                    "558bec83ec24894de48d45f8508b4d088b118b4d08ff52408945f08b45e405284500008945f48b4df08b55f48b013b027c32"
+                    "8b4df08b55f48b013b42087d258b4df08b55f48b41043b42047c178b4df08b55f48b41043b420c7d09c745e001000000eb07"
+                    f"c745e0000000008b4de081e1ff00000085c90f84860000008b55088b028b4d08ff90{flag}000025ff00000085c0741e8b4de4"
+                    "8b118b4de4ff926402000025ff00000085c07407b802000000eb538b45e48b88f0430000894dec837dec00742b8b55e48b82"
+                    f"f04300008945e86a0068d0b877006848b777006a008b4de851e8{cast}000083c4148945dceb07c745dc00000000837ddc0074"
+                    "07b801000000eb0233c08be55dc20400")
+                self.assertEqual(exe.get_data(address - 0x400000, len(code) // 2).hex(), code, hex(address))
+
     def test_rag_and_treat_boxes_by_their_own_slots_and_code(self):
         game = Path(GAME_DIR)
         base = 0x10000000

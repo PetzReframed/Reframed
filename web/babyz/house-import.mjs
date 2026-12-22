@@ -109,17 +109,33 @@ export function adoptionFile(storage, source, id, catalog, matches, day, savedTi
   return file;
 }
 
-export async function readAdoptionFile(file, catalog, matches) {
+// Both imports need a separate Baby Book, even when the other baby is at Grandma's.
+function importName(storage, base) {
+  const taken = new Set(bookNames(storage, [...bookOwners(storage).values()]).map(value => value.toLowerCase()));
+  // Keep room for the suffix in a name the original game can still take from the filename.
+  const limit = validBabyStem(base) ? BABY_STEM_LIMIT : BOOK_NAME_LIMIT;
+  let choice = base;
+  for (let i = 2; taken.has(choice.toLowerCase()); i++) {
+    const suffix = " " + i;
+    // A Reframed name may contain a character that uses two UTF-16 units.
+    choice = base.slice(0, limit - suffix.length).replace(/[\ud800-\udbff]$/, "") + suffix;
+  }
+  return choice;
+}
+
+export async function readAdoptionFile(file, storage, catalog, matches, identify) {
   if (!file.size || file.size > LIMIT) throw new Error("Choose a Babyz Reframed adoption file up to 64 KiB.");
   const bytes = await file.arrayBuffer();
   if (bytes.byteLength !== file.size) throw new Error("The whole adoption file could not be read.");
   const data = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
+  if (typeof data?.baby?.name === "string") identify?.(typedBookName(data.baby.name));
   checkAdoption(data, catalog, matches);
-  const {id, baby} = data, additions = [[ADOPTION_PREFIX + id, JSON.stringify(baby)]];
+  const {id, baby} = data, name = importName(storage, baby.name);
+  const additions = [[ADOPTION_PREFIX + id, JSON.stringify({...baby, name})]];
   for (const [field, keyOf] of Object.entries(fields)) {
     if (Object.hasOwn(data, field)) additions.push([keyOf(id), JSON.stringify(data[field])]);
   }
-  return {id, name: baby.name, additions};
+  return {id, name, originalName: baby.name, additions};
 }
 
 export function portraitNotice(save) {
@@ -127,37 +143,34 @@ export function portraitNotice(save) {
     "A saved portrait differs from the usual Babyz format. The original game may not open this file. ";
 }
 
-export async function importHouseBaby(file, storage, selected, confirm, catalog) {
+export async function importHouseBaby(file, storage, selected, confirm, catalog, identify) {
   if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");
   if (!file.size || file.size > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
   const save = new Uint8Array(await file.arrayBuffer());
   if (save.length !== file.size) throw new Error("The whole .baby file could not be read.");
   const {name} = readBabySaveParts(save);
+  // File Manager must recognize the accompanying book even on a cancelled import.
+  const base = typedBookName(name);
+  identify?.(base);
   readCareFields(save);
   if (keptBabies(storage).babies.length >= HOUSE_SAVE_COUNT) {
     throw new Error("This browser already keeps the maximum of " + HOUSE_SAVE_COUNT + " saved babies.");
   }
-  const base = typedBookName(name);
   if (!base) throw new Error("The saved baby's name cannot be used for a Baby Book.");
-  const taken = new Set(bookNames(storage, [...bookOwners(storage).values()]).map(value => value.toLowerCase()));
-  // Keep room for the suffix in a name the original game can still take from the filename.
-  const limit = validBabyStem(base) ? BABY_STEM_LIMIT : BOOK_NAME_LIMIT;
-  let choice = base;
-  for (let i = 2; taken.has(choice.toLowerCase()); i++) {
-    const suffix = " " + i;
-    choice = base.slice(0, limit - suffix.length) + suffix;
-  }
+  const choice = importName(storage, base);
   const layout = savedBabyLayout(save);
   const form = savedBabyAppearance(save, layout);
   const appearance = form ?? selected;
   const copy = name === choice ? save : renameBabySave(save, choice);
-  const missingClothes = layout?.wardrobeAt && catalog &&
-    !nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent));
+  const outfit = layout?.wardrobeAt && catalog ?
+    nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent), true) : undefined;
   const message = "Keep a copy of " + name + (choice === name ? "" : " as " + choice) + " in this browser? " +
     "The house will use " + (form ? "the " : "the selected appearance ") +
     (appearance || "Default (CU)") + " model. Colors, clothes and movement may differ. " +
     (layout ? "" : "Only basic care can be read from this file. ") +
-    portraitNotice(save) + (missingClothes ?
+    portraitNotice(save) + (outfit?.preview ?
+      "Some clothes are unavailable. " + outfit.notice + " The original appearance and portraits stay in the file." :
+      outfit === null ?
       "Some clothes are unavailable. Download .baby keeps the original outfit, appearance and portraits. " +
       "Use Back Up to keep clothing changes here." :
       "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.");

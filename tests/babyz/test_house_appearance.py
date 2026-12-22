@@ -268,7 +268,8 @@ Light.bmp 0
             rows = b"0, 13, 250\n#3\n0, 12, 0\n#2\n0, 12, 50\n#1\n0, 12, 100\n##"
             parts["LNZ", "BABYMASTER"] = MASTER.replace(b"0, 12, 50", rows) + HEAD
             for name in APPEARANCES:
-                parts["LNZ", name] = CU + b"[256 Eyelid Color]\n41\n"
+                style = CU.replace(b"[Move]\n", b"[Move]\n12, 0, 0, 0\n")
+                parts["LNZ", name] = style + b"[256 Eyelid Color]\n41\n"
             path.write_bytes(resource_pe(parts)[0])
             module = PeFile(path)
             pose, = frame_poses(module, [1])
@@ -281,6 +282,14 @@ Light.bmp 0
         self.assertEqual(house["positions"], {"1": {12: [30, 44, 10]}})
         self.assertEqual(house["layers"]["1:2"], pack_layer([(12, 4, 0, 0)]))
         self.assertIn("1:3", house["layers"])
+        # A saved face may need the unprojected points, including frames
+        # used only as an expression layer.
+        geometry = house["projection"].pop("geometry")
+        self.assertEqual(geometry["indices"], [0, 12, 10])
+        self.assertEqual(geometry["percentages"], [100, 50, 0])
+        self.assertEqual(geometry["pairs"], [(1, 2), (1, 3)])
+        self.assertEqual(unpack_frame(geometry["frames"]["1"], 3)[1][:3], [60, 40, 0])
+        self.assertEqual(unpack_frame(geometry["frames"]["2"], 3)[1][:3], [68, 40, 0])
         self.assertEqual(house["projection"], {"ball": 12, "choices": [
             {"positions": {"1": [60, 40, 0]}, "layers": {"1:2": pack_layer([(12, 8, 0, 0)])}},
             None,

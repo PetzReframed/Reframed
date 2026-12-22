@@ -204,8 +204,11 @@ Where the Clothes Closet's page holds the diapers, the [genie's preparer](../../
 - A press on the genie, or Enter or Space while it has the focus, opens or shuts it while the hand holds nothing. A screen reader names it the diaper pail.
 - While the hand carries a dirty diaper whose draw point lies in the drop rectangle, a shut genie opens. The page asks at each move of the pointer.
 - A dirty diaper let go gently in the drop rectangle goes inside. The copy leaves the room together with its place in storage, and the genie shuts with its closing sound. The page takes the gentle release of the closets, a move of less than 30 pixels between the hand's last two samples ([the closets](rooms.md#the-closets)).
+- A Rubber Ducky released gently where the pail overlaps the open [medicine cabinet](rooms.md#the-medicine-cabinet) falls into the room, even when it arrived in the toy chest. The [closet module](../../web/babyz/closet.mjs) still takes a clean diaper where the diaper closet overlaps the pail.
 
-The page keeps the state under `babyz:Clothes Closet:genie`, `1` while the genie is open and `0` while it is shut ([storage](storage.md#what-the-browser-keeps)), and the next load shows a kept open genie without its sound, as `Init` does. It writes the state at each change, where the original writes it as the player leaves the room, because a page can close without a moment to write in. A genie left open in the original game starts shut on the page: the preparer does not read the original's settings for it, as it reads the Nursery's windows with `--window-settings`. In the house, opening the pail displays the [disposal tip](travel.md#the-prepared-house-page). It asks the genie only about a dirty diaper. The answer of 1 for any other sprite keeps that sprite in the room, which the page leaves out: where the genie's drop rectangle reaches into the left edge of the medicine cabinet, by 16 pixels, and of the diaper closet, by 3, a toy or a clean diaper let go gently goes into that closet.
+The pail's drop rectangle reaches 16 pixels into the medicine cabinet and 3 into the diaper closet. `AlpoSprite::RunClicks` asks from front to back and stops at the first answer of 1 or 2 (VA `0x6409e6–0x640afc`). The closets and pail all have sorting offset −50000 (`SpriteContainer::initialize_container`, VA `0x664ad5`, and `DiaperGenie::Init`, room RVA `0x18e1`). For these fixed props `Host::FixZOrder` (VA `0x5e61fc`) sorts by the bottom of the drawn frame. The diaper closet at 383 gets first choice and refuses dirty diapers (VA `0x67e3cc`). The pail at 338 comes next in both states. Its extra 90 pixels count only for the drop test. The cabinet at 327 comes last.
+
+The page keeps the state under `babyz:Clothes Closet:genie`, `1` while the genie is open and `0` while it is shut ([storage](storage.md#what-the-browser-keeps)), and the next load shows a kept open genie without its sound, as `Init` does. It writes the state at each change, where the original writes it as the player leaves the room, because a page can close without a moment to write in. A genie left open in the original game starts shut on the page: the preparer does not read the original's settings for it, as it reads the Nursery's windows with `--window-settings`. In the house, opening the pail displays the [disposal tip](travel.md#the-prepared-house-page).
 
 ## The cry on the changing table
 
@@ -342,11 +345,22 @@ the other pieces. It checks each recognizable garment against the slot, module
 and description in the stock catalog. A damaged slot, an incomplete bubble
 suit or conflicting garments can prevent the outfit from loading.
 
-If the outfit is only partly recognized, **Download .baby** keeps all the
-original clothing records, remembered names and portraits. The new picture
-option requires a complete outfit. **Restore** can bring back care from the
-download while leaving browser clothes alone. Use **Back Up** to take the
-clothes you put on in the house with you.
+For a partly recognized outfit, **Download .baby** and **File Manager**
+keep the unavailable garments in their original slots. The import and
+download messages explain which changes can travel.
+
+- An unavailable accessory keeps its slot even if the baby tries on
+  another accessory of that kind. Other accessories can still change.
+- A missing diaper, item of body clothing, pair of socks or remembered
+  name for a diaper or socks keeps that whole group as saved, including
+  the bubble suit. Only changes to available accessories travel.
+- When only accessories are unavailable, the body clothes, diaper, socks,
+  remembered names and complete bubble suit can change together.
+
+**Restore** checks a partial download by reproducing the permitted changes
+and comparing the whole file. It restores care and keeps the outfit already
+in the browser. **Back Up** carries all the clothes worn in the house.
+A new portrait requires the complete outfit.
 
 In the house or the standalone Clothes Closet, **Download .baby** can carry what the baby wears, including the last diaper and socks under a jumper. This requires a [complete save](save-layout.md#variable-records) and a live drawing with the wardrobe. The page offers the current outfit even when browser storage is unavailable. If **Restore** will replace the outfit, the confirmation says so. A copy downloaded before clothing transfers can bring back the original outfit.
 
@@ -354,9 +368,13 @@ The stock house reads each appearance cache up to its own end marker. Both must 
 
 The [catalog](../../tools/babyz/clothing.py) pairs each converted garment's module name with its art name from string 1002. Both paths must fit the original buffers. `ForceFlatClothingOn` (`0x59788f–0x5978a9`) builds the module path from the file name. `Clot::InitClot` (`0x698e82–0x698ea0`) uses the art name for both the directory and the description. `LoadClothingSpec` checks the module and loads that description (`0x4415cf–0x441603`).
 
-The [writer](../../web/babyz/care-fields.mjs) handles garment kinds 1 through 17 with recognized ASCII module and art names and the complete bubble suit in slots 18 through 20. The suit requires the three modules named by the bath and no garment of kinds 1 to 5. It comes off on load, so a later download includes the replacement diaper. The writer keeps the original outfit if a required garment is missing, the suit is incomplete, the source has an unknown record or uses the reserved slot, or the current clothes cannot be worn together. Use [Back Up](storage.md#back-up) for the browser's wardrobe. The original game's acceptance of changed files has not been tested.
+The [writer](../../web/babyz/care-fields.mjs) follows `Clothing::SaveClothingSpec` (VA `0x441a26`), which writes 196 bytes per garment at the index of its kind. `Clothing::IsBeingWorn` (VA `0x440afb`) checks accessories in slots 8 to 17 only against their own kind. Slots 1 to 7 can affect one another, the remembered diaper and socks, and the bubble suit in slots 18 to 20. The writer protects all of these together when a garment or remembered name in that group is unavailable.
+
+The suit requires the three modules named by the bath and no garment of kinds 1 to 5. It comes off on load, so a later download can include the replacement diaper. An incomplete suit, a malformed record, use of reserved slot zero or an incompatible set of current clothes keeps the whole original outfit. The original game's acceptance of changed files has not been tested.
 
 ## Checks
+
+- [Partial wardrobe checks](../../tests/babyz/partial-wardrobe.test.mjs) use generated saves with a second baby, ancestry and both portraits. They cover an unavailable hat, unavailable socks remembered under a jumper, a suit removed on arrival and malformed records. Restore checks include a replacement hat and changed bytes after a path terminator, both with valid checksums. The [storage checks](../../tests/babyz/babyz-storage.test.mjs) cover the download and File Manager on a model of the house page.
 
 - With `BABYZ_GAME_DIR` set, [`test_installed_clothing.py`](../../tests/babyz/test_installed_clothing.py) checks the routines cited on this page through the executable's export table and the tables of the baby, the clothing readings, `Clot`, the garments, the bubble suit and the goal manager, and the import thunks that the cited code calls. It compares the bytes of every range cited here, the calls, strings, globals and class names that the cited instructions name, the kind table and the jump tables of plans 28 and 30. It checks every clothing module's strings, resources, exports, catalogue, section, kind and sprite class, the White Diaper's rows, the sunglasses' scales, the library's `CLOTHES` model and the sound lists that the game's modules hold. It also checks the Clothes Closet module's mirror, ledge and genie, actions 479, 480, 431 and 441, and the outfit sections and map of `baby.dat`. The [save layout tests](../../tests/babyz/test_save_layout.py) build babies with different outfits and check which garments and remembered names reach the page. Run it with `python -m unittest tests.babyz.test_installed_clothing`.
 - The same test checks the changing table's ledge and the frames, states and actions that the pages hold for it. [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs) plays it with authored frames: the drop and its glide, action 582, the roll, the take-off, action 441 and status 2, and the lift with its clean diaper and its roll. `python -m tests.babyz.check_browser_authored_nursery --changing-table-only` does the same in Chromium through the production handler, and the full run includes it.
@@ -401,6 +419,7 @@ The [writer](../../web/babyz/care-fields.mjs) handles garment kinds 1 through 17
 
 ## Bugs
 
+- [The medicine cabinet took toys through the diaper pail](bugs/port/diaper-genie-cabinet-overlap.md)
 - [Lifting a baby out of the bath left the water silent](bugs/port/lifting-a-baby-out-of-the-bath.md)
 - [Bath water slowed after a lift](bugs/port/slow-empty-tub.md)
 - [Removing a garment behind another](bugs/port/removing-a-garment-behind-another.md)

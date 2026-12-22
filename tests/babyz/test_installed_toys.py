@@ -437,7 +437,8 @@ EXE_CODE = (
     # 0x4614 and 0x4608) and goes to the target with LocomoteToSprite1. Step 1 fails the plan for a baby that holds
     # nothing and asks for a kept word (VocalizationToken::IsSet, 0x5993e8) at a percent draw below 1 (slot +0x5a8).
     # Step 2 goes to step 8, or for a kept word at a percent draw below 80 to step 4, pushing event 26 to a target that
-    # is a baby (PushEvent, slot +0x410, GetIsBaby, slot +0x1c). Step 4 asks for the kept word and watches the target
+    # is a baby (PushEvent, slot +0x410, GetIsBaby, slot +0x1c). For the cursor the jump at 0x569316 lands on
+    # the push of step 4 at 0x569348, skipping only PushEvent. Step 4 asks for the kept word and watches the target
     # with the sitting action (slots +0x994 and +0x840), step 6 goes back to step 4 at a percent draw below 75
     # (SetupGoToStep, slot +0x68), and step 8 clears byte 0x760c and calls DropSprite1(0) (slot +0x7c8). Step 10 goes
     # to step 36 for a target that is not a baby. Step 12 notes the time for the baby target

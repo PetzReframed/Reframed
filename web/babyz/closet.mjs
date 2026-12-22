@@ -91,12 +91,13 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   let countTimer = null, buttonTimer = null, pointer = null, at = null;
   const closet = {position: start, counts: slots.map(() => 0), slots, columns, isOpen};
   // SpriteCloset::toy_can_be_instantiated (VA 0x6605f7) checks the unique flag for both drawing and pickup.
-  // A book can be in another room or hidden inside the Frog. Hidden models and returned books have no slot.
+  // GetHostList searches this area and its child hosts (0x660667, 0x66068d). A packed book travels with
+  // the chest even when its hidden SVG still belongs to the room where the hand packed it.
   function available(item) {
     if (item.dataset.unique === undefined) return true;
     const copies = doc.querySelectorAll(`[data-toy-kind="${item.dataset.takes}"]`);
-    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined ||
-                                      toy.ownerSVGElement.getAttribute("display") !== "none");
+    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined || toy.closest(".scene") === scene &&
+      (toy.dataset.shelfSlot !== undefined || toy.ownerSVGElement.getAttribute("display") !== "none"));
   }
   closet.entryAt = slot => slot + closet.position * columns;
   closet.itemAt = slot => items.find(item => Number(item.dataset.slot) === slot &&
@@ -231,10 +232,14 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
 // in the closet's EntireArea rectangle (data-drop) and the toy's flags share a bit with the closet's category. Every
 // toy the pages carry is caseable and holds no character, so the closet takes it. The preparer lists the kinds whose
 // flags match as data-keeps.
-export function closetTaking(scene, kind, point) {
+// The Clothes Closet's genie shares the closets' -50000 offset, so Host::FixZOrder (VA 0x5e61fc) draws it in
+// front of the medicine cabinet and behind the diaper closet. Only a closet in front can take a toy over the genie.
+export function closetTaking(scene, kind, point, genieBottom = -Infinity) {
   for (const svg of Array.from(scene.querySelectorAll(".closet-contents[data-keeps]")).reverse()) {
     const closet = closets.get(svg.id);
-    if (closet?.isOpen() && inside(rects(svg.dataset.drop)[0], point) &&
+    if (!closet?.isOpen()) continue;
+    const area = rects(svg.dataset.drop)[0];
+    if (area[3] >= genieBottom && inside(area, point) &&
         svg.dataset.keeps.split(",").includes(kind)) return closet;
   }
   return null;
@@ -245,8 +250,8 @@ export function closetTaking(scene, kind, point) {
 // kitchen-fridge.mjs).
 export function bindClosetDrops(doc) {
   doc.addEventListener("babyz-closet-drop", event => {
-    const {kind, point, scene} = event.detail;
-    if (closetTaking(scene, kind, point)) event.preventDefault();
+    const {kind, point, scene, genieBottom} = event.detail;
+    if (closetTaking(scene, kind, point, genieBottom)) event.preventDefault();
   });
 }
 

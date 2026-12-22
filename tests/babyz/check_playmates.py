@@ -130,7 +130,11 @@ def check_playmates(browser, house, *, visit, name_baby):
             page.locator("#adoption-confirm").click()
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         guests = (first, twin)
-        expect(page.locator("#second-chair")).to_have_attribute("display", "none")
+        pair = page.locator('.scene[data-room="Playroom"]')
+        expect(pair.locator("use[data-house-baby]")).to_have_count(2)
+        expect(pair.locator("svg[data-playmate]")).to_have_attribute("aria-label", twin)
+        expect(pair.locator("use[data-playmate]")).to_be_visible()
+        expect(page.locator("#second-chair")).not_to_have_attribute("display", "none")
         # The house joins the playmates on the document event. Read their private groups
         # when that event reaches the window, before either entry clock can advance.
         page.add_init_script("""document.addEventListener("babyz-bind-playmate", ({detail}) => {
@@ -144,7 +148,7 @@ def check_playmates(browser, house, *, visit, name_baby):
                 return frame && [href, frame.dataset.states, !!frame.dataset.liveFrame, !!frame.dataset.pickupSequence];
             });
         }, {once: true})""")
-        apply_guests(page, guests, True)
+        apply_guests(page, (first,), True)
         entries = page.evaluate("window.guestEntries")
         assert entries == [["#playmate1-idle-2-0", "2,2", True, True],
                            ["#playmate2-idle-4-0", "4,4", True, True]], entries
@@ -203,6 +207,12 @@ def check_playmates(browser, house, *, visit, name_baby):
                 expect(visited.locator("#second-chair")).to_be_visible()
                 expect(visited.locator("#second-chair [data-second-chair-frame]")).to_have_count(12)
         expect(audience.locator("option:checked")).to_have_text(twin)
+
+        # Reopen the house without the temporary state a previous tab could pass on.
+        page.evaluate("sessionStorage.clear()")
+        page.reload(timeout=60000)
+        expect(page.locator("#babyz-stock-name")).to_have_value(active)
+        see_group(page, guests)
         apply_guests(page, guests, False)
         open_menu(page, "speech")
         expect(audience).to_be_hidden()

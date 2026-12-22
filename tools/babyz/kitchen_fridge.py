@@ -8,7 +8,7 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.ui_assets import sprite_png
 from tools.babyz.kitchen_preview import draw_layers
-from tools.babyz.nursery_browser import filmstrip_group, image_source, sound_bank
+from tools.babyz.nursery_browser import filmstrip_group, image_source, sound_bank, toy_class_setting
 from tools.babyz.nursery_preview import draw_frame, named_frame
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
@@ -201,7 +201,7 @@ def food_view(toy: str, module: PeFile, name: str, colors: list[str], width: int
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{slug(toy)}" role="img" '
             f'aria-label="{toy}" data-hold-magic="{HOLD_MAGIC[0]},{HOLD_MAGIC[1]}" data-flavor="{flavor}" '
             f'data-capacity="{CAPACITY}" data-taken="0" data-food-kind="{slug(toy)}"{marked} display="none" '
-            f'transform="translate(0 0)">'
+            f'transform="translate(0 0)"{toy_class_setting(module)}>'
             f'<rect x="{left}" y="{top}" width="{right - left}" '
             f'height="{bottom - top}" fill="none" pointer-events="all" cursor="grab"/>{images}</g>{model}</svg>')
 
@@ -212,10 +212,14 @@ def cabinet_model(game_dir: Path, toy: str, colors: list[str], slots: list) -> s
     from tools.babyz.closet import module_string
     module = PeFile(game_dir / "Resource/Toyz" / f"{toy}.toy")
     away = frames_of(module, module_string(module, 1002).upper() + "_AWAY")
+    return shelf_picture(away, colors, slots, f'data-caseable="{slug(toy)}"')
+
+
+def shelf_picture(away: list, colors: list[str], slots: list, attributes: str) -> str:
     places = [away_place(away, index, rect) for index, rect in enumerate(slots)]
     images = "".join(frame_image(away[index], colors, f'data-away-frame="{index}"')
                      for index in sorted({index for index, _, _ in places}))
-    return (f'<g data-caseable="{slug(toy)}" data-places="{json.dumps(places, separators=(",", ":"))}">'
+    return (f'<g {attributes} data-places="{json.dumps(places, separators=(",", ":"))}">'
             f'{images}</g>')
 
 
@@ -252,7 +256,7 @@ def microwave_view(frames: list[dict], colors: list[str]) -> str:
 
 
 def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, language: str,
-                cabinet: dict, freezer: dict, *, walls=(), caseable=(), microwave=()) -> dict:
+                cabinet: dict, freezer: dict, *, walls=(), caseable=(), microwave=(), visitors=()) -> dict:
     """The doors, their shelf places, the stored and movable foods, and the recordings of the doors and foods."""
     frames = frames_of(room, CABINET)
     area = frames[named_frame(frames, CABINET, "EntireArea")]
@@ -302,6 +306,9 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     steam = steam_view(library, colors) if microwave and library else ""
     oven = microwave_view(microwave, colors) if microwave else ""
     models = "".join(cabinet_model(game_dir, toy, colors, all_slots) for toy in caseable)
+    local = {slug(toy) for toy in caseable}
+    models += "".join(shelf_picture(away, colors, all_slots, f'data-shelf-kind="{kind}"')
+                      for kind, away, _ in visitors if kind not in local)
     stored, foods = stored_toys(game_dir, colors, all_slots)
     contents = (f'<svg class="fridge-contents" id="kitchen-fridge" viewBox="0 0 {width} {height}" data-open="false" '
                 f'data-container="{rect_list([container])}" data-opening="{rect_list([opening])}" '

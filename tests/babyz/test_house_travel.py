@@ -309,6 +309,12 @@ class HousePageTests(unittest.TestCase):
             (_, portrait), = page.having("id", "babyz-stock-portrait")
             self.assertEqual((portrait["width"], portrait["height"]), ("200", "150"))
             self.assertIn("hidden", portrait)
+            (_, candidate), = page.having("id", "house-adopt-portrait")
+            self.assertEqual((candidate["width"], candidate["height"]), ("200", "150"))
+            self.assertIn("hidden", candidate)
+            (_, variation), = page.having("id", "house-adopt-variation")
+            self.assertEqual(variation["type"], "button")
+            self.assertIn("disabled", variation)
             for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits",
                              "babyz-playmates", "babyz-playmates-list"):
                 self.assertEqual(len(page.having("id", panel_id)), 1)
