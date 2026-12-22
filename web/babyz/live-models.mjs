@@ -344,6 +344,7 @@ export function houseAppearance(source, name, saved, seed) {
     if (saved.scales && (saved.scales.points !== originalScales.points || saved.scales.balls !== originalScales.balls)) {
       form = {...form, scales: saved.scales};
     }
+    if (saved.headLimits && form.head) form = {...form, head: {...form.head, ...saved.headLimits}};
     if (saved.drawSmallBalls !== undefined) form = {...form, drawSmallBalls: saved.drawSmallBalls};
     if (saved.drawLinesBeforeBalls !== undefined) form = {...form, drawLinesBeforeBalls: saved.drawLinesBeforeBalls};
     const count = form.balls.length;

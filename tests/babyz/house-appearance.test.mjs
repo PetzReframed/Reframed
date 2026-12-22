@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {adoptionPortrait, babyHeadshot, drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
 
+import {createLook} from "../../web/babyz/look.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
 import {savedBabyAppearance} from "../../web/babyz/save-copy.mjs";
 import {newBabyTraits} from "../../web/babyz/storage.mjs";
@@ -175,6 +176,36 @@ test("a new portrait uses the imported baby's weight changes under its clothes",
   }
   assert.deepEqual(source, portraitHouse());
   assert.deepEqual(bytes, before);
+});
+
+test("an imported baby's head stops at its saved limits when looking either way", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.head = {neck: 0, balls: [1], yaw: [-35, 35], pitch: [-20, 25]};
+  const before = structuredClone(source);
+  function read(yaw, pitch = "-6 9", name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little one]", name + ".lnz", "[Head Rotation Limits]", yaw,
+      "[Head Tilt Limits]", pitch, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText, matchingCaches})).materials);
+  }
+  const view = read("-12, 7");
+  const look = createLook(view.head);
+  for (const side of [-1, 1]) {
+    look.earCock({turn: 0, aims: [side * 30, side * 20, 0]});
+    for (let i = 0; i < 16; i++) look.step();
+    assert.deepEqual(look.head(), side < 0 ? [-12, -6, 0] : [7, 9, 0]);
+  }
+  assert.deepEqual(view.head.balls, [1]);
+  assert.deepEqual(read("0 0", "-128 128").head, {...form.head, yaw: [0, 0], pitch: [-128, 128]});
+  for (const bad of ["5 20", "-20 -5", "3", "-129 0", "0 129", "-20 30 0", "-.5 2",
+    "-4 4\n-1 6", "-4 4\n[Head Rotation Limits]\n-3 7"]) {
+    assert.deepEqual(read(bad).head, {...form.head, pitch: [-6, 9]}, bad);
+  }
+  assert.deepEqual(read("-6 6", "invalid").head, {...form.head, yaw: [-6, 6]});
+  assert.deepEqual(read("-6 6", "-4 4", "AG").head, form.head);
+  assert.deepEqual(read("-6 6", "-4 4", "AB", false).head, form.head);
+  assert.deepEqual(source, before);
+  delete form.head;
+  assert.equal(read("-4 4").head, undefined);
 });
 
 test("a matched saved body keeps its point scale, ball size and drawing switches", () => {

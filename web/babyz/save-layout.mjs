@@ -38,8 +38,9 @@ function savedLinez(cache, formOnly = false) {
         section === "[linez]" ? lines : section === "[eyelash info]" ? lashes :
         section === "[thin/fat]" ? thinFat : null;
       if (section === "[default scales]" || section === "[draw small balls]" ||
-          section === "[draw linez before ballz]") {
-        // Each setting has one section, with a single number on each row.
+          section === "[draw linez before ballz]" || section === "[head rotation limits]" ||
+          section === "[head tilt limits]") {
+        // Keep one copy of each setting. A duplicate invalidates only that setting.
         rows = display.has(section) ? null : [];
         display.set(section, rows);
       }
@@ -85,6 +86,15 @@ function savedLinez(cache, formOnly = false) {
                                  ["[draw linez before ballz]", "drawLinesBeforeBalls"]]) {
     const flag = display.get(section);
     if (flag?.length === 1 && flag[0].length === 1 && [0, 1].includes(flag[0][0])) result[field] = !!flag[0][0];
+  }
+  // Head turns use signed 256ths of a turn and include the neutral pose.
+  for (const [section, axis] of [["[head rotation limits]", "yaw"], ["[head tilt limits]", "pitch"]]) {
+    const rows = display.get(section);
+    if (rows?.length !== 1 || rows[0].length !== 2) continue;
+    const [low, high] = rows[0];
+    if (low >= -128 && low <= 0 && high >= 0 && high <= 128) {
+      (result.headLimits ??= {})[axis] = [low, high];
+    }
   }
   // Keep the stock section if even one ball has invalid or excessive drawing parameters.
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&

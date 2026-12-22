@@ -478,12 +478,15 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         sections["default scales"] = ["90", "115"]
         sections["draw linez before ballz"] = ["0"]
         sections["draw small balls"] = ["0"]
+        sections["head rotation limits"] = ["-12 16"]
+        sections["head tilt limits"] = ["-8 5"]
         reference = packed_form(live_frames(module, colors, {0: poses[0]}, sections))
         cache = ("[Texture List]\n" + "\n".join(sections["texture list"]) + "\n[Ballz Info]\n" +
                  "\n".join(sections["ballz info"]) + "\n[256 Eyelid Color]\n41\n[Paint Ballz]\n" +
                  "\n".join(paint) + "\n[Add Ball]\n" + "\n".join(added) + "\n[Linez]\n" +
                  "\n".join(lines) + "\n[Eyelash Info]\n" + "\n".join(sections["eyelash info"]) +
-                 "\n[Default Scales]\n90\n115\n[Draw Linez Before Ballz]\n0\n[Draw Small Balls]\n0\n").encode("ascii")
+                 "\n[Default Scales]\n90\n115\n[Draw Linez Before Ballz]\n0\n[Draw Small Balls]\n0\n" +
+                 "[Head Rotation Limits]\n-12 16\n[Head Tilt Limits]\n-8 5\n").encode("ascii")
         save = house_save(1_800_000_000, cache=cache, variation_seed=1)
         script = """
 import assert from "node:assert/strict";
@@ -499,6 +502,7 @@ assert.notEqual(variationSeed, seed);
 assert.equal(variationSeed, 1);
 const shown = houseAppearance(house, appearance, materials, variationSeed);
 assert.deepEqual(shown.scales, reference.scales);
+assert.deepEqual(shown.head, reference.head);
 assert.equal(shown.drawSmallBalls, reference.drawSmallBalls);
 assert.equal(shown.drawLinesBeforeBalls, reference.drawLinesBeforeBalls);
 assert.deepEqual(shown.lines, reference.lines);
