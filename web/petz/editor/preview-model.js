@@ -1,4 +1,5 @@
 import { encodeLnzText } from "./lnz-text.js";
+import { lnzNumberTokens } from "./lnz-fields.js";
 import { lnzSections, readBreedModule } from "../custom-breed-file.js";
 import { decodeRawFrameDirectory } from "../raw-frame-directory.js";
 import { decodeRawBallFrame } from "../raw-frame-data.js";
@@ -40,11 +41,8 @@ const int32 = value => Number.isInteger(value) && value >= -2147483648 && value 
 const whole = value => value + 0;
 const title = word => word[0].toUpperCase() + word.slice(1);
 const rows = (sections, name) => sections.get(name) ?? [];
-// assets.py numbers: the numbers at the start of a row (the same rule lnz-fields.js reads its tokens by).
-const numbers = line => {
-  const prefix = /^[\s,\d.+-]+/.exec(line);
-  return prefix ? Array.from(prefix[0].matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/g), match => Number(match[0])) : [];
-};
+// assets.py numbers: the numbers at the start of a row.
+const numbers = (line, section) => Array.from(lnzNumberTokens(line, section), match => Number(match[0]));
 const MAX_DEFINITION = 262144;
 // Body categories 1 to 20 (the original's DAT_005aaaa0 order); category 16 has no named section.
 export const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left leg balls", "right hand balls",
@@ -431,7 +429,7 @@ function paintballSpecs(sections, ballCount, colors) {
     return colors[resolved];
   };
   return list.map(line => {
-    const row = numbers(line);
+    const row = numbers(line, "paint ballz");
     if (![11, 12].includes(row.length) || !row.every(Number.isFinite)) fail("model.paintValues");
     if (row.some((value, index) => (index < 2 || index >= 5) && !int32(value))) {
       fail("model.paintIntegers");
@@ -594,17 +592,22 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
   }
   applyNoTextureRotate(balls, adult, master);
   const own = balls.slice(0, count), inBase = row => row.start < count && row.end < count;
-  const lines = [], addedLines = [], linePositions = [];
-  geometry.lines.forEach((line, index) => {
-    if (inBase(line)) lines.push(line);
-    else {
-      addedLines.push(line);
-      linePositions.push(index);
-    }
-  });
+  function splitConnections(rows) {
+    const base = [], added = [], positions = [];
+    rows.forEach((row, index) => {
+      if (inBase(row)) base.push(row);
+      else {
+        added.push(row);
+        positions.push(index);
+      }
+    });
+    return [base, added, positions[0] < base.length ? positions : null];
+  }
+  const [lines, addedLines, linePositions] = splitConnections(geometry.lines);
+  const [whiskers, addedWhiskers, whiskerPositions] = splitConnections(geometry.whiskers);
   const model = {
     baseBallCount: count, geometryVersion: 2, breed: file.replace(/\.[^.]*$/, ""), species,
-    balls: own, lines, whiskers: geometry.whiskers.filter(inBase),
+    balls: own, lines, whiskers,
     paintballs: geometry.paintballs.filter(row => row.ball < count),
     frames: geometry.frames.map(frame => frame.slice(0, count)),
     frameHeadings: frames.map(() => null), animation, animationCount: animations.length, frameIds: null,
@@ -620,8 +623,10 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
     moves: moveSpecs(adult, count), projections: projectBallSpecs(adult, geometry.balls.length),
     attachments: {
       balls: balls.slice(count), lines: addedLines,
-      ...(linePositions.length && linePositions[0] < lines.length ? { linePositions } : {}),
-      whiskers: geometry.whiskers.filter(row => !inBase(row)), paintballs: geometry.paintballs.filter(row => row.ball >= count),
+      ...(linePositions && { linePositions }),
+      whiskers: addedWhiskers,
+      ...(whiskerPositions && { whiskerPositions }),
+      paintballs: geometry.paintballs.filter(row => row.ball >= count),
     },
   };
   // The juvenile definition is checked as a complete geometry of the same skeleton.

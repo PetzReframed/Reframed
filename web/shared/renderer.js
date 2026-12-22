@@ -483,6 +483,7 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
           ctx.restore();
           continue;
         }
+        if (tip.whiskerTransparent) continue;
         ctx.strokeStyle = tip.color;
         ctx.lineWidth = 1;
         ctx.lineCap = "butt";

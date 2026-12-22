@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {nativePaintballGeometry} from '../../web/shared/paintball-geometry.js';
 import {createNativeBallzPaint} from '../../web/petz/native-ballz-paint.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeBallzPaintStackBytes:n=>new Uint8Array(n).fill(0xa5)},alloc=n=>world.allocateNativePetConstruction(n);
@@ -13,6 +14,17 @@ test('PaintBall caches normalized integer position by parent size and refreshes 
  const f=fixture(),point={};const pen=f.api.prepare(f.paint,10,point);assert.deepEqual(point,{field0:0,field4:0,field8:-5});assert.deepEqual([pen.field20,pen.field24,pen.field28,pen.field2c],[0,0,6,6]);assert.equal(pen.field4,24);assert.equal(f.heap.bytes(pen).byteOffset-f.paint.byteOffset,0x4c);
  f.d.setFloat64(0,1,true);f.d.setInt32(0x38,31,true);f.api.prepare(f.paint,10,point);assert.equal(point.field0,0);assert.equal(pen.field4,31);
  f.api.prepare(f.paint,12,point);assert.deepEqual(point,{field0:4,field4:0,field8:-4});assert.equal(f.d.getInt32(0x20,true),6);
+});
+test('opposed age normals reach the native signed offset sentinel and cull the neutral projected mark',()=>{
+ const {api,paint,d}=fixture(),point={};
+ for(const offset of [0,8,16])d.setFloat64(offset,NaN,true);
+ d.setUint8(0x44,1);
+ api.prepare(paint,20,point);
+ assert.deepEqual(point,{field0:-2147483648,field4:-2147483648,field8:-2147483648});
+ assert.equal(api.place(paint,point,{field0:-10,field4:-10,field8:11,fieldc:11}),false);
+ const mark={parentExtent:21,sizePercent:50,direction:[0,0,-1],project:true};
+ assert.ok(nativePaintballGeometry(mark));
+ assert.equal(nativePaintballGeometry({...mark,cancelledDirection:true}),null);
 });
 test('placement rejects projected back face before rectangle writes and retains center prefix on front-axis rejection',()=>{
  const f=fixture(),point={};f.api.prepare(f.paint,10,point);const parent={field0:10,field4:20,field8:30,fieldc:40};

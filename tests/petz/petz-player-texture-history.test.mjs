@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { playerPoseGeometry } from "../../web/petz/player/scene.js";
 import { BaseTexturePreview, prepareNativeDepthOrder } from "../../web/petz/texture-body.js";
+import { applyNativeColorState, NATIVE_COLOR_STATE_BYTES } from "../../web/petz/color-state.js";
 import { NativeFuzzLookup } from "../../web/shared/ball-surface.js";
 import { texturePlacement, traceTexturePlacement } from "../../web/shared/texture-placement.js";
 
@@ -27,6 +28,39 @@ test("Player keeps the previous draw order within the four-unit depth threshold"
   const first = orders([9], history), next = orders([-1], history);
   assert.deepEqual([...first, ...next], orders([9, -1]));
   assert.notDeepEqual(next, orders([-1]));
+});
+
+test("whiskers keep their original palette index after painting, even with identical RGB entries", () => {
+  const palette = Array(256).fill("#112233");
+  palette[75] = "#aa8877";
+  const ball = colorIndex => ({ colorIndex, color: palette[colorIndex], radius: 4, visible: true,
+    texture: -1, outline: -1, outlineColor: null, fuzz: 0 });
+  const body = { baseBallCount: 2, attachmentMode: "raw-parent-offsets", palette, lines: [], whiskers: [{ start: 0, end: 1 }, { start: 0, end: 2 }],
+    balls: [ball(65), { ...ball(253), whiskerTip: true }, { ...ball(252), whiskerTip: true }],
+    frames: [[[0, 0, 0], [9, 3, 0], [5, 1, 0]]], frameRadii: [[4, 4, 4]], frameRotations: [Array(3).fill([0, 0, 0])] };
+  const paint = new Uint8Array(NATIVE_COLOR_STATE_BYTES);
+  paint[9] = paint[10] = 1;
+  paint[0x244 + 4] = 75;
+  paint[0x244 + 8] = 253;
+  const painted = applyNativeColorState(body, paint);
+  function draw(nativeWhiskers, transparentIndex, sample = 12) {
+    const strokes = [];
+    const context = { canvas: { width: 32, height: 32 }, save() {}, restore() {}, translate() {},
+      drawImage() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() { strokes.push(this.strokeStyle); } };
+    const preview = new BaseTexturePreview(painted, new Map(), {
+      fur: new NativeFuzzLookup(() => 0), nativeWhiskers, transparentIndex,
+      whiskerTwitchFrames: nativeWhiskers ? [{ counter: 6, samples: [sample, 12] }] : null,
+    });
+    try {
+      preview.draw(context, 0, true, { clear: false, shadow: false, surface: image => image });
+      return nativeWhiskers ? [...preview.whiskerSurfaces.values()].map(row => row && row.image.width) : strokes;
+    } finally { preview.dispose(); }
+  }
+  assert.deepEqual(draw(true, 253), [null, 6]);
+  assert.deepEqual(draw(true, null), [10, 6]);
+  assert.deepEqual(draw(false, 253), ["#112233"]);
+  assert.deepEqual(draw(false, null), ["#112233", "#112233"]);
+  assert.throws(() => draw(true, 253, null), /Missing native whisker random sample/);
 });
 
 test("two Player poses keep the same coat and hidden paint offsets as a continuous clip", () => {

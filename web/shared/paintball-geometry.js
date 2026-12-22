@@ -1,11 +1,11 @@
 import { nativeBallSize } from "./ball-surface.js";
-import { rotateRawPoint, rotateHeadPoint, rotateNativeActorPoint, validateNativeActorRotations,
+import { rotateRawPoint, rotateNativeAddedOffset, rotateHeadPoint, rotateNativeActorPoint, validateNativeActorRotations,
   validateNativeCoordinateTransforms } from "./texture-orientation.js";
 import { validateAddedActivityFrames, ballVisibleAtFrame } from "./renderer.js";
 
 const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
 
-export function nativePaintballGeometry({ parentExtent, sizePercent, direction, project = true,
+export function nativePaintballGeometry({ parentExtent, sizePercent, direction, project = true, cancelledDirection = false,
   rotation = [0, 0, 0], headRotation = null, torsoRotation = null, actorYaw = 0, cameraAngle = 0, actorRotation = null }) {
   if (!Number.isInteger(parentExtent) || parentExtent < 0 || parentExtent > 128 ||
       !Number.isInteger(sizePercent) || sizePercent < 0 || sizePercent > 100 || typeof project !== "boolean") {
@@ -25,7 +25,10 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
   if (!length || !Number.isFinite(length)) throw new Error("Paintball direction must have a finite nonzero length.");
   const normal = direction.map(value => value / length), normalLength = Math.hypot(...normal);
   const parentSize = parentExtent - 1, radius = Math.trunc(parentSize / 2);
-  let point = rotateRawPoint(normal.map(value => round(value * radius / normalLength)), rotation);
+  // PaintBall::Prepare stores the x87 indefinite signed integer on each
+  // axis when averaging produced a zero normal. Rotate before projection.
+  let point = cancelledDirection ? rotateNativeAddedOffset(Array(3).fill(-0x80000000), rotation)
+    : rotateRawPoint(normal.map(value => round(value * radius / normalLength)), rotation);
   if (headRotation !== null) point = rotateHeadPoint(point, headRotation);
   if (torsoRotation !== null) point = rotateHeadPoint(point, torsoRotation);
   point = actorRotation === null ? rotateHeadPoint(point, [actorYaw, 0, 0]) : rotateNativeActorPoint(point, actorRotation);
@@ -40,16 +43,19 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
   const [x, y, z] = point;
   if (project) {
     if (z >= 0) return null;
-    diameter = Math.trunc(Math.imul(diameter, Math.min(radius, -z)) / radius);
+    diameter = Math.trunc(Math.imul(diameter, Math.min(radius, (-z) | 0)) / radius);
     if (diameter <= 1) return null;
   }
   if (diameter < 1) return null;
   let center = [x, y];
   if (z > 0) {
     if (x === 0 && y === 0) return null;
-    const distance = Math.hypot(x, y);
-    center = [x, y].map(value => round(value * (radius + z) / distance));
+    const distance = Math.sqrt((Math.imul(x, x) + Math.imul(y, y)) | 0);
+    if (!distance) return null;
+    center = [x, y].map(value => round(Math.imul(value, radius + z) / distance));
   }
+  // An indefinite offset can leave the entire marking beyond any parent.
+  if (cancelledDirection && center.some(value => Math.abs(value) > 128)) return null;
   const extent = diameter + 1, half = Math.trunc(extent / 2);
   const left = center[0] - half, top = center[1] - half;
   return { point, center, diameter, extent, bounds: { left, top, right: left + extent, bottom: top + extent } };
@@ -111,7 +117,7 @@ export function preparePaintballFrames(model, cameraAngle = 0) {
     if (!ballVisibleAtFrame(model, mark.ball, frame)) return null;
     return nativePaintballGeometry({
       parentExtent: nativeBallSize(radii[mark.ball], ball.fuzz).extent,
-      sizePercent: mark.sizePercent, direction: mark.direction, project: mark.project,
+      sizePercent: mark.sizePercent, direction: mark.direction, project: mark.project, cancelledDirection: mark.cancelledDirection,
       rotation: model.frameRotations[frame][mark.ball],
       headRotation: head.has(mark.ball) ? model.headRotationFrames[frame] : null,
       actorYaw: model.motionFrames?.[frame].yaw ?? 0, cameraAngle,

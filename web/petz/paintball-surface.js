@@ -13,8 +13,7 @@ function markings(model) {
         !Number.isInteger(mark.colorIndex) || mark.colorIndex < 0 || mark.colorIndex > 255) {
       throw new Error("Paintball rendering has invalid parent, texture or color metadata.");
     }
-    validateClippedMaterial(mark);
-    if (model.balls[mark.ball].outline === -3) throw new Error("Paintballs on layered-highlight parents are not yet supported.");
+    validateClippedMaterial(mark, true);
   }
   if (model.nativeColorState === undefined) return rows;
   if (!Array.isArray(model.palette) || model.palette.length < 245 || model.palette.length > 256) {
@@ -23,7 +22,7 @@ function markings(model) {
   return rows.map(mark => {
     const color = nativePaintballColor(mark, model.nativeColorState?.groupColors, 0);
     const resolved = { ...mark, colorIndex: color.colorIndex, color: model.palette[color.paletteIndex] };
-    validateClippedMaterial(resolved);
+    validateClippedMaterial(resolved, true);
     return resolved;
   });
 }
@@ -61,7 +60,7 @@ export function paintballTextureRequests(model) {
 }
 
 export function paintballClipGeometry(parent, geometry, fuzz) {
-  const clip = nativeClippedCircleGeometry(parent, geometry, fuzz);
+  const clip = nativeClippedCircleGeometry(parent, geometry, fuzz, true);
   return clip && clip.parentSize >= 4 ? clip : null;
 }
 
@@ -69,7 +68,7 @@ export function rasterNativePaintball({ parent, geometry, mark, lookup, source =
   transparentIndex = null }) {
   const size = nativeBallSize(parent.radius, parent.fuzz, parent.outline).size;
   return rasterNativeClippedCircle({ parent, geometry: size >= 4 ? geometry : null,
-    material: mark, lookup, source, horizontal, vertical, transparentIndex });
+    material: mark, lookup, source, horizontal, vertical, transparentIndex, paint: true });
 }
 
 export function preparePaintballRendering(model, pixels, parentTextures, cameraAngle = 0, parentAdmission = null, history = null) {

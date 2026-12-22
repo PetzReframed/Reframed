@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {nativePaintballGeometry} from '../../web/shared/paintball-geometry.js';
+import {visibleModel} from '../../web/petz/player/appearance.js';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {previewDefinitions} from '../../web/petz/editor/saved-appearance.js';
 import {createPreviewModels} from '../../web/petz/editor/preview-model.js';
@@ -405,6 +407,23 @@ test('a growing pet blends base fur and matching marks independently on each par
    assert.ok(mark.direction.every((v,i)=>Math.abs(v-direction[i])<1e-12));
    assert.deepEqual([model.paintballs.length,second.ball,second.sizePercent,second.fuzz],[2,67,60,2]);
    assert.ok(binaryAlpha(drawFrames(renderer,[0]).frames));
+  }finally{renderer.dispose();}
+ }
+});
+
+test('a projected marking does not snap to the adult side at the midpoint of opposing normals',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),master=speciesResource(reader,breed)('LNZ','CATMASTER');
+ const stage=z=>definition().replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,50,0,0,z,30,-1,0,-1,0,-1));
+ const appearance={...APPEARANCE,adult:stage(-1),juvenile:stage(1)};
+ const loaded=await loadClip({models,breed,appearance,clip:0});
+ for(const age of [55,56,57]){
+  const renderer=clipRenderer(loaded,{...appearance,age},{master});
+  try{
+   for(const model of [renderer.model,visibleModel(renderer.model)]){
+    const [mark]=model.paintballs;
+    assert.equal(Boolean(mark.cancelledDirection),age===56);
+    assert.equal(Boolean(nativePaintballGeometry({...mark,parentExtent:21})),age===57);
+   }
   }finally{renderer.dispose();}
  }
 });

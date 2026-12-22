@@ -114,6 +114,21 @@ function assembled(adult=ADULT,juvenile=JUVENILE,animation=0,master=MASTER){
   master:lnzSections(encodeLnzText(master)),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[animation]),animation,palette:PALETTE});
 }
 
+test('native exponents in paint normals preserve the remaining marking fields',()=>{
+ const preview=line=>assembled(ADULT.replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),line)).paintballs[0];
+ const mark=preview('6,50,1e-005,-2.5E-006,+.1e+001,30,-1,0,-1,2,-1,0');
+ assert.deepEqual(mark.direction,[1e-5,-2.5e-6,1]);
+ assert.deepEqual([mark.colorIndex,mark.colorGroup,mark.project],[30,2,false]);
+ for(const normal of ['1e','1e--5','1e309','1e-005.1','1e'+'0'.repeat(26)]){
+  assert.throws(()=>preview(row(6,50,normal,1,0,30,-1,0,-1,2,-1)),{code:'model.paintValues'});
+ }
+ for(const index of [0,1,5,6,7,8,9,10,11]){
+  const fields=[6,50,0,1,0,30,-1,0,-1,2,-1,0];
+  fields[index]+='e0';
+  assert.throws(()=>preview(row(...fields)),{code:'model.paintValues'});
+ }
+});
+
 test('a definition is read as the server reads a saved pet\'s: resolved, complete, of the breed\'s species, at most 512 balls',()=>{
  assert.ok(previewDefinition(ADULT,'adult','cat').get('ballz info').length===BALLS);
  assert.throws(()=>previewDefinition(ADULT.replace('[Omissions]\r\n66','[Omissions]\r\n#1\r\n66\r\n##'),'adult','cat'),/resolved LNZ/);
@@ -205,6 +220,13 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
  assert.throws(()=>assembled(ADULT,JUVENILE.replace(/\r\n15 -1 0 0 -1 0 -1 -1\r\n/,'\r\n')),/Ballz Info count/,'the juvenile is checked too');
  assert.throws(()=>assemblePreviewModel({species:'cat',file:'Testcat.cat',adult:previewDefinition(ADULT,'adult','cat'),juvenile:previewDefinition(JUVENILE,'juvenile','cat'),
   master:new Map(),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[0]),animation:2,palette:PALETTE}),/Animation must be between 0 and 1/);
+});
+
+test('added whiskers retain their position among base tips at the same root',()=>{
+ const base=assembled(ADULT.replace('[Whiskers]','[Whiskers]\r\n24 67'));
+ const complete=rawAttachmentModel({...base,frameRotations:CLIPS[0].map(frame=>frame.rotations)});
+ assert.deepEqual(complete.whiskers,[{start:24,end:67},{start:24,end:25}]);
+ assert.equal(Object.hasOwn(assembled().attachments,'whiskerPositions'),false);
 });
 
 test('interleaved base and added lines draw in reverse definition order at their shared endpoint',()=>{

@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Coat markings and whiskers in the editor, Petz Player and Rehome pictures now match the game more closely, including as a pet grows or changes colour."
+    }
+  ]
+}

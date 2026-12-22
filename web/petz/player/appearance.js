@@ -43,7 +43,7 @@ export function visibleModel(model) {
       extra: row.extra?.length ? [number(row.extra[0])] : [],
     })),
     paintballs: Array.from(model.paintballs, row => ({
-      ...material(row, [...coat, "ball", "sizePercent", "colorGroup"], ["color", "outlineColor"], ["project"]),
+      ...material(row, [...coat, "ball", "sizePercent", "colorGroup"], ["color", "outlineColor"], ["project", "cancelledDirection"]),
       direction: Array.from(row.direction, number),
     })),
     whiskers: Array.from(model.whiskers, row => ({ start: number(row.start), end: number(row.end) })),

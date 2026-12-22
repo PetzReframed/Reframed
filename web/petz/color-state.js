@@ -167,7 +167,10 @@ export function applyNativeColorState(model, bytes) {
     if (!paletteIndex(colorIndex)) throw new Error(`Active color snapshot ball ${index} is outside the palette.`);
     // Native paint changes the ball slot but leaves the whisker ink captured at LNZ load intact.
     const changed = { ...ball, colorIndex, color: renderColor(colorIndex) };
-    if (ball.whiskerTip) changed.whiskerColor = ball.whiskerColor ?? ball.color;
+    if (ball.whiskerTip) {
+      changed.whiskerColor = ball.whiskerColor ?? ball.color;
+      changed.whiskerColorIndex = ball.whiskerColorIndex ?? ball.colorIndex;
+    }
     return changed;
   };
   const balls = Array.from(model.balls, updateBall);

@@ -1351,6 +1351,19 @@ class PaintballTests(unittest.TestCase):
         for flag in (0, 1, -2):
             self.assertEqual(self.decode(f"{self.row} {flag}")["project"], flag != 0)
 
+    def test_native_exponents_are_limited_to_paint_normals(self):
+        mark = self.decode("0,50,1e-005,-2.5E-006,+.1e+001,29,-1,0,-1,2,-1,0")
+        self.assertEqual(mark["direction"], [1e-5, -2.5e-6, 1])
+        self.assertEqual((mark["colorIndex"], mark["colorGroup"], mark["project"]), (29, 2, False))
+        for normal in ("1e", "1e--5", "1e309", "1e-005.1", "1e" + "0" * 26):
+            with self.subTest(normal=normal), self.assertRaisesRegex(AssetError, "Paint Ballz"):
+                self.decode(f"0 50 {normal} 1 0 29 -1 0 -1 2 -1")
+        for index in (0, 1, *range(5, 12)):
+            fields = (self.row + " 0").split()
+            fields[index] += "e0"
+            with self.subTest(index=index), self.assertRaisesRegex(AssetError, "Paint Ballz"):
+                self.decode(" ".join(fields))
+
     def test_paint_color_aliases_are_resolved_without_losing_numeric_indices(self):
         for raw, resolved in ((0, 244), (255, 245), (8, 248), (9, 7), (29, 29)):
             with self.subTest(raw=raw):
@@ -1487,6 +1500,13 @@ class GeometryTests(unittest.TestCase):
                     self.assertNotIn("linePositions", added)
                 else:
                     self.assertEqual(added["linePositions"], [0, 2, 4])
+
+    def test_texture_model_keeps_added_whiskers_in_definition_order(self):
+        store, key = self.authored_cat(b"[Whiskers]\n24 67\n24 25\n")
+        preview = store.texture_model(key, 0)
+        self.assertEqual(preview["whiskers"], [{"start": 24, "end": 25}])
+        self.assertEqual(preview["attachments"]["whiskers"], [{"start": 24, "end": 67}])
+        self.assertEqual(preview["attachments"]["whiskerPositions"], [0])
 
     def test_texture_model_partitions_synthetic_added_paintballs_without_losing_per_parent_order(self):
         marks = (b"[Paint Ballz]\n0 50 0 0 -1 29 -1 0 -1 -1 -1\n"
