@@ -98,7 +98,8 @@ def write_cookie_jar(toys):
         **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 5])) for slot in range(12)}})[0])
 
 
-def check_toy_model(test, scene, room, kind, name, size, *, toy_class=None, hidden=False, position=None):
+def check_toy_model(test, scene, room, kind, name, size, *, toy_class=None, hidden=False, position=None,
+                    toy_size="100"):
     """Check the view and button independently of the order of their attributes."""
     start = scene.index(f'<g id="{room.lower().replace(" ", "-")}-{kind}" ')
     svg = scene[scene.rindex("<svg", 0, start):start]
@@ -107,8 +108,9 @@ def check_toy_model(test, scene, room, kind, name, size, *, toy_class=None, hidd
     test.assertEqual('display="none"' in svg, hidden)
     attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', scene[start:scene.index(">", start)]))
     for attr, value in {"data-toy-kind": kind, "data-toy-module": name, "tabindex": "0", "role": "button",
-                        "aria-label": name, "aria-pressed": "false", "data-room": room, "data-toy-size": "100"}.items():
+                        "aria-label": name, "aria-pressed": "false", "data-room": room}.items():
         test.assertEqual(attrs[attr], value, attr)
+    test.assertEqual(attrs.get("data-toy-size"), toy_size)
     test.assertEqual("data-closet-model" in attrs, hidden)
     if toy_class:
         test.assertEqual(attrs["data-toy-class"], toy_class)
@@ -1127,9 +1129,10 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('data-keeps="rag,spoon" data-drop="0,20,10,30">', scene)
         # The Rag's model, hidden and drawn before the Spoon, in the Kitchen, without a size, which each copy draws,
         # with its resting, grabbed, dropped and scrubbing frames.
-        self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-rag" '
-                      'data-toy-kind="rag" tabindex="0" role="button" aria-label="Rag" aria-pressed="false" '
-                      'data-room="Kitchen" data-toy-class="10060" transform=', scene)
+        self.assertEqual(re.findall(r'<g id="(kitchen-rag)"|<svg class="movable-toy" id="(spoon-view)"', scene),
+                         [("kitchen-rag", ""), ("", "spoon-view")])
+        check_toy_model(self, scene, "Kitchen", "rag", "Rag", "400 410", toy_class="10060", hidden=True,
+                        toy_size=None)
         self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "Scrubbing", "Scrubbing"])
         # One of its five drops for a pickup and a slow drop, one of its six wipes for a scrub, and flavor 8's

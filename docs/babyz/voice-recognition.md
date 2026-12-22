@@ -288,6 +288,7 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 
 ### Port
 
+- [An individual room could lose its word list](bugs/port/voice-without-menu.md)
 | Bug | Summary |
 | --- | --- |
 | [The microphone could still recognize an absent baby's name](bugs/port/absent-name-cue.md) | A baby left in the Nursery leaves the name list until you return. |

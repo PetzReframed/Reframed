@@ -258,8 +258,9 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertIn(" data-chair-sit=", scene_attribute(chair, prepared))
         self.assertEqual(scene_attribute(chair, live), scene_attribute(chair, prepared))
         self.assertEqual(scene_attribute(chair, '<g id="crib-sit-0">'), "")
-        # No frame draws the ball, but the form knows its place.
-        self.assertFalse(form["balls"][14]["shown"])
+        # The absent bitmap leaves the mouth's fill and its projected position intact.
+        mouth = form["balls"][14]
+        self.assertEqual((mouth["shown"], mouth["fill"], mouth["texture"]), (True, 150, None))
         self.assertEqual(form["ballPoints"]["data-suckle-ball"], 14)
         drawing = live_drawings(form, ["0", "1"], yaw=30)[1]
         compare_frame(self, drawing, frames_of(turned)["chair-drop-0"])

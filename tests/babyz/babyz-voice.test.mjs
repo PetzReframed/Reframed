@@ -33,6 +33,23 @@ function node(extra = {}) {
 const SERVED = {location: {protocol: "https:"}, isSecureContext: true, Worker: class {}, AudioWorkletNode: class {},
   navigator: {mediaDevices: {getUserMedia() {}}}};
 
+test("the room's voice line offers words without the house menu or microphone", async () => {
+  const words = {concepts: [
+    {concept: 3, name: "positiveFeedback", entries: [{words: [[0, "good"]]}]},
+    {concept: 88, name: "ball", entries: [{talk: [[1, [0]]], words: [[1, "ball"]]}]},
+    {concept: 108, name: "milkBottle", entries: [{talk: [[1, [1, 0]]], words: [[2, "milk bottle"]]}]},
+  ]};
+  const p = page({words});
+  delete p.ids["babyz-mic-button"];
+  p.ids["babyz-say-calls"] = node();
+  p.ids["babyz-say-progress"] = node();
+  await bindBabyzVoice(p.doc);
+  assert.deepEqual(p.select.options.map(option => option.textContent), ["ball", "milk bottle"]);
+  p.select.value = "2";
+  p.go.dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events.at(-1), ["babyz-voice-word", {word: 2, text: "milk bottle", concept: 108, name: "milkBottle"}]);
+});
+
 // The page's parts: the bar with the button, its two frames and the meter's eight, the voice line and the words.
 function page({words = WORDS, books = false} = {}) {
   const lit = node({dataset: {micState: "lit"}}), held = node({dataset: {micState: "pressed"}});

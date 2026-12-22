@@ -1518,18 +1518,23 @@ class NurseryInventoryTests(unittest.TestCase):
 
     def test_default_attachment_group_draws_and_picks_only_active_unomitted_balls(self):
         self.write_entry_animation_fixture(held=True)
-        rows = [f"0 20 4 0 2 0 0 0 0 -1 16 8 {group} {texture} -1"
-                for group, texture in ((1, -1), (0, -1), (0, 1), (0, -1))]
-        # With two base balls, slot 1 becomes ball 3. Slot 3 (ball 5) is omitted.
-        cache = ("[Add Ball]\n" + "\n".join(rows) + "\n[Omissions]\n1\n5\n").encode()
-        colors = ["#112233", "#445566", "#abcdef"]
+        # Ball 2 belongs to group 1 and ball 5 is omitted. Ball 4 names a missing
+        # bitmap. CleanupTextureInfo clears its texture and keeps its fill (0x4b8811).
+        rows = [f"0 {x} 4 0 {color} 0 0 0 0 -1 16 8 {group} {texture} -1"
+                for x, color, group, texture in ((0, 2, 1, -1), (20, 2, 0, -1), (60, 10, 0, 0), (100, 2, 0, -1))]
+        cache = ("[Texture List]\n\\art\\missing.bmp 0\n[Add Ball]\n"
+                 + "\n".join(rows) + "\n[Omissions]\n1\n5\n").encode()
+        colors = [f"#{i:02x}0000" for i in range(11)]
         html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True, saved_appearance=cache)
         defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
         self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
         for frame in defs:
-            self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3])
-            dot, = [node for node in frame.findall("*[@data-ball]") if set(raster(node).values()) == {colors[2]}]
-            self.assertEqual((dot.get("data-ball"), ball_circle(dot)[2]), ("3", 8))
+            self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3, 4])
+            balls = {int(node.get("data-ball")): node for node in frame.findall("*[@data-ball]")}
+            self.assertEqual(set(balls), {0, 3, 4})
+            for index, color in ((3, 2), (4, 10)):
+                self.assertEqual(ball_circle(balls[index])[2], 8)
+                self.assertEqual(set(raster(balls[index]).values()), {colors[color]})
 
     def test_attachment_size_reference_uses_current_hidden_ball_before_clamping(self):
         self.write_entry_animation_fixture()

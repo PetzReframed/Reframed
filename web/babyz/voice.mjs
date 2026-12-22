@@ -117,8 +117,8 @@ export function babyzVoiceGame(doc, words) {
 // A change of Say to alone stays silent. Use the same name event as a microphone recognition.
 function bindCalls(doc, voiceOptions) {
   const calls = doc.getElementById("babyz-say-calls");
-  if (!calls) return;
   const panel = doc.getElementById("house-speech");
+  if (!calls || !panel) return;
   function show() {
     if (!panel.matches(":popover-open")) return;
     const listeners = voiceListeners(doc);
