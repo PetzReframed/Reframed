@@ -997,6 +997,7 @@ const PLANS = {
         const next = page.continueLesson(lesson, word, phrase);
         listening.until = plan.seconds + rand2(5, 8, page.random);
         if (!next) return goals.setupGoToStep(plan, 8);
+        listening.feedback = phrase.concept;
         listening.attempt = next;
         listening.ready = true;
       } else if (quiet >= 1 && token.action === 111) {
@@ -3068,7 +3069,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
       const reporter = audience?.value || audience?.dataset?.lead;
       if (reporter && reporter !== stored?.adoptionId) return;
       const lesson = house.getElementById("babyz-lesson");
-      if (lesson) lesson.textContent = !teach ? "" : result === "teach" ? "Listen, then choose Yes or No." :
+      if (lesson) lesson.textContent = !teach || section?.liveSpeech?.lesson ? "" :
+        result === "teach" ? "Wait for the baby to try the word. Yes or No comes later." :
         result === "repeat" ? "Place a matching toy nearby. The baby can still repeat the word." :
         result === "picture" ? "That matches a picture on this page." :
         result === "page" ? "Try a word for a picture on the open page." :
@@ -3329,6 +3331,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
   });
   function stopDescent(pickup = false) {
+    if (lessonTurn) reportLesson(null);
     grip.stop();
     joining?.stop();
     joining = null;
@@ -5130,6 +5133,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     voice.remaining = remaining;
     if (seat) seat.refusalAt = baby.ticks;
   }
+  // Report changes of turn without adding a clock. The plan can move with the toy,
+  // repeat an attempt or be interrupted before it accepts a reply (0x578500–0x5785bf).
+  let lessonTurn = "";
+  function reportLesson(goal) {
+    let turn = "";
+    if (goal?.id === 36 && seat?.state === "floor") {
+      const {plan} = goal, {listening} = plan;
+      const ready = goals.processing() && plan.status === 1 && plan.step % 4 === 1 &&
+        listening && !listening.ready && plan.talkWait <= 0;
+      turn = ready ? "ready" : listening?.feedback === 3 ? "yes" : listening?.feedback === 4 ? "no" : "wait";
+    }
+    if (turn === lessonTurn) return;
+    lessonTurn = turn;
+    onFeeding?.("lesson-turn", {turn, word: goal?.lesson?.entry.words[0][1]});
+  }
   function hearWord(concept, word, teach) {
     // A word reaches an Area's characters (0x5a39ac). The hand returns a baby to the Area (0x539f95).
     // The ledges keep that host (0x5c35f7–0x5c3655), even in the crib (0x67122b). The chair and tub take
@@ -5189,6 +5207,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           const target = teaching && (offered && wantConcept(offered) === concept ? offered : findWant(concept));
           if (target && !(goal.id === 23 && goal.sprite === target)) {
             goals.addGoal({id: 36, priority, sprite: target, lesson: phrase});
+            reportLesson(goals.active());
             return "teach";
           }
           goals.addGoal({id: 29, priority});
@@ -11149,6 +11168,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       showLayers();
       return;
     }
+    if (lessonTurn || goals.active().id === 36) reportLesson(goals.active());
     voiceRecognition();
     if (!chewing) vocalization();
     tubUpdate();

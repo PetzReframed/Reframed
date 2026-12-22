@@ -149,20 +149,36 @@ function bindPractice(doc, select) {
   const panel = doc.getElementById("house-speech"), hint = doc.getElementById("babyz-say-progress");
   if (!panel || !hint) return;
   const audience = doc.getElementById("babyz-say-to"), babies = new Map();
+  const yes = doc.getElementById("babyz-say-yes"), no = doc.getElementById("babyz-say-no");
   function update() {
     if (!panel.matches(":popover-open")) return;
     const index = Number(select.value);
     const lines = [];
+    let waiting = 0;
+    function describe(speech, name = "") {
+      if (!speech) return;
+      let line = name + practiceHint(speech, index);
+      if (speech.lesson) {
+        const {word, turn} = speech.lesson;
+        if (turn === "ready") line += " Choose Yes or No now for “" + word + "”.";
+        else {
+          waiting++;
+          if (turn === "yes" || turn === "no") line += turn === "yes" ? " Heard Yes." : " Heard No.";
+          line += " Wait for the baby to try “" + word + "”.";
+        }
+      }
+      lines.push(line);
+    }
     if (audience.hidden) {
-      const speech = doc.getElementById("babyz-storage")?.liveSpeech;
-      if (speech) lines.push(practiceHint(speech, index));
+      describe(doc.getElementById("babyz-storage")?.liveSpeech);
     } else {
       for (const {text, option} of voiceListeners(doc)) {
         if (audience.value && audience.value !== option.value) continue;
-        const speech = babies.get(option.value)?.liveSpeech;
-        if (speech) lines.push(text + " — " + practiceHint(speech, index));
+        describe(babies.get(option.value)?.liveSpeech, text + " — ");
       }
     }
+    // An ordinary Yes or No still belongs to other listeners in a mixed group.
+    yes.disabled = no.disabled = waiting > 0 && waiting === lines.length;
     const text = lines.join("\n");
     if (hint.textContent !== text) hint.textContent = text;
   }
@@ -170,6 +186,10 @@ function bindPractice(doc, select) {
     const section = actor.getElementById("babyz-storage");
     if (!section) return;
     babies.set(section.dataset.adoptionId, section);
+    actor.addEventListener("babyz-lesson-turn", ({detail}) => {
+      section.liveSpeech.lesson = detail.turn ? detail : null;
+      update();
+    });
     for (const type of ["babyz-development", "babyz-word-strength", "babyz-new-word"]) actor.addEventListener(type, update);
   }
   listen(doc);

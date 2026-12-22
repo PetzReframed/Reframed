@@ -1407,12 +1407,14 @@ def check_teaching(page):
     """Use the Playroom's own vocabulary and a room toy without connecting a microphone."""
     say = page.locator("#babyz-say")
     word = page.locator("#babyz-say-word")
+    progress = page.locator("#babyz-say-progress")
+    yes, no = page.locator("#babyz-say-yes"), page.locator("#babyz-say-no")
     open_menu(page, "speech")
     expect(page.locator("#babyz-teach")).to_be_visible()
     # The Nursery's picture books also offer prompts without a baby pronunciation.
     assert {"apple", "three", "a", "yellow"} <= set(word.locator("option").all_text_contents())
     word.select_option(label="a")
-    expect(page.locator("#babyz-say-progress")).to_contain_text("picture book")
+    expect(progress).to_contain_text("picture book")
     assert say.get_attribute("data-mic") != "on"
     page.evaluate("""() => {
       window.lessons = [];
@@ -1423,12 +1425,24 @@ def check_teaching(page):
         word.select_option(label="rattle" if i % 2 == 0 else "ball")
         page.locator("#babyz-teach").press("Enter")
         page.clock.run_for(300)
-        if page.evaluate("lessons.includes('teach')"):
+        if page.evaluate("lessons.includes('teach')") and yes.is_disabled():
             break
     else:
         raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content()))
-    expect(page.locator("#babyz-lesson")).to_contain_text("Yes or No")
-    expect(page.locator("#babyz-say-progress")).not_to_contain_text("picture book")
+    expect(progress).not_to_contain_text("picture book")
+    expect(progress).to_contain_text("Wait")
+    expect(no).to_be_disabled()
+    # An answer can expire if given as soon as the baby starts a lesson.
+    for _ in range(60):
+        page.clock.run_for(90)
+        if yes.is_enabled():
+            break
+    expect(progress).to_contain_text("Yes or No now")
+    expect(no).to_be_enabled()
+    yes.press("Enter")
+    page.clock.run_for(150)
+    expect(progress).to_contain_text("Heard Yes")
+    expect(yes).to_be_disabled()
     page.keyboard.press("Escape")
     assert say.get_attribute("data-mic") != "on"
 

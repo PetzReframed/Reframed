@@ -186,6 +186,8 @@ function practicePage(adoptionId, dataset = {}, learnObjectWord) {
   const p = page({words: {concepts: [
     {concept: 21, entries: [{talk: [], words: [[0, "a"]]}]},
     {concept: 88, entries: [{talk: [[1, [0]]], words: [[1, "ball"]]}, {talk: [[2, [1]]], words: [[2, "ballie"]]}]},
+    {concept: 3, entries: [{talk: [], words: [[3, "yes"]]}]},
+    {concept: 4, entries: [{talk: [], words: [[4, "no"]]}]},
   ]}, books: true});
   const menu = node({matches: selector => selector === ":popover-open" && !menu.hidden});
   const hint = node(), audience = node({value: "", children: []});
@@ -263,6 +265,51 @@ test("word practice shows each present listener's own memory and preferred word"
   assert.equal(host.state.voice.words.objectWord(88), true);
   sendBabyEvent(host.doc, "new-word");
   assert.match(hint.textContent, /ready to use/i);
+});
+
+test("Say gates toy feedback for the addressed learner and reports the accepted reply", async () => {
+  const host = practicePage("primary"), guest = practicePage("guest");
+  await bindBabyzVoice(host.doc, {view: {}});
+  host.doc.dispatchEvent(new CustomEvent("babyz-bind-playmate", {detail: {doc: guest.doc}}));
+  const {audience, hint, yes, no} = host;
+  audience.hidden = false;
+  audience.children = [{value: ""}, {value: "primary", textContent: BABY_NAMES.kept},
+                       {value: "guest", textContent: BABY_NAMES.other}];
+  const turn = state => sendBabyEvent(guest.doc, "lesson-turn", {turn: state, word: "ball"});
+  const choose = id => {
+    audience.value = id;
+    audience.dispatchEvent(new Event("change"));
+  };
+  const feedback = enabled => assert.deepEqual([yes.disabled, no.disabled], [!enabled, !enabled]);
+  host.toggle();
+  choose("guest");
+  turn("wait");
+  assert.match(hint.textContent, /wait.*ball/i);
+  feedback(false);
+  choose("primary");
+  feedback(true);
+  assert.doesNotMatch(hint.textContent, /wait/i);
+  choose("");
+  feedback(true); // Ordinary praise is still possible with another listener.
+  assert.ok(hint.textContent.includes(BABY_NAMES.other));
+  choose("guest");
+  feedback(false);
+  host.toggle();
+  turn("ready");
+  assert.doesNotMatch(hint.textContent, /Yes or No/);
+  host.toggle();
+  assert.match(hint.textContent, /Yes or No/);
+  feedback(true);
+  yes.dispatchEvent(new Event("click"));
+  assert.deepEqual(host.events.map(([, detail]) => detail.concept), [3]);
+  turn("yes");
+  assert.match(hint.textContent, /heard Yes/i);
+  feedback(false);
+  turn("no");
+  assert.match(hint.textContent, /heard No/i);
+  turn("");
+  feedback(true);
+  assert.doesNotMatch(hint.textContent, /heard|wait|Yes or No/i);
 });
 
 test("picture words include letters and numbers with no pronunciation and keep their microphone indexes", async () => {

@@ -381,6 +381,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The petting hand was missing](bugs/port/the-petting-hand-was-missing.md) | The pointer turns with each stroke and plays one of four sounds. |
 | [The slide skipped the baby's landing gestures](bugs/port/slide-landing.md) | A baby who slides down the dinosaur cheers on landing and stops looking around for the rest of the ride. |
 | [The baby rode in front of the slide rail](bugs/port/slide-rail.md) | The dinosaur covers the rider during descent in the yard and in photos. |
+| [Toy lessons asked for feedback too early](bugs/port/toy-lesson-feedback-timing.md) | Say now indicates when each baby can hear an answer and when to wait for another try. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

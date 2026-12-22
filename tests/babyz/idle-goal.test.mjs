@@ -6911,7 +6911,7 @@ const lessonFeedback = {concepts: [...lesson.concepts,
   {concept: 4, entries: [{words: [[3, "no"]], talk: []}]},
 ]};
 
-function groupLesson() {
+function groupLesson(wait = 45) {
   const audience = Object.assign(new EventTarget(), {dataset: {lead: "other"}, value: ""});
   const toys = [];
   function listener(adoptionId, shared) {
@@ -6929,10 +6929,28 @@ function groupLesson() {
   toy.dataset.toyKind = "pink-rag-doll";
   toys.push(toy);
   learner.hear(93, 0, true);
-  learner.updates(45);
+  learner.updates(wait);
   assert.equal(learner.resumes().at(-1), "teach");
   return {audience, learner, other};
 }
+
+test("a toy lesson announces the feedback turn and accepts one answer before the next attempt", () => {
+  for (const [concept, word, answer, strength] of [[3, 2, "yes", 70], [4, 3, "no", 30]]) {
+    const {learner} = groupLesson(12);
+    const turns = () => learner.sent("lesson-turn").map(row => row.turn);
+    assert.deepEqual(turns(), ["wait"]);
+    for (let i = 0; i < 60 && turns().at(-1) !== "ready"; i++) learner.update();
+    assert.deepEqual(turns(), ["wait", "ready"]);
+    assert.equal(learner.sent("lesson-turn").at(-1).word, "ball");
+    assert.deepEqual(learner.sent("word-strength"), []);
+    learner.hear(concept, word);
+    learner.updates(10);
+    assert.deepEqual(turns(), ["wait", "ready", answer]);
+    assert.deepEqual(learner.sent("word-strength").map(event => event.changes[0].strength), [strength]);
+    learner.binding.stop();
+    assert.equal(turns().at(-1), "");
+  }
+});
 
 test("toy lesson feedback addresses later words to the learner until All babies is chosen again", () => {
   const {audience, learner, other} = groupLesson();
