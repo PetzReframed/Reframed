@@ -691,6 +691,17 @@ test("a long visit adds six to the age once per 1,209,600 biorhythm updates", ()
   assert.equal(ages(), 1);
 });
 
+test("a playmate arriving just before the fifth minute can learn to grasp on the next update", () => {
+  const baby = offerChairToy(0);
+  Object.assign(baby.state, {minutesOut: 4, minuteOffset: 839, developmentTicks: 0});
+  baby.tick();
+  assert.deepEqual(baby.events.at(-1), ["development", {minutes: 5, days: 1, stages: [0, 0, 0, 1]}]);
+  assert.equal(baby.state.developmentTicks, 1);
+  for (let i = 0; i < 10; i++) baby.tick();
+  assert.equal(baby.room.dataset.heldBall, "119");
+  assert.equal(baby.events.filter(([event]) => event === "development").length, 1);
+});
+
 test("the fifth minute out lets a baby learn to take the offered toy during play", () => {
   const baby = offerChairToy(0);
   Object.assign(baby.state, {minutesOut: 4, developmentTicks: 838});

@@ -3182,7 +3182,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     {value, drift: reducedDrift(drift, rate, elapsed), rate, deadline: 0};
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
   const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
-  return {ticks: 0, carriedTicks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
+  const state = {ticks: 0, carriedTicks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
+          minuteOffset: section?.minuteOffset ?? 0,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           traitZero, goalTraits, spriteTraits, spriteAssociations, rememberToy: section?.rememberToy,
@@ -3194,6 +3195,14 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           dramaFive: [], dramaSeven: [], dramaEight: [],
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
+  if (section) section.minuteFrame = () => minuteFrame(state);
+  return state;
+}
+
+// A house switch rebuilds the actors but leaves the shell's minute in progress.
+// Earlier frames do not count toward this baby's illness or time in the hand.
+function minuteFrame(baby) {
+  return (baby.minuteOffset + baby.developmentTicks + baby.awayTicks) % 840;
 }
 
 // Sprite_Hand draws two filmstrips alongside the baby. JumpCut shows the first frame
@@ -4771,7 +4780,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (voice.disciplined > 0) voice.disciplined--;
       if (voice.soothed > 0) decrementSoothed(1);
     }
-    if (frame % 840) return;
+    if (minuteFrame(baby)) return;
     if (++baby.minutesOut === 5) {
       const days = ++baby.daysOut, stages = baby.development;
       // Each eligible skill draws a fresh threshold even when the day count cannot reach it.

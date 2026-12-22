@@ -345,6 +345,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby with a partial word list could miss a toy's name](bugs/port/partial-word-memory.md) | Babies can learn missing pronunciations from the objects they use. |
 | [An imported baby could lose its stock appearance without a code](bugs/port/missing-adoption-form.md) | A matching pair of saved forms supplies a missing adoption code's appearance. |
 | [A familiar toy went unnoticed](bugs/port/familiar-toy-glances.md) | Babies can respond to familiar toys before speaking and search for the one they want while crying. |
+| [Changing playmates delayed the fifth minute](bugs/port/play-minute-on-switch.md) | Changing the group keeps the current minute running in the same tab. |
 | [Changing rooms could delay a baby's next skill](bugs/port/time-out-on-arrival.md) | Time entering a room counts toward the fifth minute of play. |
 | [Floor sitting always played the first script](bugs/port/floor-sitting-played-one-script.md) | Babbling, looking around and landing can lead to either sitting motion. |
 | [A downloaded baby could forget a playmate](bugs/port/playmate-transfer.md) | Meetings and hits follow a baby between houses when the other baby has a unique identity. |

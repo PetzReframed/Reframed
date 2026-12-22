@@ -49,9 +49,10 @@ import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_SAVE_BYTES, IMPOR
   babyzEntries, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings}
   from "./storage.mjs";
 
-// What a restore did, kept for this tab alone across its reload.
+// Carry the result of a house change across a single reload in this tab.
 const NOTICE = "babyz:restore-notice";
 const RETURNING = "babyz:grandma-return";
+const HOUSE_MINUTE = "babyz:house-minute";
 const UNAVAILABLE = "This browser keeps nothing for this page: its storage is not available.";
 const UNUSABLE = "The baby this browser keeps for this page cannot be read, so the page shows the baby it was " +
   "prepared with and keeps nothing of it. Restore a backup to replace it.";
@@ -648,8 +649,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // Keep practice with this baby without guessing offsets or changing unknown values.
   const browserGrowth = imported && !savedCare?.development;
   const browserVisits = imported && savedCare?.visits == null;
+  const day = baby && launchDay(now());
   if (baby && (adoptionId || savedCare || browserGrowth)) {
-    const key = babyzDevelopmentKey(baby.id), day = launchDay(now());
+    const key = babyzDevelopmentKey(baby.id);
     let prior;
     try {
       prior = JSON.parse(previous.get(key) ?? "null");
@@ -978,9 +980,27 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const visitor = session.getItem(RETURNING);
       session.removeItem(RETURNING);
       if (visitor && kept && visitor === baby?.id && visits != null) section.dataset.fromGrandma = "true";
+      const pending = session.getItem(HOUSE_MINUTE);
+      session.removeItem(HOUSE_MINUTE);
+      const next = JSON.parse(pending);
+      if (kept && baby && next?.id === baby.id && next.day === day &&
+          Number.isInteger(next.frame) && next.frame > 0 && next.frame < 840) section.minuteOffset = next.frame;
     }
   } catch {
-    // Without session storage the page skips the restore notice and the return greeting.
+    // A blocked session or a damaged entry cannot stop the house opening.
+  }
+  // Only an in-game change carries the shell clock across the page rebuild.
+  // A new visit or a backup starts its own minute.
+  function continueHouse(id) {
+    const frame = section.minuteFrame?.();
+    if (frame) {
+      try {
+        getSession().setItem(HOUSE_MINUTE, JSON.stringify({id, day, frame}));
+      } catch {
+        // The household is safe. Start the next partial minute over.
+      }
+    }
+    reload();
   }
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
   const downloadBaby = doc.getElementById("babyz-download-baby");
@@ -1206,13 +1226,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // Save first so a closed tab or an interrupted pickup cannot lose the visit.
       if (departing) {
         const actor = departing === baby.id ? doc : guest;
-        const event = new CustomEvent("babyz-grandma-depart", {cancelable: true, detail: {done: reload}});
+        const event = new CustomEvent("babyz-grandma-depart", {cancelable: true, detail: {done: () => continueHouse(id)}});
         if (actor?.dispatchEvent?.(event) === false) {
           if (menu?.matches(":popover-open")) menu.hidePopover();
           return;
         }
       }
-      reload();
+      continueHouse(id);
     }
     function currentBaby() {
       if (!kept || houseBaby(storage, first)?.id !== baby.id || !sameProgress()) throw new Error(stale);
@@ -1555,7 +1575,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           // All seven rooms share one live model, including its collision and clothing geometry.
           appearance = selected;
           playmates?.stop();
-          reload();
+          continueHouse(baby.id);
         } else show(keptLine());
       } catch (error) {
         // A failed rename must not discard a meal that Back Up can still retry.
@@ -1571,11 +1591,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   if (naming && kept) {
     const selected = active || houseBaby(storage, first);
     if (selected) playmates = bindPlaymates(doc, {
-      storage, getSession, first, active: selected, reload, show, flushProgress,
+      storage, getSession, first, active: selected, reload: () => continueHouse(baby.id), show, flushProgress,
       bind(actor, id) {
         if (!id || id === baby.id || houseBaby(storage, first)?.id !== baby.id) return null;
         const panel = actor.getElementById("babyz-storage");
         if (!panel) return null;
+        panel.minuteOffset = section.minuteOffset;
         panel.dataset.initialFatness = String(defaultFatness);
         return bindBabyzStorage(actor, {getStorage, getSession, now, random, playmateId: id, houseFirst: first, liveVisits,
           trackWrite: (key, value) => savesDuringRestore?.set(key, value)});

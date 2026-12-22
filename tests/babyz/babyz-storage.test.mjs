@@ -2351,6 +2351,62 @@ async function playmateHouse() {
   return {storage, first, second, selected, record, actors, play: options => open({bindPlaymates, ...options})};
 }
 
+test("switching babies continues the house minute for the new group without changing anyone's saved counters", async () => {
+  const {first, second, storage, play, actors} = await playmateHouse();
+  const session = memoryStorage(), leave = play({session});
+  const before = createBabyState(leave.doc);
+  // A baby left behind in a crib still tracks the shell. Two ticks remain.
+  Object.assign(before, {developmentTicks: 1510, awayTicks: 168});
+  const prior = JSON.parse(storage.getItem(babyzDevelopmentKey(second)));
+  leave.switch(second);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), second);
+  const friend = roomPage("Kitchen");
+  const entered = bound(stockHouse(first), storage, {session, reload() {}, bindPlaymates(doc, {bind}) {
+    assert.ok(bind(friend.doc, first));
+  }});
+  assert.equal(actors.length, 2);
+  for (const page of [entered, friend]) {
+    const state = createBabyState(page.doc);
+    assert.equal(state.minuteOffset, 838);
+    assert.equal(state.developmentTicks, 0);
+    assert.equal(state.minutesOut, 0);
+  }
+  assert.equal(JSON.parse(storage.getItem(babyzDevelopmentKey(second))).days, prior.days);
+  // A fresh launch consumes no stale handoff and another tab plays independently.
+  assert.equal(createBabyState(bound(stockHouse(first), storage, {session}).doc).minuteOffset, 0);
+  assert.equal(createBabyState(bound(stockHouse(first), storage).doc).minuteOffset, 0);
+});
+
+test("Play Together and a change of appearance continue the same minute only once", async () => {
+  const {first, storage} = await playmateHouse();
+  const session = memoryStorage();
+  let apply;
+  const open = () => bound(stockHouse(first), storage, {session, reload() {},
+    bindPlaymates(doc, {reload}) { apply = reload; }});
+  const page = open();
+  createBabyState(page.doc).developmentTicks = 661;
+  apply();
+  const together = open(), playing = createBabyState(together.doc);
+  assert.equal(playing.minuteOffset, 661);
+  playing.developmentTicks = 240;
+  together.appearance.value = "ABX";
+  together.rename(together.nodes["babyz-stock-name"].value);
+  assert.equal(createBabyState(open().doc).minuteOffset, 61);
+  assert.equal(createBabyState(open().doc).minuteOffset, 0);
+});
+
+test("a change of launch day or household cancels a pending house minute", async () => {
+  for (const change of ["day", "baby"]) {
+    const {first, second, selected, storage, play} = await playmateHouse();
+    const session = memoryStorage(), leave = play({session});
+    createBabyState(leave.doc).developmentTicks = 839;
+    leave.switch(second);
+    if (change === "baby") storage.setItem(HOUSE_BABY_KEY, selected);
+    const now = () => 1_000_000_000 + (change === "day" ? 86400 : 0);
+    assert.equal(createBabyState(bound(stockHouse(first), storage, {session, now}).doc).minuteOffset, 0);
+  }
+});
+
 test("each new baby keeps its own toy traits as a guest and after restoring the house", async () => {
   const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const {first, actors, play} = await playmateHouse();

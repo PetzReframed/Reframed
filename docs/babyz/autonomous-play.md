@@ -1093,7 +1093,7 @@ Each call compares the days out at `+0xc` with a new threshold for the current s
 | Speech (1) | 2 or 3 days | 4 or 5 days | 6 or 7 days | `0x44a1fc–0x44a2ae` |
 | Grasping (3) | 1 day | 2 days | 3 days | `0x44a2b4–0x44a34e` |
 
-The page counts 840 active updates per game minute, across rooms, including entry and time in the hand. It keeps whole minutes and stages in [browser storage](storage.md#the-baby-on-a-page). A reload starts the next partial minute over. Time with the page closed earns no progress. A new day is detected at launch, so leaving the page open overnight gives no extra credit. The [chair tests](../../tests/babyz/kitchen-feeding.test.mjs) cover learning a grasp during play and the random thresholds.
+The page counts 840 active updates per game minute, across rooms, including entry and time in the hand. It keeps whole minutes and stages in [browser storage](storage.md#the-baby-on-a-page). An in-game change of babies, playmates or appearance keeps the current minute running when the tab can use session storage. A fresh launch starts the next partial minute over. Time with the page closed earns no progress. A new day is detected at launch, so leaving the page open overnight gives no extra credit. The [chair tests](../../tests/babyz/kitchen-feeding.test.mjs) cover learning a grasp during play and the random thresholds.
 
 [`test_installed_locomotion.py`](../../tests/babyz/test_installed_locomotion.py) decodes these addresses in the installed executable. Run it with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_locomotion`.
 
@@ -1436,6 +1436,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
+| [Changing playmates delayed the fifth minute](bugs/port/play-minute-on-switch.md) | A group change can keep the same minute boundary for all babies in the room. |
 | [A raised hand could stop a crawl at the toy chest](bugs/port/raised-hand-at-the-chest.md) | When a hand lifts near the chest the foot on the same side takes its place in the collision check. |
 | [Animation choices changed the next decision](bugs/port/script-choices.md) | Babies draw script variants from their own repeating tables. |
 | [The petting hand was missing](bugs/port/the-petting-hand-was-missing.md) | A bare stroke turns the hand and plays one of four sounds. |
