@@ -470,6 +470,7 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         # The first strand keeps its parent but changes offset, color, size and stock texture.
         sections["add ball"][18] = f"63 12 -92 -10 17 244 0 1 0 -1 17 8 0 {len(sections['texture list']) - 1}"
         added = [" ".join(f"{v:g}" for v in numbers(row)) for row in sections["add ball"]]
+        sections["omissions"].extend(["37", "139"])
         # Attach lashes to the existing brows and recolor a connecting line.
         sections["eyelash info"] = ["4 7 8 7 4 -1", "17", "55", "78", "37 39 41 43 45 -1", "38 40 42 44 46 -1"]
         sections["linez"][0] = "10 4 -1 57 244 244 95 95 1 0"
@@ -486,7 +487,8 @@ assert.equal(typeof stock.frames[1123].frame, "string");
                  "\n".join(paint) + "\n[Add Ball]\n" + "\n".join(added) + "\n[Linez]\n" +
                  "\n".join(lines) + "\n[Eyelash Info]\n" + "\n".join(sections["eyelash info"]) +
                  "\n[Default Scales]\n90\n115\n[Draw Linez Before Ballz]\n0\n[Draw Small Balls]\n0\n" +
-                 "[Head Rotation Limits]\n-12 16\n[Head Tilt Limits]\n-8 5\n").encode("ascii")
+                 "[Head Rotation Limits]\n-12 16\n[Head Tilt Limits]\n-8 5\n[Omissions]\n" +
+                 "\n".join(sections["omissions"]) + "\n").encode("ascii")
         save = house_save(1_800_000_000, cache=cache, variation_seed=1)
         script = """
 import assert from "node:assert/strict";
@@ -508,6 +510,7 @@ assert.equal(shown.drawLinesBeforeBalls, reference.drawLinesBeforeBalls);
 assert.deepEqual(shown.lines, reference.lines);
 assert.deepEqual(shown.eyelashes, reference.eyelashes);
 assert.deepEqual(shown.attached[138], reference.attached[138]);
+assert.deepEqual(shown.balls.map(b => b.shown), reference.balls.map(b => b.shown));
 assert.equal(shown.balls[138].diameter, reference.balls[138].diameter);
 assert.equal(shown.lidColors.upper, house.palette[41]);
 assert.equal(shown.lidColors.skin, house.palette[43]);

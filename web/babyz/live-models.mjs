@@ -349,13 +349,25 @@ export function houseAppearance(source, name, saved, seed) {
     if (saved.drawLinesBeforeBalls !== undefined) form = {...form, drawLinesBeforeBalls: saved.drawLinesBeforeBalls};
     const count = form.balls.length;
     // The same number can name a different attachment on another hairstyle.
-    // Check every target before replacing the stock weight changes as a unit.
-    if (saved.thinFat?.every(([index]) => {
+    function sameBall(index) {
       if (index < form.baseBallCount) return true;
       const offset = index - form.baseBallCount;
       return index < count && saved.added?.length === count - form.baseBallCount &&
         form.attached[index]?.[0] === saved.added[offset][0];
-    })) form = {...form, thinFat: saved.thinFat};
+    }
+    if (saved.thinFat?.every(([index]) => sameBall(index))) form = {...form, thinFat: saved.thinFat};
+    // Omission leaves the attachment in the pose. Keep stock anchors hidden and
+    // require a visible head so even a malformed list cannot erase the frame.
+    if (saved.omissions?.every(index => index !== headBall && index < count &&
+        (!form.balls[index].shown || sameBall(index)))) {
+      const hidden = new Set(saved.omissions);
+      const balls = form.balls.map((ball, i) => ball.shown && hidden.has(i) ? {...ball, shown: false} : ball);
+      const tears = (form.tears ?? stock.tears).filter(i => !hidden.has(i));
+      form = {...form, balls, tears};
+      // Only added balls lose their body area on omission (baby_appearance.py baby_head).
+      if (form.head) form.head = {...form.head,
+        balls: form.head.balls.filter(i => i < form.baseBallCount || !hidden.has(i))};
+    }
     if (saved.lines && (!saved.added || saved.added.length === count - form.baseBallCount) &&
         saved.lines.every(({start, end}) => start < count && end < count)) form = {...form, lines: saved.lines};
     if (saved.eyelashes === null || saved.eyelashes?.brows.every(side => side.every(ball => ball < count))) {

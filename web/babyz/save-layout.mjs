@@ -37,9 +37,9 @@ function savedLinez(cache, formOnly = false) {
         section === "[add ball]" ? added :
         section === "[linez]" ? lines : section === "[eyelash info]" ? lashes :
         section === "[thin/fat]" ? thinFat : null;
-      if (section === "[default scales]" || section === "[draw small balls]" ||
+      if (!formOnly && (section === "[default scales]" || section === "[draw small balls]" ||
           section === "[draw linez before ballz]" || section === "[head rotation limits]" ||
-          section === "[head tilt limits]") {
+          section === "[head tilt limits]" || section === "[omissions]")) {
         // Keep one copy of each setting. A duplicate invalidates only that setting.
         rows = display.has(section) ? null : [];
         display.set(section, rows);
@@ -64,10 +64,13 @@ function savedLinez(cache, formOnly = false) {
         /^[+-]?\d{1,6}$/.test(text)) ? fields.map(Number) : []);
     } else if (line && rows) {
       // Keep one excess row and field so an oversized section fails as a whole.
-      const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines || rows === thinFat ? 645 :
+      const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines || rows === thinFat ||
+        rows === display.get("[omissions]") ? 645 :
         rows === lashes ? 6 : rows === display.get("[default scales]") ? 2 : 1;
       if (rows.length > limit) continue;
-      const values = line.split(/[,\s]+/, rows === added ? 16 : rows === lines ? 11 : rows === lashes ? 647 : 9);
+      // BABYMASTER labels its six hidden teeth with a word after the index.
+      const fields = rows === display.get("[omissions]") ? line.replace(/\s+tooth$/i, "") : line;
+      const values = fields.split(/[,\s]+/, rows === added ? 16 : rows === lines ? 11 : rows === lashes ? 647 : 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
     }
   }
@@ -95,6 +98,12 @@ function savedLinez(cache, formOnly = false) {
     if (low >= -128 && low <= 0 && high >= 0 && high <= 128) {
       (result.headLimits ??= {})[axis] = [low, high];
     }
+  }
+  const omissions = display.get("[omissions]");
+  if (omissions?.length && omissions.length <= 645 &&
+      omissions.every(row => row.length === 1 && row[0] >= 0 && row[0] < 645)) {
+    const indices = omissions.flat();
+    if (new Set(indices).size === indices.length) result.omissions = indices;
   }
   // Keep the stock section if even one ball has invalid or excessive drawing parameters.
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&

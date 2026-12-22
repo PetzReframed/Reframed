@@ -278,6 +278,38 @@ test("a saved weight change on an added ball requires the same attachment", () =
   assert.equal(read(0).thinFat, undefined);
 });
 
+test("saved omissions hide details without changing the pose, stock form or other saves", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  choice.headBall = 0;
+  choice.form.balls.push(ball(8, 15), {...ball(6, 42), shown: false});
+  choice.form.attached = {2: [1, 0, 15, 0], 3: [1, 0, 20, 0]};
+  choice.form.addedGroups = [0, 0];
+  function read(rows, {parent = 1, name = "AB", matchingCaches = true} = {}) {
+    const cacheText = ["[Little one]", name + ".lnz", "[Add Ball]",
+      parent + " 0 15 0 15 -1 0 0 0 -1 8 0 0 -1", "1 0 20 0 42 -1 0 0 0 -1 6 0 0 -1",
+      "[Omissions]", rows, "[256 Eyelid Color]", "43", ""].join("\n");
+    const bytes = fullBaby({cacheText, matchingCaches});
+    return houseAppearance(source, "AB", savedBabyLayout(bytes).materials);
+  }
+  const stock = structuredClone(source);
+  const shown = view => view.balls.map(b => b.shown);
+  const original = houseAppearance(source, "AB");
+  const hidden = read("2 ; hair");
+  assert.deepEqual(shown(hidden), [true, true, false, false]);
+  assert.deepEqual(hidden.attached, original.attached);
+  assert.notDeepEqual(drawBabyFrame(hidden, 1).data, drawBabyFrame(original, 1).data);
+  assert.deepEqual(shown(read("1\n3 tooth")), [true, false, true, false]);
+  assert.deepEqual(source, stock);
+  for (const options of [{parent: 0}, {name: "AG"}, {matchingCaches: false}]) {
+    assert.deepEqual(shown(read("1\n2", options)), shown(original));
+  }
+  for (const extra of ["2", "1 2", "0", "4", "-1", "not a ball", "[Omissions]\n1"]) {
+    const view = read("2\n" + extra);
+    assert.deepEqual(shown(view), shown(original), extra);
+    assert.equal(view.lidColors.upper, source.palette[43]);
+  }
+});
+
 test("paired caches draw the saved lines and lashes on the selected face", () => {
   const source = house(), {form} = source.appearances.forms.AB;
   const at = (x, y, z) => [x, y, z, 0, 0, 0];
