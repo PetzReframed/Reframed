@@ -31,6 +31,10 @@
     {
       "type": "fix",
       "message": "Toyz in Petz Player use the game's rolling animations, yarn strand, milk bottle and sounds. Throws settle sooner, the star ball bounces and yarn slows to a stop. Generate a new block or file to update an existing player."
+    },
+    {
+      "type": "tweak",
+      "message": "Petz Player shows the game’s hand cursor when you move over the pen, stroke a pet or grab a toy. Petting no longer shows a floating heart."
     }
   ]
 }

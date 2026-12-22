@@ -12,17 +12,18 @@ function picture(url) {
 export function playerPackage({ data, program, toys, hand }, wallpaper, size) {
   if (![400, 500, 600].includes(size)) throw RangeError("Invalid player size.");
   const selected = [toys[0], toys[1], toys[2]];
+  const frames = [hand[0], hand[1], hand[2]];
   if (![program, data, ...selected.filter(value => value !== null)].every(value =>
       typeof value === "string" && /^H4sI[A-Za-z0-9+/]+=*$/.test(value)) ||
-      ![hand.hotspotX, hand.hotspotY].every(Number.isSafeInteger)) {
+      !frames.every(frame => [frame?.hotspotX, frame?.hotspotY].every(n => Number.isInteger(n) && n >= 0 && n < 32))) {
     throw new Error("Invalid player package.");
   }
   const media = { data, toys: selected,
-    hand: { image: picture(hand.image), hotspotX: hand.hotspotX, hotspotY: hand.hotspotY },
+    hand: frames.map(({ image, hotspotX, hotspotY }) => ({ image: picture(image), hotspotX, hotspotY })),
     wallpaper: wallpaper ? picture(wallpaper) : null };
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'">
 <title>Petz Player</title></head>
 <body style="margin:0"><main style="width:min(100%,${size}px);margin:auto"></main>
 <script>(${launch.toString()})(document.querySelector("main"),"${program}",${JSON.stringify(media)});</script>

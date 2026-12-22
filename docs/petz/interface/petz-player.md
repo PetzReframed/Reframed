@@ -15,6 +15,8 @@ roll a yarn ball or offer milk.
    Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
    Tap a ball to send it rolling. Drag and release to throw it, or hold it still before letting go to place it.
    Hold the milk bottle near the pet's mouth to feed it. Pull the bottle away to stop.
+   Over the pen, the mouse uses the game's [pointing hand](menus.md#the-pointer).
+   It changes to a stroking hand while petting and a gripping hand while holding a toy.
    With keyboard focus on the scene, use arrow keys to move and Space or Enter to pet. Tab reaches the toys and pause button.
 4. **Copy HTML** gives one block to paste into a custom HTML area. **View HTML** lets you select it yourself.
    The site must allow a sandboxed iframe with `srcdoc`, inline scripts and JavaScript modules loaded from `blob:` URLs.

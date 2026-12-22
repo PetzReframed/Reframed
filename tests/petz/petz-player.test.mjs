@@ -19,7 +19,7 @@ const image = "data:image/png;base64,AA==";
 const wallpaper = "data:image/jpeg;base64,AQ==";
 function fixture() {
   return { data: "H4sIAAAA", program: "H4sIBBBB", toys: [packet, packet, packet, "private-toy"],
-    hand: { image, hotspotX: 13, hotspotY: 25, name: "private-file" },
+    hand: [4, 13, 13].map((hotspotX, i) => ({ image, hotspotX, hotspotY: i ? 25 : 3, name: "private-file" })),
     file: "private-save", name: "private-name", appearance: { adult: "private-layers" },
     notices: ["private-texture.bmp"], custom: { bytes: "private-breed" }, paletteOverride: ["private-palette"] };
 }
@@ -35,7 +35,8 @@ test("the sandboxed block contains the same offline program, visual data and sel
       .replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
     assert.equal(decoded, html);
     assert.equal(html.includes(wallpaper), size !== 400);
-    assert.equal(html.split(image).length - 1, 1);
+    assert.equal(html.split(image).length - 1, 3);
+    assert.match(html, /img-src blob:;/);
     assert.equal(html.split(packet).length - 1, 3);
     assert.doesNotMatch(html, /private-|[.]pet\b|https?:|fetch\(|XMLHttpRequest|localStorage|indexedDB/);
     assert.match(html, /default-src 'none'/);
@@ -43,7 +44,9 @@ test("the sandboxed block contains the same offline program, visual data and sel
 });
 
 test("only compressed program and media strings and numeric cursor offsets enter the document", () => {
-  for (const fields of [{ hand: { image, hotspotX: "private", hotspotY: 1 } },
+  const { hand } = fixture();
+  hand[2].hotspotX = "private";
+  for (const fields of [{ hand },
     { toys: [null, "private", null] }, { data: "H4sI</script>" }, { program: "https://example.invalid/player.js" }, { data: new Uint8Array(3) }]) {
     assert.throws(() => playerPackage({ ...fixture(), ...fields }, null, 400), /Invalid player package/);
   }
@@ -195,7 +198,7 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   let position;
   const ctx = {
     save() {}, restore() {}, rotate() {}, translate(x, y) { position = { x, y }; },
-    scale() {}, clearRect() {}, fillRect() {}, fillText() {}, beginPath() {}, ellipse() {}, fill() {},
+    scale() {}, clearRect() {}, fillRect() {}, beginPath() {}, ellipse() {}, fill() {},
     drawImage(picture, x, y, w, h, dx, dy) {
       if (picture === glove) grips.push([x + 13, y + 25]);
       else if (picture.key) poses.push({ ...picture, center: x + 48, y: y + 112 });
@@ -207,8 +210,9 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   };
   let stage, frame;
   const root = { style: {}, replaceChildren(canvas) { stage = canvas; } };
+  const cursors = fixture().hand.map((frame, i) => ({ ...frame, css: ["point", "grip", "stroke"][i] }));
   runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
-    root, actor, media: { glove, icons, cursor: fixture().hand }, createPlayerToy, createYarnStrand, nativeMouthDistance, chooseGoalRequest,
+    root, actor, media: { glove, icons, cursors }, createPlayerToy, createYarnStrand, nativeMouthDistance, chooseGoalRequest,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     document: { querySelector: () => root, createElement: () => ({
@@ -222,11 +226,33 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   function advance(ms) {
     for (let time = 0; time < ms; time += 25) frame(now += 25);
   }
-  return { stage, poses, grips, advance, toys, buttons, bottleFrames };
+  return { root, stage, poses, grips, advance, toys, buttons, bottleFrames };
 }
 
 const pointer = (clientX, clientY, timeStamp = 0) => ({ pointerId: 1, isPrimary: true, button: 0,
   type: "pointerup", clientX, clientY, timeStamp });
+
+test("the pen points on hover, strokes without a text overlay and restores the hand after grabs", () => {
+  const { root, stage, buttons, poses, advance } = widget();
+  const press = pointer(200, 222);
+  assert.equal(root.style.cursor, "point");
+  assert.ok(buttons.every(button => button.style.cursor === "inherit"));
+  stage.onpointerdown(press);
+  advance(75);
+  assert.equal(poses.at(-1).key, "pet");
+  assert.equal(root.style.cursor, "stroke");
+  stage.onpointerup(press);
+  assert.equal(root.style.cursor, "point");
+  stage.onpointerdown({ ...press, button: 2 });
+  assert.equal(root.style.cursor, "none");
+  stage.onlostpointercapture({ ...press, type: "lostpointercapture" });
+  assert.equal(root.style.cursor, "point");
+  advance(600);
+  buttons[0].onpointerdown(pointer(65, 314));
+  assert.equal(root.style.cursor, "grip");
+  buttons[0].onpointercancel({ ...pointer(65, 314), type: "pointercancel" });
+  assert.equal(root.style.cursor, "point");
+});
 
 test("a chased ball stays in play and can be picked up and tossed again", () => {
   const { stage, poses, advance, toys, buttons } = widget(0, [packet, null, null]);
@@ -446,7 +472,7 @@ test("arbitrary markup and file references cannot become player assets", () => {
   for (const invalid of ["data:image/svg+xml;base64,AA==", image + "</script>", "file.pet", "blob:photo"]) {
     const source = fixture();
     assert.throws(() => playerPackage(source, invalid, 400));
-    source.hand.image = invalid;
+    source.hand[0].image = invalid;
     assert.throws(() => playerPackage(source, null, 400));
   }
 });

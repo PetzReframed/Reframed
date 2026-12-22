@@ -12,9 +12,13 @@ function bytes(data) {
   return out;
 }
 
-function decode(url) {
+function imageBlob(url) {
   const [header, data] = url.split(",");
-  return createImageBitmap(new Blob([bytes(data)], { type: header.slice(5, -7) }));
+  return new Blob([bytes(data)], { type: header.slice(5, -7) });
+}
+
+function decode(url) {
+  return createImageBitmap(imageBlob(url));
 }
 
 async function unpack(data) {
@@ -23,9 +27,9 @@ async function unpack(data) {
 }
 
 // This module runs both on the generator page and inside the offline widget.
-export async function play(root, { data, toys, wallpaper, hand: cursor }) {
+export async function play(root, { data, toys, wallpaper, hand }) {
   const actor = createPlayerActor(await unpack(data));
-  const glove = await decode(cursor.image);
+  const glove = await decode(hand[1].image);
   const icons = await Promise.all(toys.map(async data => {
     if (!data) return null;
     const toy = await unpack(data);
@@ -33,23 +37,29 @@ export async function play(root, { data, toys, wallpaper, hand: cursor }) {
     return toy;
   }));
   const scene = wallpaper && await decode(wallpaper);
-  return mountPlayer(root, actor, { glove, icons, scene, cursor });
+  // Native cursor hotspots stay in CSS pixels at every player size.
+  const cursors = hand.map(({ image, hotspotX, hotspotY }) => {
+    const url = URL.createObjectURL(imageBlob(image));
+    return { url, hotspotX, hotspotY, css: `url("${url}") ${hotspotX} ${hotspotY}, pointer` };
+  });
+  return mountPlayer(root, actor, { glove, icons, scene, cursors });
 }
 
-export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
+export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
+  const [pointing, grip, stroke] = cursors;
   const { clips, fit, margin, species } = actor;
   const stage = document.createElement("canvas");
   stage.width = stage.height = 800;
   stage.tabIndex = 0;
   stage.setAttribute("aria-label", "Stroke the pet or tap the ground to call it. Hold still on the pet or right-drag to lift. Arrow keys move and Space pets.");
   stage.title = "Rub to pet • Hold still or right-drag to lift • Tap the ground to call";
-  Object.assign(stage.style, { display: "block", width: "100%", touchAction: "none", cursor: "pointer" });
+  Object.assign(stage.style, { display: "block", width: "100%", touchAction: "none" });
   // Keep the stage on the same software drawing path as the pet pixels.
   const ctx = stage.getContext("2d", { willReadFrequently: true });
   ctx.scale(2, 2);
   const bar = document.createElement("div");
   Object.assign(bar.style, { position: "absolute", inset: "0", pointerEvents: "none" });
-  Object.assign(root.style, { position: "relative", background: "linear-gradient(#b7d7fe, #f2f8ff)" });
+  Object.assign(root.style, { position: "relative", cursor: pointing.css, background: "linear-gradient(#b7d7fe, #f2f8ff)" });
   root.replaceChildren(stage, bar);
 
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -265,6 +275,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
   function grabToy(index, event, element) {
     if (paused || hand || drag || !event.isPrimary || action === "drop") return;
     element.setPointerCapture(event.pointerId);
+    root.style.cursor = grip.css;
     sound(index, "pick");
     leaveToy();
     drag = { index, milk: index === 2, id: event.pointerId, ...point(event),
@@ -289,6 +300,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     }
     const held = drag;
     drag = null;
+    root.style.cursor = pointing.css;
     if (event.type !== "pointerup") {
       items[held.index] = held.original;
       change("idle");
@@ -349,11 +361,11 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     const button = document.createElement("button");
     button.type = "button";
     label(button, title);
-    Object.assign(button.style, { position: "absolute", padding: "0", minWidth: "0", boxShadow: "none", cursor: "grab",
+    Object.assign(button.style, { position: "absolute", padding: "0", minWidth: "0", boxShadow: "none", cursor: "inherit",
       borderRadius: "4px", touchAction: "none", pointerEvents: "auto" });
     if (index === 3) {
       Object.assign(button.style, { background: "linear-gradient(white, #e4e2d6)", border: "1px solid #636d80",
-        color: "#11489a", font: "bold 16px sans-serif", width: "30px", height: "30px", cursor: "pointer",
+        color: "#11489a", font: "bold 16px sans-serif", width: "30px", height: "30px",
         right: "2%", top: "2%", boxShadow: "1px 2px 3px #0d36733d" });
       button.textContent = "Ⅱ";
       button.onclick = pause;
@@ -381,7 +393,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     hand.origin = hand.ground = floor(y);
     hand.yaws = walkYaws(yaw, 0, clips.carry.entry + 1);
     change("carry");
-    stage.style.cursor = "none";
+    root.style.cursor = "none";
     bar.style.visibility = "hidden";
   }
 
@@ -409,7 +421,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
       change("drop");
     }
     hand = null;
-    stage.style.cursor = "pointer";
+    root.style.cursor = pointing.css;
     bar.style.visibility = "";
   }
   function overPet(p) {
@@ -455,7 +467,10 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
       hand = { id: event.pointerId, ...p, cx: event.clientX, cy: event.clientY, startY: p.y,
         still: true, held: 0, stroke: 0, rubbing: 0 };
       if (event.button === 2) lift();
-      else pet();
+      else {
+        root.style.cursor = stroke.css;
+        pet();
+      }
     } else if (event.button === 2) return;
     else {
       leaveToy();
@@ -747,12 +762,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     ctx.drawImage(view.image, x - view.anchor * fit, top - view.baseline * fit,
       view.image.width * fit, view.image.height * fit);
     if (action === "carry") {
-      ctx.drawImage(glove, hand.gripX - cursor.hotspotX, hand.gripY - cursor.hotspotY);
-    }
-    if (action === "pet") {
-      ctx.fillStyle = "#c94057";
-      ctx.font = "26px sans-serif";
-      ctx.fillText("♥", (hand?.rubbing > 0 ? hand.x : x) - 8, top + view.top * fit - 6 - 5 * Math.sin(tick / 4));
+      ctx.drawImage(glove, hand.gripX - grip.hotspotX, hand.gripY - grip.hotspotY);
     }
     for (const item of items) if (item && !behind(item)) drawItem(item);
     if (drag?.milk) drawBottle(drag);
@@ -766,6 +776,8 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursor }) {
     if (audio) audio.close();
     for (const icon of icons) icon?.image.close();
     for (const image of [scene, glove]) image?.close();
+    root.style.cursor = "";
+    for (const cursor of cursors) URL.revokeObjectURL(cursor.url);
     root.replaceChildren();
   };
 }
