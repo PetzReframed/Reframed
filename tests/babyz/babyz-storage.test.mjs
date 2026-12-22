@@ -4686,6 +4686,40 @@ const toyDictionary = {concepts: [
 // One recognized sound, a duplicate with another score, then a sound outside the dictionary.
 const partialWords = [3, 17, 40, 2, 3, 5, 18, 65, 2, 3, 5, 12, 4, 1, 9];
 
+test("restoring one import retries browser-only practice and clothes before reloading", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => fileManagerHouse(first, storage, {dictionary: toyDictionary, download: file => files.push(file)});
+  const bytes = authoredBaby({role: "other"});
+  await open().importBaby(new File([bytes], readBabySave(bytes) + ".baby"));
+  const page = open(), id = page.list.value, chooser = page.nodes["babyz-restore-file"];
+  page.take.click();
+  page.nodes["baby-voice"] = {dataset: {babble: "103"}};
+  const phrase = createBabyState(page.doc, () => 0).voice.words.heard.get(0);
+  const write = fullStore(storage);
+  page.learn(practiceWord(phrase, 1));
+  page.clothes({worn: ["Hat"]});
+  page.feed({fullness: 70});
+  const before = babyzEntries(storage);
+  storage.setItem = (key, value) => {
+    if (key === babyzClothesKey(id)) throw new Error("Storage full");
+    write(key, value);
+  };
+  chooser.files = [files[0]];
+  await chooser.change();
+  assert.match(page.status(), /Storage full/);
+  assert.equal(page.reloads, 0);
+  assert.deepEqual(babyzEntries(storage), before);
+  storage.setItem = write;
+  chooser.files = [files[0]];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(readKeptBaby(storage, id).save, new Uint8Array(await files[0].arrayBuffer()));
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), {worn: ["Hat"]});
+  const next = open();
+  next.nodes["baby-voice"] = {dataset: {babble: "103"}};
+  assert.equal(createBabyState(next.doc, () => 0).voice.words.heard.get(0).alternatives[0].strength, 20);
+});
+
 for (const list of ["unlocated", "unreadable"]) {
   test("imported word practice survives an " + list + " word list without changing the file", async () => {
     const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
@@ -4787,6 +4821,25 @@ test("a toy goal adds only that object's missing words to partial memory across 
   for (const store of [storage, fresh]) {
     assert.deepEqual(memory(open(store)).heard.get(0).alternatives.map(w => [w.id, w.strength]), expected);
   }
+});
+
+test("an earlier word list also replaces a new toy word that did not fit in storage", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => fileManagerHouse(first, storage, {dictionary: toyDictionary});
+  const bytes = fullBaby({role: "other", wordMemory: partialWords});
+  const original = new File([bytes], readBabySave(bytes) + ".baby");
+  await open().importBaby(original);
+  const page = open(), chooser = page.nodes["babyz-restore-file"];
+  page.nodes["baby-voice"] = {dataset: {babble: "103"}};
+  const spoken = createBabyState(page.doc, () => 0).voice.words;
+  const write = fullStore(storage);
+  assert.equal(spoken.objectWord(88), true);
+  page.learn(practiceWord(spoken.heard.get(0), 2));
+  storage.setItem = write;
+  chooser.files = [original];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.deepEqual(JSON.parse(open().nodes["babyz-storage"].dataset.wordStrengths), [[7, [3, 5], 40]]);
 });
 
 test("restoring partial memory protects unknown and duplicate scores, existing words and whole object batches", async () => {

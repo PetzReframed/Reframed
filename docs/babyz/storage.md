@@ -343,6 +343,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
 - [Full browser storage blocked downloads of the latest visit](bugs/port/storage-full-export.md)
 - [A baby could age twice after a backup made with full storage](bugs/port/backup-aged-baby-twice.md)
+- [Restoring a baby could discard unsaved practice and clothes](bugs/port/restore-after-full-storage.md)
 - [An imported baby could forget word practice on reload](bugs/port/imported-word-practice.md)
 - [An imported baby could miss the welcome home from Grandma](bugs/port/imported-baby-visits.md)
 - [An imported baby could lose new skills on reload](bugs/port/imported-baby-lost-growth.md)

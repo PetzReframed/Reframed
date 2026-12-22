@@ -1751,7 +1751,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           learned = list?.read(copy).slice(memory.length);
           if (!(partial || speech).accepts(learned)) throw new Error("The word list does not match this house.");
           copy = transferFirstWords(copy, layout, [], HOUSE_SAVE_BYTES, memory.length);
-        } else if (partial && previous.get(babyzWordsKey(baby.id))) {
+        } else if (partial && (pending.get(babyzWordsKey(baby.id)) ?? previous.get(babyzWordsKey(baby.id)))) {
           // This earlier copy predates all the new object words.
           learned = [];
         }
@@ -1814,6 +1814,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         if (care?.favoriteFood != null) settings.push([babyzFavoriteFoodKey(baby.id), String(care.favoriteFood)]);
         if (care?.favoriteToy) settings.push([babyzFavoriteToyKey(baby.id), JSON.stringify(care.favoriteToy)]);
+        // A full store can leave browser-only changes in this visit. Save them in
+        // the same transaction, giving fields restored from the file precedence.
+        if (imported) {
+          for (const [key, value] of pending) {
+            if (key !== recordKey && !settings.some(([name]) => name === key)) settings.push([key, value]);
+          }
+        }
         try {
           for (const [key, value] of settings) {
             const before = storage.getItem(key);
