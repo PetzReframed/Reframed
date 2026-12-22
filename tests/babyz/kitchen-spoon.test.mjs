@@ -2187,10 +2187,10 @@ test("saved Kitchen copies take independent shelf and floor places and keep work
   }
 });
 
-function cabinets(records = new Map(), placement = null, width = 1024) {
+function cabinets(records = new Map(), placement = null, width = 1024, chest = false) {
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value),
                    removeItem: key => records.delete(key)};
-  const k = kitchen(storage, true, null, true, null, placement, width);
+  const k = kitchen(storage, true, null, true, null, placement, width, null, null, chest);
   const shelf = name => k.scene.querySelector(`[data-${name}-shown="open"]`);
   const saved = () => JSON.parse(records.get("babyz:Kitchen:foods")).find(row => row.id === "cabinet-toys").items;
   const held = () => k.doc.getElementById(k.scene.dataset.heldToy);
@@ -2229,7 +2229,7 @@ test("the wall doors use cabinet sounds and only the left needs a wide shell", (
 test("a Sponge transfers from the middle shelf to the refrigerator and goes back on a cancelled grab", () => {
   const records = new Map();
   function opened() {
-    const k = cabinets(records);
+    const k = cabinets(records, null, 1024, true);
     // Give the cabinet a room copy just as a take from the food closet would.
     k.doc.addEventListener("babyz-closet-take", ({detail}) => {
       if (detail.toy !== "sponge") return;
@@ -2252,9 +2252,20 @@ test("a Sponge transfers from the middle shelf to the refrigerator and goes back
   assert.equal(k.shelves.querySelector('[data-stored="sponge"]').dataset.slot, "2");
   k.press([20, 70]);
   assert.equal(k.shelves.querySelector('[data-stored="sponge"]'), null);
+  // A visiting Red Toy Car can hit the Sponge at the hand, but not after the cabinet takes it back.
+  const targets = () => bottleTargets(k.scene, [395, 175, 405, 185]);
+  trayPointer(k.held(), "pointermove", [400, 180]);
+  assert.equal(targets().hits.length, 1);
   trayPointer(k.held(), "pointercancel", [400, 180]);
   assert.equal(k.shelves.querySelector('[data-stored="sponge"]').dataset.slot, "2");
   assert.deepEqual(k.saved(), [{kind: "sponge", slot: 2}, {kind: "medicine-bottle", slot: 6}]);
+  assert.equal(targets().hits.length, 0);
+  assert.equal(targets().under.length, 0);
+  k.press([20, 70]);
+  trayPointer(k.held(), "pointermove", [400, 180]);
+  const {hits} = targets();
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].toy, k.held());
 });
 
 test("a Clothes Closet Rag or Medicine Bottle takes one Kitchen shelf place through reload and cancellation", () => {

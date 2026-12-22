@@ -500,6 +500,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | Bug | Summary |
 | --- | --- |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
+| [The Red Toy Car could hit a toy that went back in a cabinet](bugs/port/cancelled-cabinet-copy.md) | Cancelling a pickup clears the toy from the floor when it returns to the shelf. |
 | [Kitchen cabinets refused a Rag or Medicine Bottle from another room](bugs/port/visiting-cabinet-toys.md) | A free shelf now takes either item from the Clothes Closet and keeps it across reloads. |
 | [A rejected Spoon slot](bugs/port/rejected-chest-slot.md) | A Spoon could reclaim a chest slot on a later visit. |
 | [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |

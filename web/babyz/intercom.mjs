@@ -2725,6 +2725,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const slot = toy.dataset?.cabinetSlot;
     delete toy.dataset?.cabinetSlot;
     if (cancel && slot !== undefined) {
+      away = true;
       putAway();
       scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail: {kind, slot: Number(slot)}}));
       return;
