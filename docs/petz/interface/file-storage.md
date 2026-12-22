@@ -249,7 +249,7 @@ committed.
   once and exchange them later, as Editor playscenes do.
 - **Adopting a rehomed visitor.** The server accepts the adoption before
   Adopt Now writes the pet's file. If the page exits or that write fails,
-  the server operator can [recover the offered files for three days](../../setup/deployment-settings.md#recovering-an-adopted-pet).
+  the server operator can [recover the offered files during the configured retention period](../../setup/deployment-settings.md#recovering-an-adopted-pet).
   A failed save can leave a pet in memory. Try **File > Save Petz** before closing.
 - **A visitor's claim** is released by a `keepalive` request when the page
   closes unless adoption confirmation is in progress. A claim that reaches

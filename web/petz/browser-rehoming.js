@@ -287,10 +287,19 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
   if(share&&!share.disabled){const names=namesFor(endpoint());const named=()=>{const pet=state.pets[chosen],no=!!pet&&share.checked&&names.blocked(pet.name);if(pet)next.disabled=no;p.status.textContent=no?t('rehome.nameBlocked',{name:pet.name}):'';p.status.dataset.rehomingNameBlocked=String(no);};
    for(const type of ['click','keydown','change'])p.body.addEventListener(type,named);void names.load().then(()=>{if(active===p)named();});}
  }
+ function recoveryPolicy(){
+  // The desktop configuration is packaged locally and a custom host has its own policy.
+  const hours=uiConfiguration.rehoming?.adoptedRetentionHours;
+  if(desktop||playerSetting?.usesCustomServer||endpoint()!==origin||!Number.isSafeInteger(hours)||hours<1)return t('rehome.recoveryUnknown');
+  return hours===1?t('rehome.recoveryHour'):t('rehome.recoveryHours',{hours});
+ }
  async function confirmReturn(pet,shared,remember){
   const rt=runtime();if(!playerEnabled()||!rt||!pet)return;const p=panel(t('rehome.confirmTitle',{name:pet.name}),'confirm-return');
   let file=null;try{file=await rt.file(pet.id);}catch{}if(active!==p)return;const bytes=file?decode(file.data):null,coverage=await storedCoverage(bytes);if(active!==p)return;
-  lines(p,[t('rehome.confirmText',{name:pet.name,breed:pet.breed}),t('rehome.confirmFinal',{name:pet.name}),shared?t('rehome.confirmShare',{name:pet.name}):t('rehome.confirmPrivate',{name:pet.name})],portrait(bytes&&browserRehomingPicture(bytes,coverage),t('rehome.pet',{name:pet.name,breed:pet.breed})));
+  const details=[t('rehome.confirmText',{name:pet.name,breed:pet.breed}),t('rehome.confirmFinal',{name:pet.name})];
+  if(shared)details.push(t('rehome.confirmShare',{name:pet.name}),recoveryPolicy());
+  else details.push(t('rehome.confirmPrivate',{name:pet.name}));
+  lines(p,details,portrait(bytes&&browserRehomingPicture(bytes,coverage),t('rehome.pet',{name:pet.name,breed:pet.breed})));
   let files=[];
   if(shared&&bytes&&attachments){
    try{

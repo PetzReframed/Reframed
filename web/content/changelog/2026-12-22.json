@@ -18,7 +18,7 @@
     },
     {
       "type": "fix",
-      "message": "A visiting pet can no longer be sent home by a late server reply while you adopt it. The adoption sound waits for the first save. If saving fails, keep the pet reference and contact the server operator. Rehoming servers keep a private recovery copy for three days."
+      "message": "A visiting pet can no longer be sent home by a late server reply while you adopt it. The adoption sound waits for the first save. If saving fails, keep the pet reference and contact the server operator. Server operators can set how long private recovery copies are kept."
     }
   ]
 }

@@ -715,7 +715,7 @@ species, storing time, facts and the picture block (marker, size and DIB, byte f
 byte), with no path, owner, comment or token in it, and is refused for a claimed pet,
 an unknown or malformed id, and with rehoming off. HTTP tests run the real handler: with rehoming off the runtime
 configuration has no `rehoming` block and every route answers 404; on, it carries
-`visitSeconds`, a POST without the game's `Origin` is 403, a claim body other than `{}` is
+`visitSeconds` and `adoptedRetentionHours`. A POST without the game's `Origin` is 403, a claim body other than `{}` is
 400, a second claim is 409 `adopted`, a renewal extends the claim, confirmation moves the pet
 into private recovery and a later renewal is 409, a query string is 400 and a path outside the pattern
 is 404; the preview route answers 200 for a listed pet, 400 with a query string and 404
@@ -801,7 +801,7 @@ the list, B chooses the pet first, and A gets "Someone has already adopted this 
 adopts it with Adopt Now and gives it a different name. B's roster keeps the household pet
 with the offered name. The visitor's save uses the chosen name and retains its sex.
 The private recovery copy has the exact bytes of the offered pet. Store tests
-cover the three-day expiry of the pet, custom files and portrait mask, the
+cover the configured expiry of the pet, custom files and portrait mask, the
 byte limit and a failed move that leaves the claim intact. Page and dialog tests
 cover a departing visitor, late renewals, a lost reply and a failed first save.
 The browser check verifies both entries after reload, renames the visitor through Petz Profile,

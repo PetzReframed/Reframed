@@ -149,7 +149,7 @@ test('deployment keys: no button when both uses are hidden, an inert one when ne
  assert.deepEqual(press({disabled:['adoption.looking_for_home'],hidden:['adoption.rehome']},true),[]);
 });
 // The page's chooser over a stand-in document (elements keep their style, attributes, children and listeners).
-function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,alarms=[],notify,playerSetting=null,attachments=null,handlers={},post=null}={}){
+function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,alarms=[],notify,desktop=false,playerSetting=null,attachments=null,handlers={},post=null}={}){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,tabIndex:0,textContent:'',className:'',parentElement:null,classList:{add(){}},
   setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},append(...items){for(const item of items)this.appendChild(item);},appendChild(c){c.parentElement=this;this.children.push(c);return c;},replaceChildren(...items){this.children=[];this.append(...items);},
@@ -159,7 +159,7 @@ function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,alarms
  doc.root=doc.createElement('main');const calls=[],fetched=[];
  const runtime={snapshot:async()=>{calls.push('snapshot');return{available:true,pets,breeds:['Calico'],room:true};},describe:async pet=>{calls.push('describe');return pet.facts?{rows:[['Breed:',pet.breed]]}:null;}};
  Object.assign(runtime,handlers);
- const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,attachments,uiConfiguration,playerSetting,notify,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async (path,options)=>{fetched.push(path);if(options?.body&&post){const answer=await post(path,JSON.parse(options.body));return{ok:answer?.status===undefined,status:answer?.status??200,json:async()=>answer};}if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:(run,ms)=>alarms.push({run,ms}),clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
+ const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,attachments,uiConfiguration,playerSetting,notify,desktop,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async (path,options)=>{fetched.push(path);if(options?.body&&post){const answer=await post(path,JSON.parse(options.body));return{ok:answer?.status===undefined,status:answer?.status??200,json:async()=>answer};}if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:(run,ms)=>alarms.push({run,ms}),clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
  const all=node=>node.children.flatMap(c=>[c,...all(c)]),overlay=()=>doc.root.children.at(-1),kind=()=>overlay()?.dataset.rehoming??null,buttons=()=>all(overlay()).filter(n=>n.tag==='button'&&n.className.includes('nd-push'));
  return{doc,api,calls,fetched,kind,buttons,overlay,all:()=>all(overlay()),choice:name=>buttons().find(b=>b.dataset.rehomingChoice===name),texts:()=>all(overlay()).filter(n=>n.tag==='p').map(n=>n.textContent),settle:()=>new Promise(r=>setImmediate(r))};
 }
@@ -284,6 +284,23 @@ test('a custom breed is reviewed before claiming, checked before installation an
  assert.deepEqual(actions,['validate','install','visit']);assert.ok(accepted.api.visiting());
 });
 
+test('the sharing notice uses the retention policy of the active rehoming server',async t=>{
+ for(const [hours,key,custom=false,desktop=false,shared=true] of [
+  [7,'rehome.recoveryHours'],[1,'rehome.recoveryHour'],[7,'rehome.recoveryUnknown',true],
+  [7,'rehome.recoveryUnknown',false,true],[undefined,'rehome.recoveryUnknown'],[7,null,false,false,false]
+ ]){
+  const f=page({rehoming:{enabled:true,adoptedRetentionHours:hours}},{
+   desktop,pets:[{name:FIRST,breed:'Calico',id:'pet',reason:null}],playerSetting:{usesCustomServer:custom,subscribe(){}},
+   handlers:{file:async()=>({data:Buffer.from(buildPet()).toString('base64')})}});
+  await f.api.open('rehome');
+  f.all().find(n=>n.attributes.role==='option').fire('click');
+  f.all().find(n=>n.dataset.rehomingShare).checked=shared;
+  f.buttons().find(b=>b.textContent==='rehome.next').fire('click');
+  await t.waitFor(()=>assert.ok(f.texts().some(text=>text.startsWith(shared?'rehome.confirmShare':'rehome.confirmPrivate'))));
+  const notice=f.texts().find(text=>text.startsWith('rehome.recovery'));
+  assert.equal(notice,key==='rehome.recoveryHours'?key+JSON.stringify({hours}):key??undefined);
+ }
+});
 test('an offer shows each attached file before it sends the pet',async t=>{
  const model=buildPet(),pet={name:FIRST,breed:'Calico',id:'pet',reason:null};
  const file={folder:'textures',name:'Coat.bmp',bytes:Uint8Array.of(1,2,3)};

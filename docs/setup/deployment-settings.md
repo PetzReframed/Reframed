@@ -523,6 +523,7 @@ open game pages after changing these settings.
 | `PETZ_REHOMING_UPLOADS_PER_IP_DAY` | `3` | Offers per client address in 24 hours; allowed range 1–100. Every admitted attempt counts, valid or not. |
 | `PETZ_REHOMING_ADOPTIONS_PER_IP_DAY` | `5` | Adoptions per client address in 24 hours; allowed range 1–100. Counted when the server accepts an adoption; an address with none left cannot start a visit either. |
 | `PETZ_REHOMING_VISITS_PER_IP_DAY` | `20` | Visits (pets brought out) per client address in 24 hours; allowed range 1–500. Counted when the claim succeeds, whatever the visit's end. |
+| `PETZ_REHOMING_ADOPTED_RETENTION_HOURS` | `72` | Hours to keep [private recovery copies](#recovering-an-adopted-pet) after adoption. Set a positive whole number. |
 | `PETZ_REHOMING_VISIT_SECONDS` | `60` | How long a visiting pet stays out before it walks back in by itself; allowed range 30–1800 seconds of game time. Sent to the page in the runtime configuration (`rehoming.visitSeconds`). |
 | `PETZ_REHOMING_NAME_FILTER` | `true` | The [name check of shared pets](#name-check-of-shared-pets); `false` turns it off. Used only with rehoming enabled. |
 | `PETZ_REHOMING_ALLOWED_ORIGINS` | empty | On a custom Rehome server, list the exact game page origins allowed to use its Rehome API, separated by commas. For players using the official web game, use `https://reframed.petzonline.party`. Each entry is an HTTP(S) origin with an optional port. An empty list keeps browser access same-origin. |
@@ -747,8 +748,13 @@ token it received.
 The server keeps the offered file as `adopted/<id>.<accepted>.pet` under
 `PETZ_REHOMING_DIR`. The ID is the 24-character listing reference. The timestamp
 is the acceptance time in Unix seconds. Use it instead of the file's modification
-time, which can date back to the original offer. The first store operation at
-least 72 hours after acceptance removes the recovery copy and its companions.
+time, which can date back to the original offer.
+
+Set `PETZ_REHOMING_ADOPTED_RETENTION_HOURS` in `.env` and restart
+the server. With Compose, recreate the app container so it reads the new
+environment. The setting applies to retained files too. Shortening it can
+expire existing copies on the next request. The first store operation after
+the configured interval removes the recovery copy and its companions.
 An idle store cleans up when it is next used. A failed deletion of a pet is
 retried on the next operation. A later upload cleans up orphaned companion files.
 

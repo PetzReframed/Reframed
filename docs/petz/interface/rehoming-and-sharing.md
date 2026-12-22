@@ -73,7 +73,7 @@ Shared pets can wait indefinitely for a new home. The Adoption Center has room f
 up to 300 shared pets, including pets out for a visit. A server can set a lower
 limit. When the center is full, you keep your pet. Try again when space is
 available. An adopted pet frees a place immediately. Its shared files still
-count toward the server's storage limit during the three-day recovery period.
+count toward the server's storage limit during the configured recovery period.
 
 **What travels with a shared pet.** The pet itself: its looks, genes, age,
 personality, history, family tree and saved picture. The pet visits under its current
@@ -187,7 +187,10 @@ toys.
   in the error window. Check the Case and File Manager for the name you chose.
   If the pet is missing, contact the server operator promptly with the reference
   and approximate time. The server keeps the original shared files privately for
-  [three days after accepting the adoption](../../setup/deployment-settings.md#recovering-an-adopted-pet).
+  [a limited time](../../setup/deployment-settings.md#recovering-an-adopted-pet).
+  The sharing confirmation shows the duration when the game and the Adoption
+  Center use the same web server. For a custom server or the desktop game,
+  check with the server operator.
   A public adoption announcement cannot verify that your browser finished saving.
 - **Send back:** drop it by the door, as any pet: it goes in, and it is listed for others
   again at once.

@@ -18,7 +18,7 @@ claim not renewed for CLAIM_SECONDS, or older than the visit limit plus
 CLAIM_MARGIN however often renewed, returns the pet to the list. When the player
 adopts it, the game asks the server to accept the adoption before completing
 it. Only a claim still held can be accepted. Acceptance moves the pet out of
-circulation, keeping a private recovery copy for three days in case the game
+circulation, keeping a private copy for the configured period in case the game
 cannot finish saving it. A visit that ends without acceptance returns the pet
 to the list. Waiting pets have no expiry.
 
@@ -54,6 +54,7 @@ from server.shared.runtime_config import ENV_PATH, exact_origins, load_environme
 ROOT = ENV_PATH.parent
 KEYS = ('PETZ_REHOMING_ENABLED', 'PETZ_REHOMING_DIR', 'PETZ_REHOMING_MAX_PETS', 'PETZ_REHOMING_MAX_TOTAL_BYTES',
         'PETZ_REHOMING_MAX_PET_BYTES', 'PETZ_REHOMING_UPLOADS_PER_IP_DAY', 'PETZ_REHOMING_ADOPTIONS_PER_IP_DAY',
+        'PETZ_REHOMING_ADOPTED_RETENTION_HOURS',
         'PETZ_REHOMING_VISIT_SECONDS', 'PETZ_REHOMING_VISITS_PER_IP_DAY', 'PETZ_REHOMING_NAME_FILTER',
         'PETZ_REHOMING_BLOCKED_WORDS_FILE', 'PETZ_REHOMING_ALLOWED_WORDS_FILE', 'PETZ_REHOMING_ALLOWED_ORIGINS')
 LOG = logging.getLogger('server.petz.rehoming')
@@ -75,7 +76,6 @@ CLAIM_SECONDS = 120
 RENEW_SECONDS = 30
 CLAIM_MARGIN = 1800
 DAY = 86400
-RECOVERY_SECONDS = 3 * DAY
 NO_CLAIM = '0' * 32
 ID = re.compile(r'[0-9a-f]{24}')
 AVAILABLE = re.compile(r'([0-9a-f]{24})\.([0-9a-f]{32})\.([0-9a-f]{32})\.pet')
@@ -100,6 +100,7 @@ class RehomingConfig:
     blocked_words: Path | None = None
     allowed_words: Path | None = None
     allowed_origins: tuple[str, ...] = ()
+    adopted_retention_hours: int = 72
 
     @property
     def max_plain_request_bytes(self):
@@ -125,10 +126,11 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
     def words(key):
         value = values.get(key, '')
         return (ROOT / value).resolve() if value else None
-    def integer(key, default, low, high):
+    def integer(key, default, low, high=None):
         value = values.get(key, str(default))
-        if not re.fullmatch(r'[0-9]{1,10}', value) or not low <= int(value) <= high:
-            raise ValueError(f'{key} must be an integer from {low} to {high}')
+        if not re.fullmatch(r'[0-9]{1,10}', value) or int(value) < low or (high is not None and int(value) > high):
+            bounds = f'from {low} to {high}' if high is not None else f'of at least {low}'
+            raise ValueError(f'{key} must be an integer {bounds}')
         return int(value)
     directory = Path(values.get('PETZ_REHOMING_DIR', 'local/rehoming'))
     if not directory.is_absolute():
@@ -142,7 +144,8 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
         integer('PETZ_REHOMING_ADOPTIONS_PER_IP_DAY', 5, 1, 100),
         integer('PETZ_REHOMING_VISIT_SECONDS', 60, 30, 1800),
         integer('PETZ_REHOMING_VISITS_PER_IP_DAY', 20, 1, 500), name_filter == 'true',
-        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'), origins)
+        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'), origins,
+        integer('PETZ_REHOMING_ADOPTED_RETENTION_HOURS', RehomingConfig.adopted_retention_hours, 1))
 
 
 def load_breeds(web_root):
@@ -380,7 +383,7 @@ class RehomingStore:
 
     def _purge_adoptions(self):
         """Remove expired recoveries under the store lock. Count any failed deletions against storage."""
-        cutoff = int(self.clock()) - RECOVERY_SECONDS
+        cutoff = int(self.clock()) - self.config.adopted_retention_hours * 3600
         kept = []
         for match, entry in self._scan('adopted', ADOPTED):
             if int(match[2]) <= cutoff:
