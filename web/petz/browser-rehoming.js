@@ -1,12 +1,9 @@
 import {createRehomeTransport} from '../shared/browser-rehome-transport.js';
 import {readPetPortraitCoverage,writePetPortraitCoverage} from './browser-pet-portrait-store.js';
 import {clearPetPortraitBackdrop,applyPetPortraitCoverage} from './browser-pet-portrait.js';
-// Port addition: the page's rehoming dialogs. The Adoption
-// Center's rehoming button (native-adoption-rehome.js) is the one way in. When
-// both uses are offered it first asks what the player wants ("Rehome or Adopt a
-// Pet": return one of their own pets, or adopt a pet that is looking for a home);
-// a use that is offered but cannot be taken now is shown disabled with the
-// reason, and with only one use offered the button goes straight to it.
+// The Adoption Center's rehoming button opens Petz Looking for a Home.
+// Its footer lets the player return a pet even while the list is loading.
+// A game without shared adoptions opens the return dialog directly.
 // "Return a Pet to the Adoption Center": the player picks a pet, may tick "Let another player
 // adopt this pet" (only when the deployment allows it, PETZ_REHOMING_ENABLED),
 // and confirms in a second dialog that the pet goes back and cannot be got back.
@@ -80,7 +77,7 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
  const doc=()=>container.ownerDocument,node=(tag,text)=>{const e=doc().createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const playerEnabled=()=>playerSetting?.enabled!==false;
  const shareShown=()=>server()&&!policy.hidden(BROWSER_REHOMING_CONTROLS.share),lookingAllowed=()=>server()&&policy.allowed(BROWSER_REHOMING_CONTROLS.looking);
- const returnShown=()=>!policy.hidden(BROWSER_REHOMING_CONTROLS.button),lookingShown=()=>server()&&!policy.hidden(BROWSER_REHOMING_CONTROLS.looking);
+ const returnShown=()=>!policy.hidden(BROWSER_REHOMING_CONTROLS.button);
  const message=error=>{const code=error?.code;return ['too-large','invalid','files','files-changed','conflict','mount','name-blocked','full','duplicate','upload-limit','visit-limit','adoption-limit','adopted','file','away','busy','visitor'].includes(code)?t('rehome.error.'+code):error?.status===404?t('rehome.error.disabled'):error?.status!==undefined||error?.message==='network'?t('rehome.error.network'):t('rehome.error.busy');};
  const failure=code=>Object.assign(Error(code),{code});
  const fileTypes=new Map([['catz','.cat'],['dogz','.dog'],['textures','.bmp'],['palettes','.bmp'],['sounds','.pzsound']]);
@@ -241,7 +238,7 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
  // milliseconds and only if the player is still on that row (so running down the list with the arrow keys asks for the pet
  // the player stops on, not for every pet passed); its answer is kept for this dialog, and a load that failed shows why and
  // is tried again the next time the row is shown.
- function browse(p,rows,label,onPick,load,wait=0){
+ function browse(p,rows,label,onPick,load,wait=0,parent=p.body){
   const both=node('div'),view=side(),loaded=new Map();let shown=-1;both.dataset.rehomingBrowse='true';Object.assign(both.style,{display:'flex',gap:'10px',alignItems:'stretch',margin:'6px 0'});
   const pause=()=>wait>0?new Promise(resolve=>setTimeout(resolve,wait)):Promise.resolve();
   const box=list(both,rows,label,onPick,i=>{shown=i;const row=rows[i],why=row.disabled?row.text:'';
@@ -249,24 +246,12 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
     try{const got=await load(row);pet={rgba:got?.rgba??null,rows:Array.isArray(got?.rows)?got.rows:[]};loaded.set(i,pet);}catch(error){pet={rgba:null,rows:[],error:message(error)};loaded.delete(i);}
     if(active===p&&shown===i)view.show(row.id,row.title,pet,why);}));
    const pet=loaded.get(i);view.show(row.id,row.title,typeof pet?.then==='function'?null:pet,why);});
-  Object.assign(box.style,{flex:'1 1 auto',height:'auto',minHeight:'214px',minWidth:'0',margin:'0'});both.appendChild(view.box);view.hint();p.body.appendChild(both);return box;
+  Object.assign(box.style,{flex:'1 1 auto',height:'auto',minHeight:'214px',minWidth:'0',margin:'0'});both.appendChild(view.box);view.hint();parent.appendChild(both);return box;
  }
  function lines(p,texts,image=null){const row=node('div');Object.assign(row.style,{display:'flex',gap:'12px',alignItems:'center'});if(image)row.appendChild(image);const text=node('div');for(const line of texts)if(line){const e=node('p',line);e.style.margin='0 0 6px';text.appendChild(e);}row.appendChild(text);p.body.appendChild(row);}
  function done(title,text){const p=panel(title,'done');lines(p,[text]);const [ok]=footer(p,[[t('rehome.ok'),close,{primary:true}]]);ok.focus();}
- // The button's question, when both uses are offered: two choices and Cancel. A choice that cannot be taken now is
- // disabled with its reason under it (the deployment disabled it, or a visitor is already out). Either choice opens
- // its dialog in place of this one, so Cancel there goes back to the game.
- function openChooser(){
-  if(!playerEnabled()||!runtime())return;const both=returnShown()&&lookingShown();
-  if(!both)return returnShown()?openReturn():lookingShown()?openLooking():undefined;
-  const p=panel(t('rehome.chooseTitle'),'choose');p.body.appendChild(node('p',t('rehome.chooseIntro')));
-  const column=node('div');Object.assign(column.style,{display:'flex',flexDirection:'column',gap:'6px',margin:'8px 0 0'});p.body.appendChild(column);const choices=[];
-  for(const [kind,label,why,action]of[['rehome',t('rehome.chooseReturn'),policy.allowed(BROWSER_REHOMING_CONTROLS.button)?null:t('rehome.chooseUnavailable'),openReturn],['adopt',t('rehome.chooseAdopt'),!lookingAllowed()?t('rehome.chooseUnavailable'):visit?t('rehome.error.visitor'):null,openLooking]]){
-   const b=classicPushButton(doc(),label);b.dataset.rehomingChoice=kind;Object.assign(b.style,{width:'100%',minHeight:'26px',textAlign:'center'});b.disabled=why!==null;b.addEventListener('click',()=>{if(!b.disabled)void open(kind);});column.appendChild(b);p.buttons.push(b);choices.push(b);
-   if(why){const note=node('p',why);note.id='rehoming-choice-'+kind+'-why';note.className='nd-disabled';Object.assign(note.style,{margin:'0 0 4px',whiteSpace:'normal'});b.setAttribute('aria-describedby',note.id);column.appendChild(note);}
-  }
-  const cancel=footer(p,[[t('rehome.cancel'),close]]).at(-1);(choices.find(b=>!b.disabled)??cancel).focus();
- }
+ // "choose" is the Adoption Center button event in both runtimes.
+ function openChooser(){return lookingAllowed()?openLooking():openReturn();}
  // Return a Pet to the Adoption Center.
  async function openReturn(){
   const rt=runtime();if(!playerEnabled()||!rt||!policy.allowed(BROWSER_REHOMING_CONTROLS.button))return;
@@ -328,17 +313,43 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
  // Petz Looking for a Home: the chosen pet comes out of the Door as a visitor.
  async function openLooking(){
   const rt=runtime();if(!playerEnabled()||!rt||!lookingAllowed())return;
-  const p=panel(t('rehome.lookingTitle'),'looking',BROWSE_WIDTH);p.body.appendChild(node('p',t('rehome.loading')));let pets,state;
-  try{[{pets},state]=await Promise.all([api('/api/rehoming/pets'),rt.snapshot()]);}catch(error){if(active===p){p.body.replaceChildren(node('p',message(error)));footer(p,[[t('rehome.ok'),close,{primary:true}]]);}return;}
-  if(active!==p)return;p.body.replaceChildren();const installed=new Set(state.breeds.map(name=>name.toLowerCase()));pets=pets.filter(pet=>pet.files===true?attachments:installed.has(pet.breed.toLowerCase()));
-  if(!state.available||visit||!state.room||!pets.length){p.body.appendChild(node('p',t(!state.available?'rehome.away':visit?'rehome.error.visitor':!state.room?'rehome.error.slots':'rehome.lookingNone')));footer(p,[[t('rehome.ok'),close,{primary:true}]]);return;}
-  p.body.appendChild(node('p',t('rehome.lookingIntro',{time:duration()})));let chosen=-1,next=null;
+  const p=panel(t('rehome.lookingTitle'),'looking',BROWSE_WIDTH);
+  const intro=node('p',t('rehome.loading')),results=node('div');
+  p.body.append(intro,results);
+  let pets,state,chosen=-1;
+  const rows=[
+   [t('rehome.meet'),()=>pets[chosen]?.files===true?review(p,pets[chosen],state.breeds):meet(p,pets[chosen],state.breeds),{primary:true}],
+   [t('rehome.cancel'),close]
+  ];
+  if(returnShown())rows.unshift([t('rehome.chooseReturn'),()=>open('rehome')]);
+  const buttons=footer(p,rows),next=buttons.at(-2),cancel=buttons.at(-1),giveBack=returnShown()?buttons[0]:null;
+  next.disabled=true;
+  if(giveBack){
+   giveBack.dataset.rehomingChoice='rehome';giveBack.style.marginRight='auto';
+   if(!policy.allowed(BROWSER_REHOMING_CONTROLS.button)){
+    const why=node('p',t('rehome.chooseUnavailable'));why.id='rehoming-return-why';why.className='nd-disabled';
+    results.appendChild(why);giveBack.disabled=true;giveBack.setAttribute('aria-describedby',why.id);
+   }
+  }
+  function unavailable(text){
+   intro.textContent=text;next.remove();cancel.textContent=t('rehome.ok');cancel.classList.add('nd-default');
+   if(doc().activeElement===p.dialog)(giveBack&&!giveBack.disabled?giveBack:cancel).focus();
+  }
+  if(visit){unavailable(t('rehome.error.visitor'));return;}
+  try{
+   [{pets},state]=await Promise.all([api('/api/rehoming/pets'),rt.snapshot()]);
+   if(active!==p)return;
+   const installed=new Set(state.breeds.map(name=>name.toLowerCase()));
+   pets=pets.filter(pet=>pet.files===true?attachments:installed.has(pet.breed.toLowerCase()));
+  }catch(error){if(active===p)unavailable(message(error));return;}
+  if(!state.available||!state.room||!pets.length){unavailable(t(!state.available?'rehome.away':!state.room?'rehome.error.slots':'rehome.lookingNone'));return;}
+  intro.textContent=t('rehome.lookingIntro',{time:duration()});
   // A listed pet: the server's preview of it (never its file, which only a claim hands over); the game words its facts.
-  browse(p,pets.map(pet=>({id:pet.id,title:t('rehome.pet',{name:pet.name,breed:pet.breed}),text:t('rehome.pet',{name:pet.name,breed:pet.breed})})),t('rehome.lookingTitle'),i=>{chosen=i;next.disabled=i<0;next.textContent=t(pets[i]?.files===true?'rehome.review':'rehome.meet');},async row=>{
+  const box=browse(p,pets.map(pet=>({id:pet.id,title:t('rehome.pet',{name:pet.name,breed:pet.breed}),text:t('rehome.pet',{name:pet.name,breed:pet.breed})})),t('rehome.lookingTitle'),i=>{chosen=i;next.disabled=i<0;next.textContent=t(pets[i]?.files===true?'rehome.review':'rehome.meet');},async row=>{
    const shown=await api(`/api/rehoming/pets/${row.id}/preview`),live=runtime();let rgba=null;try{if(typeof shown?.picture==='string'&&shown.picture.length<=PICTURE_TEXT)rgba=browserRehomingPicture(decode(shown.picture),shown.portraitMask===undefined?null:decodePetPortraitMask(shown.portraitMask));}catch{}
    const words=live?await Promise.resolve(live.describe({species:shown?.species,breed:shown?.breed,facts:shown?.facts})).catch(()=>null):null,rows=Array.isArray(words?.rows)?[...words.rows]:[];
-   if(rows.length&&Number.isInteger(shown?.since)&&shown.since>0)rows.push([t('rehome.waitingSince'),new Date(shown.since*1000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})]);return{rgba,rows};},LISTED_WAIT);
-  [next]=footer(p,[[t('rehome.meet'),()=>pets[chosen]?.files===true?review(p,pets[chosen],state.breeds):meet(p,pets[chosen],state.breeds),{primary:true}],[t('rehome.cancel'),close]]);next.disabled=true;
+   if(rows.length&&Number.isInteger(shown?.since)&&shown.since>0)rows.push([t('rehome.waitingSince'),new Date(shown.since*1000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})]);return{rgba,rows};},LISTED_WAIT,results);
+  if(doc().activeElement===p.dialog)box.children[0].focus({preventScroll:true});
  }
  const duration=()=>visitSeconds===60?t('rehome.minute'):visitSeconds>60&&visitSeconds%60===0?t('rehome.minutes',{count:visitSeconds/60}):t('rehome.seconds',{count:visitSeconds});
  function review(p,pet,breeds){

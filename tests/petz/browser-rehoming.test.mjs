@@ -1,5 +1,5 @@
 // Rehoming (port addition): the browser's strict pet reader, the pet picture, and the
-// Adoption Center button's geometry and press and the page's chooser. Pets are built here in the game's layout.
+// Adoption Center button's geometry and press and the page's adoption list. Pets are built here in the game's layout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readRehomingPet,readSavedPetBreedPaths,RehomingPetFileError} from '../../web/petz/browser-rehoming-pet-file.js';
@@ -123,7 +123,7 @@ test('the button takes the left end of the Go To row and asks the page on a full
  rehome.layout(s);
  assert.equal(s.field3c90,482);assert.deepEqual(rehome.bounds(s),{field0:452,field4:286,field8:482,fieldc:317});
  assert.equal(rehome.input(actor,460,300,true,false,false,r=>dirty.push(r)),false);assert.equal(rehome.pressed(s),true);assert.equal(shell.field514,10);
- assert.equal(rehome.input(actor,470,300,false,true,false,r=>dirty.push(r)),true);assert.deepEqual(opened,['choose'],'the page asks what the player wants');assert.equal(dirty.length,2);
+ assert.equal(rehome.input(actor,470,300,false,true,false,r=>dirty.push(r)),true);assert.deepEqual(opened,['choose'],'the button opens the page');assert.equal(dirty.length,2);
  rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,600,300,false,true,false,()=>{});assert.deepEqual(opened,['choose'],'released outside');
  rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,0,0,false,false,true,()=>{});assert.equal(rehome.pressed(s),false,'a held toy or another sprite cancels the press');
  assert.equal(rehome.input(actor,490,300,true,false,false,()=>{}),false);assert.equal(rehome.pressed(s),false,'Go To keeps its own part');
@@ -282,6 +282,11 @@ test('a custom breed is reviewed before claiming, checked before installation an
  await t.waitFor(()=>assert.ok(accepted.api.visiting()));
  assert.deepEqual(requests,[['claim',{files:true}]]);
  assert.deepEqual(actions,['validate','install','visit']);assert.ok(accepted.api.visiting());
+ const calls=accepted.fetched.length;
+ await accepted.api.open('choose');
+ assert.equal(accepted.kind(),'looking');assert.ok(accepted.texts().includes('rehome.error.visitor'));
+ assert.deepEqual(accepted.buttons().map(b=>b.textContent),['rehome.chooseReturn','rehome.ok']);
+ assert.equal(accepted.fetched.length,calls);assert.ok(accepted.api.visiting());
 });
 
 test('the sharing notice uses the retention policy of the active rehoming server',async t=>{
@@ -326,27 +331,53 @@ test('an offer shows each attached file before it sends the pet',async t=>{
  assert.deepEqual(requests[0].files,[{folder:file.folder,name:file.name,data:'AQID'}]);
 });
 
-test('the chooser asks what the player wants: two choices and Cancel, the first one focused, each opening its own dialog',async()=>{
- const f=page(SHARING);await f.api.open('choose');assert.equal(f.kind(),'choose');assert.equal(f.overlay().children[0].attributes['aria-label'],'rehome.chooseTitle');assert.deepEqual(f.texts(),['rehome.chooseIntro','']);
- assert.deepEqual(f.buttons().map(b=>[b.textContent,b.dataset.rehomingChoice??null,b.disabled]),[['rehome.chooseReturn','rehome',false],['rehome.chooseAdopt','adopt',false],['rehome.cancel',null,false]]);
- assert.equal(f.doc.activeElement,f.choice('rehome'),'focus starts on the first choice');assert.deepEqual(f.calls,[],'nothing is asked of the game or the server until a choice is made');assert.deepEqual(f.fetched,[]);
- f.choice('rehome').fire('click');await f.settle();assert.equal(f.kind(),'rehome','the existing Rehome a Pet dialog, in place of the chooser');assert.deepEqual(f.calls,['snapshot']);assert.equal(f.doc.root.children.length,1,'one panel at a time');
- f.api.close();assert.equal(f.kind(),null,'its Cancel goes back to the game, not to the chooser');
- await f.api.open('choose');f.choice('adopt').fire('click');await f.settle();assert.equal(f.kind(),'looking');assert.deepEqual(f.fetched,['/api/rehoming/pets']);f.api.close();
- await f.api.open('choose');f.buttons().at(-1).fire('click');assert.equal(f.kind(),null,'Cancel');
- await f.api.open('choose');const escape=f.overlay().fire('keydown',{key:'Escape'});assert.equal(escape.prevented,true);assert.equal(f.kind(),null,'Escape cancels');
+test('the button opens the adoption list with a separate return action',async()=>{
+ const pet={id:'a'.repeat(24),name:FIRST,breed:'Calico',species:'cat'};
+ const f=page(SHARING,{listed:[pet],timers:[]});
+ await f.api.open('choose');
+ assert.equal(f.kind(),'looking');assert.equal(f.overlay().children[0].attributes['aria-label'],'rehome.lookingTitle');
+ assert.deepEqual(f.fetched,['/api/rehoming/pets']);
+ assert.deepEqual(f.buttons().map(b=>b.textContent),['rehome.chooseReturn','rehome.meet','rehome.cancel']);
+ const row=f.all().find(n=>n.attributes.role==='option');
+ assert.ok(f.doc.activeElement===row);assert.equal(f.buttons()[1].disabled,true);
+ row.fire('click');assert.equal(f.buttons()[1].disabled,false);
+ f.choice('rehome').fire('click');await f.settle();
+ assert.equal(f.kind(),'rehome');assert.equal(f.doc.root.children.length,1);
+ assert.deepEqual(f.fetched,['/api/rehoming/pets'],'switching does not claim the selected pet');
+ f.api.close();await f.api.open('choose');f.buttons().at(-1).fire('click');assert.equal(f.kind(),null);
+ await f.api.open('choose');const escape=f.overlay().fire('keydown',{key:'Escape'});assert.equal(escape.prevented,true);assert.equal(f.kind(),null);
 });
-test('the chooser shows a choice that cannot be taken disabled, with the reason as its description, and focuses the other',async()=>{
- const f=page({...SHARING,disabled:['adoption.rehome']});await f.api.open('choose');assert.equal(f.kind(),'choose');
- const blocked=f.choice('rehome'),note=f.overlay().children[0].children[1].children[1].children[1];assert.equal(blocked.disabled,true);assert.equal(note.textContent,'rehome.chooseUnavailable');assert.equal(blocked.attributes['aria-describedby'],note.id);
- assert.equal(f.doc.activeElement,f.choice('adopt'));blocked.fire('click');await f.settle();assert.equal(f.kind(),'choose','a disabled choice does nothing');f.api.close();
- const g=page({...SHARING,disabled:['adoption.looking_for_home']});await g.api.open('choose');assert.equal(g.choice('adopt').disabled,true);assert.equal(g.doc.activeElement,g.choice('rehome'));g.api.close();
- const h=page({...SHARING,disabled:['adoption']});await h.api.open('choose');assert.deepEqual(h.buttons().map(b=>b.disabled),[true,true,false]);assert.equal(h.doc.activeElement,h.buttons().at(-1),'only Cancel is left to focus');
+test('returning stays available while the list loads and a late response leaves that dialog alone',async()=>{
+ const pending=Promise.withResolvers();
+ let first=true;
+ const f=page(SHARING,{handlers:{snapshot:async()=>{if(first){first=false;return pending.promise;}return{available:true,pets:[]};}}});
+ const loading=f.api.open('choose');
+ assert.equal(f.kind(),'looking');assert.ok(f.texts().includes('rehome.loading'));
+ f.choice('rehome').fire('click');await f.settle();assert.equal(f.kind(),'rehome');
+ pending.resolve({available:true,room:true,breeds:[]});await loading;
+ assert.equal(f.kind(),'rehome');assert.ok(f.texts().includes('rehome.none'));
+});
+test('the empty, full and offline list all offer the return action',async()=>{
+ for(const [info,note] of [[{room:true},'rehome.lookingNone'],[{room:false},'rehome.error.slots'],[null,'rehome.error.network']]){
+  const f=page(SHARING,{handlers:{snapshot:async()=>{if(!info)throw Error('network');return{available:true,breeds:[],...info};}}});
+  await f.api.open('choose');assert.equal(f.kind(),'looking');assert.ok(f.texts().includes(note));
+  assert.ok(f.doc.activeElement===f.choice('rehome'));assert.equal(f.buttons().at(-1).textContent,'rehome.ok');
+  f.choice('rehome').fire('click');await f.settle();assert.equal(f.kind(),'rehome');
+ }
+});
+test('the list obeys disabled actions and shows the reason for a disabled return button',async()=>{
+ const f=page({...SHARING,disabled:['adoption.rehome']});await f.api.open('choose');
+ const blocked=f.choice('rehome');assert.equal(blocked.disabled,true);
+ const desc=f.all().find(n=>n.id===blocked.attributes['aria-describedby']);assert.equal(desc.textContent,'rehome.chooseUnavailable');
+ assert.ok(f.doc.activeElement===f.buttons().at(-1));blocked.fire('click');await f.settle();assert.equal(f.kind(),'looking');
+ const g=page({...SHARING,disabled:['adoption.looking_for_home']});await g.api.open('choose');
+ assert.equal(g.kind(),'rehome');assert.deepEqual(g.fetched,[]);
+ const h=page({...SHARING,disabled:['adoption']});await h.api.open('choose');assert.equal(h.kind(),null);
 });
 test('with one use offered the button goes straight to it, as before; with none nothing opens',async()=>{
  const off=page({});await off.api.open('choose');await off.settle();assert.equal(off.kind(),'rehome','no sharing on the server: Rehome a Pet at once');assert.deepEqual(off.fetched,[]);
  const hidden=page({...SHARING,hidden:['adoption.looking_for_home']});await hidden.api.open('choose');await hidden.settle();assert.equal(hidden.kind(),'rehome');
- const adopt=page({...SHARING,hidden:['adoption.rehome']});await adopt.api.open('choose');await adopt.settle();assert.equal(adopt.kind(),'looking');assert.deepEqual(adopt.fetched,['/api/rehoming/pets']);
+ const adopt=page({...SHARING,hidden:['adoption.rehome']});await adopt.api.open('choose');await adopt.settle();assert.equal(adopt.kind(),'looking');assert.equal(adopt.choice('rehome'),undefined);assert.deepEqual(adopt.fetched,['/api/rehoming/pets']);
  const none=page({hidden:['adoption.rehome']});await none.api.open('choose');await none.settle();assert.equal(none.kind(),null);
 });
 test('a listed pet is asked for when the player rests on its row, once; a failed answer is asked for again; the picture is bounded',async()=>{
@@ -413,7 +444,8 @@ test('disabling Rehome closes its panel and prevents opening or contacting any s
  let change;
  const setting={enabled:true,subscribe(fn){change=fn;}};
  const f=page(SHARING,{playerSetting:setting});
- await f.api.open('choose');assert.equal(f.kind(),'choose');
+ await f.api.open('choose');assert.equal(f.kind(),'looking');
+ f.fetched.length=f.calls.length=0;
  setting.enabled=false;change(false);
  assert.equal(f.kind(),null);
  for(const kind of ['choose','adopt','rehome'])await f.api.open(kind);
@@ -438,9 +470,9 @@ test('a custom Rehome pool can be selected on a site without a local pool and re
   subscribe(){},subscribeServer(fn){changed=fn;}};
  const f=page({},{playerSetting:setting});
  await f.api.open('choose');
- assert.equal(f.kind(),'choose');
- assert.equal(f.choice('adopt').disabled,false);
- assert.deepEqual(f.fetched,[]);
+ assert.equal(f.kind(),'looking');
+ assert.equal(f.choice('rehome').disabled,false);
+ assert.deepEqual(f.fetched,[],'custom server requests bypass the same-origin transport');
  setting.usesCustomServer=false;setting.serverUrl='https://game.example';changed(setting.serverUrl);
  assert.equal(f.kind(),null);
  await f.api.open('adopt');assert.equal(f.kind(),null);

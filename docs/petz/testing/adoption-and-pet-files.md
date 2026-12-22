@@ -725,20 +725,17 @@ listing does.
 
 `tests/petz/browser-rehoming.test.mjs` runs the browser reader on the same kinds of files (its
 own builder), decodes the picture bottom-up, and checks the button: the Go To rectangle
-narrowed by 30 pixels, a press and release inside asking the page for its question, a
+narrowed by 30 pixels, a press and release inside opening the list or return dialog, a
 release outside or a blocked update cancelling, Go To's part not pressing it, the button
 present for either use (with returning hidden and rehoming on it still opens the page, for
 adopting), absent with both hidden and inert with neither allowed, the free adoption slot a
 visitor would take, Adopt Now asking nothing for an ordinary adoption pet, and the check
 box's remembered choice (unticked by default, true and false kept, a hidden or disabled box
-unticked without touching the stored choice, failing storage tolerated). The page module
-runs on a stand-in document: the question has its title, two choices and Cancel with the
-focus on the first choice, asks nothing of the game or the server until a choice is made,
-each choice opens its dialog in place of the question, Cancel and Escape close it; a
-disabled use (by the deployment, or adopting while a visitor is out) is a disabled choice
-described by its reason, with the focus on the other; with one use offered the dialog
-opens at once, and with none nothing opens. In the list of listed pets nothing is asked
-of the server until a row is shown; a row the player passed over is not asked for; a pet
+unticked without touching the stored choice, failing storage tolerated). The page tests use a stand-in document to check direct
+access to the list, the return button and its disabled description, keyboard
+focus, Cancel and Escape. An empty list, a failed request or two occupied
+slots leave the return button available. A delayed response cannot replace
+an open return dialog. A row the player passes over needs no preview. A pet
 rested on is asked for once and kept for the dialog; a failed preview shows the reason,
 leaves the pet choosable and is asked for again when its row is shown again; a picture
 block longer than the readers allow is not decoded (the empty frame, the lines still
@@ -761,9 +758,8 @@ breed), cancels every other naming dialog, and afterwards requires that the very
 in the picked slot is in the Family Room under the given name with the species and breed file it
 had in the slot. Player A (desktop) adopts a Calico and a Siamese (Adopt Now puts the first away). The
 check opens the game's Petz Profile on the first once, for its picture and its Petz Info lines. The
-rehoming button opens the question: its title, "What would you like to do?", the two choices and
-Cancel, the focus on the first choice; Escape closes it, and on a second press Enter opens the return
-dialog. A sees
+rehoming button opens the empty list. Escape closes it. On the next press
+a simulated server error leaves the return button available by keyboard. A sees
 the first offered and the second greyed as out, both rows with their breed. The side panel starts
 with its hint and an empty frame; the first pet's row shows "Name the Breed", exactly the profile's
 lines (Breed, Gender, Adopted, Age, Spayed, Pregnant) and a picture whose pixels are the ones the
@@ -778,19 +774,17 @@ ticked again, also after a page reload. A adopts a third pet and returns the sec
 the box (the server still lists one pet), after which the box opens unticked.
 Players B and C first lock the door by clicking its lock picture (it stays locked
 throughout). Player B (desktop): Pick A Pet's breed menu has no Petz Looking for a Home row
-(Random is first, command `0xef02` is absent). B opens the list through the button and the
-question; the listed pet's row shows the picture A's panel showed (the same pixels), the same
+(Random is first, command `0xef02` is absent). B opens the list directly.
+The listed pet's row shows the picture A's panel showed (the same pixels), the same
 lines followed by "Waiting since:" with a date, and the dialog keeps its rectangle. B chooses the pet: it comes out of the door as
 an adoption pet with its own name and the preview flag, the notice shows, the server list
-is empty and one file is in `claimed/`. While it visits, B's question shows the adopting
-choice disabled, described by "Another pet is already visiting...", with the focus on the
-other choice. Player C (phone, 390x844, touch) sees the question inside the screen with
-44-pixel buttons, then an empty
-list. B carries the visitor by the scruff to the door and lets go: it goes in and is listed
+is empty and one file is in `claimed/`. While it visits, B sees the visitor
+message and the return button. Player C (phone, 390x844, touch) opens the
+empty list and uses the return button to reach their own roster. B carries the visitor by the scruff to the door and lets go: it goes in and is listed
 again. C opens the list and shows the pet (the dialog and the panel keep their rectangles, as
 they do with the empty frame below), at 390x844 and at 844x390: the dialog is inside the
-screen, rows and buttons are at least 44 pixels high, and the list, the picture and Meet This
-Pet can each be scrolled to and then lie inside the screen. With the preview's picture cut
+screen, rows and buttons are at least 44 pixels high, and the list, the picture and both adoption and return
+buttons can each be scrolled to and then lie inside the screen. With the preview's picture cut
 short on its way to C (the route is intercepted), the panel shows the empty frame and still
 the pet's lines, and Meet This Pet is enabled. C chooses it: once the visitor is out of the Door (Adopt Now,
 4de7a0, names only the slot pets that are out, so both Adopt Now presses of the visitor wait for that, as `adopt`
@@ -808,8 +802,8 @@ The browser check verifies both entries after reload, renames the visitor throug
 and verifies both entries again. The server's listing and C's list are empty. After A's surrender without the check box and after B's
 adoption, focus is moved out of the game and a click goes back into it: no warning dialog
 appears, the game runs and the three Adopted Petz folder-change flags are 0. A
-second server with rehoming off opens the return dialog straight from the button (no
-question) and shows no check box, no menu row, 404 from
+second server with rehoming off opens the return dialog straight from the button
+and shows no check box, no menu row, 404 from
 `/api/rehoming/pets` and no `rehoming` configuration.
 The browser scenario supports the main-thread and worker runtimes. The naming dialog has separate source checks for keeping a name, choosing another name after a collision, and cancelling the edit.
 A press on the rehoming button while a pet stands over it goes to the pet, as in the
