@@ -10303,8 +10303,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x5cd2ae, 0x5cd2be), and at another below 5 draws for its eyes, normal or pleased (0x5cd2e6-0x5cd33a), and
     // giggles at a percent draw below 50 while field 0x5420 is neither 1 nor 2 and no layered frame is left: action 26
     // at a percent draw below 40 and else PickFrom3(24, 22, 21) for a baby that is not tired, PickFrom4(24, 22, 21, 21)
-    // for a tired one (VA 0x4f8f9b, 0x4f8fdb), each with a count of 1. The word of concept 33 it may say instead needs
-    // byte 0x9545c of the baby's record, which the page takes as clear.
+    // for a tired one (VA 0x4f8f9b, 0x4f8fdb), each with a count of 1. A dirty diaper can replace this giggle
+    // with a word on balls 70, 66 and 67, or silence on any other ball (0x5cd3b5–0x5cd4b6).
     //
     // With fewer than 5 frames queued and byte 0x7568 set, the cursor's location becomes the point at 0x5354 and the
     // byte is cleared.
@@ -10317,7 +10317,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (percentChance(5)) look(percentChance(80) ? "user" : "forward");
       if (percentChance(5)) askEyes((random() >> 2) % 2 ? "pleased" : "normal");
       if (baby.action !== 2 && baby.action !== 1 && percentChance(50) && layerLeft() < 1) {
-        if (tired) pushLayered(String([24, 22, 21, 21][(random() >> 2) % 4]), 1);
+        if (diaperStatus() === 1 && percentChance(30)) {
+          if (voice?.words && DIAPER_BALLS.includes(petBall())) {
+            // The request takes the strongest pronunciation even at strength zero. A missing word leaves it unset.
+            const word = topicWord(voice.words, 33, 0);
+            reply({syllables: word?.phonemes, tone: 0}, -1);
+          }
+        } else if (tired) pushLayered(String([24, 22, 21, 21][(random() >> 2) % 4]), 1);
         else if (percentChance(40)) pushLayered("26", 1);
         else pushLayered(String([24, 22, 21][(random() >> 2) % 3]), 1);
       }

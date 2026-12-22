@@ -186,6 +186,29 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5cdb8b, "68ab020000")
         self.same(0x5cdbcb, "68b1020000")
 
+    def test_tickling_can_ask_for_a_dirty_diaper_to_be_changed(self):
+        # BabyStateTickling::Execute checks layer 0 before PetzInfo's dirty diaper byte.
+        self.same(0x5cd386, "6a00")
+        self.same(0x5cd390, "ff92a800000085c00f8f4e020000")
+        self.same(0x5cd3b5, "8a825c54090085c00f849e010000")
+        # Only a draw below 30 skips the giggle at 0x5cd561. WhichBallBeingPet must
+        # then return 70, 66 or 67. Ball 4 shares their region but skips the word.
+        self.same(0x5cd3c3, "ff152c846c00c1f80299b964000000f7f933c083fa1e0f9cc0")
+        self.same(0x5cd3e3, "0f8478010000")
+        self.same(0x5cd3f1, "ff92200700008945d8")
+        self.same(0x5cd3fa, "837dd8467410837dd842740a837dd8430f854c010000")
+        # GetBabyTalkWordForConcept(33, memory, false, -1), then GetWord.
+        self.same(0x5cd41f, "6aff6a00")
+        self.same(0x5cd429, "81c23c540900526a21b9d0727b00e8c410e8ff")
+        self.same(0x5cd46b, "81c13c540900e824c2fcff")
+        # Clear the token, copy the word, set tone 0 and request it with drama variable 1.
+        self.same(0x5cd479, "81c198750000e827bffcff")
+        self.same(0x5cd48b, "81c1a0750000e8787beaff")
+        self.same(0x5cd499, "c782b8750000000000006a01")
+        self.same(0x5cd4a8, "059875000050")
+        self.same(0x5cd4b6, "ff92a8050000")
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x5a8, 4))[0], 0x43530f)
+
     def test_tickling_tells_other_babies_to_greet_or_look_at_the_player_and_call(self):
         for offset, target in ((0x578, 0x588a4d), (0x410, 0x52fe98), (0x8c4, 0x5605d8), (0x394, 0x4113d0),
                                (0x510, 0x419a80), (0x788, 0x57ed8f), (0x5b8, 0x434d05)):

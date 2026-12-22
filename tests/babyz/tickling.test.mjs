@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyPicking, createBabyState, petRegion} from "../../web/babyz/entry-playback.mjs";
+import {speechMemory} from "../../web/babyz/speech.mjs";
 import {lookList, unfeeling, unmindful} from "./looks-fixture.mjs";
 
 test("WhichRegionBeingPet gives each ball its petting region", () => {
@@ -402,6 +403,74 @@ test("a baby that is not tired giggles with action 26 or PickFrom3(24, 22, 21)",
   baby.word = 4;
   baby.updates(2);
   assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[26], GIGGLES[21], GIGGLES[22]]);
+});
+
+// The hand reaches the same ball before and after the tickle's first pop. Concept 33 has one two-syllable
+// word with strength zero. The baby can still ask for a diaper with it (0x5cd410–0x5cd4b6).
+function diaperTickle(ball, status = 1, draw = 29) {
+  const baby = tickleBaby({voice: true, brain3: "0"});
+  baby.land();
+  for (const id of ["planner-0", "planner-1"]) baby.nodes[id].dataset.hitBalls = JSON.stringify([[ball, 0, -30, 10]]);
+  baby.nodes["held-audio"] = {dataset: {diaperStatus: String(status)}};
+  const dictionary = {concepts: [{concept: 33, entries: [{talk: [[0, [0, 1]]], words: []}]}]};
+  const voice = baby.state.voice;
+  voice.words = speechMemory(dictionary, {wordStrengths: "[[0,0,0]]"});
+  voice.tones = [[21, 22], [22, 24]];
+  voice.wait = 100;
+  baby.state.development[1] = 2;
+  baby.word = draw * 4;
+  baby.hold("rag", 500, 565);
+  return baby;
+}
+
+test("a dirty diaper tickle on ball 70, 66 or 67 can ask for a change instead of giggling", () => {
+  for (const ball of [70, 66, 67]) {
+    const baby = diaperTickle(ball);
+    const {voice} = baby.state;
+    assert.deepEqual(baby.update(), ["planner-1"]);
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    assert.deepEqual([voice.token, voice.remaining, voice.drama], [21, [24], 1]);
+    // The request waits a frame even though the baby has no freedom to talk during a tickle.
+    baby.word = NO;
+    baby.update();
+    assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[21]]);
+    baby.updates(2);
+    assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[21], GIGGLES[24]]);
+    assert.equal(voice.token, -1);
+    assert.equal(voice.wanted, -1);
+  }
+});
+
+test("a dirty diaper tickle below 30 percent on another ball skips the giggle without asking", () => {
+  // Ball 4 belongs to region 7 with the three that can ask. Ball 63 is on the head.
+  for (const ball of [4, 63]) {
+    const baby = diaperTickle(ball);
+    baby.update();
+    assert.equal(baby.tickles, 1);
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    assert.equal(baby.state.voice.token, -1);
+  }
+});
+
+test("a dirty diaper tickle at 30 percent and a clean or absent diaper keep the ordinary giggle", () => {
+  for (const [status, draw] of [[1, 30], [0, 29], [2, 29]]) {
+    const baby = diaperTickle(70, status, draw);
+    baby.update();
+    assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[26]]);
+    assert.equal(baby.state.voice.token, -1);
+  }
+});
+
+test("a dirty diaper tickle uses the baby's speech stage and keeps a waiting sound", () => {
+  const baby = diaperTickle(70);
+  baby.state.development[1] = 1;
+  baby.update();
+  assert.equal(baby.state.voice.token, 27); // The first syllable's attempt.
+  const waiting = diaperTickle(70);
+  waiting.state.voice.token = 22;
+  waiting.update();
+  assert.deepEqual(waiting.kinds("baby-voice"), [GIGGLES[22]]);
+  assert.equal(waiting.state.voice.token, -1);
 });
 
 test("only a toy checking the head asks the drawing for this baby's ball 35 and illness", () => {
