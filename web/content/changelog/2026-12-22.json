@@ -30,7 +30,7 @@
     },
     {
       "type": "fix",
-      "message": "Toyz in Petz Player use the game's rolling animations, yarn strand, milk bottle and sounds. Throws settle sooner, the star ball bounces and yarn slows to a stop. Generate a new block or file to update an existing player."
+      "message": "Toyz in Petz Player use the game's rolling animations, yarn strand and milk bottle. The preview and new exports are silent. Throws settle sooner, the star ball bounces and yarn slows to a stop. Generate a new block or file to update an existing player."
     },
     {
       "type": "tweak",

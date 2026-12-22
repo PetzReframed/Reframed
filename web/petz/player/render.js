@@ -10,7 +10,6 @@ import { visibleModel } from "./appearance.js";
 import { playerProgram } from "./modules.js";
 import { scan } from "../browser-item-sprites.js";
 import { milkImage } from "./milk.js";
-import { toySoundRows, toySounds } from "./toy-sounds.js";
 
 // State 6's actions 37–40 use distinct small and large stepping turns.
 const actions = {
@@ -75,7 +74,6 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
   const shared = payload.adoptionToys.modules.find(module => module.container === "Petz 5 Rez.dll");
   const milk = ["LNZ:MILK", "BHD:MILK", "BDT:MILK0"].map(key =>
     shared.resources.find(row => row.type + ":" + row.name === key));
-  const sounds = toySoundRows(payload);
   const palette = payload.palette.resources.find(row => row.name === "PALETTE");
   const library = packet.modules[1].resources.filter(row => wanted.has(row.type + ":" + row.name.toUpperCase()));
   // Each stock packet lists only the shared textures its breed needs. A hex
@@ -91,11 +89,10 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
       if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
     }
   }
-  const rows = [...sprites, ...milk, ...sounds.flatMap(groups => Object.values(groups).flat()),
-    palette, ...library, ...stock.values()];
+  const rows = [...sprites, ...milk, palette, ...library, ...stock.values()];
   if (!custom) rows.push(packet.breedModule);
   // Keep just the selected references. The loader can then skip making copies of
-  // every other toy, sound and animation when rebuilding these same byte files.
+  // every other toy and animation when rebuilding these same byte files.
   const selected = new Set(rows);
   function discard(value) {
     if (!value || typeof value !== "object" || selected.has(value) || ArrayBuffer.isView(value)) return;
@@ -117,8 +114,8 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
   });
   images.push(milkImage(milk, palette.encoded));
   const toys = [];
-  for (const [i, { sheet, ...model }] of images.entries()) {
-    toys.push(await compress({ ...model, image: await picture(sheet), sounds: toySounds(sounds[i]) }));
+  for (const { sheet, ...model } of images) {
+    toys.push(await compress({ ...model, image: await picture(sheet) }));
   }
   const breed = { id: packet.breedId, species, container: packet.modules[0].container };
   for (const [name, row] of stock) pictures.set(name, row.encoded);

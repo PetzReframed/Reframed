@@ -67,32 +67,6 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
   const buttons = [], items = [];
   const yarn = icons[1] && createYarnStrand(icons[1].colors);
   const bottle = icons[2];
-  let audio;
-  // Sound starts only on a visitor's toy gesture.
-  function sound(index, event) {
-    const clips = icons[index].sounds?.[event];
-    if (!clips?.length || !globalThis.AudioContext) return;
-    if (event === "pick") {
-      try {
-        audio ??= new AudioContext();
-        if (audio.state === "suspended") audio.resume().catch(() => {});
-      } catch {
-        return; // Some hosts disable audio in sandboxed frames.
-      }
-    }
-    if (!audio) return;
-    const sample = clips[Math.floor(Math.random() * clips.length)];
-    if (!sample.buffer) {
-      const samples = new Int16Array(bytes(sample.pcm).buffer);
-      sample.buffer = audio.createBuffer(1, samples.length, sample.rate);
-      const channel = sample.buffer.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) channel[i] = samples[i] / 32768;
-    }
-    const source = audio.createBufferSource();
-    source.buffer = sample.buffer;
-    source.connect(audio.destination);
-    source.start();
-  }
   let x = 200, y = 265, yaw = -32, action = "idle", tick = 0;
   let route, turn, toy, drag, pointer, paused = false, previous, animation;
   let wait = 56, energy = 0.4, curiosity = 0;
@@ -258,10 +232,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
       items[index] = looseToy(index, target.x, target.y + offset, target.vx,
         target.vy * (target.vy < 0 ? 0.35 : 0.75), rise);
       items[index].strip = "DroppedA";
-      if (!rise && !items[index].height) sound(index, "hit");
-    } else if (index === 2) {
-      sound(index, "hit");
-    } else {
+    } else if (!item.milk) {
       const speed = index === 0 ? 11 : 10;
       items[index] = looseToy(index, item.x, item.y, item.x > 200 ? -speed : speed, item.y > 230 ? -4 : 4,
         index === 0 ? 12 : 0);
@@ -276,7 +247,6 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
     if (paused || hand || drag || !event.isPrimary || action === "drop") return;
     element.setPointerCapture(event.pointerId);
     root.style.cursor = grip.css;
-    sound(index, "pick");
     leaveToy();
     drag = { index, milk: index === 2, id: event.pointerId, ...point(event),
       start: point(event), at: event.timeStamp, vx: 0, vy: 0, original: items[index] };
@@ -319,7 +289,6 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
         change("nurse");
       } else {
         items[2] = looseToy(2, held.x, held.y + (bottle.image.height - bottle.grip) * fit);
-        if (action === "drink" || action === "pull") sound(2, "pop");
         change("idle");
       }
     } else offer(held.index, held);
@@ -330,10 +299,8 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
     const tip = mouth();
     const distance = nativeMouthDistance({ x: Math.round((tip.x - drag.x) / fit),
       y: Math.round((tip.y - drag.y) / fit) }, { x: 0, y: 0 });
-    if ((action === "drink" || action === "pull") && distance > 100) {
-      sound(2, "pop");
-      change("idle");
-    } else if (action === "drink" && distance > 75) change("pull");
+    if ((action === "drink" || action === "pull") && distance > 100) change("idle");
+    else if (action === "drink" && distance > 75) change("pull");
     else if ((action === "idle" || action === "walk") && tick % 5 === 0 && distance < bottle.grip - bottle.tip + 20) {
       drag.fed = true;
       drag.side = drag.x < tip.x ? -1 : 1;
@@ -377,10 +344,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
       button.onpointermove = moveToy;
       button.onpointercancel = button.onlostpointercapture = button.onpointerup = releaseToy;
       button.onclick = event => {
-        if (!paused && !hand && !drag && event.detail === 0) {
-          sound(index, "pick");
-          offer(index);
-        }
+        if (!paused && !hand && !drag && event.detail === 0) offer(index);
       };
     }
     buttons[index] = button;
@@ -546,10 +510,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
       hand.rubbing--;
       if (action !== "carry" && hand.still && hand.held >= 10) lift();
     }
-    for (const item of items) if (item?.speed) {
-      item.step(icons[item.index].strips);
-      if (item.hit || item.landed) sound(item.index, "hit");
-    }
+    for (const item of items) if (item?.speed) item.step(icons[item.index].strips);
     if (yarn) {
       if (drag?.index === 1) yarn.step(drag.x, drag.y);
       else yarn.step(items[1].x, items[1].y - 16 - items[1].height);
@@ -598,7 +559,6 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
           toy = items[toy.index] = { ...looseToy(toy.index, toy.x, toy.y), held: true, home: toy.home };
         } else if (action === "give") {
           toy = items[toy.index] = looseToy(toy.index, x + toy.side * clip.reach * fit, y, toy.side * 2);
-          sound(toy.index, "hit");
         }
       }
       const extra = action === "drink" ? 16 : action === "nurse" ? 24 : action === "pet" && species === "dog" ? clip.count : 0;
@@ -610,10 +570,7 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
           walk(toy.home, floor(y + 40));
         } else {
           if (action === "play" || action === "give") energy = 0.15;
-          if (action === "drink" || action === "nurse") {
-            energy = 0.9;
-            sound(2, "pop");
-          }
+          if (action === "drink" || action === "nurse") energy = 0.9;
           toy = null;
           change("idle");
         }
@@ -773,7 +730,6 @@ export function mountPlayer(root, actor, { glove, icons, scene, cursors }) {
   return () => {
     cancelAnimationFrame(animation);
     actor.dispose();
-    if (audio) audio.close();
     for (const icon of icons) icon?.image.close();
     for (const image of [scene, glove]) image?.close();
     root.style.cursor = "";

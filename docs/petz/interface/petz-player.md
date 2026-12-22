@@ -51,7 +51,8 @@ The [HTML packager](../../../web/petz/player/package.js) includes a small [playe
 and the [Reframed modules it imports](../../../web/petz/player/modules.js). The browser unpacks the code and
 drawing data locally. The [appearance data](../../../web/petz/player/appearance.js) describes the pet's
 shape at its current age, markings, palette, sampled texture tiles and poses for the selected actions.
-The player includes the hand, optional wallpaper and the pictures and sounds of the selected toys.
+The player includes the hand, optional wallpaper and pictures of the selected toys.
+The preview and exported player are silent. The HTML contains no audio clips.
 
 The HTML leaves out the original files, breed definitions, genealogy, personality, pet name and source filenames.
 Visitors can copy the player, inspect its appearance data or recreate a similar pet. Only publish a look and
@@ -98,8 +99,7 @@ They swat balls, and dogs can pick up the star ball and bring it back.
 The [rolling sequences](../../../web/petz/native-ball-filmstrip.js) depend on speed and direction.
 The [yarn strand](../../../web/petz/native-yarn-strand.js) follows the ball's last ten movements.
 The generator draws the [bottle](../../../web/petz/player/milk.js) from the game's milk model and
-keeps its nipple and grip positions. [Toy sounds](../../../web/petz/player/toy-sounds.js) start
-after the visitor first uses a toy, subject to browser audio settings.
+keeps its nipple and grip positions.
 The [mouth distance](../../../web/petz/native-toy-mouth-distance.js) controls feeding.
 Cats can finish a drink on their own after you let go.
 
@@ -108,7 +108,7 @@ choices for one pet. A pet can approach the pointer, explore, rest or return to 
 The full game's plans, saved traits and relationships are omitted. The pen resets when the page reloads.
 Generate a fresh block or file to update an existing player.
 
-Clothes and pet voices are omitted. Salon dye groups and texture changes can look different. An unknown breed uses the
+Clothes are omitted. Salon dye groups and texture changes can look different. An unknown breed uses the
 stock Calico or Scottie resources for its species, and a missing coat texture leaves the underlying color visible.
 The preview warns about substitutions. Some nonstandard definitions cannot be drawn by the editor.
 
