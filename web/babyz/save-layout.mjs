@@ -198,16 +198,45 @@ export function savedBabyLayout(bytes) {
   return readLayout(bytes);
 }
 
-// Compare both resolved Linez caches and the seed, stopping before the garment
-// slots and extra list. Only the primary baby's empty pair of counts can grow.
+// SetChickenPoxLevel (0x597e0d) walks the paint diameters in order. Allow
+// palette substitutions elsewhere, keeping even the signs of special colors.
+function recoloredStock(cache, stock) {
+  const end = stock.indexOf(0), second = end + cacheEnd.length;
+  if (end < 0 || stock.length !== 2 * second + 4 || !cacheEnd.every((n, i) => stock[end + i] === n) ||
+      !stock.subarray(0, second).every((n, i) => stock[second + i] === n)) return false;
+  const decoder = new TextDecoder("windows-1252");
+  const expected = decoder.decode(stock.subarray(0, end)).split("\n");
+  const actual = decoder.decode(cache).split("\n", expected.length + 1);
+  if (actual.length !== expected.length) return false;
+  const color = text => /^(?:0|[1-9]\d{0,2})$/.test(text) && Number(text) <= 255;
+  let section, header;
+  for (const [i, row] of expected.entries()) {
+    if (row.startsWith("[")) {
+      if (actual[i] !== row) return false;
+      section = row;
+      header = i;
+    }
+    if (actual[i] === row) continue;
+    const colors = section === "[Linez]" ? [3, 4, 5] : section === "[Ballz Info]" ? [0, 1] :
+      section === "[Add Ball]" ? [4, 5] : section === "[256 Eyelid Color]" ||
+      (section === "[Eyelash Info]" && i === header + 4) ? [0] : null;
+    if (!colors) return false;
+    const fields = row.split(" "), saved = actual[i].split(" ", fields.length + 1);
+    if (fields.length !== saved.length || !fields.every((value, j) => value === saved[j] ||
+        (colors.includes(j) && color(value) && color(saved[j])))) return false;
+  }
+  return true;
+}
+
+// Both primary caches must still agree byte for byte. Only a pair of empty counts can grow.
 export function emptySpotLists(bytes, record) {
   return readLayout(bytes, ({records, spotLists}) => {
     if (!records?.cache || bytes.subarray(spotLists, spotLists + 8).some(Boolean)) return null;
     const stock = record.subarray(0, record.length - 21 * 196 - 4);
-    if (records.slots - records.first !== stock.length ||
-        !stock.every((value, i) => value === bytes[records.first + i]) ||
-        !bytes.subarray(0x484, 0x488).every((value, i) => value === bytes[records.slots - 4 + i])) return null;
-    return spotLists;
+    if (!bytes.subarray(0x484, 0x488).every((value, i) =>
+      value === bytes[records.slots - 4 + i] && value === stock[stock.length - 4 + i])) return null;
+    const exact = records.slots - records.first === stock.length && stock.every((n, i) => bytes[records.first + i] === n);
+    return exact || recoloredStock(records.cache, stock) ? spotLists : null;
   });
 }
 

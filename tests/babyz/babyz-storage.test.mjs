@@ -4705,7 +4705,7 @@ function withChecksums(bytes, end) {
   return bytes;
 }
 
-async function stockWithSpots() {
+async function stockWithSpots(sections = {}) {
   const first = await sha256(authoredBaby()), source = memoryStorage(), files = [];
   const options = {confirm: () => true, download: file => files.push(file)};
   const home = exportHouse(first, source, options);
@@ -4717,11 +4717,87 @@ async function stockWithSpots() {
   const sizes = range(2, 17).map(n => -n);
   const rows = [12, ...sizes, 0, -23].map(d => cache.rows.push("0 " + d + " 0 0 1 110 -1 0 -1 0 -1") - 1);
   cache.master["paint ballz"] = [cache.runs.push(rows) - 1];
+  for (const [name, lines] of Object.entries(sections)) {
+    const run = lines.map(line => cache.rows.push(line) - 1);
+    cache.master[name] = [cache.runs.push(run) - 1];
+  }
   node.textContent = JSON.stringify(cache);
   birth.exportBaby.click();
   assert.equal(files.length, 1, birth.status());
   return {first, cache, files, options, sizes, rows};
 }
+
+test("matching recolored appearances add only the two spot lists and checksums to the download", async () => {
+  const {first, cache, files, options, sizes} = await stockWithSpots({
+    "little one": ["AB.lnz"], "thin/fat": ["5 -6 12"],
+    "add ball": ["1 2 3 4 70 80 0 0 0 -1 6 0 0 -1 -1"],
+    linez: ["0 1 0 40 50 60 100 100 1 0"],
+    "eyelash info": ["4 6 -1", "15", "50", "18", "0 -1", "1 -1"],
+  });
+  const bytes = new Uint8Array(await files[0].arrayBuffer()), layout = savedBabyLayout(bytes);
+  const stock = adoptionLinez(cache, "AB", layout.variationSeed);
+  const text = new TextDecoder().decode(stock.record.subarray(0, stock.record.indexOf(0)));
+  const marker = stock.record.slice(text.length, text.length + 5);
+  const seedAt = layout.wardrobeAt[0] - 4, start = seedAt - 2 * (text.length + marker.length);
+  function pair(left, right = left) {
+    const body = Uint8Array.from(Buffer.concat([bytes.subarray(0, start), Buffer.from(left), marker,
+      Buffer.from(right), marker, bytes.subarray(seedAt)]));
+    return withChecksums(body, readBabySaveParts(bytes).bodyEnd + body.length - bytes.length);
+  }
+  assert.deepEqual(pair(text), bytes);
+  const colors = text.replace("[256 Eyelid Color]\n244", "[256 Eyelid Color]\n23")
+    .replace("1 2 3 4 70 80", "1 2 3 4 65 66").replace("0 1 0 40 50 60", "0 1 0 101 102 103")
+    .replace("[Ballz Info]\n40 -1", "[Ballz Info]\n120 -1").replace("\n50\n18\n", "\n50\n9\n");
+  const source = pair(colors), spots = "1" + hidden.slice(1);
+  const {materials, wardrobeAt} = savedBabyLayout(source);
+  assert.deepEqual([materials.lid, materials.eyelashes.color, materials.lines[0].fill, materials.balls[0][0],
+    materials.added[0][4]], [23, 9, 101, 120, 65]);
+  assert.notEqual(wardrobeAt[0], layout.wardrobeAt[0]);
+  const transfer = save => transferNewSpots(save, stock, spots, HOUSE_SAVE_BYTES);
+  assert.equal(transfer(pair(colors, text)), null);
+  for (const offset of [0x484, wardrobeAt[0] - 4]) {
+    const bad = source.slice();
+    bad[offset] ^= 1;
+    assert.equal(transfer(withChecksums(bad, readBabySaveParts(source).bodyEnd)), null);
+  }
+  for (const [from, to] of [
+    ["AB.lnz", "AG.lnz"], ["[Num Ballz]\n6", "[Num Ballz]\n5"], ["5 -6 12", "5 -7 12"],
+    ["1 2 3 4 65", "1 2 5 4 65"], ["0 1 0 101", "1 0 0 101"], ["103 100 100", "103 90 100"],
+    ["120 -1", "120 1"], ["120 -1", "256 -1"], ["101 102", "101 102 103"], ["\n50\n9\n", "\n49\n9\n"],
+    ["[Paint Ballz]\n0 12", "[Paint Ballz]\n0 -12"], ["1 110 -1", "1 111 -1"], ["0 -2 0", "0 -3 0"],
+  ]) {
+    assert.ok(colors.includes(from), from);
+    assert.equal(transfer(pair(colors.replace(from, to))), null, from);
+  }
+
+  const storage = memoryStorage(), open = () => fileManagerHouse(first, storage, {adoptionCache: cache, ...options});
+  await open().importBaby(new File([source], files[0].name));
+  const page = open(), stored = () => readKeptBaby(storage, page.list.value).save;
+  page.feed({chickenPox: 12});
+  page.illness({sick: false, spots});
+  const before = stored(), at = savedBabyLayout(before).spotLists;
+  page.take.click();
+  const copy = new Uint8Array(await files[1].arrayBuffer());
+  const lists = Buffer.alloc(144);
+  [17, -sizes[0], ...sizes.slice(1), 17, ...range(1, 17)].forEach((n, i) => lists.writeInt32LE(n, 4 * i));
+  const expected = Uint8Array.from(Buffer.concat([before.subarray(0, at), lists, before.subarray(at + 8)]));
+  const end = readBabySaveParts(before).bodyEnd + 136;
+  assert.deepEqual(copy, withChecksums(expected, end), page.status());
+  assert.deepEqual(stored(), before);
+
+  // Even an allowed color difference against stock cannot alter this baby's appearance during Restore.
+  const chooser = page.nodes["babyz-restore-file"], changed = copy.slice();
+  const digit = start + colors.indexOf("101 102") + 2;
+  for (const i of [digit, digit + colors.length + marker.length]) changed[i] ^= 1;
+  page.illness({sick: true, spots: hidden});
+  chooser.files = [new File([withChecksums(changed, end)], files[1].name)];
+  await chooser.change();
+  assert.equal(page.reloads, 0);
+  chooser.files = [files[1]];
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.equal(open().nodes["baby-energy"].dataset.spots, spots);
+});
 
 test("a dependent keeps its own body and both portraits when the primary learns toys and gets spots", async () => {
   const {first, cache, files, options} = await stockWithSpots();
