@@ -4460,15 +4460,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else frameCommands(entry);
     return done;
   }
+  function layerGesture() {
+    // playLayeredAction3 pushes onto slot 0 even when another sound is still playing.
+    pushLayered(percentChance(50) ? "109" : "110", 1);
+  }
   function frameCommands(entry) {
     // The commands PopScript runs as it reads a frame.
     const data = doc.getElementById(entry.id).dataset;
-    // Landing 611 chooses its gesture before the scuffle. Landing 612 has a
-    // gesture on its first frame and another just after a scuffle.
-    const gesture = seat.state === "slide" && scripts?.slideLayers?.[entry.id];
-    if (gesture === "before") slideGesture();
+    // Wake-up 571 chooses a gesture between cues 0 and 24. Slide landing 611 draws
+    // before the scuffle. Landing 612 draws at the start and again just after a scuffle.
+    const gesture = (seat.state === "slide" ? scripts?.slideLayers : scripts?.wakeLayers)?.[entry.id];
+    if (gesture === "before") layerGesture();
     if (data.scuffle === "true") onScuffle?.((random() >> 2) % 100 < 50 ? "first" : "otherwise");
-    if (gesture === "after") slideGesture();
+    if (gesture === "after") layerGesture();
     if (Number(data.cueMask) & (1 << 24)) onCue?.();
     seat.cues |= Number(data.cueMask ?? 0);
     if (data.sound) onFeeding?.("script-sound", data.sound);
@@ -6735,10 +6739,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(seat, {state: "slide", elapsed: 0, speed: 1, cheer: rand2(1, 3, random)});
     push("slide-down-");
   }
-  function slideGesture() {
-    // playLayeredAction3 pushes onto slot 0 even when a cheer is still playing.
-    pushLayered(percentChance(50) ? "109" : "110", 1);
-  }
   function slideDown() {
     // Byte 0x7568 stops both the looks and the movement when the landing begins
     // (0x564fad–0x564fb5, 0x565163–0x56516b). The ride measures ball 70 before
@@ -6852,7 +6852,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (chance(20)) push(`crib-stir-${side}-`);
     } else if (action === 573) {
       repeat("crib-stretch-tummy-", 1, 2);
-      push("crib-crawl-tummy-");
+      // The second script of 483 shares its group with the changing table.
+      push(doc.getElementById("table-483-1-0") && choose(2) ? "table-483-1-" : "crib-crawl-tummy-");
       repeat("crib-stretch-tummy-", 1, 2);
     } else push({568: "crib-lie-back-", 570: "crib-lie-tummy-", 569: "crib-wake-back-", 571: "crib-wake-tummy-"}[action]);
   }

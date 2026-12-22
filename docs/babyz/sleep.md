@@ -79,6 +79,12 @@ In the crib a baby therefore falls asleep at the first completed action at which
 
 Energy is the only care field these routines read. None of them reads fullness, the diaper, the Nursery's windows, the mobile, music or the time of day. As far as this trace goes, nothing but the energy, the hand and the cursor's crib list ends a baby's sleep in its crib.
 
+### Waking on the tummy
+
+Action 573 stretches, plays one of two crawls in state 27 and stretches again. Action 483's first script plays frames 103–139 and the second plays 140–174. Cue 24 falls on frames 109, 124 and 134 in the first, and 146, 156 and 166 in the second. The [script queue](autonomous-play.md#the-script-queue) chooses the crawl separately from the stretch counts.
+
+Action 571 then plays frames 7404–7443. After 7424 it issues cue 0, draws a 50 percent chance for layered action 109 and otherwise takes 110, then issues cue 24. Frame 7425 therefore carries both cues. The gesture plays over the body motion. Each CU gesture has six scripts. The first of 109 plays slot 188 one update after it starts and the first of 110 plays slot 335 two updates after it starts. The other scripts have their own poses and sound offsets.
+
 ## What sleep changes
 
 Sleep changes one care field, the energy, brain value 0 of the save ([care fields in the save](feeding.md#care-fields-in-the-save)):
@@ -181,7 +187,9 @@ The playable [Nursery page](README.md#put-the-baby-to-bed) and the Nursery of th
 | `crib-4-3-` | 6 | `held-asleep-still-`, `held-asleep-moving-`, `held-asleep-rise-` | 638, 640, 669 |
 | `drop-asleep-` | 641 | `held-shaken-` | 598 |
 
-The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 571's chance between two layered actions. The [pose view](../../tools/babyz/pose_preview.py) gives the landing's first frame states 6 and 3. The [crib parts](../../tools/babyz/nursery_crib.py) give the scene its three ledges, each with its turn, as `data-crib-ledges`, the crib's sound list, and the energy line below the room, `#baby-energy`, which shows the energy and keeps brain value 3. The two values come from the save the page was prepared with. Without one they are those of a new baby: `XBrain::XBrain` starts every brain value at 50 (VA `0x492f1b`), and `PetzInfoPOD::PetzInfoPOD` leaves the energy at 50 and sets brain value 3 to 0 (VA `0x5fb7b5`, `0x5fb7f8`). A page that has neither line nor a save takes the same values. The [Nursery's preparer](../../tools/babyz/nursery_browser.py) marks the crib's front with `data-crib-front`. The house page takes the Kitchen's pose view, which the [Kitchen's preparer](../../tools/babyz/kitchen_browser.py) prepares with the crib's frames for it (`crib=True`).
+The preparer adds the second crawl when available as `table-483-1-`. The [changing table](clothing.md#the-cry-on-the-changing-table) shares both crawls. Both use the lift from state 27. A page with only the first crawl keeps using that one.
+
+The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wakeLayers` marks `crib-wake-tummy-21` for the [choice in action 571](#waking-on-the-tummy). This works for the floor sleep as well as the crib. The [pose view](../../tools/babyz/pose_preview.py) gives the landing's first frame states 6 and 3. The [crib parts](../../tools/babyz/nursery_crib.py) give the scene its three ledges, each with its turn, as `data-crib-ledges`, the crib's sound list, and the energy line below the room, `#baby-energy`, which shows the energy and keeps brain value 3. The two values come from the save the page was prepared with. Without one they are those of a new baby: `XBrain::XBrain` starts every brain value at 50 (VA `0x492f1b`), and `PetzInfoPOD::PetzInfoPOD` leaves the energy at 50 and sets brain value 3 to 0 (VA `0x5fb7b5`, `0x5fb7f8`). A page that has neither line nor a save takes the same values. The [Nursery's preparer](../../tools/babyz/nursery_browser.py) marks the crib's front with `data-crib-front`. The house page takes the Kitchen's pose view, which the [Kitchen's preparer](../../tools/babyz/kitchen_browser.py) prepares with the crib's frames for it (`crib=True`).
 
 **Playing.** [Entry playback](../../web/babyz/entry-playback.mjs) follows the rules above with the page's random draws:
 
@@ -204,7 +212,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 ### What the pages leave out
 
 - Spontaneous chatter in the hand. The landing keeps the freedom to talk set by the held sleep level ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
-- The standalone Nursery lacks the shared couch scripts. It plays the looks and sits without the extra gestures or cry of 630. Both pages use the first script of 483. The house draws a variant of 577 or 628 as for the couch. The original choice sequence has yet to be compared.
+- The standalone Nursery lacks the shared couch scripts. It plays the looks and sits without the extra gestures or cry of 630. The house draws a variant of 577 or 628 as for the couch. The complete sequence of script choices through sleep has yet to be compared with the running game.
 - How the baby learns new associations with soft toys during play. The page uses the associations it loads.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
 - State 14's first update moves the baby by the hand's last movement, which the page does not do.
@@ -229,12 +237,12 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - What shell field `+0x30` holds when the baby is free to go to sleep.
 - What the list at the Nursery's offset `0x784` holds the two rectangles for.
 - The recordings of the held baby's other speech requests at pickup and on completing an action.
-- How `PushScript` chooses a script of an action that has several.
 
 ## Bugs
 
 - [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
 - [A sleeping baby drifted on the wrong update](bugs/port/crib-clock.md)
+- [A baby waking on its tummy skipped a gesture and always crawled the same way](bugs/port/tummy-wake-up.md)
 
 ### Original
 

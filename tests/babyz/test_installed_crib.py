@@ -22,7 +22,8 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import Page
 from tools.babyz.entry_animation import (COUCH_METASCRIPTS, CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES,
-                                         SNORE_ACTIONS, chair_frames, held_motion_prefix, metascripts, vocal_actions)
+                                         SNORE_ACTIONS, TABLE_CRY_GROUPS, TUMMY_CRAWL_ALT, chair_frames,
+                                         held_motion_prefix, metascripts, table_groups, vocal_actions)
 from tools.babyz.house_browser import INTERCOM_SOUNDS, pickup_hands
 from tools.babyz.nursery_browser import sound_bank, write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
@@ -735,8 +736,12 @@ class RebuiltCribTests(unittest.TestCase):
         live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', html)[1])
         frames.update({group: {"id": group, **data} for group, _, data in live["groups"]})
         self.assertIn("crib-sit-0", {group for group, *_ in live["groups"]})
-        for action in (111, 616, 617, 681):
+        for action in (109, 110, 111, 616, 617, 681):
             self.assertIn("data-voice", frames[f"layered-{action}"])
+        scripts = json.loads(frames["baby-scripts"]["data-scripts"])
+        self.assertEqual(scripts["wakeLayers"], {"crib-wake-tummy-21": "before"})
+        self.assertEqual(frames["table-483-1-0"]["data-states"], "27,27")
+        self.assertEqual(frames["table-483-1-34"]["data-pickup-sequence"], "crib-lift-tummy-")
         for prefix, _, start, end, *_ in CRIB_GROUPS:
             with self.subTest(prefix=prefix):
                 first, last = FRAMES[prefix]
@@ -762,7 +767,9 @@ class RebuiltCribTests(unittest.TestCase):
         self.assertEqual(scripts["630"], [[["playLayeredVocalAction3", action, 1, 0]] for action in (112, 113)])
 
     def test_scripts_hold_the_crib_and_sleep_actions(self):
-        groups = chair_frames(self.sources, self.master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True)
+        layers = {}
+        groups = chair_frames(self.sources, self.master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True,
+                              gesture_layers=layers)
         self.assertEqual([prefix for prefix, *_ in groups], [prefix for prefix, *_ in CRIB_GROUPS])
         frames = {prefix: [frame for frame, *_ in played] for prefix, _, _, played in groups}
         self.assertEqual(frames, {prefix: list(range(first, last + 1)) for prefix, (first, last) in FRAMES.items()})
@@ -771,6 +778,24 @@ class RebuiltCribTests(unittest.TestCase):
         self.assertEqual(marks["crib-sleep-back-"][1][:3], (7140, 1 << 9, False))
         self.assertEqual(marks["crib-sleep-tummy-"][1][:3], (357, 1 << 9, False))
         self.assertEqual([frame for frame, _, scuffle, _ in marks["crib-lie-back-"] if scuffle], [5619])
+        # 573 plays either script of 483 between its stretches. The following 571 chooses the
+        # layer between cue 0 and cue 24, just before frame 7425.
+        self.assertEqual(len(self.master.actions[483].scripts), 2)
+        other, = chair_frames(self.sources, self.master, (TUMMY_CRAWL_ALT,), cues=SLEEP_CUES)
+        self.assertEqual(other[:3], ("table-483-1-", 27, 27))
+        self.assertEqual([frame for frame, *_ in other[3]], list(range(140, 175)))
+        # Sharing both scripts leaves only the other five groups for the cry on the changing table.
+        table, actions = table_groups(self.sources, self.master, {*marks, other[0]}, TABLE_CRY_GROUPS)
+        self.assertEqual(actions["483"], ["crib-crawl-tummy-", "table-483-1-"])
+        self.assertEqual([len(poses) for *_, poses in table], [11, 13, 11, 17, 7])
+        for crawl, cues in ((marks["crib-crawl-tummy-"], [109, 124, 134]), (other[3], [146, 156, 166])):
+            self.assertEqual([frame for frame, mask, *_ in crawl if mask & (1 << 24)], cues)
+        self.assertEqual(marks["crib-wake-tummy-"][21][:2], (7425, 1 | (1 << 24)))
+        self.assertEqual(layers[571], {21: "before"})
+        for action, slot, frames, delay in (("109", 188, 11, 1), ("110", 335, 10, 2)):
+            scripts = vocal_actions(self.sources, (int(action),))[action]
+            self.assertEqual(scripts[0], (frames, ((delay, (slot,)),)))
+            self.assertEqual([sounds[0][1][0] for _, sounds in scripts], list(range(slot, slot + 6)))
         # Action 20, which the crib's drop plays, has 26 frames.
         landing, complete = held_motion_prefix(20, self.sources, start_state=LANDING_STATES[0],
                                                end_state=LANDING_STATES[1])

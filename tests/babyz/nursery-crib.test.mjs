@@ -188,7 +188,8 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
                   bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false, floating = [],
-                  shared, mainDocument, prefix = "playmate1-", cribScripts = false, careVoice = false} = {}) {
+                  shared, mainDocument, prefix = "playmate1-", cribScripts = false, careVoice = false,
+                  tummyWake = false} = {}) {
   const handlers = {}, listeners = {}, children = shared?.children ?? [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = shared ?? {
@@ -297,15 +298,29 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     if (careVoice) {
       const slideLayers = {"slide-sit-6": "before", "slide-back-0": "before", "slide-back-5": "after"};
       nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({actions: {}, frames: {}, slideLayers})}};
-      // Script zero of each CU action. The sounds follow one and two silent frames.
-      for (const [action, frames, layerFrame, sound] of [[109, "11", "1", "188"], [110, "10", "2", "335"]]) {
-        nodes["layered-" + action] = {dataset: {frames, voice: ""},
-                                     children: [{dataset: {layerFrame, script: "0", sound}}]};
-      }
       for (const id of ["slide-sit-6", "slide-back-5"]) nodes[id].dataset.scuffle = "true";
     }
     nodes["layered-681"] = {dataset: {frames: "0", voice: ""},
                             children: [{dataset: {layerFrame: "0", script: "0", sound: "2452"}}]};
+  }
+  if (tummyWake) {
+    const wakeLayers = {"crib-wake-tummy-21": "before"};
+    nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({actions: {}, frames: {}, wakeLayers})}};
+    for (const [prefix, count] of [["crib-crawl-tummy-", 37], ["table-483-1-", 35], ["crib-wake-tummy-", 40]]) {
+      const wake = prefix === "crib-wake-tummy-";
+      for (let i = 0; i < count; i++) {
+        nodes[prefix + i] = frame({states: wake ? "27,3" : "27,27",
+                                  pickupSequence: wake ? "held-repickup-" : "crib-lift-tummy-"});
+      }
+    }
+    nodes["crib-wake-tummy-21"].dataset.cueMask = String(1 | (1 << 24));
+  }
+  if (careVoice && (slide || tummyWake)) {
+    // Script zero of each CU action. The sounds follow one and two silent frames.
+    for (const [action, frames, layerFrame, sound] of [[109, "11", "1", "188"], [110, "10", "2", "335"]]) {
+      nodes["layered-" + action] = {dataset: {frames, voice: ""},
+                                   children: [{dataset: {layerFrame, script: "0", sound}}]};
+    }
   }
   if (table) {
     nodes["table-actions"] = {dataset: {actions: JSON.stringify({...TABLE_ACTIONS, ...(cry ? TABLE_CRY_ACTIONS : {})})}};
@@ -1553,6 +1568,46 @@ test("a baby asleep on the floor wakes on its tummy, sits up and goes back to th
   assert.deepEqual(baby.timers, []);
   assert.deepEqual(baby.words, []);
 });
+
+for (const floor of [false, true]) {
+  test(`a tummy wake-up ${floor ? "on the floor" : "in the crib"} chooses a crawl and voices action 571 at cue 0`, () => {
+    // A 66 percent draw puts the baby on its tummy in the crib. On the floor a sleeping baby always lands that way.
+    const start = floor ? [...TO_SLEEP, 0, 0, ...DROP] : [...TO_SLEEP.slice(0, -3), 264, 0, 80];
+    const baby = putToBed(nursery({words: [...start, ...Array(100).fill(0)], energy: 20,
+                                   careVoice: true, tummyWake: true}));
+    baby.state.voice.wait = 400;
+    baby.ticks(36);
+    if (floor) {
+      baby.press(785, 280);
+      baby.ticks(4);
+      baby.move(300, 590);
+      baby.tick();
+      baby.release(300, 590);
+      baby.words.fill(80); // Two sleep repeats and a 20 percent draw, just outside the stir chance.
+      baby.ticks(3);
+    }
+    assert.equal(baby.href(), "crib-sleep-tummy-0");
+    baby.line.dataset.energy = "96";
+    // Action 573 chooses a script of 483 between its two stretch counts.
+    baby.words.unshift(0, floor ? 4 : 0, 0);
+    assert.deepEqual(baby.ticks(3), ["crib-sleep-tummy-0", "crib-50-27-0", "crib-stretch-tummy-0"]);
+    const crawl = floor ? "table-483-1-" : "crib-crawl-tummy-";
+    assert.deepEqual(baby.ticks(floor ? 35 : 37), Array.from({length: floor ? 35 : 37}, (_, i) => crawl + i));
+    assert.deepEqual(baby.ticks(2), ["crib-stretch-tummy-0", "crib-wake-tummy-0"]);
+    assert.equal(baby.ticks(20).at(-1), "crib-wake-tummy-20");
+    assert.equal(baby.state.layer, null);
+    // After frame 7424, draw 49 percent for 109 or 50 for 110. The sound plays one or two updates later.
+    baby.words.unshift(floor ? 200 : 196);
+    assert.equal(baby.tick(), "crib-wake-tummy-21");
+    assert.equal(baby.state.layer?.name, floor ? "110" : "109");
+    if (floor) assert.equal(baby.tick(), "crib-wake-tummy-22");
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    assert.equal(baby.tick(), floor ? "crib-wake-tummy-23" : "crib-wake-tummy-22");
+    assert.deepEqual(baby.kinds("baby-voice"), [floor ? "335" : "188"]);
+    assert.equal(baby.ticks(floor ? 16 : 17).at(-1), "crib-wake-tummy-39");
+    assert.equal(baby.tick(), "crib-3-24-0");
+  });
+}
 
 test("a tired baby held still falls asleep in the hand, and a rocked one at a tiredness of 20 at least", () => {
   // Below energy 25 the level starts at 70 and rises by 10 at a 40 percent chance: three rises to 100.

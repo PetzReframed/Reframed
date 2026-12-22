@@ -20,14 +20,15 @@ LAYERED_CHANCE_BLOCK = ("startBlockChance1", "playLayeredAction3", "endBlock0", 
 
 
 def held_motion_prefix(action_id, sources, *, start_state=None, end_state=6, variant=None, sounds=False, cues=(0, 24),
-                       layered=False, aims=False, targets=False, slide_layers=None):
+                       layered=False, aims=False, targets=False, gesture_layers=None):
     """Frames of an action's only script, or of its given variant, up to the first command the page does not
     play, and whether the script ended there in `end_state`. With `sounds`, a soundPlay command outside the
     scuffle block is played too, and each frame also carries the sound IDs listed before it. A cue of `cues` sets its
     bit on the next frame. With `aims` the script may also hold enableFudgeAim1 and disableFudgeAim1, which switch the
     aim of the fudgers of a type on and off (ScriptSprite::UpdateRequestedFudgerList, VA 0x4da20f) and draw nothing.
     With `targets` it may hold setFudgerTarget2 and playLayeredAction3 with fixed arguments. The return to holding
-    the toy and the throw read their commands separately with frame_events."""
+    the toy and the throw read their commands separately with frame_events. With `gesture_layers` the
+    half-chance between actions 109 and 110 records its frame and order relative to a scuffle."""
     matches = [(source, source.actions[action_id]) for _, source in sources if action_id in source.actions]
     if len(matches) != 1:
         return [], False
@@ -50,9 +51,9 @@ def held_motion_prefix(action_id, sources, *, start_state=None, end_state=6, var
                 scuffle = True
             elif not layered or tuple(item.command for item in block) != LAYERED_CHANCE_BLOCK:
                 break
-            elif slide_layers is not None and tuple(item.arguments for item in block) == (
+            elif gesture_layers is not None and tuple(item.arguments for item in block) == (
                     (50,), (109, 1, 0), (), (), (110, 1, 0), ()):
-                slide_layers.setdefault(action_id, {})[len(frames)] = "after" if scuffle else "before"
+                gesture_layers.setdefault(action_id, {})[len(frames)] = "after" if scuffle else "before"
             cursor += len(block)
             continue
         cursor += 1
@@ -364,6 +365,8 @@ CRIB_GROUPS = (
     ("held-asleep-rise-", 669, 6, 62), ("held-62-6-", None, 62, 6), ("drop-asleep-", 641, 62, 50),
     ("held-shaken-", 598, 6, 6),
 )
+# The changing table and the tummy wake-up share both scripts of 483. Keep the original group IDs.
+TUMMY_CRAWL_ALT = ("table-483-1-", 483, 27, 27, 1)
 # The sleep actions carry cue 9, which HandleSleepCues tests (VA 0x53e8fc), besides cues 0 and 24.
 SLEEP_CUES = (0, 9, 24)
 # RequestBabyVocalization maps the two breaths at cue 9 to these sound-only actions (0x434e7d, 0x434e8c).
@@ -386,7 +389,7 @@ TABLE_GROUPS = (
 # The cry of a baby that wants off the changing table (babyz/clothing.md#the-cry-on-the-changing-table).
 # BabyStateChangingTable plays metascript 633 then (VA 0x5c4f33-0x5c4f96). Each of its nine scripts plays metascript
 # 630, which pushes the vocal action 112 or 113 on the baby's layer, then one action: 356, 428, 441 or 582 of the
-# table, 483, whose first script the crib's group plays, or 425 or 427 in state 41, which BuildTransition reaches from
+# table, 483, whose two scripts the crib also plays, or 425 or 427 in state 41, which BuildTransition reaches from
 # state 27 with action 424 and leaves with 426. GetNearestActionForCorePose lifts a baby in state 41 as in state 27, with
 # action 429 (case table at VA 0x59450a).
 # A baby scrubbed on the changing table can also ask for vocal metascript 66 before action 428, 427, 441
@@ -397,7 +400,7 @@ TABLE_CRY_VOCAL = (113,)
 TABLE_CRY_GROUPS = (
     ("table-27-41-", None, 27, 41), ("table-425-", 425, 41, 41), ("table-427-0-", 427, 41, 41, 0),
     ("table-427-1-", 427, 41, 41, 1), ("table-41-27-", None, 41, 27), ("table-483-0-", 483, 27, 27, 0),
-    ("table-483-1-", 483, 27, 27, 1),
+    TUMMY_CRAWL_ALT,
 )
 # The Clothes Closet's tub (babyz/clothing.md#the-bath-on-the-pages), in the order of CHAIR_GROUPS.
 # BabyStateDroppedIntoChairTub pushes action 435 from the held state 6 to state 42 in a tub as in a high chair
@@ -547,6 +550,15 @@ def vocal_actions(sources, actions=VOCAL_ACTIONS):
     """Each vocal action's scripts by action ID, or nothing if one of the actions cannot be played."""
     found = {str(action_id): layered_action(action_id, sources) for action_id in actions}
     return found if all(found.values()) else {}
+
+
+def add_gesture_layers(sources, candidate, name, rows, layers):
+    """Keep the 109/110 choice at its script frame when both gestures play."""
+    gestures = vocal_actions(sources, (109, 110)) if layers else {}
+    if gestures:
+        candidate["vocalActions"].update(gestures)
+        candidate["scripts"][name] = {f"{prefix}{at}": order for prefix, action, *_ in rows
+                                      for at, order in layers.get(action, {}).items()}
 
 
 def layer_poses(script, slot):
@@ -1060,7 +1072,8 @@ def table_groups(sources, master, played, rows=TABLE_GROUPS, **options):
     """The changing table's groups, or those of `rows`, as chair_frames gives them with `options` and the groups of
     each action's scripts by action ID, with the prefix of a group of the crib, the high chair or the reach among the
     groups `played` for a row that it plays, or nothing when one of them stops before its end."""
-    shared = {tuple(row[1:]): row[0] for row in (*CRIB_GROUPS, *CHAIR_GROUPS, *REACH_GROUPS) if row[0] in played}
+    shared = {tuple(row[1:]): row[0] for row in (*CRIB_GROUPS, TUMMY_CRAWL_ALT, *CHAIR_GROUPS, *REACH_GROUPS)
+              if row[0] in played}
     groups = chair_frames(sources, master, [row for row in rows if tuple(row[1:]) not in shared], **options)
     actions = {}
     for prefix, action_id, *rest in rows if groups else ():
@@ -1502,10 +1515,13 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         held.append((frame, mask, scuffle))
                             # The crib's and sleep's groups join only when all of them play, and the crib's drop
                             # plays the landing (babyz/sleep.md).
-                            crib = (chair_frames(sources, master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True)
+                            wake_layers = {}
+                            crib = (chair_frames(sources, master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True,
+                                                 gesture_layers=wake_layers)
                                     if (include_crib or include_pillow) and complete_landing
                                     and candidate.get("stateSixPickup") else [])
                             if crib:
+                                crib += chair_frames(sources, master, (TUMMY_CRAWL_ALT,), cues=SLEEP_CUES)
                                 candidate["cribGroups"] = {}
                                 for prefix, start, end, frames in crib:
                                     pickup = CRIB_LIFTS.get(end, candidate["stateSixPickup"])
@@ -1591,6 +1607,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     candidate["scripts"]["followUp"] = FOLLOW_UPS[action_id]
                                     candidate["scripts"]["variants"] = variants
                                     candidate["vocalActions"] = vocal
+                                    if crib:
+                                        add_gesture_layers(sources, candidate, "wakeLayers", CRIB_GROUPS, wake_layers)
                                     # Only a house with the microphone carries the recordings for whole words.
                                     if include_speech:
                                         speech = vocal_actions(sources, SPEECH_ACTIONS)
@@ -1945,19 +1963,14 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             if row[0] in ("walk-23-4-", WALK_LIFT) and row[0] not in played]
                                     layers = {}
                                     slide = chair_frames(sources, master, (*SLIDE_GROUPS, *rows), layered=True,
-                                                         slide_layers=layers)
+                                                         gesture_layers=layers)
                                     if slide:
                                         idle += slide
                                         lifts[23] = WALK_LIFT
                                         if "vocalActions" in candidate:
                                             if not crib:
                                                 candidate["vocalActions"].update(vocal_actions(sources, (681,)))
-                                            gestures = vocal_actions(sources, (109, 110)) if layers else {}
-                                            if gestures:
-                                                candidate["vocalActions"].update(gestures)
-                                                candidate["scripts"]["slideLayers"] = {
-                                                    f"{prefix}{at}": order for prefix, action, *_ in SLIDE_GROUPS
-                                                    for at, order in layers.get(action, {}).items()}
+                                            add_gesture_layers(sources, candidate, "slideLayers", SLIDE_GROUPS, layers)
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 # A frame in state 23 or 26 is lifted with the crib's lift from state 23 where the
