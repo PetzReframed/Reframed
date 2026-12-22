@@ -307,6 +307,22 @@ def adoption_certificate(game_dir: Path) -> str:
 </dialog>"""
 
 
+def pickup_hands(library: PeFile, colors: list[str]) -> str:
+    """The two hands closing and opening around a baby, shared by all the rooms."""
+    if not any(r.kind == "FLH" and r.name == "HAND_X1" for r in library.resources):
+        return ""
+    frames = frames_of(library, "HAND_X1")
+    strips = {}
+    for name in ("RBLH", "RBRH", "RBLHBwd", "RBRHBwd"):
+        first = named_frame(frames, "HAND_X1", name)
+        group = frames[first:first + 14]
+        if len(group) != 14 or any(frame["name"] for frame in group[1:]):
+            raise AssetError("Incomplete Babyz pickup hand sequence")
+        strips[name] = [{"src": frame_source(frame, colors), "width": frame["width"], "height": frame["height"]}
+                        for frame in group]
+    return f'<script type="application/json" id="babyz-pickup-hands">{json.dumps(strips)}</script>'
+
+
 def support_hand(game_dir: Path) -> str:
     """Keep the original hotspot with each frame as the hand closes around a baby's hand."""
     original = game_dir / EXECUTABLE
@@ -470,6 +486,7 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
     controls = (f'<div class="house-controls" id="house-controls" hidden data-size="{width},{height}" '
                 f'data-first-room="{FIRST_ROOM}" data-corner="{layout["orientation"]}">{bar_html}{house_html}'
                 f'{house_banner(library, colors, width, height, voice=voice)}'
+                f'{pickup_hands(library, colors)}'
                 f'<script type="application/json" id="house-bar-corners">{json.dumps(corners)}</script></div>')
     # The bar's and the house's handlers play slot 0 of their sound lists (AlpoSprite::PlaySoundIndex through slot
     # +0x380 at VA 0x652d8d and 0x66b665). The camera plays its shutter.

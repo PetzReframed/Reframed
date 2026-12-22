@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bindBabyPicking, bindEntryPlayback, bindGazeControl, descentPositions, drawGoal, dropFrameIds, highDropPosition, playDiaperCue, sampleEntryPoint, searchGoals,
-         runMetascript, scriptChoices } from "../../web/babyz/entry-playback.mjs";
+         pickupHands, runMetascript, scriptChoices } from "../../web/babyz/entry-playback.mjs";
 import { restoreNurseryWindows } from "../../web/babyz/window-state.mjs";
 import { lookList } from "./looks-fixture.mjs";
 
@@ -370,7 +370,89 @@ test("an elevated release plays the rest of the held action before the repeated 
   assert.deepEqual(sequence("entry-reference-0", 1), [null]);
 });
 
-function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false, shared, prefix} = {}) {
+function handScene() {
+  const timers = [], parent = [];
+  const roomPose = {namespaceURI: "http://www.w3.org/2000/svg"};
+  parent.push(roomPose);
+  const image = () => ({getAttribute(name) { return this[name]; },
+                        setAttribute(name, value) { this[name] = String(value); },
+                        remove() { if (parent.includes(this)) parent.splice(parent.indexOf(this), 1); }});
+  for (const side of ["before", "after"]) roomPose[side] = (...images) => {
+    images.forEach(item => item.remove());
+    parent.splice(parent.indexOf(roomPose) + Number(side === "after"), 0, ...images);
+  };
+  const groups = {};
+  for (const name of ["RBLH", "RBRH", "RBLHBwd", "RBRHBwd"]) {
+    groups[name] = Array.from({length: 14}, (_, i) => ({src: name + i, width: 27, height: 28}));
+  }
+  const doc = {createElementNS: image, getElementById: id => {
+    assert.equal(id, "babyz-pickup-hands");
+    return {textContent: JSON.stringify(groups)};
+  }};
+  const clock = {setTimeout(fn, ms) { assert.equal(ms, 30); timers.push(fn); return fn; },
+                 clearTimeout(fn) { timers.splice(timers.indexOf(fn), 1); }};
+  let turned = false;
+  const hands = pickupHands(doc, roomPose, clock, () => ({head: [100, 100], seat: [120, 140], turned}));
+  const tick = count => {
+    for (let i = 0; i < count; i++) {
+      assert.equal(timers.length, 1);
+      timers.shift()();
+    }
+  };
+  return {roomPose, parent, timers, hands, doc, tick, turn() { turned = true; }};
+}
+
+test("the two hands follow the baby as it turns, change sides in the draw order and open on release", () => {
+  const {roomPose, parent, timers, hands, tick, turn} = handScene();
+  hands.start();
+  const [baby, left, right] = parent;
+  assert.equal(baby, roomPose);
+  const at = hand => [Number(hand.x), Number(hand.y), hand.href];
+  assert.deepEqual(at(left), [67, 126, "RBRH0"]);
+  assert.deepEqual(at(right), [107, 156, "RBLH0"]);
+  tick(1); // JumpCut displays the first frame and the first update takes it from the queue.
+  assert.equal(left.href, "RBRH0");
+  turn();
+  hands.place();
+  hands.place();
+  assert.deepEqual(at(left), [107, 161, "RBRH0"]);
+  assert.deepEqual(at(right), [107, 126, "RBLH0"]);
+  tick(10);
+  assert.equal(parent[0], roomPose);
+  tick(1);
+  assert.equal(parent.at(-1), roomPose);
+  tick(2);
+  assert.equal(left.href, "RBRH13");
+  assert.equal(timers.length, 0);
+  hands.release(true);
+  assert.deepEqual(at(left), [107, 161, "RBRHBwd0"]);
+  tick(14);
+  assert.deepEqual(at(left), [107, 133, "RBRHBwd13"]);
+  assert.deepEqual(at(right), [107, 126, "RBLHBwd13"]);
+  tick(1);
+  assert.deepEqual(parent, [roomPose]);
+  assert.equal(timers.length, 0);
+});
+
+test("a short pickup keeps the original draw countdown and another pickup cancels the release", () => {
+  const {roomPose, parent, timers, hands, tick} = handScene();
+  hands.start();
+  tick(4);
+  hands.release();
+  tick(7);
+  assert.equal(parent[0], roomPose);
+  tick(1);
+  assert.equal(parent.at(-1), roomPose);
+  hands.start();
+  assert.equal(parent.length, 3);
+  assert.equal(parent[0], roomPose);
+  tick(1);
+  hands.stop();
+  assert.deepEqual(parent, [roomPose]);
+  assert.equal(timers.length, 0);
+});
+
+function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false, shared, prefix, grip} = {}) {
   const handlers = {};
   const scene = shared ?? {addEventListener: (type, handler) => { handlers[type] = handler; },
                            querySelectorAll: () => [], setPointerCapture() {}};
@@ -403,11 +485,18 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
   const {hear: hearLook, looks} = lookList();
   const baby = {room, timers, resumes: 0, goals: [], words, looks};
   const doc = {prefix, getElementById: id => nodes[id], dispatchEvent: hearLook};
+  if (grip) {
+    for (const id of frames) nodes[id].dataset.headBall = "0,-50";
+    nodes["babyz-pickup-hands"] = grip.doc.getElementById("babyz-pickup-hands");
+    doc.createElementNS = grip.doc.createElementNS;
+    Object.assign(grip.roomPose, room);
+    baby.room = grip.roomPose;
+  }
   if (prefix) {
     room.href = "#" + prefix + "entry-reference-0";
     for (const id of frames) nodes[id].id = prefix + id;
   }
-  baby.binding = bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, goal => {
+  baby.binding = bindBabyPicking(doc, baby.room, () => {}, clock, () => {}, () => {}, goal => {
     baby.resumes++;
     baby.goals.push(goal);
   });
@@ -416,9 +505,9 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
   baby.press = (x, y) => handlers.pointerdown(event(x, y));
   baby.move = (x, y) => handlers.pointermove(event(x, y));
   // The drop draws the turn it lands at, 0 for word 40, and whether the baby looks at a block (word 0).
-  baby.release = (x, y) => {
+  baby.release = (x, y, type = "pointerup") => {
     words.unshift(40, 0);
-    handlers.pointerup(event(x, y));
+    handlers[type]({...event(x, y), type});
   };
   baby.tick = () => {
     assert.equal(timers.length, 1);
@@ -595,6 +684,29 @@ test("with reduced motion the drawn goal shows its last frame in the hand-off up
   assert.equal(baby.tick(), "planner-1");
   assert.deepEqual(baby.goals, ["babble"]);
   assert.deepEqual(baby.timers, []);
+});
+
+test("the hand sprites carry a high drop all the way down and disappear on cancellation or travel", () => {
+  for (const cancel of [false, true]) {
+    const grip = handScene();
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "held-still-0", "landing-0"], {grip});
+    baby.press(60, 110);
+    baby.move(120, 25);
+    const left = grip.parent[1];
+    assert.deepEqual([left.x, left.y, left.href], ["87", "1", "RBRH0"]);
+    if (cancel) baby.release(0, 0, "pointercancel");
+    else {
+      baby.release(120, 25);
+      const advance = () => baby.timers.splice(0).forEach(callback => callback());
+      for (let i = 0; i < 10; i++) advance();
+      assert.deepEqual([left.y, left.href], ["96", "RBRH9"]);
+      advance();
+      assert.equal(left.href, "RBRHBwd0");
+      baby.binding.stop();
+      assert.equal(baby.timers.length, 0);
+    }
+    assert.deepEqual(grip.parent, [baby.room]);
+  }
 });
 
 test("an elevated release during the initial pickup continues it, repeats action 19, then lands and resumes", () => {

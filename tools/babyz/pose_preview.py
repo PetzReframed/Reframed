@@ -399,8 +399,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
 
     # State 40 tests ball 91 against the offered toy in a high chair as well as on the floor.
     hand_point = bool(candidate.get("reachGroups")) or "460" in candidate.get("chairScripts", {}).get("variants", {})
-    # Both a toy offered on the floor and a full baby's food refusal test the direction from ball 63.
-    head_point = len(materials) > 63 and (candidate.get("reachGroups") or
+    # Ball 63 guides a hand during pickup and gives the direction of an offer or a food refusal.
+    head_point = len(materials) > 63 and (candidate.get("initialPickupAction") or candidate.get("reachGroups") or
                                          "463" in candidate.get("chairScripts", {}).get("actions", {}))
     # With `live` the page draws the baby's frames itself (tools/babyz/baby_model.py live_frames,
     # web/babyz/live-models.mjs, babyz/live-drawing.md#on-the-pages): of the appearance the baby is drawn from, unturned

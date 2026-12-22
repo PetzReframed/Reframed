@@ -18,11 +18,12 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.scp import Expression, ScpFile, command_table
+from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import Page
 from tools.babyz.entry_animation import (COUCH_METASCRIPTS, CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES,
                                          SNORE_ACTIONS, chair_frames, held_motion_prefix, metascripts, vocal_actions)
-from tools.babyz.house_browser import INTERCOM_SOUNDS
+from tools.babyz.house_browser import INTERCOM_SOUNDS, pickup_hands
 from tools.babyz.nursery_browser import sound_bank, write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
                                       FRESH_BRAIN3, crib_toy_attribute)
@@ -532,6 +533,22 @@ class InstalledCribTests(unittest.TestCase):
                 self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
         self.assertEqual(struct.unpack("<d", self.code(0x6cbcc8, 8))[0], 10.0)
 
+    def test_pickup_hands_close_over_the_baby_then_open_at_the_landing(self):
+        # HandBeginHoldingBaby starts the 12-update draw order count. The closing
+        # and opening groups are each pushed forward, including repeated frames.
+        self.assertEqual(self.code(0x668cd5, 10), bytes.fromhex("c7811c4500000c000000"))
+        for address in (0x668d7a, 0x668e81, 0x6692c3, 0x6693bd):
+            self.assertEqual(self.called(address), 0x4ab297)
+        # DoHandCursorsHoldingBaby reads rotation, then maps two universal balls.
+        for address, instruction in ((0x53bd3d, "ff9270060000"), (0x53e0e9, "ff927c040000"),
+                                     (0x53e147, "ff9254010000"), (0x53e169, "ff906c010000"),
+                                     (0x53e1a7, "83c0ec"), (0x53e1c2, "83c228"),
+                                     (0x53e216, "8b8864750000"), (0x53e26b, "83c011"),
+                                     (0x53e27d, "ff9254010000"), (0x53e29f, "ff906c010000"),
+                                     (0x53e2f5, "83c21e"), (0x53bfc1, "ff92cc030000"),
+                                     (0x53bfd6, "ff92cc030000")):
+            self.assertEqual(self.code(address, len(instruction) // 2), bytes.fromhex(instruction), hex(address))
+
     def test_pickups_by_script_state(self):
         # Action 17 in the sitting states 3 and 24 and the held states 6 and 62, the crib's lifts in its states and the
         # high chair's 442 in state 42.
@@ -609,6 +626,17 @@ class RebuiltCribTests(unittest.TestCase):
         script = self.master.scripts[self.master.actions[action_id].scripts[variant]]
         return [(op.command, *op.arguments) for op in script.instructions
                 if op.command in ("playAction2", "playLayeredVocalAction3", "startBlockChance1", "endBlock0")]
+
+    def test_hands_keep_the_original_frame_order_when_closing_and_opening(self):
+        colors = indexed_bitmap(PeFile(GAME / NURSERY).get("BMP", "NURSERY"))[3]
+        data = pickup_hands(self.module, colors)
+        hands = json.loads(data.split(">", 1)[1].split("<", 1)[0])
+        self.assertEqual(list(hands), ["RBLH", "RBRH", "RBLHBwd", "RBRHBwd"])
+        for name, frames in hands.items():
+            self.assertEqual(len(frames), 14)
+            self.assertEqual(frames[::2], frames[1::2])
+            if not name.endswith("Bwd"):
+                self.assertEqual(frames[::-1], hands[name + "Bwd"])
 
     def test_reference_crib_resources(self):
         self.assertEqual(sha256(self.module.data).hexdigest(), FINGERPRINTS[LIBRARY])

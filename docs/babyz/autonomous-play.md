@@ -1157,6 +1157,12 @@ These deviations remain:
 
 ### The turn in the hand
 
+When you pick up a baby, two hands close around it. One follows the head and the other supports the seat. Put the baby down high above the floor and the hands lower it before they open. With reduced motion the page skips the hands.
+
+**The drawings.** The [house page](../../tools/babyz/house_browser.py) shares all four groups of `HAND_X1` across rooms. `HandBeginHoldingBaby` and `HandEndHoldingBaby` show the first frame immediately and queue a group of 14 frames, including that frame (`0x668bb3`, `0x6691e7`). Both hands start in front. `RunUpdate` counts down 12 updates before they move behind the baby, even on a quick release (`0x6687b3`, `0x5e6bc0`). Pointer movement leaves this count alone.
+
+`DoHandCursorsHoldingBaby` (`0x53e038`) uses universal balls 1 and 17, model points 63 and 70. At a positive turn the hands swap anchors. During a floor landing the left drawing pulls away two pixels per update. The page uses the same grip for both mouse and touch. It leaves the system pointer where the player puts it. Exact synchronization with the original application's drawing order and the special releases onto furniture remain unverified.
+
 The baby turns while the hand holds it, and turns back where it is put. The states that handle it aim the rotation fudger, the one that the spins use ([turning in place](#turning-in-place)). Its aim works while byte `0x204` is clear. `actionDone0` at the end of an action sets the byte, and a state that aims the body clears it again after its pop.
 
 | State | Aim | Rate | In the original |
@@ -1408,6 +1414,7 @@ These deviations remain:
 | [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
 | [A baby missed a chance to answer a first gift](bugs/port/first-gift-word.md) | A playmate can learn a toy's name and try to say it during the same handoff. |
 | [A crying baby finished a request in its ordinary voice](bugs/port/crying-voice.md) | A spoken request keeps the crying tone while the baby is upset. |
+| [A baby floated without hands during pickup](bugs/port/pickup-hands.md) | The two original hand sprites close around the baby and open on release. |
 | [A raised toy escaped a baby's curiosity](bugs/port/high-toy-investigation.md) | An unfamiliar toy can be recognized on sight above the floor. |
 | [A baby kept babbling after choosing a toy](bugs/port/a-new-activity-waited-behind-babble.md) | New play and sleep requests can interrupt a babble. A loose toy can still wait for investigation. |
 | [Approaching a moving instrument](bugs/port/approaching-a-moving-instrument.md) | A baby kept looking at the old location and could take a slow stride even when rested. |

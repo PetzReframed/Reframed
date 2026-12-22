@@ -1336,6 +1336,14 @@ def check_touch(browser, house, adoption):
       return Math.hypot(p.x - touch.x, p.y - touch.y);
     }""", target)
     assert offset < 2, (point, target, offset)
+    # The room and the hands move in the same SVG coordinates, including after a phone resize.
+    hands = scene.locator("image[data-pickup-hand]")
+    expect(hands).to_have_count(2)
+    assert hands.evaluate_all("""pair => pair.every(hand => {
+      const box = hand.getBoundingClientRect();
+      return hand.href.baseVal.startsWith("./assets/") && box.width > 0 && box.height > 0 &&
+        getComputedStyle(hand).pointerEvents === "none";
+    })""")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     expect(pose).not_to_have_attribute("data-held", "true")
     assert page.evaluate("visualViewport.pageTop") == top
@@ -1351,6 +1359,8 @@ def check_touch(browser, house, adoption):
             if len(frames) > 1:
                 break
     assert len(frames) > 1 and not errors, (frames, frame, errors)
+    page.clock.run_for(450)
+    expect(hands).to_have_count(0)
     check_teaching(page)
     page.clock.resume()
     import_twin(page, *adoption)

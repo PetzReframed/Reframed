@@ -3133,6 +3133,76 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
 }
 
+// Sprite_Hand draws two filmstrips alongside the baby. JumpCut shows the first frame
+// immediately, then RunUpdate takes one frame per tick, including that first frame
+// (0x6687b3, 0x668bb3, 0x6691e7). Pointer movement only changes the attachment points.
+export function pickupHands(doc, pose, clock, anchors) {
+  let frames, pair, timer = null, age, frame, opening, landing;
+  function stop() {
+    if (timer !== null) clock.clearTimeout(timer);
+    timer = null;
+    pair?.forEach(image => image.remove());
+    pair = null;
+  }
+  function place() {
+    if (!pair) return;
+    const points = anchors();
+    if (!points) return stop();
+    const {head, seat, turned} = points;
+    // DoHandCursorsHoldingBaby maps universal balls 1 and 17 to balls 63 and 70.
+    // The left sprite uses the right hand strip and vice versa (0x53a42b, 0x53e038).
+    const draw = (image, name, [x, y], dx, dy) => {
+      const {src, width, height} = frames[name + (opening ? "Bwd" : "")][Math.max(0, frame - 1)];
+      image.setAttribute("x", x + dx - Math.floor(width / 2));
+      image.setAttribute("y", y + dy - Math.floor(height / 2));
+      image.setAttribute("width", width);
+      image.setAttribute("height", height);
+      if (image.getAttribute("href") !== src) image.setAttribute("href", src);
+    };
+    // On a floor landing only the left hand pulls away, two pixels per update
+    // (BabyStateDropped, 0x53cc7b and DoHandCursorsHoldingBaby, 0x53e216–0x53e22e).
+    const pull = opening && landing ? frame * 2 : 0;
+    draw(pair[0], "RBRH", turned ? seat : head, turned ? 0 : -20 + pull, turned ? 35 - pull : 40);
+    draw(pair[1], "RBLH", turned ? head : seat, turned ? 20 : 0, turned ? 40 : 30);
+  }
+  function tick() {
+    timer = null;
+    if (frame === 14) return stop();
+    frame++;
+    if (++age === 12) pose.before(...pair);
+    place();
+    if (pair && (frame < 14 || opening)) timer = clock.setTimeout(tick, 30);
+  }
+  function start() {
+    stop();
+    if (!frames) {
+      const data = doc.getElementById("babyz-pickup-hands");
+      if (!data) return;
+      frames = JSON.parse(data.textContent);
+    }
+    pair = ["left", "right"].map(side => {
+      const image = doc.createElementNS(pose.namespaceURI, "image");
+      image.setAttribute("data-pickup-hand", side);
+      image.setAttribute("pointer-events", "none");
+      return image;
+    });
+    pose.after(...pair);
+    opening = false;
+    age = frame = 0;
+    place();
+    if (pair) timer = clock.setTimeout(tick, 30);
+  }
+  function release(floor = false) {
+    if (!pair) return;
+    opening = true;
+    landing = floor;
+    frame = 0;
+    place();
+    if (pair && timer === null) timer = clock.setTimeout(tick, 30);
+  }
+  return {start, place, release, stop};
+}
+
 // Keep a single hand when babies overlap. The frontmost drawing with a hit ball wins the press.
 const roomHands = new WeakMap();
 
@@ -3249,7 +3319,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roll = 0;
     if (shownRoll) roomPose.setAttribute("data-roll", String(shownRoll = 0));
   }
+  const grip = pickupHands(doc.mainDocument ?? doc, roomPose, clock, () => {
+    const frame = doc.getElementById(shownId())?.dataset;
+    if (frame?.headBall && frame.landingBall) {
+      return {head: ballPoint("headBall"), seat: ballPoint("landingBall"), turned: turn > 0};
+    }
+  });
   function stopDescent(pickup = false) {
+    grip.stop();
     joining?.stop();
     joining = null;
     baby.fromGrandma = false;
@@ -3445,6 +3522,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       descentTimer = null;
       if (step) carriedUpdate();
       if (step === 30 || reduced()) {
+        grip.release();
         // The hold ends and the greeting starts with action 20. Let the landing finish
         // before the floor planner acts on the request (0x567dc6–0x567e54).
         rotation.target = rand2(-10, 10, random);
@@ -3469,6 +3547,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         const [x, y] = pairOf(shownId(), "landingBall");
         roomPose.setAttribute("transform", `translate(${start[0] - x} ${start[1] - y})`);
       }
+      if (!step && !reduced()) grip.start();
+      else grip.place();
       step++;
     }
     carry();
@@ -11005,6 +11085,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         y += releaseBall[1] - by;
       }
       roomPose.setAttribute("transform", `translate(${x} ${y})`);
+      grip.place();
       return [x, y];
     }
     function recheck(origin) {
@@ -11014,7 +11095,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const id = shownId();
       const [cx, cy] = doc.getElementById(id).dataset.holdCenter.split(",").map(Number);
       // A baby held asleep lands with action 20 too (VA 0x53c9ca-0x53ca07).
-      if (!beginHighDrop(origin[0] + cx, origin[1] + cy, id, asleep)) playLanding(true);
+      if (!beginHighDrop(origin[0] + cx, origin[1] + cy, id, asleep)) {
+        grip.release(true);
+        playLanding(true);
+      }
     }
     if (clock.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       let last = start;
@@ -11070,6 +11154,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const frame = doc.getElementById(shownId());
     const [cx, cy] = frame.dataset.holdCenter.split(",").map(Number);
     roomPose.setAttribute("transform", `translate(${Math.floor(room.x)-cx} ${Math.floor(room.y)-cy})`);
+    grip.place();
   }
   function holdAsleep() {
     // DoHeldAsleepPose (VA 0x53ee5e) closes the eyes and gives the baby emotion 10 of strength 100 for the last one.
@@ -11456,6 +11541,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       showHeld(pickup, 0);
     }
     moveHeld(event);
+    if (!reduced()) grip.start();
     return event.button === 2;
   }
   scene.addEventListener("pointermove", moveHeld);
@@ -11469,6 +11555,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Capture loss can report (0,0) or no coordinates. The last captured
     // hand position is where the baby was held when input stopped.
     if (floors && event.type === "pointerup") moveHeld(event);
+    else grip.stop();
+    let lowering = false, floorDrop = false;
     if (lastPointer && floors) {
       const point = pointerIn(lastPointer, roomPose.ownerSVGElement);
       const frameId = shownId();
@@ -11495,7 +11583,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           const watch = percentChance(50);
           if (asleep) landingTurn = turn;
           droppedAsleep = asleep;
-          if (!beginHighDrop(Math.floor(point.x), Math.floor(point.y), frameId, asleep)) {
+          floorDrop = true;
+          lowering = beginHighDrop(Math.floor(point.x), Math.floor(point.y), frameId, asleep);
+          if (!lowering) {
             if (asleep && doc.getElementById("drop-asleep-0")) sleepOnFloor();
             else {
               const toy = asleep ? null : landingToy();
@@ -11505,6 +11595,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
       }
     }
+    // When let go high up, the hands keep lowering the baby until the floor is near.
+    if (!lowering) grip.release(floorDrop);
     heldSleep = null;
     heldPointer = null;
     lastPointer = null;
