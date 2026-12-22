@@ -668,6 +668,24 @@ test("a look turns the head with each frame shown, about the neck, and the frame
   assert.deepEqual(show("sit-1", 16).head, [-16, 0, 0]);
 });
 
+test("live drawing only uses local frame names and numeric held ball references", () => {
+  const frame = {dataset: {liveFrame: "10"}, innerHTML: "", setAttribute() {}};
+  const other = {...frame};
+  const invalid = 'pose" title="extra';
+  const {place, listeners} = shownPlace({"entry-reference-0": {dataset: {}}, pose: frame, [invalid]: other,
+                                         "baby-live": {textContent: JSON.stringify(form())}});
+  function show(id, held) {
+    Object.assign(place.attributes, {href: "#" + id, "data-held-ball": held});
+    listeners["babyz-baby-frame"]({detail: {place, shift: [0, 0]}});
+  }
+  show(invalid, "0");
+  assert.equal(other.innerHTML, "");
+  show("pose", "0.0");
+  assert.doesNotMatch(frame.innerHTML, /over-toy|id="undefined"/);
+  show("pose", "0");
+  assert.match(frame.innerHTML, /id="pose-over-toy"/);
+});
+
 test("a high chair frame keeps both foreground groups as the hand passes the tray", () => {
   const chair = {dataset: {liveFrame: "10", trayBall: "1"}, innerHTML: "", setAttribute() {}};
   const {place, listeners} = shownPlace({"entry-reference-0": {dataset: {}}, "chair-449-0": chair,

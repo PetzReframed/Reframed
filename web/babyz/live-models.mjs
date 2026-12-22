@@ -849,9 +849,10 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   // tools/babyz/pose_preview.py TRAY_BALL). Its drawing ends with what follows that ball in a group named after the
   // frame, as a prepared chair frame does, which the playback draws again over the tray. In the same way the place
   // names the ball at which the baby holds a toy (data-held-ball), and the group follows the toy.
-  const markup = ({id, picture, held, group}) => pictureMarkup(picture, {
+  const ballNumber = value => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+  const markup = ({id, picture, held, tray}) => pictureMarkup(picture, {
     dx: -x, dy: -y, clipId: `live-eye-${id}`, lookAtUser: Boolean(gaze?.checked),
-    overId: {[group.dataset.trayBall]: `${id}-over-tray`, [held]: `${id}-over-toy`}});
+    overId: {[tray]: `${id}-over-tray`, [held]: `${id}-over-toy`}});
   function write(group, turn, layers, head, roll, picture) {
     // The data of a live group from its frame's balls at a turn and a roll of the baby and a turn of its head, with the
     // layers its place names.
@@ -908,9 +909,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   const lashLids = () => form?.eyelashes && eyes ? Object.values(eyes.lids).join(" ") : "";
   // Draws a live frame from what its record holds, its lashes with the lids as they are now, which the record keeps.
   function paint(frame) {
-    const {group, number, turn, roll, layers, head, held} = frame, tray = group.dataset.trayBall;
-    const overBall = tray === undefined ? (held === null ? null : Number(held))
-      : held === null ? Number(tray) : [Number(held), Number(tray)];
+    const {group, number, turn, roll, layers, head, held, tray} = frame;
+    const overBall = tray === null ? held : held === null ? tray : [held, tray];
     frame.lids = lashLids();
     frame.picture = drawBabyFrame({...dressed, roll, lids: eyes?.lids}, number, depthOrder, turn,
                                   overBall, layers, head, held !== null);
@@ -918,25 +918,27 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     group.innerHTML = markup(frame);
   }
   function show(place) {
-    const name = place.getAttribute("href")?.slice(1) ?? "", id = name.startsWith(prefix) ? name : prefix + name;
+    // The frame name also becomes part of SVG clip and foreground IDs.
+    const name = /^#([\w.:-]+)$/.exec(place.getAttribute("href"))?.[1] ?? "";
+    const id = name.startsWith(prefix) ? name : prefix + name;
     const turn = Number(place.getAttribute("data-turn") ?? 0);
     const roll = Number(place.getAttribute("data-roll") ?? 0);
     const layers = layersOf(place), last = shown.get(place), group = doc.getElementById(id);
-    const held = place.getAttribute("data-held-ball");
+    const held = ballNumber(place.getAttribute("data-held-ball")), tray = ballNumber(group?.dataset.trayBall);
     // A prepared frame exists at turn 0 only with its head ahead, as it was prepared, and no layer is added to it.
     const number = group?.dataset.liveFrame, head = number === undefined ? null : look.head();
     if (last?.id === id && last.turn === turn && last.roll === roll && last.layers === layers &&
-        String(last.head) === String(head) && last.dressing === dressing && last.held === held) {
+        String(last.head) === String(head) && last.dressing === dressing && last.held === held && last.tray === tray) {
       return last;
     }
-    const frame = {id, group, picture: null, turn: 0, roll: 0, layers, head, dressing, held};
+    const frame = {id, group, picture: null, turn: 0, roll: 0, layers, head, dressing, held, tray};
     if (number !== undefined) {
       paint(Object.assign(frame, {number, turn, roll}));
       write(group, turn, layers, head, roll, frame.picture);
       // The hand can cross the tray in depth. Tell the playback which pair of <use> goes behind the other,
       // including a pickup that changed data-held-ball after the frame was first shown.
       if (frame.picture.over?.next) {
-        const toyFirst = frame.picture.over.ball === Number(held);
+        const toyFirst = frame.picture.over.ball === held;
         place.dispatchEvent?.(new CustomEvent("babyz-tray-order", {detail: {toyFirst}}));
       }
     }

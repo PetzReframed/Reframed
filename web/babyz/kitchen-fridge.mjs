@@ -392,6 +392,8 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
   scene.addEventListener("babyz-closet-door-open", refresh);
   scene.addEventListener("babyz-closet-door-close", refresh);
 
+  // Only the embedded and hosted PNG forms produced by the page writers belong here.
+  const png = /^(?:data:image\/png;base64,[A-Za-z0-9+/]+={0,2}|\.\/assets\/[a-f0-9]{64}\.png)$/;
   function place(record, restoring) {
     const {color, floor, variant, point} = record;
     const frames = pictures[color][(floor ? 9 : 0) + variant];
@@ -406,7 +408,8 @@ function kitchenStains(doc, scene, fridge, doors, draw, clock) {
       mark.setAttribute("y", y + t);
       mark.setAttribute("width", w);
       mark.setAttribute("height", h);
-      mark.setAttribute("href", src);
+      if (typeof src === "string" && png.test(src)) mark.setAttribute("href", src);
+      else mark.removeAttribute("href");
       record.point = [x + l + Math.trunc(w / 2), y + t + Math.trunc(h / 2)];
       mark.dataset.foodStain = record.point.join(",");
       if (index + 1 < frames.length) timer = timers.setTimeout(() => show(index + 1), 1000 / 14);
