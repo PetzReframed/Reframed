@@ -123,6 +123,11 @@ export function copyNativeTextureBytes(destination, source, count) {
   for (; i < count; i++) pixel(destination, i)[i] = pixel(source, i)[i];
 }
 
+// Coat and garment tiles can have the same path and descriptor but different
+// row order. Keep that choice on the shared source, outside the native layout.
+const coatSources = new WeakSet();
+export const isNativeCoatSource = data => coatSources.has(data);
+
 const dataViews = new WeakSet();
 export function createNativeTextureDataStorage(backing) {
   if (!(backing instanceof Uint8Array) || backing.length !== 0x184) fail("allocated 0x184-byte storage");
@@ -210,7 +215,7 @@ export function createNativeTextureImages(world) {
     data.field0 = NATIVE_REFERENCE_LINK_BASE_VTABLE;
     links.detach(data);
   }
-  function constructData(data, libraries, descriptor) {
+  function constructData(data, libraries, descriptor, coat = false) {
     if (data instanceof Uint8Array && nativeRuntimeMemoryFor(data)) data = createNativeTextureDataStorage(data);
     record(data);
     data.field8 = data; data.field4 = data; data.fieldc = 0; data.field0 = COUNTED_HEAD;
@@ -221,6 +226,8 @@ export function createNativeTextureImages(world) {
       data.field0 = NATIVE_TEXTURE_DATA_VTABLE;
       for (let i = 0; i < 10; i++) data.field154[slot(data.field154, i)] = null;
       data.field180 = -1; data.field17c = -1;
+      if (coat) coatSources.add(data);
+      else coatSources.delete(data);
       return data;
     } catch (error) {
       if (Number.isInteger(error?.nativeCode)) clearHead(data);

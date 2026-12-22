@@ -26,6 +26,14 @@ common bitmap library once, from a clothing packet. The stock breed alone lists 
 textures its own definitions use. Breed and species resources still take precedence over
 the common library, and loose textures still come last.
 
+The [live tile loader](../../../../../web/petz/native-texture-drawing.js) used to invert
+indexed coat rows. The original bitmap and the drawing surface both store the bottom row
+first. Reversing only one side put the pattern upside down on the pet. The pet's texture
+list now aligns the first bitmap row with the first tile row, including partial repeats.
+The [cache](../../../../../web/petz/native-texture-sources.js) distinguishes coats from
+garments even when both use the same bitmap name and dimensions. Ordinary room bitmap
+drawing and garment tiling keep their prior behaviour.
+
 When depth shading is on, the [preview](../../../../../web/petz/editor/preview-model.js)
 takes `[Z Shade Slope]` from the pet or its species master. It previously forced zero.
 The [texture rotation trace](../../../../../web/shared/texture-orientation.js) also follows
@@ -60,6 +68,11 @@ keeps angles between frames, and [shading](../../../../../web/petz/native-ballz-
 uses the last depth that caused a shade change. A saved pet does not capture those values.
 These checks establish neither the original session's random state nor the cause of
 every remaining difference.
+
+[Circle tests](../../../../../tests/petz/native-filled-circle.test.mjs) compare an asymmetric
+pattern through the live pet texture list and the picture renderer. [Tile tests](../../../../../tests/petz/native-texture-loading.test.mjs)
+cover a partial repeat and the garment cache. A comparison with a Petz 4 picture found
+the same orientation on multiple body parts, with differences in position and shading.
 
 [Save and bundle tests](../../../../../tests/petz/rehoming-bundle.test.mjs) cover both save
 layouts, a broken checksum and common textures on the first breed loaded.
