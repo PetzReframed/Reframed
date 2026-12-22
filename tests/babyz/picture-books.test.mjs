@@ -2,13 +2,14 @@
 // (babyz/toys.md#the-picture-books).
 import assert from "node:assert/strict";
 import test from "node:test";
+import {bindCloset} from "../../web/babyz/closet.mjs";
 import {bindNurseryToy, restoreMembership, takeFromCloset} from "../../web/babyz/intercom.mjs";
 
 const kind = "alphabet-book", id = kind + "-closet-1", key = "babyz:Nursery:toy:" + id;
 const hand = (clientX, clientY, timeStamp = 1) =>
   ({isPrimary: true, pointerType: "touch", pointerId: 1, button: 0, clientX, clientY, timeStamp});
 
-function nursery(records = new Map(), importedPage = null) {
+function nursery(records = new Map(), importedPage = null, house = false) {
   const timers = new Set(), sounds = [], events = [], copies = new Map();
   const clock = {
     Math: {random: () => 0}, localStorage: {getItem: key => records.get(key) ?? null,
@@ -20,20 +21,35 @@ function nursery(records = new Map(), importedPage = null) {
     for (const fn of [...timers]) { timers.delete(fn); fn(); }
   }
   const surface = {dataset: {floorCell: "768", roomFloors: "400", roomMaterials: "d"}};
-  const scene = {dataset: {}, querySelectorAll: () => [], querySelector(selector) {
-    if (selector === "[data-room-floors]") return surface;
-    if (selector === ".closet-contents[data-keeps]") return {};
-    if (selector === '.movable-toy [data-toy-kind="alphabet-book"]') return model;
-    return null;
-  }};
-  const doc = {addEventListener() {}, getElementById: id => copies.get(id),
-               querySelectorAll: selector => selector === ".movable-toy [role=button]" ? [model] : []};
+  const scene = {
+    dataset: {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+    querySelectorAll: () => [], querySelector(selector) {
+      if (selector === "[data-room-floors]") return surface;
+      if (selector === ".closet-contents[data-keeps]") return {};
+      if (selector === '.movable-toy [data-toy-kind="alphabet-book"]') return model;
+      return null;
+    },
+  };
+  const kitchen = {...scene, dataset: {room: "Kitchen"}, append(view) { view.parentElement = this; }};
+  const doc = {
+    addEventListener() {},
+    getElementById(id) {
+      if (house && id === "babyz-chest") return {};
+      if (house && id === "chest-picture-" + kind) return {firstElementChild: model.frames[0]};
+      return copies.get(id);
+    },
+    querySelectorAll(selector) {
+      if (selector === ".movable-toy [role=button]") return [model];
+      if (selector === "section.house-room") return [{dataset: kitchen.dataset, querySelector: () => kitchen}];
+      return selector.endsWith('[data-toy-kind="alphabet-book"]') ? [model, ...copies.values()] : [];
+    },
+  };
   const node = attrs => ({attrs, getAttribute: key => attrs[key] ?? null,
     setAttribute(key, value) { attrs[key] = value; }, removeAttribute(key) { delete attrs[key]; }});
   function make(frames) {
     const toy = {
       ...node({transform: "translate(0 140)"}), id: kind, dataset: {toyKind: kind, pictureBook: "", toySize: "100"},
-      frames, ownerDocument: doc, closest: () => scene, setPointerCapture() {},
+      frames, ownerDocument: doc, closest: () => toy.ownerSVGElement.parentElement ?? scene, setPointerCapture() {},
       querySelectorAll(selector) {
         const [, attr, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
         return frames.filter(({attrs}) => attr in attrs && (value === undefined || attrs[attr] === value));
@@ -79,7 +95,7 @@ function nursery(records = new Map(), importedPage = null) {
     assert.equal(takeFromCloset(doc, {toy: kind, pointer}, clock), true);
     return copies.get(kind + "-closet-" + copies.size);
   }
-  return {records, copies, scene, take, tick, sounds, events, model};
+  return {records, copies, scene, take, tick, sounds, events, model, doc, kitchen};
 }
 
 function drop(toy, y = 440) {
@@ -165,6 +181,36 @@ test("each copy remembers its own page through a lift, cancellation and reload, 
   assert.equal(reloaded.copies.has(id), false);
   assert.equal(records.has(key), false);
   assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toys")), {away: [], copies: [second.id]});
+});
+
+test("a book unpacked in the Kitchen keeps its spread while the Nursery offers a fresh copy", () => {
+  const records = new Map([
+    ["babyz:Nursery:toys", JSON.stringify({away: [], copies: [id]})],
+    [key, JSON.stringify({rect: [185, 477, 432, 610], friction: 62, elasticity: 54, page: 4, chest: 0})],
+  ]);
+  const room = nursery(records, null, true);
+  const item = {dataset: {takes: kind, unique: "", slot: "0", entry: "0"}, setAttribute() {}, removeAttribute() {}};
+  const shelf = bindCloset(room.doc, {
+    dataset: {slots: "0,0,20,20"}, closest: selector => selector === ".scene" ? room.scene : null,
+    querySelectorAll: selector => selector === "[data-closet-item]" ? [item] : [],
+  });
+  assert.equal(shelf.itemAt(0), undefined);
+  const packed = room.copies.get(id), detail = {scene: room.kitchen, pointer: hand(300, 300), taken: false};
+  packed.dispatchEvent(new CustomEvent("babyz-chest-take", {detail}));
+  assert.equal(detail.taken, true);
+  drop(packed);
+  room.tick();
+  assert.equal(shelf.itemAt(0), item);
+  const second = room.take();
+  drop(second);
+  room.tick();
+  assert.equal(shelf.itemAt(0), undefined);
+  const reopened = nursery(records, null, true);
+  const first = reopened.copies.get(id), fresh = reopened.copies.get(second.id);
+  assert.equal(first.closest(".scene"), reopened.kitchen);
+  assert.equal(fresh.closest(".scene"), reopened.scene);
+  assert.deepEqual([first.dataset.pictureBook, fresh.dataset.pictureBook], ["4", "1"]);
+  assert.deepEqual([first.shown(), fresh.shown()], [[3], [0]]);
 });
 
 test("a native book starts on its saved spread, then remembers a turn and a return to the shelf", () => {
