@@ -10366,7 +10366,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         scene.dataset?.heldToy === toy.id || (!other.holding(toy) && !toyThere(toy))) return;
     goals.deleteAll(-1);
     const concept = wantConcept(toy);
-    if (concept > 30 && voice?.tones && topicWord(voice.words, concept, 0)) {
+    // Event 26 tests the concept (0x531b4f). AddGoal can teach the first pronunciation before plan 39 asks for it.
+    if (concept > 30 && voice?.tones) {
       goals.addGoal({id: 35, priority: 99, sprite: toy, concept});
     }
     goals.addGoal({id: 23, priority: 98, sprite: toy, action: 1});

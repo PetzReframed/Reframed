@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {aimFudger, bindBabyPicking, chickenPoxSpots, composeJam, createBabyState, normalizeTurn, resolveRand, runMetascript, scriptChoices,
   searchGoals, setJustOccurred, urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
+import {speechMemory} from "../../web/babyz/speech.mjs";
 import {lookList, unmindful} from "./looks-fixture.mjs";
 
 const draws = words => () => {
@@ -1405,6 +1406,30 @@ test("a gift with a known word reaches the other baby's own goals unless it is b
     right.update();
     assert.equal(right.resumes().includes("talkAboutSprite"), hears, right.resumes().join(", "));
     if (hears) {
+      right.updates(95);
+      assert.ok(right.resumes().includes("playWithSprite"), right.resumes().join(", "));
+    }
+  }
+});
+
+test("a baby with a partial vocabulary can answer the first gift before playing with it", () => {
+  for (const busy of [false, true]) {
+    const {left, right} = giftPair({sizes: [40], speech: true, busy});
+    const stored = {wordStrengths: JSON.stringify([[2, [1], 75]])};
+    let missing = [[0, [0, 1], 0], [1, [1], 0]];
+    right.state.voice.words = speechMemory(lesson, stored, concept => {
+      if (concept !== 93 || !missing) return;
+      const added = missing;
+      missing = null;
+      return added;
+    });
+    const {alternatives} = right.state.voice.words.concepts.get(93);
+    assert.deepEqual(alternatives, []);
+    left.updates(36);
+    right.update();
+    assert.deepEqual(alternatives.map(word => word.id), busy ? [] : [0, 1]);
+    assert.equal(right.resumes().includes("talkAboutSprite"), !busy, right.resumes().join(", "));
+    if (!busy) {
       right.updates(95);
       assert.ok(right.resumes().includes("playWithSprite"), right.resumes().join(", "));
     }

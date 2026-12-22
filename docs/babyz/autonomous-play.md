@@ -274,6 +274,8 @@ Leave a small toy near two babies who have already met. On a later approach, one
 
 **Answering.** Event 26 leaves a sleeping or crying baby alone. Priority 100 or byte `+0x15f` of the active goal also blocks an answer. Otherwise the recipient clears the queue. A named toy can start goal 35 at priority 99 ahead of goal 23 at priority 98 (`0x531a5f–0x531dcb`). The direct offer bypasses the usual positive-strength filter, so a word with strength zero can still get an attempt. If the recipient picks up the gift and plays with it, value 1 at goal `+0x28` skips the optional move to another spot after the 30 percent draw (`0x54b179`, `0x5723ff`).
 
+Even a baby who has never said the toy's name can try to answer. Event 26 checks the toy's concept number (`0x531b4f`). Accepting goal 35 can [teach the missing pronunciations](voice-recognition.md#learning-an-objects-name) before plan 39 chooses one.
+
 **Moving with the gift.** In the house, a baby who can crawl [carries the toy](#walking-toward-a-toy) to the other baby, checking the distance and angle again after each stride. At movement stage 0 the other baby must already be within reach. Leaving the floor interrupts the exchange. The reward at the end of plan 2 remains out.
 
 ### Throwing a toy at a playmate
@@ -1402,6 +1404,7 @@ These deviations remain:
 | [A familiar toy went unnoticed](bugs/port/familiar-toy-glances.md) | Babies can play with toys before learning their names and find a loose toy they cry for. |
 | [Favorite toys ignored the baby's personality](bugs/port/a-babys-favorite-ignored-familiar-toys.md) | A familiar toy can change what the baby asks for, plays with and finds comforting. |
 | [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
+| [A baby missed a chance to answer a first gift](bugs/port/first-gift-word.md) | A playmate can learn a toy's name and try to say it during the same handoff. |
 | [A baby kept babbling after choosing a toy](bugs/port/a-new-activity-waited-behind-babble.md) | New play and sleep requests can interrupt a babble. A loose toy can still wait for investigation. |
 | [Approaching a moving instrument](bugs/port/approaching-a-moving-instrument.md) | A baby kept looking at the old location and could take a slow stride even when rested. |
 | [A crying baby refused the requested toy](bugs/port/a-crying-baby-refused-the-requested-toy.md) | A crying baby watches the toy it asked for and skips its refusal when offered that toy. |
