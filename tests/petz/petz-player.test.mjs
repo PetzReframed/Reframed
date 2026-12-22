@@ -10,7 +10,7 @@ import { headingTo, turnPlan, walkYaws } from "../../web/petz/player/heading.js"
 import { normalizePetzAngle, setNativeFudgerSwing, stepNativeFudger } from "../../web/petz/motion.js";
 import { runInNewContext } from "node:vm";
 import { playerPackage } from "../../web/petz/player/package.js";
-import { dailyIndex, labelShadow, playerDesign } from "../../web/petz/player/frame.js";
+import { dailyIndex, labelShadow, penButtonStyle, playerDesign } from "../../web/petz/player/frame.js";
 import { playerHex, HexFileError } from "../../web/petz/player/hex.js";
 import { playerDefinitions } from "../../web/petz/player/saved-colors.js";
 import { CHECK_PALETTE, paletteBitmap, makeHexedBreed } from "./custom-breed-fixture.mjs";
@@ -50,6 +50,27 @@ test("the sandboxed block contains the same offline program, visual data and sel
     assert.equal(html.split(packet).length - 1, 3);
     assert.doesNotMatch(html, /private-|[.]pet\b|https?:|fetch\(|XMLHttpRequest|localStorage|indexedDB/);
     assert.match(html, /default-src 'none'/);
+  }
+});
+
+test("only players with a website link can open a new tab from the embedded pen", () => {
+  assert.equal(playerDesign().link, "");
+  for (const link of ["", "http://EXAMPLE.invalid:80", "https://EXAMPLE.invalid:443/pen?toy=star%20ball&credit=a%26b"]) {
+    const { html, block } = playerPackage(fixture(), null, 300, { link });
+    const expected = link ? new URL(link).href : "";
+    assert.equal(playerDesign({ link }).link, expected);
+    assert.equal(exportedDesign(html).link, expected);
+    assert.equal(blockPage(block), html);
+    if (link.includes("&")) assert.ok(block.includes("&amp;credit=a%26b"));
+    assert.equal(block.match(/sandbox="([^"]*)"/)[1], link ?
+      "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts");
+  }
+});
+
+test("player links require an absolute HTTP or HTTPS address without credentials", () => {
+  for (const link of [null, 1, ["https://example.invalid"], "/pen", "//example.invalid", "https://",
+    "javascript:void(0)", "file:///pen.html", "https://user@example.invalid", "http://:pass@example.invalid"]) {
+    assert.throws(() => playerPackage(fixture(), null, 300, { link }), /Invalid player link/);
   }
 });
 
@@ -405,7 +426,7 @@ function widget(alpha = 255, selection = fixture().toys.slice(0, 3), species = "
   }));
   runInNewContext("(" + mountPlayer.toString() + ")(root, actor, media)", {
     root, actor, media: { icons, cursors, ...interactions }, createPlayerHand, createPlayerToy, playerToys,
-    createYarnStrand, nativeMouthDistance, chooseGoalRequest,
+    createYarnStrand, nativeMouthDistance, chooseGoalRequest, penButtonStyle,
     headingTo, turnPlan, walkYaws, normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     document: { querySelector: () => root, createElement: () => ({

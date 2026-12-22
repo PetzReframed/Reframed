@@ -44,6 +44,7 @@ export function playerPackage({ data, program, toys, hand, petting, pickup, chew
   // block on one line when pasted through an editor that inserts line breaks.
   const source = html.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replace(/[^ -~]/gu, ch => `&#${ch.codePointAt(0)};`);
-  const block = `<iframe title="Petz Player" sandbox="allow-scripts" width="${size}" height="${height}" style="border:0;display:block;max-width:100%;height:auto;aspect-ratio:${size}/${height}" srcdoc="${source}"></iframe>`;
+  const sandbox = design.link ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts";
+  const block = `<iframe title="Petz Player" sandbox="${sandbox}" width="${size}" height="${height}" style="border:0;display:block;max-width:100%;height:auto;aspect-ratio:${size}/${height}" srcdoc="${source}"></iframe>`;
   return { html, block };
 }

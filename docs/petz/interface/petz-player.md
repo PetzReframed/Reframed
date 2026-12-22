@@ -14,6 +14,7 @@ The [generator](../../../web/petz/player/index.html) at `/tools/petz-player/` tu
    Under **Toyz**, choose any combination of toys. The star ball, yarn ball and milk bottle
    start selected. Clear all the boxes for an empty pen. Only selected toys add pictures to the HTML.
    Under [**Appearance**](#frames-and-backgrounds), choose a frame, caption and background.
+   Use [**Link**](#website-link) to add a website button beside Pause.
    Under [**Pet label**](#pet-label), add a name or credit to the pen.
 3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
    Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
@@ -45,6 +46,16 @@ each end of the bar. Type a caption and pick the text and outline colors. A blan
 
 The frame, color and daily wallpaper options draw on [Petz Park](https://skissors.github.io/PetzPark/).
 Petz Player uses Reframed's Playpen artwork and keeps the chosen backgrounds in the offline player.
+
+## Website link
+
+**No link** is the default. Choose **Reframed** to link to the [Reframed homepage](https://reframed.petzonline.party/)
+or **Custom site** to enter a full HTTP or HTTPS address. The ↗ button to the left of Pause
+opens the site in a new tab. Tapping the ground still calls the pet.
+
+Only players with a link request permission to open a new tab from the embedded frame.
+The destination receives no referrer or access to the player window. Selecting **No link**
+leaves the address out of both exports.
 
 ## Pet label
 
@@ -95,7 +106,8 @@ wallpaper you are comfortable sharing.
 The [generator](../../../web/petz/player/generator.js) reads the local selection in a
 [worker](../../../web/petz/player/draw-worker.js). The server serves code and ordinary game resources, including the
 stock breed and species resources used to draw the pet. The save, breed, palette, textures and wallpaper stay on the device.
-The exported player has no server connection or persistent game state. Its reactions do not affect the original save.
+The player runs offline and has no persistent game state. Only following an optional website link needs a connection.
+The pet's reactions do not affect the original save.
 
 ## Appearance and movement
 

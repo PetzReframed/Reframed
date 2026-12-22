@@ -4,7 +4,25 @@ export function frameHeight(frame, size) {
   return frame === "95" || frame === "xp" ? size + 28 : size;
 }
 
+export function websiteLink(value) {
+  if (typeof value !== "string" || !/^https?:\/\/[^/\s]/i.test(value) || /[\x00-\x1f\\]/.test(value)) return "";
+  try {
+    const url = new URL(value);
+    return url.username || url.password ? "" : url.href;
+  } catch {
+    return "";
+  }
+}
+
+export const penButtonStyle = {
+  background: "linear-gradient(white, #e4e2d6)", border: "1px solid #636d80", borderRadius: "4px",
+  color: "#11489a", font: "bold 16px sans-serif", boxSizing: "border-box", width: "30px", height: "30px",
+  position: "absolute", top: "2%", boxShadow: "1px 2px 3px #0d36733d",
+};
+
 export function playerDesign(options = {}) {
+  const link = websiteLink(options.link);
+  if (!link && options.link !== undefined && options.link !== "") throw new Error("Invalid player link.");
   const { frame = "none", background = "sky", caption = "", text = "#ffffff", outline = "#15264a",
     left = "#000080", right = "#1084d0", color = "#d3e7ff", petName = "", credit = "",
     nameSize = 16, creditSize = 10, nameColor = "#ffffff", creditColor = "#ffffff", labelOutline = "#000000",
@@ -18,7 +36,7 @@ export function playerDesign(options = {}) {
       ![nameSize, creditSize].every(px => Number.isInteger(px) && px >= 8 && px <= 36) ||
       ![0, 1, 2, 3].includes(stroke) || !["Tahoma", "Arial", "Comic Sans MS", "Georgia", "Trebuchet MS", "Verdana"].includes(font) ||
       typeof position !== "string" || !/^(top|bottom) (left|center|right)$/.test(position)) throw new Error("Invalid player style.");
-  return { frame, background, caption, text, outline, left, right, color, petName, credit,
+  return { frame, background, caption, text, outline, left, right, color, petName, credit, link,
     nameSize, creditSize, nameColor, creditColor, labelOutline, stroke, font, bold, italic, position };
 }
 
@@ -79,13 +97,14 @@ function createPetLabel(pen) {
     style = options;
     const [side, align] = style.position.split(" ");
     const top = side === "top";
-    const inset = top && !floatingCaption ? "calc(2% + 38px)" : "9px";
+    const belowControls = floatingCaption || style.link;
+    const inset = top && !belowControls ? "calc(2% + 38px)" : "9px";
     label.hidden = !style.petName && !style.credit;
     name.textContent = style.petName;
     name.style.color = style.nameColor;
     credit.textContent = style.credit;
     credit.style.color = style.creditColor;
-    Object.assign(label.style, { textAlign: align, top: top ? (floatingCaption ? "44px" : "7px") : "auto",
+    Object.assign(label.style, { textAlign: align, top: top ? (belowControls ? "calc(2% + 38px)" : "7px") : "auto",
       bottom: top ? "auto" : "7px", left: align === "center" ? inset : "9px", right: inset,
       fontFamily: '"' + style.font + '", ' + (style.font === "Georgia" ? "serif" : "sans-serif"),
       fontStyle: style.italic ? "italic" : "normal", fontWeight: style.bold ? "bold" : "normal",
@@ -106,6 +125,12 @@ export function createPlayerFrame(root) {
   title.append(label);
   root.append(title, pen, edge);
   const updateLabel = createPetLabel(pen);
+  const link = document.createElement("a");
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = "↗︎";
+  Object.assign(link.style, penButtonStyle, { right: "calc(2% + 34px)", display: "grid", placeItems: "center",
+    zIndex: "2", textDecoration: "none", cursor: "pointer", fontSize: "19px" });
   let previous, url, midnight;
   function update(style, wallpaper, size) {
     const { frame, background, left, right, color, caption, text, outline } = style;
@@ -120,9 +145,15 @@ export function createPlayerFrame(root) {
       background: xp ? "linear-gradient(#4598ff,#0864f2 14%,#0055e6 45%,#0042c0)" :
         classic ? "linear-gradient(to right," + left + "," + right + ")" : "transparent" });
     label.textContent = caption || "Petz Player";
+    if (style.link) {
+      link.href = style.link;
+      link.setAttribute("aria-label", "Open " + link.host + " in a new tab");
+      if (!link.parentNode) pen.append(link);
+    } else link.remove();
     updateLabel(style, !bar && caption);
-    Object.assign(label.style, { color: text, left: bar ? "9px" : "3%", right: bar ? "9px" : "40px",
-      font: "bold min(15px," + (bar ? 1500 / size : 7) + "cqw) " + (xp ? "'Trebuchet MS', " : "") + "Tahoma, sans-serif",
+    Object.assign(label.style, { color: text, left: bar ? "9px" : "3%",
+      right: bar ? "9px" : style.link ? "calc(2% + 72px)" : "calc(2% + 38px)",
+      font: "bold min(15px," + (bar ? 1500 / size : style.link ? 6 : 7) + "cqw) " + (xp ? "'Trebuchet MS', " : "") + "Tahoma, sans-serif",
       textShadow: [[-1,-1],[1,-1],[-1,1],[1,1]].map(([x,y]) => x + "px " + y + "px " + outline).join(",") });
 
     clearTimeout(midnight);

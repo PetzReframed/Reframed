@@ -32,11 +32,12 @@ fieldset input { margin: 0; accent-color: #29960c; }
 #hex p { color: #49483c; margin: 8px 0; }
 #reset-hex { margin-top: 10px; }
 #design { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; margin-bottom: 0; gap: 8px 12px; }
-fieldset select, fieldset input[type=text] { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; }
+fieldset select, fieldset input[type=text], #linkUrl { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; }
 fieldset input[type=color] { width: 44px; height: 26px; padding: 1px; cursor: pointer; }
 #design .colors, #wallpaper, #color { grid-column: 2; }
 #design .colors:not([hidden]), #picture:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
-#picture, #photo-status { grid-column: 1 / -1; }
+#picture, #photo-status, #linkUrl, #linkHint { grid-column: 1 / -1; }
+#linkHint { font-size: 13px; }
 #photo-status:empty { display: none; }
 #lettering { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: 7px; margin-bottom: 0; }
 #lettering details { grid-column: 1 / -1; margin: 0; }

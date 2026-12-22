@@ -1,7 +1,7 @@
 import { chooseGoalRequest } from "../goal-selection.js";
 import { createPlayerHand } from "./hand.js";
 import { createPlayerActor } from "./scene.js";
-import { base64Bytes, imageBlob } from "./frame.js";
+import { base64Bytes, imageBlob, penButtonStyle } from "./frame.js";
 import { createYarnStrand } from "./yarn.js";
 import { createPlayerToy, playerToys } from "./ball.js";
 import { nativeMouthDistance } from "../native-toy-mouth-distance.js";
@@ -362,9 +362,7 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
       borderRadius: "4px", touchAction: "none", pointerEvents: "auto" });
     if (index === playerToys.length) {
       pauseButton = button;
-      Object.assign(button.style, { background: "linear-gradient(white, #e4e2d6)", border: "1px solid #636d80",
-        color: "#11489a", font: "bold 16px sans-serif", width: "30px", height: "30px",
-        right: "2%", top: "2%", boxShadow: "1px 2px 3px #0d36733d" });
+      Object.assign(button.style, penButtonStyle, { right: "2%" });
       button.textContent = "Ⅱ";
       button.onclick = pause;
     } else {

@@ -1,7 +1,7 @@
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { playerPackage } from "./package.js";
 import { play } from "./player.js";
-import { createPlayerFrame, frameHeight, playerDesign } from "./frame.js";
+import { createPlayerFrame, frameHeight, playerDesign, websiteLink } from "./frame.js";
 
 const byId = id => document.getElementById(id);
 const drop = byId("drop"), status = byId("status"), result = byId("result");
@@ -13,6 +13,7 @@ const toyOptions = [...byId("toys").querySelectorAll("input")];
 const stage = byId("stage"), frame = createPlayerFrame(stage);
 frame.pen.append(status, byId("player"));
 const background = byId("background"), tiles = byId("wallpaper"), note = byId("photo-status");
+const linkMode = byId("linkMode"), linkUrl = byId("linkUrl");
 const lettering = byId("lettering");
 const designFields = document.querySelectorAll("#design input:not([type=file]), #design select:not(#wallpaper), #lettering input, #lettering select");
 for (const select of [byId("nameSize"), byId("creditSize")]) {
@@ -31,8 +32,14 @@ function selectedMedia() {
     chew: toys[3] || toys[8] ? rendered.chew : null };
 }
 function updateFrame() {
-  const design = playerDesign(Object.fromEntries(Array.from(designFields, field => [field.id,
-    field.type === "checkbox" ? field.checked : field.hasAttribute("data-number") ? Number(field.value) : field.value])));
+  const fields = Object.fromEntries(Array.from(designFields, field => [field.id,
+    field.type === "checkbox" ? field.checked : field.hasAttribute("data-number") ? Number(field.value) : field.value]));
+  const custom = linkMode.value === "custom";
+  const link = custom ? websiteLink(linkUrl.value.trim()) : linkMode.value;
+  linkUrl.hidden = !custom;
+  linkUrl.setAttribute("aria-invalid", String(custom && !link && !!linkUrl.value));
+  byId("linkHint").hidden = !custom || !!link;
+  const design = playerDesign({ ...fields, link });
   const pixels = size();
   const height = frameHeight(design.frame, pixels);
   byId("dimensions").textContent = pixels + " × " + height;
@@ -52,13 +59,13 @@ function updateFrame() {
   const wallpaper = design.background === "photo" ? photo : design.background === "tile" ? wallpapers?.[tiles.selectedIndex] :
     design.background === "daily" ? wallpapers : null;
   frame.update(design, wallpaper, pixels);
-  return { design, wallpaper, pixels };
+  return { design, wallpaper, pixels, ready: (!custom || link) && !background.disabled && wallpaper !== undefined };
 }
 function updateExport() {
   clearTimeout(exportTimer);
   exportTimer = null;
-  const { design, wallpaper, pixels } = updateFrame();
-  output = dispose && !background.disabled && wallpaper !== undefined ? playerPackage(selectedMedia(), wallpaper, pixels, design) : null;
+  const { design, wallpaper, pixels, ready } = updateFrame();
+  output = dispose && ready ? playerPackage(selectedMedia(), wallpaper, pixels, design) : null;
   copy.disabled = download.disabled = details.hidden = !output;
   byId("hint").hidden = !dispose;
   result.textContent = output ? Math.ceil(output.block.length / 1024) + " KB" : "";
@@ -207,7 +214,8 @@ function loadWallpapers() {
   worker.onerror = () => finish([]);
 }
 lettering.oninput = byId("design").oninput = event => {
-  if (event.target.type !== "color" && event.target.type !== "text") return;
+  if (!["color", "text", "url"].includes(event.target.type)) return;
+  if (event.target === linkUrl && !websiteLink(linkUrl.value.trim())) return updateExport();
   updateFrame();
   // Rebuilding a large HTML block on every keystroke can stall the animation.
   clearTimeout(exportTimer);

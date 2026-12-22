@@ -87,6 +87,10 @@
     {
       "type": "fix",
       "message": "The 2 px and 3 px outlines on names and credits in Petz Player no longer form spikes on pointed letters."
+    },
+    {
+      "type": "add",
+      "message": "Petz Player can show a link beside Pause. Choose Reframed, enter your own website address or leave the button off."
     }
   ]
 }

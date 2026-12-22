@@ -111,6 +111,15 @@
             <button type="button" id="clear" hidden>Remove</button>
           </div>
           <p id="photo-status" role="status"></p>
+          <label for="linkMode">Link</label>
+          <select id="linkMode">
+            <option value="">No link</option>
+            <option value="https://reframed.petzonline.party/">Reframed</option>
+            <option value="custom">Custom site</option>
+          </select>
+          <input id="linkUrl" type="url" aria-label="Website address" aria-describedby="linkHint"
+            placeholder="https://example.com" autocomplete="off" spellcheck="false" hidden>
+          <p id="linkHint" role="status" hidden>Enter a web address starting with https:// or http://.</p>
         </fieldset>
         <fieldset id="lettering">
           <legend>Pet label</legend>
