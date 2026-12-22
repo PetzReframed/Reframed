@@ -138,11 +138,11 @@ server; nothing of the pet is sent. It is the repository's individual preview (`
    specks as pale grey 11, and taken as they are they would be brown. Those indices and the remap tables of the
    original's two shade tables (`native-texture-images.js`) give the coloured tiles through `remapIndividualTexture`.
 
-The client assembles only what the editor's renderer reads: the script-motion fields (default glue ball, frame
-headings) and the native passes the editor does not turn on (head rotation, frame composition, shading, actor tilt,
-depth order) are left out, and so are the checks of their rows ([Key Balls], [Default Glue Ball], the body areas of
-added balls). `/api/catalog` and `/api/individual-preview` stay for the development pages and the research tests; the
-editor does not call them.
+The preview uses the pet's key balls and species master to prepare native draw order and depth
+shading. [Saved appearance](../../../web/petz/editor/saved-appearance.js) applies definition
+overrides, painted balls and eyelid colour on temporary copies. The editor keeps the editable
+definitions separate. The saved variation seed gives repeatable fur across poses. The desktop
+editor and MCP views use these passes too. The research pages have their own comparison controls.
 
 What the repository renderer decides about the preview:
 
@@ -167,12 +167,9 @@ What the repository renderer decides about the preview:
   whole clip, and draws a ball hidden in the view from a copy of the model in which it is not visible.
 - Animations are listed by clip number.
 
-The [pet picture renderer](pet-picture-renderer.md) draws this model outside the browser with options the editor leaves
-at their defaults: `individualRenderer`'s `furSeed` (the fur drawn from its own seeded stream of the game's `rand`, so
-the same pet draws the same pixels; the editor's fur is the page's shared one) and `headRotation` (the head turned
-about the neck by the native head rotation, as a head shot turns it; the editor turns no head), and
-`createPreviewModels`' `missingTextures`: `"refuse"`, the editor's, refuses a texture none of the breed's modules holds,
-and `"undrawn"`, the renderer's, draws its balls in their colours, as the game draws a ball whose texture did not load.
+The [pet picture renderer](pet-picture-renderer.md) draws this model outside the browser.
+Its head shots turn the head about the neck. When a coat texture is unavailable the picture
+renderer draws the base colour, while the editor reports the missing texture.
 
 ## Putting the pet back into the game
 
@@ -357,8 +354,9 @@ The tool's checks are Node unit tests and two browser checks:
 - Breed files (`.cat`, `.dog`) are not opened.
 - A pet file whose saved needs lie outside 0 to 100 (a file edited by hand, which the game loads) opens: the editor
   reads it with the inspection's report option (`pet-save.js`, `needs: "report"`), the window names those needs and
-  their values, the file keeps them through edits and Put back, and the preview draws the saved age and fatness at the
-  nearest of 0 and 100. The strict inspection's other users keep refusing such a value.
+  their values, and the file keeps them through edits and Put back. The preview bounds age and fatness to 0 through
+  100. It uses the saved Metabolism trait to determine when fatness changes the body, as in play.
+  The strict inspection's other users keep refusing an out-of-range need.
 
 The backup reminder does not open while the editor covers the page: the page's gate (`canShowBackupReminder` in
 `native-application-page.js`) waits while the editor is open, and the reminder comes when it is due after the player
@@ -366,6 +364,7 @@ is back.
 
 ## Bugs
 
+- [Saved pet pictures could show the wrong body size or coat](bugs/port/saved-coat-preview.md)
 - [The editor could not show a bunny](bugs/port/the-editor-could-not-show-a-bunny.md) (port): The preview required a
   master definition, which the Bunny's packet does not hold.
 - [The editor drew a white bunny's specks brown](bugs/port/the-editor-drew-a-white-bunnys-specks-brown.md) (port): The
