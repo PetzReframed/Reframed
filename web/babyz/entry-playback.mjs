@@ -2767,7 +2767,7 @@ const SPOONFUL_FLAVOR = 13;
 function handFood(sprite) {
   const data = sprite?.dataset;
   if (data?.mouthBall && data.food) return HAND_FOOD_CONCEPT[data.food];
-  if (Number(data?.edible) >= 99) return HAND_FOOD_CONCEPT[data.toyKind];
+  if (Number(data?.edible) >= 99) return HAND_FOOD_CONCEPT[data.foodConcept || data.toyKind];
 }
 // The Milk Bottle's word concept, 108, milkBottle: the Sprite_Milk constructor sets field 0x3e08 to it (VA 0x69ffd0),
 // and the bottle module's slot +0x240 is AlpoSprite::GetWordConceptIndex (VA 0x40f570), which returns that field
@@ -6194,7 +6194,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function handFed() {
     // State 23's update (0x59e5d3): without chews left it counts its updates and ends with status 4 after more than 140
     // in a chair or 280 on the floor (0x59f223-0x59f24e). Otherwise the mouth, voice, bite and spoon routines run before the pop.
-    if (seat.feeder && ((seat.floorFed && scene.dataset.heldToy !== seat.feeder.id) || !feedsHere(seat.feeder))) {
+    // A loose portion returned to a spoon or jar can no longer feed the seated baby.
+    const needsHand = seat.floorFed || seat.feeder?.dataset.serving !== undefined;
+    if (seat.feeder && ((needsHand && scene.dataset.heldToy !== seat.feeder.id) || !feedsHere(seat.feeder))) {
       leaveHandFed(4);
       return;
     }

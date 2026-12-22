@@ -872,6 +872,119 @@ function spoonModel() {
           foods: {"banana-food-jar": 160}, lines: [], paintBalls: [], textures: [], drawLinesBeforeBalls: true};
 }
 
+function fullSpoonOnTray() {
+  const model = spoonModel();
+  model.frame[19] = [0, 10, 0, 0, 0, 0];
+  const k = kitchen(undefined, true, model);
+  const template = new FakeNode("template", {dataset: {foodPortion: "banana-food-jar"}});
+  template.content = {firstElementChild: {cloneNode() {
+    const portion = new FakeNode("g", {dataset: {toyKind: "food-blob", edible: "100", foodColor: "160",
+      drawRect: "-4,-5,4,5"}, attributes: {transform: "translate(0 0)"}});
+    portion.ownerSVGElement = new FakeNode("svg", {attributes: {class: "movable-toy"}, children: [portion]});
+    return portion.ownerSVGElement;
+  }}};
+  k.scene.append(template);
+  k.pressJar([110, 185]);
+  k.releaseJar([110, 185]);
+  k.settle();
+  k.press([520, 110]);
+  k.press([425, 40]);
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  // Keep each update below the 150 pixel fling threshold.
+  for (const point of [[310, 100], [200, 160], [105, 225]]) {
+    k.move(point);
+    k.tick();
+  }
+  k.move([160, 135]);
+  trayPointer(k.spoonHit, "pointerup", [160, 135], 30);
+  assert.equal(k.spoon.dataset.chairSlot, "0");
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(k.spoon.getAttribute("transform")).slice(1).map(Number);
+  return {...k, take: (offset = 0) => {
+    trayPointer(k.spoonHit, "pointerdown", [x + offset, y + 10]);
+    return k.doc.getElementById(k.scene.dataset.heldToy);
+  }};
+}
+
+test("taking food off the Spoon leaves it on the tray and cancellation restores its serving", () => {
+  const k = fullSpoonOnTray();
+  // Ball 19 has radius two. Its edge fails the strict hit test and takes the whole Spoon.
+  assert.equal(k.take(2), k.spoon);
+  k.cancel();
+  const portion = k.take();
+  assert.equal(portion.dataset.toyKind, "food-blob");
+  assert.equal(portion.dataset.serving, "banana-food-jar");
+  assert.equal(portion.dataset.flavor, "13");
+  assert.equal(portion.dataset.foodColor, "160");
+  assert.equal(k.spoon.dataset.chairSlot, "0");
+  assert.equal(k.spoon.dataset.food, "");
+  k.move([320, 150]);
+  assert.equal(portion.getAttribute("transform"), "translate(320 150)");
+  k.cancel();
+  assert.equal(k.scene.dataset.heldToy, undefined);
+  assert.equal(k.doc.getElementById(portion.id), null);
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  assert.equal(k.jar.dataset.taken, "1");
+});
+
+test("a portion lifted from one Spoon can fill a second empty Spoon or disappear in a jar", () => {
+  for (const jar of [false, true]) {
+    const k = fullSpoonOnTray();
+    k.press([425, 40]);
+    const other = k.doc.getElementById(k.scene.dataset.heldToy);
+    trayPointer(other.querySelector("rect"), "pointermove", [200, 135]);
+    trayPointer(other.querySelector("rect"), "pointerup", [200, 135], 30);
+    assert.equal(other.dataset.chairSlot, "1");
+    const portion = k.take();
+    assert.equal(portion.dataset.toyKind, "food-blob");
+    const target = jar ? [105, 240] : [200, 120];
+    k.move(target);
+    k.release(target);
+    assert.equal(k.scene.dataset.heldToy, undefined);
+    assert.equal(k.doc.getElementById(portion.id), null);
+    assert.equal(k.spoon.dataset.food, "");
+    assert.equal(other.dataset.food, jar ? "" : "banana-food-jar");
+    assert.equal(k.jar.dataset.taken, "1");
+    assert.equal(k.scene.querySelector("[data-loose-serving]"), null);
+  }
+});
+
+test("a full Spoon leaves a dropped portion free to splat once or be scooped up", () => {
+  for (const recover of [true, false]) {
+    const k = fullSpoonOnTray();
+    k.press([425, 40]);
+    const other = k.doc.getElementById(k.scene.dataset.heldToy), hit = other.querySelector("rect");
+    trayPointer(hit, "pointermove", [200, 135]);
+    trayPointer(hit, "pointerup", [200, 135], 30);
+    other.dataset.food = "peas-food-jar";
+    const portion = k.take();
+    let splats = 0;
+    k.doc.addEventListener("babyz-food-splat", () => splats++);
+    k.move([200, 120]);
+    trayPointer(k.spoonHit, "pointerup", [200, 120], 30);
+    assert.equal(k.scene.dataset.heldToy, undefined);
+    assert.equal(other.dataset.food, "peas-food-jar");
+    assert.equal(k.scene.querySelector("[data-loose-serving]"), portion);
+    if (recover) portion.dispatchEvent(new Event("babyz-food-lift"));
+    k.settle();
+    assert.equal(splats, recover ? 0 : 1);
+    assert.equal(k.doc.getElementById(portion.id), null);
+    assert.equal(k.jar.dataset.taken, "1");
+  }
+});
+
+test("eating a portion releases the cursor once and ignores the later pointer release", () => {
+  const k = fullSpoonOnTray(), portion = k.take();
+  k.doc.dispatchEvent(new CustomEvent("babyz-treat-eaten", {detail: {toy: "another-snack"}}));
+  assert.equal(k.scene.dataset.heldToy, portion.id);
+  k.doc.dispatchEvent(new CustomEvent("babyz-treat-eaten", {detail: {toy: portion.id}}));
+  assert.equal(k.scene.dataset.heldToy, undefined);
+  k.release([320, 160]);
+  assert.equal(k.doc.getElementById(portion.id), null);
+  assert.equal(k.spoon.dataset.food, "");
+  assert.equal(k.scene.querySelector("[data-loose-serving]"), null);
+});
+
 test("a fast dip can fling its new serving on the same update and leaves the empty Spoon in the hand", () => {
   const k = kitchen(), flings = [], sounds = [];
   k.doc.addEventListener("babyz-food-grab", () => sounds.push("grab"));
@@ -3741,6 +3854,22 @@ test("a cracker held at the seated baby's mouth is bitten from the hand, leaves 
   baby.words.push(...Array(16).fill(0));
   for (let update = 0; update < 8; update++) baby.tick();
   assert.deepEqual([baby.of("spoon-restore"), baby.of("spoon-bite"), baby.of("treat-eaten").length], [[], [], 1]);
+});
+
+test("a seated baby can eat a spoonful held in the hand but cannot bite one already put back", () => {
+  for (const putBack of [false, true]) {
+    const baby = seatedBaby({words: Array(80).fill(0)});
+    Object.assign(baby.cracker.dataset, {toyKind: "food-blob", flavor: "13",
+      serving: "banana-food-jar", foodConcept: "banana-food-jar", drawRect: "-4,-5,4,5"});
+    baby.feed([150, 120]);
+    for (let i = 5; i <= 7; i++) baby.tick();
+    assert.deepEqual(baby.of("treat-eaten"), []);
+    baby.feed([150, 85]);
+    if (putBack) delete baby.scene.dataset.heldToy;
+    for (let i = 8; i <= 32; i++) baby.tick();
+    assert.deepEqual(baby.of("treat-eaten"), putBack ? [] : [{toy: baby.cracker.id}]);
+    assert.deepEqual(baby.of("meal"), putBack ? [] : [{flavor: 13}]);
+  }
 });
 
 test("a cracker bitten before a lift is swallowed once after landing, with or without the floor's action queue", () => {

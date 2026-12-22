@@ -353,7 +353,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
   }
   // The frames of the Spoon that the hand does not hold, by its food and turns, its group and the rectangle it shows.
   const turnedFrames = new Map();
-  let turned = null, turnedRect = null;
+  let turned = null, turnedRect = null, turnedAngles = null;
   function showRect(sides) {
     const [left, top, right, bottom] = sides;
     for (const [key, value] of [["x", left], ["y", top], ["width", right - left], ["height", bottom - top]]) {
@@ -390,13 +390,14 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     turned.setAttribute("transform", `translate(${dx} ${dy})`);
     for (const node of spoon.querySelectorAll("[data-spoon-pose]")) node.setAttribute("display", "none");
     turnedRect = shown;
+    turnedAngles = angles;
     showRect(shown);
   }
   // The hand holds the Spoon unturned.
   function endTurn() {
     if (!turned) return;
     turned.remove();
-    turned = turnedRect = null;
+    turned = turnedRect = turnedAngles = null;
     showRect(rect);
     pose();
   }
@@ -555,12 +556,102 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     place([Math.max(-rect[0], Math.min(width - rect[2], rx)), Math.max(-rect[1], Math.min(height - rect[3], ry))]);
     fall(prior ? at[0] - prior[0] : 0, prior ? at[1] - prior[1] : 0);
   }
+  function showFood(food) {
+    spoon.dataset.food = food;
+    if (turned) turnFree(turnedAngles, Boolean(motion));
+    else pose();
+  }
+  spoon.addEventListener("babyz-spoon-fill", event => {
+    if (spoon.dataset.food || spoon.dataset.babyHolder || pointer !== null) return;
+    flavor = Number(event.detail.flavor);
+    spoon.dataset.foodConcept = event.detail.serving;
+    showFood(event.detail.serving);
+    event.preventDefault();
+  });
+  function onFood([x, y]) {
+    if (!model || !spoon.dataset.food || spoon.dataset.babyHolder) return false;
+    // RunClicks asks XBallz::HitTest for the frontmost ball. All four edges
+    // are strict and only the added balls 19–22 hold the food (0x63d539–0x63d545).
+    const [ox, oy] = translationOf(spoon), [dx, dy] = turned ? translationOf(turned) : [0, 0];
+    const {balls} = drawBallModel({...model, ...turnedAngles});
+    const ball = balls.findLast(([, bx, by, radius]) =>
+      Math.abs(x - ox - dx - bx) < radius && Math.abs(y - oy - dy - by) < radius);
+    return ball?.[0] >= 19;
+  }
+  function dropServing(portion, point) {
+    // RunClicksDropped tests every jar and bowl first. Returning a serving
+    // consumes it without changing the food level (0x6276a0–0x62787b).
+    for (const food of scene.querySelectorAll("[data-capacity]")) {
+      if (food.getAttribute("display") === "none") continue;
+      const area = foodRect(food);
+      if (area && inside(area, point)) return true;
+    }
+    for (const other of scene.querySelectorAll("[data-mouth-ball]")) {
+      if (other.getAttribute("display") === "none" || other.dataset.food) continue;
+      const [x, y] = translationOf(other);
+      if (!inside(other.dataset.drawRect.split(",").map(Number), [point[0] - x, point[1] - y])) continue;
+      const fill = new CustomEvent("babyz-spoon-fill", {detail: portion.dataset, cancelable: true});
+      other.dispatchEvent(fill);
+      if (fill.defaultPrevented) return true;
+    }
+    return false;
+  }
+  function takeServing(event, point) {
+    const detail = {food: spoon.dataset.food, scene};
+    doc.dispatchEvent(new CustomEvent("babyz-food-take", {detail}));
+    const {portion, food} = detail;
+    if (!portion) return false;
+    showFood("");
+    const [left, top, right, bottom] = portion.dataset.drawRect.split(",").map(Number);
+    const center = [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
+    const {pointerId} = event;
+    function follow(e) {
+      if (e.pointerId !== pointerId) return;
+      const at = roomPoint(e) ?? hand;
+      sample(e, at);
+      const [x, y] = holdTranslation(at, center);
+      portion.setAttribute("transform", `translate(${x} ${y})`);
+    }
+    function eaten({detail}) {
+      if (detail.toy === portion.id) end();
+    }
+    function end(e) {
+      if (e && e.pointerId !== pointerId) return;
+      hit.removeEventListener("pointermove", follow);
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.removeEventListener(type, end);
+      doc.removeEventListener("babyz-treat-eaten", eaten);
+      delete scene.dataset.heldToy;
+      delete portion.dataset.held;
+      if (e?.type === "pointerup") {
+        follow(e);
+        if (!dropServing(portion, hand)) {
+          doc.dispatchEvent(new CustomEvent("babyz-food-fling", {cancelable: true,
+            detail: {scene, portion, point: hand, dx: hand[0] - previousHand[0], dy: hand[1] - previousHand[1]}}));
+          return;
+        }
+        doc.dispatchEvent(new Event("babyz-food-grab"));
+      } else if (e) showFood(food);
+      portion.ownerSVGElement.remove();
+    }
+    hand = point;
+    handTick = -1;
+    scene.dataset.heldToy = portion.id;
+    portion.dataset.held = "true";
+    portion.dataset.foodConcept = food;
+    hit.setPointerCapture(pointerId);
+    hit.addEventListener("pointermove", follow);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(type, end);
+    doc.addEventListener("babyz-treat-eaten", eaten);
+    doc.dispatchEvent(new Event("babyz-food-grab"));
+    follow(event);
+    return true;
+  }
   hit.addEventListener("pointerdown", event => {
     // One hand: the spoon cannot be taken while the baby or another toy is held.
     if (pointer !== null || spoon.getAttribute("display") === "none" || scene.dataset.heldToy ||
         scene.querySelector('[data-held="true"]') || !event.isPrimary || event.button !== 0) return;
     const point = roomPoint(event);
-    if (!point) return;
+    if (!point || (onFood(point) && takeServing(event, point))) return;
     previous = translationOf(spoon);
     grab(event, point);
   });

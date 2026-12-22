@@ -668,9 +668,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     if (portion) throwPortion(portion, detail);
   });
   doc.addEventListener("babyz-food-hand", ({detail}) => serve(detail, detail.food, detail.flavor));
+  doc.addEventListener("babyz-food-take", ({detail}) => {
+    // MakeFoodBlob reads flavor 13 after clearing the Spoon (0x63d67e–0x63d70a).
+    detail.portion = makePortion(detail.food, 13, detail.scene);
+  });
   doc.addEventListener("babyz-food-fling", event => {
     const {food, flavor, point} = event.detail;
-    const portion = makePortion(food, flavor, event.detail.scene);
+    const portion = event.detail.portion ?? makePortion(food, flavor, event.detail.scene);
     if (!portion) return;
     event.preventDefault();
     throwPortion(portion, event.detail, point);

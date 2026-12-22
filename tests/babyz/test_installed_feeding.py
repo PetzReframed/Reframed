@@ -223,6 +223,29 @@ class InstalledFeedingTests(unittest.TestCase):
         for address in (0x7959d0, 0x7959f0):
             self.assertEqual(self.literal(address), "\\Resource\\Toyz\\Food Blob.toy")
 
+    def test_food_on_a_spoon_can_go_to_the_cursor_and_back_to_another_spoon(self):
+        # RunClicks checks the filled flag, XBallz::HitTest's strict edges and a ball number above 18.
+        self.same([(0x63d405, "mov", "cl, byte ptr [eax + 0xa20]"), (0x63d40d, "je", "0x63d661"),
+                   (0x63d539, "call", "0x489ff5"), (0x48a11c, "jle", "0x48a14f"), (0x48a129, "jge", "0x48a14f"),
+                   (0x48a137, "jle", "0x48a14f"), (0x48a145, "jge", "0x48a14f"),
+                   (0x63d541, "cmp", "dword ptr [ebp - 0x14], 0x13"), (0x63d545, "jl", "0x63d661"),
+                   (0x63d613, "call", "dword ptr [edx + 0x450]"), (0x63d632, "call", "dword ptr [edx + 0x290]")])
+        # MakeFoodBlob clears the Spoon before reading its flavor. It keeps the color and concept.
+        self.assertEqual([self.slot(SPOON_VTABLE, at) for at in (0x444, 0x448, 0x44c, 0x450)],
+                         [0x63e1cc, 0x58b7f0, 0x63e221, 0x63d66d])
+        self.same([(0x63d67e, "call", "dword ptr [edx + 0x444]"), (0x63e20b, "push", "0xd"),
+                   (0x63d6d6, "mov", "edx, dword ptr [ecx + 0x3e08]"), (0x63d6dd, "push", "7"),
+                   (0x63d6e7, "call", "dword ptr [edx + 0x238]"), (0x63d6f1, "mov", "ecx, dword ptr [eax + 0x3da4]"),
+                   (0x63d70a, "call", "dword ptr [edx + 0x440]")])
+        # RunClicksDropped looks for a BowlMatch (8) first, then an empty SpoonMatch (50), then drops as usual.
+        self.assertEqual(self.slot(0x6d3fd4, 0x254), 0x6276a0)
+        self.same([(0x411af9, "cmp", "eax, 8"), (0x62773d, "call", "0x506140"),
+                   (0x6277b4, "call", "dword ptr [edx + 0x40]"), (0x6277d3, "call", "dword ptr [eax + 0x38]"),
+                   (0x62785c, "call", "dword ptr [edx + 0x7c]"), (0x411bd9, "cmp", "eax, 0x32"),
+                   (0x6278d1, "call", "0x506140"), (0x627a09, "call", "dword ptr [eax + 0x448]"),
+                   (0x627a82, "call", "dword ptr [edx + 0x44c]"), (0x627a98, "call", "dword ptr [edx + 0x7c]"),
+                   (0x627b2d, "call", "0x67af23")])
+
     def test_a_stopped_food_blob_spreads_its_balls_before_deletion(self):
         # Sprite_FoodBlob::RunUpdate pops first, then checks the draw point against both copies
         # of its last position. A match starts the five-update countdown and plays foley 5.

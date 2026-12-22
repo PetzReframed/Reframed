@@ -337,10 +337,12 @@ class RebuiltSpoonTests(SpoonInputs):
         encoded = spoon.find("./g[@id='spoon-live']").get("data-model")
         script = """
 import {spoonFrame} from %s;
+import {drawBallModel} from %s;
 let text = "";
 for await (const chunk of process.stdin) text += chunk;
 const model = JSON.parse(text), rest = {yaw: 0, rotationYZ: 0};
 process.stdout.write(JSON.stringify({
+  balls: drawBallModel(model).balls,
   empty: spoonFrame(model, rest, null, false),
   bitten: spoonFrame(model, rest, null, true),
   "full-banana-food-jar": spoonFrame(model, rest, "banana-food-jar", false),
@@ -350,7 +352,8 @@ process.stdout.write(JSON.stringify({
 }));
 """
         module = json.dumps((ROOT / "web/babyz/spoon.mjs").as_uri())
-        done = subprocess.run([NODE, "--input-type=module", "-e", script % module], input=encoded, cwd=ROOT,
+        drawing = json.dumps((ROOT / "web/babyz/ball-model-drawing.mjs").as_uri())
+        done = subprocess.run([NODE, "--input-type=module", "-e", script % (module, drawing)], input=encoded, cwd=ROOT,
                               capture_output=True, text=True, check=True, timeout=30)
         live = json.loads(done.stdout)
         poses = spoon.findall("./g[@data-spoon-pose]")
@@ -360,6 +363,21 @@ process.stdout.write(JSON.stringify({
                 prepared = prepared_picture(ET.tostring(node, encoding="unicode"))
                 self.assertEqual(prepared_picture(live[node.get("data-spoon-pose")]["markup"]), prepared)
         self.assertEqual(live["empty"]["data"]["drawRect"], spoon.get("data-draw-rect"))
+        # A visible food pixel must be reachable inside the resting Spoon's input rectangle.
+        # XBallz::HitTest tests in reverse draw order and excludes all four edges.
+        left, top, right, bottom = map(int, spoon.get("data-draw-rect").split(","))
+        empty = prepared_picture(live["empty"]["markup"])
+        full = prepared_picture(live["full-banana-food-jar"]["markup"])
+        hits = set()
+        for point, color in full.items():
+            x, y = map(int, point.split(","))
+            if empty.get(point) == color or not (left <= x < right and top <= y < bottom):
+                continue
+            for index, bx, by, radius in reversed(live["balls"]):
+                if abs(x - bx) < radius and abs(y - by) < radius:
+                    hits.add(index)
+                    break
+        self.assertTrue(hits.intersection(range(19, 23)), hits)
         model = json.loads(encoded)
 
         def turned(index, depth):

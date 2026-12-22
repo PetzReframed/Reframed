@@ -3288,6 +3288,9 @@ function floorSnack(kind, y, {reactions = false, foodPortion, stored} = {}) {
                          play: reactions, hold: reactions, foodPortion, stored, sit: 3, words: Array(500).fill(120)});
   const snack = {id: kind, dataset: {toyKind: kind, edible: "100", flavor: "-1", drawRect: "-5,-5,5,5"},
                  getAttribute: name => name === "transform" ? `translate(500 ${y})` : null};
+  if (kind === "food-blob") {
+    Object.assign(snack.dataset, {flavor: "13", serving: "peas-food-jar", foodConcept: "peas-food-jar"});
+  }
   baby.nodes[kind] = snack;
   baby.moveTo(500, 640);
   baby.entered();
@@ -3296,6 +3299,18 @@ function floorSnack(kind, y, {reactions = false, foodPortion, stored} = {}) {
   assert.ok(baby.resumes().includes("eat"));
   return {baby, state, move: at => { y = at; }};
 }
+
+test("a spoonful lifted by hand feeds a baby on the floor with its own food and flavor", () => {
+  const {baby, state, move} = floorSnack("food-blob", 640);
+  baby.updates(3);
+  assert.deepEqual(baby.sent("treat-eaten"), []);
+  move(639);
+  baby.update();
+  assert.equal(state.bite.food, "peas-food-jar");
+  assert.deepEqual(baby.sent("treat-eaten"), [{toy: "food-blob"}]);
+  baby.updates(16);
+  assert.deepEqual(baby.sent("meal"), [{flavor: 13}]);
+});
 
 test("a baby on the floor notices the offered snack and takes one bite within ten units", () => {
   for (const kind of ["cookie", "cracker"]) {
