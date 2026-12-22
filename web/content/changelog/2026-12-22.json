@@ -22,7 +22,7 @@
     },
     {
       "type": "fix",
-      "message": "Coat patterns no longer appear upside down on Petz in the room. Petz keep their build when they grow or change clothes. Editor previews and new Rehome pictures now show the pet’s build, paint, shading and changing coat as it grows. Markings stay in place when a pet holds a pose. An oversized textured line no longer stops the whole picture from loading."
+      "message": "Coat patterns no longer appear upside down on Petz in the room. Petz keep their build when they grow or change clothes. Editor previews and new Rehome pictures now show the pet’s build, paint, shading and changing coat as it grows. Markings stay in place when a pet holds a pose. Previewing a turn offscreen no longer makes coat patterns jump. Custom parts keep their positions and connecting lines draw in the right order. An oversized textured line no longer stops the whole picture from loading."
     }
   ]
 }

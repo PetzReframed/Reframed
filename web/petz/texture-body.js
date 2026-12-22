@@ -2503,8 +2503,22 @@ export function rawAttachmentModel(base, nativeAddedPoseMetadata = null) {
     frames.push(points);
     frameRotations.push(rotations);
   });
+  // The game draws each endpoint's connections in reverse [Linez] order.
+  // Restore interleaved rows before assigning their draw and texture indices.
+  const { lines: addedLines, linePositions } = base.attachments;
+  const lines = [...base.lines, ...addedLines];
+  if (linePositions !== undefined) {
+    if (!Array.isArray(linePositions) || linePositions.length !== addedLines.length) {
+      throw new Error("Attachment line positions must match the added lines.");
+    }
+    let added = 0;
+    for (let index = 0; index < lines.length; index++) {
+      lines[index] = linePositions[added] === index ? addedLines[added++] : base.lines[index - added];
+    }
+    if (added !== addedLines.length) throw new Error("Attachment line positions must be increasing indices within [Linez].");
+  }
   const model = {
-    ...base, balls, lines: [...base.lines, ...base.attachments.lines], frames, frameRotations,
+    ...base, balls, lines, frames, frameRotations,
     whiskers: [...validateWhiskers(base), ...addedWhiskers],
     paintballs: [...paintballs, ...addedPaintballs],
     attachmentMode: "raw-parent-offsets",
@@ -3535,8 +3549,12 @@ export class BaseTexturePreview {
       this.eyelids = { eyes, poses, offsets };
     }
     model.balls.forEach((ball, index) => {
-      const nativeSizes = fur ? model.frameRadii.map((frame, id) =>
-        nativeBallSize(ballActiveAtFrame(model, index, id) ? frame[index] : 0, ball.fuzz, ball.outline)) : null;
+      const nativeSizes = fur ? model.frameRadii.map((frame, id) => {
+        const size = nativeBallSize(ballActiveAtFrame(model, index, id) ? frame[index] : 0, ball.fuzz, ball.outline);
+        // The pen turns before clipping. Only an actual draw can wrap the accumulated angles.
+        if (this.ballAdmission?.[id][index] === false) size.samplesTexture = false;
+        return size;
+      }) : null;
       const diameters = nativeSizes ? nativeSizes.map(size => size.diameter)
         : model.frameRadii?.map((frame, id) => frame[index] === 0 || !ballActiveAtFrame(model, index, id)
           ? 0 : Math.max(1, Math.round(frame[index] * BODY_SCALE * 2)));

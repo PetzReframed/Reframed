@@ -1298,8 +1298,15 @@ class AssetStore:
                 reference = ball["sizeReference"]
                 ball["radius"] = max(0, ball["sizeValue"] / 2 +
                                      (balls[reference]["radius"] if reference is not None else 0))
+        lines, added_lines, line_positions = [], [], []
+        for index, line in enumerate(model["lines"]):
+            if line["start"] < count and line["end"] < count:
+                lines.append(line)
+            else:
+                added_lines.append(line)
+                line_positions.append(index)
         return {**model, "palette": colors, "balls": balls[:count],
-                "lines": [line for line in model["lines"] if line["start"] < count and line["end"] < count],
+                "lines": lines,
                 "whiskers": [row for row in model["whiskers"] if row["start"] < count and row["end"] < count],
                 "paintballs": [row for row in model.get("paintballs", []) if row["ball"] < count],
                 "frames": [frame[:count] for frame in model["frames"]], "frameRotations": rotations,
@@ -1328,7 +1335,8 @@ class AssetStore:
                 "projections": project_ball_specs(sections, len(model["balls"])),
                 "attachments": {
                     "balls": balls[count:],
-                    "lines": [line for line in model["lines"] if line["start"] >= count or line["end"] >= count],
+                    "lines": added_lines,
+                    **({"linePositions": line_positions} if line_positions and line_positions[0] < len(lines) else {}),
                     "whiskers": [row for row in model["whiskers"] if row["start"] >= count or row["end"] >= count],
                     "paintballs": [row for row in model.get("paintballs", []) if row["ball"] >= count],
                 },

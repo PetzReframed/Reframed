@@ -1472,6 +1472,22 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual((stock["balls"][0]["colorIndex"], stock["balls"][0]["radius"]), (1, 5))
         self.assertEqual(store.texture_model(key, 0), stock)
 
+    def test_texture_model_keeps_interleaved_line_positions_for_attachment_drawing(self):
+        rows = [b"0 67 0 20 -1 -1 100 100", b"0 2 0 21 -1 -1 100 100",
+                b"0 67 0 22 -1 -1 100 100", b"0 1 0 -1 -1 -1 100 100", b"3 67 0 15 -1 -1 50 50"]
+        for ordered in (False, True):
+            with self.subTest(ordered=ordered):
+                lines = rows[1::2] + rows[::2] if ordered else rows
+                store, key = self.authored_cat(b"[Linez]\n" + b"\n".join(lines) + b"\n")
+                preview = store.texture_model(key, 0)
+                self.assertEqual([line["colorIndex"] for line in preview["lines"]], [21, -1])
+                added = preview["attachments"]
+                self.assertEqual([line["colorIndex"] for line in added["lines"]], [20, 22, 15])
+                if ordered:
+                    self.assertNotIn("linePositions", added)
+                else:
+                    self.assertEqual(added["linePositions"], [0, 2, 4])
+
     def test_texture_model_partitions_synthetic_added_paintballs_without_losing_per_parent_order(self):
         marks = (b"[Paint Ballz]\n0 50 0 0 -1 29 -1 0 -1 -1 -1\n"
                  b"67 60 0 1 0 29 -1 2 -1 -1 -1 0\n"

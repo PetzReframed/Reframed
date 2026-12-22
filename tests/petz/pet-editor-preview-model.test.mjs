@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {rawOrientationTrace} from '../../web/shared/texture-orientation.js';
+import {modelDrawSequence,projectModel} from '../../web/shared/renderer.js';
+import {rawAttachmentModel} from '../../web/petz/texture-body.js';
 import {preparePaintballRendering} from '../../web/petz/paintball-surface.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
@@ -190,6 +192,19 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
  assert.throws(()=>assembled(ADULT,JUVENILE.replace(/\r\n15 -1 0 0 -1 0 -1 -1\r\n/,'\r\n')),/Ballz Info count/,'the juvenile is checked too');
  assert.throws(()=>assemblePreviewModel({species:'cat',file:'Testcat.cat',adult:previewDefinition(ADULT,'adult','cat'),juvenile:previewDefinition(JUVENILE,'juvenile','cat'),
   master:new Map(),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[0]),animation:2,palette:PALETTE}),/Animation must be between 0 and 1/);
+});
+
+test('interleaved base and added lines draw in reverse definition order at their shared endpoint',()=>{
+ const first=[row(0,67,0,20,-1,-1,100,100),row(0,2,0,21,-1,-1,100,100),row(0,67,0,22,-1,-1,100,100)];
+ const base=assembled(ADULT.replace('[Linez]',['[Linez]',...first].join('\r\n')));
+ assert.deepEqual(base.attachments.linePositions,[0,2,4]);
+ assert.equal(Object.hasOwn(assembled().attachments,'linePositions'),false);
+ const complete=rawAttachmentModel({...base,frameRotations:CLIPS[0].map(frame=>frame.rotations)});
+ assert.deepEqual(complete.lines.map(line=>line.colorIndex),[20,21,22,-1,15]);
+ const points=projectModel(complete,0,0,1,0);
+ const sequence=modelDrawSequence(complete,points,{ballOrder:points.map(point=>point.index)});
+ assert.deepEqual(sequence.slice(0,4).map(shape=>shape.line.colorIndex),[-1,22,21,20]);
+ assert.equal(sequence[4].point.index,0);
 });
 
 test('a definition holds at most the 512 lines the game keeps',()=>{

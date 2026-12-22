@@ -45,6 +45,12 @@ endpoint inherits its second ball's coat. They use the saved variation seed, nat
 depth order, shading and whisker pixels. A fixed texture stays centred. A painted marking follows
 its parent's change in angle, so holding a pose no longer adds the same motion on every frame.
 
+The [saved appearance reader](../../../../../web/petz/editor/saved-appearance.js) resolves nested
+attachment offsets before replacing individual positions. Overriding one part therefore
+leaves its descendants at their original offsets. Saved paint preserves a bare ball or
+a mode 1 texture. Other textures switch to the first slot if it accepts remapping, or
+to no texture otherwise. The paint on a parent leaves its markings alone.
+
 A growing pet also needs the younger coat. Saved previews used to keep adult fur on
 base balls and adult markings throughout growth. They now follow the [live blend](../../../../../web/petz/native-lnz-average.js)
 for base fur and for the size, fuzz and direction of marks. Marks pair in order on each
@@ -54,6 +60,13 @@ directions cancel exactly, the preview keeps the adult direction to avoid divisi
 A textured line wider or taller than the tile used to stop the entire picture. The
 [preview](../../../../../web/petz/texture-body.js) now skips just that line, as the
 [live line pass](../../../../../web/petz/native-surface-line.js) does.
+
+Separating added parts from the base body used to put every connection to an added
+part last. Both the [asset converter](../../../../../server/petz/assets.py) and the
+editor keep the row numbers of interleaved connections. The preview restores the
+original order before it assigns line indices. A turn outside the viewport advances
+the texture angle but cannot wrap it until a visible draw samples the tile. Otherwise
+the pattern could jump on re-entry when the pet changed size.
 
 Existing photos, complete picture sets and earlier bot posts are preserved.
 

@@ -344,6 +344,36 @@ test('a Rehome picture uses saved paint, mapped size, seeded fur and both depth 
  assert.equal(adult.text,definition({extra:['[Color Info Override]','1 22']}));
 });
 
+test('added ball overrides replace resolved positions without moving descendants at either age',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const text=definition({extra:['[Add Ball Override]',row(67,10,20,30),row(68,1,2,3),row(68,40,50,60)]})
+  .replace('[Linez]',[row(67,2,3,4,20,-1,-1,0,0,-1,8,0,0),row(68,5,6,7,20,-1,-1,0,0,-1,8,0,0),'[Linez]'].join('\r\n'));
+ const appearance=previewDefinitions({appearance:{adult:{text},juvenile:{text},eyelidOverride:null}});
+ const {base}=await loadClip({models,breed,appearance,clip:0});
+ const {adult,juvenile}=base.ageScales.anatomy;
+ for(const balls of [base.attachments.balls,adult.added,juvenile.added]){
+  assert.deepEqual(balls.map(({parent,offset})=>[parent,...offset]),[[3,10,20,30],[3,40,50,60],[3,7,-1,16]]);
+ }
+});
+
+test('saved paint keeps mode 1 coats and replaces other textures only with a remappable first slot',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const bare=row(3,0,0,0,20,-1,-1,0,0,-1,8,0,0);
+ const ballColors=new Map([0,1,2,3,5,6,67,68,69].map(i=>[i,75]));
+ for(const first of [0,1,100]){
+  const text=definition({extra:[row(6,50,1,0,0,30,-1,0,-1,0,3),'[Color Info Override]',
+   row(1,15,-1,1),row(2,15,-1,2),row(3,15,-1,3),row(4,15,-1,1),row(67,15,-1,2),row(68,15,-1,3),row(68,16)]})
+   .replace('[Linez]',[bare,bare,'[Linez]'].join('\r\n'))
+   .replace('coat.bmp 1 256 256',[first,0,1,120].map(mode=>row('coat.bmp',mode,256,256)).join('\r\n'));
+  const appearance=previewDefinitions({appearance:{adult:{text},juvenile:{text},ballColors,eyelidOverride:null}});
+  const {base}=await loadClip({models,breed,appearance,clip:0});
+  const fallback=first===0?-1:0;
+  assert.deepEqual(base.balls.slice(0,6).map(ball=>ball.texture),[fallback,fallback,2,fallback,1,-1]);
+  assert.deepEqual(base.attachments.balls.map(ball=>ball.texture),[2,fallback,-1]);
+  assert.equal(base.paintballs[1].texture,3,'painting a parent leaves its markings alone');
+ }
+});
+
 test('a textured connection wider than the tile leaves the rest of the picture intact',async()=>{
  const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
  const appearance={...APPEARANCE,adult:definition().replace('[Move]','[Move]\r\n1 660 0 0')};
