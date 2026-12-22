@@ -151,6 +151,7 @@ function photoShot(doc, scene, size, {background, kind, last}) {
   if (!box.width || !box.height) return null;
   const toRoom = node => roomBox(node.getBoundingClientRect(), box, size);
   const drawn = node => visible(node) && node.getBoundingClientRect().width > 0;
+  const imagePlace = node => ["x", "y", "width", "height"].map(name => node[name].baseVal.value);
   const babies = Array.from(scene.querySelectorAll("use[data-house-baby]")).filter(drawn);
   const chosen = photoSubjects(babies, last, kind);
   if (!chosen) return null;
@@ -160,9 +161,19 @@ function photoShot(doc, scene, size, {background, kind, last}) {
     .querySelectorAll("use[data-baby-toy], use[data-baby-over-toy]")).filter(drawn));
   const subjects = [...chosen.babies, ...parts.filter(node => node.hasAttribute("data-baby-toy"))];
   // While a baby holds a toy its own drawing stays transparent to take pointer input.
-  const sprites = Array.from(scene.querySelectorAll("svg.movable-toy > g[id], svg.nursery-prop > g[id]"))
+  const sprites = Array.from(scene.querySelectorAll("svg.movable-toy > g[id], svg.nursery-prop > g[id], g[data-butterfly]"))
     .filter(node => node.ownerSVGElement.getAttribute("opacity") !== "0" && visible(node.ownerSVGElement) && drawn(node))
     .map(node => ({node, rect: covered(toRoom(node))}));
+  // The camera checks direct room sprites. The player draws both attachments in its own turn (0x63a510).
+  for (const node of scene.querySelectorAll("svg[data-record-layer]")) {
+    if (visible(node) && drawn(node.firstElementChild)) sprites.push({node, rect: node.babyzRecordRect()});
+  }
+  // A door can stop a stain drawing (+0x4510) without clearing its photo flag (+0x3dde). The frame's
+  // room coordinates remain available while the open door hides the image (0x659309, 0x628b72).
+  for (const node of scene.querySelectorAll("svg.food-stains > image[data-food-stain]")) {
+    const [x, y, w, h] = imagePlace(node);
+    sprites.push({node, rect: [x, y, x + w, y + h]});
+  }
   // Type 19 joins only a background shot (0x50500f). InitCrib takes the Front bounds at 0x670da8.
   const crib = background && scene.querySelector("img[data-crib-front]");
   if (crib && drawn(crib)) sprites.push({node: crib, rect: covered(toRoom(crib))});
@@ -176,7 +187,7 @@ function photoShot(doc, scene, size, {background, kind, last}) {
     paintRuns(paintItems(node, {visible, shown, place, resolve})).map(run => run.vectors ?
       {drawing: drawingRun(doc, node, run.vectors, {visible, size})} :
       {image: run.image, matrix: toPhoto(imageMatrix(run.image, run.uses, resolve)),
-        place: ["x", "y", "width", "height"].map(name => run.image[name].baseVal.value),
+        place: imagePlace(run.image),
         clips: clipsOf(doc, run.uses[0] ?? run.image, node)
           .map(clip => ({shapes: clip.shapes, matrix: toPhoto(clip.matrix)}))}));
   // A different room or a new choice of playmates may follow this shot. Keep the

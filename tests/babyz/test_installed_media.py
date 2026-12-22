@@ -427,10 +427,14 @@ VTABLES = {
         0x8e0: "?HandleDisciplined@BabySprite@@UAEXPAVAlpoSprite@@0_N@Z",
         0x528: "?IsMicOn@CharacterSprite@@UBE_NXZ",
     },
+    "??_7Sprite_Stain@@6BXSound@@@": {
+        0x1f4: "?GetPhotable@AlpoSprite@@UBE_NXZ",
+    },
     "??_7Sprite_Record_Player_X1@@6BXSound@@@": {
         0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
         0x84: "?Draw@Sprite_Record_Player_X1@@MAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z",
         0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
+        0x1f4: "?GetPhotable@AlpoSprite@@UBE_NXZ",
         0x250: "?RunClicksGrabbed@Sprite_Record_Player_X1@@UAEXPBD@Z",
         0x254: "?RunClicksDropped@Sprite_Record_Player_X1@@UAEXPBD0@Z",
         0x25c: "?on_move_into_alpo_sprite@Sprite_Record_Player_X1@@MAEXAAVAlpoSprite@@@Z",
@@ -449,6 +453,7 @@ VTABLES = {
     "??_7Sprite_Record_X1@@6BXSound@@@": {
         0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
         0x1c4: "?GetCaseable@AlpoSprite@@UBE_NXZ",
+        0x1f4: "?GetPhotable@AlpoSprite@@UBE_NXZ",
         0x290: "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z",
         0x2c4: "?GetLevitateRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ",
         0x2f4: "?GetContainsChrz@AlpoSprite@@UBE_NXZ",
@@ -2099,6 +2104,33 @@ class InstalledMediaTests(unittest.TestCase):
         self.assertEqual(len({text for _, text in words}), WORD_COUNT)
         self.assertEqual({row["name"]: [text for entry in row["entries"] for _, text in entry["words"]]
                           for row in converted["concepts"] if row["name"] in GLOBAL_WORDS}, GLOBAL_WORDS)
+
+    def test_photable_room_sprites(self):
+        # GetPhotoRectAndList requests the room's direct sprites. The player draws its own attachments.
+        self.assertEqual(self.code(0x504fa4, 4).hex(), "6a006a00")
+        self.assertEqual(self.called(0x504fb7), 0x506140)
+        self.assertEqual(self.called(0x5061fb), 0x5e3a9f)
+        # GetPhotable checks the default-on flag in AlpoSprite. The player and loose disc construct
+        # ToySprite, which calls AlpoSprite. A stain sets the same flag explicitly.
+        self.assertEqual(self.code(0x40e72a, 6).hex(), "8a80de3d0000")
+        self.assertEqual([self.called(at) for at in (0x638c42, 0x63ad2d)], [0x678d58, 0x678d58])
+        self.assertEqual(self.called(0x678de1), 0x63ec5c)
+        for at in (0x63f102, 0x627e88):
+            self.assertEqual(self.code(at, 7).hex(), "c681de3d000001")
+        # A door changes the stain's separate drawing flag. Draw calls AlpoSprite only while set.
+        self.assertEqual(self.code(0x659309, 6).hex(), "888810450000")
+        self.assertEqual(self.code(0x65932e, 6).hex(), "889110450000")
+        self.assertEqual(self.code(0x628b7e, 10).hex(), "8a881045000085c97418")
+        self.assertEqual(self.called(0x628b9b), 0x649942)
+        # The butterfly constructs ToySprite and leaves +0x3dde between the bytes it clears.
+        flowers = pefile.PE(str(GAME / "Resource/Toyz/Flowers.toy"))
+        imports = {item.address: item.name for entry in flowers.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        self.assertEqual(flowers.get_data(0x118f, 6).hex(), "ff1550540010")
+        self.assertEqual(imports[0x10005450], b"??0ToySprite@@QAE@XZ")
+        self.assertEqual(flowers.get_data(0x11ea, 24).hex(), "889edb3d0000889edd3d0000889edf3d0000889ee03d0000")
+        self.assertEqual(flowers.get_data(0x5684 + 0x1f4, 4).hex(), "b8410010")
+        self.assertEqual(flowers.get_data(0x41b8, 6).hex(), "ff2550520010")
+        self.assertEqual(imports[0x10005250], b"?GetPhotable@AlpoSprite@@UBE_NXZ")
 
     def test_the_record_colour_table(self):
         colours = [self.data_string(struct.unpack("<I", self.code(COLOUR_TABLE + 4 * index, 4))[0])

@@ -189,6 +189,93 @@ test("portraits keep each baby's own toy and the group photo follows both live p
   assert.deepEqual((await take(ANOTHER, one.subject, true)).size, room.size);
 });
 
+// Follow the camera's actual <image> and <use> paths, including the source of each draw and any clip.
+function photoSprites() {
+  const scene = {children: [], querySelector: () => null};
+  const ids = {}, layers = [], flies = [], stains = [];
+  const box = ([left, top, right, bottom]) => () => ({left, top, right, bottom, width: right - left, height: bottom - top});
+  const matrix = () => ({a: 1, b: 0, c: 0, d: 1, e: 0, f: 0});
+  function picture(id, rect, attributes = {}) {
+    const image = photoNode("image", {href: id + ".png", ...attributes});
+    const [x, y, r, b] = rect;
+    for (const [name, value] of Object.entries({x, y, width: r - x, height: b - y})) image[name] = {baseVal: {value}};
+    return Object.assign(image, {baseURI: import.meta.url, getScreenCTM: matrix, getBoundingClientRect: box(rect)});
+  }
+  function use(id, rect, attributes = {}) {
+    ids[id] = picture(id, rect);
+    const node = photoNode("use", {href: "#" + id, ...attributes});
+    node.x = node.y = {baseVal: {value: 0}};
+    return Object.assign(node, {getScreenCTM: matrix, getBoundingClientRect: box(rect)});
+  }
+  function layer(level, ...children) {
+    const view = photoNode("svg", {}, children);
+    view.style.zIndex = String(level);
+    view.firstElementChild = children[0];
+    scene.children.push(view);
+    return view;
+  }
+  const baby = use("baby", [12, 10, 28, 38], {"data-house-baby": ""});
+  layer(2, baby);
+  scene.getBoundingClientRect = box([0, 0, 100, 70]);
+  scene.querySelectorAll = selector => selector === "use[data-house-baby]" ? [baby] :
+    selector === "svg[data-record-layer]" ? layers : selector.includes("image[data-food-stain]") ? stains :
+      selector.includes("g[data-butterfly]") ? flies : [];
+  const doc = {
+    getElementById: id => ids[id],
+    defaultView: {URL, Image: class { async decode() {} }, Path2D: class { rect(...args) { this.box = args; } },
+      getComputedStyle: node => ({display: node.shown ? "inline" : "none"})},
+    createElement() {
+      const images = [], clips = [];
+      return {images, clips, getContext: () => ({fillRect() {}, setTransform() {}, save() {}, restore() {},
+        clip(path) { clips.push(path.box); }, drawImage(image) { images.push(image.src.split("/").at(-1)); }})};
+    },
+  };
+  const take = (background = false) => capturePhoto(doc, scene, [100, 70], {kind: ANOTHER, background}).canvas;
+  return {picture, use, layer, ids, layers, stains, flies, box, take};
+}
+
+test("a portrait takes a whole player and each overlapping loose record in room order", async () => {
+  const {use, layer, ids, layers, take} = photoSprites();
+  function record(level, name, rect, ...parts) {
+    const view = layer(level, use(name, rect), ...parts);
+    view.babyzRecordRect = () => rect;
+    layers.push(view);
+    return view;
+  }
+  ids.cover = photoNode("clipPath", {}, [photoNode("rect", {x: "29", y: "24", width: "10", height: "5"})]);
+  record(1, "player", [27, 23, 50, 39], use("mounted", [29, 24, 39, 29], {"clip-path": "url(#cover)"}),
+         use("needle", [36, 24, 43, 28]));
+  record(3, "loose", [4, 24, 16, 36]);
+  record(4, "packed", [0, 0, 19, 45]).firstElementChild.shown = false;
+  record(5, "beyond", [45, 21, 66, 29]);  // Overlaps only the player.
+  const portrait = await take();
+  assert.deepEqual([portrait.width, portrait.height], [48, 29]);
+  assert.deepEqual(portrait.images, ["player.png", "mounted.png", "needle.png", "baby.png", "loose.png"]);
+  assert.deepEqual(portrait.clips, [[29, 24, 10, 5]]);
+  const room = await take(true);
+  assert.deepEqual([room.width, room.height], [48, 29]);
+  assert.deepEqual(room.images, [...portrait.images, "beyond.png"]);
+});
+
+test("the current butterfly frame and food stain join a portrait, a door hides the stain but keeps the crop", async () => {
+  const {picture, layer, flies, stains, box, take} = photoSprites();
+  const stain = picture("stain", [8, 3, 16, 15]);
+  layer(0, stain);
+  stains.push(stain);
+  const rect = [26, 26, 39, 48];
+  const fly = photoNode("g", {"data-butterfly": ""}, [picture("earlier", rect, {display: "none"}), picture("fly", rect)]);
+  fly.getBoundingClientRect = box(rect);
+  layer(3, fly);
+  flies.push(fly);
+  const portrait = await take();
+  assert.deepEqual([portrait.width, portrait.height], [32, 45]);
+  assert.deepEqual(portrait.images, ["stain.png", "baby.png", "fly.png"]);
+  stain.shown = fly.shown = false;
+  const covered = await take();
+  assert.deepEqual([covered.width, covered.height], [20, 35]);
+  assert.deepEqual(covered.images, ["baby.png"]);
+});
+
 test("a drawing paints its pictures one by one and its shapes in runs between them, in the page's order", () => {
   const picture = svgNode("image", {href: "./assets/toy.png", width: "4", height: "4"});
   const frame = svgNode("image", {id: "frame", href: "./assets/frame.png"});
