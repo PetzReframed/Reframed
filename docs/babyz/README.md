@@ -526,6 +526,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Saving during entry could bring back an old diaper countdown](bugs/port/early-save-after-long-return.md) | After 181 whole minutes away, each returning baby's new timer is saved before the first care update. |
 | [A press could lift the baby behind a playmate](bugs/port/overlapping-crib-drops.md) | A press where two babies settle into the crib picks the one drawn in front. |
 | [A quick second pickup could skip the lift](bugs/port/interrupted-lift.md) | Release a baby above the floor and catch it again to see the lift change with its pose. |
+| [A baby could miss a toy offered just after landing](bugs/port/offer-clock.md) | Babies sample the hand at the same time even when put down on different updates. |
+| [A baby in a high chair could turn toward the Record Player](bugs/port/music-listeners.md) | High chairs keep their babies out of the room's music events. A listener on the floor follows the player when it moves. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

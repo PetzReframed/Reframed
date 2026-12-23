@@ -1407,6 +1407,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ## Bugs
 
+- [A baby could miss a toy offered just after landing](bugs/port/offer-clock.md)
 ### Original
 
 | Bug | Summary |

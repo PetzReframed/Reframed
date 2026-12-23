@@ -311,7 +311,7 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
               removeAttribute(key) { delete this.attributes[key]; }};
     };
   }
-  bindBabyPicking(doc, room, () => {}, clock, () => { baby.cues++; }, () => {},
+  baby.binding = bindBabyPicking(doc, room, () => {}, clock, () => { baby.cues++; }, () => {},
                   goal => baby.events.push(["resume", goal]), (type, detail) => {
                     if (type === "toy-baby-hold") delete nodes[detail.toy].dataset.chairSlot;
                     if (type === "toy-fumble" || (type === "toy-baby-hold" && detail.offered)) {
@@ -558,6 +558,31 @@ test("a baby released away from the chair lands on the floor", () => {
   baby.carry(30, 95);
   assert.equal(baby.room.href, "#landing-0");
   assert.deepEqual(baby.words, []);
+});
+
+test("Record Player events reach the Kitchen floor but neither high chair from the first drop frame", () => {
+  const player = {type: 47, rect: [220, 80, 260, 120], playing: () => true, style: () => 1};
+  function musicLooks(baby) {
+    baby.looks();
+    // The player announces the start and sends event 13 while a song plays.
+    for (const event of [17, 13]) baby.binding.pushed({event, at: [240, 100], sprite: player});
+    return baby.looks();
+  }
+  for (const x of [150, 280]) {
+    const baby = kitchenBaby({words: [0], second: true});
+    baby.carry(x, 60);
+    assert.equal(baby.room.href, "#chair-drop-0");
+    assert.deepEqual(musicLooks(baby), []);
+    for (let i = 0; i < 3; i++) baby.tick();
+    assert.equal(baby.room.href, "#chair-sit-0");
+    assert.equal(baby.room.transform, `translate(${x} 95)`);
+    assert.deepEqual(musicLooks(baby), []);
+    assert.deepEqual(baby.words, []);
+  }
+  const floor = kitchenBaby({words: [40, 0], second: false});
+  floor.carry(280, 95);
+  assert.equal(floor.room.href, "#landing-0");
+  assert.deepEqual(musicLooks(floor), [["follow", [240, 100]], ["follow", [240, 100]]]);
 });
 
 test("the tray is drawn again after a baby the chair holds, under the part of each frame drawn after it", () => {

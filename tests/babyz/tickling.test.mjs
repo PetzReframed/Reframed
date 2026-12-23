@@ -765,14 +765,14 @@ test("a touch of a crying baby starts no tickle and hurries the cry", () => {
 test("after a fumbled catch the Rag tickles again once an update sees the button up", () => {
   const baby = tickleBaby();
   baby.land();
-  // A ball in front of the face becomes the offered sprite, and the 21st update tests the offer: word 300 draws 75,
+  // A ball in front of the face becomes the offered sprite, and shell update 21 tests it. Word 300 draws 75,
   // which fails the 75 percent chance of leaving it as it is, and the 5 percent chances of Babble. The reach starts,
   // and the sixth update that starts in its state 30 finds the hand's ball 91 in the ball's rectangle and fumbles it
   // (babyz/toys.md#the-offer-and-the-reach-on-the-pages).
   baby.word = 300;
   baby.toy("star-ball").transform = "translate(482 592)";
   baby.hold("star-ball", 500, 610);
-  baby.updates(28);
+  baby.updates(28 - activeFrame(baby));
   assert.deepEqual([baby.kinds("toy-fumble"), baby.state.tickleLock], [[], false]);
   baby.update();
   assert.deepEqual([baby.kinds("toy-fumble"), baby.state.tickleLock], [[{toy: "star-ball"}], true]);
@@ -800,7 +800,7 @@ test("the reach for an offered toy gives the baby emotion 4 at strength 50 for a
   baby.word = 300;
   baby.toy("star-ball").transform = "translate(482 592)";
   baby.hold("star-ball", 500, 610);
-  baby.updates(28);
+  baby.updates(28 - activeFrame(baby));
   assert.deepEqual(baby.state.emotions.filter(({emotion}) => emotion === 4).map(({strength, updates}) =>
     [strength, updates]), [[50, null]]);
 });

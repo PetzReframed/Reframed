@@ -193,6 +193,7 @@ What the page leaves out:
 
 ## Bugs
 
+- [A baby in a high chair could turn toward the Record Player](bugs/port/music-listeners.md)
 - [A record could keep playing outside the Family Room](bugs/port/record-on-exit.md)
 - [Clean Up Toyz left the Record Player in another room](bugs/port/visiting-record-player-cleanup.md)
 - [Records returned to the cabinet after a reload](bugs/port/records-on-reload.md)

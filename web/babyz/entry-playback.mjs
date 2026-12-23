@@ -4224,6 +4224,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (toy && walksLive && seat && areaBaby(roomPose, seat)) (seat.putAway ??= new Set()).add(toy);
       return;
     }
+    // EventList::PushEvent only lists room broadcasts for a direct Area child (0x5a39ac).
+    // The high chair takes over as host as soon as its drop begins.
+    if (seat?.chair !== undefined) return;
     if (sprite?.type === 47) recordPlayer = sprite;
     // BabySprite::HandleEvents turns a baby free to look, as GetFreeToAutoLook answers (slot +0x510), toward the
     // sprite of event 13 or 17 with LookAtSprite1 (VA 0x5308c6-0x53094a), whose look follows the sprite's draw point
@@ -4237,6 +4240,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if ((event === 13 || event === 17) && goals.free.look) {
       if (toy) lookAt(toy);
+      else if (sprite?.type === 47 && sprite.rect) lookAt(sprite);
       else look("follow", {at: () => at});
     }
     // The Record Player sends itself as the event's sprite (web/babyz/records.mjs). Where the page plays the dance,
@@ -5115,7 +5119,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A Milk Bottle can supply the word for a lesson (+0x5430, 0x59a46a). Keep it out of
     // the ordinary reach and refusal tests. The glance offers the drink separately.
     if (seat.lessonBottle !== toy) seat.lessonBottle = null;
-    if (seat.state === "floor" && toy?.dataset.nippleBall && seat.ticks % 7 === 0) {
+    const frame = shellFrame();
+    if (seat.state === "floor" && toy?.dataset.nippleBall && frame % 7 === 0) {
       const near = feedsHere(toy) && measurable(toy) && offeredPoint(drawRect(), drawPoint(heldRect(toy)));
       seat.lessonBottle = near ? toy : null;
     }
@@ -5136,10 +5141,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       seat.offered = null;
       return;
     }
-    if (seat.ticks % 7) return;
+    if (frame % 7) return;
     if (!offeredPoint(drawRect(), drawPoint(heldRect(toy)))) seat.offered = null;
-    else if (movable && seat.state === "floor" && seat.offered === toy && seat.ticks - seat.offeredAt > 13) testOffer(toy);
-    else if (!seat.offered) Object.assign(seat, {offered: toy, offeredAt: seat.ticks});
+    else if (movable && seat.state === "floor" && seat.offered === toy && frame - seat.offeredAt > 13) testOffer(toy);
+    else if (!seat.offered) Object.assign(seat, {offered: toy, offeredAt: frame});
   }
   // Whether the page can measure a toy: one drawn from a filmstrip needs a frame that is shown.
   const measurable = toy => Boolean(toy.dataset.drawRect) ||

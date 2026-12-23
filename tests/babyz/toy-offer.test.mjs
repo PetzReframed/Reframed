@@ -57,8 +57,9 @@ const sitting = count => Array(count).fill(["crib-sit-0"]);
 // A room 1024 by 768 with its floor at y 600. Every frame has ball 81 at its origin with the hold and grab centers,
 // ball 70 five pixels below it, ball 63 ten pixels above it and ball 91 twenty below it. Let go at (500, 590) the baby
 // lands where it is. The ball the hand holds is 36 pixels square, at `toyAt`. `reach` false leaves the reach out of
-// the pose view.
-function floorBaby({words = [], size = "41", reach = true, arm = false, toyAt = "translate(482 592)"} = {}) {
+// the pose view. By default the two landing updates end at shell frame 7, so
+// the first full seven-update interval starts with the floor's first update.
+function floorBaby({words = [], size = "41", reach = true, arm = false, toyAt = "translate(482 592)", minuteOffset = 5} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -88,7 +89,7 @@ function floorBaby({words = [], size = "41", reach = true, arm = false, toyAt = 
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                                      landingBall: "0,5", frameHeight: "24", headBall: "0,-10", handBall: "0,20",
                                      pickupSequence: "held-reference-", ...(arm && {rightShoulder: "-10,-8"}), ...extra}});
-  const nodes = {"baby-touch": {}};
+  const nodes = {"baby-touch": {}, "babyz-storage": {minuteOffset}};
   for (const id of ["entry-reference-0", "held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   for (const [prefix, [count, states]] of Object.entries(GROUPS)) {
     if (!reach && prefix.startsWith("reach-")) continue;
@@ -176,6 +177,25 @@ test("a ball offered in front of the face is reached for, and a fresh baby fumbl
   baby.letGo();
   assert.deepEqual(baby.updates(3), [["planner-0"], ["planner-1"], ["crib-sit-0"]]);
   assert.deepEqual(baby.words, []);
+});
+
+test("a staggered landing keeps the offer check on the same seventh shell frame", () => {
+  // Landing ends on frame 2 or 5. An offer just before frame 7 can start
+  // a reach on frame 21. Missing that sample moves both checks ahead by seven.
+  for (const [minuteOffset, offerAfter, reach] of [[0, 6, 21], [3, 6, 21], [3, 7, 28]]) {
+    const landed = minuteOffset + 2;
+    const baby = floorBaby({minuteOffset, words: [0, 0, ...talk(reach - landed - 1), 300]});
+    const frame = baby.nodes["babyz-storage"].minuteFrame;
+    assert.deepEqual(baby.land(), [["landing-1"], ["planner-0"]]);
+    assert.equal(frame(), landed);
+    assert.deepEqual(baby.updates(offerAfter - landed), [["planner-1"], ...sitting(offerAfter - landed - 1)]);
+    assert.equal(frame(), offerAfter);
+    baby.hold();
+    assert.deepEqual(baby.updates(reach - offerAfter - 1), sitting(reach - offerAfter - 1));
+    assert.deepEqual(baby.update(), ["reach-24-3-0"]);
+    assert.equal(frame(), reach);
+    assert.deepEqual(baby.words, []);
+  }
 });
 
 test("the reach arm aims at the moving toy while the torso tracks the cursor, then releases both", () => {
