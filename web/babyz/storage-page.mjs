@@ -2187,7 +2187,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             throw new Error("This copy has a different name and cannot be matched to just this baby.");
           }
           // Replay only the house rename. The rest of the header and all other bytes still need to match.
-          copy = renameBabySave(copy, name);
+          copy = renameBabySave(copy, name, {restoring: baby.save});
         }
         if (canRetake) ({copy, portrait} = separateBabyRetake(original, copy, HOUSE_SAVE_BYTES));
         const larger = imported && copy.length > original.length;

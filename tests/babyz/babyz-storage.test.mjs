@@ -2512,6 +2512,33 @@ test("Restore can use an earlier name for the same import without changing its b
   assert.deepEqual(loadBook(storage, oldName), []);
 });
 
+test("Restore accepts a download from before a longer intermediate name", async () => {
+  const first = await sha256(authoredBaby()), uuid = adoptionUuid(await sha256(authoredBaby({role: "other"})));
+  const save = fullBaby({role: "source", uuid}), {name, bodyEnd} = readBabySaveParts(save);
+  // Stock names have zero padding. Keep opaque bytes past the longest name as well.
+  save.fill(0, 3 + name.length, 3 + BABY_NAMES.other.length);
+  withChecksums(save, bodyEnd);
+  for (const final of [name, BABY_NAMES.visitor]) {
+    const storage = memoryStorage(), files = [];
+    await fileManagerHouse(first, storage).importBaby(new File([save], name + ".baby"));
+    const page = fileManagerHouse(first, storage, {download: file => files.push(file)});
+    const id = page.list.value, chooser = page.nodes["babyz-restore-file"];
+    page.feed({fullness: 62, lastMealTime: 112});
+    page.take.click();
+    page.rename(BABY_NAMES.other);
+    assert.equal(readBabySave(readKeptBaby(storage, id).save), BABY_NAMES.other);
+    page.rename(final);
+    page.feed({fullness: 79, lastMealTime: 154});
+    chooser.files = files;
+    await chooser.change();
+    assert.equal(page.reloads, 1, page.status());
+    const restored = readKeptBaby(storage, id).save;
+    assert.equal(readBabySave(restored), final);
+    assert.equal(readCareFields(restored).fullness, 62);
+    assert.deepEqual(restored.subarray(2, 0x102), renameBabySave(save, final).subarray(2, 0x102));
+  }
+});
+
 test("an earlier name needs a unique import identity before and after the Restore question", async () => {
   const first = await sha256(authoredBaby());
   for (const duplicate of ["adoption", "at Grandma's", "during confirmation"]) {

@@ -11,11 +11,18 @@ to a temporary copy and then runs the usual header, body, care and
 portrait checks. It shows both names and checks again after confirmation.
 The current name, room and Baby Book stay with the baby.
 
-An unreadable or ambiguous record can prevent this check. A series of
-renames can leave different bytes after the name in the header. Those
-copies still fail the exact comparison. Use **Import baby** to keep a
-separate copy. A prepared page still requires its own matching file.
+A short name after a long one used to leave letters after the end of
+the name. Even changing back to the first name could then block Restore.
+[Rename](../../../../web/babyz/save-copy.mjs) now clears those leftover
+letters and keeps the bytes beyond the previous end of the name. Restore
+also accepts the older way of shortening a name when it reproduces the
+entire name field exactly.
+
+An unreadable or ambiguous record can prevent this check. Unexplained
+bytes from earlier renames still fail the exact comparison. Use
+**Import baby** to keep a separate copy. A prepared page still requires
+its own matching file.
 
 [Generated saves](../../../../tests/babyz/babyz-storage.test.mjs) cover
-cancellation, a dependent, a second copy arriving during confirmation
+repeated renames, cancellation, a dependent, a second copy arriving during confirmation
 and changes outside the supported care fields.

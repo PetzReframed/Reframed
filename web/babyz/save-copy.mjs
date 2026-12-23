@@ -250,10 +250,17 @@ export function frameBabySave({id, baby, sessionId, body, portrait}) {
   return bytes;
 }
 
-export function renameBabySave(bytes, name) {
-  readBabySave(bytes);
+export function renameBabySave(bytes, name, {restoring} = {}) {
+  const previous = readBabySave(bytes);
   const copy = new Uint8Array(bytes);
-  copy.set([...encodeName(name), 0], 2);
+  const encoded = encodeName(name);
+  copy.set([...encoded, 0], 2);
+  // A later short name must not leave letters from an intermediate long one.
+  // Only replay the earlier, uncleared form when it exactly matches the current name field.
+  if (encoded.length < previous.length &&
+      !restoring?.subarray(2, 0x102).every((byte, i) => byte === copy[2 + i])) {
+    copy.fill(0, 3 + encoded.length, 2 + previous.length);
+  }
   new DataView(copy.buffer).setUint16(0x31c, babySaveHeaderSum(copy), true);
   return copy;
 }
