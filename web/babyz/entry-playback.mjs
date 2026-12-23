@@ -3249,6 +3249,18 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   }
   const goalTraits = liveTraits(section?.attitudes?.goals);
   const spriteTraits = liveTraits(section?.attitudes?.sprites);
+  if (section?.driftRows) {
+    const rows = section.driftRows.map(({group, index}) => (group === "goals" ? goalTraits : spriteTraits)[index]);
+    section.readDrifts = advance => {
+      // Save the source row, never the temporary copy used by GetTraitValue2.
+      // Incidental browser writes must not keep moving the next deadline.
+      if (advance) {
+        const now = doc.defaultView?.performance?.now() ?? milliseconds;
+        for (const row of rows) updateTrait(row, now);
+      }
+      return rows.map(row => row.drift);
+    };
+  }
   const spriteAssociations = new Map(section?.attitudes?.associations);
   for (const id of section?.familiarToys ?? []) {
     if (!spriteAssociations.has(id)) spriteAssociations.set(id, 0);

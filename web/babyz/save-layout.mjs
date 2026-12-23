@@ -684,6 +684,15 @@ function readLayout(bytes, select) {
       if (saved && saved.value !== -1) spriteRows[i] = {...saved, weight, mode: body[row + 13]};
     }
     layout.attitudes = {goals: goalRows, sprites: spriteRows, associations: toyAssociations(matrix)};
+    // Only an existing adjustment on a known numeric row can move toward zero.
+    // Keep the checked primary offsets off the page's dataset.
+    const driftRows = [];
+    for (const [group, start] of [["sprites", sprites], ["goals", goals]]) {
+      layout.attitudes[group].forEach((row, index) => {
+        if (row?.rate && row.value !== -1) driftRows.push({group, index, at: start + 23 * index + 15, drift: row.drift});
+      });
+    }
+    if (driftRows.length) Object.defineProperty(layout, "driftRows", {value: driftRows});
     const first = goalRows[0];
     if (first && first.value >= 0 && first.value <= 100) layout.traitZero = [first.value, first.drift, first.rate];
     return layout;

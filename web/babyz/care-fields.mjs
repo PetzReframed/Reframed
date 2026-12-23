@@ -356,6 +356,35 @@ export function restorePlaymates(original, copy, getIds) {
   return {copy: replaceRecord(copy, after.start, after.end, before.data, copy.length), changes: record.changes};
 }
 
+// BehaviorDescriptor streams the live entries (0x5ba0dc–0x5ba0f5).
+// DataValue::StreamOut updates the adjustment before writing it, never the deadline.
+export function validTraitDrifts(rows, values) {
+  return rows && Array.isArray(values) && rows.length === values.length && rows.every(({drift}, i) =>
+    Number.isInteger(values[i]) && values[i] >= Math.min(0, drift) && values[i] <= Math.max(0, drift));
+}
+
+function writeDrifts(bytes, rows, values) {
+  const copy = new Uint8Array(bytes), view = new DataView(copy.buffer);
+  rows.forEach(({at}, i) => view.setInt32(at, values[i], true));
+  return finishCopy(copy, checkedBody(bytes));
+}
+
+export function transferTraitDrifts(bytes, values) {
+  const rows = savedBabyLayout(bytes)?.driftRows;
+  return validTraitDrifts(rows, values) ? writeDrifts(bytes, rows, values) : bytes;
+}
+
+// After variable-length additions have been separated, put back only the
+// original adjustments. checkBabyCopy still compares the entire normalized file.
+export function restoreTraitDrifts(original, copy) {
+  const rows = savedBabyLayout(original)?.driftRows;
+  if (!rows || copy.length !== original.length) return {copy};
+  const view = new DataView(copy.buffer, copy.byteOffset, copy.byteLength);
+  const drifts = rows.map(({at}) => view.getInt32(at, true));
+  if (!validTraitDrifts(rows, drifts)) return {copy};
+  return {copy: writeDrifts(copy, rows, rows.map(row => row.drift)), drifts};
+}
+
 export function validFoodChoice(concept) {
   return Number.isInteger(concept) && (concept === -1 || concept >= 108 && concept <= 116);
 }

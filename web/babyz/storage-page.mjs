@@ -32,6 +32,7 @@ import {bookKey, storedBookKey, typedBookName} from "./book-plan.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
 import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWordMemory, readCareFields, readSavedCare,
   restoreFamiliarToys, restoreNewSpots, restorePlaymates, transferFamiliarToys, transferFirstWords, transferNewSpots, transferPlaymates,
+  restoreTraitDrifts, transferTraitDrifts, validTraitDrifts,
   validAge, validDevelopment, validDiaperClock, validFoodPreference, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
@@ -464,6 +465,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       savedRelations = savedBabyRelations(active.save, layout);
       const {materials, variationSeed, attitudes, ...fields} = layout ?? {};
       section.attitudes = attitudes;
+      section.driftRows = layout?.driftRows;
       // LoadLinezFileStuff prefers the saved draw for an adopted baby (0x58bd6c–0x58bdc7).
       // Keep both the draw and the saved colors off a different preview appearance.
       if (appearance && appearance === savedBabyAppearance(active.save, layout)) {
@@ -477,7 +479,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteFoodTime, favoriteToy, development;
-  let age, visits, keepProgress, progressRecord, progressCard, memory, preparedWords = false, rested = false;
+  let age, visits, keepProgress, progressRecord, progressCard, priorDrifts, memory, preparedWords = false, rested = false;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
@@ -523,9 +525,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     // Save browser-only progress with the native file. A retry needs the latest
     // countdown, even if the day and visit count were ready at launch.
-    if ((nativeLaunch || browserClock) && key === recordKey) {
+    if ((nativeLaunch || browserClock || section.readDrifts) && key === recordKey) {
       const dayKey = babyzDevelopmentKey(baby.id), stamp = progressRecord();
-      writeWithProgress(storage, key, value, dayKey, stamp, previous);
+      if (stamp === previous.get(dayKey)) storage.setItem(key, value);
+      else writeWithProgress(storage, key, value, dayKey, stamp, previous);
       written(dayKey, stamp);
       nativeLaunch = false;
     } else storage.setItem(key, value);
@@ -819,6 +822,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     } catch {
       // Keep the file's counters when the previous launch day is unknown.
     }
+    // Keep the imported limits intact for Restore, even after a trait reaches zero.
+    if (validTraitDrifts(section.driftRows, prior?.drifts)) {
+      priorDrifts = prior.drifts;
+      section.driftRows.forEach(({group, index}, i) => {
+        section.attitudes[group][index].drift = priorDrifts[i];
+      });
+    }
     if (adoptionId || browserGrowth) {
       development = validDevelopment(prior) ? prior : {stages: [0, 0, 0, 0], minutes: 0, days: 0};
     }
@@ -872,8 +882,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       Object.assign(section.dataset, {development: development.stages.join(","), minutesOut: String(development.minutes),
                                       daysOut: String(development.days)});
     }
-    progressRecord = (launch = day) => {
+    progressRecord = (launch = day, drifts = section.readDrifts?.() ?? priorDrifts) => {
       const stamp = {day: launch, visits: adoptionId || browserVisits ? visits : undefined};
+      if (drifts?.some((value, i) => value !== section.driftRows[i].drift)) stamp.drifts = drifts;
       if (adoptionId || browserClock) {
         stamp.diaperClock = diaperClock() ?? (validDiaperClock(savedClock) ? savedClock : undefined);
       }
@@ -905,8 +916,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // a readable clock may still have a visit to count.
     saveOnHide = () => {
       const pendingVisit = browserVisits && nativeLaunch;
-      if (!kept || (!pendingVisit && !diaperClock())) return;
+      if (!kept || (!pendingVisit && !section.readDrifts && !diaperClock())) return;
       try {
+        section.readDrifts?.(true);
         saveBaby();
       } catch {
         // The last successful care or development save is still available.
@@ -933,7 +945,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (!records) return Boolean(current);
     if (!current) return;
     for (const [key, value] of pending) records.set(key, value);
-    if (adoptionId || nativeLaunch || browserClock) records.set(babyzDevelopmentKey(baby.id), progressRecord());
+    if (adoptionId || nativeLaunch || browserClock || section.readDrifts) {
+      section.readDrifts?.(true);
+      records.set(babyzDevelopmentKey(baby.id), progressRecord());
+    }
     if (adoptionId) {
       if (naming || companion) {
         const record = readAdoption(recordKey, pending.get(recordKey) ?? previous.get(recordKey));
@@ -1099,6 +1114,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   });
   function flushProgress(endingVisit = false) {
     playmates?.flushProgress(endingVisit);
+    if (kept) section.readDrifts?.(true);
     // A house switch stops pagehide saves. Count the quiet part of the visit as play
     // for the 181-minute absence check, without changing the last meal.
     if (kept && endingVisit && (adoptionId || imported)) saveBaby();
@@ -1717,11 +1733,19 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const state = JSON.parse(storage.getItem(babyzClothesKey(member.id)));
         const outfit = state && layout?.wardrobeAt && catalog ?
           nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent), true) : null;
+        let drifts;
+        if (layout?.driftRows) {
+          try {
+            drifts = JSON.parse(storage.getItem(babyzDevelopmentKey(member.id)))?.drifts;
+          } catch {
+            // An unreadable launch record leaves the imported adjustments alone.
+          }
+        }
         return nativeFile(save, state, outfit, storage.getItem(babyzWordsKey(member.id)),
           readFamiliar(storage.getItem(babyzFamiliarKey(member.id))),
           !care?.illness.spots && readIllness(storage, member.id)?.spots,
           readMeetings(member.id, storage.getItem(babyzRelationsKey(member.id))),
-          {localGrowth: !care?.development, localVisits: care?.visits == null, localClock: !care?.diaperClock});
+          {drifts, localGrowth: !care?.development, localVisits: care?.visits == null, localClock: !care?.diaperClock});
       },
     };
     const certificate = doc.getElementById("babyz-certificate");
@@ -1984,7 +2008,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       outfit, fatness: readCareFields(save).fatness, spots});
   }
   function nativeFile(save, state, outfit, changes, familiar, browserSpots, meetings,
-                      {newPicture, localGrowth, localVisits, localClock, fixedWords}) {
+                      {newPicture, localGrowth, localVisits, localClock, fixedWords, drifts}) {
     const {name} = readBabySaveParts(save);
     const {filename, nameWarning} = babyDownloadName(name);
     const dressed = state && outfit?.dress(save, state);
@@ -1995,6 +2019,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       throw new Error("This outfit cannot travel with a new picture. Choose Download .baby instead.");
     }
     let bytes = dressed || save, note = "";
+    if (drifts) bytes = transferTraitDrifts(bytes, drifts);
     if (changes && changes !== "[]") {
       const layout = !fixedWords && savedBabyLayout(bytes);
       const saved = layout && readSavedCare(bytes, layout.spotLists) &&
@@ -2055,7 +2080,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (replaced) meetings.delete(first);
     const result = nativeFile(nativeVisit(), outfit, savedOutfit, section.dataset.wordStrengthChanges,
       imported && [...section.familiarToys], !savedCare?.illness.spots && illness?.spots, meetings,
-      {newPicture, localGrowth: browserGrowth, localVisits: browserVisits, localClock: browserClock, fixedWords: !canAddWords});
+      {newPicture, localGrowth: browserGrowth, localVisits: browserVisits, localClock: browserClock, fixedWords: !canAddWords,
+        drifts: section.readDrifts?.(true) ?? priorDrifts});
     if (replaced) result.done += " This copy omits playmate memories of the first baby because their identity changed.";
     return result;
   }
@@ -2214,6 +2240,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           // import treats an unchanged partial list as a copy from before practice.
           learned = [];
         }
+        let drifts;
+        if (section.driftRows) ({copy, drifts} = restoreTraitDrifts(original, copy));
         const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, savedOutfit, memory,
           partial?.writable ?? new Set(), savedOutfit?.preview && (liveOutfit() ?? clothes));
         if (spots) care.illness.spots = spots;
@@ -2315,10 +2343,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (care) settings.push([babyzIllnessKey(baby.id), JSON.stringify(care.illness)]);
         if (care?.clothes) settings.push([babyzClothesKey(baby.id), JSON.stringify(care.clothes)]);
         if (care?.diaper != null) settings.push([babyzDiaperKey(baby.id), String(care.diaper)]);
-        if (browserGrowth) {
-          settings.push([babyzDevelopmentKey(baby.id), progressRecord()]);
-        } else if (care?.development || care?.age != null) {
-          settings.push([babyzDevelopmentKey(baby.id), progressRecord(launchDay(now()))]);
+        if (browserGrowth || care?.development || care?.age != null) {
+          settings.push([babyzDevelopmentKey(baby.id), progressRecord(browserGrowth ? day : launchDay(now()), drifts)]);
         }
         if (care?.favoriteFood != null) {
           const food = care.favoriteFoodTime == null ? care.favoriteFood : {concept: care.favoriteFood, time: care.favoriteFoodTime};

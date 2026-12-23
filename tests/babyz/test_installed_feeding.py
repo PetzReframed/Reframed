@@ -1519,6 +1519,18 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5e2198, "imul", "edx, edx, 0x3c"), (0x5e219e, "add", "eax, edx"),
                    (0x5e21a3, "mov", "dword ptr [ecx + 0x1c], eax")])
 
+    def test_saving_updates_each_live_attitude_and_writes_the_adjustment_and_rate(self):
+        self.same([(0x60192e, "mov", "ecx, dword ptr [ecx + 0x953b8]"), (0x601934, "call", "0x5ba097"),
+                   (0x60194c, "mov", "ecx, dword ptr [ecx + 0x953bc]"), (0x601952, "call", "0x5ba097"),
+                   (0x5ba0df, "shl", "ecx, 5"), (0x5ba0e5, "mov", "eax, dword ptr [edx + 4]"),
+                   (0x5ba0e8, "add", "eax, ecx"), (0x5ba0ea, "mov", "dword ptr [ebp - 0x14], eax"),
+                   (0x5ba0f2, "mov", "ecx, dword ptr [ebp - 0x14]"), (0x5ba0f5, "call", "dword ptr [edx + 8]"),
+                   (0x5e1fc4, "mov", "dword ptr [eax], 0x6d07b8"), (0x5e2350, "call", "0x5e20c6"),
+                   (0x5e235c, "call", "0x5e1ebb"), (0x5e2366, "add", "ecx, 0x14"),
+                   (0x5e236d, "call", "dword ptr [0x6c8308]"), (0x5e2378, "add", "edx, 0x18"),
+                   (0x5e237f, "call", "dword ptr [0x6c8308]")])
+        self.assertEqual(self.slot(0x6d07b8, 8), 0x5e2346)
+
     def test_the_hand_carries_the_bottle_at_ball_0_and_the_suckle_tests_measure_to_ball_123(self):
         # GetHandDistFromChrzMouth measures from the hand, GetToyDistFromChrzMouth from the toy's ball at 0x4528
         # (3 for the Milk Bottle), each to the character's ball for the toy's snap ball.

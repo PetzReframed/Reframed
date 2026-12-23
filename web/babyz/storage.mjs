@@ -302,10 +302,12 @@ export function housePlaymates(storage, first) {
   const ids = new Map();
   for (const {id, save, appearance, nativeId} of houseRecords(storage, first)) {
     const identity = id === first ? nativeId : id;
-    const uuid = save ? savedPlaymates(save)?.uuid : appearance && identity &&
-      Array.from(adoptionUuid(identity), byte => byte.toString(16).padStart(2, "0")).join("");
-    if (!uuid) continue;
-    ids.set(uuid, ids.has(uuid) ? null : id);
+    const bytes = save ? save.subarray(0x320, 0x330) : appearance && identity && adoptionUuid(identity);
+    if (!bytes || !bytes.some(Boolean)) continue;
+    const uuid = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    // Basic-care imports reserve their checked header UUID even without a readable meeting list.
+    const eligible = !ids.has(uuid) && (!save || savedPlaymates(save));
+    ids.set(uuid, eligible ? id : null);
     if (ids.size > 256) return new Map();
   }
   return new Map([...ids].filter(([, id]) => id).sort(([a], [b]) => a.localeCompare(b)));
