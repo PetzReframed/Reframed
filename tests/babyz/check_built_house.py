@@ -845,6 +845,30 @@ def check_code_adoption(page):
             "Yellow TShirt", "Diamond Shorts", "Yellow Socks"]
 
 
+def check_bookshelf(page):
+    """Take each side of two overlapping covers with the room clock paused after feeding."""
+    shelf = page.locator("#nursery-bookshelf")
+    # The covers overlap across x=215. The original slot on the left ends just before it.
+    for x, kind in ((213, "toy-book"), (217, "shape-book")):
+        point = shelf.evaluate("""(shelf, x) => {
+          const p = new DOMPoint(x, 330).matrixTransform(shelf.getScreenCTM());
+          return [p.x, p.y];
+        }""", x)
+        page.mouse.move(*point)
+        page.mouse.down()
+        held = shelf.evaluate("""shelf => {
+          const id = shelf.closest(".scene").dataset.heldToy;
+          return document.getElementById(id)?.dataset.toyKind;
+        }""")
+        assert held == kind, (x, point, held)
+        cover = shelf.locator(f'[data-takes="{kind}"]')
+        assert cover.get_attribute("display") == "none"
+        page.mouse.up()
+        # A gentle release returns the book. Its slot refills after fourteen updates.
+        page.clock.run_for(420)
+        assert cover.get_attribute("display") is None, kind
+
+
 def check_nursery_bottle(page):
     """Offer the Nursery bottle to the baby on the floor. Leave the Kitchen's own bottle in place."""
     visit(page, "Nursery")
@@ -914,6 +938,7 @@ def check_nursery_bottle(page):
     expect(kitchen).to_have_attribute("transform", before)
     stamp = care.get_attribute("data-last-meal-time")
     assert int(stamp) > 0
+    check_bookshelf(page)
     page.clock.resume()
     page.reload(timeout=60000)
     expect(page.locator("#house-room")).to_have_text("Nursery")

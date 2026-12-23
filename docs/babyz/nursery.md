@@ -42,7 +42,7 @@ With an ordered catalogue capture, add `--bookshelf-catalogue <file>` to replay 
 
 **Putting a book back.** Let go gently with the centre of the held book in columns 123–542 and rows 226–428. This leaves 30 pixels to spare on either side of the painted shelf and 50 above and below it. The [return area](rooms.md#closets) applies to all five titles. To take one down, press its own slot.
 
-The [placement comparison](../../tests/babyz/test_installed_nursery_props.py) checks the shelf order, translations, shared clipping rectangle and placement behind the toys on the two fresh layouts and a generated room record. The [pointer checks](../../tests/babyz/closets.test.mjs) exercise the slot edges at native size and a reduced scale, including a press on a toy in front of the shelf. They use stand-ins for browser elements.
+The [placement comparison](../../tests/babyz/test_installed_nursery_props.py) checks the shelf order, translations, shared clipping rectangle and placement behind the toys on the two fresh layouts and a generated room record. The [pointer checks](../../tests/babyz/closets.test.mjs) exercise the slot edges at native size and a reduced scale, including a press on a toy in front of the shelf. They use stand-ins for browser elements. The [rebuilt house check](../../tests/babyz/check_built_house.py) presses on each side of the first shared cover edge in Chromium. It checks which book the hand holds and whether the cover returns to the shelf after a gentle release.
 
 The authored catalogue replay checks case-sensitive saved names, duplicate discoveries, signed ID and flag exclusions, and the rounded-up split of three known entries.
 
