@@ -3338,7 +3338,7 @@ function shellTicks(baby) {
 // immediately, then RunUpdate takes one frame per tick, including that first frame
 // (0x6687b3, 0x668bb3, 0x6691e7). Pointer movement only changes the attachment points.
 export function pickupHands(doc, pose, clock, anchors) {
-  let frames, pair, timer = null, age, frame, opening, landing;
+  let frames, pair, timer = null, age, frame, opening, landing, fixedTurn;
   function stop() {
     if (timer !== null) clock.clearTimeout(timer);
     timer = null;
@@ -3349,7 +3349,8 @@ export function pickupHands(doc, pose, clock, anchors) {
     if (!pair) return;
     const points = anchors();
     if (!points) return stop();
-    const {head, seat, turned} = points;
+    // GrandmaGo and GrandmaReturn fix the grip throughout the journey (0x53e104–0x53e126).
+    const {head, seat} = points, turned = fixedTurn ?? points.turned;
     // DoHandCursorsHoldingBaby maps universal balls 1 and 17 to balls 63 and 70.
     // The left sprite uses the right hand strip and vice versa (0x53a42b, 0x53e038).
     const draw = (image, name, [x, y], dx, dy) => {
@@ -3374,8 +3375,9 @@ export function pickupHands(doc, pose, clock, anchors) {
     place();
     if (pair && (frame < 14 || opening)) timer = clock.setTimeout(tick, 30);
   }
-  function start() {
+  function start({turned} = {}) {
     stop();
+    fixedTurn = turned;
     if (!frames) {
       const data = doc.getElementById("babyz-pickup-hands");
       if (!data) return;
@@ -3771,7 +3773,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       } else {
         const [bx, by] = pairOf(shownId(), "landingBall");
         roomPose.setAttribute("transform", `translate(${start[0] - bx} ${start[1] - by})`);
-        grip.start();
+        grip.start({turned: true});
       }
       if (step >= updates || drawRect()[2] <= left || reduced()) return stopDescent();
       step++;
@@ -3832,7 +3834,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         const [x, y] = pairOf(shownId(), "landingBall");
         roomPose.setAttribute("transform", `translate(${start[0] - x} ${start[1] - y})`);
       }
-      if (!step && !reduced()) grip.start();
+      if (!step && !reduced()) grip.start({turned: false});
       else grip.place();
       step++;
     }

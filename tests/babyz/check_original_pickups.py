@@ -86,6 +86,91 @@ def check(game):
     print(f"Matched {count} regrabs during seven original lifts.")
 
 
+def check_grips(game):
+    """Run the two hand placements with generated head and seat points and a stationary cursor."""
+    from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_PROT_EXEC, UC_PROT_READ, UC_PROT_WRITE
+    from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_EIP, UC_X86_REG_ESP
+
+    exe = PeFile(game / "Babyz.exe")
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    for address in (0x53e000, 0x58b000, 0x794000):
+        offset = exe.rva_offset(address - 0x400000, 4096)
+        cpu.mem_map(address, 4096, UC_PROT_READ | UC_PROT_EXEC)
+        cpu.mem_write(address, exe.data[offset:offset + 4096])
+
+    def put(address, *values):
+        cpu.mem_write(address, struct.pack(f"<{len(values)}i", *values))
+
+    frame, baby, table = 0x101000, 0x102000, 0x10a000
+    cpu.mem_map(0x100000, 0xb000, UC_PROT_READ | UC_PROT_WRITE)
+    cpu.mem_map(0x7c8000, 4096, UC_PROT_READ)
+    put(frame - 0xb0, baby)
+    put(frame - 0x38, 0)
+    put(frame - 0x14, 0)
+    put(baby, table)
+    put(table + 0x154, 0x58b9c8)  # MapFromUBall
+    put(0x7c89e8, baby, baby)
+
+    # Let the original select the balls and offsets. Supply only the projected
+    # points for GetBallPoint and capture each hand's SetDrawPoint arguments.
+    def drawing(cpu, address, size, _):
+        stack = cpu.reg_read(UC_X86_REG_ESP)
+        if address in (0x53e169, 0x53e29f):
+            result, ball = struct.unpack("<ii", cpu.mem_read(stack, 8))
+            put(result, *points[ball])
+            cpu.reg_write(UC_X86_REG_EAX, result)
+            cpu.reg_write(UC_X86_REG_ESP, stack + 8)
+        else:
+            placed.append(struct.unpack("<ii", cpu.mem_read(stack + 4, 8)))
+            cpu.reg_write(UC_X86_REG_ESP, stack + 12)
+        cpu.reg_write(UC_X86_REG_EIP, address + size)
+
+    for address in (0x53e169, 0x53e29f, 0x53e25a, 0x53e351):
+        cpu.hook_add(UC_HOOK_CODE, drawing, begin=address, end=address)
+
+    results = []
+    for state in (6, 7, 21, 22):
+        for turn in (-64, 0, 64):
+            put(baby + 0x45b4, state)
+            put(frame + 8, int(state == 7))
+            for tick in range(15 if state == 7 else 1):
+                points = {63: [101 + tick, 90], 70: [95, 132 + tick]}
+                placed = []
+                put(baby + 0x7564, tick)
+                cpu.reg_write(UC_X86_REG_EBP, frame)
+                cpu.reg_write(UC_X86_REG_ESP, frame - 0xc0)
+                cpu.reg_write(UC_X86_REG_EAX, turn)
+                cpu.emu_start(0x53e0ef, 0x53e354, timeout=100_000, count=300)
+                if cpu.reg_read(UC_X86_REG_EIP) != 0x53e354 or len(placed) != 2:
+                    raise RuntimeError("Original hand placement did not finish")
+                results.append([state, turn, tick, points[63], points[70], placed])
+
+    script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {pickupHands} from "./web/babyz/entry-playback.mjs";
+
+const frames = Object.fromEntries(["RBRH", "RBLH", "RBRHBwd", "RBLHBwd"].map(name =>
+  [name, Array(14).fill({src: name, width: 27, height: 28})]));
+const doc = {getElementById: () => ({textContent: JSON.stringify(frames)}), createElementNS: () => ({
+  getAttribute(name) { return this[name]; }, setAttribute(name, value) { this[name] = value; }
+})};
+for (const [state, turn, tick, head, seat, expected] of JSON.parse(readFileSync(0))) {
+  let advance, images;
+  const clock = {setTimeout(fn) { advance = fn; return fn; }, clearTimeout() {}};
+  const pose = {after(...pair) { images = pair; }, before() {}};
+  const hands = pickupHands(doc, pose, clock, () => ({head, seat, turned: turn > 0}));
+  hands.start({turned: state === 21 ? true : state === 22 ? false : undefined});
+  if (state === 7) hands.release(true);
+  for (let i = 0; i < tick; i++) advance();
+  assert.deepEqual(images.map(({x, y}) => [x + 13, y + 14]), expected, JSON.stringify({state, turn, tick}));
+}
+"""
+    subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(results), text=True,
+                   cwd=Path(__file__).resolve().parents[2], timeout=15, check=True)
+    print(f"Matched {len(results)} pairs of pickup, landing and travel hand positions.")
+
+
 def check_landings(game):
     """Run DoWeNeedToAutoDrop from the completed obstacle list through the choice of side."""
     from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_PROT_EXEC, UC_PROT_READ, UC_PROT_WRITE
@@ -194,4 +279,5 @@ if __name__ == "__main__":
     if not args.game_dir:
         raise SystemExit("Set BABYZ_GAME_DIR to the original Babyz installation.")
     check(args.game_dir)
+    check_grips(args.game_dir)
     check_landings(args.game_dir)

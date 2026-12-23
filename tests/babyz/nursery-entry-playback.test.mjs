@@ -434,6 +434,22 @@ function handScene() {
   return {roomPose, parent, timers, hands, doc, tick, turn() { turned = true; }};
 }
 
+test("the hands keep their direction on each trip to or from Grandma even as the baby turns", () => {
+  for (const turned of [true, false]) {
+    const {hands, parent, turn} = handScene();
+    hands.start({turned});
+    const [, left, right] = parent;
+    const anchors = () => [left, right].map(hand => [Number(hand.x), Number(hand.y)]);
+    const positions = turned ? [[107, 161], [107, 126]] : [[67, 126], [107, 156]];
+    assert.deepEqual(anchors(), positions);
+    turn();
+    hands.place();
+    assert.deepEqual(anchors(), positions);
+    hands.start();
+    assert.deepEqual([Number(parent[1].x), Number(parent[1].y)], [107, 161]);
+  }
+});
+
 test("the two hands follow the baby as it turns, change sides in the draw order and open on release", () => {
   const {roomPose, parent, timers, hands, tick, turn} = handScene();
   hands.start();
