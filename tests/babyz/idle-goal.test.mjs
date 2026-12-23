@@ -6677,7 +6677,7 @@ test("a playmate at exactly 100 pixels and a hidden playmate leave a throw witho
   const [, x] = /^translate\((\S+)/.exec(baby.at()).map(Number);
   throwPartner(baby, x + 100, 0, 12, 1);
   throwPartner(baby, x - 180, 0, 0, 2).room.setAttribute("display", "none");
-  baby.words.unshift(200, 0, 0, 0);
+  baby.words.unshift(200, 176, 0, 0, 0);
   assert.deepEqual(baby.update(), ["hold-392-1"]);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
 });
@@ -6693,14 +6693,14 @@ test("a high grasping stage alone does not let a baby turn with a toy", () => {
 test("a baby brings its toy to the hand within its reach and puts it down there, and the hand does not take it", () => {
   const toy = movableToy(500, 690);
   const baby = holdingBaby(toy);
-  // The pointer lies 76 pixels straight below the baby's chest. The goal draws the phase of a held toy, word 300, a 75,
+  // The pointer lies 76 pixels straight below the baby's chest. After the pickup reward the goal draws word 300, a 75,
   // not below 75, and word 360, a 90, not below 90: phase 4, plan 2, which goes to the cursor, whose point the page
   // takes from the hand. State 27 looks at it at a draw of 0, and state 33 finds it within the reach of 200 and the
   // angle tolerance of 50 at once. Step 8 starts the drop with byte 0x760c clear, whose state draws from actions 37 and
   // 588: word 0 gives action 37, from state 9, behind the transitions from the pick-up's end state 17 through state 7.
   baby.pointer("pointermove", 507, 700);
   baby.words.length = 0;
-  baby.words.push(300, 360, ...Array(200).fill(0));
+  baby.words.push(176, 300, 360, ...Array(200).fill(0));
   assert.deepEqual(baby.updates(3), [["hold-17-7-0"], ["hold-7-9-0"], ["drop-37-1"]]);
   // A use at pickup and another at cue 6 of the drop.
   assert.deepEqual([baby.sent("toy-used"), baby.sent("toy-baby-drop")], [[{toy: "ball"}, {toy: "ball"}], []]);
@@ -6729,7 +6729,7 @@ test("a baby bringing a known toy says its name and looks at the player or track
     baby.looks();
     // Phase 4, the tone and tiredness, the approach look, 79 to offer, tiredness again and the watch.
     baby.words.fill(76 * 4);
-    baby.words.unshift(300, 360, tone * 4, 300, 300, 79 * 4, 300, gaze * 4);
+    baby.words.unshift(176, 300, 360, tone * 4, 300, 300, 79 * 4, 300, gaze * 4);
     baby.update();
     if (strength === 75) {
       assert.equal(state.voice.token, 27);
@@ -6749,7 +6749,7 @@ test("a crawler carrying a toy turns toward the hand with the toy still attached
   const baby = holdingBaby(movableToy(500, 690), {development: "1,0,0,0"}, true);
   baby.pointer("pointermove", 700, 715);
   baby.words.length = 0;
-  baby.words.push(300, 360, ...Array(200).fill(0));
+  baby.words.push(176, 300, 360, ...Array(200).fill(0));
   assert.deepEqual(baby.updates(3), [["hold-17-7-0"], ["carry-7-31-1"], ["carry-584-1"]]);
   assert.equal(baby.heldBall(), "119");
 });
@@ -6759,7 +6759,7 @@ test("a crawler brings a toy toward a distant hand and stops at its new position
   const baby = holdingBaby(toy, {development: "1,0,0,0"}, true);
   baby.pointer("pointermove", 840, 715);
   baby.words.length = 0;
-  baby.words.push(300, 360, ...Array(200).fill(0));
+  baby.words.push(176, 300, 360, ...Array(200).fill(0));
   assert.deepEqual(baby.updates(3), [["hold-17-7-0"], ["carry-7-31-1"], ["carry-384-1"]]);
   assert.equal(baby.heldBall(), "119");
   baby.pointer("pointermove", 600, 715);
@@ -6821,7 +6821,7 @@ test("a goal that takes slot 0 while the baby holds a toy makes the baby put the
   // The next goal is drawn in the same update, the babble (words 0). AddGoal draws a percent, word 0, and adds goal 6
   // before it, whose plan starts the drop: action 69 at a draw of 0.
   baby.words.length = 0;
-  baby.words.push(200, 300, ...Array(400).fill(0));
+  baby.words.push(200, 176, 300, ...Array(400).fill(0));
   assert.deepEqual(baby.update(), ["drop-69-1"]);
   assert.deepEqual(baby.resumes().slice(-1), ["dropSprite"]);
   assert.deepEqual(baby.sent("toy-baby-drop"), []);
@@ -6838,7 +6838,7 @@ test("a due diaper waits for the drop cue and can take the next ordinary search"
   state.diaper = {status: 0, time: 0, countdown: 5000, block: 140};
   const baby = holdingBaby(movableToy(500, 690), null, false, state);
   baby.updates(3);
-  baby.words.unshift(200, 300, ...Array(12).fill(0));
+  baby.words.unshift(200, 176, 300, ...Array(12).fill(0));
   assert.deepEqual(baby.update(), ["drop-69-1"]);
   Object.assign(state.diaper, {countdown: 1, block: 0});
   baby.words.fill(180);

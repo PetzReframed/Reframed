@@ -1045,11 +1045,10 @@ test("the pick-up's step ends the plan for a baby that holds the toy, and the go
   assert.deepEqual(view.calls, [["pickUp", true]]);
   const {plan} = goals.active();
   assert.deepEqual([plan.id, plan.step, plan.resume, goals.free.look], [23, 5, 0, 0]);
-  // The state ends the step with status 3 for a baby that holds the toy: step 8 succeeds, and the goal starts again
-  // one phase on. It draws the phase of a held toy, word 320, an 80, not below 75, and word 360, a 90, not below 90:
-  // phase 4. The page plays none of those phases: it lets the toy go and the goal ends.
+  // The successful pickup draws its reward first. Only then do 80 and 90 select phase 4.
+  // The page plays none of those phases, so it lets the toy go and the goal ends.
   view.toy.held = true;
-  view.words.push(320, 360);
+  view.words.push(0, 320, 360);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["letGo"], ["generate"]]);
@@ -1298,7 +1297,7 @@ test("a bucket starts plan 25 without grabbing the bucket or treating it as the 
 });
 
 test("the block goal keeps its place from the ordinary pickup into plan 25", () => {
-  const view = holdPage({turn: -1, words: [40]});
+  const view = holdPage({turn: -1, words: [40, 176]});
   view.toy.dataset = {toyKind: "block"};
   view.inHand = () => false;
   const goals = createGoalManager(view);
@@ -1400,7 +1399,7 @@ test("the builder hears a fall during play or a request and keeps the brief expr
 // The goal that plays with the toy, up to the pick-up's last step with the toy in the baby's hands.
 function pickedUp(view) {
   const goals = createGoalManager(view);
-  view.words.push(80, 200, 40);
+  view.words.push(80, 200, 40, 176); // Swat, sound, sit and the reward when pickup succeeds.
   view.next.push({id: 23, priority: 75, sprite: view.toy});
   goals.update();
   goals.setPlanStepStatus(3);
@@ -1440,10 +1439,10 @@ test("a baby that holds the toy plays with it: plan 27 plays its metascript, aga
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls.slice(3), [["playScript", 53]]);
   assert.equal(goals.active().plan.step, 5);
-  // Past 15 seconds no draw is made: the plan succeeds. The goal draws a percent, word 300, a 75, not below 75, and
-  // ends with the toy in the baby's hands. Word 0 starts the drop before the next draw.
+  // Past 15 seconds the repeat test is skipped. After the reward draw, 75 ends the goal
+  // with the toy in the baby's hands. Word 0 starts the drop before the next draw.
   view.tick(210);
-  view.words.push(300, 0);
+  view.words.push(176, 300, 0);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["started", "dropSprite"], ["drop"]]);
@@ -1475,10 +1474,10 @@ test("after the play the goal goes on to phase 3 at 75 percent and throws the to
   const goals = pickedUp(view);
   view.words.push(0, 200);
   goals.setPlanStepStatus(3);
-  // The metascript ends: word 200, a 50, does not play it again, and word 0 moves the goal on to phase 3, which draws
+  // The metascript ends: word 200, a 50, does not play it again, and after the reward word 0 moves the goal on to phase 3, which draws
   // a percent for what the baby throws at, word 0, below 50: what FindABabyOrWallToThrowAt finds, nothing on a page of
   // one baby. Plan 41 goes to step 4 at once, turns automatic talking and the automatic look off and throws the toy.
-  view.words.push(200, 0, 0);
+  view.words.push(200, 376, 0, 0);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["throwHeld", null]]);
@@ -1534,7 +1533,7 @@ test("a playmate takes precedence over the cursor below 50 and can also be the t
 });
 
 test("a directed throw keeps the chosen peer through pickup and remembers a hit once", () => {
-  const peer = {x: 750}, view = holdPage({words: [40, 196], turn: -20});
+  const peer = {x: 750}, view = holdPage({words: [40, 176, 196], turn: -20});
   const goals = createGoalManager(view);
   let hit = false;
   Object.assign(view, {
@@ -1649,7 +1648,7 @@ test("plan 41 throws at the hand at a percent of 50, at once for a baby turned t
 });
 
 function hoardingBaby() {
-  const view = holdPage({words: [40]});
+  const view = holdPage({words: [40, 176]});
   const next = {...view.toy}, remaining = [view.toy, next];
   Object.assign(view, {
     findHoardingSprite: () => remaining.shift(),
@@ -1676,7 +1675,7 @@ test("gathering toys returns to the same spot, names the toy on the way and goes
   assert.deepEqual(calls.at(-1), ["locomoteToPoint", [780, 650]]);
   assert.deepEqual(goals.free, {look: 1, talk: true});
   calls.length = 0;
-  words.push(4, 0, 0, 40);
+  words.push(4, 0, 0, 176, 40);
   goals.update();
   assert.deepEqual(calls, []);
   goals.update();
@@ -1735,6 +1734,7 @@ function carryingGift(word) {
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls.at(-1), ["pickUp", true]);
   toy.held = true;
+  view.words.push(176); // Reward the pickup before the trip.
   goals.setPlanStepStatus(3);
   assert.deepEqual([goals.active().phase, goals.active().plan.id, goals.active().ends], [2, 2, true]);
   assert.deepEqual(view.calls.at(-1), ["goToSprite", true, {reach: 200, tolerance: 50}]);
@@ -1794,7 +1794,7 @@ test("a missing toy, another hand or a departing recipient ends the gift without
 });
 
 test("a recipient playing with the gift keeps the relocation draw but stays in place", () => {
-  const view = holdPage({words: [80, 200, 40, 0, 0]});
+  const view = holdPage({words: [80, 200, 40, 176, 0, 0]});
   const goals = createGoalManager(view);
   goals.addGoal({id: 23, priority: 98, sprite: view.toy, action: 1});
   goals.update();
@@ -2040,7 +2040,7 @@ test("goal 37 starts again after a failed plan, and for a toy the baby no longer
   // The pick-up's end with the toy in the hands starts the goal again in phase 2, which throws it.
   goals.setPlanStepStatus(3);
   view.toy.held = true;
-  view.words.push(0);
+  view.words.push(176, 0);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", null]]);

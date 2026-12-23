@@ -1511,9 +1511,8 @@ const PLANS = {
   // screen area at field 0x4618 to 2, and calls LocomoteToSprite1 with the sprite. The reset leaves the reach at 100.
   // Step 4 fails the plan without a sprite. Otherwise it turns the automatic look off, sets the step a resumed plan
   // starts from to step 0 and calls PickUpSprite3 (slot +0x800, babyz/toys.md#playing-with-the-toy), whose state ends
-  // the step with status 3 for a baby that holds the toy and with status 4 otherwise. Step 8 rewards the baby, which
-  // the page leaves out as for the other plans, and succeeds. On a page that does not play the pick-up the plan
-  // succeeds in step 4, with the baby next to the toy.
+  // the step with status 3 for a baby that holds the toy and with status 4 otherwise. Step 8 rewards the pickup
+  // before the goal draws what to do with the toy (0x56faa9). A page without pickup ends at step 4.
   23(goals, plan, page, goal) {
     // The recipient can leave on the way. A player can take the toy or add a block to a stack.
     if (goal.peer && !page.meeting(goal.peer)) return goals.planFailure();
@@ -1533,7 +1532,7 @@ const PLANS = {
         plan.resume = 0;
         if (!page.pickUp(goal.sprite)) goals.planSuccess();
       }
-    } else if (plan.step === 8) goals.planSuccess();
+    } else if (plan.step === 8) finishWithTarget(goals, page);
   },
   // BabyPlanHoardSprite (0x56e21e). Walk to the same point with each toy.
   // Step 1 checks the hand. Step 4 puts it down with the two-action drop.
@@ -1546,7 +1545,7 @@ const PLANS = {
       goals.free.look = 1;
       plan.resume = 0;
       if (page.heldSprite() !== sprite || !page.drop(false)) return goals.planFailure();
-    } else if (plan.step === 8) return goals.planSuccess();
+    } else if (plan.step === 8) return finishWithTarget(goals, page);
     // On a running step the baby may say the toy's name (0x56e3ba-0x56e4d8).
     if (plan.step % 4 === 1) nameTarget(page, sprite);
   },
@@ -1571,7 +1570,7 @@ const PLANS = {
   // Step 4 turns the automatic look on in mode 1 and plays the metascript its goal chose with the toy through
   // PlayScript3 (0x572555-0x572569). While a step runs, a baby that no longer holds the toy fails the plan
   // (AmIAttachedToSprite1, slot +0x474). When the metascript has played, step 6 plays it again at a percent draw
-  // below 30 while the plan has run less than 15 seconds. Step 8 rewards the baby, which the page leaves out, and
+  // below 30 while the plan has run less than 15 seconds. Step 8 rewards the play (0x5725fb) and
   // succeeds. A page that cannot walk goes on to step 4 from step 0.
   27(goals, plan, page, goal, start) {
     if (start) {
@@ -1590,7 +1589,7 @@ const PLANS = {
       page.playScript(plan.value);
     } else if (plan.step === 6) {
       if (plan.seconds < 15 && percent(page) < 30) goals.setupGoToStep(plan, 4);
-    } else if (plan.step === 8) goals.planSuccess();
+    } else if (plan.step === 8) finishWithTarget(goals, page);
     else if (plan.step % 4 === 1 && !page.holding(goal.sprite)) goals.planFailure();
   },
   // BabyPlanThrowSpriteAtSprite (0x57885d, babyz/toys.md#throwing-the-toy). Its first Execute goes to step 36 for a

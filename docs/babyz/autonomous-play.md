@@ -1033,7 +1033,7 @@ A baby at stage 1 or higher in skill 0 can reach for a butterfly or a bubble ins
 - Step 4 watches the sprite with the current pose's sitting action (`GetNearestActionForCorePose(0)`, `WaitAndWatchSprite2`, `0x569939–0x569956`). During the watch the baby walks again if the rounded distance between draw points is **less than** 200 pixels. At 200 or more the baby finishes the action and watches again (`0x569976–0x5699c4`).
 - During the walk or watch, once the plan has run 15 seconds, a draw below 5 in 100 ends the chase on every 14th update. Otherwise the baby has a 1 percent chance to name the butterfly (101), bunny (102) or car (105). A bubble has no word. The same draw applies during a [swat](toys.md#playing-with-the-toy). A baby needs speech stage 1 and strength 40, or strength 75 at later stages. An even draw gives tone 0 or 4 before the usual voice adjustments (`0x569b40–0x569c55`, `0x576fa5–0x5770ca`).
 
-At the end of a chase, swat, picture book, dance or instrument plan, `HandleRewarded` draws once if the goal has a target. These calls skip soothing. The original `LearnByReinforcement` returns immediately (`0x5cf0e8–0x5cf190`, `0x5cfd9e–0x5cfda8`), so completing the plan alone adds no preference or word points.
+After a successful pickup, play in hand, delivery, hoarding, chase, swat, picture book, dance or instrument plan, `HandleRewarded` draws once if the goal has a target. Each successful plan takes its own draw. A baby that picks a toy up and then plays with it takes one before deciding how to play and another before deciding whether to throw. These calls skip soothing. The original `LearnByReinforcement` returns immediately (`0x5cf0e8–0x5cf190`, `0x5cfd9e–0x5cfda8`), so completing the plan alone adds no preference or word points.
 
 The page uses the baby's count of updates for the shell's. It follows the sprite's current draw rectangle and ends the plan when that rectangle goes away. The original's response to a disappearing sprite remains unverified.
 
@@ -1498,7 +1498,7 @@ These deviations remain:
 | --- | --- |
 | [Crying and other responses ran on a shorter clock](bugs/port/house-clock-and-care.md) | Time spent in the hand or another room counts toward the next response. |
 | [Music skipped seated listeners and chose a busy dance partner](bugs/port/music-and-playmates.md) | A first note can introduce an awake baby on a ledge. A dancer waits for a successful throw to finish. |
-| [A completed toy delivery skipped the final reward](bugs/port/toy-delivery-reward.md) | Taking a toy to the hand or a playmate now consumes the original draw after the watch or gesture. |
+| [Successful toy actions skipped the final reward](bugs/port/toy-delivery-reward.md) | Taking a toy to the hand or a playmate now consumes the original draw after the watch or gesture. |
 | [Babbling made every baby sit the same way](bugs/port/babbling-pose.md) | A baby can keep the resting pose from a crawl or a visit while babbling. |
 | [Putting a toy away left activities for that copy in the queue](bugs/port/chest-goals.md) | Each baby can give up a lesson, a discovery or another plan when the player puts that toy in the chest. |
 | [Changing playmates could change a baby's favorite food](bugs/port/favorites-on-switch.md) | Only babies starting a visit get the initial request and favorite food draws. |

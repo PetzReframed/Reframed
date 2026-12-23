@@ -492,7 +492,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Babies kept reacting to a stored Record Player](bugs/port/record-player-put-away-during-dance.md) | Putting the player away ends the current music activity. Checking for the end of a song uses the house clock. |
 | [Returning to a sitting pose between quick offers](bugs/port/repeat-reach.md) | A baby can reach again straight from a low or crawling grip. |
 | [Music skipped seated listeners and chose a busy dance partner](bugs/port/music-and-playmates.md) | A first note can introduce an awake baby on a ledge. A dancer waits for a successful throw to finish. |
-| [A completed toy delivery skipped the final reward](bugs/port/toy-delivery-reward.md) | Taking a toy to the hand or a playmate now consumes the original draw after the watch or gesture. |
+| [Successful toy actions skipped the final reward](bugs/port/toy-delivery-reward.md) | Taking a toy to the hand or a playmate now consumes the original draw after the watch or gesture. |
 | [The Red Toy Car needed a keyboard to drive](bugs/port/toy-car-touch-steering.md) | On a touch screen use the arrow controls while the car is out. |
 | [The camera ignored a second finger](bugs/port/second-touch-camera.md) | Hold a toy or baby with one finger and take a photo with another. |
 | [Crying and other responses ran on a shorter clock](bugs/port/house-clock-and-care.md) | Time spent in the hand or another room counts toward the next response. |

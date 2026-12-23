@@ -179,12 +179,15 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x43532d, "jmp", "0x435364"), (0x43535e, "call", "dword ptr [edx + 0x5c0]")])
 
     def test_a_reward_for_a_target_draws_once_without_soothing_or_learning(self):
-        # Both exits of the chase and swat, the picture book, reacting to music, playing an instrument and reaching
-        # call HandleRewarded(active goal's sprite, empty sprite, true, false) before PlanSuccess.
+        # Both exits of the chase and swat, the picture book, reacting to music, playing an instrument,
+        # reaching, pickup, play in hand and hoarding call HandleRewarded on the goal's sprite
+        # with an empty partner and flags true, false before PlanSuccess.
         for sprite, flags, reward in [(0x5699ec, 0x5699f2, 0x569a09), (0x569b01, 0x569b07, 0x569b1e),
                                       (0x576ece, 0x576ed4, 0x576eeb), (0x576f66, 0x576f6c, 0x576f83),
                                       (0x570113, 0x57011c, 0x570136), (0x56b340, 0x56b349, 0x56b363),
-                                      (0x571fbb, 0x571fc4, 0x571fde), (0x57383d, 0x573846, 0x573860)]:
+                                      (0x571fbb, 0x571fc4, 0x571fde), (0x57383d, 0x573846, 0x573860),
+                                      (0x56fa8c, 0x56fa92, 0x56faa9), (0x5725de, 0x5725e4, 0x5725fb),
+                                      (0x56e359, 0x56e35f, 0x56e376)]:
             self.same([(sprite, "mov", "ecx, dword ptr [eax + 0xc]"), (flags, "push", "0"), (flags + 2, "push", "1"),
                        (flags + 4, "mov", "edx, dword ptr [0x7c8c10]"), (reward, "call", "dword ptr [edx + 0x8dc]"),
                        (reward + 0x1a, "call", "dword ptr [edx + 0x54]")])
