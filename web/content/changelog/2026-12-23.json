@@ -6,6 +6,10 @@
     },
     {
       "type": "fix",
+      "message": "Fixed a crash when returning to My Files from Petz or Breeds in File Manager."
+    },
+    {
+      "type": "fix",
       "message": "Rehome opens the full pet list and portrait panel right away. The buttons stay in place while the petz load."
     }
   ]

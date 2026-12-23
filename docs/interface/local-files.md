@@ -1039,5 +1039,6 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 - [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md)
 - [File Manager rejected Resource sound lists](bugs/port/imported-sound-list-paths.md)
 - [Room sounds could stop the game with a custom sound folder active](bugs/port/custom-sounds-on-room-objects.md)
+- [Returning to My Files could stop the game](bugs/port/file-manager-return-to-root.md)
 - [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md)
 - [Import From > Petz II crashes when a file cannot be opened](../petz/interface/bugs/original/import-from-petz-ii-crashes-on-a-file-it-cannot-open.md) (original game): The Petz II importer reads through a null file when a file cannot be opened.

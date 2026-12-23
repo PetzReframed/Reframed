@@ -314,6 +314,30 @@ test('the keys move through both lists, a row without a file says why nothing ca
  assert.equal(key(first,'Tab',{shiftKey:true}).defaultPrevented,true);assert.equal(g.doc.activeElement,last);
 });
 
+test('My Files reveals only visible folders when leaving an expanded category',async()=>{
+ const folders=[...FOLDERS.slice(0,2),{id:'one',parent:'other'},{id:'two',parent:'other'}];
+ const g=game({options:{folders}}),v=g.view,create=g.doc.createElement;
+ // Three rows fit. Revealing the group must scroll both children into view.
+ g.doc.createElement=tag=>Object.assign(create(tag),{getBoundingClientRect(){
+  if(this.dataset.localFilesFolders)return {top:0,bottom:60,height:60};
+  const top=this.parentElement.children.indexOf(this)*20-this.parentElement.scrollTop;
+  return {top,bottom:top+20,height:20};
+ }});
+ await g.panel.open();
+ const sidebar=v.one('[data-local-files-folders]'),nav=id=>v.one('[data-file-nav='+id+']').click();
+ v.folder('other').click();
+ assert.equal(sidebar.scrollTop,40);
+ v.one('[data-file-home]').click();
+ assert.equal(v.one('[data-file-home]').getAttribute('aria-selected'),'true');
+ assert.equal(sidebar.scrollTop,0);
+ assert.equal(v.folder('two'),null);
+ nav('back');assert.equal(sidebar.scrollTop,40);
+ nav('forward');assert.equal(sidebar.scrollTop,0);
+ v.one('[data-file-shortcut=other]').click();
+ nav('up');assert.equal(sidebar.scrollTop,0);
+ g.panel.close();
+});
+
 test('File Manager keeps the selected file in navigation history and opens folders from My Files',async()=>{
  const g=game({rows:ROWS()}),v=g.view;await g.panel.open();
  const nav=id=>v.one('[data-file-nav='+id+']');

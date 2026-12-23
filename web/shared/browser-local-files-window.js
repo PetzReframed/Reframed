@@ -160,12 +160,11 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    single(p.root?null:restore?.chosen??hooks.opened?.(folder)??null);
    list.scrollTop=restore?.scroll??0;render(true);
   }
-  function revealFolder(){
+  function revealFolder(lastChild){
    const selected=folders.querySelector('[aria-selected=true]');
    if(selected?.getBoundingClientRect){
     const item=selected.getBoundingClientRect(),area=folders.getBoundingClientRect();
-    const last=[...children.values()].filter(f=>f.parent===parentFolder()).at(-1);
-    const bottom=last?folders.querySelector('[data-local-files-folder="'+last.id+'"]').getBoundingClientRect().bottom:item.bottom;
+    const bottom=lastChild?.getBoundingClientRect().bottom??item.bottom;
     folders.scrollTop+=Math.min(0,item.top-area.top)||Math.max(0,Math.min(bottom,item.top+area.height)-area.bottom);
    }
   }
@@ -693,11 +692,15 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    folders.replaceChildren();
    const home=option(caption('root'),p.root,()=>navigate(null));home.dataset.fileHome='true';folders.append(home);
    const current=p.root?null:parentFolder(),openParent=byId.get(current)?.parent??current;
+   let lastChild;
    for(const f of categories){
     if(f.parent&&f.parent!==openParent)continue;
     const mine=hooks.count?.(f)??0,b=option(folderName(f.id)+(mine?' ('+mine+')':''),f.id===current,()=>navigate(f.id));
     b.dataset.localFilesFolder=f.id;
-    if(f.parent)b.style.marginLeft='14px';
+    if(f.parent){
+     b.style.marginLeft='14px';
+     if(f.parent===current)lastChild=b;
+    }
     if(f.id===p.folder&&!f.fixed)dropTarget(b,'');
     folders.append(b);
    }
@@ -789,7 +792,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    // The lists keep their place and show the chosen row; again two frames later, once a phone layout has resized the rows.
    // A reopened window's place (scrollTo) is applied again each frame until the list is tall enough to hold it: a phone
    // layout sizes the rows only once it has laid out the game area, which at a start can take longer.
-   const put=()=>{folders.scrollTop=foldersTop;if(reveal===true)revealFolder();list.scrollTop=listTop;const shown=list.querySelector('[data-file-cursor]');if(shown){const top=shown.offsetTop-header.offsetHeight,bottom=shown.offsetTop+shown.offsetHeight+(list.querySelector('[data-local-files-details]')?.offsetHeight??0);if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=Math.min(top,bottom-list.clientHeight);}},drawn=++p.drawn;
+   const put=()=>{folders.scrollTop=foldersTop;if(reveal===true)revealFolder(lastChild);list.scrollTop=listTop;const shown=list.querySelector('[data-file-cursor]');if(shown){const top=shown.offsetTop-header.offsetHeight,bottom=shown.offsetTop+shown.offsetHeight+(list.querySelector('[data-local-files-details]')?.offsetHeight??0);if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=Math.min(top,bottom-list.clientHeight);}},drawn=++p.drawn;
    const again=()=>{if(!alive()||drawn!==p.drawn)return;put();if(p.scrollTo&&Math.abs(list.scrollTop-listTop)>1&&Date.now()<p.scrollTo.until)view.requestAnimationFrame(again);else p.scrollTo=null;};
    put();view.requestAnimationFrame(()=>view.requestAnimationFrame(again));
    if(focusFolders)folders.querySelector('[aria-selected=true]')?.focus({preventScroll:true});else if(focusFiles)focusList();
