@@ -3819,6 +3819,20 @@ test("Play Together remembers the last lesson, discipline and noise for the same
   assert.deepEqual(counts(listen(enter([second]).friends[0])), fresh);
 });
 
+test("a floor nap follows only the same continuing playmate through a group change", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage), current = enter([second]);
+  const nap = {room: "Playroom", x: 330, y: 500, turn: -16, action: 575, priority: 99};
+  const panel = current.friends[0].nodes["babyz-storage"];
+  panel.floorSleepStay = () => nap;
+  current.apply(() => { panel.floorSleepStay = () => undefined; });
+  const group = enter([first, second]);
+  assert.equal(group.main.nodes["babyz-storage"].resumeFloorSleep, undefined);
+  assert.equal(group.friends[0].nodes["babyz-storage"].resumeFloorSleep, undefined);
+  assert.deepEqual(group.friends[1].nodes["babyz-storage"].resumeFloorSleep, nap);
+  assert.equal(enter([second]).friends[0].nodes["babyz-storage"].resumeFloorSleep, undefined);
+});
+
 test("a Kitchen seat follows the continuing guest through a reorder and ends with the visit", async () => {
   const {first, second, storage} = await playmateHouse();
   const enter = groupVisit(first, storage), current = enter([second]);
@@ -4515,6 +4529,74 @@ test("imported playmates recognize a saved partner and keep newer meetings out o
   const [again, back] = visit();
   assert.deepEqual(again.relations.get(back), recent);
   assert.equal(back.relations.has(again), false);
+});
+
+test("a second File Manager copy stops a playmate inheriting a native meeting and hit through a shared UUID", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const uuid = new Uint8Array(16).fill(19), original = {value: 65, lastInteraction: 123};
+  const file = bytes => new File([bytes], readBabySave(bytes) + ".baby");
+  const partner = file(fullBaby({role: "other", uuid, relations: []}));
+  const source = file(fullBaby({role: "source", uuid: new Uint8Array(16).fill(37),
+    relations: [{uuid, ...original}], throws: [{uuid, lastThrow: 0}]}));
+  const {id} = await fileManagerHouse(first, storage).files.add(source);
+  await fileManagerHouse(first, storage).importBaby(partner);
+  const selected = storage.getItem(HOUSE_BABY_KEY);
+  fileManagerHouse(first, storage).rename(BABY_NAMES.visitor);
+  assert.equal(readBabySave(readKeptBaby(storage, selected).save), BABY_NAMES.visitor);
+
+  function visit(target) {
+    const guest = roomPage("Playroom");
+    const page = fileManagerHouse(first, target, {bindPlaymates(doc, {bind}) {
+      assert.ok(bind(guest.doc, id));
+    }});
+    return {page, partner: createBabyState(page.doc), visitor: createBabyState(guest.doc)};
+  }
+  const live = visit(storage);
+  assert.deepEqual(live.visitor.relations.get(live.partner), {...original, lastThrow: 0});
+  const second = await live.page.files.add(partner);
+  assert.equal(live.visitor.relations.has(live.partner), false);
+  storage.setItem("babyz:grandma:" + second.id, "1");
+  const next = visit(storage);
+  assert.equal(next.visitor.relations.has(next.partner), false);
+  const fresh = {value: 35, lastInteraction: 456};
+  next.visitor.relations.set(next.partner, fresh);
+
+  const backup = await exportBabyzBackup({storage, houseFirst: first}), restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file: backup.file, houseFirst: first});
+  const back = visit(restored);
+  assert.deepEqual(back.visitor.relations.get(back.partner), fresh);
+  back.page.files.play(back.page.files.list().find(row => row.id === second.id));
+  const copy = visit(restored);
+  assert.equal(copy.partner.houseId, second.id);
+  assert.equal(copy.visitor.relations.has(copy.partner), false);
+});
+
+test("a private copy only makes a saved introduction ambiguous once it joins the house in another tab", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), uuid = new Uint8Array(16).fill(11);
+  const file = bytes => new File([bytes], readBabySave(bytes) + ".baby");
+  const guest = fullBaby({role: "other", uuid, relations: []});
+  const {id} = await fileManagerHouse(first, storage).files.add(file(guest));
+  const entry = {value: 40, lastInteraction: 123};
+  await fileManagerHouse(first, storage).importBaby(file(fullBaby({role: "source",
+    uuid: new Uint8Array(16).fill(12), relations: [{uuid, ...entry}]})));
+  const copy = await sha256(guest);
+  keepBaby(storage, copy, {room: "Kitchen", save: guest});
+  const page = stockHouse(first), peer = roomPage("Playroom");
+  let changed;
+  page.doc.defaultView.addEventListener = (type, handler) => {
+    if (type === "storage") changed = handler;
+  };
+  bound(page, storage, {bindPlaymates(doc, {bind}) { assert.ok(bind(peer.doc, id)); }});
+  const {relations} = createBabyState(page.doc), partner = createBabyState(peer.doc);
+  assert.deepEqual(relations.get(partner), entry);
+  const key = IMPORT_PREFIX + copy;
+  storage.setItem(key, "AB");
+  changed({key});
+  assert.equal(relations.has(partner), false);
+  storage.removeItem(key);
+  changed({key});
+  assert.deepEqual(relations.get(partner), entry);
 });
 
 test("a .baby download carries playmate meetings and hits without changing the kept file or its dependent", async () => {

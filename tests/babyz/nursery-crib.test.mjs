@@ -189,14 +189,14 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
                   bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false, floating = [],
                   shared, mainDocument, prefix = "playmate1-", cribScripts = false, careVoice = false,
-                  tummyWake = false, tickle = false, visit} = {}) {
+                  tummyWake = false, tickle = false, visit, join} = {}) {
   const handlers = {}, listeners = {}, children = shared?.children ?? [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = shared ?? {
     dataset: closet ? {...table && {changingTable: TABLE}, ...bath && {bathtub: TUB, bathtubSlosh: SLOSH},
                        ...tub && {bathtubRect: TUB_RECT, bathtubDrip: String(DRIP)}, room: "Clothes Closet"}
       : couch ? {room: "Family Room", couch: "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"}
-      : slide ? {room: "Back Yard", slide: "150,100,325,225,250,220,-26"} : {cribLedges: LEDGES}, children,
+      : slide ? {room: "Back Yard", slide: "150,100,325,225,250,220,-26"} : {room: "Nursery", cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: selector => pillow && selector.startsWith(".movable-toy:not([display])") ? [pillow] : [],
     closest: () => null, setPointerCapture() {},
@@ -421,7 +421,14 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     room.setAttribute("href", "#" + doc.prefix + "entry-reference-0");
   }
   let binding, state;
-  if (entry) {
+  if (join) {
+    nodes["room-entry-pose"] = room;
+    room.setAttribute("display", "none");
+    doc.visible = () => room.getAttribute("display") !== "none";
+    const detail = {doc, pose: room, index: 1, count: 2};
+    join.listeners["babyz-bind-playmate"]({detail});
+    binding = detail.binding;
+  } else if (entry) {
     const control = () => ({addEventListener(type, handler) { this[type] = handler; }});
     Object.assign(nodes, {"pose-frame": control(), "pose-play": control(), "pose-number": {}, "room-entry-pose": room});
     const poses = [{dataset: {frame: "0"}, setAttribute() {}, removeAttribute() {}}];
@@ -441,7 +448,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               buttons: type === "pointerup" ? 0 : 1, target: scene});
   const baby = {
-    room, nodes, events, timers, words, binding, listeners, looks, state, clock, line: nodes["baby-energy"],
+    doc, room, nodes, events, timers, words, binding, listeners, looks, state, clock, line: nodes["baby-energy"],
     layers: () => children.map(node => node.name),
     drawing() {
       const detail = {};
@@ -2206,6 +2213,83 @@ test("the pose view cancels the leave announcement of a baby in its crib and res
   baby.listeners["babyz-baby-return"]({detail: {baby: baby.room}});
   assert.equal(baby.tick(), "crib-sit-0");
   assert.deepEqual(baby.words, []);
+});
+
+test("changing playmates keeps a floor nap in the same room without another landing or energy gain", () => {
+  const visit = {dataset: {}};
+  const first = nursery({visit, biorhythms: true, energy: 9, brain3: 0, words: Array(30).fill(0)});
+  first.room.setAttribute("transform", "translate(500 600)");
+  first.state.diaper = {status: 0, time: 0, countdown: 1000, block: 0};
+  first.binding.entered();
+  assert.equal(first.tick(), "crib-sit-0");
+  assert.equal(visit.floorSleepStay(), undefined);
+  assert.equal(first.ticks(11).at(-1), "crib-sleep-back-0");
+  const saved = visit.floorSleepStay();
+  assert.equal(saved.room, "Nursery");
+  assert.equal(saved.action, 574);
+  first.binding.stop();
+  assert.equal(visit.floorSleepStay(), undefined);
+  const next = {dataset: {continuingVisit: "true"}, resumeFloorSleep: saved};
+  const baby = nursery({entry: true, visit: next, words: Array(30).fill(200), energy: 9});
+  assert.equal(baby.href(), "crib-sleep-back-0");
+  assert.equal(baby.transform(), "translate(500 600)");
+  assert.equal(baby.line.dataset.energy, "9");
+  assert.deepEqual(next.floorSleepStay(), saved);
+  assert.equal(baby.timers.length, 1);
+  baby.press(500, 600);
+  assert.equal(next.floorSleepStay(), undefined);
+});
+
+test("a playmate joins a floor nap without moving either sleeper and both leave with the player", () => {
+  const nap = {room: "Nursery", x: 320, y: 600, turn: -128, action: 574, priority: 75};
+  const lead = {dataset: {continuingVisit: "true"}, resumeFloorSleep: nap};
+  const other = {dataset: {continuingVisit: "true"}, resumeFloorSleep: {...nap, x: 680, turn: 128, action: 575}};
+  const first = nursery({entry: true, live: true, visit: lead, words: Array(200).fill(200), performance: {now: () => 0}});
+  const guest = nursery({join: first, mainDocument: first.doc, shared: first.room.closest(".scene"), live: true,
+                         visit: other});
+  guest.binding.start(false);
+  assert.equal(first.href(), "crib-sleep-back-0");
+  assert.equal(guest.href(), "playmate1-crib-sleep-tummy-0");
+  assert.equal(guest.room.getAttribute("display"), null);
+  assert.deepEqual(lead.floorSleepStay(), lead.resumeFloorSleep);
+  assert.deepEqual(other.floorSleepStay(), other.resumeFloorSleep);
+  assert.equal(first.timers.length, 2);
+  const leave = new CustomEvent("babyz-baby-leave", {detail: {baby: first.room}, cancelable: true});
+  first.listeners["babyz-baby-leave"](leave);
+  assert.equal(leave.defaultPrevented, false);
+  assert.equal(guest.binding.staysBehind(), false);
+  guest.binding.stop();
+  assert.equal(lead.floorSleepStay(), undefined);
+  assert.equal(other.floorSleepStay(), undefined);
+  assert.equal(first.timers.length, 0);
+  // Coming back by room travel uses the ordinary entrance, never the old nap.
+  guest.binding.start(true);
+  assert.equal(guest.href(), "playmate1-entry-reference-0");
+  assert.equal(other.floorSleepStay(), undefined);
+  assert.equal(first.timers.length, 1);
+});
+
+test("a floor nap resumes on the tummy and rejects a different room or invalid pose", () => {
+  const saved = {room: "Nursery", x: 300, y: 590, turn: -16, action: 575, priority: 99};
+  const restore = changes => nursery({energy: 46, words: [0, 80, 0, 80],
+    visit: {dataset: {continuingVisit: "true"}, resumeFloorSleep: {...saved, ...changes}}});
+  for (const changes of [{room: "Kitchen"}, {x: -1}, {y: 768}, {turn: 129}, {priority: 100}, {action: 572}, {x: "300"}]) {
+    const baby = restore(changes);
+    assert.equal(baby.binding.restoreFloorSleep(), false);
+    assert.equal(baby.href(), "entry-reference-0");
+    assert.equal(baby.timers.length, 0);
+  }
+  const baby = restore();
+  assert.equal(baby.binding.restoreFloorSleep(), true);
+  assert.equal(baby.binding.restoreFloorSleep(), false);
+  assert.equal(baby.binding.staysBehind(), false);
+  assert.equal(baby.timers.length, 1);
+  assert.equal(baby.href(), "crib-sleep-tummy-0");
+  assert.equal(baby.transform(), "translate(300 590)");
+  assert.equal(baby.tick(), "crib-sleep-tummy-0");
+  assert.equal(baby.line.dataset.energy, "46");
+  assert.equal(baby.tick(), "crib-sleep-tummy-0");
+  assert.equal(baby.line.dataset.energy, "48");
 });
 
 test("changing the group keeps a sleeping baby on the same ledge without an energy reset", () => {

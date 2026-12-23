@@ -416,7 +416,7 @@ function showDevelopment(panel, name, progress, section) {
 export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = () => null, loadShared,
   loadBackup = () => import("./backup.mjs"), reload = () => doc.location.reload(), download = file => downloadFile(doc, file),
   confirm = message => doc.defaultView.confirm(message), bindPlaymates = bindHousePlaymates, bindFiles = bindBabyzLocalFiles,
-  playmateId, houseFirst, trackWrite, liveVisits = new Map(), continuing,
+  playmateId, houseFirst, trackWrite, liveVisits = new Map(), continuing, partnerIds,
   now = () => Math.floor(Date.now() / 1000), random = () => Math.floor(Math.random() * 32768)}) {
   const section = doc.getElementById("babyz-storage");
   const companion = playmateId !== undefined;
@@ -871,6 +871,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         section.resumeRhythms = visit.rhythms;
         section.resumeCrib = visit.crib;
         section.resumeChair = visit.chair;
+        section.resumeFloorSleep = visit.floorSleep;
       } else visits = Math.min(0x7fffffff, visits + 1);
       section.dataset.continuingVisit = String(counted);
       section.dataset.visits = String(visits);
@@ -993,6 +994,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // CU has no adoption code. The first baby's roster key is shared by every stock house.
   const transferable = adoptionId && appearance;
   const nativeId = () => adoptionId === first ? baby?.nativeId : adoptionId;
+  let roster;
   if (baby && (naming || companion)) {
     if (adoptionId) {
       // A stock baby's identity survives changes of name, appearance, house selection and backup.
@@ -1009,7 +1011,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       keepSetting(toysKey, JSON.stringify(ids), false);
     };
     const key = babyzRelationsKey(baby.id);
-    section.relations = babyzRelations(baby.id, previous.get(key), value => keepSetting(key, value, false), savedRelations);
+    // Scan the house only on a native match. All babies in this visit share the
+    // same identity check, including copies kept at Grandma's House.
+    partnerIds ??= () => roster ??= housePlaymates(storage, first);
+    if (!companion) doc.defaultView?.addEventListener("storage", ({key}) => {
+      if (key === null || key.startsWith(IMPORT_PREFIX) || key.startsWith(ADOPTION_PREFIX)) roster = undefined;
+    });
+    section.relations = babyzRelations(baby.id, previous.get(key), value => keepSetting(key, value, false),
+      savedRelations, partnerIds);
     // A playmate imported from another house may already know this adoption by its export UUID.
     const identity = nativeId();
     if (transferable && identity) section.relations.uuid = hex(adoptionUuid(identity));
@@ -1162,7 +1171,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
                         launchDay(time), source === adoptionId ? time : undefined);
   }
   let stoppedPlace;
-  const place = () => ({crib: section.cribStay?.(), chair: section.chairStay?.()});
+  const place = () => ({crib: section.cribStay?.(), chair: section.chairStay?.(), floorSleep: section.floorSleepStay?.()});
   function visitRecord() {
     return [careKey(), {count: visits, time: careFields().savedTime, due: section.nextCareAt?.(),
                         rhythms: section.biorhythms?.(), ...(stoppedPlace ?? place())}];
@@ -1442,6 +1451,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (!kept) throw new Error(stale);
         if (imported) baby.save = save;
         if (identity) {
+          roster = undefined;
           baby.nativeId = identity;
           if (recover) recover.disabled = false;
           if (selected) section.relations.uuid = hex(adoptionUuid(identity));
@@ -1632,6 +1642,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             throw error;
           }
           baby.nativeId = id;
+          roster = undefined;
           if (recover) recover.disabled = false;
           section.relations.uuid = hex(adoptionUuid(id));
         }
@@ -1681,6 +1692,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         if (switchToBaby) return playWith(id, additions);
         keepChanges(null, additions);
+        roster = undefined;
         refreshList();
         playmates?.addChoice?.(id, name);
         return {id, name};
@@ -1969,7 +1981,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         panel.sessionStart = section.sessionStart;
         panel.dataset.initialFatness = String(defaultFatness);
         const handle = bindBabyzStorage(actor, {getStorage, getSession, now, random, playmateId: id, houseFirst: first,
-          liveVisits, continuing, trackWrite: (key, value) => savesDuringRestore?.set(key, value)});
+          liveVisits, continuing, partnerIds, trackWrite: (key, value) => savesDuringRestore?.set(key, value)});
         if (handle) companions.set(id, handle);
         return handle;
       },

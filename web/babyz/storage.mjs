@@ -94,7 +94,7 @@ export function readMeetings(id, raw) {
   return peers;
 }
 
-export function babyzRelations(id, raw, save, imported) {
+export function babyzRelations(id, raw, save, imported, partnerIds) {
   const peers = readMeetings(id, raw);
   // Keep original impressions out of browser writes until a meeting changes them.
   // Cache misses too so repeated glances only search the file once per playmate.
@@ -103,8 +103,13 @@ export function babyzRelations(id, raw, save, imported) {
     const key = other.houseId;
     if (!validPeer(id, key)) return;
     if (peers.has(key)) return peers.get(key);
-    if (!saved.has(other)) saved.set(other, imported?.lookup(other.relations?.uuid));
-    return saved.get(other);
+    const uuid = other.relations?.uuid;
+    if (!imported || !uuid) return;
+    if (!saved.has(other)) saved.set(other, imported.lookup(uuid));
+    // Another copy can join through File Manager after the first glance.
+    // A native impression can only identify one partner in this house.
+    const entry = saved.get(other);
+    if (entry && partnerIds().get(uuid) === key) return entry;
   }
   return {
     uuid: imported?.uuid,

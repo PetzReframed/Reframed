@@ -7917,6 +7917,34 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pop();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
+  // CheckForAdoptedBabyz keeps the babies already in play (0x60e6ad). A nap on a
+  // pillow also uses state 43. Unlike the crib, a floor nap cannot stay behind.
+  function floorSleepStay() {
+    if (seat?.state !== "sleep" || !seat.asleep) return;
+    const [x, y] = translation();
+    return {room: scene.dataset.room, x, y, turn, action: seat.action, priority: goals.active().priority};
+  }
+  function restoreFloorSleep() {
+    const saved = visit?.resumeFloorSleep;
+    if (!saved || seat || !saved.room || saved.room !== scene.dataset.room) return false;
+    const {x, y, action, priority} = saved;
+    const box = roomPose.ownerSVGElement.viewBox.baseVal;
+    if (![x, y, saved.turn].every(Number.isInteger) || x < box.x || x >= box.x + box.width ||
+        y < box.y || y >= box.y + box.height || Math.abs(saved.turn) > 128 ||
+        ![75, 99].includes(priority) || ![574, 575].includes(action) ||
+        !doc.getElementById(action === 574 ? "crib-sleep-back-0" : "crib-sleep-tummy-0")) return false;
+    roomPose.removeAttribute("display");
+    roomPose.setAttribute("transform", `translate(${x} ${y})`);
+    turn = saved.turn;
+    seat = {state: "returning-sleep", action, queue: [], neutral: null, shown: null, ticks: 0, offered: null};
+    goals.deleteAll(-1);
+    goals.addGoal({id: 32, priority, sleepy: true});
+    goals.update();
+    Object.assign(goals.free, {look: 0, talk: false});
+    askEyes("closed", tiredLevel(), true);
+    descentTimer = clock.setTimeout(seatUpdate, 30);
+    return true;
+  }
   function startSleep(sleepy) {
     // Goal 32 passes the sleepy value to plan 35 (0x54d762-0x54d765, 0x575fd4-0x575fec).
     // Sleep0 keeps the rest of the action on screen. After a landing asleep, state 43 goes
@@ -7925,10 +7953,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       endLocomotion();
       keepRest();
     }
+    if (visit) visit.floorSleepStay = floorSleepStay;
+    const returning = seat.state === "returning-sleep";
     droppedAsleep = false;
-    Object.assign(seat, {state: "sleep", asleep: sleepy, sleepy, snore: 0, action: sleepy ? 575 : 2,
+    Object.assign(seat, {state: "sleep", asleep: sleepy, sleepy, snore: 0, action: returning ? seat.action : sleepy ? 575 : 2,
                          emotion: sleepy ? feel(11, 100) : null});
-    push(sleepy ? "crib-sleep-tummy-" : "crib-sit-");
+    // Restart the sleep action without repeating the landing, yawn or energy gain.
+    if (returning) pushAction(seat.action);
+    else push(sleepy ? "crib-sleep-tummy-" : "crib-sit-");
     popFloor();
   }
   function floorSleep() {
@@ -12987,7 +13019,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     suitAway(false);
   }
   loadIllness();
-  const binding = {stop: leave, arrive, staysBehind, resume, restoreCrib, restoreChair, enter, entered, bringHome, startCompanion, restart,
+  const binding = {stop: leave, arrive, staysBehind, resume, restoreCrib, restoreChair, restoreFloorSleep,
+                   enter, entered, bringHome, startCompanion, restart,
                    update: updateEntry,
                    hear: hearWord, blink: blinked, pushed};
   return binding;
@@ -13135,7 +13168,7 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
       if (count === 2 && primary?.ownerSVGElement.parentNode === pose.ownerSVGElement.parentNode) {
         place(primary, -150);
       }
-      if (binding.restoreChair()) return;
+      if (binding.restoreChair() || binding.restoreFloorSleep()) return;
       place(pose, count === 3 && index === 1 ? -150 : 150);
       pose.removeAttribute("display");
       binding.startCompanion(index);
@@ -13257,7 +13290,7 @@ export function bindEntryPlayback(doc, clock = globalThis) {
       return;
     }
   }
-  if (shownBaby()?.restoreChair()) {
+  if (shownBaby()?.restoreChair() || shownBaby()?.restoreFloorSleep()) {
     placed = true;
     return;
   }
