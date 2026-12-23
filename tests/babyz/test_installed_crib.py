@@ -757,10 +757,11 @@ class RebuiltCribTests(unittest.TestCase):
                 ids = [f"{prefix}{index}" for index in range(last - first + 1)]
                 self.assertEqual([frame for frame in ids if frame in frames], ids)
                 self.assertEqual(frames[ids[0]]["data-states"], f"{start},{end}")
-                lift = CRIB_LIFTS.get(end, frames["landing-0"]["data-pickup-sequence"])
-                early = {"crib-lift-back-": 12, "crib-lift-tummy-": 10, "crib-lift-sit-": 12}.get(prefix, 0)
+                default = frames["landing-0"]["data-pickup-sequence"]
+                early = (len(ids) - 1) // 2
                 self.assertEqual([frames[frame]["data-pickup-sequence"] for frame in ids],
-                                 [prefix] * early + [lift] * (len(ids) - early))
+                                 [CRIB_LIFTS.get(start, default)] * early +
+                                 [CRIB_LIFTS.get(end, default)] * (len(ids) - early))
         self.assertEqual(frames["landing-0"]["data-states"], "6,3")
 
     def test_house_crib_looks_gestures_and_cry_scripts(self):

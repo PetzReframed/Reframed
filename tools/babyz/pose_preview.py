@@ -19,8 +19,8 @@ from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paint
 from tools.babyz.ball_raster import Material, texture_turn
 from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import WHITE_DIAPER, adoption_clothes, dressed_sections, read_garments, wardrobe_catalog
-from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, candidate_poses,
-                                        entry_animation)
+from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, LIFT_STATES, PLANNER_STATES,
+                                        candidate_poses, entry_animation)
 from tools.babyz.page_modules import LIVE_MODULE, WEB, inline_module, module_script
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import (after_tilt, attached_position, offset_position, rotate_pair, rotation_coefficients,
@@ -217,9 +217,23 @@ def appearance_eyes(sections: dict, materials: list, colors: list[str]) -> tuple
     return specs, lids
 
 
-def interrupted_lift(lift, held, shown: int, total: int):
+def transition_pickups(groups, held):
+    """Pair the two lifts when ResetStack can change the pickup within an action."""
+    # Partial views might only carry the chair's lifts or share the crib's
+    # instead of having their own. Use the groups this page actually prepared.
+    lifts = {start: prefix for prefix, group in groups.items()
+             for start, end in (group["states"],) if end == 6 and start not in (6, 62)}
+    changes = {}
+    for prefix, group in groups.items():
+        first, last = (lifts.get(LIFT_STATES.get(state, state), held) for state in group["states"])
+        if first != last:
+            changes[prefix] = (first, last)
+    return changes
+
+
+def interrupted_lift(first, last, shown: int, total: int):
     """ResetStack(2, 5) selects the start state only with more frames ahead than shown (0x4d5034)."""
-    return lift if shown < total - shown else held
+    return first if shown < total - shown else last
 
 
 def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
@@ -434,6 +448,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                    **candidate.get("tableGroups", {}), **candidate.get("bathGroups", {}),
                    **candidate.get("reachGroups", {}), **candidate.get("idleGroups", {})}
 
+    transitions = transition_pickups(seat_groups, candidate.get("stateSixPickup"))
     lengths = Counter(name.rpartition("-")[0] + "-" for name in candidate.get("heldIds", ()))
 
     def group_data(index: int, pose: dict) -> tuple[str, dict[str, str]]:
@@ -444,10 +459,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         fixed = {}
         if chair_group:
             group = seat_groups[chair_group]
-            start, end = group["states"]
-            if end == 6 and start not in (6, 62):
+            if chair_group in transitions:
                 shown = int(pose_id[len(chair_group):]) + 1
-                fixed["data-pickup-sequence"] = interrupted_lift(chair_group, group["pickup"], shown, lengths[chair_group])
+                fixed["data-pickup-sequence"] = interrupted_lift(*transitions[chair_group], shown, lengths[chair_group])
             else:
                 fixed["data-pickup-sequence"] = group["pickup"]
             if pose_id == chair_group + "0":

@@ -191,7 +191,10 @@ LIFT_STATES = {
     9: 2, 10: 2, 11: 2, 12: 2, 14: 2, 22: 2, 29: 2, 37: 2, 38: 2, 39: 2, 54: 2,
     52: 3, 55: 3,
     5: 4, 7: 4, 8: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 28: 4, 31: 4, 40: 4, 53: 4, 59: 4,
-    61: 23, 64: 47, 65: 47, 66: 47,
+    26: 23, 48: 23, 49: 23, 61: 23,
+    41: 27, 50: 27, 58: 27,
+    43: 42, 44: 42, 45: 42, 46: 42,
+    64: 47, 65: 47, 66: 47,
 }
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
@@ -377,7 +380,7 @@ TUMMY_CRAWL_ALT = ("table-483-1-", 483, 27, 27, 1)
 SLEEP_CUES = (0, 9, 24)
 # RequestBabyVocalization maps the two breaths at cue 9 to these sound-only actions (0x434e7d, 0x434e8c).
 SNORE_ACTIONS = (616, 617)
-# A frame of a crib group ending in one of these states is lifted with that lift, and any other with action 17.
+# Crib lifts at the end of an action. During a transition the frame can still use the earlier lift.
 CRIB_LIFTS = {4: "crib-lift-sit-", 23: "crib-lift-back-", 49: "crib-lift-back-", 27: "crib-lift-tummy-",
               50: "crib-lift-tummy-"}
 # The Clothes Closet's changing table (babyz/clothing.md#the-changing-table), in the order of CHAIR_GROUPS:
@@ -1571,8 +1574,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             sounds[len(held)] = sound
                                         ids.append(f"{prefix}{index}")
                                         held.append((frame, mask, scuffle))
-                            # The changing table's groups join only when all of them play. A frame is picked up by the
-                            # state its action starts in, and a lift's frames as the held ones.
+                            # The changing table's groups join only when all of them play. The frame writer
+                            # resolves the pickup within a change of pose, including the initial drop.
                             table, table_actions = (table_groups(sources, master, candidate.get("cribGroups", {}))
                                                     if include_table and candidate.get("stateSixPickup") else ([], {}))
                             if table:

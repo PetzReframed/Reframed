@@ -12,7 +12,7 @@ from server.petz.scp import ScpFile, command_table
 from tests.babyz.test_goal_planner import house_actions
 from tools.babyz.animation_coverage import house_candidate
 from tools.babyz.entry_animation import held_motion_prefix
-from tools.babyz.pose_preview import interrupted_lift
+from tools.babyz.pose_preview import interrupted_lift, transition_pickups
 from tools.babyz.program import script_source
 
 
@@ -47,33 +47,11 @@ def check(game):
             raise AssertionError(f"State {state}, pose {pose}: house action {action}, original action {original}")
     print(f"Matched {len(choices)} pickup and sitting choices.")
 
-    # ResetStack(2, 5) reads a frame queue after a release. Supply each lift's
-    # remaining frame words and an action boundary before the first fall frame.
-    # This isolates state selection from the cue interpreter and the physics.
+    # ResetStack(2, 5) reads the current action's endpoints and its queued frames.
+    # Use a fresh frame queue ending at the next action boundary. This checks
+    # state selection separately from the cue interpreter and physics.
     module = PeFile(game / "Resource/BabyzRez.dll")
     master = ScpFile(module.get("SCP", "BABY"), command_table(script_source(game)))
-    # For an action with the same lift at both ends, the point of interruption
-    # cannot affect the choice. Check every such strip in the full house.
-    candidate = house_candidate(module, script_source(game))
-    actions = {"held-reference-": 17, "crib-lift-sit-": 18, "idle-lift-2-": 54, "crib-lift-back-": 290,
-               "crib-lift-tummy-": 429, "chair-lift-": 442, "stand-502-0-": 502}
-    lifts = {}
-    groups = 0
-    for key in ("chairGroups", "cribGroups", "tableGroups", "reachGroups", "bathGroups", "idleGroups"):
-        for name, group in candidate[key].items():
-            first, last = group["states"]
-            for state in (first, last):
-                if state not in lifts:
-                    cpu.mem_write(baby + 0x36c4, struct.pack("<I", state))
-                    lifts[state] = nearest(1)
-            if lifts[first] != lifts[last]:
-                continue
-            actual = actions[group["pickup"]]
-            if actual != lifts[first]:
-                raise AssertionError(f"{name} ({first} to {last}) uses {actual}, original lift {lifts[first]}")
-            groups += 1
-    print(f"Matched {groups} house animation groups with the same lift at both ends.")
-
     reset, chosen = 0x4d4997, 0x4d5156
     offset = exe.rva_offset(reset - 0x400000, chosen - reset)
     cpu.mem_map(0x4d4000, 8192, UC_PROT_READ | UC_PROT_EXEC)
@@ -82,15 +60,11 @@ def check(game):
     cpu.mem_map(cursor, 0x6000, UC_PROT_READ | UC_PROT_WRITE)
     cpu.mem_write(baby + 0x3ac0, struct.pack("<II", table, 503))
     cpu.mem_write(baby + 0x3b38, struct.pack("<I", cursor))
-    count = 0
-    for action in (17, 18, 54, 290, 429, 442, 502):
-        record = master.actions[action]
-        frames, complete = held_motion_prefix(action, [("BABY", master)])
-        if not complete or not frames:
-            raise AssertionError(f"Missing original lift {action}")
-        cpu.mem_write(table + 32 * action + 8, struct.pack("<II", record.start_state, record.end_state))
+
+    def interruptions(action, states, frames, pair, label):
+        cpu.mem_write(table + 32 * action + 8, struct.pack("<II", *states))
         cpu.mem_write(baby + 0x36c8, struct.pack("<I", action))
-        words = [frame for frame, *_ in frames] + [0x40000001, 2417]
+        words = [*frames, 0x40000001, 2417]
         cpu.mem_write(buffer, struct.pack(f"<{len(words)}I", *words))
         for shown in range(1, len(frames) + 1):
             cpu.mem_write(cursor + 0x90, struct.pack("<4I", len(words), 0, shown, buffer))
@@ -100,13 +74,49 @@ def check(game):
             cpu.reg_write(UC_X86_REG_ESP, stack)
             cpu.emu_start(reset, chosen, timeout=100_000, count=5000)
             if cpu.reg_read(UC_X86_REG_EIP) != chosen:
-                raise RuntimeError("Active lift reset did not reach a state")
+                raise RuntimeError("Interrupted action did not reach a state")
             original = nearest(1)
-            expected = interrupted_lift(action, 17, shown, len(frames))
+            expected = interrupted_lift(*pair, shown, len(frames))
             if original != expected:
-                raise AssertionError(f"Lift {action} after {shown} frames: house {expected}, original {original}")
-            count += 1
+                raise AssertionError(f"{label} after {shown} frames: house {expected}, original {original}")
+        return len(frames)
+
+    count = 0
+    for action in (17, 18, 54, 290, 429, 442, 502):
+        record = master.actions[action]
+        frames, complete = held_motion_prefix(action, [("BABY", master)])
+        if not complete or not frames:
+            raise AssertionError(f"Missing original lift {action}")
+        count += interruptions(action, (record.start_state, record.end_state), [frame for frame, *_ in frames],
+                               (action, 17), f"Lift {action}")
     print(f"Matched {count} regrabs during seven original lifts.")
+
+    candidate = house_candidate(module, script_source(game))
+    actions = {"held-reference-": 17, "crib-lift-sit-": 18, "idle-lift-2-": 54, "crib-lift-back-": 290,
+               "crib-lift-tummy-": 429, "chair-lift-": 442, "stand-502-0-": 502}
+    groups = {name: row for key in ("chairGroups", "cribGroups", "tableGroups", "reachGroups", "bathGroups", "idleGroups")
+              for name, row in candidate[key].items()}
+    changes = transition_pickups(groups, candidate["stateSixPickup"])
+    strips = {}
+    for name, (frame, _) in zip(candidate["heldIds"], candidate["heldFrames"], strict=True):
+        strips.setdefault(name.rpartition("-")[0] + "-", []).append(frame)
+    lifts = {}
+    count = 0
+    for name, group in groups.items():
+        first, last = group["states"]
+        for state in (first, last):
+            if state not in lifts:
+                cpu.mem_write(baby + 0x36c4, struct.pack("<I", state))
+                lifts[state] = nearest(1)
+        pair = changes.get(name, (group["pickup"], group["pickup"]))
+        actual = tuple(actions[prefix] for prefix in pair)
+        if actual != (lifts[first], lifts[last]):
+            raise AssertionError(f"{name} uses {actual}, original lifts {(lifts[first], lifts[last])}")
+        if lifts[first] != lifts[last]:
+            # Slot one holds the endpoints of this strip, including transitions
+            # whose scripts come from a different module than the master.
+            count += interruptions(1, (first, last), strips[name], actual, name)
+    print(f"Matched {len(groups)} house groups including {count} frames in {len(changes)} changing lifts.")
 
 
 def check_grips(game):
