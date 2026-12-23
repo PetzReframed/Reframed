@@ -3416,14 +3416,17 @@ test("Play Together and a change of appearance continue the same minute only onc
   const open = () => bound(stockHouse(first), storage, {session, reload() {},
     bindPlaymates(doc, {reload}) { apply = reload; }});
   const page = open();
-  createBabyState(page.doc).developmentTicks = 661;
+  createBabyState(page.doc).developmentTicks = 7 * 840 + 661;
   apply();
   const together = open(), playing = createBabyState(together.doc);
   assert.equal(playing.minuteOffset, 661);
   playing.developmentTicks = 240;
   together.appearance.value = "ABX";
   together.rename(together.nodes["babyz-stock-name"].value);
-  assert.equal(createBabyState(open().doc).minuteOffset, 61);
+  const resumed = open();
+  assert.equal(createBabyState(resumed.doc).minuteOffset, 61);
+  // Seven minutes repeat both the minute and the 98-frame music beat.
+  assert.equal(resumed.nodes["babyz-storage"].shellFrame(), 901);
   assert.equal(createBabyState(open().doc).minuteOffset, 0);
 });
 

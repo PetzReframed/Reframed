@@ -120,6 +120,25 @@ test("a baby's beat uses the drum's frames and sounds and restarts an unfinished
   assert.deepEqual(events.map(([event]) => event), [13, 13, 17]);
 });
 
+test("a drum keeps its beats on the house's 14th update and loses one on the 28th", () => {
+  const events = [], drum = drumToy([], events);
+  const {clock} = clockWith(keptIn(new Map()));
+  let frame = 13;
+  drum.ownerDocument.getElementById = id => id === "babyz-storage" && {shellFrame: () => frame};
+  bindNurseryToy(drum, clock);
+  const hit = () => drum["babyz-drum-hit"]();
+  hit();
+  frame = 14;
+  hit();
+  hit();
+  hit();
+  hit();
+  frame = 28;
+  hit();
+  hit();
+  assert.deepEqual(events.map(([event]) => event), [13, 13, 17, 13, 13, 13, 17]);
+});
+
 test("1 beats the focused drum and its count loses one beat every 28 updates", () => {
   const sounds = [], events = [], drum = drumToy(sounds, events);
   const {clock, advance, pending} = clockWith(keptIn(new Map()));

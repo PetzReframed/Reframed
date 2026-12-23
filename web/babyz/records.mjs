@@ -343,7 +343,11 @@ export function bindRecords(doc, clock = globalThis) {
     bubbles: true, detail: {event, at: midpoint(player), sprite}}));
   // Sprite_Record_Player_X1::RunUpdate sends event 13 while the song plays, in each update whose number the game's
   // count divides by 98 (VA 0x639b14-0x639b4e). Only the room the player is in runs its update (Oberon::Run,
-  // VA 0x5f3287). The page counts its updates from the song's start.
+  // VA 0x5f3287). A standalone room without a house clock counts from the start of the song.
+  const house = doc.getElementById("babyz-storage");
+  house?.addEventListener?.("babyz-record-beat", () => {
+    if (playing() && !playerNode.closest("[hidden]")) push(13);
+  });
   let updates = 0, updateTimer = null;
   function playerUpdate() {
     updateTimer = playing() ? clock.setTimeout(playerUpdate, UPDATE) : null;
@@ -385,7 +389,7 @@ export function bindRecords(doc, clock = globalThis) {
     needlePlays();
     // It then sends event 17 about the player (VA 0x639615-0x639627).
     push(17);
-    updateTimer = clock.setTimeout(playerUpdate, UPDATE);
+    if (!house?.shellFrame) updateTimer = clock.setTimeout(playerUpdate, UPDATE);
   }
   function stopPlaying() {
     // stop_playing rests the needle and stops the song (VA 0x639633).

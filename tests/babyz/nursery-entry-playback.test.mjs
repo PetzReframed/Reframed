@@ -797,16 +797,20 @@ test("the goal drawn after a landing starts its frames in the hand-off update an
 
 test("with reduced motion a still pickup advances the clock until release or room exit", () => {
   const frames = ["entry-reference-0", "held-reference-0", "held-reference-1", "held-still-0", "landing-0", "landing-1"];
-  const storage = {dataset: {}, minuteOffset: 96};
+  const beats = [];
+  const storage = {dataset: {}, minuteOffset: 96, dispatchEvent(event) {
+    if (event.type === "babyz-record-beat") beats.push(this.shellFrame());
+  }};
   const baby = heldBaby(frames, {reduced: true, storage});
   baby.press(60, 110);
   const position = baby.room.transform;
-  assert.equal(storage.minuteFrame(), 96);
+  assert.equal(storage.shellFrame(), 96);
   for (const frame of [97, 98, 99]) {
     assert.equal(baby.tick(), "held-reference-0");
     assert.equal(baby.room.transform, position);
-    assert.equal(storage.minuteFrame(), frame);
+    assert.equal(storage.shellFrame(), frame);
   }
+  assert.deepEqual(beats, [98]);
   assert.equal(storage.biorhythms().active, 3);
   baby.release(60, 110);
   assert.equal(baby.room.href, "#landing-1");
@@ -814,7 +818,7 @@ test("with reduced motion a still pickup advances the clock until release or roo
   // A fresh pickup cancels the landing before the planner can resume.
   baby.press(60, 110);
   assert.equal(baby.tick(), "held-reference-0");
-  assert.equal(storage.minuteFrame(), 100);
+  assert.equal(storage.shellFrame(), 100);
   assert.equal(baby.resumes, 0);
   baby.binding.stop();
   assert.deepEqual(baby.timers, []);

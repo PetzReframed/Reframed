@@ -784,7 +784,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       session.removeItem(HOUSE_MINUTE);
       const next = JSON.parse(pending);
       if (kept && baby && next?.id === baby.id && next.day === day) {
-        if (Number.isInteger(next.frame) && next.frame > 0 && next.frame < 840) section.minuteOffset = next.frame;
+        // Seven minutes repeat both the 840-update care clock and the 98-update Record Player beat.
+        if (Number.isInteger(next.frame) && next.frame > 0 && next.frame < 7 * 840) {
+          section.minuteOffset = next.frame % 840;
+          section.musicOffset = next.frame - section.minuteOffset;
+        }
         if (next.first === first) continuing = next.care;
       }
     } catch {
@@ -1170,7 +1174,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const companions = new Map();
   function continueHouse(id) {
     try {
-      const frame = section.minuteFrame?.();
+      const frame = section.shellFrame?.() % (7 * 840);
       const care = Object.fromEntries([visitRecord(), ...Array.from(companions.values(), guest => guest.visitRecord())]);
       getSession().setItem(HOUSE_MINUTE, JSON.stringify({id, day, frame, first, care}));
     } catch {

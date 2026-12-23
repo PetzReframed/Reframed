@@ -185,7 +185,7 @@ test("a staggered landing keeps the offer check on the same seventh shell frame"
   for (const [minuteOffset, offerAfter, reach] of [[0, 6, 21], [3, 6, 21], [3, 7, 28]]) {
     const landed = minuteOffset + 2;
     const baby = floorBaby({minuteOffset, words: [0, 0, ...talk(reach - landed - 1), 300]});
-    const frame = baby.nodes["babyz-storage"].minuteFrame;
+    const frame = baby.nodes["babyz-storage"].shellFrame;
     assert.deepEqual(baby.land(), [["landing-1"], ["planner-0"]]);
     assert.equal(frame(), landed);
     assert.deepEqual(baby.updates(offerAfter - landed), [["planner-1"], ...sitting(offerAfter - landed - 1)]);

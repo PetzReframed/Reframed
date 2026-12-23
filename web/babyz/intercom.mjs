@@ -2487,11 +2487,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   const handEvent = (event, wave) => toy.ownerDocument.dispatchEvent?.(
     new CustomEvent("babyz-event-to-all", {detail: {event, toy, fromHand: true, ...(wave && {wave})}}));
   // RunUpdate lowers the count at 0x45a0 on every 14th shell update for the piano, at 0x4538 on every 28th for
-  // the drum (Floor Piano RVA 0x1464, Drum RVA 0x13b0). Estimate these boundaries from the 30 ms shell timer
-  // on a hit or room change, without waking an idle instrument or counting time in a room the player has left.
+  // the drum (Floor Piano RVA 0x1464, Drum RVA 0x13b0). Read the house clock on a hit or room change,
+  // without waking an idle instrument. Only standalone scenes need the elapsed-time estimate.
   let played = 0, lastPeriod = null;
   function decayPlayed() {
-    const period = Math.floor((clock.performance?.now() ?? 0) / ((piano ? 14 : 28) * 30));
+    const frame = toy.ownerDocument.getElementById?.("babyz-storage")?.shellFrame?.() ??
+      (clock.performance?.now() ?? 0) / 30;
+    const period = Math.floor(frame / (piano ? 14 : 28));
     if (lastPeriod !== null) played = Math.max(0, played - (period - lastPeriod));
     lastPeriod = scene.closest?.("[hidden]") ? null : period;
   }

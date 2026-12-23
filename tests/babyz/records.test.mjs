@@ -1863,6 +1863,31 @@ test("leaving the Family Room stops the song and returning resumes only the reco
   assert.deepEqual(room.pushes, [[17, [80, 180]], [17, [80, 180]], [13, [80, 180]]]);
 });
 
+test("the house sends a playing record's next sound on the shell boundary, even just after starting", () => {
+  const room = familyRoom();
+  const house = room.doc.getElementById("babyz-storage");
+  house.shellFrame = () => 97;
+  const beat = () => house.dispatchEvent(new Event("babyz-record-beat"));
+  beat();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  assert.deepEqual(room.pushes.splice(0), [[17, [80, 180]]]);
+  beat();
+  assert.deepEqual(room.pushes.splice(0), [[13, [80, 180]]]);
+  room.update(98);
+  assert.deepEqual(room.pushes, []);
+  room.scene.matches = selector => selector === "[hidden]" || FakeNode.prototype.matches.call(room.scene, selector);
+  beat();
+  delete room.scene.matches;
+  Object.assign(room.audios[0], {ended: true, paused: true});
+  beat();
+  assert.deepEqual(room.pushes, []);
+  room.rightPress([100, 200]);
+  beat();
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [13, [80, 180]]]);
+});
+
 test("the player sends event 17 as a song starts and event 13 every 98th update while it plays", () => {
   const room = familyRoom();
   room.press([220, 20], 1000);

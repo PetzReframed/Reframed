@@ -244,7 +244,7 @@ Every path ends in `AlpoSprite::RunClicks` (VA `0x64029f`), which gives a toy th
 
 **Port addition.** Tab to the piano and press **1** through **7** to play the corresponding key, from left to right. Each number plays one note for four updates, just like a baby's strike. Another note restarts that time. A press on the piano or a pickup takes over immediately.
 
-The page counts notes from a press, the keyboard, a crawl and the baby's music together. At the [requested 30 ms interval](autonomous-play.md#update-timing), the four updates of a keyboard or baby strike take 120 ms. The piano loses one note every 14 updates (420 ms) and the [Drum](#the-drum) one beat every 28 (840 ms). On a hit or a change of room, the page estimates how many of these intervals have passed from the page clock. Time in a room the player has left does not count.
+The page counts notes from a press, the keyboard, a crawl and the baby's music together. At the [requested 30 ms interval](autonomous-play.md#update-timing), the four updates of a keyboard or baby strike take 120 ms. The piano loses one note every 14 updates (420 ms) and the [Drum](#the-drum) one beat every 28 (840 ms). On a hit or a change of room, the house counts the boundaries crossed on its update clock. A standalone scene estimates them from elapsed time. Time in a room the player has left does not count.
 
 - A fresh press plays its key immediately, even during a baby's note. The original waits for a held button in that case. Both sample a held finger once per update while a key plays. A release on the page stops the keys immediately.
 - A lift that the browser cancels puts the piano back where it lay, with no key playing, because the key that the press played stopped with the lift.
@@ -1407,6 +1407,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ## Bugs
 
+- [The Record Player and instruments drifted off the house clock](bugs/port/music-clock.md)
 - [A baby could miss a toy offered just after landing](bugs/port/offer-clock.md)
 ### Original
 

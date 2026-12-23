@@ -183,6 +183,26 @@ test("a crawling baby can start a note under a press in the gap between piano ke
   assert.deepEqual(sounds, ["babyz-floor-piano-key7"]);
 });
 
+test("piano notes age on the house clock even if a long pause separates two hits", () => {
+  const events = [], piano = pianoToy([], events);
+  let frame = 13, now = 0;
+  const {clock} = clockWith(keptIn(new Map()), noDraw, 120);
+  piano.ownerDocument.getElementById = id => id === "babyz-storage" && {shellFrame: () => frame};
+  clock.performance = {now: () => now};
+  bindNurseryToy(piano, clock);
+  const hit = () => piano["babyz-piano-hit"]({detail: {key: 2}});
+  hit();
+  now = 60000;
+  hit();
+  hit();
+  hit();
+  hit();
+  frame++;
+  hit();
+  hit();
+  assert.deepEqual(events.map(([event]) => event), [13, 13, 17, 13, 13, 13, 17]);
+});
+
 test("a crawl plays a random key for four updates and the count loses one note every 14 updates in the room", () => {
   const sounds = [], events = [], piano = pianoToy(sounds, events);
   let now = 0, hidden = false;

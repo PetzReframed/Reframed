@@ -2208,6 +2208,20 @@ test("a seat cry from before a group change counts until exactly 30 seconds have
   }
 });
 
+test("the Record Player still reaches the next beat while the lead baby stays in a crib", () => {
+  const beats = [];
+  const visit = {dataset: {}, minuteOffset: 67, dispatchEvent(event) {
+    if (event.type === "babyz-record-beat") beats.push(this.shellFrame());
+  }};
+  const baby = putToBed(nursery({visit, words: [9, 0, 0, 0, 0, 0, 0, 200]}));
+  baby.ticks(26);
+  assert.equal(baby.binding.staysBehind(), true);
+  const next = (Math.floor(visit.shellFrame() / 98) + 1) * 98;
+  beats.length = 0;
+  baby.ticks(next - visit.shellFrame() + 1);
+  assert.deepEqual(beats, [next]);
+});
+
 test("the next crib visit keeps a pending status change until the player comes back", () => {
   const visit = {dataset: {}};
   const first = putToBed(nursery({visit, words: [9, 0, 0, 0, 0, 0, 0, 200]}));
@@ -2218,7 +2232,7 @@ test("the next crib visit keeps a pending status change until the player comes b
   const resumeCrib = visit.cribStay();
   assert.equal(resumeCrib.status, 2);
   assert.equal(resumeCrib.list.status, 1);
-  const next = {dataset: {continuingVisit: "true"}, resumeCrib, minuteOffset: visit.minuteFrame()};
+  const next = {dataset: {continuingVisit: "true"}, resumeCrib, minuteOffset: visit.shellFrame() % 840};
   assert.ok(next.minuteOffset > 0);
   const baby = nursery({visit: next, words: Array(15).fill(0), energy: 68});
   assert.ok(baby.binding.restoreCrib());
