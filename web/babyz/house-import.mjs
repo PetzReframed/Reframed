@@ -2,7 +2,7 @@
 // still owns its own copy, offsets and exact appearance (babyz/storage.md).
 import {BOOK_NAME_LIMIT, bookNames, typedBookName} from "./book-plan.mjs";
 import {createWardrobe} from "./clothing.mjs";
-import {nativeWardrobe, readCareFields, validAge, validDevelopment, validDiaperClock, validFoodChoice, validToyChoice,
+import {nativeWardrobe, readCareFields, validAge, validDevelopment, validDiaperClock, validFoodPreference, validToyChoice,
   validVisits} from "./care-fields.mjs";
 import {BABY_STEM_LIMIT, hasStockPortraits, readBabySaveParts, renameBabySave, savedBabyAppearance, validBabyStem}
   from "./save-copy.mjs";
@@ -56,7 +56,7 @@ function checkAdoption(data, catalog, matches) {
       (diaper !== undefined && diaper !== 0 && diaper !== 1) ||
       (illness !== undefined && (!only(illness, ["sick", "spots"]) || typeof illness.sick !== "boolean" ||
         (illness.spots !== null && (typeof illness.spots !== "string" || !/^[01]{17}$/.test(illness.spots))))) ||
-      (favoriteFood !== undefined && !validFoodChoice(favoriteFood)) ||
+      (favoriteFood !== undefined && !validFoodPreference(favoriteFood)) ||
       (favoriteToy !== undefined && (!only(favoriteToy, ["concept", "time"]) || !validToyChoice(favoriteToy)))) {
     throw new Error("This adoption has invalid care or development records.");
   }

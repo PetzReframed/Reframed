@@ -25,13 +25,13 @@ import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExa
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {bookName} from "./book-plan.mjs";
 import {BABYZ_PHOTO_PREFIX, BABYZ_PHOTO_LIMIT} from "./photos.mjs";
-import {readCareFields} from "./care-fields.mjs";
+import {readCareFields, validFoodPreference} from "./care-fields.mjs";
 import {adoptionProgress} from "./house-import.mjs";
 import {roomToyPlan} from "./room-restore.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {mergeRecordLibraries, readRecordLibrary, RECORDS_KEY} from "./record-library.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
-  babyzEntries, babyzRelationsKey, babyzRoomStateKey, babyzToyKey, babyzStorageKey, houseBaby, keptBabies, readAdoption, readMeetings,
+  babyzEntries, babyzFavoriteFoodKey, babyzRelationsKey, babyzRoomStateKey, babyzToyKey, babyzStorageKey, houseBaby, keptBabies, readAdoption, readMeetings,
   BABYZ_KITCHEN_FOODS, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, playmateIds, validAppearance} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
@@ -80,6 +80,9 @@ function checkHousehold(settings, babies, houseFirst, unreadableIds) {
   const visiting = new Set();
   for (const [key, value] of settings) {
     if (key === RECORDS_KEY) readRecordLibrary(value);
+    if (key.startsWith(babyzFavoriteFoodKey("")) && !validFoodPreference(JSON.parse(value))) {
+      throw new Error("Invalid favorite food or choice time.");
+    }
     if (!key.startsWith(GRANDMA_PREFIX)) continue;
     const id = key.slice(GRANDMA_PREFIX.length);
     if (value !== "1" || id === selected) throw new Error("Invalid visit to Grandma's House.");

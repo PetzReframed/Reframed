@@ -9,7 +9,7 @@ import {addRecord, readRecordLibrary, RECORDS_KEY} from "../../web/babyz/record-
 import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup, restoreRoomToys} from "../../web/babyz/backup.mjs";
 import {keepBook} from "../../web/babyz/book-plan.mjs";
 import {ADOPTION_PREFIX, BABYZ_ROOMS, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, IMPORT_PREFIX, babyzBabyKey,
-  babyzEntries, babyzRelationsKey, houseBabies, houseBaby, housePlaymates, keepBaby, readMeetings, resetBabyzStorage}
+  babyzEntries, babyzFavoriteFoodKey, babyzRelationsKey, houseBabies, houseBaby, housePlaymates, keepBaby, readMeetings, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
 import {adoptionUuid, babyDownloadName, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "../../web/babyz/save-layout.mjs";
@@ -474,6 +474,21 @@ test("too many settings stop both a download and a restore before any changes", 
   const storage = memoryStorage([["babyz:area", "Kitchen"]]), before = babyzEntries(storage);
   await assert.rejects(restoreBabyzBackup({file, storage}), /Settings backup holds more/);
   assert.deepEqual(babyzEntries(storage), before);
+});
+
+test("a malformed food choice or time cannot replace the household from a valid ZIP", async () => {
+  const key = babyzFavoriteFoodKey(await sha256(authoredBaby()));
+  const storage = memoryStorage([["babyz:area", "Kitchen"], [key, "116"]]), before = babyzEntries(storage);
+  for (const choice of [{concept: 107, time: 1}, {concept: 109, time: -1}, {concept: -1, time: 0x80000000},
+    {concept: 108, time: 4, extra: true}]) {
+    const entries = [[key, JSON.stringify(choice)]];
+    await assert.rejects(exportBabyzBackup({storage: memoryStorage(entries)}), /favorite food/);
+    const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+    const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+      settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
+    await assert.rejects(restoreBabyzBackup({storage, file}), /favorite food/);
+    assert.deepEqual(babyzEntries(storage), before);
+  }
 });
 
 test("restoring settings cannot leave retained imports too large for the next backup", async () => {

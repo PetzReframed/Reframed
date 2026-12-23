@@ -11568,10 +11568,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // PickNewFavoriteCurrentFood (0x58fa3a-0x58fb11) tries the foods that pass DoIHateConcept.
     const foods = [BOTTLE_CONCEPT, ...Object.values(HAND_FOOD_CONCEPT)];
     const next = choose ? chooseConcept(foods.filter(food => !dislikesFood(food))) : -1;
-    if (baby.favoriteFood !== next) {
-      baby.favoriteFood = next;
-      onFeeding?.("favorite-food", {concept: next});
-    }
+    // The original dates every draw, even the same food or no food (0x58fb19–0x58fb37).
+    baby.favoriteFood = next;
+    onFeeding?.("favorite-food", {concept: next, time: now()});
   }
   function pickFavoriteToy(choose) {
     // PickNewFavoriteCurrentToy (0x58f822) tries every concept from 88 through 107. An existing

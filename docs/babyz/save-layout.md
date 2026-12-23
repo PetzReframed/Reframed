@@ -188,7 +188,7 @@ The comparison with stock allows a different palette index from 0 through 255 fo
 
 ## Current favorites
 
-The same 33 bytes hold the [favorite toy](autonomous-play.md#what-the-baby-wants), its choice time in seconds and the [favorite food](feeding.md#hunger-and-fatness-over-time) at offsets 9, 13 and 17 from the load count. `PetzInfo::StreamOut` writes these as three four-byte integers (`0x601509`, `0x60151d`, `0x601532`). The toy time matters even when the choice is empty. It governs a food preference draw on the next load.
+The same 33 bytes hold the [favorite toy](autonomous-play.md#what-the-baby-wants), its choice time, the [favorite food](feeding.md#hunger-and-fatness-over-time) and the food choice time at offsets 9, 13, 17 and 21 from the load count. `PetzInfo::StreamOut` writes these as four four-byte integers (`0x601509`, `0x60151d`, `0x601532`, `0x601547`). Both times count seconds. The toy time matters even when the choice is empty. It governs a food preference draw on the next load.
 
 The page accepts toy concepts 88 through 107, food concepts 108 through 116 and −1 to clear either choice. A toy and its time transfer together when the time fits a nonnegative signed 32-bit integer. An unrecognized original value stays untouched. The page leaves the initial fatness, the following fields and the counted lists unchanged.
 

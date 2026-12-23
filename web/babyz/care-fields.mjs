@@ -360,17 +360,24 @@ export function validFoodChoice(concept) {
   return Number.isInteger(concept) && (concept === -1 || concept >= 108 && concept <= 116);
 }
 
+// Older houses saved just the concept. A new draw keeps the pair in one setting.
+export function validFoodPreference(value) {
+  return validFoodChoice(value) || (validFoodChoice(value?.concept) && Object.keys(value).length === 2 &&
+    Number.isInteger(value.time) && value.time >= 0 && value.time <= 0x7fffffff);
+}
+
 export function validToyChoice(choice) {
   return Number.isInteger(choice?.concept) && (choice.concept === -1 || choice.concept >= 88 && choice.concept <= 107) &&
     Number.isSafeInteger(choice.time) && choice.time >= 0;
 }
 
-// PetzInfo::StreamOut writes the toy, its time in seconds and the food after the initial fatness
-// (0x601509, 0x60151d, 0x601532). The counted lists of likes and dislikes follow separately.
+// PetzInfo::StreamOut writes the toy and food with separate times after the initial fatness.
+// PickNewFavoriteCurrentFood stores +0x95490 and +0x95494 even on a repeat (0x58fb11–0x58fb37).
 function savedFavorites(view, sick) {
   const toy = {concept: view.getInt32(sick + 5, true), time: view.getInt32(sick + 9, true)};
-  const food = view.getInt32(sick + 13, true);
-  return {favoriteToy: validToyChoice(toy) ? toy : null, favoriteFood: validFoodChoice(food) ? food : null};
+  const food = view.getInt32(sick + 13, true), time = view.getInt32(sick + 17, true);
+  return {favoriteToy: validToyChoice(toy) ? toy : null, favoriteFood: validFoodChoice(food) ? food : null,
+    favoriteFoodTime: validFoodChoice(food) && time >= 0 ? time : null};
 }
 
 export const validAge = age => Number.isInteger(age) && age >= 0 && age <= 100;
@@ -460,7 +467,8 @@ export function adoptionFields(care) {
 // savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
 // SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
 export function editCareFields(bytes, changes, spotLists,
-                               {illness, diaper, diaperClock, favoriteFood, favoriteToy, development, age, visits, playedAt} = {}) {
+                               {illness, diaper, diaperClock, favoriteFood, favoriteFoodTime, favoriteToy,
+                                development, age, visits, playedAt} = {}) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -498,6 +506,10 @@ export function editCareFields(bytes, changes, spotLists,
     if (favoriteFood != null && original.favoriteFood !== null) {
       if (!validFoodChoice(favoriteFood)) throw new Error("Invalid saved food choice.");
       view.setInt32(at.sick + 13, favoriteFood, true);
+      if (favoriteFoodTime != null && original.favoriteFoodTime != null) {
+        if (!validFoodPreference({concept: favoriteFood, time: favoriteFoodTime})) throw new Error("Invalid saved food time.");
+        view.setInt32(at.sick + 17, favoriteFoodTime, true);
+      }
     }
     if (favoriteToy != null && original.favoriteToy !== null) {
       if (!validToyChoice(favoriteToy) || favoriteToy.time > 0x7fffffff) throw new Error("Invalid saved toy choice.");

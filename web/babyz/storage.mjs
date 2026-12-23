@@ -42,7 +42,7 @@ export const babyzClothesKey = id => BABYZ_STORAGE_PREFIX + "clothes:" + id;
 // {"sick":true or false,"spots":null or seventeen "0" or "1"}: whether it has caught the illness and which of its
 // spots show, as the original keeps a byte and the spots' sizes in the baby's information.
 export const babyzIllnessKey = id => BABYZ_STORAGE_PREFIX + "illness:" + id;
-// The current favorite food at PetzInfo +0x95490, concept 108 through 116, or -1 for none.
+// Current food and choice time (+0x95490 and +0x95494). Older records keep just the concept or -1 for none.
 export const babyzFavoriteFoodKey = id => BABYZ_STORAGE_PREFIX + "favorite-food:" + id;
 // The current favorite toy and the time that choice was made (PetzInfo +0x95488 and +0x9548c).
 export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" + id;

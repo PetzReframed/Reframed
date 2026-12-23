@@ -11,7 +11,7 @@
 //   next load puts on #held-audio.
 // - A babyz-development event keeps the four stages, minutes out today and days out for at least five minutes.
 // - A babyz-word-strength event keeps one heard word's changes to the baby's word strengths.
-// - A babyz-favorite-food event, detail {concept}, updates the favorite on the next visit. The separate food
+// - A babyz-favorite-food event, detail {concept, time}, keeps the choice and its time. The separate food
 //   want lasts only during play (babyz/feeding.md#hunger-and-fatness-over-time).
 // - A babyz-favorite-toy event, detail {concept, time}, keeps the toy choice and its time in seconds.
 // - A babyz-clothes event, detail the state of the baby's wardrobe (clothing.mjs), keeps what the baby wears under
@@ -32,7 +32,7 @@ import {bookKey, storedBookKey, typedBookName} from "./book-plan.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
 import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWordMemory, readCareFields, readSavedCare,
   restoreFamiliarToys, restoreNewSpots, restorePlaymates, transferFamiliarToys, transferFirstWords, transferNewSpots, transferPlaymates,
-  validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
+  validAge, validDevelopment, validDiaperClock, validFoodPreference, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {adoptionUuid, babyDownloadName, parseAdoptionCode, readBabySaveParts, renameBabySave, replaceBabyPortrait,
@@ -476,7 +476,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (!companion) section.dataset.room = room;
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
-  let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy, development;
+  let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteFoodTime, favoriteToy, development;
   let age, visits, keepProgress, progressRecord, progressCard, memory, preparedWords = false, rested = false;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
@@ -560,7 +560,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   // A browser can keep a time beyond the signed 32-bit range. Keep the two toy fields together.
   const transferFields = () => ({illness, diaper, diaperClock: savedCare?.diaperClock ? diaperClock() : undefined,
-    favoriteFood, development, age, visits,
+    favoriteFood, favoriteFoodTime, development, age, visits,
     favoriteToy: favoriteToy?.time <= 0x7fffffff ? favoriteToy : null});
   function saveNative(changes, playedAt) {
     if (changes) baby.save = editCareFields(baby.save, changes, spotLists, {...transferFields(), playedAt});
@@ -574,8 +574,15 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   // Older pages kept these choices only in browser settings. Carry newer values into the next copy.
   function loadFavorites() {
-    const food = previous.get(babyzFavoriteFoodKey(baby.id));
-    if (String(Number(food)) === food && validFoodChoice(Number(food))) favoriteFood = Number(food);
+    try {
+      const food = JSON.parse(previous.get(babyzFavoriteFoodKey(baby.id)));
+      if (validFoodPreference(food)) {
+        favoriteFood = food.concept ?? food;
+        favoriteFoodTime = food.time;
+      }
+    } catch {
+      // A damaged food choice must not hide the toy choice.
+    }
     try {
       const toy = JSON.parse(previous.get(babyzFavoriteToyKey(baby.id)));
       if (validToyChoice(toy)) favoriteToy = toy;
@@ -583,7 +590,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // A broken browser record leaves the saved choice intact.
     }
     const oldToy = savedCare?.favoriteToy;
-    return (savedCare?.favoriteFood != null && favoriteFood != null && favoriteFood !== savedCare.favoriteFood) ||
+    return (savedCare?.favoriteFood != null && favoriteFood != null && (favoriteFood !== savedCare.favoriteFood ||
+      (savedCare.favoriteFoodTime != null && favoriteFoodTime != null && favoriteFoodTime !== savedCare.favoriteFoodTime))) ||
       (oldToy && favoriteToy?.time <= 0x7fffffff &&
        (favoriteToy.concept !== oldToy.concept || favoriteToy.time !== oldToy.time));
   }
@@ -1006,11 +1014,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   showFavorites();
   doc.addEventListener("babyz-request", ({detail}) => progressCard?.wants(detail.concept));
   doc.addEventListener("babyz-favorite-food", event => {
-    const concept = event.detail?.concept;
-    if (!baby || !validFoodChoice(concept)) return;
+    const {concept, time} = event.detail ?? {};
+    const choice = time === undefined ? concept : {concept, time};
+    if (!baby || !Number.isInteger(concept) || !validFoodPreference(choice)) return;
     favoriteFood = concept;
+    favoriteFoodTime = time;
     showFavorites();
-    keepSetting(babyzFavoriteFoodKey(baby.id), String(concept), savedCare?.favoriteFood != null);
+    keepSetting(babyzFavoriteFoodKey(baby.id), JSON.stringify(choice), savedCare?.favoriteFood != null);
   });
   doc.addEventListener("babyz-favorite-toy", event => {
     if (!baby || !validToyChoice(event.detail)) return;
@@ -2256,7 +2266,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const pox = care?.illness.spots === null && illness?.spots ? readCareFields(copy).brains[6] : 0;
         const keepSpots = pox > 0 && pox < 100;
         if (keepSpots) care.illness.spots = illness.spots;
-        const choices = [care?.favoriteFood != null && "favorite food", care?.favoriteToy && "favorite toy and its time"]
+        const choices = [care?.favoriteFood != null && (care.favoriteFoodTime == null ? "favorite food" : "favorite food and its time"),
+                         care?.favoriteToy && "favorite toy and its time"]
           .filter(Boolean).join(" and ");
         if (!confirm("Replace the saved care progress for " + name + " with this copy? " +
           (renamed ? "The copy is named " + sourceName + ". The current name and Baby Book will stay here. " : "") +
@@ -2309,7 +2320,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         } else if (care?.development || care?.age != null) {
           settings.push([babyzDevelopmentKey(baby.id), progressRecord(launchDay(now()))]);
         }
-        if (care?.favoriteFood != null) settings.push([babyzFavoriteFoodKey(baby.id), String(care.favoriteFood)]);
+        if (care?.favoriteFood != null) {
+          const food = care.favoriteFoodTime == null ? care.favoriteFood : {concept: care.favoriteFood, time: care.favoriteFoodTime};
+          settings.push([babyzFavoriteFoodKey(baby.id), JSON.stringify(food)]);
+        }
         if (care?.favoriteToy) settings.push([babyzFavoriteToyKey(baby.id), JSON.stringify(care.favoriteToy)]);
         // A full store can leave browser-only changes in this visit. Save them in
         // the same transaction, giving fields restored from the file precedence.

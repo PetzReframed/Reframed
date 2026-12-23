@@ -705,10 +705,12 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x58fde4, "add", "ecx, 0x954ac"), (0x58fe0b, "cmp", "dword ptr [ecx + 0x95490], -1"),
                    (0x58fe90, "call", "0x4f9165"), (0x58fa3a, "mov", "dword ptr [ebp - 0x10], 0x6c"),
                    (0x58fa4c, "cmp", "dword ptr [ebp - 0x10], 0x74"), (0x58fa64, "call", "dword ptr [edx + 0x9d4]"),
-                   (0x58fadd, "call", "0x4f9165"), (0x58fb11, "mov", "dword ptr [ecx + 0x95490], edx")])
+                   (0x58fadd, "call", "0x4f9165"), (0x58fb11, "mov", "dword ptr [ecx + 0x95490], edx"),
+                   (0x58fb19, "call", TIME), (0x58fb37, "mov", "dword ptr [eax + 0x95494], edx")])
         # PetzInfo writes both the single field and the second favorite list. IsThisSpriteAFavorite
         # checks the sprite's concept against both when testing comfort.
-        self.same([(0x601532, "add", "edx, 0x95490"), (0x6015db, "mov", "edx, dword ptr [ecx + 0x954b0]"),
+        self.same([(0x601532, "add", "edx, 0x95490"), (0x601542, "push", "4"), (0x601547, "add", "eax, 0x95494"),
+                   (0x601550, "call", "dword ptr [0x6c8308]"), (0x6015db, "mov", "edx, dword ptr [ecx + 0x954b0]"),
                    (0x5908ef, "cmp", "dword ptr [ecx + 0x95490], eax"),
                    (0x5909b5, "mov", "esi, dword ptr [ecx + 0x954ac]"),
                    (0x5909cc, "cmp", "dword ptr [esi + ecx*4], eax")])

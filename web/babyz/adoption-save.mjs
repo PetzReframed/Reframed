@@ -41,11 +41,11 @@ function careRecord({baby, development, diaper, illness, favoriteToy, favoriteFo
   bytes[at++] = diaper ?? 0;
   integers(clock?.time ?? 0, sizes.length, ...sizes, paints.length, ...paints, development.visits);
   bytes[at++] = Number(illness?.sick ?? false);
-  // The house tracks toy choice time, but only the current food and no favorite
-  // spoken word. InitNewBabySprite records a timestamp even for an empty choice.
-  const foodTime = favoriteFood == null || favoriteFood === -1 ? adoptedTime : baby.care.savedTime;
+  // Keep the old transfer defaults for adoptions saved before food choices carried a time.
+  const food = favoriteFood?.concept ?? favoriteFood ?? -1;
+  const foodTime = favoriteFood?.time ?? (food === -1 ? adoptedTime : baby.care.savedTime);
   integers(baby.initialFatness, favoriteToy?.concept ?? -1, favoriteToy?.time ?? adoptedTime,
-           favoriteFood ?? -1, foodTime, -1, adoptedTime);
+           food, foodTime, -1, adoptedTime);
   integers(0, 0, 0, hated.length, ...hated);
   integers(0, 0); // The house adds known playmates after dressing the baby.
   at += 256; // Two remembered garment names, filled by nativeWardrobe.
