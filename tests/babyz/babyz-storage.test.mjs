@@ -6772,6 +6772,34 @@ for (const layout of ["missing", "unrecognized"]) {
   });
 }
 
+test("Restore after midnight dates a partial import by whether its age came from the file", async () => {
+  const first = await sha256(authoredBaby()), midnight = Math.trunc(new Date(2002, 0, 2).getTime() / 1000);
+  for (const nativeAge of [true, false]) {
+    const storage = memoryStorage();
+    let time = midnight - 60;
+    const open = () => fileManagerHouse(first, storage, {now: () => time});
+    const options = {role: "other", saved: time};
+    const save = nativeAge ? fullBaby({...options, development: {stages: [11, 1, 0, 4], minutes: 6, days: 2}}) :
+      authoredBaby(options);
+    const file = new File([save], readBabySave(save) + ".baby");
+    await open().importBaby(file);
+    const page = open(), id = page.list.value;
+    page.develop({stages: [1, 1, 6, 4], minutes: 5, days: 2});
+    page.age();
+    time = midnight + 60;
+    const chooser = page.nodes["babyz-restore-file"];
+    chooser.files = [file];
+    await chooser.change();
+    assert.equal(page.reloads, 1, page.status());
+    assert.equal(JSON.parse(storage.getItem(babyzDevelopmentKey(id))).day, nativeAge ? 1 : 0);
+    // A restored age replaces the visit's age. Browser-only growth still gets exactly one new day.
+    for (let visit = 0; visit < 2; visit++) {
+      const {development, minutesOut, daysOut, age} = open().nodes["babyz-storage"].dataset;
+      assert.deepEqual([development, minutesOut, daysOut, age], ["1,1,6,4", nativeAge ? "5" : "0", "2", nativeAge ? "12" : "24"]);
+    }
+  }
+});
+
 test("the first visit keeps a save's minutes and only a different day of launch resets them", async () => {
   const start = {minutes: 4, days: 1, stages: [0, 0, 0, 1]};
   const next = {minutes: 5, days: 2, stages: [1, 1, 0, 4]};

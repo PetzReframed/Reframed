@@ -2343,8 +2343,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (care) settings.push([babyzIllnessKey(baby.id), JSON.stringify(care.illness)]);
         if (care?.clothes) settings.push([babyzClothesKey(baby.id), JSON.stringify(care.clothes)]);
         if (care?.diaper != null) settings.push([babyzDiaperKey(baby.id), String(care.diaper)]);
-        if (browserGrowth || care?.development || care?.age != null) {
-          settings.push([babyzDevelopmentKey(baby.id), progressRecord(browserGrowth ? day : launchDay(now()), drifts)]);
+        // An imported copy can restore age even when its stages stay in the browser.
+        // Keep the earlier launch day only when neither part comes from the file.
+        const restoresGrowth = care?.development != null || care?.age != null;
+        if (browserGrowth || restoresGrowth) {
+          settings.push([babyzDevelopmentKey(baby.id), progressRecord(restoresGrowth ? launchDay(now()) : day, drifts)]);
         }
         if (care?.favoriteFood != null) {
           const food = care.favoriteFoodTime == null ? care.favoriteFood : {concept: care.favoriteFood, time: care.favoriteFoodTime};

@@ -12,6 +12,8 @@ Waiting at home preserves skills, days of practice, visits, care and the last sa
 
 Adding a `.baby` through File Manager records the local day of the import with the file and roster entry. This also works if the tab stays open across midnight. Previously a baby added without starting a visit could miss its first new day and keep yesterday's practice minutes. A backup made immediately after import carries the same day. If storage refuses the day, the entire addition rolls back.
 
+Some imported files have a readable age but unrecognized skill levels. Restoring one after midnight used to advance the restored age immediately on reload. **Restore** now dates the age to the day of the restore and keeps the browser's skill levels and play time. If the file carries neither age nor development, the browser keeps the earlier launch day. The next launch then advances age once and clears only the daily minutes.
+
 ## Checks
 
 [Generated household tests](../../../../tests/babyz/babyz-storage.test.mjs) cover repeated openings, skipped days, a returning playmate, Grandma's House, two imported layouts and a refused save. [The installation check](../../../../tests/babyz/test_installed_locomotion.py) follows the original loop and its day check. [The feeding check](../../../../tests/babyz/test_installed_feeding.py) covers the age calculation.
