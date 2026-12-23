@@ -501,7 +501,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby forgot its last seat cry when the play group changed](bugs/port/seat-cries-after-group-change.md) | Changing playmates keeps the remaining time on a recent request to get out of a seat. |
 | [Two imports could fill the last slot twice](bugs/port/import-limit-after-confirmation.md) | An import checks room in the household again after confirmation. |
 | [File Manager could open a namesake after a restore](bugs/port/file-manager-starter-identity.md) | Reopen the list if another tab replaced the starter baby. |
-| [Phones could miss a lift or a replay](bugs/port/touch-secondary-actions.md) | Use Right tap before a lift in the Clothes Closet or during standing practice, or to replay a record. |
+| [Phones could miss a lift or a replay](bugs/port/touch-secondary-actions.md) | Use Right tap to lift a baby during standing practice or in the Clothes Closet, replay a record or choose a picture for a frame. |
 | [A retake could leave the camera stuck](bugs/port/retake-auto-save.md) | A new shot keeps the Auto Save selection and closes the preview after a successful automatic save. |
 | [A Medicine Bottle stayed silent when a baby played with it](bugs/port/medicine-bottle-foley.md) | A baby using the bottle or a hard enough hit on the floor plays its drop sound. |
 | [Imported textures could lose their colors or hide paint](bugs/port/remapped-baby-textures.md) | Known bitmap names can use the saved full or partial palette remap on the body, hair and paint. |

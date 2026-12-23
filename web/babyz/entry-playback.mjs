@@ -12277,6 +12277,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       rightPickup = false;
     });
     scene.addEventListener("pointerdown", event => {
+      // Mouse and touch can each have a primary pointer. BabySprite::RunClicks
+      // checks one shared user grab before a pickup or take-off (0x586a08).
+      if (hands.size > 1) {
+        for (const pose of hands.keys()) if (pose.dataset.held === "true") return;
+      }
       if (event.isPrimary && (event.buttons & 1)) input.primary = event.pointerId;
       rightPickup = false;
       if (scene.querySelector?.('[data-held="true"]')?.dataset?.babyHolder) return;

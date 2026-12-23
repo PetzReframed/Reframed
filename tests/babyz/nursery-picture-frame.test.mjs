@@ -67,6 +67,54 @@ test("a frame taken from the Attic opens its own BMP picker in the room where th
   assert.deepEqual(shown[1], ["data:image/png;base64,chosen", true]);
 });
 
+test("Right tap chooses a picture once on release without picking up the frame", () => {
+  const room = {hidden: false}, scene = {dataset: {}, querySelector: () => null, closest: () => room};
+  const frame = Object.assign(new EventTarget(), {dataset: {}, closest: () => scene,
+    setPointerCapture(id) { this.captured = id; }});
+  const input = new EventTarget(), canvas = {dataset: {palette: Array(256).fill("#000000").join(",")}};
+  let choices = 0, grabs = 0;
+  const doc = {getElementById: () => ({content: {}}),
+    importNode: () => ({querySelector: tag => ({input, canvas})[tag]}),
+    dispatchEvent({type, detail}) {
+      assert.equal(type, "babyz-select-picture");
+      choices++;
+      detail.choice = null;
+    }};
+  bindPictureCopy(doc, {frame, width: 40, height: 30}, null);
+  frame.addEventListener("pointerdown", event => { if (event.button === 0) grabs++; });
+  const send = (type, extra = {}) => frame.dispatchEvent(Object.assign(new Event(type, {cancelable: true}),
+    {pointerId: 3, pointerType: "touch", button: 0, isPrimary: true, ...extra}));
+  const tap = () => assert.equal(send("pointerdown", {babyzRightTap: true}), false);
+  tap();
+  assert.equal(frame.captured, 3);
+  send("pointerup", {pointerId: 4});
+  assert.equal(send("contextmenu"), false);
+  assert.equal(choices, 0);
+  send("pointerup");
+  send("lostpointercapture");
+  send("contextmenu");
+  assert.equal(choices, 1);
+  for (const event of ["pointercancel", "lostpointercapture"]) {
+    tap();
+    send(event);
+    send("pointerup");
+  }
+  scene.dataset.heldToy = "rattle";
+  tap();
+  delete scene.dataset.heldToy;
+  send("pointerup");
+  tap();
+  room.hidden = true;
+  send("pointerup");
+  room.hidden = false;
+  assert.deepEqual([choices, grabs], [1, 0]);
+  assert.equal(send("pointerdown"), true);
+  send("pointerup");
+  send("pointerdown", {pointerType: "mouse", button: 2});
+  send("contextmenu", {pointerType: "mouse", button: 2});
+  assert.deepEqual([choices, grabs], [2, 1]);
+});
+
 test("the frame picker leaves a travelling copy alone until a valid photo arrives in its own room", async () => {
   const room = {hidden: false}, scene = {dataset: {}, querySelector: () => null, closest: () => room};
   const frame = {dataset: {}, closest: () => scene, addEventListener(type, fn) { this[type] = fn; }};

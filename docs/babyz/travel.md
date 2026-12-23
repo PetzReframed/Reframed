@@ -207,7 +207,7 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 | Bug | Summary |
 | --- | --- |
-| [Phones could miss a lift or a replay](bugs/port/touch-secondary-actions.md) | Use Right tap before a lift in the Clothes Closet or during standing practice, or to replay a record. |
+| [Phones could miss a lift or a replay](bugs/port/touch-secondary-actions.md) | Use Right tap to lift a baby during standing practice or in the Clothes Closet, replay a record or choose a picture for a frame. |
 | [Touch players could miss a photo while holding a baby or toy](bugs/port/second-touch-camera.md) | Tap the camera with a second finger while keeping hold of the baby or toy. |
 | [Fit Room could miss the first tap after a drag](bugs/port/first-tap-after-panning.md) | Move View handles the drag so the next tap reaches the toolbar. |
 | [Changing rooms could delay a baby's next skill](bugs/port/time-out-on-arrival.md) | Time entering a room counts toward the fifth minute of play. |

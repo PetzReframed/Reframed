@@ -2626,6 +2626,43 @@ test("Right tap lifts a dressed baby through the same pants a normal press takes
   }
 });
 
+test("a mouse cannot undress or lift another baby while a touch holds a playmate", () => {
+  const captures = [];
+  const shared = Object.assign(new EventTarget(), {
+    dataset: {room: "Clothes Closet"}, closest: () => null, querySelector: () => null,
+    querySelectorAll: () => [], setPointerCapture(id) { captures.push(id); },
+  });
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  assert.ok(clothes.put("Plain Pants"));
+  const first = nursery({shared, table: true, clothes});
+  const guest = nursery({shared, table: true, mainDocument: new EventTarget(), words: [...DROP, 0, 0]});
+  guest.room.setAttribute("transform", "translate(700 300)");
+  function send(type, pointerType, x, button = 0) {
+    shared.dispatchEvent(Object.assign(new Event(type), {pointerId: pointerType === "touch" ? 2 : 1,
+      pointerType, isPrimary: true, button, buttons: type === "pointerup" ? 0 : button === 2 ? 2 : 1,
+      clientX: x, clientY: 300}));
+  }
+  send("pointerdown", "touch", 700);
+  assert.equal(guest.room.dataset.held, "true");
+  for (const button of [0, 2]) {
+    send("pointerdown", "mouse", 500, button);
+    send("pointerup", "mouse", 500, button);
+  }
+  assert.deepEqual(captures, [2]);
+  assert.ok(clothes.state().worn.includes("Plain Pants"));
+  assert.equal(first.kinds("closet-take").length, 0);
+  send("pointermove", "touch", 600);
+  assert.equal(guest.transform(), "translate(600 300)");
+  send("pointerup", "touch", 600);
+  assert.equal(guest.room.dataset.held, undefined);
+  send("pointerdown", "mouse", 500);
+  assert.deepEqual(first.kinds("closet-take").map(({toy}) => toy), ["plain-pants"]);
+  send("pointerup", "mouse", 500);
+  send("pointerdown", "mouse", 500);
+  assert.equal(first.room.dataset.held, "true");
+  assert.deepEqual(captures, [2, 1]);
+});
+
 test("one drop tries overlapping babies in drawing order, skipping covered babies and occupied clothing slots", () => {
   let chest;
   const shared = Object.assign(new EventTarget(), {

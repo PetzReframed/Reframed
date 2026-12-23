@@ -159,10 +159,31 @@ function bindPicker({document, frame, choose, input, canvas, status, display, re
     if (temporary) input.ownerDocument.body.append(input);
     input.click();
   }
+  // Right tap is still a primary press to the movable toy. Catch it before a drag
+  // starts, then wait for release so cancellation never opens the file picker.
+  let rightTap;
+  frame?.addEventListener("pointerdown", event => {
+    if (!event.isPrimary) return;
+    rightTap = null;
+    if (!event.babyzRightTap) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const scene = frame.closest(".scene");
+    rightTap = {id: event.pointerId, scene: available(scene) ? scene : null};
+    if (rightTap.scene) frame.setPointerCapture(event.pointerId);
+  }, true);
+  function finishTap(event) {
+    if (!rightTap?.scene || event.pointerId !== rightTap.id) return;
+    const {scene} = rightTap;
+    rightTap.scene = null;
+    if (event.type === "pointerup" && frame.closest(".scene") === scene) return choosePicture();
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) frame?.addEventListener(type, finishTap);
   // Sprite_Pict::RunClicksClicked opens the chooser on a right press (VA 0x64053f, 0x6a2de2).
   frame?.addEventListener("contextmenu", event => {
     event.preventDefault();
-    return choosePicture();
+    // A long touch can also send this event before or after its release.
+    if (!rightTap || event.pointerType === "mouse" || event.pointerId === -1) return choosePicture();
   });
   choose?.addEventListener("click", choosePicture);
   input.addEventListener("change", () => {

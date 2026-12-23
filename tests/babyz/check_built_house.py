@@ -1691,6 +1691,17 @@ def check_touch(browser, house, adoption):
     check_car_touch(page, cdp, pose)
     page.clock.resume()
     import_twin(page, *adoption)
+    # The wall frame must open the gallery without starting a drag.
+    frame = page.locator("#red-picture-frame")
+    place = frame.get_attribute("transform")
+    right_tap.tap()
+    frame.tap()
+    chooser = page.get_by_role("dialog", name="Select a Picture")
+    expect(chooser).to_be_visible()
+    expect(right_tap).to_have_attribute("aria-pressed", "false")
+    expect(frame).to_have_attribute("transform", place)
+    chooser.get_by_role("button", name="Cancel").tap()
+    expect(chooser).to_be_hidden()
     # Releasing a pan must allow Go To immediately, before Fit Room resets the drag.
     pan_room(page.locator('.scene[data-room="Nursery"]'))
     page.locator('button[popovertarget="house-goto"]').tap()

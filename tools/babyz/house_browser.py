@@ -645,7 +645,7 @@ Hold a toy near the baby to offer it.</p>
 <p>On a small screen, choose Options → Original Room Size to see more detail. Choose Move View and drag to look
 around. Choose Play to handle toys or Fit Room to see the whole room.</p>
 <p>On a touch screen, choose Right tap before touching a baby to lift it during standing practice or without
-taking off clothes. You can also use Right tap on the Record Player to replay a finished song.
+taking off clothes. Use Right tap on a picture frame to choose a photo or on the Record Player to replay a finished song.
 To take a photo while holding a baby or toy, tap the camera with a second finger.</p>
 <p>Use File → Back Up to keep a copy of your family and rooms. Choose File → Restore to bring them back.</p>
 {room_import}
@@ -673,7 +673,7 @@ You can get toys back from the supply closets.</p>
 <button type="button" popovertarget="house-goto">Go To</button>
 {babies}{speak}<button type="button" id="house-help-open" aria-haspopup="dialog" aria-controls="house-help">Help</button>
 </nav><h1 id="house-room">{FIRST_ROOM}</h1>
-<button type="button" id="house-right-tap" aria-pressed="false" title="Lift a baby or replay a record on the next tap">Right tap</button>
+<button type="button" id="house-right-tap" aria-pressed="false" title="Lift a baby, change a picture or replay a record on the next tap">Right tap</button>
 </header>
 <div id="house-viewbar" hidden>
 <button type="button" id="house-pan">Move View</button><button type="button" id="house-fit">Fit Room</button></div>
