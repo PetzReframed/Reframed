@@ -165,6 +165,21 @@ def check_playmates(browser, house, *, visit, name_baby):
         for prefix in ("", "playmate1-", "playmate2-"):
             lift(page, scene, prefix)
         page.clock.resume()
+        # Rename one live playmate. Returning to the same group must not reopen the house.
+        open_menu(page, "babies")
+        page.locator("#babyz-stock-list").select_option(label=twin)
+        renamed = baby_name("renamed")
+        field = page.locator("#babyz-stock-new-name")
+        expect(field).to_have_value(twin)
+        field.fill(renamed)
+        page.locator("#babyz-stock-rename button").click()
+        expect(page.locator("#babyz-stock-list option:checked")).to_have_text(renamed)
+        expect(page.locator("#babyz-stock-name")).to_have_value(active)
+        expect(page.locator("#babyz-playmates").get_by_label(renamed, exact=True)).to_be_checked()
+        page.keyboard.press("Escape")
+        twin = renamed
+        guests = (first, twin)
+        see_group(page, guests)
         page.locator("#house-help-open").click()
         learning = page.locator("#babyz-progress summary")
         expect(learning).to_have_count(3)

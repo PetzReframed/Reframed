@@ -1525,12 +1525,27 @@ test("a tickled playmate can draw a sound from the pillow or interrupt the sit f
   }
 });
 
+function addVisitLedge(visitor, ledge, x, y) {
+  visitor.scene.dataset[ledge === "crib" ? "cribLedges" : "couch"] = `450,100,620,320,${x},${y + 5},2`;
+}
+
+function placeOnVisitLedge(baby, ledge, x, y) {
+  if (baby.state.voice) baby.state.voice.wait = 100;
+  baby.moveTo(x, y);
+  baby.pointer("pointerdown", x, y, {stopImmediatePropagation() {}});
+  assert.equal(baby.href(), "#held-reference-0");
+  baby.pointer("pointermove", 530, 250);
+  baby.pointer("pointerup", 530, 250);
+  baby.updates(3);
+  assert.equal(baby.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+}
+
 function ledgeVisit(ledge, y = 650, instrument = false) {
   let seconds = 142;
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true,
                    glance: true, greetings: true, instrument, now: () => seconds * 1000};
   const visitor = idleBaby({...options, words: Array(640).fill(296)});
-  visitor.scene.dataset[ledge === "crib" ? "cribLedges" : "couch"] = `450,100,620,320,530,${y + 5},2`;
+  addVisitLedge(visitor, ledge, 530, y);
   const seated = idleBaby({...options, shared: visitor, voice: true, cry: true, words: Array(640).fill(0)});
   for (const [baby, other, x] of [[visitor, seated, 480], [seated, visitor, 530]]) {
     unmindful(baby.state);
@@ -1539,12 +1554,7 @@ function ledgeVisit(ledge, y = 650, instrument = false) {
     baby.entered();
   }
   seated.updates(14);
-  seated.state.voice.wait = 100;
-  seated.pointer("pointerdown", 530, 650, {stopImmediatePropagation() {}});
-  seated.pointer("pointermove", 530, 250);
-  seated.pointer("pointerup", 530, 250);
-  seated.updates(3);
-  assert.equal(seated.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+  placeOnVisitLedge(seated, ledge, 530, 650);
   return {visitor, seated, sleep() {
     // Age the crib list out of the room, then let the crib take up its asleep status.
     seated.nodes["crib-sleep-tummy-0"] = seated.nodes["crib-sit-0"];
@@ -1828,13 +1838,14 @@ test("a baby gathers a loose toy, crawls with it and puts it down by the chosen 
 });
 
 function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false, poop = false,
-                        drinking = false, reaction = false, tool = null, pillow = null} = {}) {
+                        drinking = false, reaction = false, tool = null, pillow = null, ledge = null} = {}) {
   const toy = tool ?? movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
     walk: true, play: true, hold: true, carry: true, greetings: true, standing: reaction, toys: tool ? [] : [toy],
     now: () => 4_000_000};
   const left = idleBaby({...options, poop, stored: {development: `1,0,0,${grasp}`}, words: Array(800).fill(0)});
   const drawLeft = left.handlers["babyz-draw-order"];
   const feeding = drinking && floorBottle(50, left);
+  if (ledge) addVisitLedge(left, ledge, 690, 650);
   const right = feeding ? feeding.baby : idleBaby({...options, words: Array(800).fill(0), shared: left, pillow,
     poop: pillow && poop, voice: reaction, scriptWords: reaction ? [] : undefined});
   for (const baby of [left, right]) {
@@ -1847,6 +1858,10 @@ function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away 
   else {
     right.moveTo(690, 650);
     right.entered();
+    if (ledge) {
+      right.updates(14);
+      placeOnVisitLedge(right, ledge, 690, 650);
+    }
     if (pillow) {
       right.updates(14);
       right.words.fill(296);
@@ -1895,6 +1910,18 @@ test("a baby with a poor impression can pick up a toy to throw at that playmate"
     assert.equal(record.lastThrow, miss ? undefined : 0);
     assert.equal(record.lastInteraction, miss ? 3995 : 4000);
     assert.equal(right.state.relations.get(left.state).lastInteraction, 3994);
+  }
+});
+
+test("a directed throw can hit a playmate in the crib or on the couch without ending the sit", () => {
+  for (const ledge of ["crib", "couch"]) {
+    const {left, right} = directedThrow({ledge, reaction: true});
+    assert.equal(left.resumes()[0], "throwSpriteAtSprite");
+    for (let i = 0; i < 45 && !left.state.throwHit; i++) left.update();
+    assert.equal(left.state.throwHit, true, left.resumes().join(", "));
+    right.updates(3);
+    assert.equal(right.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+    assert.ok(!right.resumes().includes("throwSpriteAtSprite"));
   }
 });
 
@@ -2073,7 +2100,7 @@ test("after a hit the other baby must have thrown more recently and over ten who
 });
 
 function giftPair({sizes = [], speech = false, busy = false, strength = 75, carry = false, stage = 0,
-                   foods = [], dictionary = lesson, choice = 0, prefix = "", pillow = null}) {
+                   foods = [], dictionary = lesson, choice = 0, prefix = "", pillow = null, ledge = null}) {
   let seconds = 142;
   const toys = [];
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
@@ -2081,6 +2108,7 @@ function giftPair({sizes = [], speech = false, busy = false, strength = 75, carr
                    voice: speech, dictionary: speech ? dictionary : null};
   const stored = value => ({development: `${stage},7,0,0`, wordStrengths: JSON.stringify([[0, [0, 1], value], [1, [1], 0]])});
   const left = idleBaby({...options, stored: stored(strength), words: Array(800).fill(0), pillow: pillow === "giver"});
+  if (ledge) addVisitLedge(left, ledge, 500, 715);
   const right = idleBaby({...options, stored: stored(75), words: Array(800).fill(0), shared: left, prefix,
                           pillow: pillow === "recipient"});
   for (const [baby, partner, y] of [[left, right, 650], [right, left, 715]]) {
@@ -2093,6 +2121,7 @@ function giftPair({sizes = [], speech = false, busy = false, strength = 75, carr
     if (speech && !(busy && baby === right)) baby.updates(14);
     baby.words.fill(76 * 4);
   }
+  if (ledge) placeOnVisitLedge(right, ledge, 500, 715);
   if (pillow === "recipient") placeOnPillow(right, left, toys, "white-pillow", 500, 715);
   if (pillow === "giver") placeOnPillow(left, right, toys, "blue-pillow", 500, 650);
   for (const size of sizes) {
@@ -2186,6 +2215,29 @@ test("a gift with a known word reaches the other baby's own goals unless it is b
       assert.ok(right.resumes().includes("playWithSprite"), right.resumes().join(", "));
     }
   }
+});
+
+test("a visitor can leave a named gift by the crib or couch without interrupting the seated baby", () => {
+  for (const ledge of ["crib", "couch"]) {
+    const {left, right} = giftPair({sizes: [40], speech: true, ledge});
+    assert.equal(left.resumes().at(-1), "bringSpriteToSprite");
+    const shown = left.updates(36).flat();
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: "toy-40"}], shown.join(", "));
+    assert.ok(shown.includes("greet-46-0"), shown.join(", "));
+    right.updates(3);
+    assert.equal(right.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+    assert.ok(!right.resumes().includes("talkAboutSprite"));
+  }
+});
+
+test("lifting a playmate from the crib cancels the visitor's gift before pickup", () => {
+  const {left, right} = giftPair({sizes: [40], speech: true, ledge: "crib"});
+  assert.equal(left.resumes().at(-1), "bringSpriteToSprite");
+  right.pointer("pointerdown", 500, 715, {stopImmediatePropagation() {}});
+  assert.equal(right.href(), "#held-reference-0");
+  left.updates(32);
+  assert.deepEqual(left.sent("toy-baby-hold"), []);
+  assert.equal(left.state.relations.get(right.state).lastInteraction, 142);
 });
 
 test("a baby can finish answering a gift and approach while the giver is still holding it", () => {

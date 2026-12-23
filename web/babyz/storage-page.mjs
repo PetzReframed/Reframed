@@ -1098,7 +1098,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
                         rhythms: section.biorhythms?.(), crib: section.cribStay?.()}];
   }
   if (companion) {
-    return {flushProgress, currentFile, visitRecord, stop() {
+    function renameRecord(key, value, name, save) {
+      if (key !== recordKey || !kept || !sameProgress()) throw new Error(stale);
+      // Advance the live visit's baseline too, so its next care update keeps the new name.
+      storage.setItem(recordKey, value);
+      written(recordKey, value);
+      if (save) baby.save = save;
+      adoptionName = section.dataset.adoptionName = name;
+      progressCard?.update(development);
+    }
+    return {flushProgress, currentFile, visitRecord, renameRecord, stop() {
       kept = false;
       doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
     }};
@@ -1129,10 +1138,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // A blocked session or a damaged entry cannot stop the house opening.
   }
   // The house shares the shell minute. Each baby keeps its visit count and care deadline.
-  const careTimers = [visitRecord];
+  const companions = new Map();
   function continueHouse(id) {
     try {
-      const frame = section.minuteFrame?.(), care = Object.fromEntries(careTimers.map(read => read()));
+      const frame = section.minuteFrame?.();
+      const care = Object.fromEntries([visitRecord(), ...Array.from(companions.values(), guest => guest.visitRecord())]);
       getSession().setItem(HOUSE_MINUTE, JSON.stringify({id, day, frame, first, care}));
     } catch {
       // The household is safe. Start fresh clocks if the tab cannot pass them on.
@@ -1152,6 +1162,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const canRetake = imported && importedSeed != null && wardrobe;
   const canExport = transferable && cache && catalog && live;
   const nameInput = doc.getElementById("babyz-stock-name");
+  const renameForm = doc.getElementById("babyz-stock-rename");
+  const newName = doc.getElementById("babyz-stock-new-name");
   const appearanceInput = doc.getElementById("babyz-stock-appearance");
   const list = doc.getElementById("babyz-stock-list");
   const add = doc.getElementById("babyz-stock-add");
@@ -1171,14 +1183,20 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const importButton = doc.getElementById("babyz-stock-import");
   const importFile = doc.getElementById("babyz-stock-file");
   const editing = doc.getElementById("babyz-stock-editing");
-  let editorBusy = false;
+  let editorBusy = false, renameId;
   function updateEditor() {
     // The portrait follows the list. These fields still belong to the active baby's draft.
     const preview = kept && list.value !== baby.id;
+    if (renameForm) {
+      renameForm.hidden = !preview;
+      newName.disabled = renameForm.querySelector("button[type=submit]").disabled = editorBusy || !preview;
+      if (preview && renameId !== list.value) newName.value = choiceOf(list)?.textContent ?? "";
+      renameId = preview ? list.value : null;
+    }
     nameInput.disabled = appearanceInput.disabled = naming.querySelector("button[type=submit]").disabled =
       add.disabled = editorBusy || !kept || preview;
     if (editing) editing.textContent = !kept ? "" : preview ?
-      "Switch Baby to edit this baby. The fields below are for " + adoptionName + "." : "Editing " + adoptionName + ".";
+      "Switch Baby to change appearance. The fields below are for " + adoptionName + "." : "Editing " + adoptionName + ".";
   }
   const busy = value => {
     backUp.disabled = restore.disabled = value || !storage;
@@ -1307,36 +1325,46 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         (choices.length ? "Choose " + choices.join(" or ") + " to play with another baby. " : "") +
         "Use Restore with a backup that includes the selected baby.";
     }
-    function uniqueName(creating, value = nameInput.value) {
+    function uniqueName(creating, value = nameInput.value, before = adoptionName, ownKey = recordKey) {
       const name = typedBookName(value);
       if (!name) throw new Error("Enter a name of up to 255 characters without file path symbols.");
-      if (!creating && name === adoptionName) return name;
+      if (!creating && name === before) return name;
       if (book?.busy) throw new Error("Finish the current Baby Book action first.");
       const claimed = "Choose another name so each baby has a separate Baby Book.";
-      const target = name.toLowerCase(), current = adoptionName.toLowerCase();
+      const target = name.toLowerCase(), current = before.toLowerCase();
       if ((creating || target !== current) && storedBookKey(storage, name)) throw new Error(claimed);
       for (const [key, other] of bookOwners(storage)) {
-        if (!creating && key === recordKey) continue;
+        if (!creating && key === ownKey) continue;
         if (other.toLowerCase() === target) throw new Error(claimed);
-        if (!creating && other.toLowerCase() === current && storedBookKey(storage, adoptionName)) {
+        if (!creating && other.toLowerCase() === current && storedBookKey(storage, before)) {
           throw new Error("Two babies share the old book's name. The book cannot be moved safely.");
         }
       }
       return name;
     }
-    function saveName(name, selected) {
-      const from = name === adoptionName ? null : storedBookKey(storage, adoptionName);
+    function moveBook(before, name, save) {
+      const from = name === before ? null : storedBookKey(storage, before);
       const to = bookKey(name);
       const move = from !== null && from !== to;
       // Copy first. If the adoption fails its stale-tab or quota check, the old
       // book is still intact and only the provisional copy needs removing.
+      if (move) storage.setItem(to, storage.getItem(from));
+      try {
+        save();
+      } catch (error) {
+        if (move) storage.removeItem(to);
+        throw error;
+      }
+      if (move) storage.removeItem(from);
+      book?.renamed(before, name);
+    }
+    function saveName(name, selected) {
       const save = imported && name !== adoptionName ? renameBabySave(baby.save, name) : baby.save;
       // Opening a new stock house also creates a record. Only an explicit Save
       // gives the first baby a separate identity, including the default CU form.
       const identity = adoptionId === first ? baby.nativeId ?? freshIdentity(first) : undefined;
       const choiceKey = IMPORT_PREFIX + baby.id;
       const changing = imported && selected !== appearance;
-      if (move) storage.setItem(to, storage.getItem(from));
       try {
         if (changing) write(choiceKey, selected);
         if (kept) write(recordKey, imported ? babyRecord({room, save}) : adoptionRecord(name, selected, identity));
@@ -1348,15 +1376,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           if (selected) section.relations.uuid = hex(adoptionUuid(identity));
         }
       } catch (error) {
-        if (move) storage.removeItem(to);
         if (changing) {
           pending.delete(choiceKey);
           if (previous.get(choiceKey) === selected) write(choiceKey, appearance);
         }
         throw error;
       }
-      if (move) storage.removeItem(from);
-      book?.renamed(adoptionName, name);
     }
     function keepChanges(id, additions, returning, guests) {
       // A failed switch must leave the current baby playable, with pending care available to retry.
@@ -1396,6 +1421,39 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         throw new Error(stale);
       }
     }
+    renameForm?.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!kept || newName.disabled || list.value !== renameId || renameId === baby.id) return;
+      try {
+        currentBaby();
+        const option = choiceOf(list), guest = companions.get(renameId);
+        // A live visit may have a pending meal. A waiting baby must not start a visit.
+        guest?.flushProgress();
+        const key = storage.getItem(IMPORT_PREFIX + renameId) === null ? ADOPTION_PREFIX + renameId : babyzBabyKey(renameId);
+        const before = storage.getItem(key);
+        const member = houseBaby(storage, first, renameId);
+        if (!before || !member || member.name !== option?.textContent || starterChanged(renameId)) throw new Error(stale);
+        const {id, ...record} = member;
+        const name = uniqueName(false, newName.value, record.name, key);
+        if (name === record.name) return;
+        const save = record.save && renameBabySave(record.save, name);
+        const value = save ? babyRecord({room: record.room, save}) : JSON.stringify({...record, name});
+        moveBook(record.name, name, () => {
+          if (storage.getItem(key) !== before || storage.getItem(GRANDMA_PREFIX + id) !== null) throw new Error(stale);
+          if (guest) guest.renameRecord(key, value, name, save);
+          else storage.setItem(key, value);
+        });
+        newName.value = option.textContent = name;
+        const atHome = Array.from(home.options).find(item => item.value === id);
+        if (atHome) atHome.textContent = name;
+        playmates?.rename?.(name, id);
+        updateEditor();
+        show(record.name + " is now called " + name + ".");
+      } catch (error) {
+        if (editing) editing.textContent = error.message;
+        show(error.message);
+      }
+    });
     function recoverSelection(select, returning) {
       const id = select.value;
       const visiting = new Map(), home = houseBabies(storage, first, visiting);
@@ -1794,7 +1852,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       try {
         const name = uniqueName(false), selected = appearanceInput.value;
         if (appearance !== selected) flushProgress(true);
-        saveName(name, selected);
+        moveBook(adoptionName, name, () => saveName(name, selected));
         adoptionName = section.dataset.adoptionName = nameInput.value = name;
         progressCard?.update(development);
         playmates?.rename?.(name);
@@ -1828,7 +1886,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         panel.dataset.initialFatness = String(defaultFatness);
         const handle = bindBabyzStorage(actor, {getStorage, getSession, now, random, playmateId: id, houseFirst: first,
           liveVisits, continuing, trackWrite: (key, value) => savesDuringRestore?.set(key, value)});
-        if (handle) careTimers.push(handle.visitRecord);
+        if (handle) companions.set(id, handle);
         return handle;
       },
     });

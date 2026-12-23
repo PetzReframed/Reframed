@@ -325,6 +325,12 @@ function stockHouse(id) {
   page.list = page.nodes["babyz-stock-list"] = listen({
     options: [], replaceChildren() { this.options.length = 0; }, append(option) { this.options.push(option); },
   });
+  page.newName = page.nodes["babyz-stock-new-name"] = {};
+  page.renameForm = page.nodes["babyz-stock-rename"] = listen({button: {}, querySelector() { return this.button; }});
+  page.renamePreview = name => {
+    page.newName.value = name;
+    page.renameForm.submit({preventDefault() {}});
+  };
   page.home = page.nodes["babyz-grandma-home"] = listen({...page.list, options: []});
   page.doc.defaultView = {addEventListener() {}, confirm(message) {
     assert.match(message, /Grandma/);
@@ -4568,21 +4574,128 @@ test("previewing a playmate protects the active draft, both Baby Books and the g
   assert.equal(storage.getItem(HOUSE_PLAYMATES_KEY), group);
 });
 
-test("Switch Baby and Grandma check the listed name and starter identity again before moving anyone", async () => {
+test("renaming a live playmate keeps the active draft, group and both babies' progress", async () => {
+  const {storage, first, second, selected, play, record, actors} = await playmateHouse();
+  const group = JSON.stringify({active: selected, ids: [first, second]});
+  storage.setItem(HOUSE_PLAYMATES_KEY, group);
+  const page = play({reload() { assert.fail("unexpected reload"); }});
+  page.feed({fullness: 43});
+  actors[1].page.feed({fullness: 29});
+  const active = record(selected), guest = record(second), pages = [{photo: null, caption: "At play"}];
+  keepBook(storage, guest.name, pages);
+  assert.equal(page.renameForm.hidden, true);
+  const draft = page.nodes["babyz-stock-name"];
+  draft.value = BABY_NAMES.visitor;
+  page.appearance.value = "ABX";
+  page.list.value = second;
+  page.list.change();
+  assert.equal(page.renameForm.hidden, false);
+  assert.equal(page.renameForm.button.disabled, false);
+  assert.equal(page.newName.value, guest.name);
+  const name = guest.name + " " + BABY_NAMES.visitor;
+  page.renamePreview(name);
+  assert.deepEqual(record(second), {...guest, name}, page.status());
+  assert.equal(actors[1].page.nodes["babyz-storage"].dataset.adoptionName, name);
+  assert.equal(page.list.value, second);
+  for (const select of [page.list, page.home]) {
+    assert.equal(select.options.find(option => option.value === second).textContent, name);
+  }
+  assert.deepEqual(loadBook(storage, name), pages);
+  assert.deepEqual(loadBook(storage, guest.name), []);
+  assert.deepEqual(record(selected), active);
+  assert.equal(storage.getItem(HOUSE_PLAYMATES_KEY), group);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), selected);
+  actors[1].page.feed({fullness: 58});
+  assert.equal(record(second).care.fullness, 58);
+  assert.equal(record(second).name, name);
+  page.list.value = selected;
+  page.list.change();
+  assert.deepEqual([draft.value, page.appearance.value], [BABY_NAMES.visitor, "ABX"]);
+  assert.equal(page.renameForm.hidden, true);
+  page.renamePreview(guest.name);
+  assert.deepEqual(record(selected), active);
+});
+
+test("renaming a waiting imported baby changes only its native name and checksum", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const page = fileManagerHouse(first, storage), save = fullBaby({role: "other"});
+  const {id} = await page.files.add(new File([save], readBabySave(save) + ".baby"));
+  page.list.value = id;
+  page.list.change();
+  const before = new Map(storage.values);
+  page.renamePreview(page.nodes["babyz-stock-name"].value.toUpperCase());
+  assert.match(page.status(), /separate Baby Book/);
+  assert.deepEqual(storage.values, before);
+  const latest = readKeptBaby(storage, id);
+  latest.room = "Kitchen";
+  keepBaby(storage, id, latest);
+  page.renamePreview(BABY_NAMES.visitor);
+  before.set(babyzBabyKey(id), babyRecord({room: latest.room, save: renameBabySave(latest.save, BABY_NAMES.visitor)}));
+  assert.deepEqual(storage.values, before, page.status());
+  assert.equal(page.reloads, 0);
+});
+
+test("renaming a live imported playmate survives the next meal and File Manager download", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), save = fullBaby({role: "other"});
+  const {id} = await fileManagerHouse(first, storage).files.add(new File([save], readBabySave(save) + ".baby"));
+  const guest = roomPage("Playroom");
+  const help = guest.nodes["babyz-progress"] = helpPanel();
+  const page = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) {
+    const handle = bind(guest.doc, id);
+    return {flushProgress: handle.flushProgress, currentFile: target => target === id && handle.currentFile()};
+  }});
+  page.list.value = id;
+  page.list.change();
+  page.renamePreview(BABY_NAMES.visitor);
+  assert.equal(help.children[0].children[0].textContent, "What can " + BABY_NAMES.visitor + " do?");
+  guest.feed({fullness: 64});
+  const row = page.files.list().find(member => member.id === id);
+  assert.equal(row.name, BABY_NAMES.visitor, page.status());
+  const file = page.files.read(row).file;
+  for (const copy of [readKeptBaby(storage, id).save, new Uint8Array(await file.arrayBuffer())]) {
+    assert.equal(readBabySave(copy), BABY_NAMES.visitor);
+    assert.equal(readCareFields(copy).fullness, 64);
+  }
+  assert.equal(page.reloads, 0);
+});
+
+test("a refused playmate rename rolls back its book and leaves the visit writable", async () => {
+  const {storage, second, play, record, actors} = await playmateHouse();
+  const page = play(), old = record(second).name, pages = [{photo: null, caption: "Together"}];
+  keepBook(storage, old, pages);
+  page.list.value = second;
+  page.list.change();
+  const set = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === "babyz:adoption:" + second) throw new Error("Storage full");
+    set(key, value);
+  };
+  page.renamePreview(BABY_NAMES.visitor);
+  assert.match(page.status(), /Storage full/);
+  storage.setItem = set;
+  assert.deepEqual(loadBook(storage, old), pages);
+  assert.equal(storage.getItem(bookKey(BABY_NAMES.visitor)), null);
+  actors[1].page.feed({fullness: 48});
+  assert.equal(record(second).care.fullness, 48);
+  assert.equal(record(second).name, old);
+});
+
+test("Rename, Switch Baby and Grandma check the listed name and starter identity again", async () => {
   const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
   const replacement = first.slice(0, 8) + (await sha256(authoredBaby({role: "visitor"}))).slice(8);
-  for (const action of ["switch", "send", "bring"]) {
+  for (const action of ["rename", "switch", "send", "bring"]) {
     for (const change of [{name: BABY_NAMES.visitor}, {nativeId: replacement}]) {
       const storage = memoryStorage();
       bound(stockHouse(first), storage, {reload() {}}).add(BABY_NAMES.other);
       if (action === "bring") storage.setItem("babyz:grandma:" + first, "1");
       const page = bound(stockHouse(first), storage, {reload() { assert.fail("unexpected move"); }});
-      const choice = {switch: page.list, send: page.home, bring: page.away}[action];
+      const choice = {rename: page.list, switch: page.list, send: page.home, bring: page.away}[action];
       choice.value = first;
       choice.change?.();
       storage.setItem(key, JSON.stringify({...JSON.parse(storage.getItem(key)), ...change}));
       const before = new Map(storage.values);
-      if (action === "switch") page.switch(first);
+      if (action === "rename") page.renamePreview(BABY_NAMES.source);
+      else if (action === "switch") page.switch(first);
       else page[action].click();
       assert.match(page.status(), /Another tab/, action);
       assert.deepEqual(storage.values, before, action);

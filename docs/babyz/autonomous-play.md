@@ -280,6 +280,8 @@ Step 5 remembers a partner greeting this baby back and ends the plan in failure 
 
 Leave a small toy near two babies who have already met. On a later approach, one baby can pick it up, offer it, put it down and gesture to the other baby. With the [speech dictionary](voice-recognition.md), the giver may name the toy. The other baby can answer and try to play with it.
 
+An awake baby in a [crib or on a couch](bugs/port/visiting-a-crib.md) can stay seated while a visitor brings a toy. A named gift cannot interrupt that sit.
+
 An awake baby on a [White or Blue Pillow](toys.md#the-white-and-blue-pillow) can [receive a gift](bugs/port/gifts-on-a-pillow.md). If the giver names the toy and the seated baby accepts the invitation, the sit ends and any waiting greeting is cleared. A silent delivery leaves the sit and greeting alone. If the seated baby decides to bring a gift, it waits until the sit ends before picking a toy.
 
 Try leaving a Milk Bottle or a Spoon on the floor with the smaller toys put away. A baby that knows the word for milk or for the food on the Spoon can pass the word on to a playmate. The serving stays on the Spoon. A jar or bowl is too big for a gift.

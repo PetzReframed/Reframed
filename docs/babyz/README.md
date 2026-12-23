@@ -440,7 +440,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A car hit missed the toy's own action](bugs/port/car-impact-effects.md) | The Red Toy Car can squeeze a toy or shake a rooted flower without pulling it out of the soil. |
 | [The Baby Book could open with controls off the screen](bugs/port/baby-book-out-of-reach.md) | The whole book and photo chooser fit on a phone and respond to a turn of the screen. |
 | [The microwave refused loose crackers and cookies](bugs/port/microwave-snacks.md) | Put a snack in the open microwave and take it out again to offer it warm. |
-| [Previewing a different baby could rename the baby in play](bugs/port/roster-edit-target.md) | The roster identifies the baby being edited and locks the fields while another baby is on display. |
+| [Previewing a different baby could rename the baby in play](bugs/port/roster-edit-target.md) | Rename a playmate separately while keeping the active baby's edits. |
 | [A second microwave cycle hid the steam](bugs/port/reheating-food.md) | Restarting the microwave keeps the steam moving while the food stays hot. |
 | [Babies missed the hand moving a record](bugs/port/noticing-records.md) | A baby can recognize another disc after discovering the first and can investigate the silent player separately. |
 | [A book released beside the Nursery shelf opened on the floor](bugs/port/books-missed-shelf.md) | Return a book just beyond the shelf or put it in the open Toy Chest where the two overlap. |

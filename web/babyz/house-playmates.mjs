@@ -133,6 +133,9 @@ function join(doc, rooms, current, bind, id, index, count) {
   if (staying && staying !== current) binding.staysBehind();
   return {
     id, actor, storage, stop: binding.stop, present: () => !staying,
+    rename(name) {
+      for (const {layer} of places.values()) layer.setAttribute("aria-label", name);
+    },
     leave(room) {
       if (staying) return;
       if (binding.staysBehind()) staying = room;
@@ -258,7 +261,15 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     addChoice,
     // Count babies in a crib too. Unapplied checkboxes and failed joins have no actor.
     guestIds() { return guests?.map(guest => guest.id) ?? []; },
-    rename(name) { if (listeners.length) listeners[0].textContent = name; },
+    rename(name, id = active.id) {
+      const listener = listeners.find(option => option.value === id);
+      if (listener) listener.textContent = name;
+      if (id === active.id) return;
+      eligible.set(id, name);
+      const box = choices.find(choice => choice.value === id);
+      box?.parentElement?.replaceChildren(box, name);
+      guests?.find(guest => guest.id === id)?.rename(name);
+    },
     currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
     flushProgress(endingVisit) { for (const guest of guests ?? []) guest.storage.flushProgress(endingVisit); },
     stop(departing) {

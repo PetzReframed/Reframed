@@ -883,7 +883,7 @@ const PLANS = {
   // follows that baby on cue 5. Step 5 remembers a reply and fails if the partner stops
   // greeting this baby after replying (0x56c7be-0x56c895).
   12(goals, plan, page, {sprite, action}, start) {
-    const other = page.meeting(sprite, 10);
+    const other = page.meeting(sprite);
     if (!other) return goals.planFailure();
     goals.free.talk = false;
     goals.free.look = 1;
@@ -1516,7 +1516,7 @@ const PLANS = {
   // succeeds in step 4, with the baby next to the toy.
   23(goals, plan, page, goal) {
     // The recipient can leave on the way. A player can take the toy or add a block to a stack.
-    if (goal.peer && !page.meeting(goal.peer, goal.id)) return goals.planFailure();
+    if (goal.peer && !page.meeting(goal.peer)) return goals.planFailure();
     if ((goal.id === 21 || goal.peer) && !page.holding(goal.sprite) &&
         (!page.toyThere(goal.sprite) || page.inHand(goal.sprite) || goal.sprite.dataset?.blockStructure === "member")) {
       return goals.planFailure();
@@ -1666,7 +1666,7 @@ const PLANS = {
   2(goals, plan, page, {peer}) {
     goals.free.talk = false;
     goals.free.look = 1;
-    const other = peer && page.meeting(peer, 2);
+    const other = peer && page.meeting(peer);
     if ((peer && !other) || (plan.step < 8 && !page.heldSprite())) return goals.planFailure();
     if (plan.step === 0) {
       plan.held = page.heldSprite();
@@ -2320,7 +2320,7 @@ export function createGoalManager(page) {
       goal.status = 5;
       return;
     }
-    const partner = page.meeting(goal.peer, goal.id);
+    const partner = page.meeting(goal.peer);
     if (partner) goal.sprite ??= page.findGift();
     const toy = goal.sprite;
     if (!partner || !toy || !page.toyThere(toy) || page.inHand(toy) || page.toySize(toy) === 100 ||
@@ -3856,12 +3856,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       return partners;
     },
-    meeting(pose, goal) {
-      // Goal 10 can visit a ledge. A pillow keeps its occupant in the room
-      // for a gift or a directed throw, from pickup through delivery.
+    meeting(pose) {
+      // A crib or couch keeps the recipient in the room. Its priority 100 sit
+      // blocks a reply, but the visitor can still bring or throw a toy.
       const other = visiblePlaymate(pose);
       if (!other || seat.state !== "floor") return null;
-      if (goal !== 10 && !onFloorOrPillow(other.seat())) return null;
       const relation = baby.relations.get(other.baby);
       if (!relation) return null;
       return {value: relation.value, together: other.greeting(roomPose), get rect() { return other.peer(); }};
@@ -11176,7 +11175,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A throw at 98 can wait behind the thrower's own sit at 99.
     if (!onFloorOrPillow(seat)) return;
     for (const [pose, other] of hands) {
-      if (pose === roomPose || !visiblePlaymate(pose) || !onFloorOrPillow(other.seat()) || alreadyInvolvedWith(pose)) continue;
+      if (pose === roomPose || !visiblePlaymate(pose) || alreadyInvolvedWith(pose)) continue;
       const relation = baby.relations.get(other.baby);
       if (relation?.value !== 0) continue;
       if (relation.lastThrow !== undefined) {
@@ -11225,7 +11224,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (!percentChance(80)) {
           // BringSpriteToSprite starts with an empty toy slot (0x5316c9-0x53176e).
           // A giver sitting on a pillow waits to choose the toy until the sit ends.
-          if (holdsLive && canReply && partnerCanReply) goals.addGoal({id: 2, peer: pose, priority: 98});
+          if (holdsLive && canReply) goals.addGoal({id: 2, peer: pose, priority: 98});
           return;
         }
         reply = 25;
