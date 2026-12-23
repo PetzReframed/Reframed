@@ -532,6 +532,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | [Saved rooms lost their food stains](bugs/port/saved-food-stains.md) | A house prepared with room records keeps settled splashes until they are wiped up. |
 | [Food splats and the Sponge ran slowly](bugs/port/slow-food-splats.md) | The Sponge can wipe away a mark on each room update. |
 | [Food stains outside the Kitchen](bugs/port/food-stains-outside-the-kitchen.md) | Fling food in another room and use a Sponge to wipe it up. |
+| [A toy could float beside a high chair after reopening the Kitchen](bugs/port/high-chair-tray-on-reload.md) | A travelling toy in a saved tray slot returns with the chair. |
 | [The high chairs were fixed to the Kitchen](bugs/port/moving-high-chairs.md) | Drag either chair with its seated baby and tray items. |
 | [Play toys fell through the high chair tray](bugs/port/high-chair-play-toys.md) | Bring toys to the Kitchen and leave them on either tray for a seated baby. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |

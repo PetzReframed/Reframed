@@ -223,7 +223,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
     // The three places are (160, 140), (200, 145) and (235, 150).
     scene.dataset.chairTray = "100,100,290,160";
     for (let i = 0; i < 12; i++) scene.append(image({chairFrame: String(i)}, [130, 125, 160, 60], i < 11 ? "none" : null));
-    if (tray === 2 || tray === "moving") {
+    if (tray === 2 || tray === "moving" || tray === "toys-first") {
       // The reversed places are (320, 150), (360, 145) and (400, 140).
       scene.dataset.secondChairTray = "300,100,440,160";
       const chair = new FakeNode("svg", {id: "second-chair", attributes: {display: "none"}});
@@ -331,7 +331,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   if (tray) bindMilkBottle(doc, clock);
   bindSpoon(doc, clock);
   if (placement) scene.dataset.kitchenFoods = JSON.stringify(placement);
-  bindKitchenFridge(doc, clock);
+  if (tray !== "toys-first") bindKitchenFridge(doc, clock);
   if (chest && chest !== "first") bindToyChest(doc, clock);
   bindClosetDrops(doc);
   // The page's module of the movable toys runs the motion that these toys ask for with babyz-toy-motion.
@@ -4190,6 +4190,46 @@ test("a Rubber Ducky travels to the tray, frees its place for a jar and keeps th
   trayPointer(next.toy, "pointerup", [60, 120], 90);
   assert.equal(next.toy.dataset.chairSlot, undefined);
   assert.equal(next.toy.closest(".scene"), next.bath);
+});
+
+test("a travelling toy returns to its tray when the moved high chair resets on a solo reload", () => {
+  const storage = memoryStorage();
+  const k = withTravellingToy(kitchen(storage, "moving"), "ducky", false);
+  k.doc.dispatchEvent(new Event("babyz-bind-playmate"));
+  const hit = k.doc.getElementById("second-chair-body").querySelector("[data-chair-grab]");
+  trayPointer(hit, "pointerdown", [355, 80]);
+  trayPointer(hit, "pointermove", [475, 110], 30);
+  trayPointer(hit, "pointerup", [475, 110], 60);
+  k.settle();
+  const [left, , , bottom] = k.scene.dataset.secondChairTray.split(",").map(Number);
+  const point = [left + 20, bottom - 10];
+  k.transfer(k.scene, ...point);
+  trayPointer(k.toy, "pointerup", point, 90);
+  k.settle();
+  assert.equal(k.toy.dataset.chairSlot, "3");
+  assert.equal(k.toy.getAttribute("transform"), `translate(140 ${point[1] - 316})`);
+  k.close();
+
+  for (const order of ["toys-first", 2]) {
+    const next = withTravellingToy(kitchen(storage, order), "ducky", false);
+    if (order === "toys-first") bindKitchenFridge(next.doc, next.clock);
+    assert.equal(next.toy.closest(".scene"), next.scene);
+    assert.equal(next.doc.getElementById("second-chair").getAttribute("display"), null);
+    assert.equal(next.toy.dataset.chairSlot, "3");
+    assert.equal(next.toy.getAttribute("transform"), "translate(20 -166)");
+  }
+});
+
+test("a duplicate or invalid tray claim leaves the toy at its saved floor position", () => {
+  for (const tray of [0, 6]) {
+    const storage = memoryStorage([["babyz:Kitchen:toy:kitchen-cracker", JSON.stringify({rect: [40, 218, 60, 250], tray})]]);
+    const k = kitchen(storage, "toys-first");
+    k.scene.append(new FakeNode("g", {dataset: {chairSlot: "0"}}));
+    const toy = trayToy(k, "cracker");
+    bindKitchenFridge(k.doc, k.clock);
+    assert.equal(toy.dataset.chairSlot, undefined);
+    assert.equal(toy.getAttribute("transform"), "translate(-250 -66)");
+  }
 });
 
 test("the reversed tray holds play toys through their drop animation and a cancelled pickup", () => {

@@ -1585,13 +1585,15 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (floating) toy.babyzPositionInTub();
     if (toy.dataset?.cribX !== undefined) positionInCrib();
     if (inset) positionInset();
-    if (tray && toy.dataset.chairSlot !== undefined) {
-      // PositionToysOnTray keeps the bottom of each dropped or resting frame at the tray place (VA 0x62c59f).
-      const {left, top, right, bottom} = frameBounds(frame);
-      scene.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy, rect: [left, top, right, bottom]}}));
-    }
+    if (tray) positionOnTray();
     // The clock's hands follow the face of the frame it shows.
     timekeeper?.shown();
+  }
+  function positionOnTray() {
+    if (toy.dataset.chairSlot === undefined) return;
+    // PositionToysOnTray keeps the bottom of each dropped or resting frame at the tray place (VA 0x62c59f).
+    const {left, top, right, bottom} = frameBounds(current);
+    scene.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy, rect: [left, top, right, bottom]}}));
   }
   // Sprite_Ball::RunUpdate, after the motion of an update with the velocity it leaves (VA 0x691c93-0x69203d,
   // babyz/toys.md#the-roll-of-the-balls). A ball that has bounced and moves faster than 3 drops the frames it has
@@ -2205,6 +2207,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (saved.tray < 3 || second) {
       toy.dataset.chairSlot = String(saved.tray);
       if (saved.tray >= 3) second.removeAttribute("display");
+      // A moved chair resets on reload. Keep the slot claimed while the Kitchen sets up its tray positions.
+      const kitchen = scene.querySelector("#kitchen-fridge");
+      if (kitchen && kitchen.dataset.ready === undefined) {
+        kitchen.addEventListener("babyz-chair-ready", positionOnTray, {once: true});
+      } else positionOnTray();
     } else {
       // A layout without the second chair leaves each item on the floor, as for food in kitchen-fridge.mjs.
       const x = Math.trunc(width * (saved.tray - 2) / 4) - Math.trunc((right - left) / 2);
