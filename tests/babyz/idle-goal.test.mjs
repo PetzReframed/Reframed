@@ -3809,7 +3809,7 @@ test("the Record Player's event 17 deletes the baby's goals and draws the reacti
   assert.deepEqual(music(0, 104), [["babble", "babble"], 104]);
 });
 
-test("the baby can learn the Record Player and swat its body at the draw point", () => {
+function unfamiliarPlayer() {
   // The body uses the filmstrip's own origin. Its draw rectangle is already in room coordinates.
   const toy = movableToy(-220, -130, 100);
   toy.id = "record-player";
@@ -3824,14 +3824,26 @@ test("the baby can learn the Record Player and swat its body at the draw point",
   baby.scene.querySelectorAll = selector => selector.includes("[data-record-player]") ? [toy] : query(selector);
   const learned = [];
   baby.state.rememberToy = id => learned.push(id);
-  const start = () => baby.binding.pushed({event: 17, at: [500, 715], sprite: player});
-  start();
+  const event = id => baby.binding.pushed({event: id, at: [500, 715], sprite: player});
+  return {baby, toy, learned, event};
+}
+
+test("a new song clears a pending investigation before the baby can swat the Record Player", () => {
+  const {baby, toy, learned, event} = unfamiliarPlayer();
+  event(17);
   baby.updates(12);
-  assert.deepEqual(learned, [10062]);
+  assert.deepEqual(learned, []);
   assert.ok(baby.resumes().includes("playWithSprite"));
   assert.deepEqual(baby.sent("toy-swat")[0], {toy: toy.id, dx: 0, dy: 50, use: true});
   assert.deepEqual(baby.sent("toy-baby-hold"), []);
-  start();
+});
+
+test("a later beat can introduce the Record Player and the next song keeps that memory", () => {
+  const {baby, learned, event} = unfamiliarPlayer();
+  event(13);
+  baby.updates(40);
+  assert.deepEqual(learned, [10062]);
+  event(17);
   baby.updates(8);
   assert.deepEqual(learned, [10062]);
 });

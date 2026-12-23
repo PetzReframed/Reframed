@@ -707,6 +707,23 @@ test("a baby in the tub stays outside the room's voice events", () => {
   assert.equal(baby.state.voice.soothed, before);
 });
 
+test("Record Player broadcasts reach the room but stop when the bathtub takes over", () => {
+  const baby = nursery({bath: true, careVoice: true, words: Array(200).fill(0)});
+  const beat = event => {
+    baby.looks();
+    baby.binding.pushed({event, sprite: {type: 47, rect: [480, 670, 520, 710]}});
+    return baby.looks().map(([kind]) => kind);
+  };
+  baby.binding.entered();
+  assert.deepEqual(beat(13), ["follow"]);
+  putInTub(baby);
+  assert.deepEqual(beat(17), []);
+  baby.ticks(20);
+  assert.deepEqual(baby.kinds("resume"), ["babble", "bathtub"]);
+  assert.deepEqual(beat(13), []);
+  assert.deepEqual(beat(17), []);
+});
+
 test("the high chair keeps the seated baby out of the room's voice events", () => {
   const baby = shareSeat({chairSit: "150,250", room: "Kitchen"}, {careVoice: true}, 150, 150)();
   assert.equal(baby.tick(), "chair-sit-0");

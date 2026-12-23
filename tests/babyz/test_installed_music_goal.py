@@ -80,6 +80,10 @@ class InstalledMusicGoalTests(unittest.TestCase):
         self.assertEqual(self.at(0x530950, 0x53095a, 0x530960, 0x530965, 0x530f37),
                          [("push", "2"), ("call", "dword ptr [edx + 0x238]"), ("cmp", "eax, 0x2f"),
                           ("cmp", "dword ptr [ebp - 0x2c], 0x11"), ("call", "dword ptr [edx + 0x8b8]")])
+        # An unfamiliar sprite is handled before the music, with only the event 38 camera check in between.
+        self.assertEqual(self.at(0x530ecf, 0x530ed5, 0x530ed9, 0x530f10),
+                         [("call", "dword ptr [edx + 0x8c0]"), ("cmp", "dword ptr [ebp - 0x2c], 0x26"),
+                          ("jne", "0x530f06"), ("je", "0x530f3d")])
         # EventMusic calls DeleteAllGoalsBeyondIndex(-1, 0) when the active goal's priority lies below 100 and the baby
         # is awake.
         self.assertEqual(self.at(0x5326c3, 0x5326d1, 0x5326e0, 0x5326e2, 0x5326f8),

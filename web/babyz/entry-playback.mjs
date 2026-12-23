@@ -4265,8 +4265,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     // EventList::PushEvent only lists room broadcasts for a direct Area child (0x5a39ac).
-    // The high chair takes over as host as soon as its drop begins.
-    if (seat?.chair !== undefined) return;
+    // Both the high chair and tub take over as host when their drops begin.
+    if (seat?.chair !== undefined || inTub()) return;
     if (sprite?.type === 47) recordPlayer = sprite;
     // BabySprite::HandleEvents turns a baby free to look, as GetFreeToAutoLook answers (slot +0x510), toward the
     // sprite of event 13 or 17 with LookAtSprite1 (VA 0x5308c6-0x53094a), whose look follows the sprite's draw point
@@ -4320,11 +4320,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         return;
       }
       if (!blocksLive || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id) return;
-    }
-    if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) {
-      // Starting a record cancels the sit even when the search does not pick a dance (0x5326e2).
-      goals.deleteAll(-1);
-      if (awakeOnPillow()) interruptPillow();
     }
     if ((fromHand || playedByHand) && event !== 19 && event !== 8) onFeeding?.("played");
     searchAndAdd(eventGoalsHere(event, sprite, {fromHand}), event === 4 && fromHand ? wave : null);
@@ -11155,6 +11150,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function eventGoalsHere(event, sprite, {afterLook = false, fromHand = false, noticed = false} = {}) {
     unfamiliarToy(event, sprite);
+    // EventMusic runs after EventUnfamiliarSprite. Starting a song also clears
+    // the investigation just added for a new Record Player (0x530ecf–0x530f37).
+    if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) {
+      // Starting a record cancels the sit even when the search does not pick a dance (0x5326e2).
+      goals.deleteAll(-1);
+      if (awakeOnPillow()) interruptPillow();
+    }
     // The goals the page draws from in the search of context 0 that an event about `sprite` makes, as goalsHere.
     const todo = searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
                             cries ? () => cryFilter(0) : null, okToDoStuff,
