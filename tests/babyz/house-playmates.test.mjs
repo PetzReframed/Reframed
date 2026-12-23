@@ -192,17 +192,32 @@ function panel(active, storage, session, flushProgress = () => {}, first = activ
   const doc = node(), form = node(), list = node(), section = {hidden: true}, messages = [];
   form.closest = () => section;
   const audience = Object.assign(node(), {hidden: true, value: ""}), single = node();
-  doc.getElementById = id => ({"babyz-playmates": form, "babyz-playmates-list": list,
+  const chair = {hidden: true, removeAttribute(name) { assert.equal(name, "display"); this.hidden = false; }};
+  doc.getElementById = id => ({"second-chair": chair, "babyz-playmates": form, "babyz-playmates-list": list,
     "babyz-say-to": audience, "babyz-say-one": single})[id];
   doc.createElement = node;
   const group = bindHousePlaymates(doc, {first, active, storage, getSession: () => session, flushProgress, bind,
     show: message => messages.push(message), reload: () => messages.push("reload")});
   const choices = list.children.map(label => label.children[0]);
-  return {choices, messages, section, doc, group, change: () => form.dispatchEvent(new Event("change")),
+  return {choices, messages, section, doc, group, chair, change: () => form.dispatchEvent(new Event("change")),
     apply: () => form.dispatchEvent(new Event("submit"))};
 }
 
 const checked = view => view.choices.filter(input => input.checked).map(input => input.value);
+
+test("the second chair follows the babies at home even when playing alone", async () => {
+  const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
+  const solo = panel(active, storage, session);
+  assert.equal(solo.chair.hidden, true);
+  const guest = await adoption("other", storage);
+  solo.group.addChoice(guest.id, guest.name);
+  assert.equal(solo.chair.hidden, false);
+  const together = panel(active, storage, session);
+  assert.deepEqual(checked(together), []);
+  assert.equal(together.chair.hidden, false);
+  storage.setItem(GRANDMA_PREFIX + guest.id, "1");
+  assert.equal(panel(active, storage, session).chair.hidden, true);
+});
 
 test("only two other home adoptions can join and a new tab reopens the chosen group", async () => {
   const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
@@ -362,7 +377,7 @@ test("a baby in the crib stays while another follows the player across several r
   const actors = [], visits = [], models = [], saves = [];
   const {doc, group} = panel(active, storage, session, undefined, active.id, (actor, id) => {
     actors.push(actor);
-    return {flushProgress() { saves.push(id); }, currentFile: () => id, stop() {}};
+    return {flushProgress() { saves.push(id); }, currentFile: () => id, stop() { visits.push("capture"); }};
   });
   let here = "Playroom";
   const rooms = new Map(["Playroom", "Family Room", "Attic", "Back Yard", "Clothes Closet", "Nursery", "Kitchen"].map(room => {
@@ -423,5 +438,5 @@ test("a baby in the crib stays while another follows the player across several r
   // Only the guest leaving for Grandma stays visible for the hands.
   visits.length = 0;
   assert.equal(group.stop(guests[1].id), actors[1]);
-  assert.deepEqual(visits, ["-Nursery"]);
+  assert.deepEqual(visits, ["capture", "-Nursery", "capture"]);
 });

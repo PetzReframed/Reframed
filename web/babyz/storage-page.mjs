@@ -852,6 +852,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         section.resumeCareAt = visit.due;
         section.resumeRhythms = visit.rhythms;
         section.resumeCrib = visit.crib;
+        section.resumeChair = visit.chair;
       } else visits = Math.min(0x7fffffff, visits + 1);
       section.dataset.continuingVisit = String(counted);
       section.dataset.visits = String(visits);
@@ -1134,9 +1135,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     return adoptionFile(adoptionRecords(source), source, freshIdentity(source), catalog, speech?.matches,
                         launchDay(time), source === adoptionId ? time : undefined);
   }
+  let stoppedPlace;
+  const place = () => ({crib: section.cribStay?.(), chair: section.chairStay?.()});
   function visitRecord() {
     return [careKey(), {count: visits, time: careFields().savedTime, due: section.nextCareAt?.(),
-                        rhythms: section.biorhythms?.(), crib: section.cribStay?.()}];
+                        rhythms: section.biorhythms?.(), ...(stoppedPlace ?? place())}];
   }
   if (companion) {
     function renameRecord(key, value, name, save) {
@@ -1149,6 +1152,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       progressCard?.update(development);
     }
     return {flushProgress, currentFile, visitRecord, renameRecord, stop() {
+      stoppedPlace = place();
       kept = false;
       doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
     }};

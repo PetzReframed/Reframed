@@ -172,6 +172,8 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   const ids = selected(getSession, previous, active.id, eligible);
   const choices = [];
   function addChoice(id, name) {
+    // The large Kitchen counts adoptions at home, including playmates left unchecked.
+    if (!choices.length) doc.getElementById("second-chair")?.removeAttribute("display");
     const label = doc.createElement("label"), box = doc.createElement("input");
     box.type = "checkbox";
     box.value = id;
@@ -276,9 +278,10 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
       stopped = true;
       let actor;
       for (const guest of guests ?? []) {
+        // Capture where the guest sits before stopping its playback clears the seat.
+        guest.storage.stop();
         if (guest.id === departing && guest.present()) actor = guest.actor;
         else guest.stop();
-        guest.storage.stop();
       }
       return actor;
     },

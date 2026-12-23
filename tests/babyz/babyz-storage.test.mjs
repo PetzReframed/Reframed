@@ -3553,8 +3553,12 @@ function groupVisit(first, storage) {
     const main = bound(stockHouse(first), storage, {session, now, reload() {}, bindPlaymates(doc, {bind, reload, flushProgress}) {
       const guests = ids.map((id, i) => bind(friends[i].doc, id));
       // Play Together saves each visit before the house is rebuilt.
-      apply = () => {
+      apply = stopPlayback => {
         flushProgress(true);
+        if (stopPlayback) {
+          for (const guest of guests) guest.stop();
+          stopPlayback();
+        }
         reload();
       };
       return {
@@ -3741,6 +3745,35 @@ test("Play Together remembers the last lesson, discipline and noise for the same
   next.apply();
   assert.deepEqual(counts(listen(enter([second]).friends[0])), [2, 0, -Infinity, 88, false, 3]);
   assert.deepEqual(counts(listen(enter([second]).friends[0])), fresh);
+});
+
+test("a Kitchen seat follows the continuing guest through a reorder and ends with the visit", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage), current = enter([second]);
+  const stay = {index: 1, wait: 127, counter: 900, wantsOut: false};
+  current.friends[0].nodes["babyz-storage"].chairStay = () => stay;
+  current.apply();
+  const group = enter([first, second]);
+  assert.equal(group.main.nodes["babyz-storage"].resumeChair, undefined);
+  assert.equal(group.friends[0].nodes["babyz-storage"].resumeChair, undefined);
+  assert.deepEqual(group.friends[1].nodes["babyz-storage"].resumeChair, stay);
+  assert.equal(enter([second]).friends[0].nodes["babyz-storage"].resumeChair, undefined);
+});
+
+test("stopping the old actors before the house reloads preserves the last position of each guest", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage), current = enter([first, second]);
+  const [crib, chair] = current.friends.map(page => page.nodes["babyz-storage"]);
+  crib.cribStay = () => ({index: 0, status: 1});
+  chair.chairStay = () => ({index: 1});
+  current.apply(() => {
+    crib.cribStay = chair.chairStay = () => undefined;
+  });
+  const [seated, sleeping] = enter([second, first]).friends.map(page => page.nodes["babyz-storage"]);
+  assert.deepEqual(seated.resumeChair, {index: 1});
+  assert.deepEqual(sleeping.resumeCrib, {index: 0, status: 1});
+  assert.equal(seated.resumeCrib, undefined);
+  assert.equal(sleeping.resumeChair, undefined);
 });
 
 test("an applied group restores the crib only for the same baby and only once", async () => {

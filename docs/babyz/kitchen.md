@@ -370,7 +370,7 @@ The Cracker Box, Cookie Jar, Sponge, Rag and Medicine Bottle use the room's save
 
 **Magnets.** A magnet takes its point while in Limbo, so leaving Limbo it shows `RestingA` centred there. `on_drop_onto_fridge` then pushes `Stuck`, and `Filmstrip::MoveFrameRect` moves the rectangle by the change of artwork origin between the two frames (VA `0x4ab9be`). The saved magnets of letter types 0, 2, 1 and 3 lie exactly where this puts them, see [Saved records](#saved-records).
 
-**High chairs.** The first chair shows `RestingA` centred on (583, 421), with its seat 50 pixels above at (583, 371). On the larger [house page](travel.md#the-prepared-house-page), choosing a playmate brings out the reversed chair centred on (200, 550). Its seat is at (200, 500). Drop a baby over each chair to [feed them together](feeding.md#getting-the-baby-into-a-high-chair). If a saved item needs its tray, the second chair stays visible for that visit even when the baby returns alone. A hidden chair neither seats a baby nor catches a falling toy. A page without the second chair restores its tray items along the bottom of the floor.
+**High chairs.** The first chair shows `RestingA` centred on (583, 421), with its seat 50 pixels above at (583, 371). On the larger [house page](travel.md#the-prepared-house-page), having two or more babies at home brings out the reversed chair centred on (200, 550). Its seat is at (200, 500). Drop a baby over each chair to [feed them together](feeding.md#getting-the-baby-into-a-high-chair). If a saved item needs its tray, the second chair stays visible for that visit even when the baby returns alone. A hidden chair neither seats a baby nor catches a falling toy. A page without the second chair restores its tray items along the bottom of the floor.
 
 Drag the top of either chair to move it. A baby settling onto the seat or sitting in it, any toy in its hands and the items on the tray move together. Release the chair gently to hear it land, or give it a push. The [Kitchen controls](../../web/babyz/kitchen-fridge.mjs) move the seat and all three drop targets with it. The [room sort](../../web/babyz/draw-order.mjs) raises the whole group above loose toys while the hand carries it. The house keeps each chair's new place during the visit. Reloading starts the chairs at their original places and restores saved items to their tray slots. Pages prepared without separate chair poses keep fixed chairs.
 
@@ -520,6 +520,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 
 | Bug | Summary |
 | --- | --- |
+| [Changing playmates moved seated babies to the floor](bugs/port/group-kitchen-seats.md) | Babies who stay in the Kitchen keep their chairs and waiting time. The large Kitchen counts all babies at home. |
 | [The Kitchen skipped loose food on Restore](bugs/port/kitchen-room-food.md) | Milk Bottles, Spoons, bowls and jars can come back without emptying the fridge. |
 | [Loose feeding toys could stay in midair](bugs/port/feeding-toys-stayed-in-the-air.md) | A placed bottle, Spoon, jar or bowl can fall again when it loses support. |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |

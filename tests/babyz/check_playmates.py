@@ -60,7 +60,7 @@ def see_group(page, names, room="Playroom"):
     return scene
 
 
-def lift(page, scene, prefix):
+def lift(page, scene, prefix, *, seat=False):
     pose = scene.locator(f'use[data-house-baby="{prefix}"]')
     # Aim at a real ball in the pickup square and clear of both other babies. The
     # paused page clock keeps the pose still between choosing the point and pressing.
@@ -109,6 +109,12 @@ def lift(page, scene, prefix):
         frame = pose.get_attribute("href")[1:]
         assert frame.startswith(prefix) if prefix else not frame.startswith("playmate"), frame
         assert page.locator(f'[id="{frame}"] path[d]').count(), frame
+        if seat:
+            page.mouse.move(*pose.evaluate("""pose => {
+              const [x, y] = pose.closest(".scene").dataset.chairSit.split(",").map(Number);
+              const p = new DOMPoint(x, y - 50).matrixTransform(pose.ownerSVGElement.getScreenCTM());
+              return [p.x, p.y];
+            }"""))
     finally:
         page.mouse.up(button=button)
     expect(held).to_have_count(0)
@@ -245,11 +251,41 @@ def check_playmates(browser, house, *, visit, name_baby):
         open_menu(page, "speech")
         expect(audience).to_be_hidden()
         expect(page.locator("#babyz-say-one")).to_be_visible()
-        expect(page.locator("#second-chair")).to_have_attribute("display", "none")
+        # All three still live here, even with the playmates unchecked.
+        expect(page.locator("#second-chair")).not_to_have_attribute("display", "none")
         expect(scene.locator("use[data-house-baby]")).to_have_count(1)
         pose = page.locator("#room-entry-pose")
         expect(pose).to_be_visible()
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
+
+        # Sitting through a group change must skip the lane shift and the
+        # second entrance. The room itself is rebuilt for each selection.
+        page.keyboard.press("Escape")
+        visit(page, "Kitchen")
+        kitchen = page.locator('.scene[data-room="Kitchen"]')
+        kitchen.evaluate('room => room.scrollIntoView({block: "center"})')
+        now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+        page.clock.pause_at(now + timedelta(seconds=5))
+        lift(page, kitchen, "", seat=True)
+        expect(pose).to_have_attribute("href", "#chair-drop-0")
+        for _ in range(90):
+            page.clock.run_for(30)
+            if pose.get_attribute("href").startswith("#chair-sit-"):
+                break
+        else:
+            raise AssertionError(f"The baby did not sit down: {pose.get_attribute('href')}")
+        page.clock.resume()
+        for playing in (True, False):
+            apply_guests(page, (first,), playing, "Kitchen")
+            expect(kitchen.locator("use[data-house-baby]")).to_have_count(1 + int(playing))
+            assert pose.evaluate("""pose => {
+              const frame = document.getElementById(pose.getAttribute("href").slice(1));
+              const [bx, by] = frame.dataset.landingBall.split(",").map(Number);
+              const [x, y] = pose.closest(".scene").dataset.chairSit.split(",").map(Number);
+              const {e, f} = pose.transform.baseVal.getItem(0).matrix;
+              return frame.id.startsWith("chair-") && e + bx === x && f + by === y;
+            }"""), (pose.get_attribute("href"), pose.get_attribute("transform"))
+        visit(page, "Playroom")
 
         # Send the baby on screen. Freeze the clock to see the hands and the
         # moving seat anchor before the house reloads with the next baby.

@@ -5974,16 +5974,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The step first turns the automatic look off (0x56dcd8).
     resetStack();
     goals.free.look = 0;
+    const returning = seat.state === "returning-chair";
     seat.state = "seated";
     seat.reach = null;
-    seat.counter = 0;
-    seat.wantsOut = false;
+    if (!returning) {
+      seat.counter = 0;
+      seat.wantsOut = false;
+    }
     seat.trayLook = false;
     seat.trayTarget = null;
     look("user");
     if (seat.fromMouth) push(variants[677][0], doc.getElementById("events-677-0"));
     else push(carried ? variants[449][0] : "chair-sit-");
-    seat.wait = rand2(30, 500, random);
+    if (!returning) seat.wait = rand2(30, 500, random);
   }
   function trayToys() {
     // During a drag the old slot is kept for cancellation. The toy in the hand no longer occupies it.
@@ -7178,6 +7181,39 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {index: ledge.index, status, action, sleepy, wantsOut, count, wait, turn,
             list: {...list, next: Math.max(-21, list.next - shellFrame())}};
   };
+  // A change of playmates creates a new page for the same visit. Follow the
+  // current Kitchen's seat point, never the old room's pixel coordinates.
+  if (visit && chairPoints[0]) visit.chairStay = () => {
+    if (!inChair() || seat.chair === undefined) return;
+    const {chair: index, counter, wait, wantsOut} = seat;
+    return wait === undefined ? {index} : {index, counter, wait, wantsOut};
+  };
+  function restoreChair() {
+    const saved = visit?.resumeChair;
+    if (!saved || seat || !doc.getElementById("chair-sit-0")) return false;
+    const {index, counter, wait, wantsOut} = saved;
+    if ((index !== 0 && index !== 1) || !chairPoints[index] || occupied(other => other?.chair === index)) return false;
+    const second = index && doc.getElementById("second-chair");
+    if (index && !second) return false;
+    // A drop in progress has no wait yet. Feeding and reaching start back in
+    // the resting pose without replaying any cue or consuming another bite.
+    const landed = wait !== undefined || counter !== undefined || wantsOut !== undefined;
+    if (landed && (!Number.isInteger(counter) || counter < 0 || counter > 0x7fffffff ||
+        !Number.isInteger(wait) || wait < 30 || wait > 500 || typeof wantsOut !== "boolean")) return false;
+    if (second) second.removeAttribute("display");
+    roomPose.removeAttribute("display");
+    seat = {state: landed ? "returning-chair" : "drop", chair: index, counter, wait, wantsOut,
+            queue: [], neutral: null, shown: null, ticks: 0, offered: null};
+    turn = index ? -CHAIR_TURN : CHAIR_TURN;
+    aimTurn(turn);
+    goals.addGoal({id: 12, priority: 100});
+    goals.update();
+    pop();
+    align();
+    drawParts();
+    descentTimer = clock.setTimeout(seatUpdate, 30);
+    return true;
+  }
   function restoreCrib() {
     const saved = visit?.resumeCrib;
     if (!saved || seat) return false;
@@ -12901,7 +12937,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     suitAway(false);
   }
   loadIllness();
-  const binding = {stop: leave, arrive, staysBehind, resume, restoreCrib, enter, entered, bringHome, startCompanion, restart,
+  const binding = {stop: leave, arrive, staysBehind, resume, restoreCrib, restoreChair, enter, entered, bringHome, startCompanion, restart,
                    update: updateEntry,
                    hear: hearWord, blink: blinked, pushed};
   return binding;
@@ -13049,6 +13085,7 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
       if (count === 2 && primary?.ownerSVGElement.parentNode === pose.ownerSVGElement.parentNode) {
         place(primary, -150);
       }
+      if (binding.restoreChair()) return;
       place(pose, count === 3 && index === 1 ? -150 : 150);
       pose.removeAttribute("display");
       binding.startCompanion(index);
@@ -13109,9 +13146,9 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   const state = createBabyState(doc, random, shownBaby, clock.performance?.now());
   state.chooseScript = scriptChoices(random);
   const bind = pose => bindActor(doc, pose, playback.stop, clock, state);
-  let inCrib = false;
+  let placed = false;
   doc.addEventListener("babyz-bind-playmate", ({detail}) => {
-    detail.binding = bindPlaymate(detail, clock, inCrib ? null : roomPose);
+    detail.binding = bindPlaymate(detail, clock, placed ? null : roomPose);
   });
   // The house page holds the baby's place in each of its rooms. Every place is bound here, before the rooms' own
   // modules, so that the baby takes a press first in whichever room it is (babyz/travel.md).
@@ -13161,7 +13198,7 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   if (doc.getElementById("babyz-storage")?.resumeCrib) {
     for (const [pose, binding] of babies) {
       if (!binding?.restoreCrib()) continue;
-      inCrib = true;
+      placed = true;
       if (pose !== roomPose) {
         binding.staysBehind();
         play.disabled = true;
@@ -13169,6 +13206,10 @@ export function bindEntryPlayback(doc, clock = globalThis) {
       }
       return;
     }
+  }
+  if (shownBaby()?.restoreChair()) {
+    placed = true;
+    return;
   }
   if (state.fromGrandma && shownBaby()?.bringHome()) return;
   if (roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
