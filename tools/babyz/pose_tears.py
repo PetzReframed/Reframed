@@ -101,13 +101,21 @@ def _edge(colors: list[str], fields) -> str | None:
     return colors[index] if index >= 0 else None
 
 
+def _added_fields(row: str) -> list[float]:
+    fields = numbers(row)
+    # ReallyLoadLinezFile initializes an omitted texture to -1 (0x4bca6e).
+    if len(fields) == 13:
+        fields.append(-1.0)
+    return fields
+
+
 def default_attachments(appearance: dict, base_count: int, colors: list[str], textured=None) -> list[AttachedBall]:
     """The added balls of group 0 that are drawn: the untextured ones and, given `textured`, each ball that names a
     texture for which `textured(texture, color)` holds, the ball's [Texture List] entry and its palette index. Without
     it a ball that names a texture is left out."""
     result = []
     for slot, row in enumerate(appearance.get("add ball", [])):
-        fields = numbers(row)
+        fields = _added_fields(row)
         if len(fields) not in (14, 15) or not all(value.is_integer() for value in fields):
             continue
         parent, x, y, z, color = map(int, fields[:5])
@@ -132,7 +140,7 @@ def tear_balls(appearance: dict, base_count: int, colors: list[str], level: int)
     result = []
     # TearsWellUp replaces the LNZ sizes with these native maxima times the active percentage.
     for slot, maximum in enumerate((10, 12, 8, 8, 12, 10), start=12):
-        fields = numbers(rows[slot])
+        fields = _added_fields(rows[slot])
         if len(fields) not in (14, 15) or not all(value.is_integer() for value in fields):
             raise AssetError("Invalid CU tear attachment")
         parent, x, y, z, color = map(int, fields[:5])

@@ -442,7 +442,8 @@ export function houseAppearance(source, name, saved, seed) {
     const addedGroups = form.addedGroups.slice(), areas = new Map();
     for (const [offset, row] of saved.added.entries()) {
       const index = form.baseBallCount + offset;
-      const [parent, x, y, z, fill, outlineColor, , fuzz, , outline, diameter, area, group, slot, reference = -1] = row;
+      // ReallyLoadLinezFile initializes an omitted texture to -1 (0x4bca6e).
+      const [parent, x, y, z, fill, outlineColor, , fuzz, , outline, diameter, area, group, slot = -1, reference = -1] = row;
       const tooth = group === 1 && addedGroups[offset] === 1 && (index === 124 || index === 125) &&
         parent === 112 && form.baseBallCount === 120 && omissions && !saved.omissions.includes(index);
       if (group !== 0 && !tooth) continue;

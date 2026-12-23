@@ -1432,6 +1432,12 @@ async function restoreEarlierPicture(model, cacheText, olderMaterials) {
   assert.deepEqual(save.slice(readBabySaveParts(save).bodyEnd), source.slice(readBabySaveParts(source).bodyEnd));
 }
 
+test("Restore accepts a retake that skipped added balls when one row omitted the texture", async () => {
+  const cacheText = ["[Little One]", "AB.lnz", "[Add Ball]", "5 18 -11 -5 47 244 0 0 0 -1 12 8 0",
+    "5 28 -21 -5 44 244 0 0 0 -1 8 8 0 -1", ""].join("\n");
+  await restoreEarlierPicture(portraitHouse(), cacheText, materials => { delete materials.added; });
+});
+
 test("Restore accepts a retake that used stock eye pairs for a baby with two different iris colors", async () => {
   const model = portraitHouse();
   model.balls[1].fill = 23;

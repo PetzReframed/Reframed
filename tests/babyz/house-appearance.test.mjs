@@ -807,6 +807,33 @@ test("extra saved curls move with the head and their lines stay on the selected 
   assert.deepEqual(source, before);
 });
 
+test("a saved curl without a texture field keeps its number and the following attachments", () => {
+  const source = portraitHouse(), before = structuredClone(source);
+  const curl = "5 18 -11 -5 47 244 0 0 0 -1 12 8 0";
+  function read(row) {
+    const cacheText = ["[Little One]", "AB.lnz", "[Add Ball]", row, "5 28 -21 -5 44 244 0 0 0 -1 8 8 0 -1",
+      "[Linez]", "6 7 0 47 -1 -1 90 100 -1 0", ""].join("\n");
+    return savedBabyLayout(fullBaby({cacheText})).materials;
+  }
+  const materials = read(curl), explicit = read(curl + " -1 -1");
+  const shown = houseAppearance(source, "AB", materials);
+  assert.deepEqual(shown.attached[6], [5, 18, -11, -5]);
+  assert.equal(shown.balls[6].texture, null);
+  assert.equal(shown.balls[6].fill, 47);
+  assert.equal(shown.lines[0].end, 7);
+  assert.deepEqual(drawBabyFrame(shown, 1123).data, drawBabyFrame(houseAppearance(source, "AB", explicit), 1123).data);
+  const options = {appearance: "AB", seed: 1, outfit: {worn: []}};
+  const retake = babyHeadshot(source, {...options, materials});
+  assert.deepEqual(retake, babyHeadshot(source, {...options, materials: explicit}));
+  assert.notDeepEqual(retake, babyHeadshot(source, options));
+  for (const bad of [curl.slice(0, -2), curl + " -1 -1 0", curl.replace("47", "x")]) {
+    const fallback = houseAppearance(source, "AB", read(bad));
+    assert.equal(fallback.balls.length, 6);
+    assert.deepEqual(fallback.lines, []);
+  }
+  assert.deepEqual(source, before);
+});
+
 test("a missing bitmap leaves the saved curl and its paint on the right numbered balls", () => {
   const source = house(), {form} = source.appearances.forms.AB;
   Object.assign(form, {addedGroups: [], attached: {}, textures: [], paintBalls: []});

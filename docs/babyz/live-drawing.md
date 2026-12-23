@@ -72,6 +72,11 @@ A frame drawn alone is sorted at threshold 0 from ball order, as the first drawi
 
 ### Added balls
 
+An `[Add Ball]` row can end at the group number, its thirteenth field.
+The [house](../../web/babyz/live-models.mjs) and [prepared pose](../../tools/babyz/pose_tears.py)
+then draw it with no texture, just as if the next field were −1.
+The optional size reference follows the texture number.
+
 `InitAddedBallz` gives group 0 the level 100 and groups 1 to 15 the level −1, then sets the level of each group that an added ball names to 0 and gives that group's balls no offset and no diameter. It then morphs group 0 to 100 and sets the fatness 50. `MorphAddedBallz` scales a group's offsets, and the diameters of its balls without a size reference, by the group's level over 100. A ball of a group whose level is not above 0 is inactive, and `GetCartesianCoordinates` parks it (VA `0x487a00–0x487a1f`). `ScriptSprite::UpdateFudgers` (VA `0x4e5b6b`) carries the level of each of groups 1 to 15 through fudgers `0x34` to `0x42` and morphs the group to the fudger's value. In a fresh baby group 0 is active, with `CU`'s balls 120, 121, 123, 130 and 131.
 
 `InitBabySprite` also sets controller `0x34` to 100 at `0x5837d0`. This activates group 1 on the controller update. The stock model keeps ball 122 in that group as the landing point for [action 538](poses-and-saves.md). Its omission from the picture does not remove its position.
@@ -852,6 +857,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | --- | --- |
 | [Imported babies lost their custom mouth](bugs/port/imported-mouth-polygons.md) | Solid saved faces follow the mouth in live play and portraits. |
 | [Imported babies used the stock iris pairs](bugs/port/imported-eye-pairs.md) | Each eye takes its saved iris and the correct eyelid in live play and new portraits. |
+| [A curl without a texture number hid the hairstyle](bugs/port/add-ball-without-texture.md) | A row ending at the group number keeps its color and the numbering of the following attachments. |
 | [A curl could disappear or stop a baby moving](bugs/port/attachment-radius.md) | An attachment can follow the size of another body part, including a hidden one. |
 | [A missing bitmap hid saved details](bugs/port/missing-bitmap-fill.md) | The body, extra curls and paint keep their own fill even when the corresponding texture is missing. |
 | [A pattern turned despite a saved texture lock](bugs/port/fixed-textures.md) | A saved baby can keep one or all of its textures still while turning. |

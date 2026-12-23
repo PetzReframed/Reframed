@@ -205,7 +205,7 @@ function savedLinez(cache, formOnly = false) {
         row[1] !== 0 && Math.abs(row[1]) <= 100 && Math.hypot(row[2], row[3], row[4]) > 0 &&
         row[5] >= 0 && row[5] <= 255 && row[7] >= 0 && row[7] <= 8 && row[8] === -1 &&
         row[10] >= -1 && row[10] < 256)) result.paint = paint;
-  if (added.length && added.length <= 64 && added.every(row => row.length === 14 || row.length === 15)) {
+  if (added.length && added.length <= 64 && added.every(row => row.length >= 13 && row.length <= 15)) {
     result.added = added;
   }
   if ((result.balls || result.paint || result.added) && names.length) {

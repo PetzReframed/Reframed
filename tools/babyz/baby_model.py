@@ -403,8 +403,6 @@ def _house_details(module: PeFile, colors: list[str], data: bytes, sections: dic
     shapes = []
     omitted = {int(numbers(row)[0]) for row in sections.get("omissions", [])}
     for additions, strands in zip(rows["shapes"], rows["strands"], strict=True):
-        # Some hair tips omit their final texture field, as in adoption_appearance.
-        additions = [row.rstrip(", ") + ", -1" if len(numbers(row)) == 13 else row for row in additions]
         balls = default_attachments({"add ball": additions}, count, colors,
                                     lambda slot, fill: texture(slot, fill) is not None)
         if len(balls) != len(additions):

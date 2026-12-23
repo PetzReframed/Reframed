@@ -532,6 +532,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby forgot what it wanted when another baby joined](bugs/port/playmate-request.md) | Babies who stay in play keep their requests and the timing of recent choices. |
 | [Imported babies used the stock iris pairs](bugs/port/imported-eye-pairs.md) | Edited pairs now control the irises and eyelids in the room and in new portraits. |
 | [Back Up could fail in a tab left open across updates](bugs/port/long-running-backup.md) | The hosted house loads the ZIP tools on entry so an older tab can still back up a household. |
+| [A curl without a texture number hid the hairstyle](bugs/port/add-ball-without-texture.md) | A saved curl or tuft can omit the texture number and still appear in play and portraits. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

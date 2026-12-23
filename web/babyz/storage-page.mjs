@@ -2190,8 +2190,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             const picture = care?.clothes && importedPortrait(copy, care.clothes, care.illness.spots, materials);
             return picture?.length === portrait.length && picture.every((byte, i) => byte === portrait[i]);
           };
+          // One omitted texture used to discard the whole Add Ball list.
+          const beforeShort = savedMaterials?.added?.some(row => row.length === 13)
+            ? {...savedMaterials, added: undefined} : savedMaterials;
           // Earlier retakes paired the eyes and irises from the stock form.
-          const beforeEyes = savedMaterials?.eyes ? {...savedMaterials, eyes: undefined} : savedMaterials;
+          const beforeEyes = beforeShort?.eyes ? {...beforeShort, eyes: undefined} : beforeShort;
           // A different rotation reference or a repeated target used to discard the entire Move list.
           const moves = beforeEyes?.moves;
           const beforeMoves = moves && (moves.some(row => row.length === 5) ||
@@ -2206,7 +2209,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             ? {...beforeRemap, polygons: undefined, fixedAttachmentSizes: true} : beforeRemap;
           const prior = earlierPictureMaterials(doc, beforeShapes);
           const turning = prior?.fixedTextures ? {...prior, fixedTextures: undefined} : prior;
-          if (!matches(savedMaterials) && !(beforeEyes !== savedMaterials && matches(beforeEyes)) &&
+          if (!matches(savedMaterials) && !(beforeShort !== savedMaterials && matches(beforeShort)) &&
+              !(beforeEyes !== beforeShort && matches(beforeEyes)) &&
               !(beforeMoves !== beforeEyes && matches(beforeMoves)) &&
               !(beforeRemap !== beforeMoves && matches(beforeRemap)) &&
               !(beforeShapes !== beforeRemap && matches(beforeShapes)) &&

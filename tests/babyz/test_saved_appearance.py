@@ -277,6 +277,10 @@ class SavedSectionTests(unittest.TestCase):
         self.assertEqual(baby_sections(module, COLORS, b"[Add Ball]\n" + tuft), stock)
         with_tears = b"[Add Ball]\n" + tuft * 12 + TEARS
         self.assertEqual(baby_sections(module, COLORS, with_tears)["add ball"], lnz_sections(with_tears)["add ball"])
+        short = b"[Add Ball]\n" + tuft * 12 + TEARS.replace(b", -1\n", b"\n")
+        self.assertEqual(baby_sections(module, COLORS, short)["add ball"], lnz_sections(short)["add ball"])
+        missing_group = short.replace(b", 8, 4\n", b", 8\n", 1)
+        self.assertEqual(baby_sections(module, COLORS, missing_group), stock)
         # The authored CU holds no tears, so the same section takes its place.
         self.assertEqual(baby_sections(self.module, COLORS, b"[Add Ball]\n" + tuft)["add ball"],
                          lnz_sections(b"[Add Ball]\n" + tuft)["add ball"])
@@ -351,6 +355,22 @@ class SavedLayerTests(unittest.TestCase):
 
 
 class SavedBabyPageTests(unittest.TestCase):
+    def test_a_saved_tuft_without_a_texture_matches_the_plain_tuft(self):
+        tuft = b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, 24, 8, 0"
+        short = SAVED.replace(tuft + b", 0\n", tuft + b"\n")
+        plain = SAVED.replace(tuft + b", 0\n", tuft + b", -1\n")
+        self.assertNotEqual(short, plain)
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_saved_baby(root)
+            for live in (False, True):
+                with self.subTest(live=live):
+                    options = {"room_pose": True, "interactive": True, "live": live}
+                    actual = entry_pose_view(root, COLORS, 0, 0, 0, saved_appearance=short, **options)
+                    self.assertEqual(actual, entry_pose_view(root, COLORS, 0, 0, 0, saved_appearance=plain, **options))
+                    if not live:
+                        self.assertIn('data-ball="13"', actual)
+
     def test_a_saved_tuft_can_take_its_radius_from_the_body_in_live_frames(self):
         # The tuft is attached to the head but follows the size of the body.
         tuft = b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, 24, 8, 0, 0\n"
