@@ -4303,17 +4303,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // each update of state 7 asks (VA 0x53c8b9-0x53c8d6). A toy it threw flies on (fly).
     baby.carriedTicks++;
     const behind = fallFrontTears();
-    const chewing = Boolean(baby.bite);
-    environment();
-    faceUpdate();
+    developmentUpdate();
     // A held baby can hear a sound even while its planner is stopped (0x58807a).
     if (heldPointer !== null) {
       voiceRecognition();
       clearHeardWord();
     }
-    // HandleVocalization runs before the state chooses a new action, also during a fall
-    // (0x5880d4, 0x5881df). A chew takes that whole update, including the last swallow.
-    if (!chewing) vocalization();
+    environment();
+    faceAndVoice();
+    if (baby.emotions) stepEmotions(baby.emotions);
+    showLayers();
     fallTears(behind.filter(tear => tear.start !== activeTicks()));
     attend();
     biorhythms();
@@ -4321,12 +4320,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     fly();
     if (droppedAsleep) askEyes("closed");
   }
-  function faceUpdate() {
-    developmentUpdate();
-    // RunUpdate calls HandleVocalization before the state (0x5880d4), including in the hand and during a fall.
+  function faceAndVoice(talk = true) {
     express();
     if (baby.face) stepFace(baby.face);
-    advanceLayer();
+    advanceLayer(talk);
+  }
+  function faceUpdate() {
+    developmentUpdate();
+    faceAndVoice(false);
     if (baby.emotions) stepEmotions(baby.emotions);
     showLayers();
   }
@@ -5288,7 +5289,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function layerSounds() {
     for (const [at, slots, type] of baby.layer.sounds) if (at === baby.layer.shown) onFeeding?.(type, slots);
   }
-  function advanceLayer() {
+  function advanceLayer(talk) {
     if (baby.handLayer && ++baby.handLayer.shown >= baby.handLayer.pairs.length) baby.handLayer = null;
     // HandleVocalization checks the stack before the state's PopScript takes another frame. A chew
     // starts on the update after the previous action's last frame, at the earliest (0x4340b1-0x4340e0).
@@ -5296,6 +5297,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       baby.layer = null;
       chew(baby.bite);
       return;
+    }
+    if (talk && !baby.bite) {
+      // A word or a cry tests the same stack before PopScript (0x4341cd, 0x52f0cf).
+      // A newly pushed script already shows its first frame.
+      const previous = baby.layer;
+      vocalization();
+      if (baby.layer !== previous) return;
     }
     if (!baby.layer) return;
     if (++baby.layer.shown < baby.layer.frames) {
@@ -11771,11 +11779,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // HandleMiscEnvironment checks offers and the existing cry before the voice turn (0x588098).
     offer();
     environment();
-    express();
-    if (baby.face) stepFace(baby.face);
-    const chewing = Boolean(baby.bite);
-    advanceLayer();
-    if (!chewing) vocalization();
+    faceAndVoice();
     fly();
     attend();
     // RunUpdate checks for a tug before tickling and biorhythms (0x588110–0x58814c).

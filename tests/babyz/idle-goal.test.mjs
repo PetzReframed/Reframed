@@ -3333,9 +3333,9 @@ test("a search during a cry finds the nearest matching toy without a new event o
                          live: true, spins: true, walk: true, play: true, entry: "24,24", words: [0, 0, 0]});
   baby.moveTo(500, 650);
   baby.entered();
-  // HandleCrying tests the sound before the search (0x5880d4). Skip the cry goal, miss Comforting,
-  // pass Idle with a draw of 51 and grab the toy at 20 percent.
-  baby.words.push(396, 0, 300, 204, 80, ...Array(60).fill(300));
+  // HandleCrying sees one entry sound frame left before PopScript (0x52f0cf), so it draws nothing.
+  // Skip the cry goal, miss Comforting, pass Idle with a draw of 51 and grab the toy at 20 percent.
+  baby.words.push(0, 300, 204, 80, ...Array(60).fill(300));
   for (let i = 0; i < 10 && !baby.sent("toy-baby-hold").length; i++) baby.update();
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: near.id}]);
   assert.equal(state.voice.cry.sub, 4);
@@ -3354,8 +3354,8 @@ test("a baby crying for milk or a spoonful picks up the nearest free copy withou
       tool("hand", {held: "true"}, 500, 650), near);
     baby.moveTo(500, 650);
     baby.entered();
-    // After the sound check, miss the cry and comfort draws, pass Idle, draw size 55 and pick up the tool.
-    baby.words.push(396, 0, 300, 204, 0, 80, ...Array(60).fill(300));
+    // The entry sound is still playing. Miss the cry and comfort draws, pass Idle and draw size 55.
+    baby.words.push(0, 300, 204, 0, 80, ...Array(60).fill(300));
     for (let i = 0; i < 10 && !baby.sent("toy-baby-hold").length; i++) baby.update();
     assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: near.id}], String(concept));
     assert.equal(state.voice.cry.sub, 4);
@@ -3379,8 +3379,8 @@ function cryingForHeldMilk() {
   showFeedingObjects(baby, bottle);
   baby.moveTo(500, 650);
   baby.entered();
-  // After the sound check, miss the cry and comfort draws, pass Idle and try a pickup. The giver drew the size.
-  baby.words.push(396, 0, 300, 204, 80, ...Array(400).fill(300));
+  // Miss the cry and comfort draws, pass Idle and try a pickup. The giver already drew the size.
+  baby.words.push(0, 300, 204, 80, ...Array(400).fill(300));
   return {baby, state, holder, bottle};
 }
 
@@ -3437,7 +3437,7 @@ test("a search during a cry ignores even a favorite when the cry has no matching
                            live: true, spins: true, walk: true, play: true, entry: "24,24", words: [0, 0, 0]});
     baby.moveTo(500, 650);
     baby.entered();
-    baby.words.push(396, 0, ...Array(30).fill(300)); // Sound check, then skip the cry goal.
+    baby.words.push(0, ...Array(30).fill(300)); // Skip the cry goal while the entry sound finishes.
     baby.update();
     assert.deepEqual(baby.resumes(), ["idle"]);
   }
@@ -4557,7 +4557,7 @@ test("a reach can start a cry for a butterfly and touching it can soothe the bab
   assert.equal(state.voice.cry, null);
   baby.update();
   assert.equal(state.voice.cry?.concept, 101);
-  // HandleCrying runs before the grab. The touch changes the sub-stage after the first sound.
+  // HandleCrying runs before the grab. The touch changes the sub-stage after this update's voice turn.
   baby.words.fill(160);
   fly.rect = [495, 665, 505, 675];
   assert.deepEqual(baby.update(), ["grab-1"]);
@@ -4565,8 +4565,12 @@ test("a reach can start a cry for a butterfly and touching it can soothe the bab
   // On the next voice turn a draw of 40 misses the 30 percent check to end sub-stage 4.
   baby.update();
   assert.deepEqual([state.voice.cry?.sub, state.voice.cry?.chance], [4, 15]);
-  // The next sound must pass the new 15 percent chance before the 30 percent draw can end the cry.
+  // The second frame of action 112 plays before the next sound check, even with a draw below 15.
   baby.words.fill(14 * 4);
+  baby.update();
+  assert.deepEqual([state.layer?.name, state.layer?.shown], ["112", 1]);
+  assert.deepEqual([state.voice.cry?.sub, state.voice.cry?.chance], [4, 15]);
+  // The next sound passes the 15 percent chance and the 30 percent draw ends the cry.
   baby.update();
   assert.equal(state.voice.cry, null);
   assert.equal(baby.heldBall(), undefined);
@@ -9445,11 +9449,15 @@ test("praise makes the baby giggle while it may look around, and a no says sound
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.voices(), ["26b"]);
   // A baby more than 20 pixels past the room's right edge may start no goal, so a no asks for sound type 20, action
-  // 112, which the layer takes when the giggle shows its last frame (word 0) and says after that frame. The second no
+  // 112. Its first frame can play only after the giggle finishes. The second no
   // passes the percentChance(90) for word 0 and only draws rand2(3, 5) (word 0).
   baby.moveTo(1100, 300);
   baby.words.push(0, 0);
   baby.hear(4);
+  baby.words.push(20); // Finish the giggle. Babble's five percent chance fails.
+  baby.update();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.voices(), []);
   baby.words.push(0, 0, 0, 20);
   baby.update();
   assert.deepEqual(baby.voices(), []);
@@ -10687,15 +10695,17 @@ test("the first held action can ask for the player once and marks the last sylla
   assert.equal(state.voice.drama, 0);
   baby.update();
   assert.deepEqual(state.voice.dramaZero, []);
-  // The first sound's cue leaves no frames. The last syllable starts and marks
-  // the occurrence now (0x434283), one update before its own cue.
+  // Finish the first sound. The last syllable starts and marks the
+  // occurrence on the next update (0x434283), one update before its own cue.
   baby.update();
   assert.deepEqual(baby.voices(), ["27a"]);
+  assert.deepEqual(state.voice.dramaZero, []);
+  baby.update();
   assert.equal(state.layer.name, "126");
-  assert.deepEqual(state.voice.dramaZero, [3]);
-  baby.updates(7);
+  assert.deepEqual(state.voice.dramaZero, [4]);
+  baby.updates(6);
   assert.deepEqual(baby.voices(), ["126a"]);
-  assert.deepEqual(state.voice.dramaZero, [3]);
+  assert.deepEqual(state.voice.dramaZero, [4]);
   assert.deepEqual(state.voice.dramaOne, []);
   assert.equal(state.ticks, 0);
 });
@@ -10755,8 +10765,8 @@ test("a no during Babble starts the reaction and plays its sound after the first
   baby.update();
   assert.deepEqual(baby.voices(), []);
   assert.deepEqual(baby.words, []);
-  // The repeated sit requested another 112 after the first request left the queue.
-  baby.words.push(0, 0, 0, 8, 0, 0, 0, 0, 0);
+  // The repeated sit requests another 112, which waits while the first one finishes.
+  baby.words.push(8, 0, 0, 0, 0, 0);
   baby.update();
   assert.deepEqual(baby.voices(), ["112a"]);
   assert.deepEqual(baby.words, []);
@@ -10819,9 +10829,8 @@ test("a baby told no often enough cries with sounds 112, 106 and 105 until sooth
   // A crying baby's goal draw holds only the idle goal.
   assert.deepEqual(searchGoals([200, 200, 300, 300], [0, 0, 1024, 768], true), [{name: "idle", weight: 50}]);
   assert.equal(searchGoals([200, 200, 300, 300], [0, 0, 1024, 768]).length, 3);
-  // Sub-stage 0: each update passes the sound chance of 100 (word 0) and draws the eyes (word 0). The first pushes
-  // action 112 (script word 0), which the next update says. The update 4 seconds, 56 updates, into the cry moves to
-  // sub-stage 1.
+  // HandleCrying draws for sound and eyes only when the voice layer is free. The first update
+  // starts action 112 and the second plays its sound. At four seconds the cry reaches sub-stage 1.
   const cry = (words, voices) => {
     baby.words.push(...words);
     baby.update();
@@ -10829,37 +10838,43 @@ test("a baby told no often enough cries with sounds 112, 106 and 105 until sooth
     assert.deepEqual(baby.voices(), voices);
   };
   cry([0, 0, 0], []);
-  for (let update = 2; update <= 56; update++) cry([0, 0], update === 2 ? ["112a"] : []);
+  cry([], ["112a"]);
+  for (let update = 3; update <= 56; update++) cry([0, 0], []);
   // Sub-stage 1 says action 112 at the chance of 100 and then of 10 (word 0 passes both). After its second play a
   // percentChance(50) (word 0) moves to sub-stage 2 with sound 105, and the tears well up.
   cry([0, 0, 0], []);
-  cry([0, 0, 0], ["112a"]);
-  cry([0, 0, 0, 0], ["112a"]);
+  cry([], ["112a"]);
+  cry([0, 0, 0], []);
+  cry([], ["112a"]);
+  cry([0, 0, 0, 0], []);
   // The frame popped after HandleCrying already shows the tears.
   assert.equal(baby.tears(), true);
   // Sub-stage 2: the tears stay for word 40, which fails their percentChance(2), and the sound chance is 10, then 25.
   // Sound 105 becomes 106 at a percentChance(75) (word 0), which the percentChance(80) keeps (word 0), and word 40
   // fails the percentChance(5) of a change of sub-stage. The tears stay up.
-  cry([40, 0, 0, 0, 40, 0, 0], ["112a"]);
+  cry([40], ["112a"]);
+  cry([40, 0, 0, 0, 40, 0, 0], []);
   assert.equal(baby.tears(), true);
-  cry([40, 0, 0, 40, 0, 0], ["106a"]);
+  cry([40], ["106a"]);
+  cry([40, 0, 0, 40, 0, 0], []);
+  cry([40], ["106a"]);
   // After two plays of 106 a percentChance(50) (word 0) and a percentChance(80) (word 0) make it 105, with tears shed.
-  cry([40, 0, 0, 0, 40, 0, 0], ["106a"]);
+  cry([40, 0, 0, 0, 40, 0, 0], []);
+  // Shell update 70 draws the idle goal while the second frame of 105 plays.
+  cry([0], ["105a"]);
   // Praise soothes once and each shh three times: a soothed count of 10 moves to sub-stage 4. The shed tears draw
   // nothing, the sound chance of 25 passes (word 0), the percentChance(30) fails for word 200, a 50, and the
   // percentChance(90) of a soothed baby (word 0) ends the cry. Its last action 112 still plays (script word 0).
   baby.hear(3);
   for (let shh = 0; shh < 3; shh++) baby.hear(7);
-  cry([0, 200, 0, 0, 0], ["105a"]);
+  cry([0, 200, 0, 0, 0], []);
   assert.deepEqual(baby.stages(), [0, -1]);
-  // The baby that no longer cries says that sound and draws nothing while goal 8 keeps it from talking. The tears had
-  // welled up to level 60, and the end of the cry took them down to 50. They dry in five updates, the last of which
-  // shows its frame without them.
+  // The tears reached level 100 before soothing took them down to 90. Nine updates dry them.
   cry([], ["112a"]);
   assert.equal(baby.tears(), true);
-  for (const wet of [true, true, true, false]) {
+  for (let remaining = 7; remaining >= 0; remaining--) {
     cry([], []);
-    assert.equal(baby.tears(), wet);
+    assert.equal(baby.tears(), remaining > 0);
   }
 });
 
@@ -10881,6 +10896,10 @@ function sheddingBaby(starts, {frames = 9, head = 0} = {}) {
                          state: cryingState({sub: 2, plays: 2, chance: 100})});
   baby.nodes["layered-105"].dataset.frames = `${frames},${frames}`;
   baby.entered();
+  // The entry's second voice frame finishes before the first tear can start.
+  baby.update();
+  assert.deepEqual(baby.voices(), ["23a"]);
+  assert.deepEqual(baby.falling(), []);
   baby.words.push(0, 0, 0, ...starts, 40, 0, 0);
   baby.update();
   assert.deepEqual(baby.words, []);
@@ -10926,15 +10945,15 @@ test("tears that the baby stops shedding play out where they fall", () => {
   // Word 100 fails the sound chance of 25, and from the next update on the percentChance(2) of the tears on the baby.
   const {baby, next} = sheddingBaby([0, 100], {frames: 3});
   next(100);
-  assert.deepEqual(next(100, 100), ["baby", "#tear-left-1 translate(414 166)"]);
+  assert.deepEqual(next(100), ["baby", "#tear-left-1 translate(414 166)"]);
+  assert.deepEqual(next(100, 100), ["baby", "#tear-left-2 translate(411 166)"]);
   baby.moveTo(600, 300);
-  assert.deepEqual(next(100, 100), ["baby", "#tear-left-2 translate(414 166)"]);
-  assert.deepEqual(next(100, 100), ["baby", "#tear-left-3 translate(414 166)"]);
+  assert.deepEqual(next(100, 100), ["baby", "#tear-left-3 translate(411 166)"]);
   // The cry keeps drawing for tears and sound (100 misses both). It holds off the first
   // held action's request for the player while the burst beside the baby ends.
   baby.pointer("pointerdown", 600, 300);
-  assert.deepEqual(next(100, 100, 0, 0, 0, 0), ["baby", "#tear-left-4 translate(414 166)"]);
-  assert.deepEqual(next(100, 100), ["baby", "#tear-left-5 translate(414 166)"]);
+  assert.deepEqual(next(100, 100, 0, 0, 0, 0), ["baby", "#tear-left-4 translate(411 166)"]);
+  assert.deepEqual(next(100, 100), ["baby", "#tear-left-5 translate(411 166)"]);
   assert.deepEqual(next(100, 100), ["baby"]);
 });
 
@@ -11207,11 +11226,13 @@ test("a waiting sound keeps its place when the dirty diaper request comes due", 
   // The next request still waits seven seconds. Then pick script 0 for action 27 and restart the ordinary talk wait.
   baby.words.push(8, 0, 0, 0);
   baby.updates(3);
+  assert.deepEqual(baby.voices(), []);
+  baby.update();
   assert.deepEqual(baby.voices(), ["27a"]);
   assert.deepEqual(baby.words, []);
   baby.words.push(...Array(40).fill(0));
-  // Of those three updates, the first made the request and two counted down the next 98.
-  baby.updates(95);
+  // Of those four updates, the first made the request and three counted down the next 98.
+  baby.updates(94);
   assert.equal(baby.state.voice.token, -1);
   baby.update();
   assert.equal(baby.state.voice.token, 126);
@@ -12088,6 +12109,18 @@ test("in the hand the cry waits three seconds after a word and a touch expires a
   }
 });
 
+test("a held baby hears a loud sound before deciding whether to chew", () => {
+  const state = poopState(null);
+  const baby = idleBaby({voice: true, state, words: Array(60).fill(0)});
+  baby.press();
+  state.voice.soothed = 0; // Ignore the lift.
+  state.voice.loud = true;
+  state.bite = {food: "cookie", flavor: -1, chews: 2};
+  baby.words.unshift(396, 0); // No soothing at 99 percent, then chew.
+  baby.update();
+  assert.deepEqual([state.voice.soothed, state.bite.chews], [0, 1]);
+});
+
 test("the automatic talk timer can start a sound while the hand holds the baby", () => {
   const state = poopState(null);
   const baby = idleBaby({voice: true, state, words: Array(100).fill(80)});
@@ -12118,8 +12151,14 @@ test("a baby can start a word in the hand and say it through the landing", () =>
   assert.equal(baby.href(), "#landing-0");
   baby.update();
   assert.equal(state.layer.name, "27");
-  baby.updates(4);
-  assert.deepEqual(baby.voices(), ["27a", "126a"]);
+  // Each sound is on the last frame of its two-frame script. The first mouth pose
+  // has to finish before the voice can choose and start the next one.
+  baby.update();
+  assert.deepEqual([state.layer.name, state.layer.shown, state.voice.token, baby.voices()], ["27", 1, 126, ["27a"]]);
+  baby.update();
+  assert.deepEqual([state.layer.name, state.layer.shown, state.voice.token], ["126", 0, -1]);
+  baby.update();
+  assert.deepEqual(baby.voices(), ["126a"]);
 });
 
 test("a cry reaches four seconds across a lift and landing without counting the press or release", () => {
@@ -12142,7 +12181,7 @@ test("the looks and aims between the frames of action 691 reach the baby as the 
   const baby = idleBaby({voice: true, cry: true, crawl: true, live: true, entry: "24,24", state: cryingState({}),
                          words: [0, 0, 0]});
   baby.entered();
-  baby.words.push(0, 100, 0, 8, 0);
+  baby.words.push(100, 0, 8, 0);
   baby.update();
   baby.looks();
   baby.words.push(0);
@@ -12156,11 +12195,11 @@ test("a crying baby's goal plays metascript 358, and action 390 or 391 while the
   const baby = idleBaby({voice: true, cry: true, crawl: true, live: true, entry: "24,24", state, words: [0, 0, 0]});
   assert.deepEqual(baby.entered(), ["idle-sit-0"]);
   assert.deepEqual(baby.words, []);
-  // HandleCrying first fails the sound chance of 0 (word 0). The follow-up ends and the next goal is drawn.
+  // The follow-up still has one layered frame, so HandleCrying skips its draw. The next goal is drawn.
   // Drama variable 3 never occurred, so its urgency is 100 without a draw. Word 100 passes the cry's 25% threshold.
   // The cry and idle goals weigh 550 together. Word 0 draws the cry and word 8 selects metascript 358's third script.
   // Word 0 skips action 2. Action 12 only aims fudgers, then action 691 follows the transition from state 24 to 3.
-  baby.words.push(0, 100, 0, 8, 0);
+  baby.words.push(100, 0, 8, 0);
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
   assert.deepEqual(baby.resumes(), ["cry"]);
   assert.deepEqual(baby.words, []);
@@ -12204,11 +12243,11 @@ test("a crying baby's goal plays metascript 358, and action 390 or 391 while the
 
 test("every 70th update a crying baby searches for a goal, and the cry's goal takes the entry's place", () => {
   // Action 2's 400 frames keep the entry's goal 8, which draws nothing. The follow-up plays as in the test of the
-  // baby's voice (words 0, 0 and 0), and each update's HandleCrying fails its sound chance of 0 (word 0).
+  // baby's voice. After its last frame each HandleCrying fails its sound chance of 0 (word 0).
   const state = cryingState({});
   const baby = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, state, words: [0, 0, 0]});
   baby.entered();
-  baby.words.push(...Array(69).fill(0));
+  baby.words.push(...Array(68).fill(0));
   baby.updates(69);
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.resumes(), []);
@@ -12267,8 +12306,8 @@ test("a new cry keeps the tears that were still drying", () => {
   baby.binding.hear(4);
   assert.deepEqual(baby.stages(), [0]);
   assert.deepEqual(state.voice.tears, {aim: 0, level: 0, up: false, due: true, shown: true});
-  // The new cry's updates leave them as they are (its sound chance and its eyes draw word 0, its first sound word 0).
-  baby.words.push(0, 0, 0, 0, 0);
+  // The first update draws for chance, sound and eyes. The next finishes the sound without another draw.
+  baby.words.push(0, 0, 0);
   baby.updates(2);
   assert.equal(baby.tears(), true);
   assert.deepEqual(baby.words, []);

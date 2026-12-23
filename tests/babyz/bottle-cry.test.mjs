@@ -140,12 +140,11 @@ test("below fullness 10 the end of the suckle state starts a cry about the bottl
   baby.tick();
   assert.equal(baby.state.voice.cry.plays, 1);
   assert.deepEqual(baby.voices(), []);
-  // The sound plays on action 112's second frame. The cry draws again with no layered frame left.
-  baby.words.push(80, 80, 80);
+  assert.deepEqual(baby.words, []);
+  // HandleCrying checks the layer before the pop (0x52f0cf). Action 112's second frame plays without another draw.
   baby.tick();
   assert.deepEqual(baby.voices(), ["112a"]);
-  // The fourth update of state 25 starts state 46 again, whose entry ends the cry. The talk wait did not run while
-  // the baby cried.
+  // The next turn draws again before the fourth update of state 25 starts state 46 and ends the cry.
   baby.words.push(80, 80, 80);
   baby.tick();
   assert.deepEqual(baby.stages(), [0, -1]);
@@ -183,12 +182,18 @@ test("a crying baby's eyes turn sad or close by the sound's last draw, and open 
   baby.words.push(0, 0, 80, 80, 80);
   baby.tick();
   assert.deepEqual(baby.asks(), ["sad"]);
-  // Word 80 (20) passes it. Word 100 (25) fails it, so the eyes reopen to a sad look one update later.
-  baby.words.push(80, 80, 100);
-  baby.hold([146, 110]);
+  // Word 80 (20) passes it. The eyes close as the second frame plays without another draw.
   baby.tick();
   assert.deepEqual(baby.asks(), ["closed"]);
+  assert.deepEqual(baby.voices(), ["112a"]);
+  assert.deepEqual(baby.words, []);
+  // Word 100 (25) fails the next eye draw, so the eyes reopen to a sad look one update later.
+  baby.words.push(80, 80, 100);
+  baby.tick();
+  assert.deepEqual(baby.asks(), []);
+  assert.deepEqual(baby.words, []);
   baby.words.push(80, 80, 80);
+  baby.hold([146, 110]);
   baby.tick();
   assert.deepEqual(baby.asks(), ["sad"]);
   // The suckle state ends the cry and takes its emotion away, so that the next update's expression opens the eyes.
@@ -206,10 +211,11 @@ test("the high chair covers the tears its baby sheds", () => {
   baby.tick();
   baby.tick();
   assert.deepEqual(baby.words, []);
-  // The next update draws for both eyes' tears, words 0 and 100, and then for the cry as above. The left eye's falls.
+  // The next update draws only for the two tears while action 112 finishes. Only the left eye's falls.
   baby.state.voice.cry.shed = true;
-  baby.words.push(0, 100, 80, 80, 80);
+  baby.words.push(0, 100);
   baby.tick();
+  assert.deepEqual(baby.voices(), ["112a"]);
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.tears(), [false]);
 });
@@ -239,9 +245,11 @@ test("a hungry baby cries for the bottle during pickup before the held action fi
   // Leaving the suckle asks for sad eyes. The first held update keeps them without repeating the cue.
   assert.deepEqual(baby.asks(), ["sad"]);
   // A clear layer lets the cry draw. Word 80 misses the bottle word and closes the eyes.
-  baby.words.push(80, 80, 80, 80, 80, 80);
+  baby.words.push(80, 80, 80);
   assert.equal(baby.tick(), "held-reference-1");
   assert.equal(baby.state.voice.cry.plays, 1);
+  assert.deepEqual(baby.voices(), []);
+  assert.deepEqual(baby.words, []);
   assert.equal(baby.tick(), "held-reference-2");
   assert.deepEqual(baby.voices(), ["112a"]);
   assert.deepEqual(baby.asks(), ["closed"]);

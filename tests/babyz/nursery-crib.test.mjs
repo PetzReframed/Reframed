@@ -1550,13 +1550,18 @@ test("a sleeping baby in the hand chooses each breath independently and can wake
 });
 
 test("a breath waiting in the hand keeps its place while a layered action finishes", () => {
-  const baby = nursery({energy: 20, words: [0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 120, 40]});
+  // The first request is for a breath in. A breath out cannot replace it. The next draw misses both a
+  // breath and a wake-up while the fifth frame of action 111 plays.
+  const baby = nursery({energy: 20, words: [0, 0, 0, 0, 0, 0, 200, 120, 40]});
   sleepSounds(baby, "back");
   baby.press(500, 300);
   baby.ticks(3);
   baby.state.layer = {name: "111", frames: 5, shown: 0, sounds: [], pairs: [], count: 1};
-  baby.ticks(3);
+  baby.ticks(4);
+  assert.equal(baby.state.layer.shown, 4);
   assert.deepEqual(baby.kinds("baby-voice"), []);
+  assert.deepEqual(baby.words, []);
+  baby.words.push(0, 0, 0, 120, 40); // Breath script, talk wait and another missed breath and wake-up.
   baby.tick();
   assert.deepEqual(baby.kinds("baby-voice"), ["323,324,325"]);
   assert.deepEqual(baby.words, []);

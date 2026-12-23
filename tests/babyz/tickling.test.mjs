@@ -577,7 +577,11 @@ test("a dirty diaper tickle on ball 70, 66 or 67 can ask for a change instead of
     baby.word = NO;
     baby.update();
     assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[21]]);
+    // Each syllable gets all three frames before the next voice turn can start its successor.
     baby.updates(2);
+    assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[21]]);
+    assert.equal(voice.token, 24);
+    baby.update();
     assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[21], GIGGLES[24]]);
     assert.equal(voice.token, -1);
     assert.equal(voice.wanted, -1);
