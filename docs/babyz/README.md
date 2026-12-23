@@ -563,6 +563,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Food from an imported cabinet fell differently](bugs/port/cabinet-motion.md) | Each shelf keeps the saved landing height, gravity and bounce of its own bottle, Spoon, jar or bowl. |
 | [A ball beside a baby on a pillow stayed still](bugs/port/pillow-toy-contact.md) | An awake baby can nudge and use a nearby toy. A nap leaves the toy alone. |
 | [Lifting a baby during play could skip the correct pose](bugs/port/lifting-during-toy-play.md) | The lift follows the baby's pose when holding or putting down a toy or building with blocks. |
+| [A block near a room edge could be one pixel out](bugs/port/block-at-the-room-edge.md) | The stacking check uses the center of the block as drawn, even if part of it is outside the room. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

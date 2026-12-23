@@ -147,6 +147,12 @@ class InstalledBlockTests(unittest.TestCase):
         same(0x55a175, "ff9054030000")
         # SetUsed calls ReHost(1). Otherwise, once the host's draw point changes, FixRects returns its
         # members to the room with MoveAlpoToHere(-1). It lowers the counter that guards both checks.
+        # The shell starts the counter at one. SetRects is empty, so moving the base
+        # does not shift a member's rectangle with it.
+        same(0x4cb289, "c7817805000001000000")
+        same(0x4cddf7, "891558487c00")
+        same(VTABLE + 0x3f0, "c19b6100")
+        same(0x619bc1, "558bec51894dfc8be55dc20800")
         same(0x619555, "6a018b4dece8caddffff")
         same(0x6197ce, "ff920c03000025ff00000085c00f8431010000")
         same(0x619833, "ff50408945888b4d888b51042b55d089558c8b45888b082b4dcc")
@@ -242,21 +248,19 @@ class RebuiltBlockTests(unittest.TestCase):
 
     def test_block_filmstrips_hold_the_groups_the_class_names(self):
         toy = PeFile(Path(GAME_DIR) / MODULE)
-        counts = []
         for letter in LETTERS:
             name = f"BLOCK_{letter}"
             frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
-            counts.append(len(frames))
+            self.assertEqual(len(frames), 141 if letter == "1" else 61, name)
             self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, name, group)))
                               for group in GROUPS}, GROUPS, name)
             self.assertEqual(named_frame(frames, name, "StackNeutral"), 0, name)
-            if len(frames) == 61:
+            first = frames[0]
+            bounds = tuple(first[field] for field in ("left", "top", "right", "bottom"))
+            self.assertEqual(bounds, (281, 288, 313, 320) if letter == "1" else NEW_BLOCK, name)
+            if letter != "1":
                 # The groups in the filmstrip's order, and the frame a new block shows.
                 self.assertEqual([frame["name"] for frame in frames if frame["name"]], list(GROUPS), name)
-                first = frames[0]
-                self.assertEqual((first["left"], first["top"], first["right"], first["bottom"]), NEW_BLOCK, name)
-        # Eleven filmstrips hold only those groups, 61 frames. One holds 141, with groups the class does not name.
-        self.assertEqual(sorted(counts), [61] * 11 + [141])
 
 
 if __name__ == "__main__":

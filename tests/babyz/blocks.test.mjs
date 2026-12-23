@@ -16,6 +16,9 @@ test("a block is measured by the middle of its frame without the left 10 columns
   // The frame a new block shows, (277, 288)-(309, 321): 22 by 24 about the frame's middle, halves cut toward zero.
   const frame = {left: 277, top: 288, right: 309, bottom: 321};
   assert.deepEqual(physicsRect(frame, [0, 0]), [282, 292, 304, 316]);
+  // BLOCK_1's first face is one row shorter. A rolling frame can straddle both room edges.
+  assert.deepEqual(physicsRect({left: 281, top: 288, right: 313, bottom: 320}, [0, 0]), [286, 293, 308, 316]);
+  assert.deepEqual(physicsRect({left: 273, top: 281, right: 312, bottom: 320}, [-300, -305]), [-21, -19, 8, 11]);
   assert.deepEqual(physicsRect(frame, [10, -5]), [292, 287, 314, 311]);
   assert.deepEqual(physicsRect({left: 0, top: 0, right: 32, bottom: 33}, [100, 300]), [105, 304, 127, 328]);
 });

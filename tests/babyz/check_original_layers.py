@@ -1,4 +1,4 @@
-"""Compare room layers with the original Host::FixZOrder on generated sprite lists."""
+"""Compare room layers and block rectangles with the original on generated sprite lists."""
 
 import argparse
 from itertools import permutations
@@ -9,6 +9,7 @@ import struct
 import subprocess
 
 from server.petz.assets import PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 
 
 def original(game):
@@ -17,7 +18,7 @@ def original(game):
 
     exe = PeFile(game / "Babyz.exe")
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
-    for page in (0x410000, 0x42c000, 0x5e6000, 0x5e7000, 0x644000, 0x6da000):
+    for page in (0x410000, 0x42c000, 0x5e6000, 0x5e7000, 0x644000, 0x6da000, 0x6d2000, 0x555000):
         offset = exe.rva_offset(page - 0x400000, 4096)
         cpu.mem_map(page, 4096, UC_PROT_READ | (UC_PROT_EXEC if page < 0x6c8000 else 0))
         cpu.mem_write(page, exe.data[offset:offset + 4096])
@@ -72,7 +73,24 @@ def original(game):
             raise ValueError("The original depth sort did not finish")
         return [items.index(item) for item in read(entries, len(items))]
 
-    return order
+    # Start with Filmstrip::GetBounds' result. The draw rectangle is in the
+    # room, but the cropped frame's center is still in filmstrip coordinates.
+    def block_rect(bounds, x, y):
+        sprite, frame, result = 0x1000000, 0x103d000, 0x103d100
+        put(sprite, 0x6d2734)
+        put(sprite + 0x140, *(value + offset for value, offset in zip(bounds, (x, y, x, y))))
+        put(frame, *bounds)
+        put(base - 0x7c, sprite)
+        put(base + 8, result)
+        cpu.reg_write(UC_X86_REG_EAX, frame)
+        cpu.reg_write(UC_X86_REG_EBP, base)
+        cpu.reg_write(UC_X86_REG_ESP, base - 0x100)
+        cpu.emu_start(0x555063, 0x55514b, count=160)
+        if cpu.reg_read(UC_X86_REG_EIP) != 0x55514b:
+            raise ValueError("The original block calculation did not finish")
+        return read(result, 4)
+
+    return order, block_rect
 
 
 def sorts():
@@ -101,13 +119,27 @@ def sorts():
 
 
 def compare(game):
-    original_order = original(game)
+    original_order, block_rect = original(game)
     cases = [(items, full, original_order(items, full)) for items, full in sorts()]
+    toy = PeFile(game / "Resource/Toyz/Block.toy")
+    rectangles = set()
+    for letter in "123456ABCDEF":
+        strip = "BLOCK_" + letter
+        frames = decode_legacy_filmstrip(toy.get("FLH", strip), toy.get("FLM", strip))["frames"]
+        for frame in frames:
+            rectangles.add(tuple(frame[key] for key in ("left", "top", "right", "bottom")))
+    blocks = [(bounds, [x, y], block_rect(bounds, x, y)) for bounds in sorted(rectangles)
+              for x in (-310, -300, -290, 20) for y in (-315, -305, -300, 90)]
     script = """
 import {readFileSync} from "node:fs";
 import {deepStrictEqual} from "node:assert";
 import {bindDrawOrder, sortSprites} from "./web/babyz/draw-order.mjs";
-for (const [items, full, expected] of JSON.parse(readFileSync(0))) {
+import {physicsRect} from "./web/babyz/blocks.mjs";
+const [cases, blocks] = JSON.parse(readFileSync(0));
+for (const [[left, top, right, bottom], shift, expected] of blocks) {
+  deepStrictEqual(physicsRect({left, top, right, bottom}, shift), expected);
+}
+for (const [items, full, expected] of cases) {
   if (items.some(item => item[4] !== null)) {
     const views = items.map(() => ({style: {}, matches: selector => selector === ".entry-centers"}));
     const babies = new Map(items.map(([rect, offset, , , peer, mode], i) =>
@@ -124,9 +156,9 @@ for (const [items, full, expected] of JSON.parse(readFileSync(0))) {
   deepStrictEqual(sortSprites(sprites, full).map(({view}) => view), expected);
 }
 """
-    subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(cases), text=True, check=True,
+    subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps([cases, blocks]), text=True, check=True,
                    cwd=Path(__file__).resolve().parents[2], timeout=15)
-    print(f"Matched {len(cases)} original depth orders.")
+    print(f"Matched {len(cases)} original depth orders and {len(blocks)} block rectangles.")
 
 
 if __name__ == "__main__":
