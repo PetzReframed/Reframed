@@ -170,8 +170,10 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
         fridge.append(new FakeNode("g", {dataset: {caseable, places: JSON.stringify(rows)},
           children: ["0", "1", "2"].map(awayFrame => image({awayFrame}, [0, 0, 4, 6]))}));
       }
-      fridge.append(new FakeNode("g", {dataset: {shelfKind: "ducky", places: JSON.stringify(rows)},
-        children: ["0", "1", "2"].map(awayFrame => image({awayFrame}, [0, 0, 5, 7]))}));
+      for (const shelfKind of ["ducky", "pink-rag-doll"]) {
+        fridge.append(new FakeNode("g", {dataset: {shelfKind, places: JSON.stringify(rows)},
+          children: ["0", "1", "2"].map(awayFrame => image({awayFrame}, [0, 0, 5, 7]))}));
+      }
     }
     const places = JSON.stringify(rows);
     Object.assign(stored.dataset, {slot: "1", places});
@@ -3170,6 +3172,49 @@ test("the same module on the floor and in two cabinets gets three separate trave
   assert.ok(items.filter(item => item.shelf !== undefined).every(item => item.adjectives[19] === 0));
 });
 
+test("a Kitchen Pink Rag Doll can return on a shelf with or without a second doll on the floor", async () => {
+  const name = "Pink Rag Doll", id = "kitchen-pink-rag-doll", key = "babyz:Kitchen:toy:" + id;
+  const shelf = shelfFile("L", [name]), rect = [120, 150, 140, 174];
+  const floor = roomFile("Kitchen", roomRecord(name, rect));
+  function house(storage) {
+    const {doc, spoon} = kitchen(storage, true, null, true, null, null, 1024, null, null, false, true);
+    doc.append(new FakeNode("g", {id: "chest-picture-pink-rag-doll"}));
+    for (const room of ["Nursery", "Kitchen"]) {
+      const doll = new FakeNode("g", {id: room === "Kitchen" ? id : "pink-rag-doll",
+        dataset: {room, toyKind: "pink-rag-doll", toyModule: name},
+        children: [image({toyRest: ""}, [-10, -12, 20, 24])]});
+      doll.ownerSVGElement = spoon.ownerSVGElement;
+      doc.append(doll);
+    }
+    return doc;
+  }
+  for (const files of [[shelf], [shelf, floor]]) {
+    const storage = memoryStorage();
+    await restoreRoomToys({doc: house(storage), files, storage, confirm(prompt) {
+      assert.match(prompt, /1 cabinet slot in the Kitchen/);
+      assert.match(prompt, /0 records skipped/);
+      return true;
+    }});
+    const original = JSON.parse(storage.getItem(key));
+    if (files.includes(floor)) {
+      assert.deepEqual(original.rect, rect);
+      assert.equal(original.shelf, undefined);
+      assert.deepEqual(JSON.parse(storage.getItem("babyz:Kitchen:toys")).copies, [id + "-closet-1"]);
+      assert.equal(JSON.parse(storage.getItem(key + "-closet-1")).shelf, 12);
+    } else {
+      assert.equal(original.shelf, 12);
+      assert.equal(storage.getItem("babyz:Kitchen:toys"), null);
+    }
+    assert.equal(storage.getItem("babyz:Nursery:toys"), null);
+    const foods = JSON.parse(storage.getItem("babyz:Kitchen:foods"));
+    assert.deepEqual(foods.find(row => row.id === "cabinet-toys").items, [{kind: "sponge", slot: 13}]);
+  }
+  // A previously moved doll takes priority, even when the slot is still at its first fill.
+  const saved = JSON.stringify({rect}), storage = memoryStorage([[key, saved]]);
+  await assert.rejects(restoreRoomToys({doc: house(storage), file: shelf, storage, confirm: assert.fail}), /No new toys/);
+  assert.deepEqual([...storage.values], [[key, saved]]);
+});
+
 test("an inaccessible shelf or a duck already in the Kitchen leaves the original cabinet alone", async () => {
   for (const width of [950, 1024]) {
     const storage = memoryStorage();
@@ -3532,6 +3577,27 @@ test("a Sponge transfers from the middle shelf to the refrigerator and goes back
   const {hits} = targets();
   assert.equal(hits.length, 1);
   assert.equal(hits[0].toy, k.held());
+});
+
+test("a toy with a shelf picture in its home room can go back on a shelf and come out again after reload", () => {
+  const records = new Map([["babyz:Kitchen:foods", JSON.stringify([{id: "cabinet-toys", items: []}])]]);
+  // Use the Ducky as a local toy to isolate shelf handling from the doll renderer.
+  const open = () => withTravellingToy(cabinets(records), "ducky", true);
+  const first = open(), hand = [275, 40];
+  const key = "babyz:Kitchen:toy:" + first.toy.id;
+  first.press([225, 10]);
+  first.transfer(first.scene, ...hand);
+  trayPointer(first.toy, "pointerup", hand, 90);
+  assert.equal(first.toy.dataset.shelfSlot, "6");
+  assert.equal(JSON.parse(records.get(key)).shelf, 6);
+  first.close();
+  const next = open();
+  assert.equal(next.toy.dataset.shelfSlot, "6");
+  next.press(hand);
+  assert.equal(next.held(), next.toy);
+  assert.equal(next.toy.dataset.shelfSlot, undefined);
+  trayPointer(next.toy, "pointercancel", hand);
+  assert.equal(next.toy.dataset.shelfSlot, "6");
 });
 
 test("a visiting toy keeps its own room record through a shelf stay, reload and cancelled pickup", () => {

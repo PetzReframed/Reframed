@@ -3465,8 +3465,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         (scene.querySelector(".closet-contents[data-keeps]") || scene.querySelector("#kitchen-fridge"))) {
       // A cabinet uses the hand to choose a shelf even when the toy started in another room (0x65cc19).
       detail.hand = at;
-      // The microwave keeps the actual cracker or cookie, whichever box supplied it.
-      if ((treat || (scene !== home && canStow())) && scene.querySelector("#kitchen-fridge")) detail.roomToy = toy;
+      // Keep the actual toy for a shelf picture even in its home room (the Kitchen Pink Rag Doll).
+      // Local cabinet models such as the Spoon keep their separate inventory.
+      const fridge = scene.querySelector("#kitchen-fridge");
+      if (fridge) {
+        const ownPicture = scene !== home || fridge.querySelector(`[data-shelf-kind="${kind}"]`);
+        if (treat || (canStow() && ownPicture)) detail.roomToy = toy;
+      }
       toy.dispatchEvent(ask);
       if (detail.shelf !== undefined) {
         storeInSlot(detail.shelf, "shelf");

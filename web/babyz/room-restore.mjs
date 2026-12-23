@@ -329,7 +329,8 @@ async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
   }
   function visitor({name, field}, slot, pictures) {
     const model = models.get(name);
-    return model && model.home !== room && pictures.has(model.toy.dataset.toyKind) && place(model, field, slot);
+    // A Pink Rag Doll can belong to the Kitchen and still use its own shelf picture.
+    return model && pictures.has(model.toy.dataset.toyKind) && place(model, field, slot);
   }
   const planned = fridge && (food.size || shelves.size) && fridge.planFoods?.(food, shelves, room, inventory, visitor);
   if (planned) count += planned.count;

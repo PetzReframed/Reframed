@@ -10,6 +10,8 @@ The [shelf](../../../../web/babyz/kitchen-fridge.mjs) keeps a reference to the [
 
 ## Checks
 
+The Pink Rag Doll can already belong to the Kitchen. The cabinet used to skip its shelf record and refuse the doll when the player tried putting it back. A toy with a separate shelf picture now keeps its identity even in the room where it started. A doll already on the floor keeps its place when another copy arrives on a shelf.
+
 The [Kitchen cases](../../../../tests/babyz/kitchen-spoon.test.mjs) cover travel, cancellation, a return to the Toy Chest, two copies, a handoff to a baby and recovery when a slot or drawing is unavailable. Generated cabinet files also test pickup after reload, two shelf copies and one loose copy in the same import, and a left cabinet that cannot open. The [closet cases](../../../../tests/babyz/closets.test.mjs) cover a unique book inside a cabinet.
 
 The [installation comparison](../../../../tests/babyz/test_installed_fridge.py) checks the cabinet's storage strip and sprite pointers in `SpriteCabinet::MoveAlpoInside` (VA `0x65cbb3–0x65cd2a`) and the shelf placements from the Beach Ball, Alphabet Book, Cuckoo Clock and picked Tulip strips. These checks do not compare live play in the browser with the original game.
