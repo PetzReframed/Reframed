@@ -551,13 +551,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     saveNative(hasCare || changes ? {...changes, savedTime} : null);
   }
-  // The baby's first biorhythm update installs the clock. A save before that update or in
-  // a room without these actions must leave the stored countdown and time alone.
+  // Before the first biorhythm update, only a long return replaces the saved clock.
   function diaperClock() {
     if (!adoptionId && !browserClock && !savedCare?.diaperClock) return;
     const detail = {};
     doc.dispatchEvent?.(new CustomEvent("babyz-diaper-clock", {detail}));
-    if (validDiaperClock(detail)) return detail;
+    return validDiaperClock(detail) ? detail : restedClock;
   }
   // A browser can keep a time beyond the signed 32-bit range. Keep the two toy fields together.
   const transferFields = () => ({illness, diaper, diaperClock: savedCare?.diaperClock ? diaperClock() : undefined,
@@ -611,11 +610,19 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // A framed save with a shorter body can still be kept and backed up.
     }
   }
+  let restedClock, saveRest;
   function afterAbsence(fields, savedTime) {
     if (!fields || !longAbsence(savedTime, fields.savedTime)) return null;
     rested = true;
+    // LoadBabyBiorhythms draws the countdown before the illness checks (0x58c5dc–0x58c657).
+    // A dirty diaper replaces it afterwards through SetDiaperStatus (0x58cbd5, 0x590bdc).
+    if (adoptionId || imported || savedCare?.diaperClock) {
+      const high = (random() >> 2) % 100 < 20 ? 5 : 30;
+      restedClock = {countdown: (2 + (random() >> 2) % (high - 1)) * 840, time: savedCare?.diaperClock?.time ?? 0};
+    }
     const before = illness ?? {sick: false, spots: null};
     const result = restedIllness(fields, before, diaper === 1, random);
+    if (restedClock && diaper === 1) restedClock = {countdown: (30 + (random() >> 2) % 61) * 840, time: savedTime};
     illness = result.illness;
     if (kept && illness.sick !== before.sick) keepIllness(illness);
     return {...result.changes, energy: 100};
@@ -731,7 +738,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         try {
           const savedTime = now();
           const changes = afterAbsence(fields, savedTime);
-          if (!found || found.room !== room || rested) saveBaby(changes, savedTime);
+          // A browser clock belongs to the progress record. Save both together once it is ready.
+          if (restedClock && !savedCare?.diaperClock) saveRest = () => saveBaby(changes, savedTime);
+          else if (!found || found.room !== room || rested) saveBaby(changes, savedTime);
           else if (updateCopy) saveNative({});
           said = kept ? keptLine() : status.textContent;
         } catch (error) {
@@ -803,10 +812,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const initial = careFields().age;
       if (validAge(initial)) age = validAge(prior?.age) ? prior.age : initial;
     }
-    const savedClock = adoptionId || browserClock ? prior?.diaperClock : savedCare?.diaperClock;
+    if (saveRest && !diaper && validDiaperClock(prior?.diaperClock)) restedClock.time = prior.diaperClock.time;
+    const savedClock = restedClock ?? (adoptionId || browserClock ? prior?.diaperClock : savedCare?.diaperClock);
     if (validDiaperClock(savedClock)) {
       section.dataset.diaperTime = String(savedClock.time);
-      if (!rested) section.dataset.diaperCountdown = String(savedClock.countdown);
+      section.dataset.diaperCountdown = String(savedClock.countdown);
+      // The dirty timer already started. Carry it even through a group switch during entry.
+      // The first illness check is still due on the first update.
+      if (rested && diaper === 1) section.resumeRhythms = {block: 0, dirty: 0};
     }
     // The shell stores Time Last Launched outside the save. LoadAdoptedPets clears minutes and
     // advances age once on a different launch day, even after several days away (0x5fee09-0x5fef31).
@@ -848,7 +861,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const {stages, minutes, days} = development;
       return JSON.stringify({...stamp, stages, minutes, days, age: savedCare ? undefined : age});
     };
-    nativeLaunch = browserVisits || (savedCare && prior?.day !== day);
+    nativeLaunch = Boolean(saveRest) || browserVisits || (savedCare && prior?.day !== day);
+    if (saveRest) {
+      try {
+        saveRest();
+      } catch (error) {
+        said = "This browser could not keep the baby: " + error.message;
+      }
+    }
     keepProgress = () => {
       try {
         if (savedCare || browserVisits) {
@@ -859,7 +879,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (nativeLaunch || browserClock) said = status.textContent = "This browser could not keep today's progress. " + error.message;
       }
     };
-    if (prior?.day !== day) keepProgress();
+    if (!saveRest && prior?.day !== day) keepProgress();
     // Keep the last fraction of an in-game minute on a normal exit. Imports without
     // a readable clock may still have a visit to count.
     saveOnHide = () => {

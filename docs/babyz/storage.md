@@ -226,7 +226,9 @@ The original game sometimes calls `CreateHeadShot(243)` before `SavePetzInfo` wh
 
 A baby can develop chicken pox after arriving with empty spot lists. If the [saved appearance matches a stock form](save-layout.md#illness-in-an-existing-file), **Download .baby** and File Manager can put the baby's new spots in the copy. This includes babies with a dependent and babies whose only changes are to ball, line, upper eyelid or eyelash colors. The saved colors, dependent and both portraits stay unchanged. The browser keeps the pattern alongside the original save. If the copy cannot carry the spots, its new portrait leaves them out too. Use **Back Up** to take them with you.
 
-A [clean diaper](autonomous-play.md#poop-on-the-pages) resumes its countdown on a short return. A dirty diaper starts a new one. The `babyz-diaper-clock` event reads the current countdown and time from the playing baby when saving, downloading or backing up. A normal exit saves the last few updates. If the browser closes abruptly the baby resumes from the last successful save.
+A [clean diaper](autonomous-play.md#poop-on-the-pages) resumes its countdown on a short return. A dirty diaper starts a new one. After 181 whole minutes away, the house saves each returning baby's new countdown with the rest and illness changes. You can back up the house or change the play group while the babies are still entering. A clean diaper keeps the time it last got dirty. A dirty one takes the time of the return.
+
+Once play begins, the `babyz-diaper-clock` event reads the current countdown and time from the playing baby when saving, downloading or backing up. A normal exit saves the last few updates. If the browser closes abruptly the baby resumes from the last successful save.
 
 If a house import lacks a usable diaper timer, the browser keeps the countdown and the time of the last dirty diaper with that baby. They survive a trip to Grandma's House and a single-file **Restore**. **Download .baby** leaves the unsupported fields intact. Use **Back Up** to take the timer to another browser. A readable timer in the file always takes precedence.
 
@@ -452,6 +454,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [File Manager could open a different first baby](bugs/port/file-manager-starter-identity.md)
 - [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md)
 - [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md)
+- [Saving during entry could bring back an old diaper countdown](bugs/port/early-save-after-long-return.md)
 
 ## Not established
 

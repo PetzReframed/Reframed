@@ -11231,6 +11231,19 @@ test("a short return with a dirty diaper redraws only the dirty timer and resets
   assert.deepEqual(state.diaper, {status: 1, time: 1_234_000, countdown: 26_879, block: 140});
 });
 
+test("a long return uses the dirty timer saved at load without drawing again after entry", () => {
+  const stored = {diaperCountdown: String(32 * 840), diaperTime: "1234000"};
+  const state = poopState(null, stored, null, {block: 0, dirty: 0});
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, diaper: "1", state, stored,
+                         words: [0, 0, 0], now: () => 1_234_005_000});
+  baby.entered();
+  baby.words.push(20, 60, 4); // Skip the word, extra goal and hiccups.
+  baby.update();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(state.diaper, {status: 1, time: 1_234_000, countdown: 26_879, block: 140});
+  assert.ok(Number.isInteger(state.dirtySince));
+});
+
 test("a run-out poop countdown draws the poop after the entry's goal, and metascript 360 plays action 645", () => {
   // The entry's goal 8 sets byte 0x15f, so the first update's block does not draw the poop. The follow-up plays as in
   // the test of the baby's voice (words 0, 0 and 0).
