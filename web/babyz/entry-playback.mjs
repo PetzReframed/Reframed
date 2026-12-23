@@ -4988,15 +4988,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function shellFrame() {
     return shellTicks(baby);
   }
-  // The Record Player follows the house clock even with the lead baby asleep in another room.
-  function updateRecordPlayer() {
-    if (!doc.mainDocument && visit?.shellFrame?.() % 98 === 0) visit.dispatchEvent?.(new Event("babyz-record-beat"));
+  // Only the lead baby advances the shared room clock, even when asleep in another room.
+  function updateRoomEffects() {
+    if (doc.mainDocument || !visit?.shellFrame) return;
+    const frame = visit.shellFrame();
+    // Back Yard calls DownloadArea first, before its own visit and sound draws (RVA 0x1429).
+    visit.updateButterflies?.(frame);
+    visit.updateBackYard?.(frame);
+    if (frame % 98 === 0) visit.dispatchEvent?.(new Event("babyz-record-beat"));
   }
   function developmentUpdate() {
     // RunUpdate (0x587553-0x58764c) counts one minute out every 840 shell updates. Only the change
     // from 4 to 5 minutes increments the days out and calls AdvanceDevelopment (0x598b37, 0x44a16a).
     baby.developmentTicks++;
-    updateRecordPlayer();
+    updateRoomEffects();
     const frame = shellFrame();
     // RunUpdate clears +0x51e5 through the AlpoSprite at +0x3b50 on the first update with
     // the primary button up (0x58775e–0x58778d, babyz/bugs/port/tickling-after-helping-a-baby.md).
@@ -7850,7 +7855,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     descentTimer = null;
     seat.unwatchCrib = watchCrib(scene, clock, () => {
       baby.awayTicks++;
-      updateRecordPlayer();
+      updateRoomEffects();
       ageCribList(seat.list, shellFrame(), now(), random, seat.intercom ? hearCrib : null);
     });
     return true;

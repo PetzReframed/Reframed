@@ -174,11 +174,13 @@ test("now and then the wind blows in the middle, or insects, frogs or a plane so
 // keeps the recordings the yard asks for, [action, index, gains], the events it sends to the characters, [type,
 // event, point], and its other events by type. Each recording it
 // asks for is answered with a model of a playing one.
-function backYardPage({house = false, draws = []} = {}) {
+function backYardPage({house = false, hidden = false, draws = []} = {}) {
   const events = [], timers = new Set(), recordings = [];
   let elapsed = 0;
-  const section = {hidden: false};
+  const section = {hidden}, doc = new EventTarget(), storage = {};
+  doc.getElementById = id => id === "babyz-storage" ? storage : id === "babyz-house" && house ? {} : null;
   const scene = {
+    ownerDocument: doc,
     closest: selector => selector === "[hidden]" && house && section.hidden ? section : null,
     dispatchEvent(event) {
       assert.equal(event.bubbles, true);
@@ -193,7 +195,7 @@ function backYardPage({house = false, draws = []} = {}) {
       return true;
     },
   };
-  const clock = {
+  const clock = Object.assign(new EventTarget(), {
     Math: {random: () => roll(draws.length ? draws.shift() : 99)},
     setTimeout(listener, ms) {
       assert.equal(ms, 30);
@@ -201,11 +203,12 @@ function backYardPage({house = false, draws = []} = {}) {
       timers.add(timer);
       return timer;
     },
-  };
+    clearTimeout(timer) { timers.delete(timer); },
+  });
   const yard = bindBackYard(scene, clock);
   let update = 0;
   return {
-    yard, events, draws, recordings, get elapsed() { return elapsed; },
+    yard, events, draws, recordings, timers, storage, get elapsed() { return elapsed; },
     advanceTo(last) {
       for (; update < last; update++) {
         for (const listener of [...timers]) {
@@ -215,8 +218,12 @@ function backYardPage({house = false, draws = []} = {}) {
       }
     },
     // The travel hides or shows the room's section.
-    hide(hidden) {
+    hide(hidden, event) {
       section.hidden = hidden;
+      doc.dispatchEvent(new Event(event));
+    },
+    pagehide(persisted) {
+      clock.dispatchEvent(Object.assign(new Event("pagehide"), {persisted}));
     },
   };
 }
@@ -279,23 +286,50 @@ test("the page sends the dog's event 13 to the characters with the DistantDog's 
   assert.deepEqual(page.draws, []);
 });
 
-test("leaving the Back Yard on the house page stops its recordings, and the yard keeps its machines", () => {
+for (const travel of ["babyz-room-enter", "babyz-house-visit"]) {
+  test(`the Back Yard follows the house clock and keeps its machines across ${travel}`, () => {
+    const page = backYardPage({house: true, hidden: true, draws: [...OPENING, 99, 0]});
+    assert.equal(page.timers.size, 0);
+    // The house can resume partway through the shell count. A hidden yard draws nothing.
+    page.storage.updateBackYard(126);
+    page.hide(false, travel);
+    page.storage.updateBackYard(139);
+    assert.deepEqual([page.events, page.draws], [[], [99, 0]]);
+    page.storage.updateBackYard(140);
+    assert.deepEqual([page.events.splice(0), page.draws, page.yard.sprinkler.next], [[SPRINKLER], [], 252]);
+    // Travel stops the recording immediately, before another frame arrives.
+    page.hide(true, travel);
+    assert.deepEqual(page.events.splice(0), ["babyz-back-yard-quiet"]);
+    page.draws.push(99, 0);
+    page.storage.updateBackYard(266);
+    page.hide(false, travel);
+    page.storage.updateBackYard(279);
+    assert.deepEqual([page.events, page.draws], [[], [99, 0]]);
+    page.storage.updateBackYard(280);
+    assert.deepEqual([page.events, page.draws, page.yard.sprinkler.next], [[SPRINKLER], [], 392]);
+  });
+}
+
+test("a cached house keeps its yard clock until the page closes", () => {
   const page = backYardPage({house: true, draws: [...OPENING, 99, 0]});
+  page.storage.updateBackYard(14);
+  page.pagehide(true);
+  assert.deepEqual(page.events.splice(0), [SPRINKLER, "babyz-back-yard-quiet"]);
+  page.storage.updateBackYard(140);
+  page.pagehide(false);
+  assert.equal(page.storage.updateBackYard, undefined);
+  page.hide(true, "babyz-room-enter");
+  assert.deepEqual(page.events, [SPRINKLER, "babyz-back-yard-quiet"]);
+});
+
+test("a standalone yard keeps one timer across a cached visit and clears it on close", () => {
+  const page = backYardPage({draws: [...OPENING]});
+  assert.equal(page.storage.updateBackYard, undefined);
+  page.advanceTo(13);
+  page.pagehide(true);
+  assert.equal(page.timers.size, 1);
   page.advanceTo(14);
-  assert.deepEqual(page.events.splice(0), [SPRINKLER]);
-  page.hide(true);
-  page.advanceTo(15);
-  assert.deepEqual(page.events.splice(0), ["babyz-back-yard-quiet"]);
-  // A hidden yard draws nothing and plays nothing, and is quieted only once.
-  page.draws.push(99, 0);
-  page.advanceTo(200);
-  assert.deepEqual([page.events, page.draws], [[], [99, 0]]);
-  // Back in the yard, the count has run on: the sprinkler, still on, plays at the look of update 210, as its update,
-  // 126, has passed and its recording was stopped.
-  page.hide(false);
-  page.advanceTo(209);
-  assert.deepEqual([page.events, page.draws], [[], [99, 0]]);
-  page.advanceTo(210);
-  assert.equal(page.elapsed, 6300);
-  assert.deepEqual([page.events, page.draws, page.yard.sprinkler.next], [[SPRINKLER], [], 322]);
+  page.pagehide(false);
+  assert.equal(page.timers.size, 0);
+  assert.deepEqual(page.events, [SPRINKLER, "babyz-back-yard-quiet"]);
 });

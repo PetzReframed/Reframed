@@ -2240,17 +2240,22 @@ test("a seat cry from before a group change counts until exactly 30 seconds have
 });
 
 test("the Record Player still reaches the next beat while the lead baby stays in a crib", () => {
-  const beats = [];
-  const visit = {dataset: {}, minuteOffset: 67, dispatchEvent(event) {
-    if (event.type === "babyz-record-beat") beats.push(this.shellFrame());
-  }};
+  const beats = [], yard = [];
+  const visit = {dataset: {}, minuteOffset: 11, musicOffset: 840, updateBackYard: frame => yard.push(frame),
+    dispatchEvent(event) {
+      if (event.type === "babyz-record-beat") beats.push(this.shellFrame());
+    }};
   const baby = putToBed(nursery({visit, words: [9, 0, 0, 0, 0, 0, 0, 200]}));
   baby.ticks(26);
   assert.equal(baby.binding.staysBehind(), true);
   const next = (Math.floor(visit.shellFrame() / 98) + 1) * 98;
   beats.length = 0;
-  baby.ticks(next - visit.shellFrame() + 1);
+  const start = visit.shellFrame();
+  assert.ok(start > 840);
+  yard.length = 0;
+  baby.ticks(next - start + 1);
   assert.deepEqual(beats, [next]);
+  assert.deepEqual(yard, Array.from({length: next - start + 1}, (_, i) => start + i + 1));
 });
 
 test("the next crib visit keeps a pending status change until the player comes back", () => {

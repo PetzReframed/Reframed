@@ -797,10 +797,12 @@ test("the goal drawn after a landing starts its frames in the hand-off update an
 
 test("with reduced motion a still pickup advances the clock until release or room exit", () => {
   const frames = ["entry-reference-0", "held-reference-0", "held-reference-1", "held-still-0", "landing-0", "landing-1"];
-  const beats = [];
-  const storage = {dataset: {}, minuteOffset: 96, dispatchEvent(event) {
-    if (event.type === "babyz-record-beat") beats.push(this.shellFrame());
-  }};
+  const beats = [], yard = [];
+  const storage = {dataset: {}, minuteOffset: 96,
+    updateButterflies: frame => yard.push([frame, "butterfly"]), updateBackYard: frame => yard.push([frame, "yard"]),
+    dispatchEvent(event) {
+      if (event.type === "babyz-record-beat") beats.push(this.shellFrame());
+    }};
   const baby = heldBaby(frames, {reduced: true, storage});
   baby.press(60, 110);
   const position = baby.room.transform;
@@ -819,6 +821,7 @@ test("with reduced motion a still pickup advances the clock until release or roo
   baby.press(60, 110);
   assert.equal(baby.tick(), "held-reference-0");
   assert.equal(storage.shellFrame(), 100);
+  assert.deepEqual(yard, [97, 98, 99, 100].flatMap(frame => [[frame, "butterfly"], [frame, "yard"]]));
   assert.equal(baby.resumes, 0);
   baby.binding.stop();
   assert.deepEqual(baby.timers, []);

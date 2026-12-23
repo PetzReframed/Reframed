@@ -410,7 +410,14 @@ function layerRoom(layer, clock) {
 export function bindButterflies(doc, clock = globalThis) {
   const rooms = Array.from(doc.querySelectorAll("[data-butterfly-layer]"),
                            layer => butterfliesInRoom(layerRoom(layer, clock)));
-  runButterflies(rooms, clock);
+  const storage = doc.getElementById?.("babyz-house") && doc.getElementById("babyz-storage");
+  if (!storage) return runButterflies(rooms, clock);
+  storage.updateButterflies = frame => {
+    for (const room of rooms) room.step(frame);
+  };
+  clock.addEventListener?.("pagehide", ({persisted}) => {
+    if (!persisted) delete storage.updateButterflies;
+  });
 }
 
 if (typeof document !== "undefined") bindButterflies(document);

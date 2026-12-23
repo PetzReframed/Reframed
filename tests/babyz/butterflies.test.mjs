@@ -507,6 +507,30 @@ test("one frame counter serves five rooms without moving a hidden visitor or del
   assert.equal(timers.size, 0);
 });
 
+test("the house supplies the butterfly count across travel and browser history", () => {
+  const {clock, timers} = pageClock();
+  clock.Math.random = () => 0;
+  const [first, second] = [layerDocument().layer, layerDocument().layer];
+  const storage = {};
+  bindButterflies({
+    querySelectorAll: () => [first, second],
+    getElementById: id => id === "babyz-house" ? {} : id === "babyz-storage" ? storage : null,
+  }, clock);
+  assert.equal(timers.size, 0);
+  second.hidden = true;
+  storage.updateButterflies(854);
+  assert.deepEqual([first.children.length, second.children.length], [3, 2]);
+  clock.dispatchEvent(Object.assign(new Event("pagehide"), {persisted: true}));
+  first.hidden = true;
+  second.hidden = false;
+  storage.updateButterflies(867);
+  assert.equal(second.children.length, 2);
+  storage.updateButterflies(868);
+  assert.equal(second.children.length, 3);
+  clock.dispatchEvent(new Event("pagehide"));
+  assert.equal(storage.updateButterflies, undefined);
+});
+
 test("the Back Yard layer needs no window and sends the butterfly to the baby's event listener", () => {
   const {doc, layer} = layerDocument();
   layer.removeAttribute("data-window");
