@@ -140,7 +140,7 @@ class TransferChecks:
         care = dict(energy=61, fullness=75, fatness=64, sickness=15, medicine=11, illness=6, chickenPox=30,
                     lastMealTime=1000000001, savedTime=1000000123)
         baby = dict(version=1, room="Playroom", house=True, care=care, appearance=form, seed=seed,
-                    loadType=3, initialFatness=35, dislikedFood=110, adoptedTime=999900000)
+                    loadType=3, initialFatness=35, dislikedFood=110, adoptedTime=999900000, playedAt=1000000077)
         clock = dict(countdown=711, time=1000000045)
         development = dict(stages=[6, 4, 3, 8], minutes=19, days=3, age=12, visits=8, day=123, diaperClock=clock)
         spots = "10100010001000101"
@@ -195,8 +195,9 @@ class TransferChecks:
         values = read_care_fields(save)
         self.assertEqual(values.brains, (care["energy"], care["fullness"], care["fatness"], care["sickness"],
                                          care["medicine"], care["illness"], care["chickenPox"], 0, development["age"]))
-        self.assertEqual(struct.unpack_from("<4i", save, 0x468),
-                         (baby["adoptedTime"], baby["adoptedTime"], care["lastMealTime"], baby["adoptedTime"]))
+        self.assertEqual(struct.unpack_from("<6i", save, 0x468),
+                         (baby["playedAt"], baby["adoptedTime"], care["lastMealTime"], baby["adoptedTime"],
+                          0, baby["playedAt"]))
         self.assertEqual((values.last_meal_time, values.saved_time), (care["lastMealTime"], care["savedTime"]))
         self.assertEqual(struct.unpack_from("<ii", save, pod_offset(8)), (development["minutes"], development["days"]))
         state = saved_development(body)

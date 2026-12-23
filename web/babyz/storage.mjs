@@ -177,16 +177,18 @@ export function readAdoption(key, value) {
   // the sixteen adoption forms in baby.dat, one of two variants per outfit and base appearance.
   const selected = record?.appearance !== undefined;
   const dislike = record?.dislikedFood, initial = record?.initialFatness, seed = record?.seed;
-  const loadType = record?.loadType, nativeId = record?.nativeId, adoptedTime = record?.adoptedTime;
+  const loadType = record?.loadType, nativeId = record?.nativeId;
+  const adoptedTime = record?.adoptedTime, playedAt = record?.playedAt;
   const id = key.slice(ADOPTION_PREFIX.length);
   const fields = (adoptedTime !== undefined ? "adoptedTime," : "") + (selected ? "appearance," : "") +
     "care," + (dislike !== undefined ? "dislikedFood," : "") +
     (record?.house === true ? "house," : "") + (initial !== undefined ? "initialFatness," : "") +
     (loadType !== undefined ? "loadType," : "") + "name," + (nativeId !== undefined ? "nativeId," : "") +
-    "room," + (seed !== undefined ? "seed," : "") + "version";
+    (playedAt !== undefined ? "playedAt," : "") + "room," + (seed !== undefined ? "seed," : "") + "version";
   if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(id) ||
       record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
-      (adoptedTime !== undefined && (!Number.isInteger(adoptedTime) || adoptedTime < 0 || adoptedTime > 0x7fffffff)) ||
+      [adoptedTime, playedAt].some(time => time !== undefined &&
+        (!Number.isInteger(time) || time < 0 || time > 0x7fffffff)) ||
       (selected && !validAppearance(record.appearance)) ||
       (loadType !== undefined && (record.house !== true || ![1, 2, 3].includes(loadType))) ||
       (seed !== undefined && (record.house !== true || !Number.isInteger(seed) || seed < 1 || seed > 0x7fffffff)) ||

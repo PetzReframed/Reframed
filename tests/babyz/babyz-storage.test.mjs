@@ -450,8 +450,9 @@ test("Restore this baby takes one adoption's progress from a ZIP and keeps the c
   const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
   const storage = memoryStorage(), prompts = [];
-  let reloads = 0;
+  let reloads = 0, time = 1_000_000_000;
   const open = () => bound(stockHouse(first), storage, {
+    now: () => time,
     reload() { reloads++; }, confirm(question) { prompts.push(question); return true; },
   });
   const page = open();
@@ -459,7 +460,9 @@ test("Restore this baby takes one adoption's progress from a ZIP and keeps the c
   assert.equal(page.recover.disabled, true);
   page.rename(BABY_NAMES.kept);
   page.feed({fullness: 41});
+  page.play();
   const starter = JSON.parse(storage.getItem(key));
+  assert.equal(starter.playedAt, time);
   assert.ok(starter.nativeId);
   const toy = "babyz:Nursery:toy:rattle";
   storage.setItem(toy, "{}");
@@ -471,7 +474,10 @@ test("Restore this baby takes one adoption's progress from a ZIP and keeps the c
   const here = open();
   here.rename(BABY_NAMES.other);
   here.feed({fullness: 67});
+  time += 30;
+  here.play();
   const kept = JSON.parse(storage.getItem(key));
+  assert.equal(kept.playedAt, time);
   assert.equal(kept.care.fullness, 67);
   assert.equal(here.recover.disabled, false);
   prompts.length = 0;
@@ -486,6 +492,7 @@ test("Restore this baby takes one adoption's progress from a ZIP and keeps the c
   assert.equal(after.name, kept.name);
   assert.equal(after.nativeId, starter.nativeId);
   assert.equal(after.care.fullness, 41);
+  assert.equal(after.playedAt, starter.playedAt);
   assert.equal(storage.getItem(babyzFamiliarKey(first)), "[12]");
   assert.equal(storage.getItem(babyzDiaperKey(first)), null);
   assert.equal(storage.getItem(toy), "[]");
@@ -671,10 +678,12 @@ test("a refused first Save cannot commit an identity during a later meal", async
   assert.ok(JSON.parse(storage.getItem(key)).nativeId);
 });
 
-function assertAdoptionTimes(bytes, adoptedTime, savedTime) {
+function assertAdoptionTimes(bytes, adoptedTime, savedTime, playedAt) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (const at of [0x468, 0x46c, 0x474, bodyEnd - 34, bodyEnd - 21, bodyEnd - 17]) {
+  assert.equal(view.getInt32(0x468, true), playedAt ?? adoptedTime);
+  assert.equal(view.getInt32(0x47c, true), playedAt ?? 0);
+  for (const at of [0x46c, 0x474, bodyEnd - 34, bodyEnd - 21, bodyEnd - 17]) {
     assert.equal(view.getInt32(at, true), adoptedTime, at.toString(16));
   }
   assert.equal(readCareFields(bytes).savedTime, savedTime);
@@ -731,10 +740,12 @@ test("two named starters keep distinct .baby identities and adoption times acros
   assert.equal(nativeId.slice(0, 8), first.slice(0, 8));
   assert.deepEqual(adoptionUuid(nativeId), uuid);
   assert.equal(createBabyState(page.doc).relations.uuid, Buffer.from(uuid).toString("hex"));
+  const playedAt = time;
+  page.play();
   page.rename(BABY_NAMES.other);
   time += 60;
   const again = await take(open(storage));
-  assertAdoptionTimes(again, adoptedTime, time);
+  assertAdoptionTimes(again, adoptedTime, time, playedAt);
   assert.deepEqual(favorites(again), chosen);
   assert.equal(readBabySave(again), BABY_NAMES.other);
   assert.deepEqual(again.slice(0x320, 0x330), uuid);
@@ -743,14 +754,18 @@ test("two named starters keep distinct .baby identities and adoption times acros
   time += 60;
   const restored = open(other);
   const copy = await take(restored);
-  assertAdoptionTimes(copy, adoptedTime, time);
+  assertAdoptionTimes(copy, adoptedTime, time, playedAt);
   assert.deepEqual(copy.slice(0x320, 0x330), uuid);
   restored.transfer.click();
-  const portable = JSON.parse(await downloads.pop().text());
+  const transfer = downloads.pop(), portable = JSON.parse(await transfer.text());
   assert.equal(portable.baby.adoptedTime, adoptedTime);
+  assert.equal(portable.baby.playedAt, playedAt);
   assert.equal(portable.baby.care.savedTime, time);
   assert.equal(portable.baby.nativeId, undefined);
   assert.notDeepEqual(adoptionUuid(portable.id), uuid);
+  const receiving = memoryStorage();
+  await open(receiving).importBaby(transfer);
+  assertAdoptionTimes(await take(open(receiving)), adoptedTime, time, playedAt);
   const second = memoryStorage();
   starter(second);
   const separate = await take(open(second));
@@ -1180,19 +1195,22 @@ test("each twin leaves the house in an adopted solo .baby file with its own iden
   const page = open();
   const sibling = page.list.options.find(option => option.textContent === BABY_NAMES.source);
   assert.ok(sibling, start.status());
-  async function checkExport(current, name) {
+  async function checkExport(current, name, playedAt) {
     const id = current.list.value;
     time += 60;
     current.exportBaby.click();
     assert.equal(downloads.length, 1, current.status());
     const bytes = new Uint8Array(await downloads.pop().arrayBuffer());
-    assertAdoptionTimes(bytes, adoptedTime, time);
+    assertAdoptionTimes(bytes, adoptedTime, time, playedAt);
     assert.equal(readBabySave(bytes), name);
     assert.deepEqual(bytes.slice(0x320, 0x330), adoptionUuid(id));
     assert.equal(bytes[0x430], 1);
     assert.equal(savedBabyCode(bytes).twins, false);
   }
-  await checkExport(page, BABY_NAMES.other);
+  page.play();
+  await checkExport(page, BABY_NAMES.other, time);
+  page.play();
+  await checkExport(page, BABY_NAMES.other, time);
   page.switch(sibling.value);
   assert.equal(storage.getItem(HOUSE_BABY_KEY), sibling.value, page.status());
   await checkExport(open(), BABY_NAMES.source);
@@ -3189,6 +3207,11 @@ test("Restore this baby keeps both guests' care, the selected room and playmate 
   storage.setItem(HOUSE_PLAYMATES_KEY, group);
   let reloads = 0;
   const page = play({confirm: () => true, reload() { reloads++; }});
+  page.play();
+  actors[0].page.play();
+  assert.equal(record(selected).playedAt, original.adoptedTime);
+  assert.equal(record(first).playedAt, original.adoptedTime);
+  assert.equal(record(second).playedAt, undefined);
   page.feed({fullness: 38});
   page.travel("Kitchen");
   actors[0].page.feed({fullness: 17});
@@ -3204,6 +3227,9 @@ test("Restore this baby keeps both guests' care, the selected room and playmate 
   assert.equal(reloads, 1, current.status());
   assert.equal(record(selected).room, "Kitchen");
   assert.equal(record(selected).care.fullness, original.care.fullness);
+  assert.equal(record(selected).playedAt, undefined);
+  assert.equal(record(first).playedAt, original.adoptedTime);
+  assert.equal(record(second).playedAt, undefined);
   assert.equal(record(first).care.fullness, 17);
   assert.equal(record(second).care.fullness, 29);
   assert.equal(storage.getItem(HOUSE_PLAYMATES_KEY), group);

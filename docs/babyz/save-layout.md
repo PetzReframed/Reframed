@@ -204,6 +204,8 @@ The [solo writer](../../web/babyz/adoption-save.mjs) assembles the current growt
 
 The original takes the name from the filename when loading (`0x5fe591–0x5fe5a7`). New transfers use a Windows filename stem within the original dialog’s twelve-byte limit (`0x519409`). The writer derives a session number in the range 3000 through 3999 accepted by `SavePetzInfo` (`0x591168`). The destination may need to reassign an occupied number. Keep a separate backup and avoid overwriting an existing baby.
 
+When a baby gets attention, `GotPlayedWith` updates two times at `+0x38` and `+0x4c` together (`0x560d33`, `0x560d56`). [The original interaction checks](../../tests/babyz/test_installed_sickness.py) cover both writes. The [house writer](../../web/babyz/adoption-body.mjs) uses the last contact with that baby. Before the first contact the fields hold the adoption time and zero respectively.
+
 The house offers explicit Boy and Girl choices. The new transfer uses that choice for the saved sex flag. The original initializer takes a 50 percent draw (`0x58434d`, `0x58f37b`) and then checks the Linez overrides. The writer leaves imported babies’ flags alone.
 
 The house derives a performance counter from the baby's identity. It keeps [the adoption time](bugs/port/adoption-clock.md) for initial dates and uses the download time for the new file's last save. This keeps a quiet visit from counting as time away in the receiving house. The browser record and last meal time stay intact. It initializes speech preferences, associations and history that the house does not record. It carries one baby, without a twin, family history, books or photos. The [existing download](storage.md#download-the-current-baby) keeps the body of an imported baby and updates selected fields.

@@ -323,14 +323,16 @@ async function unidentifiedStarter() {
 test("a damaged adoption clock cannot replace the current household", async () => {
   const {key, starter, storage} = await unidentifiedStarter();
   const before = babyzEntries(storage);
-  for (const adoptedTime of [null, -1, 0x80000000, 2.5, "123"]) {
-    const entries = [[key, JSON.stringify({...starter, adoptedTime})]];
-    await assert.rejects(exportBabyzBackup({storage: memoryStorage(entries)}), /adoption/);
-    const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
-    const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
-      settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
-    await assert.rejects(restoreBabyzBackup({file, storage}), /adoption/);
-    assert.deepEqual(babyzEntries(storage), before);
+  for (const value of [null, -1, 0x80000000, 2.5, "123"]) {
+    for (const clock of ["adoptedTime", "playedAt"]) {
+      const entries = [[key, JSON.stringify({...starter, [clock]: value})]];
+      await assert.rejects(exportBabyzBackup({storage: memoryStorage(entries)}), /adoption/);
+      const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+      const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+        settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
+      await assert.rejects(restoreBabyzBackup({file, storage}), /adoption/);
+      assert.deepEqual(babyzEntries(storage), before);
+    }
   }
 });
 

@@ -12,6 +12,13 @@ time once per baby, including twins. Renaming, saving, backing up and moving
 a baby to another house preserve it. For earlier records the only available
 estimate is the saved time before the next update.
 
+A separate problem affected visits with a newly adopted baby. The house
+recorded contact with an imported baby but skipped it for a baby adopted
+in the house. When play registers, the [storage listener](../../../../web/babyz/storage-page.mjs)
+keeps the latest contact for that baby. [The original writer](../../save-layout.md#new-adoption-transfers)
+uses it for both play clocks. Restoring one baby's care restores its play
+time without changing the other babies.
+
 The [File Manager checks](../../../../tests/babyz/babyz-storage.test.mjs)
 compare the dates in the body, preferences and tail after play and transfers.
 [The independent reader](../../../../tests/babyz/test_adoption_transfer.py)

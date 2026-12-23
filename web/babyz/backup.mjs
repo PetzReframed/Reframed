@@ -412,7 +412,7 @@ export async function restoreAdoptionFromBackup({file, storage, photos, houseFir
     if (!stage()) throw new Error("Another tab changed a baby. Reload and try again.");
     stage(next);
   }
-  next.set(key, JSON.stringify({...here, care: saved.care}));
+  next.set(key, JSON.stringify({...here, care: saved.care, playedAt: saved.playedAt}));
   for (const [name, value] of changes) next.set(name, value);
   const settingsAfter = new Map(babyzEntries(storage, babyzRoomStateKey));
   for (const [name, value] of next) {

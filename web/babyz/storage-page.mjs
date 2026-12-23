@@ -537,7 +537,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     sickness: 0, medicine: 0, illness: 0, chickenPox: 0, savedTime: now(),
   });
   const adoptionRecord = (name, choice = appearance, nativeId = baby.nativeId) => JSON.stringify({
-    version: 1, name, room, care: baby.care, adoptedTime: baby.adoptedTime, nativeId,
+    version: 1, name, room, care: baby.care, adoptedTime: baby.adoptedTime, playedAt: baby.playedAt, nativeId,
     appearance: choice || undefined, house: adoptionId !== first || undefined, dislikedFood: baby.dislikedFood,
     initialFatness: baby.initialFatness, seed: baby.seed, loadType: baby.loadType});
   function saveBaby(changes, savedTime = now()) {
@@ -716,6 +716,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (found?.care) {
           baby.care = found.care;
           baby.adoptedTime = found.adoptedTime;
+          baby.playedAt = found.playedAt;
         }
         if (found?.save) baby.save = found.save;
         const fields = readCare();
@@ -1026,14 +1027,18 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const show = text => { status.textContent = text; };
   // The clocks belong to the individual baby, including a guest. Multiple
   // contacts in one second produce one write, even during a run of piano notes.
-  if (savedCare) {
-    let playedAt;
+  if (savedCare || adoptionId) {
+    let playedAt = baby.playedAt ?? -1;
     doc.addEventListener("babyz-played", () => {
       if (companion && !kept) return;
       const time = now();
-      if (time === playedAt) return;
+      if (time <= playedAt || !Number.isInteger(time) || time > 0x7fffffff) return;
       try {
-        saveNative({savedTime: time}, time);
+        if (adoptionId) {
+          if (time < baby.adoptedTime) return;
+          baby.playedAt = time;
+          saveBaby(null, time);
+        } else saveNative({savedTime: time}, time);
         playedAt = time;
       } catch (error) {
         show(error.message);
