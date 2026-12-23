@@ -246,6 +246,7 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 
 ## Bugs
 
+- [A press could lift the baby behind a playmate](bugs/port/overlapping-crib-drops.md)
 - [Changing the group could wake a baby in the crib](bugs/port/keeping-the-crib-on-group-changes.md)
 - [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
 - [A sleeping baby drifted on the wrong update](bugs/port/crib-clock.md)

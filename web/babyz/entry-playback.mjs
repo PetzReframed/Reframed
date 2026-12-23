@@ -218,9 +218,9 @@ export function* descentPositions(start, target, updates) {
 }
 
 // The groups an elevated release plays the rest of before the fall: the pickups, the held loops, the lifts out of the
-// high chair, the tub, the crib and the changing table, the lifts out of the idle goal's sitting states, the shaken
+// high chair, the tub, the crib and the changing table, the lifts from sitting and standing, the shaken
 // baby's action and the loops and transitions of a baby held asleep (babyz/sleep.md).
-const HELD_GROUP = /^((?:held-(?:reference|repickup|still|moving|shaken|asleep-(?:still|moving|rise)|6-62|62-6)|chair-lift|bath-lift|crib-lift-(?:back|tummy|sit)|table-lift|idle-lift-[24])-)(\d+)$/;
+const HELD_GROUP = /^((?:held-(?:reference|repickup|still|moving|shaken|asleep-(?:still|moving|rise)|6-62|62-6)|chair-lift|bath-lift|crib-lift-(?:back|tummy|sit)|table-lift|idle-lift-[24]|stand-502-\d+)-)(\d+)$/;
 
 export function dropFrameIds(currentId, exists, {loop: name = "held-still-", lead = []} = {}) {
   // An awake auto drop appends action 19 to the script queue (Babyz.exe 0x53bf44-0x53bf8a,
@@ -12281,11 +12281,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return hitBabyBall(hitBalls(frame), x, y) >= 0 || supportHit(button, x, y) ||
       (button === 0 && scene.dataset?.room === "Clothes Closet" && clothesAt(frame, x, y) >= 0);
   }});
+  // Crib glides share a depth. tieToCrib moves each new arrival just before
+  // the bars, so the later sibling is the one drawn on top.
+  function drawnBehind(pose, front) {
+    for (let layer = pose.ownerSVGElement.nextSibling; layer; layer = layer.nextSibling) {
+      if (layer === front.ownerSVGElement) return true;
+    }
+    return false;
+  }
   function frontBaby(event) {
     let front = null, z = -Infinity;
     for (const [pose, {hit}] of hands) {
       const depth = drawLevel(pose);
       if (depth >= z && hit(event)) {
+        if (depth === z && drawnBehind(pose, front)) continue;
         front = pose;
         z = depth;
       }

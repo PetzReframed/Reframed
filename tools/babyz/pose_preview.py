@@ -1,5 +1,6 @@
 """Build a frame-by-frame XY view of a baby entry action's base balls."""
 
+from collections import Counter
 from collections.abc import Sequence
 from contextlib import suppress
 from ctypes import c_int16, c_int32
@@ -216,6 +217,11 @@ def appearance_eyes(sections: dict, materials: list, colors: list[str]) -> tuple
     return specs, lids
 
 
+def interrupted_lift(lift, held, shown: int, total: int):
+    """ResetStack(2, 5) selects the start state only with more frames ahead than shown (0x4d5034)."""
+    return lift if shown < total - shown else held
+
+
 def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
@@ -428,6 +434,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                    **candidate.get("tableGroups", {}), **candidate.get("bathGroups", {}),
                    **candidate.get("reachGroups", {}), **candidate.get("idleGroups", {})}
 
+    lengths = Counter(name.rpartition("-")[0] + "-" for name in candidate.get("heldIds", ()))
+
     def group_data(index: int, pose: dict) -> tuple[str, dict[str, str]]:
         """The id of a frame's group and the group's data that does not depend on where its balls lie, by attribute."""
         pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
@@ -436,7 +444,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         fixed = {}
         if chair_group:
             group = seat_groups[chair_group]
-            fixed["data-pickup-sequence"] = group["pickup"]
+            start, end = group["states"]
+            if end == 6 and start not in (6, 62):
+                shown = int(pose_id[len(chair_group):]) + 1
+                fixed["data-pickup-sequence"] = interrupted_lift(chair_group, group["pickup"], shown, lengths[chair_group])
+            else:
+                fixed["data-pickup-sequence"] = group["pickup"]
             if pose_id == chair_group + "0":
                 fixed["data-states"] = f'{group["states"][0]},{group["states"][1]}'
             if chair_group in candidate.get("chairGroups", {}):
@@ -456,8 +469,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         elif pose_id == "entry-reference-0" and candidate.get("states"):
             # The goal drawn after the entry starts from the entry action's end state.
             fixed["data-states"] = f'{candidate["states"][0]},{candidate["states"][1]}'
-        elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
-            fixed["data-pickup-sequence"] = "held-reference-"
+        elif pose_id.startswith("held-reference-"):
+            if candidate.get("stateSixPickup"):
+                shown = int(pose_id[len("held-reference-"):]) + 1
+                fixed["data-pickup-sequence"] = interrupted_lift(
+                    "held-reference-", candidate["stateSixPickup"], shown, lengths["held-reference-"])
+            elif candidate["initialPickupAction"] == 17:
+                fixed["data-pickup-sequence"] = "held-reference-"
         elif pose_id.startswith("held-repickup-"):
             fixed["data-pickup-sequence"] = "held-repickup-"
         # The queue reads an action's first frame for the alignment only, and where the page holds the crawl it

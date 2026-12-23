@@ -389,10 +389,12 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
 
 test("an elevated release plays the rest of the held action before the repeated fall action", () => {
   const present = new Set(["held-reference-0", "held-reference-1", "held-reference-2", "held-still-0", "held-still-1",
-                           "held-moving-0", "held-moving-1", "held-moving-2"]);
+                           "held-moving-0", "held-moving-1", "held-moving-2",
+                           "stand-502-0-0", "stand-502-0-1", "stand-502-0-2"]);
   const sequence = (id, ticks) => Array.from({length: ticks}, (_, tick) => dropFrameIds(id, frame => present.has(frame))(tick));
   assert.deepEqual(sequence("held-reference-0", 5),
                    ["held-reference-1", "held-reference-2", "held-still-0", "held-still-1", "held-still-0"]);
+  assert.deepEqual(sequence("stand-502-0-0", 4), ["stand-502-0-1", "stand-502-0-2", "held-still-0", "held-still-1"]);
   assert.deepEqual(sequence("held-moving-1", 4), ["held-moving-2", "held-still-0", "held-still-1", "held-still-0"]);
   assert.deepEqual(sequence("held-still-1", 3), ["held-still-0", "held-still-1", "held-still-0"]);
   present.delete("held-still-0");

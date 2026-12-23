@@ -8,7 +8,11 @@ import struct
 import subprocess
 
 from server.petz.assets import PeFile
+from server.petz.scp import ScpFile, command_table
 from tests.babyz.test_goal_planner import house_actions
+from tools.babyz.entry_animation import held_motion_prefix
+from tools.babyz.pose_preview import interrupted_lift
+from tools.babyz.program import script_source
 
 
 def check(game):
@@ -24,19 +28,62 @@ def check(game):
     cpu.mem_write(start, exe.data[offset:offset + end - start])
     baby, stack, returned = 0x100000, 0x103f00, 0x594000
     cpu.mem_map(baby, 0x4000, UC_PROT_READ | UC_PROT_WRITE)
-    choices = sorted(set(house_actions()))
-    for state, pose, action in choices:
-        cpu.mem_write(baby + 0x36c4, struct.pack("<I", state))
+
+    def nearest(pose):
         cpu.mem_write(stack, struct.pack("<II", returned, pose))
         cpu.reg_write(UC_X86_REG_ECX, baby)
         cpu.reg_write(UC_X86_REG_ESP, stack)
         cpu.emu_start(start, returned, timeout=100_000, count=64)
         if cpu.reg_read(UC_X86_REG_EIP) != returned:
             raise RuntimeError("Core pose selection did not finish")
-        original = cpu.reg_read(UC_X86_REG_EAX)
+        return cpu.reg_read(UC_X86_REG_EAX)
+
+    choices = sorted(set(house_actions()))
+    for state, pose, action in choices:
+        cpu.mem_write(baby + 0x36c4, struct.pack("<I", state))
+        original = nearest(pose)
         if original != action:
             raise AssertionError(f"State {state}, pose {pose}: house action {action}, original action {original}")
     print(f"Matched {len(choices)} pickup and sitting choices.")
+
+    # ResetStack(2, 5) reads a frame queue after a release. Supply each lift's
+    # remaining frame words and an action boundary before the first fall frame.
+    # This isolates state selection from the cue interpreter and the physics.
+    module = PeFile(game / "Resource/BabyzRez.dll")
+    master = ScpFile(module.get("SCP", "BABY"), command_table(script_source(game)))
+    reset, chosen = 0x4d4997, 0x4d5156
+    offset = exe.rva_offset(reset - 0x400000, chosen - reset)
+    cpu.mem_map(0x4d4000, 8192, UC_PROT_READ | UC_PROT_EXEC)
+    cpu.mem_write(reset, exe.data[offset:offset + chosen - reset])
+    cursor, buffer, table = 0x104000, 0x105000, 0x106000
+    cpu.mem_map(cursor, 0x6000, UC_PROT_READ | UC_PROT_WRITE)
+    cpu.mem_write(baby + 0x3ac0, struct.pack("<II", table, 503))
+    cpu.mem_write(baby + 0x3b38, struct.pack("<I", cursor))
+    count = 0
+    for action in (17, 18, 54, 290, 429, 442, 502):
+        record = master.actions[action]
+        frames, complete = held_motion_prefix(action, [("BABY", master)])
+        if not complete or not frames:
+            raise AssertionError(f"Missing original lift {action}")
+        cpu.mem_write(table + 32 * action + 8, struct.pack("<II", record.start_state, record.end_state))
+        cpu.mem_write(baby + 0x36c8, struct.pack("<I", action))
+        words = [frame for frame, *_ in frames] + [0x40000001, 2417]
+        cpu.mem_write(buffer, struct.pack(f"<{len(words)}I", *words))
+        for shown in range(1, len(frames) + 1):
+            cpu.mem_write(cursor + 0x90, struct.pack("<4I", len(words), 0, shown, buffer))
+            cpu.mem_write(baby + 0x362c, struct.pack("<I", shown))
+            cpu.mem_write(stack, struct.pack("<III", returned, 2, 5))
+            cpu.reg_write(UC_X86_REG_ECX, baby)
+            cpu.reg_write(UC_X86_REG_ESP, stack)
+            cpu.emu_start(reset, chosen, timeout=100_000, count=5000)
+            if cpu.reg_read(UC_X86_REG_EIP) != chosen:
+                raise RuntimeError("Active lift reset did not reach a state")
+            original = nearest(1)
+            expected = interrupted_lift(action, 17, shown, len(frames))
+            if original != expected:
+                raise AssertionError(f"Lift {action} after {shown} frames: house {expected}, original {original}")
+            count += 1
+    print(f"Matched {count} regrabs during seven original lifts.")
 
 
 def check_landings(game):

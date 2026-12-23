@@ -1977,7 +1977,7 @@ test("a sharp movement asks for a different voice action when it wakes a baby", 
 });
 
 // All three actors share a Nursery and the crib's foreground. Each has its own frames, care and draws.
-function sharedCrib() {
+function sharedCrib(order = [0, 1, 2], ticks = 26) {
   const main = new EventTarget(), children = [];
   const shared = Object.assign(new EventTarget(), {
     children, dataset: {room: "Nursery", cribLedges: LEDGES},
@@ -2006,15 +2006,28 @@ function sharedCrib() {
     for (const baby of babies) if (baby.state !== state) state.attention.noticed.set(baby.room, state.attention.clock);
   }
   // All three bounds contain ball 70 at (785, 205). The earlier glides are still in progress.
-  for (const index of babies.keys()) {
+  for (const index of order) {
     pointer("pointerdown", 500 - 100 * index, 300);
     pointer("pointermove", 785, 200);
     pointer("pointerup", 785, 200);
     assert.equal(babies[index].binding.staysBehind(), false);
   }
-  for (const baby of babies) baby.ticks(26);
+  for (const index of order) babies[index].ticks(ticks);
   return {babies, pointer};
 }
+
+test("a press during overlapping crib glides lifts the baby drawn in front in either drop order", () => {
+  for (const [back, front] of [[0, 1], [1, 0]]) {
+    const {babies, pointer} = sharedCrib([back, front], 1);
+    assert.deepEqual(babies[front].layers().slice(1, 4), ["baby " + back, "baby " + front, "crib front"]);
+    pointer("pointerdown", 785, 200);
+    assert.equal(babies[front].room.dataset.held, "true");
+    assert.equal(babies[back].room.dataset.held, undefined);
+    babies[back].ticks(25);
+    assert.equal(babies[back].transform(), "translate(785 280)");
+    assert.deepEqual(babies[back].kinds("crib-sound"), [2]);
+  }
+});
 
 test("three simultaneous crib drops reserve distinct places and a lifted baby clears the crib front", () => {
   const {babies, pointer} = sharedCrib();

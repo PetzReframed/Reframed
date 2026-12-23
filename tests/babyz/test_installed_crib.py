@@ -758,7 +758,9 @@ class RebuiltCribTests(unittest.TestCase):
                 self.assertEqual([frame for frame in ids if frame in frames], ids)
                 self.assertEqual(frames[ids[0]]["data-states"], f"{start},{end}")
                 lift = CRIB_LIFTS.get(end, frames["landing-0"]["data-pickup-sequence"])
-                self.assertEqual({frames[frame]["data-pickup-sequence"] for frame in ids}, {lift})
+                early = {"crib-lift-back-": 12, "crib-lift-tummy-": 10, "crib-lift-sit-": 12}.get(prefix, 0)
+                self.assertEqual([frames[frame]["data-pickup-sequence"] for frame in ids],
+                                 [prefix] * early + [lift] * (len(ids) - early))
         self.assertEqual(frames["landing-0"]["data-states"], "6,3")
 
     def test_house_crib_looks_gestures_and_cry_scripts(self):

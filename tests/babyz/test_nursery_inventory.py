@@ -1070,8 +1070,8 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in loops))
         self.assertEqual([g.get("id") for g in defs[-4:]], [f"held-repickup-{i}" for i in range(4)])
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in defs[-4:]))
-        self.assertTrue(all(g.get("data-pickup-sequence") is None for g in defs
-                            if g.get("id").startswith("held-reference-")))
+        self.assertEqual([g.get("data-pickup-sequence") for g in defs if g.get("id").startswith("held-reference-")],
+                         ["held-reference-"] + ["held-repickup-"] * 3)
         default = entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True)
         self.assertIn('data-pickup-sequence="held-reference-"', default)
         self.assertNotIn('id="held-repickup-', default)

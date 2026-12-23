@@ -14,6 +14,7 @@ from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, SEQUENCE, START, descriptors, fixture as script_fixture
+from tools.babyz.pose_preview import interrupted_lift
 from tools.babyz.entry_animation import (CHAIR_GROUPS, CRIB_GROUPS, IDLE_GROUPS, LANDING_STATES, LIFT_STATES,
                                          PLANNER_STATES, STAND_ACTIONS, WALK_LIFT, WALK_STATE, entry_animation, held_motion_prefix,
                                          transition_action)
@@ -118,6 +119,11 @@ def house_actions():
 
 
 class GoalPlannerFrameTests(unittest.TestCase):
+    def test_a_second_lift_uses_the_nearer_state_and_favors_held_at_the_midpoint(self):
+        for length, early in ((20, 9), (21, 10), (23, 11), (26, 12)):
+            choices = [interrupted_lift(54, 17, shown, length) for shown in range(1, length + 1)]
+            self.assertEqual(choices, [54] * early + [17] * (length - early))
+
     def test_generated_actions_match_the_core_pose_selector(self):
         # GetNearestActionForCorePose (0x5942ad), checked independently by check_original_pickups.
         sitting = {2: 1, 3: 2, 4: 3, 24: 2}
