@@ -7,12 +7,13 @@ from pathlib import Path
 import struct
 
 from server.petz.assets import PeFile
-from tests.babyz.test_adoption_transfer import AdoptionTransferTests
+from tests.babyz.test_adoption_transfer import AdoptionTransferTests, paired
 from tests.babyz.test_installed_adoption import stock_headshot
 from tools.babyz.adoption import APPEARANCES
 from tools.babyz.care_fields import BODY, BRAIN_COUNT, read_care_fields
-from tools.babyz.nursery_browser import saved_body_and_portraits, saved_header_checksum
+from tools.babyz.nursery_browser import saved_body_and_portraits
 from tools.babyz.save_layout import save_layout
+from tools.babyz.voice_words import voice_words
 
 
 def compare(exe, save):
@@ -329,18 +330,6 @@ def compare(exe, save):
     return len(save)
 
 
-def paired(primary, dependent):
-    """Exercise the original dependent branch using two independently generated saves."""
-    layout = save_layout(primary)
-    second = save_layout(dependent)
-    body = (primary[BODY:layout["dependentFlag"].start] + b"\x01" +
-            dependent[BODY:second["portraits"].start] + primary[layout["tail"]])
-    header = bytearray(primary[:BODY])
-    struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
-    struct.pack_into("<H", header, 0x31c, saved_header_checksum(header))
-    return bytes(header) + body + primary[layout["portraits"]] + dependent[second["portraits"].start + 9:]
-
-
 def check(game, all_forms=False):
     exe = PeFile(game / "Babyz.exe")
     module = PeFile(game / "Resource/BabyzRez.dll")
@@ -353,6 +342,9 @@ def check(game, all_forms=False):
         transfers.append((original, changed))
         print(f"{form} matched {compare(exe, original)} bytes before import "
               f"and {compare(exe, changed)} after play and a retake.")
+    played = AdoptionTransferTests().check_played_pair(transfers[0][0], transfers[-1][1], transfers[0][1],
+                                                        voice_words(game))
+    print(f"Imported pair matched {compare(exe, played)} bytes after a meal, words and a retake.")
     # Retakes have a different picture, body length and time of last play.
     # Exercise both the two-retake case and a dependent with an older save.
     pairs = [(transfers[0][1], transfers[-1][1])]

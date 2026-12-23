@@ -25,6 +25,7 @@ from tools.babyz.doll_model import texture_entry
 from tools.babyz.entry_animation import frame_poses
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import appearance_eyes
+from tools.babyz.voice_words import voice_words
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 EXE_CODE = (
@@ -208,7 +209,9 @@ class RebuiltAdoptionTests(AppearanceCacheChecks, TransferChecks, unittest.TestC
         game = Path(GAME_DIR)
         module = PeFile(game / "Resource/BabyzRez.dll")
         model, _, _ = stock_headshot(game, module)
-        self.check_transfer(module, APPEARANCES[-1], [], model=model)
+        primary, retake = self.check_transfer(module, APPEARANCES[-1], [], model=model)
+        _, dependent = self.check_transfer(module, APPEARANCES[0], [], model=model)
+        self.check_played_pair(primary, dependent, retake, voice_words(game))
 
     def test_cache_rows_match_all_converted_stock_adoption_forms(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
