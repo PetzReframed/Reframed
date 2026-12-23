@@ -278,6 +278,8 @@ function bindMicrowave(doc, oven, steam, clock) {
     shown(oven.querySelector('[data-oven-frame="On"]'), mode === "on");
     shown(oven.querySelector('[data-oven-frame="Open"]'), mode === "open");
     shown(oven.querySelector('[data-oven-frame="Closed"]'), mode !== "open");
+    // Leaving the Kitchen switches the light off without playing the door or switch sounds.
+    oven.dispatchEvent(new Event("babyz-microwave-state"));
   }
   function interrupt() {
     clock.clearTimeout(timer);
@@ -411,7 +413,7 @@ function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
     // Kitchen_Microwave keeps its open byte separate. State 1 is heating (RVAs 0x3c5f, 0x3d9b).
     if (oven) covers.push({rect: rects(oven.dataset.microwave)[0], open: () => oven.dataset.mode === "on"});
     doc.addEventListener("babyz-fridge-door", refresh);
-    doc.addEventListener("babyz-microwave", refresh);
+    oven?.addEventListener("babyz-microwave-state", refresh);
     scene.addEventListener("babyz-closet-door-open", refresh);
     scene.addEventListener("babyz-closet-door-close", refresh);
   }

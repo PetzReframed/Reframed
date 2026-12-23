@@ -219,6 +219,15 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   // The floor lies at y 250 under every column.
   const pose = new FakeNode("use", {id: "room-entry-pose", dataset: {roomFloors: "250,250,250", floorCell: "200"}});
   const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, closet, fridge, pose, room, spoonView, model]});
+  if (microwave && localStorage?.getItem("babyz:Kitchen:stains")) {
+    scene.dataset.room = "Kitchen";
+    const pictures = new FakeNode("script", {id: "food-stain-frames"});
+    pictures.textContent = JSON.stringify({160: [[[0, 0, 12, 8, "data:image/png;base64,iVBORw0KGgo="]]]});
+    scene.append(pictures);
+    const layer = new FakeNode("svg", {attributes: {class: "food-stains"}});
+    layer.viewBox = fridge.viewBox;
+    scene.append(layer);
+  }
   if (tray) {
     // The three places are (160, 140), (200, 145) and (235, 150).
     scene.dataset.chairTray = "100,100,290,160";
@@ -3642,6 +3651,32 @@ test("the microwave keeps one jar by its own id, and opening it or leaving stops
   assert.deepEqual(k.record(id), {id, slot: 2});
   assert.equal(k.chamber.children.length, 0);
   assert.equal(k.shelves.querySelector(`[data-food="${id}"]`).dataset.slot, "2");
+});
+
+test("leaving during heating reveals the microwave stain silently so it can be wiped on return", () => {
+  const key = "babyz:Kitchen:stains";
+  const records = new Map([[key, JSON.stringify([{point: [315, 60], color: 160, floor: false, variant: 0}])]]);
+  const k = withMicrowave(records);
+  const mark = k.scene.querySelector("[data-food-stain]");
+  assert.equal(mark.getAttribute("display"), null);
+  k.press([225, 25]);
+  k.press([5, 5]);
+  k.press([50, 40]);
+  k.put([280, 55]);
+  k.press([225, 25]);
+  assert.equal(mark.getAttribute("display"), "none");
+  k.wait(41);
+  k.sounds.length = 0;
+  k.section.hidden = true;
+  k.section.changed();
+  k.section.hidden = false;
+  k.section.changed();
+  assert.deepEqual(k.sounds, [["pause"]]);
+  assert.equal(k.oven.dataset.mode, "off");
+  assert.equal(mark.getAttribute("display"), null);
+  mark.dispatchEvent(new Event("babyz-wipe"));
+  assert.deepEqual(JSON.parse(records.get(key)), []);
+  assert.equal(withMicrowave(records).scene.querySelector("[data-food-stain]"), null);
 });
 
 function dropSnack(toy, point, start = point) {

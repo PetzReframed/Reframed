@@ -521,6 +521,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A crawling baby could pass through loose food and utensils](bugs/port/crawl-over-food.md) | Crawling can move a Spoon, Milk Bottle, jar or bowl. A loose record stays put and its player stops the baby. |
 | [A blocked crawl could change the order of the wrong pair of babies](bugs/port/third-baby-overlap.md) | When two playmates are nearby, a stopped baby checks their actual overlap before deciding who appears in front. |
 | [A new portrait could stop Restore from reading a download](bugs/port/retake-local-spots.md) | A retake shows only the spots the downloaded file can store. The house keeps the local pattern. |
+| [A food splat stayed hidden after leaving the Kitchen](bugs/port/microwave-stain-after-travel.md) | When travel stops the microwave, a mark over its door becomes visible and washable. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

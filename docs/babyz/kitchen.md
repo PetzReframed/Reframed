@@ -539,6 +539,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | [The sink and refrigerator ran slowly](bugs/port/slow-kitchen-sounds.md) | The water animation and drip took too long. The refrigerator also waited too long between chances to start. |
 | [Unchecked picture references](bugs/port/unchecked-picture-references.md) | Food stains now discard image sources outside the two PNG formats used by the game. |
 | [Reheating food made its steam disappear](bugs/port/reheating-food.md) | A second heating cycle keeps the current steam animation while the food is hot. |
+| [A food splat could stay hidden after travel](bugs/port/microwave-stain-after-travel.md) | You can wipe a mark over the microwave when you return to the Kitchen. |
 | [The microwave refused crackers and cookies](bugs/port/microwave-snacks.md) | A snack can heat, steam and come out in the hand. |
 | [The microwave took too long](bugs/port/slow-microwave.md) | Heating a meal took over ten seconds. The microwave, food and steam now advance together every 30 ms. |
 | [Dragging a toy out of the food closet selected the room](bugs/port/dragging-a-toy-out-of-the-food-closet-selected-the-room.md) | The press that took a toy from the food closet also started a selection, so the browser painted its selection color over the room while the hand carried the toy. |
