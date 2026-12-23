@@ -3518,7 +3518,7 @@ test("Play Together keeps the care block, illness clocks and seat cries of each 
   assert.equal(fresh.lastSeatCry, null);
 });
 
-test("Play Together keeps standing and player request waits only for babies already playing", async () => {
+test("Play Together keeps standing, search and player request waits only for babies already playing", async () => {
   const {first, second, storage} = await playmateHouse();
   const enter = groupVisit(first, storage);
   function open(ids) {
@@ -3527,16 +3527,43 @@ test("Play Together keeps standing and player request waits only for babies alre
   }
   const start = open([second]);
   // The shell wraps at the minute boundary. Only the baby's own updates count toward an early visit.
-  Object.assign(start.babies[0], {developmentTicks: 2519, awayTicks: 1, dramaSeven: [841], dramaEight: [2520]});
-  Object.assign(start.babies[1], {developmentTicks: 2600, awayTicks: 760, dramaSeven: [3360], dramaEight: [2941]});
-  const waits = baby => [baby.dramaSeven, baby.dramaEight, baby.priorRunUpdates];
+  // The lead just finished a search. The guest has one frame left before another search can start.
+  Object.assign(start.babies[0], {developmentTicks: 2519, awayTicks: 1, dramaFive: [2520], dramaSeven: [841], dramaEight: [2520]});
+  Object.assign(start.babies[1], {developmentTicks: 2600, awayTicks: 760, dramaFive: [1681], dramaSeven: [3360], dramaEight: [2941]});
+  const waits = baby => [baby.dramaFive, baby.dramaSeven, baby.dramaEight, baby.priorRunUpdates];
   start.apply();
   const next = open([first, second]);
-  const lead = [[-1679], [0], 2519], guest = [[0], [-419], 2520], fresh = [[], [], 0];
+  const lead = [[0], [-1679], [0], 2519], guest = [[-1679], [0], [-419], 2520], fresh = [[], [], [], 0];
   assert.deepEqual(next.babies.map(waits), [lead, fresh, guest]);
   next.apply();
   assert.deepEqual(open([second]).babies.map(waits), [lead, guest]);
   assert.deepEqual(waits(open([]).babies[0]), fresh);
+});
+
+test("Play Together remembers the last lesson, discipline and noise for the same listener", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage);
+  function listen(page) {
+    page.nodes["baby-voice"] = {dataset: {babble: "103"}};
+    return createBabyState(page.doc, () => 0, () => null);
+  }
+  const start = enter([second]);
+  listen(start.main).developmentTicks = 856;
+  const guest = listen(start.friends[0]);
+  Object.assign(guest, {developmentTicks: 840, awayTicks: 16});
+  Object.assign(guest.voice, {disciplined: 2, repeatAfterLesson: 841, soundAt: 828});
+  start.apply();
+  const next = enter([first, second]);
+  const counts = ({voice}) => [voice.disciplined, voice.repeatAfterLesson, voice.soundAt];
+  const fresh = [0, 0, -Infinity];
+  listen(next.main).developmentTicks = 1;
+  const [arrival, continuing] = next.friends.map(listen);
+  assert.deepEqual(counts(arrival), fresh);
+  assert.deepEqual(counts(continuing), [2, 1, -12]);
+  continuing.developmentTicks++;
+  next.apply();
+  assert.deepEqual(counts(listen(enter([second]).friends[0])), [2, 0, -Infinity]);
+  assert.deepEqual(counts(listen(enter([second]).friends[0])), fresh);
 });
 
 test("an applied group restores the crib only for the same baby and only once", async () => {

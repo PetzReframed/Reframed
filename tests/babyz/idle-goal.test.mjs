@@ -8890,6 +8890,21 @@ test("a group change keeps the player request wait and the baby's own early visi
   }
 });
 
+test("after Play Together a baby can search again only after the full wait, including time away", () => {
+  const {baby, state} = seekingBaby([0, 0, 0, 0], {concept: 31, resumeRhythms: {search: 1679}});
+  const heard = () => baby.binding.pushed({event: 13, at: [430, 320], sprite: {kind: 5}});
+  // With 1,679 updates behind it, even the higher urgency draw leaves the search below 100.
+  baby.words.push(4);
+  heard();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(state.dramaFive, [-1679]);
+  state.awayTicks++;
+  baby.words.push(0, 360, 0, ...Array(30).fill(0));
+  heard();
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["babble", "wantAndSeekSprite"]);
+});
+
 test("request timing counts a previous search even when the baby spent the wait off the floor", () => {
   const {baby, state} = seekingBaby([0, 196, 0, 0], {concept: 31});
   state.dramaFive.push(0);
@@ -10266,6 +10281,22 @@ test("play after a toy lesson postpones ordinary repetition for 42 updates even 
   learner.updates(6);
   assert.equal(learner.resumes().at(-1), "reactToSound");
   assert.equal(learner.sent("word-strength").length, 1);
+});
+
+test("a continuing listener keeps the end of the toy lesson wait while the room is empty", () => {
+  const stored = {development: "1,7,0,1"};
+  // The baby played for 36 of the 42 updates before the switch.
+  const state = poopState(null, stored, lessonFeedback, {lesson: 6});
+  const baby = idleBaby({state, stored, voice: true, entry: "24,24", sit: 3, words: Array(300).fill(180),
+                         dictionary: lessonFeedback, crawl: true, live: true, spins: true, walk: true,
+                         play: true, hold: true});
+  baby.moveTo(500, 650);
+  baby.entered();
+  state.awayTicks = 60;
+  baby.updates(5);
+  assert.equal(baby.binding.hear(93, 1), "playing");
+  baby.update();
+  assert.equal(baby.binding.hear(93, 1), "repeat");
 });
 
 test("play after a toy lesson still allows praise, a second matching toy and another listener", () => {

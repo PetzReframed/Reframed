@@ -360,6 +360,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Play Together could reset a listener's reactions](bugs/port/group-listener.md)
+
 - [A rename could block restoring an earlier download](bugs/port/restore-previous-name.md)
 
 - [The adoption certificate could show bare eye circles](bugs/port/adoption-eyes.md)

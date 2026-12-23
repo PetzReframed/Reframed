@@ -3266,7 +3266,14 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const minuteOffset = section?.minuteOffset ?? 0;
   // A seat cry in the previous shell minute can land at or before frame zero after a group change.
   const lastSeatCry = counter(rhythm?.seatCry, SEAT_CRY_FRAMES - 1) ? minuteOffset - rhythm.seatCry : null;
-  // Both goals allow one occurrence per period. Only the newest mark can block the next attempt.
+  if (voice && rhythm) {
+    // Lesson practice waits for this baby's own updates, even if the shell advances while away.
+    if (counter(rhythm.lesson, 42)) voice.repeatAfterLesson = rhythm.lesson;
+    if (counter(rhythm.disciplined)) voice.disciplined = rhythm.disciplined;
+    if (counter(rhythm.noise, 28)) voice.soundAt = minuteOffset - rhythm.noise;
+  }
+  // Standing and asking for the player allow one occurrence per period. Searching needs 100 urgency,
+  // so one recent search blocks it whichever urgency it draws.
   const lastMark = (elapsed, rule) => counter(elapsed, rule.period * 14 - 1) ? [minuteOffset - elapsed] : [];
   const state = {ticks: 0, carriedTicks: 0, careDeadline, storedScripts: {}, voice, development, developmentTicks: 0,
           priorUpdates: counter(rhythm?.active) ? rhythm.active : 0,
@@ -3281,7 +3288,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           tickleLock: false, bite: null, layer: null, handLayer: null, favoriteFood, favoriteToy, favoriteToyTime,
           want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), fromGrandma: stored?.fromGrandma === "true",
-          dramaFive: [], dramaSeven: lastMark(rhythm?.standing, DRAMA_SEVEN), dramaEight: lastMark(rhythm?.player, DRAMA_EIGHT),
+          dramaFive: lastMark(rhythm?.search, DRAMA_FIVE),
+          dramaSeven: lastMark(rhythm?.standing, DRAMA_SEVEN), dramaEight: lastMark(rhythm?.player, DRAMA_EIGHT),
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
   if (section) {
@@ -3291,7 +3299,10 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     section.biorhythms = () => ({
       active: state.priorUpdates + state.ticks + state.carriedTicks,
       run: Math.min(EARLY_REQUEST_UPDATES, state.priorRunUpdates + state.developmentTicks),
-      standing: elapsed(state.dramaSeven), player: elapsed(state.dramaEight),
+      search: elapsed(state.dramaFive), standing: elapsed(state.dramaSeven), player: elapsed(state.dramaEight),
+      lesson: voice && Math.max(0, voice.repeatAfterLesson - state.developmentTicks),
+      disciplined: voice?.disciplined,
+      noise: Number.isFinite(voice?.soundAt) ? shellTicks(state) - voice.soundAt : null,
       block: state.diaper?.block ?? state.pendingBlock,
       seatCry: state.lastSeatCry === null ? null : shellTicks(state) - state.lastSeatCry,
       held: duration(state.lastHeldOrTickled), dirty: duration(state.dirtySince), hungry: duration(state.hungrySince)
