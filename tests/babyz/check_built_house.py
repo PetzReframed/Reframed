@@ -1188,7 +1188,24 @@ def check_bathtub(page):
       return [p.x, p.y];
     }""")
     page.mouse.move(*target)
+    # Trigger the tub's own bubble event instead of waiting for a random splash.
+    tub.evaluate("""node => {
+      const scene = node.closest(".scene");
+      const detail = {scene, clock: window, layer: scene.querySelector("[data-bubble-layer]"),
+        rect: scene.dataset.bathtubRect.split(",").map(Number), draw: () => 0, hidden: () => false};
+      document.dispatchEvent(new CustomEvent("babyz-bubble-tub", {detail}));
+    }""")
     page.clock.run_for(90)
+    bubbles = tub.evaluate("""node => {
+      const scene = node.closest(".scene"), mirror = scene.querySelector("#mirror-image");
+      return [...scene.querySelectorAll(":scope > svg.toy-bubbles > [data-bubble]")].map(bubble => {
+        const view = bubble.ownerSVGElement;
+        const reflected = [...mirror.children].some(use => use.getAttribute("href") === "#" + view.id);
+        return [view.id, +view.style.zIndex, reflected, bubble.getBoundingClientRect().width];
+      });
+    }""")
+    assert any(name and depth > 0 and reflected and width > 0 for name, depth, reflected, width in bubbles), bubbles
+    assert len({row[0] for row in bubbles}) == len(bubbles)
     offsets = tub.evaluate("""node => {
       const scene = node.closest(".scene"), inverse = node.ownerSVGElement.getScreenCTM().inverse();
       const [l,t,r,b] = scene.dataset.bathtubRect.split(",").map(Number);

@@ -22,12 +22,15 @@ const ON_WALL = /^(Hanging|Bird|Mounted)A$/;
 export function sortSprites(sprites, full = false) {
   const apart = ([left, top, right, bottom], [l, t, r, b]) => left >= r || l >= right || top >= b || t >= bottom;
   for (let pass = 0; pass < sprites.length; pass++) {
+    let changed = false;
     for (let i = 1; i < sprites.length; i++) {
       const [before, after] = [sprites[i - 1], sprites[i]];
       if (after.key < before.key && (full || before.now || after.now || apart(before.rect, after.rect))) {
         [sprites[i - 1], sprites[i]] = [after, before];
+        changed = true;
       }
     }
+    if (!changed) break;
   }
   return sprites;
 }
@@ -124,6 +127,10 @@ export function bindDrawOrder(doc, clock = globalThis) {
       if (view.matches(".entry-centers")) {
         const baby = babies.get(view);
         if (baby?.rect) sprite = babySprite(view, baby);
+      } else if (view.babyzBubble) {
+        // InitBubble gives each bubble the same offset as a lifted baby (VA 0x659f2d).
+        const {rect} = view.babyzBubble;
+        sprite = {view, rect, key: rect[3] + 20000};
       } else if (view.babyzRecordRect && toy.getAttribute("display") !== "none") {
         if (toy.dataset.cribX !== undefined) inCrib.push(view);
         else sprite = toySprite(view, toy, view.babyzRecordRect());
@@ -173,7 +180,6 @@ export function bindDrawOrder(doc, clock = globalThis) {
     const joined = views.filter(view => sprites.has(view) && !kept.includes(view));
     const sorted = sortSprites([...kept, ...joined].map(view => sprites.get(view)), entered || !order.length);
     order = sorted.map(({view}) => view);
-    // A toy in the baby's hands is drawn with the baby, and the bubbles, whose offset is 20,000, lie over the toys.
     // HandleDodging keeps the chest on the side from which the baby approached it (0x558cda).
     if (chest && offsets.get(chest) !== HELD) {
       for (const [view, baby] of babies) {
@@ -229,7 +235,6 @@ export function bindDrawOrder(doc, clock = globalThis) {
       const front = scene.querySelector("#bathtub-front").ownerSVGElement;
       drawn.splice(drawn.indexOf(tub) + 1, 0, ...floating, front, ...(detail.tubBaby ? [detail.tubBaby] : []));
     }
-    drawn.push(...views.filter(view => view.matches(".toy-bubbles")));
     // Sprite_Crib::Draw puts its toys above a seated baby and behind the bars (0x671ce2).
     if (scene.dataset.cribDrop) {
       const front = scene.querySelector("img[data-crib-front]");

@@ -164,6 +164,7 @@ function bubbleField(body) {
       // PushEventToAllChrz (VA 0x5f4c66) sends the same sprite each time. A chase keeps following this
       // bubble until its last pop frame goes away (babyz/autonomous-play.md#chasing-a-flying-sprite).
       bubble.sprite = {...BUBBLE_SPRITE, get rect() { return bubble.view?.rect(bubble.at) ?? null; }};
+      if (bubble.view.drawing) bubble.view.drawing.babyzBubble = bubble.sprite;
       bubble.view.place(bubble.at);
       bubble.view.show(bubble.view.used[0]);
       bubbles.push(bubble);
@@ -187,14 +188,20 @@ function layerBubbles(layer, models = layer) {
       node.removeAttribute("data-bubble-class");
       node.removeAttribute("display");
       node.setAttribute("data-bubble", "");
-      layer.append(node);
+      // A bubble sorts independently of its neighbors. Keep the models and pointer events
+      // on the shared layer, and leave any mirror ID on the drawing it names.
+      const drawing = layer.ownerSVGElement.cloneNode(false);
+      drawing.removeAttribute("id");
+      drawing.setAttribute("aria-hidden", "true");
+      drawing.append(node);
+      layer.ownerSVGElement.parentNode.append(drawing);
       const frames = group => Array.from(node.querySelectorAll(`[data-bubble-frame="${group}"]`));
       const used = frames("Used"), [first] = used;
       const middle = [Math.trunc((2 * number(first, "x") + number(first, "width")) / 2),
                       Math.trunc((2 * number(first, "y") + number(first, "height")) / 2)];
       let current = first;
       return {
-        used, pop: frames("Pop"),
+        drawing, used, pop: frames("Pop"),
         place: ([x, y]) => node.setAttribute("transform", `translate(${x - middle[0]} ${y - middle[1]})`),
         rect([x, y]) {
           const left = x - middle[0] + number(current, "x"), top = y - middle[1] + number(current, "y");
@@ -205,7 +212,7 @@ function layerBubbles(layer, models = layer) {
           frame.removeAttribute("display");
           current = frame;
         },
-        remove: () => node.remove(),
+        remove: () => drawing.remove(),
       };
     },
     sound: name => models.dispatchEvent(new Event("babyz-bubble-" + name, {bubbles: true})),

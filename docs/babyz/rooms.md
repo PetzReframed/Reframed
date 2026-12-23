@@ -324,7 +324,6 @@ So a baby in the hand is drawn over every toy, and a baby on the floor over each
 
 - The crib and high chair draw the baby they hold below the loose toys. Their original offsets are −40,000 and −50,000 respectively. The [bathtub](clothing.md#the-bath-on-the-pages) sorts at its own depth and rises into the hand with its floating toys and front. A seated baby draws with the tub, with another copy of the front over the baby.
 - A toy that is part of the room's picture, because the page cannot carry it, lies under the baby and under every carried toy.
-- The bubbles lie over everything in the room. In the original a baby in the hand has the bubbles' offset, so the lower of the two is drawn last.
 - The pages apply byte `0x4404` to grabs, hanging clocks and pictures, the baby's lift and the food and block interactions above. Food a baby spits out can leave a [stain after a short delay](feeding.md#after-hand-feeding-on-the-floor).
 - Rooms keep the last order of their props and toys for the life of the page. Rebuilding the whole house starts with the page order, which can change ties.
 
@@ -561,6 +560,7 @@ Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to
 
 | Bug | Summary |
 | --- | --- |
+| [Bubbles always covered a lifted baby](bugs/port/lifted-bubble-order.md) | Bubbles now sort independently against the baby in the hand. |
 | [Overlapping toys traded places on a return visit](bugs/port/equal-depth-on-return.md) | Toys at the same depth keep their order on a room change. |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
 | [Changing layouts hid moved toys](bugs/port/first-fill-toys-between-layouts.md) | A toy moved in the larger house can return to its saved place in the smaller house. |

@@ -281,8 +281,35 @@ test("a falling toy is ordered by the ground below it", () => {
   assert.deepEqual(order(scene), ["baby", "toy"]);
 });
 
+function bubble(name, rect) {
+  return {...drawing(name, {kind: "toy-bubbles"}), babyzBubble: {rect}};
+}
+
+test("a floating bubble can pass behind a lifted baby and a toy in the baby's hands", () => {
+  const high = bubble("high", [10, 60, 20, 70]), low = bubble("low", [10, 95, 20, 105]);
+  const held = drawing("held"), baby = drawing("baby", {kind: "entry-centers"});
+  const {scene} = room([low, baby, held, high, drawing("models", {kind: "toy-bubbles"})],
+                       {rect: [0, 0, 50, 100], offset: 50, holds: held.firstElementChild});
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["baby", "held", "high", "low"]);
+  scene.baby.offset = 20000;
+  update();
+  assert.deepEqual(order(scene), ["high", "baby", "held", "low"]);
+  // The bubble's bottom crosses the baby's. Overlap keeps it in front until they separate.
+  low.babyzBubble.rect = [10, 80, 20, 90];
+  update();
+  assert.deepEqual(order(scene), ["high", "baby", "held", "low"]);
+  low.babyzBubble.rect = [50, 80, 60, 90];
+  update();
+  assert.deepEqual(order(scene), ["high", "low", "baby", "held"]);
+  scene.views.splice(scene.views.indexOf(high), 1);
+  scene.baby.offset = 50;
+  update();
+  assert.deepEqual(order(scene), ["baby", "held", "low"]);
+});
+
 test("a toy in the baby's hands is drawn with the baby, and the bubbles over every toy", () => {
-  const held = drawing("held", {at: [0, 500]}), bubbles = drawing("bubbles", {kind: "toy-bubbles"});
+  const held = drawing("held", {at: [0, 500]}), bubbles = bubble("bubbles", [0, 0, 10, 10]);
   const {scene} = room([held, bubbles, drawing("near", {at: [0, 200]}), drawing("baby", {kind: "entry-centers"})],
                        {rect: [0, 0, 50, 100], offset: 50, holds: held.firstElementChild});
   page(scene);

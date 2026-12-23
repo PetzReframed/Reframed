@@ -556,6 +556,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Overlapping toys traded places on a return visit](bugs/port/equal-depth-on-return.md) | Toys at the same depth keep the order they had when you left the room. |
 | [A Spoon or Medicine Dropper stopped turning in an empty room](bugs/port/aiming-without-a-baby.md) | The hand can aim a Spoon at a bowl or a Dropper at a bottle while a baby stays in the crib. |
 | [Loose crackers and cookies disappeared on room import](bugs/port/loose-treats.md) | A snack outside its box or jar can return to the room where it was saved. |
+| [Bubbles always covered a lifted baby](bugs/port/lifted-bubble-order.md) | Bubbles now sort individually against a held baby and the toy it carries. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |
