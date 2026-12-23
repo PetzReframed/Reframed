@@ -10183,14 +10183,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     askEyes("normal");
   }
   function startJam(players) {
-    // State 39 uses the shell's frame number. The page's actors update separately, so all
-    // players read the leader's count to keep the score together even if timers drift.
+    // The score starts and plays on the house clock (0x6080da, 0x608c55), even when a
+    // guest leads. Standalone poses without a house clock share the leader's counter.
+    const frame = (doc.mainDocument ?? doc).getElementById("babyz-storage")?.shellFrame ?? (() => players[0].count);
+    const start = frame();
     const parts = players.map(member => !member ? "hand" : member.drum ? "drum" : member.partner ? "clap" : "piano");
     const {pattern, scores} = composeJam(parts, players[0].jam?.pattern ?? -1, random);
     for (const [index, member] of players.entries()) {
       if (!member) continue;
       const partners = players.filter(other => other !== member);
-      member.jam = {players, partners, pattern, beats: scores[index], next: 0, start: players[0].count};
+      member.jam = {players, partners, pattern, beats: scores[index], next: 0, frame, start};
       member.face(partners[rand2(0, partners.length - 1, random)]);
     }
   }
@@ -10223,8 +10225,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       } else if (done) pushPlay(seat.script === 53 ? 516 : corePose());
       return true;
     }
-    // A follower whose callback came late still gets its turn.
-    if (players[0].count - start >= beat[0]) {
+    // A musician whose callback came late still gets its turn.
+    if (jam.frame() - start >= beat[0]) {
       seat.queue.length = 0;
       Object.assign(seat, {suppress: true, noAlign: true});
       if ((partners.length > 1 || partners[0]) && percentChance(50) && next > 5) {

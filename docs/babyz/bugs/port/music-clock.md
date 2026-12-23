@@ -13,6 +13,11 @@ count for all three. The count advances while that baby is held or
 left in a crib. A change of group passes on the position within seven
 house minutes, when the sound cues and the minute boundary repeat together.
 
+A duet could still drift if a playmate led it and missed an update.
+All parts now read the house frame at the start of the score and at
+each strike (VAs `0x6080da` and `0x608c55`). The [jam tests](../../../../tests/babyz/idle-goal.test.mjs)
+delay either the leader or the follower and check the piano and drum cues.
+
 The [record tests](../../../../tests/babyz/records.test.mjs) check the
 first cue, a hidden room and replay. The [crib](../../../../tests/babyz/nursery-crib.test.mjs)
 and [pickup](../../../../tests/babyz/nursery-entry-playback.test.mjs)

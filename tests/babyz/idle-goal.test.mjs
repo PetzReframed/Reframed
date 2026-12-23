@@ -872,7 +872,7 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    words, binding, looks, nodes, state, scene, room, handlers,
+    words, binding, looks, nodes, state, scene, room, handlers, doc,
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws the goal.
     // The drop draws the turn it lands at, 0 for word 40, and whether the baby follows a nearby toy (word 0).
     land() {
@@ -4361,6 +4361,25 @@ test("two stage-seven babies jam in alternating turns and stop when a partner le
   const before = keys.length;
   for (let i = 0; i < 24; ++i) baby.update();
   assert.equal(keys.length, before);
+});
+
+test("a late guest leading a jam does not delay the house baby's piano part", () => {
+  const {baby, keys, partner} = pianoAndClapper();
+  partner.doc.mainDocument = baby.doc;
+  baby.nodes["babyz-storage"].musicOffset = 3 * 840;
+  // Let the guest reach its first partner search while the house clock stands still.
+  partner.updates(16);
+  assert.equal(partner.href(), "#clothes-525-0");
+  const notes = [];
+  for (let i = 1; i <= 65; ++i) {
+    const before = keys.length;
+    baby.update();
+    if (i < 25 || i >= 30) partner.update();
+    if (keys.length > before) notes.push([i, keys.at(-1)]);
+  }
+  // The guest claps at +30. The piano plays at +40 and +60 with sound on frame
+  // two. At +60 the rest already showed a frame, delaying the strike one update.
+  assert.deepEqual(notes, [[41, 3], [62, 3]]);
 });
 
 test("a jam keeps Drum strikes on the piano's beat after the drummer misses a few updates", () => {
