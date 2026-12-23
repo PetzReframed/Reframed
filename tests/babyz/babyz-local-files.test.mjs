@@ -883,6 +883,71 @@ test("a book ZIP can follow a loose baby but never one in a different archive", 
   }
 });
 
+function houseWithResident(name, confirm) {
+  const members = [{id: "resident", name, away: true}];
+  return housePage({confirm, house: {
+    list: () => members,
+    async add(file, identify) {
+      const {name} = readBabySaveParts(new Uint8Array(await file.arrayBuffer()));
+      identify(name);
+      const added = {id: "import" + members.length, name};
+      members.push(added);
+      return added;
+    },
+  }});
+}
+
+test("a Baby Book matching a renamed .baby file needs permission to follow the import instead of the resident", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const stem = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const book = stem + ".babybook", photo = bitmapFile();
+  const pages = writeBabyBook([{reference: OWN + "Garden.bmp", caption: "Outside"}]);
+  for (const accept of [true, false]) {
+    const prompts = [], page = houseWithResident(stem, message => { prompts.push(message); return accept; });
+    const before = accept ? [] : [{caption: "Earlier", photo: null}];
+    if (!accept) keepBook(page.storage, stem, before);
+    await page.open();
+    page.view.upload([upload(book, pages), upload("Garden.bmp", photo), upload(stem.toUpperCase() + ".BABY", authoredBaby())]);
+    await localFilesIdle(page.view);
+    assert.equal(page.view.question(), null);
+    assert.equal(prompts.length, 1);
+    assert.ok(prompts[0].includes(book) && prompts[0].includes(BABY));
+    assert.equal(page.view.results().find(line => line.name === book).kind, accept ? "added" : "kept");
+    assert.deepEqual(loadBook(page.storage, stem), before);
+    const gallery = await page.gallery(), items = await gallery.items();
+    assert.equal(items.length, Number(accept));
+    if (accept) assert.deepEqual(await gallery.file(items[0]), photo);
+    assert.deepEqual(loadBook(page.storage, BABY), accept ?
+      [{caption: "Outside", photo: {key: items[0].key, id: items[0].id, own: true}}] : []);
+  }
+});
+
+test("a renamed .baby file cannot claim a book across archives, from a shared filename or over a checked-name book", async () => {
+  const stem = readBabySaveParts(authoredBaby({role: "other"})).name, book = stem + ".babybook";
+  const alias = [book, writeBabyBook([{reference: OWN + "Garden.bmp", caption: "Outside"}])];
+  const incoming = ["Babyz/" + stem + ".baby", authoredBaby()];
+  const other = authoredBaby({role: "visitor"});
+  for (const reason of ["different archives", "same filename", "both books"]) {
+    const prompts = [], page = houseWithResident(stem, message => { prompts.push(message); return true; });
+    const files = [alias, incoming];
+    if (reason === "same filename") files.push(["Grandma/" + stem + ".baby", other]);
+    if (reason === "both books") {
+      files.push([BABY + ".babybook", writeBabyBook([{reference: OWN + "Walk.bmp", caption: "Walk"}])]);
+    }
+    await page.open();
+    await uploadArchives(page.view, reason === "different archives" ? files.map(item => archive([item])) : [archive(files)]);
+    assert.equal(page.view.question(), null, reason);
+    assert.deepEqual(prompts, [], reason);
+    const results = page.view.results();
+    assert.equal(results.filter(line => line.kind === "added").length, files.length - 1, reason);
+    assert.equal(results.find(line => line.name === book).kind, "refused", reason);
+    assert.deepEqual(loadBook(page.storage, stem), [], reason);
+    assert.deepEqual(loadBook(page.storage, readBabySaveParts(other).name), [], reason);
+    assert.deepEqual(loadBook(page.storage, BABY), reason === "both books" ?
+      [{photo: null, caption: "Walk", missing: "Walk.bmp"}] : [], reason);
+  }
+});
+
 test("retrying a refused book save reuses the same BabyPix file and matching snapshot", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const page = housePage(), {view, storage} = page, gallery = await page.gallery();

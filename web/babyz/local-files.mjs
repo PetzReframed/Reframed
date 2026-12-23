@@ -151,10 +151,14 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     function matchBook(book, batch) {
       const source = lower(book.name);
       const matches = batch?.babies.filter(baby => lower(baby.original ?? baby.name) === source ||
-        (!baby.added && lower(baby.name) === source));
+        ((!baby.added || /\.baby$/i.test(baby.file)) && lower(baby.name) === source));
       if (!matches?.length) return book;
       const [baby] = matches;
-      if (matches.length > 1 || batch.books.filter(item => lower(item.book.name) === source).length > 1 ||
+      // The original game pairs books by filename. A renamed save can have
+      // a second book under the name in its header. Prefer that exact pair.
+      const checked = lower(baby.original ?? baby.name);
+      const competing = checked !== source && batch.books.some(item => lower(item.book.name) === checked);
+      if (matches.length > 1 || competing || batch.books.filter(item => lower(item.book.name) === source).length > 1 ||
           (book.archive && baby.archive && book.archive !== baby.archive)) {
         throw new BabyzFileError("duplicate", "More than one baby or book has this name. Upload each pair separately.");
       }
