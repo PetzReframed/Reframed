@@ -187,7 +187,8 @@ def saved_foods(room, cabinet: bytes | None, freezer: bytes | None = None, *,
             foods.append({"id": food_id(name), "slot": slot})
     if room is not None:
         def positions(name):
-            return [{"center": saved_center(row.rect, name)} for row in room.get(name, ())]
+            return [{"center": saved_center(row.rect, name), "gravity": row.gravity, "floorOffset": row.floor_offset,
+                     "elasticity": row.elasticity, "friction": row.friction} for row in room.get(name, ())]
 
         milk["room"] = positions("Milk Bottle")
         if spoons := positions("Spoon"):

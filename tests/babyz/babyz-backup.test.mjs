@@ -88,7 +88,12 @@ test("windows, faucets, stains and travelling Milk Bottles make a settings-only 
   const settings = [
     ["babyz:Attic:window:ATTIC_WINDOW", "1"], ["babyz:Family Room:window:FAMILYROOM_WIND", "0"],
     ["babyz:Kitchen:faucet:LFaucet", "1"], ["babyz:Kitchen:faucet:RFaucet", "0"],
-    ["babyz:Kitchen:foods", JSON.stringify([{id: "milk-bottle", slots: [1], room: [{chest: 0}]}])],
+    ["babyz:Kitchen:foods", JSON.stringify([
+      {id: "milk-bottle", slots: [1], room: [{chest: 0, gravity: 20, floorOffset: -5, elasticity: 85}],
+        shelfPhysics: {1: {gravity: 30, floorOffset: 2, elasticity: 77}}},
+      {id: "spoon", room: [{at: [300, 150], area: "Back Yard", gravity: 0, floorOffset: 3, elasticity: 80}]},
+      {id: "banana-food-jar", rect: [10, 20, 30, 50], gravity: 35, floorOffset: -5, friction: 31, elasticity: 23},
+    ])],
     ["babyz:Kitchen:stains", JSON.stringify([{color: 184, floor: false, variant: 0, point: [145, 198]}])],
     ["babyz:Nursery:toy:nursery-milk-bottle", JSON.stringify({rect: [25, 46, 35, 76], elasticity: 84, destination: "Kitchen"})],
     ["babyz:Nursery:window:NURSERY_L_WIND:import:missing", "0"], ["babyz:Playroom:window:PLAYROOM_WIND", "1"],

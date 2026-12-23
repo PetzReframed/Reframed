@@ -785,8 +785,9 @@ export function bindToyMotion(doc, clock = globalThis) {
   for (const scene of doc.querySelectorAll?.(".scene") ?? []) {
     let floor;
     scene.babyzNeedsFall = (toy, rect, behind) => {
-      const {held, babyHolder, chairSlot, chestSlot, cribX} = toy.dataset;
-      if (held || babyHolder || chairSlot !== undefined || chestSlot !== undefined || cribX !== undefined) return false;
+      const {held, babyHolder, chairSlot, chestSlot, cribX, gravity} = toy.dataset;
+      if (held || babyHolder || chairSlot !== undefined || chestSlot !== undefined || cribX !== undefined ||
+          Number(gravity) === 0) return false;
       floor ??= roomFloor(scene);
       return needsFall({...floor, toy, height: toy.ownerSVGElement.viewBox.baseVal.height}, rect, behind);
     };
@@ -810,11 +811,17 @@ export function bindToyMotion(doc, clock = globalThis) {
     const {toy, scene, dx, dy} = detail;
     const timers = scene.babyzTimers ?? clock;
     let timer = null, waiting = null;
-    function run() {
+    function run(closing = false) {
       timers.clearTimeout(timer);
       moving.delete(run);
       const update = waiting;
       waiting = null;
+      // A flight without gravity need never end. Keep the current place on exit.
+      if (closing && Number(toy.dataset?.gravity) === 0) {
+        delete toy.dataset.moving;
+        detail.rest();
+        return;
+      }
       if (!roomsRestored(doc) && !detail.checkHit?.()) update();
     }
     function next(update, addVelocity) {
@@ -890,7 +897,7 @@ export function bindToyMotion(doc, clock = globalThis) {
   clock.addEventListener?.("pagehide", () => {
     for (const toy of doc.querySelectorAll?.('[data-held="true"]') ?? []) tugs.get(toy)?.end();
     if (roomsRestored(doc)) return;
-    for (const run of [...moving]) while (moving.has(run)) run();
+    for (const run of [...moving]) while (moving.has(run)) run(true);
   });
 }
 

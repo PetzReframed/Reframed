@@ -1,5 +1,6 @@
 import {showGrabTip} from "./closet.mjs";
-import {cribPlace, dropInCrib, finishCribLift, liftFromCrib, restoreFeedingToy} from "./crib-toys.mjs";
+import {cribPlace, dropInCrib, feedingPhysics, finishCribLift, liftFromCrib, restoreFeedingPhysics,
+        restoreFeedingToy} from "./crib-toys.mjs";
 
 // The Kitchen's four cabinets (babyz/kitchen.md#food-closet-and-cabinets). A press on the shut door's opening
 // region opens it and a press on one of the open door's strips shuts it (RunClicks, Kitchen RVAs 0x2190, 0x1c10,
@@ -1065,7 +1066,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     // 0x1450-0x151e, VA 0x643e18). The Kitchen keeps the place again when the motion ends.
     function fall(dx, dy, fromRest = false) {
       const request = {
-        toy, scene: room, width, height, dx, dy, fromRest, elasticity, friction: () => friction,
+        toy, scene: room, width, height, dx, dy, fromRest, elasticity: toy.babyzPhysics?.elasticity ?? elasticity,
+        friction: () => toy.babyzPhysics?.friction ?? friction,
         contact: () => event("babyz-fridge-food-contact"),
         bounds() {
           const [x, y, w, h] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
@@ -1254,6 +1256,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       grab(pointerEvent, point, slot);
     }, fromCloset(pointerEvent, point) {
       // A new food: nothing taken from it and no frame shown yet.
+      restoreFeedingPhysics(toy, null, height, true);
       delete toy.dataset.putAway;
       toy.dataset.taken = "0";
       for (const node of toy.querySelectorAll("[data-food-frame]")) shown(node, false);
@@ -1263,17 +1266,18 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }, entry() {
       // The Kitchen keeps the shelf or tray place, or the resting rectangle on the floor. A food put away is gone.
       if (toy.dataset.putAway !== undefined) return null;
-      if (toy.dataset.chestSlot !== undefined) return {id: toy.id, chest: Number(toy.dataset.chestSlot)};
-      if (oven && contents[ovenSlot] === stored) return {id: toy.id, microwave: true};
-      if (contents.includes(stored)) return {id: toy.id, slot: contents.indexOf(stored)};
+      const item = {id: toy.id, ...toy.babyzPhysics};
+      if (toy.dataset.chestSlot !== undefined) return {...item, chest: Number(toy.dataset.chestSlot)};
+      if (oven && contents[ovenSlot] === stored) return {...item, microwave: true};
+      if (contents.includes(stored)) return {...item, slot: contents.indexOf(stored)};
       if (toy.getAttribute("display") === "none") return null;
-      if (toy.dataset.chairSlot !== undefined) return {id: toy.id, tray: Number(toy.dataset.chairSlot)};
+      if (toy.dataset.chairSlot !== undefined) return {...item, tray: Number(toy.dataset.chairSlot)};
       // The resting frame can reach beyond the frame the food showed where its motion clipped it, so the kept
       // rectangle is the resting frame's inside the room, where a reload shows it.
       // A save during a dip or pickup keeps the resting bounds at the crib place.
       const cribX = toy.babyzCribLift?.x ?? toy.dataset.cribX;
       const [x, y] = clip(cribX === undefined ? translation() : cribPlace(toy, rest, Number(cribX)).at);
-      const entry = {id: toy.id, rect: [x + rest[0], y + rest[1], x + rest[2], y + rest[3]]};
+      const entry = {...item, rect: [x + rest[0], y + rest[1], x + rest[2], y + rest[3]]};
       if (room !== scene) entry.area = room.dataset.room;
       if (cribX !== undefined) entry.crib = true;
       return entry;
@@ -1283,6 +1287,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       if (contents.includes(stored)) contents[contents.indexOf(stored)] = null;
       shown(stored, false);
       putAway();
+      restoreFeedingPhysics(toy, entry, height, true);
       const {slot, rect} = entry ?? {};
       if (away && Number.isInteger(entry?.chest) && entry.chest >= 0) {
         delete toy.dataset.putAway;
@@ -1319,7 +1324,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // Intercom and Spoon already supply the room models and the hand. The cabinet keeps a separate Away drawing.
   const caseable = new Map(Array.from(fridge.querySelectorAll("[data-caseable]"), item => [item.dataset.caseable, item]));
   const visitors = new Map(Array.from(fridge.querySelectorAll("[data-shelf-kind]"), item => [item.dataset.shelfKind, item]));
-  function storeToy(kind, slot, roomToy) {
+  function storeToy(kind, slot, roomToy, physics) {
     if (roomToy && (kind === "cracker" || kind === "cookie")) {
       if (!oven || slot !== ovenSlot || contents[slot] || !(Number(roomToy.dataset.edible) > 0)) return false;
       // Without an Away filmstrip, Draw and RunClicks both take the first DroppedA
@@ -1339,6 +1344,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     if (roomToy && slots[slot].door.name === "left" && width <= 950) return false;
     const stored = model.cloneNode(true);
     stored.dataset.stored = kind;
+    if (kind === "spoon") stored.babyzPhysics = feedingPhysics(physics, height);
     if (roomToy) {
       // MoveAlpoInside keeps the same sprite in Limbo (0x65ccdf). Its own room record saves the
       // shelf, even when the local closet also supplies this kind of toy.
@@ -1351,17 +1357,19 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   scene.addEventListener("babyz-closet-drop", event => {
     const {kind, hand, point, roomToy} = event.detail;
     const slot = hand ? (roomToy?.dataset.edible ? foodSlot : openSlot)(hand, point) : -1;
-    if (storeToy(kind, slot, roomToy)) {
+    if (storeToy(kind, slot, roomToy, event.detail.physics)) {
       event.preventDefault();
       if (roomToy) event.detail.shelf = slot;
       else saveFoods();
     }
   });
   scene.addEventListener("babyz-cabinet-cancel", ({detail}) => {
-    if (storeToy(detail.kind, detail.slot)) saveFoods();
+    if (storeToy(detail.kind, detail.slot, null, detail.physics)) saveFoods();
   });
-  function storeBottle(slot, toy) {
-    putOnShelf(bottle.cloneNode(true), slot, toy);
+  function storeBottle(slot, toy, physics = toy?.babyzPhysics) {
+    const stored = bottle.cloneNode(true);
+    stored.babyzPhysics = feedingPhysics(physics, height);
+    putOnShelf(stored, slot, toy);
   }
   if (bottle) scene.addEventListener("babyz-fridge-bottle-drop", event => {
     // As for a jar, test the draw point against the cabinet but use the hand to choose a free slot.
@@ -1508,11 +1516,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       for (const toy of room.querySelectorAll(selector)) {
         // Nursery bottles keep their original placement key until they join a Kitchen shelf or tray.
         if (toy.dataset.nurseryBottle !== undefined) continue;
-        if (toy.dataset.chestSlot !== undefined) places.push({chest: Number(toy.dataset.chestSlot)});
+        if (toy.dataset.chestSlot !== undefined) places.push({chest: Number(toy.dataset.chestSlot), ...toy.babyzPhysics});
         else if (toy.getAttribute("display") !== "none") {
           const place = roomPlace(toy);
           if (room !== scene) place.area = room.dataset.room;
-          places.push(place);
+          places.push({...place, ...toy.babyzPhysics});
         }
       }
     }
@@ -1526,12 +1534,18 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         slot !== ovenSlot && item?.dataset.stored === "milk-bottle" ? [slot] : []);
       const milk = {id: "milk-bottle", slots, room};
       if (contents[ovenSlot]?.dataset.stored === "milk-bottle") milk.microwave = true;
+      // A bottle on a shelf has no room sprite. Keep the slot numbers readable by earlier saves.
+      for (const slot of milk.microwave ? [...slots, ovenSlot] : slots) {
+        const motion = contents[slot].babyzPhysics;
+        if (motion && Object.keys(motion).length) (milk.shelfPhysics ??= {})[slot] = motion;
+      }
       entries.push(milk);
     }
     const spoons = utensilPlaces("[data-mouth-ball]");
     if (spoons.length) entries.push({id: "spoon", room: spoons});
     if (caseable.size) {
-      const items = contents.flatMap((item, slot) => item?.dataset.caseable ? [{kind: item.dataset.caseable, slot}] : []);
+      const items = contents.flatMap((item, slot) => item?.dataset.caseable ?
+        [{kind: item.dataset.caseable, slot, ...item.babyzPhysics}] : []);
       entries.push({id: "cabinet-toys", items});
     }
     return entries;
@@ -1564,7 +1578,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const [dx, dy, w, h] = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
     const x = Math.max(0, Math.min(width - w, center[0] - Math.floor(w / 2)));
     const y = Math.max(0, Math.min(height - h, center[1] - Math.floor(h / 2)));
-    return {rect: [x, y, x + w, y + h], at: [x - dx, y - dy]};
+    return {rect: [x, y, x + w, y + h], at: [x - dx, y - dy],
+            ...feedingPhysics(entry, height, toy.dataset.foodKind !== undefined)};
   }
   // Host Kitchen's AlpoInfo holds loose objects only. Its inventory must also
   // contain the first shelf fill, or restoring one bottle would empty the fridge.
@@ -1595,7 +1610,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       entries = entries.filter(item => !replaced.has(item.slot));
       const milk = entries.find(item => item.id === "milk-bottle");
       const toys = entries.find(item => item.id === "cabinet-toys");
-      if (milk) milk.slots = milk.slots.filter(slot => !replaced.has(slot));
+      if (milk) {
+        milk.slots = milk.slots.filter(slot => !replaced.has(slot));
+        for (const slot of replaced.keys()) delete milk.shelfPhysics?.[slot];
+      }
       if (toys) toys.items = toys.items.filter(item => !replaced.has(item.slot));
       for (const [slot, kind] of replaced) {
         if (kind === "milk-bottle") milk.slots.push(slot);
@@ -1605,13 +1623,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       milk?.slots.sort((a, b) => a - b);
       toys?.items.sort((a, b) => a.slot - b.slot);
     }
-    for (const [kind, centers] of places) {
+    for (const [kind, records] of places) {
       const utensil = kind === "milk-bottle" || kind === "spoon";
       const toy = utensil ? doc.getElementById(kind) : templates.get(kind);
       if (!toy || toy.dataset.babyHolder || toy.dataset.held) continue;
       if (travelling && !doc.getElementById("chest-picture-" + kind)?.firstElementChild) continue;
       const destination = travelling ? {area} : {};
-      const positions = centers.map(center => roomPosition({center}, toy, true));
+      const positions = records.map(record => roomPosition(record, toy, true));
       if (utensil) {
         let item = entries.find(entry => entry.id === kind);
         if (!item && kind === "milk-bottle") continue;
@@ -1622,9 +1640,9 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         // A Kitchen file replaces its own floor defaults. A different
         // room adds to them, whichever file the player selected first.
         const keep = (item.room ?? []).filter(place => travelling || place.area);
-        item.room = keep.concat(positions.map(({at}) => ({at, ...destination})));
+        item.room = keep.concat(positions.map(({rect, ...place}) => ({...place, ...destination})));
       } else {
-        for (const {rect} of positions) entries.push({id: copyId(kind), rect, ...destination});
+        for (const {at, ...place} of positions) entries.push({id: copyId(kind), ...place, ...destination});
       }
       count += positions.length;
     }
@@ -1662,8 +1680,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         milk.slots.every(slot => Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length)) {
       contents[contents.indexOf(bottle)] = null;
       bottle.remove();
-      for (const slot of new Set(milk.slots)) storeBottle(slot);
-      if (oven && milk.microwave === true) storeBottle(ovenSlot);
+      for (const slot of new Set(milk.slots)) storeBottle(slot, null, milk.shelfPhysics?.[slot]);
+      if (oven && milk.microwave === true) storeBottle(ovenSlot, null, milk.shelfPhysics?.[ovenSlot]);
       if (Array.isArray(milk.room)) scene.dispatchEvent(new CustomEvent("babyz-bottles-restore", {detail: milk.room}));
     }
     for (const [id, entry] of entries) foods.get(id)?.restore(entry);
@@ -1674,7 +1692,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // Old food saves have no wall records. Only an explicit list, including an empty one, replaces the first fill.
   const items = restoreFoods();
   if (Array.isArray(items)) {
-    for (const item of items) storeToy(item?.kind, item?.slot);
+    for (const item of items) storeToy(item?.kind, item?.slot, null, item);
   } else {
     for (const door of doors) if (door.first) storeToy(door.first, door.slot);
   }
@@ -1733,7 +1751,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
           stored.remove();
         }
       } else if (bottle && stored.dataset.stored === "milk-bottle") {
-        const take = new CustomEvent("babyz-fridge-bottle-take", {cancelable: true, detail: {pointer: event, slot}});
+        const detail = {pointer: event, slot, physics: stored.babyzPhysics};
+        const take = new CustomEvent("babyz-fridge-bottle-take", {cancelable: true, detail});
         scene.dispatchEvent(take);
         if (take.defaultPrevented) {
           contents[slot] = null;
@@ -1741,6 +1760,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         }
       } else if (stored.dataset.caseable) {
         const detail = {toy: stored.dataset.caseable, pointer: event, point};
+        if (stored.babyzPhysics) detail.physics = stored.babyzPhysics;
         doc.dispatchEvent(new CustomEvent("babyz-closet-take", {detail}));
         const held = scene.dataset.heldToy && doc.getElementById(scene.dataset.heldToy);
         if (held) {

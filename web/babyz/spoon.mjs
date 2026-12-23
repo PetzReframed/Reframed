@@ -1,7 +1,7 @@
 import {showGrabTip} from "./closet.mjs";
 import {nativeAngleTrig} from "../shared/texture-orientation.js";
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
-import {dropInCrib, finishCribLift, liftFromCrib, restoreFeedingToy} from "./crib-toys.mjs";
+import {dropInCrib, finishCribLift, liftFromCrib, restoreFeedingPhysics, restoreFeedingToy} from "./crib-toys.mjs";
 import {pictureMarkup, turnedPlace} from "./live-models.mjs";
 
 // The Kitchen's Spoon (babyz/feeding.md#the-spoon-in-the-browser). The hand holds it at ball 2 (Sprite_Spoon::GetHoldPoint,
@@ -212,7 +212,7 @@ export function bindSpoon(doc, clock = globalThis) {
     room.addEventListener("babyz-toy-pour", targets);
   }
   let count = 0;
-  function makeSpoon(take, target = scene) {
+  function makeSpoon(take, target = scene, entry = take?.physics) {
     // InitToyExtraCode clears the food before it checks whether the Spoon is new (Spoon RVA 0x1149).
     // Sprite_Spoon starts the dip time at zero (0x63c729).
     const spoon = count++ ? empty.cloneNode(true) : first;
@@ -225,6 +225,7 @@ export function bindSpoon(doc, clock = globalThis) {
     }
     if (spoon !== first || target !== scene) target.append(view);
     spoon.removeAttribute("display");
+    restoreFeedingPhysics(spoon, entry, view.viewBox.baseVal.height);
     pushes.set(spoon, bindSpoonCopy(spoon, {doc, clock, svg: view, live, model, chest, frame}, take));
     return spoon;
   }
@@ -238,19 +239,19 @@ export function bindSpoon(doc, clock = globalThis) {
     for (const entry of detail) {
       const {tray, at} = entry ?? {};
       if (frame && Number.isInteger(entry?.chest) && entry.chest >= 0) {
-        const toy = makeSpoon();
+        const toy = makeSpoon(null, scene, entry);
         toy.dataset.chestSlot = String(entry.chest);
         toy.dispatchEvent(new Event("babyz-chest-sync"));
       } else if (scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 &&
           tray < (scene.dataset.secondChairTray ? 6 : 3) &&
           !scene.querySelector(`[data-chair-slot="${tray}"]`)) {
-        const toy = makeSpoon();
+        const toy = makeSpoon(null, scene, entry);
         toy.dataset.chairSlot = String(tray);
         scene.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy, rect}}));
       } else if (Array.isArray(at) && at.length === 2 && at.every(Number.isSafeInteger) &&
                  at[0] + rect[0] >= 0 && at[0] + rect[2] <= width && at[1] + rect[1] >= 0 && at[1] + rect[3] <= height) {
         const target = rooms.find(room => room.dataset.room === entry.area);
-        restoreFeedingToy(makeSpoon(null, target), rect, at, entry.crib);
+        restoreFeedingToy(makeSpoon(null, target, entry), rect, at, entry.crib);
       }
     }
   });
@@ -281,7 +282,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     .map(key => [key, spoon.dataset[key]]));
   // A new Spoon draws its bounce as 75 + (rand() >> 2) % 11 (Spoon RVA 0x122b-0x1242).
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
-  const elasticity = 75 + draw(11);
+  const elasticity = spoon.babyzPhysics.elasticity ?? 75 + draw(11);
   let motion = null;
   let pointer = null, previous = null, timer = null, dipWait = 0, bitten = false;
   let hand = null, handTick = -1, previousHand = null;
@@ -643,7 +644,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     }
     if (cancel && slot !== undefined) {
       putAway();
-      scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail: {kind: "spoon", slot: Number(slot)}}));
+      const detail = {kind: "spoon", slot: Number(slot), physics: spoon.babyzPhysics};
+      scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail}));
       return;
     }
     if (cancel) {
@@ -661,7 +663,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     // A gentle release over the open food closet puts the spoon back (closet.mjs): AlpoSprite::RunClicks takes the
     // hand's move since the previous update below 30 (VA 0x640903-0x640914).
     const at = roomPoint(event), prior = at && sample(event, at);
-    const detail = {kind: "spoon", point, hand: at, scene};
+    const detail = {kind: "spoon", point, hand: at, scene, physics: spoon.babyzPhysics};
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     const slow = prior && Math.hypot(at[0] - prior[0], at[1] - prior[1]) < 30;
     if (slow) sound("drop");

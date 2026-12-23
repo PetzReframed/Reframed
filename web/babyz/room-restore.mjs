@@ -76,6 +76,12 @@ function fallenClock(toy, [l, t, r, b]) {
   return resting;
 }
 
+// The host restores these adjectives per copy, including loose foods (0x5e2d6e).
+function motionFields(field) {
+  const adjective = i => field(0x220 + 4 * i);
+  return {friction: adjective(10), gravity: adjective(21), floorOffset: adjective(22), elasticity: adjective(26)};
+}
+
 function placement(model, field) {
   const {toy, bottle, stuck} = model;
   const {dataset} = toy;
@@ -84,14 +90,9 @@ function placement(model, field) {
   const box = savedBox(field);
   if (!box) return;
   const adjective = i => field(0x220 + 4 * i);
-  const record = {friction: adjective(10), elasticity: adjective(26)};
-  // The host restores these adjectives per toy (0x5e2d6e). The Nursery bottle
-  // has its own movement and storage in the feeding controls.
-  if (!bottle) {
-    const gravity = adjective(21), floorOffset = adjective(22);
-    if (gravity >= 0 && gravity <= 100) record.gravity = gravity;
-    if (Math.abs(floorOffset) <= toy.ownerSVGElement.viewBox.baseVal.height) record.floorOffset = floorOffset;
-  }
+  const record = motionFields(field);
+  if (record.gravity < 0 || record.gravity > 100) delete record.gravity;
+  if (Math.abs(record.floorOffset) > toy.ownerSVGElement.viewBox.baseVal.height) delete record.floorOffset;
   let selector = bottle ? "rect" : "[data-toy-rest]";
   if (toy.planPlant) {
     const {frame, ...plant} = toy.planPlant();
@@ -278,7 +279,8 @@ async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
       const box = kind && savedBox(field);
       if (box) {
         if (!food.has(kind)) food.set(kind, []);
-        food.get(kind).push([Math.trunc((box[0] + box[2]) / 2), Math.trunc((box[1] + box[3]) / 2)]);
+        const center = [Math.trunc((box[0] + box[2]) / 2), Math.trunc((box[1] + box[3]) / 2)];
+        food.get(kind).push({center, ...motionFields(field)});
       }
       continue;
     }

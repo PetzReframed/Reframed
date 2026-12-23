@@ -1,3 +1,27 @@
+// Loose food, bottles and spoons keep the Host's saved motion values through travel.
+// Toss and Rest choose the utensils' friction again. Only food keeps a fixed value.
+export function feedingPhysics(entry, height, food = false) {
+  const {gravity, floorOffset, elasticity, friction} = entry ?? {};
+  const values = {};
+  if (Number.isInteger(gravity) && gravity >= 0 && gravity <= 100) values.gravity = gravity;
+  if (Number.isInteger(floorOffset) && Math.abs(floorOffset) <= height) values.floorOffset = floorOffset;
+  const low = food ? 15 : 75;
+  if (Number.isInteger(elasticity) && elasticity >= low && elasticity <= low + 10) values.elasticity = elasticity;
+  if (food && Number.isInteger(friction) && friction >= 28 && friction <= 32) values.friction = friction;
+  return values;
+}
+
+export function restoreFeedingPhysics(toy, entry, height, food = false) {
+  const values = feedingPhysics(entry, height, food);
+  // A closet copy can come from a restored model. Clear any inherited overrides.
+  for (const key of ["gravity", "floorOffset"]) {
+    if (values[key] === undefined) delete toy.dataset[key];
+    else toy.dataset[key] = String(values[key]);
+  }
+  toy.babyzPhysics = values;
+  return values;
+}
+
 // Draw keeps the current frame ten pixels inside the bars (0x671b00–0x671cbc).
 // A wider food frame can move the centre farther from the side.
 export function cribPlace(toy, [left, , right, bottom], x) {

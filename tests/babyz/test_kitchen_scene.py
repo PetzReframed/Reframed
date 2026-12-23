@@ -162,25 +162,32 @@ class KitchenSceneTests(unittest.TestCase):
         return PeFile(path)
 
     def test_saved_foods_keep_each_room_copy_and_each_shelf_slot_separate(self):
-        def row(name, rect=(0, 0, 0, 0)):
+        def row(name, rect=(0, 0, 0, 0), gravity=50, offset=0, elasticity=83, friction=40):
             data = bytearray(736)
             path = rf"\Resource\Toyz\{name}.toy".encode("ascii")
             data[:len(path)] = path
             struct.pack_into("<4i", data, 0x210, *rect)
+            struct.pack_into("<i", data, 0x248, friction)
+            struct.pack_into("<ii", data, 0x274, gravity, offset)
+            struct.pack_into("<i", data, 0x288, elasticity)
             return data
 
-        data = (row("Milk Bottle", (5, 6, 44, 82)) + row("Milk Bottle", (50, 51, 50, 51))
-                + row("Spoon", (72, 84, 124, 93)) + row("Banana Food Jar", (41, 5, 84, 53)))
+        data = (row("Milk Bottle", (5, 6, 44, 82), 30, -6) + row("Milk Bottle", (50, 51, 50, 51))
+                + row("Spoon", (72, 84, 124, 93)) + row("Banana Food Jar", (41, 5, 84, 53), 32, 8, 22, 31))
         room = saved_toy_placements(data, ("Milk Bottle", "Spoon", "Banana Food Jar"), "Kitchen")
         fridge = (row("Milk Bottle") + bytes(736) + row("Banana Food Jar") + row("Banana Food Jar")
                   + row("Peas Food Jar") + bytes(736 * 3) + row("Milk Bottle"))
         entries = {entry["id"]: entry for entry in saved_foods(room, fridge)}
         self.assertEqual(entries["milk-bottle"]["slots"], [0, 8])
-        self.assertEqual(entries["milk-bottle"]["room"], [{"center": (24, 44)}, {"center": (50, 51)}])
-        self.assertEqual(entries["spoon"]["room"], [{"center": (98, 88)}])
+        motion = {"gravity": 50, "floorOffset": 0, "elasticity": 83, "friction": 40}
+        self.assertEqual(entries["milk-bottle"]["room"], [{**motion, "center": (24, 44), "gravity": 30, "floorOffset": -6},
+                                                          {**motion, "center": (50, 51)}])
+        self.assertEqual(entries["spoon"]["room"], [{**motion, "center": (98, 88)}])
         self.assertEqual(entries["banana-food-jar"]["slot"], 2)
         self.assertEqual(entries["banana-food-jar-closet-1"]["slot"], 3)
-        self.assertEqual(entries["banana-food-jar-closet-2"]["center"], (62, 29))
+        self.assertEqual(entries["banana-food-jar-closet-2"], {"id": "banana-food-jar-closet-2", "center": (62, 29),
+                                                               "gravity": 32, "floorOffset": 8,
+                                                               "elasticity": 22, "friction": 31})
         self.assertEqual(entries["peas-food-jar-closet-1"]["slot"], 4)
         self.assertEqual(len(entries), 6)
         freezer = row("Milk Bottle") + row("Banana Food Jar") + row("Peas Food Jar")
@@ -195,7 +202,7 @@ class KitchenSceneTests(unittest.TestCase):
             left=row("Banana Food Jar"), middle=row("Rag"))}
         self.assertEqual(entries["banana-food-jar-closet-2"]["slot"], 12)
         self.assertEqual(entries["banana-food-jar-closet-3"]["center"], (62, 29))
-        self.assertEqual(entries["spoon"]["room"], [{"center": (98, 88)}])
+        self.assertEqual(entries["spoon"]["room"], [{**motion, "center": (98, 88)}])
         self.assertEqual(entries["cabinet-toys"]["items"],
                          [{"kind": "spoon", "slot": 9}, {"kind": "rag", "slot": 10},
                           {"kind": "medicine-bottle", "slot": 11}, {"kind": "rag", "slot": 13}])
