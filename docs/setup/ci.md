@@ -569,8 +569,9 @@ DNS, Nginx or a running site.
 
 The workflow pushes both source tags and checks their digests before it updates the
 renderer channel and then the game channel. The registry updates these separately.
-If it reports a missing blob, the job retries that tag after 5 seconds and again
-after 15 seconds using the same checked image. Other errors stop the job immediately.
+GHCR can accept more layers on each push and still report a missing blob. For that
+error the job retries the same checked image and tag after delays of 5, 15, 30 and
+60 seconds. Other errors stop the job immediately.
 
 The first push creates a missing package. For an existing package, grant this repository write access
 under **Manage Actions access**. The workflow preserves each package's visibility.
