@@ -351,6 +351,25 @@ test("a drawing paints its pictures one by one and its shapes in runs between th
     [{image: picture, uses: []}, {vectors: [baby]}]);
 });
 
+test("a mirror photo keeps the baby behind a held picture, the hand in front and the baby after release", () => {
+  const image = svgNode("image", {href: "./assets/toy.png"});
+  const toy = svgNode("g", {id: "toy"}, [image]);
+  const grip = svgNode("use", {href: "#toy", "data-baby-toy": ""});
+  const pose = svgNode("use", {href: "#body", "data-house-baby": ""});
+  const hand = svgNode("use", {href: "#front", "data-baby-over-toy": ""});
+  const actor = svgNode("svg", {id: "actor"}, [pose, grip, hand]);
+  const hit = svgNode("svg", {id: "hit", opacity: "0"}, [toy]);
+  const reflection = svgNode("use", {href: "#actor"});
+  const mirror = svgNode("svg", {}, [reflection, svgNode("use", {href: "#hit"})]);
+  const ids = {actor, hit, toy, body: svgNode("circle"), front: svgNode("path")};
+  const resolve = use => ids[use.getAttribute("href").slice(1)];
+  const runs = () => paintRuns(paintItems(mirror, {visible: node => node.shown, resolve}));
+  assert.deepEqual(runs(), [{vectors: [pose], uses: [reflection]}, {image, uses: [reflection, grip]},
+    {vectors: [hand], uses: [reflection]}]);
+  grip.shown = hand.shown = false;
+  assert.deepEqual(runs(), [{vectors: [pose], uses: [reflection]}]);
+});
+
 test("a drawing's image text holds no picture, style, data or reference out of the drawing", () => {
   const layer = svgNode("svg", {viewBox: "0 0 64 32", style: "width:128px", class: "movable-toy"}, [
     svgNode("defs", {}, [svgNode("image", {id: "frame", href: "data:image/png;base64,AAAA"}),

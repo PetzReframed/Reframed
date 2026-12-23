@@ -139,10 +139,8 @@ function holdsImage(node, resolve, seen = new Set()) {
 // "out".
 export const keepPlace = keep => node => !keep || keep.some(kept => kept === node || kept.contains(node)) ? "in" :
   keep.some(kept => node.contains(kept)) ? "holds" : "out";
-// What a drawing paints, in its order: {vector: node} for a part without pictures, {image, uses} for a picture, with
-// the <use> elements that place it when it is drawn through them. visible(node) says whether the page shows a part
-// of the drawing, shown(node) a part of an element used; place(node) is keepPlace's answer. A part with no picture
-// inside an element used for a picture is not drawn: the pages have none.
+// A mirror can refer to a drawing that puts a picture between shapes, such as a toy between the baby and its hand.
+// Keep the chain of <use> elements for each part so the camera can draw it through the glass in the same order.
 export function paintItems(root, {visible, shown = visible, place = keepPlace(null), resolve}) {
   const items = [];
   const walk = (node, uses) => {
@@ -152,11 +150,12 @@ export function paintItems(root, {visible, shown = visible, place = keepPlace(nu
       const where = inside ? "in" : place(child);
       if (where === "out") continue;
       if (where === "in" && !holdsImage(child, resolve)) {
-        if (!inside) items.push({vector: child});
+        items.push(inside ? {vector: child, uses} : {vector: child});
       } else if (child.localName === "image") items.push({image: child, uses});
       else if (child.localName === "use") {
         const target = resolve(child);
-        if (!target || !shown(target)) continue;
+        // The baby's drawing already contains its held toy. Its separate hit layer is transparent.
+        if (!target || !shown(target) || target.getAttribute("opacity") === "0") continue;
         if (target.localName === "image") items.push({image: target, uses: [...uses, child]});
         else walk(target, [...uses, child]);
       } else walk(child, uses);
@@ -170,8 +169,9 @@ export function paintRuns(items) {
   const runs = [];
   for (const item of items) {
     const last = runs.at(-1);
-    if (item.vector && last?.vectors) last.vectors.push(item.vector);
-    else runs.push(item.vector ? {vectors: [item.vector]} : item);
+    if (!item.vector) runs.push(item);
+    else if (last?.vectors && last.uses === item.uses) last.vectors.push(item.vector);
+    else runs.push(item.uses ? {vectors: [item.vector], uses: item.uses} : {vectors: [item.vector]});
   }
   return runs;
 }

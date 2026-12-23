@@ -55,9 +55,12 @@ function prune(original, copy, visible, keep) {
 // The text of a run of a drawing's shapes as a document of its own, taken now: the room's size, the shapes as the page
 // shows them, and copies of the elements elsewhere on the page that they refer to, such as the baby's pose. The
 // drawing's rendering choices go in as presentation attributes.
-function drawingRun(doc, svg, vectors, {visible, size}) {
+function drawingRun(doc, svg, {vectors, uses = []}, {visible, size}) {
   const copy = svg.cloneNode(true);
-  prune(svg, copy, visible, vectors);
+  // In the mirror a single use can include shapes both behind and in front of a picture.
+  // Keep only the path to this run in each referenced drawing, leaving the live scene untouched.
+  const targets = uses.map(usedBy(doc));
+  prune(svg, copy, visible, uses.length ? [uses[0]] : vectors);
   const style = doc.defaultView.getComputedStyle(svg);
   const defs = doc.createElementNS(SVG, "defs"), displayed = displayedIn(doc.defaultView);
   const present = new Set(Array.from(copy.querySelectorAll("[id]"), node => node.id));
@@ -71,7 +74,8 @@ function drawingRun(doc, svg, vectors, {visible, size}) {
         const source = doc.getElementById(id);
         if (!source) continue;
         const referred = source.cloneNode(true);
-        prune(source, referred, displayed, null);
+        const index = targets.indexOf(source);
+        prune(source, referred, displayed, index < 0 ? null : uses[index + 1] ? [uses[index + 1]] : vectors);
         // A pose already contains its foreground group, used again above a held toy.
         for (const child of referred.querySelectorAll("[id]")) present.add(child.id);
         defs.append(referred);
@@ -196,7 +200,7 @@ function photoShot(doc, scene, size, {background, kind, last}) {
   const toPhoto = matrix => photoMatrix(matrix, box, size, rect);
   const steps = layers.flatMap(node => node.localName !== "svg" ? [{source: node, rect: snapped(toRoom(node))}] :
     paintRuns(paintItems(node, {visible, shown, place, resolve})).map(run => run.vectors ?
-      {drawing: drawingRun(doc, node, run.vectors, {visible, size})} :
+      {drawing: drawingRun(doc, node, run, {visible, size})} :
       {image: run.image, matrix: toPhoto(imageMatrix(run.image, run.uses, resolve)),
         place: imagePlace(run.image),
         clips: clipsOf(doc, run.uses[0] ?? run.image, node)

@@ -2876,19 +2876,51 @@ def check_mirror(browser, url):
     def colors(points):
         return [[int(CAMERA_COLORS[name][i:i + 2], 16) for i in (1, 3, 5)] for _, _, name in points]
 
-    try:
-        page.goto(url)
-        poll(page, lambda: seen(MIRROR_POINTS) == colors(MIRROR_POINTS), message="The glass does not show the strip")
-        # The photo with the background holds the glass as the page shows it.
+    def check_reflection(points):
+        poll(page, lambda: seen(points) == colors(points), message="The glass does not show the strip")
         page.evaluate("() => document.dispatchEvent(new CustomEvent('babyz-house-camera-press'))")
         dialog = page.locator("#babyz-camera")
         expect(dialog).to_be_visible()
-        dialog.get_by_role("checkbox", name="Include background in photo").check()
-        dialog.get_by_role("button", name="Take Another Photo").click()
+        background = dialog.get_by_role("checkbox", name="Include background in photo")
+        if not background.is_checked():
+            background.check()
+            dialog.get_by_role("button", name="Take Another Photo").click()
         poll(page, lambda: dialog.locator("canvas").evaluate(
-            CAMERA_PIXELS, [[point[:2] for point in MIRROR_POINTS], CAMERA_PHOTO]) == colors(MIRROR_POINTS),
+            CAMERA_PIXELS, [[point[:2] for point in points], CAMERA_PHOTO]) == colors(points),
             message="The photo does not show the strip in the glass")
         dialog.evaluate("dialog => dialog.close()")
+
+    try:
+        page.goto(url)
+        loose = (*MIRROR_POINTS, (10, 2, "toy"))
+        check_reflection(loose)
+        # Like drawParts, put the picture in the baby's drawing, under a hand at (29, 10).
+        # The original toy layer stays in place to receive input.
+        page.evaluate("""() => {
+          const pose = document.querySelector('use[data-house-baby]'), svg = pose.namespaceURI;
+          const hand = document.createElementNS(svg, 'rect');
+          hand.id = 'camera-hand';
+          hand.setAttribute('width', '1');
+          hand.setAttribute('height', '1');
+          hand.setAttribute('fill', document.querySelector('#camera-pose rect').getAttribute('fill'));
+          document.getElementById('camera-pose').after(hand);
+          const toy = document.createElementNS(svg, 'use'), front = document.createElementNS(svg, 'use');
+          toy.setAttribute('data-baby-toy', '');
+          toy.setAttribute('href', '#camera-toy');
+          front.setAttribute('data-baby-over-toy', '');
+          front.setAttribute('href', '#camera-hand');
+          front.setAttribute('transform', 'translate(29 10)');
+          pose.after(toy, front);
+          document.getElementById('camera-toy').ownerSVGElement.setAttribute('opacity', '0');
+        }""")
+        check_reflection((*MIRROR_POINTS, (10, 2, "baby"), (9, 2, "toy")))
+        # The baby hides the two extra uses on release, keeping them for the next hold.
+        page.evaluate("""() => {
+          for (const use of document.querySelectorAll('use[data-baby-toy], use[data-baby-over-toy]'))
+            use.setAttribute('display', 'none');
+          document.getElementById('camera-toy').ownerSVGElement.removeAttribute('opacity');
+        }""")
+        check_reflection(loose)
         # The toy leaves the strip, and a copy of it joins the room higher up in the strip.
         names = page.evaluate("""() => {
           const toy = document.getElementById('camera-toy'), drawing = toy.ownerSVGElement;

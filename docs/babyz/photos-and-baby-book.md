@@ -278,6 +278,8 @@ The [camera tests](../../tests/babyz/babyz-camera.test.mjs) cover named download
 
 ### Port
 
+- [A baby disappeared from the mirror in photos](bugs/port/mirror-mixed-photo.md)
+
 - [A retake could leave the camera stuck](bugs/port/retake-auto-save.md)
 
 - [Space in the room could not take a photo](bugs/port/spacebar-camera.md)
