@@ -288,6 +288,7 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 
 ### Port
 
+- [Changing playmates interrupted word practice](bugs/port/group-word-practice.md)
 - [An individual room could lose its word list](bugs/port/voice-without-menu.md)
 | Bug | Summary |
 | --- | --- |

@@ -12706,6 +12706,29 @@ test("the fourth complete word can be followed by a fresh sound, even when the w
   assert.deepEqual([state.voice.wanted, state.voice.repeats, state.voice.token], [-1, 0, 25]);
 });
 
+test("a continuing listener tries a practiced word a fourth time before letting it go", () => {
+  const start = word => poopState(null, {development: "0,7,0,0"}, lesson, {word});
+  const saved = {concept: 93, vary: false, repeats: 3};
+  for (const invalid of [{concept: 90}, {vary: 1}, {repeats: -1}, {repeats: 1.5}, {repeats: 0x80000000}]) {
+    assert.equal(start({...saved, ...invalid}).voice.wanted, -1);
+  }
+  const state = start(saved);
+  const baby = idleBaby({voice: true, entry: "24,24", state, words: [0, 0, 0, ...Array(1000).fill(1004)]});
+  baby.entered();
+  baby.updates(4);
+  baby.voices();
+  state.voice.wait = 1;
+  baby.update();
+  assert.equal(state.voice.repeats, 4);
+  baby.updates(5);
+  assert.deepEqual(baby.voices(), ["27b", "126b"]);
+  state.voice.wait = 1;
+  baby.words.splice(0, baby.words.length, 0, 0, 0, 0, 0, 1004, 0, 0);
+  baby.update();
+  assert.equal(state.voice.wanted, -1);
+  assert.equal(state.voice.repeats, 0);
+});
+
 test("the periodic care check can choose a word without hearing the player and keeps it between checks", () => {
   const state = poopState({status: 0, time: 0, countdown: 5000, block: 0}, {development: "0,7,0,0"}, lesson);
   const baby = idleBaby({voice: true, poop: true, entry: "24,24", state, words: Array(1000).fill(0)});

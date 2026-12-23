@@ -3721,24 +3721,25 @@ test("Play Together remembers the last lesson, discipline and noise for the same
   const enter = groupVisit(first, storage);
   function listen(page) {
     page.nodes["baby-voice"] = {dataset: {babble: "103"}};
+    page.nodes["babyz-voice-words"] = {textContent: JSON.stringify(toyDictionary)};
     return createBabyState(page.doc, () => 0, () => null);
   }
   const start = enter([second]);
   listen(start.main).developmentTicks = 856;
   const guest = listen(start.friends[0]);
   Object.assign(guest, {developmentTicks: 840, awayTicks: 16});
-  Object.assign(guest.voice, {disciplined: 2, repeatAfterLesson: 841, soundAt: 828});
+  Object.assign(guest.voice, {disciplined: 2, repeatAfterLesson: 841, soundAt: 828, wanted: 88, vary: false, repeats: 3});
   start.apply();
   const next = enter([first, second]);
-  const counts = ({voice}) => [voice.disciplined, voice.repeatAfterLesson, voice.soundAt];
-  const fresh = [0, 0, -Infinity];
+  const counts = ({voice}) => [voice.disciplined, voice.repeatAfterLesson, voice.soundAt, voice.wanted, voice.vary, voice.repeats];
+  const fresh = [0, 0, -Infinity, -1, undefined, undefined];
   listen(next.main).developmentTicks = 1;
   const [arrival, continuing] = next.friends.map(listen);
   assert.deepEqual(counts(arrival), fresh);
-  assert.deepEqual(counts(continuing), [2, 1, -12]);
+  assert.deepEqual(counts(continuing), [2, 1, -12, 88, false, 3]);
   continuing.developmentTicks++;
   next.apply();
-  assert.deepEqual(counts(listen(enter([second]).friends[0])), [2, 0, -Infinity]);
+  assert.deepEqual(counts(listen(enter([second]).friends[0])), [2, 0, -Infinity, 88, false, 3]);
   assert.deepEqual(counts(listen(enter([second]).friends[0])), fresh);
 });
 

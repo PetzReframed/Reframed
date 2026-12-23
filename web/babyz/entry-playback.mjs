@@ -3282,6 +3282,12 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     voice.dramaSix = history(rhythm.dressing, DRAMA_SIX) ?? [];
     // Lesson practice waits for this baby's own updates, even if the shell advances while away.
     if (counter(rhythm.lesson, 42)) voice.repeatAfterLesson = rhythm.lesson;
+    // The word being practiced (0x74d8) can outlast the lesson and the request for an object.
+    const word = rhythm.word;
+    if (counter(word?.concept) && voice.words?.concepts.has(word.concept) &&
+        typeof word.vary === "boolean" && counter(word.repeats)) {
+      Object.assign(voice, {wanted: word.concept, vary: word.vary, repeats: word.repeats});
+    }
     if (counter(rhythm.disciplined)) voice.disciplined = rhythm.disciplined;
     if (counter(rhythm.noise, 28)) voice.soundAt = minuteOffset - rhythm.noise;
   }
@@ -3326,6 +3332,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
       requests: recent(state.dramaFour, DRAMA_FOUR),
       search: elapsed(state.dramaFive), standing: elapsed(state.dramaSeven), player: elapsed(state.dramaEight),
       lesson: voice && Math.max(0, voice.repeatAfterLesson - state.developmentTicks),
+      word: voice && voice.wanted !== -1 ? {concept: voice.wanted, vary: voice.vary, repeats: voice.repeats} : undefined,
       disciplined: voice?.disciplined,
       noise: Number.isFinite(voice?.soundAt) ? shellTicks(state) - voice.soundAt : null,
       block: state.diaper?.block ?? state.pendingBlock,
