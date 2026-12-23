@@ -217,6 +217,45 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("imported eye pairs place each colored iris and the left lid on the saved eye", () => {
+  const source = portraitHouse(), expected = portraitHouse();
+  source.balls[1].fill = expected.balls[1].fill = 23;
+  const before = structuredClone(source);
+  const cacheText = "[Little One]\r\nAB.lnz\r\n[Eyes]\r\n2, 0 ; right, left\r\n1 3\r\n";
+  const {materials} = savedBabyLayout(fullBaby({cacheText}));
+  const shown = houseAppearance(source, "AB", materials);
+  const pairs = [{eye: 2, iris: 1}, {eye: 0, iris: 3}];
+  assert.deepEqual(shown.eyes, pairs);
+  assert.equal(shown.lidColors.left, 0);
+  const {irises} = drawBabyFrame(shown, 1123);
+  assert.deepEqual(irises.map(({eye, iris, color}) => [eye, iris, color]).sort(([a], [b]) => a - b),
+                   [[0, 3, source.palette[200]], [2, 1, source.palette[23]]]);
+  const options = {appearance: "AB", seed: 1, outfit: {worn: []}};
+  expected.appearances.forms.AB.form.eyes = pairs;
+  expected.appearances.forms.AB.lids.left = 0;
+  const picture = babyHeadshot(source, {...options, materials});
+  assert.notDeepEqual(picture, babyHeadshot(source, options));
+  assert.deepEqual(picture, babyHeadshot(expected, options));
+  assert.deepEqual(source, before);
+});
+
+test("bad or unmatched eye pairs keep both stock eyes without losing a separate eyelid color", () => {
+  const source = portraitHouse();
+  function read(rows, name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little One]", name + ".lnz", "[Eyes]", rows, "[256 Eyelid Color]", "58", ""].join("\n");
+    const {materials} = savedBabyLayout(fullBaby({cacheText, matchingCaches}));
+    return houseAppearance(source, "AB", materials);
+  }
+  for (const rows of ["2 0", "2 0\n1", "2 0\n1 3\n1 3", "2 0\n1 3 5", "2 0\n1 2", "2 0\n-1 3",
+                      "2 0\n1 6", "2 0\n1 3\n[Eyes]\n2 0\n1 3"]) {
+    const shown = read(rows);
+    assert.deepEqual(shown.eyes, source.eyes, rows);
+    assert.deepEqual(shown.lidColors, {...source.lidColors, upper: source.palette[58]}, rows);
+  }
+  assert.deepEqual(read("2 0\n1 3", "AG").eyes, source.eyes);
+  assert.deepEqual(read("2 0\n1 3", "AB", false).eyes, source.eyes);
+});
+
 test("a new portrait uses the imported baby's weight changes under its clothes", () => {
   const cacheText = "[Little one]\r\nAb.lnz\r\n[Thin/Fat]\r\n5, -12, +24 ; body\r\n";
   const bytes = fullBaby({cacheText, dependent: true, ancestry: true}), before = bytes.slice();

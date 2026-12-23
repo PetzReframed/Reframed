@@ -517,6 +517,10 @@ export function houseAppearance(source, name, saved, seed) {
     if (saved.polygons?.every(({vertices}) => vertices.every(i => i < form.baseBallCount))) {
       form = {...form, polygons: saved.polygons};
     }
+    if (saved.eyes?.every(({eye, iris}) => eye < form.baseBallCount && iris < form.baseBallCount)) {
+      form = {...form, eyes: saved.eyes};
+      lids = {...lids, left: saved.eyes[1].eye};
+    }
     if (attachmentAreas) form = savedAttachmentTurns(form, attachmentAreas);
     if (saved.eyelashes === null || saved.eyelashes?.brows.every(side => side.every(ball => ball < count))) {
       form = {...form, eyelashes: saved.eyelashes};

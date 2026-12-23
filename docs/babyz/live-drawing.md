@@ -655,6 +655,12 @@ through the grab's cue 2.
 
 ## A saved appearance
 
+An imported baby can pair each eye with a [different iris](bugs/port/imported-eye-pairs.md).
+The first row of `[Eyes]` names the right and left eyes. The second names
+their irises in that order. Live play and new portraits use these pairs
+when all four numbers identify distinct base balls. The second eye takes
+the left lid and lashes.
+
 When the two native appearance records agree and the player selects the saved look, [the house importer](../../web/babyz/save-layout.mjs) reads the [positions of the head and eyes](bugs/port/imported-face-placement.md), [visibility list](bugs/port/imported-omissions.md), [head movement limits](bugs/port/imported-head-movement.md), [scales and drawing switches](bugs/port/imported-body-scale.md), `[Linez]`, `[Eyelash Info]` and the [body size changes](#body-size) in `[Thin/Fat]`. [The renderer](../../web/babyz/live-models.mjs) checks ball numbers against the selected hairstyle before dressing the baby. If a section is unreadable, its stock counterpart stays in use. Switching appearances leaves the file intact.
 
 `Linez::StreamOut` (`0x4ba42b`) writes two endpoints, fuzz, three colors, two widths, outline and draw order. `ParseALineSpec` (`0x4c1374`) translates the reserved palette indices and resolves outline −2 from the edge colors. Separate binary color changes apply afterward. The house accepts up to 645 lines with widths up to 200 percent. The [lash lists](#the-lashes) end at −1 or the end of their row. Lash color is a direct palette index. The house accepts up to 30 lashes, lengths up to 100 pixels and spacing from 0 through 100 percent.
@@ -845,6 +851,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | Bug | Summary |
 | --- | --- |
 | [Imported babies lost their custom mouth](bugs/port/imported-mouth-polygons.md) | Solid saved faces follow the mouth in live play and portraits. |
+| [Imported babies used the stock iris pairs](bugs/port/imported-eye-pairs.md) | Each eye takes its saved iris and the correct eyelid in live play and new portraits. |
 | [A curl could disappear or stop a baby moving](bugs/port/attachment-radius.md) | An attachment can follow the size of another body part, including a hidden one. |
 | [A missing bitmap hid saved details](bugs/port/missing-bitmap-fill.md) | The body, extra curls and paint keep their own fill even when the corresponding texture is missing. |
 | [A pattern turned despite a saved texture lock](bugs/port/fixed-textures.md) | A saved baby can keep one or all of its textures still while turning. |

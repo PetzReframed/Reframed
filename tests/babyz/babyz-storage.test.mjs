@@ -1432,6 +1432,13 @@ async function restoreEarlierPicture(model, cacheText, olderMaterials) {
   assert.deepEqual(save.slice(readBabySaveParts(save).bodyEnd), source.slice(readBabySaveParts(source).bodyEnd));
 }
 
+test("Restore accepts a retake that used stock eye pairs for a baby with two different iris colors", async () => {
+  const model = portraitHouse();
+  model.balls[1].fill = 23;
+  const cacheText = "[Little One]\nAB.lnz\n[Eyes]\n2 0\n1 3\n";
+  await restoreEarlierPicture(model, cacheText, materials => { delete materials.eyes; });
+});
+
 test("Restore checks old portraits that skipped a referenced move or a repeated target", async () => {
   const model = portraitHouse();
   model.appearances.projection = {ball: 5, choices: [null], geometry: {

@@ -82,7 +82,7 @@ function savedLinez(cache, formOnly = false) {
           section === "[head tilt limits]" || section === "[omissions]" || section === "[move]" ||
           section === "[project ball]" || section === "[adjust clothing]" || section === "[no texture rotate]" ||
           section === "[head enlargement]" || section === "[feet enlargement]" || section === "[head shot]" ||
-          section === "[polygons]")) {
+          section === "[polygons]" || section === "[eyes]")) {
         // Keep one copy of each setting. A duplicate invalidates only that setting.
         rows = display.has(section) ? null : [];
         display.set(section, rows);
@@ -117,7 +117,7 @@ function savedLinez(cache, formOnly = false) {
       const limit = rows === balls ? 120 : rows === added || polygons ? 64 : rows === lines || rows === thinFat ||
         rows === display.get("[omissions]") || rows === display.get("[no texture rotate]") ? 645 :
         rows === lashes ? 6 : rows === display.get("[move]") ? 5 :
-        rows === display.get("[default scales]") || rows === display.get("[project ball]") ||
+        rows === display.get("[default scales]") || rows === display.get("[project ball]") || rows === display.get("[eyes]") ||
         rows === display.get("[head enlargement]") || rows === display.get("[feet enlargement]") ? 2 : 1;
       if (rows.length > limit) continue;
       // BABYMASTER labels its six hidden teeth with a word after the index.
@@ -132,6 +132,12 @@ function savedLinez(cache, formOnly = false) {
     result.form = forms[0].slice(0, -4).toUpperCase();
   }
   if (formOnly) return result;
+  // [Eyes] (0x4f0f62) lists the right and left eyes first, then their irises in the same order.
+  const eyes = display.get("[eyes]");
+  if (eyes?.length === 2 && eyes.every(row => row.length === 2 && row.every(index => index >= 0)) &&
+      new Set(eyes.flat()).size === 4) {
+    result.eyes = eyes[0].map((eye, side) => ({eye, iris: eyes[1][side]}));
+  }
   const headShot = savedHeadShot(display.get("[head shot]"));
   if (headShot) result.headShot = headShot;
   const adjustments = savedClothingAdjustments(display.get("[adjust clothing]"));
