@@ -857,6 +857,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 | Bug | Summary |
 | --- | --- |
+| [A hidden eye could stop play when a baby cried](bugs/port/hidden-eye-tears.md) | Tears, the Blue Brush and the Thermometer follow each eye’s position even if its ball cannot be clicked. |
 | [The baby missed a distant Red Toy Car](bugs/port/red-car-glance.md) | A quiet car can catch the baby's eye from twice as far away as a ball. |
 | [Imported babies lost their custom mouth](bugs/port/imported-mouth-polygons.md) | Solid saved faces follow the mouth in live play and portraits. |
 | [Imported babies used the stock iris pairs](bugs/port/imported-eye-pairs.md) | Each eye takes its saved iris and the correct eyelid in live play and new portraits. |

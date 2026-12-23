@@ -3620,6 +3620,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (frameBalls.get(id)?.text !== text) frameBalls.set(id, {text, balls: JSON.parse(text)});
     return frameBalls.get(id).balls;
   }
+  // A ball omitted from the picture can still anchor tears and head care.
+  // Older prepared frames only have hit circles for visible balls.
+  function eyePoint(index) {
+    const id = shownId(), frame = doc.getElementById(id);
+    const point = frame.dataset.eyePoints?.split(" ")[index - 35];
+    if (point) return point.split(",").map(Number);
+    return hitBalls(id).find(([ball]) => ball === index)?.slice(1, 3);
+  }
   function drawRect([x, y] = translation()) {
     // The page's frame rectangle: the visible balls plus five pixels, as data-frame-height measures it.
     const id = shownId();
@@ -5709,7 +5717,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         Object.assign(tear, {next: 0, shown: 0, at: [0, 0], start: activeTicks()});
       }
       if (tear.next < 0) continue;
-      const [x, y] = translation(), [, bx, by] = hitBalls(shownId()).find(([ball]) => ball === (left ? 35 : 36));
+      const point = eyePoint(left ? 35 : 36);
+      if (!point) {
+        dryTear(tear);
+        continue;
+      }
+      const [x, y] = translation(), [bx, by] = point;
       const [l, t, r, b] = tearRect(tear), [dx, dy] = tear.at;
       const middle = (low, high, move) => Math.trunc((low + high + 2 * move) / 2);
       tear.at = [dx + x + bx + (left ? 10 : -10) - middle(l, r, dx), dy + y + by - middle(t, b, dy)];
@@ -10707,10 +10720,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function brushesHead(toy) {
     // Sprite_Brus::IsBrushingTopOfHead (VA 0x6970ec) as the brush's module reads it (babyz/toys.md#the-blue-brush):
     // the brush's draw rectangle overlaps the baby's down to 20 rows above the point of ball 35.
-    const top = hitBalls(shownId()).find(([index]) => index === 35);
+    const top = eyePoint(35);
     if (!top) return false;
     const [left, up, right] = drawRect();
-    const bottom = translation()[1] + top[2] - 20;
+    const bottom = translation()[1] + top[1] - 20;
     const [toyLeft, toyTop, toyRight, toyBottom] = heldRect(toy);
     return toyLeft < right && toyTop < bottom && toyRight > left && toyBottom > up;
   }
@@ -12234,8 +12247,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       if (detail.heads) {
         // The Brush and Thermometer need this baby's ball 35. The reading uses its own illness.
-        const head = hitBalls(shownId()).find(([index]) => index === 35);
-        if (head) drawing.headY = translation()[1] + head[2];
+        const head = eyePoint(35);
+        if (head) drawing.headY = translation()[1] + head[1];
         drawing.illness = brain(5);
       }
     }

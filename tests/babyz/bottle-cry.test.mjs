@@ -18,14 +18,16 @@ const GROUPS = {
 // test keeps the baby's state (createBabyState) and sets its talk wait to 1000, so that the baby says nothing of its
 // own. Each draw of the page takes the next word. The page draws the baby's eyelids, as asks() tells. With `feels` the
 // baby keeps its emotions, and a draw past the last word takes word 0.
-function chairBaby({words = [], fullness, feels = false} = {}) {
+function chairBaby({words = [], fullness, feels = false, eyePoints} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
   const nodes = {"baby-touch": {}, "baby-eyes": {}, "baby-voice": {dataset: {babble: "27"}},
                  "layered-112": {dataset: {frames: "2", voice: ""},
                                  children: [{dataset: {layerFrame: "1", sound: "112a", script: "0"}}]}};
-  const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12],[35,8,-30,9],[36,-8,-30,9]]", grabCenter: "0,0",
+  const points = eyePoints ? {eyePoints, hitBalls: "[[81,0,0,12]]"} :
+    {hitBalls: "[[81,0,0,12],[35,8,-30,9],[36,-8,-30,9]]"};
+  const frame = extra => ({dataset: {...points, grabCenter: "0,0",
                                      holdCenter: "0,0", landingBall: "0,5", frameHeight: "24", ...extra}});
   for (const id of ["entry-reference-0", "held-reference-0", "held-reference-1", "held-reference-2",
                     "landing-0", "landing-1"]) nodes[id] = frame({});
@@ -63,6 +65,7 @@ function chairBaby({words = [], fullness, feels = false} = {}) {
   const asked = [];
   // The drawing of a falling tear's first frame and the sprites the page puts beside the baby's place.
   nodes["tear-left-0"] = {dataset: {rect: "0,0,4,2"}};
+  nodes["tear-right-0"] = {dataset: {rect: "0,0,4,2"}};
   const drawn = new Set();
   room.after = use => drawn.add(use);
   const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {},
@@ -102,6 +105,7 @@ function chairBaby({words = [], fullness, feels = false} = {}) {
     asks: () => asked.splice(0),
     // Whether each falling tear shows.
     tears: () => Array.from(drawn, ({given}) => given.get("display") !== "none"),
+    tearPositions: () => Array.from(drawn, ({given}) => given.get("transform")),
     stages: () => events.filter(([type]) => type === "crying-stage").map(([, detail]) => detail.stage),
     voices: () => events.filter(([type]) => type === "baby-voice").map(([, sound]) => sound),
   };
@@ -218,6 +222,24 @@ test("the high chair covers the tears its baby sheds", () => {
   assert.deepEqual(baby.voices(), ["112a"]);
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.tears(), [false]);
+});
+
+test("a crying baby places both tears at the projected eyes even when neither eye is hittable", () => {
+  const baby = chairBaby({words: [0], fullness: 5, eyePoints: "8,-30 -8,-29"});
+  baby.seat();
+  baby.words.push(80, 80, 80, 80);
+  baby.hold([300, 150]);
+  baby.tick();
+  baby.tick();
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.room.transform).map(Number);
+  baby.state.voice.cry.shed = true;
+  baby.words.push(0, 0);
+  baby.tick();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.voices(), ["112a"]);
+  // Each 4 by 2 frame is centered ten pixels to its own side of the eye.
+  assert.deepEqual(baby.tearPositions(), [`translate(${x + 16} ${y - 31})`, `translate(${x - 20} ${y - 30})`]);
+  assert.deepEqual(baby.tears(), [false, false]);
 });
 
 test("a baby shuts its eyes at a fifth of its completed suckle actions", () => {

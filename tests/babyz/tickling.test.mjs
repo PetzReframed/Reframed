@@ -632,6 +632,25 @@ test("only a toy checking the head asks the drawing for this baby's ball 35 and 
   assert.deepEqual([toy.bathtub, toy.headY, toy.illness], [false, 552, 90]);
 });
 
+test("an eye omitted from hit testing still anchors a head reading and the Blue Brush", () => {
+  const baby = tickleBaby();
+  baby.land();
+  for (const {dataset} of Object.values(baby.nodes)) {
+    if (!dataset?.hitBalls) continue;
+    dataset.hitBalls = JSON.stringify(JSON.parse(dataset.hitBalls).filter(([index]) => index !== 35));
+    dataset.eyePoints = "2,-38 -2,-38";
+  }
+  const drawing = baby.drawing({toyTargets: true, heads: true});
+  assert.deepEqual([drawing.headY, drawing.rect], [552, [483, 545, 517, 607]]);
+  baby.word = NO;
+  baby.hold("blue-brush", 500, 565);
+  baby.updates(2);
+  baby.toy("blue-brush").transform = "translate(482 520)";
+  baby.word = YES;
+  assert.deepEqual(baby.update(), ["reach-24-3-0"]);
+  assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[24]]);
+});
+
 test("the Blue Brush tickles only while it brushes the top of the head", () => {
   const baby = tickleBaby();
   baby.land();

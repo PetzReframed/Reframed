@@ -558,6 +558,24 @@ test("a hidden playmate pauses its blink while the two visible babies keep going
   assert.notEqual(next.get("entry-reference-0"), last.get("entry-reference-0"));
 });
 
+test("the live frame keeps both eye points when an omitted eye and a zero-size eye leave the hit list", () => {
+  const balls = Array.from({length: 120}, () => ball({shown: false}));
+  balls[0] = ball();
+  balls[36] = ball({diameter: 0});
+  const frame = balls.map(() => [0, 0, 0, 0, 0, 0]);
+  frame[35] = [11, -32, 0, 0, 0, 0];
+  frame[36] = [-5, -31, 0, 0, 0, 0];
+  const baby = form({baseBallCount: 120, balls, frames: {10: {frame}}, origin: [3, -2], groups: [["sit-0", 10, {}]]});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  place.attributes.href = "#sit-0";
+  listeners["babyz-baby-frame"]({detail: {place}});
+  assert.equal(elements["sit-0"].dataset.eyePoints, "8,-30 -8,-29");
+  assert.equal(elements["sit-0"].dataset.hitBalls, "[[0,-3,2,5]]");
+});
+
 test("a frame shown at a turn is drawn there at once, with its data, and answers how far the origin moves", () => {
   // The pose view leaves the groups of frames 10 and 11 to the page, and the playback shows them through
   // babyz-baby-frame with the place's data-turn.

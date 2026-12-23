@@ -1126,6 +1126,11 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     if (form.baseBallCount > 4 && form.ballPoints?.["data-pillow-ball"] !== 4) {
       form.ballPoints = {...form.ballPoints, "data-belly-ball": 4};
     }
+    // ShedTears uses the two universal eye points even if a saved appearance
+    // omits the balls or shrinks them out of the hit list.
+    if (form.baseBallCount === 120) {
+      form.ballPoints = {...form.ballPoints, "data-eye-points": [35, 36]};
+    }
     if (form.baseBallCount === 120 && form.ballPoints?.["data-hand-ball"] === 91) {
       form.ballPoints = {...form.ballPoints, "data-right-shoulder": 95};
     }

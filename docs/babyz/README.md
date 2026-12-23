@@ -545,6 +545,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Copies of a toy could lose the traits a baby compares](bugs/port/toy-play-traits.md) | New toys keep their own size, softness and play ratings when taken from a closet or restored from a room. |
 | [Switching toy chests ignored the pointer](bugs/port/switch-chest-position.md) | A new chest picks a free slot at the pointer for each toy that fits. |
 | [Changing playmates interrupted word practice](bugs/port/group-word-practice.md) | A continuing baby keeps the word it was trying to say and how often it has tried. |
+| [A hidden eye could stop play when a baby cried](bugs/port/hidden-eye-tears.md) | Tears, the Blue Brush and the Thermometer follow each eye’s position even if its ball cannot be clicked. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |
