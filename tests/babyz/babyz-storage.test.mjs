@@ -6030,6 +6030,53 @@ test("a selected playmate still owns the new day's first save when the room bind
   assert.equal(Number(friend.nodes["babyz-storage"].dataset.visits), visits + 1);
 });
 
+test("the first launch after a File Manager import counts from the day the baby joined the house", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), restored = memoryStorage();
+  const midnight = Math.trunc(new Date(2002, 0, 2).getTime() / 1000);
+  let time = midnight - 60;
+  const open = target => fileManagerHouse(first, target, {now: () => time});
+  const page = open(storage);
+  const add = save => page.files.add(new File([save], readBabySave(save) + ".baby"));
+  const full = fullBaby({role: "other", dependent: true}), basic = authoredBaby({role: "source"});
+  const {id} = await add(full), {id: partial} = await add(basic);
+  time = midnight + 60;
+  const late = fullBaby({role: "visitor"}), {id: today} = await add(late);
+  assert.equal(page.reloads, 0);
+  const {file} = await exportBabyzBackup({storage, houseFirst: first});
+  await restoreBabyzBackup({file, storage: restored, houseFirst: first});
+  const at = savedBabyLayout(full).spotLists;
+  const {development} = readSavedCare(full, at);
+  const grown = editCareFields(full, {}, at, {age: 15, development: {...development, minutes: 0}});
+  for (const target of [storage, restored]) {
+    const progress = id => JSON.parse(target.getItem(babyzDevelopmentKey(id)));
+    assert.deepEqual(progress(id), {day: 0});
+    assert.deepEqual(progress(today), {day: 1});
+    assert.deepEqual(readKeptBaby(target, id).save, full);
+    open(target);
+    assert.deepEqual(readKeptBaby(target, id).save, grown);
+    assert.deepEqual(readKeptBaby(target, partial).save, basic);
+    assert.deepEqual(progress(partial), {day: 1, age: 15});
+    assert.deepEqual(readKeptBaby(target, today).save, late);
+  }
+});
+
+test("File Manager rolls back the waiting baby if its first launch day cannot be kept", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const page = fileManagerHouse(first, storage), save = fullBaby({role: "other"});
+  const write = storage.setItem, before = babyzEntries(storage);
+  storage.setItem = (key, value) => {
+    if (key.startsWith("babyz:development:") && key !== babyzDevelopmentKey(first)) {
+      throw new DOMException("No space", "QuotaExceededError");
+    }
+    write(key, value);
+  };
+  await assert.rejects(page.files.add(new File([save], readBabySave(save) + ".baby")), /No space/);
+  assert.deepEqual(babyzEntries(storage), before);
+  assert.equal(page.list.value, first);
+  assert.equal(page.reloads, 0);
+});
+
 test("waiting imports keep care and visits, and a refused write leaves the day available for retry", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage();
   const midnight = Math.trunc(new Date(2001, 2, 2).getTime() / 1000);

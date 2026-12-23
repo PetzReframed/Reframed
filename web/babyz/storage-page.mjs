@@ -1649,6 +1649,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           // Another tab can take the last place while the confirmation is open.
           checkImportLimit(storage);
           additions = [[babyzBabyKey(id), babyRecord({room, save: source.save})], [IMPORT_PREFIX + id, source.appearance]];
+          // File Manager leaves this baby at home. Record the day it joined the house
+          // without starting a visit, even if the tab has been open since yesterday.
+          if (!switchToBaby) additions.push([babyzDevelopmentKey(id), JSON.stringify({day: launchDay(now())})]);
         }
         if (switchToBaby) return playWith(id, additions);
         keepChanges(null, additions);

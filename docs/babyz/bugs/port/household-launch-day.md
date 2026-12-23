@@ -10,6 +10,8 @@ The original shell compares local days of the year (`0x4cc982–0x4cc9d0`). Afte
 
 Waiting at home preserves skills, days of practice, visits, care and the last save time. A supported imported file keeps the new age and minutes in the file. When its layout is unknown, the browser keeps growth separately. If writing the file fails, the old launch day remains available for another attempt.
 
+Adding a `.baby` through File Manager records the local day of the import with the file and roster entry. This also works if the tab stays open across midnight. Previously a baby added without starting a visit could miss its first new day and keep yesterday's practice minutes. A backup made immediately after import carries the same day. If storage refuses the day, the entire addition rolls back.
+
 ## Checks
 
 [Generated household tests](../../../../tests/babyz/babyz-storage.test.mjs) cover repeated openings, skipped days, a returning playmate, Grandma's House, two imported layouts and a refused save. [The installation check](../../../../tests/babyz/test_installed_locomotion.py) follows the original loop and its day check. [The feeding check](../../../../tests/babyz/test_installed_feeding.py) covers the age calculation.
