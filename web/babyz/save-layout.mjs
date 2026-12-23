@@ -120,8 +120,9 @@ function savedLinez(cache, formOnly = false) {
         rows === display.get("[default scales]") || rows === display.get("[project ball]") || rows === display.get("[eyes]") ||
         rows === display.get("[head enlargement]") || rows === display.get("[feet enlargement]") ? 2 : 1;
       if (rows.length > limit) continue;
-      // BABYMASTER labels its six hidden teeth with a word after the index.
-      const fields = rows === display.get("[omissions]") ? line.replace(/\s+tooth$/i, "") : line;
+      // The original lists can name a key ball or eye after its numeric fields.
+      const fields = rows === display.get("[key balls]") || rows === display.get("[eyes]") ?
+        line.replace(/\s+[A-Za-z].*$/, "") : rows === display.get("[omissions]") ? line.replace(/\s+tooth$/i, "") : line;
       const values = fields.split(/[,\s]+/, rows === added ? 16 : rows === lines || polygons ? 11 : rows === lashes ? 647 : 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
     }
@@ -134,8 +135,9 @@ function savedLinez(cache, formOnly = false) {
   if (formOnly) return result;
   // DrawEyeball uses key ball 0's fill for the lower and side lids.
   const keys = display.get("[key balls]");
-  if (keys?.length && keys.length <= 13 && keys.every(row => row.length === 1 && row[0] < 120) && keys[0][0] >= 0) {
-    result.lidSkinBall = keys[0][0];
+  if (keys?.length && keys.length <= 13 && keys.every(row => row.length === 1 && row[0] >= -1 && row[0] < 120)) {
+    if (keys[0][0] >= 0) result.lidSkinBall = keys[0][0];
+    if (keys.length === 13) result.tiltBall = keys[12][0];
   }
   // [Eyes] (0x4f0f62) lists the right and left eyes first, then their irises in the same order.
   const eyes = display.get("[eyes]");

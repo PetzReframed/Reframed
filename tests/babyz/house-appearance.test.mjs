@@ -217,6 +217,29 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("named key balls supply the saved facing angle even at a fixed turn", () => {
+  const source = portraitHouse();
+  source.actorTilt = {base: -7, referenceBall: 4};
+  const packed = Buffer.from(source.frames[1123].frame, "base64");
+  packed.writeInt8(64, 7);
+  source.frames[1123].frame = packed.toString("base64");
+  function imported(facer, name = "AB") {
+    const cacheText = ["[Little One]", name + ".lnz", "[Key Balls]", "5  head", ...Array(11).fill(-1),
+                       facer + "  aftertilt facer ball", "[Eyes]", "2, 0  RightEye/leftEye", "3, 1  RightIris/leftIris",
+                       ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
+  }
+  const changed = imported(0);
+  assert.equal(changed.actorTilt.referenceBall, 0);
+  assert.equal(changed.lidColors.skin, source.palette[60]);
+  assert.equal(changed.eyes[0].eye, 2);
+  assert.notDeepEqual(drawBabyFrame(changed, 1123).data, drawBabyFrame(imported(-1), 1123).data);
+  assert.equal(imported(-1).actorTilt.referenceBall, -1);
+  for (const bad of [-2, 6, 120, "0 1"]) assert.equal(imported(bad).actorTilt.referenceBall, 4);
+  assert.equal(imported(0, "AG").actorTilt.referenceBall, 4);
+  assert.equal(source.actorTilt.referenceBall, 4);
+});
+
 test("the saved head key colors the lower and side lids after ball changes", () => {
   const source = portraitHouse(), before = structuredClone(source);
   const cacheText = ["[Little One]", "AB.lnz", "[Key Balls]", "4 ; head", 5, 2, ...Array(10).fill(-1),

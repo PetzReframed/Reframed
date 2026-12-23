@@ -552,6 +552,11 @@ export function houseAppearance(source, name, saved, seed) {
     }
     if (spots.length + paintBalls.length === saved.paint.length) form = {...form, paintBalls, spots, textures};
   }
+  // CalcAfterTilt reads key ball 12. A negative reference leaves only the actor's turn.
+  const tilt = form.actorTilt ?? stock.actorTilt;
+  if (sameForm && tilt && saved.tiltBall >= -1 && saved.tiltBall < form.baseBallCount) {
+    form = {...form, actorTilt: {...tilt, referenceBall: saved.tiltBall}};
+  }
   // Read the skin after changed colors, without redirecting the head's gameplay anchors.
   if (sameForm && saved.lidSkinBall >= 0 && saved.lidSkinBall < form.baseBallCount) {
     lids = {...lids, skin: stock.palette[form.balls[saved.lidSkinBall].fill]};
@@ -589,17 +594,23 @@ export function houseAppearance(source, name, saved, seed) {
   return {...stock, ...form, frames, clothing, lidColors: lids, layers, landingBall: appearances.landingBall};
 }
 
+// The first read unpacks the frame. Face placement and layers leave the base balls' angles intact.
+function frameEntry(form, number) {
+  const entry = form.frames[number];
+  if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
+  if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
+  return entry;
+}
+
 // One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn,
-// with the layers `layers` added (layeredRecords) and with the tears where TEARS is among them. A packed frame is
-// unpacked the first time it is asked for and kept. GetCartesianCoordinates gives an added ball the record of its base
+// with the layers `layers` added (layeredRecords) and with the tears where TEARS is among them.
+// GetCartesianCoordinates gives an added ball the record of its base
 // ball, as the layers leave it, and adds the ball's own offset turned by that record's angles
 // (VA 0x487a51-0x487b07): `form.attached` names both. It parks the balls of a group at level 0 (VA 0x487a00-0x487a1f),
 // the tears' while they are not up, and a ball without a place here is parked too. `headTurn` turns the head of a form
 // that names one, as [yaw, pitch, roll] (headTurns in web/babyz/ball-model-drawing.mjs).
 function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
-  const entry = form.frames[number], names = layers.split(" "), tears = names.includes(TEARS) ? form.tears : [];
-  if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
-  if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
+  const entry = frameEntry(form, number), names = layers.split(" "), tears = names.includes(TEARS) ? form.tears : [];
   if (form.placement && !entry.placed) {
     entry.positions = {...entry.positions, ...facePoints(form.placement, number)};
     entry.placed = true;
@@ -740,11 +751,15 @@ export function turnedPlace(shown, next, moving, at, room) {
 // (VA 0x4e5b6b), so a new roll, `toRoll` after `fromRoll`, moves the origin as a new turn does.
 export function turnShift(form, number, fromYaw, toYaw, next = number, layers = "", headTurn = null,
                           fromRoll = form.roll, toRoll = fromRoll) {
-  if (fromYaw === toYaw && next === number && fromRoll === toRoll) return [0, 0];
-  const before = projectBallModel(babyFrameModel({...form, roll: fromRoll}, number, fromYaw, layers, headTurn)).bounds;
-  const tilt = afterTilt(babyFrameModel(form, next, toYaw));
-  const after = projectBallModel(
-    {...babyFrameModel({...form, roll: toRoll}, number, toYaw, layers, headTurn), tilt}).bounds;
+  const sameFacing = fromYaw === toYaw && fromRoll === toRoll;
+  if (sameFacing && (next === number || !(form.actorTilt?.referenceBall >= 0))) return [0, 0];
+  // The facer can tilt between poses even at a fixed yaw. Check its angles before projecting either rectangle.
+  const tiltAt = (pose, yaw) => afterTilt({actorTilt: form.actorTilt, frame: frameEntry(form, pose).frame, yaw});
+  const tilt = tiltAt(next, toYaw);
+  if (sameFacing && tiltAt(number, fromYaw) === tilt) return [0, 0];
+  const previous = babyFrameModel(form, number, fromYaw, layers, headTurn);
+  const before = projectBallModel({...previous, roll: fromRoll}).bounds;
+  const after = projectBallModel({...previous, yaw: toYaw, roll: toRoll, tilt}).bounds;
   return [before[0] - after[0], before[1] - after[1]];
 }
 
@@ -1322,9 +1337,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   }
   doc.addEventListener("babyz-baby-look", ({detail}) => look[detail.kind](detail, sight(detail.place)));
   doc.addEventListener("babyz-baby-frame", event => {
-    // XBallz::MoveFrameRect works the frame before out again at the new frame's turn (VA 0x485102), with the layers
-    // and the turn of the head it was shown with, so a new turn moves the model origin by turnShift. The frame before
-    // a prepared frame lies at turn 0.
+    // XBallz::MoveFrameRect works the previous pose out again at the new turn, roll and tilt
+    // (VA 0x485102), keeping the layers and head turn it was shown with. A prepared frame lies at turn 0.
     const {place, read} = event.detail;
     if (read !== undefined) {
       const group = doc.getElementById(read);
@@ -1339,7 +1353,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     const last = shown.get(place), now = show(place);
     if (last === now) drawEyes(now);
     if (now.head) event.detail.head = now.head;
-    if (last?.number !== undefined && (last.turn !== now.turn || last.roll !== now.roll)) {
+    if (last?.number !== undefined && (last.number !== now.number || last.turn !== now.turn || last.roll !== now.roll)) {
       const before = last.torsoTurn || last.armTurn ? {...dressed, torsoTurn: last.torsoTurn, armTurn: last.armTurn} : dressed;
       event.detail.shift = turnShift(before, last.number, last.turn, now.turn, now.number ?? last.number, last.layers,
                                      last.head, last.roll, now.roll);

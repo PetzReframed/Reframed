@@ -1470,6 +1470,16 @@ async function restoreEarlierPicture(model, cacheText, olderMaterials) {
   assert.deepEqual(save.slice(readBabySaveParts(save).bodyEnd), source.slice(readBabySaveParts(source).bodyEnd));
 }
 
+test("Restore checks an earlier retake with the stock tilt and saved lid color", async () => {
+  const model = portraitHouse();
+  model.actorTilt = {base: -7, referenceBall: 4};
+  const packed = Buffer.from(model.frames[1123].frame, "base64");
+  packed.writeInt8(64, 7); // The imported facing reference has a quarter turn.
+  model.frames[1123].frame = packed.toString("base64");
+  const cacheText = ["[Little One]", "AB.lnz", "[Key Balls]", 4, ...Array(11).fill(-1), 0, ""].join("\n");
+  await restoreEarlierPicture(model, cacheText, materials => { delete materials.tiltBall; });
+});
+
 test("Restore accepts a retake that used stock lid skin with imported eye pairs", async () => {
   const model = portraitHouse();
   model.balls[1].fill = 23;

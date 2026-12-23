@@ -2213,9 +2213,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             const picture = care?.clothes && importedPortrait(copy, care.clothes, care.illness.spots, materials);
             return picture?.length === portrait.length && picture.every((byte, i) => byte === portrait[i]);
           };
-          // Earlier retakes used the stock head to color the lower and side lids.
-          const beforeSkin = savedMaterials?.lidSkinBall !== undefined
-            ? {...savedMaterials, lidSkinBall: undefined} : savedMaterials;
+          // Earlier retakes used the stock tilt reference and, before that, the stock head color.
+          const beforeTilt = savedMaterials?.tiltBall !== undefined
+            ? {...savedMaterials, tiltBall: undefined} : savedMaterials;
+          const beforeSkin = beforeTilt?.lidSkinBall !== undefined
+            ? {...beforeTilt, lidSkinBall: undefined} : beforeTilt;
           // One omitted texture used to discard the whole Add Ball list.
           const beforeShort = beforeSkin?.added?.some(row => row.length === 13)
             ? {...beforeSkin, added: undefined} : beforeSkin;
@@ -2235,7 +2237,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             ? {...beforeRemap, polygons: undefined, fixedAttachmentSizes: true} : beforeRemap;
           const prior = earlierPictureMaterials(doc, beforeShapes);
           const turning = prior?.fixedTextures ? {...prior, fixedTextures: undefined} : prior;
-          if (!matches(savedMaterials) && !(beforeSkin !== savedMaterials && matches(beforeSkin)) &&
+          if (!matches(savedMaterials) && !(beforeTilt !== savedMaterials && matches(beforeTilt)) &&
+              !(beforeSkin !== beforeTilt && matches(beforeSkin)) &&
               !(beforeShort !== beforeSkin && matches(beforeShort)) &&
               !(beforeEyes !== beforeShort && matches(beforeEyes)) &&
               !(beforeMoves !== beforeEyes && matches(beforeMoves)) &&

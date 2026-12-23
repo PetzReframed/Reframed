@@ -307,6 +307,30 @@ test("the after-tilt turns a frame's balls in y and z after its turn and moves t
   assert.deepEqual(turnShift(baby, 10, 0, 0), [0, 0]);
 });
 
+test("a fixed turn still moves the live origin when the next pose changes the facer's tilt", () => {
+  const baby = form({actorTilt: {base: -7, referenceBall: 0},
+                     groups: [["crawl-0", 10, {}], ["crawl-1", 12, {}], ["crawl-2", 11, {}]]});
+  baby.frames[12] = {frame: [[0, 0, 0, 0, 64, 0], [4, 0, 20, 0, 0, 0]]};
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  function show(href) {
+    place.attributes.href = href;
+    const detail = {place, shift: [0, 0]};
+    listeners["babyz-baby-frame"]({detail});
+    return detail.shift;
+  }
+  // Both pictures have their top at -14. The previous pose reprojected at the
+  // new tilt has its top at -12 going forward and -17 coming back.
+  assert.deepEqual(show("#crawl-0"), [0, 0]);
+  assert.deepEqual(show("#crawl-1"), [0, -2]);
+  assert.deepEqual(show("#crawl-1"), [0, 0]);
+  assert.deepEqual(show("#crawl-0"), [0, 3]);
+  // Frame 11 has different bounds but the same tilt as 10.
+  assert.deepEqual(show("#crawl-2"), [0, 0]);
+});
+
 test("a frame shown at a roll is drawn and measured at that roll, and a new roll moves the origin", () => {
   // The playback names the roll in the place's data-roll (babyz/clothing.md#the-changing-table-on-the-pages).
   const baby = form({origin: [3, -2], groups: [["crawl-0", 10, {}], ["crawl-1", 11, {}]],
