@@ -1326,6 +1326,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // Intercom and Spoon already supply the room models and the hand. The cabinet keeps a separate Away drawing.
   const caseable = new Map(Array.from(fridge.querySelectorAll("[data-caseable]"), item => [item.dataset.caseable, item]));
   const visitors = new Map(Array.from(fridge.querySelectorAll("[data-shelf-kind]"), item => [item.dataset.shelfKind, item]));
+  const accessible = slot => slots[slot].door.name !== "left" || width > 950;
   function storeToy(kind, slot, roomToy, physics) {
     if (roomToy && (kind === "cracker" || kind === "cookie")) {
       if (!oven || slot !== ovenSlot || contents[slot] || !(Number(roomToy.dataset.edible) > 0)) return false;
@@ -1343,7 +1344,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     const model = caseable.get(kind) ?? (roomToy && visitors.get(kind));
     if (!model || !Number.isSafeInteger(slot) || !slots[slot] || contents[slot]) return false;
-    if (roomToy && slots[slot].door.name === "left" && width <= 950) return false;
+    if (roomToy && !accessible(slot)) return false;
     const stored = model.cloneNode(true);
     stored.dataset.stored = kind;
     if (kind === "spoon") stored.babyzPhysics = feedingPhysics(physics, height);
@@ -1600,7 +1601,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   }
   // Host Kitchen's AlpoInfo holds loose objects only. Its inventory must also
   // contain the first shelf fill, or restoring one bottle would empty the fridge.
-  fridge.planFoods = (places, shelves, area, inventory) => {
+  fridge.planFoods = (places, shelves, area, inventory, visitor) => {
     if (rooms.some(room => room.dataset.heldToy)) return;
     const travelling = area !== "Kitchen";
     if (travelling && !rooms.some(room => room.dataset.room === area)) return;
@@ -1616,10 +1617,14 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       return prefix + number;
     }
     const replaced = new Map();
-    for (const [slot, kind] of shelves) {
-      if (!slots[slot] || contents[slot]?.roomToy) continue;
-      if (kind === null || (bottle && kind === "milk-bottle") || templates.has(kind) || caseable.has(kind)) {
+    for (const [slot, item] of shelves) {
+      if (!slots[slot] || contents[slot]?.roomToy || item === undefined) continue;
+      const kind = item?.kind;
+      if (item === null || (bottle && kind === "milk-bottle") || templates.has(kind) || caseable.has(kind)) {
         replaced.set(slot, kind);
+      } else if (accessible(slot) && visitor(item, slot, visitors)) {
+        // The travelling copy claims this slot from its own room record on reload.
+        replaced.set(slot, null);
       }
     }
     if (replaced.size) {

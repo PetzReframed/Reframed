@@ -146,12 +146,15 @@ async function readShelves(cabinet, file, shelves) {
     const end = record.subarray(0, 260).indexOf(0);
     // Only an explicit empty record clears the slot. An unrecognized item
     // leaves the corresponding first-fill item alone.
-    let kind;
-    if (record.every(byte => !byte)) kind = null;
-    else if (end > 0 && new DataView(bytes, i * BYTES, BYTES).getInt32(0x208, true) === 0) {
-      kind = kitchenKind(decoder.decode(record.subarray(0, end)).toLowerCase());
+    const view = new DataView(bytes, i * BYTES, BYTES);
+    const field = at => view.getInt32(at, true);
+    let item;
+    if (record.every(byte => !byte)) item = null;
+    else if (end > 0 && field(0x208) === 0) {
+      const name = decoder.decode(record.subarray(0, end)).toLowerCase();
+      item = {name, kind: kitchenKind(name), field};
     }
-    shelves.set(first + i, kind);
+    shelves.set(first + i, item);
   }
 }
 
@@ -237,6 +240,28 @@ async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
     // since the same file can have several toys with one session number.
     return copies.some(copy => copy.startsWith(id + "-closet-") && !changes.has(key + copy) && here(copy));
   }
+  function place(model, field, slot) {
+    const {home, toy} = model, id = toy.id, key = "babyz:" + home + ":toy:";
+    const record = placement(model, field);
+    if (!record) return false;
+    if ((model.sources ?? [model]).some(alreadyPlaced)) return false;
+    const list = "babyz:" + home + ":toys", {copies} = members(home);
+    const prefix = id + "-closet-";
+    let entry = id;
+    if (toy.planPlant || toy.dataset.toyKind === "block" || home !== room ||
+        toy.dataset.closetModel !== undefined || changes.has(key + id)) {
+      if (!model.copies) return false;
+      let number = 1;
+      while (current.has(key + prefix + number) || copies.includes(prefix + number)) number++;
+      entry = prefix + number;
+      copies.push(entry);
+      changes.set(list, JSON.stringify(lists.get(list)));
+      if (home !== room) record.destination = room;
+    }
+    if (slot !== undefined) record.shelf = slot;
+    changes.set(key + entry, JSON.stringify(record));
+    return true;
+  }
   const stains = [], stainKey = "babyz:" + room + ":stains";
   const scene = [...doc.querySelectorAll(".scene")].find(node => node.dataset.room === room);
   const food = new Map();
@@ -284,27 +309,13 @@ async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
       }
       continue;
     }
-    const {home, toy} = model, id = toy.id, key = "babyz:" + home + ":toy:";
-    const record = placement(model, field);
-    if (!record) continue;
-    if ((model.sources ?? [model]).some(alreadyPlaced)) continue;
-    const list = "babyz:" + home + ":toys", {copies} = members(home);
-    const prefix = id + "-closet-";
-    let entry = id;
-    if (toy.planPlant || toy.dataset.toyKind === "block" || home !== room ||
-        toy.dataset.closetModel !== undefined || changes.has(key + id)) {
-      if (!model.copies) continue;
-      let number = 1;
-      while (current.has(key + prefix + number) || copies.includes(prefix + number)) number++;
-      entry = prefix + number;
-      copies.push(entry);
-      changes.set(list, JSON.stringify(lists.get(list)));
-      if (home !== room) record.destination = room;
-    }
-    changes.set(key + entry, JSON.stringify(record));
-    count++;
+    if (place(model, field)) count++;
   }
-  const planned = fridge && (food.size || shelves.size) && fridge.planFoods?.(food, shelves, room, inventory);
+  function visitor({name, field}, slot, pictures) {
+    const model = models.get(name);
+    return model && model.home !== room && pictures.has(model.toy.dataset.toyKind) && place(model, field, slot);
+  }
+  const planned = fridge && (food.size || shelves.size) && fridge.planFoods?.(food, shelves, room, inventory, visitor);
   if (planned) count += planned.count;
   if (stains.length) changes.set(stainKey, JSON.stringify(stains));
   const slots = planned?.slots ?? 0;

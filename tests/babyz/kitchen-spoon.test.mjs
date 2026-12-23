@@ -3026,6 +3026,79 @@ test("blank shelves are emptied, unsupported shelves and missing cabinets keep t
   assert.ok(!entries.some(row => row.id === "banana-food-jar"));
 });
 
+function originalDuckyCabinet(house) {
+  const {doc, scene, spoon} = house();
+  scene.dataset.room = "Kitchen";
+  const model = new FakeNode("g", {id: "clothes-closet-ducky",
+    dataset: {room: "Clothes Closet", toyKind: "ducky", toyModule: "Rubber Ducky"},
+    children: [image({toyRest: ""}, [290, 284, 20, 32])]});
+  model.ownerSVGElement = spoon.ownerSVGElement;
+  doc.append(model);
+  doc.append(new FakeNode("g", {id: "chest-picture-ducky"}));
+  return doc;
+}
+
+test("an original cabinet replaces its first fill with a visiting Rubber Ducky that can be taken out after reload", async () => {
+  const storage = memoryStorage(), file = shelfFile("L", ["Rubber Ducky"]);
+  const house = () => kitchen(storage, true, null, true, null, null, 1024, null, null, false, true);
+  const doc = originalDuckyCabinet(house);
+  await restoreRoomToys({doc, file, storage, confirm(prompt) {
+    assert.match(prompt, /1 cabinet slot in the Kitchen/);
+    assert.match(prompt, /0 records skipped/);
+    return true;
+  }});
+  const foods = JSON.parse(storage.getItem("babyz:Kitchen:foods"));
+  assert.deepEqual(foods.find(row => row.id === "cabinet-toys").items, [{kind: "sponge", slot: 13}]);
+  const next = withTravellingToy(house(), "ducky", false);
+  assert.deepEqual(JSON.parse(storage.getItem("babyz:Clothes Closet:toys")).copies, [next.toy.id]);
+  const saved = () => JSON.parse(storage.getItem("babyz:Clothes Closet:toy:" + next.toy.id));
+  assert.equal(saved().destination, "Kitchen");
+  assert.equal(saved().shelf, 12);
+  assert.equal(next.toy.dataset.shelfSlot, "12");
+  next.press([225, 10]);
+  next.press([275, 40]);
+  assert.equal(next.scene.dataset.heldToy, next.toy.id);
+  assert.equal(next.toy.dataset.shelfSlot, undefined);
+  trayPointer(next.toy, "pointermove", [60, 60], 30);
+  trayPointer(next.toy, "pointerup", [60, 60], 60);
+  assert.equal(saved().chest, 0);
+  assert.equal(saved().shelf, undefined);
+  await assert.rejects(restoreRoomToys({doc, file, storage, confirm: assert.fail}), /saved inventory/);
+});
+
+test("the same module on the floor and in two cabinets gets three separate travelling copies", async () => {
+  const storage = memoryStorage();
+  const doc = originalDuckyCabinet(() => kitchen(storage, true, null, true, null, null, 1024, null, null, false, true));
+  const name = "Rubber Ducky";
+  const files = [shelfFile("M", [name]), roomFile("Kitchen", roomRecord(name, [120, 150, 140, 182])), shelfFile("L", [name])];
+  await restoreRoomToys({doc, files, storage, confirm(prompt) {
+    assert.match(prompt, /1 toy, 2 cabinet slots in the Kitchen/);
+    assert.match(prompt, /0 records skipped/);
+    return true;
+  }});
+  const {copies} = JSON.parse(storage.getItem("babyz:Clothes Closet:toys"));
+  const items = copies.map(id => JSON.parse(storage.getItem("babyz:Clothes Closet:toy:" + id)));
+  assert.equal(items.length, 3);
+  assert.ok(items.every(item => item.destination === "Kitchen"));
+  assert.deepEqual(items.filter(item => item.shelf !== undefined).map(item => item.shelf).sort(), [12, 13]);
+  assert.deepEqual(items.find(item => item.shelf === undefined).rect, [120, 150, 140, 182]);
+});
+
+test("an inaccessible shelf or a duck already in the Kitchen leaves the original cabinet alone", async () => {
+  for (const width of [950, 1024]) {
+    const storage = memoryStorage();
+    if (width > 950) {
+      const id = "clothes-closet-ducky-closet-1";
+      storage.setItem("babyz:Clothes Closet:toys", JSON.stringify({away: [], copies: [id]}));
+      storage.setItem("babyz:Clothes Closet:toy:" + id, JSON.stringify({destination: "Kitchen"}));
+    }
+    const doc = originalDuckyCabinet(() => kitchen(storage, true, null, true, null, null, width, null, null, false, true));
+    const file = shelfFile("L", ["Rubber Ducky"]);
+    await assert.rejects(restoreRoomToys({doc, file, storage, confirm: assert.fail}), /No new toys/);
+    assert.equal(storage.getItem("babyz:Kitchen:foods"), null);
+  }
+});
+
 test("Kitchen room restore brings in loose milk, Spoons and food while keeping the shelf contents", async () => {
   const storage = memoryStorage(), key = "babyz:Kitchen:foods";
   const house = () => kitchen(storage, true, null, true);
