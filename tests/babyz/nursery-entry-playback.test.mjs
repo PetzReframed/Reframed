@@ -192,7 +192,7 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   const roomControls = [{disabled: false}, {disabled: false}, {disabled: false}, picture];
   const scene = {addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: selector => {
-                   if (selector === ".movable-toy:not([display]) [data-toy-kind], [data-record-player]:not([display])") return [];
+                   if (selector.startsWith(".movable-toy") || selector.includes("[data-food-kind]")) return [];
                    assert.equal(selector, "#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled");
                    return roomControls.filter(control => !control.disabled);
                  },
@@ -831,6 +831,49 @@ test("the hand lowers a baby past a full-size toy or chest but ignores a smaller
     for (let i = 0; i < 6; i++) assert.equal(baby.tick(), "held-still-0");
     assert.equal(baby.room.transform, "translate(393 164)");
     assert.equal(baby.tick(), "landing-0");
+  }
+});
+
+function lowerOverRecordAndFood({record, food, foodFirst = false}) {
+  const baby = heldBaby(["entry-reference-0", "held-reference-0", "held-still-0", "landing-0"],
+                        {height: 300, words: [0, 0]});
+  const scene = baby.room.closest();
+  function layer(id, dataset, first) {
+    const toy = {id, dataset, ownerSVGElement: {style: {zIndex: first ? "1" : "2"}},
+                 getAttribute: name => name === "transform" ? "translate(120 125)" : null};
+    baby.nodes[id] = toy;
+    return toy;
+  }
+  const disc = layer("disc", {record: "0", toySize: "100", drawRect: "-15,-5,10,15", ...record}, !foodFirst);
+  const jar = layer("food", {foodKind: "banana-food-jar", capacity: "10", ...food}, foodFirst);
+  const frame = {getAttribute: name => ({x: "-15", y: "-5", width: "25", height: "30"})[name] ?? null};
+  jar.querySelectorAll = selector => selector === "[data-food-frame]" ? [frame] : [];
+  baby.press(60, 110);
+  scene.querySelectorAll = selector => selector.includes("[data-record-layer]") ? [disc] :
+    selector.includes("[data-food-kind]") ? [jar] : [];
+  baby.release(120, 110);
+  return baby;
+}
+
+test("the first loose record or food container in draw order sets the landing height", () => {
+  for (const foodKind of ["banana-food-jar", "oatmeal-food-bowl"]) {
+    for (const foodFirst of [false, true]) {
+      const baby = lowerOverRecordAndFood({foodFirst, food: {foodKind}});
+      // The record ends at 140 and the food frame at 150. Only the right side is clear.
+      const y = foodFirst ? 170 : 160;
+      for (const [x, top] of descentPositions([120, 110], [270, y - 5], (y - 110) / 10)) {
+        assert.equal(baby.tick(), "held-still-0");
+        assert.equal(baby.room.transform, "translate(" + x + " " + top + ")");
+      }
+      assert.equal(baby.tick(), "landing-0");
+    }
+  }
+});
+
+test("records and food off the room floor leave a low release clear", () => {
+  for (const [record, food] of [[{cribX: "120"}, {chairSlot: "0"}], [{chairSlot: "1"}, {chestSlot: "0"}]]) {
+    const baby = lowerOverRecordAndFood({record, food});
+    assert.equal(baby.room.href, "#landing-0");
   }
 });
 

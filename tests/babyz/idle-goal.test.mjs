@@ -388,7 +388,7 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
       const previous = (type === "pointermove" || type === "pointerup") && handlers[type];
       handlers[type] = previous ? event => { previous(event); handler(event); } : handler;
     },
-    querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind], [data-record-player]:not([display])" ? toys :
+    querySelectorAll: selector => selector.startsWith(".movable-toy:not([display])") ? toys :
       selector === "[data-capacity]" && bowl ? [bowl] : [],
     querySelector: selector => selector === "#babyz-chest" ? nodes["babyz-chest"] ?? null : null,
     setPointerCapture() {},
@@ -7088,6 +7088,19 @@ test("standing practice counts time in the hand and away for its two-minute wait
   }
 });
 
+test("a continuing baby finishes the wait for standing practice across a group change", () => {
+  for (const away of [0, 1]) {
+    const visit = {dataset: {development: "5,1,4,7", energy: "50", fullness: "50"},
+                   minuteOffset: 17, resumeRhythms: {standing: 1679}};
+    const state = createBabyState({getElementById: id => id === "babyz-storage" ? visit : null}, () => 0, () => null);
+    state.awayTicks = away;
+    const baby = idleBaby({state, entry: "24,24", standing: true, crawl: true, live: true, stored: visit.dataset,
+                           words: [200, 0, 451 * 4, 0, 0, 30 * 4, ...Array(50).fill(204)]});
+    baby.entered();
+    assert.equal(baby.resumes().includes("tryToStandAndWalk"), away === 1);
+  }
+});
+
 test("a stage 5 baby gains the next stage after its own standing attempt, never after an easier one", () => {
   const baby = standingBaby(5, {side: 75});
   untilPractice(baby, "stand-389-0-1");
@@ -8549,9 +8562,9 @@ test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy
 });
 
 function seekingBaby(words, {ticks = 0, held = 0, away = 0, visits = 1, concept, toys = [], fromGrandma = false,
-                             shared = null} = {}) {
+                             shared = null, resumeRhythms} = {}) {
   const stored = {visits: String(visits), fromGrandma: String(fromGrandma)};
-  const doc = {getElementById: id => id === "babyz-storage" ? {dataset: stored} : null};
+  const doc = {getElementById: id => id === "babyz-storage" ? {dataset: stored, resumeRhythms} : null};
   const state = createBabyState(doc, () => 0, () => null);
   Object.assign(state, {ticks, carriedTicks: held, developmentTicks: ticks + held, awayTicks: away});
   if (concept !== undefined) state.want = {concept, strength: 50, start: ticks + held + away};
@@ -8860,6 +8873,14 @@ test("request timing lets the baby ask for the player again after 420 shell upda
   state.awayTicks++;
   heard();
   assert.deepEqual(state.want, {concept: 31, strength: 50, start: 420});
+});
+
+test("a group change keeps the player request wait and the baby's own early visit limit", () => {
+  // One update away ends the wait. Only a RunUpdate counts toward the 2520-update limit.
+  for (const [held, away, asks] of [[0, 0, false], [0, 1, true], [1, 0, false]]) {
+    const {state} = seekingBaby([0, 0, 40, 0, 0], {held, away, resumeRhythms: {player: 419, run: 2519}});
+    assert.equal(state.want?.concept ?? null, asks ? 31 : null);
+  }
 });
 
 test("request timing counts a previous search even when the baby spent the wait off the floor", () => {

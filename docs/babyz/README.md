@@ -513,6 +513,9 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The adoption certificate could show bare eye circles](bugs/port/adoption-eyes.md) | Draw the baby's pupils, irises and resting lids with the same shapes used in the room. |
 | [A toy could float beside a high chair after reopening the Kitchen](bugs/port/high-chair-tray-on-reload.md) | Reposition a saved toy when its tray returns to its starting place. |
 | [A rename could block restoring an earlier download](bugs/port/restore-previous-name.md) | Keep the current name and Baby Book when the file identifies only one baby. |
+| [Changing the group let a baby try standing again too soon](bugs/port/lost-standing-wait.md) | Continuing babies keep the time since their last attempt and request for the player. |
+| [Saved toys lost their individual comfort and softness](bugs/port/saved-toy-comfort.md) | A tired or crying baby now responds to the ratings carried by that copy of a toy. |
+| [Babies could land on loose records and food containers](bugs/port/landing-on-music-and-food.md) | The landing search now considers loose discs, jars and bowls alongside the other toys. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

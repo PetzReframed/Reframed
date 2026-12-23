@@ -97,6 +97,7 @@ const DRAMA_FIVE = {period: 120, low: 1, high: 2};
 // Standing practice (0x453b05–0x453b4e) allows one occurrence per two minutes.
 const DRAMA_SEVEN = {period: 120, low: 1, high: 1};
 const DRAMA_EIGHT = {period: 30, low: 1, high: 1};
+const EARLY_REQUEST_UPDATES = 2520;
 // Drama variable 6, which the reaction to clothes marks, has the same period and draw (writes at 0x453acb-0x453afd,
 // babyz/clothing.md#the-reaction-on-the-pages).
 const DRAMA_SIX = {period: 30, low: 1, high: 2};
@@ -570,13 +571,21 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   return found;
 }
 
+// A room placement carries all 39 adjectives. Fresh toys can leave an undrawn rating at -1.
+function toyRating(toy, index) {
+  const field = toy.dataset?.toyAdjectives?.split(",", index + 1)[index];
+  const value = Number(field);
+  return field && Number.isInteger(value) && value >= 0 && value <= 100 ? value : undefined;
+}
+
 // IsThisSpriteComforting (0x52fc6e). The hunger draw comes even
 // after a successful Comforting draw, except for food below fullness 10 (0x52fcdd-0x52fd70).
 function spriteComforts(sprite, fullness, percent, edible = false) {
   // A room event names the sprite type. Offers and pickups use the movable toy itself.
-  const comfort = sprite.comforting ??
-    (sprite.dataset?.doll !== undefined || [5, 10, 24].includes(sprite.type) ? 100 :
-      [13, 14, 23].includes(sprite.type) || ["ducky", "stuffed-man", "dogz-plush", "catz-plush"].includes(sprite.dataset?.toyKind) ? 50 : 0);
+  const toy = sprite.toy ?? sprite;
+  const comfort = sprite.comforting ?? toyRating(toy, 29) ??
+    (toy.dataset?.doll !== undefined || [5, 10, 24].includes(sprite.type) ? 100 :
+      [13, 14, 23].includes(sprite.type) || ["ducky", "stuffed-man", "dogz-plush", "catz-plush"].includes(toy.dataset?.toyKind) ? 50 : 0);
   const comforted = percent() < comfort;
   const hungry = (edible && fullness < 10) || (fullness < 30 && percent() < 10);
   return comforted || hungry;
@@ -742,8 +751,10 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // sprite. Only then does it require Soft at least 75 and an empty second sprite (0x54d324-0x54d384).
   if (canSleep && inset && !prop && !strong && !refusesToy(sprite, traitFive, percent) &&
       afterLook && event === 21 && !cursor && !inHand && energy < 30) {
-    const toy = sprite.toy ?? sprite;
-    if (SOFT_TOYS.has(toy.dataset?.toyKind)) found.push({...sleepGoal(energy, 25 + matchToy()), sprite: toy});
+    const toy = sprite.toy ?? sprite, soft = toyRating(toy, 23);
+    if (soft === undefined ? SOFT_TOYS.has(toy.dataset?.toyKind) : soft >= 75) {
+      found.push({...sleepGoal(energy, 25 + matchToy()), sprite: toy});
+    }
   }
   // BabyGoalSuckleSprite (34) answers only event 20, which the glance sends about the sprite in the hand with the
   // cursor as its second sprite (attend), for a baby that passes FilterCryingForIt (0x54d90c) as far inside the
@@ -3255,8 +3266,11 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const minuteOffset = section?.minuteOffset ?? 0;
   // A seat cry in the previous shell minute can land at or before frame zero after a group change.
   const lastSeatCry = counter(rhythm?.seatCry, SEAT_CRY_FRAMES - 1) ? minuteOffset - rhythm.seatCry : null;
+  // Both goals allow one occurrence per period. Only the newest mark can block the next attempt.
+  const lastMark = (elapsed, rule) => counter(elapsed, rule.period * 14 - 1) ? [minuteOffset - elapsed] : [];
   const state = {ticks: 0, carriedTicks: 0, careDeadline, storedScripts: {}, voice, development, developmentTicks: 0,
           priorUpdates: counter(rhythm?.active) ? rhythm.active : 0,
+          priorRunUpdates: counter(rhythm?.run, EARLY_REQUEST_UPDATES) ? rhythm.run : 0,
           pendingBlock: counter(rhythm?.block, 140) ? rhythm.block : undefined,
           minuteOffset,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
@@ -3267,14 +3281,17 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           tickleLock: false, bite: null, layer: null, handLayer: null, favoriteFood, favoriteToy, favoriteToyTime,
           want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), fromGrandma: stored?.fromGrandma === "true",
-          dramaFive: [], dramaSeven: [], dramaEight: [],
+          dramaFive: [], dramaSeven: lastMark(rhythm?.standing, DRAMA_SEVEN), dramaEight: lastMark(rhythm?.player, DRAMA_EIGHT),
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
   if (section) {
     section.minuteFrame = () => shellTicks(state) % 840;
     const duration = start => start === null ? null : state.developmentTicks - start;
+    const elapsed = marks => marks.length ? shellTicks(state) - marks[0] : null;
     section.biorhythms = () => ({
       active: state.priorUpdates + state.ticks + state.carriedTicks,
+      run: Math.min(EARLY_REQUEST_UPDATES, state.priorRunUpdates + state.developmentTicks),
+      standing: elapsed(state.dramaSeven), player: elapsed(state.dramaEight),
       block: state.diaper?.block ?? state.pendingBlock,
       seatCry: state.lastSeatCry === null ? null : shellTicks(state) - state.lastSeatCry,
       held: duration(state.lastHeldOrTickled), dirty: duration(state.dirtySince), hungry: duration(state.hungrySince)
@@ -11065,7 +11082,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!baby.want && urgent(baby.dramaEight, DRAMA_EIGHT)) {
       // The early visit limit uses this baby's RunUpdate count (+0x46c8, 0x550a1c).
       const early = baby.visits < rand2(5, 10, random);
-      if ((baby.developmentTicks < 2520 && early) || percentChance(10)) setWant(31, 50);
+      if ((baby.priorRunUpdates + baby.developmentTicks < EARLY_REQUEST_UPDATES && early) || percentChance(10)) setWant(31, 50);
     }
     const active = goals.active();
     if (!baby.want || busyWithGoal() ||
@@ -12036,10 +12053,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // walks each group from the first sprite drawn to the last (0x5e41ef).
     const obstacles = [];
     const byDepth = (a, b) => drawLevel(a) - drawLevel(b);
-    for (const toy of shownToys().sort(byDepth)) {
-      const data = toy.dataset, adjectives = data.toyAdjectives?.split(",", 9);
-      if (Number(data.toySize ?? adjectives?.[8]) !== 100 ||
-          (adjectives && (Number(adjectives[0]) !== 6 || Number(adjectives[2]) === 31)) || !measurable(toy)) continue;
+    // Loose discs, jars and bowls share the Area's toy list despite their separate drawing layers.
+    const toys = [...shownToys(true), ...looseFeedingToys().filter(toy => toy.dataset.foodKind)];
+    for (const toy of toys.sort(byDepth)) {
+      const data = toy.dataset;
+      const size = data.foodKind ? toySize(toy) : Number(data.toySize ?? data.toyAdjectives?.split(",", 9)[8]);
+      if (size !== 100 || !roomToyKind(toy) || data.chairSlot !== undefined ||
+          data.blockStructure === "member" || !measurable(toy)) continue;
       const low = ["white-pillow", "blue-pillow", "floor-piano"].includes(data.toyKind) &&
         scene.dataset?.heldToy !== toy.id && !data.held;
       obstacles.push({rect: heldRect(toy), low});

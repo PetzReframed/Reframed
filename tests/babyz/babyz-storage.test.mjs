@@ -3518,6 +3518,27 @@ test("Play Together keeps the care block, illness clocks and seat cries of each 
   assert.equal(fresh.lastSeatCry, null);
 });
 
+test("Play Together keeps standing and player request waits only for babies already playing", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage);
+  function open(ids) {
+    const {main, friends, apply} = enter(ids);
+    return {apply, babies: [main, ...friends].map(page => createBabyState(page.doc, () => 0, () => null))};
+  }
+  const start = open([second]);
+  // The shell wraps at the minute boundary. Only the baby's own updates count toward an early visit.
+  Object.assign(start.babies[0], {developmentTicks: 2519, awayTicks: 1, dramaSeven: [841], dramaEight: [2520]});
+  Object.assign(start.babies[1], {developmentTicks: 2600, awayTicks: 760, dramaSeven: [3360], dramaEight: [2941]});
+  const waits = baby => [baby.dramaSeven, baby.dramaEight, baby.priorRunUpdates];
+  start.apply();
+  const next = open([first, second]);
+  const lead = [[-1679], [0], 2519], guest = [[0], [-419], 2520], fresh = [[], [], 0];
+  assert.deepEqual(next.babies.map(waits), [lead, fresh, guest]);
+  next.apply();
+  assert.deepEqual(open([second]).babies.map(waits), [lead, guest]);
+  assert.deepEqual(waits(open([]).babies[0]), fresh);
+});
+
 test("an applied group restores the crib only for the same baby and only once", async () => {
   const {first, second, storage} = await playmateHouse();
   const enter = groupVisit(first, storage), current = enter([second]);

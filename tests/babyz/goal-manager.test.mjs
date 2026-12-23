@@ -1269,6 +1269,23 @@ test("looking at a soft toy adds sleep after ordinary play, while a toy in the h
   }
 });
 
+test("a tired baby checks the individual toy's softness before settling down", () => {
+  const values = Array(39).fill(-1);
+  const sleepy = (toyKind, soft) => {
+    values[23] = soft;
+    const toy = {dataset: {toyKind, toyAdjectives: values.join()}};
+    return searchEventGoals(21, toy, [100, 100, 300, 300], [0, 0, 1024, 768], false, false, null,
+      () => true, {afterLook: true, energy: 10}).some(goal => goal.name === "sleep");
+  };
+  for (const kind of ["blue-pillow", "dogz-plush"]) {
+    assert.equal(sleepy(kind, 74), false);
+    assert.equal(sleepy(kind, 75), true);
+  }
+  // A fresh pillow and plush can carry a partial list with Soft still unset.
+  assert.equal(sleepy("blue-pillow", -1), true);
+  assert.equal(sleepy("dogz-plush", -1), false);
+});
+
 test("looking around can suggest playing an instrument but cannot start reading an untouched book", () => {
   const search = sprite => searchEventGoals(21, sprite, [200, 200, 300, 300], [0, 0, 1024, 768],
                                              false, false, null, () => true, {afterLook: true});
@@ -3380,6 +3397,13 @@ test("a crying baby can play with a plush that comforts it on goal 23's own draw
     assert.deepEqual(search(type, 29, [0, 0, 0, 0, 50, 10, 0, 0]), []);
     // Failed tests stop goal 21 before its comfort draw and goal 23 after it.
     assert.deepEqual(search(type, 30, [0, 0, 0], () => false), []);
+  }
+  // Events wrap the actual toy. Its Comforting value can differ from its type's default of 50.
+  for (const [comfort, draw, expected] of [[0, 0, []], [65, 64, play], [65, 65, []], [100, 99, play]]) {
+    const values = Array(39).fill(-1);
+    values[29] = comfort;
+    toy.dataset = {toyKind: "dogz-plush", toyAdjectives: values.join()};
+    assert.deepEqual(search(23, 30, [0, 0, draw, 0]), expected);
   }
 });
 

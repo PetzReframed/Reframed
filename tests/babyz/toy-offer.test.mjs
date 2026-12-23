@@ -369,6 +369,25 @@ test("a reach that never touches the ball ends after more than 10 seconds of 14 
   assert.deepEqual(baby.words, []);
 });
 
+test("the wait for an offered ball uses that copy's comfort rating", () => {
+  for (const comfort of [0, 100]) {
+    const baby = floorBaby({words: [0, 0, ...talk(20), 300, 396, 100, 0, 0], toyAt: "translate(482 622)"});
+    const values = Array(39).fill(-1);
+    values[0] = 6;
+    values[2] = 2;
+    values[29] = comfort;
+    baby.toy.dataset.toyAdjectives = values.join();
+    baby.land();
+    baby.hold();
+    baby.updates(21 + 111);
+    assert.equal(baby.words.length, 4);
+    // In the eighth second 99 passes only at Comforting 100. The cry draw of 25 then passes
+    // at 50 percent. At 20 percent it fails and the baby draws the duration of its upset instead.
+    baby.update();
+    assert.equal(baby.words.length, comfort ? 2 : 0);
+  }
+});
+
 test("an idle baby reaches from state 3, and the idle goal after the fumble sits it back in state 3", () => {
   // Word 804 draws 201 of 451, the idle goal. Without its metascripts in the pose view the page plays nothing for it:
   // the landing's last frame stays, the next update finds the script at its end, and the plan succeeds and the next
