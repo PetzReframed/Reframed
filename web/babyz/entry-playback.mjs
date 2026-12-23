@@ -5282,16 +5282,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     onFeeding?.("bottle-turn", {roll: aim.roll, preRoll: aim.preRoll, preTilt: aim.preTilt, distance});
   }
-  function turnUtensil(toy, dropper = false) {
+  // The toy still runs while a baby stays behind in the crib. Leave every turn
+  // to the usual nearest mouth if one can aim the toy in this room.
+  if (!hands.size) scene.babyzAimAtContainer = toy => {
+    for (const baby of hands.values()) if (Number.isFinite(baby.feedingDistance(toy))) return;
+    turnUtensil(toy, Boolean(toy.dataset.dropperModel), toy.babyzGrip);
+  };
+  function turnUtensil(toy, dropper = false, grip = null) {
     // RunUpdateTugging (0x67b037) keeps the tip on the mouth during a bite or dose. Otherwise a bowl
     // (0x63dbfb) or Medicine Bottle (0x624fd5) wins a tie with the mouth. Measure from the draw point
     // for containers, from the tip for a mouth.
-    const attached = dropper ? sucklingToy(seat) === toy :
-      (seat.state === "handfed" || seat.floorFed) && seat.inMouth && seat.spoon === toy;
-    let target = ballPoint("suckleBall");
+    const attached = !grip && (dropper ? sucklingToy(seat) === toy :
+      (seat.state === "handfed" || seat.floorFed) && seat.inMouth && seat.spoon === toy);
+    let target = grip ? null : ballPoint("suckleBall");
     if (!attached) {
       const [x, y] = drawPoint(heldRect(toy));
-      let nearest = (dropper ? suckleDistances(toy) : spoonDistances(toy)).toy + 1;
+      let nearest = grip ? 10_000 : (dropper ? suckleDistances(toy) : spoonDistances(toy)).toy + 1;
       for (const item of scene.querySelectorAll(dropper ? '[data-toy-kind="medicine-bottle"]' : "[data-capacity]")) {
         if ((dropper ? item.ownerSVGElement : item).getAttribute("display") === "none" || item.dataset.held) continue;
         const point = drawPoint(heldRect(item));
@@ -5302,11 +5308,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
       }
     }
+    if (!target) return;
     // The toy pops its frame before setting the next targets. The two angle fudgers start with rate 1000.
+    const state = grip ?? seat;
     const key = dropper ? "dropperAim" : "spoonAim";
-    if (seat[key]?.toy !== toy) seat[key] = null;
-    const aim = seat[key] ??= {toy, yaw: 0, rotationYZ: 0, turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
-                              tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
+    if (state[key]?.toy !== toy) state[key] = null;
+    const aim = state[key] ??= {toy, yaw: 0, rotationYZ: 0, turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
+                               tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
     aim.yaw = aimFudger(aim.turn, aim.yaw);
     aim.rotationYZ = aimFudger(aim.tilt, aim.rotationYZ);
     const {angle, distance} = handAim(toy, target);

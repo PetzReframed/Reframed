@@ -1352,6 +1352,35 @@ test("a turned Spoon flings from ball 18 during dip cooldown, only above 150 pix
   assert.equal(k.jar.dataset.taken, "1");
 });
 
+test("a held Spoon keeps aiming at a floor jar when the baby stays behind in another room", () => {
+  const k = kitchen(undefined, false, spoonModel());
+  k.pressJar([110, 185]);
+  k.releaseJar([110, 185]);
+  k.settle();
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.move([60, 100]);
+  const pose = k.doc.getElementById("room-entry-pose");
+  pose.setAttribute("display", "none");
+  k.doc.append(new FakeNode("output", {id: "baby-touch"}));
+  const turns = [];
+  bindBabyPicking(k.doc, pose, () => {}, k.clock, undefined, undefined, undefined, (type, detail) => {
+    if (type === "spoon-turn") turns.push(detail);
+    k.doc.dispatchEvent(new CustomEvent("babyz-" + type, {detail}));
+  });
+  // The jar rests at (98,231)-(118,261). The hand is 154 pixels from its centre.
+  k.tick();
+  k.tick();
+  assert.deepEqual(turns, [{yaw: 0, rotationYZ: 0, distance: 154}, {yaw: 3, rotationYZ: 3, distance: 154}]);
+  k.jar.setAttribute("display", "none");
+  k.tick();
+  assert.equal(turns.length, 2);
+  k.jar.removeAttribute("display");
+  k.cancel();
+  k.tick();
+  assert.equal(turns.length, 2);
+});
+
 test("a turned Spoon draws the held food and updates the grip, bite and dip points from the same model", () => {
   const k = kitchen(undefined, false, spoonModel());
   k.press([520, 110]);
@@ -5325,6 +5354,9 @@ test("the Spoon aims at the first nearest bowl on a tie and turns toward the mou
   const baby = seatedBaby({words: [0], bowls});
   // Ball 4 lies at (190,85), 40 from the mouth. The two bowls are each 40 from the draw point (190,89).
   baby.hold([190, 85]);
+  baby.spoon.babyzGrip = {held: true};
+  baby.scene.babyzAimAtContainer(baby.spoon);
+  assert.deepEqual(baby.of("spoon-turn"), []);
   baby.tick();
   baby.tick();
   assert.deepEqual(baby.of("spoon-turn"), [{yaw: 0, rotationYZ: 0, distance: 40}, {yaw: 0, rotationYZ: 0, distance: 40}]);

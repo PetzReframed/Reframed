@@ -636,6 +636,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 
 ### Port
 
+- [A Spoon or Medicine Dropper stopped turning in an empty room](bugs/port/aiming-without-a-baby.md)
 - [An empty Spoon stayed straight near a baby on the floor](bugs/port/spoon-before-a-bite.md)
 
 | Bug | Summary |

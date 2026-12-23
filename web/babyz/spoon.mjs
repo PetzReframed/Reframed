@@ -342,6 +342,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
   }
   function update() {
     timer = null;
+    if (pointer !== null && live && !mouth) scene.babyzAimAtContainer?.(spoon);
     // The shell counter advances on the floor and tray too. Only a Spoon in the hand can dip (0x63c833).
     if (dipWait) dipWait--;
     if (!dipWait && pointer !== null) {

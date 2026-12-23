@@ -2110,6 +2110,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     show(sequence[index]);
     if (index + 1 < sequence.length) liftTimer = timers.setTimeout(() => lift(index + 1, sequence), updateMs);
     else if (pillow || bowl) liftTimer = timers.setTimeout(() => lift(0), 30);
+    else if (dropper && toy.dataset.dropperModel && scene.babyzAimAtContainer) liftTimer = timers.setTimeout(aimDropper, updateMs);
   }
   function drawRect() {
     const [x, y] = translation(), {left, top, right, bottom} = frameBounds(current);
@@ -2420,6 +2421,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // PutToyInHand follows ball 4 until RunUpdateTugging holds ball 0 on the mouth (0x67b088–0x67b2fe).
   // Keep a single live frame. A moving mouth or pointer alone only translates the last drawing.
   let dropperPose = null;
+  function aimDropper() {
+    if (!dropperPose?.mouth) scene.babyzAimAtContainer(toy);
+    liftTimer = timers.setTimeout(aimDropper, updateMs);
+  }
   function turnDropper({yaw, rotationYZ, distance, mouth}) {
     if (pointer === null) return;
     const dose = toy.dataset.dose === "1";
