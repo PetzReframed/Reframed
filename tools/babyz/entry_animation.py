@@ -184,13 +184,15 @@ FOLLOW_UP_GROUPS = {73: FOLLOW_UP_46_390, 697: FOLLOW_UP_46_390,
                     696: (("follow-43-0-", 43, 10, 10, 0), ("follow-43-1-", 43, 10, 10, 1),
                           ("follow-375-0-", 375, 29, 29, 0), ("follow-2-10-", None, 2, 10),
                           ("follow-10-2-", None, 10, 2), ("follow-2-29-", None, 2, 29), ("follow-29-2-", None, 29, 2))}
-# GetNearestActionForCorePose(1) lifts a baby in script state 10 or 29 with action 54, as in state 2, one in state 5
-# with action 18, as in state 4 (case table at VA 0x59450a, VA 0x594337), and one in state 3 or 13 with action 17.
-# The pick-up's states 17 to 21 and the swat's state 40 share state 4's case. The states 38, 39 and 52 of the reaction
-# to clothes take action 54, as state 2 does, and action 17, as state 3 does. State 22 of the dance takes action 54, as
-# state 2 does, and state 61 action 290, as state 23 does (VA 0x594381). The disco poses use the standing lift 502.
-LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 28: 4, 40: 4, 22: 2,
-               53: 4, 55: 3, 61: 23, 64: 47, 65: 47, 66: 47}
+# GetNearestActionForCorePose(1) uses the current script state (0x5942ad). A toy
+# changes the lift in both holding and release actions. Use the same base state for
+# all callers, including another reach, a bite, carrying and building with blocks.
+LIFT_STATES = {
+    9: 2, 10: 2, 11: 2, 12: 2, 14: 2, 22: 2, 29: 2, 37: 2, 38: 2, 39: 2, 54: 2,
+    52: 3, 55: 3,
+    5: 4, 7: 4, 8: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 28: 4, 31: 4, 40: 4, 53: 4, 59: 4,
+    61: 23, 64: 47, 65: 47, 66: 47,
+}
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
 # frames, the first two the same ones, and BuildTransition takes the baby from state 4 to 5 and back with actions 14
@@ -2024,12 +2026,6 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         # With transition 286 separate, action 2 can follow it with either strip.
                                         if "crib-3-24-" in candidate.get("cribGroups", {}):
                                             candidate["scripts"].setdefault("variants", {})["2"] = [sitting["2"]] * 3 + [prefix]
-                                    # The hand lifts a baby in state 9 or 11 with action 54 (VA 0x594312).
-                                    if prefix.startswith(("eat-held-", "reach-9-")):
-                                        pickup = lifts[2]
-                                    # States 7 and 31 use the same lift as state 4 (VA 0x594362).
-                                    if include_carry and start in (7, 31):
-                                        pickup = lifts[4]
                                     candidate["idleGroups"][prefix] = {"states": (start, end), "pickup": pickup}
                                     for index, (frame, mask, scuffle, sound) in enumerate(frames):
                                         if sound:

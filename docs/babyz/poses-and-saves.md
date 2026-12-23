@@ -6,9 +6,9 @@ The Nursery generator reads pose sequences and saved appearance data to draw the
 
 Hold the right mouse button on a baby to lift it, as described by the first two rows of `BCYCLE_GLOBAL`. This also lets you lift a dressed baby in the Clothes Closet without removing clothing. Release to put the baby down. The browser also accepts a left drag or touch. A right press that misses the baby leaves the browser menu available.
 
-[The generated action test](../../tests/babyz/test_goal_planner.py) checks 30 pickup and four sitting choices. It builds a baby skeleton, scripts and animation groups in memory. For each state the expected action comes from the original pose selector. These checks run without an installation.
+[The generated action test](../../tests/babyz/test_goal_planner.py) checks 45 pickup and four sitting choices. It builds a baby skeleton, scripts and animation groups in memory. For each state the expected action comes from the original pose selector. These checks run without an installation.
 
-To repeat the [comparison against the original](../../tests/babyz/check_original_pickups.py), install `unicorn==2.1.4` alongside the test dependencies, set `BABYZ_GAME_DIR` and run `python -m tests.babyz.check_original_pickups`. It runs `GetNearestActionForCorePose` at `0x5942ad` in isolation with a generated sprite. All 39 choices matched, including action 18 for a pickup during a low reach in state 28. The same check interrupts actions 17, 18, 54, 290, 429, 442 and 502 after each frame and runs the state selection in `ResetStack` before asking for the next pickup. All 163 choices matched. These are queues of actual frame numbers with a boundary before the fall. They leave the cue commands and the timing of a live release out of the comparison.
+To repeat the [comparison against the original](../../tests/babyz/check_original_pickups.py), install `unicorn==2.1.4` alongside the test dependencies, set `BABYZ_GAME_DIR` and run `python -m tests.babyz.check_original_pickups`. It runs `GetNearestActionForCorePose` at `0x5942ad` in isolation with a generated sprite. All 49 choices matched, including action 18 for a pickup during a low reach in state 28. Among the stock house animations, 290 groups require the same lift at both ends. Each of those groups also matched the original choice. The same check interrupts actions 17, 18, 54, 290, 429, 442 and 502 after each frame and runs the state selection in `ResetStack` before asking for the next pickup. All 163 choices matched. These are queues of actual frame numbers with a boundary before the fall. They leave the cue commands and the timing of a live release out of the comparison.
 
 The same check runs the original landing calculation with generated obstacle lists. At both room sizes, all 720 cases matched the browser's target and number of random draws. The checks cover contact with each edge, two overlapping objects in either order, low toys and walls. They start with an ordered list, so they do not verify how the original fills it.
 
@@ -275,6 +275,7 @@ The Babyz Codes spreadsheet pairs codes with gender, skin tone, hair style and c
 ## Bugs
 
 - [A baby could miss a soft landing or a nearby bottle](bugs/port/landing-near-toys.md)
+- [Lifting a baby during play could skip the correct pose](bugs/port/lifting-during-toy-play.md)
 - [A quick second pickup could skip the lift](bugs/port/interrupted-lift.md)
 - [A toy behind a baby could take the press](bugs/port/overlapping-pickup.md)
 

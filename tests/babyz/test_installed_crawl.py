@@ -863,6 +863,12 @@ class RebuiltCrawlActionTests(CrawlInputs):
                 for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-",
                                "block-627-", "block-643-", "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-"):
                     self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
+                # State 59 shares state 4's lift. The hold, release and block
+                # moves in 9, 12 and 14 all take the lift from state 2.
+                for prefix in ("hold-9-12-", "hold-36-", "hold-56-", "hold-58-", "drop-69-", "block-565-"):
+                    self.assertEqual(candidate["idleGroups"][prefix]["pickup"], "idle-lift-2-", prefix)
+                self.assertEqual(candidate["idleGroups"]["hold-591-"]["pickup"],
+                                 "crib-lift-sit-" if house else "idle-lift-4-")
                 for start, end, first, last in ((7, 35, 1806, 1828), (9, 35, 4212, 4235), (9, 22, 4195, 4205)):
                     prefix = f"reach-{start}-{end}-"
                     self.assertEqual(candidate["idleGroups"][prefix]["states"], (start, end))

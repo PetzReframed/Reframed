@@ -10,6 +10,7 @@ import subprocess
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tests.babyz.test_goal_planner import house_actions
+from tools.babyz.animation_coverage import house_candidate
 from tools.babyz.entry_animation import held_motion_prefix
 from tools.babyz.pose_preview import interrupted_lift
 from tools.babyz.program import script_source
@@ -51,6 +52,28 @@ def check(game):
     # This isolates state selection from the cue interpreter and the physics.
     module = PeFile(game / "Resource/BabyzRez.dll")
     master = ScpFile(module.get("SCP", "BABY"), command_table(script_source(game)))
+    # For an action with the same lift at both ends, the point of interruption
+    # cannot affect the choice. Check every such strip in the full house.
+    candidate = house_candidate(module, script_source(game))
+    actions = {"held-reference-": 17, "crib-lift-sit-": 18, "idle-lift-2-": 54, "crib-lift-back-": 290,
+               "crib-lift-tummy-": 429, "chair-lift-": 442, "stand-502-0-": 502}
+    lifts = {}
+    groups = 0
+    for key in ("chairGroups", "cribGroups", "tableGroups", "reachGroups", "bathGroups", "idleGroups"):
+        for name, group in candidate[key].items():
+            first, last = group["states"]
+            for state in (first, last):
+                if state not in lifts:
+                    cpu.mem_write(baby + 0x36c4, struct.pack("<I", state))
+                    lifts[state] = nearest(1)
+            if lifts[first] != lifts[last]:
+                continue
+            actual = actions[group["pickup"]]
+            if actual != lifts[first]:
+                raise AssertionError(f"{name} ({first} to {last}) uses {actual}, original lift {lifts[first]}")
+            groups += 1
+    print(f"Matched {groups} house animation groups with the same lift at both ends.")
+
     reset, chosen = 0x4d4997, 0x4d5156
     offset = exe.rva_offset(reset - 0x400000, chosen - reset)
     cpu.mem_map(0x4d4000, 8192, UC_PROT_READ | UC_PROT_EXEC)

@@ -128,8 +128,8 @@ class GoalPlannerFrameTests(unittest.TestCase):
         # GetNearestActionForCorePose (0x5942ad), checked independently by check_original_pickups.
         sitting = {2: 1, 3: 2, 4: 3, 24: 2}
         lifts = {17: (3, 6, 16, 24, 30, 52, 55, 62),
-                 18: (4, 5, 17, 18, 19, 20, 21, 28, 40, 53),
-                 54: (2, 10, 22, 29, 38, 39),
+                 18: (4, 5, 7, 8, 17, 18, 19, 20, 21, 28, 31, 40, 53, 59),
+                 54: (2, 9, 10, 11, 12, 14, 22, 29, 37, 38, 39, 54),
                  290: (23, 26, 49, 61), 429: (27, 50), 442: (42,), 502: (47, 64, 65, 66)}
         wanted = {(state, 0, action) for state, action in sitting.items()}
         wanted.update((state, 1, action) for action, states in lifts.items() for state in states)
