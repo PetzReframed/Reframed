@@ -1407,6 +1407,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ## Bugs
 
+- [Babies overlooked loose treats and cabinet toys repeated a size](bugs/port/small-gifts.md)
 - [The Record Player and instruments drifted off the house clock](bugs/port/music-clock.md)
 - [A baby could miss a toy offered just after landing](bugs/port/offer-clock.md)
 ### Original

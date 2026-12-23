@@ -923,6 +923,10 @@ const boxContents = new WeakMap(), waitingForBox = new WeakMap();
 
 // The room prefix "clothes-closet-" also occurs on the cabinet's original models.
 const isClosetCopy = toy => /-closet-\d+$/.test(toy.id);
+// A cabinet can copy a visible toy. Only the toy in the room keeps its first-fill size.
+// Both rubber balls and the Ducky draw at RVA 0x1120, the Rattle at RVA 0x11a9.
+const variableSizes = {"duo-ball": 35, "star-ball": 40, rattle: 40, ducky: 35, rag: 10, "toy-car": 35,
+                       "blue-brush": 40, block: 35, "medicine-dropper": 55, "stuffed-man": 35};
 
 export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   if (!toy) return;
@@ -1308,13 +1312,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // A new seed draws it as the Rag does (Tulip, Daisy and Rose Seeds RVA 0x128a-0x12ac).
   // A new block draws it as the Duo Ball does (Sprite_Block_X1::InitToyExtraCode, VA 0x6164cb), and a new Medicine
   // Dropper as 55 + (rand() >> 2) % 11 (Medicine Dropper RVA 0x1120-0x126c).
+  // Both treat modules draw 5–10 for a loose snack (RVA 0x11f0).
   let drawnSize = null;
-  const lowestSize = seed ? 10 : {"duo-ball": 35, rag: 10, "toy-car": 35, "blue-brush": 40, block: 35,
-                                  "medicine-dropper": 55, "stuffed-man": 35}[kind];
-  if (lowestSize !== undefined && toy.dataset.toySize === undefined && (stuffed || isClosetCopy(toy))) {
-    const size = validRect ? saved.size : null;
-    drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
-    toy.dataset.toySize = String(drawnSize);
+  const lowestSize = treat ? 5 : seed ? 10 : variableSizes[kind];
+  if (lowestSize !== undefined && toy.dataset.placement === undefined) {
+    const size = validRect ? saved.size : null, count = treat ? 6 : 11;
+    if (Number.isInteger(size) && size >= lowestSize && size < lowestSize + count) drawnSize = size;
+    else if (toy.dataset.toySize === undefined && (stuffed || isClosetCopy(toy))) drawnSize = lowestSize + draw(count);
+    if (drawnSize !== null) toy.dataset.toySize = String(drawnSize);
   }
   // BathTub.toy GetDropTest (RVA 0x21f0) also requires GetTubbable. The Rag and Towel leave it clear.
   const bathToy = (ducky || stuffed || ball || plush || bottle || kind === "rattle") && Number(toy.dataset?.toySize) < 100;
@@ -4277,9 +4282,13 @@ function drawable(doc, model) {
 
 // A copy of a room's toy under `id`, drawn above it and bound as a toy of its own. A copy of a template's model is
 // drawn above the template.
-function copyToy(model, id, clock, above = model.ownerSVGElement, bucket) {
+function copyToy(model, id, clock, above = model.ownerSVGElement, {bucket, restoring = false} = {}) {
   const view = model.ownerSVGElement.cloneNode(true), toy = view.querySelector("[role=button]");
   if (stockMotion.has(model)) Object.assign(toy.dataset, stockMotion.get(model));
+  // Earlier saves left the model's size on the copy and omitted the size field.
+  if (!restoring && toy.dataset.placement === undefined && Object.hasOwn(variableSizes, toy.dataset.toyKind)) {
+    delete toy.dataset.toySize;
+  }
   // The model may be the room's toy that went back in a closet.
   view.removeAttribute("display");
   // A baby can be holding the model, with its own drawing showing the toy instead of this layer.
@@ -4336,7 +4345,7 @@ export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis, sc
 function keptCopy(doc, model, clock, above, bucket) {
   let copy = 1;
   while (doc.getElementById(`${model.id}-closet-${copy}`)) copy++;
-  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above, bucket);
+  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above, {bucket});
   const [room, entry] = toyEntry(toy);
   // A toy that is not saveable, the Medicine Dropper, goes with the visit (savePosition).
   if (toy.dataset.unsaved === undefined) changeMembership(room, clock, kept => kept.copies.push(entry));
@@ -4405,7 +4414,7 @@ export function restoreMembership(doc, clock = globalThis) {
     for (const entry of copies) {
       const model = toys.get(room + "\n" + entry.replace(/-closet-\d+(?=:|$)/, ""));
       if (model && entry.includes("-closet-") && !toys.has(room + "\n" + entry) && drawable(doc, model)) {
-        toys.set(room + "\n" + entry, copyToy(model, entry.split(":")[0], clock, holders.get(model)));
+        toys.set(room + "\n" + entry, copyToy(model, entry.split(":")[0], clock, holders.get(model), {restoring: true}));
       }
     }
   }

@@ -2147,7 +2147,8 @@ test("after a hit the other baby must have thrown more recently and over ten who
 });
 
 function giftPair({sizes = [], speech = false, busy = false, strength = 75, carry = false, stage = 0,
-                   foods = [], dictionary = lesson, choice = 0, prefix = "", pillow = null, ledge = null, chairSlot}) {
+                   foods = [], dictionary = lesson, choice = 0, prefix = "", pillow = null, ledge = null, chairSlot,
+                   snack}) {
   let seconds = 142;
   const toys = [];
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
@@ -2175,6 +2176,7 @@ function giftPair({sizes = [], speech = false, busy = false, strength = 75, carr
     const toy = movableToy(500, 690, size);
     toy.id = "toy-" + size;
     toy.dataset.toyKind = "pink-rag-doll";
+    if (snack && size <= 10) Object.assign(toy.dataset, {toyKind: snack, edible: "100", toyAdjectives: "6,-1,55"});
     if (chairSlot !== undefined) toy.dataset.chairSlot = chairSlot;
     for (const baby of [left, right]) {
       baby.nodes[toy.id] = toy;
@@ -2211,6 +2213,15 @@ test("a familiar baby brings a small loose toy, drops it and gestures even witho
   }
   const {left} = giftPair({sizes: [81]});
   assert.ok(!left.resumes().includes("bringSpriteToSprite"));
+});
+
+test("a loose cookie or cracker can be the small gift even though it cannot be the favorite", () => {
+  for (const [snack, size] of [["cookie", 5], ["cracker", 10]]) {
+    const {left} = giftPair({sizes: [75, size], snack});
+    left.updates(32);
+    assert.deepEqual(left.sent("toy-baby-hold"), [{toy: "toy-" + size}]);
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: "toy-" + size}]);
+  }
 });
 
 test("a crawler keeps a gift in its hand while approaching a playmate who has moved away", () => {

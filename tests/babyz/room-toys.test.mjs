@@ -2062,6 +2062,51 @@ test("the medicine cabinet gives a separate Intercom and accepts its return with
   assert.deepEqual([...records], [[key, original]]);
 });
 
+test("new cabinet toys draw their own size even when their model is a toy in the room", () => {
+  for (const [kind, original, low, roll] of [["ducky", 35, 35, 5], ["ducky", 35, 35, 6], ["rag", 13, 10, 0],
+                                           ["blue-brush", 46, 40, 10], ["duo-ball", 39, 35, 10],
+                                           ["star-ball", 50, 40, 0], ["rattle", 41, 40, 9]]) {
+    const records = new Map();
+    const rest = kind === "rattle" ? "Turn" : "RestingA";
+    const frames = toyGroups([rest, 1], ["GrabbedA", 1]);
+    if (rest === "Turn") Object.assign(frames[0][1], {"data-hold": "0,0", "data-roll": "0"});
+    const page = framedPlayroom(kind, frames, rest + " 0");
+    const model = page.own;
+    const draws = [];
+    Object.assign(model.dataset, {toySize: String(original), toyAdjectives: Array(39).fill(-1).join(",")});
+    const {clock} = clockWith(keptIn(records), () => (draws.shift() ?? 0) / 32768);
+    bindNurseryToy(model, clock);
+    draws.push(roll * 4);
+    const copy = takeCopy(page, clock);
+    const size = toy => [toy.dataset.toySize, toy.dataset.toyAdjectives.split(",")[8]];
+    assert.deepEqual(size(model), [String(original), String(original)]);
+    assert.deepEqual(size(copy), [String(low + roll), String(low + roll)], kind);
+    assert.deepEqual(draws, []);
+  }
+});
+
+test("a variable-size room toy and its shelf copies reload their own sizes without changing the original placement", () => {
+  const record = {rect: [40, 90, 76, 126], friction: 28, elasticity: 15};
+  const id = "playroom-ducky", copy = id + "-closet-1";
+  for (const [saved, expected] of [[{size: 45}, "45"], [{}, "35"], [{size: 140}, "35"]]) {
+    const page = playroomPage("ducky");
+    page.own.dataset.toySize = "35";
+    const records = new Map([
+      ["babyz:Playroom:toys", JSON.stringify({away: [], copies: [copy]})],
+      ["babyz:Playroom:toy:" + copy, JSON.stringify({...record, ...saved})],
+    ]);
+    const {clock} = clockWith(keptIn(records), () => 24 / 32768);
+    bindMovableToys(page.doc, clock);
+    assert.equal(page.doc.getElementById(copy).dataset.toySize, expected);
+    assert.equal(page.own.dataset.toySize, "35");
+  }
+  const page = playroomPage("ducky");
+  page.own.dataset.toySize = "35";
+  const records = new Map([["babyz:Playroom:toy:" + id, JSON.stringify({...record, size: 41})]]);
+  bindMovableToys(page.doc, clockWith(keptIn(records), () => assert.fail("a saved size drew again")).clock);
+  assert.equal(page.own.dataset.toySize, "41");
+});
+
 test("a restored Beach Ball gives fresh closet copies the stock gravity and floor offset", () => {
   const frames = toyGroups(["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1]);
   const page = framedPlayroom("beach-ball", frames, "RestingA 0");
@@ -2313,11 +2358,12 @@ test("a press on the Cracker Box's top gives the hand a cracker of the class it 
   // (8 >> 2) % 4 = 2 gives the third cracker.
   draws.push(4, 8, 8);
   bindNurseryToy(page.box, clock);
-  // Its band is the top 25 rows of (100, 100)-(136, 136). The copy draws its friction and bounce, and the box draws the
-  // class of the next treat, (4 >> 2) % 4 = 1, the second cracker.
-  draws.push(0, 0, 4);
+  // Its band is the top 25 rows. After the size, friction and bounce, the box draws the next class.
+  assert.ok(page.crackers.every(toy => toy.dataset.toySize === undefined));
+  draws.push(20, 0, 0, 4);
   page.box.pointerdown({...HAND, clientX: 110, clientY: 124});
   const cracker = page.doc.getElementById("kitchen-cracker-3-closet-1");
+  assert.equal(cracker.dataset.toySize, "10");
   // The hand holds the cracker by (300, 300), and the box stays where it is.
   assert.deepEqual([page.scene.dataset.heldToy, cracker.transform, cracker.dataset.edible, page.box.transform],
                    ["kitchen-cracker-3-closet-1", "translate(-190 -176)", "100", "translate(100 100)"]);
@@ -2330,7 +2376,7 @@ test("a press on the Cracker Box's top gives the hand a cracker of the class it 
   cracker.pointerup({...HAND, clientX: 110, clientY: 124});
   assert.deepEqual(sounds, ["babyz-treat-drop", "babyz-cracker-drop"]);
   assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:toy:kitchen-cracker-3-closet-1")),
-                   {rect: [0, 0, 36, 36], friction: 28, elasticity: 15});
+                   {rect: [0, 0, 36, 36], size: 10, friction: 28, elasticity: 15});
   advance();
   // Let go slowly with its draw point, (118, 110), in the band, it goes inside: the box deletes it, and the room keeps
   // neither the copy nor its place.
@@ -2459,6 +2505,7 @@ test("the Cookie Jar's top opens and shuts its lid, and only the open jar gives 
   // makes the next cookie with a drop's foley and keeps its lid open.
   page.jar.pointerdown({...HAND, clientX: 110, clientY: 140});
   const cookie = page.doc.getElementById("kitchen-cookie-closet-1");
+  assert.equal(cookie.dataset.toySize, "5");
   assert.deepEqual([page.scene.dataset.heldToy, cookie.transform, page.lid()],
                    ["kitchen-cookie-closet-1", "translate(-205 -168)", ["FloorLidOpen"]]);
   assert.deepEqual(sounds, ["babyz-closet-grab", "babyz-cookie-pickup", "babyz-cookie-jar-drop"]);

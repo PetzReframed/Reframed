@@ -803,6 +803,7 @@ def check_cracker_box(browser, url):
         x, y = translation(page, CRACKER)
         key = "babyz:Kitchen:toy:" + CRACKER
         record = page.evaluate("key => JSON.parse(localStorage.getItem(key))", key)
+        assert 5 <= record["size"] <= 10 and cracker.get_attribute("data-toy-size") == str(record["size"]), record
         assert record["rect"] == [x + 294, y + 294, x + 306, y + 306], (record, x, y)
         assert page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:toys'))") == {
             "away": [], "copies": [CRACKER]}

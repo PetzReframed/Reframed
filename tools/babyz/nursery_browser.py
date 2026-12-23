@@ -612,7 +612,7 @@ CLOCK_HAND_COLOR = 0xF4
 FRAME_PICTURES = {"Yellow Picture Frame": "PICTURE", "Red Picture Frame": "PICTURE2", "Blue Picture Frame": "PICTURE3"}
 # A treat box's treats are classes of the box's own module, each with a filmstrip of its own, and all of one kind
 # (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
-# its size, which no rule of the pages reads, so the model has none.
+# its own size when the hand takes it out. A baby can choose the loose treat as a small gift.
 TREATS = {**{f"Cracker {n}": ("Cracker Box", "cracker") for n in range(1, 5)}, "Cookie": ("Cookie Jar", "cookie")}
 # A seed box's seed is the second class of the box's own module, with a filmstrip of its own
 # (babyz/toys.md#the-seed-boxes-and-their-seeds): the module and the kind of each seed's model, under the name the
