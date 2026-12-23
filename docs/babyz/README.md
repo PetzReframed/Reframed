@@ -507,6 +507,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Imported textures could lose their colors or hide paint](bugs/port/remapped-baby-textures.md) | Known bitmap names can use the saved full or partial palette remap on the body, hair and paint. |
 | [A baby missed a chance to play with a toy in the hand](bugs/port/play-after-a-glance.md) | A baby can take or swat an offered toy after a glance. Feeding still reserves the Spoon or Milk Bottle. |
 | [A restored toy could fall at the wrong speed](bugs/port/imported-toy-gravity.md) | Room imports keep the toy's gravity and floor height through a backup and another visit. |
+| [A sob played without the nod](bugs/port/head-pitch-during-a-sob.md) | During a sob the baby aims its head with the change of voice. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

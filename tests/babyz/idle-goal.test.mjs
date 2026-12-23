@@ -12048,7 +12048,7 @@ test("the looks and aims between the frames of action 691 reach the baby as the 
 test("a crying baby's goal plays metascript 358, and action 390 or 391 while the crying sound is 105 or 107", () => {
   // The entry's follow-up plays as in the test of the baby's voice (words 0, 0 and 0).
   const state = cryingState({});
-  const baby = idleBaby({voice: true, cry: true, entry: "24,24", state, words: [0, 0, 0]});
+  const baby = idleBaby({voice: true, cry: true, crawl: true, live: true, entry: "24,24", state, words: [0, 0, 0]});
   assert.deepEqual(baby.entered(), ["idle-sit-0"]);
   assert.deepEqual(baby.words, []);
   // The update that finds the follow-up at its end draws the next goal. Drama variable 3 never occurred, so its urgency
@@ -12079,7 +12079,10 @@ test("a crying baby's goal plays metascript 358, and action 390 or 391 while the
   // 24 to 3.
   state.voice.cry.sound = 105;
   baby.words.push(200, 0, 0);
+  baby.looks();
   assert.deepEqual(baby.updates(2), [["reach-24-3-0"], ["cry-391-0"]]);
+  assert.deepEqual(baby.looks().filter(([kind, id]) => kind === "aim" && id === 4),
+                   [["aim", 4, 20], ["aim", 4, 20]]);
   assert.deepEqual(baby.words, []);
   // Once action 391 has played, the step plays again at a percent draw below 20, word 400: metascript 358's first
   // script (word 0) and action 2 twice (word 0), from state 3 in the "planner-" frames.

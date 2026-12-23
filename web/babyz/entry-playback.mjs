@@ -1279,7 +1279,7 @@ const PLANS = {
   // Step 5 runs while the action plays. A baby that no longer cries keeps the rest of the shown action (ResetStack(0,
   // 5), 0x56a109) and goes to step 8 (0x56a129). Through plan second 3 the baby looks at a matching sprite in the hand
   // even before it comes close enough for an offer (0x56a131-0x56a194). While the crying sound is 105 or 107 the plan
-  // aims fudger 20 (0x56a1cd), which the page does not draw, sets +0x8c, and where neither +0x8f nor the
+  // aims the head pitch at 20 (0x56a1cd), sets +0x8c, and where neither +0x8f nor the
   // stored action says 390 or 391 it keeps the rest of the shown action (0x56a215) and stores 390, or 391 at a
   // percent draw of 50 or more (0x56a21b-0x56a245). Otherwise a set +0x8c is cleared with the aim (0x56a273). Every 28
   // shell frames, while the stored action is not 347 (0x56a28f-0x56a2ab), an offer (field 0x5430) draws for a refusal
@@ -1313,12 +1313,16 @@ const PLANS = {
         if (held && wantConcept(held) === concept) page.lookAtSprite(held);
       }
       if (page.cryingSound() === 105 || page.cryingSound() === 107) {
+        page.aimCry(20);
         plan.aimed = true;
         if (!plan.sobbing && !sob(plan.value)) {
           page.resetStack();
           plan.value = percent(page) < 50 ? 390 : 391;
         }
-      } else plan.aimed = false;
+      } else if (plan.aimed) {
+        page.aimCry(0);
+        plan.aimed = false;
+      }
       if (page.frames() % 28 || plan.value === 347) return;
       const offered = page.offered();
       if (offered && percent(page) < 80 && (concept < 0 || wantConcept(offered) !== concept) &&
@@ -4035,6 +4039,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     hasVoice: () => Boolean(voice),
     crying: () => Boolean(voice?.cry),
     cryingSound: () => voice?.cry?.sound ?? -1,
+    aimCry: target => look("aim", {fudger: 4, target}),
     cryConcept: () => voice?.cry?.concept ?? -1,
     handToy: () => doc.getElementById(scene.dataset?.heldToy ?? ""),
     layerLeft: () => seat ? layerLeft() : 0,

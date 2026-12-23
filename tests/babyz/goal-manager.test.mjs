@@ -474,6 +474,26 @@ test("a cry follows the requested toy through plan second three and skips its re
   }
 });
 
+test("the baby nods through both sob sounds and aims back at zero once", () => {
+  let sound = 105;
+  const view = page({words: [199]});
+  Object.assign(view, {
+    crying: () => true, cryingSound: () => sound, cryConcept: () => -1,
+    aimCry: target => view.calls.push(["nod", target]), resetStack: () => view.calls.push(["stop"]),
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 5, priority: 99});
+  goals.update();
+  view.calls.length = 0;
+  for (sound of [105, 107, 106, 106]) {
+    view.tick();
+    goals.update();
+  }
+  assert.deepEqual(view.calls, [["nod", 20], ["stop"], ["nod", 20], ["nod", 0]]);
+  assert.equal(goals.active().plan.value, 390);
+  assert.deepEqual(view.words, []);
+});
+
 test("a cry tests an offer on the next two-second boundary even after time away", () => {
   const view = page({words: [0]});
   Object.assign(view, {
