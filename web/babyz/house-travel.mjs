@@ -216,6 +216,28 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     const room = scene(current);
     return !room.dataset.heldToy && !room.querySelector('[data-held="true"]');
   }
+  // Mark just this press before the room picks the front baby or tests the record player.
+  // Keeping the real pointer lets the room capture the finger for the rest of the lift.
+  const rightTap = doc.getElementById("house-right-tap");
+  if (rightTap) {
+    const armed = () => rightTap.getAttribute("aria-pressed") === "true";
+    const cancel = () => rightTap.setAttribute("aria-pressed", "false");
+    rightTap.addEventListener("click", () => {
+      if (handFree() && !scene(current).inert && house.hidden) rightTap.setAttribute("aria-pressed", String(!armed()));
+    });
+    doc.addEventListener("pointerdown", event => {
+      if (!armed() || !event.isPrimary || rightTap.contains(event.target)) return;
+      cancel();
+      if (event.pointerType === "touch" && event.button === 0 && scene(current).contains(event.target)) {
+        event.babyzRightTap = true;
+      }
+    }, true);
+    doc.addEventListener("pointercancel", cancel);
+    doc.addEventListener("visibilitychange", cancel);
+    doc.addEventListener("babyz-house-visit", cancel);
+    doc.defaultView?.addEventListener("blur", cancel);
+    doc.addEventListener("keydown", event => { if (event.key === "Escape") cancel(); });
+  }
   // Scroll the complete scene. Its native coordinates, hit areas and camera stay together.
   const original = doc.getElementById("house-original"), tools = doc.getElementById("house-viewbar");
   let panDrag = null;

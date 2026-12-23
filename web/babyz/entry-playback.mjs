@@ -12248,8 +12248,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!at) return false;
     const x = Math.floor(at.x), y = Math.floor(at.y), frame = shownId();
     // Help uses the whole drawing, including points between the baby's balls.
-    return hitBabyBall(hitBalls(frame), x, y) >= 0 || supportHit(event.button, x, y) ||
-      (event.button === 0 && scene.dataset?.room === "Clothes Closet" && clothesAt(frame, x, y) >= 0);
+    const button = event.babyzRightTap ? 2 : event.button;
+    return hitBabyBall(hitBalls(frame), x, y) >= 0 || supportHit(button, x, y) ||
+      (button === 0 && scene.dataset?.room === "Clothes Closet" && clothesAt(frame, x, y) >= 0);
   }});
   function frontBaby(event) {
     let front = null, z = -Infinity;
@@ -12297,7 +12298,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const data = doc.getElementById(frame).dataset;
     const x = Math.floor(local.x), y = Math.floor(local.y);
     // In standing practice the empty hand supports this baby. Secondary pickup still works.
-    if (supportHit(event.button, x, y)) {
+    const button = event.babyzRightTap ? 2 : event.button;
+    if (supportHit(button, x, y)) {
       if (hands.size > 1) event.stopImmediatePropagation();
       return trackHand(event, true);
     }
@@ -12306,7 +12308,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ball off, the diaper only in state 3, on the changing table (BabySprite::RunClicks, VA 0x586c13-0x586c42,
     // 0x586d82-0x586db7, babyz/clothing.md#taking-clothes-off). State 3 sees the change at its next update. A press
     // that takes nothing off goes on as any other press (VA 0x586dc3, 0x586fa8), which on the page lifts the baby.
-    if (event.button === 0 && scene.dataset?.room === "Clothes Closet") {
+    if (button === 0 && scene.dataset?.room === "Clothes Closet") {
       const picked = clothesAt(frame, x, y);
       const {taken, kind} = picked < 0 ? {} : clothes({take: picked, table: seat?.state === "table"});
       if (taken) {
@@ -12508,7 +12510,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     moveHeld(event);
     if (!reduced()) grip.start();
-    return event.button === 2;
+    return button === 2;
   }
   scene.addEventListener("pointermove", moveHeld);
   function endStroke(pointer) {

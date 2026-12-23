@@ -6936,10 +6936,10 @@ function standingBaby(stage, {energy = 50, offer = 50, effort = 30, side = 0, in
   return baby;
 }
 
-function touchStandingBaby(baby, type, buttons) {
+function touchStandingBaby(baby, type, buttons, extra) {
   // The transition through state 4 clips the paws to the room floor before the press.
   const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).slice(1).map(Number);
-  baby.pointer(type, x, y, {buttons, button: buttons === 2 ? 2 : 0});
+  baby.pointer(type, x, y, {buttons, button: buttons === 2 ? 2 : 0, ...extra});
 }
 
 function untilPractice(baby, frame) {
@@ -7039,12 +7039,14 @@ test("the empty hand can support a standing baby until release and a right press
     assert.equal(baby.sent("development").length, Number(advanced));
     assert.equal(baby.state.tickleLock, !release);
   }
-  const baby = standingBaby(4);
-  untilPractice(baby, "stand-470-0-0");
-  touchStandingBaby(baby, "pointerdown", 2);
-  assert.equal(baby.href(), "#held-reference-0");
-  assert.deepEqual(baby.sent("development"), []);
-  assert.equal(baby.state.tickleLock, false);
+  for (const touch of [false, true]) {
+    const baby = standingBaby(4);
+    untilPractice(baby, "stand-470-0-0");
+    touchStandingBaby(baby, "pointerdown", touch ? 1 : 2, touch ? {babyzRightTap: true, pointerType: "touch"} : {});
+    assert.equal(baby.href(), "#held-reference-0");
+    assert.deepEqual(baby.sent("development"), []);
+    assert.equal(baby.state.tickleLock, false);
+  }
 });
 
 function uprightBaby(stage, effort = 30, care = false) {

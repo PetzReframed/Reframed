@@ -466,7 +466,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
         .filter(index => nodes["bathtub-drip-" + index].getAttribute("display") !== "none")],
     later: seconds => { time += 1000 * seconds; },
     tubEvent: (type, detail) => handlers["babyz-tub-" + type]({detail}),
-    press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
+    press: (x, y, input) => handlers.pointerdown(Object.assign(event("pointerdown", x, y), input)),
     // A garment let go with its draw point at (x, y): whether the baby takes it.
     drop(garment, x, y) {
       const asked = new CustomEvent("babyz-clothes-drop", {cancelable: true, detail: {garment, point: [x, y]}});
@@ -2612,6 +2612,18 @@ test("in the Clothes Closet a garment goes on where it is let go over the baby, 
   baby.press(500, 305);
   assert.equal(baby.room.dataset.held, "true");
   assert.equal(baby.kinds("closet-take").length, 2);
+});
+
+test("Right tap lifts a dressed baby through the same pants a normal press takes off", () => {
+  for (const secondary of [false, true]) {
+    const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+    const baby = nursery({table: true, clothes});
+    assert.equal(baby.drop("Plain Pants", 500, 300), true);
+    baby.press(500, 305, {pointerType: "touch", babyzRightTap: secondary});
+    assert.equal(baby.room.dataset.held === "true", secondary);
+    assert.equal(clothes.state().worn.includes("Plain Pants"), secondary);
+    assert.equal(baby.kinds("closet-take").length, secondary ? 0 : 1);
+  }
 });
 
 test("one drop tries overlapping babies in drawing order, skipping covered babies and occupied clothing slots", () => {

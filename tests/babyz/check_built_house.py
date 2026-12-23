@@ -34,7 +34,12 @@ def check_menu_bar(page):
     bar = page.locator("#house-toolbar")
     room = page.locator('.scene[data-room="Playroom"]')
     expect(room).to_be_visible()
-    expect(bar.locator("button")).to_have_text(["File", "Options", "Go To", "Babyz", "Voice Rec", "Help"])
+    expect(bar.locator("nav button")).to_have_text(["File", "Options", "Go To", "Babyz", "Voice Rec", "Help"])
+    right_tap = bar.locator("#house-right-tap")
+    if page.evaluate("matchMedia('(any-pointer:coarse)').matches"):
+        expect(right_tap).to_be_visible()
+    else:
+        expect(right_tap).to_be_hidden()
     before = room.bounding_box()
     assert before["y"] >= bar.bounding_box()["height"] - 1
     assert before["y"] + before["height"] <= page.viewport_size["height"] + 1
@@ -1605,6 +1610,9 @@ def check_touch(browser, house, adoption):
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     expect(scene).to_have_css("touch-action", "none")
     point = pickup_point(page, pose, touch=True)
+    right_tap = page.locator("#house-right-tap")
+    right_tap.tap()
+    expect(right_tap).to_have_attribute("aria-pressed", "true")
     pose.evaluate("""pose => {
       window.touches = [];
       document.addEventListener("pointerdown", e => {
@@ -1627,6 +1635,7 @@ def check_touch(browser, house, adoption):
         expect(pose).to_have_attribute("data-held", "true")
     except AssertionError as error:
         raise AssertionError(("Phone pickup", point, page.evaluate("window.pickup"), errors)) from error
+    expect(right_tap).to_have_attribute("aria-pressed", "false")
     # Aim between the instruments so the baby lands on the floor.
     target = floor_point(pose)
     lifted = pose.get_attribute("transform")

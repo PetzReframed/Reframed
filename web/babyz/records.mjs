@@ -916,7 +916,8 @@ export function bindRecords(doc, clock = globalThis) {
     if (!event.isPrimary || event.target.closest?.("input,button,.movable-toy") || held !== null ||
         scene.dataset.heldToy || scene.querySelector('[data-held="true"]')) return;
     const point = roomPoint(event, scene);
-    if (!point || (event.button !== 0 && event.button !== 2)) return;
+    const button = event.babyzRightTap ? 2 : event.button;
+    if (!point || (button !== 0 && button !== 2)) return;
     // The last drawn sprite gets the first try. The player offers its mounted disc before its body.
     const layers = Array.from(scene.querySelectorAll("[data-record-layer]"));
     const level = view => Number(view.style.zIndex);
@@ -925,7 +926,7 @@ export function bindRecords(doc, clock = globalThis) {
       if (stored(item.where)) continue;
       const mounted = item === body && onTurntable && inside(drawnRect(onTurntable), point);
       if (!mounted && !inside(drawnRect(item), point)) continue;
-      if (event.button === 2) {
+      if (button === 2) {
         if (item === body && onTurntable && !playing() && inside(player, point)) startPlaying();
         return;
       }
@@ -938,7 +939,7 @@ export function bindRecords(doc, clock = globalThis) {
       grab(record, event, point, record.where);
       return;
     }
-    if (event.button !== 0 || scene !== home || !inside(cabinet, point)) return;
+    if (button !== 0 || scene !== home || !inside(cabinet, point)) return;
     const slot = slots.findIndex((rect, index) => inside(rect, point) && available(index));
     if (slot < 0) return;
     const record = takeDisc(songAt(slot).file, true);

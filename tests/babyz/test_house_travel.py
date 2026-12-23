@@ -289,6 +289,8 @@ class HousePageTests(unittest.TestCase):
         output = self.root / "house.html"
         self.write(output)
         page = Page(output.read_text(encoding="utf-8"))
+        (_, secondary), = page.having("id", "house-right-tap")
+        self.assertEqual(secondary["aria-pressed"], "false")
         (_, controls), = page.having("id", "house-car-controls")
         self.assertIn("hidden", controls)
         arrows = page.having("data-car-key")

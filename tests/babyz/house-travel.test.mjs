@@ -194,7 +194,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   menu.hidePopover = () => { menu.open = false; };
   const ids = {"house-banner": banner, "house-banner-label": label, "house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
     "house-nav-button": navButton, "house-goto": menu, ...(camera ? {"house-camera-button": cameraButton} : {})};
-  for (const id of ["babyz-house", "house-viewbar", "house-pan", "house-fit", "house-original"]) {
+  for (const id of ["babyz-house", "house-viewbar", "house-pan", "house-fit", "house-original", "house-right-tap"]) {
     ids[id] = element({hidden: id === "house-viewbar"});
   }
   ids["babyz-house"].toggleAttribute = (name, value) => {
@@ -336,6 +336,30 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     types: () => events.map(([type]) => type),
   };
 }
+
+test("Right tap applies to one primary finger in the room and clears on a menu or cancellation", () => {
+  const {doc, rooms, pointer} = housePage();
+  const control = doc.getElementById("house-right-tap");
+  const {scene} = rooms.get("Playroom");
+  const press = (target, extra) => pointer("pointerdown", target, [100, 60], target, {pointerType: "touch", ...extra});
+  const toggle = () => control.fire("click");
+  toggle();
+  assert.equal(control.getAttribute("aria-pressed"), "true");
+  assert.equal(press(scene, {isPrimary: false}).babyzRightTap, undefined);
+  assert.equal(press(scene).babyzRightTap, true);
+  assert.equal(control.getAttribute("aria-pressed"), "false");
+  assert.equal(press(scene).babyzRightTap, undefined);
+  for (const cancel of [toggle, () => press(doc.getElementById("house-original")),
+    () => press(scene, {pointerType: "mouse"}), () => doc.fire("pointercancel", {pointerId: 2})]) {
+    toggle();
+    cancel();
+    assert.equal(control.getAttribute("aria-pressed"), "false");
+    assert.equal(press(scene).babyzRightTap, undefined);
+  }
+  scene.held = "toy";
+  toggle();
+  assert.equal(control.getAttribute("aria-pressed"), "false");
+});
 
 test("moving an original-size view keeps the room and its hand coordinates intact", () => {
   const {doc, rooms, pointer} = housePage();

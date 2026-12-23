@@ -501,6 +501,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby forgot its last seat cry when the play group changed](bugs/port/seat-cries-after-group-change.md) | Changing playmates keeps the remaining time on a recent request to get out of a seat. |
 | [Two imports could fill the last slot twice](bugs/port/import-limit-after-confirmation.md) | An import checks room in the household again after confirmation. |
 | [File Manager could open a namesake after a restore](bugs/port/file-manager-starter-identity.md) | Reopen the list if another tab replaced the starter baby. |
+| [Phones could miss a lift or a replay](bugs/port/touch-secondary-actions.md) | Use Right tap before a lift in the Clothes Closet or during standing practice, or to replay a record. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

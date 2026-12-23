@@ -269,8 +269,8 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   if (travel && lateChest) bindToyChest(doc, clock);
   // The page's module of the movable toys runs the fall that a record asks for with babyz-toy-motion.
   bindToyMotion(doc, clock);
-  const pointer = (type, [clientX, clientY], timeStamp, {button = 0, target = here} = {}) => {
-    const event = {type, clientX, clientY, timeStamp, button, target, pointerId: 1, isPrimary: true, bubbles: true,
+  const pointer = (type, [clientX, clientY], timeStamp, {button = 0, target = here, ...input} = {}) => {
+    const event = {type, clientX, clientY, timeStamp, button, target, pointerId: 1, isPrimary: true, bubbles: true, ...input,
                    prevented: false, preventDefault() { event.prevented = true; },
                    stopPropagation() { event.stopped = true; }};
     target.dispatchEvent(event);
@@ -334,6 +334,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     press: (point, time) => pointer("pointerdown", point, time),
     pressOn: (target, point) => pointer("pointerdown", point, 0, {target}),
     rightPress: (point, time = 0) => pointer("pointerdown", point, time, {button: 2}),
+    rightTap: point => pointer("pointerdown", point, 0, {pointerType: "touch", babyzRightTap: true}),
     move: (point, time) => pointer("pointermove", point, time),
     release: (point, time) => pointer("pointerup", point, time),
     cancel: time => pointer("pointercancel", [0, 0], time),
@@ -604,7 +605,7 @@ test("a record released gently on the player plays its song, and a press on the 
   assert.deepEqual([room.href(record), room.href(room.needle), room.pending()],
                    ["#record-0-5", "#record-needle-12", 2]);
   // A right press on the player plays the song again from its start, and another one while it plays does nothing.
-  room.rightPress([100, 200]);
+  room.rightTap([100, 200]);
   room.rightPress([100, 200]);
   assert.deepEqual(room.audios.map(audio => audio.paused), [true, false]);
   assert.equal(room.href(room.needle), "#record-needle-11");
