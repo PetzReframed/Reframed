@@ -502,7 +502,7 @@ The first fill of the Attic's larger layout places a Blue Pillow at (641, 565) a
 
 **Putting the baby on a pillow.** Lower the baby close to the floor and let go over either pillow. An awake baby sits and looks around. Move the pillow more than ten pixels during the sit to get a reaction. A baby already asleep in the hand settles on its tummy and sleeps there.
 
-The [release from the hand](poses-and-saves.md#pickup-and-landing) uses `GetPillowWeAreDroppedOn` (slot `+0x4f0`, VA `0x53b23e`). The bottom of the baby's draw rectangle must reach the room's horizon at its middle x. The search matches adjectives 8 and 23 against 100 and 75, which both pillows meet. It takes the first match where the middle of the baby's bottom edge falls inside the pillow's rectangle extended 40 pixels left and right and 50 up. The right and bottom edges are excluded (`0x5da1ac–0x5da232`, `0x5da2cf–0x5da39d`, `0x5da402–0x5da46d`).
+The [release from the hand](poses-and-saves.md#pickup-and-landing) uses `GetPillowWeAreDroppedOn` (slot `+0x4f0`, VA `0x53b23e`). The bottom of the baby's draw rectangle must reach the room's horizon at its middle x. The search needs a size of at least 100 and softness of at least 75. Both pillows qualify, as do the Sponge and Towel. It takes the first match where the middle of the baby's bottom edge falls inside the pillow's rectangle extended 40 pixels left and right and 50 up. The right and bottom edges are excluded (`0x5da1ac–0x5da232`, `0x5da2cf–0x5da39d`, `0x5da402–0x5da46d`).
 
 State 13, `BabyStateDroppedOnPillow`, glides the baby to 20 pixels above the center of the pillow in 25 updates. Awake it plays action 20 and glides by ball 70. At held sleep level 100 it plays action 431 and glides by ball 4, continuing into sleep after the 17 landing frames (`0x5ca24c–0x5ca3d5`). The first overlap of the draw rectangles starts a count at one. At ten, `SetUsed` presses the pillow and plays its cloth sound (`0x5ca526–0x5ca654`). When the landing ends, the baby clears its goals and adds goal 32 for [sleep](sleep.md), or goal 18 for the sit, at priority 99 (`0x5ca6e0–0x5ca9e2`).
 
@@ -1407,6 +1407,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ## Bugs
 
+- [A baby could miss a soft landing or a nearby bottle](bugs/port/landing-near-toys.md)
 - [Babies overlooked loose treats and cabinet toys repeated a size](bugs/port/small-gifts.md)
 - [The Record Player and instruments drifted off the house clock](bugs/port/music-clock.md)
 - [A baby could miss a toy offered just after landing](bugs/port/offer-clock.md)

@@ -2826,8 +2826,9 @@ test("a script that looks at the player aims the head again when its next action
   }
 });
 
-function landingBy(toys, turn, watch) {
+function landingBy(toys, turn, watch, prepare) {
   const baby = idleBaby({live: true, crawl: true, clothes: true, toys, words: [turn, watch * 4]});
+  prepare?.(baby);
   // Give the turn time to settle after the initial rotation in the hand.
   for (let i = 2; i <= 24; i++) baby.nodes["landing-" + i] = baby.nodes["landing-1"];
   baby.press();
@@ -2852,6 +2853,28 @@ test("a near landing turns to the first closest toy and draws separately whether
     assert.equal(baby.turn(), "32");
     assert.deepEqual(baby.looks().at(-1), watches ? ["follow", [560, 620]] : ["user"]);
     assert.deepEqual(baby.words, []);
+  }
+});
+
+test("a landing can follow loose feeding tools, jars and discs ahead of farther room toys", () => {
+  for (const [item, details] of [["bottle", {nippleBall: "0,-12"}], ["spoon", {mouthBall: "0,-12"}],
+                                 ["jar", {foodKind: "banana-food-jar"}], ["record", null]]) {
+    const closer = details ? feedingObject(item, details, 460, 630) : looseRecord(item, 460, 630);
+    const baby = landingBy([movableToy(580, 670)], 40, 0, page => {
+      if (details) {
+        showFeedingObjects(page, feedingObject("stored", {...details, chestSlot: "0"}, 501, 591),
+          feedingObject("on-tray", {...details, chairSlot: "0"}, 501, 592), closer);
+      } else {
+        const query = page.scene.querySelectorAll;
+        page.scene.querySelectorAll = selector => selector.includes("[data-record-layer]") ?
+          [...query(selector), closer] : query(selector);
+      }
+    });
+    assert.deepEqual(baby.looks().at(-1), ["follow", [460, 630]], item);
+    closer.setAttribute("transform", "translate(515 625)");
+    baby.updates(24);
+    assert.deepEqual(baby.looks().at(-1), ["follow", [515, 625]], item);
+    assert.equal(baby.turn(), "32", item);
   }
 });
 

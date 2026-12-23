@@ -757,7 +757,7 @@ test("a crib in the house plays the cry before the baby's chosen gesture and kee
 });
 
 function roomPillow(kind = "blue-pillow") {
-  return {id: "attic-" + kind, dataset: {toyKind: kind, drawRect: "-50,-20,50,20"}, x: 300, y: 635,
+  return {id: "attic-" + kind, dataset: {toyKind: kind, toySize: "100", drawRect: "-50,-20,50,20"}, x: 300, y: 635,
           getAttribute(key) { return key === "transform" ? `translate(${this.x} ${this.y})` : null; }};
 }
 
@@ -779,6 +779,20 @@ test("a pillow takes the bottom of the baby's rectangle only once it reaches the
   for (const [x, y] of [[210, 583], [389, 637]]) assert.equal(onPillow(x, y), true);
   for (const [x, y] of [[209, 605], [390, 605], [300, 582], [300, 638]]) assert.equal(onPillow(x, y), false);
   assert.equal(onPillow(300, 605, "floor-piano"), false);
+});
+
+test("a baby also settles on a full-size soft toy, with both thresholds inclusive", () => {
+  for (const [kind, size, soft, sits] of [["sponge", 100, 80, true], ["towel", 100, undefined, true],
+      ["sponge", 100, 75, true], ["blue-pillow", 100, 74, false], ["white-pillow", 99, 100, false],
+      ["rag", 20, 90, false], ["clown-doll", 75, 100, false], ["big-teddy-bear", 100, undefined, false]]) {
+    const toy = roomPillow(kind);
+    toy.dataset.toySize = String(size);
+    if (soft !== undefined) toy.dataset.toyAdjectives = [...Array(23).fill(-1), soft].join(",");
+    const baby = sitOnPillow(toy);
+    baby.ticks(26);
+    assert.equal(baby.kinds("resume").includes("onPillow"), sits, kind);
+    assert.deepEqual(baby.kinds("toy-used"), sits ? [{toy: toy.id, room: true}] : [], kind);
+  }
 });
 
 test("a landing presses the pillow on the tenth contact update and the baby can repeat the sit", () => {

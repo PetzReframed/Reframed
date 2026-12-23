@@ -607,6 +607,10 @@ function refusesToy(sprite, traitFive, percent) {
 // three washing toys (babyz/sleep.md#sleeping-on-the-floor). Big Teddy Bear does not set it.
 const SOFT_TOYS = new Set(["white-pillow", "blue-pillow", "teddy-bear", "panda-bear", "clown-doll",
                            "pink-rag-doll", "brown-rag-doll", "rag", "sponge", "towel"]);
+function softToy(toy) {
+  const soft = toyRating(toy, 23);
+  return soft === undefined ? SOFT_TOYS.has(toy.dataset?.toyKind) : soft >= 75;
+}
 function sleepGoal(energy, weight = 25) {
   // Below energy 10 the factor of ten applies after adding the attitude match (0x54d644, 0x54d6ee).
   return {name: "sleep", weight: energy < 10 ? 10 * weight : weight, priority: energy < 10 ? 99 : 75};
@@ -751,8 +755,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // sprite. Only then does it require Soft at least 75 and an empty second sprite (0x54d324-0x54d384).
   if (canSleep && inset && !prop && !strong && !refusesToy(sprite, traitFive, percent) &&
       afterLook && event === 21 && !cursor && !inHand && energy < 30) {
-    const toy = sprite.toy ?? sprite, soft = toyRating(toy, 23);
-    if (soft === undefined ? SOFT_TOYS.has(toy.dataset?.toyKind) : soft >= 75) {
+    const toy = sprite.toy ?? sprite;
+    if (softToy(toy)) {
       found.push({...sleepGoal(energy, 25 + matchToy()), sprite: toy});
     }
   }
@@ -3689,10 +3693,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The first closest toy in front wins, strictly inside 150 pixels (0x53c3f8-0x53c6d8).
     const from = drawPoint(drawRect());
     let closest = null, distance = 150;
-    for (const toy of shownToys({trays: true})) {
-      const data = toy.dataset, values = data.toyAdjectives?.split(",", 3);
-      if ((values && (Number(values[0]) !== 6 || Number(values[2]) === 31)) || data.chestSlot !== undefined ||
-          (data.chairSlot !== undefined && !rootedToy(toy)) || !measurable(toy)) continue;
+    for (const toy of areaToys({rootedOnTray: true})) {
+      if (toy.dataset.chestSlot !== undefined || toy.dataset.shelfSlot !== undefined) continue;
       const to = drawPoint(heldRect(toy));
       const gap = Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]));
       if (gap >= distance) continue;
@@ -6956,13 +6958,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function dropOnPillow(frameId, asleep) {
     // GetPillowWeAreDroppedOn tests the bottom of the held baby's rectangle at its middle x, once that
-    // bottom reaches the room's horizon. The White and Blue Pillows meet the size and softness tests
+    // bottom reaches the room's horizon. It checks size and softness, including the Sponge and Towel
     // (VA 0x5da1ac-0x5da232, 0x5da2cf-0x5da39d, 0x5da402-0x5da46d).
     if (!scripts?.pillow) return false;
     const box = drawRect(), [x] = drawPoint(box);
     if (box[3] < floorAt(x)) return false;
     const pillow = shownToys().find(toy => {
-      if (TOY_TYPES[toy.dataset.toyKind] !== 40) return false;
+      const size = Number(toy.dataset.toySize ?? toyRating(toy, 8));
+      if (!(size >= 100) || !softToy(toy)) return false;
       const [left, top, right, bottom] = heldRect(toy);
       return x >= left - 40 && x < right + 40 && box[3] >= top - 50 && box[3] < bottom;
     });
@@ -8491,11 +8494,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function byDepth(a, b) {
     return drawLevel(a) - drawLevel(b);
   }
-  function areaToys() {
+  function areaToys({rootedOnTray = false} = {}) {
     // GetAllToys(0, 0, list, 0, 0) uses the Area's draw order (GetHostList, 0x5e41ef).
     // Collect the separate layers before a collision can move or release a sprite.
-    return [...shownToys({records: true}), ...looseFeedingToys()].filter(toy => roomToyKind(toy) &&
-      toy.dataset.chairSlot === undefined && toy.dataset.blockStructure !== "member" && measurable(toy)).sort(byDepth);
+    return [...shownToys({records: true, trays: rootedOnTray}), ...looseFeedingToys()].filter(toy => roomToyKind(toy) &&
+      (toy.dataset.chairSlot === undefined || (rootedOnTray && rootedToy(toy))) &&
+      toy.dataset.blockStructure !== "member" && measurable(toy)).sort(byDepth);
   }
   function roomToyKind(toy) {
     // The ordinary GetAllToys match is kind 6 except type 31 (0x5d70e7–0x5d7172).
