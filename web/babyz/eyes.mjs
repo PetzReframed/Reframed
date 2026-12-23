@@ -36,11 +36,13 @@ export function createEyelids() {
     step() { advanceEyelidChannels(lids, target, velocities); },
     // Aims the lids at an expression. `now` puts them there at once, as SetFudgerNow does.
     ask(expression, tired = 0, now = false) {
-      const [closure, slant = target.leftSlant] = EXPRESSIONS[expression](tired);
-      Object.assign(target, {leftClosure: closure, rightClosure: closure, leftSlant: slant, rightSlant: slant});
+      const [closure, slant] = EXPRESSIONS[expression](tired);
+      const requested = {leftClosure: closure, rightClosure: closure};
+      if (slant !== undefined) Object.assign(requested, {leftSlant: slant, rightSlant: slant});
+      Object.assign(target, requested);
       if (!now) return;
-      Object.assign(lids, target);
-      for (const channel of Object.keys(velocities)) velocities[channel] = 0;
+      Object.assign(lids, requested);
+      for (const channel of Object.keys(requested)) velocities[channel] = 0;
     },
     // Aims the fudger of a type, as a script's setFudgerTarget2 does. Other fudgers than the lids' are not drawn.
     aim(fudger, value) {

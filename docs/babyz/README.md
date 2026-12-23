@@ -540,6 +540,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Changing rooms delayed a full baby's diaper countdown](bugs/port/diaper-entry-delay.md) | The first 2,520 updates include the brief wait at each door. |
 | [A retake could prevent Restore after dressing a baby](bugs/port/overlapping-accessories.md) | Retakes draw overlapping garments in the same order the downloaded baby will wear them. |
 | [Babies overlooked loose treats and cabinet toys repeated a size](bugs/port/small-gifts.md) | Cookies and crackers count as small gifts. New shelf copies can differ from the toys already in the room. |
+| [An empty room could turn a baby around](bugs/port/live-pose-after-travel.md) | Room changes keep the drawing and click areas together. A glance updates even when the body stays still. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

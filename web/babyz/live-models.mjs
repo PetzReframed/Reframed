@@ -1156,6 +1156,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   });
   const look = createLook(form?.head);
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
+  const places = doc.querySelectorAll("#room-entry-pose, use[data-house-baby]");
+  const currentPlace = () => places.length === 1 ? places[0] : doc.getElementById("room-entry-pose");
   // The turns and the layers each group's data from the balls was last worked out with, and the baby's depth order.
   const written = new WeakMap();
   let depthOrder = null;
@@ -1182,7 +1184,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   function redraw() {
     dressed = appearance();
     dressing++;
-    for (const place of Array.from(shown.keys())) show(place);
+    const place = currentPlace();
+    if (place) show(place);
   }
   const layersOf = place => place.getAttribute("data-layers") ?? "";
   // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
@@ -1286,6 +1289,11 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       }
     }
     drawEyes(frame);
+    // All rooms use this baby's same SVG groups. Returning to another room
+    // that referenced this group must repaint its turn and hit areas.
+    for (const [other, previous] of shown) {
+      if (other !== place && previous.group === group) shown.delete(other);
+    }
     shown.set(place, frame);
     // A live frame that no place shows any more gives its shapes up, as it is drawn again when it is next shown. The
     // page would otherwise gather about a hundred elements for each of the baby's frames as it plays.
@@ -1320,6 +1328,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     const {torsoTarget, armTarget} = event.detail;
     look.step(sight(place, torsoTarget, armTarget), torsoTarget, armTarget);
     const last = shown.get(place), now = show(place);
+    if (last === now) drawEyes(now);
     if (now.head) event.detail.head = now.head;
     if (last?.number !== undefined && (last.turn !== now.turn || last.roll !== now.roll)) {
       const before = last.torsoTurn || last.armTurn ? {...dressed, torsoTurn: last.torsoTurn, armTurn: last.armTurn} : dressed;
@@ -1328,10 +1337,15 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     }
   });
   // A mutation is delivered before the page draws again, so a frame is in place by the time the page shows it.
-  const observer = new MutationObserver(records => records.forEach(record => show(record.target)));
-  for (const place of doc.querySelectorAll("#room-entry-pose, use[data-house-baby]")) {
+  const observer = new MutationObserver(records => {
+    // A queued mutation from the previous room must not replace the active
+    // drawing. Explicit frame requests still prepare hidden arrivals and cribs.
+    const current = currentPlace();
+    if (records.some(record => record.target === current)) show(current);
+  });
+  for (const place of places) {
     observer.observe(place, {attributeFilter: ["href", "data-layers", "data-held-ball"]});
-    show(place);
+    if (place === currentPlace()) show(place);
   }
   if (wardrobe) {
     doc.addEventListener("babyz-baby-clothes", ({detail}) => {

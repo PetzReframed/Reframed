@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {drawEye} from "../../web/babyz/ball-model-drawing.mjs";
-import {createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
+import {createEyelids, createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
 import {eyelidHeightRows} from "../../web/shared/eyelids.js";
 
 // Draws that keep a blink three updates long and the next one 129 updates away.
@@ -73,6 +73,26 @@ test("a script aims one lid at a time, and no other fudger moves them", () => {
   eyes.aim(4, 100);
   steps(eyes, 12);
   assert.deepEqual(eyes.lids, {leftClosure: 33, rightClosure: 60, leftSlant: -28, rightSlant: 5});
+});
+
+test("closing the eyes leaves both scripted slants moving independently, even for immediate closure", () => {
+  for (const now of [false, true]) {
+    const eyes = createEyelids(), moving = createEyelids();
+    for (const pair of [eyes, moving]) {
+      pair.aim(17, 5);
+      pair.aim(18, -28);
+      pair.step();
+    }
+    eyes.ask("closed", 0, now);
+    for (let i = 0; i < 16; i++) {
+      assert.equal(eyes.lids.leftSlant, moving.lids.leftSlant);
+      assert.equal(eyes.lids.rightSlant, moving.lids.rightSlant);
+      if (now) assert.equal(eyes.lids.leftClosure, 100);
+      eyes.step();
+      moving.step();
+    }
+    assert.deepEqual(eyes.lids, {leftClosure: 100, rightClosure: 100, leftSlant: -28, rightSlant: 5});
+  }
 });
 
 test("each blink is heard as it shuts and opens the lids, and keeps the count it is given back", () => {

@@ -865,6 +865,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | [A missing bitmap hid saved details](bugs/port/missing-bitmap-fill.md) | The body, extra curls and paint keep their own fill even when the corresponding texture is missing. |
 | [A pattern turned despite a saved texture lock](bugs/port/fixed-textures.md) | A saved baby can keep one or all of its textures still while turning. |
 | [Retaking a picture lost the saved pose](bugs/port/saved-portrait-pose.md) | The retake and Babyz menu use the saved head angles, gaze and eyelids when the matching frame is available. |
+| [An empty room could turn a baby around](bugs/port/live-pose-after-travel.md) | Room changes keep the drawing and click areas together. A glance updates even when the body stays still. |
 | [The entry pose missed its first eyelid expression](bugs/port/entry-eyelids.md) | Each baby asks for the entry expression once while playing the opening action. |
 | [A baby could set off with both eyes shut](bugs/port/walking-with-shut-eyes.md) | Starting a walk or crawl reopens two closed eyes on an awake baby. |
 | [Drawing an iris without a ring could stop a portrait](bugs/port/iris-without-a-ring.md) | An iris with no outline now uses just its fill colour. |
