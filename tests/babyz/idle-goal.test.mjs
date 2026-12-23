@@ -1866,10 +1866,11 @@ test("a baby gathers a loose toy, crawls with it and puts it down by the chosen 
 });
 
 function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false, poop = false,
-                        drinking = false, reaction = false, tool = null, pillow = null, ledge = null} = {}) {
+                        drinking = false, reaction = false, tool = null, pillow = null, ledge = null, chairSlot} = {}) {
   const toy = tool ?? movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
     walk: true, play: true, hold: true, carry: true, greetings: true, standing: reaction, toys: tool ? [] : [toy],
     now: () => 4_000_000};
+  if (chairSlot !== undefined) toy.dataset.chairSlot = chairSlot;
   const left = idleBaby({...options, poop, stored: {development: `1,0,0,${grasp}`}, words: Array(800).fill(0)});
   const drawLeft = left.handlers["babyz-draw-order"];
   const feeding = drinking && floorBottle(50, left);
@@ -2128,7 +2129,7 @@ test("after a hit the other baby must have thrown more recently and over ten who
 });
 
 function giftPair({sizes = [], speech = false, busy = false, strength = 75, carry = false, stage = 0,
-                   foods = [], dictionary = lesson, choice = 0, prefix = "", pillow = null, ledge = null}) {
+                   foods = [], dictionary = lesson, choice = 0, prefix = "", pillow = null, ledge = null, chairSlot}) {
   let seconds = 142;
   const toys = [];
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
@@ -2156,6 +2157,7 @@ function giftPair({sizes = [], speech = false, busy = false, strength = 75, carr
     const toy = movableToy(500, 690, size);
     toy.id = "toy-" + size;
     toy.dataset.toyKind = "pink-rag-doll";
+    if (chairSlot !== undefined) toy.dataset.chairSlot = chairSlot;
     for (const baby of [left, right]) {
       baby.nodes[toy.id] = toy;
       baby.state.attention.noticed.set(toy, Infinity);
@@ -2437,6 +2439,43 @@ test("a Kitchen gift or rivalry throw skips containers, tray and stored copies a
   assert.ok(!left.resumes().includes("bringSpriteToSprite"));
   for (const tool of foods) {
     assert.ok(!directedThrow({tool}).left.resumes().includes("throwSpriteAtSprite"), tool.id);
+  }
+});
+
+test("gifts, rivalry throws and gathering skip ordinary toys on either high chair tray", () => {
+  for (const chairSlot of ["0", "4"]) {
+    const toy = movableToy(500, 690, 40);
+    toy.dataset.chairSlot = chairSlot;
+    assert.notEqual(collectingBaby({toy}).resumes()[0], "hoardSprites");
+    assert.ok(!directedThrow({chairSlot}).left.resumes().includes("throwSpriteAtSprite"));
+    assert.ok(!giftPair({sizes: [40], chairSlot}).left.resumes().includes("bringSpriteToSprite"));
+    // A small toy on the tray must still allow the second search for a larger loose gift.
+    const spoon = kitchenGift("spoon");
+    const {left} = giftPair({sizes: [40], chairSlot, foods: [spoon]});
+    left.updates(32);
+    assert.deepEqual(left.sent("toy-baby-hold"), [{toy: spoon.id}]);
+  }
+});
+
+test("a toy set on a high chair tray during a gift, rivalry or gathering reach stays there", () => {
+  for (const chairSlot of ["0", "4"]) {
+    const gift = giftPair({sizes: [40]}).left, rival = directedThrow().left;
+    const toy = movableToy(500, 690);
+    for (const [baby, item, goal] of [[gift, gift.nodes["toy-40"], "bringSpriteToSprite"],
+                                     [rival, rival.nodes.ball, "throwSpriteAtSprite"],
+                                     [collectingBaby({toy}), toy, "hoardSprites"]]) {
+      assert.equal(baby.resumes().at(-1), goal);
+      // Cue 2 has already found a reachable toy. Only the host changes before the hands close.
+      for (let i = 0; i < 12 && baby.href() !== "#pick-247-2"; i++) baby.update();
+      assert.equal(baby.href(), "#pick-247-2", goal);
+      item.dataset.chairSlot = chairSlot;
+      baby.updates(4);
+      assert.deepEqual(baby.sent("toy-baby-hold"), [], goal);
+      assert.deepEqual(baby.sent("toy-used"), [], goal);
+      assert.deepEqual(baby.sent("toy-baby-drop"), [], goal);
+      assert.equal(item.dataset.chairSlot, chairSlot);
+      assert.equal(item.getAttribute("transform"), "translate(500 690)");
+    }
   }
 });
 
@@ -3177,6 +3216,22 @@ test("ordinary idle play draws among copies of familiar classes, even at zero or
   assert.deepEqual(pick(0, 24, true), [{toy: "first"}]);
   // A preview without the investigation actions keeps ordinary play available.
   assert.deepEqual(pick(0, 0, false, false), [{toy: "rattle"}]);
+});
+
+test("ordinary play and favorite searches pick a loose copy ahead of one on a high chair tray", () => {
+  for (const favorite of [false, true]) {
+    const tray = discoveryToy("tray"), loose = discoveryToy("loose");
+    tray.dataset.chairSlot = "3";
+    // A single favorite passes the 25 percent check. An ordinary draw selects the first match.
+    const draws = favorite ? [100] : [0, 0];
+    const baby = idleBaby({toys: [tray, loose], entry: "24,24", crawl: true, live: true, spins: true,
+                           walk: true, play: true, stored: favorite ? {favoriteToys: "88"} : null,
+                           words: [0, ...draws, ...PLAY_WORDS.slice(3), ...Array(20).fill(0)]});
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.updates(5);
+    assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: loose.id}]);
+  }
 });
 
 test("ordinary play can pick up a familiar Spoon while an unfamiliar Bottle waits for investigation", () => {
@@ -6299,9 +6354,12 @@ test("the block search picks the first nearest loose block and carries it into b
   });
   blocks[0].dataset.blockStructure = "host";
   blocks[1].dataset.blockStructure = "member";
+  const tray = movableToy(500, 652, 35);
+  tray.id = "tray-block";
+  Object.assign(tray.dataset, {toyKind: "block", chairSlot: "1"});
   // After the ordinary toy filter's three draws, 451 takes goal 21 just before goal 23.
   // The last two distances round to 40, so the earlier one wins.
-  const baby = idleBaby({toys: blocks, entry: "24,24", stored: {development: "1,0,0,0"},
+  const baby = idleBaby({toys: [tray, ...blocks], entry: "24,24", stored: {development: "1,0,0,0"},
                          crawl: true, live: true, spins: true, walk: true, play: true, hold: true, blocks: true,
                          words: [0, 0, 0, 1804, ...Array(300).fill(200)]});
   baby.moveTo(500, 650);
@@ -9134,10 +9192,10 @@ test("a bottle that leaves with a playmate is no longer a match for milk", () =>
   assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
 });
 
-function lookingAround({foods, visitors, shared} = {}) {
+function lookingAround({foods, visitors, shared, toys} = {}) {
   // The playmate's doll also draws for the shelf and the ordinary toy. Draw 251 starts Look Around.
   const baby = idleBaby({entry: "24,24", crawl: true, live: true, spins: true, walk: true, play: true, hold: true,
-                         shared, prefix: shared ? "playmate2-" : "",
+                         toys, shared, prefix: shared ? "playmate2-" : "",
                          words: [0, ...(shared ? [0, 0] : []), 1004, ...Array(300).fill(0)]});
   if (foods) showFeedingObjects(baby, ...foods);
   if (visitors) showVisitors(baby, visitors);
@@ -9156,7 +9214,9 @@ test("Look Around skips Milk Bottles in the chest, tray and tub and leads to a l
   stored.setAttribute("transform", "translate(250 690)");
   tray.setAttribute("transform", "translate(850 690)");
   floating.setAttribute("transform", "translate(400 690)");
-  const baby = lookingAround({foods: [stored, tray, floating, bottle]});
+  const ball = movableToy(600, 690);
+  ball.dataset.chairSlot = "4";
+  const baby = lookingAround({foods: [stored, tray, floating, bottle], toys: [ball]});
   assert.deepEqual(baby.looks().at(-1), ["follow", [500, 690]]);
   baby.update();
   baby.words.fill(396);

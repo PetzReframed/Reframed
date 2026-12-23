@@ -3666,7 +3666,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The first closest toy in front wins, strictly inside 150 pixels (0x53c3f8-0x53c6d8).
     const from = drawPoint(drawRect());
     let closest = null, distance = 150;
-    for (const toy of shownToys()) {
+    for (const toy of shownToys({trays: true})) {
       const data = toy.dataset, values = data.toyAdjectives?.split(",", 3);
       if ((values && (Number(values[0]) !== 6 || Number(values[2]) === 31)) || data.chestSlot !== undefined ||
           (data.chairSlot !== undefined && !rootedToy(toy)) || !measurable(toy)) continue;
@@ -6820,7 +6820,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // then type 8, a jar or bowl (0x53abf3-0x53ad42, 0x53af46-0x53b236). An asleep baby skips these drops.
     const ball = scripts?.toyLanding?.ball, scoops = scripts?.frames[671] && pick?.holdBall;
     if (ball === undefined || !(playsMusic || blocksLive || readsBooks || scoops)) return false;
-    const rect = drawRect(), [x, y] = drawPoint(rect), toys = shownToys();
+    const rect = drawRect(), [x, y] = drawPoint(rect), toys = shownToys({trays: true});
     // GetSpecialSpriteDroppedOn gives the container and the instruments the same box (0x5930e9-0x59318e).
     function droppedOn(toy, bottom = 10) {
       const [tx, ty] = drawPoint(heldRect(toy));
@@ -8439,12 +8439,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return [box.x, box.y, box.x + box.width, box.y + box.height];
   };
   // The movable toys shown in the baby's room. The Kitchen and visiting animals have their own layers.
-  function shownToys(includeRecords = false) {
+  // GetAllToys searches the Area and characters (0x5d721d–0x5d73c5). It does not descend into a
+  // high chair's host (0x62d6da, 0x5e3f8b). The hand still belongs to the Area.
+  function shownToys({records = false, trays = false} = {}) {
     let selector = ".movable-toy:not([display]) [data-toy-kind], [data-record-player]:not([display])";
     // A loose disc has its own layer. The cabinet and turntable draw their discs inside a group.
-    if (includeRecords) selector += ", [data-record-layer] > [data-record]:not([display]):not([data-chair-slot])";
+    if (records) selector += ", [data-record-layer] > [data-record]:not([display]):not([data-chair-slot])";
     return Array.from(scene.querySelectorAll?.(selector) ?? [])
       .filter(toy => toy.dataset?.tubSlot === undefined && toy.dataset?.cribX === undefined &&
+                     (trays || toy.dataset?.chairSlot === undefined || inHand(toy)) &&
                      (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
   }
   function byDepth(a, b) {
@@ -8453,7 +8456,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function areaToys() {
     // GetAllToys(0, 0, list, 0, 0) uses the Area's draw order (GetHostList, 0x5e41ef).
     // Collect the separate layers before a collision can move or release a sprite.
-    return [...shownToys(true), ...looseFeedingToys()].filter(toy => roomToyKind(toy) &&
+    return [...shownToys({records: true}), ...looseFeedingToys()].filter(toy => roomToyKind(toy) &&
       toy.dataset.chairSlot === undefined && toy.dataset.blockStructure !== "member" && measurable(toy)).sort(byDepth);
   }
   function roomToyKind(toy) {
@@ -8560,7 +8563,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (inHand(toy)) return !toy.dataset.nippleBall || Boolean(toy.dataset.hand);
       return goal.id !== 34 && looseFeedingToy(toy);
     }
-    return shownToys(toy?.dataset?.record !== undefined).includes(toy);
+    // Check again during a reach. The player can put a gift or projectile on a tray
+    // before the hands close (0x543548, 0x54f99f, 0x56fb4f). Seated reaches use their own slots.
+    return shownToys({records: toy?.dataset?.record !== undefined, trays: inChair()}).includes(toy);
   }
   function rootedToy(toy) {
     // GetRooted (slot +0x334) of a toy: true only for a live plant (playFilter).
@@ -8601,7 +8606,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function findWantedToy(concept, {teaching, play} = {}) {
     // GenericFindDesktopConceptMatch (0x594b40–0x594eb6) keeps the first match on a tie.
     // The room list comes before the possessions of characters.
-    const toys = shownToys(concept === 104);
+    const toys = shownToys({records: concept === 104});
     if (concept >= BOTTLE_CONCEPT && concept <= 116) toys.push(...looseFeedingToys(teaching));
     // A grabbed movable toy stays in the Area (0x640643–0x640745). A lesson
     // can also name the learner's own copy among the possessions (0x5d73ba).

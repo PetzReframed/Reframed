@@ -1521,6 +1521,7 @@ These deviations remain:
 | [Babies kept reacting to a stored Record Player](bugs/port/record-player-put-away-during-dance.md) | Putting the player away ends the reaction without a final watch. |
 | [A baby on a pillow missed the Record Player](bugs/port/record-player-on-a-pillow.md) | A baby can leave the sit to dance. A song already playing can let the baby return to the sit. |
 | [A baby could abandon a word lesson for a new request](bugs/port/interrupted-word-practice.md) | A baby can finish responding to a word or No while an ordinary request or a due diaper waits. |
+| [A baby on the floor could take a toy from a high chair](bugs/port/tray-toy-search.md) | A reach stops if the toy moves onto a tray before the baby takes it. |
 | [Babies passed over Spoons and Milk Bottles when choosing gifts](bugs/port/kitchen-gifts.md) | A loose Spoon or Milk Bottle can be offered or thrown to a playmate, or gathered with other toys. |
 | [A baby brought toys to the player in silence](bugs/port/bringing-a-toy-to-the-hand.md) | A baby can name the toy on the way, look at the player or follow the pointer, and repeat the word before putting the toy down. |
 | [A baby missed a wanted toy in a playmate's hand](bugs/port/wanted-toy-with-playmate.md) | The baby can approach the toy and pick it up if the playmate puts it down. |
