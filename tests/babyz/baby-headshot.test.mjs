@@ -94,6 +94,27 @@ test("a retake uses the saved pose and separate eyelids only for the matching ba
   assert.deepEqual(babyHeadshot(model, {appearance: "AB"}), stock);
 });
 
+test("a saved portrait wraps body and head angles without changing the eye targets or the save", () => {
+  const model = house();
+  const read = (angles, target = "3, -1") => {
+    const cacheText = ["[Little one]", "AB.lnz", "[Head Shot]", 1123, ...angles, "84, 22", "9, -20", target, ""].join("\n");
+    const save = fullBaby({cacheText}), original = save.slice();
+    const {materials} = savedBabyLayout(save);
+    assert.deepEqual(save, original);
+    return materials;
+  };
+  const signed = read([-43, 7, -2, 43, -10, 8]);
+  const wrapped = read([213, -249, 254, -213, 246, -248]);
+  assert.deepEqual(wrapped.headShot, signed.headShot);
+  const picture = materials => babyHeadshot(model, {appearance: "AB", materials});
+  const expected = picture(signed);
+  assert.ok(expected);
+  assert.deepEqual(picture(wrapped), expected);
+  assert.deepEqual(read([256, -256, 128, -128, 256, -256], "213, -246").headShot,
+    {...signed.headShot, yaw: 0, roll: 0, tilt: 128, head: [-128, 0, 0], iris: [213, -246]});
+  assert.equal(read([257, 0, 0, 0, 0, 0]).headShot, undefined);
+});
+
 test("missing or unsupported portrait data gives the save writer no replacement", () => {
   const model = house();
   assert.equal(houseHeadshot({getElementById: () => null}), null);

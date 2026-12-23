@@ -1,5 +1,6 @@
 // PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
 // Only a complete walk of both babies can authorize edits to variable-length records.
+import {normalizePetzAngle} from "../shared/native-arithmetic.js";
 import {validFamiliarToys} from "./adoption-tail.mjs";
 import {hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 
@@ -55,7 +56,9 @@ function savedHeadShot(rows) {
   const [number, yaw, roll, tilt, turn, nod, cock, rightClosure, leftClosure, rightSlant, leftSlant, x, y] = values;
   if (number < 0 || [yaw, roll, tilt, turn, nod, cock, rightSlant, leftSlant, x, y].some(n => Math.abs(n) > 256) ||
       [rightClosure, leftClosure].some(n => n < 0 || n > 100)) return;
-  return {number, yaw, roll, tilt, head: [turn, nod, cock],
+  // A full turn is 256. The renderer takes signed half-turns for the body and head only.
+  return {number, yaw: normalizePetzAngle(yaw), roll: normalizePetzAngle(roll), tilt: normalizePetzAngle(tilt),
+          head: [turn, nod, cock].map(normalizePetzAngle),
           lids: {rightClosure, leftClosure, rightSlant, leftSlant}, iris: [x, y]};
 }
 
