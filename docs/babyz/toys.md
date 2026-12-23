@@ -1407,6 +1407,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 ## Bugs
 
+- [Copies of a toy could lose the traits a baby compares](bugs/port/toy-play-traits.md)
 - [A baby could miss a soft landing or a nearby bottle](bugs/port/landing-near-toys.md)
 - [Babies overlooked loose treats and cabinet toys repeated a size](bugs/port/small-gifts.md)
 - [The Record Player and instruments drifted off the house clock](bugs/port/music-clock.md)

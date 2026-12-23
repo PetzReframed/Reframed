@@ -248,7 +248,7 @@ test("the Towel scrubs the baby it overlaps in the hand as the Rag does, held by
   pagehide();
   assert.deepEqual([sounds.at(-1), shown()], ["babyz-towel-drop", ["RestingA 0"]]);
   assert.deepEqual(JSON.parse(records.get("babyz:Clothes Closet:toy:clothes-closet-towel")),
-                   {rect: [190, 100, 226, 136], friction: 80, elasticity: 10});
+                   {rect: [190, 100, 226, 136], friction: 80, elasticity: 10, adjectives: [4, 90, 80, 40]});
 });
 
 test("a Towel scrubs only the upper half of a baby that the tub holds", () => {
@@ -332,7 +332,8 @@ test("the Blue Brush strokes the top of the baby's head, once each time its Used
   pagehide();
   assert.deepEqual([sounds.at(-1), shown()], ["babyz-blue-brush-drop", ["RestingA 0"]]);
   assert.deepEqual(JSON.parse(records.get("babyz:Clothes Closet:toy:clothes-closet-blue-brush-closet-1")),
-                   {rect: [190, 60, 226, 96], friction: 29, elasticity: 15, size: 40});
+                   {rect: [190, 60, 226, 96], friction: 29, elasticity: 15, size: 40,
+                    adjectives: [55, 15, 15, 15, 90, 90]});
 });
 
 test("the Blue Brush tests each visitor's own ball 35", () => {

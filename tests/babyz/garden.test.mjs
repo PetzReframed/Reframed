@@ -218,7 +218,7 @@ test("the Watering Can pours while the hand holds it over the baby, and ends its
     event => "babyz-watering-can-" + event));
   assert.deepEqual([shown(can), idle()], [["RestingA 0"], true]);
   assert.deepEqual(JSON.parse(records.get("babyz:Back Yard:toy:back-yard-watering-can")),
-                   {rect: [167, 80, 203, 116], friction: 28, elasticity: 15});
+                   {rect: [167, 80, 203, 116], friction: 28, elasticity: 15, adjectives: [90]});
 });
 
 test("the chest starts a pour on its own and a hidden chest does not", () => {

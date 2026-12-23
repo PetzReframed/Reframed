@@ -738,6 +738,17 @@ FRESH_TOY_ADJECTIVES = {
     "Plane": {6: 0, 7: 8},
     "Intercom": {2: 32, 6: 0, 7: 8},
     "Rubber Ducky": {2: 14, 6: 0, 7: 10, 29: 50},
+    "Rag": {2: 44, 6: 0, 7: 8},
+    "Sponge": {2: 49, 6: 0, 7: 8},
+    "Towel": {2: 56, 6: 0, 7: 8},
+    "Blue Brush": {2: 9, 6: 5, 7: 12},
+    "Medicine Dropper": {2: 35, 6: 0, 7: 13, 16: 100},
+    "Medicine Bottle": {2: 34, 6: 0, 7: 13},
+    "Thermometer": {2: 54, 6: 0, 7: 8},
+    "Cracker Box": {2: 53, 6: 9},
+    "Cookie Jar": {2: 53, 6: 9},
+    "Cuckoo Clock": {2: 15, 6: 9, 7: 12},
+    "Watering Can": {2: 58, 6: 10, 7: 13},
     "Stuffed Man": {2: 14, 6: 0, 7: 10, 29: 50},
     "Dogz Plush": {2: 23, 6: 9, 7: 10, 29: 50},
     "Catz Plush": {2: 13, 6: 8, 7: 10, 29: 50},
@@ -916,7 +927,9 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         if hidden and not larger_only:
             settings += ' data-closet-model=""'
     adjectives = placement.adjectives if placement is not None else ()
-    if not adjectives and (fixed := FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name)):
+    fixed = ({2: 55, 6: 9, 12: 100} if toy_name in TREATS else
+             FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name))
+    if not adjectives and fixed:
         # InitToy sets kind 6. AlpoSprite starts with gravity 50, floor offset 0 and slot 38 at 0.
         values = {0: 6, 8: size if size is not None else -1, 21: NEW_TOY_GRAVITY.get(toy_name, 50), 22: 0, 38: 0, **fixed}
         adjectives = tuple(values.get(i, -1) for i in range(39))

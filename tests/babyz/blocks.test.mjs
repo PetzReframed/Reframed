@@ -417,7 +417,8 @@ test("a press on the bucket's top gives the hand a block, and one below it carri
   block.listeners.pointerup({...HAND, clientX: 400, clientY: 600, timeStamp: 31});
   assert.deepEqual([place(block), shown(block), sounds.at(-1)], [[100, 300], ["ShortRollB29 0"], "babyz-block-drop"]);
   assert.deepEqual(record(records, block),
-                   {rect: [100, 300, 132, 333], friction: 28, elasticity: 35, size: 35, face: 0});
+                   {rect: [100, 300, 132, 333], friction: 28, elasticity: 35, size: 35,
+                   adjectives: [35, 90, 15, 35], face: 0});
   // The row 35 below the bucket's top is no longer the block's: the hand takes the bucket there.
   sounds.length = 0;
   bucket.listeners.pointerdown({...HAND, clientX: 430, clientY: 385});
@@ -437,7 +438,8 @@ test("a block let go gently above another one stands on it, and their records ke
   assert.deepEqual([inStructure(base), inStructure(top)], [true, true]);
   // The upper block is drawn after the lower one.
   assert.ok(toys.indexOf(top) > toys.indexOf(base));
-  assert.deepEqual(record(records, top), {rect: [100, 275, 132, 308], friction: 28, elasticity: 35, size: 35, face: 0,
+  assert.deepEqual(record(records, top), {rect: [100, 275, 132, 308], friction: 28, elasticity: 35, size: 35,
+                   adjectives: [35, 90, 15, 35], face: 0,
                                          stack: base.id});
   assert.equal("stack" in record(records, base), false);
   // A block let go gently beside the base, 3 pixels from it and 2 above its line, comes down to that line.

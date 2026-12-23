@@ -299,7 +299,8 @@ test("a slow release rests the Rattle, which turns back to its resting roll on i
   assert.equal(rattle.transform, "translate(100 155)");
   assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-drop", "babyz-rattle-plastic"]);
   // The Rattle's initializer sets the friction 40 and draws a bounce of 45 to 55.
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 144, 120, 166], friction: 40, elasticity: 45});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 144, 120, 166], friction: 40, elasticity: 45,
+                                                  adjectives: [55, 70, 90, 75]});
   const reopened = rattleToy();
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept Rattle drew its bounce again")).clock);
   assert.equal(reopened.transform, "translate(100 155)");
@@ -364,7 +365,8 @@ test("a throw starts with a spin and then aims the Rattle at negative 64 while i
   assert.equal(pending(), 0);
   assert.deepEqual(shown(rattle), [-64]);
   // The record keeps the friction it rests with.
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [216, 139, 256, 161], friction: 40, elasticity: 45});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [216, 139, 256, 161], friction: 40, elasticity: 45,
+                                                  adjectives: [55, 70, 90, 75]});
   // A throw plays no drop. The throw and the slide's first updates moved it more than 25 pixels each.
   assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-shake", "babyz-rattle-shake", "babyz-rattle-shake"]);
 });
@@ -395,13 +397,16 @@ test("a new Rattle draws its bounce, and a kept bounce outside 45 to 55 is drawn
   bindNurseryToy(rattle, clock);
   rattle.pointerdown({...HAND, clientX: 89, clientY: 150});
   rattle.pointerup({...HAND, clientX: 89, clientY: 150});
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 139, 120, 161], friction: 40, elasticity: 55});
-  records.set(KEY, JSON.stringify({rect: [80, 139, 120, 161], friction: 40, elasticity: 60}));
+  const saved = JSON.parse(records.get(KEY));
+  assert.deepEqual(saved, {rect: [80, 139, 120, 161], friction: 40, elasticity: 55, adjectives: [65, 80, 100, 85]});
+  records.set(KEY, JSON.stringify({...saved, elasticity: 60}));
   const redrawn = rattleToy();
-  bindNurseryToy(redrawn, clockWith(keptIn(records), () => 0).clock);
+  let draws = 0;
+  bindNurseryToy(redrawn, clockWith(keptIn(records), () => { draws++; return 0; }).clock);
+  assert.equal(draws, 1);
   redrawn.pointerdown({...HAND, clientX: 89, clientY: 150});
   redrawn.pointerup({...HAND, clientX: 89, clientY: 150});
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 139, 120, 161], friction: 40, elasticity: 45});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {...saved, elasticity: 45});
 });
 
 // The copy of an added garment's model, like rattleToy but without a frame: the page's live drawing answers the

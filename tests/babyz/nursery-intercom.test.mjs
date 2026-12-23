@@ -43,16 +43,27 @@ function starBallScene(material, random = () => 0, localStorage, dataset = {}, i
   return {toy, hand, advance, timers, sounds, pagehide: () => clock.pagehide()};
 }
 
+function starBallDraws(draws) {
+  return () => {
+    assert.ok(draws.length, "unexpected Star Ball draw");
+    return draws.shift() * 4 / 32768;
+  };
+}
+
 test("Nursery reload restores the free toy rectangle and its physics without replaying a grab", () => {
   const records = new Map(), key = "babyz:Nursery:toy:star-ball";
   const storage = {getItem: k => records.get(k), setItem: (k, v) => records.set(k, v)};
-  const {toy, hand, advance, pagehide} = starBallScene("5", () => 8 / 32768, storage);
+  // Slots 9, 11, 19, 23, 25, 26 (bounce), 27 and 36, then friction out of 100.
+  const draws = [0, 1, 3, 4, 5, 2, 6, 7, 2];
+  const {toy, hand, advance, pagehide} = starBallScene("5", starBallDraws(draws), storage);
+  assert.deepEqual(draws, []);
   toy.pointerdown({...hand, clientX: 216, clientY: 244});
   toy.pointerup({...hand, clientX: 208, clientY: 250});
   advance();
   // The page is left while the ball still rolls, so the roll runs to its end first and the record keeps its rest.
   pagehide();
-  assert.deepEqual(JSON.parse(records.get(key)), {rect: [58, 177, 94, 213], elasticity: 92, friction: 33});
+  assert.deepEqual(JSON.parse(records.get(key)), {rect: [58, 177, 94, 213], elasticity: 92, friction: 33,
+                                                  adjectives: [40, 46, 58, 19, 95, 21, 57]});
   const reopened = starBallScene("5", () => assert.fail("restored toy rerolled its physics"), storage);
   assert.equal(reopened.toy.transform, "translate(58 177)");
   assert.deepEqual(reopened.sounds, []);
@@ -65,6 +76,22 @@ test("Nursery reload restores the free toy rectangle and its physics without rep
     records.set(key, corrupt);
     assert.equal(starBallScene("5", () => 0, storage).toy.transform, undefined);
   }
+});
+
+test("a motion-only Star Ball save draws just the missing traits and keeps them after its next drop", () => {
+  const key = "babyz:Nursery:toy:star-ball", old = {rect: [72, 160, 108, 196], elasticity: 92, friction: 33};
+  const records = new Map([[key, JSON.stringify(old)]]);
+  const storage = {getItem: k => records.get(k), setItem: (k, v) => records.set(k, v)};
+  const draws = [1, 2, 3, 4, 5, 6, 7];
+  const {toy, hand, pagehide} = starBallScene("5", starBallDraws(draws), storage);
+  assert.deepEqual(draws, []);
+  assert.equal(toy.transform, "translate(72 160)");
+  const atRest = {...hand, clientX: 200, clientY: 250};
+  toy.pointerdown(atRest);
+  toy.pointerup(atRest);
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get(key)), {...old, adjectives: [41, 47, 58, 19, 95, 21, 57]});
+  starBallScene("5", () => assert.fail("migrated Star Ball drew again"), storage);
 });
 
 test("an imported Nursery ball keeps its native friction and a separate browser placement", () => {
@@ -132,8 +159,10 @@ test("separate saved Star Ball instances share their ball sounds and retain inde
 });
 
 function assertStarBallRebound(material, afterImpact, afterSound) {
-  const draws = [0, 16 / 32768];
-  const {toy, hand, advance, timers, sounds} = starBallScene(material, () => draws.shift());
+  // Bounce 90 on the sixth draw and friction 99 on the ninth.
+  const draws = [1, 2, 3, 4, 5, 0, 6, 7, 4];
+  const {toy, hand, advance, timers, sounds} = starBallScene(material, starBallDraws(draws));
+  assert.deepEqual(draws, []);
   toy.pointerdown({...hand, clientX: 238});
   toy.pointerup({...hand, clientX: 238, clientY: 110});
   assert.equal(toy.transform, "translate(110 20)");

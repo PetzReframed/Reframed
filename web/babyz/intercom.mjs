@@ -928,6 +928,64 @@ const isClosetCopy = toy => /-closet-\d+$/.test(toy.id);
 const variableSizes = {"duo-ball": 35, "star-ball": 40, rattle: 40, ducky: 35, rag: 10, "toy-car": 35,
                        "blue-brush": 40, block: 35, "medicine-dropper": 55, "stuffed-man": 35};
 
+// InitToyExtraCode assigns these attributes in order after size. A row gives
+// the index, lower bound and number of possible values (11 unless specified).
+// See babyz/toys.md. The 4-value saves for the Drum and its peers keep the
+// same order: mass, chew, softness, fuzz. Motion has its own save fields.
+const hardToy = [[9, 60], [10, 60, 5], [19, 50], [23, 15], [24, 20], [26, 50]];
+const chewToy = [[9, 35], [10, 28, 5], [11, 65], [19, 90], [23, 15], [24, 35], [26, 15]];
+const plushToy = [[9, 65], [10, 28, 5], [11, 65], [19, 90], [23, 55], [24, 55], [26, 25]];
+const clothToy = [[9, 4], [10, 80, 5], [19, 90], [23, 80], [24, 40], [26, 10]];
+const pillowToy = [[9, 35], [10, 30, 5], [19, 75], [23, 90], [24, 15], [26, 15]];
+const dropperToy = [[9, 55], [10, 40, 1], [11, 90], [19, 90], [20, 75], [26, 75], [14, 90]];
+const smallDoll = [...dropperToy, [23, 90]];
+const rubberBall = [[11, 45], [19, 55], [23, 15], [25, 90], [26, 90], [27, 15], [36, 50]];
+const looseTreat = [[9, 5], [10, 28, 5], [11, 90], [13, 90], [23, 15], [26, 15]];
+const treatBox = [[9, 55], [10, 28, 5], [11, 90], [19, 15], [26, 5]];
+const heavyToy = [[9, 90], [10, 28, 5], [26, 15]];
+const toyRolls = {
+  drum: hardToy, train: hardToy, plane: hardToy, "block-bucket": hardToy, intercom: hardToy,
+  "medicine-bottle": hardToy, thermometer: hardToy,
+  ducky: chewToy, "stuffed-man": chewToy, "catz-plush": plushToy, "dogz-plush": plushToy,
+  rag: clothToy, towel: clothToy, sponge: clothToy, "white-pillow": pillowToy, "blue-pillow": pillowToy,
+  "medicine-dropper": dropperToy, "clown-doll": smallDoll, "pink-rag-doll": smallDoll,
+  "brown-rag-doll": smallDoll, "teddy-bear": smallDoll, "panda-bear": smallDoll,
+  "big-teddy-bear": [[9, 100, 1], [10, 100, 1], [11, 90], [19, 90], [20, 75], [26, 0, 1], [14, 90]],
+  "star-ball": [[9, 40], ...rubberBall], "duo-ball": [[9, 35], ...rubberBall],
+  "beach-ball": [[9, 15], [10, 10, 1], [19, 45], [23, 45], [25, 90], [26, 90], [27, 90], [36, 90]],
+  rattle: [[9, 55], [10, 40, 1], [11, 70], [19, 90], [20, 75], [26, 45]],
+  "toy-car": [[9, 35], [10, 30, 5], [26, 25], [33, 75]],
+  "blue-brush": [[9, 55], [10, 29, 5], [19, 15], [23, 15], [24, 15], [26, 15], [30, 90], [32, 90]],
+  block: [[9, 35], [10, 28, 5], [19, 90], [23, 15], [24, 35], [26, 35]],
+  firetruck: [[9, 35], [10, 28, 5], [19, 90], [23, 15], [24, 35], [26, 15]],
+  cookie: looseTreat, cracker: looseTreat, "cookie-jar": treatBox, "cracker-box": treatBox,
+  "watering-can": heavyToy, "cuckoo-clock": heavyToy,
+};
+
+function rollToyTraits(rolls, stored, draw) {
+  const old = Array.isArray(stored.adjectives) ? stored.adjectives : [];
+  const adjectives = [];
+  let friction, elasticity;
+  for (const [index, low, count = 11] of rolls) {
+    const previous = index === 10 ? stored.friction : index === 26 ? stored.elasticity :
+      old[old.length === 39 ? index : adjectives.length];
+    const value = Number.isInteger(previous) && previous >= low && previous < low + count ? previous :
+      count === 1 ? low : low + draw(count);
+    if (index === 10) friction = value;
+    else if (index === 26) elasticity = value;
+    else adjectives.push(value);
+  }
+  // Only the two rubber balls choose friction separately, after the other draws.
+  if (friction === undefined) {
+    if ([1, 2, 33, 99].includes(stored.friction)) friction = stored.friction;
+    else {
+      const roll = draw(100);
+      friction = roll < 2 ? 1 : roll < 4 ? 33 : roll === 4 ? 99 : 1 + draw(2);
+    }
+  }
+  return {friction, elasticity, adjectives};
+}
+
 export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   if (!toy) return;
   const svg = toy.ownerSVGElement;
@@ -1328,6 +1386,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // 0x122d-0x126b, babyz/bugs/original/the-red-toy-car-forgets-its-beep.md). The page keeps it in the car's record.
   const beep = !car ? 0 : validRect && Number.isInteger(saved.beep) && saved.beep >= 0 && saved.beep < 12 ? saved.beep
     : draw(12);
+  const traits = toyRolls[kind];
   function toyPhysics() {
     const preparedFriction = Number(toy.dataset?.friction), preparedElasticity = Number(toy.dataset?.elasticity);
     if (Number.isInteger(preparedFriction) && Number.isInteger(preparedElasticity)) {
@@ -1335,28 +1394,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     if (!materials) return {friction: 0, elasticity: 0};
     const stored = validRect ? saved : {};
-    if (doll) {
-      if (kind === "big-teddy-bear") return {friction: 100, elasticity: 0};
-      const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 75 && stored.elasticity <= 85;
-      return {friction: 40, elasticity: keep ? stored.elasticity : 75 + draw(11)};
-    }
-    // The Beach Ball's initializer sets friction 10 and draws its bounce as 90 + (rand() >> 2) % 11 (Beach Ball RVA
-    // 0x129a-0x12a2, 0x12ff-0x1316). Its release and its update change the friction while it moves.
-    if (beach) {
-      const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 90 && stored.elasticity <= 100;
-      return {friction: 10, elasticity: keep ? stored.elasticity : 90 + draw(11)};
-    }
-    if (ball) {
-      if ([1, 2, 33, 99].includes(stored.friction) && Number.isInteger(stored.elasticity) &&
-          stored.elasticity >= 90 && stored.elasticity <= 100) return stored;
-      const elasticity = 90 + draw(11), roll = draw(100);
-      const friction = roll < 2 ? 1 : roll < 4 ? 33 : roll === 4 ? 99 : 1 + draw(2);
-      return {elasticity, friction};
-    }
-    // The Rattle's initializer sets friction 40 and draws elasticity 45 to 55 (Rattle RVA 0x11e9-0x1264).
-    if (kind === "rattle") {
-      const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 45 && stored.elasticity <= 55;
-      return {friction: 40, elasticity: keep ? stored.elasticity : 45 + draw(11)};
+    if (traits) {
+      // A hidden model is a source of new copies, never a toy in play.
+      const model = !validRect && !isClosetCopy(toy) && (dropper || block || treat || toy.dataset?.closetModel !== undefined);
+      return rollToyTraits(traits, stored, model ? () => 0 : draw);
     }
     // A garment's initializer sets friction 40 and draws elasticity 20 to 30 (White Diaper RVA 0x119b-0x11a1,
     // 0x121c-0x1231).
@@ -1383,50 +1424,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       for (const range of [0x70, 0x380, 0x46, 11]) draw(range);
       return {friction: 30 + draw(5), elasticity: -1};
     }
-    // The Medicine Dropper's initializer draws its size, then adjective 9 as 55 to 65, sets friction 40, and draws
-    // adjectives 11 and 19 as 90 to 100, adjective 20 as 75 to 85, the bounce as 75 to 85 and adjective 14 as 90 to
-    // 100 (Medicine Dropper RVA 0x1120-0x126c). A copy is a new dropper, and the hidden model of the copies draws
-    // nothing.
-    if (dropper) {
-      if (!isClosetCopy(toy)) return {friction: 40, elasticity: 75};
-      for (const range of [11, 11, 11, 11]) draw(range);
-      const bounce = 75 + draw(11);
-      draw(11);
-      return {friction: 40, elasticity: bounce};
-    }
-    if (drum || trainOrPlane || bucket || kind === "intercom") {
-      // Drum RVA 0x1817, Train and Plane RVA 0x1329, Block Bucket VA 0x615a13 and Intercom RVA 0x19c7
-      // draw Mass, Friction, Chew, Soft, Fuzzy and Bounce in this order. Older records can already supply
-      // friction and bounce.
-      const value = (previous, low, count = 11) =>
-        Number.isInteger(previous) && previous >= low && previous < low + count ? previous : low + draw(count);
-      const old = Array.isArray(stored.adjectives) ? stored.adjectives : [];
-      const mass = value(old[0], 60), friction = value(stored.friction, 60, 5);
-      const adjectives = [mass, value(old[1], 50), value(old[2], 15), value(old[3], 20)];
-      return {friction, elasticity: value(stored.elasticity, 50), adjectives};
-    }
-    // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the picture
-    // books' does (VA 0x6a4558, 0x6a45ec), and the Firetruck's 28 to 32 and 15
-    // to 25 (babyz/toys.md#the-firetruck), as the Rubber Ducky's does (RVA 0x119d-0x11b0, 0x122b-0x1240). A plush's
-    // draws friction 28 to 32 and elasticity 25 to 35 (Dogz and Catz Plush RVA 0x12a6-0x12bb, 0x1336-0x134b), and the
-    // Sponge's 80 to 84 and 10 to 20 (Sponge RVA 0x12ba-0x12d1, 0x132e-0x134b), as the Rag's does (Rag RVA
-    // 0x1379-0x1390, 0x13ed-0x1404). The Cracker Box's draws 28 to 32 and 5 to 15, and a cracker's 28 to 32 and 15 to
-    // 25 (Cracker Box RVA 0x20c0, 0x11f0), as the Cookie Jar's and the cookie's do (Cookie Jar RVA 0x1b10, 0x11f0). A
-    // pillow's draws 30 to 34 and 15 to 25 (White and Blue Pillow RVA 0x133c-0x1351, 0x13b0-0x13c5), a picture
-    // frame's 28 to 32 and 15 to 25 (Yellow, Red and Blue Picture Frame RVA 0x1195-0x11c9), and the Red Toy Car's 30 to
-    // 34 and 25 to 35 (Red Toy Car RVA 0x1512-0x1544). The Towel's draws the Rag's, the Blue Brush's 29 to 33 and 15 to
-    // 25, and the Thermometer's and the Medicine Bottle's the Intercom's (babyz/toys.md#the-towel,
-    // babyz/toys.md#the-blue-brush, babyz/toys.md#the-thermometer, babyz/toys.md#the-medicine-bottle). The Watering
-    // Can's draws 28 to 32 and 15 to 25 (Watering Can RVA 0x118a-0x11c3), and a seed box's 28 to 32 and 5 to 15 (Tulip,
-    // Daisy and Rose Seeds RVA 0x13ba-0x13d6, 0x1410-0x142c). The Bubble Machine's draws 21 to 25 and 25 to 35
-    // (Bubble Machine RVA 0x13da-0x13f6, 0x13f7-0x1413). A block's draws 28 to 32 and 35 to 45 (VA 0x6164cb).
-    // The Cuckoo Clock's draws 28 to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240). A Kitchen Magnet draws 70 to 74
-    // and 45 to 55 (RVAs 0x1540, 0x15b4).
-    // The potted plants and bathtub draw 70 to 74 and 5 to 15 (plant RVAs 0x1234, 0x12a8, tub 0x1994, 0x1a08).
-    const [low, bounce] = magnet ? [70, 45] : plant || bathtub ? [70, 5] : block ? [28, 35]
-      : kind === "firetruck" || ducky || stuffed || treat || pictureFrame || can || cuckoo ? [28, 15]
-      : plush ? [28, 25] : sponge || rag ? [80, 10] : brush ? [29, 15] : box || seedBox ? [28, 5] : pillow ? [30, 15]
-        : car ? [30, 25] : machine ? [21, 25] : [60, 50];
+    // The remaining fixtures use their two motion draws. A magnet and potted
+    // plant have the same friction but the plant hardly rebounds.
+    const [low, bounce] = magnet ? [70, 45] : plant || bathtub ? [70, 5] :
+      pictureFrame ? [28, 15] : seedBox ? [28, 5] : machine ? [21, 25] : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
     const friction = Number.isInteger(oldFriction) && oldFriction >= low && oldFriction <= low + 4
       ? oldFriction : low + draw(5);
@@ -1446,7 +1447,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (materials) {
       values[10] = physics.friction;
       values[26] = elasticity;
-      if (physics.adjectives) [values[9], values[19], values[23], values[24]] = physics.adjectives;
+      if (physics.adjectives) {
+        let next = 0;
+        for (const [index] of traits) {
+          if (index !== 10 && index !== 26) values[index] = physics.adjectives[next++];
+        }
+      }
     }
     toy.dataset.toyAdjectives = values.join(",");
   }

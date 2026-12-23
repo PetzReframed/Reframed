@@ -437,6 +437,7 @@ function loadedCar(floors = Array(16).fill(100), records = new Map(), controls =
     assert.equal(detail.frame, away);
     detail.accepted = true;
   });
+  // Earlier saves keep the beep, size and motion. Zero draws add mass 35 and adjective 33 at 75.
   if (!records.has(carKey)) records.set(carKey, JSON.stringify({
     rect: [302, 202, 378, 278], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4,
   }));
@@ -610,7 +611,7 @@ test("a car stays quiet in the chest and drives against its new room's horizon a
   assert.equal(turns[0].toy, next.car);
   next.pagehide();
   assert.deepEqual(saved(), {rect: [303, 202, 379, 278], friction: 31, elasticity: 30, size: 40,
-                             heading: 3, beep: 4, destination: "Family Room"});
+                             heading: 3, beep: 4, adjectives: [35, 75], destination: "Family Room"});
 });
 
 test("a rolling car keeps its physics direction for stacks until it is put down again in another room", () => {
@@ -681,7 +682,7 @@ test("a car reloaded in the Family Room can travel back to the Playroom and driv
   next.pagehide();
   assert.deepEqual([...first.records.keys()], [carKey]);
   assert.deepEqual(JSON.parse(first.records.get(carKey)), {
-    rect: [303, 201, 379, 277], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4,
+    rect: [303, 201, 379, 277], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4, adjectives: [35, 75],
   });
 });
 
@@ -759,5 +760,6 @@ test("a reload keeps the car's heading, beep, size and physics and a push alone 
   assert.equal(car.getAttribute("transform"), "translate(301 199)");
   pagehide();
   assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:playroom-toy-car-closet-1")),
-                   {rect: [303, 201, 379, 277], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4});
+                   {rect: [303, 201, 379, 277], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4,
+                    adjectives: [35, 75]});
 });

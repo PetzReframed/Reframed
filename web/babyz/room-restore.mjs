@@ -109,9 +109,8 @@ function placement(model, field) {
       record.physical = true;
       selector = '[data-toy-frame="RestingA"]';
     }
-    if (["Drum", "Train", "Plane", "Block Bucket", "Intercom"].includes(dataset.toyModule)) {
-      record.adjectives = [9, 19, 23, 24].map(adjective);
-    }
+    // Keep the indices until the toy's initializer selects its own fields.
+    if (dataset.toyAdjectives) record.adjectives = Array.from({length: 39}, (_, index) => adjective(index));
     const page = field(0x2c0);
     if (dataset.toyModule?.endsWith(" Book") && page >= 1 && page <= 5) record.page = page;
   }

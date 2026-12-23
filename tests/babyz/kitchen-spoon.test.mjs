@@ -3030,7 +3030,7 @@ function originalDuckyCabinet(house) {
   const {doc, scene, spoon} = house();
   scene.dataset.room = "Kitchen";
   const model = new FakeNode("g", {id: "clothes-closet-ducky",
-    dataset: {room: "Clothes Closet", toyKind: "ducky", toyModule: "Rubber Ducky"},
+    dataset: {room: "Clothes Closet", toyKind: "ducky", toyModule: "Rubber Ducky", toyAdjectives: Array(39).fill(-1).join()},
     children: [image({toyRest: ""}, [290, 284, 20, 32])]});
   model.ownerSVGElement = spoon.ownerSVGElement;
   doc.append(model);
@@ -3070,7 +3070,10 @@ test("the same module on the floor and in two cabinets gets three separate trave
   const storage = memoryStorage();
   const doc = originalDuckyCabinet(() => kitchen(storage, true, null, true, null, null, 1024, null, null, false, true));
   const name = "Rubber Ducky";
-  const files = [shelfFile("M", [name]), roomFile("Kitchen", roomRecord(name, [120, 150, 140, 182])), shelfFile("L", [name])];
+  const duck = roomRecord(name, [120, 150, 140, 182], {friction: 31, elasticity: 18});
+  duck.setInt32(0x220 + 19 * 4, 98, true);
+  duck.setInt32(0x220 + 23 * 4, 22, true);
+  const files = [shelfFile("M", [name]), roomFile("Kitchen", duck), shelfFile("L", [name])];
   await restoreRoomToys({doc, files, storage, confirm(prompt) {
     assert.match(prompt, /1 toy, 2 cabinet slots in the Kitchen/);
     assert.match(prompt, /0 records skipped/);
@@ -3081,7 +3084,11 @@ test("the same module on the floor and in two cabinets gets three separate trave
   assert.equal(items.length, 3);
   assert.ok(items.every(item => item.destination === "Kitchen"));
   assert.deepEqual(items.filter(item => item.shelf !== undefined).map(item => item.shelf).sort(), [12, 13]);
-  assert.deepEqual(items.find(item => item.shelf === undefined).rect, [120, 150, 140, 182]);
+  const floor = items.find(item => item.shelf === undefined);
+  assert.deepEqual(floor.rect, [120, 150, 140, 182]);
+  assert.equal(floor.adjectives.length, 39);
+  assert.deepEqual([floor.adjectives[19], floor.adjectives[23]], [98, 22]);
+  assert.ok(items.filter(item => item.shelf !== undefined).every(item => item.adjectives[19] === 0));
 });
 
 test("an inaccessible shelf or a duck already in the Kitchen leaves the original cabinet alone", async () => {

@@ -10,6 +10,8 @@ import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 228, clientY: 110};
 const A = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 2]];
+// A plush draws mass, friction, taste, chew, softness, fuzz and bounce before its first use.
+const plushDraws = [0, 1, 2, 3, 4, 5, 6];
 
 // A toy of `kind` with the authored `groups`, each frame 36 pixels square, in a 256 by 240 room over four 64-pixel
 // floor columns, which the baby holds at (100, 20). `draws` are the values of (rand() >> 2) the toy takes, in order.
@@ -57,8 +59,7 @@ function heldToy(kind, groups, draws = [], roomMaterials = "dddd,d55d,dddd,dddd"
 }
 
 test("a toy without UsedA shows DroppedA and then RestingA, one frame in each update, and plays its slow drop", () => {
-  // The Firetruck draws its friction and its bounce when it is bound.
-  const {shown, sounds, advance, use, tell} = heldToy("firetruck", A, [0, 0]);
+  const {shown, sounds, advance, use, tell} = heldToy("firetruck", A);
   use();
   assert.deepEqual([shown, sounds], [["DroppedA 0"], ["babyz-firetruck-drop"]]);
   // With a frame to come the toy pushes nothing more and plays the sound again.
@@ -91,9 +92,9 @@ test("a toy with neither group only plays its slow drop", () => {
 test("a plush shows the Chew group its draw names, without a resting frame after it, and plays its slow drop", () => {
   for (const kind of ["dogz-plush", "catz-plush"]) {
     const groups = [...A, ["ChewA", 2], ["ChewB", 2], ["ChewC", 3]];
-    // Friction and bounce, then for each use the group, (rand() >> 2) % 3, where no frame is to come, and the chance
+    // For each use the group, (rand() >> 2) % 3, where no frame is to come, and the chance
     // of the plush's own recording, which 50 of 100 leaves out.
-    const {shown, sounds, draws, advance, use} = heldToy(kind, groups, [0, 0, 1, 50, 50, 2, 50, 0, 50]);
+    const {shown, sounds, draws, advance, use} = heldToy(kind, groups, [...plushDraws, 1, 50, 50, 2, 50, 0, 50]);
     use();
     assert.deepEqual([shown, sounds], [["ChewB 0"], [`babyz-${kind}-drop`]]);
     // A use with a frame to come draws no group.
@@ -113,7 +114,7 @@ test("a plush shows the Chew group its draw names, without a resting frame after
 
 test("a held plush plays its own recording before the ground at its draw point and then its ordinary drop", () => {
   // Only the cell under the held frame's centre (118, 38) is wet.
-  const {sounds, use} = heldToy("dogz-plush", [...A, ["ChewA", 2]], [0, 0, 0, 10, 4, 10], "dcdd,dddd,dddd,dddd");
+  const {sounds, use} = heldToy("dogz-plush", [...A, ["ChewA", 2]], [...plushDraws, 0, 10, 4, 10], "dcdd,dddd,dddd,dddd");
   use();
   assert.deepEqual(sounds, ["babyz-dogz-plush-own4", "babyz-event-to-all", "babyz-surface-wet", "babyz-dogz-plush-drop"]);
   // The quiet period keeps the plush's own recording from playing again.
