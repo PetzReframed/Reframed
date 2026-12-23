@@ -591,7 +591,8 @@ food, and the limits on both values. Some saves include a dependent with a secon
 To repeat the [original comparison](../../tests/babyz/check_original_meals.py), install
 `unicorn==2.1.4` in a Python test environment with the project dependencies and Node.js
 on the path. Set `BABYZ_GAME_DIR` to the original installation and run
-`python -m tests.babyz.check_original_meals`. The check reads only `Babyz.exe` there.
+`python -m tests.babyz.check_original_meals`. The check reads `Babyz.exe` and the
+meal scripts in `Resource/BabyzRez.dll`.
 It runs a bounded set of x86 routines in memory. The generated baby goes through the
 original care reader at `0x603d72`, the meal routine at `0x5a19e4` and the writer at
 `0x603b72`. The food flavor getter, chance calculation and brain limits run from the
@@ -600,8 +601,16 @@ program. Memory streams, a fixed clock and known random words supply their input
 The three solid portions also pass through the house's chew update and the original
 `HandleVocalization` at `0x434098`. Both wait for layer 0, check random words 360 and
 359 at the 90 percent threshold, play action 341 three times and swallow with 342 once.
-They request mouth layer 11 and count exactly one meal. The check supplies frame counts.
-It does not measure playback time or reproduce removal of the food sprite.
+They request mouth layer 11 and count exactly one meal. The threshold test supplies
+one-frame scripts so it can also run in source CI.
+
+The installed comparison also follows all nine chew scripts and both swallows on
+layer 0. It expands their frame runs, steps the original `PopScript` at `0x4e42a0`
+and checks for another frame with `GetLayeredFramesRemaining` at `0x4d86ae`.
+The house must show the same pose relative to the first frame, offer the same sound
+slots on the same update and count the meal on the first swallow frame. The check
+chooses the scripts explicitly. It bypasses audio output and removal of the food
+sprite. Live playback speed still needs a comparison in the running game.
 
 The [save header](save-layout.md) goes through the original reader at `0x5ebd12`
 and writer at `0x5ebc8e`. The reader stops before deriving a disk filename. The
