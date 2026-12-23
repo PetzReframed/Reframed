@@ -11167,7 +11167,8 @@ function poopState(diaper, stored = null, dictionary = null, resumeRhythms) {
 
 // The baby has been playing for 2,520 updates, with 31 whole minutes since the last dirty diaper.
 // Keep goal 8 through this update and leave both the extra goal (word 60) and hiccups (word 4) out.
-function checkShortCountdown({seconds = 1860, countdown = 4000, ticks = 2520, fullness = 80, peer, held}, draws, expected) {
+function checkShortCountdown({seconds = 1860, countdown = 4000, ticks = 2520, run = ticks, away = 0,
+                              priorRun = 0, fullness = 80, peer, held}, draws, expected) {
   const now = () => 10_000_000;
   const state = unmindful(poopState({status: 0, time: 10_000 - seconds, countdown, block: 0}));
   const options = {voice: true, poop: true, entry: "24,24", sit: 4, now};
@@ -11185,13 +11186,19 @@ function checkShortCountdown({seconds = 1860, countdown = 4000, ticks = 2520, fu
     other.entered();
     if (peer.absent) other.room.setAttribute("display", "none");
   }
-  state.ticks = ticks;
+  Object.assign(state, {ticks, developmentTicks: run, awayTicks: away, priorRunUpdates: priorRun});
   baby.words.push(...draws, ...(held ? [] : [60]), 4);
   baby.update();
   assert.deepEqual(state.diaper, {status: 0, time: 10_000 - seconds, countdown: expected, block: 140});
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.diapers(), []);
 }
+
+test("the short diaper countdown counts room arrivals and the previous group but skips time left in a crib", () => {
+  checkShortCountdown({ticks: 2510, run: 2520, fullness: 81}, [20, 0], 210);
+  checkShortCountdown({ticks: 2510, run: 2519, away: 50, fullness: 81}, [20], 3999);
+  checkShortCountdown({ticks: 0, run: 0, priorRun: 2520, fullness: 81}, [20, 0], 210);
+});
 
 test("the short diaper countdown takes a full meal or the room's five percent chance", () => {
   // Even a full baby draws the room chance first. The next draw takes either end of rand2(15, 120).

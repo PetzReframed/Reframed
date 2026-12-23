@@ -537,6 +537,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The Record Player and instruments drifted off the house clock](bugs/port/music-clock.md) | The next sound after a song starts and the time between piano notes or drum beats follow house updates. |
 | [Babies repeated introductions when a playmate joined](bugs/port/repeated-introductions.md) | A group change keeps the time of the first meeting in this visit. |
 | [A baby disappeared from the mirror in photos](bugs/port/mirror-mixed-photo.md) | Clothes Closet photos keep the baby, toy and hand in the same order as the reflection in the room. |
+| [Changing rooms delayed a full baby's diaper countdown](bugs/port/diaper-entry-delay.md) | The first 2,520 updates include the brief wait at each door. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

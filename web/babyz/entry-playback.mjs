@@ -97,7 +97,7 @@ const DRAMA_FIVE = {period: 120, low: 1, high: 2};
 // Standing practice (0x453b05–0x453b4e) allows one occurrence per two minutes.
 const DRAMA_SEVEN = {period: 120, low: 1, high: 1};
 const DRAMA_EIGHT = {period: 30, low: 1, high: 1};
-const EARLY_REQUEST_UPDATES = 2520;
+const EARLY_VISIT_UPDATES = 2520;
 // Drama variable 6, which the reaction to clothes marks, has the same period and draw (writes at 0x453acb-0x453afd,
 // babyz/clothing.md#the-reaction-on-the-pages).
 const DRAMA_SIX = {period: 30, low: 1, high: 2};
@@ -3293,7 +3293,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const dramaFour = history(rhythm?.requests, DRAMA_FOUR);
   const state = {ticks: 0, carriedTicks: 0, careDeadline, storedScripts: {}, voice, development, developmentTicks: 0,
           priorUpdates: counter(rhythm?.active) ? rhythm.active : 0,
-          priorRunUpdates: counter(rhythm?.run, EARLY_REQUEST_UPDATES) ? rhythm.run : 0,
+          priorRunUpdates: counter(rhythm?.run, EARLY_VISIT_UPDATES) ? rhythm.run : 0,
           pendingBlock: counter(rhythm?.block, 140) ? rhythm.block : undefined,
           minuteOffset, sessionStart: section?.sessionStart,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
@@ -3315,7 +3315,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     const recent = (marks, rule) => marks?.slice(0, rule.high + 1).map(frame => shellTicks(state) - frame);
     section.biorhythms = () => ({
       active: state.priorUpdates + state.ticks + state.carriedTicks,
-      run: Math.min(EARLY_REQUEST_UPDATES, state.priorRunUpdates + state.developmentTicks),
+      run: Math.min(EARLY_VISIT_UPDATES, state.priorRunUpdates + state.developmentTicks),
       want: state.want && {concept: state.want.concept, strength: state.want.strength, elapsed: shellTicks(state) - state.want.start},
       pickup: recent(voice?.dramaZero, DRAMA_ZERO), speech: recent(voice?.dramaOne, DRAMA_ONE),
       crying: recent(voice?.dramaThree, DRAMA_THREE), dressing: recent(voice?.dramaSix, DRAMA_SIX),
@@ -11126,7 +11126,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!baby.want && urgent(baby.dramaEight, DRAMA_EIGHT)) {
       // The early visit limit uses this baby's RunUpdate count (+0x46c8, 0x550a1c).
       const early = baby.visits < rand2(5, 10, random);
-      if ((baby.priorRunUpdates + baby.developmentTicks < EARLY_REQUEST_UPDATES && early) || percentChance(10)) setWant(31, 50);
+      if ((baby.priorRunUpdates + baby.developmentTicks < EARLY_VISIT_UPDATES && early) || percentChance(10)) setWant(31, 50);
     }
     const active = goals.active();
     if (!baby.want || busyWithGoal() ||
@@ -11547,7 +11547,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!poops || (doc.getElementById("babyz-saved-baby") && stored?.favoriteFood === undefined)) return;
     pickSomethingToWant(true);
   }
-  function shortenCountdown(diaper, updates) {
+  function shortenCountdown(diaper) {
     // HandleBiorhythms checks the Area's direct BabyMatch list before the baby's fullness
     // (0x55a6c7–0x55a893).
     const time = now();
@@ -11561,9 +11561,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         break;
       }
     }
-    // The 5% draw still runs for a full baby. RunUpdate increments +0x46c8 even in the hand.
+    // The 5% draw still runs for a full baby. RunUpdate increments +0x46c8 before the room entrance delay.
     if (((roomReady && percentChance(5)) || fullness() > 80) && diaper.countdown > 1680 &&
-        updates > 2520 && minutes(diaper) > 30) {
+        baby.priorRunUpdates + baby.developmentTicks > EARLY_VISIT_UPDATES && minutes(diaper) > 30) {
       diaper.countdown = rand2(15, 120, random) * 14;
     }
   }
@@ -11599,7 +11599,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // RunUpdate checks hunger (0x55a5dd–0x55a64c) and the diaper (0x55a96c–0x55aaa3) before
     // state dispatch, even in the hand or during a fall (0x58814c–0x5881df).
     hunger();
-    shortenCountdown(diaper, updates);
+    shortenCountdown(diaper);
     dirtyDiaper(diaper);
     // After ten seconds a percent draw can clear the want while leaving the favorite (0x55aaa3-0x55ab5e).
     const want = baby.want;
