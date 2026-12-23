@@ -552,6 +552,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A dirty diaper could miss the pail without a mouse move](bugs/port/stationary-diaper.md) | The pail checks the diaper on pickup and accepts a gentle keyboard drop. |
 | [A food splat could hide behind a baby](bugs/port/splat-depth.md) | A direct hit comes forward on contact, and a floor splat rises on the next update. |
 | [Temporary changes to an imported baby's traits came back after reload](bugs/port/returning-attributes.md) | The house keeps the remaining adjustment for each baby across visits and transfers. |
+| [An empty Spoon stayed straight near a baby on the floor](bugs/port/spoon-before-a-bite.md) | The Spoon aims at a mouth or a closer bowl even before a meal starts. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

@@ -11978,8 +11978,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       dodge();
       collide();
       if (seat.floorFed && seat.spoon?.dataset.hand && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
-      const spoon = hands.size > 1 ? doc.getElementById(scene.dataset?.heldToy ?? "") : seat.floorFed && seat.spoon;
-      if (spoon?.dataset?.hand && spoon.dataset.mouthBall && doc.getElementById("spoon-live") && feedsHere(spoon)) {
+      // RunUpdateTugging aims the held Spoon even before a bite is offered (0x63c82d, 0x67b21b).
+      const spoon = doc.getElementById(scene.dataset?.heldToy ?? "");
+      if (spoon?.dataset?.hand && spoon.dataset.mouthBall && doc.getElementById("spoon-live") &&
+          doc.getElementById(shownId()).dataset.suckleBall && feedsHere(spoon)) {
         turnUtensil(spoon);
       } else seat.spoonAim = null;
     }

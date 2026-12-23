@@ -5248,6 +5248,26 @@ test("a baby crying for milk notices the offered bottle and stops crying when it
   assert.equal(state.voice.cry, null);
 });
 
+test("an empty Spoon turns toward a lone baby on the floor before feeding starts", () => {
+  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true,
+                         entry: "24,24", sit: 3, words: Array(64).fill(120)});
+  baby.moveTo(500, 640);
+  baby.entered();
+  // The hand is 40 pixels below ball 123. The first pop sets the aim for the next update.
+  baby.nodes["spoon-live"] = {};
+  baby.nodes.spoon = feedingObject("spoon", {mouthBall: "0,-12", food: "", hand: "500,670"}, 500, 670);
+  baby.handTakes(baby.nodes.spoon.id);
+  baby.updates(2);
+  assert.deepEqual(baby.sent("spoon-turn"), [{yaw: 0, rotationYZ: 0, distance: 40},
+                                             {yaw: -3, rotationYZ: -3, distance: 40}]);
+  baby.handTakes("");
+  baby.update();
+  assert.equal(baby.sent("spoon-turn").length, 2);
+  assert.deepEqual(baby.sent("spoon-bite"), []);
+  assert.deepEqual(baby.sent("meal"), []);
+});
+
 // The bottle starts 44 below the mouth, putting ball 3 exactly 20 away. Word 120 draws goal 34 over goal 23.
 function floorSnack(kind, y, {reactions = false, foodPortion, stored} = {}) {
   const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
