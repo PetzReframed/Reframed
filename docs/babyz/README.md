@@ -41,7 +41,7 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 
 | Area | What works in the house | What remains |
 | --- | --- | --- |
-| [Game chooser](https://github.com/PetzReframed/Reframed/issues/39) | Enable the packaged house with [BABYZ_ENABLED](assets.md#offer-the-house-in-the-game-chooser). Open tabs can still load assets from the last two distinct builds. | A tab left open through three newer house builds may need a reload. |
+| [Game chooser](https://github.com/PetzReframed/Reframed/issues/39) | Enable the packaged house with [BABYZ_ENABLED](assets.md#offer-the-house-in-the-game-chooser). Open tabs can still load assets from the last two distinct builds. | After three newer builds, an older tab can still [make a backup](bugs/port/long-running-backup.md) but may need a reload for pictures and sounds. |
 | [Nursery furnishings](https://github.com/PetzReframed/Reframed/issues/31) | [Nursery props](nursery.md), the Milk Bottle and a camera photo on the wall persist across reloads. The shelf checks cover toy order and hit areas at both original room sizes. | Compare clipping and grab points when toys overlap in a running original game. |
 | [Appearance](https://github.com/PetzReframed/Reframed/issues/32) | All sixteen stock forms have seeded sizes, colors, hair and brows. Matching imports can keep changes to the head, eyes, body proportions, eyelashes, paint, hair and textures. | Compare silhouette, gaze, eyelids and motion against frames from a running original game. |
 | [Pickup and landing](https://github.com/PetzReframed/Reframed/issues/33) | Carry a baby by mouse or touch. The grip stays within reach near the edges. When you take a toy with the mouse, [the hand closes around it](toys.md#the-hand-and-a-toy). After a drop, the baby can crawl, follow a toy or join another baby. | Compare grip offsets, landing cues and collisions in a running original game. |
@@ -531,6 +531,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Babies could react to a song that never started](bugs/port/silent-record-start.md) | A record can be retried if playback is blocked. Babies wait for the music before they react. |
 | [A baby forgot what it wanted when another baby joined](bugs/port/playmate-request.md) | Babies who stay in play keep their requests and the timing of recent choices. |
 | [Imported babies used the stock iris pairs](bugs/port/imported-eye-pairs.md) | Edited pairs now control the irises and eyelids in the room and in new portraits. |
+| [Back Up could fail in a tab left open across updates](bugs/port/long-running-backup.md) | The hosted house loads the ZIP tools on entry so an older tab can still back up a household. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

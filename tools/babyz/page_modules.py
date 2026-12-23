@@ -24,8 +24,8 @@ CLOSET_MODULE = WEB / "babyz/closet.mjs"
 LIVE_MODULE = WEB / "babyz/live-models-page.mjs"
 DOLL_MODULE = WEB / "babyz/doll.mjs"
 SPEECH_MODULE = WEB / "babyz/speech.mjs"
-# The entries of a playable room's import map: the renaming form, the storage controls, the Back Up and Restore
-# that the controls load at their first use, the closets and the live drawing.
+# The hosted stock house loads Back Up and Restore in advance. In other rooms the storage
+# controls load that module at first use.
 ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE, LIVE_MODULE, SPEECH_MODULE,
                 WEB / "babyz/crib-toys.mjs", WEB / "babyz/record-audio.mjs")
 # The Back Yard's bunny imports the live drawing used by the baby (babyz/toys.md#the-bunny).

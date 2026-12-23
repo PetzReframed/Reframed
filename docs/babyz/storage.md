@@ -254,7 +254,9 @@ If browser storage fills up during play, choose **Back Up** before closing the g
 
 The house dates the selected baby and playing guests in the ZIP at the moment of backup. Their last meal times and local care timestamps stay intact. A baby outside the playing group keeps the time of the last save. Restoring the ZIP later counts time away from each baby's saved time.
 
-**Back Up** loads [`backup.mjs`](../../web/babyz/backup.mjs) at its first press, makes the backup and starts its download, `babyz-player-backup-<timestamp>.zip`, with the timestamp of the [other games' backups](../interface/backup-and-restore.md#backing-up-and-restoring). The line then says "The download has started. Keep the file outside this browser." Each item is an ordinary file, so any unzip tool opens it:
+The [hosted stock house](assets.md#offer-the-house-in-the-game-chooser) loads the [ZIP code](../../web/babyz/backup.mjs) when you enter so you can still back up from an open tab after a server update. Other pages load it on first use.
+
+**Back Up** downloads `babyz-player-backup-<timestamp>.zip`, with the timestamp of the [other games' backups](../interface/backup-and-restore.md#backing-up-and-restoring). Keep the file outside this browser. You can open the ZIP with any unzip tool.
 
 | In the ZIP | What it is |
 | --- | --- |
@@ -432,6 +434,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md)
 
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
+- [Back Up could fail in a tab left open across updates](bugs/port/long-running-backup.md)
 - [Full browser storage blocked downloads of the latest visit](bugs/port/storage-full-export.md)
 - [A baby could age twice after a backup made with full storage](bugs/port/backup-aged-baby-twice.md)
 - [Restoring a baby could discard unsaved practice and clothes](bugs/port/restore-after-full-storage.md)

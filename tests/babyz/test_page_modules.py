@@ -100,6 +100,23 @@ class PageModuleTests(unittest.TestCase):
                           .replace("./later.mjs", f"./{later}")]
         self.assertEqual(files[loader], f'import "./{entry}";')
 
+    def test_only_the_hosted_stock_house_loads_the_backup_module_before_first_use(self):
+        storage = self.write("babyz/storage-page.mjs", 'export const load = () => import("./backup.mjs");')
+        backup = self.write("babyz/backup.mjs", 'export const zip = true;')
+        digest = sha256(backup.read_bytes()).hexdigest()
+        script = f'<script async type="module" src="./assets/{digest}.mjs"></script>'
+        for stock in (False, True):
+            form = '<form id="babyz-stock-form"></form>' if stock else ""
+            page = import_map([storage, backup], self.root) + form + module_script(storage, self.root)
+            with self.subTest(stock=stock), TemporaryDirectory() as temp:
+                output = Path(temp) / "babyz"
+                write_hosted_nursery(page, output)
+                html = (output / "index.html").read_text(encoding="utf-8")
+                self.assertEqual(html.count(script), int(stock))
+                # The button imports the same URL as the independent startup script.
+                source = f'export const load = () => import("./{digest}.mjs");'
+                self.assertIn(source, [path.read_text(encoding="utf-8") for path in (output / "assets").iterdir()])
+
     def test_modules_that_import_one_another_cannot_be_named_by_their_content(self):
         self.write("a/one.mjs", 'import "./two.mjs";\n')
         self.write("a/two.mjs", 'import "./one.mjs";\n')

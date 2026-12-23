@@ -1,7 +1,7 @@
 // Back Up and Restore of what this browser keeps of Babyz (babyz/storage.md), in the container Petz 5 and Oddballz
 // back up into (../shared/browser-file-backup.js), opened and checked with the parts the games share
-// (../shared/browser-backup-core.js). The page loads this module when its Back Up or Restore button is first used
-// (storage-page.mjs); it touches no storage but the ones it is given.
+// (../shared/browser-backup-core.js). The hosted stock house loads this module on entry. Other pages load it
+// at first use. Only the commands in storage-page.mjs provide access to storage.
 //
 // The archive, readable with any ZIP tool:
 // - backup.json, first: {format: "babyz-player-backup", version: 2, babies, settings, photos}. The format is the game's

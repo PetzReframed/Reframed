@@ -328,7 +328,14 @@ def check_progress(page):
     first_name = name_baby(page, "house")
     visit(page, "Nursery")
     first_stamp = page.locator("#baby-care").get_attribute("data-last-meal-time")
-    initial = back_up(page)
+    # A tab may outlive the server's retained builds before the player first uses Back Up.
+    # Routing also disables the HTTP cache. Only modules already loaded in this tab can help.
+    retired = re.compile(r"/babyz/assets/[0-9a-f]{64}\.(?:m?js|json)$")
+    page.route(retired, lambda route: route.fulfill(status=404))
+    try:
+        initial = back_up(page)
+    finally:
+        page.unroute(retired)
     open_menu(page, "babies")
     choices.select_option(selected)
     new_name = baby_name("renamed")
