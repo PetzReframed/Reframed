@@ -1250,6 +1250,15 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("cmp", "ecx, dword ptr [ebp - 0x4c]"), ("sete", "dl"), ("jne", "0x59a811"),
                           ("push", "0x1d")])
 
+    def test_a_greeting_pillow_sit_or_nap_rewards_the_main_sprite_before_success(self):
+        # The pillow stays the first target for both the sleeping and awake landings.
+        self.assertEqual(self.at(0x5ca744, 0x5ca765, 0x5ca88a, 0x5ca8ab),
+                         [("add", "ecx, 0x47ac"), ("push", "0x20"), ("add", "ecx, 0x47ac"), ("push", "0x12")])
+        for flags, reward in ((0x56c920, 0x56c93a), (0x56f740, 0x56f757), (0x57601a, 0x576031)):
+            self.assertEqual(self.at(flags, flags + 2, reward, reward + 26),
+                             [("push", "0"), ("push", "1"), ("call", "dword ptr [edx + 0x8dc]"),
+                              ("call", "dword ptr [edx + 0x54]")])
+
     def test_play_after_a_lesson_or_request_can_take_a_toy_from_the_cursor(self):
         # Both searches feed goal 23. During pickup another holder only
         # fails the approach when IsSpriteInContainer1 also returns true.

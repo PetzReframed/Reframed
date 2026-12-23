@@ -913,7 +913,7 @@ const PLANS = {
     } else if (plan.step === 6) {
       // Repeating the same step preserves its elapsed seconds (0x56c8a2-0x56c8ea).
       if (plan.stepSeconds < 10 || percent(page) < 80) return goals.setupGoToStep(plan, 4);
-    } else if (plan.step === 8) return goals.planSuccess();
+    } else if (plan.step === 8) return finishWithTarget(goals, page);
     // Refresh the expression at 1 percent in a running step (0x56c96c-0x56ca4d).
     if (plan.id !== 12 || (plan.emotion && (plan.step % 4 !== 1 || percent(page) >= 1))) return;
     page.unfeel(plan.emotion);
@@ -1444,7 +1444,7 @@ const PLANS = {
   // BabyPlanOnPillow calls OnPillow1 through slot +0x7f8, then succeeds after a quiet sit (VA 0x56f712, 0x56f771).
   22(goals, plan, page, goal) {
     if (plan.step === 0) page.onPillow(goal.sprite);
-    else if (plan.step === 4) goals.planSuccess();
+    else if (plan.step === 4) finishWithTarget(goals, page);
   },
   // BabyPlanSitOnCouch calls SitOnCouch0 to enter state 42 (VA 0x575e31, 0x52d0b8).
   // Like the changing table, the couch stays in step 0 until the hand lifts the baby.
@@ -1452,16 +1452,15 @@ const PLANS = {
     if (plan.step === 0) page.sitOnCouch();
   },
   // BabyPlanSlideDownSlide enters state 44 through SlideDownSlide1, then succeeds after the landing
-  // (VA 0x576187, 0x576199, 0x52d1b9). As with sleep the page leaves out the reward.
+  // (VA 0x576187, 0x576199, 0x52d1b9). The slide goal has no target.
   36(goals, plan, page) {
     if (plan.step === 0) page.slideDownSlide();
     else if (plan.step === 4) goals.planSuccess();
   },
   35(goals, plan, page, goal) {
-    // State 43 ends step 0 with status 3 after action 572 (0x564d7a). Step 4 rewards the baby, which the page leaves
-    // out, and the plan succeeds.
+    // Step 4 rewards a nap on a pillow or a soft toy. Sleeping on the bare floor has no target (0x576031).
     if (plan.step === 0) page.sleep(goal.sleepy);
-    else if (plan.step === 4) goals.planSuccess();
+    else if (plan.step === 4) finishWithTarget(goals, page);
   },
   // BabyPlanInvestigateSprite (0x56e777). A toy can be learned on sight, after the
   // approach or after watching. Only step 20 learns the class and sends event 21.
@@ -1789,7 +1788,7 @@ const PLANS = {
   // updates into the step (0x572d3e-0x572d7e). Step 12 plays metascript 362 (0x572f6f), sets the word the baby wants
   // to say to concept 33 (slot +0x614) and the talk wait at +0x78 to 42 (0x572f8a), and step 13 counts the wait down
   // and, once it is below 1, asks for that word (slot +0x5a8) and draws a wait of rand2(5, 7) x 14 (0x5730c8-0x57310c).
-  // Step 16 rewards the baby, which the page leaves out as for the other plans, and succeeds (0x573111-0x573173).
+  // Step 16 succeeds with an empty target (0x573111-0x573173).
   //
   // The plan's first Execute gives the baby emotion 9 at strength 50 (0x572835), which the two draws replace with
   // emotion 0 at strength 100 for as many seconds (0x572b99-0x572c0f, 0x572d73-0x572dea).

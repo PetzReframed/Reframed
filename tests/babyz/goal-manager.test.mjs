@@ -169,9 +169,10 @@ test("a first greeting approaches the partner and can repeat for ten seconds bef
   goals.setPlanStepStatus(3);
   assert.equal(greetings.length, 2);
   view.tick();
-  view.words.push(79 * 4, 80 * 4);
+  view.words.push(79 * 4, 80 * 4, 95 * 4);
   goals.setPlanStepStatus(3);
   assert.equal(greetings.length, 3);
+  assert.deepEqual(view.words, [80 * 4, 95 * 4]);
   goals.setPlanStepStatus(3);
   assert.deepEqual(goalsOf(goals), []);
   assert.deepEqual(removed, [1]);
@@ -944,6 +945,20 @@ test("ordinary and urgent sleep both interrupt babbling without leaving the babb
     goals.update();
     assert.deepEqual(view.calls, [["started", "sleep"], ["sleep", false]]);
     assert.deepEqual(goalsOf(goals), [[32, priority, 1]]);
+  }
+});
+
+test("a completed sit or nap draws once for the pillow before the next goal", () => {
+  for (const id of [18, 32]) for (const result of [3, 4]) {
+    const view = page({words: [95 * 4, 7]});
+    const pillow = {};
+    view.onPillow = toy => assert.equal(toy, pillow);
+    const goals = createGoalManager(view);
+    goals.addGoal({id, priority: 99, sprite: pillow, sleepy: id === 32});
+    goals.update();
+    assert.equal(goals.active().plan.step, 1);
+    goals.setPlanStepStatus(result);
+    assert.deepEqual(view.words, result === 3 ? [7] : [95 * 4, 7]);
   }
 });
 
