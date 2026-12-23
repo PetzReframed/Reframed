@@ -347,6 +347,45 @@ test('the button opens the adoption list with a separate return action',async()=
  f.api.close();await f.api.open('choose');f.buttons().at(-1).fire('click');assert.equal(f.kind(),null);
  await f.api.open('choose');const escape=f.overlay().fire('keydown',{key:'Escape'});assert.equal(escape.prevented,true);assert.equal(f.kind(),null);
 });
+test('the same left footer slot switches lists without claiming or returning a pet',async()=>{
+ const pending=Promise.withResolvers();
+ const f=page(SHARING,{handlers:{snapshot:()=>pending.promise}});
+ const opening=f.api.open('choose');
+ const swap=kind=>{
+  const button=f.choice(kind);
+  assert.ok(button===f.buttons()[0]);assert.equal(button.style.marginRight,'auto');
+  assert.equal(button.disabled,false);button.fire('click');
+ };
+ swap('rehome');assert.equal(f.kind(),'rehome');assert.equal(f.choice('adopt').textContent,'rehome.lookingTitle');
+ assert.equal(f.all().find(n=>n.dataset.rehomingShare).disabled,true);
+ swap('adopt');assert.equal(f.kind(),'looking');
+ pending.resolve({available:true,room:true,pets:[],breeds:[]});await opening;await f.settle();
+ swap('rehome');await f.settle();assert.ok(f.texts().includes('rehome.none'));
+ swap('adopt');await f.settle();assert.ok(f.texts().includes('rehome.lookingNone'));
+ assert.deepEqual(f.fetched,Array(3).fill('/api/rehoming/pets'));
+ for(const config of [{},{...SHARING,disabled:['adoption.looking_for_home']},{...SHARING,hidden:['adoption.looking_for_home']}]){
+  const local=page(config);await local.api.open('choose');
+  assert.equal(local.kind(),'rehome');assert.equal(local.choice('adopt'),undefined);
+ }
+});
+test('both pet lists open with their final panels and fill the same list after the roster arrives',async()=>{
+ const pet={id:'a'.repeat(24),name:FIRST,breed:'Calico',species:'cat',reason:null};
+ for(const [config,kind] of [[SHARING,'looking'],[{},'rehome']]){
+  const pending=Promise.withResolvers();
+  const f=page(config,{listed:[pet],handlers:{snapshot:()=>pending.promise}});
+  const opening=f.api.open('choose');
+  const find=role=>f.all().find(n=>n.attributes.role===role);
+  const dialog=find('dialog'),list=find('listbox'),side=find('group'),cancel=f.buttons().at(-1);
+  assert.equal(f.kind(),kind);assert.ok(list&&side);assert.equal(list.attributes['aria-busy'],'true');
+  assert.ok(f.texts().includes('rehome.loading'));assert.equal(find('option'),undefined);
+  assert.equal(f.buttons().at(-2).disabled,true);assert.equal(cancel.textContent,'rehome.cancel');
+  cancel.focus();
+  pending.resolve({available:true,room:true,pets:[pet],breeds:['Calico']});await opening;
+  assert.ok(dialog===find('dialog')&&list===find('listbox')&&side===find('group'));
+  assert.equal(list.attributes['aria-busy'],'false');assert.equal(find('option').parentElement,list);
+  assert.ok(!f.texts().includes('rehome.loading'));assert.ok(f.doc.activeElement===cancel);
+ }
+});
 test('returning stays available while the list loads and a late response leaves that dialog alone',async()=>{
  const pending=Promise.withResolvers();
  let first=true;
