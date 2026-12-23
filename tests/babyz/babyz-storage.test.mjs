@@ -1459,7 +1459,8 @@ test("Restore verifies a larger retake against its own care and refuses changes 
   const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [], prompts = [];
   const open = () => exportHouse(first, storage, {download: file => files.push(file),
     confirm(text) { prompts.push(text); return true; }});
-  const source = fullBaby({role: "other", code: "1-bbaa-aaar-gbd", dependent: true});
+  // With no UUID even an otherwise valid retake cannot prove a change of name.
+  const source = fullBaby({role: "other", code: "1-bbaa-aaar-gbd", dependent: true, uuid: new Uint8Array(16)});
   await open().importBaby(new File([source], readBabySave(source) + ".baby"));
   const page = open(), id = page.list.value, chooser = page.nodes["babyz-restore-file"];
   page.feed({fullness: 82, fatness: 100});
@@ -2258,7 +2259,7 @@ test("a saved baby joins the roster with native care, keeps its portraits and ca
 
 test("Restore replaces a selected import's care in place and keeps its name, preview, room and Baby Book", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [], prompts = [];
-  const save = fullBaby({role: "other", code: "9-jdbc-daem-dgd", dependent: true});
+  const save = fullBaby({role: "other", code: "9-jdbc-daem-dgd", dependent: true, uuid: new Uint8Array(16)});
   const imported = new File([save], readBabySave(save) + ".baby");
   let reloads = 0, agree = true;
   const open = () => bound(stockHouse(first), storage, {
@@ -2280,10 +2281,10 @@ test("Restore replaces a selected import's care in place and keeps its name, pre
   const before = babyzEntries(storage);
   const portrait = new Uint8Array(await earlier.arrayBuffer());
   portrait[portrait.length - 1] ^= 1;
-  for (const file of [imported, new File([portrait], earlier.name)]) {
+  for (const [file, reason] of [[imported, /different name/i], [new File([portrait], earlier.name), /different baby/i]]) {
     chooser.files = [file];
     await chooser.change();
-    assert.match(page.status(), /different baby/i);
+    assert.match(page.status(), reason);
     assert.deepEqual(babyzEntries(storage), before);
   }
   assert.equal(prompts.length, 1); // Only the initial import asked.
@@ -2316,6 +2317,89 @@ test("Restore replaces a selected import's care in place and keeps its name, pre
   assert.deepEqual(loadBook(storage, BABY_NAMES.source), pages);
   const {bodyEnd} = readBabySaveParts(save);
   assert.deepEqual(readKeptBaby(storage, id).save.slice(bodyEnd), save.slice(bodyEnd));
+});
+
+test("Restore can use an earlier name for the same import without changing its book or dependent", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [], prompts = [];
+  const uuid = adoptionUuid(await sha256(authoredBaby({role: "other"})));
+  const save = fullBaby({role: "other", uuid, dependent: true});
+  const oldName = readBabySave(save), name = BABY_NAMES.source;
+  await fileManagerHouse(first, storage).importBaby(new File([save], oldName + ".baby"));
+  let accept = false;
+  const page = fileManagerHouse(first, storage, {download: file => files.push(file),
+    confirm(message) { prompts.push(message); return accept; }});
+  const id = page.list.value, chooser = page.nodes["babyz-restore-file"];
+  const book = [{caption: "First steps", photo: null}];
+  keepBook(storage, oldName, book);
+  page.feed({fullness: 62, lastMealTime: 112});
+  page.take.click();
+  const [file] = files, earlier = new Uint8Array(await file.arrayBuffer());
+  page.rename(name);
+  page.feed({fullness: 79, lastMealTime: 154});
+  page.travel("Kitchen");
+  const before = babyzEntries(storage), {bodyEnd} = readBabySaveParts(earlier);
+  // A record with a valid checksum still needs a name, the same identity, header, body and pictures.
+  for (const at of [2, 0x101, 0x320, 0x431, 0x454, earlier.length - 1]) {
+    const changed = earlier.slice();
+    changed[at] = at === 2 ? 0 : changed[at] ^ 1;
+    chooser.files = [new File([withChecksums(changed, bodyEnd)], file.name)];
+    await chooser.change();
+    assert.equal(prompts.length, 0, page.status());
+    assert.deepEqual(babyzEntries(storage), before);
+  }
+  chooser.files = [file];
+  await chooser.change();
+  assert.match(page.status(), /cancelled/i);
+  assert.ok(prompts[0].includes(name) && prompts[0].includes(oldName));
+  assert.deepEqual(babyzEntries(storage), before);
+  accept = true;
+  await chooser.change();
+  assert.equal(page.reloads, 1, page.status());
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), id);
+  const restored = readKeptBaby(storage, id);
+  assert.equal(restored.room, "Kitchen");
+  assert.equal(readBabySave(restored.save), name);
+  assert.equal(readCareFields(restored.save).fullness, 62);
+  assert.deepEqual(restored.save.subarray(0x320, 0x330), uuid);
+  assert.deepEqual(restored.save.slice(bodyEnd), earlier.slice(bodyEnd));
+  assert.deepEqual(loadBook(storage, name), book);
+  assert.deepEqual(loadBook(storage, oldName), []);
+});
+
+test("an earlier name needs a unique import identity before and after the Restore question", async () => {
+  const first = await sha256(authoredBaby());
+  for (const duplicate of ["adoption", "at Grandma's", "during confirmation"]) {
+    const storage = memoryStorage(), start = fileManagerHouse(first, storage);
+    start.appearance.value = "AB";
+    start.add(BABY_NAMES.visitor);
+    const other = storage.getItem(HOUSE_BABY_KEY);
+    const uuid = adoptionUuid(duplicate === "adoption" ? other : await sha256(authoredBaby({role: "other"})));
+    const save = fullBaby({role: "other", uuid}), file = new File([save], readBabySave(save) + ".baby");
+    await fileManagerHouse(first, storage).importBaby(file);
+    const guest = renameBabySave(authoredBaby({uuid}), BABY_NAMES.kept + " 2"), id = await sha256(guest);
+    function addGuest() {
+      // Basic care remains readable even when this copy has no recognized meeting list.
+      keepBaby(storage, id, {room: "Kitchen", save: guest});
+      storage.setItem(IMPORT_PREFIX + id, "AB");
+      storage.setItem("babyz:grandma:" + id, "1");
+    }
+    let questions = 0;
+    const page = fileManagerHouse(first, storage, {confirm() {
+      questions++;
+      addGuest();
+      return true;
+    }});
+    page.rename(BABY_NAMES.source);
+    if (duplicate === "at Grandma's") addGuest();
+    const chooser = page.nodes["babyz-restore-file"], key = babyzBabyKey(page.list.value);
+    const before = storage.getItem(key);
+    chooser.files = [file];
+    await chooser.change();
+    assert.equal(questions, duplicate === "during confirmation" ? 1 : 0, page.status());
+    assert.match(page.status(), questions ? /another tab/i : /different name/i);
+    assert.equal(page.reloads, 0);
+    assert.equal(storage.getItem(key), before);
+  }
 });
 
 test("an import restore refuses a changed record or a switch from another tab", async () => {
@@ -4731,15 +4815,18 @@ test("renaming a waiting imported baby changes only its native name and checksum
   assert.equal(page.reloads, 0);
 });
 
-test("renaming a live imported playmate survives the next meal and File Manager download", async () => {
-  const first = await sha256(authoredBaby()), storage = memoryStorage(), save = fullBaby({role: "other"});
+test("renaming a live imported playmate survives a meal, File Manager download and Restore after switching", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const save = fullBaby({role: "other", uuid: adoptionUuid(await sha256(authoredBaby({role: "other"})))});
   const {id} = await fileManagerHouse(first, storage).files.add(new File([save], readBabySave(save) + ".baby"));
   const guest = roomPage("Playroom");
   const help = guest.nodes["babyz-progress"] = helpPanel();
   const page = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) {
     const handle = bind(guest.doc, id);
-    return {flushProgress: handle.flushProgress, currentFile: target => target === id && handle.currentFile()};
+    return {flushProgress: handle.flushProgress, stop: handle.stop, currentFile: target => target === id && handle.currentFile()};
   }});
+  guest.feed({fullness: 42});
+  const previous = page.files.read(page.files.list().find(member => member.id === id)).file;
   page.list.value = id;
   page.list.change();
   page.renamePreview(BABY_NAMES.visitor);
@@ -4753,6 +4840,15 @@ test("renaming a live imported playmate survives the next meal and File Manager 
     assert.equal(readCareFields(copy).fullness, 64);
   }
   assert.equal(page.reloads, 0);
+  page.switch(id);
+  const active = fileManagerHouse(first, storage), restore = active.nodes["babyz-restore-file"];
+  assert.equal(active.list.value, id);
+  restore.files = [previous];
+  await restore.change();
+  assert.equal(active.reloads, 1, active.status());
+  const restored = readKeptBaby(storage, id).save;
+  assert.equal(readBabySave(restored), BABY_NAMES.visitor);
+  assert.equal(readCareFields(restored).fullness, 42);
 });
 
 test("a refused playmate rename rolls back its book and leaves the visit writable", async () => {

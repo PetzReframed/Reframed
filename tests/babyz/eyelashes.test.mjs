@@ -181,10 +181,13 @@ function lashedPage(form) {
                  set innerHTML(markup) { this.writes.push(markup); }};
   const place = {attributes: {href: "#entry-reference-0"},
                  getAttribute(name) { return this.attributes[name] ?? null; }};
+  const portraits = [];
   const elements = {"baby-live": {textContent: JSON.stringify(form)}, "entry-reference-0": group,
+                    "adoption-portraits": {replaceChildren(...nodes) { portraits.push(...nodes); }},
                     "baby-eyes": {dataset: {upper: "#d0a080", skin: "#f0c0a0", left: "2"}}, "room-entry-pose": place};
   const listeners = {}, timers = [];
   const doc = {getElementById: id => elements[id] ?? null,
+               createElementNS: () => ({setAttribute() {}}),
                querySelectorAll: selector => selector.includes("#room-entry-pose") ? [place] : [],
                addEventListener(type, listener) { listeners[type] = listener; }};
   const clock = {Math: {random: () => 0.5}, setTimeout(callback) { timers.push(callback); }};
@@ -195,6 +198,10 @@ function lashedPage(form) {
     delete globalThis.MutationObserver;
   }
   return {group, place, update: () => timers.shift()(),
+          certificate(detail) {
+            listeners["babyz-adoption-preview"]({detail});
+            return portraits.map(node => node.innerHTML);
+          },
           play() {
             const detail = {place, shift: [0, 0]};
             listeners["babyz-baby-frame"]({detail});
@@ -210,16 +217,46 @@ function lashedForm() {
     eyelashes: {lengths: [4, 6, 5], angle: 16, spacing: 50, color: LASH, brows: [[2], [0]]}});
 }
 
-test("both certificate portraits draw lashes at the resting angle of the live model", () => {
+test("a certificate draws centered irises and resting lids under the live model's lashes", () => {
   const form = lashedForm();
+  // The sitting pose looks to one side. The certificate looks at the player.
+  for (const iris of [1, 3]) form.frames[10].frame[iris][0] += 4;
   const {frames, palette, ...appearance} = form;
-  const choice = {form: appearance, lids: {skin: palette[40], upper: palette[41], left: 2}};
+  const choice = {form: appearance, lids: {skin: palette[42], upper: palette[41], left: 2}};
   const model = {frames, palette, appearances: {forms: {WGX: choice}, layers: {}, positions: {}}};
-  const expected = drawBabyFrame({...form, lids: createEyes(() => 0).lids}, 10);
-  assert.ok([...pixels(expected).values()].includes(LASH));
-  for (let twin = 0; twin < 2; twin++) {
-    const picture = adoptionPortrait(model, 10, {appearance: "WGX", seed: 20});
-    assert.deepEqual(picture.data, expected.data);
+  const resting = pixels(drawBabyFrame({...form, lids: createEyes(() => 0).lids}, 10));
+  const picture = adoptionPortrait(model, 10, {appearance: "WGX", seed: 20}), drawn = pixels(picture);
+  for (const x of [-14, 14]) {
+    assert.equal(drawn.get(x + ",-6"), 41);
+    assert.equal(drawn.get(x + ",-5"), 40);
+    assert.equal(drawn.get(x + ",0"), 200);
+    assert.equal(drawn.get(x + ",8"), 42);
+  }
+  const lashes = image => [...image].filter(([, color]) => color === LASH);
+  assert.ok(lashes(resting).length);
+  assert.deepEqual(lashes(drawn), lashes(resting));
+  assert.deepEqual(picture.irises, []);
+});
+
+test("a preview without eyelid colors keeps the original iris overlay", () => {
+  const form = {...lashedForm(), lidColors: {}};
+  const picture = adoptionPortrait(form, 10, {});
+  assert.equal(picture.irises.length, 2);
+  assert.match(pictureMarkup(picture, {lookAtUser: true}), /<circle/);
+});
+
+test("the twin certificate uses the original and selected lid colors even while the baby in play blinks", () => {
+  const {frames, palette, ...appearance} = lashedForm();
+  const choice = {form: appearance, lids: {skin: palette[42], upper: palette[41], left: 2}};
+  const page = lashedPage({...appearance, frames, palette, groups: [["planner-sit", 10, {}]],
+    appearances: {forms: {WGX: choice}, layers: {}, positions: {}}});
+  page.update();
+  const [stock, selected] = page.certificate([{}, {appearance: "WGX", seed: 20}]);
+  assert.match(stock, /fill="#d0a080"/);
+  assert.match(selected, /fill="#292929"/);
+  for (const markup of [stock, selected]) {
+    assert.match(markup, /fill="#c8c8c8"/);
+    assert.doesNotMatch(markup, /<circle/);
   }
 });
 

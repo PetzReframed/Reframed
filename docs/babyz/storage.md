@@ -166,7 +166,7 @@ If the house warns that a saved portrait differs from the usual Babyz format, ke
 
 **Download .baby** saves a copy with the current name and care. The [layout reader](../../web/babyz/save-layout.mjs) checks the [complete body](save-layout.md) before enabling changes to variable records such as development, learned words and favorites. Unrecognized layouts keep those bytes intact and allow only basic care and name changes. A [compatible wardrobe](clothing.md#taking-an-outfit-with-a-saved-baby) requires recognized garments. The ZIP also carries browser-only changes, including the preview choice.
 
-To return to an earlier point with this import, choose **Restore** and select a matching `.baby` download. Confirm to replace the baby's care in place. The same baby stays selected with the same room, preview choice and Baby Book. An older name, an unrecognized picture or a change outside the supported fields prevents the restore. The house can verify a [new portrait it drew](#download-the-current-baby). If another tab switches babies or saves new progress during the restore, reload before trying again. Use **Import baby...** to keep a separate copy instead.
+To return to an earlier point with this import, choose **Restore** and select a matching `.baby` download. Confirm to replace the baby's care in place. The same baby stays selected with the same room, preview choice and Baby Book. A [copy with an earlier name](bugs/port/restore-previous-name.md) needs a unique matching identifier. Check both names before confirming. An unrecognized picture or a change outside the supported fields still prevents the restore. The house can verify a [new portrait it drew](#download-the-current-baby). If another tab switches babies or saves new progress during the restore, reload before trying again. Use **Import baby...** to keep a separate copy instead.
 
 **Restore** also accepts ZIP backups on the stock page. Once you have saved your first baby, the game asks before replacing that baby with a different one or one it cannot identify. Older backups and backups made before pressing **Save** can lack an identity. If the first baby here has no ID yet, the game also asks when a baby staying here remembers them. Matching names alone cannot identify a playmate. Choose **Cancel** to keep your household and back it up first.
 
@@ -178,7 +178,7 @@ Care updates made by the open page during a restore give way to the selected bac
 
 Check the name and portrait before you adopt. You can add your own name to the pledge. It appears only on this screen. Choose **Don't Adopt** or press Escape to go back without adding the baby. For twins the certificate shows both babies. **Adopt** saves them together. If a name is taken or storage fills up, you can go back or retry.
 
-The [house](../../tools/babyz/house_browser.py) uses bitmap 511 and pledge 7867 from the original program. The third adoption dialog opens at `0x51cc7a` and requests the pledge at `0x51a055`. [Live drawing](../../web/babyz/live-models.mjs) uses the new baby's appearance, variation and clothing on a seated frame. It leaves the baby already in the room alone. The joint certificate for twins and the optional caretaker field are port choices. The original dialog's layout and portrait pose have not been matched.
+The [house](../../tools/babyz/house_browser.py) uses bitmap 511 and pledge 7867 from the original program. The third adoption dialog opens at `0x51cc7a` and requests the pledge at `0x51a055`. [Live drawing](../../web/babyz/live-models.mjs) uses the new baby's appearance, variation and clothing on a seated frame. Both portraits use the [resting eyelids](bugs/port/adoption-eyes.md) and look straight ahead. A blink in the room does not change either portrait. The joint certificate for twins and the optional caretaker field are port choices. The original dialog's layout and portrait pose have not been matched.
 
 ### Enter a code in the stock house
 
@@ -359,6 +359,10 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - The [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves the authored Nursery through the production handler. With `--storage-only` Chromium keeps the authored baby, the area sound choice and an open window across a reload, sends a meal through the event, backs up, changes the meal and the window, restores the backup, and checks the kept save with the Python care-field reader. It downloads the baby, cancels a restore, then accepts the same copy and verifies that the window stays closed. It then refuses a Petz 5 backup, an Oddballz backup and a truncated archive without a write. With `--diaper-changing-only` it leaves an authored Clothes Closet's diaper genie open and finds it open after a reload. [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) fetches every module file the hosted page lists and checks its SHA-256 and media type.
 
 ## Bugs
+
+- [A rename could block restoring an earlier download](bugs/port/restore-previous-name.md)
+
+- [The adoption certificate could show bare eye circles](bugs/port/adoption-eyes.md)
 
 - [Downloading a baby could change the adoption date](bugs/port/adoption-clock.md)
 

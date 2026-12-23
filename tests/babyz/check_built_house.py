@@ -762,6 +762,21 @@ def check_import(page):
     expect(pose).not_to_have_attribute("data-baby-absent", "true")
     expect(pose).to_be_visible()
 
+    # Use a pre-rename retake to restore the selected import. Its name, ID and dependent stay put.
+    renamed = name_baby(page, "new")
+    page.once("dialog", accept)
+    restore(page, {"name": name + ".baby", "mimeType": "application/octet-stream", "buffer": updated})
+    assert name in questions[-1] and renamed in questions[-1]
+    expect(roster).to_have_value(imported)
+    expect(page.locator("#babyz-stock-name")).to_have_value(renamed)
+    open_menu(page, "files")
+    with page.expect_download() as pending:
+        download.click()
+    restored = pending.value.path().read_bytes()
+    assert restored[2:0x102].split(b"\0", 1)[0].decode("cp1252") == renamed
+    assert restored[0x320:0x330] == source[0x320:0x330]
+    assert saved_body_and_portraits(restored)[1][1] == dependent
+
 
 def check_code_adoption(page):
     first, other = baby_name("first twin"), baby_name("two")
@@ -788,7 +803,12 @@ def check_code_adoption(page):
       };
     }""")
     adopt.click()
-    expect(page.locator("#adoption-portraits svg")).to_have_count(2)
+    pictures = page.locator("#adoption-portraits svg")
+    expect(pictures).to_have_count(2)
+    # The game draws the eyes into the portrait. No plain circle can cover either baby's eyelids.
+    expect(pictures.locator("circle[data-iris]")).to_have_count(0)
+    for portrait in pictures.all():
+        assert portrait.locator("path").count() > 1
     confirm = page.locator("#adoption-confirm")
     confirm.click()
     expect(page.locator("#adoption-error")).to_have_text("Wardrobe quota")

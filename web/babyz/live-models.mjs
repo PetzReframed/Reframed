@@ -651,7 +651,7 @@ function paintEyes(picture, frame, gaze, actor) {
 export function drawGazingFrame(form, number, depthOrder, yaw, head, lids, gaze) {
   const frame = babyFrameModel({...form, lids}, number, yaw, "", head);
   const picture = drawBallModel(frame, depthOrder ?? babyDepthOrder(form));
-  if (frame.lidColors && picture.irises.length) paintEyes(picture, frame, gaze);
+  if (frame.lidColors?.skin && frame.lidColors.upper && picture.irises.length) paintEyes(picture, frame, gaze);
   return picture;
 }
 
@@ -822,8 +822,8 @@ export function adoptionPortrait(model, number, {appearance, seed, outfit, fatne
     wardrobe.need();
   }
   const baby = sizedBody(dressedForm(form, wardrobe?.state().worn), bodyLevel(fatness));
-  // Use the same level lids as the first live frame, independent of the current baby's blink.
-  return drawBabyFrame({...baby, lids: createEyes(() => 0).lids}, number);
+  // Look at the player with the first live frame's level lids, independent of the current baby's blink.
+  return drawGazingFrame(baby, number, null, 0, null, createEyes(() => 0).lids, () => [0, 0]);
 }
 
 const STOCK_HEAD_SHOT = {
@@ -922,10 +922,11 @@ export function drawRosterPortrait(doc, canvas, options) {
 
 function showAdoptionPortraits(doc, base, choices) {
   const portraits = doc.getElementById("adoption-portraits");
+  const model = houseModel(doc);
   const number = base.model.groups?.findLast(([id]) => id.startsWith("planner-"))?.[1] ??
     Number(base.first.dataset.liveFrame);
   portraits.replaceChildren(...choices.map((choice, index) => {
-    const picture = adoptionPortrait(base.model, number, choice);
+    const picture = adoptionPortrait(model, number, choice);
     const [x, y] = picture.bounds;
     const preview = doc.createElementNS(SVG, "svg");
     preview.setAttribute("viewBox", [x, y, picture.width, picture.height].join(" "));

@@ -273,6 +273,29 @@ export function houseBabies(storage, first, visiting = null, dependents = null) 
   return babies;
 }
 
+// A different name can only be reconciled for one identifiable import.
+// Count headers even for saves without readable playmate lists or a place in the current group.
+export function uniqueImportIdentity(storage, id, copy) {
+  const uuid = copy.subarray(0x320, 0x330);
+  if (!uuid.some(Boolean)) return false;
+  const matches = other => uuid.every((byte, i) => byte === other[i]);
+  let found = false;
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (key?.startsWith(BABY)) {
+      const {save} = readBabyRecord(storage.getItem(key));
+      if (!matches(save.subarray(0x320, 0x330))) continue;
+      if (key !== babyzBabyKey(id)) return false;
+      found = true;
+    } else if (key?.startsWith(ADOPTION_PREFIX)) {
+      const {nativeId, house} = readAdoption(key, storage.getItem(key));
+      const identity = nativeId ?? (house && key.slice(ADOPTION_PREFIX.length));
+      if (identity && matches(adoptionUuid(identity))) return false;
+    }
+  }
+  return found;
+}
+
 // A second import of the same file makes its UUID ambiguous, even at Grandma's.
 // Keep native relationship lookups bounded independently of the number of settings in a backup.
 export function housePlaymates(storage, first) {

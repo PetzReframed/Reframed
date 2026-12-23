@@ -48,7 +48,7 @@ import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength, knowsWord, topicWord} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzEntries, babyzToyKey, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, playmateIds, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings}
+  babyzEntries, babyzToyKey, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, playmateIds, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings, uniqueImportIdentity}
   from "./storage.mjs";
 
 // Carry the result of a house change across a single reload in this tab.
@@ -2124,6 +2124,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         let copy = new Uint8Array(await file.arrayBuffer()), portrait, learned, familiar, spots, meetings, peers;
         if (copy.length !== file.size) throw new Error("The whole .baby file could not be read.");
         checkSelectedImport();
+        const sourceName = readBabySaveParts(copy).name;
+        const name = imported ? readBabySaveParts(baby.save).name : sourceName;
+        const renamed = name !== sourceName;
+        if (renamed) {
+          if (typedBookName(sourceName) !== sourceName || !uniqueImportIdentity(storage, baby.id, copy)) {
+            throw new Error("This copy has a different name and cannot be matched to just this baby.");
+          }
+          // Replay only the house rename. The rest of the header and all other bytes still need to match.
+          copy = renameBabySave(copy, name);
+        }
         if (canRetake) ({copy, portrait} = separateBabyRetake(original, copy, HOUSE_SAVE_BYTES));
         const larger = imported && copy.length > original.length;
         if (imported) {
@@ -2149,7 +2159,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           // import treats an unchanged partial list as a copy from before practice.
           learned = [];
         }
-        // A house rename can change the header during this visit. Match the current name too.
         const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, savedOutfit, memory,
           partial?.writable ?? new Set(), savedOutfit?.preview && (liveOutfit() ?? clothes));
         if (spots) care.illness.spots = spots;
@@ -2185,8 +2194,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (keepSpots) care.illness.spots = illness.spots;
         const choices = [care?.favoriteFood != null && "favorite food", care?.favoriteToy && "favorite toy and its time"]
           .filter(Boolean).join(" and ");
-        const name = readBabySaveParts(copy).name;
         if (!confirm("Replace the saved care progress for " + name + " with this copy? " +
+          (renamed ? "The copy is named " + sourceName + ". The current name and Baby Book will stay here. " : "") +
           (portrait ? "The house will keep the original picture. " : "") +
           (keepSpots ? "This replaces the illness and keeps this baby's spots in the browser. " :
             care ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
@@ -2211,6 +2220,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           return;
         }
         checkSelectedImport();
+        if (renamed && !uniqueImportIdentity(storage, baby.id, copy)) throw new Error(stale);
         // Restoring one baby stops the guests' pagehide saves too. Keep their progress before replacing any care.
         playmates?.flushProgress(true);
         // An earlier browser setting must not mask the restored care. Roll back each completed write on failure.
