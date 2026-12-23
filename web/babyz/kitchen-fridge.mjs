@@ -1519,6 +1519,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         if (toy.dataset.chestSlot !== undefined) places.push({chest: Number(toy.dataset.chestSlot), ...toy.babyzPhysics});
         else if (toy.getAttribute("display") !== "none") {
           const place = roomPlace(toy);
+          // A spinning Spoon can fit closer to an edge than the upright frame restored on reload.
+          if (place.at && !place.crib && place.tub === undefined && toy.babyzClipToRest) {
+            place.at = toy.babyzClipToRest(place.at);
+          }
           if (room !== scene) place.area = room.dataset.room;
           places.push({...place, ...toy.babyzPhysics});
         }

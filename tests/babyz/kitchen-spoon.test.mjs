@@ -863,6 +863,27 @@ test("a zero gravity bottle stays aloft and closing keeps the last displayed pla
   assert.deepEqual(JSON.parse(storage.getItem(key)).find(item => item.id === bottle.id).room, [{...entry, at}]);
 });
 
+test("a zero gravity Spoon at the top edge reloads inside the room in its unturned frame", () => {
+  const key = "babyz:Kitchen:foods", entry = {at: [300, 170], gravity: 0, floorOffset: 6, elasticity: 81};
+  const storage = memoryStorage([[key, JSON.stringify([{id: "spoon", room: [entry]}])]]);
+  const k = kitchen(storage, false, spoonModel());
+  trayPointer(k.spoonHit, "pointerdown", entry.at);
+  trayPointer(k.spoonHit, "pointermove", [300, 60], 30);
+  trayPointer(k.spoonHit, "pointerup", [300, 60], 30);
+  k.tick();
+  k.tick();
+  // The spinning drawing now fits above y 10, where the unturned Spoon would cross the top.
+  const [x, y] = placeOf(k.spoon);
+  assert.ok(y < 10);
+  assert.notEqual(k.spoon.dataset.drawRect, "-5,-10,5,20");
+  k.close();
+  assert.deepEqual(JSON.parse(storage.getItem(key)).find(item => item.id === "spoon").room, [{...entry, at: [x, 10]}]);
+  const next = kitchen(storage, false, spoonModel());
+  assert.notEqual(next.spoon.getAttribute("display"), "none");
+  assert.deepEqual(placeOf(next.spoon), [x, 10]);
+  assert.equal(next.spoon.dataset.gravity, "0");
+});
+
 test("a baby moving behind a loose jar brings it forward while the tray and counter hold their toys", () => {
   const k = kitchen(undefined, true, null, true, null, [
     {id: "milk-bottle", slots: [0], room: [{at: [400, 160]}]}, {id: "spoon", room: [{tray: 1}]},

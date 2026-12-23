@@ -289,6 +289,10 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
   let updateHand = null, flavor = 13;
   let aim = null, drawn = null, mouth = null, pointTransform;
   const place = ([x, y]) => spoon.setAttribute("transform", `translate(${x} ${y})`);
+  spoon.babyzClipToRest = ([x, y]) => {
+    const {width, height} = svg.viewBox.baseVal;
+    return [Math.max(-rect[0], Math.min(width - rect[2], x)), Math.max(-rect[1], Math.min(height - rect[3], y))];
+  };
   function pose() {
     // SetFood shows the four food balls in the food's color (VA 0x63e221), the bite hides balls 5 to 18 until
     // RestoreSpoon (VA 0x5a1722). A dip while the spoon is in the mouth shows the whole spoon with its food.
@@ -685,9 +689,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
     }
     // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996). The Spoon then falls from there with the
     // hand's move since the previous update as its velocity (RunClicks, VA 0x640873).
-    const {width, height} = svg.viewBox.baseVal;
-    const [rx, ry] = translationOf(spoon);
-    place([Math.max(-rect[0], Math.min(width - rect[2], rx)), Math.max(-rect[1], Math.min(height - rect[3], ry))]);
+    place(spoon.babyzClipToRest(translationOf(spoon)));
     fall(prior ? at[0] - prior[0] : 0, prior ? at[1] - prior[1] : 0);
   }
   function showFood(food) {
