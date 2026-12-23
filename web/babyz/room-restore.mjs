@@ -247,7 +247,7 @@ async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
     const list = "babyz:" + home + ":toys", {copies} = members(home);
     const prefix = id + "-closet-";
     let entry = id;
-    if (toy.planPlant || toy.dataset.toyKind === "block" || home !== room ||
+    if (model.treat || toy.planPlant || toy.dataset.toyKind === "block" || home !== room ||
         toy.dataset.closetModel !== undefined || changes.has(key + id)) {
       if (!model.copies) return false;
       let number = 1;
@@ -277,14 +277,26 @@ async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
       if (scene?.acceptsStain?.(mark)) stains.push(mark);
       continue;
     }
-    const plant = field(0x208) === 1 && field(0x228) === 52;
-    if (!plant && field(0x208) !== 0) continue;
+    const number = field(0x208), type = field(0x228);
+    const plant = number === 1 && type === 52;
+    if (!plant && type !== 55 && number !== 0) continue;
     const path = new Uint8Array(bytes, offset, 260), end = path.indexOf(0);
     if (end < 0) continue;
     const name = decoder.decode(path.subarray(0, end)).toLowerCase();
+    if (type === 55) {
+      // Class zero is the box. GetNewTrea requests cracker classes 1–4 (RVA 0x2080)
+      // or cookie class 1 (RVA 0x1750). A box can travel before the snack comes out.
+      const cracker = name === pathOf("Cracker Box") && number >= 1 && number <= 4;
+      const cookie = name === pathOf("Cookie Jar") && number === 1;
+      if ((!cracker && !cookie) || (room !== "Kitchen" && !doc.getElementById("babyz-chest"))) continue;
+      const toy = doc.getElementById(cracker ? "kitchen-cracker-" + number : "kitchen-cookie");
+      if (toy?.dataset.toyKind !== (cracker ? "cracker" : "cookie")) continue;
+      if (place({toy, home: "Kitchen", copies: true, treat: true}, field)) count++;
+      continue;
+    }
     let model = (plant ? plants : models).get(name);
     if (plant && !model) continue;
-    if (name === pathOf("Block") && field(0x228) === 6 && blocks.length) {
+    if (name === pathOf("Block") && type === 6 && blocks.length) {
       // InitToyResources chooses a new design even on restore. The room file
       // has no per-block save fields (slots +0x1ac and +0x1b0, VA 0x40e570).
       const index = (Math.floor(Math.random() * 32768) >> 2) % blocks.length;

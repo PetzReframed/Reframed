@@ -313,6 +313,8 @@ In the stock house, open **File → Restore** and choose one or more room files 
 
 The [room reader](../../web/babyz/room-restore.mjs) adds supported [host placements](rooms.md#saved-room-records) to the toys already in the house. A saved placement or a trip back to the closet takes priority over the file. An unplaced model can supply several toys. They get separate entries even when their original session numbers match. A toy from another room needs a Toy Chest picture for travel. Ordinary movable toys, bottles, spoons and loose foods keep their [gravity and floor offset](bugs/port/imported-toy-gravity.md). Books can keep their page. The first Nursery bottle keeps its own position. The Kitchen supports all five magnets, including separate places for both Bs.
 
+Loose [crackers and cookies](toys.md#the-cracker-box-and-the-cookie-jar) can return to the Kitchen or another room. Two crackers of the same shape still get separate places. Restore leaves a snack you already moved alone. A treat inside a box or jar has no separate floor position.
+
 The house can also take loose [blocks](toys.md#the-blocks) from a room file. Each gets a fresh letter or number and keeps its own position, size, friction and bounce. A block uses its own picture for the Toy Chest. The room file gives no link to another block in a tower. Once you stack the blocks, the browser keeps that tower on later visits.
 
 The Back Yard also accepts growing [tulips, roses and daisies](toys.md#the-seed-boxes-and-their-seeds). A restored plant starts one stage before bloom with a new variety and a fresh wait, as in the original load routine. It needs no seed box in the yard. A plant you have already placed takes priority. The browser keeps the growth stage and the remaining time through later visits.
@@ -381,6 +383,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Changing the play group could restart care timers](bugs/port/play-together-care-clocks.md)
 - [Babies waiting at home could miss a day of growth](bugs/port/household-launch-day.md)
 
+- [Loose crackers and cookies disappeared on room import](bugs/port/loose-treats.md)
 - [Travelling feeding items were lost during room import](bugs/port/travelling-food-restore.md)
 
 - [Missed recovery in a prepared room without browser storage](bugs/port/offline-recovery.md)

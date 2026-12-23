@@ -8,6 +8,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {ballScene, ballToy, clockWith, keptIn} from "./toy-fixture.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
+import {roomToyPlan} from "../../web/babyz/room-restore.mjs";
 import {bindDrawOrder} from "../../web/babyz/draw-order.mjs";
 import {bindBlocks, roomBlocks} from "../../web/babyz/blocks.mjs";
 import {bindMovableToys, bindNurseryToy, restoreMembership, takeFromCloset, tossGarment} from "../../web/babyz/intercom.mjs";
@@ -2324,6 +2326,72 @@ function kitchenBoxPage(sounds, travelling = false) {
   toys.push(box, ...crackers, jar, cookie);
   return {doc, box, crackers, jar, lid, cookie, scene, family};
 }
+
+function snackModels(travelling = true) {
+  const {doc, box, crackers, jar, cookie} = kitchenBoxPage([], travelling);
+  const find = doc.querySelectorAll;
+  doc.querySelectorAll = selector => selector === "[data-toy-module]" ? [box, jar] : find(selector);
+  box.dataset.toyModule = "Cracker Box";
+  Object.assign(jar.dataset, {toyModule: "Cookie Jar", closetModel: ""});
+  for (const toy of [box, ...crackers, jar, cookie]) {
+    toy.querySelector = selector => selector === "[data-toy-rest]" ? toy.querySelectorAll('[data-toy-frame="RestingA"]')[0] : null;
+  }
+  return doc;
+}
+
+function snackRecord(name, number, x, type = 55) {
+  const record = roomRecord(name, [x, 160, x + 36, 196], {type: number, friction: 31, elasticity: 17, gravity: 45});
+  record.setInt32(0x228, type, true);
+  record.setInt32(0x240, type === 55 ? 8 : 100, true);
+  return record;
+}
+
+test("Restore keeps loose crackers and cookies as separate edible copies in their saved rooms", async () => {
+  const kitchen = roomFile("Kitchen", snackRecord("Cracker Box", 3, 20), snackRecord("Cracker Box", 3, 90),
+    snackRecord("Cookie Jar", 1, 160));
+  const family = roomFile("Family Room", snackRecord("Cracker Box", 3, 60));
+  const {changes, skipped} = await roomToyPlan(snackModels(), [kitchen, family], new Map());
+  assert.equal(skipped, 0);
+  const ids = JSON.parse(changes.get("babyz:Kitchen:toys")).copies;
+  assert.deepEqual(ids, ["kitchen-cracker-3-closet-1", "kitchen-cracker-3-closet-2", "kitchen-cookie-closet-1",
+    "kitchen-cracker-3-closet-3"]);
+  await assert.rejects(roomToyPlan(snackModels(), [family, kitchen], new Map(changes)), /No new toys/);
+  const store = {...keptIn(changes), removeItem: key => changes.delete(key)};
+  const {clock} = clockWith(store, () => 0);
+  const page = kitchenBoxPage([], true);
+  for (const toy of [...page.crackers, page.cookie, page.box]) bindNurseryToy(toy, clock);
+  restoreMembership(page.doc, clock);
+  const copies = ids.map(id => page.doc.getElementById(id));
+  assert.deepEqual(copies.map(toy => toy.transform), [20, 90, 160, 60].map(x => `translate(${x} 160)`));
+  assert.deepEqual(copies.map(toy => toy.closest(".scene").dataset.room), ["Kitchen", "Kitchen", "Kitchen", "Family Room"]);
+  for (const toy of copies) {
+    assert.notEqual(toy.ownerSVGElement.display, "none");
+    assert.deepEqual([toy.dataset.toySize, toy.dataset.edible, toy.dataset.gravity], ["8", "100", "45"]);
+  }
+  assert.equal(page.crackers[2].ownerSVGElement.display, "none");
+  copies[0].pointerdown({...HAND, clientX: 32, clientY: 172});
+  assert.equal(page.scene.dataset.heldToy, ids[0]);
+  letGo(copies[0], 400, 392);
+  assert.equal(page.doc.getElementById(ids[0]), null);
+  copies[2].pointerdown({...HAND, clientX: 172, clientY: 172});
+  page.doc.dispatchEvent(new CustomEvent("babyz-treat-eaten", {detail: {toy: ids[2]}}));
+  assert.equal(page.doc.getElementById(ids[2]), null);
+  assert.deepEqual(JSON.parse(changes.get("babyz:Kitchen:toys")).copies, [ids[1], ids[3]]);
+});
+
+test("Restore distinguishes class-zero containers from loose treats and skips mismatched records", async () => {
+  const kitchen = roomFile("Kitchen", snackRecord("Cracker Box", 0, 10, 53), snackRecord("Cookie Jar", 0, 50, 53),
+    snackRecord("Cracker Box", 1, 90), snackRecord("Cracker Box", 4, 130), snackRecord("Cracker Box", 5, 150),
+    snackRecord("Cookie Jar", 2, 90), snackRecord("Cracker Box", 2, 10, 53), snackRecord("Cookie Jar", 0, 110),
+    snackRecord("Rattle", 1, 90));
+  const {changes, skipped} = await roomToyPlan(snackModels(), [kitchen], new Map());
+  assert.equal(skipped, 5);
+  assert.ok(changes.has("babyz:Kitchen:toy:kitchen-cracker-box"));
+  assert.deepEqual(JSON.parse(changes.get("babyz:Kitchen:toys")).copies,
+    ["kitchen-cookie-jar-closet-1", "kitchen-cracker-1-closet-1", "kitchen-cracker-4-closet-1"]);
+  const family = roomFile("Family Room", snackRecord("Cookie Jar", 1, 100));
+  await assert.rejects(roomToyPlan(snackModels(false), [family], new Map()), /No new toys/);
+});
 
 test("a press on the Cracker Box's top gives the hand a cracker of the class it drew, and the box makes the next", () => {
   const records = new Map(), sounds = [], draws = [];
