@@ -521,6 +521,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 | Bug | Summary |
 | --- | --- |
 | [Changing playmates moved seated babies to the floor](bugs/port/group-kitchen-seats.md) | Babies who stay in the Kitchen keep their chairs and waiting time. The large Kitchen counts all babies at home. |
+| [Food from an imported cabinet fell differently](bugs/port/cabinet-motion.md) | Two copies on different shelves can keep different motion settings. |
 | [The Kitchen skipped loose food on Restore](bugs/port/kitchen-room-food.md) | Milk Bottles, Spoons, bowls and jars can come back without emptying the fridge. |
 | [Loose feeding toys could stay in midair](bugs/port/feeding-toys-stayed-in-the-air.md) | A placed bottle, Spoon, jar or bowl can fall again when it loses support. |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |

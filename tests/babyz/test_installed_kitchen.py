@@ -236,6 +236,11 @@ CODE = (
     # SpriteCabinet::initialize_container hands its number to load_contained_sprites (slot +0x3f8). Without a saved
     # record, that calls initfill_contained_sprites (slot +0x3fc), which dispatches on 0, 1 and 2.
     (EXE, 0x65be2b, "8b5510528b45fc8b108b4dfcff92f8030000"),
+    # The occupied slot supplies its own AlpoInfo, not the other copy of the toy in Limbo.
+    # FillAlpoInfo reads 39 adjectives from +0x220. MoveAlpoToHost and on_add_to_cabinet follow.
+    (EXE, 0x65c309, "69c0e00200008b8df8fdffff03c8e8fe69f8ff"),
+    (EXE, 0x5e2d6e, "837dfc277d228b55fc8b45f48b8c9020020000518b55fc528b45088b108b4d08ff923c020000ebcf"),
+    (EXE, 0x65c3e1, "e8af78f9ff8b8df0fdffffe8b6d10100"),
     (EXE, 0x65c40a, "ff92fc030000"),
     (EXE, 0x65c45c, "8b45088945e0837de0007419837de0010f84b1010000837de0020f847a020000"),
     # Number 0 sets the slot to 0, 2, 4 and 5 before each item and stores the item in that slot. Numbers 1 and 2 set
@@ -284,6 +289,8 @@ EXPORTS = {
     "?IsStackEmpty@Stack@@QAE_NXZ": 0x425d50,
     "?initialize_container@SpriteCabinet@@UAEXFPBVXLibraryList@@H@Z": 0x65be13,
     "?load_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c0a8,
+    "?FillAlpoInfo@AlpoInfo@@QBEXAAVAlpoSprite@@@Z": 0x5e2d1a,
+    "?on_add_to_cabinet@ToySprite@@QAEXXZ": 0x6795a7,
     "?initfill_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c44c,
 }
 DRAW = "?Draw@{}@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z"

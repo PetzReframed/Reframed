@@ -151,7 +151,12 @@ async function readShelves(cabinet, file, shelves) {
     if (record.every(byte => !byte)) item = null;
     else if (end > 0 && field(0x208) === 0) {
       const name = decoder.decode(record.subarray(0, end)).toLowerCase();
-      item = {name, kind: kitchenKind(name), field};
+      const kind = kitchenKind(name);
+      item = {name, kind, field};
+      // SpriteCabinet calls FillAlpoInfo on this slot (0x65c317). A name alone
+      // identifies the item but gives no motion settings to a feeding toy.
+      const type = kind === "milk-bottle" ? 36 : kind === "spoon" ? 50 : 8;
+      if (field(0x220) === 6 && field(0x228) === type) item.motion = motionFields(field);
     }
     shelves.set(first + i, item);
   }

@@ -2997,9 +2997,59 @@ test("the Nursery bottle follows the mouth with the Kitchen hidden and settles i
 });
 
 function shelfFile(name, items) {
-  const contents = items.map(item => item ? roomRecord(item, [0, 0, 0, 0]) : new Uint8Array(736));
+  const contents = items.map(item => typeof item === "string" ? roomRecord(item, [0, 0, 0, 0]) : item ?? new Uint8Array(736));
   return new File(contents, "C Kitchen_" + name + "_Cabinet.flm's Sprites.lkv");
 }
+
+function feedingSlot(name, type, motion) {
+  const record = roomRecord(name, [0, 0, 0, 0], motion);
+  record.setInt32(0x220, 6, true);
+  record.setInt32(0x228, type, true);
+  return record;
+}
+
+test("original cabinet slots keep each feeding toy's motion through reload, pickup and cancellation", async () => {
+  const storage = memoryStorage();
+  const house = () => kitchen(storage, true, null, true, null, null, 1024, null, null, false, true);
+  const milk = {gravity: 0, floorOffset: 0, elasticity: 84};
+  const other = {gravity: 28, floorOffset: -2, elasticity: 78};
+  const jar = {gravity: 40, floorOffset: 3, elasticity: 21, friction: 30};
+  const spoon = {gravity: 17, floorOffset: -4, elasticity: 81};
+  const files = [
+    shelfFile("Fridge", [feedingSlot("Milk Bottle", 36, milk), feedingSlot("Banana Food Jar", 8, jar),
+      feedingSlot("Milk Bottle", 36, other), null, null, null, null, null, null]),
+    shelfFile("L", [feedingSlot("Spoon", 50, spoon)]),
+  ];
+  await restoreRoomToys({doc: house().doc, files, storage, confirm: () => true});
+  const k = house();
+  k.press([5, 5]);
+  k.press([225, 10]);
+  for (const [point, motion] of [[[20, 40], milk], [[50, 40], jar], [[20, 70], other], [[275, 40], spoon]]) {
+    k.press(point);
+    const held = k.doc.getElementById(k.scene.dataset.heldToy);
+    assert.deepEqual(held.babyzPhysics, motion);
+    trayPointer(held.querySelector("rect"), "pointercancel", point);
+  }
+  const entries = JSON.parse(storage.getItem("babyz:Kitchen:foods"));
+  assert.deepEqual(entries.find(row => row.id === "milk-bottle").shelfPhysics, {0: milk, 2: other});
+  assert.deepEqual(entries.find(row => row.id === "cabinet-toys").items.find(item => item.slot === 12),
+    {kind: "spoon", slot: 12, ...spoon});
+  assert.deepEqual(entries.find(row => row.slot === 1), {id: "banana-food-jar-closet-1", slot: 1, ...jar});
+});
+
+test("incomplete or mismatched cabinet fields do not override a feeding toy's normal motion", async () => {
+  const storage = memoryStorage(), {doc} = kitchen(storage, true, null, true, null, null, 1024, null, null, false, true);
+  const empty = {gravity: 0, floorOffset: 0, elasticity: 0, friction: 0};
+  const jar = {gravity: -1, floorOffset: 1000, elasticity: 17, friction: 35};
+  const file = shelfFile("Fridge", [feedingSlot("Milk Bottle", 36, empty), feedingSlot("Banana Food Jar", 8, jar),
+    feedingSlot("Milk Bottle", 50, {gravity: 25}), "Milk Bottle", null, null, null, null, null]);
+  await restoreRoomToys({doc, file, storage, confirm: () => true});
+  const entries = JSON.parse(storage.getItem("babyz:Kitchen:foods"));
+  const milk = entries.find(row => row.id === "milk-bottle");
+  assert.deepEqual(milk.slots, [0, 2, 3]);
+  assert.equal(milk.shelfPhysics, undefined);
+  assert.deepEqual(entries.find(row => row.slot === 1), {id: "banana-food-jar-closet-1", slot: 1, elasticity: 17});
+});
 
 test("an original Kitchen host and all four cabinet files share one food inventory", async () => {
   const storage = memoryStorage(), key = "babyz:Kitchen:foods";

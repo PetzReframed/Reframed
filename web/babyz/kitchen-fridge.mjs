@@ -1641,9 +1641,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       }
       if (toys) toys.items = toys.items.filter(item => !replaced.has(item.slot));
       for (const [slot, kind] of replaced) {
-        if (kind === "milk-bottle") milk.slots.push(slot);
-        else if (caseable.has(kind)) toys.items.push({slot, kind});
-        else if (kind) entries.push({id: copyId(kind), slot});
+        if (!kind) continue;
+        const values = feedingPhysics(shelves.get(slot).motion, height, templates.has(kind));
+        // An empty set of fields must not give the item zero gravity.
+        const motion = Object.values(values).some(Boolean) ? values : undefined;
+        if (kind === "milk-bottle") {
+          milk.slots.push(slot);
+          if (motion) (milk.shelfPhysics ??= {})[slot] = motion;
+        } else if (caseable.has(kind)) toys.items.push({slot, kind, ...(kind === "spoon" ? motion : {})});
+        else entries.push({id: copyId(kind), slot, ...motion});
       }
       milk?.slots.sort((a, b) => a - b);
       toys?.items.sort((a, b) => a.slot - b.slot);
