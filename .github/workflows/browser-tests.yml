@@ -167,6 +167,10 @@ jobs:
         if: *browser_checks
         timeout-minutes: 3
         run: python -m tests.petz.check_browser_capabilities --browser chromium --source-only --out "$RUNNER_TEMP/petz-capabilities"
+      - name: Verify Petz Player custom link warnings in Chromium
+        if: *browser_checks
+        timeout-minutes: 2
+        run: python -m tests.petz.check_browser_petz_player
       - name: Verify chooser bookmark redirects and cross-game reset isolation
         if: *browser_checks
         timeout-minutes: 2

@@ -9,6 +9,6 @@ address as required only for **Custom site**. A missing or invalid address
 shows a message at the field and above the disabled buttons. A valid link
 or another link option clears both messages.
 
-The [browser check](../../../../../tests/shared/check_browser_game_chooser.py)
+The [browser check](../../../../../tests/petz/check_browser_petz_player.py)
 covers missing and malformed addresses, a valid address and switching
 to **No link**.
