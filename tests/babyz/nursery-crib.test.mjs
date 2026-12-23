@@ -2450,9 +2450,10 @@ test("a dirty diaper can start and stop a cry in the high chair", () => {
   baby.tick();
   assert.equal(baby.state.voice.wanted, 33);
   assert.equal(baby.state.voice.cry?.concept, 33);
-  // A second pass with a failed 5% start draw and a successful 10% stop draw.
+  // The voice draws for the cry's sound, word and eyes before the diaper check (0x5880d4, 0x58814c).
+  // The check then fails its 5% start draw and passes its 10% stop draw.
   baby.state.diaper.block = 0;
-  baby.words.unshift(20, 36);
+  baby.words.unshift(0, 80, 100, 20, 36);
   baby.tick();
   assert.equal(baby.state.voice.cry, null);
   assert.deepEqual(baby.kinds("crying-stage"), [{stage: 0}, {stage: -1}]);

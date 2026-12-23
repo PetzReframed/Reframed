@@ -728,11 +728,12 @@ test("a bare hand hurries a cry and renews the touch only while it pets a region
   baby.press(540, 565);
   baby.move(500, 565);
   baby.update();
-  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 1]);
+  // HandleVocalization (0x5880d4) sees the touch from HandleTickling (0x58812e) on the next update.
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 0]);
   baby.move(503, 565);
   baby.update();
   const touched = activeFrame(baby);
-  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt], [true, touched]);
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, touched, 1]);
   baby.move(540, 565);
   baby.update();
   assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt], [false, touched]);
@@ -741,17 +742,17 @@ test("a bare hand hurries a cry and renews the touch only while it pets a region
 
 test("a touch of a crying baby starts no tickle and hurries the cry", () => {
   const {baby, cry} = cryingBaby();
-  // The Rag on the head sets byte 0x536c and keeps the frame of the touch, and the cry moves on at once.
+  // The Rag on the head sets byte 0x536c and keeps the frame of the touch for the next voice turn.
   baby.hold("rag", 500, 565);
   const frames = baby.update();
   assert.equal(frames.some(id => id.startsWith("tickle-") || id.startsWith("reach-")), false);
-  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 1]);
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 0]);
   assert.deepEqual(baby.kinds("baby-voice"), []);
   assert.equal(baby.kinds("played").length, 0);
   // The byte stays set while the hand holds the Rag, so the touch is not counted again. An empty hand clears it.
   const touched = baby.state.touchedAt;
   baby.update();
-  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt], [true, touched]);
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, touched, 1]);
   baby.release(500, 565);
   baby.update();
   assert.equal(baby.state.cryTouch, false);

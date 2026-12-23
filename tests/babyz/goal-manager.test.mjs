@@ -895,7 +895,7 @@ test("plan 29 can ask for a sound before reaching unless the baby is crying", ()
     const goals = createGoalManager(view);
     goals.addGoal({id: 26, priority: 99, sprite: "ball"});
     goals.update();
-    assert.deepEqual(view.calls, sound ? [["sound", sound, true], ["reach", "ball"]] : [["reach", "ball"]]);
+    assert.deepEqual(view.calls, sound ? [["sound", sound], ["reach", "ball"]] : [["reach", "ball"]]);
     assert.deepEqual(view.words, []);
   }
 });

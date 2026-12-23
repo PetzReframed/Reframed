@@ -927,12 +927,12 @@ const PLANS = {
     if (plan.step === 4) {
       page.playScript(page.corePose());
       page.lookAtUserEarCock();
-      page.requestSound(112, true);
+      page.requestSound(112);
     } else if (plan.step === 1 || plan.step === 5) {
       if (percent(page) < 2) {
         page.lookAtUserEarCock();
         if (percent(page) < 60) {
-          if (percent(page) < 75) page.requestSound(112, true);
+          if (percent(page) < 75) page.requestSound(112);
           else {
             // The player word has tone 3 even before the speech stage can shorten it (0x575056–0x57507a).
             const token = page.askToken(31, 3);
@@ -1801,7 +1801,7 @@ const PLANS = {
     if (plan.step === 0) faceUserFirst(goals, plan, page);
     else if (plan.step === 4) {
       if (page.offered() && page.hasRefusal()) {
-        page.requestSound([108, 361, 361, 109][(page.random() >> 2) % 4], true);
+        page.requestSound([108, 361, 361, 109][(page.random() >> 2) % 4]);
         page.playScript(347);
       } else page.playScript(360);
     } else if (plan.step === 5) {
@@ -1850,7 +1850,7 @@ const PLANS = {
       goals.free.look = 0;
       plan.emotion = page.feel?.(4, 50, {about: goal.sprite}) ?? null;
       if (page.hasVoice?.() && !page.crying() && percent(page) < 50) {
-        page.requestSound([23, 111][(page.random() >> 2) % 2], true);
+        page.requestSound([23, 111][(page.random() >> 2) % 2]);
       }
       page.reach(goal.sprite);
       plan.cryDrawn = false;
@@ -4044,7 +4044,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (playToy) voice.repeatAfterLesson = baby.developmentTicks + 42;
     },
     speechStage: () => baby.development[1],
-    phrase: () => voice.phrase, loud: hearsSound,
+    phrase: () => voice.phrase, loud: () => voice.soundAt === shellFrame(),
     listen, reply, listenEyes: wide => askEyes(wide ? "wide" : "normal", tiredLevel(), false, wide),
     wantWord,
     // Keep one varied pronunciation with tone 0 (0x572fa0–0x573019). The speech stage
@@ -4060,10 +4060,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     cryConcept: () => voice?.cry?.concept ?? -1,
     handToy: () => doc.getElementById(scene.dataset?.heldToy ?? ""),
     layerLeft: () => seat ? layerLeft() : 0,
-    requestSound: (action, nextUpdate = false) => {
+    requestSound: action => {
       if (!voice || voice.token !== -1) return;
       requestSound(action);
-      if (nextUpdate) seat.refusalAt = baby.ticks;
     },
     resetStack() {
       if (seat?.state === "floor") keepRest();
@@ -4297,7 +4296,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     environment();
     faceUpdate();
     // A held baby can hear a sound even while its planner is stopped (0x58807a).
-    if (heldPointer !== null) voiceRecognition();
+    if (heldPointer !== null) {
+      voiceRecognition();
+      clearHeardWord();
+    }
     // HandleVocalization runs before the state chooses a new action, also during a fall
     // (0x5880d4, 0x5881df). A chew takes that whole update, including the last swallow.
     if (!chewing) vocalization();
@@ -5361,10 +5363,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     if (pendingVoice.token !== -1) {
-      // RunUpdate handles the voice before UpdateGoals and the state (0x5880d4, 0x5881a7, 0x5881df).
-      // A new request from plan 28, feeding or sleep waits for the next update.
-      if (seat && (seat.refusalAt === baby.ticks || seat.eatingSoundAt === baby.ticks || seat.snoreAt === baby.ticks ||
-                   seat.seatSoundAt === baby.ticks)) return;
       playRequestedSound();
       return;
     }
@@ -5418,7 +5416,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     voice.token = first;
     voice.drama = drama;
     voice.remaining = remaining;
-    if (seat) seat.refusalAt = baby.ticks;
   }
   // Report changes of turn without adding a clock. The plan can move with the toy,
   // repeat an attempt or be interrupted before it accepts a reply (0x578500–0x5785bf).
@@ -5786,10 +5783,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function requestPlayerWord() {
     // The concept overload checks the waiting token first and adjusts speech once (0x4351e4).
-    if (voice.token !== -1) return false;
+    if (voice.token !== -1) return;
     [voice.token, ...voice.remaining] = askToken(31).actions;
     voice.drama = 0;
-    return true;
   }
   function pickupSound() {
     // BabyStateHeld, 0x53a1fb–0x53a307. A playing layer skips both draws. Reduced script sets
@@ -5833,21 +5829,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const action = [0, 23, 111][(random() >> 2) % 3];
     if (pendingVoice.token === -1) requestSound(action || [26, 26, 26, 24][(random() >> 2) % 4]);
   }
-  function hearsSound() {
+  function voiceRecognition() {
+    if (!voice) return;
     // RunUpdate clears +0x51de through AlpoSprite (+0x3b50 + 0x168e, 0x587684). HandleEvents
     // sets it for event 42 (0x53061f). Both listening plans read that one update's cue
     // (0x575802, 0x57832a). HandleVoiceRec requires no word and a gap over 28 frames (0x611a74).
-    return voice.loud && !voice.handled && shellFrame() > voice.soundAt + 28;
-  }
-  function voiceRecognition() {
-    if (!voice) return;
-    if (hearsSound()) {
+    if (voice.loud && !voice.handled && shellFrame() > voice.soundAt + 28) {
       voice.soundAt = shellFrame();
       // Concept -2 passes the same listener check as words (0x599c62, 0x599ef5).
       // Keep the level and event timing even while another baby is addressed.
       const audience = (doc.mainDocument ?? doc).getElementById("babyz-say-to");
       if (!audience?.disabled && (!audience?.value || audience.value === stored?.adoptionId)) hearWord(-2);
     }
+  }
+  function clearHeardWord() {
+    if (!voice) return;
     voice.handled = false;
     voice.recognized = null;
   }
@@ -6092,10 +6088,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function hearThrower(thrower) {
     const action = percentChance(50) ? 111 : [118, 108, 109][(random() >> 2) % 3];
-    if (pendingVoice.token === -1) {
-      requestSound(action);
-      seat.seatSoundAt = baby.ticks;
-    }
+    requestSound(action);
     lookAt(thrower);
   }
   function seated() {
@@ -6350,7 +6343,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (!waiting && kind === 4) requestSound(curiousSound(random));
       else if (!waiting) requestSound(kind === 8 ? 109 : genericBabySound(random));
     }
-    if (!waiting) seat.eatingSoundAt = baby.ticks;
     seat.speechWait = rand2(2, 5, random) * 14;
   }
   function startBite(toy, spoon) {
@@ -6535,10 +6527,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // voice's wait (0x59f77f-0x59f7cc). The request can play from the following update.
       if (layerLeft() < 1) {
         const sound = refusalSound(random);
-        if (pendingVoice.token === -1) {
-          requestSound(sound);
-          seat.eatingSoundAt = baby.ticks;
-        }
+        requestSound(sound);
         seat.speechWait = rand2(2, 5, random) * 14;
       }
     } else feedingSit();
@@ -6985,7 +6974,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         keepRest();
         const {queue, shown} = seat;
         enterFloor();
-        Object.assign(seat, {queue, shown, seatSoundAt: baby.ticks});
+        Object.assign(seat, {queue, shown});
         goals.setPlanStepStatus(4);
         return;
       }
@@ -7073,7 +7062,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (step === seat.cheer && percentChance(80) && !voice?.cry) {
         // Sound type 19 maps to action 681 (0x565254-0x56529c, 0x434ea7).
         requestSound(681);
-        seat.seatSoundAt = baby.ticks;
       }
       roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
       if (y + by + dy > 500) {
@@ -7094,7 +7082,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The last landing frame leads back to the floor and ends the plan step (0x56552d-0x565663).
     clothesSound();
     enterFloor();
-    seat.seatSoundAt = baby.ticks;
     goals.setPlanStepStatus(3);
   }
   function setStatus(status) {
@@ -7271,10 +7258,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!seat.snore && percentChance(10)) seat.snore = 1;
     else if (percentChance(5)) seat.snore = 0;
     if (seat.snore) {
-      if (pendingVoice.token === -1) {
-        requestSound(seat.snore === 1 ? 616 : 617);
-        seat.snoreAt = baby.ticks;
-      }
+      requestSound(seat.snore === 1 ? 616 : 617);
       seat.snore = 3 - seat.snore;
     }
   }
@@ -7988,9 +7972,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (ScriptSprite::PopScript, VA 0x4dd9a8, 0x4ddc5f).
     if (seat.popped === seat.ticks) return null;
     const done = pop();
-    // The pause can call to the player (0x588a7f–0x588ac8). This update's voice turn
-    // precedes the pop, so only a newly accepted request waits until the next update.
-    if (voice && (seat.cues & (1 << 25)) && asksForPlayer() && requestPlayerWord()) seat.seatSoundAt = baby.ticks;
+    // The pause can call to the player (0x588a7f–0x588ac8).
+    if (voice && (seat.cues & (1 << 25)) && asksForPlayer()) requestPlayerWord();
     if (seat.showed) seat.popped = seat.ticks;
     seat.script = done ? seat.neutral : seat.shown.action.start;
     return done;
@@ -9107,7 +9090,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const curious = (random() >> 2) % 2 === 0;
       if (voice.token === -1) {
         requestSound(curious ? curiousSound(random) : 109);
-        seat.seatSoundAt = baby.ticks;
       }
     }
     reach.tone = -1;
@@ -9914,7 +9896,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (page.reaction && voice.token === -1) {
       [voice.token, ...voice.remaining] = askToken(page.reaction, tone).actions;
       voice.drama = 1;
-      seat.seatSoundAt = baby.ticks;
     } else if (page.count && scripts.actions[478]) {
       keepRest();
       for (let i = 0; i < page.count; i++) pushPlay(478);
@@ -9922,10 +9903,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function bookSound(actions) {
     const sound = actions[(random() >> 2) % actions.length];
-    if (pendingVoice.token === -1) {
-      requestSound(sound);
-      seat.seatSoundAt = baby.ticks;
-    }
+    requestSound(sound);
   }
   function bookUpdate() {
     const {toy, book} = seat.play, page = bookPage(seat.play);
@@ -10496,10 +10474,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       baby.tickleLock = true;
       // Both calls of AttachSprite set argument 7 (0x55e8b5, 0x55e902). It refuses a sprite the hand
       // cannot take (0x5d7d37-0x5d7d52), so a bubble or butterfly keeps flying even on a successful grab.
-      if ((voice || reach.chair) && pendingVoice.token === -1) {
-        requestSound(109);  // Vocalization 8 with either outcome (0x55ed75).
-        seat.seatSoundAt = baby.ticks;
-      }
+      if (voice || reach.chair) requestSound(109);  // Vocalization 8 with either outcome (0x55ed75).
       if (fumblesOffer(reach.toy)) {
         if (reach.toy.grabable !== false) onFeeding?.("toy-fumble", {toy: reach.toy.id});
         return finishReach(reach, 4);
@@ -10664,10 +10639,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     toy.dispatchEvent(new CustomEvent("babyz-toy-tug", {detail}));
     // A successful pickup emits babyz-toy-taken synchronously and clears carried.
     if (!detail.taken) return;
-    if (pendingVoice.token === -1) {
-      requestSound(109); // sound type 8, drama variable 1
-      seat.seatSoundAt = baby.ticks; // HandleVocalization (0x5880d4) ran before the tug.
-    }
+    requestSound(109); // sound type 8, drama variable 1
     if (percentChance(75)) {
       if (voice) setCryingStage(0, wantConcept(toy));
     } else feel(2, 25, {seconds: aWhile(), about: toy});
@@ -11262,10 +11234,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (goals.free.look) {
           divert("player", true);
           const sound = relation.value > 0 ? 23 : 118;
-          if (pendingVoice.token === -1 && doc.getElementById("layered-" + sound)) {
-            requestSound(sound);
-            seat.seatSoundAt = baby.ticks; // HandleVocalization precedes HandleEvents.
-          }
+          if (doc.getElementById("layered-" + sound)) requestSound(sound);
         }
         return;
       }
@@ -11759,8 +11728,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function seatUpdate() {
     descentTimer = null;
     // RunUpdate handles the face and any chew before the state (0x5880b6, 0x5880d4, 0x5881df).
-    // The page still handles speech after the state. A chew, including the swallow, takes the
-    // whole voice update (0x434175). A new bite cannot start chewing until the next update.
+    // A chew, including the swallow, takes the whole voice turn (0x434175).
+    // Requests made by the state wait for the next turn, even when the layer is empty.
     seat.ticks++;
     baby.ticks++;
     developmentUpdate();
@@ -11785,15 +11754,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     // The tub that holds the baby runs its RunAlways before the baby's update and its own part of RunUpdate after it.
+    const behind = fallFrontTears();
     tubAlways();
+    voiceRecognition();
+    // HandleMiscEnvironment checks offers and the existing cry before the voice turn (0x588098).
+    offer();
+    environment();
     express();
     if (baby.face) stepFace(baby.face);
     const chewing = Boolean(baby.bite);
     advanceLayer();
-    offer();
-    environment();
+    if (!chewing) vocalization();
     fly();
-    const behind = fallFrontTears();
     attend();
     // RunUpdate checks for a tug before tickling and biorhythms (0x588110–0x58814c).
     // A positive tug count at +0x7458 skips tickling even on the transfer (0x55b5f5).
@@ -11860,14 +11832,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (sucklesHeld && (seat?.state === "floor" || awakeOnPillow())) alignBottle(heldForSuckle());
     // The toy the baby holds follows the frame shown (carryToy).
     carryToy();
+    clearHeardWord();
     if (!seat) {
       drawParts();
       showLayers();
       return;
     }
     if (lessonTurn || goals.active().id === 36) reportLesson(goals.active());
-    voiceRecognition();
-    if (!chewing) vocalization();
     tubUpdate();
     // A burst that has just started joins the front of the sprites, which have run by then (Host::AddAlpo).
     fallTears(behind.filter(tear => tear.start !== activeTicks()));

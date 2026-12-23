@@ -5486,12 +5486,20 @@ test("after a cracker the cursor can request a giggle once the mouth is empty", 
 });
 
 test("a feeding request leaves the shared voice's pending action in place and skips the action draw", () => {
-  // State 25, kind 4, the next eating wait and the two draws for the ordinary talk wait.
-  const baby = seatedBaby({speech: true, shared: true, fullness: 100, words: [0, 0, 0, 0, 0]});
+  // State 25, kind 4 and the next eating wait.
+  const baby = seatedBaby({speech: true, shared: true, fullness: 100, words: [0, 0, 0]});
   baby.hold([150, 85], "banana-food-jar");
   baby.tick();
   baby.tick();
+  // The voice turn precedes feeding (0x5880d4, 0x5881df). One frame must still be waiting on the layer
+  // when the voice checks it, so action 24 is pending when the spoon makes its request.
+  baby.state.layer = {name: "22", frames: 3, shown: 0, sounds: [], pairs: [], count: 1};
   baby.state.voice.token = 24;
+  baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), []);
+  assert.equal(baby.state.voice.token, 24);
+  assert.deepEqual(baby.words, []);
+  baby.words.push(0, 0); // The ordinary talk wait once action 24 plays.
   baby.tick();
   assert.deepEqual(baby.of("baby-voice"), ["168"]);
   assert.equal(baby.state.voice.token, -1);
