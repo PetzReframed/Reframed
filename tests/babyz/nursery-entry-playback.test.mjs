@@ -484,11 +484,11 @@ test("a short pickup keeps the original draw countdown and another pickup cancel
   assert.equal(timers.length, 0);
 });
 
-function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false, shared, prefix, grip} = {}) {
+function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false, shared, prefix, grip, storage} = {}) {
   const handlers = {};
   const scene = shared ?? {addEventListener: (type, handler) => { handlers[type] = handler; },
                            querySelectorAll: () => [], setPointerCapture() {}};
-  const nodes = {"baby-touch": {}};
+  const nodes = {"baby-touch": {}, "babyz-storage": storage};
   for (const id of frames) {
     nodes[id] = {dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                            landingBall: "0,5", frameHeight: "24"}};
@@ -777,6 +777,32 @@ test("the goal drawn after a landing starts its frames in the hand-off update an
   assert.equal(land(110, 150), "landing-1");
   assert.equal(baby.goals.at(-1), "idle");
   assert.deepEqual(baby.words, []);
+});
+
+test("with reduced motion a still pickup advances the clock until release or room exit", () => {
+  const frames = ["entry-reference-0", "held-reference-0", "held-reference-1", "held-still-0", "landing-0", "landing-1"];
+  const storage = {dataset: {}, minuteOffset: 96};
+  const baby = heldBaby(frames, {reduced: true, storage});
+  baby.press(60, 110);
+  const position = baby.room.transform;
+  assert.equal(storage.minuteFrame(), 96);
+  for (const frame of [97, 98, 99]) {
+    assert.equal(baby.tick(), "held-reference-0");
+    assert.equal(baby.room.transform, position);
+    assert.equal(storage.minuteFrame(), frame);
+  }
+  assert.equal(storage.biorhythms().active, 3);
+  baby.release(60, 110);
+  assert.equal(baby.room.href, "#landing-1");
+  assert.equal(baby.timers.length, 1);
+  // A fresh pickup cancels the landing before the planner can resume.
+  baby.press(60, 110);
+  assert.equal(baby.tick(), "held-reference-0");
+  assert.equal(storage.minuteFrame(), 100);
+  assert.equal(baby.resumes, 0);
+  baby.binding.stop();
+  assert.deepEqual(baby.timers, []);
+  assert.equal(baby.room.dataset.held, undefined);
 });
 
 test("with reduced motion the drawn goal shows its last frame in the hand-off update", () => {

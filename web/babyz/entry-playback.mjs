@@ -5341,7 +5341,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return baby.bite || baby.layer?.name === "swallow";
   }
   function finishBiteWhenStill() {
-    // A reduced-motion hold or the standalone Kitchen's last landing or sitting frame has no further updates.
+    // A short preview without held loops or the standalone Kitchen's last sitting frame has no further updates.
     // Finish the bite on the same timer so a release or another pickup passes it back to the moving baby.
     if (!eating() || heldTimer !== null || descentTimer !== null) return;
     const timer = clock.setTimeout(() => {
@@ -12568,8 +12568,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         // action after another comes at the turn of the one before it (begin). With reduced motion the baby keeps the
         // turn it was lifted with.
         rotation.on = !reduced && (index > 0 || sequence === pickup);
-        if (turn !== rotation.target) look("user");
-        showFrame(id);
+        // Keep the first pose for reduced motion. The action, voice and care clocks keep running.
+        if (!reduced || heldTimer === null) {
+          if (turn !== rotation.target) look("user");
+          showFrame(id);
+        }
         const data = layer.dataset;
         if (data.scuffle === "true") {
           const percent = (Math.floor(clock.Math.random() * 32768) >> 2) % 100;
@@ -12579,9 +12582,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (lastPointer) moveHeld(lastPointer);
         heldTimer = null;
         if (heldSleep && !doc.getElementById(sequence + (index + 1))) heldSleep.end = endState(id);
-        if (!reduced && doc.getElementById(sequence + (index + 1))) {
+        if (doc.getElementById(sequence + (index + 1))) {
           heldTimer = clock.setTimeout(() => showHeld(sequence, index + 1), 30);
-        } else if (!reduced && (heldNext.length || doc.getElementById("held-still-0") || doc.getElementById("held-moving-0"))) {
+        } else if (heldNext.length || doc.getElementById("held-still-0") || doc.getElementById("held-moving-0")) {
           heldTimer = clock.setTimeout(() => showHeld(null, 0), 30);
         } else finishBiteWhenStill();
       }
@@ -12651,6 +12654,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     // When let go high up, the hands keep lowering the baby until the floor is near.
     if (!lowering) grip.release(floorDrop);
+    endHold();
+  }
+  function endHold() {
     heldSleep = null;
     heldPointer = null;
     lastPointer = null;
@@ -12831,6 +12837,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // shows it, and a frame the slider chooses is shown as it was prepared. It ends a thrown toy's flight and lets the
     // toy's physics go on (0x58e615, SetPhysical(1) at 0x58e64d), as the flight's end does (landFlight).
     if (walksLive) baby.travelFrame = {id: shownId(), turn};
+    if (heldPointer !== null) {
+      if (input.primary === heldPointer) input.primary = null;
+      if (heldTimer !== null) clock.clearTimeout(heldTimer);
+      heldTimer = null;
+      endHold();
+    }
     stopDescent();
     haulTo = null;
     fallingTears.forEach(dryTear);
