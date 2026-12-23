@@ -51,16 +51,18 @@ function shown(piano) {
   return piano.frames.filter(frame => frame.attributes.display !== "none").map(frame => frame.name);
 }
 
-function clockWith(storage, random, delay = 30) {
+function clockWith(storage, random) {
   const timers = new Set(), hides = [];
   const clock = {
     Math: {random}, localStorage: storage,
     addEventListener(type, fn) { if (type === "pagehide") hides.push(fn); },
-    setTimeout(fn, ms) { assert.equal(ms, delay); timers.add(fn); return fn; },
+    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
-  const advance = () => {
-    for (const fn of [...timers]) { timers.delete(fn); fn(); }
+  const advance = (updates = 1) => {
+    for (let i = 0; i < updates; i++) {
+      for (const fn of [...timers]) { timers.delete(fn); fn(); }
+    }
   };
   return {clock, advance, pending: () => timers.size, pagehide: () => hides.forEach(fn => fn())};
 }
@@ -98,20 +100,20 @@ test("a press on a key plays it, a slide plays each key the hand reaches, and le
 });
 
 test("a baby strikes the piano for four updates, with a fresh release time on each note", () => {
-  const sounds = [], events = [], timers = new Map();
+  const sounds = [], events = [];
   const piano = pianoToy(sounds, events);
-  const {clock} = clockWith(keptIn(new Map()), noDraw);
-  clock.setTimeout = (fn, ms) => { timers.set(fn, ms); return fn; };
-  clock.clearTimeout = fn => timers.delete(fn);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), noDraw);
   bindNurseryToy(piano, clock);
   const first = {}, second = {};
   const hit = (key, musician) => piano["babyz-piano-hit"]({detail: {key, musician}});
   hit(3, first);
+  advance(3);
   assert.deepEqual(shown(piano), ["Key3"]);
   hit(7, second);
+  advance(3);
   assert.deepEqual(shown(piano), ["Key7"]);
-  assert.deepEqual([...timers.values()], [4 * 30]);
-  for (const fn of timers.keys()) { timers.delete(fn); fn(); }
+  assert.equal(pending(), 1);
+  advance();
   assert.deepEqual(shown(piano), ["RestingA"]);
   hit(4, first);
   assert.deepEqual(events.map(([event]) => event), [13, 13, 17]);
@@ -120,14 +122,57 @@ test("a baby strikes the piano for four updates, with a fresh release time on ea
   assert.equal(events[2][4], first);
   assert.ok(events.every(entry => !entry[3]));
   piano.pointerdown({...HAND, clientX: 70, clientY: 110});
+  assert.deepEqual(shown(piano), ["Key4"]);
   hit(6, second);
-  assert.equal(events.length, 5);
-  assert.equal(events[3][4], undefined);
-  assert.equal(events[4][4], second);
+  assert.equal(events.length, 4);
+  assert.equal(events[3][4], second);
   assert.deepEqual(shown(piano), ["Key6"]);
-  assert.deepEqual(sounds, [3, 7, 4, 1, 6].map(key => "babyz-floor-piano-key" + key));
   piano.pointerup({...HAND, clientX: 70, clientY: 110});
-  assert.equal(timers.size, 0);
+  assert.equal(pending(), 0);
+  assert.deepEqual(sounds, [3, 7, 4, 6].map(key => "babyz-floor-piano-key" + key));
+});
+
+test("joining a baby's note waits for a different key and preserves the remaining updates", () => {
+  const sounds = [], events = [], piano = pianoToy(sounds, events);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), noDraw);
+  bindNurseryToy(piano, clock);
+  const hit = key => piano["babyz-piano-hit"]({detail: {key}});
+  const at = clientX => ({...HAND, clientX, clientY: 110});
+  hit(3);
+  hit(2);
+  piano.pointerdown(at(95));
+  advance();
+  assert.deepEqual(events.map(([event]) => event), [13, 13]);
+  piano.pointerup(at(95));
+  assert.equal(pending(), 0);
+  hit(4);
+  advance(2);
+  piano.pointerdown(at(70));
+  assert.deepEqual(shown(piano), ["Key4"]);
+  assert.equal(pending(), 1);
+  advance();
+  assert.deepEqual(shown(piano), ["Key1"]);
+  advance();
+  assert.deepEqual(shown(piano), ["RestingA"]);
+  assert.equal(pending(), 0);
+  piano.pointerup(at(70));
+  assert.deepEqual(events.map(([event, , , hand]) => [event, hand]),
+                   [[13, false], [13, false], [17, false], [13, true]]);
+  assert.deepEqual(sounds, [3, 2, 4, 1].map(key => "babyz-floor-piano-key" + key));
+});
+
+test("a press in the grip lifts a sounding piano without adding another key or leaving its timer behind", () => {
+  const sounds = [], piano = pianoToy(sounds);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), noDraw);
+  bindNurseryToy(piano, clock);
+  piano["babyz-piano-hit"]({detail: {key: 3}});
+  piano.pointerdown({...HAND, clientX: 128, clientY: 91});
+  assert.equal(piano.closest().dataset.heldToy, piano.id);
+  advance(4);
+  assert.deepEqual(shown(piano), ["GrabbedA 4"]);
+  assert.deepEqual(sounds, ["babyz-floor-piano-key3", "babyz-floor-piano-pickup"]);
+  piano.pointercancel(HAND);
+  assert.equal(pending(), 0);
 });
 
 test("a held piano key answers a baby's different note and both use the baby's four-update release", () => {
@@ -186,7 +231,7 @@ test("a crawling baby can start a note under a press in the gap between piano ke
 test("piano notes age on the house clock even if a long pause separates two hits", () => {
   const events = [], piano = pianoToy([], events);
   let frame = 13, now = 0;
-  const {clock} = clockWith(keptIn(new Map()), noDraw, 120);
+  const {clock} = clockWith(keptIn(new Map()), noDraw);
   piano.ownerDocument.getElementById = id => id === "babyz-storage" && {shellFrame: () => frame};
   clock.performance = {now: () => now};
   bindNurseryToy(piano, clock);
@@ -207,14 +252,14 @@ test("a crawl plays a random key for four updates and the count loses one note e
   const sounds = [], events = [], piano = pianoToy(sounds, events);
   let now = 0, hidden = false;
   // The piano uses the whole draw, so 13 % 7 gives the last key. A shifted draw would give the fourth.
-  const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 13 / 32768, 4 * 30);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 13 / 32768);
   clock.performance = {now: () => now};
   piano.closest().closest = () => hidden ? {} : null;
   bindNurseryToy(piano, clock);
   const used = () => piano.ownerDocument["babyz-toy-used"]({detail: {room: true, toy: piano.id}});
   used();
   assert.deepEqual(shown(piano), ["Key7"]);
-  advance();
+  advance(4);
   assert.deepEqual(shown(piano), ["RestingA"]);
   assert.equal(pending(), 0);
   now = 14 * 30 - 1;
@@ -225,7 +270,7 @@ test("a crawl plays a random key for four updates and the count loses one note e
   assert.deepEqual(events.map(entry => entry[3]), [false, false, false]);
   assert.deepEqual(sounds, [7, 2, 7].map(key => "babyz-floor-piano-key" + key));
   assert.equal(pending(), 1);
-  advance();
+  advance(4);
   hidden = true;
   piano.ownerDocument["babyz-room-enter"]();
   now += 60_000;
@@ -233,13 +278,13 @@ test("a crawl plays a random key for four updates and the count loses one note e
   piano.ownerDocument["babyz-house-visit"]();
   used();
   assert.equal(events.at(-1)[0], 17);
-  advance();
+  advance(4);
   assert.equal(pending(), 0);
 });
 
 test("only the focused, visible piano takes plain number keys and a missing key cannot interrupt a note", () => {
   const sounds = [], events = [], piano = pianoToy(sounds, events);
-  const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 3 / 32768, 4 * 30);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 3 / 32768);
   piano.frames.splice(piano.frames.findIndex(frame => frame.name === "Key4"), 1);
   bindNurseryToy(piano, clock);
   assert.equal(piano["aria-keyshortcuts"], "1 2 3 5 6 7");
@@ -265,7 +310,7 @@ test("only the focused, visible piano takes plain number keys and a missing key 
   piano.ownerDocument["babyz-toy-used"]({detail: {room: true, toy: piano.id}});
   assert.deepEqual(shown(piano), ["Key2"]);
   assert.equal(pending(), 1);
-  advance();
+  advance(4);
   assert.deepEqual(shown(piano), ["RestingA"]);
   piano.pointerdown({...HAND, clientX: 130, clientY: 110});
   piano.pointerup({...HAND, clientX: 130, clientY: 110});

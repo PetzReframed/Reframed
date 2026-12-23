@@ -1498,7 +1498,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   const fudger = {mode: "none", target: restRoll, velocity: 0, drift: 0, anchor: 0, omega: 0};
   // The grabbed frame that shows next, the Floor Piano's key that plays, 0 for none, and the press that plays its keys
   // with the point where that press is.
-  let liftTimer = null, playedKey = 0, keysPointer = null, keysAt = null, keysTimer = null;
+  let liftTimer = null, playedKey = 0, keysPointer = null, keysAt = null;
   // A ball's frames still to show after a release or of its rolling group, one in each update, and those of a grab
   // that may be cancelled.
   let queue = [], queueBeforeGrab = [];
@@ -2528,8 +2528,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     toySound(kind + "-key" + key);
     pushPlayed(playedByHand, musician);
     if (pointer !== null) return;
+    // Keep one update running while a key sounds, even if the hand joins a baby's note halfway through.
+    if (!playedKey) {
+      cutFilmstrip();
+      nextTick("filmstrip", keysTick);
+    }
     playedKey = key;
-    cutFilmstrip();
     show(keyFrames[key - 1]);
   }
   // HitPiano plays even under a held finger (0x633b97). While a press lasts, sample the
@@ -2538,11 +2542,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   function hitKey(key, playedByHand = false, musician) {
     if (pointer !== null || !keyFrames[key - 1]) return;
     playKey(key, playedByHand, musician);
-    if (keysPointer === null) nextTick("filmstrip", stopKeys, 4 * updateMs);
-    else {
-      hitUpdates = 4;
-      if (keysTimer === null) keysTimer = timers.setTimeout(keysTick, updateMs);
-    }
+    hitUpdates = 4;
   }
   if (piano) toy.addEventListener("babyz-piano-hit", ({detail}) => hitKey(detail.key, false, detail.musician));
   function stopKeys() {
@@ -2554,27 +2554,22 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   function keysTick() {
     // While a key plays and the press lasts, each update plays the key the hand has moved to and stops the keys once
     // the hand has left the piano (Floor Piano RVA 0x15af-0x16ba).
-    keysTimer = null;
-    if (!within(keysAt, drawRect())) {
-      stopKeys();
-      return;
+    if (keysPointer !== null) {
+      if (!within(keysAt, drawRect())) return stopKeys();
+      const key = keyUnder(keysAt);
+      if (key && key !== playedKey) playKey(key);
     }
-    const key = keyUnder(keysAt);
-    if (key && key !== playedKey) playKey(key);
     if (hitUpdates > 0 && --hitUpdates === 0) stopKeys();
-    else keysTimer = timers.setTimeout(keysTick, updateMs);
+    else nextTick("filmstrip", keysTick);
   }
   function pressKeys(id, at) {
     keysPointer = id;
     keysAt = at;
     toy.setPointerCapture(id);
-    if (playedKey) keysTimer = timers.setTimeout(keysTick, updateMs);
   }
   function releaseKeys(id) {
     if (id !== keysPointer) return;
     keysPointer = null;
-    if (keysTimer !== null) timers.clearTimeout(keysTimer);
-    keysTimer = null;
     // The update that finds the button up after a press stops a key that plays (Floor Piano RVA 0x16c8-0x16ea).
     if (playedKey) stopKeys();
   }
@@ -3262,9 +3257,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       const at = handPoint(event);
       if (!at || pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
           scene.querySelector('[data-held="true"]')) return;
-      // A key played by a baby yields immediately to a new press or pickup.
-      if (playedKey) stopKeys();
-      key = keyUnder(at);
+      // A fresh press during a note can lift the piano, but only the next held update
+      // can sound a different key (Floor Piano RVA 0x1594–0x16eb).
+      if (!playedKey) key = keyUnder(at);
       const [left, top, right, bottom] = drawRect();
       if (!within(at, [left, top, right, top + Math.trunc((bottom - top) / 4)])) {
         if (key) playKey(key);
