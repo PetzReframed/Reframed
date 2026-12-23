@@ -754,6 +754,12 @@ test("a press on the upper part of the capped bottle gives the hand a full dropp
   assert.notEqual(again, dropper);
   assert.deepEqual([room.shown(again), again.dataset.dose, room.shown(room.bottle), records.size],
                    [["Full 0"], "1", ["RestingCapOff 0"], 0]);
+  // The baby can use the uncapped bottle while the player still holds the dropper.
+  room.tell("babyz-toy-baby-hold", room.bottle);
+  const before = room.foley().length;
+  room.tell("babyz-toy-used", room.bottle);
+  assert.deepEqual([room.foley().slice(before), room.shown(room.bottle), room.scene.dataset.heldToy],
+                   [["babyz-medicine-bottle-drop"], ["RestingCapOff 0"], again.id]);
 });
 
 test("a dropper let go away from the bottle stays out, and the bottle without it goes to the hand at any press", () => {

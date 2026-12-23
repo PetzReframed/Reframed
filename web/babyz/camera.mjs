@@ -596,8 +596,11 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     const enabled = takeButtons(count);
     for (const name of ["another", "other", "all"]) parts[name].disabled = !enabled[name];
     parts.backgroundBox.checked = settings.background;
-    parts.autoSaveBox.checked = canSave && settings.autoSave;
-    if (!parts.dialog.open) parts.dialog.show();
+    // Retaking a photo keeps the pending Auto Save choice until the player saves or cancels.
+    if (!parts.dialog.open) {
+      parts.autoSaveBox.checked = canSave && settings.autoSave;
+      parts.dialog.show();
+    }
     parts.fit();
   }
   function dialogParts(settings) {
@@ -705,10 +708,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         // Auto Save keeps the photo under the next free name and opens no dialog; with every name taken it warns and
         // opens the dialog (VA 0x505de2).
         try {
-          if (await save()) {
-            photo = null;
-            return;
-          }
+          if (await save()) return close();
           say(autoSaveFull(BABYZ_PHOTO_LIMIT));
         } catch (error) {
           say("Auto Save could not keep this photo. " + error.message);

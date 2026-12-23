@@ -2091,13 +2091,18 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             const picture = care?.clothes && importedPortrait(copy, care.clothes, care.illness.spots, materials);
             return picture?.length === portrait.length && picture.every((byte, i) => byte === portrait[i]);
           };
-          // Earlier pictures kept the stock mouth and skipped attachments with size references.
+          // Earlier pictures skipped remapped textures, then also kept the stock mouth
+          // and skipped attachments with size references.
           // Older ones also turned every texture or used stock poses and sizes. Still check every pixel.
-          const beforeShapes = savedMaterials?.polygons || savedMaterials?.added?.some(row => row[14] >= 0)
-            ? {...savedMaterials, polygons: undefined, fixedAttachmentSizes: true} : savedMaterials;
+          const beforeRemap = savedMaterials?.textureModes ? {...savedMaterials,
+            textureNames: savedMaterials.textureNames.map((name, i) => savedMaterials.textureModes[i] ? null : name)
+          } : savedMaterials;
+          const beforeShapes = beforeRemap?.polygons || beforeRemap?.added?.some(row => row[14] >= 0)
+            ? {...beforeRemap, polygons: undefined, fixedAttachmentSizes: true} : beforeRemap;
           const prior = earlierPictureMaterials(doc, beforeShapes);
           const turning = prior?.fixedTextures ? {...prior, fixedTextures: undefined} : prior;
-          if (!matches(savedMaterials) && !(beforeShapes !== savedMaterials && matches(beforeShapes)) &&
+          if (!matches(savedMaterials) && !(beforeRemap !== savedMaterials && matches(beforeRemap)) &&
+              !(beforeShapes !== beforeRemap && matches(beforeShapes)) &&
               !(prior !== beforeShapes && matches(prior)) &&
               !(turning !== prior && matches(turning)) &&
               !((turning?.headShot || turning?.enlargement) &&

@@ -63,7 +63,7 @@ The [portrait reader](../../web/babyz/save-copy.mjs) checks both images after th
 
 The original `_loadColorInfo` (`0x4896ed`) takes a nonnegative upper lid and replaces the fill of each marked ball. The lower and side lids follow the head. A paint can use the index of its group. The house accepts only indices from 0 through 255. It translates the four reserved colors in the Linez text before applying these binary palette indices directly.
 
-A line joining a changed ball uses the start color for a fill of −1 and the end color otherwise (`0x4906fb`). Changed balls lose their ordinary stock texture. Replacement with a remapped texture and custom texture imports remain outside this comparison.
+A line joining a changed ball uses the start color for a fill of −1 and the end color otherwise (`0x4906fb`). Changed balls lose their ordinary stock texture. Remapped rows in the appearance cache can use any known stock tile at its default size. External bitmaps remain outside this comparison.
 
 ## Variable records
 
@@ -229,5 +229,7 @@ The comparison supplies initial object storage, an empty download catalogue, mem
 The [authored checks](../../tests/babyz/test_save_layout.py) exercise different caches, nonempty lists, branching ancestry, a dependent, malformed counts, truncation and a misleading portrait marker inside text. With `BABYZ_GAME_DIR` set, the [instruction checks](../../tests/babyz/test_installed_save_layout.py) read only `Babyz.exe` to compare the calls in both directions, the markers, counts and record widths. These checks do not establish that the original game accepts a newly written file.
 
 ## Bugs
+
+- [Imported textures could lose their colors or hide paint](bugs/port/remapped-baby-textures.md)
 
 - [A house transfer marked its baby as unadopted](bugs/port/adoption-transfer-flag.md)

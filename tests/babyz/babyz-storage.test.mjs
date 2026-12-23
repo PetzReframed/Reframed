@@ -1318,6 +1318,20 @@ test("Restore accepts earlier mouth shapes on either side of the missing bitmap 
   }
 });
 
+test("Restore checks the pixels of a retake that skipped remapped stock textures", async () => {
+  const model = portraitHouse();
+  model.appearances.textureNames = ["B_BLOND1"];
+  model.appearances.textures = [{width: 1, height: 1, pixels: Buffer.from([18]).toString("base64"),
+    colors: Array.from({length: 256}, (_, i) => i)}];
+  const cacheText = ["B_Blond1.bmp 0", "B_Blond1.bmp 1", "[Little One]", "AB.lnz", "[Ballz Info]",
+    ...model.balls.map((ball, i) => (i === 5 ? 105 : ball.fill) + " -1 0 0 -1 0 0 " + (i === 5 ? 1 : 0)), ""].join("\n");
+  await restoreEarlierPicture(model, cacheText, materials => {
+    assert.deepEqual(materials.textureModes, [0, 1]);
+    materials.textureNames = ["B_BLOND1", null];
+    delete materials.textureModes;
+  });
+});
+
 test("Restore accepts a retake made before missing bitmaps used the saved fill", async () => {
   const model = portraitHouse();
   const cacheText = ["absent.bmp 0", "[Little One]", "AB.lnz", "[Ballz Info]",

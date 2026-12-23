@@ -1,6 +1,6 @@
 // What a toy does when the baby that holds it uses it (web/babyz/intercom.mjs, babyz/toys.md#what-a-used-toy-does):
 // AlpoSprite::SetUsed pushes UsedA or DroppedA and then RestingA and plays a slow drop, a plush pushes one of its Chew
-// groups, the Rubber Ducky squeaks, the Rag only sounds, and the Blue Brush and the Medicine Bottle answer nothing.
+// groups, the Rubber Ducky squeaks, the Rag and Medicine Bottle only sound, and the Blue Brush answers nothing.
 // The balls' answer is in ball-roll.test.mjs and the pillows' in pillows.test.mjs. A toy that lies in the room moves
 // with the crawl's nudge, and the crawl's use of it (babyz/autonomous-play.md#toys-in-the-way) leaves a toy without
 // UsedA quiet.
@@ -131,14 +131,20 @@ test("the Rubber Ducky squeaks and shows no frame, and the Rag and the Towel onl
   }
 });
 
-test("the Blue Brush and the Medicine Bottle answer a use with no frame and no sound", () => {
-  const capOn = [["RestingCapOn", 1], ["GrabbedCapOn", 1], ["DroppedCapOn", 2], ["UsedA", 2]];
-  for (const [kind, groups] of [["blue-brush", [...A, ["UsedA", 2]]], ["medicine-bottle", capOn]]) {
-    const {shown, sounds, advance, use} = heldToy(kind, groups, [0, 0]);
-    use();
-    advance();
-    assert.deepEqual([shown, sounds], [[], []], kind);
-  }
+test("the Blue Brush answers a use with no frame and no sound", () => {
+  const {shown, sounds, advance, use} = heldToy("blue-brush", [...A, ["UsedA", 2]], [0, 0]);
+  use();
+  advance();
+  assert.deepEqual([shown, sounds], [[], []]);
+});
+
+const capOn = [["RestingCapOn", 1], ["GrabbedCapOn", 1], ["DroppedCapOn", 2]];
+
+test("a baby using a Medicine Bottle sounds its slow drop without moving the cap", () => {
+  const {shown, sounds, advance, use} = heldToy("medicine-bottle", capOn, [0, 0]);
+  use();
+  advance();
+  assert.deepEqual([shown, sounds], [[], ["babyz-medicine-bottle-drop"]]);
 });
 
 test("a toy the hand has taken from the baby ignores the baby's use", () => {
@@ -153,8 +159,8 @@ test("a toy the hand has taken from the baby ignores the baby's use", () => {
 });
 
 // The toy let go by the baby, at rest on the floor after its fall, and its place.
-function roomToy(kind, groups) {
-  const made = heldToy(kind, groups, [0, 0]);
+function roomToy(kind, groups, roomMaterials) {
+  const made = heldToy(kind, groups, [0, 0], roomMaterials);
   made.tell("babyz-toy-baby-drop");
   for (let update = 0; update < 100; update++) made.advance();
   made.shown.length = made.sounds.length = 0;
@@ -292,10 +298,12 @@ test("a swat knocks the offered Drum from the hand and a later pointer release c
 });
 
 test("a toy without UsedA in the room sounds from speed 30 and shows no DroppedA", () => {
-  for (const dx of [29, 30]) {
-    const truck = roomToy("firetruck", A);
-    truck.tell("babyz-toy-swat", {dx, dy: 0, use: true});
-    assert.deepEqual([truck.shown, truck.sounds], [[], dx === 30 ? ["babyz-firetruck-drop"] : []]);
+  for (const [kind, groups] of [["firetruck", A], ["medicine-bottle", capOn]]) {
+    for (const dx of [29, 30]) {
+      const {tell, shown, sounds} = roomToy(kind, groups, "dddd,dddd,dddd,dddd");
+      tell("babyz-toy-swat", {dx, dy: 0, use: true});
+      assert.deepEqual([shown, sounds], [[], dx === 30 ? [`babyz-${kind}-drop`] : []], kind);
+    }
   }
 });
 

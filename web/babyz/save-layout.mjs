@@ -62,7 +62,7 @@ function savedHeadShot(rows) {
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
 function savedLinez(cache, formOnly = false) {
-  const balls = [], lids = [], names = [], paint = [], added = [];
+  const balls = [], lids = [], names = [], modes = [], paint = [], added = [];
   const forms = [], lines = [], lashes = [], thinFat = [];
   const display = new Map();
   let rows, formSections = 0, lineSections = 0, lashSections = 0, sizeSections = 0;
@@ -97,8 +97,10 @@ function savedLinez(cache, formOnly = false) {
       if (names.length >= 256) continue;
       const [file, mode, width = "256", height = "256"] = line.split(/[,\s]+/, 5);
       const stem = file.split(/[\\/]/).pop().replace(/\.bmp$/i, "");
-      names.push(/^0+$/.test(mode) && width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem)
-        ? stem.toUpperCase() : null);
+      const valid = /^\d+$/.test(mode) && Number(mode) <= 0x7fffffff &&
+        width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem);
+      names.push(valid ? stem.toUpperCase() : null);
+      modes.push(valid ? Number(mode) : 0);
     } else if (line && rows === paint) {
       if (paint.length > 64) continue;
       const fields = line.split(/[,\s]+/, 13);
@@ -199,7 +201,10 @@ function savedLinez(cache, formOnly = false) {
   if (added.length && added.length <= 64 && added.every(row => row.length === 14 || row.length === 15)) {
     result.added = added;
   }
-  if ((result.balls || result.paint || result.added) && names.length) result.textureNames = names;
+  if ((result.balls || result.paint || result.added) && names.length) {
+    result.textureNames = names;
+    if (modes.some(Boolean)) result.textureModes = modes;
+  }
   // Linez translates four reserved indices on input. The binary overrides below
   // already contain palette indices and do not go through that translation.
   const aliases = {0: 244, 255: 245, 8: 248, 9: 7};

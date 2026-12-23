@@ -11725,6 +11725,23 @@ test("a sound ending with a recognized word cannot prompt another reply on the n
   assert.equal(baby.state.voice.soothed, 1);
 });
 
+test("a sound can prompt another response on the 29th house update even after time away", () => {
+  const baby = idleBaby({voice: true, entry: "24,24", scriptWords: [], words: Array(300).fill(0)});
+  baby.entered();
+  baby.updates(4);
+  baby.noise();
+  baby.update();
+  const first = baby.state.voice.soundAt;
+  assert.ok(Number.isFinite(first));
+  baby.noise(false);
+  baby.state.awayTicks += 27;
+  baby.noise();
+  baby.update();
+  assert.equal(baby.state.voice.soundAt, first);
+  baby.update();
+  assert.equal(baby.state.voice.soundAt, first + 29);
+});
+
 test("a loud sound makes the baby ask for action 111 once, and a lasting one a curious sound 29 updates later", () => {
   // As in the test of praise: the follow-up's action 23, then Babble (word 0, phoneme word 0).
   const baby = idleBaby({voice: true, entry: "24,24", words: [0, 0, 0]});

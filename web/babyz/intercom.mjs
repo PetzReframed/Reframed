@@ -3944,9 +3944,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   function used(room = false, speed = 0) {
     // Sprite_Brus::SetUsed only clears the brush's holder (SetGrabbing, slot +0x290, VA 0x6970cb), and
     // Sprite_Block_X1::SetUsed moves a block only out of a structure or a bucket (VA 0x61952b).
-    // The Medicine Bottle's is not traced.
+    // The Medicine Bottle delegates non-dropper uses to AlpoSprite (RVA 0x19aa). Its CapOn and
+    // CapOff strips have neither UsedA nor DroppedA, so only the ordinary slow drop applies.
     if (block && room && toy.getAttribute("data-block-structure") !== null) stacker?.leave();
-    if (brush || block || bottle) return;
+    if (brush || block) return;
     // The piano plays 1 + rand() % 7 with the full draw, then keeps the key down for four updates (RVA 0x1230).
     if (piano) {
       const key = 1 + Math.floor((clock.Math ?? Math).random() * 32768) % 7;

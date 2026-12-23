@@ -5817,12 +5817,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // RunUpdate clears +0x51de through AlpoSprite (+0x3b50 + 0x168e, 0x587684). HandleEvents
     // sets it for event 42 (0x53061f). Both listening plans read that one update's cue
     // (0x575802, 0x57832a). HandleVoiceRec requires no word and a gap over 28 frames (0x611a74).
-    return voice.loud && !voice.handled && activeTicks() > voice.soundAt + 28;
+    return voice.loud && !voice.handled && shellFrame() > voice.soundAt + 28;
   }
   function voiceRecognition() {
     if (!voice) return;
     if (hearsSound()) {
-      voice.soundAt = activeTicks();
+      voice.soundAt = shellFrame();
       // Concept -2 passes the same listener check as words (0x599c62, 0x599ef5).
       // Keep the level and event timing even while another baby is addressed.
       const audience = (doc.mainDocument ?? doc).getElementById("babyz-say-to");

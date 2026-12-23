@@ -757,10 +757,12 @@ test("a camera press plays the shutter and opens the photo dialog, and Save keep
   background.checked = true;
   await background.fire("change");
   assert.equal(storage.getItem("babyz:petz-port.photo-background"), "true");
+  page.box("Auto Save Photos").checked = true;
   await page.part("Take Another Photo").fire("click");
   assert.deepEqual(page.captures[1], {background: true, kind: ANOTHER, last: page.subject});
+  assert.equal(page.box("Auto Save Photos").checked, true);
+  assert.equal(dialog.open, true);
   // Save keeps the photo as babyz0.jxl taken in the Nursery, keeps the Auto Save box and closes the dialog.
-  page.box("Auto Save Photos").checked = true;
   await page.part("Save").fire("click");
   assert.equal(dialog.open, false);
   assert.deepEqual(page.said, ["The photo is kept in the Picture Gallery as babyz0.jxl."]);
@@ -964,7 +966,8 @@ test("with Auto Save on a press keeps the photo at once, and a full gallery stil
   await page.press();
   assert.deepEqual(page.events, ["babyz-house-camera-press", "babyz-camera-shutter"]);
   const gallery = await createBabyzPhotoGallery({indexedDB, load});
-  assert.deepEqual((await gallery.items()).map(item => item.name), ["babyz0.jxl"]);
+  const originals = await gallery.items();
+  assert.deepEqual(originals.map(item => item.name), ["babyz0.jxl"]);
   assert.equal(page.dialog(), undefined);
   // Fill every other name below the limit, then press again.
   const files = model(BABYZ_GALLERY_DATABASE), [first] = files.rows("files");
@@ -979,6 +982,14 @@ test("with Auto Save on a press keeps the photo at once, and a full gallery stil
   await page.part("Save").fire("click");
   assert.deepEqual(page.said, [autoSaveFull(BABYZ_PHOTO_LIMIT), saveFull(BABYZ_PHOTO_LIMIT)]);
   assert.equal(page.dialog().open, true);
+  // Free one slot with the preview still open. A retake fills it and dismisses the old preview.
+  assert.equal((await gallery.remove(originals[0])).ok, true);
+  await page.part("Take Another Photo").fire("click");
+  assert.equal(page.dialog().open, false);
+  assert.equal((await gallery.items()).length, BABYZ_PHOTO_LIMIT);
+  await page.press();
+  assert.equal(page.dialog().open, true);
+  assert.equal(page.said.at(-1), autoSaveFull(BABYZ_PHOTO_LIMIT));
   const picker = await bitmapPicker(page);
   await settle(() => picker.input.value === "babyz256.bmp");
   assert.equal(picker.input.value, "babyz256.bmp");

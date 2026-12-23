@@ -318,6 +318,27 @@ function adoptionDetails(form, details, textures, draw) {
     textures: form.textures.concat(details.textures.map(slot => textures[choose(slot)]))};
 }
 
+// XTexture::CreateRemap (0x4fc0d7) uses the fill's shade to select a row at 0x789364.
+const TEXTURE_SHADES = [
+  [0, 1, 1, 2, 2, 3, 3, 4, 4, 5], [0, 1, 1, 2, 3, 3, 4, 5, 5, 6],
+  [0, 1, 2, 2, 3, 4, 5, 6, 6, 7], [0, 1, 2, 3, 4, 5, 5, 6, 7, 8],
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 5, 5, 6, 7, 8, 9],
+  [2, 3, 4, 4, 5, 6, 7, 7, 8, 9], [3, 4, 4, 5, 6, 6, 7, 8, 8, 9],
+  [4, 5, 5, 6, 6, 7, 7, 8, 8, 9], [5, 5, 6, 6, 7, 7, 8, 8, 9, 9],
+];
+
+function remappedTexture(texture, mode, fill) {
+  const base = fill - fill % 10;
+  // GetTextureOffset (0x418930) shifts only the first ten indices for a partial remap.
+  const colors = texture.colors.map(value => {
+    if (value < 0) return value;
+    if (mode >= 2) return value < 10 ? base + value : value;
+    if (value >= 10 && value <= 229) return base + TEXTURE_SHADES[fill % 10][value % 10];
+    return (value + base - 10) & 255;
+  });
+  return {...texture, colors};
+}
+
 // The house carries a single animation. The adoption forms share its frame angles and size changes,
 // with their own materials, attached balls and projected positions (tools/babyz/baby_model.py).
 export function houseAppearance(source, name, saved, seed) {
@@ -336,13 +357,21 @@ export function houseAppearance(source, name, saved, seed) {
   if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
   // Match only converted stock tiles. CleanupTextureInfo (0x4b879e) clears
   // a missing bitmap on balls and paint alike. Keep unsupported rows separate.
+  const remapped = new Map();
   function savedTexture(textures, slot, fill) {
     if (slot < 0 || fill < 10 || fill > 229) return null;
     const name = saved.textureNames?.[slot];
     if (!name) return -1;
     const tile = appearances.textureNames?.indexOf(name) ?? -1;
     if (tile < 0) return null;
-    const entry = appearances.textures[tile], index = textures.indexOf(entry);
+    let entry = appearances.textures[tile];
+    const mode = saved.textureModes?.[slot];
+    if (mode) {
+      const key = tile + ":" + mode + ":" + fill;
+      if (!remapped.has(key)) remapped.set(key, remappedTexture(entry, mode, fill));
+      entry = remapped.get(key);
+    }
+    const index = textures.indexOf(entry);
     return index < 0 ? textures.push(entry) - 1 : index;
   }
   const materials = saved?.balls?.length === form.baseBallCount && saved.balls;

@@ -278,6 +278,8 @@ The [camera tests](../../tests/babyz/babyz-camera.test.mjs) cover named download
 
 ### Port
 
+- [A retake could leave the camera stuck](bugs/port/retake-auto-save.md)
+
 - [Space in the room could not take a photo](bugs/port/spacebar-camera.md)
 - [Touch players could miss a photo while holding a baby or toy](bugs/port/second-touch-camera.md)
 - [A camera photo could be lost when the gallery was unavailable](bugs/port/blocked-camera-save.md)

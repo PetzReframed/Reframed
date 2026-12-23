@@ -867,7 +867,38 @@ test("named stock textures from a paired save override seeded brows without chan
   assert.deepEqual(plain.balls, saved.balls.map(ball => ({...ball, texture: null})));
   assert.deepEqual(plain.textures, seeded.textures);
   assert.deepEqual(read("b_blond1", "0 128 128").balls, seeded.balls);
-  assert.deepEqual(read("b_blond1", "1").balls, seeded.balls);
+  assert.deepEqual(read("b_blond1", "-1").balls, seeded.balls);
+  assert.deepEqual(read("b_blond1", "1 128 256").balls, seeded.balls);
+  assert.deepEqual(source, original);
+});
+
+test("saved texture remaps use the fill of each body ball, attachment and paint mark", () => {
+  const source = house();
+  source.appearances.forms.AB.sizeDifferences = [0, 0];
+  source.appearances.textureNames = ["B_BLOND1"];
+  const colors = Array.from({length: 256}, (_, i) => i === 253 ? -1 : i);
+  const samples = [0, 9, 10, 19, 229, 230, 253, 255];
+  const pixels = Buffer.from(samples).toString("base64");
+  source.appearances.textures = [{width: 8, height: 1, pixels, colors}];
+  const original = structuredClone(source);
+  const cacheText = ["B_Blond1.bmp 1", "B_Blond1.bmp 2", "B_Blond1.bmp 3", "absent.bmp 1",
+    "[Little One]", "AB.lnz", "[Ballz Info]", "66 60 -1 0 0 2 8 0", "229 60 -1 0 0 0 8 1",
+    "[Add Ball]", "1 12 -60 2 66 244 0 1 0 -1 20 8 0 0", "1 6 -28 0 44 244 0 2 0 -1 8 0 0 3",
+    "[Paint Ballz]", "2 60 -0.75 1 0 10 -1 4 -1 -1 2 0", "1 25 1 0 0 44 -1 0 -1 -1 0",
+    ...Array(17).fill("1 -8 0 0 1 226 -1 0 -1 -1 -1"), ""].join("\n");
+  const {materials} = savedBabyLayout(fullBaby({cacheText}));
+  assert.deepEqual(materials.textureModes, [1, 2, 3, 1]);
+  const shown = houseAppearance(source, "AB", materials);
+  const lookup = part => samples.map(i => shown.textures[part.texture].colors[i]);
+  assert.deepEqual(lookup(shown.balls[0]), [50, 59, 62, 69, 69, 24, -1, 49]);
+  assert.deepEqual(shown.textures[shown.balls[0].texture].colors.slice(10, 20),
+                   [62, 63, 64, 64, 65, 66, 67, 67, 68, 69]);
+  assert.deepEqual(lookup(shown.balls[1]), [220, 229, 10, 19, 229, 230, -1, 255]);
+  assert.equal(shown.balls[2].texture, shown.balls[0].texture);
+  assert.deepEqual([shown.balls[3].fill, shown.balls[3].texture], [44, null]);
+  assert.deepEqual(lookup(shown.paintBalls[0]), [10, 19, 10, 19, 229, 230, -1, 255]);
+  assert.deepEqual(lookup(shown.paintBalls[1]), [30, 39, 40, 49, 49, 4, -1, 29]);
+  assert.equal(shown.spots.length, 17);
   assert.deepEqual(source, original);
 });
 
