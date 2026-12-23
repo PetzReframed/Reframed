@@ -971,7 +971,7 @@ class NurseryInventoryTests(unittest.TestCase):
                 if chair:
                     # Actions 435, 433, 466, 62, 651, 467 and 442 take rows 9 to 15. TO_END is the fixture's
                     # one-slot soundPlay1 here.
-                    scripts.extend([[START, 1, END], [START, 2, END], [START, TO_START, 24, 0, END],
+                    scripts.extend([[START, SEQUENCE, 0, 2, END], [START, 2, END], [START, TO_START, 24, 0, END],
                                     [START, 1, TO_END, 2395, 2, END], [START, 0, END], [START, 1, END],
                                     [START, SEQUENCE, 2, 1, END]])
         master = script_fixture(scripts)
@@ -1095,13 +1095,14 @@ class NurseryInventoryTests(unittest.TestCase):
         chair = [g for g in defs if g.get("id").startswith(("chair-", "suckle-"))]
         # A frame in script state 42 is lifted with action 442, one in state 16 or 6 with action 17.
         self.assertEqual([(g.get("id"), g.get("data-states"), g.get("data-pickup-sequence")) for g in chair], [
-            ("chair-drop-0", "6,42", "chair-lift-"), ("chair-sit-0", "42,42", "chair-lift-"),
+            ("chair-drop-0", "6,42", "held-reference-"), ("chair-drop-1", None, "chair-lift-"),
+            ("chair-drop-2", None, "chair-lift-"), ("chair-sit-0", "42,42", "chair-lift-"),
             ("suckle-start-0", "42,16", "held-reference-"), ("suckle-a-0", "16,16", "held-reference-"),
             ("suckle-a-1", None, "held-reference-"), ("suckle-b-0", "16,16", "held-reference-"),
             ("suckle-end-0", "16,42", "chair-lift-"), ("chair-lift-0", "42,6", "held-reference-"),
             ("chair-lift-1", None, "held-reference-")])
-        self.assertEqual([g.get("data-cue-mask") for g in chair], [None, None, str(1 << 24)] + [None] * 6)
-        self.assertEqual([g.get("data-sound") for g in chair], [None] * 4 + ["2395"] + [None] * 4)
+        self.assertEqual([g.get("data-cue-mask") for g in chair], [None] * 4 + [str(1 << 24)] + [None] * 6)
+        self.assertEqual([g.get("data-sound") for g in chair], [None] * 6 + ["2395"] + [None] * 4)
         # The two-ball appearance has no added ball 123 to mark.
         self.assertTrue(all(g.get("data-suckle-ball") is None for g in chair))
         self.assertNotIn('id="chair-', entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True))

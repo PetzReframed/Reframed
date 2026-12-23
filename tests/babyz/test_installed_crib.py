@@ -751,6 +751,14 @@ class RebuiltCribTests(unittest.TestCase):
         self.assertEqual(scripts["wakeLayers"], {"crib-wake-tummy-21": "before"})
         self.assertEqual(frames["table-483-1-0"]["data-states"], "27,27")
         self.assertEqual(frames["table-483-1-34"]["data-pickup-sequence"], "crib-lift-tummy-")
+        # The same page also uses these lifts to change position with a toy or after a walk.
+        self.assertEqual([frames[f"hold-7-9-{i}"].get("data-pickup-sequence") for i in range(18)],
+                         ["crib-lift-sit-"] * 8 + ["idle-lift-2-"] * 10)
+        self.assertEqual([frames[prefix + "0"].get("data-pickup-sequence")
+                          for prefix in ("hold-36-", "hold-602-", "drop-69-", "drop-588-")],
+                         ["idle-lift-2-"] * 3 + ["crib-lift-sit-"])
+        self.assertEqual([frames[f"walk-23-4-{i}"].get("data-pickup-sequence") for i in range(20)],
+                         ["crib-lift-back-"] * 9 + ["crib-lift-sit-"] * 11)
         for prefix, _, start, end, *_ in CRIB_GROUPS:
             with self.subTest(prefix=prefix):
                 first, last = FRAMES[prefix]

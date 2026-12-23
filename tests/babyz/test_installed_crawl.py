@@ -203,18 +203,13 @@ class InstalledCrawlTests(CrawlInputs):
         groups = frames_of(self.prepared_view())
         scripts = json.loads(groups["baby-scripts"].get("data-scripts"))
         # The play with a held toy: the drop's actions and groups, plan 27's metascripts and the actions they play, and
-        # the throw's action and metascript. States 7 and 9 keep the lift of the corresponding free-hand pose.
+        # the throw's action and metascript.
         self.assertEqual(scripts["hold"], {"drop": {"actions": [69, 37, 263, 588, 589],
                                                     "groups": {"69": "drop-69-", "37": "drop-37-", "263": "drop-263-",
                                                                "588": "drop-588-", "589": "drop-589-"}}})
         self.assertLessEqual({"53", "289", "52", "288", "670", "65", "114", "66"}, set(scripts["actions"]))
         self.assertEqual([scripts["frames"][action] for action in ("36", "56", "58", "262", "591", "602", "392")],
                          ["hold-36-", "hold-56-", "hold-58-", "hold-262-", "hold-591-", "hold-602-", "hold-392-"])
-        self.assertEqual([groups[f"hold-7-9-{i}"].get("data-pickup-sequence") for i in range(18)],
-                         ["crib-lift-sit-"] * 8 + ["idle-lift-2-"] * 10)
-        self.assertEqual([groups[prefix + "0"].get("data-pickup-sequence")
-                          for prefix in ("hold-36-", "hold-602-", "drop-69-", "drop-588-")],
-                         ["idle-lift-2-"] * 3 + ["crib-lift-sit-"])
         self.assertEqual([groups[name].get("data-cue-mask")
                           for name in ("hold-602-10", "hold-392-10", "drop-69-12", "drop-69-32")],
                          ["8", "8", "64", "8"])
@@ -251,8 +246,6 @@ class InstalledCrawlTests(CrawlInputs):
         self.assertEqual({groups[prefix + "0"].get("data-pickup-sequence")
                           for prefix in ("walk-23-26-", "walk-26-23-", "walk-23-4-", "walk-432-0-", "walk-432-1-")},
                          {"crib-lift-back-"})
-        self.assertEqual([groups[f"walk-23-4-{i}"].get("data-pickup-sequence") for i in range(20)],
-                         ["crib-lift-back-"] * 9 + ["crib-lift-sit-"] * 11)
         # The first frame of each action the queue plays carries the mark, and no later one: of the frames of the
         # landing's goal, the first of transition 286 and the first of action 2, behind the transition's five.
         for prefix in ("spin-363-", "spin-364-", *CRAWL_PREFIXES, "reach-", "walk-432-0-", "walk-3-23-"):

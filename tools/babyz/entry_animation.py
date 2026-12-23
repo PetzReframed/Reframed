@@ -1613,9 +1613,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             sounds[len(held)] = sound
                                         ids.append(f"{prefix}{index}")
                                         held.append((frame, mask, scuffle))
-                            # The idle goal's metascripts and groups join the reach when all of them play. A frame is
-                            # picked up by the state its action starts in, which the script state holds while the
-                            # action's frames show (actionStart1, VA 0x4dd9a8), and a lift's frames as the held ones.
+                            # The idle goal's groups start in the state set by actionStart1 (0x4dd9a8).
+                            # The page resolves a change of pickup within an action after collecting all lifts.
                             scripts = metascripts(sources) if reach else {}
                             idle, sitting, lifts = (idle_groups(sources, master, candidate.get("cribGroups", {}))
                                                     if scripts else ([], {}, {}))
