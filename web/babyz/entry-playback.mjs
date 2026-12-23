@@ -558,6 +558,7 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
       const goal = {name: "playWithSprite", weight: 200 + bonus, priority: 98, sprite: toy};
       // As for a request, keep the concept while approaching a playmate's copy.
       if (toy.dataset?.babyHolder) goal.concept = wantConcept(toy);
+      if (toy.babyzGrip?.held) goal.grip = toy.babyzGrip;
       found.push(goal);
     } else found.push({name: "playWithSprite", weight: toyPlayWeight(goalTraits, bonus), sprite: toy});
   }
@@ -8768,20 +8769,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function findWant(concept, teaching = false) {
     if (concept === 101 || concept === 102) return nearestToy(roomVisitors().filter(sprite => sprite.concept === concept));
-    // Both the search after teaching and the search for a request can lead
-    // to play with a toy in the cursor's grip (0x54f108, 0x57a67f).
-    return findWantedToy(concept, {teaching, play: true});
+    return findWantedToy(concept, teaching);
   }
-  function findWantedToy(concept, {teaching, play} = {}) {
+  // Lessons, requests and cries use the same search. The cursor can still be holding
+  // the nearest match when the baby chooses to play (0x54f108, 0x57a67f, 0x5517bf).
+  function findWantedToy(concept, teaching = false) {
     // GenericFindDesktopConceptMatch (0x594b40–0x594eb6) keeps the first match on a tie.
     // The room list comes before the possessions of characters.
     const toys = shownToys({records: concept === 104});
-    if (concept >= BOTTLE_CONCEPT && concept <= 116) toys.push(...looseFeedingToys(teaching || play));
+    if (concept >= BOTTLE_CONCEPT && concept <= 116) toys.push(...looseFeedingToys(true));
     // A grabbed movable toy stays in the Area (0x640643–0x640745). A lesson
     // can also name the learner's own copy among the possessions (0x5d73ba).
     const match = toy => toy.dataset.blockStructure !== "member" && wantConcept(toy) === concept && measurable(toy);
     const matches = toys.filter(toy => toy !== carried && match(toy) &&
-      (teaching || !inHand(toy) || (play && toy.babyzGrip?.held)));
+      (teaching || !inHand(toy) || toy.babyzGrip?.held));
     // A carried Bottle or Spoon is a possession too, outside both the movable and loose Kitchen lists.
     if (teaching && carried && match(carried) && (utensil(carried) ? inView(carried) : toys.includes(carried))) {
       matches.push(carried);
@@ -11296,8 +11297,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A flying visitor has a live rectangle but no hand or closet ID.
     const goal = drawGoal(todo, random);
     if (!goal) return;
+    const grip = goal.grip ?? wave;
     if (goal.name === "playWithSprite") {
-      if (rootedToy(goal.sprite) || (inHand(goal.sprite) && !wave?.held)) return;
+      if (rootedToy(goal.sprite) || (inHand(goal.sprite) && !grip?.held)) return;
       // IsSpriteInStrongContainer1 exempts a character holding the toy (0x5d6646).
       if (!toyThere(goal.sprite) && !peerToys(goal.concept).includes(goal.sprite)) return;
     }
@@ -11307,7 +11309,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                    priority: wanted ? 98 : goal.priority ??
                      (["cry", "poop", "reactToMusic", "suckleSprite"].includes(goal.name) ? 99 : 75),
                    sprite: goal.sprite ?? null, peer: goal.peer, concept: goal.concept,
-                   grip: goal.name === "playWithSprite" ? wave : null});
+                   grip: goal.name === "playWithSprite" ? grip : null});
     // Standing practice and a dance can also displace the sit at 99 (0x5507e8, 0x54c9e8).
     // Check the winning slot. A lower priority goal leaves the sit active.
     if (seat?.state === "pillow") interruptPillow();

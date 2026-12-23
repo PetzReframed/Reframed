@@ -3478,6 +3478,60 @@ test("a search during a cry finds the nearest matching toy without a new event o
   assert.equal(state.voice.cry.sub, 4);
 });
 
+test("a baby crying for a ball finds the nearer copy in the hand and respects a later grab", () => {
+  for (const regrab of [false, true]) {
+    const far = discoveryToy("far"), near = discoveryToy("near", "duo-ball", 10004);
+    far.setAttribute("transform", "translate(750 690)");
+    const state = cryingState({concept: 88});
+    const baby = idleBaby({state, toys: [far, near], investigate: true, voice: true, cry: true, crawl: true,
+                           live: true, spins: true, walk: true, play: true, entry: "24,24", words: [0, 0, 0]});
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.nodes[near.id] = near;
+    baby.handTakes(near.id);
+    near.babyzGrip = {held: true};
+    // The empty search finds the ball before the hand waves or offers it.
+    baby.words.push(0, 300, 204, 80, ...Array(60).fill(300));
+    baby.update();
+    assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+    if (regrab) {
+      near.babyzGrip.held = false;
+      near.babyzGrip = {held: true};
+    }
+    for (let i = 0; i < 9 && !baby.sent("toy-baby-hold").length; i++) baby.update();
+    if (regrab) {
+      assert.deepEqual(baby.sent("toy-baby-hold"), []);
+      assert.deepEqual(baby.sent("toy-used"), []);
+      assert.equal(baby.scene.dataset.heldToy, near.id);
+    } else {
+      assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: near.id, offered: true}]);
+      assert.equal(state.voice.cry.sub, 4);
+    }
+  }
+});
+
+test("a baby crying for milk can take a held bottle unless a baby is drinking from it", () => {
+  for (const drinking of [false, true]) {
+    const state = cryingState({concept: 108});
+    const baby = idleBaby({state, investigate: true, voice: true, cry: true, crawl: true, live: true, spins: true,
+                           walk: true, play: true, entry: "24,24", words: [0, 0, 0]});
+    const bottle = kitchenGift("bottle", {held: "true", hand: "500,690"});
+    showFeedingObjects(baby, bottle);
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.handTakes(bottle.id);
+    bottle.babyzGrip = {held: !drinking};
+    baby.words.push(0, 300, 204, 0, 80, ...Array(60).fill(300));
+    baby.update();
+    assert.deepEqual(baby.resumes(), [drinking ? "idle" : "playWithSprite"]);
+    for (let i = 0; i < 9 && !baby.sent("toy-baby-hold").length; i++) baby.update();
+    assert.deepEqual(baby.sent("toy-baby-hold"), drinking ? [] : [{toy: bottle.id, offered: true}]);
+    assert.deepEqual(baby.sent("suckle-start"), []);
+    if (drinking) assert.equal(baby.scene.dataset.heldToy, bottle.id);
+    else assert.equal(state.voice.cry.sub, 4);
+  }
+});
+
 test("a baby crying for milk or a spoonful picks up the nearest free copy without taking a bite", () => {
   for (const [concept, data] of [[108, {nippleBall: "0,-24", suckle: ""}],
                                 [111, {mouthBall: "0,-12", food: "banana-food-jar"}]]) {

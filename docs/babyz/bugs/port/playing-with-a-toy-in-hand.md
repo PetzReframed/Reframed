@@ -12,4 +12,6 @@ Plan 23 checks the holder and whether the toy is in a container (`0x56fb29–0x5
 
 The [Milk Bottle](../../../../web/babyz/milk-bottle.mjs) and [Spoon](../../../../web/babyz/spoon.mjs) use separate feeding controls. A baby could recognize one in a lesson, then fail to find it on the next search. Both searches now include the utensils in the hand. The baby can take the same grip for play until a bite or drink starts.
 
+A [cry for a particular toy](../../autonomous-play.md#crying-on-the-pages) also uses the word search (`0x5517bf`). Without a new wave from the player, the search used to skip the hand and could send the baby to a farther toy. The winning copy now carries its current grip into play. A later grab still belongs to the player and a bottle already in use stays with the feeding baby.
+
 The [generated room cases](../../../../tests/babyz/idle-goal.test.mjs) cover two balls, putting one away, a new grab, release, ongoing feeds and play after a lesson about milk or banana. The [drag cases](../../../../tests/babyz/room-toys.test.mjs) cover still and moving grips. [Installed checks](../../../../tests/babyz/test_installed_goal_manager.py) compare the original instructions. The sequence has not been compared in a running original room.
