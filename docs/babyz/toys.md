@@ -1211,7 +1211,7 @@ When a baby brings you a familiar toy, listen for its name. The baby can call ou
 
 During each spoken offer to the hand, `WaitAndWatchSprite2` chooses a look at the player 90 percent of the time. Otherwise the baby tracks the cursor (`0x52d58a–0x52d5d7`). Only a [gift for a playmate](autonomous-play.md#bringing-a-toy-to-a-playmate) sends event 26 and ends with gesture 667. Taking the toy during the offer stops further repeats in the house.
 
-The baby puts the toy down with action 37 or 588, which `(rand() >> 2) % 2` picks. Cue 3 of that action sends `babyz-toy-baby-drop`, and the baby then watches the toy (`watchSprite`). The reward of step 16 is left out.
+The baby puts the toy down with action 37 or 588, which `(rand() >> 2) % 2` picks. Cue 3 of that action sends `babyz-toy-baby-drop`, and the baby then watches the toy (`watchSprite`). On successful delivery, step 16 takes the [reward draw](autonomous-play.md#chasing-a-flying-sprite) for a target.
 
 ### Toys the baby finds by itself
 
