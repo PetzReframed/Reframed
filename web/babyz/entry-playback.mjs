@@ -6882,7 +6882,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // then type 8, a jar or bowl (0x53abf3-0x53ad42, 0x53af46-0x53b236). An asleep baby skips these drops.
     const ball = scripts?.toyLanding?.ball, scoops = scripts?.frames[671] && pick?.holdBall;
     if (ball === undefined || !(playsMusic || blocksLive || readsBooks || scoops)) return false;
-    const rect = drawRect(), [x, y] = drawPoint(rect), toys = shownToys({trays: true});
+    // Flags zero walk the Area's draw list without opening a chair's toy host
+    // (0x592fce–0x592fe4, 0x58d3cb, 0x5e41ef). A book keeps this order on a distance tie.
+    const rect = drawRect(), [x, y] = drawPoint(rect), toys = shownToys().sort(byDepth);
     // GetSpecialSpriteDroppedOn gives the container and the instruments the same box (0x5930e9-0x59318e).
     function droppedOn(toy, bottom = 10) {
       const [tx, ty] = drawPoint(heldRect(toy));
@@ -6918,7 +6920,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (!toy && scoops) {
       // Stock bowls and jars keep Edible above zero even when empty. State 18 checks the count.
-      toy = Array.from(scene.querySelectorAll("[data-capacity]")).find(food => floorFood(food) && droppedOn(food));
+      toy = Array.from(scene.querySelectorAll("[data-capacity]")).sort(byDepth)
+        .find(food => floorFood(food) && droppedOn(food));
     }
     if (!toy) return false;
     // A lone reader sits 30 pixels below the book. The Drum turns the baby toward it, and the
@@ -6986,7 +6989,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!scripts?.pillow) return false;
     const box = drawRect(), [x] = drawPoint(box);
     if (box[3] < floorAt(x)) return false;
-    const pillow = shownToys().find(toy => {
+    const pillow = shownToys().sort(byDepth).find(toy => {
       const size = Number(toy.dataset.toySize ?? toyRating(toy, 8));
       if (!(size >= 100) || !softToy(toy)) return false;
       const [left, top, right, bottom] = heldRect(toy);

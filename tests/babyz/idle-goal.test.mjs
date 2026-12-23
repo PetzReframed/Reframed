@@ -373,7 +373,7 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false, wornKinds,
-                   stored = null, music = false, instrument = false, book = false, toyLanding = false, bowl = null,
+                   stored = null, music = false, instrument = false, book = false, toyLanding = false, bowls = [],
                    suckle = false, blocks = false, offerPose = 0, foodPortion = null, reduced = false,
                    glance = false, seeking = false, sleep = false, pillow = false, dictionary = null, standing = false,
                    greetings = false, shared = null, prefix = "", carry = false, tickle = false, investigate = false} = {}) {
@@ -389,7 +389,7 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
       handlers[type] = previous ? event => { previous(event); handler(event); } : handler;
     },
     querySelectorAll: selector => selector.startsWith(".movable-toy:not([display])") ? toys :
-      selector === "[data-capacity]" && bowl ? [bowl] : [],
+      selector === "[data-capacity]" ? bowls : [],
     querySelector: selector => selector === "#babyz-chest" ? nodes["babyz-chest"] ?? null : null,
     setPointerCapture() {},
   };
@@ -676,12 +676,12 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall ??= "0,0";
   }
   if (toyLanding) {
-    const pivots = bowl || play ? "0,0 0,0 0,0 0,60 0,0 0,35" : "0,0 0,0 0,0 0,35";
+    const pivots = bowls.length || play ? "0,0 0,0 0,0 0,60 0,0 0,35" : "0,0 0,0 0,0 0,35";
     for (let i = 0; i < 26; i++) {
       nodes["landing-" + i] = frame({states: "6,3", pivots, liveFrame: String(2391 + i)});
     }
-    if (bowl) {
-      nodes[bowl.id] = bowl;
+    if (bowls.length) {
+      for (const bowl of bowls) nodes[bowl.id] = bowl;
       const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
       scripts.pivotBalls = [71, 72, 4, 119, 120, 122];
       for (const [id, states, cue] of [[671, "3,35", 4], [650, "35,35", 0], [608, "35,3", 8]]) {
@@ -8217,6 +8217,54 @@ function placeAtToy(toys, x, y, options = {}) {
   return baby;
 }
 
+test("a drop above a tray Drum goes to the Floor Piano on the floor", () => {
+  const drum = roomToy("drum", "drum", 500, 680);
+  drum.dataset.chairSlot = "0";
+  const baby = placeAtToy([drum, roomToy("keys", "floor-piano", 510, 680)], 500, 600, {instrument: true});
+  baby.updates(26);
+  assert.equal(baby.at(), "translate(510 595)");
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  assert.deepEqual(baby.resumes(), ["playMusic"]);
+});
+
+test("overlapping instruments and tied books follow the room order after a change of depth", () => {
+  for (const book of [true, false]) {
+    const toys = [480, 520].map(x => book ? pictureBook("book-" + x, x, 660) :
+      roomToy("keys-" + x, "floor-piano", x, 660));
+    for (const level of [7, 1]) {
+      toys[0].ownerSVGElement = {style: {zIndex: level}};
+      toys[1].ownerSVGElement = {style: {zIndex: 2}};
+      const baby = placeAtToy(toys, 500, 610, {book, instrument: !book});
+      baby.updates(26);
+      assert.equal(baby.at(), `translate(${level === 7 ? 520 : 480} ${book ? 665 : 575})`);
+    }
+  }
+});
+
+test("a landing at two bowls uses their depth, even on a separate food layer", () => {
+  const bowls = [7, 2].map(level => {
+    const bowl = roomToy("bowl-" + level, "bowl", 500, 680);
+    Object.assign(bowl.dataset, {capacity: "10", taken: "0", foodKind: "food-bowl"});
+    bowl.ownerSVGElement = {style: {zIndex: level}};
+    return bowl;
+  });
+  const baby = placeAtToy([], 540, 640, {bowls, play: true, hold: true});
+  assert.equal(baby.drawn().toyInFront, bowls[1]);
+});
+
+test("the first of two overlapping pillows in room order takes the baby's weight", () => {
+  const toys = [];
+  const baby = idleBaby({toys, crawl: true, live: true, spins: true, walk: true,
+                         greetings: true, pillow: true, words: Array(1200).fill(0)});
+  const pillow = movableToy(490, 675, 100);
+  pillow.id = pillow.dataset.toyKind = "white-pillow";
+  pillow.dataset.drawRect = "-50,-20,50,20";
+  pillow.ownerSVGElement = {style: {zIndex: 7}};
+  toys.push(pillow);
+  const placed = placeOnPillow(baby, null, toys, "blue-pillow", 510, 650);
+  assert.deepEqual(baby.sent("toy-used"), [{toy: placed.pillow.id, room: true}]);
+});
+
 function fightAtBowl(options = {}) {
   const bowl = movableToy(500, 680);
   bowl.id = "food-bowl";
@@ -8232,7 +8280,7 @@ function fightAtBowl(options = {}) {
     baby.nodes[portion.id] = event.detail.portion = portion;
     bowl.dataset.taken = String(Number(bowl.dataset.taken) + 1);
   };
-  const baby = placeAtToy(toys, 540, 640, {bowl, play: true, hold: true, book: true, words: Array(1200).fill(60 * 4)});
+  const baby = placeAtToy(toys, 540, 640, {bowls: [bowl], play: true, hold: true, book: true, words: Array(1200).fill(60 * 4)});
   return {baby, bowl};
 }
 
@@ -8540,11 +8588,11 @@ test("the Floor Piano takes a release before a book and the baby starts playing 
   assert.ok(keys.every(hit => hit.musician === baby.room));
 });
 
-function dropByBucket({right = false, stage = 7, x = 500, y = 600, book = false} = {}) {
+function dropByBucket({right = false, stage = 7, x = 500, y = 600, book = false, others = []} = {}) {
   const bucket = movableToy(520, 680);
   bucket.id = "bucket";
   bucket.dataset.toyKind = "block-bucket";
-  const toys = [bucket];
+  const toys = [...others, bucket];
   if (book) toys.push(pictureBook("book", 500, 680));
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, toyLanding: true, play: true,
                          hold: true, blocks: true, book, toys, stored: {development: "1,0,0," + stage},
@@ -8564,6 +8612,14 @@ function dropByBucket({right = false, stage = 7, x = 500, y = 600, book = false}
   baby.pointer("pointerup", x, y);
   return {baby, bucket, toys};
 }
+
+test("a tray bucket and a higher bucket do not displace the first bucket in room order", () => {
+  const tray = roomToy("tray", "block-bucket", 480, 680), higher = roomToy("higher", "block-bucket", 490, 680);
+  tray.dataset.chairSlot = "0";
+  higher.ownerSVGElement = {style: {zIndex: 9}};
+  const {baby, bucket} = dropByBucket({others: [tray, higher]});
+  assert.equal(baby.drawn().toyInFront, bucket);
+});
 
 test("a baby dropped above the Block Bucket reaches in on the turned side and takes one fresh block at cue 2", () => {
   for (const right of [false, true]) {

@@ -536,6 +536,13 @@ test("landing beside a tower checks the first host in range even if a closer tow
   assert.equal(landingBase(scene, [295, 316], -1), first);
   assert.equal(landingBase(scene, [320, 316], -1), null);
   assert.equal(landingBase(scene, [320, 326], -1), second);
+  // The tower drawn first gets the attempt even if it joined the room later.
+  first.ownerSVGElement.style.zIndex = "9";
+  second.ownerSVGElement.style.zIndex = "2";
+  assert.equal(landingBase(scene, [295, 316], -1), second);
+  assert.equal(landingBase(scene, [320, 316], -1), second);
+  first.ownerSVGElement.style.zIndex = "1";
+  assert.equal(landingBase(scene, [320, 316], -1), null);
 });
 
 test("a baby places a block on its own base and can reach the new top", () => {

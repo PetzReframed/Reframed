@@ -417,8 +417,10 @@ export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling, bubbles}) {
 // check ends the tower search too. The turn signs are exclusive, so the original tie draw cannot run.
 function landingBase(scene, {point: [x, y], turn, room: [left, , right]}) {
   if (!turn) return null;
-  for (const host of roomBlocks(scene)) {
-    if (!host.members.length || !usable(host)) continue;
+  // GetHostList with flags zero visits the room in draw order (0x58cdfd–0x58ce13, 0x5e41ef).
+  const towers = roomBlocks(scene).filter(block => block.members.length && usable(block));
+  towers.sort((a, b) => a.body.level - b.body.level);
+  for (const host of towers) {
     const [l, t, r, b] = host.body.drawRect();
     const cx = Math.trunc((l + r) / 2), cy = Math.trunc((t + b) / 2);
     if (x < cx - 200 || x >= cx + 200 || y < cy - 200 || y >= cy + 10) continue;

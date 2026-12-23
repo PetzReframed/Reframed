@@ -957,6 +957,14 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x53ac38, "cmp", "dword ptr [eax + 0x4730], 0x64"), (0x53ad3d, "push", "0xb"),
                    (0x53af46, "call", "dword ptr [edx + 0x9a4]"),
                    (0x53af62, "cmp", "dword ptr [eax + 0x4730], 0x64"), (0x53b067, "push", "9")])
+        # Special drops and soft landings search the Area without entering the high chair's host.
+        # GetBookWeAreDroppedAt uses GetAllToys with the same unflagged room order.
+        self.same([(0x592fc2, "mov", "edx, dword ptr [0x7c7420]"), (0x592fce, "push", "0"),
+                   (0x592fd0, "push", "0"), (0x592fe4, "call", "0x506140"),
+                   (0x5da38a, "push", "0"), (0x5da38c, "push", "0"), (0x5da39d, "call", "0x506140"),
+                   (0x593329, "push", "0"), (0x59332b, "push", "0"), (0x593331, "push", "0"),
+                   (0x593333, "push", "0"), (0x593343, "call", "dword ptr [edx + 0x488]")])
+
         # GetSpecialSpriteDroppedOn checks the draw point and another holder of the instrument.
         self.same([(0x5930fa, "sub", "eax, 0x64"), (0x593103, "add", "ecx, 0x64"),
                    (0x59310c, "sub", "edx, 0xc8"), (0x593118, "add", "eax, 0xa"),
