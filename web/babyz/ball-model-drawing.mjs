@@ -321,7 +321,7 @@ export function outlineEdges(drawn, width, height, under = null) {
 // It steps along the longer side, and along the rows when both are equal, and moves one pixel across whenever the
 // error, which starts at minus the longer side and grows by twice the shorter one, is 0 or more. The Cuckoo Clock's
 // module keeps the same walk for its hands (web/babyz/cuckoo-clock.mjs linePixels), as a page holds that module whole.
-function linePixels([x, y], [endX, endY]) {
+export function eyelashPixels([x, y], [endX, endY]) {
   const dx = Math.abs(endX - x), dy = Math.abs(endY - y);
   const stepX = endX < x ? -1 : 1, stepY = endY < y ? -1 : 1;
   const pixels = [];
@@ -569,7 +569,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     side.done = true;
     for (const line of side.lines) {
       if (!line.every(inPort)) continue;
-      for (const [px, py] of linePixels(...line)) {
+      for (const [px, py] of eyelashPixels(...line)) {
         const column = px - bounds[0], row = py - bounds[1];
         if (column >= width || row >= height) continue;
         data.set(color, (row * width + column) * 4);
