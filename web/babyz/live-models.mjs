@@ -230,7 +230,9 @@ function savedFace(projection, branch, saved, form) {
   if (!geometry || (!saved.moves && !saved.project)) return;
   const {indices, percentages} = geometry;
   const initial = percentages[branch];
-  const moves = saved.moves?.every(([ball]) => indices.indexOf(ball) > 0) ? saved.moves : geometry.moves;
+  // The fixed projection anchor supplies angles but cannot itself move.
+  const moves = saved.moves?.every(row => indices.indexOf(row[0]) > 0 &&
+    (row.length === 4 || indices.includes(row[4]))) ? saved.moves : geometry.moves;
   // A projection onto an added ball has no effect on the base skeleton.
   const valid = saved.project?.every(([a, b]) => a >= 0 && a < form.balls.length && b >= 0 && b < form.balls.length);
   const rows = valid && saved.project.filter(([, ball]) => ball < form.baseBallCount);
@@ -238,7 +240,8 @@ function savedFace(projection, branch, saved, form) {
   const scale = anchor === indices[0] && target === projection.ball && percent >= 50 && percent <= 150 ?
     percent : initial;
   if (scale === initial && moves.length === geometry.moves.length &&
-      moves.every((row, i) => row.every((v, j) => v === geometry.moves[i][j]))) return;
+      moves.every((row, i) => row.length === geometry.moves[i].length &&
+        row.every((v, j) => v === geometry.moves[i][j]))) return;
   return {geometry, moves, target: projection.ball, scale};
 }
 
@@ -246,10 +249,12 @@ function facePoints({geometry, moves, target, scale}, number) {
   const {indices, frames} = geometry, records = unpackFrame(frames[number], indices.length);
   const points = {};
   for (let i = 1; i < indices.length; i++) points[indices[i]] = records[i].slice(0, 3);
-  for (const [ball, ...offset] of moves) {
-    const record = records[indices.indexOf(ball)];
-    const delta = rotateRawOffset(offset, record.slice(3));
-    points[ball] = delta.map((v, i) => short(record[i] + v));
+  // MoveBallz (0x4803ec) turns each offset by its reference and accumulates
+  // signed-short changes to the target before any projection.
+  for (const [ball, x, y, z, reference = ball] of moves) {
+    const record = records[indices.indexOf(reference)];
+    const delta = rotateRawOffset([x, y, z], record.slice(3));
+    points[ball] = delta.map((v, i) => short(points[ball][i] + v));
   }
   // MoveBallz then ProjectBallz. Division truncates toward zero on each axis.
   points[target] = points[target].map((v, i) => {

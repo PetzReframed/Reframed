@@ -161,13 +161,14 @@ function savedLinez(cache, formOnly = false) {
       (result.headLimits ??= {})[axis] = [low, high];
     }
   }
-  // The stock house can reposition the head and both eye pairs. The optional
-  // fifth number repeats the ball whose frame angles turn the offset.
+  // MoveBallz defaults the rotation reference to the target (0x4bd44f).
+  // The house checks both indices against the points packed for each pose.
   const moves = display.get("[move]");
   if (moves?.length && moves.length <= 5 && moves.every(row =>
-      (row.length === 4 || (row.length === 5 && row[4] === row[0])) &&
-      row[0] >= 0 && row.slice(1, 4).every(value => Math.abs(value) <= 96)) &&
-      new Set(moves.map(row => row[0])).size === moves.length) result.moves = moves.map(row => row.slice(0, 4));
+      (row.length === 4 || (row.length === 5 && row[4] >= 0)) &&
+      row[0] >= 0 && row.slice(1, 4).every(value => Math.abs(value) <= 96))) {
+    result.moves = moves.map(row => row[4] === row[0] ? row.slice(0, 4) : row);
+  }
   const project = display.get("[project ball]");
   if (project?.length && project.length <= 2 && project.every(row => row.length === 3)) result.project = project;
   const fixed = display.get("[no texture rotate]");

@@ -2170,17 +2170,22 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             const picture = care?.clothes && importedPortrait(copy, care.clothes, care.illness.spots, materials);
             return picture?.length === portrait.length && picture.every((byte, i) => byte === portrait[i]);
           };
+          // A different rotation reference or a repeated target used to discard the entire Move list.
+          const moves = savedMaterials?.moves;
+          const beforeMoves = moves && (moves.some(row => row.length === 5) ||
+            new Set(moves.map(row => row[0])).size !== moves.length) ? {...savedMaterials, moves: undefined} : savedMaterials;
           // Earlier pictures skipped remapped textures, then also kept the stock mouth
           // and skipped attachments with size references.
           // Older ones also turned every texture or used stock poses and sizes. Still check every pixel.
-          const beforeRemap = savedMaterials?.textureModes ? {...savedMaterials,
-            textureNames: savedMaterials.textureNames.map((name, i) => savedMaterials.textureModes[i] ? null : name)
-          } : savedMaterials;
+          const beforeRemap = beforeMoves?.textureModes ? {...beforeMoves,
+            textureNames: beforeMoves.textureNames.map((name, i) => beforeMoves.textureModes[i] ? null : name)
+          } : beforeMoves;
           const beforeShapes = beforeRemap?.polygons || beforeRemap?.added?.some(row => row[14] >= 0)
             ? {...beforeRemap, polygons: undefined, fixedAttachmentSizes: true} : beforeRemap;
           const prior = earlierPictureMaterials(doc, beforeShapes);
           const turning = prior?.fixedTextures ? {...prior, fixedTextures: undefined} : prior;
-          if (!matches(savedMaterials) && !(beforeRemap !== savedMaterials && matches(beforeRemap)) &&
+          if (!matches(savedMaterials) && !(beforeMoves !== savedMaterials && matches(beforeMoves)) &&
+              !(beforeRemap !== beforeMoves && matches(beforeRemap)) &&
               !(beforeShapes !== beforeRemap && matches(beforeShapes)) &&
               !(prior !== beforeShapes && matches(prior)) &&
               !(turning !== prior && matches(turning)) &&

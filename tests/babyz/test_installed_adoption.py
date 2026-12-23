@@ -532,7 +532,7 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         sections["draw small balls"] = ["0"]
         sections["head rotation limits"] = ["-12 16"]
         sections["head tilt limits"] = ["-8 5"]
-        sections["move"] = ["35 0 -3 5 35", "36 0 -3 5", "68 0 -3 5", "69 0 -3 5", "63 -7 1 0"]
+        sections["move"] = ["35 0 -3 5 63", "36 0 -3 5", "68 0 -3 5", "69 0 -3 5", "63 -7 1 0"]
         sections["project ball"] = ["93 121 250", "4 63 94"]
         reference = packed_form(live_frames(module, colors, {0: poses[0]}, sections))
         cache = ("[Texture List]\n" + "\n".join(sections["texture list"]) + "\n[Ballz Info]\n" +

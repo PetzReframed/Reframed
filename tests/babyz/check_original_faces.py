@@ -69,10 +69,11 @@ def compare(game):
     rows = []
     for moves in (geometry["moves"], [[63, -7, 1, 0]],
                   [[35, 0, -3, 5], [36, 0, -3, 5], [68, 0, -3, 5], [69, 0, -3, 5], [63, -12, 1, 2]],
+                  [[35, 0, -3, 5, 63], [35, 4, -1, 0], [63, 2, 3, -6, 4], [63, -3, 1, 0, 68]],
                   [[63, 96, -96, 0], [68, -96, 1, 96]]):
         put(appearance + 0x24404, len(moves))
         for i, row in enumerate(moves):
-            put(appearance + 0x24408 + 20 * i, *row, row[0])
+            put(appearance + 0x24408 + 20 * i, *row[:4], row[4] if len(row) == 5 else row[0])
         for percent in sorted({50, 94, 100, 109, 150, *geometry["percentages"]}):
             project = [[93, 121, 250], [4, 63, percent]]
             put(appearance + 0x2d7d0, 2, *project[0], *project[1])

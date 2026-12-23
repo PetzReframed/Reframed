@@ -1432,6 +1432,18 @@ async function restoreEarlierPicture(model, cacheText, olderMaterials) {
   assert.deepEqual(save.slice(readBabySaveParts(save).bodyEnd), source.slice(readBabySaveParts(source).bodyEnd));
 }
 
+test("Restore checks old portraits that skipped a referenced move or a repeated target", async () => {
+  const model = portraitHouse();
+  model.appearances.projection = {ball: 5, choices: [null], geometry: {
+    indices: [0, 1, 2, 3, 4, 5], moves: [[5, 0, 0, 0]], percentages: [100],
+    frames: {1123: model.frames[1123].frame}, pairs: [],
+  }};
+  for (const moves of ["5 16 0 0 4", "5 7 0 0\n5 9 0 0"]) {
+    const cacheText = ["[Little One]", "AB.lnz", "[Move]", moves, "[Project Ball]", "0 5 75", ""].join("\n");
+    await restoreEarlierPicture(model, cacheText, materials => { delete materials.moves; });
+  }
+});
+
 test("Restore accepts a retake from before a curl could take its radius from the head", async () => {
   const cacheText = ["[Little One]", "AB.lnz", "[Add Ball]", "5 0 -16 -5 47 244 0 0 0 -1 -1 8 0 -1 5", ""].join("\n");
   await restoreEarlierPicture(portraitHouse(), cacheText, materials => { delete materials.added; });
