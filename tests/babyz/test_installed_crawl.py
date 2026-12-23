@@ -472,6 +472,21 @@ class InstalledCrawlTests(CrawlInputs):
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
 
+    def test_room_presses_and_drop_searches_read_the_same_sorted_sprites_in_opposite_directions(self):
+        # FixZOrder writes the sorted sprites to Host+0x110, with the count at +0x114.
+        self.assertEqual(self.at(0x5e63be, 0x5e63cd, 0x5e63d0),
+                         [("mov", "eax, dword ptr [edx + 0x110]"), ("mov", "edx, dword ptr [esi + edx*4]"),
+                          ("mov", "dword ptr [eax + ecx*4], edx")])
+        # RunClicks starts at count - 1. The frontmost hit can claim the hand first.
+        self.assertEqual(self.at(0x5e38c4, 0x5e38d0, 0x5e38db, 0x5e38ea, 0x5e3919),
+                         [("mov", "ecx, dword ptr [eax + 0x114]"), ("sub", "edx, 1"), ("sub", "eax, 1"),
+                          ("mov", "edx, dword ptr [ecx + 0x110]"), ("call", "dword ptr [eax]")])
+        # The unflagged GetHostList starts at zero for both GetAllToys and the character list.
+        self.assertEqual(self.at(0x5d727b, 0x53f389, 0x5e41ef, 0x5e41fb, 0x5e4207, 0x5e4228),
+                         [("call", "0x5401e0"), ("call", "0x5401e0"), ("mov", "dword ptr [ebp - 8], 0"),
+                          ("add", "edx, 1"), ("mov", "ecx, dword ptr [eax + 0x114]"),
+                          ("mov", "ecx, dword ptr [eax + 0x110]")])
+
     def test_auto_drop_clears_the_chest_large_toys_and_other_babies(self):
         # Screen size 100, append the chest and look for other characters in the room.
         self.assertEqual(self.at(0x53f15b, 0x53f1a7, 0x53f20b, 0x53f210, 0x53f35f, 0x53f53f),

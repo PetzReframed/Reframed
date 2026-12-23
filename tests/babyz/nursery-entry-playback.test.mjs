@@ -603,6 +603,31 @@ test("right drag lifts a baby and consumes just its own menu before or after rel
   }
 });
 
+test("a drag or Right tap can lift a baby in front of a movable toy", () => {
+  for (const [button, tap, zIndex, x, lifted] of [
+    [2, false, "1", 60, true], [0, true, "1", 60, true],
+    [2, false, "3", 60, false], [0, true, "3", 60, false],
+    [2, false, "1", 72, false], [0, true, "1", 72, false], // The ball ends at x 72, edge excluded.
+    [0, false, "1", 60, true], [0, false, "3", 60, false], [0, false, "1", 72, false],
+  ]) {
+    const toy = {style: {zIndex}}, shared = Object.assign(new EventTarget(), {
+      querySelectorAll: () => [], setPointerCapture() {},
+      closest: selector => selector.includes(".movable-toy") ? toy : null,
+    });
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0"], {shared});
+    baby.room.ownerSVGElement.style = {zIndex: "2"};
+    const received = [];
+    for (const type of ["pointerdown", "contextmenu"]) shared.addEventListener(type, () => received.push(type));
+    shared.dispatchEvent(Object.assign(new Event("pointerdown"), {clientX: x, clientY: 110, pointerId: 1,
+      isPrimary: true, button, pointerType: tap ? "touch" : "mouse", babyzRightTap: tap}));
+    assert.equal(baby.room.href, lifted ? "#held-reference-0" : "#entry-reference-0");
+    const menu = Object.assign(new Event("contextmenu", {cancelable: true}), {button: 2});
+    const secondary = tap || button === 2;
+    assert.equal(shared.dispatchEvent(menu), !lifted || !secondary);
+    assert.deepEqual(received, !lifted ? ["pointerdown", "contextmenu"] : secondary ? [] : ["contextmenu"]);
+  }
+});
+
 test("overlapping babies give one pickup to the frontmost visible ball in either drawing order", () => {
   for (const guestFirst of [false, true]) {
     const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}});
@@ -806,6 +831,41 @@ test("the hand lowers a baby past a full-size toy or chest but ignores a smaller
     for (let i = 0; i < 6; i++) assert.equal(baby.tick(), "held-still-0");
     assert.equal(baby.room.transform, "translate(393 164)");
     assert.equal(baby.tick(), "landing-0");
+  }
+});
+
+test("lowering checks overlapping large toys and playmates in drawing order within each group", () => {
+  const frames = ["entry-reference-0", "held-reference-0", "held-still-0", "landing-0"];
+  for (const target of ["toys", "playmates"]) {
+    for (const first of [0, 1]) {
+      const targets = [140, 150];
+      const depth = i => ({zIndex: first === i ? "1" : "2"});
+      const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}, closest() {}});
+      const main = heldBaby(frames, {shared, height: 300, words: [0, 40, 0]});
+      main.room.ownerSVGElement.style = {zIndex: "3"};
+      if (target === "toys") {
+        const toys = targets.map((bottom, i) => ({
+          id: "toy-" + i, dataset: {toySize: "100", drawRect: "-15,-5,10," + (bottom - 125)},
+          getAttribute: () => "translate(120 125)", ownerSVGElement: {style: depth(i)}
+        }));
+        shared.querySelectorAll = selector => selector.startsWith(".movable-toy") ? toys : [];
+      } else {
+        targets.forEach((bottom, i) => {
+          const guest = heldBaby(frames, {shared, height: 300, prefix: "playmate" + (i + 1) + "-"});
+          guest.room.ownerSVGElement.style = depth(i);
+          guest.room.transform = "translate(120 " + (bottom - 17) + ")";
+        });
+      }
+      for (const [type, clientX] of [["pointerdown", 60], ["pointerup", 120]]) {
+        shared.dispatchEvent(Object.assign(new Event(type), {clientX, clientY: 110, pointerId: 1, isPrimary: true, button: 0}));
+      }
+      const y = targets[first] + 20;
+      for (const [x, top] of descentPositions([120, 110], [270, y - 5], (y - 110) / 10)) {
+        assert.equal(main.tick(), "held-still-0", target);
+        assert.equal(main.room.transform, "translate(" + x + " " + top + ")", target);
+      }
+      assert.equal(main.tick(), "landing-0");
+    }
   }
 });
 

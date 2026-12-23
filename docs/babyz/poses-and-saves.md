@@ -272,6 +272,8 @@ The Babyz Codes spreadsheet pairs codes with gender, skin tone, hair style and c
 
 ## Bugs
 
+- [A toy behind a baby could take the press](bugs/port/overlapping-pickup.md)
+
 - [Dragging outside the room could lose the baby](bugs/port/pickup-room-bounds.md)
 - [A baby could land on a playmate or the Toy Chest](bugs/port/landing-clearance.md)
 - [Babies landed on top of each other at a picture book](bugs/port/shared-book-landing.md)

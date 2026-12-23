@@ -569,6 +569,15 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
       nodes["couch-actions"] = {dataset: {actions: JSON.stringify({2: ["crib-sit-"]})}};
       nodes["crib-sit-0"] = frame({states: "24,24"});
     }
+    if (scene.dataset.changingTable) {
+      nodes["table-actions"] = {dataset: {actions: JSON.stringify({
+        431: ["table-drop-"], 356: ["table-356-"], 582: ["table-582-"],
+      })}};
+      for (let i = 0; i < 16; i++) nodes["table-drop-" + i] = frame({states: "6,27"});
+      nodes["table-356-0"] = frame({states: "27,27"});
+      nodes["table-27-58-0"] = frame({states: "27,58"});
+      nodes["table-582-0"] = frame({states: "58,58"});
+    }
     nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
     if (!play) for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall = "0,-55";
   }
@@ -1525,8 +1534,11 @@ test("a tickled playmate can draw a sound from the pillow or interrupt the sit f
   }
 });
 
+const visitGoal = {crib: "inCrib", couch: "sitOnCouch", table: "changingTable"};
+
 function addVisitLedge(visitor, ledge, x, y) {
-  visitor.scene.dataset[ledge === "crib" ? "cribLedges" : "couch"] = `450,100,620,320,${x},${y + 5},2`;
+  const field = {crib: "cribLedges", couch: "couch", table: "changingTable"}[ledge];
+  visitor.scene.dataset[field] = `450,100,620,320,${x},${y + 5},2`;
 }
 
 function placeOnVisitLedge(baby, ledge, x, y) {
@@ -1536,8 +1548,8 @@ function placeOnVisitLedge(baby, ledge, x, y) {
   assert.equal(baby.href(), "#held-reference-0");
   baby.pointer("pointermove", 530, 250);
   baby.pointer("pointerup", 530, 250);
-  baby.updates(3);
-  assert.equal(baby.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+  baby.updates(ledge === "table" ? 16 : 3);
+  assert.equal(baby.resumes().at(-1), visitGoal[ledge]);
 }
 
 function ledgeVisit(ledge, y = 650, instrument = false) {
@@ -1571,7 +1583,7 @@ function ledgeVisit(ledge, y = 650, instrument = false) {
 }
 
 test("a floor visitor can greet an awake playmate on a low ledge without an answer", () => {
-  for (const ledge of ["crib", "couch"]) {
+  for (const ledge of ["crib", "couch", "table"]) {
     const {visitor, seated} = ledgeVisit(ledge);
     visitor.state.attention.noticed.delete(seated.room);
     const shown = visitor.updates(16).flat();
@@ -1580,8 +1592,24 @@ test("a floor visitor can greet an awake playmate on a low ledge without an answ
     assert.deepEqual(visitor.state.relations.get(seated.state), {value: 100, lastInteraction: 142});
     assert.deepEqual(seated.state.relations.get(visitor.state), {value: 100, lastInteraction: 0});
     seated.updates(3);
-    assert.equal(seated.resumes().at(-1), ledge === "crib" ? "inCrib" : "sitOnCouch");
+    assert.equal(seated.resumes().at(-1), visitGoal[ledge]);
     assert.ok(!seated.resumes().includes("faceToFace"));
+  }
+});
+
+test("lifting a baby from the changing table withdraws its invitation before the playmate answers", () => {
+  for (const lift of [false, true]) {
+    const {visitor, seated} = ledgeVisit("table");
+    seated.state.attention.noticed.delete(visitor.room);
+    seated.update();
+    assert.ok(visitor.state.relations.has(seated.state));
+    assert.equal(seated.resumes().at(-1), "changingTable");
+    if (lift) {
+      seated.pointer("pointerdown", 530, 650, {stopImmediatePropagation() {}});
+      assert.equal(seated.href(), "#held-reference-0");
+    }
+    visitor.update();
+    assert.equal(visitor.resumes().includes("faceToFace"), !lift);
   }
 });
 

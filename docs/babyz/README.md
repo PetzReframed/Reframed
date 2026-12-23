@@ -359,7 +359,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Animation choices changed the next decision](bugs/port/script-choices.md) | Babies draw script variants from their own repeating tables. |
 | [Picked flowers stayed in the Back Yard](bugs/port/picked-flowers-in-the-toy-chest.md) | The chest, tray and crib treated a picked flower as a loose seed. |
 | [Bubbles left in another room stopped new bubbles](bugs/port/hidden-room-bubbles.md) | At most four bubbles wait in the room you leave, freeing space for bubbles in other rooms. |
-| [A seated baby could not invite a playmate over](bugs/port/visiting-a-crib.md) | A floor visitor can approach an awake baby on a couch or in a crib and wait below a high ledge. |
+| [A seated baby could not invite a playmate over](bugs/port/visiting-a-crib.md) | A visitor can approach an awake baby in the crib, on the couch or on the changing table. |
 | [Kitchen shelves refused toys from the Toy Chest](bugs/port/visiting-toys-on-kitchen-shelves.md) | Store a visiting toy on a free shelf and take back the same copy. |
 | [Babies overlooked feeding tools when choosing a gift](bugs/port/kitchen-gifts.md) | A loose Spoon or Milk Bottle can be gathered, offered or thrown to another baby. |
 | [Meals changed an imported baby's shape incorrectly](bugs/port/saved-body-size.md) | Matching saved body adjustments apply to drawings, pickup areas and new portraits. |
@@ -509,6 +509,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A restored toy could fall at the wrong speed](bugs/port/imported-toy-gravity.md) | Room imports keep the toy's gravity and floor height through a backup and another visit. |
 | [A sob played without the nod](bugs/port/head-pitch-during-a-sob.md) | During a sob the baby aims its head with the change of voice. |
 | [Downloading a baby could change the adoption date](bugs/port/adoption-clock.md) | Keep the starting dates separate from the last meal and last save. |
+| [A toy behind a baby could take the press](bugs/port/overlapping-pickup.md) | Pick up the visible baby or reach a toy through a gap. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

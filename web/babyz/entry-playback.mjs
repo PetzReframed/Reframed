@@ -11153,11 +11153,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The shell keeps its launch time through room changes (0x4cb8cf-0x4cb8e6).
   if (greetings) baby.sessionStart ??= Math.floor((clock.performance?.timeOrigin ?? clock.Date.now()) / 1000);
   function visiblePlaymate(pose) {
-    // The Area's BabyMatch includes the crib and couch (0x5cd757-0x5cd79d).
+    // The Area's BabyMatch includes the crib, couch and changing table (0x5cd757-0x5cd79d).
     // An awake baby there can notice a playmate without leaving its ledge.
     const other = hands.get(pose);
     const free = place => place?.state === "floor" ? !place.floorFed && !place.suckle && !place.play?.eating
-      : place?.state === "couch" || ((place?.state === "crib" || place?.state === "pillow") && !place.asleep);
+      : place?.state === "couch" || place?.state === "table" ||
+        ((place?.state === "crib" || place?.state === "pillow") && !place.asleep);
     return other && inView(roomPose) && inView(pose) && free(seat) && free(other.seat()) ? other : null;
   }
   function playmateOnFloor(pose, fromPillow = false) {
@@ -12031,9 +12032,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const endState = id => heldStates(id.replace(/\d+$/, ""))[1];
   function dropObstacles() {
     // GetAllToys(0, 0, list, 0, 0) and an exact size of 100, then the chest
-    // and the other characters in the Area (0x53f15b–0x53f53f).
+    // and the other characters in the Area (0x53f15b–0x53f53f). GetHostList
+    // walks each group from the first sprite drawn to the last (0x5e41ef).
     const obstacles = [];
-    for (const toy of shownToys()) {
+    const byDepth = (a, b) => drawLevel(a) - drawLevel(b);
+    for (const toy of shownToys().sort(byDepth)) {
       const data = toy.dataset, adjectives = data.toyAdjectives?.split(",", 9);
       if (Number(data.toySize ?? adjectives?.[8]) !== 100 ||
           (adjectives && (Number(adjectives[0]) !== 6 || Number(adjectives[2]) === 31)) || !measurable(toy)) continue;
@@ -12045,7 +12048,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (chest?.dataset?.drawRect && chest.getAttribute("display") !== "none") {
       obstacles.push({rect: chest.dataset.drawRect.split(",").map(Number)});
     }
-    for (const [pose, other] of hands) {
+    for (const pose of [...hands.keys()].sort(byDepth)) {
+      const other = hands.get(pose);
       if (pose !== roomPose && inView(pose) && other.inArea()) obstacles.push({rect: other.peer()});
     }
     return obstacles;
@@ -12198,7 +12202,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                                          random))) goals.addGoal({id: 25, priority: 99});
     return true;
   }
-  const drawLevel = pose => Number(pose.ownerSVGElement.style?.zIndex || 0);
+  const drawLevel = sprite => Number(sprite.ownerSVGElement?.style?.zIndex || 0);
   // Clot::DropOnChrz tries the area's characters in drawing order and stops at the first
   // successful put (0x69901b, 0x6994fe, 0x6996de, 0x699790). A chest at the point masks
   // only the babies behind it (0x6990bf). One listener handles the whole room.
@@ -12273,9 +12277,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   if (hands.size === 1) {
     let rightPickup = false;
     scene.addEventListener("contextmenu", event => {
-      if (rightPickup && event.button === 2) event.preventDefault();
+      if (rightPickup && event.button === 2) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
       rightPickup = false;
-    });
+    }, true);
+    // RunClicks walks FixZOrder's list front to back (0x5e38c4, 0x5e63d0).
+    // The baby drawing passes pointer events through to a toy behind it, so
+    // offer that press to a visible ball before the toy can start its drag.
+    scene.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || (event.button !== 0 && event.button !== 2)) return;
+      const layer = event.target.closest(".movable-toy");
+      if (!layer || scene.dataset?.heldToy || scene.querySelector?.('[data-held="true"]')) return;
+      rightPickup = false;
+      const front = frontBaby(event);
+      if (front && drawLevel(front) > Number(layer.style?.zIndex)) {
+        if (event.buttons & 1) input.primary = event.pointerId;
+        rightPickup = hands.get(front).press(event, true) === true;
+      }
+    }, true);
     scene.addEventListener("pointerdown", event => {
       // Mouse and touch can each have a primary pointer. BabySprite::RunClicks
       // checks one shared user grab before a pickup or take-off (0x586a08).
@@ -12292,12 +12313,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     });
   }
-  function press(event) {
+  function press(event, overToy = false) {
     if (scene.dataset?.heldToy) trackHand(event);
     // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
     // on the diaper genie is the genie's (diaper-genie.mjs).
     if (heldPointer !== null || scene.dataset?.heldToy || !event.isPrimary || (event.button !== 0 && event.button !== 2) ||
-        roomPose.getAttribute("display") === "none" || event.target.closest("input,button,.movable-toy,.diaper-genie")) {
+        roomPose.getAttribute("display") === "none" || event.target.closest("input,button,.diaper-genie") ||
+        (!overToy && event.target.closest(".movable-toy"))) {
       return;
     }
     const record = event.target.closest("[data-record-layer]");
@@ -12310,7 +12332,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // In standing practice the empty hand supports this baby. Secondary pickup still works.
     const button = event.babyzRightTap ? 2 : event.button;
     if (supportHit(button, x, y)) {
-      if (hands.size > 1) event.stopImmediatePropagation();
+      if (overToy || hands.size > 1) event.stopImmediatePropagation();
       return trackHand(event, true);
     }
     // In the Clothes Closet a press in the draw rectangle of the baby is a take-off: XBallz::HitTestForClothes picks a
@@ -12322,7 +12344,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const picked = clothesAt(frame, x, y);
       const {taken, kind} = picked < 0 ? {} : clothes({take: picked, table: seat?.state === "table"});
       if (taken) {
-        if (hands.size > 1) event.stopImmediatePropagation();
+        if (overToy || hands.size > 1) event.stopImmediatePropagation();
         status.textContent = `${taken} taken off.`;
         // BabySprite::CreateClothingTakenOffBaby makes the garment a sprite of its module, gives it to the hand and
         // marks a diaper dirty when the baby's diaper status is 1 (VA 0x598874-0x5988c7, 0x598a7a-0x598aaa). The page
@@ -12346,7 +12368,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [cx, cy] = data.grabCenter.split(",").map(Number);
     // RunClicks uses a 150-pixel square at the model's default scale.
     if (x < cx - 75 || x >= cx + 75 || y < cy - 75 || y >= cy + 75) return trackHand(event, true);
-    if (hands.size > 1) event.stopImmediatePropagation();
+    if (overToy || hands.size > 1) event.stopImmediatePropagation();
     scene.setPointerCapture(event.pointerId);
     heldControls = Array.from(scene.querySelectorAll("#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled"));
     for (const control of heldControls) control.disabled = true;
