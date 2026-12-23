@@ -102,7 +102,7 @@ function walkEdge(a, b, visit) {
   }
 }
 
-export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = null }) {
+export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = null, transparent = false }) {
   validateEndpoints(a, b);
   const rgb = rgbColor(color);
   if (twitch !== null && (!twitch || !Number.isInteger(twitch.counter) ||
@@ -124,6 +124,8 @@ export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = nul
   if (viewport !== null && !nativeViewportContains({
     left, top, right: left + width, bottom: top + height,
   }, viewport)) return null;
+  // The game consumes a twitch sample even when the tip ink is transparent.
+  if (transparent) return null;
   validateSurfaceSize(width, height);
   const data = new Uint8ClampedArray(width * height * 4);
   walkEdge(a, b, (x, y) => {

@@ -11,6 +11,26 @@ export function overrideColorIndex(value) {
   return overrideColors.get(value) ?? value;
 }
 
+export function lnzNumberTokens(line, section) {
+  if (section !== "paint ballz" || !/[\d.][eE]/.test(line)) {
+    const prefix = line.match(/^[\s,\d.+-]+/)?.[0] ?? "";
+    return prefix.matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/g);
+  }
+  // Native saves can write e.g. 1e-005 for a normal. Only the three direction
+  // fields use the double scanner, which fails at 28 bytes (native-lnz-float-stream.js).
+  const row = line.split("//", 1)[0], tokens = [];
+  if (/^\s*,|,\s*,/.test(row)) return [];
+  for (const token of row.matchAll(/[^\s,]+/g)) {
+    const text = token[0];
+    if (tokens.length >= 2 && tokens.length < 5) {
+      if (text.length >= 28 || !/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(text) ||
+          !Number.isFinite(Number(text))) return [];
+    } else if (tokens.length >= 12 || !/^[-+]?\d+$/.test(text)) return [];
+    tokens.push(token);
+  }
+  return tokens;
+}
+
 export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
   if (!(bytes instanceof Uint8Array) || bytes.length > 262144) {
     throw new PetEditorRefusal("fields.size");
@@ -36,8 +56,7 @@ export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
       section = [];
       sections.set(name, section);
     } else if (section && !inVariation) {
-      const prefix = content.match(/^[\s,\d.+-]+/)?.[0] ?? "";
-      const tokens = Array.from(prefix.matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/g), token => ({
+      const tokens = Array.from(lnzNumberTokens(content, sectionName), token => ({
         start: match.index + token.index, end: match.index + token.index + token[0].length,
         value: Number(token[0]), text: token[0],
       }));

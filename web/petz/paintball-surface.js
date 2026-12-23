@@ -13,8 +13,7 @@ function markings(model) {
         !Number.isInteger(mark.colorIndex) || mark.colorIndex < 0 || mark.colorIndex > 255) {
       throw new Error("Paintball rendering has invalid parent, texture or color metadata.");
     }
-    validateClippedMaterial(mark);
-    if (model.balls[mark.ball].outline === -3) throw new Error("Paintballs on layered-highlight parents are not yet supported.");
+    validateClippedMaterial(mark, true);
   }
   if (model.nativeColorState === undefined) return rows;
   if (!Array.isArray(model.palette) || model.palette.length < 245 || model.palette.length > 256) {
@@ -23,7 +22,7 @@ function markings(model) {
   return rows.map(mark => {
     const color = nativePaintballColor(mark, model.nativeColorState?.groupColors, 0);
     const resolved = { ...mark, colorIndex: color.colorIndex, color: model.palette[color.paletteIndex] };
-    validateClippedMaterial(resolved);
+    validateClippedMaterial(resolved, true);
     return resolved;
   });
 }
@@ -61,7 +60,7 @@ export function paintballTextureRequests(model) {
 }
 
 export function paintballClipGeometry(parent, geometry, fuzz) {
-  const clip = nativeClippedCircleGeometry(parent, geometry, fuzz);
+  const clip = nativeClippedCircleGeometry(parent, geometry, fuzz, true);
   return clip && clip.parentSize >= 4 ? clip : null;
 }
 
@@ -69,7 +68,7 @@ export function rasterNativePaintball({ parent, geometry, mark, lookup, source =
   transparentIndex = null }) {
   const size = nativeBallSize(parent.radius, parent.fuzz, parent.outline).size;
   return rasterNativeClippedCircle({ parent, geometry: size >= 4 ? geometry : null,
-    material: mark, lookup, source, horizontal, vertical, transparentIndex });
+    material: mark, lookup, source, horizontal, vertical, transparentIndex, paint: true });
 }
 
 export function preparePaintballRendering(model, pixels, parentTextures, cameraAngle = 0, parentAdmission = null, history = null) {
@@ -78,7 +77,9 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
         Array.from(frame).every(value => typeof value === "boolean")))) {
     throw new Error("Paintball parent admission requires one boolean per ball and geometry frame.");
   }
-  const materials = markingFrames(model), rows = materials[0], geometry = preparePaintballFrames(model, cameraAngle);
+  const materials = markingFrames(model), rows = materials[0], offsets = history ?? [];
+  for (let i = 0; i < rows.length; i++) offsets[i] ??= { horizontal: 0, vertical: 0 };
+  const geometry = preparePaintballFrames(model, cameraAngle, offsets, parentAdmission);
   const rowFrames = geometry.map((_, frame) => materials[model.nativeShading === undefined ? 0 : frame]);
   if (rowFrames.some(frame => frame.length !== rows.length ||
       frame.some((mark, index) => mark.ball !== rows[index].ball || mark.texture !== rows[index].texture))) {
@@ -105,8 +106,6 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
       sourceFrames[frame].set(index, source);
     }
   }
-  const offsets = history ?? [];
-  for (let i = 0; i < rows.length; i++) offsets[i] ??= { horizontal: 0, vertical: 0 };
   const frames = geometry.map((frame, frameIndex) => frame.map((candidate, index) => {
     const mark = rowFrames[frameIndex][index], ball = model.balls[mark.ball];
     const parent = { ...ball, radius: model.frameRadii[frameIndex][mark.ball] };

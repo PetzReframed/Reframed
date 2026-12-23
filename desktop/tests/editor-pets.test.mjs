@@ -317,7 +317,7 @@ test("a staged BMP and chained additions can be placed, moved and hidden without
     addBalls: [{ parent: 5, y: -8, color: 101, size: 10, texture: textures.length },
       { parent: total, x: 5, y: -4, z: 2, color: 100, size: 7 }],
     moves: [{ ball: 0, x: 3 }], lines: [{ start: total, end: total + 1, color: -2 }],
-    paint: [{ ball: total + 1, size: 40, x: 0.25, y: 0, z: -1, color: 91, texture: 0 }], hide: [5],
+    paint: [{ ball: total + 1, size: 40, x: 0.25, y: 0, z: -1, color: 91, outlineWidth: 0, texture: 0 }], hide: [5],
   } });
   const inspect = (section, extra = {}) => call("pet_inspect", { assetId: id, stage: "juvenile", section, ...extra });
   const info = await inspect("addBalls", { offset: 1, limit: 1 });
@@ -329,20 +329,22 @@ test("a staged BMP and chained additions can be placed, moved and hidden without
   assert.equal(info.addBalls[0].texture, 0);
   assert.equal((await inspect("addBalls")).addBalls.at(-1).parent, total);
   assert.equal((await inspect("moves")).moves[1].reference, 0);
-  assert.equal((await inspect("paint")).paint[2].x, 0.25);
+  const marking = (await inspect("paint")).paint[2];
+  assert.deepEqual([marking.x, marking.outlineWidth], [0.25, 0]);
   assert.equal((await inspect("lines")).lines[1].color, -2);
   assert.equal((await inspect("balls", { stage: "adult" })).total, total);
   const { assetId: next } = await call("pet_edit", { assetId: id, appearance: {
     stage: "juvenile", show: [5], addBalls: [{ ball: 5, x: -8 }],
     lines: [{ index: 0, remove: true }, { index: 1, startWidth: 72 }], moves: [{ index: 1, remove: true }],
-    paint: [{ index: 0, color: 64 }, { index: 2, remove: true }],
+    paint: [{ index: 0, color: 64, outlineWidth: 1 }, { index: 2, remove: true }],
   } });
   const revised = await inspect("lines", { assetId: next });
   assert.deepEqual(revised.omitted, []);
   assert.deepEqual(revised.counts, { addBalls: 3, lines: 1, paint: 2, moves: 1, whiskers: 0, projections: 0 });
   assert.deepEqual([revised.lines[0].start, revised.lines[0].end, revised.lines[0].startWidth], [total, total + 1, 72]);
   assert.equal((await inspect("addBalls", { assetId: next })).addBalls[0].x, -8);
-  assert.equal((await inspect("paint", { assetId: next })).paint[0].color, 64);
+  const edited = (await inspect("paint", { assetId: next })).paint[0];
+  assert.deepEqual([edited.color, edited.outlineWidth], [64, 1]);
   assert.match(inspectPetAppearance(staged[next].bytes).appearance.juvenile.text, /; tail/);
   const requested = [];
   petEditor.preview = async value => {

@@ -1095,6 +1095,7 @@ invalid bounds or invent a centered point when native division would fail.
 
 ## Bugs
 
+- [Markings and whiskers could change in a pet preview](bugs/port/preview-markings-and-whiskers.md) (port)
 - [XMemory line reading peeks past an unterminated final line](bugs/original/xmemory-line-reading-peeks-past-the-end.md) (original game): Reading an unterminated last line looks one byte past the allocation.
 - [Taking patterned clothing from the closet could stop the game](bugs/port/partial-texture-tiles.md) (port)
 - [A byte from 128 in a pet's LnZ text stopped the port's parser](bugs/port/lnz-byte-from-128-stopped-the-parser.md) (port): The parser stopped at a byte from 128 in a pet's LnZ text.

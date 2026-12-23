@@ -2506,23 +2506,25 @@ export function rawAttachmentModel(base, nativeAddedPoseMetadata = null) {
     frames.push(points);
     frameRotations.push(rotations);
   });
-  // The game draws each endpoint's connections in reverse [Linez] order.
-  // Restore interleaved rows before assigning their draw and texture indices.
-  const { lines: addedLines, linePositions } = base.attachments;
-  const lines = [...base.lines, ...addedLines];
-  if (linePositions !== undefined) {
-    if (!Array.isArray(linePositions) || linePositions.length !== addedLines.length) {
-      throw new Error("Attachment line positions must match the added lines.");
+  // The game draws connections in reverse definition order at each root.
+  // Restore interleaved rows before assigning surface and twitch indices.
+  function connections(originals, additions, positions) {
+    const result = [...originals, ...additions];
+    if (positions === undefined) return result;
+    if (!Array.isArray(positions) || positions.length !== additions.length) {
+      throw new Error("Attachment positions must match the added connections.");
     }
     let added = 0;
-    for (let index = 0; index < lines.length; index++) {
-      lines[index] = linePositions[added] === index ? addedLines[added++] : base.lines[index - added];
+    for (let index = 0; index < result.length; index++) {
+      result[index] = positions[added] === index ? additions[added++] : originals[index - added];
     }
-    if (added !== addedLines.length) throw new Error("Attachment line positions must be increasing indices within [Linez].");
+    if (added !== additions.length) throw new Error("Attachment positions must be increasing indices within the section.");
+    return result;
   }
+  const lines = connections(base.lines, base.attachments.lines, base.attachments.linePositions);
   const model = {
     ...base, balls, lines, frames, frameRotations,
-    whiskers: [...validateWhiskers(base), ...addedWhiskers],
+    whiskers: connections(validateWhiskers(base), addedWhiskers, base.attachments.whiskerPositions),
     paintballs: [...paintballs, ...addedPaintballs],
     attachmentMode: "raw-parent-offsets",
     limitations: [
@@ -2846,9 +2848,10 @@ function agePaintballs(adult, juvenile, weight) {
     next.set(ball, index + 1);
     const from = normalizedDirection(...mark.direction), to = normalizedDirection(...child.direction);
     const blended = from.map((value, axis) => value + (to[axis] - value) * weight * 0.01);
-    // Opposite directions can cancel halfway through growth. Keep a usable
-    // adult direction in that case instead of passing NaNs to the rasterizer.
-    return { ...mark, direction: blended.some(v => v !== 0) ? normalizedDirection(...blended) : mark.direction,
+    // Opposite normals cancel at half growth. Keep that state explicit so the
+    // player can serialize it without converting a NaN vector to nulls.
+    const direction = blended.some(v => v !== 0) ? { direction: normalizedDirection(...blended) } : { cancelledDirection: true };
+    return { ...mark, ...direction,
       sizePercent: nativeAgeValue(mark.sizePercent, child.sizePercent, weight),
       fuzz: nativeAgeValue(mark.fuzz, child.fuzz, weight) };
   });
@@ -3652,10 +3655,15 @@ export class BaseTexturePreview {
     const cached = useCache ? this.preparedGeometryCache.get(frame) : null;
     const framePoints = useCache ? cached.points : this.model.frames[frame];
     const radii = useCache ? cached.radii : this.model.frameRadii?.[frame];
-    const balls = radii || this.model.nativeColorState ? material.balls.map((ball, index) => {
+    const balls = radii || this.model.nativeColorState || this.transparentIndex !== null ? material.balls.map((ball, index) => {
       const drawn = { ...ball, radius: radii?.[index] ?? ball.radius };
       // Both whisker passes use the tip color stored by the LNZ reader, independent of depth.
-      if (ball.whiskerTip) drawn.color = ball.whiskerColor ?? this.model.balls[index].color;
+      if (ball.whiskerTip) {
+        const tip = this.model.balls[index];
+        drawn.color = tip.whiskerColor ?? tip.color;
+        drawn.whiskerTransparent = this.transparentIndex !== null &&
+          (tip.whiskerColorIndex ?? tip.colorIndex) === this.transparentIndex;
+      }
       return drawn;
     }) : material.balls;
     const drawFrames = useCache ? this.model.frames.slice() : this.model.frames;
@@ -3674,7 +3682,7 @@ export class BaseTexturePreview {
         const [ax, ay] = points[start], [bx, by] = points[end];
         const twitch = this.whiskerTwitchFrames?.[frame];
         const result = rasterNativeWhisker({ a: { x: ax, y: ay }, b: { x: bx, y: by },
-          color: tip.color, viewport: this.whiskerViewport,
+          color: tip.color, transparent: tip.whiskerTransparent, viewport: this.whiskerViewport,
           twitch: twitch ? { counter: twitch.counter, nextRandom: () => {
             const sample = twitch.samples[index];
             if (sample === null) throw new Error(`Missing native whisker random sample at frame ${frame}, connection ${index}.`);
@@ -3730,12 +3738,13 @@ export class BaseTexturePreview {
           return;
         }
         const texture = textured ? this.traces.get(index) : null;
+        const marks = this.paintballs?.byBall.get(index) ?? [];
         const result = rasterNativeBall({ radius, fuzz: ball.fuzz, color: eyeColors.get(index) ?? ball.color, lookup: this.fur,
+          paintParent: marks.length > 0,
           transparentIndex: this.transparentIndex, colorIndex: ball.colorIndex, outlineColorIndex: ball.outlineColorIndex,
           outline: ball.outline, outlineColor: ball.outlineColor, palette: this.model.palette,
           source: texture?.sources[frame] ?? null, horizontal: texture?.trace[frame].horizontal ?? 0,
           vertical: texture?.trace[frame].vertical ?? 0 });
-        const marks = this.paintballs?.byBall.get(index) ?? [];
         for (let i = marks.length - 1; i >= 0; i--) {
           const id = marks[i], state = this.paintballs.frames[frame][id];
           if (!state) continue;
