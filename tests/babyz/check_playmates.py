@@ -60,12 +60,13 @@ def see_group(page, names, room="Playroom"):
     return scene
 
 
-def lift(page, scene, prefix, *, seat=False):
+def lift(page, scene, prefix):
     pose = scene.locator(f'use[data-house-baby="{prefix}"]')
     # Aim at a real ball in the pickup square and clear of both other babies. The
     # paused page clock keeps the pose still between choosing the point and pressing.
     for _ in range(30):
         point = pose.evaluate("""pose => {
+          if (pose.getAttribute("display") === "none") return null;
           const scene = pose.closest(".scene");
           const data = document.getElementById(pose.getAttribute("href").slice(1)).dataset;
           if (!data.grabCenter || !data.hitBalls) return null;
@@ -109,18 +110,12 @@ def lift(page, scene, prefix, *, seat=False):
         frame = pose.get_attribute("href")[1:]
         assert frame.startswith(prefix) if prefix else not frame.startswith("playmate"), frame
         assert page.locator(f'[id="{frame}"] path[d]').count(), frame
-        if seat:
-            page.mouse.move(*pose.evaluate("""pose => {
-              const [x, y] = pose.closest(".scene").dataset.chairSit.split(",").map(Number);
-              const p = new DOMPoint(x, y - 50).matrixTransform(pose.ownerSVGElement.getScreenCTM());
-              return [p.x, p.y];
-            }"""))
     finally:
         page.mouse.up(button=button)
     expect(held).to_have_count(0)
 
 
-def check_playmates(browser, house, *, visit, name_baby):
+def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
     """Adopt twins alongside a stock baby in an isolated profile, visit and return to solo play."""
     page = browser.new_page(viewport={"width": 1280, "height": 1080})
     page.set_default_timeout(15000)
@@ -263,17 +258,7 @@ def check_playmates(browser, house, *, visit, name_baby):
         page.keyboard.press("Escape")
         visit(page, "Kitchen")
         kitchen = page.locator('.scene[data-room="Kitchen"]')
-        kitchen.evaluate('room => room.scrollIntoView({block: "center"})')
-        now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
-        page.clock.pause_at(now + timedelta(seconds=5))
-        lift(page, kitchen, "", seat=True)
-        expect(pose).to_have_attribute("href", "#chair-drop-0")
-        for _ in range(90):
-            page.clock.run_for(30)
-            if pose.get_attribute("href").startswith("#chair-sit-"):
-                break
-        else:
-            raise AssertionError(f"The baby did not sit down: {pose.get_attribute('href')}")
+        pose = seat_in_kitchen(page)
         page.clock.resume()
         for playing in (True, False):
             apply_guests(page, (first,), playing, "Kitchen")

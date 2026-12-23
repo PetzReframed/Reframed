@@ -154,14 +154,12 @@ def pickup_point(page, pose, *, touch=False):
     return point
 
 
-def feed(page):
+def seat_in_kitchen(page):
     # As in the authored Kitchen, step the clock so the baby cannot turn between aiming and pressing.
     # The stock room and the baby's frames supply the positions, including the random walk into the room.
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     page.clock.pause_at(now + timedelta(seconds=5))
     pose = page.locator("#room-entry-pose")
-    bottle = page.locator("#milk-bottle")
-    care = page.locator("#baby-care")
     scene = page.locator('.scene[data-room="Kitchen"]')
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     point = pickup_point(page, pose)
@@ -182,7 +180,13 @@ def feed(page):
             break
     else:
         raise AssertionError(f"The baby did not sit down: {pose.get_attribute('href')}")
+    return pose
 
+
+def feed(page):
+    pose = seat_in_kitchen(page)
+    bottle = page.locator("#milk-bottle")
+    care = page.locator("#baby-care")
     # The seated state first accepts a bottle on its fourth update. Put its nipple over the mouth then.
     page.clock.run_for(60)
     page.locator("#milk-bottle > rect").hover()
@@ -1927,7 +1931,7 @@ def check(url):
             print("Babyz: Use touch controls", flush=True)
             check_touch(browser, house, adoption)
             print("Babyz: Play with three babies", flush=True)
-            check_playmates(browser, house, visit=visit, name_baby=name_baby)
+            check_playmates(browser, house, visit=visit, name_baby=name_baby, seat_in_kitchen=seat_in_kitchen)
         finally:
             browser.close()
 
