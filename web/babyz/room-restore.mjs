@@ -85,6 +85,13 @@ function placement(model, field) {
   if (!box) return;
   const adjective = i => field(0x220 + 4 * i);
   const record = {friction: adjective(10), elasticity: adjective(26)};
+  // The host restores these adjectives per toy (0x5e2d6e). The Nursery bottle
+  // has its own movement and storage in the feeding controls.
+  if (!bottle) {
+    const gravity = adjective(21), floorOffset = adjective(22);
+    if (gravity >= 0 && gravity <= 100) record.gravity = gravity;
+    if (Math.abs(floorOffset) <= toy.ownerSVGElement.viewBox.baseVal.height) record.floorOffset = floorOffset;
+  }
   let selector = bottle ? "rect" : "[data-toy-rest]";
   if (toy.planPlant) {
     const {frame, ...plant} = toy.planPlant();

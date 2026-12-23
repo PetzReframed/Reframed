@@ -2062,6 +2062,22 @@ test("the medicine cabinet gives a separate Intercom and accepts its return with
   assert.deepEqual([...records], [[key, original]]);
 });
 
+test("a restored Beach Ball gives fresh closet copies the stock gravity and floor offset", () => {
+  const frames = toyGroups(["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1]);
+  const page = framedPlayroom("beach-ball", frames, "RestingA 0");
+  const values = Array(39).fill(-1);
+  values[21] = 30;
+  values[22] = 0;
+  Object.assign(page.own.dataset, {gravity: "30", toyAdjectives: values.join()});
+  const saved = JSON.stringify({rect: [20, 80, 56, 116], gravity: 25, floorOffset: -2});
+  const {clock} = clockWith(keptIn(new Map([["babyz:Playroom:toy:" + page.own.id, saved]])), () => 0);
+  bindNurseryToy(page.own, clock);
+  const motion = ({dataset}) => [dataset.gravity, dataset.floorOffset, ...dataset.toyAdjectives.split(",").slice(21, 23)];
+  const copy = takeCopy(page, clock);
+  assert.deepEqual(motion(page.own), ["25", "-2", "25", "-2"]);
+  assert.deepEqual(motion(copy), ["30", "0", "30", "0"]);
+});
+
 test("a Beach Ball from the Playroom closet keeps its bounce and goes back without moving the Back Yard's ball", () => {
   const yard = "babyz:Back Yard:toy:back-yard-beach-ball";
   const saved = JSON.stringify({rect: [12, 26, 48, 62], friction: 10, elasticity: 98});

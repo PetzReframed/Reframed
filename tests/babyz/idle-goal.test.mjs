@@ -4590,6 +4590,27 @@ test("an unfamiliar floor toy waits its turn and only one class is learned from 
   assert.equal(baby.resumes().filter(name => name === "investigateSprite").length, 1);
 });
 
+test("a glance at a Milk Bottle or Spoon can start play from the same grip", () => {
+  for (const kind of ["bottle", "spoon"]) {
+    for (const change of ["none", "feeding", "grab again"]) {
+      const tool = kitchenGift(kind, {held: "true", hand: "500,690", toyClass: kind === "bottle" ? "10043" : "10071",
+                                      food: "", edible: "0"});
+      tool.babyzGrip = {held: change !== "feeding"};
+      const {baby} = heldDiscovery(tool);
+      baby.state.ticks = 3;
+      baby.updates(2);
+      assert.equal(baby.resumes().includes("playWithSprite"), change !== "feeding", kind + " " + baby.resumes());
+      if (change === "grab again") {
+        tool.babyzGrip.held = false;
+        tool.babyzGrip = {held: true};
+      }
+      baby.updates(10);
+      assert.deepEqual(baby.sent("toy-baby-hold"), change === "none" ? [{toy: tool.id, offered: true}] : [], kind);
+      assert.deepEqual(baby.sent("meal"), []);
+    }
+  }
+});
+
 test("a baby recognizes each new feeding tool in the hand without taking it", () => {
   for (const [kind, toyClass, attributes] of [
     ["milk-bottle", 10043, {suckle: "", nippleBall: "0,-24", medicine: "-1", hand: "500,690"}],

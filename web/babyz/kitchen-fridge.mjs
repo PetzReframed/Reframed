@@ -1450,10 +1450,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // SetVelocity replaces the current motion. State 47 then calls SetUsed
       // (0x55fc80), also used when the high chair's tray is tapped.
       const toy = doc.getElementById(detail.toy);
-      if (toy?.dataset.foodKind && toy.dataset.held && detail.offered) {
-        // The hand still controls the container's position. SetUsed gives
-        // the player the drop sound and frames without giving up the grip.
-        if (detail.use && toy.closest(".scene")?.dataset.heldToy === toy.id) toy.dispatchEvent(new Event("babyz-chair-tap"));
+      if (toy?.dataset.held && detail.offered) {
+        // The player keeps the grip. A bite or drink reserves a utensil until feeding ends.
+        const availableGrip = toy.dataset.foodKind || ((toy.dataset.mouthBall || toy.dataset.nippleBall) && toy.babyzGrip?.held);
+        if (detail.use && availableGrip && toy.closest(".scene")?.dataset.heldToy === toy.id) {
+          toy.dispatchEvent(new Event("babyz-chair-tap"));
+        }
         return;
       }
       if (!toy || !(toy.dataset.foodKind || toy.dataset.mouthBall || toy.dataset.nippleBall) ||

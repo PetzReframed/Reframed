@@ -909,6 +909,8 @@ function sloshToy(float, draw) {
 
 // A travelling first-fill toy can also be the model for copies from its original shelf.
 const toyHomes = new WeakMap();
+// A restored first-fill toy can still supply fresh copies with the original motion settings.
+const stockMotion = new WeakMap();
 // A box can keep a different kind of item above its usual supply. Copies from another room may bind first.
 const boxContents = new WeakMap(), waitingForBox = new WeakMap();
 
@@ -1251,6 +1253,22 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
     rect[2] - rect[0] === right - left && rect[3] - rect[1] === bottom - top &&
     rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height;
+  // Check browser and ZIP records independently of the original room reader.
+  // A page prepared with a placement already has the source file's motion.
+  const motionSettings = {};
+  if (validRect && toy.dataset?.placement === undefined) {
+    const {gravity, floorOffset} = saved;
+    if (Number.isInteger(gravity) && gravity >= 0 && gravity <= 100) motionSettings.gravity = gravity;
+    if (Number.isInteger(floorOffset) && Math.abs(floorOffset) <= height) motionSettings.floorOffset = floorOffset;
+    if (motionSettings.gravity !== undefined || motionSettings.floorOffset !== undefined) {
+      const data = toy.dataset;
+      const stock = {gravity: data.gravity ?? "50", floorOffset: data.floorOffset ?? "0"};
+      if (data.toyAdjectives) stock.toyAdjectives = data.toyAdjectives;
+      stockMotion.set(toy, stock);
+      if (motionSettings.gravity !== undefined) data.gravity = String(gravity);
+      if (motionSettings.floorOffset !== undefined) data.floorOffset = String(floorOffset);
+    }
+  }
   // A hidden letter has no closet copies. Leave it out of the door's show/hide list until it has a saved place.
   if (magnet && largerOnly && !validRect) return;
   // The book's registry record keeps its spread (VA 0x6a4439, 0x6a44b5). All five have the same bounds.
@@ -1411,6 +1429,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   if (toy.dataset?.toyAdjectives && toy.dataset.placement === undefined) {
     const values = toy.dataset.toyAdjectives.split(",");
     if (toy.dataset.toySize !== undefined) values[8] = toy.dataset.toySize;
+    if (motionSettings.gravity !== undefined) values[21] = motionSettings.gravity;
+    if (motionSettings.floorOffset !== undefined) values[22] = motionSettings.floorOffset;
     if (materials) {
       values[10] = physics.friction;
       values[26] = elasticity;
@@ -1502,7 +1522,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const {left, top, right, bottom} = frameBounds(bottle ? preparedRest : rest);
     const x = Math.max(-left, Math.min(width - right, lastFreePosition[0]));
     const y = Math.max(-top, Math.min(height - bottom, lastFreePosition[1]));
-    const record = {rect: [x + left, y + top, x + right, y + bottom]};
+    const record = {rect: [x + left, y + top, x + right, y + bottom], ...motionSettings};
     if (tray && toy.dataset.chairSlot !== undefined) record.tray = Number(toy.dataset.chairSlot);
     if (toy.dataset?.cribX !== undefined) record.crib = true;
     if (floating) record.tub = floating.slot;
@@ -1539,6 +1559,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
       timers.clearTimeout(motion.id);
       pending.delete("motion");
+      // With no gravity a flight need never end. Keep the last displayed place.
+      if (Number(toy.dataset?.gravity) === 0) break;
       motion.callback();
     }
     if (doll && pointer === null && !babyHolds()) {
@@ -4241,6 +4263,7 @@ function drawable(doc, model) {
 // drawn above the template.
 function copyToy(model, id, clock, above = model.ownerSVGElement, bucket) {
   const view = model.ownerSVGElement.cloneNode(true), toy = view.querySelector("[role=button]");
+  if (stockMotion.has(model)) Object.assign(toy.dataset, stockMotion.get(model));
   // The model may be the room's toy that went back in a closet.
   view.removeAttribute("display");
   // A baby can be holding the model, with its own drawing showing the toy instead of this layer.

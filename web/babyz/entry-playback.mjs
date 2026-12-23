@@ -11342,7 +11342,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     if (event === 20 && [17, 19].includes(goals.active().id)) keepRest();
-    searchAndAdd(eventGoalsHere(event, toySprite(toy), {noticed: true}));
+    // A glance at the cursor's toy and a wave share the play filter (0x54a646, 0x54a65e).
+    // Keep this grip only. A later grab of the same toy is a new offer.
+    searchAndAdd(eventGoalsHere(event, toySprite(toy), {noticed: true}), event === 20 ? toy.babyzGrip : null);
   }
   // An awake pillow sit has priority 99 and leaves +0x19 and +0x15f clear
   // (0x5ca8a9, 0x547814, 0x547851–0x54786f). A landing asleep goes straight to goal 32.

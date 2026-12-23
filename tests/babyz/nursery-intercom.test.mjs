@@ -224,6 +224,51 @@ test("canceling a second Nursery grab resumes the interrupted throw and its cont
   }
 });
 
+test("a restored ball keeps its gravity and signed floor offset after a drop and reload", () => {
+  const key = "babyz:Nursery:toy:star-ball", rect = [0, 0, 36, 36];
+  const records = new Map([[key, JSON.stringify({rect, gravity: 25, floorOffset: -2})]]);
+  const storage = {getItem: k => records.get(k), setItem: (k, v) => records.set(k, v)};
+  const open = () => starBallScene("5", undefined, storage);
+  const drop = ({toy, hand}, clientY) => {
+    toy.pointerdown({...hand, clientY});
+    toy.pointerup({...hand, clientY});
+  };
+  const first = open();
+  drop(first, 110);
+  first.advance();
+  first.advance();
+  assert.equal(first.toy.transform, "translate(50 34)");
+  first.pagehide();
+  const saved = JSON.parse(records.get(key));
+  assert.deepEqual([saved.gravity, saved.floorOffset], [25, -2]);
+  assert.notDeepEqual(saved.rect, rect);
+  const next = open();
+  // Its bottom is at 129, below the adjusted horizon of 128.
+  drop(next, 183);
+  next.advance();
+  assert.equal(next.toy.transform, "translate(50 93)");
+
+  records.set(key, JSON.stringify({rect, gravity: 0, floorOffset: 0}));
+  const floating = open();
+  drop(floating, 110);
+  floating.advance();
+  assert.equal(floating.toy.transform, "translate(50 22)");
+  // A zero-gravity flight cannot be drained to the floor on page exit.
+  floating.toy.setAttribute = () => assert.fail("advanced a zero-gravity flight on page exit");
+  floating.pagehide();
+  assert.deepEqual(JSON.parse(records.get(key)).rect, [50, 22, 86, 58]);
+  assert.equal(open().toy.dataset.gravity, "0");
+});
+
+test("invalid saved motion or a mismatched rectangle leaves the model's physics alone", () => {
+  const rect = [0, 0, 36, 36];
+  for (const record of [{rect, gravity: 101, floorOffset: -241}, {rect, gravity: -5, floorOffset: "1"},
+    {rect, gravity: "36", floorOffset: 0.5}, {rect: [0, 0, 35, 35], gravity: 25, floorOffset: -2}]) {
+    const {toy} = starBallScene("5", undefined, {getItem: () => JSON.stringify(record)}, {gravity: "30"});
+    assert.deepEqual([toy.dataset.gravity, toy.dataset.floorOffset], ["30", undefined]);
+  }
+});
+
 test("imported Nursery toy gravity scales the vertical acceleration independently of projection", () => {
   for (const [gravity, positions] of [[0, [22, 25]], [25, [25, 34]], [100, [35, 63]]]) {
     const {toy, hand, advance} = starBallScene("5", undefined, undefined, {gravity: String(gravity)});

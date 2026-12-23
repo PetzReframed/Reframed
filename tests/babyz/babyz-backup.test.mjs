@@ -601,10 +601,10 @@ test("room restore separates repeated session IDs, uses the saved page and keeps
   const drawer = toyModel("Nursery", "alphabet-book", "Alphabet Book", {closetModel: ""});
   const models = [drawer, toyModel("Attic", "bear", "Teddy Bear"), toyModel("Nursery", "rattle", "Rattle")];
   const doc = {getElementById: key => key === "chest-picture-bear" ? {} : null, querySelectorAll: () => models};
-  const book = roomRecord("Alphabet Book", [14, 24, 37, 39]);
+  const book = roomRecord("Alphabet Book", [14, 24, 37, 39], {gravity: 29, floorOffset: -2});
   book.setInt32(0x2c0, 4, true);
-  const file = roomFile("Nursery", book, roomRecord("Rattle", [100, 110, 100, 110]),
-    roomRecord("Rattle", [1030, 752, 1052, 800]), roomRecord("Teddy Bear", [0, 10, 0, 10]),
+  const file = roomFile("Nursery", book, roomRecord("Rattle", [100, 110, 100, 110], {gravity: 0, floorOffset: 20}),
+    roomRecord("Rattle", [1030, 752, 1052, 800], {gravity: -1, floorOffset: 999}), roomRecord("Teddy Bear", [0, 10, 0, 10]),
     roomRecord("Teddy Bear", [10, 20, 10, 20], {type: 1}), roomRecord("Missing", [0, 0, 10, 10]));
   const confirm = prompt => {
     assert.match(prompt, /Nursery/);
@@ -617,9 +617,13 @@ test("room restore separates repeated session IDs, uses the saved page and keeps
   assert.deepEqual(at("Nursery:toys"), {copies: ["alphabet-book-closet-1", "rattle-closet-1"], away: []});
   const first = at("Nursery:toy:alphabet-book-closet-1");
   assert.equal(first.page, 4);
+  assert.deepEqual([first.gravity, first.floorOffset], [29, -2]);
   assert.deepEqual(first.rect, [14, 24, 37, 39]);
-  assert.deepEqual(at("Nursery:toy:rattle").rect, [89, 103, 112, 118]);
-  assert.deepEqual(at("Nursery:toy:rattle-closet-1").rect, [1001, 753, 1024, 768]);
+  const rattle = at("Nursery:toy:rattle"), copy = at("Nursery:toy:rattle-closet-1");
+  assert.deepEqual([rattle.gravity, rattle.floorOffset], [0, 20]);
+  assert.deepEqual([copy.gravity, copy.floorOffset], [undefined, undefined]);
+  assert.deepEqual(rattle.rect, [89, 103, 112, 118]);
+  assert.deepEqual(copy.rect, [1001, 753, 1024, 768]);
   assert.deepEqual(at("Attic:toys"), {copies: ["bear-closet-2"], away: ["pillow"]});
   assert.equal(at("Attic:toy:bear-closet-2").destination, "Nursery");
   assert.deepEqual(at("Attic:toy:bear-closet-2").rect, [0, 3, 23, 18]);

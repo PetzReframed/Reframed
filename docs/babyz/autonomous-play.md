@@ -1535,6 +1535,7 @@ These deviations remain:
 | [Idle play skipped toy discovery](bugs/port/idle-play-and-toy-familiarity.md) | A baby can discover an unfamiliar toy before learning its name and choose familiar toys during ordinary play. |
 | [Watching a toy in the hand](bugs/port/watching-a-toy-in-the-hand.md) | A baby can learn about a toy while the player holds it near the floor. |
 | [A baby gathering toys missed the one in the hand](bugs/port/collecting-a-toy-from-the-hand.md) | At grasp stage 7 a baby can add a ball held near the floor to the pile. |
+| [A baby missed a chance to play with a toy in the hand](bugs/port/play-after-a-glance.md) | A baby can take or swat an offered toy after a glance. Feeding still reserves the Spoon or Milk Bottle. |
 | [A baby gathering toys skipped a held Spoon or Milk Bottle](bugs/port/collecting-held-kitchen-tools.md) | A baby can take either tool between bites or drinks. |
 | [A baby could miss the toy in your hand after asking for it](bugs/port/playing-with-a-toy-in-hand.md) | A baby can take a toy from you after a request or a word lesson. |
 | [A familiar toy went unnoticed](bugs/port/familiar-toy-glances.md) | Babies can play with toys before learning their names and find a loose toy they cry for. |

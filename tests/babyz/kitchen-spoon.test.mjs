@@ -1772,6 +1772,32 @@ test("a baby can stop a moving Spoon or Milk Bottle on the floor and release the
   }
 });
 
+test("a baby swatting the offered utensil makes its sound without knocking it loose or interrupting a feed", () => {
+  for (const id of ["spoon", "milk-bottle"]) {
+    const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{at: [210, 200]}]}]);
+    const spoon = id === "spoon";
+    const toy = k.scene.querySelector(spoon ? "[data-mouth-ball]" : "[data-nipple-ball]");
+    trayPointer(toy.querySelector("rect"), "pointerdown", [210, 200]);
+    const grip = toy.babyzGrip;
+    let sounds = 0;
+    toy.addEventListener(spoon ? "babyz-spoon-sound" : "babyz-milk-bottle-drop", () => sounds++);
+    const swat = offered => k.doc.dispatchEvent(new CustomEvent("babyz-toy-swat",
+      {detail: {toy: toy.id, dx: 60, dy: 0, use: true, offered}}));
+    swat(false);
+    assert.equal(sounds, 0);
+    swat(true);
+    assert.equal(sounds, 1, id);
+    assert.equal(k.held(), toy);
+    assert.equal(grip.held, true);
+    k.doc.dispatchEvent(new Event(spoon ? "babyz-spoon-bite" : "babyz-suckle-start"));
+    assert.equal(grip.held, false);
+    const before = sounds;
+    swat(true);
+    assert.equal(sounds, before);
+    assert.equal(k.held(), toy);
+  }
+});
+
 test("a gathering baby can take the cursor's utensil between feeds without a second drop", () => {
   for (const id of ["spoon", "milk-bottle"]) {
     const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{at: [210, 200]}]}]);
