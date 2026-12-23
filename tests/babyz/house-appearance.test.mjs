@@ -217,6 +217,42 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("the saved head key colors the lower and side lids after ball changes", () => {
+  const source = portraitHouse(), before = structuredClone(source);
+  const cacheText = ["[Little One]", "AB.lnz", "[Key Balls]", "4 ; head", 5, 2, ...Array(10).fill(-1),
+                     "[256 Eyelid Color]", 67, ""].join("\n");
+  const {materials} = savedBabyLayout(fullBaby({cacheText}));
+  assert.equal(materials.lidSkinBall, 4);
+  const shown = houseAppearance(source, "AB", materials, 1);
+  assert.deepEqual(shown.lidColors, {skin: source.palette[30], upper: source.palette[67], left: 2});
+  assert.deepEqual(shown.head, source.head);
+  const options = {appearance: "AB", seed: 1, outfit: {worn: []}, materials};
+  // Ball 4 is hidden. Only the lids can put its color into the portrait.
+  assert.ok(babyHeadshot(source, options).subarray(1064).includes(30));
+  const fills = [];
+  fills[4] = 93;
+  const changed = {...materials, fills};
+  assert.deepEqual(houseAppearance(source, "AB", changed, 1).lidColors, {...shown.lidColors, skin: source.palette[93]});
+  const pixels = babyHeadshot(source, {...options, materials: changed}).subarray(1064);
+  assert.ok(pixels.includes(93) && !pixels.includes(30));
+  assert.deepEqual(source, before);
+});
+
+test("the lid key accepts ball zero and ignores invalid or unmatched head references", () => {
+  const source = portraitHouse();
+  function read(rows, name = "AB", matchingCaches = true) {
+    const cacheText = ["[Little One]", name + ".lnz", "[Key Balls]", rows, "[256 Eyelid Color]", 58, ""].join("\n");
+    const {materials} = savedBabyLayout(fullBaby({cacheText, matchingCaches}));
+    return houseAppearance(source, "AB", materials).lidColors;
+  }
+  assert.equal(read("0").skin, source.palette[40]);
+  for (const rows of ["-1", "6", "2 0", "4\nbad", "4\n[Key Balls]\n5", Array(14).fill(4).join("\n")]) {
+    assert.deepEqual(read(rows), {...source.lidColors, upper: source.palette[58]}, rows);
+  }
+  assert.equal(read("4", "AG").skin, source.lidColors.skin);
+  assert.deepEqual(read("4", "AB", false), source.lidColors);
+});
+
 test("imported eye pairs place each colored iris and the left lid on the saved eye", () => {
   const source = portraitHouse(), expected = portraitHouse();
   source.balls[1].fill = expected.balls[1].fill = 23;

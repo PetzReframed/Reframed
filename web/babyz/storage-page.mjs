@@ -2210,9 +2210,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             const picture = care?.clothes && importedPortrait(copy, care.clothes, care.illness.spots, materials);
             return picture?.length === portrait.length && picture.every((byte, i) => byte === portrait[i]);
           };
+          // Earlier retakes used the stock head to color the lower and side lids.
+          const beforeSkin = savedMaterials?.lidSkinBall !== undefined
+            ? {...savedMaterials, lidSkinBall: undefined} : savedMaterials;
           // One omitted texture used to discard the whole Add Ball list.
-          const beforeShort = savedMaterials?.added?.some(row => row.length === 13)
-            ? {...savedMaterials, added: undefined} : savedMaterials;
+          const beforeShort = beforeSkin?.added?.some(row => row.length === 13)
+            ? {...beforeSkin, added: undefined} : beforeSkin;
           // Earlier retakes paired the eyes and irises from the stock form.
           const beforeEyes = beforeShort?.eyes ? {...beforeShort, eyes: undefined} : beforeShort;
           // A different rotation reference or a repeated target used to discard the entire Move list.
@@ -2229,7 +2232,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             ? {...beforeRemap, polygons: undefined, fixedAttachmentSizes: true} : beforeRemap;
           const prior = earlierPictureMaterials(doc, beforeShapes);
           const turning = prior?.fixedTextures ? {...prior, fixedTextures: undefined} : prior;
-          if (!matches(savedMaterials) && !(beforeShort !== savedMaterials && matches(beforeShort)) &&
+          if (!matches(savedMaterials) && !(beforeSkin !== savedMaterials && matches(beforeSkin)) &&
+              !(beforeShort !== beforeSkin && matches(beforeShort)) &&
               !(beforeEyes !== beforeShort && matches(beforeEyes)) &&
               !(beforeMoves !== beforeEyes && matches(beforeMoves)) &&
               !(beforeRemap !== beforeMoves && matches(beforeRemap)) &&

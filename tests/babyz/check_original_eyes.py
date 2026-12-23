@@ -1,4 +1,4 @@
-"""Check eyelid angles, closures and iris placement against Babyz.exe without opening a save."""
+"""Check eyelid colors, angles, closures and iris placement against Babyz.exe without opening a save."""
 
 import argparse
 import json
@@ -84,6 +84,10 @@ console.log(JSON.stringify(Array.from({length: 257}, (_, i) => {
     cpu.mem_map(model, 66 * 4096, UC_PROT_READ | UC_PROT_WRITE)
     put(model + 0x184, appearance)
     put(appearance + 0xac0, 36, 35, 69, 68)
+    # Match the generated portrait's two possible skin sources and separate upper lid.
+    put(appearance + 0x1d860, 40)
+    put(appearance + 0x1d860 + 4 * 4, 30)
+    put(appearance + 0x42a0, 75)
     put(frame + 0x67c, balls)
     cpu.mem_write(frame + 0x170 + 68 * 2, struct.pack("<hh", 4, 4))
 
@@ -96,6 +100,7 @@ console.log(JSON.stringify(Array.from({length: 257}, (_, i) => {
     def capture(uc, address, size, data):
         layer = get(uc.reg_read(UC_X86_REG_ESP) + 4)[0]
         layers.append(get(layer + 0x20, 7))
+        colors.append(get(layer + 4)[0])
 
     cpu.mem_write(0x48e2a7, bytes.fromhex("c20c00"))
     cpu.mem_map(0x4a5000, 4096, UC_PROT_READ | UC_PROT_EXEC)
@@ -106,7 +111,9 @@ console.log(JSON.stringify(Array.from({length: 257}, (_, i) => {
     rows = []
     for eye in eyes():
         half, left, up, across, turn, iris, closure, slant = eye
-        layers = []
+        layers, colors = [], []
+        head = 4 if len(rows) % 2 else 0
+        put(appearance + 0xa88, head)
         put(block + 0x20, -half, -half, half, half)
         put(state + 0x40, turn)
         # [Head Shot] stores right then left for both pairs. The slant
@@ -121,20 +128,26 @@ console.log(JSON.stringify(Array.from({length: 257}, (_, i) => {
         if cpu.reg_read(UC_X86_REG_EIP) or cpu.reg_read(UC_X86_REG_ESP) != stack + 32:
             raise ValueError("DrawEyeball did not return")
         x, y = layers[0][:2]
-        rows.append((eye, [x + 4, y + 4], [layer[5:] for layer in layers[1:]]))
+        rows.append((eye, [x + 4, y + 4], [layer[5:] for layer in layers[1:]], head, colors[1:]))
 
     script = """
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {drawnEyes, upperLid} from "./web/babyz/eyes.mjs";
+import {houseAppearance} from "./web/babyz/live-models.mjs";
 import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
-import {fullBaby} from "./tests/babyz/kept-baby-fixture.mjs";
+import {fullBaby, portraitHouse} from "./tests/babyz/kept-baby-fixture.mjs";
 import {eyelidHeightRows} from "./web/shared/eyelids.js";
-for (const [eye, shown, [lower, upper, side]] of JSON.parse(readFileSync(0))) {
+const model = portraitHouse();
+for (const [eye, shown, [lower, upper, side], head, colors] of JSON.parse(readFileSync(0))) {
   const [half, left, up, across, turn, iris, closure, slant] = eye;
-  const cacheText = ["[Head Shot]", 1123, turn, 0, 0, 0, 0, 0, [closure, 100 - closure],
+  const cacheText = ["[Key Balls]", head, "[Head Shot]", 1123, turn, 0, 0, 0, 0, 0, [closure, 100 - closure],
                      [slant, -slant], iris, ""].join("\\n");
-  const {lids} = savedBabyLayout(fullBaby({cacheText})).materials.headShot;
+  const {materials} = savedBabyLayout(fullBaby({cacheText}));
+  const {lids} = materials.headShot;
+  const {lidColors} = houseAppearance(model, "AB", materials);
+  const skin = model.palette.indexOf(lidColors.skin), top = model.palette.indexOf(lidColors.upper);
+  assert.deepEqual(colors, side ? [skin, top, skin] : [skin, top], JSON.stringify(eye));
   const input = {half, left, up, across, turn, iris};
   const runs = ([edge, height]) => eyelidHeightRows(2 * half, height, edge).flatMap(
     ({start, end}, row) => end > start ? [[start - half, row - half, end - start]] : []);

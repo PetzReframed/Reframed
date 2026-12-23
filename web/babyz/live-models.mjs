@@ -552,6 +552,10 @@ export function houseAppearance(source, name, saved, seed) {
     }
     if (spots.length + paintBalls.length === saved.paint.length) form = {...form, paintBalls, spots, textures};
   }
+  // Read the skin after changed colors, without redirecting the head's gameplay anchors.
+  if (sameForm && saved.lidSkinBall >= 0 && saved.lidSkinBall < form.baseBallCount) {
+    lids = {...lids, skin: stock.palette[form.balls[saved.lidSkinBall].fill]};
+  }
   if (saved?.lid !== undefined) lids = {...lids, upper: stock.palette[saved.lid]};
   const frames = {};
   for (const [number, entry] of Object.entries(stock.frames)) {
