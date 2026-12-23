@@ -7894,6 +7894,26 @@ test("the side of a stop against a playmate determines which baby draws in front
   }
 });
 
+test("after a blocked stride the next playmate must overlap the restored position to take the drawing link", () => {
+  for (const y of [677, 673]) {
+    const baby = crawlingBaby([], []);
+    const draw = baby.handlers["babyz-draw-order"];
+    baby.updates(5);
+    const first = idleBaby({shared: baby}), second = idleBaby({shared: baby});
+    first.moveTo(500, 596);
+    // The first playmate stops the hand at the depth line. The bottom returns from 665 to 657.
+    // The other playmate's top at 660 now misses, while 656 still overlaps by one pixel.
+    second.moveTo(525, y);
+    baby.update();
+    assert.equal(baby.at(), "translate(500 640)");
+    const detail = {};
+    draw({detail});
+    const fix = detail.babies.get(baby.room.ownerSVGElement).peerFix;
+    assert.equal(fix.baby, (y === 677 ? first : second).room.ownerSVGElement);
+    assert.equal(fix.front, false);
+  }
+});
+
 function bringChest(baby, rect, display = null) {
   const bumps = [];
   baby.nodes["babyz-chest"] = {

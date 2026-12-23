@@ -580,6 +580,10 @@ class InstalledCrawlTests(CrawlInputs):
         self.assertEqual(self.at(0x63f16a, 0x40f11a, 0x558cda),
                          [("mov", "byte ptr [eax + 0x3dda], 1"), ("mov", "al, byte ptr [eax + 0x3dda]"),
                           ("call", "dword ptr [edx + 0x230]")])
+        # The stop restores the previous point. The overlap test reads both bounds again afterwards.
+        self.assertEqual(self.at(0x558631, 0x558b98, 0x558bde),
+                         [("call", "dword ptr [edx + 0x44]"), ("call", "dword ptr [edx + 0x38]"),
+                          ("call", "dword ptr [eax + 0x38]")])
         # Side 2 requests mode 0 behind the peer. Side 1 requests mode 3 in front.
         # The mark at +0x4404 also lets the normal sort compare overlapping drawings.
         self.assertEqual(self.at(0x558d03, 0x558d1b, 0x558d58, 0x558d72),

@@ -519,6 +519,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A baby could speak before its turn](bugs/port/voice-turn.md) | The voice runs before a new action can ask for a sound, in the hand and in the room. |
 | [Play Together could reset a listener's reactions](bugs/port/group-listener.md) | A continuing baby remembers the wait after a lesson, the last loud sound and recent corrections. |
 | [A crawling baby could pass through loose food and utensils](bugs/port/crawl-over-food.md) | Crawling can move a Spoon, Milk Bottle, jar or bowl. A loose record stays put and its player stops the baby. |
+| [A blocked crawl could change the order of the wrong pair of babies](bugs/port/third-baby-overlap.md) | When two playmates are nearby, a stopped baby checks their actual overlap before deciding who appears in front. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

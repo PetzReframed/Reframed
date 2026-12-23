@@ -11642,7 +11642,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     stopSize = 0;
     chestFront = peerFix = undefined;
     if (!horizonPush || !doc.getElementById(shownId()).dataset.paws) return;
-    const [left, top, right, bottom] = drawRect();
+    let [left, top, right, bottom] = drawRect();
     const [shellLeft, , shellRight, shellBottom] = shellRect();
     if (left >= shellLeft + 50 && right <= shellRight - 50 && bottom <= shellBottom - 50) {
       // InitCase makes the chest a prop, kind 4 (VA 0x6812ec), so it participates in dodging alone.
@@ -11669,8 +11669,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           // (field 0x5218, VA 0x5581e5-0x558247, 0x5585c6-0x558602, 0x559013-0x559025).
           stopSize = Math.max(r - l, b - t);
           dodgeSide ||= up || (!down && Math.abs(turn) > 64) ? 1 : 2;
-          const [x, y] = translation(), [px, py] = drawPoint(drawRect());
+          const [x, y] = translation(), [px, py] = drawPoint([left, top, right, bottom]);
           roomPose.setAttribute("transform", `translate(${x + lastPlace[0] - px} ${y + lastPlace[1] - py})`);
+          // Later playmates can take the drawing link only where the baby actually stopped (0x558bde).
+          [left, top, right, bottom] = drawRect();
           // Of these sprites only the chest is bumpable. Draw before testing its height below the
           // horizon. The hand may push one pixel per axis in the direction of the turn and approach
           // (VA 0x558726-0x558758, 0x5588a1-0x5589bd, 0x558a45).
