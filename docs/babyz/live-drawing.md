@@ -541,13 +541,15 @@ A baby free to look around can turn to the player, another baby or a nearby toy.
 | The player | At a 10 percent chance wherever the cursor is (`0x57f6de`) |
 | Another baby | The first one whose draw rectangle overlaps the baby's rectangle expanded by 300 pixels (`0x57f75f`, `0x57f80d–0x57f94a`) |
 | The cursor | After the other babies, within the same 300 pixels (`0x57f7bb`, `0x57f90f`) |
-| Any toy in the room | In every 42nd update, when its location is within 150 pixels of that rectangle (`0x57f9b8`, `0x57f9dd`) |
+| Any toy in the room | In every 42nd update, within 150 pixels of that rectangle for most toys or 300 for the Red Toy Car (`0x57f9b8`, `0x57f9dd`) |
 | Any toy in the room, noticed before or not | In the first update after the hand let the baby go, at the same distance (byte `0x51e4`) |
 | The toy in the hand, noticed before or not | In every 5th update, at the same distance (`0x57fa15`, `0x57fdca–0x57fdd4`) |
 
 **Another baby.** `ChrzMatch` supplies the characters before the cursor is appended. The search skips the baby itself and characters still in their wait (`0x57f820`, `0x57f8ea–0x57f904`). The first match ends the search, including the toy search (`0x57fb1d`). Turning to follow a character requires a second overlap, this time inside the 150-pixel margin (`0x580070–0x580105`). At either margin, touching edges alone do not count.
 
-A toy on a shelf or in a container is passed over (`0x57fba8`, `0x57fbdf`). Of several toys the first is kept, and a later one takes its place only when the baby cries about its word or wants it (`0x57fdda–0x57fe84`). A toy whose adjective 37 is above 50 is noticed at the player's distance (`0x57fcc5–0x57fcdb`). Of the sprites that were read only a mouse has such an adjective.
+A toy on a shelf or in a container is passed over (`0x57fba8`, `0x57fbdf`). Of several toys the first is kept, and a later one takes its place only when the baby cries about its word or wants it (`0x57fdda–0x57fe84`).
+
+A toy with Mouselike (adjective 37) above 50 gets the player’s distance (`0x57fcc5–0x57fcdb`). The [Red Toy Car](toys.md#the-red-toy-car) sets 60, so the baby can turn to watch it even while it is quiet.
 
 **The glance.** A baby in look mode 2 that is not glancing already turns to what it noticed (`0x580043`, `0x58011b`). `SetDivertedAttentionToSprite` (slot `+0x788`, VA `0x57ed8f`) draws how long, `rand2(28, 56)` updates, or `rand2(28, 70)` for another character (`0x57ee67–0x57ee7f`). It keeps the sprite that the baby followed until then and asks for `LookAtUser` or `LookAtSprite1`. Then it draws the next wait, 70 + `rand2(−1, 4)` × 14 updates (`0x57f0f0–0x57f10a`). When the time is over, a baby still in mode 2 looks at the sprite it followed before, or ahead (`0x57f20e–0x57f2b1`). The glance ends early once the baby follows another sprite (`HasDiversionBeenOverriden`, VA `0x57f3ca`). After a glance at a toy the baby goes on looking at the toy until something else turns its head ([the bug](bugs/original/a-glance-at-a-toy-does-not-end.md)).
 
@@ -855,6 +857,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 | Bug | Summary |
 | --- | --- |
+| [The baby missed a distant Red Toy Car](bugs/port/red-car-glance.md) | A quiet car can catch the baby's eye from twice as far away as a ball. |
 | [Imported babies lost their custom mouth](bugs/port/imported-mouth-polygons.md) | Solid saved faces follow the mouth in live play and portraits. |
 | [Imported babies used the stock iris pairs](bugs/port/imported-eye-pairs.md) | Each eye takes its saved iris and the correct eyelid in live play and new portraits. |
 | [A curl without a texture number hid the hairstyle](bugs/port/add-ball-without-texture.md) | A row ending at the group number keeps its color and the numbering of the following attachments. |

@@ -3313,6 +3313,36 @@ test("a newborn with no familiar classes can look around and learn without an or
   assert.equal(state.spriteAssociations.get(Number(toy.dataset.toyClass)), 0);
 });
 
+test("a quiet Red Toy Car draws the baby's gaze out to the cursor's distance", () => {
+  // The baby's right edge is 500 + the 12-pixel ball radius + the 5-pixel frame margin.
+  // The car sends no turn or beep event. Only the ordinary attention check can notice it.
+  for (const [kind, rating, gap, scan, seen] of [
+    ["toy-car", 60, 299, "floor", true], ["toy-car", 60, 300, "floor", false],
+    ["toy-car", 50, 150, "floor", false], ["toy-car", 51, 150, "floor", true],
+    ["star-ball", -1, 149, "floor", true], ["star-ball", -1, 150, "floor", false],
+    ["toy-car", 60, 200, "drop", true], ["toy-car", undefined, 200, "hand", true],
+  ]) {
+    const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+    const x = 517 + gap, toy = movableToy(x, 650, 40);
+    toy.id = toy.dataset.toyKind = kind;
+    if (rating !== undefined) toy.dataset.toyAdjectives = [6, -1, kind === "toy-car" ? 1 : 2,
+      ...Array(34).fill(-1), rating, 0].join(",");
+    const baby = idleBaby({state, toys: [toy], glance: true, entry: "24,24", sit: 3, crawl: true,
+                           live: true, spins: true, walk: true, play: true, suckle: true, words: Array(100).fill(80)});
+    baby.nodes[toy.id] = toy;
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.looks();
+    if (scan === "hand") baby.handTakes(toy.id);
+    state.attention.dropped = scan === "drop";
+    state.ticks = scan === "floor" ? 41 : scan === "hand" ? 4 : 1;
+    baby.update();
+    const label = [kind, rating, gap, scan].join(" ");
+    assert.equal(state.attention.noticed.has(toy), seen, label);
+    assert.deepEqual(baby.looks().filter(([kind]) => kind === "follow"), seen ? [["follow", [x, 650]]] : [], label);
+  }
+});
+
 for (const placed of [false, true]) {
   test("a newborn notices an unnamed floor toy " + (placed ? "when put down" : "on the 42nd update"), () => {
     const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));

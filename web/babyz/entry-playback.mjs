@@ -4427,7 +4427,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (at && near([at.x, at.y], 300)) found = "player";
     }
     if (!found) {
-      // Otherwise the first toy whose location lies within 150 pixels of that rectangle: of all toys in every 42nd
+      // Otherwise the first toy whose location lies within range of that rectangle: of all toys in every 42nd
       // update and in the one after the hand let the baby go, and else the toy in the hand in every 5th. The toys of
       // the 42nd update alone have to be unnoticed. A wanted toy can displace the first match (0x57fdda).
       const all = dropped || baby.ticks % 42 === 0, carried = doc.getElementById(scene.dataset?.heldToy ?? "");
@@ -4436,7 +4436,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const toys = all ? [...shownToys(), ...looseFeedingToys(), ...peerToys().filter(roomToyKind)]
                        : baby.ticks % 5 === 0 && carried ? [carried] : [];
       for (const toy of toys) {
-        if (!inView(toy) || (all && !dropped && !unnoticed(toy)) || !near(drawPoint(heldRect(toy)), 150)) continue;
+        if (!inView(toy) || (all && !dropped && !unnoticed(toy))) continue;
+        // Mouselike above 50 gets the cursor's distance (0x57fcc5–0x57fcdb).
+        // The Red Toy Car sets 60 even on pages without the adjective table.
+        const mouselike = toyRating(toy, 37) ?? (toy.dataset.toyKind === "toy-car" ? 60 : 0);
+        if (!near(drawPoint(heldRect(toy)), mouselike > 50 ? 300 : 150)) continue;
         found ??= toy;
         const word = wantConcept(toy);
         if (word !== undefined && (word === voice?.cry?.concept || word === baby.want?.concept)) {
