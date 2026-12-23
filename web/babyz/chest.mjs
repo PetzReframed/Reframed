@@ -144,12 +144,15 @@ export function bindToyChest(doc, clock = globalThis) {
     occupied.set(slot, {toy, frame, group, cx, cy});
   }
 
+  function nearestSlot([a, b]) {
+    const [left, top] = open ? opened : closed;
+    return chestSlot(slots, occupied, [a - x - left, b - y - top]);
+  }
   doc.addEventListener("babyz-chest-drop", ({detail}) => {
     if (!open && chest.dataset.acceptClosed !== "1") return;
     const rect = open ? opened : closed;
     if (drag || timer !== null || !inside([detail.point[0] - x, detail.point[1] - y], rect)) return;
-    const positions = slots.map(([a, b]) => [x + rect[0] + a, y + rect[1] + b]);
-    const slot = chestSlot(positions, occupied, detail.hand);
+    const slot = nearestSlot(detail.hand);
     if (slot < 0) {
       doc.dispatchEvent(new Event("babyz-chest-full"));
       return sound("drop");
@@ -313,7 +316,15 @@ export function bindToyChest(doc, clock = globalThis) {
     const [a, b, c, d] = open ? opened : closed;
     return [Math.trunc((a + c) / 2), Math.trunc((b + d) / 2)];
   }
+  let selectionPoint = null;
+  function rememberPoint(event) {
+    if (!event.isPrimary || event.button !== 0) return;
+    const [a, b] = point(event);
+    selectionPoint = Number.isFinite(a) && Number.isFinite(b) ? [a, b] : null;
+  }
   function switchChest() {
+    const hand = selectionPoint;
+    selectionPoint = null;
     const next = chests.get(choice.value);
     if (!next || busy() || next === chest) {
       choice.value = chest.dataset.chest;
@@ -330,7 +341,9 @@ export function bindToyChest(doc, clock = globalThis) {
     const scene = view.closest(".scene");
     contents.forEach(([, item], index) => {
       item.group.remove();
-      const slot = index < slots.length ? index : null;
+      // SetRects (0x6821b8) picks a free slot at the cursor for each toy.
+      // Keep the old slot order for a keyboard selection without a pointer.
+      const slot = index < slots.length ? (hand ? nearestSlot(hand) : index) : null;
       const detail = {scene, slot};
       if (slot !== null) add(item, slot);
       else if (open) detail.point = [oldX + item.cx, oldY + item.cy];
@@ -341,9 +354,16 @@ export function bindToyChest(doc, clock = globalThis) {
     save();
   }
   const form = doc.getElementById("house-options-form");
+  if (choice) {
+    const control = form ?? choice;
+    control.addEventListener("pointerdown", rememberPoint);
+    control.addEventListener("pointerup", rememberPoint);
+    control.addEventListener("keydown", () => { selectionPoint = null; });
+  }
   if (choice && form) {
     doc.getElementById("house-options-chest").append(choice.closest("p"));
     form.addEventListener("babyz-options-open", () => {
+      selectionPoint = null;
       choice.value = chest.dataset.chest;
       choice.disabled = busy();
       preview();

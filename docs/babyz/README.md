@@ -543,6 +543,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [An empty room could turn a baby around](bugs/port/live-pose-after-travel.md) | Room changes keep the drawing and click areas together. A glance updates even when the body stays still. |
 | [A baby could miss a soft landing or a nearby bottle](bugs/port/landing-near-toys.md) | The Sponge and Towel can cushion a landing. Ordinary landings also notice loose feeding tools, food and records. |
 | [Copies of a toy could lose the traits a baby compares](bugs/port/toy-play-traits.md) | New toys keep their own size, softness and play ratings when taken from a closet or restored from a room. |
+| [Switching toy chests ignored the pointer](bugs/port/switch-chest-position.md) | A new chest picks a free slot at the pointer for each toy that fits. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

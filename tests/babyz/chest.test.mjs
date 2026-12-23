@@ -523,9 +523,47 @@ test("changing the open chest keeps its displayed centre, selection and thumbnai
   assert.deepEqual(again.models.Chest.shown(), ["Open0", "OpenFront0"]);
 });
 
+test("confirming a ToyChest change uses the hand and the replacement lid's offset for each free slot", () => {
+  for (const open of [false, true]) {
+    const form = new EventTarget();
+    const {choose, restore, press, key, models} = house(memoryStorage(), true, form);
+    if (open) key("Enter");
+    const transfers = [];
+    for (const old of [5, 0, 2]) {
+      restore(old).toy.addEventListener("babyz-chest-transfer", ({detail}) => transfers.push([old, detail.slot]));
+    }
+    form.dispatchEvent(new Event("babyz-options-open"));
+    choose("Hippo");
+    press("pointerdown", 753, 631, form);
+    press("pointerup", 754, 631, form);
+    assert.deepEqual(transfers, []);
+    form.dispatchEvent(new Event("submit"));
+    // The scaled hand is at (754,631). Slots 2 and 5 tie at 8 when open.
+    // When closed, slot 5 is at distance zero and slot 2 at one.
+    const order = open ? [2, 5, 8] : [5, 2, 8];
+    assert.deepEqual(transfers, [0, 2, 5].map((old, i) => [old, order[i]]));
+    assert.deepEqual(models.Hippo.items.children.map(item => Number(item.getAttribute("data-slot"))), order);
+  }
+});
+
+test("keyboard confirmation does not reuse a pointer from a preview or a cancelled change", () => {
+  for (const reset of ["keydown", "babyz-options-open"]) {
+    const form = new EventTarget();
+    const {choose, restore, press, models} = house(memoryStorage(), true, form);
+    restore(3);
+    form.dispatchEvent(new Event("babyz-options-open"));
+    press("pointerdown", 754, 631, form);
+    choose("Hippo");
+    form.dispatchEvent(new Event(reset));
+    if (reset === "babyz-options-open") choose("Hippo");
+    form.dispatchEvent(new Event("submit"));
+    assert.equal(models.Hippo.items.children[0].getAttribute("data-slot"), "0");
+  }
+});
+
 test("only overflow from an open chest gives the room the old picture centres", () => {
   for (const open of [false, true]) {
-    const {choose, restore, view, key} = house(memoryStorage(), true);
+    const {choice, choose, restore, view, key, press} = house(memoryStorage(), true);
     choose("Hippo");
     if (open) key("Enter");
     const transfers = [];
@@ -537,8 +575,9 @@ test("only overflow from an open chest gives the room the old picture centres", 
     }
     // Move the chest after filling it. The open Hippo now starts at (0,0).
     view.dispatchEvent(new CustomEvent("babyz-chest-bump", {detail: {dx: -1024, dy: -768}}));
+    press("pointerdown", 122, 157, choice);
     choose("Chest");
-    assert.deepEqual(transfers, [[0, undefined], [1, undefined], [2, undefined], [3, undefined],
+    assert.deepEqual(transfers, [[3, undefined], [1, undefined], [2, undefined], [0, undefined],
                                  [null, open ? [105, 171] : undefined], [null, open ? [135, 169] : undefined]]);
   }
 });
