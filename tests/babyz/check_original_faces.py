@@ -1,4 +1,4 @@
-"""Compare saved face positions and attachment turns with the original routines."""
+"""Compare saved face positions, eye directions and attachment turns with the original routines."""
 
 import argparse
 import json
@@ -32,7 +32,8 @@ def compare(game):
 
     exe = PeFile(game / "Babyz.exe")
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
-    for page in (0x47e000, 0x47f000, 0x480000, 0x486000, 0x4f0000, 0x4b8000, 0x6cc000, 0x4c1000, 0x427000):
+    for page in (0x47e000, 0x47f000, 0x480000, 0x486000, 0x487000, 0x48e000, 0x4f0000,
+                 0x4b8000, 0x6cc000, 0x4c1000, 0x427000):
         offset = exe.rva_offset(page - 0x400000, 4096)
         cpu.mem_map(page, 4096, UC_PROT_READ | UC_PROT_EXEC)
         cpu.mem_write(page, exe.data[offset:offset + 4096])
@@ -117,6 +118,28 @@ def compare(game):
             scaled = struct.unpack(f"<{count}i", cpu.mem_read(model + 0x188, count * 4))
             enlarged.append([{"head": head, "feet": feet}, [new - old for new, old in zip(scaled, sizes, strict=True)]])
 
+    # CalcEyeDir averages both eyes after rotating the animation records, head,
+    # torso and actor in sequence. Use the installed poses before any face edits.
+    state, vector, result = 0x1006000, 0x1007000, 0x1008000
+    put(appearance + 0xac0, 36, 35)
+    cpu.mem_write(frames, original)
+    bases = []
+    for index, number in enumerate(numbers):
+        put(vector, frames + size * index + 14)
+        for yaw in (-128, -64, -43, -1, 0, 43, 64, 127):
+            for roll, tilt in ((0, 0), (-1, 5), (17, -8)):
+                put(state + 0x40, yaw, 0, roll, tilt)
+                for head, torso in (((0, 0, 0), (0, 0, 0)), ((43, -5, 8), (0, 0, 0)),
+                                    ((-32, 14, 0), (19, 2, -9)), ((0, 0, -13), (-17, 4, 3))):
+                    put(state + 0x54, *head)
+                    put(state + 0x78, *torso)
+                    expected = []
+                    for axis in ((0, 256, 0), (256, 0, 0)):
+                        put(result, *axis)
+                        call(0x48e2a7, result, state, vector, this=model)
+                        expected.append(struct.unpack("<3i", cpu.mem_read(result, 12)))
+                    bases.append([number, dict(yaw=yaw, roll=roll, tilt=tilt, headTurn=head, torsoTurn=torso), expected])
+
     checks = []
     for connection in ([], [(123, 124)], [(123, 124), (123, 47)], [(124, 123), (48, 124)]):
         for parent in (4, 48, 47, 63):
@@ -138,8 +161,14 @@ def compare(game):
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {drawBabyFrame, houseAppearance} from "./web/babyz/live-models.mjs";
-import {projectBallModel, savedAttachmentTurns} from "./web/babyz/ball-model-drawing.mjs";
-const [stock, rows, checks, enlarged] = JSON.parse(readFileSync(0));
+import {eyeBasis, projectBallModel, savedAttachmentTurns} from "./web/babyz/ball-model-drawing.mjs";
+const [stock, rows, checks, enlarged, bases] = JSON.parse(readFileSync(0));
+const model = houseAppearance(stock, "BRB", null, 1);
+for (const number of Object.keys(model.frames)) drawBabyFrame(model, Number(number));
+for (const [number, angles, expected] of bases) {
+  const frame = model.frames[number].frame;
+  assert.deepEqual(eyeBasis({...model, frame, ...angles}), expected, JSON.stringify({number, angles}));
+}
 for (const name of Object.keys(stock.appearances.forms)) {
   const original = houseAppearance(stock, name, null, 1);
   for (const [enlargement, expected] of enlarged) {
@@ -177,11 +206,12 @@ for (const [saved, positions] of rows) {
   }
 }
 """
-    data = [{**packed_form(stock), "appearances": house}, rows, checks, enlarged]
+    data = [{**packed_form(stock), "appearances": house}, rows, checks, enlarged, bases]
     subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(data), text=True, check=True,
                    cwd=Path(__file__).resolve().parents[2], timeout=15)
     print(f"Matched {len(numbers) * len(rows)} faces against the original movement and projection routines.")
     print(f"Matched {len(enlarged) * len(house['forms'])} body size settings against FirstTimeBallMods.")
+    print(f"Matched {len(bases)} pairs of eye directions against CalcEyeDir.")
     print(f"Matched {2 * len(checks)} attachments against the original body area and turn rules.")
 
 
