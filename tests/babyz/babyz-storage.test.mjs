@@ -1317,6 +1317,44 @@ test("a matching import can download a new portrait without changing the kept pi
   assert.deepEqual(photo(restored), photo(source));
 });
 
+test("Restore accepts a retake without browser-only spots and keeps the baby's local pattern", async () => {
+  const {houseHeadshot} = await import("../../web/babyz/live-models.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => exportHouse(first, storage, {confirm: () => true, download: file => files.push(file)});
+  const house = open();
+  house.appearance.value = "AB";
+  house.add(BABY_NAMES.source);
+  open().exportBaby.click();
+  const source = new Uint8Array(await files[0].arrayBuffer());
+  const picture = bytes => bytes.subarray(readBabySaveParts(bytes).bodyEnd + 9 + 4);
+  picture(source).fill(72, 1064);
+  await open().importBaby(new File([source], files[0].name));
+
+  const room = open(), live = room.nodes["baby-live"], spots = "1" + hidden.slice(1);
+  const outfit = {worn: [], diaper: "White Diaper", socks: ""};
+  room.clothes(outfit);
+  room.feed({fullness: 72, fatness: 100, chickenPox: 12});
+  room.illness({sick: false, spots});
+  // The form shows a spot, but this adoption has no paint rows to store its pattern.
+  const draw = spots => houseHeadshot(room.doc, {appearance: live.dataset.appearance, seed: Number(live.dataset.seed),
+    materials: live.savedMaterials, outfit, fatness: 100, spots});
+  assert.ok(draw(spots).subarray(1064).includes(110));
+  room.retake.click();
+  assert.match(room.status(), /cannot store.*spots/);
+  const copy = new Uint8Array(await files[1].arrayBuffer());
+  assert.equal(readSavedCare(copy, savedBabyLayout(copy).spotLists).illness.spots, null);
+  assert.deepEqual(picture(copy), draw(null));
+
+  room.feed({fullness: 25});
+  const chooser = room.nodes["babyz-restore-file"];
+  chooser.files = [files[1]];
+  await chooser.change();
+  const restored = readKeptBaby(storage, room.list.value).save;
+  assert.equal(readCareFields(restored).fullness, 72, room.status());
+  assert.deepEqual(picture(restored), picture(source));
+  assert.equal(open().nodes["baby-energy"].dataset.spots, spots);
+});
+
 test("Restore checks a smaller retake with new toy memories and spots and keeps the original picture", async () => {
   const {first, cache, files} = await stockWithSpots(), storage = memoryStorage();
   // XDib::Write can include spare allocation bytes. This retake shrinks even after the body grows.

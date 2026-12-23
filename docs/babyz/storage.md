@@ -224,7 +224,7 @@ For an imported baby whose saved form, variation and wardrobe match the house, *
 
 The original game sometimes calls `CreateHeadShot(243)` before `SavePetzInfo` when removing a saveable baby (`0x5811fd–0x58127c`). The house lets you choose when to retake the picture. The [copy writer](../../web/babyz/save-copy.mjs) changes only the first length and picture in the completed download. A dependent's picture remains byte-for-byte intact. The two checksums cover the header and body before the pictures.
 
-A baby can develop chicken pox after arriving with empty spot lists. If the [saved appearance matches a stock form](save-layout.md#illness-in-an-existing-file), **Download .baby** and File Manager can put the baby's new spots in the copy. This includes babies with a dependent and babies whose only changes are to ball, line, upper eyelid or eyelash colors. The saved colors, dependent and both portraits stay unchanged. The browser keeps the pattern alongside the original save. If the copy cannot carry the spots, use **Back Up** to take them with you.
+A baby can develop chicken pox after arriving with empty spot lists. If the [saved appearance matches a stock form](save-layout.md#illness-in-an-existing-file), **Download .baby** and File Manager can put the baby's new spots in the copy. This includes babies with a dependent and babies whose only changes are to ball, line, upper eyelid or eyelash colors. The saved colors, dependent and both portraits stay unchanged. The browser keeps the pattern alongside the original save. If the copy cannot carry the spots, its new portrait leaves them out too. Use **Back Up** to take them with you.
 
 A [clean diaper](autonomous-play.md#poop-on-the-pages) resumes its countdown on a short return. A dirty diaper starts a new one. The `babyz-diaper-clock` event reads the current countdown and time from the playing baby when saving, downloading or backing up. A normal exit saves the last few updates. If the browser closes abruptly the baby resumes from the last successful save.
 
@@ -388,6 +388,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Hair edits disappeared on import](bugs/port/saved-hair.md)
 - [Imported babies lost their painted markings](bugs/port/saved-paint.md)
 - [A download could miss new toys after a baby developed preferences](bugs/port/download-toy-preferences.md)
+- [A retaken picture could show spots missing from the download](bugs/port/retake-local-spots.md)
 - [A download could lose new chicken pox spots](bugs/port/download-new-spots.md)
 - [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md)
 - [Restoring rooms could discard pending care](bugs/port/zip-pending-care.md)

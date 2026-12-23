@@ -1975,7 +1975,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (!dressed || outfit.preview) {
         throw new Error("This outfit cannot travel with a new picture. Choose Download .baby instead.");
       }
-      const portrait = importedPortrait(copy.bytes, state, illness?.spots);
+      // Restore redraws from the download. Browser-only spots cannot be reproduced from it.
+      const spots = readSavedCare(copy.bytes, savedBabyLayout(copy.bytes)?.spotLists)?.illness.spots;
+      const portrait = importedPortrait(copy.bytes, state, spots);
       copy.bytes = replaceBabyPortrait(copy.bytes, portrait, HOUSE_SAVE_BYTES);
     }
     const file = new File([copy.bytes], filename, {type: "application/octet-stream"});
