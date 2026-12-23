@@ -4268,6 +4268,70 @@ test("a download saves the live trait adjustments, not a feeding comparison or t
   assert.deepEqual([returning.traitZero.drift, returning.goalTraits[1].drift, returning.spriteTraits[10].drift], [4, -4, -4]);
 });
 
+test("Play Together keeps an imported baby's trait deadlines across repeated group changes", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage(), files = [];
+  const source = fullBaby({role: "source", trait: [29, 0, 5, 1], spriteTraits: {10: [24, 0, -6, 2, 8, 55, 1]}});
+  await fileManagerHouse(first, storage).importBaby(new File([source], readBabySave(source) + ".baby"));
+  const period = 60 * 17;
+  function open(offset) {
+    const page = withPlaymateChoices(stockHouse(first));
+    page.doc.defaultView.performance = {timeOrigin: 1_000_000_000_000 + offset, now: () => period};
+    return bound(page, storage, {session, reload() {}, download: file => files.push(file)});
+  }
+  async function download(page) {
+    page.take.click();
+    assert.equal(files.length, 1, page.status());
+    return savedBabyLayout(new Uint8Array(await files.pop().arrayBuffer()));
+  }
+  const solo = open(0), baby = createBabyState(solo.doc);
+  assert.equal(feedingTrait(baby.traitZero, period), 32);
+  solo.invite(first);
+  const pair = open(period), continuing = createBabyState(pair.doc, undefined, undefined, period);
+  // Exactly at the source deadline. The temporary feeding comparison sees both periods.
+  assert.equal(feedingTrait(continuing.traitZero, period), 31);
+  const together = await download(pair);
+  assert.deepEqual(together.traitZero, [29, 4, 1]);
+  assert.equal(together.attitudes.sprites[10].drift, -6);
+  pair.choices[0].checked = false;
+  pair.nodes["babyz-playmates"].submit({preventDefault() {}});
+  const alone = open(2 * period);
+  createBabyState(alone.doc, undefined, undefined, period);
+  const later = await download(alone);
+  // One full period past the goal deadline, exactly at the slower toy deadline.
+  assert.deepEqual(later.traitZero, [29, 3, 1]);
+  assert.equal(later.attitudes.sprites[10].drift, -6);
+  // A fresh visit loads the saved amount and applies StreamIn again.
+  const fresh = createBabyState(open(3 * period).doc, undefined, undefined, period);
+  assert.equal(fresh.traitZero.drift, 3);
+  assert.equal(fresh.traitZero.deadline, 0);
+});
+
+test("a damaged Play Together trait clock falls back to the saved adjustments", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage();
+  const source = fullBaby({role: "source", trait: [29, 0, 5, 1]});
+  await fileManagerHouse(first, storage).importBaby(new File([source], readBabySave(source) + ".baby"));
+  const period = 60 * 17, origin = 1_000_000_000_000;
+  function open(timeOrigin) {
+    const page = withPlaymateChoices(stockHouse(first));
+    page.doc.defaultView.performance = {timeOrigin, now: () => period};
+    return bound(page, storage, {session, reload() {}});
+  }
+  const solo = open(origin);
+  createBabyState(solo.doc);
+  solo.invite(first);
+  const handoff = JSON.parse(session.getItem("babyz:house-minute"));
+  const {rhythms} = Object.values(handoff.care)[0];
+  for (const clock of [{origin, deadlines: []}, {origin, deadlines: [181]}, {origin: origin + 2 * period, deadlines: [120]}]) {
+    rhythms.traits = clock;
+    session.setItem("babyz:house-minute", JSON.stringify(handoff));
+    const page = open(origin + period);
+    assert.equal(page.nodes["babyz-storage"].dataset.continuingVisit, "true");
+    const baby = createBabyState(page.doc, undefined, undefined, period);
+    assert.equal(baby.traitZero.drift, 3);
+    assert.equal(baby.traitZero.deadline, 0);
+  }
+});
+
 test("Restore replays bounded adjustments, accepts earlier copies and checks every other trait byte", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage();
   const open = () => fileManagerHouse(first, storage);

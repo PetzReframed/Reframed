@@ -2753,7 +2753,7 @@ function reducedDrift(drift, rate, elapsed) {
 }
 
 function updateTrait(trait, milliseconds) {
-  const now = Math.floor(milliseconds / 17);
+  const now = Math.floor((milliseconds + (trait.clockOffset ?? 0)) / 17);
   if (trait.rate && trait.drift && now > trait.deadline) {
     trait.drift = reducedDrift(trait.drift, trait.rate, now - trait.deadline);
     trait.deadline = now + trait.rate * 60;
@@ -3249,8 +3249,25 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   }
   const goalTraits = liveTraits(section?.attitudes?.goals);
   const spriteTraits = liveTraits(section?.attitudes?.sprites);
+  const origin = doc.defaultView?.performance?.timeOrigin ?? globalThis.performance?.timeOrigin;
+  let traitClock;
   if (section?.driftRows) {
     const rows = section.driftRows.map(({group, index}) => (group === "goals" ? goalTraits : spriteTraits)[index]);
+    // Play Together rebuilds the page, but a continuing baby did not go through StreamIn again.
+    // Keep the same clock for the source deadlines and the temporary copy made for a meal.
+    const clock = section.resumeRhythms?.traits;
+    const offset = Number.isFinite(clock?.origin) && clock.origin > 0 ? origin - clock.origin : -1;
+    const continued = offset >= 0 && offset <= 0xffffffff && Array.isArray(clock.deadlines) &&
+      clock.deadlines.length === rows.length && clock.deadlines.every((due, i) =>
+        Number.isSafeInteger(due) && due >= 0 && due <= Math.floor((milliseconds + offset) / 17) + rows[i].rate * 60);
+    if (continued) {
+      section.driftRows.forEach(({group, index}, i) => {
+        rows[i].drift = section.attitudes[group][index].drift;
+        rows[i].deadline = clock.deadlines[i];
+        rows[i].clockOffset = offset;
+      });
+    }
+    traitClock = () => ({origin: continued ? clock.origin : origin, deadlines: rows.map(row => row.deadline)});
     section.readDrifts = advance => {
       // Save the source row, never the temporary copy used by GetTraitValue2.
       // Incidental browser writes must not keep moving the next deadline.
@@ -3271,7 +3288,6 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
   // Rebuilding the house changes performance.now()'s origin. The first eligible
   // update is the unit *after* the deadline. A fresh visit still starts at zero.
-  const origin = doc.defaultView?.performance?.timeOrigin ?? globalThis.performance?.timeOrigin;
   const due = section?.resumeCareAt;
   const deadline = Number.isFinite(due) ? Math.ceil((due - origin) / 17) - 1 : 0;
   const careDeadline = deadline > 0 && deadline <= Math.floor(milliseconds / 17) + CARE_INTERVAL + 1 ? deadline : 0;
@@ -3336,6 +3352,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     const elapsed = marks => marks.length ? shellTicks(state) - marks[0] : null;
     const recent = (marks, rule) => marks?.slice(0, rule.high + 1).map(frame => shellTicks(state) - frame);
     section.biorhythms = () => ({
+      traits: traitClock?.(),
       active: state.priorUpdates + state.ticks + state.carriedTicks,
       run: Math.min(EARLY_VISIT_UPDATES, state.priorRunUpdates + state.developmentTicks),
       want: state.want && {concept: state.want.concept, strength: state.want.strength, elapsed: shellTicks(state) - state.want.start},
