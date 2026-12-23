@@ -46,7 +46,7 @@ function checkAdoption(data, catalog, matches) {
     throw new Error("Choose a Babyz Reframed adoption file.");
   }
   const {id, baby, development, diaper, illness, favoriteFood, favoriteToy, clothes, words} = data;
-  readAdoption(ADOPTION_PREFIX + id, JSON.stringify(baby));
+  const record = readAdoption(ADOPTION_PREFIX + id, JSON.stringify(baby));
   if (!only(development, ["stages", "minutes", "days", "age", "visits", "day", "diaperClock"]) ||
       !validDevelopment(development) || !validAge(development.age) || !validVisits(development.visits) ||
       !Number.isInteger(development.day) || development.day < 0 || development.day > 365 ||
@@ -80,6 +80,7 @@ function checkAdoption(data, catalog, matches) {
       throw new Error("The baby's learned words do not match this house.");
     }
   }
+  return record;
 }
 
 export function adoptionData(storage, source, id, catalog, matches, day, savedTime) {
@@ -142,8 +143,8 @@ export async function readAdoptionFile(file, storage, catalog, matches, identify
   if (bytes.byteLength !== file.size) throw new Error("The whole adoption file could not be read.");
   const data = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
   if (typeof data?.baby?.name === "string") identify?.(typedBookName(data.baby.name));
-  checkAdoption(data, catalog, matches);
-  const {id, baby} = data, name = importName(storage, baby.name);
+  const baby = checkAdoption(data, catalog, matches);
+  const {id} = data, name = importName(storage, baby.name);
   const additions = [[ADOPTION_PREFIX + id, JSON.stringify({...baby, name})]];
   for (const [field, keyOf] of Object.entries(fields)) {
     if (Object.hasOwn(data, field)) additions.push([keyOf(id), JSON.stringify(data[field])]);

@@ -346,15 +346,21 @@ def check(game, all_forms=False):
     module = PeFile(game / "Resource/BabyzRez.dll")
     model, _, _ = stock_headshot(game, module)
     forms = APPEARANCES if all_forms else (APPEARANCES[0], APPEARANCES[-1])
-    first = None
+    transfers = []
     for index, form in enumerate(forms):
         words = [[7, [3, 5], 90], [9, [3], 20]] if index % 2 else []
         original, changed = AdoptionTransferTests().check_transfer(module, form, words, model=model)
-        if index == 0:
-            first = changed
+        transfers.append((original, changed))
         print(f"{form} matched {compare(exe, original)} bytes before import "
               f"and {compare(exe, changed)} after play and a retake.")
-    print(f"Two babies and portraits matched {compare(exe, paired(first, changed))} bytes.")
+    # Retakes have a different picture, body length and time of last play.
+    # Exercise both the two-retake case and a dependent with an older save.
+    pairs = [(transfers[0][1], transfers[-1][1])]
+    if all_forms:
+        pairs = [(after, before) for (_, after), (before, _) in zip(transfers[::2], transfers[1::2], strict=True)]
+        pairs.extend((a[1], b[1]) for a, b in zip(transfers[::4], transfers[::-4], strict=True))
+    for first, second in pairs:
+        print(f"Two babies and portraits matched {compare(exe, paired(first, second))} bytes.")
 
 
 if __name__ == "__main__":

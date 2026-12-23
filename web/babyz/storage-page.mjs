@@ -537,7 +537,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     sickness: 0, medicine: 0, illness: 0, chickenPox: 0, savedTime: now(),
   });
   const adoptionRecord = (name, choice = appearance, nativeId = baby.nativeId) => JSON.stringify({
-    version: 1, name, room, care: baby.care, nativeId,
+    version: 1, name, room, care: baby.care, adoptedTime: baby.adoptedTime, nativeId,
     appearance: choice || undefined, house: adoptionId !== first || undefined, dislikedFood: baby.dislikedFood,
     initialFatness: baby.initialFatness, seed: baby.seed, loadType: baby.loadType});
   function saveBaby(changes, savedTime = now()) {
@@ -627,7 +627,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   if (block || adoptionId || imported) {
     if (adoptionId) {
       recordKey = ADOPTION_PREFIX + adoptionId;
-      baby = {id: adoptionId, care: initialCare()};
+      const care = initialCare();
+      baby = {id: adoptionId, care, adoptedTime: care.savedTime};
     } else {
       const supplied = imported ? active : JSON.parse(block.textContent);
       original = imported ? supplied.save : decodeBabySave(supplied.save);
@@ -712,7 +713,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (found === undefined) said = UNUSABLE;
       else {
         kept = true;
-        if (found?.care) baby.care = found.care;
+        if (found?.care) {
+          baby.care = found.care;
+          baby.adoptedTime = found.adoptedTime;
+        }
         if (found?.save) baby.save = found.save;
         const fields = readCare();
         hasCare = !!fields;
@@ -890,7 +894,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (adoptionId || nativeLaunch || browserClock) records.set(babyzDevelopmentKey(baby.id), progressRecord());
     if (adoptionId) {
       if (naming || companion) {
-        const record = JSON.parse(pending.get(recordKey) ?? previous.get(recordKey));
+        const record = readAdoption(recordKey, pending.get(recordKey) ?? previous.get(recordKey));
         record.care.savedTime = now();
         adoptionFields(record.care);
         records.set(recordKey, JSON.stringify(record));
@@ -1711,9 +1715,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const seed = code ? code.seed || Math.max(1, random()) : previewSeed;
         // PetModule::CreateBaby draws a child script independently for each baby (PickFrom3, 0x6100b7).
         const loadType = 1 + (random() >> 2) % 3;
+        const care = initialCare(code?.fatness);
         portraits.push({appearance, seed, outfit, fatness: code?.fatness});
         additions.push([ADOPTION_PREFIX + id, JSON.stringify({version: 1, name: names[i], room, house: true,
-          care: initialCare(code?.fatness), initialFatness: code?.fatness,
+          care, adoptedTime: care.savedTime, initialFatness: code?.fatness,
           appearance, seed, loadType,
           dislikedFood: food === 108 ? undefined : food})]);
         if (outfit) additions.push([babyzClothesKey(id), JSON.stringify(outfit)]);

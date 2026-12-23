@@ -671,12 +671,23 @@ test("a refused first Save cannot commit an identity during a later meal", async
   assert.ok(JSON.parse(storage.getItem(key)).nativeId);
 });
 
-test("two named starters keep distinct .baby identities across rename, reloading and a full backup", async () => {
+function assertAdoptionTimes(bytes, adoptedTime, savedTime) {
+  const {bodyEnd} = readBabySaveParts(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (const at of [0x468, 0x46c, 0x474, bodyEnd - 34, bodyEnd - 21, bodyEnd - 17]) {
+    assert.equal(view.getInt32(at, true), adoptedTime, at.toString(16));
+  }
+  assert.equal(readCareFields(bytes).savedTime, savedTime);
+}
+
+test("two named starters keep distinct .baby identities and adoption times across rename, reloading and a full backup", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), key = "babyz:adoption:" + first;
   const downloads = [];
+  const adoptedTime = 1_000_000_000;
+  let time = adoptedTime;
   const open = (storage, confirm = () => true) => exportHouse(first, storage,
-    {confirm, download: file => downloads.push(file)});
+    {now: () => time, confirm, download: file => downloads.push(file)});
   const starter = storage => {
     const page = open(storage);
     assert.equal(page.exportBaby.hidden, true);
@@ -699,13 +710,20 @@ test("two named starters keep distinct .baby identities across rename, reloading
   assert.equal(downloads.length, 0);
   assert.equal(JSON.parse(storage.getItem(key)).nativeId, saved);
   const page = open(storage);
+  time += 60;
   page.feed({fullness: 69});
   const bytes = await take(page), uuid = bytes.slice(0x320, 0x330);
+  assertAdoptionTimes(bytes, adoptedTime, time);
+  const favorites = save => readSavedCare(save, savedBabyLayout(save).spotLists).favoriteToy;
+  assert.deepEqual(favorites(bytes), {concept: -1, time: adoptedTime});
+  const chosen = {concept: 92, time};
+  page.toy(chosen.concept, chosen.time);
   assert.notDeepEqual(uuid, adoptionUuid(first));
   assert.equal(readCareFields(bytes).fullness, 69);
   assert.equal(page.list.value, first);
   const record = JSON.parse(storage.getItem(key)), {nativeId} = record;
   assert.equal(nativeId, saved);
+  assert.equal(record.adoptedTime, adoptedTime);
   for (const bad of [{nativeId: first}, {nativeId: null}, {nativeId: "0"}, {house: true},
                      {nativeId: (first[0] === "1" ? "2" : "1") + nativeId.slice(1)}]) {
     assert.throws(() => readAdoption(key, JSON.stringify({...record, ...bad})), /Invalid starter identity/);
@@ -714,20 +732,29 @@ test("two named starters keep distinct .baby identities across rename, reloading
   assert.deepEqual(adoptionUuid(nativeId), uuid);
   assert.equal(createBabyState(page.doc).relations.uuid, Buffer.from(uuid).toString("hex"));
   page.rename(BABY_NAMES.other);
+  time += 60;
   const again = await take(open(storage));
+  assertAdoptionTimes(again, adoptedTime, time);
+  assert.deepEqual(favorites(again), chosen);
   assert.equal(readBabySave(again), BABY_NAMES.other);
   assert.deepEqual(again.slice(0x320, 0x330), uuid);
   const {file} = await exportBabyzBackup({storage}), other = memoryStorage();
   await restoreBabyzBackup({file, storage: other, houseFirst: first});
+  time += 60;
   const restored = open(other);
-  assert.deepEqual((await take(restored)).slice(0x320, 0x330), uuid);
+  const copy = await take(restored);
+  assertAdoptionTimes(copy, adoptedTime, time);
+  assert.deepEqual(copy.slice(0x320, 0x330), uuid);
   restored.transfer.click();
   const portable = JSON.parse(await downloads.pop().text());
+  assert.equal(portable.baby.adoptedTime, adoptedTime);
+  assert.equal(portable.baby.care.savedTime, time);
   assert.equal(portable.baby.nativeId, undefined);
   assert.notDeepEqual(adoptionUuid(portable.id), uuid);
   const second = memoryStorage();
   starter(second);
   const separate = await take(open(second));
+  assertAdoptionTimes(separate, time, time);
   assert.notDeepEqual(separate.slice(0x320, 0x330), uuid);
   assert.deepEqual(savedBabyLayout(bytes).attitudes, savedBabyLayout(separate).attitudes);
   // Both houses index the starter by the stock model. A matching name is not an identity check.
@@ -924,6 +951,42 @@ test("a starter whose export identity cannot be kept stays playable without down
   assert.equal(readCareFields(new Uint8Array(await files[0].arrayBuffer())).fullness, 60);
 });
 
+test("an older adoption keeps the last known time from before its first transfer or care save", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const key = "babyz:adoption:" + first;
+  let time = 1_000_000_000;
+  const open = (target = storage) => exportHouse(first, target,
+    {now: () => time, confirm: () => true, download: file => files.push(file)});
+  const start = open();
+  start.appearance.value = "AB";
+  start.rename(BABY_NAMES.source);
+  const legacy = JSON.parse(storage.getItem(key));
+  delete legacy.adoptedTime;
+  storage.setItem(key, JSON.stringify(legacy));
+  time += 60;
+  const page = open();
+  page.transfer.click();
+  const file = files.pop(), data = JSON.parse(await file.text());
+  assert.equal(data.baby.adoptedTime, legacy.care.savedTime);
+  assert.equal(data.baby.care.savedTime, time);
+  time += 60;
+  page.feed({fullness: 60});
+  assert.equal(JSON.parse(storage.getItem(key)).adoptedTime, legacy.care.savedTime);
+  time += 60;
+  page.exportBaby.click();
+  assertAdoptionTimes(new Uint8Array(await files.pop().arrayBuffer()), legacy.care.savedTime, time);
+
+  for (const original of [true, false]) {
+    const other = memoryStorage();
+    if (!original) delete data.baby.adoptedTime;
+    await open(other).importBaby(original ? file : new File([JSON.stringify(data)], file.name));
+    const expected = original ? legacy.care.savedTime : data.baby.care.savedTime;
+    assert.equal(JSON.parse(other.getItem("babyz:adoption:" + data.id)).adoptedTime, expected);
+    open(other).exportBaby.click();
+    assertAdoptionTimes(new Uint8Array(await files.pop().arrayBuffer()), expected, time);
+  }
+});
+
 test("quota rescue exports a named starter's pending meal and clothes with the same native identity", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
   let time = 1_000_000_000;
@@ -1104,19 +1167,26 @@ test("an experimental solo transfer needs consent and the current adoption, and 
   assert.equal(downloads[1].name, readBabySave(copy) + ".baby");
 });
 
-test("each twin leaves the house in an adopted solo .baby file with its own identity", async () => {
+test("each twin leaves the house in an adopted solo .baby file with its own identity and adoption time", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
-  const open = () => exportHouse(first, storage, {confirm: () => true, download: file => downloads.push(file)});
+  const adoptedTime = 1_000_000_120;
+  let time = adoptedTime - 120;
+  const open = () => exportHouse(first, storage,
+    {now: () => time, confirm: () => true, download: file => downloads.push(file)});
   const start = open();
+  time = adoptedTime;
   start.code("1-bbaa-aaas-gbe", BABY_NAMES.other, BABY_NAMES.source);
+  time += 60;
   const page = open();
   const sibling = page.list.options.find(option => option.textContent === BABY_NAMES.source);
   assert.ok(sibling, start.status());
   async function checkExport(current, name) {
     const id = current.list.value;
+    time += 60;
     current.exportBaby.click();
     assert.equal(downloads.length, 1, current.status());
     const bytes = new Uint8Array(await downloads.pop().arrayBuffer());
+    assertAdoptionTimes(bytes, adoptedTime, time);
     assert.equal(readBabySave(bytes), name);
     assert.deepEqual(bytes.slice(0x320, 0x330), adoptionUuid(id));
     assert.equal(bytes[0x430], 1);

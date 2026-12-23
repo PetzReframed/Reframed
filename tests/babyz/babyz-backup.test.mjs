@@ -320,6 +320,20 @@ async function unidentifiedStarter() {
   return {first, key, starter, storage, source, nativeId, hit};
 }
 
+test("a damaged adoption clock cannot replace the current household", async () => {
+  const {key, starter, storage} = await unidentifiedStarter();
+  const before = babyzEntries(storage);
+  for (const adoptedTime of [null, -1, 0x80000000, 2.5, "123"]) {
+    const entries = [[key, JSON.stringify({...starter, adoptedTime})]];
+    await assert.rejects(exportBabyzBackup({storage: memoryStorage(entries)}), /adoption/);
+    const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+    const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+      settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
+    await assert.rejects(restoreBabyzBackup({file, storage}), /adoption/);
+    assert.deepEqual(babyzEntries(storage), before);
+  }
+});
+
 test("an imported visitor cannot carry a meeting with an unidentified first baby to a namesake's UUID", async () => {
   const {first, key, storage, source, nativeId, hit} = await unidentifiedStarter();
   const guest = fullBaby({role: "other", uuid: new Uint8Array(16).fill(27), relations: []});

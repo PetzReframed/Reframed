@@ -360,6 +360,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Downloading a baby could change the adoption date](bugs/port/adoption-clock.md)
+
 - [A restored toy could fall at the wrong speed](bugs/port/imported-toy-gravity.md)
 
 - [A baby forgot its last seat cry when the play group changed](bugs/port/seat-cries-after-group-change.md)
