@@ -528,6 +528,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A quick second pickup could skip the lift](bugs/port/interrupted-lift.md) | Release a baby above the floor and catch it again to see the lift change with its pose. |
 | [A baby could miss a toy offered just after landing](bugs/port/offer-clock.md) | Babies sample the hand at the same time even when put down on different updates. |
 | [A baby in a high chair could turn toward the Record Player](bugs/port/music-listeners.md) | High chairs keep their babies out of the room's music events. A listener on the floor follows the player when it moves. |
+| [Babies could react to a song that never started](bugs/port/silent-record-start.md) | A record can be retried if playback is blocked. Babies wait for the music before they react. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

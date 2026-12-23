@@ -121,7 +121,7 @@ function cabinetFixture(svg, occupied) {
 // (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
 // dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
 function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, firstSpin = 5, grip = 1,
-                     AudioContext, buttons = false,
+                     AudioContext, waitForAudio = false, buttons = false,
                      house = false, kitchen = false, lateFridge = false, occupiedShelf = false, narrow = false,
                      memory = new Map(), travel = false, occupied = [], lateChest = false, furnished = false} = {}) {
   const files = ["One.mid", "Two.mid", "Three.mid"];
@@ -208,9 +208,17 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   const pending = new Set(), audios = [], saves = [], events = [], pushes = [], sprites = [];
   const handEvents = [];
-  class Audio {
-    constructor(src) { Object.assign(this, {src, paused: true, ended: false}); audios.push(this); }
-    play() { this.paused = false; return Promise.resolve(); }
+  class Audio extends EventTarget {
+    constructor(src) { super(); Object.assign(this, {src, paused: true, ended: false}); audios.push(this); }
+    play() {
+      this.paused = false;
+      this.dispatchEvent(new Event("play"));
+      return new Promise((resolve, reject) => {
+        this.fail = reject;
+        this.begin = () => { this.dispatchEvent(new Event("playing")); resolve(); };
+        if (!waitForAudio) this.begin();
+      });
+    }
     pause() { this.paused = true; }
   }
   if (stored !== null) memory.set(COLORS_KEY, JSON.stringify(stored));
@@ -828,6 +836,69 @@ test("imported songs join the cabinet in colour order and reset its scrolling ra
   scroll(60);
   assert.equal(room.title(room.slots[0]), room.songs[0].banner);
   assert.equal(storage.getItem(COLORS_KEY), initial);
+});
+
+test("a blocked stock song stays silent until a successful retry and announces only once after buffering", async () => {
+  const room = familyRoom({waitForAudio: true});
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  const detail = {};
+  room.player.dispatchEvent(new CustomEvent("babyz-toy-sprite", {detail}));
+  const [first] = room.audios;
+  assert.equal(first.paused, false);
+  assert.equal(detail.sprite.playing(), false);
+  room.rightPress([100, 200]);
+  assert.equal(room.audios.length, 1);
+  room.update(100);
+  assert.deepEqual(room.pushes, []);
+  first.fail(new DOMException("Playback blocked", "NotAllowedError"));
+  await Promise.resolve();
+  assert.ok(first.paused && !detail.sprite.playing());
+  assert.equal(room.href(room.needle), "#record-needle-10");
+  assert.equal(room.pending(), 1); // Only the disc spins.
+  room.rightTap([100, 200]);
+  const retry = room.audios[1];
+  assert.equal(retry.src, first.src);
+  assert.deepEqual(room.pushes, []);
+  retry.begin();
+  assert.equal(detail.sprite.playing(), true);
+  assert.equal(room.href(room.needle), "#record-needle-11");
+  room.update(97);
+  retry.dispatchEvent(new Event("playing"));
+  room.update();
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [13, [80, 180]]]);
+});
+
+test("late stock playback after leaving the room or changing discs cannot announce or stop a new song", async () => {
+  const room = familyRoom({house: true, waitForAudio: true});
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  room.hide(true);
+  room.audios[0].begin();
+  assert.ok(room.audios[0].paused);
+  assert.deepEqual(room.pushes, []);
+  assert.equal(room.pending(), 0);
+  room.hide(false);
+  room.rightPress([100, 200]);
+  room.press([55, 163], 1500);
+  room.move([220, 20], 1600);
+  room.release([220, 20], 1700);
+  room.press([260, 20], 1800);
+  room.move([55, 163], 1900);
+  room.release([55, 163], 2000);
+  const [, old, next] = room.audios;
+  assert.ok(old.paused);
+  assert.equal(next.src, room.records[1].dataset.audio);
+  old.dispatchEvent(new Event("playing"));
+  assert.deepEqual(room.pushes, []);
+  next.begin();
+  old.fail(new DOMException("Disc removed", "AbortError"));
+  await Promise.resolve();
+  assert.ok(!next.paused);
+  room.update(98);
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [13, [80, 180]]]);
 });
 
 test("a blocked MIDI waits for sound before announcing music and can be deleted during startup", () => {

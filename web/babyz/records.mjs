@@ -325,7 +325,11 @@ export function bindRecords(doc, clock = globalThis) {
     if (record === onTurntable) nextTurn = step;
     step();
   }
-  const playing = () => Boolean(audio) && (audio.playing ?? (!audio.paused && !audio.ended));
+  // Stock audio can clear paused while still loading. Keep a second press from
+  // restarting it, but let babies hear it only after the browser starts playback.
+  let announced = false;
+  const requested = () => Boolean(audio) && (audio.playing ?? (!audio.paused && !audio.ended));
+  const playing = () => announced && requested();
   // The player sends events about itself to every character with the empty sprite as the second sprite, which entry
   // playback gives the baby of the room the player is in (web/babyz/entry-playback.mjs pushed). Its draw point is the
   // middle of its drawn rectangle (XSprite::GetDrawPoint, VA 0x42c6e0). The event carries the player as its sprite,
@@ -357,6 +361,7 @@ export function bindRecords(doc, clock = globalThis) {
     // (VA 0x6392f8).
     dispatch("babyz-record-scratch", playerNode);
     audio?.pause();
+    announced = false;
     const bytes = custom.get(onTurntable.file);
     audio = bytes ? createRecordAudio(readRecordScore(bytes), clock) : new clock.Audio(onTurntable.audio);
     doc.dispatchEvent(new CustomEvent("babyz-audio", {detail: {audio, group: "music"}}));
@@ -364,13 +369,17 @@ export function bindRecords(doc, clock = globalThis) {
     clock.clearTimeout(updateTimer);
     updateTimer = null;
     updates = 0;
-    if (bytes) track.addEventListener("play", () => {
-      if (audio === track && track.playing) announceSong();
+    // The MIDI adapter emits play only after its audio context has resumed.
+    // Stock media emits playing again after buffering, still for the same song.
+    track.addEventListener(bytes ? "play" : "playing", () => {
+      if (audio !== track || !requested()) return;
+      announced = true;
+      announceSong();
     }, {once: true});
     track.play().catch(error => {
+      if (audio === track) stopPlaying();
       if (error.name !== "AbortError") console.warn("Family Room song:", error);
     });
-    if (!bytes) announceSong();
   }
   function announceSong() {
     needlePlays();
@@ -927,12 +936,12 @@ export function bindRecords(doc, clock = globalThis) {
       const mounted = item === body && onTurntable && inside(drawnRect(onTurntable), point);
       if (!mounted && !inside(drawnRect(item), point)) continue;
       if (button === 2) {
-        if (item === body && onTurntable && !playing() && inside(player, point)) startPlaying();
+        if (item === body && onTurntable && !requested() && inside(player, point)) startPlaying();
         return;
       }
       const record = mounted ? onTurntable : item;
       if (mounted) {
-        wasPlaying = playing();
+        wasPlaying = requested();
         onTurntable = nextTurn = null;
         stopPlaying();
       }
