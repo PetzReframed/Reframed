@@ -18,10 +18,10 @@ from tools.babyz.nursery_inventory import NURSERY_MODULE
 
 def compare(game):
     from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_PROT_READ, UC_PROT_EXEC, UC_PROT_WRITE
-    from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP
+    from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
     # Include both endpoints of two expressions as well as ordinary pose frames.
-    numbers = [0, 1, 37, 626, 629, 1123, 4664, 4906]
+    numbers = [0, 1, 37, 626, 629, 1123, 4625, 4664, 4906]
     module = PeFile(game / "Resource/BabyzRez.dll")
     poses = frame_poses(module, numbers)
     colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
@@ -32,7 +32,7 @@ def compare(game):
 
     exe = PeFile(game / "Babyz.exe")
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
-    for page in (0x47e000, 0x47f000, 0x480000, 0x486000, 0x487000, 0x48e000, 0x4f0000,
+    for page in (0x47e000, 0x47f000, 0x480000, 0x486000, 0x487000, 0x488000, 0x48e000, 0x4f0000,
                  0x4b8000, 0x6cc000, 0x4c1000, 0x427000):
         offset = exe.rva_offset(page - 0x400000, 4096)
         cpu.mem_map(page, 4096, UC_PROT_READ | UC_PROT_EXEC)
@@ -140,6 +140,32 @@ def compare(game):
                         expected.append(struct.unpack("<3i", cpu.mem_read(result, 12)))
                     bases.append([number, dict(yaw=yaw, roll=roll, tilt=tilt, headTurn=head, torsoTurn=torso), expected])
 
+    # Run the four body-part passes of GetCartesianCoordinates on the same
+    # prepared CU frames as the browser, stopping before actor tilt and scale.
+    # Key balls 2 and 9–11 are the neck, belly and two shoulders.
+    put(appearance + 0xa88 + 2 * 4, 81)
+    put(appearance + 0xa88 + 9 * 4, 4, 94, 95)
+    put(vector + 0x67c, result)
+    put(stack - 0x184, model)
+    put(stack - 0x34, vector)
+    put(stack - 0xc, count)
+    put(stack + 8, state)
+    rotations = []
+    still = (0, 0, 0)
+    for number in (0, 1123, 4625):
+        pose = b"".join(struct.pack("<3h3bx", *ball) for ball in stock["frames"][str(number)]["frame"])
+        for head, arm, torso in (((43, 7, 0), still, still), (still, (13, 29, -3), still),
+                                 (still, still, (19, 2, 0)), ((-43, -7, 6), (-13, -29, 3), (-19, -2, 4))):
+            cpu.mem_write(result, pose)
+            put(state + 0x54, *head, *still, *arm, *torso)
+            cpu.reg_write(UC_X86_REG_EBP, stack)
+            cpu.reg_write(UC_X86_REG_ESP, stack - 0x200)
+            cpu.emu_start(0x487d30, 0x4883ce, count=100000)
+            if cpu.reg_read(UC_X86_REG_EIP) != 0x4883ce:
+                raise ValueError("Original body rotations did not finish")
+            points = list(struct.iter_unpack("<3h4x", cpu.mem_read(result, len(pose))))
+            rotations.append([number, dict(headTurn=head, armTurn=arm, torsoTurn=torso), points])
+
     checks = []
     for connection in ([], [(123, 124)], [(123, 124), (123, 47)], [(124, 123), (48, 124)]):
         for parent in (4, 48, 47, 63):
@@ -160,9 +186,17 @@ def compare(game):
     script = """
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {drawBabyFrame, houseAppearance} from "./web/babyz/live-models.mjs";
+import {drawBabyFrame, houseAppearance, unpackFrame} from "./web/babyz/live-models.mjs";
 import {eyeBasis, projectBallModel, savedAttachmentTurns} from "./web/babyz/ball-model-drawing.mjs";
-const [stock, rows, checks, enlarged, bases] = JSON.parse(readFileSync(0));
+const [stock, rows, checks, enlarged, bases, rotations] = JSON.parse(readFileSync(0));
+for (const [number, angles, expected] of rotations) {
+  const frame = unpackFrame(stock.frames[number].frame, stock.baseBallCount);
+  const {points} = projectBallModel({...stock, ...angles, frame, balls: stock.balls.slice(0, stock.baseBallCount),
+    tilt: 0, scales: {points: 256, balls: 256}});
+  for (const [ball, xyz] of expected.entries()) {
+    assert.deepEqual(points[ball], xyz, JSON.stringify({number, angles, ball}));
+  }
+}
 const model = houseAppearance(stock, "BRB", null, 1);
 for (const number of Object.keys(model.frames)) drawBabyFrame(model, Number(number));
 for (const [number, angles, expected] of bases) {
@@ -206,12 +240,13 @@ for (const [saved, positions] of rows) {
   }
 }
 """
-    data = [{**packed_form(stock), "appearances": house}, rows, checks, enlarged, bases]
+    data = [{**packed_form(stock), "appearances": house}, rows, checks, enlarged, bases, rotations]
     subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(data), text=True, check=True,
                    cwd=Path(__file__).resolve().parents[2], timeout=15)
     print(f"Matched {len(numbers) * len(rows)} faces against the original movement and projection routines.")
     print(f"Matched {len(enlarged) * len(house['forms'])} body size settings against FirstTimeBallMods.")
     print(f"Matched {len(bases)} pairs of eye directions against CalcEyeDir.")
+    print(f"Matched {count * len(rotations)} ball positions against the original body rotations.")
     print(f"Matched {2 * len(checks)} attachments against the original body area and turn rules.")
 
 
