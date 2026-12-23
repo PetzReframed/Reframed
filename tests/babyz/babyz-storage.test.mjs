@@ -4694,6 +4694,41 @@ test("restoring playmate memory permits a known introduction but protects origin
   assert.deepEqual(readKeptBaby(storage, id).save, original);
 });
 
+test("switching a stock baby to Default keeps its imported copy from inheriting a playmate's memories", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];
+  const open = () => exportHouse(first, storage, {confirm: () => true, download: file => files.push(file)});
+  const start = open();
+  start.appearance.value = "AB";
+  start.rename(BABY_NAMES.source);
+  const page = open();
+  page.exportBaby.click();
+  assert.equal(files.length, 1, page.status());
+  const bytes = new Uint8Array(await files[0].arrayBuffer()), uuid = bytes.slice(0x320, 0x330);
+  const key = savedBabyRelations(bytes, savedBabyLayout(bytes)).uuid;
+  assert.equal(housePlaymates(storage, first).get(key), first);
+  const manager = fileManagerHouse(first, storage);
+  const copy = await manager.files.add(files[0]);
+  const peer = fullBaby({role: "other", uuid: new Uint8Array(16).fill(37),
+    relations: [{uuid, value: 65, lastInteraction: 123}]});
+  const friend = await manager.files.add(new File([peer], readBabySave(peer) + ".baby"));
+  assert.deepEqual([...housePlaymates(storage, first).values()], [friend.id]);
+
+  const edit = open();
+  edit.appearance.value = "";
+  edit.rename(BABY_NAMES.source);
+  const changed = open();
+  assert.equal(changed.appearance.value, "");
+  assert.deepEqual([...housePlaymates(storage, first).values()], [friend.id]);
+  changed.switch(copy.id);
+  const guest = roomPage("Playroom");
+  const visit = fileManagerHouse(first, storage, {bindPlaymates(doc, {bind}) {
+    assert.ok(bind(guest.doc, friend.id));
+  }});
+  const partner = createBabyState(visit.doc);
+  assert.equal(partner.relations.uuid, key);
+  assert.equal(createBabyState(guest.doc).relations.has(partner), false);
+});
+
 test("a basic-care import reserves its playmate UUID at Grandma's without authorizing a meeting", async () => {
   const first = await sha256(authoredBaby()), uuid = Uint8Array.from({length: 16}, (_, i) => i + 1);
   const basic = authoredBaby({role: "visitor", uuid}), complete = fullBaby({role: "other", uuid});

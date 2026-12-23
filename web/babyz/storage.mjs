@@ -307,11 +307,12 @@ export function housePlaymates(storage, first) {
   const ids = new Map();
   for (const {id, save, appearance, nativeId} of houseRecords(storage, first)) {
     const identity = id === first ? nativeId : id;
-    const bytes = save ? save.subarray(0x320, 0x330) : appearance && identity && adoptionUuid(identity);
+    const bytes = save ? save.subarray(0x320, 0x330) : identity && adoptionUuid(identity);
     if (!bytes || !bytes.some(Boolean)) continue;
     const uuid = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-    // Basic-care imports reserve their checked header UUID even without a readable meeting list.
-    const eligible = !ids.has(uuid) && (!save || savedPlaymates(save));
+    // Basic-care imports and adoptions switched to Default keep their IDs.
+    // Neither can transfer meetings, but another copy must not inherit them.
+    const eligible = !ids.has(uuid) && (save ? savedPlaymates(save) : appearance);
     ids.set(uuid, eligible ? id : null);
     if (ids.size > 256) return new Map();
   }
