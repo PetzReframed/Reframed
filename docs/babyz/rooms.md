@@ -326,9 +326,9 @@ So a baby in the hand is drawn over every toy, and a baby on the floor over each
 - A toy that is part of the room's picture, because the page cannot carry it, lies under the baby and under every carried toy.
 - The bubbles lie over everything in the room. In the original a baby in the hand has the bubbles' offset, so the lower of the two is drawn last.
 - The pages apply byte `0x4404` to grabs, hanging clocks and pictures, the baby's lift and the food and block interactions above. Food a baby spits out can leave a [stain after a short delay](feeding.md#after-hand-feeding-on-the-floor).
-- The order starts anew each time the player enters a room. The original keeps the list of a room it left and sorts it again fully, which can differ only for sprites with equal keys.
+- Rooms keep the last order of their props and toys for the life of the page. Rebuilding the whole house starts with the page order, which can change ties.
 
-**Checks.** The [draw order tests](../../tests/babyz/draw-order.test.mjs) cover the keys, overlapping toys, grabs and releases, a baby in the hand, falling toys, a toy in each baby's hands, a food bowl, a bucket and tower, low offsets, hidden drawings and entering a room. Tests of the [baby's drawing](../../tests/babyz/baby-drawing.test.mjs), the [live module](../../tests/babyz/live-models.test.mjs) and the [playback](../../tests/babyz/idle-goal.test.mjs) cover the parted frame. The playback tests also follow a baby through the food fight and both block landings. The [installation comparison](../../tests/babyz/test_installed_room_scenes.py) checks the marks and the two branches of `FixZFixes`. The order was read from the code and was not compared with the running original game.
+**Checks.** The [draw order tests](../../tests/babyz/draw-order.test.mjs) cover the keys, overlapping toys, grabs and releases, a baby in the hand, falling toys, a toy in each baby's hands, a food bowl, a bucket and tower, low offsets, hidden drawings and entering a room. Tests of the [baby's drawing](../../tests/babyz/baby-drawing.test.mjs), the [live module](../../tests/babyz/live-models.test.mjs) and the [playback](../../tests/babyz/idle-goal.test.mjs) cover the parted frame. The playback tests also follow a baby through the food fight and both block landings. The [installation comparison](../../tests/babyz/test_installed_room_scenes.py) checks the marks and the two branches of `FixZFixes`. With `BABYZ_GAME_DIR` and `unicorn==2.1.4`, run `python -m tests.babyz.check_original_layers`. The [comparison](../../tests/babyz/check_original_layers.py) runs the original depth sort on 864 lists and checks another 48 arrangements with two simultaneous links among three characters above a fixed layer. It supplies rectangles and a level floor. It does not verify the rectangles in the running game.
 
 ### The closets
 
@@ -561,6 +561,7 @@ Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to
 
 | Bug | Summary |
 | --- | --- |
+| [Overlapping toys traded places on a return visit](bugs/port/equal-depth-on-return.md) | Toys at the same depth keep their order on a room change. |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |
 | [Changing layouts hid moved toys](bugs/port/first-fill-toys-between-layouts.md) | A toy moved in the larger house can return to its saved place in the smaller house. |
 | [Cabinet doors closed on reload](bugs/port/cabinet-door-state.md) | The medicine cabinet also closed on leaving the room. Its doors now remember the last setting. |

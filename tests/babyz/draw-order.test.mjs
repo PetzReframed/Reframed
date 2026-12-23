@@ -556,6 +556,31 @@ test("a hidden toy, a closet and a baby that the crib or the chair holds have no
   assert.deepEqual(order(scene), []);
 });
 
+test("returning to a room keeps tied toys in their last order and sorts changed depths fully", () => {
+  const ball = drawing("ball", {at: [5, 5]}), doll = drawing("doll", {at: [0, 5]});
+  const home = room([ball, doll]).scene, away = room([drawing("other")]).scene;
+  away.hidden = true;
+  const update = page(home, away);
+  home.dataset.heldToy = "ball";
+  update();
+  delete home.dataset.heldToy;
+  update();
+  assert.deepEqual(order(home), ["doll", "ball"]);
+  function visitOtherRoom() {
+    [home.hidden, away.hidden] = [true, false];
+    update();
+    [home.hidden, away.hidden] = [false, true];
+    update();
+  }
+  visitOtherRoom();
+  assert.deepEqual(order(home), ["doll", "ball"]);
+  ball.firstElementChild.at[1] = 4;
+  update();
+  assert.deepEqual(order(home), ["doll", "ball"]);
+  visitOtherRoom();
+  assert.deepEqual(order(home), ["ball", "doll"]);
+});
+
 test("a room that the player enters is sorted anew", () => {
   const before = room([drawing("other")]).scene;
   const low = drawing("low", {at: [0, 5]}), high = drawing("high", {at: [5, 0]});

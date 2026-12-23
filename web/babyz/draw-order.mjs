@@ -48,6 +48,7 @@ function drawnRect(toy, frame) {
 
 export function bindDrawOrder(doc, clock = globalThis) {
   const scenes = Array.from(doc.querySelectorAll(".scene"));
+  const lastOrder = new WeakMap();
   // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
   let scene = null, slideFront, order = [], offsets = new WeakMap(), previous = new Map();
   // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
@@ -76,8 +77,11 @@ export function bindDrawOrder(doc, clock = globalThis) {
   }
   function update() {
     const shown = scenes.find(node => !node.closest("[hidden]"));
-    if (shown !== scene) {
-      [scene, order, offsets, previous] = [shown, [], new WeakMap(), new Map()];
+    const entered = shown !== scene;
+    if (entered) {
+      // RealGoToArea fully sorts the room's existing list. Keep its ties, then add returning babies last.
+      if (scene) lastOrder.set(scene, order.filter(view => !view.matches(".entry-centers")));
+      [scene, order, offsets, previous] = [shown, lastOrder.get(shown) ?? [], new WeakMap(), new Map()];
       slideFront = scene?.dataset.slide && scene.querySelector("img[data-slide-front]");
     }
     if (!scene) return;
@@ -167,7 +171,7 @@ export function bindDrawOrder(doc, clock = globalThis) {
     // A sprite that joins the room comes last (Host::AddAlpo, VA 0x5e669c).
     const kept = order.filter(view => sprites.has(view));
     const joined = views.filter(view => sprites.has(view) && !kept.includes(view));
-    const sorted = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length);
+    const sorted = sortSprites([...kept, ...joined].map(view => sprites.get(view)), entered || !order.length);
     order = sorted.map(({view}) => view);
     // A toy in the baby's hands is drawn with the baby, and the bubbles, whose offset is 20,000, lie over the toys.
     // HandleDodging keeps the chest on the side from which the baby approached it (0x558cda).
