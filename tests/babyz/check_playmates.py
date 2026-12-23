@@ -271,8 +271,14 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
               return frame.id.startsWith("chair-") && e + bx === x && f + by === y;
             }"""), (pose.get_attribute("href"), pose.get_attribute("transform"))
         visit(page, "Playroom")
-        # Freezing time before the entrance finishes skips the departure animation.
-        see_group(page, ())
+        # Leave room for the pickup and the first part of the flight before the
+        # drawing clears the left edge and the house loads a different baby.
+        scene = see_group(page, ())
+        page.wait_for_function("""() => {
+          const pose = document.querySelector("#room-entry-pose");
+          const rect = pose.getBoundingClientRect();
+          return rect.width && rect.left > pose.closest(".scene").getBoundingClientRect().left;
+        }""")
 
         # Send the baby on screen. Freeze the clock to see the hands and the
         # moving seat anchor before the house reloads with the next baby.
@@ -288,11 +294,12 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         anchor = """pose => {
           const frame = document.getElementById(pose.getAttribute("href").slice(1));
           const [x, y] = frame.dataset.landingBall.split(",").map(Number);
-          const point = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM());
+          const point = new DOMPoint(x, y).matrixTransform(pose.getCTM());
           return [point.x, point.y];
         }"""
         x, y = pose.evaluate(anchor)
-        page.clock.run_for(360)
+        page.clock.run_for(240)
+        expect(scene.locator("[data-pickup-hand]")).to_have_count(2)
         left, up = pose.evaluate(anchor)
         assert left < x and up < y, (x, y, left, up)
         with page.expect_navigation(timeout=60000):
