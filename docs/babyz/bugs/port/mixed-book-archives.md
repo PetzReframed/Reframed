@@ -8,4 +8,6 @@ The [shared importer](../../../../web/shared/browser-file-import.js) groups file
 
 When an upload mixes sources of books or pictures, matching a gallery filename alone could select a photo just added from another archive. A page without a matching file keeps its caption and missing filename for **Find**.
 
+The same mix-up could happen between two Baby Book folders in one upload or ZIP. A snapshot marked `§` belongs to its book's folder. The importer now checks how many folders contain books before resolving those pages. When several folders contain books, an absent snapshot stays missing even if an earlier folder added a matching gallery name like `Walk (2).bmp`. Uploading one book on its own still allows a match in the existing gallery.
+
 The [File Manager checks](../../../../tests/babyz/babyz-local-files.test.mjs) use generated books and photos in ZIPs with the same name and modification time. They cover both upload orders, a missing image, loose files, separate baby and book archives and the existing BabyPix layout.

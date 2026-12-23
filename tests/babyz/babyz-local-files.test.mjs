@@ -833,6 +833,50 @@ test("independent BabyPix archives keep their own photos and import spare bitmap
   }
 });
 
+test("sibling Baby Books in a folder or one ZIP never borrow missing snapshots from each other", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const other = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const garden = bitmapFile(), walk = bitmapFile({seed: 2});
+  const folder = name => "Saved/Baby Book/" + name;
+  const complete = writeBabyBook([{reference: OWN + "Garden.bmp", caption: "Outside"},
+    {reference: OWN + "Walk.bmp", caption: "A walk"}]);
+  const missing = writeBabyBook([{reference: OWN + "garden.BMP", caption: "First"},
+    {reference: OWN + "Walk (2).bmp", caption: "Second"}]);
+  for (const zipped of [false, true]) for (const reverse of [false, true]) {
+    const page = housePage(), {view} = page, gallery = await page.gallery();
+    // The first book's walk must take a numbered name, which the other book also mentions.
+    await gallery.keep({name: "Walk.bmp", bytes: bitmapFile({seed: 3})});
+    const entries = [[folder(BABY), BABY + ".babybook", complete], [folder(BABY), "Garden.bmp", garden],
+      [folder(BABY), "Walk.bmp", walk], [folder(other), other + ".babybook", missing]];
+    if (reverse) entries.reverse();
+    await page.open();
+    if (zipped) await uploadArchives(view, [archive(entries.map(([path, name, bytes]) => [path + "/" + name, bytes]))]);
+    else {
+      view.upload(entries.map(row => inFolder(...row)));
+      await localFilesIdle(view);
+    }
+    assert.equal(view.question(), null);
+    assert.deepEqual(loadBook(page.storage, other), [{photo: null, caption: "First", missing: "garden.BMP"},
+      {photo: null, caption: "Second", missing: "Walk (2).bmp"}]);
+    const [one, two] = loadBook(page.storage, BABY);
+    const items = new Map((await gallery.items()).map(item => [item.key, item]));
+    assert.equal(items.size, 3);
+    assert.equal(two.photo.key, "walk (2).bmp");
+    assert.deepEqual(await gallery.file(items.get(one.photo.key)), garden);
+    assert.deepEqual(await gallery.file(items.get(two.photo.key)), walk);
+  }
+});
+
+test("a single Baby Book can still find its own snapshot uploaded to the gallery earlier", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), {view} = page, gallery = await page.gallery();
+  const {key, id} = await gallery.keep({name: "Garden.bmp", bytes: bitmapFile()});
+  await page.open();
+  view.upload([folderBook("Saved", BABY, [OWN + "garden.BMP"])]);
+  await localFilesIdle(view);
+  assert.deepEqual(loadBook(page.storage, BABY), [{photo: {key, id, own: true}, caption: "Page 1"}]);
+});
+
 test("a book ZIP without BabyPix takes snapshots only from its own archive in either order", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const other = readBabySaveParts(authoredBaby({role: "other"})).name;

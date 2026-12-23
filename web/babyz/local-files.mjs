@@ -132,6 +132,10 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       // A numbered photo must leave every explicit filename free, including those in later folders.
       const given = {reserved: new Set(names.map(lower)), left: names.length};
       if (!books || !names.some(name => /\.babybook$/i.test(name))) return given;
+      if (rows) {
+        const bookRows = rows.filter(row => /\.babybook$/i.test(row.file.name));
+        given.separateBooks = new Set(bookRows.map(row => JSON.stringify(row.path))).size > 1;
+      }
       // A book ZIP can contain just the book and its own snapshots, without BabyPix.
       if (rows?.some(row => row.archiveIndex)) {
         given.archives = new Map(rows.map(row => [row.file, row.archiveIndex]));
@@ -235,13 +239,19 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       for (const file of book.pix?.keys() ?? []) reserved.add(file);
       const chosen = new Map(), adding = [];
       // A book and BabyPix can each have their own bitmap of the same name.
-      const source = page => page.external === undefined ? lower(page.file) : page.external;
+      function source(page) {
+        if (page.external !== undefined) return page.external;
+        const file = lower(page.file);
+        // A sibling book may already have put its own snapshot in the gallery,
+        // even under a numbered name. Only this folder can supply a § picture.
+        return page.own && (book.pix || book.separateBooks) && !bitmaps.has(file) ? null : file;
+      }
       for (const page of book.pages) {
         const file = source(page);
         if (file === null || chosen.has(file)) continue;
         const bitmap = page.external ?? bitmaps.get(file);
         // In a mixed upload even a numbered gallery name could come from a different archive.
-        if (!bitmap && (book.mixed || (page.own && book.pix))) continue;
+        if (!bitmap && book.mixed) continue;
         const pending = bitmap && adding.find(item => lower(item.bitmap.name) === lower(bitmap.name));
         if (pending && same(pending.bitmap.bytes, bitmap.bytes)) {
           pending.files.push(file);
@@ -326,7 +336,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
             if (page.external) page.external.used = true;
           }
         }
-        given.books.push({file: file.name, name, pages, pix, archive, mixed: group.mixed});
+        given.books.push({file: file.name, name, pages, pix, archive, mixed: group.mixed, separateBooks: group.separateBooks});
         return;
       }
       if (!/\.bmp$/i.test(file.name)) throw new BabyzFileError("kind",
