@@ -906,6 +906,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         const hit = drawing.babies && [...drawing.babies].find(([view, baby]) =>
           view !== detail.thrower && inside(baby.rect, center));
         if (hit) {
+          // A direct hit sets the depth before the countdown starts (0x626b60–0x626b70).
+          toy.dataset.foodSplat = "";
           hit[1].foodHit?.(detail.thrower);
           settle();
           return true;
@@ -921,10 +923,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // PopScriptOnHoldPoint precedes the two SetFudgerNow calls, so each new scale shows on
       // the next update. The fifth frame draws before the sprite is deleted (0x5f331b, 0x5f34bb).
       if (step === 0) doc.dispatchEvent(new Event("babyz-food-splat"));
+      else if (step === 1) toy.dataset.foodSplat = "";
       else if (step === 6) {
         toy.ownerSVGElement.remove();
         return;
-      } else if (step >= 2) {
+      } else {
         doc.dispatchEvent(new CustomEvent("babyz-food-frame", {detail: {portion: toy, step, width, height}}));
       }
       step++;

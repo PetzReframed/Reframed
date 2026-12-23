@@ -252,6 +252,26 @@ test("a baby in the hand is drawn over every toy", () => {
   assert.deepEqual(order(scene), ["toy", "baby"]);
 });
 
+test("a food splat rises above the hand and sorts across overlaps on every spreading frame", () => {
+  const serving = drawing("serving", {at: [10, 20]}), spoon = drawing("spoon", {at: [10, 20]});
+  const baby = drawing("baby", {kind: "entry-centers"});
+  const {scene} = room([serving, spoon, baby], {rect: [0, 0, 50, 100], offset: 50});
+  scene.dataset.heldToy = "spoon";
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["serving", "baby", "spoon"]);
+  serving.firstElementChild.dataset.foodSplat = "";
+  update();
+  assert.deepEqual(order(scene), ["baby", "spoon", "serving"]);
+  // A lifted baby also has offset 20,000. Its lower edge decides which one is in front.
+  delete scene.dataset.heldToy;
+  scene.baby.offset = 20000;
+  update();
+  assert.deepEqual(order(scene), ["spoon", "serving", "baby"]);
+  scene.baby.rect = [0, 0, 50, 25];
+  update();
+  assert.deepEqual(order(scene), ["spoon", "baby", "serving"]);
+});
+
 test("a falling toy is ordered by the ground below it", () => {
   const toy = drawing("toy", {at: [100, 20]});
   const {scene} = room([toy, drawing("baby", {kind: "entry-centers"})], {rect: [0, 0, 50, 100], offset: 50});

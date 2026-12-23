@@ -277,11 +277,14 @@ class InstalledFeedingTests(unittest.TestCase):
         self.assertEqual([self.slot(table, at) for at in (0x40, 0x78, 0x7c, 0x198, 0x384)],
                          [0x42c6e0, 0x42cb70, 0x642af6, 0x4e5b6b, 0x643791])
         self.same([(0x6265d4, "call", "0x4d5ed1"), (0x6265dc, "cmp", "dword ptr [eax + 0xa20], 0"),
+                   (0x6265f6, "mov", "dword ptr [edx + 0x8a8], 0x4e20"), (0x626603, "mov", "byte ptr [eax + 0x8b4], 1"),
                    (0x62670a, "call", "dword ptr [edx + 0x40]"), (0x626716, "cmp", "edx, dword ptr [eax]"),
                    (0x626740, "cmp", "edx, dword ptr [eax + 4]"), (0x626767, "cmp", "edx, dword ptr [eax]"),
                    (0x62678d, "cmp", "edx, dword ptr [eax + 4]"), (0x626795, "mov", "dword ptr [eax + 0xa20], 5"),
                    (0x6267a1, "push", "5"), (0x6267b5, "call", "dword ptr [eax + 0x384]"),
                    (0x6267ff, "mov", "dword ptr [eax + 0xa24], ecx"), (0x62681d, "mov", "dword ptr [ecx + 0xa2c], edx")])
+        # A hit on a baby sets the same depth and sort flag immediately, before the countdown.
+        self.same([(0x626b60, "mov", "dword ptr [ecx + 0x43f8], 0x4e20"), (0x626b70, "mov", "byte ptr [edx + 0x4404], 1")])
         # Decrement, delete at zero, otherwise give fudgers 27 and 26 offsets of 150 and -9
         # times six minus the remaining count. Oberon draws before collecting deleted sprites.
         self.same([(0x626613, "sub", "edx, 1"), (0x626619, "mov", "dword ptr [eax + 0xa20], edx"),

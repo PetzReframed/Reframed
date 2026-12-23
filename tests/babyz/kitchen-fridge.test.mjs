@@ -590,7 +590,11 @@ test("an open pane hides existing stains and blocks new ones, and a thrown servi
   fling([345, 60], [], {aimed: true, thrower});
   assert.deepEqual(hits, [thrower]);
   assert.equal(marks().length, 1);
-  for (let i = 0; i < 6; i++) tick();
+  for (let i = 0; i < 6; i++) {
+    assert.equal(scene.querySelector("[data-loose-serving]").dataset.foodSplat, "");
+    tick();
+  }
+  assert.equal(scene.querySelector("[data-loose-serving]"), null);
   assert.equal(timers.length, 0);
   fling([370, 60], [4], {aimed: true, thrower});
   assert.equal(hits.length, 1);
@@ -648,7 +652,9 @@ test("a portion dropped without motion spreads its balls and shrinks them before
   assert.deepEqual(sounds, []);
   tick();
   assert.deepEqual(sounds, ["splat"]);
+  assert.equal(serving.dataset.foodSplat, undefined);
   tick();
+  assert.equal(serving.dataset.foodSplat, "");
   assert.equal(serving.dataset.drawRect, "-6,-7,6,7");
   // Fudgers set after a pop take effect at the next pop. All four sizes keep the middle of the rectangle.
   for (const rect of ["-31,-9,32,9", "-40,-9,41,9", "-48,-8,49,8", "-57,-7,58,7"]) {

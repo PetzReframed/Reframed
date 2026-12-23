@@ -61,8 +61,10 @@ export function bindDrawOrder(doc, clock = globalThis) {
     const held = scene.dataset.heldToy === toy.id || toy.dataset.held;
     const hangs = wall && ON_WALL.test(frame?.dataset.toyFrame);
     const rooted = seed && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(frame?.dataset.toyFrame);
-    const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : rooted ? ROOTED : 0;
-    const now = (held || hangs) && offset !== offsets.get(view);
+    // Food Blob repeats the depth and overlap mark on every countdown frame (0x6265f6–0x626603).
+    const splat = toy.dataset.foodSplat !== undefined;
+    const offset = splat ? 20000 : held ? HELD : hangs || FLAT.has(kind) ? LOW : rooted ? ROOTED : 0;
+    const now = splat || (held || hangs) && offset !== offsets.get(view);
     offsets.set(view, offset);
     // A toy in the air sorts by the ground below it (AlpoSprite::GetAddH, VA 0x644962).
     return {view, rect, now, key: rect[3] + offset + (held ? 0 : Number(toy.dataset.fall ?? 0))};
