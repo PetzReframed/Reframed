@@ -1971,6 +1971,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const {name} = readBabySaveParts(save);
     const {filename, nameWarning} = babyDownloadName(name);
     const dressed = state && outfit?.dress(save, state);
+    // Restore draws overlapping accessories in saved slot order. Read that order
+    // before edits to the word list and other sections can shift the slots.
+    const pictured = newPicture && dressed && !outfit.preview && outfit.read(dressed);
+    if (newPicture && !pictured) {
+      throw new Error("This outfit cannot travel with a new picture. Choose Download .baby instead.");
+    }
     let bytes = dressed || save, note = "";
     if (changes && changes !== "[]") {
       const layout = !fixedWords && savedBabyLayout(bytes);
@@ -2004,13 +2010,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       note += " Use Back Up to keep the baby's " + (local.length ? local.join(", ") + " and " : "") + last + ".";
     }
     const copy = withMeetings(bytes, meetings);
-    if (newPicture) {
-      if (!dressed || outfit.preview) {
-        throw new Error("This outfit cannot travel with a new picture. Choose Download .baby instead.");
-      }
+    if (pictured) {
       // Restore redraws from the download. Browser-only spots cannot be reproduced from it.
       const spots = readSavedCare(copy.bytes, savedBabyLayout(copy.bytes)?.spotLists)?.illness.spots;
-      const portrait = importedPortrait(copy.bytes, state, spots);
+      const portrait = importedPortrait(copy.bytes, pictured, spots);
       copy.bytes = replaceBabyPortrait(copy.bytes, portrait, HOUSE_SAVE_BYTES);
     }
     const file = new File([copy.bytes], filename, {type: "application/octet-stream"});

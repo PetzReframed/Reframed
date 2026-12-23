@@ -364,6 +364,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A retake could prevent Restore after dressing a baby](bugs/port/overlapping-accessories.md)
 - [Babies repeated introductions when a playmate joined](bugs/port/repeated-introductions.md)
 - [Play Together could reset a listener's reactions](bugs/port/group-listener.md)
 

@@ -1401,6 +1401,44 @@ test("Restore checks a smaller retake with new toy memories and spots and keeps 
   assert.deepEqual(JSON.parse(storage.getItem(babyzFamiliarKey(id))), [-19]);
 });
 
+test("an imported baby's retake restores overlapping accessories put on in reverse slot order", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [], model = portraitHouse();
+  // Two contrasting added balls at the same depth. Swapping them changes the visible one.
+  const accessory = (kind, art, fill) => ({kind, art, parent: 5, head: false, scales: [1, 1, 12],
+    balls: [], paintBalls: [], lines: [], added: [[25, 0, -5, 18, fill, -1, 0, -1, -1]]});
+  model.appearances.forms.AB.garmentSizes[5] = 24;
+  model.clothing.garments = {
+    "White Diaper": {...model.clothing.garments.Top, kind: 1, art: "Clot_DiaperWhite"},
+    Hat: accessory(8, "Clot_Hat", 90), Glasses: accessory(12, "Clot_Glasses", 170),
+  };
+  const open = () => {
+    const page = stockHouse(first);
+    page.nodes["baby-live"].textContent = JSON.stringify(model);
+    page.nodes["babyz-wardrobe"].textContent = JSON.stringify(model.clothing.garments);
+    return bound(page, storage, {confirm: () => true, reload() {}, download: file => files.push(file)});
+  };
+  const source = fullBaby({role: "other", code: "1-bbaa-aaar-gbd"});
+  await open().importBaby(new File([source], readBabySave(source) + ".baby"));
+  const page = open(), id = page.list.value, chooser = page.nodes["babyz-restore-file"];
+  const outfit = {worn: ["White Diaper", "Hat", "Glasses"], diaper: "White Diaper", socks: ""};
+  page.feed({fullness: 80});
+  page.clothes(outfit);
+  page.retake.click();
+  page.clothes({...outfit, worn: ["White Diaper", "Glasses", "Hat"]});
+  page.retake.click();
+  assert.equal(files.length, 2, page.status());
+  page.clothes({...outfit, worn: ["White Diaper"]});
+  page.feed({fullness: 25});
+  chooser.files = [files[1]];
+  await chooser.change();
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 80, page.status());
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), outfit);
+  // Both copies describe the same clothing slots, so their portraits must agree.
+  const picture = bytes => bytes.subarray(readBabySaveParts(bytes).bodyEnd + 9);
+  const [forward, reverse] = await Promise.all(files.map(async file => picture(new Uint8Array(await file.arrayBuffer()))));
+  assert.ok(Buffer.from(forward).equals(reverse));
+});
+
 async function restoreEarlierPicture(model, cacheText, olderMaterials) {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [], prompts = [];
   const open = () => exportHouse(first, storage, {download: file => files.push(file),
