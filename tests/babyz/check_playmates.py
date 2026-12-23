@@ -36,15 +36,15 @@ def apply_guests(page, names, playing, room="Playroom"):
 def see_group(page, names, room="Playroom"):
     scene = page.locator(f'.scene[data-room="{room}"]')
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
-    expect(scene.locator("use[data-house-baby]")).to_have_count(3)
+    expect(scene.locator("use[data-house-baby]")).to_have_count(1 + len(names))
     labels = scene.locator("svg[data-playmate]").evaluate_all('views => views.map(v => v.getAttribute("aria-label"))')
     assert sorted(labels) == sorted(names), labels
     # Wait for the returning baby to enter the room. A hidden definition can still have a
-    # valid href, so require painted paths and the physical centres of the three uses.
-    page.wait_for_function("""room => {
+    # valid href, so require painted paths and the physical centre of each baby.
+    page.wait_for_function("""([room, count]) => {
       const scene = document.querySelector('.scene[data-room="' + room + '"]');
       const box = scene.getBoundingClientRect(), centres = [];
-      for (const prefix of ["", "playmate1-", "playmate2-"]) {
+      for (const prefix of ["", "playmate1-", "playmate2-"].slice(0, count)) {
         const pose = scene.querySelector('use[data-house-baby="' + prefix + '"]');
         const id = pose.getAttribute("href")?.slice(1);
         if (!id || (prefix ? !id.startsWith(prefix) : id.startsWith("playmate"))) return false;
@@ -56,7 +56,7 @@ def see_group(page, names, room="Playroom"):
         centres.push([x, y]);
       }
       return true;
-    }""", arg=room, timeout=15000)
+    }""", arg=[room, 1 + len(names)], timeout=15000)
     return scene
 
 
@@ -271,6 +271,8 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
               return frame.id.startsWith("chair-") && e + bx === x && f + by === y;
             }"""), (pose.get_attribute("href"), pose.get_attribute("transform"))
         visit(page, "Playroom")
+        # Freezing time before the entrance finishes skips the departure animation.
+        see_group(page, ())
 
         # Send the baby on screen. Freeze the clock to see the hands and the
         # moving seat anchor before the house reloads with the next baby.
