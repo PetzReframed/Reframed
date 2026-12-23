@@ -8699,8 +8699,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return inHand(toy) && visibleFeedingToy(toy) && Boolean(utensil(toy) ? toy.dataset.hand : toy.dataset.held);
   }
   function looseFeedingToys(includeHand = false) {
-    // The cursor's feeding tool stays in the Area. A lesson can find it by
-    // word before the offer check runs. Keep room order for equal distances
+    // The cursor's feeding tool stays in the Area. Lessons and requests can
+    // find it by word before the offer check runs. Keep room order for equal distances
     // (GetAllToys and GenericFindDesktopConceptMatch, 0x594bcc–0x594e31).
     return Array.from(scene.querySelectorAll?.("[data-nipple-ball], [data-mouth-ball], [data-food-kind]") ?? [])
       .filter(toy => looseFeedingToy(toy) || (includeHand && heldLessonFood(toy)));
@@ -8777,7 +8777,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // GenericFindDesktopConceptMatch (0x594b40–0x594eb6) keeps the first match on a tie.
     // The room list comes before the possessions of characters.
     const toys = shownToys({records: concept === 104});
-    if (concept >= BOTTLE_CONCEPT && concept <= 116) toys.push(...looseFeedingToys(teaching));
+    if (concept >= BOTTLE_CONCEPT && concept <= 116) toys.push(...looseFeedingToys(teaching || play));
     // A grabbed movable toy stays in the Area (0x640643–0x640745). A lesson
     // can also name the learner's own copy among the possessions (0x5d73ba).
     const match = toy => toy.dataset.blockStructure !== "member" && wantConcept(toy) === concept && measurable(toy);

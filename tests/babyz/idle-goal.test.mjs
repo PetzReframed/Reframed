@@ -9309,6 +9309,45 @@ test("the tenth update finds a requested ball in the hand and keeps only that gr
   }
 });
 
+test("a baby asking for milk or a spoonful can take the same free grip from the hand", () => {
+  for (const [kind, concept] of [["bottle", 108], ["spoon", 111]]) {
+    for (const change of ["hold", "feeding", "grab again"]) {
+      const {baby, state} = seekingBaby(Array(300).fill(1804), {concept});
+      baby.updates(9);
+      assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
+      // The tenth update checks the room before the ordinary offer test.
+      const tool = kitchenGift(kind, {held: "true", hand: "500,690"});
+      tool.babyzGrip = {held: change !== "feeding"};
+      showFeedingObjects(baby, tool);
+      baby.handTakes(tool.id);
+      baby.words.fill(200);
+      baby.update();
+      if (change === "feeding") {
+        assert.deepEqual(state.dramaFive, []);
+        assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
+        assert.equal(state.want.concept, concept);
+        continue;
+      }
+      assert.deepEqual(state.dramaFive, [10]);
+      assert.deepEqual(baby.resumes(), ["wantAndSeekSprite", "playWithSprite"]);
+      if (change === "grab again") {
+        tool.babyzGrip.held = false;
+        tool.babyzGrip = {held: true};
+      }
+      baby.updates(10);
+      if (change === "hold") {
+        assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: tool.id, offered: true}]);
+        assert.equal(state.want, null);
+      } else {
+        assert.deepEqual(baby.sent("toy-baby-hold"), []);
+        assert.deepEqual(baby.sent("toy-used"), []);
+        assert.equal(baby.scene.dataset.heldToy, tool.id);
+        assert.equal(state.want.concept, concept);
+      }
+    }
+  }
+});
+
 function playmateWithBottle() {
   const bottle = kitchenGift("bottle");
   const {left} = giftPair({foods: [bottle], carry: true, stage: 1, prefix: "playmate1-"});
@@ -10468,6 +10507,25 @@ function milkLesson(hand = "500,674") {
   baby.updates(7);
   return baby;
 }
+
+test("a lesson about milk or banana can lead to play with a feeding tool still in the hand", () => {
+  for (const kind of ["bottle", "spoon"]) {
+    const baby = kind === "bottle" ? milkLesson() : bananaLesson(kitchenGift(kind, {held: "true", hand: "500,690"}));
+    const tool = baby.nodes[baby.scene.dataset.heldToy];
+    tool.babyzGrip = {held: true};
+    if (kind === "bottle") {
+      baby.hear(108, 0);
+      baby.updates(45);
+    }
+    assert.equal(baby.sent("lesson-turn").at(-1).turn, "ready");
+    // Hearing another baby's name ends the conversation. The new search
+    // for the lesson's word should still find this copy in the player's hand.
+    baby.hear(2, 1000);
+    for (let i = 0; i < 10 && baby.resumes().at(-1) === "teach"; i++) baby.update();
+    assert.equal(baby.resumes().at(-1), "playWithSprite", kind);
+    for (const event of ["suckle-start", "meal", "spoon-bite"]) assert.deepEqual(baby.sent(event), []);
+  }
+});
 
 test("an offered Milk Bottle teaches milk without making the baby drink", () => {
   const baby = milkLesson();
