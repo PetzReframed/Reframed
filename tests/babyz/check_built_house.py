@@ -1232,6 +1232,18 @@ def move_playing_turntable(page):
     assert page.evaluate("!window.recordMusic.paused"), "Moving the record player interrupted its song"
 
 
+def wait_for_song(page, url, warnings):
+    try:
+        page.wait_for_function("() => window.recordMusic?.currentTime > 0.1 && !window.recordMusic.paused", timeout=8000)
+    except PlaywrightTimeoutError as error:
+        state = page.evaluate("""() => {
+          const a = window.recordMusic;
+          return a ? {src: a.src, ready: a.readyState, network: a.networkState, paused: a.paused,
+                      time: a.currentTime, error: a.error?.message} : "no music requested";
+        }""")
+        raise RuntimeError(f"Record {url} failed to play: {state}. Playback warnings: {warnings}") from error
+
+
 def check_records(page):
     visit(page, "Family Room")
     expect(page.locator("#room-entry-pose")).to_be_visible()
@@ -1280,15 +1292,7 @@ def check_records(page):
     page.mouse.move(*player)
     page.wait_for_timeout(65)  # Release gently after a full 30 ms hand update.
     page.mouse.up()
-    try:
-        page.wait_for_function("() => window.recordMusic?.currentTime > 0.1", timeout=8000)
-    except PlaywrightTimeoutError as error:
-        state = page.evaluate("""() => {
-          const a = window.recordMusic;
-          return a ? {src: a.src, ready: a.readyState, network: a.networkState, paused: a.paused,
-                      time: a.currentTime, error: a.error?.message} : "no music requested";
-        }""")
-        raise RuntimeError(f"Record {url} failed to play: {state}. Playback warnings: {warnings}") from error
+    wait_for_song(page, url, warnings)
     assert page.evaluate("""url => {
       const a = window.recordMusic;
       return window.recordStart === 47 && a.currentSrc === new URL(url, document.baseURI).href &&
@@ -1323,33 +1327,51 @@ def check_records(page):
       const point = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(svg.getScreenCTM());
       return [point.x, point.y];
     }""")
-    # The baby can land in front of the player after reload. Aim both presses at a visible
-    # part of the mounted disc. Baby hit areas are model balls, separate from SVG hit testing.
-    def disc_point():
-        return page.wait_for_function("""disc => {
-          const layer = disc.ownerSVGElement, box = disc.getBoundingClientRect();
-          const pose = document.getElementById("room-entry-pose");
-          const front = pose && pose.getAttribute("display") !== "none" &&
-                        Number(pose.ownerSVGElement.style.zIndex) >= Number(layer.style.zIndex);
-          const frame = front && document.getElementById(pose.getAttribute("href").slice(1));
-          const balls = JSON.parse(frame?.dataset?.hitBalls || "[]");
-          for (const dx of [0.5, 0.75, 0.25]) for (const dy of [0.5, 0.75]) {
-            const x = Math.round(box.x + box.width * dx), y = Math.round(box.y + box.height * dy);
-            if (document.elementFromPoint(x, y)?.closest("[data-record-layer]") !== layer) continue;
-            if (balls.length) {
-              const p = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM().inverse());
-              if (balls.some(([,bx,by,r]) => Math.abs(bx-p.x) <= r+2 && Math.abs(by-p.y) <= r+2)) continue;
-            }
-            return [x, y];
-          }
-        }""", arg=record.element_handle()).json_value()
+    # The baby can walk in front of the disc between measuring it and pressing it.
+    # Keep one room frame for both operations. The audio clock runs independently.
+    def press_disc(*, replay):
+        now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+        page.clock.pause_at(now + timedelta(seconds=1))
+        try:
+            for _ in range(100):
+                point = record.evaluate("""disc => {
+                  const layer = disc.ownerSVGElement, box = disc.getBoundingClientRect();
+                  const [l,t,r,b] = layer.querySelector("[data-record-player]").dataset.drawRect.split(",").map(Number);
+                  const pose = document.getElementById("room-entry-pose");
+                  const front = pose && pose.getAttribute("display") !== "none" &&
+                                Number(pose.ownerSVGElement.style.zIndex) >= Number(layer.style.zIndex);
+                  const frame = front && document.getElementById(pose.getAttribute("href").slice(1));
+                  const balls = JSON.parse(frame?.dataset?.hitBalls || "[]");
+                  for (const dx of [0.5, 0.75, 0.25]) for (const dy of [0.5, 0.75]) {
+                    const x = Math.round(box.x + box.width * dx), y = Math.round(box.y + box.height * dy);
+                    if (document.elementFromPoint(x, y)?.closest("[data-record-layer]") !== layer) continue;
+                    const screen = new DOMPoint(x, y), room = screen.matrixTransform(layer.getScreenCTM().inverse());
+                    if (room.x < l || room.x >= r || room.y < t || room.y >= b) continue;
+                    if (balls.length) {
+                      const p = screen.matrixTransform(pose.getScreenCTM().inverse());
+                      if (balls.some(([,bx,by,r]) => Math.abs(bx-p.x) <= r+2 && Math.abs(by-p.y) <= r+2)) continue;
+                    }
+                    return [x, y];
+                  }
+                }""")
+                if point:
+                    page.mouse.move(*point)
+                    if replay:
+                        page.mouse.click(*point, button="right")
+                        assert page.evaluate("Boolean(window.recordMusic)"), f"No song requested on replay at {point}"
+                    else:
+                        page.mouse.down()
+                    return
+                page.clock.run_for(120)
+            raise AssertionError("No clear point on the mounted disc after 12 seconds of play")
+        finally:
+            page.clock.resume()
 
-    page.mouse.click(*disc_point(), button="right")
-    page.wait_for_function("() => window.recordMusic?.currentTime > 0.1 && !window.recordMusic.paused", timeout=8000)
+    press_disc(replay=True)
+    wait_for_song(page, url, warnings)
 
     # Lift the spinning record and put it back into the cabinet.
-    page.mouse.move(*disc_point())
-    page.mouse.down()
+    press_disc(replay=False)
     expect(held).to_have_attribute("data-audio", url)
     assert page.evaluate("window.recordMusic.paused"), f"Record {url} continued playing after pickup"
     page.mouse.move(*slot)
