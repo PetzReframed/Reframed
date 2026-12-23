@@ -956,8 +956,11 @@ function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = 
   return baby;
 }
 
-function firstMeeting(draw, known, now = () => 142_000) {
-  const state = () => unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+function firstMeeting(draw, known, now = () => 142_000, sessionStart) {
+  function state() {
+    const visit = sessionStart === undefined ? null : {dataset: {}, sessionStart};
+    return unmindful(createBabyState({getElementById: id => id === "babyz-storage" ? visit : null}, () => 0, () => null));
+  }
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
                    greetings: true, now};
   const left = idleBaby({...options, words: Array(400).fill(draw * 4), state: state()});
@@ -1022,9 +1025,9 @@ test("the first meeting copies an existing impression and ends if the partner is
   assert.equal(left.state.relations.get(right.state).value, 0);
 });
 
-function familiarPair(draw, elapsed, lastInteraction = 142) {
+function familiarPair(draw, elapsed, lastInteraction = 142, sessionStart) {
   let seconds = 142;
-  const [left, right] = firstMeeting(draw, undefined, () => seconds * 1000);
+  const [left, right] = firstMeeting(draw, undefined, () => seconds * 1000, sessionStart);
   left.state.relations.set(right.state, {value: 100, lastInteraction});
   right.state.relations.set(left.state, {value: 0, lastInteraction});
   // The reply should not need a second glance at the sender.
@@ -1040,6 +1043,21 @@ test("a meeting before launch gets an introduction again with each baby's saved 
   assert.ok(left.updates(12).flat().includes("greet-403-0"));
   assert.deepEqual(left.state.relations.get(right.state), {value: 100, lastInteraction: 142});
   assert.deepEqual(right.state.relations.get(left.state), {value: 0, lastInteraction: 142});
+});
+
+test("a group change after a greeting keeps the wait and the familiar approach", () => {
+  // The first page opened at 100, the babies met at 140 and the next page opened at 142.
+  for (const [draw, elapsed] of [[3, 43], [4, 44]]) {
+    const [left, right] = familiarPair(draw, elapsed, 140, 100);
+    left.update();
+    right.update();
+    assert.ok(!left.resumes().includes("faceToFace"));
+    assert.ok(!right.resumes().includes("faceToFace"));
+  }
+  const [left, right] = familiarPair(3, 44, 140, 100);
+  left.update();
+  assert.ok(right.updates(12).flat().includes("greet-534-0"));
+  assert.ok(left.updates(12).flat().includes("greet-46-0"));
 });
 
 test("another meeting needs over 45 seconds and a draw below four before the familiar gestures", () => {
@@ -12580,6 +12598,21 @@ test("the clothes' reaction gives the baby emotion 4 on a page that keeps its em
   assert.deepEqual(state.emotions.filter(({emotion}) => emotion === 4)
     .map(({emotion, about, priority, strength, updates}) => [emotion, about, priority, strength, updates]),
                    [[4, null, 75, 70, null]]);
+});
+
+test("a group change keeps the recent clothing reaction until its 30 seconds elapse", () => {
+  for (const [age, react] of [[419, false], [420, true]]) {
+    const state = poopState(null, {}, null, {dressing: [age]});
+    const baby = idleBaby({voice: true, crawl: true, live: true, spins: true, walk: true, clothes: true, state,
+                           entry: "24,24", words: [0, 0, 0]});
+    baby.entered();
+    baby.words.push(0, 0);
+    assert.equal(baby.dress(), true);
+    assert.deepEqual(baby.words, []);
+    baby.words.push(...Array(50).fill(200));
+    baby.update();
+    assert.equal(baby.resumes().includes("reactToClothing"), react);
+  }
 });
 
 test("a garment put on within 30 seconds of the last reaction starts another only at its urgency", () => {

@@ -3267,7 +3267,15 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const minuteOffset = section?.minuteOffset ?? 0;
   // A seat cry in the previous shell minute can land at or before frame zero after a group change.
   const lastSeatCry = counter(rhythm?.seatCry, SEAT_CRY_FRAMES - 1) ? minuteOffset - rhythm.seatCry : null;
+  // Keep one extra mark beyond the highest urgency draw. The original can leave the
+  // oldest mark in place and shift the next one out when recording a new occurrence.
+  const history = (marks, rule) => Array.isArray(marks) && marks.length <= rule.high + 1 &&
+    marks.every((age, i) => counter(age) && (!i || age >= marks[i - 1])) ? marks.map(age => minuteOffset - age) : null;
   if (voice && rhythm) {
+    voice.dramaZero = history(rhythm.pickup, DRAMA_ZERO) ?? [];
+    voice.dramaOne = history(rhythm.speech, DRAMA_ONE) ?? [];
+    voice.dramaThree = history(rhythm.crying, DRAMA_THREE) ?? [];
+    voice.dramaSix = history(rhythm.dressing, DRAMA_SIX) ?? [];
     // Lesson practice waits for this baby's own updates, even if the shell advances while away.
     if (counter(rhythm.lesson, 42)) voice.repeatAfterLesson = rhythm.lesson;
     if (counter(rhythm.disciplined)) voice.disciplined = rhythm.disciplined;
@@ -3278,19 +3286,16 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const lastMark = (elapsed, rule) => counter(elapsed, rule.period * 14 - 1) ? [minuteOffset - elapsed] : [];
   // SetWhatICurrentlyWant stores the request separately from its history (0x52fbd0–0x52fc0f).
   // A change of group keeps both, even if the player already answered the last request.
-  const prior = rhythm?.want, marks = rhythm?.requests;
+  const prior = rhythm?.want;
   const want = counter(prior?.concept, 116) && (prior.concept === 31 || prior.concept >= 88) &&
     [25, 50, 100].includes(prior.strength) && counter(prior.elapsed) ?
     {concept: prior.concept, strength: prior.strength, start: minuteOffset - prior.elapsed} : null;
-  // Urgency counts up to two requests. A third slot keeps setJustOccurred's shift
-  // of the newest mark when an old one stops the list from growing.
-  const dramaFour = Array.isArray(marks) && marks.length <= 3 &&
-    marks.every((age, i) => counter(age) && (!i || age >= marks[i - 1])) ? marks.map(age => minuteOffset - age) : null;
+  const dramaFour = history(rhythm?.requests, DRAMA_FOUR);
   const state = {ticks: 0, carriedTicks: 0, careDeadline, storedScripts: {}, voice, development, developmentTicks: 0,
           priorUpdates: counter(rhythm?.active) ? rhythm.active : 0,
           priorRunUpdates: counter(rhythm?.run, EARLY_REQUEST_UPDATES) ? rhythm.run : 0,
           pendingBlock: counter(rhythm?.block, 140) ? rhythm.block : undefined,
-          minuteOffset,
+          minuteOffset, sessionStart: section?.sessionStart,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           traitZero, goalTraits, spriteTraits, spriteAssociations, rememberToy: section?.rememberToy,
@@ -3307,11 +3312,14 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     section.shellFrame = () => (section.musicOffset ?? 0) + shellTicks(state);
     const duration = start => start === null ? null : state.developmentTicks - start;
     const elapsed = marks => marks.length ? shellTicks(state) - marks[0] : null;
+    const recent = (marks, rule) => marks?.slice(0, rule.high + 1).map(frame => shellTicks(state) - frame);
     section.biorhythms = () => ({
       active: state.priorUpdates + state.ticks + state.carriedTicks,
       run: Math.min(EARLY_REQUEST_UPDATES, state.priorRunUpdates + state.developmentTicks),
       want: state.want && {concept: state.want.concept, strength: state.want.strength, elapsed: shellTicks(state) - state.want.start},
-      requests: state.dramaFour?.slice(0, 3).map(frame => shellTicks(state) - frame),
+      pickup: recent(voice?.dramaZero, DRAMA_ZERO), speech: recent(voice?.dramaOne, DRAMA_ONE),
+      crying: recent(voice?.dramaThree, DRAMA_THREE), dressing: recent(voice?.dramaSix, DRAMA_SIX),
+      requests: recent(state.dramaFour, DRAMA_FOUR),
       search: elapsed(state.dramaFive), standing: elapsed(state.dramaSeven), player: elapsed(state.dramaEight),
       lesson: voice && Math.max(0, voice.repeatAfterLesson - state.developmentTicks),
       disciplined: voice?.disciplined,

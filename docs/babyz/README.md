@@ -535,6 +535,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A curl without a texture number hid the hairstyle](bugs/port/add-ball-without-texture.md) | A saved curl or tuft can omit the texture number and still appear in play and portraits. |
 | [The baby missed a distant Red Toy Car](bugs/port/red-car-glance.md) | A quiet Red Toy Car can catch a baby's eye from farther away than an ordinary toy. |
 | [The Record Player and instruments drifted off the house clock](bugs/port/music-clock.md) | The next sound after a song starts and the time between piano notes or drum beats follow house updates. |
+| [Babies repeated introductions when a playmate joined](bugs/port/repeated-introductions.md) | A group change keeps the time of the first meeting in this visit. |
 | [A bowl or block tower could hide the wrong part of a baby](bugs/port/food-and-block-draw-order.md) | A baby plays behind a bowl or bucket and in front of the tower being built. |
 | [A visit to Grandma could split up a group](bugs/port/grandma-playmates.md) | Playmates stay together when a baby leaves and join a returning visitor. |
 | [Grandma could only visit with the selected baby](bugs/port/grandma-selection.md) | Choose a baby from everyone at home and confirm before sending them to visit. |

@@ -3509,10 +3509,10 @@ test("a continuing visit cannot mask a newer save, a long absence or a blocked t
 
 function groupVisit(first, storage) {
   const session = memoryStorage();
-  return ids => {
+  return (ids, now = () => 1_000_000_000) => {
     let apply;
     const friends = ids.map(() => roomPage("Playroom"));
-    const main = bound(stockHouse(first), storage, {session, reload() {}, bindPlaymates(doc, {bind, reload, flushProgress}) {
+    const main = bound(stockHouse(first), storage, {session, now, reload() {}, bindPlaymates(doc, {bind, reload, flushProgress}) {
       const guests = ids.map((id, i) => bind(friends[i].doc, id));
       // Play Together saves each visit before the house is rebuilt.
       apply = () => {
@@ -3527,6 +3527,21 @@ function groupVisit(first, storage) {
     return {apply, main, friends};
   };
 }
+
+test("Play Together keeps one launch time for the group and a fresh visit starts a new one", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage);
+  const start = 1_000_000_000;
+  const launched = page => createBabyState(page.doc, () => 0, () => null).sessionStart;
+  const pair = enter([second], () => start);
+  assert.equal(launched(pair.main), start);
+  pair.apply();
+  const group = enter([first, second], () => start + 8);
+  assert.deepEqual([group.main, ...group.friends].map(launched), [start, start, start]);
+  group.apply();
+  assert.equal(launched(enter([first], () => start + 20).main), start);
+  assert.equal(launched(enter([first], () => start + 21).main), start + 21);
+});
 
 test("only continuing babies keep their own care deadline through Play Together and a change of lead", async () => {
   const {first, second, storage} = await playmateHouse();
@@ -3636,6 +3651,31 @@ test("Play Together keeps each request and its timing with the baby who made it"
   assert.equal(storage.getItem(HOUSE_BABY_KEY), second);
   assert.deepEqual(state(enter([]).main).want, visiting.want);
   assert.equal(state(enter([]).main).want, null);
+});
+
+test("a continuing listener keeps its own recent speech, crying, pickup and dressing history", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage);
+  function listen(page) {
+    page.nodes["baby-voice"] = {dataset: {babble: "103"}};
+    return createBabyState(page.doc, () => 0, () => null);
+  }
+  const start = enter([second]);
+  listen(start.main).developmentTicks = 850;
+  const guest = listen(start.friends[0]);
+  Object.assign(guest, {developmentTicks: 805, awayTicks: 45});
+  Object.assign(guest.voice, {dramaZero: [849], dramaOne: [840, 830, 820], dramaThree: [850],
+                              dramaSix: [849, 849, 600, 400]});
+  start.apply();
+  const next = enter([first, second]);
+  const history = ({voice}) => [voice.dramaZero, voice.dramaOne, voice.dramaThree, voice.dramaSix];
+  assert.deepEqual(history(listen(next.main)), [[], [], [], []]);
+  assert.deepEqual(history(listen(next.friends[0])), [[], [], [], []]);
+  const visitor = listen(next.friends[1]);
+  assert.deepEqual(history(visitor), [[9], [0, -10, -20], [10], [9, 9, -240]]);
+  next.apply();
+  assert.deepEqual(history(listen(enter([second]).friends[0])), history(visitor));
+  assert.deepEqual(history(listen(enter([second]).friends[0])), [[], [], [], []]);
 });
 
 test("Play Together remembers the last lesson, discipline and noise for the same listener", async () => {

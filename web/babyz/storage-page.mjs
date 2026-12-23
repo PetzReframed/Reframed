@@ -774,11 +774,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const browserGrowth = imported && !savedCare?.development;
   const browserVisits = imported && savedCare?.visits == null;
   browserClock = imported && !savedCare?.diaperClock;
-  const day = baby && launchDay(now());
+  const enteredAt = baby && now();
+  const day = baby && launchDay(enteredAt);
   // A starter can acquire its own identity during the visit. Check it at the
   // switch, keeping separate house copies of the same imported baby distinct.
   const careKey = () => recordKey + ":" + (baby.nativeId ?? savedRelations?.uuid ?? "");
   if (naming) {
+    section.sessionStart = Math.floor(doc.defaultView?.performance?.timeOrigin / 1000) || enteredAt;
     try {
       const session = getSession(), pending = session.getItem(HOUSE_MINUTE);
       session.removeItem(HOUSE_MINUTE);
@@ -789,7 +791,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           section.minuteOffset = next.frame % 840;
           section.musicOffset = next.frame - section.minuteOffset;
         }
-        if (next.first === first) continuing = next.care;
+        if (next.first === first) {
+          continuing = next.care;
+          // A meeting earlier in this visit still counts after Play Together rebuilds the page.
+          if (Number.isSafeInteger(next.start) && next.start > 0 && next.start <= section.sessionStart) {
+            section.sessionStart = next.start;
+          }
+        }
       }
     } catch {
       // A blocked session or a damaged handoff starts fresh clocks.
@@ -1176,7 +1184,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     try {
       const frame = section.shellFrame?.() % (7 * 840);
       const care = Object.fromEntries([visitRecord(), ...Array.from(companions.values(), guest => guest.visitRecord())]);
-      getSession().setItem(HOUSE_MINUTE, JSON.stringify({id, day, frame, first, care}));
+      getSession().setItem(HOUSE_MINUTE, JSON.stringify({id, day, frame, first, care, start: section.sessionStart}));
     } catch {
       // The household is safe. Start fresh clocks if the tab cannot pass them on.
     }
@@ -1917,6 +1925,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const panel = actor.getElementById("babyz-storage");
         if (!panel) return null;
         panel.minuteOffset = section.minuteOffset;
+        panel.sessionStart = section.sessionStart;
         panel.dataset.initialFatness = String(defaultFatness);
         const handle = bindBabyzStorage(actor, {getStorage, getSession, now, random, playmateId: id, houseFirst: first,
           liveVisits, continuing, trackWrite: (key, value) => savesDuringRestore?.set(key, value)});

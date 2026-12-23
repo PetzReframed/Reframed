@@ -364,6 +364,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Babies repeated introductions when a playmate joined](bugs/port/repeated-introductions.md)
 - [Play Together could reset a listener's reactions](bugs/port/group-listener.md)
 
 - [A rename could block restoring an earlier download](bugs/port/restore-previous-name.md)
