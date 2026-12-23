@@ -7690,7 +7690,8 @@ test("after a lift the crawling baby can nudge and use a ball in the same room",
   const baby = idleBaby({crawl: true, toys, words: [804, 0, 0, 0, 0, 4, 0, 8, 0, 0, 0]});
   baby.land();
   toys.push(roomToy("right", "ball", 505, 620));
-  baby.updates(3);
+  // The two updates of the landing count toward the first fourth-frame check.
+  baby.update();
   assert.deepEqual(baby.sent("toy-nudge"), []);
   baby.update();
   assert.deepEqual(baby.sent("toy-nudge"), [{toy: "right", dx: 5, dy: 0}]);
@@ -7770,7 +7771,58 @@ test("the crawl passes over a held toy, toys whose lower half misses the box and
                    [[{toy: "high", dx: 5, dy: 0}], [{toy: "high", room: true}]]);
 });
 
-test("the Block Bucket and the potted plants stop a crawling hand that crosses their depth line", () => {
+test("a crawl meets loose utensils and food, leaving a tray, hand, playmate and another kind alone", () => {
+  for (const data of [{nippleBall: "0,-12"}, {mouthBall: "0,-12"}, {foodKind: "peas-food-jar"}]) {
+    const baby = crawlingBaby([], [0, 0, 316]);
+    const copy = (id, flags) => feedingObject(id, {...data, ...flags}, 505, 620);
+    showFeedingObjects(baby, copy("free"), copy("tray", {chairSlot: "0"}), copy("held", {held: "true"}),
+                       copy("carried", {babyHolder: "peer"}), copy("other", {toyAdjectives: "6,0,31"}));
+    baby.updates(4);
+    assert.deepEqual(baby.sent("toy-nudge"), [{toy: "free", dx: 5, dy: 0}]);
+    assert.deepEqual(baby.sent("toy-used"), [{toy: "free", room: true}]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("a crawl draws for using a loose disc but leaves it where it lies", () => {
+  const baby = crawlingBaby([], [316]);
+  showRecordCopies(baby, [looseRecord("disc", 505, 620)]);
+  baby.updates(4);
+  assert.deepEqual(baby.sent("toy-nudge"), []);
+  assert.deepEqual(baby.sent("toy-used"), [{toy: "disc", room: true}]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the Floor Piano cuts the contact box for toys drawn after it, including food", () => {
+  const piano = roomToy("piano", "floor-piano", 500, 630);
+  const jar = name => feedingObject(name, {foodKind: "banana-food-jar"}, 500, 600);
+  const first = jar("behind"), last = jar("front");
+  first.ownerSVGElement = {style: {zIndex: "2"}};
+  piano.ownerSVGElement = {style: {zIndex: "3"}};
+  last.ownerSVGElement = {style: {zIndex: "4"}};
+  const baby = crawlingBaby([piano], [0, 0, 320, 0]);
+  showFeedingObjects(baby, last, first);
+  baby.updates(4);
+  assert.deepEqual(baby.sent("toy-nudge"), [{toy: "behind", dx: 5, dy: 0}]);
+  assert.deepEqual(baby.sent("toy-used"), [{toy: "piano", room: true}]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the first collision after time away uses the fourth house update", () => {
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  const toys = [];
+  const baby = idleBaby({state, crawl: true, entry: "24,24", toys, words: [804, 0, 0, 0, 0, 4, 0, 8, 0, 0, 0]});
+  baby.entered();
+  state.awayTicks = 1;
+  toys.push(roomToy("ball", "ball", 505, 620));
+  baby.updates(2);
+  assert.deepEqual(baby.sent("toy-nudge"), []);
+  baby.update();
+  assert.deepEqual(baby.sent("toy-nudge"), [{toy: "ball", dx: 5, dy: 0}]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the Block Bucket, Record Player and potted plants stop a crawling hand crossing their depth line", () => {
   // The crawl's next lap carries the baby 8 pixels down in the sixth update, and its leading hand, the paws' point,
   // from y 600 to 608. The bucket's rectangle, (490, 590)-(510, 610), has its depth line a quarter of its height
   // above its bottom, at y 605, which the hand crosses between the bucket's sides: the baby goes back to its draw
@@ -7778,7 +7830,7 @@ test("the Block Bucket and the potted plants stop a crawling hand that crosses t
   const free = crawlingBaby([], []);
   assert.deepEqual(free.updates(6).at(-1), ["idle-crawl-2-0"]);
   assert.equal(free.at(), "translate(500 648)");
-  for (const kind of ["block-bucket", "tall-green-plant", "yellow-flowers-plant"]) {
+  for (const kind of ["block-bucket", "record-player", "tall-green-plant", "yellow-flowers-plant"]) {
     const stopped = crawlingBaby([roomToy("obstacle", kind, 500, 600)], []);
     assert.deepEqual(stopped.updates(6).at(-1), ["idle-crawl-2-0"]);
     assert.deepEqual([stopped.at(), stopped.sent("toy-nudge"), stopped.sent("toy-used")],

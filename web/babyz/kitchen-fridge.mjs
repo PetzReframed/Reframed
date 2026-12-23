@@ -1454,11 +1454,14 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       }
       toy.dispatchEvent(new CustomEvent("babyz-chair-fall", {detail}));
     });
-    doc.addEventListener("babyz-toy-swat", ({detail}) => {
-      // SetVelocity replaces the current motion. State 47 then calls SetUsed
-      // (0x55fc80), also used when the high chair's tray is tapped.
+    const loose = toy => toy && (toy.dataset.foodKind || toy.dataset.mouthBall || toy.dataset.nippleBall) &&
+      available(toy) && toy.dataset.chairSlot === undefined;
+    function pushToy({type, detail}) {
+      // Both a swat and a collision replace the current velocity. Only a swat
+      // can use an offered toy and carries its own SetUsed decision (0x55fc80).
+      const swat = type === "babyz-toy-swat";
       const toy = doc.getElementById(detail.toy);
-      if (toy?.dataset.held && detail.offered) {
+      if (swat && toy?.dataset.held && detail.offered) {
         // The player keeps the grip. A bite or drink reserves a utensil until feeding ends.
         const availableGrip = toy.dataset.foodKind || ((toy.dataset.mouthBall || toy.dataset.nippleBall) && toy.babyzGrip?.held);
         if (detail.use && availableGrip && toy.closest(".scene")?.dataset.heldToy === toy.id) {
@@ -1466,10 +1469,18 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         }
         return;
       }
-      if (!toy || !(toy.dataset.foodKind || toy.dataset.mouthBall || toy.dataset.nippleBall) ||
-          !available(toy) || toy.dataset.chairSlot !== undefined) return;
+      if (!loose(toy)) return;
       toy.dispatchEvent(new CustomEvent(toy.dataset.foodKind ? "babyz-food-swat" : "babyz-chair-fall", {detail}));
-      if (detail.use) toy.dispatchEvent(new Event("babyz-chair-tap"));
+      if (swat && detail.use) toy.dispatchEvent(new Event("babyz-chair-tap"));
+    }
+    doc.addEventListener("babyz-toy-swat", pushToy);
+    doc.addEventListener("babyz-toy-nudge", pushToy);
+    doc.addEventListener("babyz-toy-used", ({detail}) => {
+      // HandleCollisions calls SetUsed separately (0x55a175). A jar or bowl reacts
+      // as on a tray. A nudge of 5–15 cannot reach a loose utensil's threshold of 30 (0x642f7b).
+      if (!detail.room) return;
+      const toy = doc.getElementById(detail.toy);
+      if (toy?.dataset.foodKind && loose(toy)) toy.dispatchEvent(new Event("babyz-chair-tap"));
     });
   }
   function copy(template, id = null) {

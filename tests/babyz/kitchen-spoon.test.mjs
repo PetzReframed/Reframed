@@ -1820,6 +1820,37 @@ test("the baby frees a tray place, returns a bottle or spoon to another place an
   }
 });
 
+test("a crawl replaces a loose utensil's velocity without a tray sound or a push on a held copy", () => {
+  for (const id of ["spoon", "milk-bottle"]) {
+    const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{tray: 0}, {at: [210, 200]}]}]);
+    const spoon = id === "spoon";
+    const [tray, loose] = k.scene.querySelectorAll(spoon ? "[data-mouth-ball]" : "[data-nipple-ball]");
+    const motions = [], sounds = [];
+    k.doc.addEventListener("babyz-toy-motion", ({detail}) => motions.push([detail.toy.id, detail.dx, detail.dy]));
+    for (const toy of [tray, loose]) {
+      toy.addEventListener(spoon ? "babyz-spoon-sound" : "babyz-milk-bottle-drop", () => sounds.push(toy.id));
+    }
+    function bump(toy, dx) {
+      k.doc.dispatchEvent(new CustomEvent("babyz-toy-nudge", {detail: {toy: toy.id, dx, dy: 0}}));
+      k.doc.dispatchEvent(new CustomEvent("babyz-toy-used", {detail: {toy: toy.id, room: true}}));
+    }
+    bump(tray, 10);
+    bump(loose, 5);
+    k.tick();
+    const right = placeOf(loose)[0];
+    assert.ok(right > 210, id);
+    bump(loose, -15);
+    assert.deepEqual(sounds, [], id);
+    k.tick();
+    assert.ok(placeOf(loose)[0] < right, id);
+    k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: loose.id, actor: "main"}}));
+    assert.equal(loose.dataset.babyHolder, "main");
+    bump(loose, 10);
+    assert.deepEqual(motions, [[loose.id, 5, 0], [loose.id, -15, 0]], id);
+    assert.equal(tray.dataset.chairSlot, "0");
+  }
+});
+
 test("a baby can stop a moving Spoon or Milk Bottle on the floor and release the same copy", () => {
   for (const id of ["spoon", "milk-bottle"]) {
     const k = cabinets(new Map(), [{id, ...id === "milk-bottle" && {slots: []}, room: [{at: [210, 200]}]}]);

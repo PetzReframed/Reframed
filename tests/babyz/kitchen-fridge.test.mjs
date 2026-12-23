@@ -1185,6 +1185,44 @@ test("a swat moves a loose jar and sounds its drop without taking a portion", ()
   assert.equal(k.jar.dataset.taken, taken);
 });
 
+test("a crawl moves a loose jar and a separate room use plays its drop without taking food", () => {
+  const k = kitchen(undefined, {...floored(), placement: [{id: "banana-food-jar", center: [138, 113]}]});
+  const toy = k.jar.id, taken = k.jar.dataset.taken;
+  const x = () => Number(/translate\((\S+) /.exec(k.jar.getAttribute("transform"))[1]);
+  const start = x();
+  k.doc.dispatchEvent({type: "babyz-toy-nudge", detail: {toy, dx: 12, dy: -9}});
+  k.doc.dispatchEvent({type: "babyz-toy-used", detail: {toy}});
+  assert.deepEqual(k.events, []);
+  assert.deepEqual(k.visibleFrames(), ["resting"]);
+  k.tick();
+  assert.ok(x() > start);
+  k.doc.dispatchEvent({type: "babyz-toy-used", detail: {toy, room: true}});
+  assert.deepEqual(k.events, [["food-drop", {food: k.jar.dataset.foodKind}]]);
+  assert.deepEqual(k.visibleFrames(), ["dropped"]);
+  while (k.timers.length) k.tick();
+  assert.deepEqual(k.visibleFrames(), ["resting"]);
+  assert.equal(k.jar.dataset.taken, taken);
+});
+
+test("a crawling baby leaves a refrigerated or held jar alone", () => {
+  const k = kitchen(undefined, floored());
+  let motions = 0;
+  k.doc.addEventListener("babyz-toy-motion", () => motions++);
+  function bump() {
+    const toy = k.jar.id, before = k.events.length;
+    k.doc.dispatchEvent({type: "babyz-toy-nudge", detail: {toy, dx: 12, dy: -9}});
+    k.doc.dispatchEvent({type: "babyz-toy-used", detail: {toy, room: true}});
+    assert.equal(motions, 0);
+    assert.equal(k.events.length, before);
+  }
+  assert.equal(k.jar.getAttribute("display"), "none");
+  bump();
+  k.press([40, 50]);
+  k.press([62, 40], 1000);
+  assert.equal(k.scene.dataset.heldToy, k.jar.id);
+  bump();
+});
+
 test("on a floor with materials a food bounces, slides to rest and plays each floor contact", () => {
   const records = new Map();
   let k = kitchen(storage(records), floored());

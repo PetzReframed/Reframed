@@ -355,6 +355,21 @@ class InstalledTicklingTests(unittest.TestCase):
         self.assertEqual(self.read(0x434ee4, 4), struct.pack("<I", 0x434d4d))
         self.same(0x434d50, "c7801875000076000000")
 
+    def test_crawling_checks_the_house_clock_and_the_record_and_feeding_flags(self):
+        # HandleCollisions reads the shell frame modulo four. AlpoSprite starts
+        # bumpable, usable on contact and clear of the dodge list.
+        self.same(0x5594d1, "a158487c008b887c06000081e103000080")
+        self.same(0x63f143, "c680d73d0000018b8d24ffffffc681d83d0000018b9524ffffffc682d93d000000")
+        # Record and Record Player both clear the first flag. Only the player sets the third.
+        self.same(0x63ad87, "c682d73d0000008b45e8c680d83d0000018b4de8c681d93d000000")
+        self.same(0x638ccc, "c681d73d0000008b55d4c682d83d0000018b45d4c680d93d000001")
+        # Food container, Spoon, Milk Bottle, Record and Record Player read the
+        # same three flags. Only the utensils share the base SetUsed handler.
+        for table, use in ((0x6eb54c, 0x69dfe9), (0x6da504, 0x642f7b), (0x6ec2d4, 0x642f7b),
+                           (0x6da064, 0x63bcfa), (0x6d9b48, 0x638e2e)):
+            self.assertEqual(struct.unpack("<III", self.read(table + 0x224, 12)), (0x40f0b0, 0x40f0d0, 0x40f0f0))
+            self.assertEqual(struct.unpack("<I", self.read(table + 0x354, 4))[0], use)
+
     def test_the_collision_list_excludes_bubbles(self):
         # HandleCollisions passes zero for all four options to GetAllToys. Its selector needs both adjective 0
         # equal to 6 and adjective 2 different from 31 (babyz/autonomous-play.md#bubbles-and-the-baby).

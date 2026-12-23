@@ -2952,7 +2952,8 @@ const CHAIR_TURN = 30;
 // slot +0x23c, White and Blue Pillow RVA 0x12e3, Floor Piano RVA 0x1b81).
 const UNBUMPABLE = new Set(["block-bucket", "white-pillow", "blue-pillow", "floor-piano"]);
 // Sprite_Picture_Book_Base sets the same bump and dodge flags as the Block Bucket (0x6a4303, 0x6a4317).
-const DODGEABLE = new Set(["block-bucket", "tall-green-plant", "yellow-flowers-plant"]);
+// The turntable stops a crawler (0x638ce0), unlike its loose discs (0x63ad9b).
+const DODGEABLE = new Set(["block-bucket", "tall-green-plant", "yellow-flowers-plant", "record-player"]);
 const dodgeable = toy => DODGEABLE.has(toy.dataset.toyKind) || toy.dataset.pictureBook !== undefined;
 const TOY_TYPES = {"white-pillow": 40, "blue-pillow": 40, "floor-piano": 37};
 
@@ -8446,6 +8447,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       .filter(toy => toy.dataset?.tubSlot === undefined && toy.dataset?.cribX === undefined &&
                      (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
   }
+  function byDepth(a, b) {
+    return drawLevel(a) - drawLevel(b);
+  }
+  function areaToys() {
+    // GetAllToys(0, 0, list, 0, 0) uses the Area's draw order (GetHostList, 0x5e41ef).
+    // Collect the separate layers before a collision can move or release a sprite.
+    return [...shownToys(true), ...looseFeedingToys()].filter(toy => roomToyKind(toy) &&
+      toy.dataset.chairSlot === undefined && toy.dataset.blockStructure !== "member" && measurable(toy)).sort(byDepth);
+  }
   function roomToyKind(toy) {
     // The ordinary GetAllToys match is kind 6 except type 31 (0x5d70e7–0x5d7172).
     const values = toy.dataset?.toyAdjectives?.split(",", 3);
@@ -11691,7 +11701,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (babyz/autonomous-play.md#toys-in-the-way). It acts in every fourth shell update (VA 0x5594d6-0x5594dc) while
     // byte 0x51ec is set, with the box about universal balls 6 to 9 and 2, balls 90, 91, 59, 60 and 81 (MapFromUBall,
     // VA 0x5596da-0x5597ce), which the frames give as their paws and pickup center, and with the room's toys
-    // (GetAllToys, slot +0x488, VA 0x559670), which the page takes in their order on the page. It leaves out the toy
+    // (GetAllToys, slot +0x488, VA 0x559670), in the Area's drawing order. It leaves out the toy
     // the baby last went to (field 0x4680), the interactor (field 0x540c), a dodgeable toy, a toy the baby holds
     // (slot +0x444) and one whose host is no room: one in the hand or on the high chair's tray, which the chair hosts
     // (VA 0x559b92-0x559cf8). A toy goes on when its bottom lies below the horizon at its draw point (VA 0x559dc3) and
@@ -11709,7 +11719,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // baby plays with them (goal 21 or state 8, 0x559696-0x5596a9). Only a block hosting others can be nudged
     // (GetBumpable, 0x554e10). A separate SetUsed releases it from the structure (0x61952b).
     // The page leaves out the sprite that the held state keeps at field 0x47b8 (BabyStateHeld::Execute, 0x539c4c).
-    if (baby.ticks % 4 || !horizonPush) return;
+    if (shellFrame() % 4 || !horizonPush) return;
     const data = doc.getElementById(shownId()).dataset;
     if (!data.paws) return;
     const [x, y] = translation();
@@ -11720,19 +11730,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const at = drawPoint(drawRect());
     // GetAllToys lists the room's toys before any collision. A member freed as its base moves waits for
     // the next pass, even if the room draws it after the base (0x559670, 0x559cc3-0x559d20).
-    for (const toy of shownToys().filter(toy => toy.dataset.blockStructure !== "member")) {
+    for (const toy of areaToys()) {
       const kind = toy.dataset.toyKind;
       if ((kind === "block" && goals.active().id === 21) || dodgeable(toy) ||
           toy === locomotionTarget || toy === interactorToy ||
-          toy === carried || scene.dataset?.heldToy === toy.id || toy.dataset.chairSlot !== undefined ||
-          !measurable(toy)) continue;
+          toy === carried || scene.dataset?.heldToy === toy.id) continue;
       const rect = heldRect(toy);
       if (floorAt(drawPoint(rect)[0]) >= rect[3]) continue;
       if (TOY_TYPES[kind]) top = bottom - 25;
       const middle = rect[1] + Math.trunc((rect[3] - rect[1]) / 2);
       if (!(left < rect[2] && top < rect[3] && rect[0] < right && middle < bottom) ||
           (TOY_TYPES[kind] === 40 && seat.locomote?.state !== 33)) continue;
-      if (!rootedToy(toy) && !UNBUMPABLE.has(kind) && (kind !== "block" || toy.dataset.blockStructure === "host")) {
+      // The Record clears GetBumpable and keeps GetBumpuseable (0x63ad87–0x63ad91).
+      if (toy.dataset.record === undefined && !rootedToy(toy) && !UNBUMPABLE.has(kind) &&
+          (kind !== "block" || toy.dataset.blockStructure === "host")) {
         const angle = pointAngle(drawPoint(rect), at);
         const side = normalizeTurn(turn - (angle === 0x7fff ? 0 : angle)) < 1 ? rand2(-64, -40, random)
           : rand2(40, 64, random);
@@ -12038,14 +12049,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // and the other characters in the Area (0x53f15b–0x53f53f). GetHostList
     // walks each group from the first sprite drawn to the last (0x5e41ef).
     const obstacles = [];
-    const byDepth = (a, b) => drawLevel(a) - drawLevel(b);
-    // Loose discs, jars and bowls share the Area's toy list despite their separate drawing layers.
-    const toys = [...shownToys(true), ...looseFeedingToys().filter(toy => toy.dataset.foodKind)];
-    for (const toy of toys.sort(byDepth)) {
+    for (const toy of areaToys()) {
       const data = toy.dataset;
       const size = data.foodKind ? toySize(toy) : Number(data.toySize ?? data.toyAdjectives?.split(",", 9)[8]);
-      if (size !== 100 || !roomToyKind(toy) || data.chairSlot !== undefined ||
-          data.blockStructure === "member" || !measurable(toy)) continue;
+      if (size !== 100) continue;
       const low = ["white-pillow", "blue-pillow", "floor-piano"].includes(data.toyKind) &&
         scene.dataset?.heldToy !== toy.id && !data.held;
       obstacles.push({rect: heldRect(toy), low});
