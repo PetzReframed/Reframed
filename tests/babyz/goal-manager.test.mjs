@@ -382,13 +382,14 @@ test("after naming a toy the baby looks for it again to play", () => {
   const {goals, view, toy} = teachingConversation();
   goals.setPlanStepStatus(3);
   goals.addGoal({id: 0, priority: 50});
-  view.words.push(200, 200);
+  view.words.push(396, 200, 200);
   view.tick(11 * 14);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls.slice(0, 3), [["eyes", false], ["finish", toy], ["started", "playWithSprite"]]);
   assert.equal(goals.active().sprite, toy);
   assert.deepEqual(goalsOf(goals), [[23, 98, 1]]);
+  assert.deepEqual(view.words, [], "reinforcement precedes the choice of how to play");
 });
 
 function reaction(turn = 0) {
@@ -3316,7 +3317,7 @@ test("talking about a toy repeats a remembered word at least 28 updates apart wh
   view.tick(28);
   view.words.push(296);
   goals.setPlanStepStatus(3);
-  view.words.push(300);
+  view.words.push(300, 396); // End the talk and reward its target before the next goal.
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [...watch, ["generate"]]);
   assert.deepEqual(view.words, []);
@@ -3531,6 +3532,20 @@ test("a full baby can notice a filled Spoon in the hand, but an empty Spoon offe
   assert.deepEqual(eat(17), []);
   sprite.dataset.food = "";
   assert.deepEqual(eat(20), []);
+});
+
+test("a food fight rewards its target on completion but not after the dish moves away", () => {
+  for (const status of [3, 4]) {
+    const view = page({words: [396, 12]}), dish = {};
+    view.foodFight = food => food === dish;
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 11, priority: 98, sprite: dish});
+    goals.update();
+    assert.equal(goals.active().plan.id, 13);
+    goals.setPlanStepStatus(status);
+    assert.equal(goals.active().id, -1);
+    assert.deepEqual(view.words, status === 3 ? [12] : [396, 12]);
+  }
 });
 
 test("a food offer below 500 goes straight to hand feeding and a more distant one waits for the walk", () => {

@@ -964,7 +964,7 @@ const PLANS = {
       } else if (percent(page) < 1) page.lookAtSprite(sprite);
     } else if (plan.step === 2) {
       if (plan.seconds < 5 || percent(page) < 75) goals.setupGoToStep(plan, 0);
-    } else if (plan.step === 4) goals.planSuccess();
+    } else if (plan.step === 4) finishWithTarget(goals, page);
   },
 
   // A named toy with the microphone on starts a conversation (0x5777b6). Moving
@@ -1007,7 +1007,7 @@ const PLANS = {
       goals.setupGoToStep(plan, 4);
     } else if (plan.step === 8) {
       page.listenEyes(false);
-      goals.planSuccess();
+      finishWithTarget(goals, page);
     } else if (plan.step % 4 === 1) {
       if (!sprite.rect && !page.toyThere(sprite)) return goals.planFailure();
       if (plan.step === 5 && !page.reached(sprite, LESSON_WALK)) return goals.setupGoToStep(plan, 40);
@@ -1364,7 +1364,7 @@ const PLANS = {
   13(goals, plan, page, {sprite}) {
     if (plan.step === 0) {
       if (!page.foodFight(sprite)) goals.planFailure();
-    } else if (plan.step === 4) goals.planSuccess();
+    } else if (plan.step === 4) finishWithTarget(goals, page);
   },
   // Plan 14 goes straight to the hand within 500 units. A more distant baby must
   // first release any toy and approach the food (0x56cfff-0x56d0ff).
