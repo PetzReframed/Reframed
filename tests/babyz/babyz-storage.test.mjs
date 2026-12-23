@@ -3590,6 +3590,38 @@ test("Play Together keeps standing, search and player request waits only for bab
   assert.deepEqual(waits(open([]).babies[0]), fresh);
 });
 
+test("Play Together keeps each request and its timing with the baby who made it", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const enter = groupVisit(first, storage);
+  const state = page => createBabyState(page.doc, () => 0, () => null);
+  const start = enter([second]);
+  // Both babies reach a minute boundary. The lead wants a lift and the guest wants milk.
+  Object.assign(state(start.main), {developmentTicks: 8350, awayTicks: 50, dramaFour: [8261, 7900, 6500, 1],
+    want: {concept: 31, strength: 50, start: 8261}});
+  Object.assign(state(start.friends[0]), {developmentTicks: 8400, dramaFour: [8350],
+    want: {concept: 108, strength: 100, start: 8350}});
+  start.apply();
+  const next = enter([first, second]);
+  const [lead, arriving, visiting] = [next.main, ...next.friends].map(state);
+  assert.deepEqual(lead.want, {concept: 31, strength: 50, start: -139});
+  assert.deepEqual(lead.dramaFour, [-139, -500, -1900]);
+  assert.equal(arriving.want, null);
+  assert.equal(arriving.dramaFour, null);
+  assert.deepEqual(visiting.want, {concept: 108, strength: 100, start: -50});
+  assert.deepEqual(visiting.dramaFour, [-50]);
+  // Answering the lead's request leaves its history. The guest still wants milk after taking the lead.
+  lead.want = null;
+  next.apply();
+  const again = enter([second]), answered = state(again.main);
+  assert.equal(answered.want, null);
+  assert.deepEqual(answered.dramaFour, lead.dramaFour);
+  assert.deepEqual(state(again.friends[0]).want, visiting.want);
+  again.main.switch(second);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), second);
+  assert.deepEqual(state(enter([]).main).want, visiting.want);
+  assert.equal(state(enter([]).main).want, null);
+});
+
 test("Play Together remembers the last lesson, discipline and noise for the same listener", async () => {
   const {first, second, storage} = await playmateHouse();
   const enter = groupVisit(first, storage);
@@ -5954,6 +5986,29 @@ test("Help keeps a passing request separate from each baby's favorites and from 
   again.page.toy(-1, 101);
   assert.ok(again.favorites.hidden);
   assert.equal(request.hidden, false);
+});
+
+test("Help shows the current request after an appearance change but clears it on a fresh visit", async () => {
+  const id = await sha256(authoredBaby()), storage = memoryStorage(), session = memoryStorage();
+  function open() {
+    const page = stockHouse(id);
+    const panel = page.nodes["babyz-progress"] = helpPanel();
+    page.doc.dispatchEvent = event => {
+      if (event.type === "babyz-request") page.request(event.detail.concept);
+    };
+    bound(page, storage, {session, reload() {}});
+    return {page, state: createBabyState(page.doc), request: panel.children[0].children[1]};
+  }
+  const start = open();
+  start.state.want = {concept: 104, strength: 25, start: 0};
+  start.state.dramaFour = [0];
+  start.page.appearance.value = "ABX";
+  start.page.rename(start.page.nodes["babyz-stock-name"].value);
+  const again = open();
+  assert.equal(again.request.hidden, false);
+  assert.match(again.request.textContent, /Record Player/);
+  assert.deepEqual(again.state.dramaFour, [0]);
+  assert.ok(open().request.hidden);
 });
 
 test("Help lists the object words this baby can try and follows lessons while the card is open", async () => {

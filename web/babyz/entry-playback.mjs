@@ -3276,6 +3276,16 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // Standing and asking for the player allow one occurrence per period. Searching needs 100 urgency,
   // so one recent search blocks it whichever urgency it draws.
   const lastMark = (elapsed, rule) => counter(elapsed, rule.period * 14 - 1) ? [minuteOffset - elapsed] : [];
+  // SetWhatICurrentlyWant stores the request separately from its history (0x52fbd0–0x52fc0f).
+  // A change of group keeps both, even if the player already answered the last request.
+  const prior = rhythm?.want, marks = rhythm?.requests;
+  const want = counter(prior?.concept, 116) && (prior.concept === 31 || prior.concept >= 88) &&
+    [25, 50, 100].includes(prior.strength) && counter(prior.elapsed) ?
+    {concept: prior.concept, strength: prior.strength, start: minuteOffset - prior.elapsed} : null;
+  // Urgency counts up to two requests. A third slot keeps setJustOccurred's shift
+  // of the newest mark when an old one stops the list from growing.
+  const dramaFour = Array.isArray(marks) && marks.length <= 3 &&
+    marks.every((age, i) => counter(age) && (!i || age >= marks[i - 1])) ? marks.map(age => minuteOffset - age) : null;
   const state = {ticks: 0, carriedTicks: 0, careDeadline, storedScripts: {}, voice, development, developmentTicks: 0,
           priorUpdates: counter(rhythm?.active) ? rhythm.active : 0,
           priorRunUpdates: counter(rhythm?.run, EARLY_REQUEST_UPDATES) ? rhythm.run : 0,
@@ -3287,7 +3297,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry, awayTicks: 0,
           lastHeldOrTickled: since(rhythm?.held) ?? 0, dirtySince: since(rhythm?.dirty), hungrySince: since(rhythm?.hungry),
           tickleLock: false, bite: null, layer: null, handLayer: null, favoriteFood, favoriteToy, favoriteToyTime,
-          want: null, dramaFour: null,
+          want, dramaFour,
           visits: Number(stored?.visits ?? 1), fromGrandma: stored?.fromGrandma === "true",
           dramaFive: lastMark(rhythm?.search, DRAMA_FIVE),
           dramaSeven: lastMark(rhythm?.standing, DRAMA_SEVEN), dramaEight: lastMark(rhythm?.player, DRAMA_EIGHT),
@@ -3300,6 +3310,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     section.biorhythms = () => ({
       active: state.priorUpdates + state.ticks + state.carriedTicks,
       run: Math.min(EARLY_REQUEST_UPDATES, state.priorRunUpdates + state.developmentTicks),
+      want: state.want && {concept: state.want.concept, strength: state.want.strength, elapsed: shellTicks(state) - state.want.start},
+      requests: state.dramaFour?.slice(0, 3).map(frame => shellTicks(state) - frame),
       search: elapsed(state.dramaFive), standing: elapsed(state.dramaSeven), player: elapsed(state.dramaEight),
       lesson: voice && Math.max(0, voice.repeatAfterLesson - state.developmentTicks),
       disciplined: voice?.disciplined,
@@ -3311,6 +3323,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     // Keep the same instant through repeated switches before the next step.
     section.nextCareAt = () => state.careDeadline && (state.careDeadline === careDeadline ? due :
       origin + (state.careDeadline + 1) * 17);
+    if (want && doc.dispatchEvent) sendBabyEvent(doc, "request", {concept: want.concept});
   }
   return state;
 }

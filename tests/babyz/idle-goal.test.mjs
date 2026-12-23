@@ -11500,10 +11500,10 @@ function sickBaby(stored, wornKinds) {
 }
 
 // A live play room with biorhythms and a rattle. The authored entry has no live turn draw.
-function choosingBaby(draws, preferences = {}) {
+function choosingBaby(draws, preferences = {}, resumeRhythms) {
   const stored = {fullness: "70", ...preferences};
   // A recent diaper change keeps the short countdown draw out of the toy choices.
-  const state = poopState({status: 0, time: 100_000, countdown: 4000, block: 0}, stored);
+  const state = poopState({status: 0, time: 100_000, countdown: 4000, block: 0}, stored, null, resumeRhythms);
   const toy = movableToy(500, 690);
   toy.id = toy.dataset.toyKind = "rattle";
   const baby = idleBaby({voice: true, poop: true, crawl: true, live: true, spins: true, walk: true, play: true,
@@ -11574,6 +11574,35 @@ test("a continuing baby skips both arrival choices and can still ask during play
   assert.deepEqual(baby.sent("request"), [{concept: 31}]);
   assert.deepEqual(state.dramaFour, [state.ticks]);
   assert.deepEqual(baby.words, []);
+});
+
+test("a continuing baby can first forget the original request at 140 shell updates", () => {
+  for (const elapsed of [138, 139]) {
+    const want = {concept: 90, strength: 50, elapsed};
+    const {baby, state} = choosingBaby([], {continuingVisit: "true"}, {want, requests: [elapsed]});
+    assert.deepEqual(state.want, {concept: 90, strength: 50, start: -elapsed});
+    baby.words.push(0, 0, 0);
+    baby.entered();
+    // At 140, a draw of 24 forgets a request of strength 50. The recent mark still blocks a new one.
+    baby.words.push(...(elapsed === 139 ? [96] : []), 60, 4, 0, 0);
+    baby.update();
+    assert.deepEqual(baby.words, []);
+    assert.equal(state.want?.concept ?? null, elapsed === 139 ? null : 90);
+    assert.deepEqual(baby.sent("request"), elapsed === 139 ? [{concept: -1}] : []);
+  }
+});
+
+test("two recent requests hold off the next choice across Play Together until the older reaches 8400 updates", () => {
+  for (const age of [8398, 8399]) {
+    const {baby, state} = choosingBaby([], {continuingVisit: "true"}, {requests: [1, age]});
+    baby.words.push(0, 0, 0);
+    baby.entered();
+    // A draw of two leaves zero urgency with both marks and 50 percent with just one.
+    baby.words.push(60, 4, 4, 196, ...(age === 8399 ? [76, 236, 80] : []));
+    baby.update();
+    assert.deepEqual(baby.words, []);
+    assert.equal(state.want?.concept ?? null, age === 8399 ? 31 : null);
+  }
 });
 
 test("the biorhythm block can choose a toy and remembers the request for drama variable four", () => {
