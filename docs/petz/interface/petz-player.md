@@ -64,7 +64,7 @@ corner of a plain pen. Tapping the ground still calls the pet.
 
 * **Petz Player** opens the [generator](https://reframed.petzonline.party/tools/petz-player/). This is the default.
 * **Reframed** opens the [Reframed homepage](https://reframed.petzonline.party/).
-* **Custom site** takes a full HTTP or HTTPS address.
+* **Custom site** requires a full HTTP or HTTPS address. Enter it or choose **No link** to enable both exports.
 * **No link** removes the website button.
 
 Under **Appearance**, clear **Show pause button** to hide Pause. If the preview is paused, it resumes.
@@ -208,5 +208,6 @@ and [offline modules](../../../tests/petz/petz-player-modules.test.mjs).
 
 ## Bugs
 
+- [A blank custom link blocked both exports without an error](bugs/port/player-custom-link.md)
 - [Thick outlines formed spikes on Petz Player labels](bugs/port/player-label-outline.md)
 - [Toyz drifted across the pen after a throw](bugs/port/player-toy-motion.md)

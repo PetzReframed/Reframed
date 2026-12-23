@@ -231,6 +231,24 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')==='/petz/?runtime=main&assets=all'")
         assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/']
         assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS]
+        if not touch:
+            linked.goto(origin + '/tools/petz-player/')
+            linked.wait_for_function("()=>document.querySelector('#design').onchange !== null")
+            mode, url = linked.locator('#linkMode'), linked.locator('#linkUrl')
+            warning = linked.locator('#exportLinkError')
+            assert warning.is_hidden()
+            mode.select_option('custom')
+            assert url.get_attribute('aria-invalid') == 'true' and url.evaluate('e=>e.required')
+            assert 'Enter a website address' in linked.locator('#linkHint').inner_text()
+            assert warning.is_visible() and 'No link' in warning.inner_text()
+            url.fill('not a website')
+            assert 'https://' in linked.locator('#linkHint').inner_text()
+            url.fill('https://example.org/')
+            assert warning.is_hidden() and url.get_attribute('aria-invalid') == 'false'
+            url.fill('')
+            assert warning.is_visible()
+            mode.select_option('')
+            assert warning.is_hidden() and url.is_hidden() and not url.evaluate('e=>e.required')
         linked.close(); assert not more, more
         if chooser_only:
             page.go_back()

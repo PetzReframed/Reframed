@@ -37,7 +37,9 @@ fieldset input[type=color] { width: 44px; height: 26px; padding: 1px; cursor: po
 #design .colors, #wallpaper, #color { grid-column: 2; }
 #design .colors:not([hidden]), #picture:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 #picture, #photo-status, #linkUrl, #linkHint, #design label:has(#showPause) { grid-column: 1 / -1; }
-#linkHint { font-size: 13px; }
+#linkUrl[aria-invalid=true] { border-color: #91250e; }
+#linkHint, #exportLinkError { font-size: 13px; }
+#exportLinkError { margin-top: 6px; }
 #photo-status:empty { display: none; }
 #lettering { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: 7px; margin-bottom: 0; }
 #lettering details { grid-column: 1 / -1; margin: 0; }

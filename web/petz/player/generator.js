@@ -36,10 +36,19 @@ function updateFrame() {
   const fields = Object.fromEntries(Array.from(designFields, field => [field.id,
     field.type === "checkbox" ? field.checked : field.hasAttribute("data-number") ? Number(field.value) : field.value]));
   const custom = linkMode.value === "custom";
-  const link = custom ? websiteLink(linkUrl.value.trim()) : linkMode.value;
+  const address = linkUrl.value.trim();
+  const link = custom ? websiteLink(address) : linkMode.value;
+  const invalid = custom && !link;
   linkUrl.hidden = !custom;
-  linkUrl.setAttribute("aria-invalid", String(custom && !link && !!linkUrl.value));
-  byId("linkHint").hidden = !custom || !!link;
+  linkUrl.required = custom;
+  linkUrl.setAttribute("aria-invalid", String(invalid));
+  const hint = byId("linkHint");
+  hint.hidden = byId("exportLinkError").hidden = !invalid;
+  if (invalid) {
+    const error = address ? "Enter a valid address starting with https:// or http://." :
+      "Enter a website address to use Custom site.";
+    if (hint.textContent !== error) hint.textContent = error;
+  }
   const design = playerDesign({ ...fields, link });
   const pixels = size();
   const height = frameHeight(design.frame, pixels);
@@ -61,7 +70,7 @@ function updateFrame() {
     design.background === "daily" ? wallpapers : null;
   frame.update(design, wallpaper, pixels);
   player?.setPauseVisible(design.showPause);
-  return { design, wallpaper, pixels, ready: (!custom || link) && !background.disabled && wallpaper !== undefined };
+  return { design, wallpaper, pixels, ready: !invalid && !background.disabled && wallpaper !== undefined };
 }
 function updateExport() {
   clearTimeout(exportTimer);
