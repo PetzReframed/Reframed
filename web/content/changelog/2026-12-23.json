@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Petz Player now tells you when a missing or invalid Custom site address prevents copying or downloading your player."
+    },
+    {
       "type": "add",
       "message": "Use the lower-left button to switch between Petz Looking for a Home and your own petz without closing Rehome."
     },

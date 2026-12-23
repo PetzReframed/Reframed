@@ -124,7 +124,7 @@
           </select>
           <input id="linkUrl" type="url" aria-label="Website address" aria-describedby="linkHint"
             placeholder="https://example.com" autocomplete="off" spellcheck="false" hidden>
-          <p id="linkHint" role="status" hidden>Enter a web address starting with https:// or http://.</p>
+          <p id="linkHint" class="error" role="status" hidden></p>
           <label><input type="checkbox" id="showPause" checked>Show pause button</label>
         </fieldset>
         <fieldset id="lettering">
@@ -196,6 +196,7 @@
     <section class="export">
       <h2>Add to your website</h2>
       <p>Paste the code into an HTML block that allows scripts and iframes.</p>
+      <p id="exportLinkError" class="error" hidden>Enter a website address under Custom site or choose No link to enable copying and downloading.</p>
       <div class="row">
         <button type="button" id="copy" disabled>Copy HTML</button>
         <button type="button" id="download" disabled>Download for offline play</button>
