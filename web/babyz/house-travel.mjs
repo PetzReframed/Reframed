@@ -721,7 +721,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       event.stopPropagation();
       if (drag || !event.isPrimary || event.button !== 0 || !handFree()) return;
       grip.setPointerCapture(event.pointerId);
-      drag = {pointer: event.pointerId, start: controls.dataset.corner};
+      const start = controls.dataset.corner;
+      drag = {pointer: event.pointerId, restore: () => move(start)};
     });
     grip.addEventListener("pointermove", event => {
       if (drag?.pointer === event.pointerId) follow(event);
@@ -734,7 +735,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
     function cancel(event) {
       if (drag?.pointer !== event.pointerId) return;
-      move(drag.start);
+      drag.restore();
       drag = null;
     }
     grip.addEventListener("pointercancel", cancel);
@@ -810,25 +811,34 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   house.addEventListener("pointerleave", () => {
     if (housePointer === null) highlight(null);
   });
-  doc.addEventListener("pointerup", event => {
-    if (event.pointerId === barPointer) {
+  // A cancelled press has no hover point. Keep the destination chosen on press and its two-update count.
+  function releaseButtons(event) {
+    const point = () => event?.type === "pointerup" ? roomPoint(event) : null;
+    if (!event || event.pointerId === barPointer) {
       barPointer = null;
-      setBar(inside(navRect, roomPoint(event) ?? [-1, -1]) ? 1 : 0);
+      setBar(inside(navRect, point() ?? [-1, -1]) ? 1 : 0);
     }
-    if (event.pointerId === cameraPointer) {
+    if (!event || event.pointerId === cameraPointer) {
       cameraPointer = null;
-      lightCamera(event.pointerType === "touch" ? null : roomPoint(event));
+      lightCamera(event?.pointerType === "touch" ? null : point());
     }
-    if (event.pointerId === housePointer) {
+    if (!event || event.pointerId === housePointer) {
       housePointer = null;
-      if (!house.hidden) highlight(roomPoint(event));
+      if (!house.hidden) highlight(point());
     }
-  });
-  doc.addEventListener("pointercancel", event => {
-    if (event.pointerId !== cameraPointer) return;
-    cameraPointer = null;
-    setCamera(0);
-  });
+  }
+  doc.addEventListener("pointerup", releaseButtons);
+  doc.addEventListener("pointercancel", releaseButtons);
+  // A release in another window can leave Camera blocking Nav or a drag blocking Go To.
+  function interrupt() {
+    drag?.restore();
+    drag = panDrag = null;
+    releaseButtons();
+    for (const {state} of shortcuts) state(0);
+    showLabel(null);
+  }
+  doc.defaultView?.addEventListener("blur", interrupt);
+  doc.addEventListener("visibilitychange", () => { if (doc.hidden) interrupt(); });
   // A press anywhere outside the house closes it, and the press goes on to what it was on (VA 0x66fabe-0x66fac9,
   // 0x66fbf9-0x66fc04).
   doc.addEventListener("pointerdown", event => {
