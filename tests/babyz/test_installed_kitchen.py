@@ -16,6 +16,7 @@ from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_kitchen_magnets import magnet
+from tests.babyz.test_kitchen_scene import check_treat_models
 from tests.babyz.test_room_inventory import saved
 from tools.babyz.butterflies import KITCHEN_WINDOWS
 from tools.babyz.kitchen_browser import write_kitchen_page
@@ -881,12 +882,8 @@ class RebuiltKitchenTests(KitchenInputs):
                         r'transform="translate\(563 107\)">(.*?)</g></svg>', html)[1]
         frames = re.findall(r'data-toy-frame="(\w+)"', box)
         self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 15])
-        crackers = re.findall(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-cracker-'
-                              r'(\d)" data-toy-kind="cracker" tabindex="0" role="button" aria-label="Cracker" '
-                              r'aria-pressed="false" data-room="Kitchen" data-edible="100" data-flavor="-1" [^>]*'
-                              r'transform="[^"]*">(.*?)</g></svg>', html)
-        self.assertEqual([number for number, _ in crackers], ["1", "2", "3", "4"])
-        for number, cracker in crackers:
+        crackers = check_treat_models(self, html, "cracker", "1024 768")
+        for number, cracker in enumerate(crackers, 1):
             with self.subTest(cracker=number):
                 frames = re.findall(r'data-toy-frame="(\w+)"', cracker)
                 self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 11])
@@ -908,10 +905,7 @@ class RebuiltKitchenTests(KitchenInputs):
         frames = re.findall(r'data-toy-frame="(\w+)"', jar)
         self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA", "FloorLidOpen")],
                          [1, 1, 10, 1])
-        cookie = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-cookie" '
-                           r'data-toy-kind="cookie" tabindex="0" role="button" aria-label="Cookie" '
-                           r'aria-pressed="false" data-room="Kitchen" data-edible="100" data-flavor="-1" [^>]*'
-                           r'transform="[^"]*">(.*?)</g></svg>', html)[1]
+        cookie, = check_treat_models(self, html, "cookie", "1024 768")
         frames = re.findall(r'data-toy-frame="(\w+)"', cookie)
         self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 13])
         self.assertEqual((toy_sounds["cookieJar"]["drop"], toy_sounds["cookieJar"]["pickup"],

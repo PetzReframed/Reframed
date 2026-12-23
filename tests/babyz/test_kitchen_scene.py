@@ -98,15 +98,40 @@ def write_cookie_jar(toys):
         **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 5])) for slot in range(12)}})[0])
 
 
-def check_toy_model(test, scene, room, kind, name, size, *, toy_class=None, hidden=False, position=None,
-                    toy_size="100"):
-    """Check the view and button independently of the order of their attributes."""
-    start = scene.index(f'<g id="{room.lower().replace(" ", "-")}-{kind}" ')
+def toy_attributes(test, scene, ident, size, hidden):
+    start = scene.index(f'<g id="{ident}" ')
     svg = scene[scene.rindex("<svg", 0, start):start]
     test.assertIn('class="movable-toy"', svg)
     test.assertIn(f'viewBox="0 0 {size}"', svg)
     test.assertEqual('display="none"' in svg, hidden)
     attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', scene[start:scene.index(">", start)]))
+    return attrs
+
+
+def check_treat_models(test, scene, kind, size):
+    """Check each hidden copy before the first treat is taken."""
+    prefix = f"kitchen-{kind}"
+    ids = re.findall(rf'<g id="({prefix}(?:-\d+)?)" ', scene)
+    test.assertEqual(ids, [prefix] if kind == "cookie" else [f"{prefix}-{n}" for n in range(1, 5)])
+    frames = []
+    for ident in ids:
+        attrs = toy_attributes(test, scene, ident, size, True)
+        expected = {"data-toy-kind": kind, "tabindex": "0", "role": "button", "aria-label": kind.capitalize(),
+                    "aria-pressed": "false", "data-room": "Kitchen", "data-edible": "100", "data-flavor": "-1"}
+        for key, value in expected.items():
+            test.assertEqual(attrs.get(key), value, (ident, key))
+        test.assertIn("transform", attrs)
+        ratings = [int(value) for value in attrs["data-toy-adjectives"].split(",")]
+        test.assertEqual([ratings[i] for i in (0, 2, 6, 12)], [6, 55, 9, 100])
+        start = scene.index(f'<g id="{ident}" ')
+        frames.append(scene[start:scene.index("</g></svg>", start)])
+    return frames
+
+
+def check_toy_model(test, scene, room, kind, name, size, *, toy_class=None, hidden=False, position=None,
+                    toy_size="100"):
+    """Check the view and button independently of the order of their attributes."""
+    attrs = toy_attributes(test, scene, f'{room.lower().replace(" ", "-")}-{kind}', size, hidden)
     for attr, value in {"data-toy-kind": kind, "data-toy-module": name, "tabindex": "0", "role": "button",
                         "aria-label": name, "aria-pressed": "false", "data-room": room}.items():
         test.assertEqual(attrs[attr], value, attr)
@@ -1231,10 +1256,7 @@ class KitchenSceneTests(unittest.TestCase):
                          [("kitchen-cracker-box", ""), ("kitchen-cracker-1", ""), ("kitchen-cracker-2", ""),
                           ("kitchen-cracker-3", ""), ("kitchen-cracker-4", ""), ("", "spoon-view")])
         check_toy_model(self, scene, "Kitchen", "cracker-box", "Cracker Box", "400 410", toy_class="10018")
-        for n in range(1, 5):
-            self.assertIn(f'<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cracker-{n}" '
-                          'data-toy-kind="cracker" tabindex="0" role="button" aria-label="Cracker" aria-pressed="false" '
-                          'data-room="Kitchen" data-edible="100" data-flavor="-1" transform=', scene)
+        check_treat_models(self, scene, "cracker", "400 410")
         self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "DroppedA", *(["RestingA", "GrabbedA", "DroppedA"] * 4)])
         # One of the box's two pickups, and one of its four drops for a slow drop, a contact and a new treat. A
@@ -1278,9 +1300,7 @@ class KitchenSceneTests(unittest.TestCase):
                                     scene),
                          [("kitchen-cookie-jar", ""), ("kitchen-cookie", ""), ("", "spoon-view")])
         check_toy_model(self, scene, "Kitchen", "cookie-jar", "Cookie Jar", "400 410", toy_class="10016", hidden=True)
-        self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cookie" '
-                      'data-toy-kind="cookie" tabindex="0" role="button" aria-label="Cookie" aria-pressed="false" '
-                      'data-room="Kitchen" data-edible="100" data-flavor="-1" transform=', scene)
+        check_treat_models(self, scene, "cookie", "400 410")
         self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "DroppedA", "FloorLidOpen", "RestingA", "GrabbedA",
                           "DroppedA"])
