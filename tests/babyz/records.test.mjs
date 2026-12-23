@@ -389,6 +389,55 @@ test("the cabinet shows a record of each song in the colour that the stored tabl
   assert.deepEqual(unkept.slots.map(unkept.href), room.slots.map(room.href));
 });
 
+test("the house names available record slots until the pointer leaves or the room changes", () => {
+  const storage = memoryStorage(), room = familyRoom({house: true, storage}), labels = [];
+  room.doc.addEventListener("babyz-record-label", event => labels.push(event.detail));
+  const [first, second, third] = room.songs.map(song => song.banner);
+  room.move([250, 50]); // Empty fourth slot.
+  room.move([209, 10]);
+  room.move([210, 10]);
+  room.move([239, 39]);
+  room.move([240, 39]);
+  room.move([250, 10]);
+  room.move([250, 40]);
+  assert.deepEqual(labels.splice(0), [first, "", second, ""]);
+  // Changing the catalogue scrolls to the middle row under the same pointer.
+  room.move([220, 20]);
+  addRecord(storage, "Harp & Drum.midi", song());
+  addRecord(storage, "Finale.mid", song(72));
+  room.doc.dispatchEvent(new Event("babyz-records-changed"));
+  assert.deepEqual(labels.splice(0), [first, third]);
+  room.scene.dispatchEvent({type: "pointerleave", isPrimary: true});
+  room.move([260, 20]);
+  room.doc.dispatchEvent(new Event("babyz-house-visit"));
+  assert.deepEqual(labels, ["", 'Song: "Harp & Drum"', ""]);
+});
+
+test("a grabbed record keeps its song name, a floor disc and a mounted disc do not", () => {
+  const room = familyRoom({house: true}), labels = [];
+  room.doc.addEventListener("babyz-record-label", event => labels.push(event.detail));
+  const text = room.songs[1].banner;
+  room.press([260, 20], 1000);
+  room.move([220, 20], 1030); // Over another slot with the disc still held.
+  room.move([150, 100], 1060);
+  assert.deepEqual(labels.splice(0), [text]);
+  room.release([150, 100], 1090);
+  room.move([260, 20], 1120); // Refill countdown.
+  room.update(TAKEN_UPDATES);
+  room.move([260, 20], 2000); // The same disc is still out in this room.
+  room.move([150, 265], 2100);
+  assert.deepEqual(labels.splice(0), [""]);
+  room.press([150, 265], 2200);
+  room.move([55, 163], 2230);
+  room.release([55, 163], 2260);
+  room.move([55, 163], 2290);
+  room.move([260, 20], 2320);
+  assert.deepEqual(labels.splice(0), [text, ""]);
+  room.press([55, 163], 2350);
+  room.cancel(2380);
+  assert.deepEqual(labels, [text, ""]);
+});
+
 test("only successful grabs post the selected song or the player's own tip", () => {
   const room = familyRoom(), tips = [];
   const tip = {text: "Put a record on the turntable.", chance: 1, ticks: 70};

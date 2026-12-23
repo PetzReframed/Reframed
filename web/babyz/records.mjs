@@ -242,6 +242,37 @@ export function bindRecords(doc, clock = globalThis) {
     }
     return song.where === "cabinet" || byNode.size - records.length < MAX_EXTRA_DISCS;
   }
+  // SpriteRecordCloset::check_run_over_rect (0x675aaa–0x675cbe) checks the whole slot, its refill count
+  // and whether the song can come out. Keep the name current if the catalogue changes under a still pointer.
+  let overSlot = -1, label = "";
+  function nameSong(song) {
+    const text = song?.banner ?? "";
+    if (label === text) return;
+    label = text;
+    doc.dispatchEvent(new CustomEvent("babyz-record-label", {detail: text}));
+  }
+  function leaveSlot() {
+    if (overSlot < 0) return;
+    overSlot = -1;
+    nameSong(null);
+  }
+  if (section) {
+    home.addEventListener("pointermove", event => {
+      if (!event.isPrimary || held) return;
+      if (section.hidden || event.buttons || event.pointerType === "touch" || home.dataset.heldToy ||
+          event.target.closest?.("input,button,.movable-toy,[data-record-layer]")) return leaveSlot();
+      const point = roomPoint(event, home);
+      const slot = point && inside(cabinet, point) ? closet.claim(point) : -1;
+      if (slot < 0 || home.querySelector('[data-held="true"]')) return leaveSlot();
+      overSlot = slot;
+      nameSong(available(slot) ? songAt(slot) : null);
+    });
+    for (const type of ["pointerleave", "pointercancel", "pointerdown"]) {
+      home.addEventListener(type, event => { if (event.isPrimary) leaveSlot(); });
+    }
+    doc.addEventListener("babyz-room-enter", leaveSlot);
+    doc.addEventListener("babyz-house-visit", leaveSlot);
+  }
   function refreshCabinet() {
     // The banner names the song the slot shows (SpriteRecordCloset::check_run_over_rect, VA 0x675aaa).
     slotNodes.forEach((node, slot) => {
@@ -249,6 +280,7 @@ export function bindRecords(doc, clock = globalThis) {
       shown(node, visible);
       if (songAt(slot)) node.querySelector("use").href.baseVal = `#record-away-${songAt(slot).color}`;
       node.querySelector("title").textContent = visible ? songAt(slot).banner : "";
+      if (slot === overSlot) nameSong(visible ? songAt(slot) : null);
     });
   }
   function place(record, [x, y]) {
@@ -746,6 +778,9 @@ export function bindRecords(doc, clock = globalThis) {
       show(record, groups.grabbed[0]);
     }
     hold(record, point);
+    // RunUpdate checks GetGrabbed, excludes a mounted record and tests the pointer against the drawn
+    // rectangle (0x63b3e5–0x63b4c5). GrabbedS keeps the same point under the pointer until release.
+    if (section && record !== body && inside(drawnRect(record), point)) nameSong(record);
     shown(record.node, true);
     scene.setPointerCapture(event.pointerId);
     refreshCabinet();
@@ -830,6 +865,7 @@ export function bindRecords(doc, clock = globalThis) {
   let wasPlaying = false;
   function clearHand(record, scene) {
     held = pointer = null;
+    nameSong(null);
     delete scene.dataset.heldToy;
     delete record.node.dataset.held;
     if (record.node.babyzGrip) record.node.babyzGrip.held = false;

@@ -165,7 +165,7 @@ The house page holds 101 more frames for this: action 431's 17, action 428's 17,
 
 At the next completed action the baby takes 634. Its four scripts can play the giggle through action 66, then one of actions 428, 427, 441 and 582. The [preparer](../../tools/babyz/entry_animation.py) shares those frames with the table and its [cry](#the-cry-on-the-changing-table). Once contact ends the baby returns to 356 at the end of 634. A baby that already wanted to leave skips this choice (`0x5c4e69–0x5c4f20`). The [installation comparison](../../tests/babyz/test_installed_diaper_changing.py) checks both branches and the scripts.
 
-After taking off a garment, open the [Babyz menu](storage.md#the-stock-house-baby) to see the changed outfit. The original takes a new head shot at the moment of removal (VA `0x586f4d`). The page draws it when the menu opens. The cursor changes remain unimplemented.
+After taking off a garment, open the [Babyz menu](storage.md#the-stock-house-baby) to see the changed outfit. The original takes a new head shot at the moment of removal (VA `0x586f4d`). The page draws it when the menu opens. In the house, taking the garment starts the [ordinary toy grip](toys.md#the-hand-and-a-toy).
 
 ## A garment in the hand
 
@@ -203,7 +203,7 @@ The Clothes Closet's room module builds the diaper genie, a `DiaperGenie` of `0x
 Where the Clothes Closet's page holds the diapers, the [genie's preparer](../../tools/babyz/diaper_genie.py) takes the genie out of the image of the room's props and draws its two frames on a layer of its own above that image, with `Closed` shown. Nothing that the room draws after the genie reaches its rectangle, so the room looks the same. The page carries the two recordings of the window's list. The [genie module](../../web/babyz/diaper-genie.mjs) keeps the state:
 
 - A press on the genie, or Enter or Space while it has the focus, opens or shuts it while the hand holds nothing. A screen reader names it the diaper pail.
-- While the hand carries a dirty diaper whose draw point lies in the drop rectangle, a shut genie opens. The page asks at each move of the pointer.
+- While the hand carries a dirty diaper whose draw point lies in the drop rectangle, a shut genie opens. The page asks on pickup and at each move of the pointer. A keyboard pickup and release use the same draw point and a gentle drop.
 - A dirty diaper let go gently in the drop rectangle goes inside. The copy leaves the room together with its place in storage, and the genie shuts with its closing sound. The page takes the gentle release of the closets, a move of less than 30 pixels between the hand's last two samples ([the closets](rooms.md#the-closets)).
 - A Rubber Ducky released gently where the pail overlaps the open [medicine cabinet](rooms.md#the-medicine-cabinet) falls into the room, even when it arrived in the toy chest. The [closet module](../../web/babyz/closet.mjs) still takes a clean diaper where the diaper closet overlaps the pail.
 
@@ -446,6 +446,7 @@ The suit requires the three modules named by the bath and no garment of kinds 1 
 - [The bathtub was fixed to the floor](bugs/port/moving-the-bathtub.md)
 - [A baby could wear a fresh diaper in the bath](bugs/port/dressing-in-the-bath.md)
 - [A baby left for Grandma without a smile or a pickup sound](bugs/port/grandma-pickup.md)
+- [A dirty diaper could miss the pail without a mouse move](bugs/port/stationary-diaper.md)
 - [The medicine cabinet took toys through the diaper pail](bugs/port/diaper-genie-cabinet-overlap.md)
 - [Lifting a baby out of the bath left the water silent](bugs/port/lifting-a-baby-out-of-the-bath.md)
 - [Bath water slowed after a lift](bugs/port/slow-empty-tub.md)

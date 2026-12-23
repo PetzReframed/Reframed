@@ -1921,6 +1921,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         if (dropperPose?.mouth) return;
       }
       place(carry(at));
+      if (dirtyDiaper) checkGenie();
     }
   }
   // Shows a frame of a turning toy. Of a garment's frames only the upright one stays in the page.
@@ -2999,6 +3000,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     else toySound(foley + "-" + sound);
     // AlpoSprite::RunClicksGrabbed (VA 0x641201). A shelf gives its copy through RemInHostExtraCode instead.
     if (!sequence) handEvent(2);
+    if (dirtyDiaper && id === "keyboard") checkGenie();
     return true;
   }
   function release(id, cancel, slow = null, tubSlot) {
@@ -3187,15 +3189,31 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       if (left < r && top < b && l < right && t < bottom) blockers.push(toy);
     });
   }
+  function garmentPoint() {
+    const [left, top, right, bottom] = drawRect();
+    return [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
+  }
+  function checkGenie() {
+    scene.dispatchEvent(new CustomEvent("babyz-genie-hold", {detail: {point: garmentPoint()}}));
+  }
+  // The diaper genie takes a dirty diaper on a gentle release and plays its own sound
+  // instead of the diaper's (Clothes Closet RVA 0x16a0-0x17de).
+  function dropInGenie(id, detail) {
+    const ask = new CustomEvent("babyz-genie-drop", {bubbles: true, cancelable: true, detail});
+    toy.dispatchEvent(ask);
+    if (!ask.defaultPrevented) return false;
+    away = true;
+    release(id, false);
+    putAway();
+    return true;
+  }
   // Sprite_Clot_Flat::RunClicksDropped (VA 0x699c59) puts a garment let go over the baby on it, at any speed, plays its
   // foley type 1, the sound of a slow drop, and deletes the garment. A dirty diaper does not go on (VA 0x589a80). The
   // playback asks whether the baby takes it (babyz/clothing.md#putting-clothes-on).
   function dressesBaby() {
     if (!garment || dirtyDiaper) return false;
-    const [left, top, right, bottom] = drawRect();
-    const point = [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
     const ask = new CustomEvent("babyz-clothes-drop", {bubbles: true, cancelable: true,
-                                                       detail: {garment: toy.dataset.garment, point}});
+                                                       detail: {garment: toy.dataset.garment, point: garmentPoint()}});
     toy.dispatchEvent(ask);
     return ask.defaultPrevented;
   }
@@ -3384,17 +3402,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // The moved tub can overlap a closet or the edge of the room. GetDropTest sees the uncut
     // held frame and answers before the closet even when MoveAlpoInside finds that place busy.
     const tubSlot = bathToy && slow && placed ? tubSlotAt(detail.point) : undefined;
-    // The Clothes Closet's diaper genie takes a dirty diaper released in its drop rectangle.
-    // Its MoveAlpoInside deletes the diaper and plays the genie's own sound, not the diaper's (Clothes Closet RVA
-    // 0x16a0-0x17de, diaper-genie.mjs).
-    const intoGenie = new CustomEvent("babyz-genie-drop", {bubbles: true, cancelable: true, detail});
-    if (dirtyDiaper && slow && placed) toy.dispatchEvent(intoGenie);
-    if (intoGenie.defaultPrevented) {
-      away = true;
-      release(event.pointerId, false);
-      putAway();
-      return;
-    }
+    if (dirtyDiaper && slow && placed && dropInGenie(event.pointerId, detail)) return;
     // AlpoSprite::RunClicks asks the room's sprites for a toy let go gently, from the last drawn to the first, and
     // stops at the first that answers (VA 0x6409e6-0x640a98). A bucket that a block overlaps takes it in and deletes
     // it, without a sound. A structure that the block can stand on or beside takes it in, and the block keeps its
@@ -3529,6 +3537,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         const {e, f} = toy.transform.baseVal.getItem(0).matrix;
         lastFreePosition = [e, f];
       }
+      if (dirtyDiaper && dropInGenie("keyboard", {kind, point: garmentPoint(), scene})) return;
       if (dressesBaby()) {
         away = true;
         release("keyboard", false, true);

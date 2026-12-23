@@ -669,6 +669,30 @@ test("a toy tip keeps its own duration under the button label and leaves the cyc
   assert.ok(tips.some(t => t.text === label.textContent && t.text !== first));
 });
 
+test("a song label stays under bar controls, lasts 28 more updates on exit and clears on travel", () => {
+  const {doc, timers, delays, tick, banner, label, navButton, controls, destinations} = housePage([], {tips: []});
+  const name = text => doc.fire("babyz-record-label", {detail: text});
+  doc.fire("babyz-banner", {detail: {text: "Pick up the record", ticks: 70}});
+  name('Song: "One"');
+  assert.equal(label.textContent, 'Song: "One"');
+  assert.equal(timers.length, 0);
+  controls.fire("focusin", {target: navButton});
+  name('Song: "Two"');
+  assert.equal(label.textContent, "House Navigation");
+  controls.fire("focusout", {target: navButton});
+  assert.equal(label.textContent, 'Song: "Two"');
+  name("");
+  assert.equal(delays.at(-1), 840);
+  assert.equal(banner.hidden, false);
+  tick();
+  assert.equal(banner.hidden, true);
+  name('Song: "One"');
+  destinations.get("Nursery").fire("click");
+  name("");
+  assert.equal(banner.hidden, true);
+  assert.equal(timers.length, 0);
+});
+
 test("the banner follows the lit room, clears on travel and names the controls for keyboard focus", () => {
   const {navButton, controls, cameraButton, pointer, bar, banner, label, buttons, tick, house, rooms} =
     housePage([], {camera: true});

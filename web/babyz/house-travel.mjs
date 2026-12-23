@@ -370,7 +370,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
   }
   const tips = JSON.parse(banner?.dataset.tips ?? "[]");
-  let nextTip = 0, hint, controlLabel, advice, adviceTimer, cycleTimer;
+  let nextTip = 0, hint, controlLabel, recordLabel, advice, adviceTimer, cycleTimer;
   let showTips = true;
   try {
     showTips = storage?.getItem(BABYZ_TIPS_KEY) !== "false";
@@ -378,7 +378,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     // Tips start on when the browser cannot read preferences.
   }
   function drawBanner() {
-    const text = controlLabel || advice || hint;
+    const text = controlLabel || recordLabel || advice || hint;
     banner.hidden = !text;
     if (!text || label.textContent === text) return;
     label.textContent = text;
@@ -407,6 +407,16 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       drawBanner();
     }
     doc.addEventListener("babyz-banner", ({detail}) => showAdvice(detail));
+    // The cabinet and the held disc keep resetting the banner timer while the pointer is over them.
+    // Their last name stays up for 28 updates (0x675c84–0x675cbe, 0x63af74–0x63afaf).
+    doc.addEventListener("babyz-record-label", ({detail}) => {
+      const previous = recordLabel;
+      recordLabel = detail;
+      if (recordLabel) {
+        clearAdvice();
+        drawBanner();
+      } else if (previous) showAdvice({text: previous, ticks: 28});
+    });
     // BEVENT_GLOBAL rows 0..3. Only a real opening, not a restored open pail, plays the sound.
     doc.addEventListener("babyz-tickled", () => showAdvice(messages[0]));
     doc.addEventListener("babyz-chest-full", () => showAdvice(messages[1]));
@@ -577,6 +587,10 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     if (room !== current) go(room);
   }
   function enter(room) {
+    if (recordLabel) {
+      recordLabel = null;
+      drawBanner();
+    }
     clearAdvice();
     for (const [name, section] of sections) section.hidden = name !== room;
     current = room;
