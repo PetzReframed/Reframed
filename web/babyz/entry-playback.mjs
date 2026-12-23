@@ -11889,8 +11889,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // VA 0x5596da-0x5597ce), which the frames give as their paws and pickup center, and with the room's toys
     // (GetAllToys, slot +0x488, VA 0x559670), in the Area's drawing order. It leaves out the toy
     // the baby last went to (field 0x4680), the interactor (field 0x540c), a dodgeable toy, a toy the baby holds
-    // (slot +0x444) and one whose host is no room: one in the hand or on the high chair's tray, which the chair hosts
-    // (VA 0x559b92-0x559cf8). A toy goes on when its bottom lies below the horizon at its draw point (VA 0x559dc3) and
+    // or the cursor holds (slot +0x444, 0x649bf0), and one outside the room such as a toy on a high chair tray
+    // (VA 0x559b92-0x559d20). A toy goes on when its bottom lies below the horizon at its draw point (VA 0x559dc3) and
     // the lower half of its draw rectangle meets the box, edges apart (VA 0x559dfe-0x559ee3). A pillow, toy type 40,
     // or the Floor Piano, toy type 37, cuts the box to its lowest 25 rows for itself and every toy after it
     // (VA 0x559e5d-0x559ea8), and a pillow counts only in state 33, the locomotion (field 0x45b4, VA 0x559f30), which
@@ -11904,8 +11904,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // moves and uses the toy that the events name (web/babyz/intercom.mjs). The original skips blocks while the
     // baby plays with them (goal 21 or state 8, 0x559696-0x5596a9). Only a block hosting others can be nudged
     // (GetBumpable, 0x554e10). A separate SetUsed releases it from the structure (0x61952b).
-    // The page leaves out the sprite that the held state keeps at field 0x47b8 (BabyStateHeld::Execute, 0x539c4c).
     if (shellFrame() % 4 || !horizonPush) return;
+    // State 32 keeps the pillow as the interactor (+0x540c, 0x5cab6d).
+    const interactor = awakeOnPillow() ? seat.pillow : interactorToy;
     const data = doc.getElementById(shownId()).dataset;
     if (!data.paws) return;
     const [x, y] = translation();
@@ -11919,7 +11920,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     for (const toy of areaToys()) {
       const kind = toy.dataset.toyKind;
       if ((kind === "block" && goals.active().id === 21) || dodgeable(toy) ||
-          toy === locomotionTarget || toy === interactorToy ||
+          toy === locomotionTarget || toy === interactor ||
           toy === carried || scene.dataset?.heldToy === toy.id) continue;
       const rect = heldRect(toy);
       if (floorAt(drawPoint(rect)[0]) >= rect[3]) continue;
@@ -12032,9 +12033,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // RunUpdate calls HandleDodging and HandleCollisions after the state (0x5881fa, 0x588218).
     // A ledge (crib, couch or table) at +0x5454 or a chair or tub at +0x5444 excludes floor
     // movement independently of +0x51ec (0x557baf–0x557bff, 0x58cc15).
+    if (seat?.state === "floor") dodge();
+    // An awake pillow sit leaves both fields clear. Sleep fails AreWeAsleep's check at 0x559597.
+    if (seat?.state === "floor" || awakeOnPillow()) collide();
     if (seat?.state === "floor") {
-      dodge();
-      collide();
       if (seat.floorFed && seat.spoon?.dataset.hand && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
       // RunUpdateTugging aims the held Spoon even before a bite is offered (0x63c82d, 0x67b21b).
       const spoon = doc.getElementById(scene.dataset?.heldToy ?? "");

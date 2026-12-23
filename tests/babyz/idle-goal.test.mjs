@@ -1376,6 +1376,33 @@ test("a pillow nap interrupts the sit below ten energy and waits at ten", () => 
   }
 });
 
+test("a baby sitting on a pillow can bump a ball on the fourth room update but leaves it still during a nap", () => {
+  for (const nap of [false, true]) {
+    const {baby, pillow, toys} = pillowCare("white-pillow");
+    if (nap) {
+      baby.nodes["crib-lie-tummy-0"] = baby.nodes["crib-sit-0"];
+      baby.nodes["crib-sleep-tummy-0"] = baby.nodes["crib-sit-0"];
+      baby.nodes["babyz-storage"].dataset.energy = "9";
+      for (let i = 0; i < 25 && baby.href() !== "#crib-sleep-tummy-0"; i++) baby.update();
+      assert.equal(baby.href(), "#crib-sleep-tummy-0");
+    }
+    // Give both poses the same reach and let the house clock reach frame 60.
+    for (const id of ["idle-sit-0", "crib-sit-0"]) baby.nodes[id].dataset.paws = "-5,-20 5,-20 -5,0 5,0";
+    baby.state.awayTicks = 60 - baby.state.developmentTicks;
+    const ball = roomToy("near", "star-ball", 505, 645);
+    baby.state.attention.noticed.set(ball, Infinity);
+    toys.push(ball);
+    baby.updates(3);
+    assert.deepEqual(baby.sent("toy-nudge"), []);
+    assert.deepEqual(baby.sent("toy-used"), [{toy: pillow.id, room: true}]);
+    baby.update();
+    assert.equal(baby.resumes().at(-1), nap ? "sleep" : "onPillow");
+    assert.deepEqual(baby.sent("toy-nudge").map(event => event.toy), nap ? [] : [ball.id]);
+    // The 74 percent draw uses the ball after the nudge. The pillow's first use came from the landing.
+    assert.deepEqual(baby.sent("toy-used").slice(1), nap ? [] : [{toy: ball.id, room: true}]);
+  }
+});
+
 test("putting the pillow in the chest can interrupt a sit without waiting for a movement check", () => {
   for (const same of [true, false]) {
     const {baby, pillow, toys} = pillowCare("blue-pillow");

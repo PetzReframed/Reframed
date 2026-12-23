@@ -735,6 +735,23 @@ class InstalledCrawlTests(CrawlInputs):
                          [("mov", "cl, byte ptr [eax + 0x51ec]"), ("mov", "ecx, dword ptr [eax + 0x5454]"),
                           ("mov", "ecx, dword ptr [eax + 0x5444]")])
 
+    def test_pillow_sit_keeps_floor_contact_and_the_cursor_protects_held_toys(self):
+        self.assertEqual(self.at(0x55952b, 0x559570, 0x559597, 0x5595a4, 0x58e20e, 0x58e229),
+                         [("mov", "eax, dword ptr [edx + 0x5454]"), ("mov", "eax, dword ptr [edx + 0x5444]"),
+                          ("call", "dword ptr [edx + 0x418]"), ("jne", "0x55960b"),
+                          ("cmp", "dword ptr [eax + 0x45b4], 0x1a"), ("cmp", "dword ptr [eax + 0x45b4], 0x2b")])
+        # State 32 uses the pillow as its interactor. It leaves the landing and container gates alone.
+        self.assertEqual(self.at(0x52c5ce, 0x5cab6d, 0x559c02),
+                         [("push", "0x20"), ("mov", "eax, dword ptr [edx + 0x540c]"),
+                          ("mov", "ecx, dword ptr [eax + 0x540c]")])
+        sit = list(self.decoder.disasm(self.read(0x5cab1c, 0x5cb095 - 0x5cab1c), 0x5cab1c))
+        self.assertEqual(sit[-1].address, 0x5cb092)
+        self.assertFalse(any(field in op.op_str for op in sit for field in ("0x51ec", "0x5444", "0x5454")))
+        self.assertEqual(self.at(0x559c9c, 0x559ca4, 0x5d698e, 0x649bf0, 0x649bf6, 0x649bfe),
+                         [("call", "dword ptr [edx + 0x444]"), ("jne", "0x55a17b"), ("call", "0x649b88"),
+                          ("call", "dword ptr [edx + 0x28c]"), ("cmp", "eax, dword ptr [0x7c71a0]"),
+                          ("mov", "eax, dword ptr [0x7c71a0]")])
+
     def test_the_addresses_the_crawl_cites(self):
         # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18
         # (byte table at VA 0x59450a by state less 2, jump table at VA 0x5944d2).
