@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Calling out a parent whose babies have just grown up no longer sends you to the Nursery from another room."
+    }
+  ]
+}
