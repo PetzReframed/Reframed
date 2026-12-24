@@ -3587,3 +3587,154 @@ test("a baby in the tub wants out after its wait and plays metascript 629 there,
   assert.deepEqual(new Set(baby.ticks(839)), new Set(["bath-499-1-0", "bath-535-1-0"]));
   assert.deepEqual(baby.ticks(3), ["bath-3-25-0", "bath-294-1-0", "bath-294-1-0"]);
 });
+
+test("an awake crib baby on the house pose view resumes metascript 577 across a group change", () => {
+  const visit = {dataset: {}};
+  const first = putToBed(nursery({visit, cribScripts: true, words: Array(40).fill(0)}));
+  assert.equal(first.ticks(26).at(-1), "crib-3-24-0");
+  const saved = visit.cribStay();
+  assert.equal(saved.action, 577);
+  const next = {dataset: {continuingVisit: "true"}, resumeCrib: saved};
+  const resumed = nursery({entry: true, cribScripts: true, visit: next, words: Array(40).fill(0)});
+  assert.equal(resumed.href(), "crib-sit-0");
+  assert.equal(next.cribStay().action, 577);
+});
+
+test("changing playmates keeps babies on the couch, changing table, bathtub and awake pillows", () => {
+  // Couch: lead and joining playmate keep their separate couch seats without replaying floor entry.
+  const couchVisit = {dataset: {}}, guestCouchVisit = {dataset: {}};
+  const couchData = "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36";
+  const couchScene = () => Object.assign(new EventTarget(), {
+    children: [], dataset: {room: "Family Room", couch: couchData},
+    closest: () => null, querySelector: () => null, querySelectorAll: () => [], setPointerCapture() {},
+  });
+  const s1 = couchScene();
+  for (const panel of [couchVisit, guestCouchVisit]) {
+    const actor = nursery({shared: s1, couch: true, live: true, visit: panel, words: Array(100).fill(0)});
+    for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+      s1.dispatchEvent(Object.assign(new Event(type), {pointerId: 1, isPrimary: true, button: 0,
+        clientX: type === "pointerdown" ? 500 : 110, clientY: type === "pointerdown" ? 300 : 180}));
+    }
+    actor.ticks(26);
+  }
+  const savedCouch0 = couchVisit.seatStay(), savedCouch1 = guestCouchVisit.seatStay();
+  assert.deepEqual([savedCouch0.kind, savedCouch0.index, savedCouch1.index], ["couch", 0, 1]);
+  const s2 = couchScene();
+  const nextCouch0 = {dataset: {continuingVisit: "true"}, resumeSeat: savedCouch0};
+  const nextCouch1 = {dataset: {continuingVisit: "true"}, resumeSeat: savedCouch1};
+  const r1 = nursery({shared: s2, entry: true, couch: true, live: true, visit: nextCouch0, words: Array(400).fill(0),
+                      performance: {now: () => 0}});
+  const r2 = nursery({join: r1, mainDocument: r1.doc, shared: s2, couch: true, live: true,
+                      visit: nextCouch1, words: Array(100).fill(0)});
+  r2.binding.start(false);
+  assert.deepEqual([r1.transform(), r2.transform()], ["translate(195 270)", "translate(105 285)"]);
+  assert.deepEqual([r1.href(), r2.href()], ["crib-sit-0", "playmate1-crib-sit-0"]);
+  assert.equal(nursery({shared: s2, couch: true, live: true,
+                        visit: {dataset: {continuingVisit: "true"}, resumeSeat: savedCouch0}}).binding.restoreSeat(),
+               false);
+
+  // Changing table with the diaper already removed stays bare at status 2 and puts on a clean diaper when lifted.
+  const tableVisit = {dataset: {}};
+  const onTable = layOnTable(nursery({visit: tableVisit, words: Array(80).fill(80), table: true}));
+  onTable.ticks(16);
+  onTable.press(80, 197);
+  onTable.ticks(3);
+  assert.equal(onTable.diaper(), "2");
+  const savedTable = tableVisit.seatStay();
+  assert.deepEqual([savedTable.kind, savedTable.worn], ["table", false]);
+  const nextTable = {dataset: {continuingVisit: "true"}, resumeSeat: savedTable};
+  const resumedTable = nursery({entry: true, table: true, visit: nextTable, words: Array(80).fill(80)});
+  assert.equal(resumedTable.transform(), "translate(80 182)");
+  assert.equal(resumedTable.diaper(), "2");
+  assert.deepEqual(resumedTable.kinds("diaper"), []);
+  resumedTable.press(80, 171);
+  assert.equal(resumedTable.room.dataset.held, "true");
+  assert.equal(resumedTable.diaper(), "0");
+
+  // Bathtub stays in the water without tossing clothes again or replaying the fifth-update entry splash,
+  // and lifting the baby out still puts on the bubble suit.
+  const bathVisit = {dataset: {}};
+  const bathedClothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const inTub = putInTub(nursery({visit: bathVisit, bath: true, tub: true, clothes: bathedClothes,
+                                  words: Array(120).fill(200)}));
+  inTub.ticks(22);
+  const savedBath = bathVisit.seatStay();
+  assert.equal(savedBath.kind, "bath");
+  const resumedClothes = createWardrobe({garments: CLOTHES, worn: []});
+  const nextBath = {dataset: {continuingVisit: "true", room: "Clothes Closet"}, resumeSeat: savedBath};
+  const resumedBath = nursery({entry: true, bath: true, tub: true, clothes: resumedClothes, bubbles: {},
+                               visit: nextBath, words: Array(120).fill(396)});
+  assert.equal(resumedBath.transform(), "translate(500 605)");
+  assert.deepEqual([resumedBath.front(), resumedBath.room.dataset.container, resumedBath.diaper()],
+                   [[["#bathtub-front", null]], "bathtub", "2"]);
+  resumedBath.ticks(6);
+  assert.deepEqual([resumedBath.kinds("garment-toss"), resumedBath.kinds("bathtub-sound")], [[], []]);
+  resumedBath.press(500, 605);
+  assert.equal(resumedClothes.suited(), true);
+  assert.equal(resumedBath.kinds("bubble-suit-bind").length, 1);
+
+  // Awake pillow sit stays on the pillow, including a closet copy restored after entry playback binds,
+  // and interrupts when the pillow moves more than 10 pixels.
+  const makePillow = (id, x = 400, y = 620) => ({
+    id, dataset: {toyKind: "white-pillow", toySize: "100", toyAdjectives: "6,0,40,75", drawRect: "-20,-15,20,15"},
+    getAttribute: name => name === "transform" ? `translate(${x} ${y})` : null,
+    closest: () => null,
+  });
+  const pillowVisit = {dataset: {}};
+  const pillow = makePillow("attic-white-pillow-closet-1");
+  const sitter = nursery({visit: pillowVisit, pillow, careVoice: true, words: Array(120).fill(200)});
+  sitter.room.closest().dataset.room = "Attic";
+  sitter.press(500, 300);
+  sitter.move(400, 610);
+  sitter.release(400, 610);
+  sitter.ticks(26);
+  const savedPillow = pillowVisit.seatStay();
+  assert.deepEqual([savedPillow.kind, savedPillow.room, savedPillow.pillow],
+                   ["pillow", "Attic", "attic-white-pillow-closet-1"]);
+  const nextPillowVisit = {dataset: {continuingVisit: "true"}, resumeSeat: savedPillow};
+  const delayedPillow = makePillow("attic-white-pillow-closet-1");
+  const resumedSitter = nursery({pillow: makePillow("attic-other-pillow", 100, 620), careVoice: true,
+                                 visit: nextPillowVisit, words: Array(120).fill(200)});
+  assert.equal(resumedSitter.binding.restoreSeat(), false);
+  // Simulate a standalone room whose dataset was already Attic when bound:
+  const atticScene = Object.assign(new EventTarget(), {
+    children: [], dataset: {room: "Attic"}, closest: () => null, setPointerCapture() {},
+    querySelector: () => null, querySelectorAll: () => [delayedPillow],
+  });
+  const copiedVisit = {dataset: {continuingVisit: "true"}, resumeSeat: savedPillow};
+  const onCopiedPillow = nursery({shared: atticScene, entry: true, pillow: delayedPillow, careVoice: true,
+                                  visit: copiedVisit, words: Array(400).fill(200)});
+  delete onCopiedPillow.nodes["attic-white-pillow-closet-1"];
+  assert.equal(onCopiedPillow.href(), "crib-sit-0");
+  assert.equal(onCopiedPillow.transform(), `translate(${savedPillow.x} ${savedPillow.y})`);
+  onCopiedPillow.nodes["attic-white-pillow-closet-1"] = delayedPillow;
+  assert.equal(onCopiedPillow.tick(), "crib-sit-0");
+  assert.equal(copiedVisit.seatStay().pillow, "attic-white-pillow-closet-1");
+  delayedPillow.getAttribute = name => name === "transform" ? "translate(425 620)" : null;
+  onCopiedPillow.tick();
+  assert.equal(copiedVisit.seatStay(), undefined);
+  onCopiedPillow.tick();
+  assert.equal(onCopiedPillow.kinds("baby-voice").length, 1);
+  assert.equal(resumedSitter.binding.restoreSeat(), false);
+});
+
+test("a continuing baby already wearing the bubble suit rebinds bubble blowing and bursts when dressed", () => {
+  const clothes = createWardrobe({garments: CLOTHES,
+    worn: ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"]});
+  const bubbles = {};
+  const visit = {dataset: {continuingVisit: "true", room: "Clothes Closet"}};
+  const baby = nursery({entry: true, bath: true, clothes, bubbles, visit, words: Array(80).fill(84)});
+  assert.equal(baby.diaper(), "2");
+  assert.equal(baby.kinds("bubble-suit-bind").length, 1);
+  // If bubbles.mjs finishes loading after entry playback, babyz-bubble-machine-ready retries until attached.
+  baby.listeners["babyz-bubble-machine-ready"]?.();
+  assert.equal(baby.kinds("bubble-suit-bind").length, 2);
+  const gone = [];
+  baby.kinds("bubble-suit-bind")[1].attach({goAway: burst => gone.push(burst)});
+  baby.listeners["babyz-bubble-machine-ready"]?.();
+  assert.equal(baby.kinds("bubble-suit-bind").length, 2);
+  const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.transform()).slice(1).map(Number);
+  assert.equal(baby.drop("White Diaper", x, y), true);
+  assert.deepEqual(gone, [true]);
+  assert.equal(baby.diaper(), "0");
+});

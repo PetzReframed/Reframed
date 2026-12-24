@@ -82,11 +82,17 @@ function motionFields(field) {
   return {friction: adjective(10), gravity: adjective(21), floorOffset: adjective(22), elasticity: adjective(26)};
 }
 
-function placement(model, field) {
+const busyToy = item => Boolean(item?.dataset?.babyHolder || item?.dataset?.held ||
+  item?.dataset?.moving !== undefined || (item?.id && item.closest?.(".scene")?.dataset?.heldToy === item.id));
+
+function placement(doc, model, field) {
   const {toy, bottle, stuck} = model;
   const {dataset} = toy;
-  if (dataset.babyHolder || dataset.held || dataset.moving !== undefined ||
-      toy.closest?.(".scene")?.dataset.heldToy === toy.id) return;
+  const copies = bottle ? doc.querySelectorAll?.("[data-nipple-ball]")
+    : dataset.toyKind ? doc.querySelectorAll?.(`[data-toy-kind="${dataset.toyKind}"]`) : null;
+  const copyBusy = item => bottle ? item?.dataset?.nippleBall !== undefined && busyToy(item)
+    : item?.dataset?.toyKind === dataset.toyKind && busyToy(item);
+  if (busyToy(toy) || Array.from(copies ?? []).some(copyBusy)) return;
   const box = savedBox(field);
   if (!box) return;
   const adjective = i => field(0x220 + 4 * i);
@@ -217,9 +223,30 @@ export async function roomToyPlan(doc, files, current) {
   return {changes, placed: placed.join(", "), skipped, extraLists};
 }
 
+function savedBottleInRoom(current, room) {
+  if (room === "Nursery") {
+    if (!current.has(BABYZ_KITCHEN_FOODS)) return false;
+    try {
+      const milk = JSON.parse(current.get(BABYZ_KITCHEN_FOODS))?.find?.(entry => entry?.id === "milk-bottle");
+      return Boolean(milk?.room?.some?.(place => place?.chest === undefined && place?.area === "Nursery"));
+    } catch {
+      return true;
+    }
+  }
+  const raw = current.get("babyz:Nursery:toy:nursery-milk-bottle");
+  if (!raw) return false;
+  try {
+    const saved = JSON.parse(raw);
+    return !saved?.away && saved?.chest === undefined && saved?.destination === room;
+  } catch {
+    return false;
+  }
+}
+
 async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
   const bytes = file ? await file.arrayBuffer() : new ArrayBuffer(0);
   const {models, plants, blocks} = modelsFor(doc, room);
+  const bottleHere = savedBottleInRoom(current, room);
   const lists = new Map(), changes = new Map(), decoder = new TextDecoder("ascii");
   function members(home) {
     const list = "babyz:" + home + ":toys";
@@ -246,7 +273,7 @@ async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
   }
   function place(model, field, slot) {
     const {home, toy} = model, id = toy.id, key = "babyz:" + home + ":toy:";
-    const record = placement(model, field);
+    const record = placement(doc, model, field);
     if (!record) return false;
     if ((model.sources ?? [model]).some(alreadyPlaced)) return false;
     const list = "babyz:" + home + ":toys", {copies} = members(home);
@@ -312,6 +339,7 @@ async function planRoom(doc, room, file, current, shelves, fridge, inventory) {
       const toy = letter && doc.getElementById("kitchen-magnet-" + letter);
       if (toy) model = {toy, home: room, stuck: field(0x2c0) !== 0};
     }
+    if (name === pathOf("Milk Bottle") && bottleHere) continue;
     // A first Nursery bottle has its own save key. Extra bottles share
     // the travelling inventory with the ones taken out of the fridge.
     if (!model || (model.bottle && changes.has("babyz:Nursery:toy:" + model.toy.id))) {

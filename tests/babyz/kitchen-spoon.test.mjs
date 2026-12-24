@@ -3357,6 +3357,42 @@ test("Restore centres a turned Nursery Milk Bottle without moving the Kitchen bo
   assert.deepEqual(placeOf(bottle), [105, 110]);
 });
 
+test("Restore skips a moved Nursery or Kitchen bottle and any held or falling copied utensil or jar", async () => {
+  // 1. A Nursery Milk Bottle already carried to the Kitchen blocks importing another loose Milk Bottle there.
+  const movedNursery = memoryStorage([["babyz:Nursery:toy:nursery-milk-bottle",
+    JSON.stringify({rect: [100, 100, 110, 130], destination: "Kitchen"})]]);
+  const kitchenBottleFile = roomFile("Kitchen", roomRecord("Milk Bottle", [90, 80, 120, 150]));
+  await assert.rejects(restoreRoomToys({doc: bottleHouse(movedNursery.values, {}).doc, file: kitchenBottleFile,
+                                        storage: movedNursery, confirm: assert.fail}), /No new toys/);
+  assert.equal(movedNursery.getItem("babyz:Kitchen:foods"), null);
+
+  // 2. A Kitchen Milk Bottle already visiting the Nursery blocks placing nursery-milk-bottle over that room.
+  const visitingFoods = JSON.stringify([{id: "milk-bottle", slots: [0], room: [{at: [190, 100], area: "Nursery"}]}]);
+  const visitingKitchen = memoryStorage([["babyz:Kitchen:foods", visitingFoods]]);
+  const nurseryBottleFile = roomFile("Nursery", roomRecord("Milk Bottle", [90, 80, 120, 150]));
+  await assert.rejects(restoreRoomToys({doc: bottleHouse(visitingKitchen.values, {}).doc, file: nurseryBottleFile,
+                                        storage: visitingKitchen, confirm: assert.fail}), /No new toys/);
+  assert.equal(visitingKitchen.getItem("babyz:Nursery:toy:nursery-milk-bottle"), null);
+
+  // 3. A copied Spoon, Milk Bottle or food jar held by a baby or still falling prevents Restore from duplicating it.
+  const busyStore = memoryStorage();
+  const k = bottleHouse(busyStore.values, {});
+  const spoonCopy = new FakeNode("g", {id: "spoon-1", attributes: {transform: "translate(10 10)"},
+    dataset: {mouthBall: "0,-12", babyHolder: "main"}});
+  const bottleCopy = new FakeNode("g", {id: "milk-bottle-1", attributes: {transform: "translate(10 10)"},
+    dataset: {nippleBall: "0,-24", moving: ""}});
+  const jarCopy = new FakeNode("g", {id: "banana-food-jar-closet-1", attributes: {transform: "translate(10 10)"},
+    dataset: {foodKind: "banana-food-jar", babyHolder: "playmate1-"}});
+  for (const copy of [spoonCopy, bottleCopy, jarCopy]) k.scene.append(copy);
+  const busyKitchenFile = roomFile("Kitchen", roomRecord("Spoon", [200, 140, 220, 160]),
+    roomRecord("Milk Bottle", [90, 80, 120, 150]), roomRecord("Banana Food Jar", [190, 100, 210, 130]));
+  await assert.rejects(restoreRoomToys({doc: k.doc, file: busyKitchenFile, storage: busyStore,
+                                        confirm: assert.fail}), /No new toys/);
+  await assert.rejects(restoreRoomToys({doc: k.doc, file: nurseryBottleFile, storage: busyStore,
+                                        confirm: assert.fail}), /No new toys/);
+  assert.equal(busyStore.length, 0);
+});
+
 test("a Nursery bottle restores only its imported placement, rejects invalid rectangles and cancels a grab", () => {
   const records = new Map();
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};

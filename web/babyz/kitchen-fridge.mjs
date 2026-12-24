@@ -1654,10 +1654,17 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       milk?.slots.sort((a, b) => a - b);
       toys?.items.sort((a, b) => a.slot - b.slot);
     }
+    const busy = item => Boolean(item?.dataset?.babyHolder || item?.dataset?.held || item?.dataset?.moving !== undefined);
     for (const [kind, records] of places) {
       const utensil = kind === "milk-bottle" || kind === "spoon";
       const toy = utensil ? doc.getElementById(kind) : templates.get(kind);
-      if (!toy || toy.dataset.babyHolder || toy.dataset.held) continue;
+      const selector = kind === "milk-bottle" ? "[data-nipple-ball]"
+        : kind === "spoon" ? "[data-mouth-ball]" : `[data-food-kind="${kind}"]`;
+      const matches = item => kind === "milk-bottle" ? item?.dataset?.nippleBall !== undefined
+        : kind === "spoon" ? item?.dataset?.mouthBall !== undefined : item?.dataset?.foodKind === kind;
+      if (!toy || busy(toy) || Array.from(doc.querySelectorAll?.(selector) ?? []).some(item => matches(item) && busy(item))) {
+        continue;
+      }
       if (travelling && !doc.getElementById("chest-picture-" + kind)?.firstElementChild) continue;
       const destination = travelling ? {area} : {};
       const positions = records.map(record => roomPosition(record, toy, true));

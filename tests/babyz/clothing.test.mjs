@@ -399,6 +399,26 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
   check("entry-reference-0", 10, ["Socks", "Other Diaper"]);
 });
 
+test("a continuing visit in the Clothes Closet keeps a bubble suit or undressed bath state, while a new visit diapers", () => {
+  const {form, start, ask} = clothingPage();
+  form.clothing.garments["White Diaper"] = garment(1, [1]);
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, ["Bubble Pants Center"]);
+  assert.equal(ask({}).suited, true);
+  start({worn: [], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, []);
+  assert.equal(ask({}).diapered, false);
+  // Leaving for another room or starting a fresh visit still removes the suit and puts on a diaper.
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Kitchen"});
+  assert.deepEqual(ask({}).state.worn, ["White Diaper"]);
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "false", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, ["White Diaper"]);
+});
+
 test("a garment in the hand keeps its own size and place, and its balls take the third color of their ramps", () => {
   // The baby is drawn at 60 and 70 percent, and the form holds the garment's scales by the baby's.
   const form = {

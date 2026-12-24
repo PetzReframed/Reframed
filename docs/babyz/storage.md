@@ -102,7 +102,7 @@ In the stock house, adopt another baby or [import a saved baby](#import-a-baby-i
 
 **Port addition.** The house remembers the group when you close the tab. **Back Up** carries that choice to a new browser. Restoring an older household without a group starts the selected baby alone. Restoring just the rooms leaves the group in play. A single baby's download keeps its own progress and leaves the group in the house.
 
-An imported baby can invite playmates or join another baby. Babies at Grandma's House and saves on separate private pages stay out of the list. The group travels together between those rooms. A baby in a crib stays behind until you return. A baby already asleep on the floor or a pillow keeps its nap if you change the group in the same room. Each meal updates the baby who ate it. Each playmate keeps its own appearance, clothes, needs, learned words, development and last solo room. The same [limits on imported appearances and care](#import-a-baby-into-the-house) apply during group play. **Back Up** includes everyone's progress.
+An imported baby can invite playmates or join another baby. Babies at Grandma's House and saves on separate private pages stay out of the list. The group travels together between those rooms. A baby in a crib stays behind until you return. Changing the group in the same room keeps a baby asleep on the floor or a pillow, seated on the couch, pillows, changing table or bath, or wearing the bath's bubble suit. Each meal updates the baby who ate it. Each playmate keeps its own appearance, clothes, needs, learned words, development and last solo room. The same [limits on imported appearances and care](#import-a-baby-into-the-house) apply during group play. **Back Up** includes everyone's progress.
 
 Joining the group starts a visit for the arriving baby. Each baby who stays in play keeps the same visit count, care timers and diaper countdown when you change the group, switch to a playmate or bring another baby home from Grandma's House. The house uses this tab's session storage to recognize the same visit. A fresh load, a backup restore or blocking session storage starts a new visit.
 
@@ -319,7 +319,7 @@ The house can also take loose [blocks](toys.md#the-blocks) from a room file. Eac
 
 The Back Yard also accepts growing [tulips, roses and daisies](toys.md#the-seed-boxes-and-their-seeds). A restored plant starts one stage before bloom with a new variety and a fresh wait, as in the original load routine. It needs no seed box in the yard. A plant you have already placed takes priority. The browser keeps the growth stage and the remaining time through later visits.
 
-Choose the room files and cabinets together to restore [loose feeding items](bugs/port/travelling-food-restore.md). Milk Bottles, Spoons, bowls and jars from the Toy Chest can be in any room. Restore uses the centre of each saved pose and fits the resting item inside the room. In the Kitchen, loose bottles and Spoons replace their default floor positions. Other rooms keep their own copies, including any additional bottles in the Nursery. If you have already moved or put away food, the saved [Kitchen inventory](kitchen.md#saved-records) takes priority.
+Choose the room files and cabinets together to restore [loose feeding items](bugs/port/travelling-food-restore.md). Milk Bottles, Spoons, bowls and jars from the Toy Chest can be in any room. Restore uses the centre of each saved pose and fits the resting item inside the room. In the Kitchen, loose bottles and Spoons replace their default floor positions. Other rooms keep their own copies, including any additional bottles in the Nursery. If you have already moved or put away food, the saved [Kitchen inventory](kitchen.md#saved-records) takes priority. Restore also skips a Nursery bottle that already travelled to another room and any copied bottle, Spoon, food container or toy currently held or falling.
 
 Select the [cabinet files](README.md#prepare-and-open-the-kitchen) in the same Restore as the Kitchen. The file names start with `C Kitchen_` and end with `_Cabinet.flm's Sprites.lkv`. The fridge has nine slots, the freezer has three, and the left and middle wall cabinets (`L` and `M`) each have one. A [visiting toy](bugs/port/visiting-toys-on-kitchen-shelves.md) with a matching shelf picture can come back in its slot. An empty record clears its slot. An unsupported object or a missing file leaves the first contents in place. You can import the cabinets alone, but later imports keep that inventory including any food on the floor.
 
@@ -366,6 +366,9 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Changing playmates stopped a crying baby](bugs/port/group-crying-and-hiccups.md)
+- [Changing playmates moved babies off the couch, changing table, bath and pillows](bugs/port/group-seats-bath-and-bubble-suit.md)
+- [Room restore could duplicate a moved Milk Bottle or a held utensil](bugs/port/moved-bottles-and-held-copies-on-restore.md)
 - [A retake could prevent Restore after dressing a baby](bugs/port/overlapping-accessories.md)
 - [Babies repeated introductions when a playmate joined](bugs/port/repeated-introductions.md)
 - [Play Together could reset a listener's reactions](bugs/port/group-listener.md)

@@ -872,6 +872,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         section.resumeCrib = visit.crib;
         section.resumeChair = visit.chair;
         section.resumeFloorSleep = visit.floorSleep;
+        section.resumeSeat = visit.seat;
       } else visits = Math.min(0x7fffffff, visits + 1);
       section.dataset.continuingVisit = String(counted);
       section.dataset.visits = String(visits);
@@ -1074,7 +1075,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   if (savedOutfit) {
     if (imported) clothes ??= savedOutfit.preview ?? wardrobe.read(original);
-    if (wardrobe) clothes = wardrobe.afterLoad(clothes);
+    if (wardrobe && (section.dataset.continuingVisit !== "true" || room !== "Clothes Closet")) {
+      clothes = wardrobe.afterLoad(clothes);
+    }
     if (imported && clothes) live.dataset.clothes = JSON.stringify(clothes);
   }
   doc.addEventListener("babyz-clothes", event => {
@@ -1171,7 +1174,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
                         launchDay(time), source === adoptionId ? time : undefined);
   }
   let stoppedPlace;
-  const place = () => ({crib: section.cribStay?.(), chair: section.chairStay?.(), floorSleep: section.floorSleepStay?.()});
+  const place = () => ({crib: section.cribStay?.(), chair: section.chairStay?.(),
+                        floorSleep: section.floorSleepStay?.(), seat: section.seatStay?.()});
   function visitRecord() {
     return [careKey(), {count: visits, time: careFields().savedTime, due: section.nextCareAt?.(),
                         rhythms: section.biorhythms?.(), ...(stoppedPlace ?? place())}];

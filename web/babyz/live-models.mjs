@@ -1186,13 +1186,13 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   const written = new WeakMap();
   let depthOrder = null;
   // The baby's clothes, its form in them and how often they changed.
-  const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length,
-                                                    doc.getElementById("babyz-storage")?.dataset);
+  const storage = doc.getElementById("babyz-storage");
+  const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length, storage?.dataset);
   if (wardrobe) {
     if (data.dataset?.clothes) wardrobe.wear(JSON.parse(data.dataset.clothes));
     // A baby that arrives in a room without a diaper gets one, and the bubble suit's garments come off
     // (BabySprite::SwitchToNewEnvironment, VA 0x58e93a-0x58ea39, babyz/clothing.md#the-bath-on-the-pages).
-    wardrobe.need();
+    if (storage?.dataset.continuingVisit !== "true" || storage.dataset.room !== "Clothes Closet") wardrobe.need();
   }
   const care = doc.getElementById("baby-care") ?? doc.getElementById("babyz-storage");
   let level = bodyLevel(Number(care?.dataset?.fatness)), spots = "";

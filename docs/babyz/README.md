@@ -308,6 +308,9 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [Changing playmates stopped a crying baby](bugs/port/group-crying-and-hiccups.md) | Continuing babies keep an active cry, tears, soothing, recent touches and hiccups when the group changes. |
+| [Changing playmates moved babies off the couch, changing table, bath and pillows](bugs/port/group-seats-bath-and-bubble-suit.md) | Continuing babies keep an occupied couch cushion, changing table, bath or awake pillow sit, along with the bath's bubble suit in the Clothes Closet. |
+| [Room restore could duplicate a moved Milk Bottle or a held utensil](bugs/port/moved-bottles-and-held-copies-on-restore.md) | Restore checks moved bottles and held or falling copies before importing room placements. |
 | [An open Baby Book could overwrite newer pages and captions](bugs/port/open-book-edits.md) | The book checks for newer changes before saving a page or replacing an import. |
 | [Removing a Baby Book page could erase a photo still in use](bugs/port/book-snapshot-deletion.md) | Shared photos remain in the gallery when a page changes. |
 | [The Red Toy Car passed through utensils, food and records](bugs/port/car-food-record-collisions.md) | A collision can push a loose Spoon or stop the car at a jar or record. |

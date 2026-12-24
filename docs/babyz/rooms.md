@@ -560,6 +560,8 @@ Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to
 
 | Bug | Summary |
 | --- | --- |
+| [Changing playmates moved babies off the couch, changing table, bath and pillows](bugs/port/group-seats-bath-and-bubble-suit.md) | Continuing babies keep an occupied couch cushion, changing table, bath or awake pillow sit across group changes. |
+| [Room restore could duplicate a moved Milk Bottle or a held utensil](bugs/port/moved-bottles-and-held-copies-on-restore.md) | Restore checks moved bottles and held or falling copies before importing room placements. |
 | [Bubbles always covered a lifted baby](bugs/port/lifted-bubble-order.md) | Bubbles now sort independently against the baby in the hand. |
 | [Overlapping toys traded places on a return visit](bugs/port/equal-depth-on-return.md) | Toys at the same depth keep their order on a room change. |
 | [Saved rooms lost toys brought in from elsewhere](bugs/port/toys-from-other-rooms.md) | A saved toy keeps its copies, position and sounds outside the room where it started. |

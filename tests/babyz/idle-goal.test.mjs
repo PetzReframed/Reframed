@@ -13038,3 +13038,71 @@ test("a cry at stage four can fix the tone of a one-syllable attempt before play
     assert.deepEqual(baby.voices(), [action + "a"]);
   }
 });
+
+test("a group change preserves an active cry, soothing, tears, hiccups and the three-second touch window", () => {
+  const firstVisit = {dataset: {}};
+  const makeDoc = (visit, eyes = false) => ({
+    getElementById: id => id === "baby-voice" ? {dataset: {babble: BABBLE.join(","), phonemes: lessonTones}} :
+      id === "babyz-voice-words" ? {textContent: JSON.stringify(lesson)} :
+      id === "baby-eyes" && eyes ? {} :
+      id === "babyz-storage" ? visit : null,
+    addEventListener() {},
+  });
+  const before = createBabyState(makeDoc(firstVisit, true), draws([0, 0, 0, 0, 0]), () => null);
+  Object.assign(before, {ticks: 30, carriedTicks: 10, hiccups: true, touchedAt: 1});
+  Object.assign(before.voice, {
+    soothed: 8, soothedAt: 26,
+    tears: {aim: 0, level: 30, up: true, due: true, shown: true},
+    cry: {sub: 0, start: 10, concept: 93, chance: 100, sound: -1, plays: 1, wordAt: 0, shed: false, closed: true},
+  });
+  const rhythms = firstVisit.biorhythms();
+  const nextVisit = {dataset: {continuingVisit: "true"}, resumeRhythms: rhythms};
+  const state = createBabyState(makeDoc(nextVisit, true), draws([0, 0, 0, 0, 0]), () => null);
+  const baby = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, state, words: Array(80).fill(200)});
+  baby.binding.enter();
+  assert.equal(baby.tears(), true);
+  assert.equal(state.emotions[0].emotion, 1);
+  // Two updates finish the entry sound. At tick 2 the word is 42 ticks old (3 seconds) while the touch is 41 ticks old,
+  // advancing sub-stage 0 to 1 ahead of the 4-second cry timer.
+  baby.words.splice(0, baby.words.length, 0, 200, 200);
+  baby.entered();
+  baby.words.splice(0, baby.words.length, 200, 200, 80, 0, 200, 200);
+  baby.updates(2);
+  assert.equal(state.voice.cry.sub, 1);
+  assert.equal(state.voice.tears.level, 10);
+  assert.equal(baby.tears(), true);
+  // A blink still hiccups before clearing when the 5 percent end draw passes.
+  baby.words.splice(0, baby.words.length, 200, 16);
+  assert.deepEqual(blink(baby, state, "opened"), [353, 50]);
+  assert.equal(state.hiccups, false);
+  // One Shh adds 3 to the 8 saved soothes, pushing the cry into sub-stage 4 and ending it while removing emotion 1.
+  baby.binding.hear(7);
+  assert.equal(state.voice.soothed, 11);
+  baby.words.splice(0, baby.words.length, 0, 120, 0, 200, 0, 200);
+  baby.update();
+  assert.equal(state.voice.cry, null);
+  assert.deepEqual(baby.stages(), [-1]);
+  assert.equal(state.emotions.length, 0);
+  assert.equal(baby.tears(), false);
+
+  // Invalid fields in resumeRhythms leave the fresh defaults intact.
+  for (const bad of [
+    {cry: {...rhythms.cry, sub: 5}},
+    {cry: {...rhythms.cry, sound: 99}},
+    {cry: {...rhythms.cry, chance: 101}},
+    {cry: {...rhythms.cry, concept: 117}},
+    {cry: {...rhythms.cry, word: -1}},
+    {tears: {aim: 100, level: 0, up: false, due: true}},
+    {tears: {aim: 0, level: 15, up: true, due: true}},
+    {tears: {aim: 0, level: 10, up: false, due: true}},
+    {soothed: -1, soothedAgo: -1, touched: -2, hiccups: "yes"},
+  ]) {
+    const clean = createBabyState(makeDoc({dataset: {}, resumeRhythms: bad}), draws([0, 0, 0]), () => null);
+    assert.equal(clean.voice.cry, null);
+    assert.equal(clean.voice.soothed, 0);
+    assert.equal(clean.voice.soothedAt, -Infinity);
+    assert.deepEqual(clean.voice.tears, {aim: 0, level: 0, up: false, due: false, shown: false});
+    assert.equal(clean.hiccups, false);
+    assert.equal(clean.touchedAt, -Infinity);
+  }
+});

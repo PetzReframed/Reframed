@@ -1497,6 +1497,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
+| [Changing playmates stopped a crying baby](bugs/port/group-crying-and-hiccups.md) | Continuing babies keep an active cry, tears, soothing, recent touches and hiccups when the group changes. |
 | [Crying and other responses ran on a shorter clock](bugs/port/house-clock-and-care.md) | Time spent in the hand or another room counts toward the next response. |
 | [Music skipped seated listeners and chose a busy dance partner](bugs/port/music-and-playmates.md) | A first note can introduce an awake baby on a ledge. A dancer waits for a successful throw to finish. |
 | [A sob played without the nod](bugs/port/head-pitch-during-a-sob.md) | During a sob the baby aims its head with the change of voice. |
