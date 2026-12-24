@@ -7,7 +7,7 @@ import {createNativeEditorUpdate} from './native-editor-update.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
-import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation,runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeWorldAdmissionPrelude} from './native-world-admission-prelude.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {createNativeFamilyRoomLifecycle} from './native-family-room-lifecycle.js';
@@ -97,6 +97,29 @@ export const NATIVE_WORLD_UPDATE_SCOPE = Object.freeze({
   phases: Object.freeze([0x4c0b50, 0x4c0bc0, 0x4c0c20]),
 });
 
+const worldUpdateServices=new WeakMap();
+function servicesForWorld(world){
+ let s=worldUpdateServices.get(world);
+ if(!s){
+  s={
+   links:createNativeReferenceLink(world),
+   sceneChanges:null,
+   sceneAreaVirtuals:null,
+   nurseryLifecycle:null,
+   familyRoomLifecycle:null,
+   adoptionLifecycle:null,
+   admissionPrelude:null,
+   admission:null,
+   membership:null,
+   sceneOrder:null,
+   frameOutput:null,
+   framePublication:null,
+  };
+  worldUpdateServices.set(world,s);
+ }
+ return s;
+}
+
 export function createNativeWorldUpdate(shell, world) {
   const fail = name => { throw new Error(`Native world update requires ${name}.`); };
   const object = (value, name) => {
@@ -121,34 +144,59 @@ export function createNativeWorldUpdate(shell, world) {
   const resource = (owner, name) => pointer(reference(owner, name).fieldc, `${name}.fieldc`);
   const manager = () => object(world.global66a810, "global66a810");
   const currentScene = value => object(resource(value, "field4"), "current scene");
-  const links = createNativeReferenceLink(world);
+  const svc = world && (typeof world === "object" || typeof world === "function") ? servicesForWorld(world) : { links: createNativeReferenceLink(world) };
+  const links = svc.links;
+  let editorUpdate, adoptionAreaUpdate, areaUpdate;
+  const petUpdates = new WeakMap(), petPhases = new WeakMap();
+  function petUpdaterFor(sprite) {
+    let u = petUpdates.get(sprite);
+    if (!u) { u = createNativePetUpdate(sprite, world, updateScenePhaseTask); petUpdates.set(sprite, u); }
+    return u;
+  }
+  function petPhasesFor(sprite) {
+    let p = petPhases.get(sprite);
+    if (!p) { p = createNativePetUpdatePhases(sprite, world, updateScenePhase); petPhases.set(sprite, p); }
+    return p;
+  }
   function* resolveSceneChangesTask(value) {
     if(world.resolveWorldSceneChangesTask!==undefined)return yield* call('resolveWorldSceneChangesTask',value);
     if(world.resolveWorldSceneChanges!==undefined)return call('resolveWorldSceneChanges',value);
-    return yield* createNativeWorldSceneChanges(world).resolveWorldSceneChangesTask(value);
+    const r = runNativeTask((svc.sceneChanges??=createNativeWorldSceneChanges(world)).resolveWorldSceneChangesTask(value));
+    if(isNativeTaskContinuation(r))return yield* claimNativeTaskContinuation(r);
+    return r;
+  }
+
+  function isPetUpdateTable(table) {
+    const a = table?.address;
+    return a === 0x5b7df4 || a === 0x5b888c || a === 0x5b92a4;
   }
 
   function* dispatchSceneTask(receiver, slot, sprite = null) {
     object(receiver, "scene receiver");
     if (receiver.field0 === NATIVE_WORLD_SCENE_VTABLE || (sprite===null && (receiver.field0===NATIVE_SPECIAL_AREA_TABLES.screenSaver||receiver.field0===NATIVE_SPECIAL_AREA_TABLES.transitory))) yield* updateScenePhaseTask(receiver, slot);
-      else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeEditorAreaTable(receiver.field0)){if(slot===8)yield* createNativeEditorUpdate(world,updateScenePhaseTask).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
-    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeSceneAreaTable(receiver.field0)){if(slot===8)yield* createNativeSceneAreaVirtuals(world).runUpdateTask(receiver,updateScenePhaseTask);else if(slot===0)yield* createNativeSceneAreaVirtuals(world).runClicksTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
-    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeNurseryAreaTable(receiver.field0)){if(slot===8)yield* createNativeNurseryLifecycle(world).runUpdateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
-    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeFamilyRoomAreaTable(receiver.field0)){if(slot===8)yield* createNativeFamilyRoomLifecycle(world).updateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
-    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeAdoptionAreaTable(receiver.field0)){if(slot===8)yield* createNativeAdoptionAreaUpdate(world,updateScenePhaseTask).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
+      else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeEditorAreaTable(receiver.field0)){if(slot===8)yield* (editorUpdate??=createNativeEditorUpdate(world,updateScenePhaseTask)).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeSceneAreaTable(receiver.field0)){if(slot===8)yield* (svc.sceneAreaVirtuals??=createNativeSceneAreaVirtuals(world)).runUpdateTask(receiver,updateScenePhaseTask);else if(slot===0)yield* (svc.sceneAreaVirtuals??=createNativeSceneAreaVirtuals(world)).runClicksTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeNurseryAreaTable(receiver.field0)){if(slot===8)yield* (svc.nurseryLifecycle??=createNativeNurseryLifecycle(world)).runUpdateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeFamilyRoomAreaTable(receiver.field0)){if(slot===8)yield* (svc.familyRoomLifecycle??=createNativeFamilyRoomLifecycle(world)).updateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeAdoptionAreaTable(receiver.field0)){if(slot===8)yield* (adoptionAreaUpdate??=createNativeAdoptionAreaUpdate(world,updateScenePhaseTask)).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
     else if (sprite === null && world.dispatchWorldSceneUpdate === undefined && world.dispatchWorldSceneUpdateTask === undefined &&
         (receiver.field0 === NATIVE_AREA_TABLES.root || receiver.field0 === NATIVE_AREA_TABLES.crib || isNativePlaypenAreaTable(receiver.field0))) { // the Playpen keeps Area::RunUpdate
-      if (slot === 8) yield* createNativeAreaUpdate(world, updateScenePhaseTask).runUpdateTask(receiver);
+      if (slot === 8) yield* (areaUpdate??=createNativeAreaUpdate(world, updateScenePhaseTask)).runUpdateTask(receiver);
       else yield* updateScenePhaseTask(receiver, slot);
     } else if (sprite !== null && world.dispatchWorldSpriteUpdate === undefined && world.dispatchWorldSpriteUpdateTask === undefined &&
-        [0x5b7df4, 0x5b888c, 0x5b92a4].includes(receiver.field0?.address)) {
-      if (slot === 8) yield* createNativePetUpdate(sprite, world, updateScenePhaseTask).runUpdateTask();
-      else {
-        const phases = createNativePetUpdatePhases(sprite, world, updateScenePhase);
+        isPetUpdateTable(receiver.field0)) {
+      if (slot === 8) {
+        const r = runNativeTask(petUpdaterFor(sprite).runUpdateTask());
+        if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+      } else {
+        const phases = petPhasesFor(sprite);
         if (slot === 0) phases.runInputPhase();
         else phases.runHistoryPhase();
       }
-    } else if (sprite !== null) yield* resolveNativeTaskResultTask(call(world.dispatchWorldSpriteUpdateTask===undefined?"dispatchWorldSpriteUpdate":"dispatchWorldSpriteUpdateTask", sprite, receiver, slot));
+    } else if (sprite !== null) {
+      const res = call(world.dispatchWorldSpriteUpdateTask===undefined?"dispatchWorldSpriteUpdate":"dispatchWorldSpriteUpdateTask", sprite, receiver, slot);
+      if (res !== undefined) yield* resolveNativeTaskResultTask(res);
+    }
     else yield* resolveNativeTaskResultTask(call(world.dispatchWorldSceneUpdateTask===undefined?"dispatchWorldSceneUpdate":"dispatchWorldSceneUpdateTask", receiver, slot));
   }
 
@@ -184,7 +232,20 @@ export function createNativeWorldUpdate(shell, world) {
         if (!hiddenWallDecoration(sprite) && (dormancy === undefined || !dormancy.parked(sprite))) {
           const childReceiver = object(object(sprite.execution, "sprite.execution").field3430,
             "sprite.execution.field3430");
-          yield* dispatchSceneTask(childReceiver, slot, sprite);
+          // Synchronous fast dispatch for child actors avoids per-actor generator allocations.
+          if (childReceiver.field0 === NATIVE_WORLD_SCENE_VTABLE) {
+            const r = runNativeTask(updateScenePhaseTask(childReceiver, slot));
+            if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+          } else if (world.dispatchWorldSpriteUpdate === undefined && world.dispatchWorldSpriteUpdateTask === undefined && isPetUpdateTable(childReceiver.field0)) {
+            if (slot === 8) {
+              const r = runNativeTask(petUpdaterFor(sprite).runUpdateTask());
+              if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+            } else if (slot === 0) petPhasesFor(sprite).runInputPhase();
+            else petPhasesFor(sprite).runHistoryPhase();
+          } else {
+            const res = call(world.dispatchWorldSpriteUpdateTask===undefined?"dispatchWorldSpriteUpdate":"dispatchWorldSpriteUpdateTask", sprite, childReceiver, slot);
+            if (res !== undefined) yield* resolveNativeTaskResultTask(res);
+          }
         }
         if (slot === 0 && integer(receiver.field10c, "field10c") === 1) break;
       }
@@ -193,7 +254,7 @@ export function createNativeWorldUpdate(shell, world) {
   }
 
   const sceneLifecycle=(receiver,slot)=>world.dispatchWorldSceneLifecycle===undefined
-    ?createNativeAdoptionAreaLifecycle(world).invoke(receiver,receiver.field0,slot)
+    ?(svc.adoptionLifecycle??=createNativeAdoptionAreaLifecycle(world)).invoke(receiver,receiver.field0,slot)
     :call('dispatchWorldSceneLifecycle',receiver,slot);
   function* transitionOrPauseTask(changeRoomSet) {
     const value = manager();
@@ -252,11 +313,11 @@ export function createNativeWorldUpdate(shell, world) {
     const context = { startupIndex };
     let select = false;
     if (byte(shell, "flag2b") === 0) {
-      select = world.runWorldAdmissionPrelude === undefined ? createNativeWorldAdmissionPrelude(world).run(shell) : call("runWorldAdmissionPrelude", shell, context);
+      select = world.runWorldAdmissionPrelude === undefined ? (svc.admissionPrelude??=createNativeWorldAdmissionPrelude(world)).run(shell) : call("runWorldAdmissionPrelude", shell, context);
       if (typeof select !== "boolean") fail("admission prelude branch boolean");
     }
     if (select || byte(shell, "flag2b") !== 0) {
-      if (world.runWorldAdmissionSelection === undefined) createNativeWorldAdmission(world).selection(shell, context);
+      if (world.runWorldAdmissionSelection === undefined) (svc.admission??=createNativeWorldAdmission(world)).selection(shell, context);
       else call("runWorldAdmissionSelection", shell, context);
     }
     const slow = read(shell, "field274") !== 0 && byte(shell, "flag2b") === 0;
@@ -270,18 +331,21 @@ export function createNativeWorldUpdate(shell, world) {
     const draws = world.nativeBallzDraws;
     draws?.begin();
     try {
-      if (world.collectWorldSpriteOrdinals === undefined) createNativeSceneMembership(world).collectOrdinals(value);
+      if (world.collectWorldSpriteOrdinals === undefined) (svc.membership??=createNativeSceneMembership(world)).collectOrdinals(value);
       else call("collectWorldSpriteOrdinals", value);
-      for (const slot of [0, 4, 8]) yield* dispatchSceneTask(currentScene(value), slot);
+      for (const slot of [0, 4, 8]) {
+        const r = runNativeTask(dispatchSceneTask(currentScene(value), slot));
+        if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+      }
       world.nativeBackyardAnts?.update(currentScene(value));
       world.nativeSandstorm?.update(currentScene(value));
       world.nativeSceneOptions?.refresh(currentScene(value)); // port addition: the Scene menu's rows follow the room
-      if (world.updateWorldSceneCollisions === undefined) createNativeWorldSceneOrder(world).sort(currentScene(value), 0);
+      if (world.updateWorldSceneCollisions === undefined) (svc.sceneOrder??=createNativeWorldSceneOrder(world)).sort(currentScene(value), 0);
       else call("updateWorldSceneCollisions", currentScene(value), 0);
-      if (world.collectWorldFrameOutput === undefined) createNativeWorldFrameOutput(world).collect(nativeWorldFrameOutputVector(value), 0x10);
+      if (world.collectWorldFrameOutput === undefined) (svc.frameOutput??=createNativeWorldFrameOutput(world)).collect(nativeWorldFrameOutputVector(value), 0x10);
       else call("collectWorldFrameOutput", nativeWorldFrameOutputVector(value), 0x10);
       const output = nativeWorldFrameOutputVector(value);
-      if (world.publishWorldFrameOutput === undefined) createNativeWorldFramePublication(world).hostServices.publishWorldFrameOutput(output);
+      if (world.publishWorldFrameOutput === undefined) (svc.framePublication??=createNativeWorldFramePublication(world)).hostServices.publishWorldFrameOutput(output);
       else call("publishWorldFrameOutput", output);
     } finally { draws?.end(); }
     // Port addition (browser-touch-long-press.js): the sprite that had the pointer this update, before it is let go.
@@ -308,7 +372,12 @@ export function createNativeWorldUpdate(shell, world) {
     const cursor = object(call("getCursorSprite", shell), "cursor singleton");
     const y = read(shell, "field2fc"), x = read(shell, "field2f8");
     call("updateWorldCursorPosition", cursor, {}, x, y);
-    if (yield* transitionOrPauseTask()) return;
+    {
+      const mgr = manager(), pend = resource(mgr, "field14");
+      if (pend !== null && pend !== resource(mgr, "field4")) {
+        if (yield* transitionOrPauseTask()) return;
+      } else if (byte(shell, "flag29") !== 0) return;
+    }
     shell.field368 = (read(shell, "field368") + 1) | 0;
     updateAdmission();
     createNativePettingCursor(cursor, world).tickPettingCursor(

@@ -28,10 +28,16 @@ export function nativeGoalRequestRow(storage,index=0){const heap=nativeRuntimeMe
 //51c450 enumeration,51ce60 growth,51cfc0 zero/default construction and51ad30
 //assignment. Original registry count is captured once; lookup bounds and data
 //are reloaded at each iteration. Unknown descriptor gates remain explicit.
+const candidatesByWorld=new WeakMap();
 export function createNativeGoalManagerCandidates(world){
+ if(world&&(typeof world==='object'||typeof world==='function')){
+  const existing=candidatesByWorld.get(world);
+  if(existing)return existing;
+ }
  const fail=n=>{throw Error(`Native goal manager candidates requires ${n}.`);},nil=x=>x===0||x===null;
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name].call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
  const links=createNativeReferenceLink(world),cleanup=createNativePetGoalNotification(world);
+ let filters,willingnessService;
  function retire(ref){ref.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(ref);}
  function destroyRow(row,table=row.field0,flags=0){if(table?.address!==0x5bf1b4)return call('invokeUnknownNativeGoalRequestRowDestructor',row,table,0,flags);row.field0={address:0x5b87c8};retire(row.field18);retire(row.field8);if(flags&1)call('freeNativePetConstruction',row);return row;}
  function constructRows(raw,start,count){nativeRuntimeMemoryFor(raw).bytes(raw,Math.imul(start,0x3c),Math.imul(count,0x3c)).fill(0);for(let i=0;i<count;i++){const r=nativeGoalRequestRow(raw,start+i);constructNativeSpriteReference(r.field8);constructNativeSpriteReference(r.field18);r.field0={address:0x5b87c8};r.field4=-1;links.assign(r.field8,null);links.assign(r.field18,null);r.field28=-1;r.field2c=-1;r.field30=-1;r.field0=NATIVE_GOAL_REQUEST_ROW_TABLE;r.field38=0;r.field34=-1;}}
@@ -69,11 +75,11 @@ export function createNativeGoalManagerCandidates(world){
     const owner=manager.field10;if(nil(descriptor)||nil(owner))continue;
     // Port addition (Behavior Options, native-behavior-options.js): a goal the player cleared for this kind of pet is passed over as a weight-0 one is, before its Filter is called. null (nothing cleared) is the original path.
     const veto=world.nativeBehaviorVeto;if(veto&&nativeGoalVetoed(veto,owner,descriptor))continue;
-    const table=descriptor.field0,weight=world.invokeNativeGoalCandidateDescriptorVirtual===undefined?(zeroFilters.has(table?.address)?0:createNativeGoalCandidateFilters(world).invoke(descriptor,table,0xc,owner,mode,priority,priorityOut,first,second,v28,v2c,v30)):call('invokeNativeGoalCandidateDescriptorVirtual',descriptor,table,0xc,owner,mode,priority,priorityOut,first,second,v28,v2c,v30);
+    const table=descriptor.field0,weight=world.invokeNativeGoalCandidateDescriptorVirtual===undefined?(zeroFilters.has(table?.address)?0:(filters??=createNativeGoalCandidateFilters(world)).invoke(descriptor,table,0xc,owner,mode,priority,priorityOut,first,second,v28,v2c,v30)):call('invokeNativeGoalCandidateDescriptorVirtual',descriptor,table,0xc,owner,mode,priority,priorityOut,first,second,v28,v2c,v30);
     if(!weight)continue;
     const values=[v28.value,v2c.value,v30.value],copies=args(),goalPriority=priorityOut.value,goalId=descriptor.field20;
     createNativeGoalTokens(manager.field10,world).constructParameterizedGoal(token,goalId,goalPriority,copies[0],copies[1],...values);releaseArgs();goalActive=true;
-    const personality=ownerPersonality(manager.field10),willingness=world.evaluateNativePersonalityGoalWillingness52fcd0===undefined?createNativePersonalityWillingness(world).evaluate(personality,token):call('evaluateNativePersonalityGoalWillingness52fcd0',personality,token);
+    const personality=ownerPersonality(manager.field10),willingness=world.evaluateNativePersonalityGoalWillingness52fcd0===undefined?(willingnessService??=createNativePersonalityWillingness(world)).evaluate(personality,token):call('evaluateNativePersonalityGoalWillingness52fcd0',personality,token);
     goalActive=false;cleanup.destroyGoal(token);
     const multiplier=Math.trunc((((willingness-50)|0)*0.02)+1)|0,adjusted=Math.imul(multiplier,weight);
     // The diagnostic4098f0 is RET, but its argument reads remain observable.
@@ -85,5 +91,7 @@ export function createNativeGoalManagerCandidates(world){
    retire(second);const next=first.field4;if(next!==first){next.field8=first.field8;first.field8.field4=first.field4;}heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){for(const ref of argumentsActive.reverse())links.destroy(ref,0);if(argumentsRaw)heap.releaseStackStorage(argumentsRaw);if(goalActive)cleanup.destroyGoal(token);if(rowActive)destroyRow(temporary,temporary.field0,0);retire(second);retire(first);heap.releaseStackStorage(raw);}throw error;}
  }
- return{enumerate,reserve,constructRows,copyRow,destroyRow,hostServices:{enumerateNativeGoalManagerCandidates:enumerate,invokeNativeGoalRequestRowDestructor:(row,table,slot,flags)=>slot===0?destroyRow(row,table,flags):call('invokeUnknownNativeGoalRequestRowDestructor',row,table,slot,flags)}};
+ const api={enumerate,reserve,constructRows,copyRow,destroyRow,hostServices:{enumerateNativeGoalManagerCandidates:enumerate,invokeNativeGoalRequestRowDestructor:(row,table,slot,flags)=>slot===0?destroyRow(row,table,flags):call('invokeUnknownNativeGoalRequestRowDestructor',row,table,slot,flags)}};
+ if(world&&(typeof world==='object'||typeof world==='function'))candidatesByWorld.set(world,api);
+ return api;
 }

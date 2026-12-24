@@ -175,7 +175,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   petLimit:root('petLimit'),
   container:root('container'),foregroundWindowIndex:roots.foregroundWindowIndex===undefined?undefined:cachedForegroundWindowIndex(root('foregroundWindowIndex',{f:1}),createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_FOCUS_WORD)),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
   audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,flush:objects.flush,state:createBrowserRemoteSharedWord(buffer)}),
-  presenter:options=>canvases.presenter({...options,clipMotionToBitmap:true,packMotionLayers:packFrameTransfers?packBrowserWorkerMotionLayers:null}),
+  presenter:options=>canvases.presenter({managedIdle:true,...options,clipMotionToBitmap:true,packMotionLayers:packFrameTransfers?packBrowserWorkerMotionLayers:null}),
   flush:()=>objects.flush(),
   // A page-dispatched listener or callback runs as one worker task.
   dispatch(data){try{objects.invoke(data);}catch(error){self.reportError(error);}finally{objects.flush();if(data.e)channel.completeEvent(data.e);}},

@@ -70,11 +70,16 @@ export function createNativeWorldFrameActorDrawing(world) {
     return views.record(offset, length);
   }
   let petDrawing;
+  const drawings = new Map();
   function virtual(receiver, table, slot, ...args) {
     if (world.invokeNativeFramePublicationVirtual !== undefined || (slot !== 0x74 && slot !== 0x50))
       return call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
     const factory = nativeFrameActorDrawingFactory(table);
-    const drawing = factory ? factory(world) : (petDrawing ??= createNativePetDrawing(world));
+    let drawing;
+    if (factory) {
+      drawing = drawings.get(factory);
+      if (!drawing) { drawing = factory(world); drawings.set(factory, drawing); }
+    } else drawing = (petDrawing ??= createNativePetDrawing(world));
     return drawing.invoke(receiver, table, slot, ...args);
   }
   function count(region, beforeDelegate) {

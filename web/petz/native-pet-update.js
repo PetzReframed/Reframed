@@ -18,7 +18,7 @@ import { createNativePetSocialAwareness } from './native-pet-social-awareness.js
 import { createNativeShiftSpriteUpdate } from './native-shift-sprite-update.js';
 import { createNativePetCaseZSort } from './native-pet-case-z-sort.js';
 import { createNativePetBiorhythmUpdate } from './native-pet-biorhythm-update.js';
-import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation,runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetHandleCatnipped} from './native-pet-handle-catnipped.js';
 
 // The native defaults receive the actor on each call and read live world
@@ -43,6 +43,30 @@ function tuggingFor(world){
  return service;
 }
 
+const petUpdateServicesByWorld=new WeakMap();
+function petServicesFor(world){
+ let s=petUpdateServicesByWorld.get(world);
+ if(!s){
+  s={
+   links:createNativeReferenceLink(world),
+   socialAwareness:null,
+   biorhythm:null,
+   caseZSort:null,
+   shiftSprite:null,
+   alpoGrabbed:null,
+   alpoPhysics:null,
+   notices:null,
+   lifecycleServices:null,
+   socialObjects:null,
+   carryBaby:null,
+   catnipped:null,
+   discipline:null,
+  };
+  petUpdateServicesByWorld.set(world,s);
+ }
+ return s;
+}
+
 // Petting and goal handlers keep only the actor and world. Each invocation reads the
 // current execution record, hooks and goals and owns its generator's local state.
 const interactionsByWorld = new WeakMap();
@@ -56,6 +80,18 @@ function interactionsFor(actor, world) {
     actors.set(actor, handlers);
   }
   return handlers;
+}
+
+const actorServicesByWorld = new WeakMap();
+function actorServicesFor(actor, world) {
+  let actors = actorServicesByWorld.get(world);
+  if (!actors) actorServicesByWorld.set(world, actors = new WeakMap());
+  let services = actors.get(actor);
+  if (!services) {
+    services = { lifecycle: null, emotions: null };
+    actors.set(actor, services);
+  }
+  return services;
 }
 
 export function getNativePetUpdateSceneName(world) {
@@ -156,14 +192,15 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     if (!Number.isInteger(value) || value < 0 || value > 255) fail(`byte ${name}`);
     return value;
   };
+  const svc = petServicesFor(world);
   const call = (name, ...args) => {
-    if(world[name]===undefined&&['isPetUpdateNoticeQueued','queuePetUpdateNotice','postPetUpdateMessage'].includes(name))return createNativePetNotices(world).hostServices[name](actor,...args);
+    if(world[name]===undefined&&['isPetUpdateNoticeQueued','queuePetUpdateNotice','postPetUpdateMessage'].includes(name))return (svc.notices??=createNativePetNotices(world)).hostServices[name](actor,...args);
     if (typeof world?.[name] !== "function") {
       // 4d2ec0/4d2ee9 call the pet's own v+8fc (GetMyAdoptedPetIndex 57e3b0) with 1, as lifecycle does.
-      if(name==='getMyAdoptedPetIndex'&&world[name]===undefined&&nativeRuntimeMemoryFor(actor))return createNativePetLifecycleServices(world).hostServices.getMyAdoptedPetIndex(actor,...args);
+      if(name==='getMyAdoptedPetIndex'&&world[name]===undefined&&nativeRuntimeMemoryFor(actor))return (svc.lifecycleServices??=createNativePetLifecycleServices(world)).hostServices.getMyAdoptedPetIndex(actor,...args);
       // Held-sprite +18c is AlpoSprite::GetAdjValue (4206c0) for pets, toys, props and the
       // brush alike; social objects reads the live adjective DWORD and keeps unknown classes explicit.
-      if(name==='getPetUpdateTargetAdjective'&&args[0]?.execution)return createNativePetSocialObjects(world).actorVirtual(args[0],args[0].execution.field0,0x18c,args[1]);
+      if(name==='getPetUpdateTargetAdjective'&&args[0]?.execution)return (svc.socialObjects??=createNativePetSocialObjects(world)).actorVirtual(args[0],args[0].execution.field0,0x18c,args[1]);
       // A carried Milk Bottle, Bone, Stick, Tug Toy or Auto-Rolling Ball is ToySprite3D: its +2f0 is AlignToPet 4ecc30 (call 4d326e).
       // Sprite_Dirt (5aeec0) is adjective 0 = 6 (Init 499fe4) and 5 = 100 (Init3D 4ec391) with the same +2f0; its own slots use its dispatcher.
       // The sprite's table is read once, as 4d3256 reads [ebp] once for the call.
@@ -178,7 +215,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   const state = () => record(actor?.execution, "actor.execution");
   const data = () => record(state().field4b64, "pet data");
   const shell = () => record(call("getScriptCallbackGlobals"), "shell");
-  const links = createNativeReferenceLink(world);
+  const links = svc.links;
   const sceneIs = expected => {
     const value = world.getPetUpdateSceneName === undefined ? getNativePetUpdateSceneName(world) : call("getPetUpdateSceneName");
     if (typeof value !== "string") fail("ANSI scene name");
@@ -211,7 +248,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     if (cursor !== null) record(cursor, "cursor singleton");
     const holder = state().field3c38;
     if (holder !== null) record(holder, "holder");
-    if (holder === cursor) virtual("runUpdateGrabbed", () => createNativeAlpoGrabbed(world).invoke(actor,state().field0,0x1a0));
+    if (holder === cursor) virtual("runUpdateGrabbed", () => (svc.alpoGrabbed??=createNativeAlpoGrabbed(world)).invoke(actor,state().field0,0x1a0));
     if (state().field3c38 === null && byte(state().flag3669, "physical flag") !== 0) {
       const attachment = state().field3b64;
       if (attachment !== null) {
@@ -219,15 +256,25 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
         if (cast !== null) {
           record(cast, "attachment cast");
           if (world?.emptyPetSoundQueue !== undefined) call("emptyPetSoundQueue");
-          else createNativeAlpoPhysics(world).invoke(actor,state().field0,0x2bc);
+          else (svc.alpoPhysics??=createNativeAlpoPhysics(world)).invoke(actor,state().field0,0x2bc);
         }
       }
     }
   }
 
+  function stepResult(value){
+    if(value&&typeof value.next==='function'&&typeof value.throw==='function')return runNativeTask(value);
+    return value;
+  }
+  function stepVirtual(name,implementation,...args){
+    const taskName=name+'Task';
+    if(world[taskName]!==undefined)return stepResult(call(taskName,...args));
+    return world[name]===undefined?stepResult(implementation(...args)):stepResult(call(name,...args));
+  }
+
   function* runUpdateBodyTask(frame) {
-    yield* virtualTask("runAlpoUpdate", runAlpoUpdateTask);
-    virtual("updatePetLifecycle", () => createNativePetLifecycle(actor, world).updatePetLifecycle());
+    {const r=stepVirtual("runAlpoUpdate", runAlpoUpdateTask);if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    virtual("updatePetLifecycle", () => (actorServicesFor(actor, world).lifecycle??=createNativePetLifecycle(actor, world)).updatePetLifecycle());
     if (sceneIs("nursery")) state().field4bd4 = (signed(state().field4bd4, "nursery ticks") + 1) | 0;
     else state().field4bd4 = 0;
     if (sceneIs("nursery") && signed(state().field4bd4, "nursery ticks") > 20) shell().flag19 = 1;
@@ -250,7 +297,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     if (state().field3ed0 < 0) state().field3ed0 = 0;
     if (byte(state().flag3ed4, "catnip pending") !== 0) {
       state().flag3ed4 = 0;
-      yield* virtualTask("handleCatnipped", quiet => createNativePetHandleCatnipped(world).handleTask(actor, quiet), 0);
+      yield* virtualTask("handleCatnipped", quiet => (svc.catnipped??=createNativePetHandleCatnipped(world)).handleTask(actor, quiet), 0);
     }
     if (byte(state().flag4916, "input latch") !== 0 && byte(shell().flag2da, "shell.flag2da") === 0) {
       state().flag4916 = 0;
@@ -263,13 +310,13 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       other.field3b8c = -1;
       links.assign(record(state().field4930, "pet linked reference"), null);
     }
-    yield* virtualTask("handleEvents", () => environmentFor(world).handleEventsTask(actor));
+    {const r=stepVirtual("handleEvents", () => environmentFor(world).handleEventsTask(actor));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
     // Port addition (voice option only): Petz 4 handled events 0x34/0x35 here.
     const voice = world.nativeVoiceRecognition;
     if (voice) voice.deliver(actor);
     if (signed(state().field4928, "dependent countdown") > 0) {
       state().field4928 = (state().field4928 - 1) | 0;
-      if (state().field4928 === 0 && boolean(virtual("carryBaby", () => createNativePetCarryBaby(world).carry(actor)), "carry baby")) {
+      if (state().field4928 === 0 && boolean(virtual("carryBaby", () => (svc.carryBaby??=createNativePetCarryBaby(world)).carry(actor)), "carry baby")) {
         const id = signed(state().field4900, "dependent id");
         if (world.queuePetUpdateCarryGoal === undefined && frame) yield* queueNativePetUpdateCarryGoalTask(actor, world, frame);
         else call("queuePetUpdateCarryGoal", (id << 16) >> 16);
@@ -278,24 +325,28 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     }
     // Petz 4 RunUpdate 4ce636 called HandleVoiceRecognition (+610) here.
     if (voice) yield* voice.handleTask(actor);
+<<<<<<< Updated upstream
+=======
+    if (world.nativeRareWeather?.lightningDue()) yield* (svc.discipline??=createNativePetDiscipline(world)).lightningTask(actor);
+>>>>>>> Stashed changes
     virtual("handleMiscEnvironment", () => environmentFor(world).handleMiscEnvironment(actor));
     virtual("handleMiscLayering", () => environmentFor(world).handleMiscLayering(actor));
-    virtual('handleSocialAwareness', () => createNativePetSocialAwareness(world).handleSocialAwareness(actor));
-    yield* virtualTask('handleUserTugging', () => tuggingFor(world).handleUserTuggingTask(actor));
-    yield* virtualTask("handlePetting", () => interactionsFor(actor, world).petting.handlePettingTask());
-    yield* virtualTask('handleBiorhythms', () => createNativePetBiorhythmUpdate(world).handleBiorhythmsTask(actor));
-    yield* virtualTask("handleEvents", () => environmentFor(world).handleEventsTask(actor));
-    yield* virtualTask("updatePetEmotions", manager => createNativePetEmotions(actor, world).updateEmotionsTask(manager),
-      record(state().field3d54, "emotion manager"));
-    yield* virtualTask("updatePetGoals", manager => interactionsFor(actor, world).goals.updateGoalsTask(manager), record(state().field3d50, "goal manager"));
-    yield* virtualTask("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalStateTask(machine),
-      record(state().field3d48, "global state machine"));
-    yield* virtualTask("updatePetState", () => createNativePetState(actor, world).updateStateTask());
+    virtual('handleSocialAwareness', () => (svc.socialAwareness??=createNativePetSocialAwareness(world)).handleSocialAwareness(actor));
+    {const r=stepVirtual('handleUserTugging', () => tuggingFor(world).handleUserTuggingTask(actor));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    {const r=stepVirtual("handlePetting", () => interactionsFor(actor, world).petting.handlePettingTask());if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    {const r=stepVirtual('handleBiorhythms', () => (svc.biorhythm??=createNativePetBiorhythmUpdate(world)).handleBiorhythmsTask(actor));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    {const r=stepVirtual("handleEvents", () => environmentFor(world).handleEventsTask(actor));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    {const r=stepVirtual("updatePetEmotions", manager => (actorServicesFor(actor, world).emotions??=createNativePetEmotions(actor, world)).updateEmotionsTask(manager),
+      record(state().field3d54, "emotion manager"));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    {const r=stepVirtual("updatePetGoals", manager => interactionsFor(actor, world).goals.updateGoalsTask(manager), record(state().field3d50, "goal manager"));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    {const r=stepVirtual("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalStateTask(machine),
+      record(state().field3d48, "global state machine"));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    {const r=stepVirtual("updatePetState", () => createNativePetState(actor, world).updateStateTask());if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
     world.nativeBallzDraws?.ahead(actor);
-    virtual('handleCaseZSort', () => createNativePetCaseZSort(world).handleCaseZSort(actor));
+    virtual('handleCaseZSort', () => (svc.caseZSort??=createNativePetCaseZSort(world)).handleCaseZSort(actor));
     const sliders = state().field3d4c;
     if (sliders !== null) call("updatePetSliders", record(sliders, "slider window"));
-    virtual('updateShiftSprite', () => createNativeShiftSpriteUpdate(world).updateShiftSprite(actor));
+    virtual('updateShiftSprite', () => (svc.shiftSprite??=createNativeShiftSpriteUpdate(world)).updateShiftSprite(actor));
     const target = state().field330c;
     if (target !== null) {
       record(target, "carried sprite");

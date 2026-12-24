@@ -1,4 +1,4 @@
-import {browserMenuShortcutEvent,browserPhotoShortcutEvent} from './browser-keybind-settings.js';
+import {browserMenuShortcutEvent,browserPhotoShortcutEvent,browserClientGameKeyPrevented} from './browser-keybind-settings.js';
 
 // Page objects as seen from the game worker, and worker functions as seen from
 // the page. Property reads, method calls and constructors are synchronous calls
@@ -184,6 +184,40 @@ export function createBrowserRemoteWorkerObjects({call,post=null,release=null,ca
 // busy game holds every key back. A worker that does not answer within the hold is not waited for like
 // that again until it answers an event (a dead worker cannot freeze the page key after key).
 const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove','wheel']);
+const CLIENT_INTERACTIVE_SELECTOR='input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="dialog"],[role="menu"],[data-native-popup],[data-native-scroll-code]';
+// Gameplay events on a bound native client surface have deterministic browser
+// cancellation rules, so the page applies preventDefault() immediately and posts
+// without spinning the main thread on awaitEvent() while the worker runs a tick.
+function handleAsyncNativeClientEvent(event){
+ const target=event.target;
+ if(typeof target?.closest!=='function')return false;
+ const type=event.type;
+ if(type==='keydown'||type==='keyup'){
+  if(event.isComposing||target.closest(CLIENT_INTERACTIVE_SELECTOR))return false;
+  const active=target.ownerDocument?.activeElement,client=active?.closest?.('[data-native-client="true"]');
+  if(!client||client.closest('[inert]')||active.closest?.(CLIENT_INTERACTIVE_SELECTOR))return false;
+  if(browserClientGameKeyPrevented(event))event.preventDefault();
+  return true;
+ }
+ const client=target.closest('[data-native-client="true"]');
+ if(!client||client.closest('[inert]')||target.closest(CLIENT_INTERACTIVE_SELECTOR))return false;
+ if(type==='click')return true;
+ if(type==='contextmenu'){event.preventDefault();return true;}
+ if(type==='pointerdown'||type==='pointerup'){
+  if(event.pointerType==='mouse'||(event.pointerType==='pen'&&event.isPrimary))return true;
+  if(event.pointerType==='touch'&&event.isPrimary!==false){event.preventDefault();return true;}
+  return false;
+ }
+ if(type==='mousedown'||type==='mouseup'){
+  if(target.dataset?.nativeAlternate==='true')return false;
+  if(event.button===0||event.button===1||event.button===2){
+   if(type==='mousedown')client.focus?.({preventScroll:true});
+   event.preventDefault();
+   return true;
+  }
+ }
+ return false;
+}
 export function createBrowserRemotePageObjects({view=globalThis,nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,eventHoldMilliseconds=5000,onEventTimeout=()=>{}}){
  // The desktop trial creates its canvas and events in the embedded game window.
  // Its DOM constructors differ from those in the window that loaded this module.
@@ -236,6 +270,7 @@ export function createBrowserRemotePageObjects({view=globalThis,nested,isServing
    if(typeof Event==='function'&&event instanceof Event&&(browserPhotoShortcutEvent(event)||browserMenuShortcutEvent(event)))event.preventDefault();
    if(typeof Event==='function'&&event instanceof Event&&event.type==='wheel')event.preventDefault();
    const typed=typeof Event==='function'&&event instanceof Event&&event.type==='beforeinput'&&event.inputType==='insertText'&&typeof event.data==='string'&&event.target?.dataset?.nativeSubclassed==='true';if(typed)event.preventDefault();
+   if(typeof Event==='function'&&event instanceof Event&&!typed&&handleAsyncNativeClientEvent(event)){post(message);return undefined;}
    if(typeof Event==='function'&&event instanceof Event&&event.cancelable&&!ASYNC_EVENTS.has(event.type)){
     message.e=++sequence;post(message);const held=owed!==null&&event.target===owed;
     if(awaitEvent(message.e,held?eventHoldMilliseconds:eventTimeoutMilliseconds)){owed=null;answering=true;}

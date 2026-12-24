@@ -16,8 +16,55 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
  // sendPoses(canvas, poses) delivers that frame's in-between poses, and sendPose(canvas, pose) one
  // pose that follows its frame's poses (a pet drawn here while the pose drawing worker draws the others).
  function wrap(mirror){
-  const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null,recordable:false,record:null};
+  const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null,recordable:false,record:null,rgba:null,rgbaValid:false};
   let sequence=0,delivered=0;
+  function syncShadowPut(image,dx,dy,sx=0,sy=0,sw=image?.width,sh=image?.height){
+   if(!state.recordable){state.rgbaValid=false;return;}
+   const data=image?.data,iw=image?.width,ih=image?.height,cw=offscreen.width,ch=offscreen.height;
+   if(!(data instanceof Uint8ClampedArray)||(image.colorSpace??'srgb')!=='srgb'||
+      ![dx,dy,sx,sy,sw,sh,iw,ih].every(Number.isInteger)||data.length!==iw*ih*4||cw<=0||ch<=0||cw*ch>4096*2048){
+    state.rgbaValid=false;return;
+   }
+   if(sw<0){sx+=sw;sw=-sw;}if(sh<0){sy+=sh;sh=-sh;}
+   if(sx<0){sw+=sx;sx=0;}if(sy<0){sh+=sy;sy=0;}
+   if(sx+sw>iw)sw=iw-sx;if(sy+sh>ih)sh=ih-sy;
+   if(sw<=0||sh<=0)return;
+   let dstX=dx+sx,dstY=dy+sy,srcX=sx,srcY=sy,copyW=sw,copyH=sh;
+   if(dstX<0){srcX-=dstX;copyW+=dstX;dstX=0;}
+   if(dstY<0){srcY-=dstY;copyH+=dstY;dstY=0;}
+   if(dstX+copyW>cw)copyW=cw-dstX;
+   if(dstY+copyH>ch)copyH=ch-dstY;
+   if(copyW<=0||copyH<=0)return;
+   const fullCover=dstX===0&&dstY===0&&copyW===cw&&copyH===ch;
+   if(!state.rgbaValid&&!fullCover)return;
+   if(!state.rgba||state.rgba.length!==cw*ch*4){state.rgba=new Uint8ClampedArray(cw*ch*4);}
+   const dst=state.rgba,rowBytes=copyW*4;
+   if(copyW===cw&&copyW===iw&&dstX===0&&srcX===0){
+    dst.set(data.subarray(srcY*iw*4,(srcY+copyH)*iw*4),dstY*cw*4);
+    state.rgbaValid=true;
+    return;
+   }
+   for(let r=0;r<copyH;r++){
+    const from=((srcY+r)*iw+srcX)*4,to=((dstY+r)*cw+dstX)*4;
+    dst.set(data.subarray(from,from+rowBytes),to);
+   }
+   state.rgbaValid=true;
+  }
+  function fastShadowRead(x,y,sw,sh){
+   const cw=offscreen.width,ch=offscreen.height;
+   if(!state.recordable||!state.rgbaValid||!state.rgba||state.rgba.length!==cw*ch*4||typeof ImageData!=='function'||
+      ![x,y,sw,sh].every(Number.isInteger)||sw<=0||sh<=0||x<0||y<0||x+sw>cw||y+sh>ch)return null;
+   const out=new Uint8ClampedArray(sw*sh*4),src=state.rgba,rowBytes=sw*4;
+   if(sw===cw&&x===0){
+    out.set(src.subarray(y*cw*4,(y+sh)*cw*4),0);
+   }else{
+    for(let r=0;r<sh;r++){
+     const from=((y+r)*cw+x)*4;
+     out.set(src.subarray(from,from+rowBytes),r*rowBytes);
+    }
+   }
+   return new ImageData(out,sw,sh);
+  }
   function publishAttached(){
    state.scheduled=false;const order=++sequence;
    void createImageBitmap(offscreen).then(image=>{
@@ -48,12 +95,14 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
      const value=Reflect.get(target,k,target);if(typeof value!=='function')return value;
      let method=methods.get(k);
      if(!method){
-      method=NO_DRAW.has(k)?value.bind(target):k==='putImageData'?(...args)=>{
+      method=k==='getImageData'?(...args)=>fastShadowRead(...args)??value.apply(target,args):NO_DRAW.has(k)?value.bind(target):k==='putImageData'?(...args)=>{
        const result=value.apply(target,args);
+       syncShadowPut(...args);
        dirty(...args);
        return result;
       }:(...args)=>{
        const result=value.apply(target,args);
+       state.rgbaValid=false;
        dirty();
        return result;
       };
@@ -81,7 +130,11 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     return value;
    },
    set(_target,k,value,receiver){
-    if(k==='width'||k==='height'){offscreen[k]=value;dirty();return true;}
+    if(k==='width'||k==='height'){
+     offscreen[k]=value;
+     state.rgba=null;state.rgbaValid=false;
+     dirty();return true;
+    }
     return Reflect.set(mirror,k,value,receiver);
    },
    has:(_target,k)=>Reflect.has(mirror,k),

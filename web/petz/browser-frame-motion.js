@@ -3,6 +3,7 @@ import {isBrowserBitmapDescription} from './browser-bitmap-description.js';
 import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {BROWSER_FRAME_RATES} from './browser-frame-rate-setting.js';
 import {nativeWasmKernels,nativeMotionInput,nativeMotionScratch} from './native-wasm-kernels.js';
+import {evaluateBallzScenePoseCpu} from './browser-scene-display-list.js';
 
 // In-between frames. Presentation only: the capture reads back-surface pixels
 // and actor bounds after the native code wrote them; it never writes native
@@ -733,7 +734,7 @@ export function higherBrowserPoseErases(pets,index,t,draws,phasePoses){
   if(phasePoses&&!phasePoses[i])continue;
   const other=pets[i],r=other.erase;
   if(r.x>=e.x+e.width||r.y>=e.y+e.height||e.x>=r.x+r.width||e.y>=r.y+r.height)continue;
-  if(draws||phasePoses||other.poses.some(p=>Math.abs(p.t-t)<1e-9))(higher??=[]).push(i);
+  if(draws||phasePoses||Boolean(other.scenePose)||other.poses.some(p=>Math.abs(p.t-t)<1e-9))(higher??=[]).push(i);
  }
  return higher;
 }
@@ -752,7 +753,8 @@ export function composeBrowserFramePoses(data,t,scratch=null,desktop=false,backg
  // Restore the native rectangles before any intermediate ink is laid down.
  for(let n=data.pets.length-1;n>=0;n--){
   const pet=data.pets[n];
-  const pose=pet.poses.find(matchesPhase);
+  let pose=pet.poses.find(matchesPhase);
+  if(!pose&&pet.scenePose)pose=evaluateBallzScenePoseCpu(pet.scenePose,t,pet.displayDx??0,pet.displayDy??0);
   if(!pose)continue;
   if(frontmostPose===-1){frontmostPose=n;singlePose=pose;}
   else{

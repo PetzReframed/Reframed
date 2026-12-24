@@ -5,6 +5,7 @@ import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.
 // window, option storage, the viewport) are synchronous remote proxies; the page
 // presents canvases and forwards events. See browser-native-application-host.js.
 import {connectBrowserWorkerPage} from './browser-worker-bridge.js';
+import {createBrowserRemoteSharedWord,BROWSER_REMOTE_STATE_WORD,BROWSER_REMOTE_TICK_WORD,BROWSER_REMOTE_CAR_WORD} from './browser-remote-channel.js';
 import {limitBrowserPictureCodecSlots} from '../shared/browser-picture-codec-slots.js';
 import {createBrowserBallzPoseLink} from './browser-ballz-pose-link.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
@@ -16,7 +17,7 @@ import {createBrowserRateOverlaySetting} from '../shared/browser-rate-overlay.js
 import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserCatsEatFishSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 import {createBrowserGameplaySettings} from './browser-general-options-extension.js';
 
-let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null;
+let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null,stateWord=null,tickWord=null,carWord=null;
 const closeRequests=new Map();let nextCloseRequest=1;
 const pictureRequests=new Map();let nextPictureRequest=1;
 const post=(message,transfer=[])=>self.postMessage(message,transfer);
@@ -37,6 +38,12 @@ function recovered(error,where){post({k:'recovered',e:failure(error),w:String(wh
 function publishSnapshot(){
  if(!application)return;
  const value=application.snapshot();
+ if(stateWord){
+  const init=value.state==='initialized'&&typeof value.tick==='number';
+  tickWord.write(init?value.tick|0:0);
+  carWord.write(init&&value.redToyCar===true?1:0);
+  stateWord.write(init?1:0);
+ }
  // Healthy runtime diagnostics contain plain data. postMessage copies them to the page.
  const healthy=value.state==='initialized'&&value.loop?.fault===null&&value.loop.faulted===false&&value.messages?.faulted===false;
  post({k:'snapshot',v:healthy?value:JSON.parse(JSON.stringify(value))});
@@ -62,6 +69,9 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
+ stateWord=createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_STATE_WORD);
+ tickWord=createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_TICK_WORD);
+ carWord=createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_CAR_WORD);
  const {container,audioContext,viewport}=bridge,optionStorage=bridge.optionStorage;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
  frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
@@ -104,13 +114,14 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  post({k:'progress',v:{stage:'prepare'}});
  const drawWorker=typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
   ?spawnBallzDrawWorker:null;
- return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petLimit:bridge.petLimit,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petLimit:bridge.petLimit,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink,gpuDrawing}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
+  onTickState:(init,tick,car)=>{tickWord.write(tick|0);carWord.write(car|0);stateWord.write(init|0);},
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
   onRecoveredError:recovered,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
-  onSceneLoad:load=>post({k:'sceneLoad',v:load}),
+  onSceneLoad:load=>{publishSnapshot();post({k:'sceneLoad',v:load});},
   // File > Import From > Petz 5... (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),
   onPlayerFilesRequest:kind=>post({k:'playerFiles',v:kind}),
@@ -131,7 +142,9 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  self.nativeApplicationRuntime=application;
  // General Options runs in the game worker. Send speed changes to the page presenter for its in-between frames.
  application.gameSpeed.subscribe(value=>post({k:'gameSpeed',v:value}));
- snapshotTimer=setInterval(publishSnapshot,50);
+ // Live tick and Red Toy Car state cross through atomic shared words; full
+ // crash/diagnostic snapshots refresh once a second and after every command.
+ snapshotTimer=setInterval(publishSnapshot,1000);
 }
 
 let workerRehomeSetting;

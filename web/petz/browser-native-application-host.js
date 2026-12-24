@@ -4,7 +4,7 @@
 // remote calls. Canvas pixels arrive as bitmaps and are shown by the frame
 // presenter at the next animation frame. snapshot() returns the worker's most
 // recent published snapshot (at most about one update old).
-import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD} from './browser-remote-channel.js';
+import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD,BROWSER_REMOTE_STATE_WORD,BROWSER_REMOTE_TICK_WORD,BROWSER_REMOTE_CAR_WORD} from './browser-remote-channel.js';
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFrameDisplay} from './browser-frame-display.js';
 import {applyBrowserFrameWrites} from './browser-frame-writes.js';
@@ -198,6 +198,14 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  unsubscribeRehome=rehome?.subscribe(value=>{if(!terminated)void command('setRehomeEnabled',value).catch(fail);});
  unsubscribeRehomeServer=rehome?.subscribeServer(value=>{if(!terminated)void command('setRehomeServer',value).catch(fail);});
  if(rehome){await command('setRehomeEnabled',rehome.enabled);await command('setRehomeServer',rehome.serverUrl);}
+ const stateWord=createBrowserRemoteSharedWord(bridge.buffer,BROWSER_REMOTE_STATE_WORD);
+ const tickWord=createBrowserRemoteSharedWord(bridge.buffer,BROWSER_REMOTE_TICK_WORD);
+ const carWord=createBrowserRemoteSharedWord(bridge.buffer,BROWSER_REMOTE_CAR_WORD);
+ const liveSnapshot=()=>{
+  if(terminated||stateWord.read()!==1||latest?.state!=='initialized')return latest;
+  const tick=tickWord.read(),redToyCar=carWord.read()===1;
+  return latest.tick===tick&&latest.redToyCar===redToyCar?latest:(latest={...latest,tick,redToyCar});
+ };
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
@@ -241,12 +249,12 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText','setGeometry'].map(name=>[name,(...args)=>command('debug',name,...args)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
-  currentTick:()=>!terminated&&latest?.state==='initialized'?(latest.tick??null):null,
-  redToyCarOut:()=>!terminated&&latest?.state==='initialized'&&latest.redToyCar===true,
-  snapshot:()=>latest,
+  currentTick:()=>!terminated&&(stateWord.read()===1?tickWord.read():latest?.state==='initialized'?(latest.tick??null):null),
+  redToyCarOut:()=>!terminated&&(stateWord.read()===1?carWord.read()===1:latest?.state==='initialized'&&latest.redToyCar===true),
+  snapshot:liveSnapshot,
   presentation:diagnostics=>bridge.presenter.stats(diagnostics),
-  // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.
-  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:latest.tick??null,drawing:bridge.presenter.drawing()}),
+  // FPS / TPS overlay: presented frames here, native updates from the atomic tick word.
+  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:!terminated&&stateWord.read()===1?tickWord.read():(latest.tick??null),drawing:bridge.presenter.drawing()}),
  });
  }catch(reason){try{release(reason);}catch{}throw reason;}
 }

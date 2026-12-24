@@ -19,7 +19,7 @@ const TURN=0,LENGTH=1,PAGE_ACTIVE=2,EVENT_DONE=3,PAGE_WAITING=4,SHARED_WORD=5,SL
 const IDLE=0,WORKER=1,PAGE=2;
 export function createBrowserRemoteChannelBuffer(){return new SharedArrayBuffer(HEADER*4+SLOT_BYTES);}
 export function browserRemoteChannelAvailable(scope=globalThis){return scope.crossOriginIsolated===true&&typeof SharedArrayBuffer==='function'&&typeof Atomics?.wait==='function';}
-export const BROWSER_REMOTE_AUDIO_WORD=0,BROWSER_REMOTE_FOCUS_WORD=1;
+export const BROWSER_REMOTE_AUDIO_WORD=0,BROWSER_REMOTE_FOCUS_WORD=1,BROWSER_REMOTE_STATE_WORD=2,BROWSER_REMOTE_TICK_WORD=3,BROWSER_REMOTE_CAR_WORD=4;
 export function createBrowserRemoteSharedWord(buffer,word=BROWSER_REMOTE_AUDIO_WORD){const control=new Int32Array(buffer,0,HEADER),at=SHARED_WORD+word;return {read:()=>Atomics.load(control,at),write:value=>{Atomics.store(control,at,value);}};}
 
 function slot(buffer){
