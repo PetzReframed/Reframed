@@ -64,19 +64,20 @@ export function createNativeBallzTextures(actor, world) {
     else for (let i = requested; i < previous; i++) ownership.clearSlot(pointerView(backing), i);
     node.field10e0 = requested;
   }
+  function loadSlot(node, i) {
+    const lnz = object(node.field184);
+    const textureIndex = signed(object(lnz.field8dc[slot(lnz.field8dc, i)]).field0);
+    if (textureIndex < 0) ownership.clearSlot(pointerView(node.field10dc), i);
+    else {
+      const source = object(lnz.field8cc).field0;
+      if (nil(source) && textureIndex === 0) ownership.clearSlot(pointerView(node.field10dc), i);
+      else ownership.copySlot(pointerView(node.field10dc), i, pointerView(source), textureIndex);
+    }
+  }
   function load(node, clothesOnly) {
     object(node);
     resize(node, count(root(node)));
-    for (let i = 0; i < signed(node.field10e0); i++) {
-      const lnz = object(node.field184);
-      const textureIndex = signed(object(lnz.field8dc[slot(lnz.field8dc, i)]).field0);
-      if (textureIndex < 0) ownership.clearSlot(pointerView(node.field10dc), i);
-      else {
-        const source = object(lnz.field8cc).field0;
-        if (nil(source) && textureIndex === 0) ownership.clearSlot(pointerView(node.field10dc), i);
-        else ownership.copySlot(pointerView(node.field10dc), i, pointerView(source), textureIndex);
-      }
-    }
+    for (let i = 0; i < signed(node.field10e0); i++) loadSlot(node, i);
     if (!byte(clothesOnly)) return;
     for (let i = 0, lnz = root(node); i < count(lnz); i++, lnz = root(node)) {
       if (!byte(node.field78e9[slot(node.field78e9, i)])) continue;
@@ -94,5 +95,5 @@ export function createNativeBallzTextures(actor, world) {
       if (!nil(first) && byte(object(first).field11c)) ownership.copySlot(pointerView(node.field10dc), i, source, 0);
     }
   }
-  return { load };
+  return { load, loadSlot };
 }

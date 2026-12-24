@@ -1,0 +1,27 @@
+{
+  "template": "DIALOG",
+  "caption": "Babyz Photo Shoot",
+  "x": 9,
+  "y": 20,
+  "width": 231,
+  "height": 261,
+  "style": "0x90C800C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1052, "class": "Button", "text": "Take Another Photo", "x": 5, "y": 176, "width": 87, "height": 14, "style": "0x50030001", "exStyle": "0x00000000"},
+    {"id": 1, "class": "Button", "text": "Save", "x": 97, "y": 176, "width": 49, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1213, "class": "Button", "text": "Put in Babyboo&k", "x": 149, "y": 176, "width": 77, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1053, "class": "Button", "text": "Take Other Babyz Photos", "x": 5, "y": 195, "width": 87, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 97, "y": 195, "width": 49, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1214, "class": "Button", "text": "Put in new picture frame", "x": 149, "y": 195, "width": 77, "height": 33, "style": "0x50012000", "exStyle": "0x00000000"},
+    {"id": 1054, "class": "Button", "text": "Take All Babyz Photos", "x": 5, "y": 214, "width": 87, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 9, "class": "Button", "text": "Help", "x": 97, "y": 214, "width": 49, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1055, "class": "Button", "text": " &Include background in photo", "x": 27, "y": 233, "width": 181, "height": 10, "style": "0x50010003", "exStyle": "0x00000000"},
+    {"id": 1051, "class": "Button", "text": " &Auto Save Photos  (Turn this Off in General Options)", "x": 27, "y": 246, "width": 181, "height": 10, "style": "0x50010003", "exStyle": "0x00000000"},
+    {"id": 1109, "class": "Static", "text": "Text goes here", "x": 27, "y": 4, "width": 177, "height": 20, "style": "0x50020001", "exStyle": "0x00000000"},
+    {"id": 1110, "class": "Static", "text": "", "x": 5, "y": 31, "width": 221, "height": 139, "style": "0x40000007", "exStyle": "0x00000000"}
+  ]
+}

@@ -30,6 +30,17 @@ import {nativeWeatherParticleKind} from './native-weather-particles.js';
 // make none.
 const IDLE_UPDATES = 10;
 const BALL_STATE = 0x3084, NEXT_BALL_STATE = 0x31b8, BALL_STATE_DWORDS = 77;
+// A shortened scene walk may only omit the built-in, read-only particle
+// checks. Inspect the methods without invoking a replacement getter.
+const particleChecks = new WeakMap();
+export function hasNativeParticleChecks(world) {
+  if (!('nativeWeatherDormancy' in world)) return true;
+  const active = Object.getOwnPropertyDescriptor(world, 'nativeWeatherDormancy')?.value;
+  const original = particleChecks.get(active);
+  return !!original && Object.getOwnPropertyDescriptor(active, 'particle')?.value === original.particle &&
+    Object.getOwnPropertyDescriptor(active, 'unavailableByte')?.value === original.unavailableByte;
+}
+
 export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   let on = enabled === true, draws = 0;
   // falling: a falling particle's bytes view, kept from its first falling
@@ -91,7 +102,7 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
       d.setInt32(NEXT_BALL_STATE + 4, (d.getInt32(NEXT_BALL_STATE + 4, true) + missed) | 0, true);
     }
   }
-  return {
+  const dormancy = {
     get enabled() { return on; },
     setEnabled(value) {
       on = value === true;
@@ -133,4 +144,6 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     // A publish whose pending region drew (and AfterDrew) every listed actor.
     afterDraw() { if (parked.size !== 0) draws = (draws + 1) | 0; },
   };
+  particleChecks.set(dormancy, {particle: dormancy.particle, unavailableByte: dormancy.unavailableByte});
+  return dormancy;
 }

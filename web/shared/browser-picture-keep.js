@@ -280,8 +280,9 @@ export async function restoreBrowserPictureFiles(entries,transaction,record,prep
    }
    function merge(){
     if(write===entries.length){
-     beforeCommit?.();
-     done({imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})});
+     const result={imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})};
+     beforeCommit?.(result);
+     done(result);
      return;
     }
     const entry=entries[write++];

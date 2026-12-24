@@ -199,6 +199,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertTrue({'ready', 'runtime_assets', 'web-build', 'web-compression', 'runtime', 'asset-brotli-check'} <= dependencies('default'))
         self.assertNotIn('runtime_assets', dependencies('runtime'))
         self.assertNotIn('web-build', dependencies('asset-brotli-check'))
+        self.assertIn('web-build', dependencies('record-tools'))
+        self.assertNotIn('record-tools', dependencies('default'))
         check = (ROOT / 'Dockerfile').read_text().split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
         self.assertIn('COPY tools/shared/http_brotli.mjs tools/shared/', check)
         self.assertNotIn('COPY --from=runtime_assets', check)
@@ -239,8 +241,11 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('test -s "payload/$GAME/index.html"', workflow)
         self.assertNotIn('docker cp ', prepare)
         self.assertIn('game: [petz, oddballz]', workflow)
-        self.assertIn('os: [windows-2022, macos-15, ubuntu-24.04]', workflow)
+        self.assertIn('os: [windows-2022, macos-15-intel, ubuntu-24.04]', workflow)
         package, release = workflow.split('  package:\n', 1)[1].split('  release:\n', 1)
+        self.assertIn('- os: macos-15-intel\n            bundle: app,dmg\n            platform: macos-universal', package)
+        self.assertIn('rustup target add aarch64-apple-darwin x86_64-apple-darwin', package)
+        self.assertIn('target=(--target universal-apple-darwin)', package)
         cargo = re.search(r'uses: actions/cache@[0-9a-f]{40}[^\n]*\n        with:\n'
                          r'          path: \|\n((?:            [^\n]+\n)+)          key: ([^\n]+)', package)
         self.assertIsNotNone(cargo)
@@ -394,6 +399,56 @@ class ImageInputsTests(unittest.TestCase):
         for word in ('continue-on-error', '|| true', 'shell:'):
             self.assertNotIn(word, gate)
 
+    @unittest.skipUnless(shutil.which('bash') and shutil.which('jq'), 'The PR gate runs in Bash with jq')
+    def test_pr_gate_waits_for_long_javascript_analysis(self):
+        build = (ROOT / '.github/workflows/game-build.yml').read_text(encoding='utf-8')
+        gate = build.split('  pr-gate:\n', 1)[1].split('\n  announce-changelog:', 1)[0]
+        script = self.step_running(gate, 'gh api --paginate').split('        run: |\n', 1)[1]
+        # Advance the gate clock past the usual limit, a long successful scan, then the final deadline.
+        commands = r"""
+        poll=0
+        gh() {
+          if (( poll < 2 )); then echo "$pending"; else echo "$final"; fi | jq -c "${!#}"
+        }
+        sleep() {
+          case "$poll" in
+            0) SECONDS=4201 ;;
+            1) SECONDS=20880 ;;
+            2) SECONDS=21301 ;;
+            *) exit 99 ;;
+          esac
+          poll=$((poll + 1))
+        }
+        """
+        def response(names, result=None, failed=False):
+            rows = [dict(name=name, status='completed' if result else 'in_progress', conclusion=result)
+                    for name in names]
+            if failed:
+                rows.append(dict(name='wiki', status='completed', conclusion='failure'))
+            return json.dumps({'check_runs': rows + [dict(name='pr-gate', status='in_progress')]})
+
+        analysis = 'Analyze (javascript-typescript)'
+        for pending, final, expected, message in [
+            (response([analysis]), response([analysis], 'success'), 0, f'success {analysis}'),
+            (response([analysis]), response([analysis], 'failure'), 1, f'Not passed: {analysis}'),
+            (response([analysis]), response([analysis], 'cancelled'), 1, f'Not passed: {analysis}'),
+            (response([analysis]), response([analysis]), 1, f'Still running: {analysis}'),
+            (response(['Petz']), response(['Petz'], 'success'), 1, 'Still running: Petz'),
+            (response(['Petz', analysis]), response([analysis], 'success'), 1, 'Still running: Petz'),
+            (response([analysis], failed=True), response([analysis], 'success'), 1, 'Not passed: wiki'),
+        ]:
+            with self.subTest(pending=pending, final=final):
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', commands + script],
+                                        env={**os.environ, 'pending': pending, 'final': final},
+                                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                self.assertEqual(result.returncode, expected, result.stdout)
+                self.assertIn(message, result.stdout)
+                if pending == response([analysis]):
+                    self.assertIn(f'70 of 355 minutes: {analysis}', result.stdout)
+                if pending == final:
+                    self.assertIn(f'348 of 355 minutes: {analysis}', result.stdout)
+        self.assertIn('timeout-minutes: 360', gate)
+
     def test_publication_pushes_only_the_two_checked_images_under_matching_tags(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
         step = self.step_running(workflow, 'docker push')
@@ -402,13 +457,65 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(step.index('docker login ghcr.io'), step.index('docker push'))
         self.assertLess(step.index('"$PICTURE_IMAGE_ID"'), step.index('docker tag'))
         # The exact pushes and tags, and no push anywhere else in the workflow.
-        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$PRODUCTION_IMAGE:$tag',
-                         '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_PICTURE_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL'])
+        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$ref'])
+        self.assertEqual(re.findall(r'push_checked_tag "([^"]+)"', step), [
+            '$PRODUCTION_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$tag',
+            '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'])
+        self.assertLess(step.index('[[ "${picture_digest%@*}"'), step.index('push_checked_tag "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"'))
         self.assertEqual(workflow.count('docker push'), step.count('docker push'))
         self.assertEqual(re.findall(r'docker tag "([^"]+)" "([^"]+)"', step), [
             ('$READY_IMAGE', '$PRODUCTION_IMAGE:$tag'), ('$READY_IMAGE', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'),
             ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$tag'), ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL')])
         self.assertEqual(workflow.count('docker tag'), step.count('docker tag'))
+
+    @unittest.skipUnless(shutil.which('bash'), 'The publication step runs in Bash')
+    def test_publication_retries_only_missing_blobs_and_stops_before_advancing_channels(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        script = self.step_running(workflow, 'docker push').split('        run: |\n', 1)[1]
+        # Run the publishing step with no network, real credentials, or delays.
+        commands = r"""
+        export GHCR_TOKEN=unused GITHUB_ACTOR=ci GITHUB_SHA=source READY_ASSET_SHA=0123456789abcdef
+        export READY_IMAGE=game PICTURE_IMAGE=picture PICTURE_IMAGE_ID=checked
+        export PRODUCTION_IMAGE=registry/game PRODUCTION_PICTURE_IMAGE=registry/picture PRODUCTION_CHANNEL=main
+        export GITHUB_OUTPUT=output GITHUB_STEP_SUMMARY=summary
+        sleep() { echo "$1" >> waits; }
+        docker() {
+          case "$1" in
+            login) read -r token || test "$token" = unused ;;
+            tag) return 0 ;;
+            image)
+              if [[ "$5" == picture ]]; then echo checked
+              else printf '%s@sha256:%064d\n' "${5%:*}" 1; fi ;;
+            push)
+              echo "$2" >> pushes
+              if [[ "$failure" == late && "$2" == registry/game:sha-* ]]; then
+                if (( $(wc -l < pushes) < 5 )); then echo 'blob unknown' >&2; return 7; fi
+              elif [[ "$failure" != late && "$2" == registry/picture:sha-* ]]; then
+                if [[ "$failure" == once && -e retry ]]; then return 0; fi
+                : > retry
+                if [[ "$failure" == denied ]]; then echo 'denied' >&2
+                else echo 'unknown blob' >&2; fi
+                return 7
+              fi ;;
+            *) return 2 ;;
+          esac
+        }
+        """
+        tag = 'sha-source-assets-0123456789ab'
+        game, picture = 'registry/game:' + tag, 'registry/picture:' + tag
+        for failure, attempts in [('once', 2), ('late', 5), ('permanent', 5), ('denied', 1)]:
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', commands + script],
+                                        env={**os.environ, 'failure': failure}, cwd=folder, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                success = failure in ('once', 'late')
+                self.assertEqual(result.returncode, 0 if success else 7, result.stdout)
+                channels = ['registry/picture:main', 'registry/game:main'] if success else []
+                tags = [game] * attempts + [picture] if failure == 'late' else [game] + [picture] * attempts
+                self.assertEqual((Path(folder) / 'pushes').read_text().splitlines(), tags + channels)
+                waits = Path(folder) / 'waits'
+                self.assertEqual(waits.read_text().splitlines() if waits.exists() else [], ['5', '15', '30', '60'][:attempts - 1])
+                self.assertEqual((Path(folder) / 'output').exists(), success)
 
     def test_the_pet_picture_renderer_is_checked_before_either_package_is_published(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
@@ -418,6 +525,12 @@ class ImageInputsTests(unittest.TestCase):
         # Its own package, named as the game's is and labelled with this repository, so that it belongs to it.
         self.assertIn('picture="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed-pet-picture"', workflow)
         self.assertIn('--target pet-picture', built)
+        renderer = (ROOT / 'Dockerfile').read_text(encoding='utf-8').split(' AS pet-picture\n', 1)[1].split('\nFROM ', 1)[0]
+        setup, files = renderer.split('WORKDIR /app\n')
+        self.assertIn('mkdir -p /app /pictures /cache', setup)
+        self.assertIn('chown petz:petz /pictures /cache', setup)
+        self.assertIn('COPY web/ web/', files)
+        self.assertIn('USER 10001:10001', files)
         self.assertIn('--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"', built)
         # Its hosted check runs as the browser checks do, against the production image, and gates publication.
         self.assertIn("\n        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n", drawn)
@@ -429,7 +542,8 @@ class ImageInputsTests(unittest.TestCase):
     def test_pull_request_scope_skips_the_image_job_only_for_paths_that_cannot_reach_it(self):
         needed = pr_image_scope.image_tests()
         # What the image job runs, and what those files import (also the launch guard the tests package installs).
-        for path in ('tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
+        for path in ('tests/babyz/test_installed_picture_frames.py', 'tests/babyz/room_fixture.py',
+                     'tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
                      'tests/petz/browser_packet_cache_probe.py', 'tests/petz/native_manual_close.py',
                      'tests/shared/test_help_resources.py', 'tests/petz/browser-help-find.test.mjs',
                      'tests/petz/browser-local-files.test.mjs', 'tests/petz/browser-container-form.test.mjs',
@@ -471,6 +585,7 @@ class ImageInputsTests(unittest.TestCase):
             workflow = root / pr_image_scope.IMAGE_WORKFLOW
             workflow.parent.mkdir(parents=True)
             workflow.write_text('run: python -m unittest tests.entry tests.removed deploy.test_direct\n'
+                                'run: python -m tests.babyz.check_rebuilt\n'
                                 'run: python deploy/probe.py\n'
                                 'run: node --test tests/fixture.js\n', encoding='utf-8')
             tests = root / 'tests'
@@ -483,7 +598,7 @@ class ImageInputsTests(unittest.TestCase):
             (deploy / 'probe.py').write_text('from .helper import probe\n', encoding='utf-8')
             (deploy / 'helper.py').write_text('from deploy.test_support import sample\n', encoding='utf-8')
             removed = {'tests/removed.py', 'tests/removed_dependency.py', 'tests/removed-fixture.js',
-                       'deploy/test_direct.py', 'deploy/test_support.py'}
+                       'deploy/test_direct.py', 'deploy/test_support.py', 'tests/babyz/test_installed_removed.py'}
             changes = removed | {'tests/unrelated.py', 'deploy/test_unrelated.py'}
             needed = pr_image_scope.image_tests(root, changes)
             self.assertEqual(changes & needed, removed)
@@ -548,9 +663,10 @@ class ImageInputsTests(unittest.TestCase):
                 change = ('tools/shared/' + tool).encode() + b'\0'
                 self.assertEqual(answer(request, change)[0], 'image=false\n')
                 self.assertEqual(answer(request, change + b'tools/shared/http_brotli.mjs\0')[0], 'image=true\n')
-            self.assertEqual(answer(request, nursery)[0], 'image=false\n')
-            for runtime in (b'tools/babyz/build_bundle.py', b'server/babyz/assets.py', b'web/babyz/app.js'):
-                self.assertEqual(answer(request, nursery + runtime + b'\0')[0], 'image=true\n')
+            self.assertEqual(answer(request, nursery)[0], 'image=true\n')
+            for runtime in (b'tools/babyz/assets/build.py', b'resources/babyz/index.json', b'web/babyz/house-travel.mjs',
+                            b'tests/babyz/check_built_house.py'):
+                self.assertEqual(answer(request, runtime + b'\0')[0], 'image=true\n')
             text, git = answer(request, b'tests/shared/test_changelog.py\0.github/dependabot.yml\0')
             self.assertEqual(text, 'image=false\n')
             self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-only', '--no-renames', '-z', base + '...' + head, '--'])
@@ -685,6 +801,20 @@ class ImageInputsTests(unittest.TestCase):
         self.assertEqual(len(versions), 1, 'The image and the workflows use different Python versions; change them together: '
                          + '; '.join(f'{name}: {", ".join(listed)}' for name, listed in found.items() if listed))
 
+    def test_container_plays_the_exported_house_without_a_source_mount(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
+        export = workflow.index('--babyz-house "$READY_WORK/babyz/house"')
+        build = workflow.index(self.step_running(workflow, 'docker buildx build', '--build-context'))
+        self.assertLess(export, build)
+        run = workflow[build:workflow.index('docker push')]
+        self.assertNotIn('BABYZ_HOUSE_DIR=', run)
+        self.assertNotIn('src=$READY_WORK/babyz/', run)
+        enabled = run.index('PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=true')
+        self.assertIn('babyz-soon', run[:enabled])
+        play = run.index('-m tests.babyz.check_built_house --url')
+        self.assertLess(enabled, play)
+        self.assertLess(play, run.index('PETZ_GAME_CHOOSER=false -e BABYZ_ENABLED=true'))
+
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
@@ -755,7 +885,7 @@ class ImageInputsTests(unittest.TestCase):
         # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it. The voice
         # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.shared.prepare_http_compression' in line]
-        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz'])
+        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz', 'babyz'])
         self.assertNotIn('resources/petz/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
@@ -847,7 +977,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
         self.assertIn('--kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli', docker)
         check = docker.split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
-        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz')):
+        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz'), ('babyz', '/babyz')):
             self.assertIn(f'--root /check/assets/{source} --out /check/http-compression{sidecars} --verify', check)
         self.assertNotIn('voice', docker)
         self.assertTrue((ROOT / 'server' / 'petz' / 'voice_engine_files.py').is_file() and allowed('server/petz/voice_engine_files.py'))

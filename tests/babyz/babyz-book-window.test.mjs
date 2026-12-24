@@ -7,12 +7,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyzBook} from "../../web/babyz/book.mjs";
-import {BOOK_MENU, BOOK_PAGES, BOOK_WINDOW, bookButtonAt, bookKey, buttonStates, CAPTION_LIMIT, COVER, DELETE_PAGE,
+import {appendBookPhoto, BOOK_MENU, BOOK_PAGES, BOOK_WINDOW, bookButtonAt, bookKey, buttonStates,
+  CAPTION_LIMIT, COVER, DELETE_PAGE, GROUP_PHOTO,
   deletePhoto, DRAG_STRIP, fullBook, fullMove, inDragStrip, keepBook, loadBook, NEW_CAPTION, openBookKey, openingPage,
   pageState, photoPlace, typedBookName} from "../../web/babyz/book-plan.mjs";
 import {createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
+import {IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
 import * as gameGallery from "../../web/shared/browser-game-photo-gallery.js";
 import * as nativePhotos from "../../web/shared/browser-native-photo-storage.js";
 import {encodePhotoPng} from "../../web/shared/browser-photo-encoding.js";
@@ -20,7 +22,7 @@ import {browserPictureGalleryBmp} from "../../web/shared/browser-picture-gallery
 import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.js";
 import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
 import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
-import {authoredBaby, memoryStorage} from "./kept-baby-fixture.mjs";
+import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
 const MODULES = {
@@ -271,6 +273,25 @@ test("the Baby Book button and Ctrl+Z open the baby's book at its last page, or 
       page: true, caption: "3"});
   });
 
+test("the chooser includes inactive adoptions before their first photo and finds their book without case", async () => {
+  const page = housePage(), save = authoredBaby({role: "other"});
+  const other = readBabySaveParts(save).name;
+  const care = {energy: 50, fullness: 50, fatness: 50, sickness: 0, medicine: 0, illness: 0,
+    chickenPox: 0, savedTime: 123, lastMealTime: 0};
+  page.storage.setItem("babyz:adoption:" + await sha256(save),
+    JSON.stringify({version: 1, name: other, room: "Nursery", care, house: true}));
+  page.bind();
+  page.keyZ();
+  await settle(() => page.box("Choose Baby Book"));
+  const chooser = page.box("Choose Baby Book"), list = chooser.descendants().find(node => node.localName === "select");
+  assert.deepEqual(list.children.map(option => option.textContent), [BABY, other]);
+  keepBook(page.storage, other.toUpperCase(), pagesOf(1));
+  list.selectedIndex = 1;
+  dispatch(page.doc, page.part(chooser, "OK"), "click");
+  await settle(() => page.win()?.open);
+  assert.deepEqual([page.shown().title, page.shown().line], [`Baby Book for ${other}`, "Pg 1/1"]);
+});
+
 test("several books are chosen from a list in alphabetical order, and Cancel opens none", async () => {
   const page = housePage();
   page.bind();
@@ -345,11 +366,68 @@ test("the caption is kept as it is typed, up to 4,095 characters", async () => {
   assert.equal(loadBook(page.storage, BABY)[0].caption.length, CAPTION_LIMIT);
 });
 
+test("turning a page cannot overwrite a book replaced while it was open", async () => {
+  const page = housePage(), book = page.bind();
+  keepBook(page.storage, BABY, pagesOf(3));
+  await book.open();
+  const incoming = [{photo: null, caption: "From the other window"}];
+  keepBook(page.storage, BABY, incoming);
+  page.press("previous");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), incoming);
+  assert.equal(page.shown().caption, incoming[0].caption);
+  assert.match(page.said.at(-1), /changed/);
+  // A replacement between asking a question and answering it must also survive.
+  await page.choose("Delete this Page");
+  await settle(() => page.box("Confirm deletion of page"));
+  keepBook(page.storage, BABY, pagesOf(2));
+  dispatch(page.doc, page.part(page.box("Confirm deletion of page"), "Yes"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(2));
+});
+
+test("a caption refused by storage stays editable until a retry succeeds or the player discards it", async () => {
+  const page = housePage(), book = page.bind(), {storage} = page;
+  keepBook(storage, BABY, pagesOf(2));
+  await book.open();
+  const field = page.win().children.find(node => node.localName === "textarea");
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("quota"); };
+  field.value = "At the park";
+  dispatch(page.doc, field, "input");
+  page.press("previous");
+  await settle(() => !book.busy);
+  assert.equal(page.shown().caption, field.value);
+  assert.equal(page.shown().line, "Pg 2/2");
+  assert.match(page.said.at(-1), /quota/);
+  storage.setItem = write;
+  page.press("previous");
+  await settle(() => !book.busy);
+  assert.equal(loadBook(storage, BABY)[1].caption, "At the park");
+  assert.equal(page.shown().line, "Pg 1/2");
+  // Someone else saved a newer copy before the next keystroke.
+  keepBook(storage, BABY, pagesOf(3));
+  field.value = "Keep this text available to copy";
+  dispatch(page.doc, field, "input");
+  assert.match(page.said.at(-1), /changed/);
+  for (const answer of ["No", "Yes"]) {
+    page.press("close");
+    await settle(() => page.box("Unsaved caption"));
+    dispatch(page.doc, page.part(page.box("Unsaved caption"), answer), "click");
+    await settle(() => !book.busy);
+    assert.equal(page.win().open, answer === "No");
+    if (page.win().open) assert.equal(page.shown().caption, "Keep this text available to copy");
+  }
+  await book.open();
+  assert.equal(page.shown().line, "Pg 3/3");
+  assert.deepEqual(loadBook(storage, BABY), pagesOf(3));
+});
+
 test("Insert Page and Move Page show the page they act on, and Delete this Page asks about the book's own photo",
   async () => {
     await loadBrowserPictureJxl({encoder: true});
     const page = housePage();
-    page.bind();
+    const book = page.bind();
     const gallery = await page.gallery();
     const saved = await gallery.save(PHOTO, {room: "Nursery"});
     keepBook(page.storage, BABY, pagesOf(3));
@@ -408,10 +486,123 @@ test("Insert Page and Move Page show the page they act on, and Delete this Page 
     const file = page.box("Confirm deletion of snapshot file from disk");
     assert.equal(page.part(file, deletePhoto(saved.name)).localName, "p");
     dispatch(page.doc, page.part(file, "Yes"), "click");
-    await settle(() => page.shown().line === "Pg 3/3");
+    await settle(() => !book.busy && page.shown().line === "Pg 3/3");
     assert.deepEqual(loadBook(page.storage, BABY).map(entry => entry.caption), ["1", "2", "3"]);
     assert.deepEqual(await gallery.items(), []);
   });
+
+const FILE_QUESTION = "Confirm deletion of snapshot file from disk";
+
+async function confirmPageDeletion(page, book) {
+  await page.choose("Delete this Page");
+  await settle(() => page.box("Confirm deletion of page"));
+  dispatch(page.doc, page.part(page.box("Confirm deletion of page"), "Yes"), "click");
+  await settle(() => !book.busy || page.box(FILE_QUESTION));
+}
+
+test("a refused page write keeps the snapshot and choosing the same photo keeps its ownership", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const pages = loadBook(page.storage, BABY);
+  await page.choose("Change Photo");
+  await settle(() => page.box("Picture Gallery"));
+  dispatch(page.doc, page.part(page.box("Picture Gallery"), "OK"), "click");
+  await settle(() => !book.busy || page.box(FILE_QUESTION));
+  assert.equal(page.box(FILE_QUESTION), undefined);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  page.storage.setItem = () => { throw new Error("quota"); };
+  await confirmPageDeletion(page, book);
+  assert.equal(page.box(FILE_QUESTION), undefined);
+  assert.match(page.said.at(-1), /quota/);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  assert.equal((await gallery.items())[0].id, pages[0].photo.id);
+});
+
+test("another page or book can still use an owned snapshot after its original page is removed", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const [first] = loadBook(page.storage, BABY);
+  await page.choose("Add Page to End");
+  await settle(() => page.box("Picture Gallery"));
+  dispatch(page.doc, page.part(page.box("Picture Gallery"), "OK"), "click");
+  await settle(() => !book.busy);
+  page.press("previous");
+  await settle(() => !book.busy);
+  await confirmPageDeletion(page, book);
+  assert.equal(page.box(FILE_QUESTION), undefined);
+  const shared = {...first, photo: {...first.photo, own: false}};
+  assert.deepEqual(loadBook(page.storage, BABY), [shared]);
+  assert.equal((await gallery.items())[0].id, first.photo.id);
+  // A second book starts using a different snapshot while the question is open.
+  page.press("close");
+  await settle(() => !book.busy);
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const other = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const [, second] = loadBook(page.storage, BABY);
+  assert.notEqual(first.photo.key, second.photo.key);
+  await confirmPageDeletion(page, book);
+  assert.ok(page.box(FILE_QUESTION));
+  keepBook(page.storage, other, [second]);
+  dispatch(page.doc, page.part(page.box(FILE_QUESTION), "Yes"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), [shared]);
+  assert.deepEqual(loadBook(page.storage, other), [second]);
+  assert.equal((await gallery.items()).length, 2);
+});
+
+test("Change Photo rejects a photo removed from the gallery while the picker was open", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  await gallery.save(PHOTO);
+  keepBook(page.storage, BABY, pagesOf(1));
+  await book.open();
+  await page.choose("Change Photo");
+  await settle(() => page.box("Picture Gallery"));
+  await gallery.remove((await gallery.items())[0]);
+  dispatch(page.doc, page.part(page.box("Picture Gallery"), "OK"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(1));
+  assert.match(page.said.at(-1), /photo.*changed/i);
+});
+
+test("Export Photo to Disk preserves imported bitmaps and uses the game palette when every colour fits", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const palette = page.doc.createElement("div");
+  palette.id = "babyz-photo-palette";
+  page.doc.body.append(palette);
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const {rgba} = await gallery.pixels((await gallery.items())[0]);
+  const colors = Array(256).fill("#000000");
+  for (const offset of [0, 4]) {
+    colors[20 + offset] = "#" + Array.from(rgba.slice(offset, offset + 3), n => n.toString(16).padStart(2, "0")).join("");
+  }
+  palette.dataset.palette = colors.join(",");
+  async function download() {
+    const count = page.downloads.length;
+    await page.choose("Export Photo to Disk");
+    await settle(() => !book.busy);
+    assert.equal(page.downloads.length, count + 1);
+    return new Uint8Array(await page.downloads.at(-1).arrayBuffer());
+  }
+  const indexed = await download();
+  assert.equal(indexed.length, 1078 + 4 + 4000);
+  assert.equal(indexed[28], 8);
+  assert.deepEqual([...indexed.subarray(1078, 1082)], [20, 24, 0, 0]);
+  assert.ok(indexed.subarray(1082).every(byte => !byte));
+  // A custom room's colours can fall outside the stock palette.
+  palette.dataset.palette = colors.fill("#000000").join(",");
+  assert.deepEqual(await download(), browserPictureGalleryBmp(2, 1, rgba));
+  page.press("close");
+  await settle(() => !book.busy);
+  const {key, id} = await gallery.keep({name: "Garden.bmp", bytes: indexed});
+  keepBook(page.storage, BABY, [{photo: {key, id, own: false}, caption: "An imported picture"}]);
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => ({width: 2, height: 1})});
+  await book.open();
+  assert.deepEqual(await download(), indexed);
+});
 
 test("a full book refuses Add Page to End, Insert Page and Move Page with the original's warnings", async () => {
   const page = housePage();
@@ -465,6 +656,151 @@ test("Put in Babybook adds a last page: a closed book opens at it, and an open b
   await settle(() => page.box("Add Page Failed"));
   assert.equal(page.part(page.box("Add Page Failed"), fullBook(BABY)).localName, "p");
   assert.equal(kept, 0);
+});
+
+async function picturedBaby(page, role) {
+  const save = authoredBaby({role}), id = await sha256(save);
+  const name = readBabySaveParts(save).name;
+  const care = {energy: 50, fullness: 50, fatness: 50, sickness: 0, medicine: 0, illness: 0,
+    chickenPox: 0, savedTime: 123, lastMealTime: 0};
+  const key = "babyz:adoption:" + id;
+  page.storage.setItem(key, JSON.stringify({version: 1, name, room: "Playroom", care, house: true}));
+  return {name, id, key};
+}
+
+test("a playmate portrait opens that baby's book and keeps an edit made during the gallery save", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const guest = await picturedBaby(page, "other");
+  await book.putPhoto(() => {
+    keepBook(page.storage, guest.name.toUpperCase(), pagesOf(1));
+    return gallery.save(PHOTO, {room: "Playroom"});
+  }, [guest.id]);
+  assert.equal(page.box(GROUP_PHOTO.caption), undefined);
+  assert.equal(page.shown().title, `Baby Book for ${guest.name}`);
+  assert.equal(page.shown().line, "Pg 2/2");
+  assert.deepEqual(loadBook(page.storage, BABY), []);
+  const pages = loadBook(page.storage, guest.name);
+  assert.deepEqual(pages.map(item => item.caption), ["1", NEW_CAPTION]);
+  assert.equal(pages[1].photo.own, true);
+});
+
+test("a Playroom group shot goes to the selected books with one caption and a shared gallery photo", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const guests = await Promise.all(["other", "source", "kept"].map(role => picturedBaby(page, role)));
+  const put = book.putPhoto(() => gallery.save(PHOTO, {room: "Playroom"}), guests.map(baby => baby.id));
+  const box = page.box(GROUP_PHOTO.caption), list = box.descendants().find(item => item.localName === "select");
+  const caption = box.descendants().find(item => item.localName === "textarea");
+  const add = page.part(box, "Add Photo");
+  assert.equal(list.multiple, true);
+  assert.equal(caption.maxLength, CAPTION_LIMIT);
+  assert.equal(caption.value, NEW_CAPTION);
+  const sorted = guests.map(baby => baby.name).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  assert.deepEqual(list.children.map(option => option.textContent), sorted);
+  assert.ok(list.children.every(option => option.selected));
+  for (const option of list.children) option.selected = false;
+  dispatch(page.doc, list, "change");
+  assert.equal(add.disabled, true);
+  dispatch(page.doc, list, "dblclick");
+  assert.equal(box.open, true);
+  dispatch(page.doc, page.part(box, "Add to all baby books"), "click");
+  assert.equal(add.disabled, false);
+  assert.equal(box.open, true);
+  assert.ok(list.children.every(option => option.selected));
+  list.children[1].selected = false;
+  dispatch(page.doc, list, "change");
+  caption.value = "In the Playroom\nTogether";
+  dispatch(page.doc, add, "click");
+  await put;
+  assert.equal(box.open, false);
+  assert.equal(page.shown().title, `Baby Book for ${sorted[2]}`);
+  const photos = await gallery.items();
+  assert.equal(photos.length, 1);
+  const entry = {photo: {key: photos[0].key, id: photos[0].id, own: false}, caption: caption.value};
+  assert.deepEqual(loadBook(page.storage, sorted[0]), [entry]);
+  assert.deepEqual(loadBook(page.storage, sorted[1]), []);
+  assert.deepEqual(loadBook(page.storage, sorted[2]), [entry]);
+  await page.choose("Delete this Page");
+  await settle(() => page.box("Confirm deletion of page"));
+  dispatch(page.doc, page.part(page.box("Confirm deletion of page"), "Yes"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, sorted[2]), []);
+  assert.deepEqual(loadBook(page.storage, sorted[0]), [entry]);
+  assert.equal((await gallery.items()).length, 1);
+});
+
+test("an import and an adoption share a photo in their own books using the imported baby's current name", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const first = await picturedBaby(page, "kept");
+  const save = authoredBaby({role: "other"}), id = await sha256(save), name = readBabySaveParts(save).name;
+  keepBaby(page.storage, id, {room: "Nursery", save});
+  page.storage.setItem(IMPORT_PREFIX + id, "ABX");
+  const put = book.putPhoto(() => gallery.save(PHOTO, {room: "Playroom"}), [id, first.id]);
+  const box = page.box(GROUP_PHOTO.caption);
+  dispatch(page.doc, page.part(box, "Add Photo"), "click");
+  await put;
+  const pages = loadBook(page.storage, name);
+  assert.equal(pages.length, 1);
+  assert.equal(pages[0].photo.own, false);
+  assert.deepEqual(loadBook(page.storage, first.name), pages);
+});
+
+test("cancel or a renamed group member leaves the snapshot out of both books", async () => {
+  const page = housePage(), book = page.bind();
+  const first = await picturedBaby(page, "kept"), next = await picturedBaby(page, "other");
+  let saves = 0;
+  const put = () => book.putPhoto(() => { saves++; return null; }, [first.id, next.id]);
+  const answer = text => dispatch(page.doc, page.part(page.box(GROUP_PHOTO.caption), text), "click");
+  const cancelled = put();
+  answer("Cancel");
+  await cancelled;
+  assert.equal(saves, 0);
+  const changing = put();
+  const replacement = readBabySaveParts(authoredBaby({role: "source"})).name;
+  page.storage.setItem(next.key, JSON.stringify({...JSON.parse(page.storage.getItem(next.key)), name: replacement}));
+  answer("Add Photo");
+  await changing;
+  assert.equal(saves, 0);
+  assert.match(page.said.at(-1), /renamed/);
+  for (const name of [first.name, next.name, replacement]) assert.deepEqual(loadBook(page.storage, name), []);
+});
+
+test("a full book warns and the other selected baby still gets the group shot", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const first = await picturedBaby(page, "kept"), next = await picturedBaby(page, "other");
+  keepBook(page.storage, first.name, pagesOf(BOOK_PAGES));
+  const put = book.putPhoto(() => gallery.save(PHOTO, {room: "Playroom"}), [first.id, next.id]);
+  dispatch(page.doc, page.part(page.box(GROUP_PHOTO.caption), "Add Photo"), "click");
+  await settle(() => page.box("Add Page Failed"));
+  const warning = page.box("Add Page Failed");
+  assert.equal(page.part(warning, fullBook(first.name)).localName, "p");
+  dispatch(page.doc, page.part(warning, "OK"), "click");
+  await put;
+  assert.deepEqual(loadBook(page.storage, first.name), pagesOf(BOOK_PAGES));
+  assert.equal(loadBook(page.storage, next.name).length, 1);
+  assert.equal(page.shown().title, `Baby Book for ${next.name}`);
+});
+
+test("a failed second book write undoes only unchanged pages from this shot", async () => {
+  const page = housePage(), {storage} = page;
+  const next = await picturedBaby(page, "other"), shot = {key: "babyz0.jxl", id: await sha256(PHOTO)};
+  const write = storage.setItem;
+  keepBook(storage, BABY, pagesOf(1));
+  for (const edited of [false, true]) {
+    storage.setItem = (key, value) => {
+      if (key === bookKey(next.name)) {
+        if (edited) write(bookKey(BABY), JSON.stringify({version: 1, pages: pagesOf(3)}));
+        throw new Error("quota");
+      }
+      write(key, value);
+    };
+    assert.throws(() => appendBookPhoto(storage, [BABY, next.name], shot, NEW_CAPTION), /quota/);
+    assert.deepEqual(loadBook(storage, BABY), pagesOf(edited ? 3 : 1));
+    assert.deepEqual(loadBook(storage, next.name), []);
+  }
 });
 
 test("a baby the page knows by no name gets a book of the name the player types", async () => {

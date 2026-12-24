@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAssetTools } from "../src/editor-assets.js";
-import { createPetTools, savedPetFilename } from "../src/editor-pets.js";
+import { createPetTools, fitPetHeight, savedPetFilename } from "../src/editor-pets.js";
 import { makeHexedBreed } from "../../tests/petz/custom-breed-fixture.mjs";
 import { gameFiles, gameFilesAvailable } from "../../tests/petz/game-files.mjs";
 import { authoredCurrentSave, setupAuthoredSave } from "../../tests/petz/native-authored-save-fixture.mjs";
@@ -231,9 +231,10 @@ test("preview requests the staged pet's species and animation through the game e
   ] }]);
 });
 
-test("the pen can substitute one texture slot and palette without changing either definition", async () => {
-  const { call, staged, renderPet, petEditor } = fixture(
-    "[Texture List]\r\ncoat.bmp 0 256 256\r\ncoat.bmp 1 256 256\r\nPEN_TEXTURE.bmp 0 256 256\r\n");
+test("the pen substitutes one texture slot after saved colors shift the texture rows in both stages", async () => {
+  // The saved three-digit lid color replaces a two-digit value before the texture list.
+  const list = "[Texture List]\r\ncoat.bmp 0 256 256\r\ncoat.bmp 1 256 256\r\nPEN_TEXTURE.bmp 0 256 256\r\n";
+  const { call, staged, renderPet, petEditor } = fixture("", { field0: 1, field4: 105 }, stage => coloredDefinition(stage) + list);
   const { assetId } = await call("pet_create", request), pet = staged[assetId], before = pet.bytes.slice();
   const { textures } = await call("pet_inspect", { assetId });
   assert.deepEqual(textures.map(row => row.name), ["coat.bmp", "coat.bmp", "PEN_TEXTURE.bmp"]);
@@ -250,9 +251,11 @@ test("the pen can substitute one texture slot and palette without changing eithe
   };
   await assert.rejects(renderPet(pet, { texture, textureIndex: 3 }), /Texture index/);
   await assert.rejects(renderPet(pet, { palette: texture }), /staged palette/);
-  await assert.rejects(renderPet(pet, { palette, texture, textureIndex: 1 }), error => error.code === "model.noResources");
-  assert.deepEqual(requests[0].resources.filter(row => row.type === "BMP").map(row => row.name),
-    ["COAT", "PEN_TEXTURE1", "PEN_TEXTURE"]);
+  for (const stage of [undefined, "juvenile"]) {
+    await assert.rejects(renderPet(pet, { stage, palette, texture, textureIndex: 1 }), error => error.code === "model.noResources");
+    assert.deepEqual(requests.at(-1).resources.filter(row => row.type === "BMP").map(row => row.name),
+      ["COAT", "PEN_TEXTURE1", "PEN_TEXTURE"]);
+  }
   assert.deepEqual(pet.bytes, before);
 });
 
@@ -314,7 +317,7 @@ test("a staged BMP and chained additions can be placed, moved and hidden without
     addBalls: [{ parent: 5, y: -8, color: 101, size: 10, texture: textures.length },
       { parent: total, x: 5, y: -4, z: 2, color: 100, size: 7 }],
     moves: [{ ball: 0, x: 3 }], lines: [{ start: total, end: total + 1, color: -2 }],
-    paint: [{ ball: total + 1, size: 40, x: 0.25, y: 0, z: -1, color: 91, texture: 0 }], hide: [5],
+    paint: [{ ball: total + 1, size: 40, x: 0.25, y: 0, z: -1, color: 91, outlineWidth: 0, texture: 0 }], hide: [5],
   } });
   const inspect = (section, extra = {}) => call("pet_inspect", { assetId: id, stage: "juvenile", section, ...extra });
   const info = await inspect("addBalls", { offset: 1, limit: 1 });
@@ -326,20 +329,22 @@ test("a staged BMP and chained additions can be placed, moved and hidden without
   assert.equal(info.addBalls[0].texture, 0);
   assert.equal((await inspect("addBalls")).addBalls.at(-1).parent, total);
   assert.equal((await inspect("moves")).moves[1].reference, 0);
-  assert.equal((await inspect("paint")).paint[2].x, 0.25);
+  const marking = (await inspect("paint")).paint[2];
+  assert.deepEqual([marking.x, marking.outlineWidth], [0.25, 0]);
   assert.equal((await inspect("lines")).lines[1].color, -2);
   assert.equal((await inspect("balls", { stage: "adult" })).total, total);
   const { assetId: next } = await call("pet_edit", { assetId: id, appearance: {
     stage: "juvenile", show: [5], addBalls: [{ ball: 5, x: -8 }],
     lines: [{ index: 0, remove: true }, { index: 1, startWidth: 72 }], moves: [{ index: 1, remove: true }],
-    paint: [{ index: 0, color: 64 }, { index: 2, remove: true }],
+    paint: [{ index: 0, color: 64, outlineWidth: 1 }, { index: 2, remove: true }],
   } });
   const revised = await inspect("lines", { assetId: next });
   assert.deepEqual(revised.omitted, []);
   assert.deepEqual(revised.counts, { addBalls: 3, lines: 1, paint: 2, moves: 1, whiskers: 0, projections: 0 });
   assert.deepEqual([revised.lines[0].start, revised.lines[0].end, revised.lines[0].startWidth], [total, total + 1, 72]);
   assert.equal((await inspect("addBalls", { assetId: next })).addBalls[0].x, -8);
-  assert.equal((await inspect("paint", { assetId: next })).paint[0].color, 64);
+  const edited = (await inspect("paint", { assetId: next })).paint[0];
+  assert.deepEqual([edited.color, edited.outlineWidth], [64, 1]);
   assert.match(inspectPetAppearance(staged[next].bytes).appearance.juvenile.text, /; tail/);
   const requested = [];
   petEditor.preview = async value => {
@@ -448,6 +453,17 @@ function poseDirectory() {
   return bytes;
 }
 
+test("height fitting shrinks oversized poses and keeps usable measurements when a larger probe cannot fit", () => {
+  const stage = { points: 256, balls: 256 }, scales = { adult: stage, juvenile: stage };
+  const measure = ratio => ratio > 0.8 ? null : { width: Math.round(1200 * ratio), height: Math.round(660 * ratio) };
+  const fit = fitPetHeight(scales, 330, measure);
+  assert.ok(Math.abs(fit.height - 330) <= 1);
+  assert.ok(Math.abs(fit.width - 600) <= 2);
+  const limited = fitPetHeight(scales, 700, measure);
+  assert.ok(limited.height > 520 && limited.height <= 528);
+  assert.throws(() => fitPetHeight(scales, 330, () => null), /exceeds/);
+});
+
 test("pet_poses pages through the species animation directory and retains group numbers", async () => {
   const { call, petEditor } = fixture();
   const { assetId } = await call("pet_create", request);
@@ -457,6 +473,8 @@ test("pet_poses pages through the species animation directory and retains group 
     assert.deepEqual(value, { breed: "breed", module: false, resources: [{ type: "BHD", name: "CAT" }] });
     return { resources: [{ type: "BHD", name: "CAT", bytes: [null, bytes] }] };
   };
-  assert.deepEqual(await call("pet_poses", { assetId, offset: 1, limit: 1 }),
-    { total: 2, poses: [{ animation: 1, frames: 2 }] });
+  const page = await call("pet_poses", { assetId, limit: 1 });
+  assert.equal(page.nextOffset, 1);
+  assert.deepEqual(await call("pet_poses", { assetId, offset: page.nextOffset, limit: 1 }),
+    { total: 2, poses: [{ animation: 1, frames: 2, firstGlobalFrame: 1 }] });
 });

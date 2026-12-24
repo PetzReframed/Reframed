@@ -1,0 +1,106 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Back Yard.env",
+  "origin": "installation",
+  "size": 2682915,
+  "sha256": "7a06e2f96c5bda8cd2d64c560d36889d1c1aa66051e6d67b9fa0f00762aaaf66",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 24576,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 45056,
+        "size": 2555904,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 2600960,
+        "size": 12288,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 2613248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 45056,
+      "size": 2555816
+    },
+    "sha256": {
+      "pe/headers.bin": "60e9a8a8cb88b873c542597a0f1ce9952d6003f60e150441a2e9305e25eca330",
+      "pe/.text.bin": "89a66aabff4f337f48c6b235df6d5baf8293c8571889d7522b0cdf06ab6aaa9d",
+      "pe/.rdata.bin": "f7a60871c82c713ba737f6ea4000e5d416e661ecf7da9134486553f270f928fa",
+      "pe/.data.bin": "21a5300c84393279437d941dbc63e03b1b6fdeb436ab7eb3d00f0de8b9b6eda9",
+      "pe/.reloc.bin": "a070fce7d153a2579175029731b1ee4613f2f7a7304c1ddab22ba22448ff72cb",
+      "pe/debug.bin": "426767aaac0e2a3b6bd09f9d0ed96be237a090c1a6933849d6fe0baf68189438"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "BACKYARD", "language": 1033, "codepage": 0, "rva": 49088, "size": 787510, "sha256": "0c8acd241c451aa9d5063454968393d8113365f52d7a20ca048ae63ebd9122a0", "kind": "bitmaps", "file": "bitmaps/BACKYARD.jxl", "picture": {"sha256": "0c8acd241c451aa9d5063454968393d8113365f52d7a20ca048ae63ebd9122a0", "size": 787510, "width": 1024, "height": 768, "bits": 8, "head": "424d36040c000000000036040000280000000004000000030000010008000000000000000c00120b0000120b00000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "BMP", "name": "ICON_BACKYARD", "language": 1033, "codepage": 0, "rva": 836600, "size": 1776, "sha256": "4f3c37bbcdaf39f911a19bd9ef5e74f6e6a7ed258543e5d8c98e0d554ac2d733", "kind": "bitmaps", "file": "bitmaps/ICON_BACKYARD.jxl", "picture": {"sha256": "4f3c37bbcdaf39f911a19bd9ef5e74f6e6a7ed258543e5d8c98e0d554ac2d733", "size": 1776, "width": 25, "height": 25, "bits": 8, "head": "424df00600000000000032040000280000001900000019000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
+    {"type": "FLH", "name": "BACKYARD_DINO", "language": 1033, "codepage": 0, "rva": 838376, "size": 52, "sha256": "421466d6986bbc5255ba70fdf300ca9ae35f63bb99267f20be1c296a305715e1", "kind": "filmstrips", "file": "filmstrips/BACKYARD_DINO.flh"},
+    {"type": "FLM", "name": "BACKYARD_DINO", "language": 1033, "codepage": 0, "rva": 838432, "size": 60940, "sha256": "a3269730d4c777234e8dc09788d239f804520e372b94b78ac41bf5577b3ec07e", "kind": "filmstrips", "file": "filmstrips/BACKYARD_DINO.jxl", "note": {"frames": "filmstrips/BACKYARD_DINO.flh", "palette": "game"}, "picture": {"sha256": "32cbd41ecf1eb552c16451f72e02b0ff1815af26386cf5d69630d7022a871a51", "size": 62018, "width": 220, "height": 277, "bits": 8, "head": "424d42f20000000000003604000028000000dc0000001501000001000800000000000cee000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "SRF", "name": "BACKYARD", "language": 1033, "codepage": 0, "rva": 899376, "size": 13324, "sha256": "bfa58eae175f15d71c7d5059033f01186ee034cfdb1f10adb32b1d1d623bc55e", "kind": "surface maps", "file": "surface maps/BACKYARD.json"},
+    {"type": "TXT", "name": "BEVENT_BACKYARD", "language": 1033, "codepage": 0, "rva": 912704, "size": 195, "sha256": "750554fe2b31fb16180d21211e84c5a66f29c3128bff965286f08ae4334a3eff", "kind": "text", "file": "text/BEVENT_BACKYARD.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_BACKYARD", "language": 1033, "codepage": 0, "rva": 912904, "size": 13496, "sha256": "a6ca1ea3d599e7e4b6646a551c41a9d9c5ab3b2bbe6570241e0959e22227dfbf", "kind": "text", "file": "text/SOUNDS_AREA_BACKYARD.txt"},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRP03", "language": 1033, "codepage": 0, "rva": 926400, "size": 13996, "sha256": "be1f1fb7a01f454846efdba19c5eadd15cc80f330993d3be018540b7ae8e8276", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRP03.flac", "note": {"label": "Env_birdschirp03"}, "sound": {"sha256": "be1f1fb7a01f454846efdba19c5eadd15cc80f330993d3be018540b7ae8e8276", "size": 13996, "head": "52494646a436000057415645666d742010000000010001002256000044ac0000020010006461746180360000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRP18", "language": 1033, "codepage": 0, "rva": 940400, "size": 21804, "sha256": "ba29ee8231a5ad67704e5c2bf88f8e57a03f1efca8e8e053a823a7d8bb2eed0c", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRP18.flac", "note": {"label": "Env_birdschirp18"}, "sound": {"sha256": "ba29ee8231a5ad67704e5c2bf88f8e57a03f1efca8e8e053a823a7d8bb2eed0c", "size": 21804, "head": "524946462455000057415645666d742010000000010001002256000044ac0000020010006461746100550000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRP19", "language": 1033, "codepage": 0, "rva": 962208, "size": 5420, "sha256": "bbf75f47313b9b2e2b5b275fbdd7f16569c6a57e34385551fde8eeb3a8c1f7a8", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRP19.flac", "note": {"label": "Env_birdschirp19"}, "sound": {"sha256": "bbf75f47313b9b2e2b5b275fbdd7f16569c6a57e34385551fde8eeb3a8c1f7a8", "size": 5420, "head": "524946462415000057415645666d742010000000010001002256000044ac0000020010006461746100150000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING00", "language": 1033, "codepage": 0, "rva": 967632, "size": 16788, "sha256": "2fb432f5013aa95e949c8a6922dff8fe1f9424085002af8cd430b829eb788238", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING00.flac", "note": {"label": "Env_birdschirping00"}, "sound": {"sha256": "2fb432f5013aa95e949c8a6922dff8fe1f9424085002af8cd430b829eb788238", "size": 16788, "head": "524946468c41000057415645666d742010000000010001002256000044ac0000020010006461746168410000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING14", "language": 1033, "codepage": 0, "rva": 984424, "size": 17684, "sha256": "ed02ecd70849ff133e5fd219ef275baab095f3bac07a20223c93a40c153ab27b", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING14.flac", "note": {"label": "Env_birdschirping14"}, "sound": {"sha256": "ed02ecd70849ff133e5fd219ef275baab095f3bac07a20223c93a40c153ab27b", "size": 17684, "head": "524946460c45000057415645666d742010000000010001002256000044ac00000200100064617461e8440000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING15", "language": 1033, "codepage": 0, "rva": 1002112, "size": 22424, "sha256": "5ca0c925c3821c6664fabf86271c388f68b717b51ffd9f5fb80bd83a0104bc6a", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING15.flac", "note": {"label": "Env_birdschirping15"}, "sound": {"sha256": "5ca0c925c3821c6664fabf86271c388f68b717b51ffd9f5fb80bd83a0104bc6a", "size": 22424, "head": "524946469057000057415645666d742010000000010001002256000044ac000002001000646174616c570000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING20", "language": 1033, "codepage": 0, "rva": 1024536, "size": 70604, "sha256": "0281a121a7e7eb186b6befd61da8bdd68fe9574b5ada29002f5b4b7cb9fdc558", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING20.flac", "note": {"label": "Env_birdschirping20"}, "sound": {"sha256": "0281a121a7e7eb186b6befd61da8bdd68fe9574b5ada29002f5b4b7cb9fdc558", "size": 70604, "head": "52494646c413010057415645666d742010000000010001002256000044ac00000200100064617461a0130100"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING21", "language": 1033, "codepage": 0, "rva": 1095144, "size": 75014, "sha256": "d3c446d00c7038f9eeb6aa3a26f2c6468100787603fbee5801281a9083232563", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING21.flac", "note": {"label": "Env_birdschirping21"}, "sound": {"sha256": "d3c446d00c7038f9eeb6aa3a26f2c6468100787603fbee5801281a9083232563", "size": 75014, "head": "52494646fe24010057415645666d742010000000010001002256000044ac00000200100064617461da240100"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING23", "language": 1033, "codepage": 0, "rva": 1170160, "size": 14124, "sha256": "4a76e659336c18e2841473e63b4c919217654b1d0ca78d5524d51fa6b852fad3", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING23.flac", "note": {"label": "Env_birdschirping23"}, "sound": {"sha256": "4a76e659336c18e2841473e63b4c919217654b1d0ca78d5524d51fa6b852fad3", "size": 14124, "head": "524946462437000057415645666d742010000000010001002256000044ac0000020010006461746100370000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING24", "language": 1033, "codepage": 0, "rva": 1184288, "size": 41516, "sha256": "428925e98dc2ea24a12302adf8eef51846cbd7f71c8ce13b1ec3d0fc295c00e0", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING24.flac", "note": {"label": "Env_birdschirping24"}, "sound": {"sha256": "428925e98dc2ea24a12302adf8eef51846cbd7f71c8ce13b1ec3d0fc295c00e0", "size": 41516, "head": "5249464624a2000057415645666d742010000000010001002256000044ac0000020010006461746100a20000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING25", "language": 1033, "codepage": 0, "rva": 1225808, "size": 51116, "sha256": "f79c6351701acf319da9794b0ec90cde304b4586349683b49b5e755c4e00cbd0", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING25.flac", "note": {"label": "Env_birdschirping25"}, "sound": {"sha256": "f79c6351701acf319da9794b0ec90cde304b4586349683b49b5e755c4e00cbd0", "size": 51116, "head": "52494646a4c7000057415645666d742010000000010001002256000044ac0000020010006461746180c70000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING26", "language": 1033, "codepage": 0, "rva": 1276928, "size": 35372, "sha256": "df3d5824ca3640055434840e632c20d6c94b6a2099965241a9775595259952ef", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING26.flac", "note": {"label": "Env_birdschirping26"}, "sound": {"sha256": "df3d5824ca3640055434840e632c20d6c94b6a2099965241a9775595259952ef", "size": 35372, "head": "52494646248a000057415645666d742010000000010001002256000044ac00000200100064617461008a0000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING27", "language": 1033, "codepage": 0, "rva": 1312304, "size": 40108, "sha256": "0b5f0ba815b7d7ab46fc2d9a2f857671d965751aefb2b971c201b41ca1afb933", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING27.flac", "note": {"label": "Env_birdschirping27"}, "sound": {"sha256": "0b5f0ba815b7d7ab46fc2d9a2f857671d965751aefb2b971c201b41ca1afb933", "size": 40108, "head": "52494646a49c000057415645666d742010000000010001002256000044ac00000200100064617461809c0000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING28", "language": 1033, "codepage": 0, "rva": 1352416, "size": 20034, "sha256": "0456e296da8c2cdcf920ef7754a8b0f2b3bb70dc5496e33af5b1abc60a942e3c", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING28.flac", "note": {"label": "Env_birdschirping28"}, "sound": {"sha256": "0456e296da8c2cdcf920ef7754a8b0f2b3bb70dc5496e33af5b1abc60a942e3c", "size": 20034, "head": "524946463a4e000057415645666d742010000000010001002256000044ac00000200100064617461164e0000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING29", "language": 1033, "codepage": 0, "rva": 1372456, "size": 23084, "sha256": "e8ac8234e5c58e68172abcd63f72f6c1ccf682f85fb2f0436a331a81313f65b8", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING29.flac", "note": {"label": "Env_birdschirping29"}, "sound": {"sha256": "e8ac8234e5c58e68172abcd63f72f6c1ccf682f85fb2f0436a331a81313f65b8", "size": 23084, "head": "52494646245a000057415645666d742010000000010001002256000044ac00000200100064617461005a0000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING30", "language": 1033, "codepage": 0, "rva": 1395544, "size": 26480, "sha256": "dae84e26667dd4e199661c90d07c961f53a4f91cf6c2838421b31f5c69de3c25", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING30.flac", "note": {"label": "Env_birdschirping30"}, "sound": {"sha256": "dae84e26667dd4e199661c90d07c961f53a4f91cf6c2838421b31f5c69de3c25", "size": 26480, "head": "524946466867000057415645666d742010000000010001002256000044ac0000020010006461746144670000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING31", "language": 1033, "codepage": 0, "rva": 1422024, "size": 28972, "sha256": "2d6c2931f7932580035b135d530f3ff9b4a2240304888be473b6a186b640291e", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING31.flac", "note": {"label": "Env_birdschirping31"}, "sound": {"sha256": "2d6c2931f7932580035b135d530f3ff9b4a2240304888be473b6a186b640291e", "size": 28972, "head": "524946462471000057415645666d742010000000010001002256000044ac0000020010006461746100710000"}},
+    {"type": "WAV", "name": "ENV_BIRDSCHIRPING32", "language": 1033, "codepage": 0, "rva": 1451000, "size": 48372, "sha256": "ab9ed94eb5d29e6eae149f9d281f184ee0bd8161303aeddc825c9beef95ee1bd", "kind": "sounds", "file": "sounds/ENV_BIRDSCHIRPING32.flac", "note": {"label": "Env_birdschirping32"}, "sound": {"sha256": "ab9ed94eb5d29e6eae149f9d281f184ee0bd8161303aeddc825c9beef95ee1bd", "size": 48372, "head": "52494646ecbc000057415645666d742010000000010001002256000044ac00000200100064617461c8bc0000"}},
+    {"type": "WAV", "name": "ENV_CHAINSAW00", "language": 1033, "codepage": 0, "rva": 1499376, "size": 119196, "sha256": "e3f9d2105fe1535dba4a8fc9ef01f163b224a386bc5ec6edad044b51e4ee3553", "kind": "sounds", "file": "sounds/ENV_CHAINSAW00.wav", "note": {"label": "Env_chainsaw00"}},
+    {"type": "WAV", "name": "ENV_DISTANTBARKS01", "language": 1033, "codepage": 0, "rva": 1618576, "size": 11456, "sha256": "b196368a40905287c356fafae504cec1d4c1656322654be2427815ecf32b2608", "kind": "sounds", "file": "sounds/ENV_DISTANTBARKS01.wav", "note": {"label": "Env_distantbarks01"}},
+    {"type": "WAV", "name": "ENV_DISTANTBARKS02", "language": 1033, "codepage": 0, "rva": 1630032, "size": 3612, "sha256": "ac9055b76946afa122f5d8d4f93b3825525edaa2df3e52cf39724ae99d6d980e", "kind": "sounds", "file": "sounds/ENV_DISTANTBARKS02.wav", "note": {"label": "Env_distantbarks02"}},
+    {"type": "WAV", "name": "ENV_DISTANTBARKS03", "language": 1033, "codepage": 0, "rva": 1633648, "size": 5616, "sha256": "d3abdd63e514d2b199cc7190d854021f509a9c04ca844a9f82d1e7bffd79840b", "kind": "sounds", "file": "sounds/ENV_DISTANTBARKS03.wav", "note": {"label": "Env_distantbarks03"}},
+    {"type": "WAV", "name": "ENV_DISTANTBARKS04", "language": 1033, "codepage": 0, "rva": 1639264, "size": 7104, "sha256": "1ab59a82d6c1b525a9e12f9a4f3c8289306303717ccb4e9e2c9fa948873dc925", "kind": "sounds", "file": "sounds/ENV_DISTANTBARKS04.wav", "note": {"label": "Env_distantbarks04"}},
+    {"type": "WAV", "name": "ENV_DISTANTBARKS05", "language": 1033, "codepage": 0, "rva": 1646368, "size": 13916, "sha256": "37490021acafbb110bdd0da236f78a6c3574096242b34df5d4bba51645709d43", "kind": "sounds", "file": "sounds/ENV_DISTANTBARKS05.wav", "note": {"label": "Env_distantbarks05"}},
+    {"type": "WAV", "name": "ENV_DISTANTBARKS11", "language": 1033, "codepage": 0, "rva": 1660288, "size": 11112, "sha256": "35da2807ac0bde37ba83a2050258e1d987a1a66ca166ac1a3ebb298cd8f1a675", "kind": "sounds", "file": "sounds/ENV_DISTANTBARKS11.wav", "note": {"label": "Env_distantbarks11"}},
+    {"type": "WAV", "name": "ENV_FROGS00", "language": 1033, "codepage": 0, "rva": 1671400, "size": 52574, "sha256": "8a12a5c232dd1ff7a8e147e15673e83bf91f21e67a85ea1fe7174ea213ed2d71", "kind": "sounds", "file": "sounds/ENV_FROGS00.flac", "note": {"label": "Env_frogs00"}, "sound": {"sha256": "8a12a5c232dd1ff7a8e147e15673e83bf91f21e67a85ea1fe7174ea213ed2d71", "size": 52574, "head": "5249464656cd000057415645666d742010000000010001002256000044ac0000020010006461746132cd0000"}},
+    {"type": "WAV", "name": "ENV_HAMMERING02", "language": 1033, "codepage": 0, "rva": 1723976, "size": 16716, "sha256": "3f77e046175278a9f9a0fcce99ee8bcab5838130a037082da517a2e2b66f7d2f", "kind": "sounds", "file": "sounds/ENV_HAMMERING02.wav", "note": {"label": "Env_hammering02"}},
+    {"type": "WAV", "name": "ENV_HAMMERING10", "language": 1033, "codepage": 0, "rva": 1740696, "size": 23524, "sha256": "330cab42237faed44e87e69a9963fdbeb326852c8f678f0a3322bedd37cec0ae", "kind": "sounds", "file": "sounds/ENV_HAMMERING10.wav", "note": {"label": "Env_hammering10"}},
+    {"type": "WAV", "name": "ENV_HAMMERING11", "language": 1033, "codepage": 0, "rva": 1764224, "size": 31644, "sha256": "f09c48533d8f852262c83a1c5251634fd1868cbbfc09b0015bfe0a7d170d9240", "kind": "sounds", "file": "sounds/ENV_HAMMERING11.wav", "note": {"label": "Env_hammering11"}},
+    {"type": "WAV", "name": "ENV_INSECTBUZZ00", "language": 1033, "codepage": 0, "rva": 1795872, "size": 83484, "sha256": "efa4ee9719d2d1c83826292ed5f1a62cf5f9f690e3a46f1d9fc9ed11d671ec84", "kind": "sounds", "file": "sounds/ENV_INSECTBUZZ00.wav", "note": {"label": "Env_insectbuzz00"}},
+    {"type": "WAV", "name": "ENV_INSECTBUZZ01", "language": 1033, "codepage": 0, "rva": 1879360, "size": 77568, "sha256": "1371d2a327080e5404e069df9e472b0b90d3fb70a2a6789ab790f33ea1dbd8a3", "kind": "sounds", "file": "sounds/ENV_INSECTBUZZ01.wav", "note": {"label": "Env_insectbuzz01"}},
+    {"type": "WAV", "name": "ENV_LAWNMOWERS03", "language": 1033, "codepage": 0, "rva": 1956928, "size": 159732, "sha256": "f66743477cac611444c1ee3bd3c1535fdd6290d4fde96952e5ad46563417b349", "kind": "sounds", "file": "sounds/ENV_LAWNMOWERS03.wav", "note": {"label": "Env_lawnmowers03"}},
+    {"type": "WAV", "name": "ENV_OUTDOORWIND01", "language": 1033, "codepage": 0, "rva": 2116664, "size": 116608, "sha256": "2c9132573d981d75ad5ef4841b725421604334a798651857e03557e9cd81c29a", "kind": "sounds", "file": "sounds/ENV_OUTDOORWIND01.wav", "note": {"label": "Env_outdoorwind01"}},
+    {"type": "WAV", "name": "ENV_OUTDOORWIND05", "language": 1033, "codepage": 0, "rva": 2233272, "size": 98508, "sha256": "f05ff9f8705d06ed637b646fa26cec5ff4c20b208ec97538b092fcf1076d9bb0", "kind": "sounds", "file": "sounds/ENV_OUTDOORWIND05.wav", "note": {"label": "Env_outdoorwind05"}},
+    {"type": "WAV", "name": "ENV_PLANEOVERHEAD00", "language": 1033, "codepage": 0, "rva": 2331784, "size": 150956, "sha256": "44544a2e5829538126805203da8f77b461f184682afdd2e1e7b0ae571965a40e", "kind": "sounds", "file": "sounds/ENV_PLANEOVERHEAD00.wav", "note": {"label": "Env_planeoverhead00"}},
+    {"type": "WAV", "name": "ENV_SPRINKLER00", "language": 1033, "codepage": 0, "rva": 2482744, "size": 117960, "sha256": "e572a8afaf0f92838b7fb663fad9ddb2ae111868b66a107d6a724b4ccbf32636", "kind": "sounds", "file": "sounds/ENV_SPRINKLER00.wav", "note": {"label": "Env_sprinkler00"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 2600704, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 2600784, "size": 84, "sha256": "3b621bfa035ac034dabb420e966c4308683b021b08234925711b993918e87467", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 49008, "size": 76, "sha256": "aeda047b0d5ea11fe25634a1d8be5171373a7a1a47a5bcfc8d10837efdc3f87b", "kind": "load info", "file": "load info.json"}
+  ]
+}

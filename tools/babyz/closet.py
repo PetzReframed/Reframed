@@ -5,7 +5,6 @@ page's closet module (web/babyz/closet.mjs) shows the entries of the current pos
 from collections.abc import Iterable
 import json
 from pathlib import Path
-import struct
 from typing import NamedTuple
 
 from server.petz.assets import AssetError, PeFile
@@ -14,6 +13,7 @@ from tools.babyz.nursery_browser import SEEDS, sound_bank
 from tools.babyz.nursery_inventory import WINDOW_FOLEY_SLOTS
 from tools.babyz.nursery_preview import PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import CLOSET_MODULE, module_script
+from tools.babyz.program import block_string
 from tools.babyz.room_inventory import catalogue, closet_accepts, closet_names
 
 
@@ -109,12 +109,12 @@ TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle"
              "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush", "Stuffed Man": "stuffed-man",
              "Teddy Bear": "teddy-bear", "Panda Bear": "panda-bear", "Clown Doll": "clown-doll",
              "Pink Rag Doll": "pink-rag-doll", "Brown Rag Doll": "brown-rag-doll",
-             "Sponge": "sponge", "Rag": "rag", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar",
+             "Sponge": "sponge", "Rag": "rag", "Spoon": "spoon", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar",
              "White Pillow": "white-pillow", "Blue Pillow": "blue-pillow",
              "Yellow Picture Frame": "yellow-picture-frame", "Red Picture Frame": "red-picture-frame",
              "Blue Picture Frame": "blue-picture-frame", "Red Toy Car": "toy-car", "Rubber Ducky": "ducky",
              "Towel": "towel", "Blue Brush": "blue-brush", "Thermometer": "thermometer", "Intercom": "intercom",
-             "Medicine Bottle": "medicine-bottle", "Medicine Dropper": "medicine-dropper",
+             "Milk Bottle": "milk-bottle", "Medicine Bottle": "medicine-bottle", "Medicine Dropper": "medicine-dropper",
              "Watering Can": "watering-can", "Tulip Seeds": "tulip-seeds",
              "Daisy Seeds": "daisy-seeds", "Rose Seeds": "rose-seeds", "Bubble Machine": "bubble-machine",
              "Block Bucket": "block-bucket", "Cuckoo Clock": "cuckoo-clock", "Flowers": "flowers",
@@ -157,11 +157,7 @@ def module_entries(game_dir: Path, path: Path, closet: Closet | None = None) -> 
 
 def module_string(module: PeFile, number: int) -> str:
     """String `number` of a module's string table, which keeps sixteen strings to a block."""
-    block, at = module.get("6", str(number // 16 + 1)), 0
-    for _ in range(number % 16):
-        at += 2 + 2 * struct.unpack_from("<H", block, at)[0]
-    length, = struct.unpack_from("<H", block, at)
-    return block[at + 2:at + 2 + 2 * length].decode("utf-16-le")
+    return block_string(module.get("6", str(number // 16 + 1)), number)
 
 
 def closet_order(entries: list, saved: list[str]) -> list:

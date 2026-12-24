@@ -75,32 +75,71 @@ def new_baby(name: str, code: str) -> NewBaby:
     return NewBaby(name, decoded, load_type, () if food == 108 else (food,))
 
 
+_MIX_PARTS = ("Socks", "Hats", "Overalls", "Sweaters", "Pants")
+
+
+def _clothing(text: str) -> tuple[dict[str, str], dict[str, PureWindowsPath]]:
+    parts = re.split(r"^\[([^]]+)]\s*$", text, flags=re.MULTILINE)
+    sections = dict(zip(parts[1::2], parts[2::2]))
+    names = {}
+    for row in sections["Clothing"].splitlines():
+        if "=" in row:
+            key, path = row.split("=", 1)
+            names[key.strip()] = PureWindowsPath(path.strip())
+    return sections, names
+
+
+def _full_outfits(choices: str) -> list[str]:
+    listing = choices.split("FullOutfits=", 1)[1].split("#", 1)[0].split("MixAndMatch", 1)[0]
+    return re.findall(r"\{([^{}]*)\}", listing)
+
+
+def _mix_list(choices: str, part: str) -> list[str]:
+    match = re.search(r"MixAndMatch" + part + r"=\s*\d*\s*\{([^{}]*)\}", choices)
+    if not match:
+        raise AssetError(f"Missing adoption list for {part} in baby.dat")
+    return match[1].split(",")
+
+
+def adoption_catalog(text: str) -> dict:
+    """The house's full outfits and five individual garment lists, in adoption code order."""
+    try:
+        sections, names = _clothing(text)
+
+        def garments(items: list[str]) -> list[str]:
+            paths = [names[item.strip()] for item in items]
+            if any(path.suffix.lower() != ".clo" for path in paths):
+                raise AssetError("An adoption garment in baby.dat is not a clothing module")
+            return [path.stem for path in paths]
+
+        catalog = {}
+        for group in ("Boy", "Girl"):
+            choices = sections[group + "Clothing"]
+            full = [garments(row.split(",")) for row in _full_outfits(choices)]
+            if not full:
+                raise AssetError("Missing adoption outfits in baby.dat")
+            catalog[group.lower()] = {"full": full, "mix": [garments(_mix_list(choices, part)) for part in _MIX_PARTS]}
+        return catalog
+    except (IndexError, KeyError) as exc:
+        raise AssetError("Cannot read the adoption clothing lists from baby.dat") from exc
+
+
 def adoption_outfit(text: str, code: AdoptionCode) -> list[str]:
     """Read the selected garment names from baby.dat, in dressing order."""
     if not code.outfit:
         return []
     # CreateBaby picks the list by LNZ (0x610419-0x610508), then indexes one full outfit
     # or the five MixAndMatch lists in order, skipping -1 (0x61052f-0x610f94).
-    parts = re.split(r"^\[([^]]+)]\s*$", text, flags=re.MULTILINE)
-    sections = dict(zip(parts[1::2], parts[2::2]))
     try:
+        sections, names = _clothing(text)
         choices = sections["GirlClothing" if code.appearance.endswith(("G", "GX")) else "BoyClothing"]
-        names = {}
-        for row in sections["Clothing"].splitlines():
-            if "=" in row:
-                key, path = row.split("=", 1)
-                names[key.strip()] = PureWindowsPath(path.strip()).stem
         if len(code.outfit) == 1:
-            outfits = re.findall(r"\{\s*(Clot_[^{}]*)\}", choices.split("FullOutfits=", 1)[1].split("#", 1)[0])
             index, = code.outfit
-            items = outfits[index].split(",") if index >= 0 else []
+            items = _full_outfits(choices)[index].split(",") if index >= 0 else []
         else:
-            items = []
-            for part, index in zip(("Socks", "Hats", "Overalls", "Sweaters", "Pants"), code.outfit, strict=True):
-                if index >= 0:
-                    listing = choices.split("MixAndMatch" + part + "=", 1)[1].split("{", 1)[1].split("}", 1)[0]
-                    items.append(listing.split(",")[index])
-        return [names[item.strip()] for item in items if item.strip()]
+            items = [_mix_list(choices, part)[index]
+                     for part, index in zip(_MIX_PARTS, code.outfit, strict=True) if index >= 0]
+        return [names[item.strip()].stem for item in items if item.strip()]
     except (IndexError, KeyError) as exc:
         raise AssetError("Cannot read the adopted baby's outfit from baby.dat") from exc
 

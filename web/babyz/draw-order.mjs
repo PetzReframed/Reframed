@@ -7,8 +7,9 @@
 // A sprite that the cursor grabs takes the offset 10,000 (AlpoSprite::SetGrabbing, VA 0x642b58). A clock or picture
 // frame on the wall has -40,000 (Sprite_Cloc and Sprite_Pict::RunClicksDropped, VA 0x697b97, 0x6a31f4), and so have
 // the Floor Piano and the two pillows while nothing holds them (babyz/toys.md#the-floor-piano,
-// babyz/toys.md#the-white-and-blue-pillow). The other toys have 0.
-const HELD = 10000, LOW = -40000;
+// babyz/toys.md#the-white-and-blue-pillow). Sprite_Seed::RunAlways sets -10,000 while the plant is live
+// and free (VA 0x6a8e87). Sprouting does not set the grab mark that would break an existing overlap.
+const HELD = 10000, LOW = -40000, ROOTED = -10000;
 const FLAT = new Set(["floor-piano", "white-pillow", "blue-pillow"]);
 const ON_WALL = /^(Hanging|Bird|Mounted)A$/;
 
@@ -35,11 +36,11 @@ export function sortSprites(sprites, full = false) {
 const shownFrame = toy => toy.querySelector(":is([data-toy-frame], [data-food-frame]):not([display=none])") ??
   toy.querySelector(":scope > rect");
 // A toy's drawn rectangle in its room.
-function drawnRect(toy) {
+function drawnRect(toy, frame) {
   if (toy.dataset.hitRect) return toy.dataset.hitRect.split(",").map(Number);
   const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   if (toy.dataset.drawRect) return toy.dataset.drawRect.split(",").map((side, i) => Number(side) + (i % 2 ? y : x));
-  const frame = shownFrame(toy);
+  frame ??= shownFrame(toy);
   if (!frame) return null;
   const [left, top, width, height] = ["x", "y", "width", "height"].map(name => Number(frame.getAttribute(name)));
   return [x + left, y + top, x + left + width, y + top + height];
@@ -48,15 +49,19 @@ function drawnRect(toy) {
 export function bindDrawOrder(doc, clock = globalThis) {
   const scenes = Array.from(doc.querySelectorAll(".scene"));
   // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
-  let scene = null, order = [], offsets = new Map();
+  let scene = null, slideFront, order = [], offsets = new WeakMap(), previous = new Map();
   // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
-  function toySprite(view, toy) {
-    const rect = drawnRect(toy), kind = toy.dataset.toyKind;
+  function toySprite(view, toy, rect) {
+    const kind = toy.dataset.toyKind;
+    const wall = kind === "cuckoo-clock" || toy.dataset.wallFrame !== undefined;
+    const seed = /-seed$/.test(kind);
+    const frame = wall || seed ? shownFrame(toy) : null;
+    rect ??= drawnRect(toy, frame);
     if (!rect) return null;
     const held = scene.dataset.heldToy === toy.id || toy.dataset.held;
-    const hangs = (kind === "cuckoo-clock" || toy.dataset.wallFrame !== undefined) &&
-      ON_WALL.test(shownFrame(toy).dataset.toyFrame);
-    const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : 0;
+    const hangs = wall && ON_WALL.test(frame?.dataset.toyFrame);
+    const rooted = seed && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(frame?.dataset.toyFrame);
+    const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : rooted ? ROOTED : 0;
     const now = (held || hangs) && offset !== offsets.get(view);
     offsets.set(view, offset);
     // A toy in the air sorts by the ground below it (AlpoSprite::GetAddH, VA 0x644962).
@@ -69,51 +74,109 @@ export function bindDrawOrder(doc, clock = globalThis) {
   }
   function update() {
     const shown = scenes.find(node => !node.closest("[hidden]"));
-    if (shown !== scene) [scene, order, offsets] = [shown, [], new Map()];
+    if (shown !== scene) {
+      [scene, order, offsets, previous] = [shown, [], new WeakMap(), new Map()];
+      slideFront = scene?.dataset.slide && scene.querySelector("img[data-slide-front]");
+    }
     if (!scene) return;
-    // The baby's playback answers with the baby's rectangle and offset and the toy it holds. It gives no rectangle
-    // while the crib or the high chair holds the baby, which is then drawn where the document has it, below the toys.
-    const baby = {};
-    scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: baby}));
-    const sprites = new Map(), floating = [], views = Array.from(scene.querySelectorAll(":scope > svg"));
-    let chest, child;
+    // Each playback answers for its own drawing. A baby in a crib, chair or tub has no entry here.
+    // A single-baby page can still give just that baby's rectangle, offset and held toy.
+    const detail = {};
+    scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail}));
+    const sprites = new Map(), floating = [], inCrib = [], views = Array.from(scene.querySelectorAll(":scope > svg"));
+    const babies = detail.babies ?? new Map();
+    if (!detail.babies && detail.rect) babies.set(views.find(view => view.matches(".entry-centers")), detail);
+    const held = new Set(Array.from(babies.values(), baby => baby.holds));
+    let chest;
     for (const view of views) {
       const toy = view.firstElementChild;
       let sprite = null;
       if (view.matches(".entry-centers")) {
-        child = view;
-        sprite = baby.rect && babySprite(view, baby);
+        const baby = babies.get(view);
+        if (baby?.rect) sprite = babySprite(view, baby);
+      } else if (view.babyzRecordRect && toy.getAttribute("display") !== "none") {
+        sprite = toySprite(view, toy, view.babyzRecordRect());
       } else if (view.id === "babyz-chest" && view.dataset.drawRect && view.getAttribute("display") !== "none") {
         chest = view;
         const rect = view.dataset.drawRect.split(",").map(Number);
         const offset = scene.dataset.heldToy === view.id ? HELD : 0;
         sprite = {view, rect, key: rect[3] + offset, now: offset === HELD && offsets.get(view) !== HELD};
         offsets.set(view, offset);
-      } else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && toy !== baby.holds &&
+      } else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && !held.has(toy) &&
                [view, toy].every(node => node.getAttribute("display") !== "none")) {
-        if (toy.dataset.tubSlot !== undefined) floating.push(view);
-        else sprite = toySprite(view, toy);
+        // FixZOrder uses GetLevitateRect for overlap and depth (0x5e6181, 0x5e621c). A block host draws
+        // its members in its own place in the room's sort (Sprite_Block_X1::Draw, 0x61a843).
+        if (toy.dataset.blockStructure === "member") continue;
+        if (toy.dataset.cribX !== undefined) inCrib.push(view);
+        else if (toy.dataset.tubSlot !== undefined) floating.push(view);
+        else sprite = toySprite(view, toy, detail.blocks?.get(toy)?.rect);
       }
       if (sprite) sprites.set(view, sprite);
+    }
+    // States 8, 10, 18 and 38 set byte 0x4404 on the toy before each sort, even when it
+    // overlaps another drawing. A grab clears the fix (AlpoSprite::SetGrabbing, 0x642b58).
+    function mark(toy, baby, front) {
+      const sprite = sprites.get(toy.ownerSVGElement);
+      if (!sprite || sprite.view.firstElementChild !== toy || offsets.get(sprite.view) === HELD ||
+          toy.dataset.babyHolder || toy.dataset.chairSlot !== undefined) return;
+      sprite.now = true;
+      sprite.fix = {baby, front};
+    }
+    for (const [view, baby] of babies) {
+      if (!sprites.has(view)) continue;
+      if (baby.toyInFront) mark(baby.toyInFront, view, true);
+      if (baby.toyBehind) mark(baby.toyBehind, view, false);
     }
     // A sprite that joins the room comes last (Host::AddAlpo, VA 0x5e669c).
     const kept = order.filter(view => sprites.has(view));
     const joined = views.filter(view => sprites.has(view) && !kept.includes(view));
-    order = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length).map(({view}) => view);
+    const sorted = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length);
+    order = sorted.map(({view}) => view);
     // A toy in the baby's hands is drawn with the baby, and the bubbles, whose offset is 20,000, lie over the toys.
     // HandleDodging keeps the chest on the side from which the baby approached it (0x558cda).
-    if (chest && baby.chestFront !== undefined && offsets.get(chest) !== HELD && baby.offset < HELD) {
-      const from = order.indexOf(chest), at = order.indexOf(child);
-      if (at >= 0 && (from > at) !== baby.chestFront) {
-        order.splice(from, 1);
-        order.splice(at, 0, chest);
+    if (chest && offsets.get(chest) !== HELD) {
+      for (const [view, baby] of babies) {
+        if (baby.chestFront === undefined || baby.offset >= HELD) continue;
+        const from = order.indexOf(chest), at = order.indexOf(view);
+        if (at < 0 || (from > at) === baby.chestFront) continue;
+        // With several babies, moving the chest for one can undo the side already set for another.
+        const [move, to] = babies.size === 1 ? [from, at] : [at, from];
+        const [drawing] = order.splice(move, 1);
+        order.splice(to, 0, drawing);
       }
     }
-    const drawn = order.flatMap(view => view.matches(".entry-centers") && baby.holds
-      ? [view, baby.holds.ownerSVGElement] : [view]);
+    // Host::FixZFixes moves the toy to the baby's index only from the wrong side.
+    // In mode 0 the toy ends up just behind the baby, in mode 3 just in front (0x5e6f52, 0x5e6d93).
+    for (const {view, fix} of sorted) {
+      if (!fix) continue;
+      const from = order.indexOf(view), at = order.indexOf(fix.baby);
+      if ((from > at) === fix.front) continue;
+      order.splice(from, 1);
+      order.splice(at, 0, view);
+    }
+    const drawn = order.flatMap(view => {
+      const toy = babies.get(view)?.holds;
+      return toy ? [view, toy.ownerSVGElement] : detail.blocks?.get(view.firstElementChild)?.layers ?? [view];
+    });
+    // State 44 sets Z fix 1 against the Dino on descent (0x56507a–0x5650c3).
+    // Host::FixZFixes puts this baby immediately before the prop, after sorting (0x5e6bc0).
+    if (slideFront) {
+      views.push(slideFront);
+      const rider = drawn.findIndex(view => babies.get(view)?.sliding);
+      if (rider >= 0) {
+        const [baby] = drawn.splice(rider, 1);
+        drawn.unshift(baby, slideFront);
+      }
+    }
     // Sprite_BathTub_X1::Draw draws its guests before the tub's front (BathTub RVA 0x2f44–0x2fb0).
     if (floating.length) drawn.unshift(...floating, scene.querySelector("#bathtub-front").ownerSVGElement);
     drawn.push(...views.filter(view => view.matches(".toy-bubbles")));
+    // Sprite_Crib::Draw puts its toys above a seated baby and behind the bars (0x671ce2).
+    if (scene.dataset.cribDrop) {
+      const front = scene.querySelector("img[data-crib-front]");
+      views.push(front);
+      if (inCrib.length) drawn.unshift(...inCrib, front);
+    }
     let changed = false;
     for (const view of views) {
       const level = String(drawn.indexOf(view) + 1 || "");
@@ -121,6 +184,23 @@ export function bindDrawOrder(doc, clock = globalThis) {
       view.style.zIndex = level;
       changed = true;
     }
+    // A baby can move behind a stationary toy without changing the order. Use the two draws the
+    // physics compares (0x6486e5, 0x648922), even when every layer kept its level.
+    // Fixed chairs lie below the sorted drawings, even when no baby is seated.
+    const behind = [];
+    if (scene.dataset.chairRect) behind.push(scene.dataset.chairRect.split(",").map(Number));
+    if (scene.dataset.secondChairRect && scene.querySelector("#second-chair")?.getAttribute("display") !== "none") {
+      behind.push(scene.dataset.secondChairRect.split(",").map(Number));
+    }
+    for (const view of order) {
+      const {rect} = sprites.get(view), before = previous.get(view)?.rect;
+      const toy = view.firstElementChild;
+      if (toy?.babyzCheckRest && before && rect.every((side, i) => side === before[i])) {
+        toy.babyzCheckRest(rect, behind);
+      }
+      behind.push(rect);
+    }
+    previous = sprites;
     if (changed) scene.dispatchEvent(new CustomEvent("babyz-draw-order-changed"));
   }
   update();

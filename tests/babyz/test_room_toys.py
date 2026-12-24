@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
-from tests.babyz.test_kitchen_scene import filmstrip, string_block
+from tests.babyz.test_kitchen_scene import COLORS, filmstrip, string_block, write_cookie_jar
 from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import RATTLE, bitmap, single_pose
@@ -23,6 +23,7 @@ from tests.babyz.test_room_inventory import catalogue, saved
 from tests.babyz.test_room_scenes import FAMILY_ROOM, pixel_filmstrip
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz import room_browser
+from tools.babyz.chest import chest_pictures
 from tools.babyz.pose_preview import SCRIPT_SOUND_LISTENER
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
@@ -40,6 +41,15 @@ class Tags(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         self.tags.append((tag, dict(attrs)))
+
+
+def toy_attributes(svg):
+    """Read a movable toy's two opening tags without decoding its frame images."""
+    end = svg.index(">", svg.index("<g ")) + 1
+    (outer, view), (inner, toy) = Tags(svg[:end]).tags
+    if outer != "svg" or inner != "g":
+        raise AssertionError("Expected a movable toy SVG and its group.")
+    return view, toy
 
 
 class RoomToyTests(unittest.TestCase):
@@ -112,6 +122,8 @@ class RoomToyTests(unittest.TestCase):
                 self.assertEqual(html.count("export function bindMovableToys"), 1)
                 self.assertIn("Press the ball and drag to carry it.", html)
                 self.assertIn(f"in the {'larger' if larger else 'smaller'} window layout", html)
+                self.assertEqual([attrs["data-stain-area"] for tag, attrs in tags if "data-nursery-window" in attrs],
+                                 ["0,0,4,4"])
 
     def test_saved_playroom_keeps_the_copies_apart_and_the_closet_gives_fresh_toys(self):
         self.playroom_closet()
@@ -123,10 +135,10 @@ class RoomToyTests(unittest.TestCase):
         for adjective, value in ((8, 67), (10, 62), (21, 29), (22, -2), (26, 84)):
             struct.pack_into("<i", beach, 0x220 + adjective * 4, value)
         star = saved(r"\RESOURCE\TOYZ\RUBBER STAR BALL.TOY", "Rubber Star Ball", -3, (43, 29, 49, 35))
-        other = bytearray(beach)
-        struct.pack_into("<4i", other, 0x210, 54, 25, 64, 35)
-        struct.pack_into("<i", other, 0x220 + 8 * 4, 45)
-        host.write_bytes(beach + star + other)
+        other_record = bytearray(beach)
+        struct.pack_into("<4i", other_record, 0x210, 54, 25, 64, 35)
+        struct.pack_into("<i", other_record, 0x220 + 8 * 4, 45)
+        host.write_bytes(beach + star + other_record)
         html, drawn = self.page(toy_placements=host)
         self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
         self.assertIn("The Playroom with its saved toys", html)
@@ -144,8 +156,26 @@ class RoomToyTests(unittest.TestCase):
                          ["translate(15 25)", "translate(43 29)", "translate(54 25)"])
         self.assertEqual((first["data-toy-size"], other["data-toy-size"]), ("67", "45"))
         self.assertEqual(first["data-placement"], "20,30,20,30,62,84,29,-2")
+        fields = tuple(map(int, model["data-toy-adjectives"].split(",")))
+        self.assertEqual((fields[2], fields[6], fields[7], fields[8], fields[21], fields[26]), (2, 0, 8, 100, 30, -1))
+        for group, record in ((first, beach), (other, other_record)):
+            self.assertEqual(tuple(map(int, group["data-toy-adjectives"].split(","))),
+                             struct.unpack_from("<39i", record, 0x220))
         self.assertEqual((first["data-gravity"], first["data-floor-offset"]), ("29", "-2"))
         self.assertEqual(html.count('toyScene.addEventListener("babyz-beach-ball-drop",'), 1)
+
+    def test_carried_toys_have_a_label_in_every_room(self):
+        self.assertEqual(set(room_browser.CARRIED_MODULES), set(room_browser.TOY_LABELS) | set(room_browser.PICTURE_BOOKS))
+
+    def test_cookie_jar_saved_in_the_playroom_can_still_give_a_cookie(self):
+        write_cookie_jar(self.toys)
+        host = self.root / "room.lkv"
+        host.write_bytes(saved(r"\Resource\Toyz\Cookie Jar.toy", "Cookie Jar", 7, (26, 18, 34, 24)))
+        html, _ = self.page(toy_placements=host)
+        self.assertIn('id="playroom-cookie-jar-7"', html)
+        self.assertIn('id="playroom-cookie" data-toy-kind="cookie"', html)
+        self.assertIn('"babyz-cookie-pickup"', html)
+        self.assertIn('the cookie jar', html)
 
     def test_saved_playroom_replaces_the_first_fill_and_skips_missing_or_other_classes(self):
         host = self.root / "Host Playroom's AlpoInfo.lkv"
@@ -293,9 +323,11 @@ class RoomToyTests(unittest.TestCase):
         bank = sounds["rattle"]
         self.assertEqual((bank["pickup"], bank["drop"], len(bank["clips"])), ([0, 1, 2, 3], [4, 5], 6))
         self.assertEqual((sounds["plastic"]["contact"], len(sounds["plastic"]["clips"])), ([0, 1, 2], 3))
-        drop = '{ playFoley(toySounds.rattle, "drop"); playFoley(toySounds.plastic, "contact"); }'
+        # A Rattle in the travelling chest can reach sandy ground. The ground sounds between these two recordings.
+        drop = 'playFoley(toySounds.rattle, "drop")'
         shake = '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }'
         for event, call in (("pickup", 'playFoley(toySounds.rattle, "pickup")'), ("drop", drop),
+                            ("plastic", 'playFoley(toySounds.plastic, "contact")'),
                             ("contact", 'playFoley(toySounds.plastic, "contact")'), ("shake", shake)):
             self.assertIn(f'toyScene.addEventListener("babyz-rattle-{event}", () => {call});', html)
         # A shake waits for the last shake's recording to finish.
@@ -313,6 +345,7 @@ class RoomToyTests(unittest.TestCase):
         piano["TXT", "SOUNDS_PIANO_F1"] = "\r\n".join(["Sounds root path=.", *keys]).encode()
         for n, row in enumerate(keys):
             piano["WAV", row.removesuffix(".wav").upper()] = pcm_clip(bytes([n, 8]))
+        piano[10, 1003] = catalogue(("Sprite_Piano_F1", 10044, 0x1083))
         (self.toys / "Floor Piano.toy").write_bytes(resource_pe(piano)[0])
         rows = (["Sounds root path=."] + ["unused.wav"] * 26 + ["pick1.wav", "pick2.wav", "unused.wav"]
                 + [f"plastic{n}.wav" for n in (1, 2, 3)] + ["unused.wav"] * 10 + [f"lift{n}.wav" for n in (1, 2, 3)])
@@ -330,6 +363,12 @@ class RoomToyTests(unittest.TestCase):
         tags = Tags(html).tags
         (name, point), = [(toy, point) for toy, point in ROOMS["Playroom"].larger if toy == "Floor Piano"]
         group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == "floor-piano"]
+        self.assertEqual(group["data-toy-class"], "10044")
+        adjectives = tuple(map(int, group["data-toy-adjectives"].split(",")))
+        self.assertEqual(len(adjectives), 39)
+        self.assertEqual({i: n for i, n in enumerate(adjectives) if n != -1},
+                         {0: 6, 2: 37, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 21: 50, 22: 0,
+                          23: 10, 24: 10, 26: 10, 34: 100, 38: 0})
         # SetDrawPoint centres RestingA on the first-fill point, and the offer test reads the size of 100.
         self.assertEqual((group["id"], group["data-room"], group["role"], group["aria-label"], group["data-toy-size"],
                           group["transform"]),
@@ -370,6 +409,7 @@ class RoomToyTests(unittest.TestCase):
                                      ("", (0, 0, 8, 6), 66, 5)))
         drum["TXT", "SOUNDS_DRUM_X1"] = b"Sounds root path=.\r\nbang.wav"
         drum["WAV", "BANG"] = pcm_clip(b"\x07\x08")
+        drum[10, 1003] = catalogue(("Sprite_Drum_X1", 10030, 0x1083))
         (self.toys / "Drum.toy").write_bytes(resource_pe(drum)[0])
         rows = (["Sounds root path=."] + ["unused.wav"] * 26 + ["pick1.wav", "pick2.wav", "unused.wav"]
                 + [f"plastic{n}.wav" for n in (1, 2, 3)] + ["unused.wav"] * 10 + [f"lift{n}.wav" for n in (1, 2, 3)])
@@ -387,6 +427,11 @@ class RoomToyTests(unittest.TestCase):
                 tags = Tags(html).tags
                 (name, point), = [(toy, point) for toy, point in toys if toy == "Drum"]
                 group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == "drum"]
+                self.assertEqual(group["data-toy-class"], "10030")
+                adjectives = tuple(map(int, group["data-toy-adjectives"].split(",")))
+                self.assertEqual(len(adjectives), 39)
+                self.assertEqual({i: n for i, n in enumerate(adjectives) if n != -1},
+                                 {0: 6, 2: 25, 6: 0, 7: 8, 8: 100, 21: 50, 22: 0, 34: 100, 38: 0})
                 # SetDrawPoint centres RestingA on the first-fill point, and the offer test reads the size of 100.
                 self.assertEqual((group["id"], group["data-room"], group["role"], group["aria-label"],
                                   group["data-toy-size"], group["transform"]),
@@ -432,7 +477,7 @@ class RoomToyTests(unittest.TestCase):
             **{("WAV", f"PLASTIC{n}"): pcm_clip(bytes([n, 9])) for n in (1, 2, 3)},
             **{("WAV", f"LIFT{n}"): pcm_clip(bytes([n, 10])) for n in (1, 2, 3)}})[0])
 
-    def test_family_room_carries_its_train_and_plane_of_the_larger_layout_with_flavor_8_sounds(self):
+    def family_room_toys(self):
         # The Family Room's props, Train, Plane and Tall Green Plant, each with three groups, ten by six pixels and no
         # sound list the page plays.
         (self.root / "Resource/Area/Family Room.env").write_bytes(resource_pe({
@@ -446,6 +491,27 @@ class RoomToyTests(unittest.TestCase):
                 ("RestingA", (0, 0, 10, 6), color), ("GrabbedA", (0, 0, 10, 6), color + 1),
                 ("DroppedA", (0, 0, 10, 6), color + 2))))[0])
         self.plastic_sounds()
+
+    def test_small_house_keeps_hidden_models_for_large_layout_toys_but_imported_records_replace_them(self):
+        self.family_room_toys()
+        rooms = []
+        write_room_page(self.root, "Family Room", None, house=rooms, pose_view=POSE, smaller_layout=True)
+        small = rooms[0].parts
+        tags = Tags(small.scene).tags
+        views = [a for tag, a in tags if tag == "svg" and a.get("class") == "movable-toy"]
+        self.assertEqual([a.get("display") for a in views], ["none"] * 3)
+        self.assertEqual([a["id"] for tag, a in tags if tag == "g" and "data-larger-only" in a],
+                         ["family-room-tall-green-plant", "family-room-train", "family-room-plane"])
+        self.assertNotIn("the train", small.instructions)
+        self.assertIn("babyz-train-pickup", small.lines)
+        host = self.root / "Host Family Room's AlpoInfo.lkv"
+        host.write_bytes(b"")
+        write_room_page(self.root, "Family Room", None, house=rooms, pose_view=POSE, smaller_layout=True,
+                        toy_placements=host)
+        self.assertNotIn('class="movable-toy"', rooms[1].parts.scene)
+
+    def test_family_room_carries_its_train_and_plane_of_the_larger_layout_with_flavor_8_sounds(self):
+        self.family_room_toys()
         # Only the larger layout's first fill places them.
         html, _ = self.page("Family Room")
         self.assertNotIn('class="movable-toy"', html)
@@ -976,6 +1042,9 @@ class RoomToyTests(unittest.TestCase):
                                      if tag[1].get("data-toy-kind") == kind)
             self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-toy-size"]),
                              (f"playroom-{kind}", name, "Playroom", "100"))
+            fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+            self.assertEqual((fields[2], fields[6], fields[7], fields[29]),
+                             (23, 9, 10, 50) if kind == "dogz-plush" else (13, 8, 10, 50))
             self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
             start = html.index(f'id="playroom-{kind}"')
             self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
@@ -1027,6 +1096,9 @@ class RoomToyTests(unittest.TestCase):
                                  if tag[1].get("data-toy-kind") == "toy-car")
         self.assertEqual((group["id"], group["aria-label"], group["data-room"], group.get("data-toy-size")),
                          ("playroom-toy-car", "Red Toy Car", "Playroom", None))
+        fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+        self.assertEqual((fields[2], fields[6], fields[7], fields[8], fields[25], fields[36], fields[37]),
+                         (1, 2, 8, -1, 60, 100, 60))
         self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
         # Each group of each heading, SW first as the car's constructor faces it, then the turns, with RestingSW alone
         # shown (babyz/toys.md#the-red-toy-car).
@@ -1247,6 +1319,8 @@ class RoomToyTests(unittest.TestCase):
             self.assertGreater(index, bucket)
             self.assertEqual((group["aria-label"], group["data-room"], group.get("data-toy-size")),
                              ("Block", "Playroom", None))
+            fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+            self.assertEqual((fields[2], fields[6], fields[7], fields[8]), (6, 0, 8, -1))
             self.assertEqual((tags[index - 1][0], tags[index - 1][1]["class"], tags[index - 1][1].get("display")),
                              ("svg", "movable-toy", "none"))
         # A model holds the frame a new block shows, the four ways a block is knocked off, the two rolls its bounce
@@ -1283,6 +1357,21 @@ class RoomToyTests(unittest.TestCase):
                         html.index(f'<script type="module">{rules}</script>'))
         self.assertEqual(html.count("export function bindBlocks"), 1)
 
+    def test_seed_boxes_and_picked_flowers_use_separate_chest_pictures(self):
+        for flower in ("Tulip", "Daisy", "Rose"):
+            code = flower[0] + "1"
+            box, seed = "SBOX_" + code, "SEED_" + code
+            records = catalogue(("Sprite_SBox_" + code, 10064, 0x40003), ("Sprite_Seed_" + code, 10065, 1))
+            (self.toys / f"{flower} Seeds.toy").write_bytes(resource_pe({
+                (6, 63): string_block(box), (10, 1003): records,
+                **filmstrip(box + "_AWAY", (("AwayA", (0, 0, 8, 7), 18),)),
+                **filmstrip(seed + "_AWAY", (("AwayA", (1, 2, 4, 8), 40), ("", (1, 2, 4, 9), 41))),
+            })[0])
+        pictures = chest_pictures(self.root, COLORS)
+        for flower in ("tulip", "daisy", "rose"):
+            self.assertIn(f'id="chest-picture-{flower}-seeds"><image x="0" y="0" width="8" height="7"', pictures)
+            self.assertIn(f'id="chest-picture-{flower}-seed"><image x="0" y="0" width="3" height="6"', pictures)
+
     def test_attic_closet_gives_the_bowl_of_flowers_from_a_hidden_model_with_flavor_12_sounds(self):
         # The Attic with its window and its closet, and Flowers.toy: the bowl's catalogue record, which holds the
         # Attic's category, beside the butterfly's, which no closet takes, the bowl's away frame and its filmstrip,
@@ -1305,6 +1394,9 @@ class RoomToyTests(unittest.TestCase):
                                             ("RestingA", (1, 2, 5, 6), color + 2, 6),
                                             ("RestingB", (0, 1, 8, 4), color + 3, 6))))
         (self.toys / "Flowers.toy").write_bytes(resource_pe(flowers)[0])
+        pictures = chest_pictures(self.root, COLORS)
+        self.assertIn('id="chest-picture-flowers"><image x="0" y="0" width="4" height="6"', pictures)
+        self.assertNotIn('id="chest-picture-flowers-1"', pictures)
         # The global list's wooden drops of slots 32 to 34 and wooden pickups of slots 45 to 47.
         rows = (["Sounds root path=."] + ["unused.wav"] * 32 + [f"wood{n}.wav" for n in (1, 2, 3)]
                 + ["unused.wav"] * 10 + [f"take{n}.wav" for n in (1, 2, 3)])

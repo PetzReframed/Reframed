@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Rattle.toy",
+  "origin": "installation",
+  "size": 159988,
+  "sha256": "211885fa454e8c55435f17bb6967e94bf1ff2087071074b7e1d32f9069f26291",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 102400,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 106496,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 62576
+    },
+    "sha256": {
+      "pe/headers.bin": "45c8dcadc4bdcdba7e38896638b21e7127eec407b754df8992b92f780986524e",
+      "pe/.text.bin": "80cf522e865df967f660aeec571bd00d9b31645a6808277894edf13d30234fe3",
+      "pe/.rdata.bin": "ff9dc3637d266b380e6ca7d9619b3464752a7a80253e3f106fe8bea6fb7e2e6d",
+      "pe/.data.bin": "99e0bd38fae58aec3de55ae6b957bd426b46409d6b6b104400b348f1f91ad5ff",
+      "pe/.reloc.bin": "893e20c8b1f78ff3ebb45acdb4ca92d6dbb0eaf7bfceaad8ea36c3bf4e8c6100",
+      "pe/debug.bin": "60957b61ec93c8d7dd654af818493d5c435ee2f0f37008204ce77a341168c701"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "RATTLE_X1", "language": 1033, "codepage": 0, "rva": 38176, "size": 172, "sha256": "3a35573e553f69ac6fff287b3edb669444e138717aeea40ada7132624bdd8df2", "kind": "filmstrips", "file": "filmstrips/RATTLE_X1.flh", "note": {"label": "Rattle"}},
+    {"type": "FLH", "name": "RATTLE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 38352, "size": 172, "sha256": "1ca58c03d627a3a9901b60d6ce96a39a9f39a2d51ecbeaadc55d2d4870c8c24c", "kind": "filmstrips", "file": "filmstrips/RATTLE_X1_AWAY.flh"},
+    {"type": "FLM", "name": "RATTLE_X1", "language": 1033, "codepage": 0, "rva": 38528, "size": 2624, "sha256": "bf2c3dfc34762a6f07e07b7cea70b419c21f610d02051194171b7a0c368adc9a", "kind": "filmstrips", "file": "filmstrips/RATTLE_X1.jxl", "note": {"frames": "filmstrips/RATTLE_X1.flh", "palette": "game", "label": "Rattle"}, "picture": {"sha256": "add6d6906e86bb8a608c008b8bdeb885d8739996fc70e9e0cddee2be50eafb53", "size": 3894, "width": 44, "height": 64, "bits": 8, "head": "424d360f00000000000036040000280000002c000000400000000100080000000000000b000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "RATTLE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 41152, "size": 3816, "sha256": "4289f08b13d3d580e909a4dbab0b25cb4ad78c2139b23a5ac3410216226242af", "kind": "filmstrips", "file": "filmstrips/RATTLE_X1_AWAY.jxl", "note": {"frames": "filmstrips/RATTLE_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "83759997b711f796c93f48be772184fa069871f06800e4e2c6644a7d3462a145", "size": 5170, "width": 44, "height": 93, "bits": 8, "head": "424d321400000000000036040000280000002c0000005d0000000100080000000000fc0f000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_RATTLE_X1", "language": 1033, "codepage": 0, "rva": 44968, "size": 85, "sha256": "d32c74d5991cf3d93afdf13acfa3ad8b10315b6506dfcf3a6a9873605c4372af", "kind": "text", "file": "text/BEVENT_RATTLE_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_RATTLE_X1", "language": 1033, "codepage": 0, "rva": 45056, "size": 138, "sha256": "7af27d4571e7cc5798ae5b34d699215df63df3dbb1e62b182473d3def0b6bb20", "kind": "text", "file": "text/SOUNDS_RATTLE_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_RATTLE_X1", "language": 1033, "codepage": 0, "rva": 45200, "size": 980, "sha256": "5b1972d6b9c1a6b2326e826286aa8e0b8c16e7d98112a2d853caf997804c60ad", "kind": "text", "file": "text/VOICEREC_RATTLE_X1.txt"},
+    {"type": "WAV", "name": "RATTLE1", "language": 1033, "codepage": 0, "rva": 46184, "size": 11406, "sha256": "6cae9899189814a706d20f2bfe28b7c6188c6302491a18cb70e049f9b548372a", "kind": "sounds", "file": "sounds/RATTLE1.wav", "note": {"label": "rattle1", "shipped": {"riffSize": 11405, "dataSize": 11264}, "wavSha256": "42570a7df8a32466a91f4abb50ce295291e15f28a731cbe17c7500cc23def41c"}},
+    {"type": "WAV", "name": "RATTLE2", "language": 1033, "codepage": 0, "rva": 57592, "size": 8252, "sha256": "61499e93d360eb0ce1c559cb49c9549121374943c16c2f3ff7e0097a33ae4b8f", "kind": "sounds", "file": "sounds/RATTLE2.wav", "note": {"label": "rattle2"}},
+    {"type": "WAV", "name": "RATTLE3", "language": 1033, "codepage": 0, "rva": 65848, "size": 7796, "sha256": "5356a3a96e54bf8236ab43b92a3f0504d9a121e322605d81ca78fbca125bc1c3", "kind": "sounds", "file": "sounds/RATTLE3.wav", "note": {"label": "rattle3", "shipped": {"riffSize": 7796, "dataSize": 7680}, "wavSha256": "14d29d246440a653d10bc65b49c49183f55754533c682101984704525e5b82ed"}},
+    {"type": "WAV", "name": "RATTLE4", "language": 1033, "codepage": 0, "rva": 73648, "size": 5164, "sha256": "adadf658128f33f5f08cef27febf9630a4ceb4aeac26f4ef6d7adeb791e23f76", "kind": "sounds", "file": "sounds/RATTLE4.wav", "note": {"label": "rattle4", "shipped": {"riffSize": 5163, "dataSize": 5067}, "wavSha256": "23a13e07a67de49b8c841025e79f152dd2fe7e8c6a567999b6cc66bfacc5ac8e"}},
+    {"type": "WAV", "name": "RATTLEDROP1", "language": 1033, "codepage": 0, "rva": 78816, "size": 8710, "sha256": "5ddc927cd81227d14b4bd592b6ee0e7ca5d2744f066518125265e66500fc07ec", "kind": "sounds", "file": "sounds/RATTLEDROP1.wav", "note": {"label": "rattledrop1", "shipped": {"riffSize": 8709, "dataSize": 8589}, "wavSha256": "261290a0688a6907cdfb0a0d7639afb3f9999766cf30f512054d4cbe5eed8cdb"}},
+    {"type": "WAV", "name": "RATTLEDROP2", "language": 1033, "codepage": 0, "rva": 87528, "size": 11748, "sha256": "50c5cf2973ca74d2638dfa5971035203dfafd9a3a837e04060b87d1e177508ba", "kind": "sounds", "file": "sounds/RATTLEDROP2.wav", "note": {"label": "rattledrop2", "shipped": {"riffSize": 11747, "dataSize": 11606}, "wavSha256": "17181fd98cef6e15beba32de7c1462913487f2da8300d8c06ac23c6a6ce77e02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 99280, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 99360, "size": 74, "sha256": "7b62ec9c9b9a7354c594f20bfe60a4c641ec52cabc54cb3b8b17a6cbc569c38c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38096, "size": 76, "sha256": "eb84af3ff18591e214ef6cc501d3692fd62a4f33802b32fd410d4465765af3be", "kind": "load info", "file": "load info.json"}
+  ]
+}

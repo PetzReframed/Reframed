@@ -15,7 +15,8 @@ from tests.babyz.test_care_fields import authored_save
 from tools.babyz import care_fields
 from tools.babyz.care_fields import fed_copy, read_care_fields
 from tools.babyz.entry_animation import CRIB_GROUPS, CRIB_LIFTS, SLEEP_CUES, SNORE_ACTIONS, chair_frames, vocal_actions
-from tools.babyz.nursery_crib import crib_attribute, energy_output
+from tools.babyz.nursery_browser import saved_baby_identity
+from tools.babyz.nursery_crib import crib_attribute, crib_toy_attribute, energy_output
 
 LAYERED_CHANCE = (("startBlockChance1", (50,)), ("playLayeredAction3", (109, 1, 0)), ("endBlock0", ()),
                   ("startBlockElse0", ()), ("playLayeredAction3", (110, 1, 0)), ("endBlock0", ()))
@@ -97,6 +98,10 @@ class CribPageTests(unittest.TestCase):
         live = '<script type="application/json" id="baby-live">{"groups":[["crib-sit-0",5691,{}]]}</script>'
         self.assertEqual(crib_attribute(live), crib_attribute('<g id="crib-sit-0" data-states="24,24">'))
 
+    def test_toy_drop_area_follows_the_front_without_using_the_baby_ledges(self):
+        frame = {"left": 100, "top": 190, "width": 250, "height": 115}
+        self.assertEqual(crib_toy_attribute(frame), ' data-crib-drop="100,40,350,280"')
+
     def test_the_energy_line_starts_from_the_save_or_from_the_fresh_brain_value(self):
         self.assertEqual(energy_output(), '<output id="baby-energy" aria-live="polite" data-energy="50" '
                                           'data-brain3="0">Energy: 50</output>')
@@ -111,7 +116,8 @@ class CribPageTests(unittest.TestCase):
             with self.subTest(energy=energy), self.assertRaises(AssetError):
                 fed_copy(save, energy=energy)
         with TemporaryDirectory() as folder:
-            source, copy = Path(folder) / "source.baby", Path(folder) / "copy.baby"
+            source = Path(folder) / f"{saved_baby_identity(save)[0]}.baby"
+            copy = source.with_name("copy-" + source.name)
             source.write_bytes(save)
             with patch("sys.argv", ["care_fields", str(source), str(copy), "--energy", "20"]):
                 care_fields.main()

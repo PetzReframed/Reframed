@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Tuque Hat.clo",
+  "origin": "installation",
+  "size": 110927,
+  "sha256": "95ca20cdedbdeb76ac41a0798877c1ec424742f1a02b9de603badad6aa6480de",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 19576
+    },
+    "sha256": {
+      "pe/headers.bin": "7ff8704f97c050a9ebf3bb27e262f256cd9d4e98c745e889a0cd20501bbc73bf",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "05ea720d1fcf8a6490e88a08d59d20990769227258923906fb98d2c314760b3d",
+      "pe/.data.bin": "8b4ffeaf98ecfbac1d8a1bf030a796f8410651a587c3146b92e4654322bb003c",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "06e549e0b0ee87a66b7752084a8b57e98c4974417f4eb49c6b3a44d2e588878a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HAT_TUQUE", "language": 1033, "codepage": 0, "rva": 33584, "size": 10495, "sha256": "6130dedd5ba4e05e8c9a57714ab6fd04202995c117cb49583fb36bcce2bf794a", "kind": "lnz", "file": "lnz/CLOT_HAT_TUQUE.clz"},
+    {"type": "FLH", "name": "CLOT_HAT_TUQUE_AWAY", "language": 1033, "codepage": 0, "rva": 44080, "size": 212, "sha256": "f6827cbf3992bc56cfdfe64591b86bc9448634aec9d8ee09c9413ef2ba49d662", "kind": "filmstrips", "file": "filmstrips/CLOT_HAT_TUQUE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HAT_TUQUE_AWAY", "language": 1033, "codepage": 0, "rva": 44296, "size": 7744, "sha256": "2b69332209f12f49fceb127d42b01d30b83fe7610051a13188f2b8c4fb355b1f", "kind": "filmstrips", "file": "filmstrips/CLOT_HAT_TUQUE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HAT_TUQUE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "cf058da2d6d6993ca93143da890a6ef561f12a62b04bb98329d740dca8625167", "size": 8822, "width": 44, "height": 176, "bits": 8, "head": "424d762200000000000036040000280000002c000000b00000000100080000000000401e000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HAT_TUQUE", "language": 1033, "codepage": 0, "rva": 52040, "size": 58, "sha256": "fa040640101162ac685e90732bd5f297432b2187cdd2dacf5382bb0aeb2a44cb", "kind": "text", "file": "text/BEVENT_CLOT_HAT_TUQUE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HAT_TUQUE", "language": 1033, "codepage": 0, "rva": 52104, "size": 63, "sha256": "3feb2913e96e890222d29d7410340780a6912ec0476997ecd1f0237882bb299d", "kind": "text", "file": "text/SOUNDS_CLOT_HAT_TUQUE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 52168, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 52248, "size": 96, "sha256": "c65c275007902d64b1286f4f6c43d56560a647dac550e551abced7f93f0a9f5d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33504, "size": 76, "sha256": "f03e929eae72e74e870326d91b81018308620dc5b5da72fbbc9357a2c723949a", "kind": "load info", "file": "load info.json"}
+  ]
+}

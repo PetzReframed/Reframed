@@ -433,6 +433,24 @@ class WalretGrubRewardTests(unittest.TestCase):
         self.assertEqual(result['updates'], '7')
         self.assertEqual(moves, [jar, (500, 360), jar])
 
+    def test_grub_offer_counts_the_start_of_the_walk_after_a_skid(self):
+        # The Jar wait samples 320 updates. The new walk starts at 370, but the
+        # first locomotion frame is too late to start another 160-update wait.
+        def until(predicate, description):
+            path = [(259, '14,24'), (289, '14,25'), (308, '14,27'), (369, '7,23'),
+                    (370, '14,24'), (469, '14,25'), (529, '14,25'), (530, '14,25')]
+            for tick, state in path:
+                data = dict(creature='1024,685,1134,803', states=state, cursor='1000', updates=str(tick))
+                if predicate(data):
+                    self.assertEqual(tick, 530)
+                    return data
+            self.fail(description)
+
+        def move(x, y):
+            self.fail('The hand must stay on the floor while Walret follows it.')
+
+        self.assertIsNone(checker.approach_walret_jar(move, (1184, 695), until))
+
     def test_sustained_walk_returns_walret_before_offering_a_grub(self):
         moves = []
 
@@ -446,6 +464,27 @@ class WalretGrubRewardTests(unittest.TestCase):
 
         self.assertIsNone(checker.approach_walret_jar(lambda *point: moves.append(point), (1184, 695), until))
         self.assertEqual(moves, [])
+
+    def test_only_a_walk_interrupting_a_funnel_drop_requires_another_pickup(self):
+        def replay(rows):
+            def until(predicate, description):
+                for tick, state, cursor in rows:
+                    out = state != '28,84'
+                    data = dict(updates=str(tick), states=state, cursor=cursor,
+                                egg='WA' if out else '', creature='1100,550,1160,620' if out else '')
+                    if predicate(data):
+                        return data
+                raise TimeoutError(description)
+
+            return checker.walret_return_interrupted(until)
+
+        drop = [(246, '1,35', '1161'), (248, '1,37', '1001'), (252, '1,37', '1000')]
+        walk = [(254, '14,24', '1000'), (352, '14,25', '1000')]
+        self.assertTrue(replay(drop + walk))
+        self.assertFalse(replay(drop + [(262, '28,84', '1000')]))
+        for missed in (walk, drop, drop + [(254, '14,24', '1004')], drop + [(253, '5,21', '1000')] + walk):
+            with self.assertRaises(TimeoutError):
+                replay(missed)
 
     def test_walret_can_switch_to_a_favorite_during_the_approach(self):
         def settled(state, cursor='1004'):

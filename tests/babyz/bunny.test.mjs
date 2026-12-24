@@ -35,6 +35,14 @@ test("the Watering Can takes precedence, then the nearest baby or hand, with the
   assert.equal(find({baby: [500, 0], can: [300, 0], hand: [99.5, 0]}), null);
 });
 
+test("the bunny watches the nearest playmate and flees when any baby gets close enough", () => {
+  const point = [100, 400], babies = [[550, 400], [100, 180], [320, 400]];
+  assert.deepEqual(nearBunny(point, {babies}), {at: [100, 180], flee: false});
+  babies[2] = [150, 400];
+  assert.deepEqual(nearBunny(point, {babies, hand: [100, 450]}), {at: [150, 400], flee: true});
+  assert.deepEqual(nearBunny(point, {babies, can: [100, 130]}), {at: [100, 130], flee: true});
+});
+
 test("the reach depends on the body's turn, including its change at 70", () => {
   for (const [turn, reach] of [[0, 100], [-64, 200], [64, 200], [69, 185], [-70, 128], [128, 28]]) {
     assert.equal(inReach([0, 0], [reach, 0], turn), true);
@@ -101,11 +109,25 @@ test("the yard shares the baby's script functions once, draws on tick 140 and de
   scene.ownerDocument = doc;
   scene.dataset = {};
   scene.querySelector = selector => selector === "#yard-bunny" ? bunny : {dataset: {roomFloors: "0", floorCell: "640"}};
-  let hidden = false, tick;
+  let hidden = false, tick, elapsed = 0;
+  const signals = [];
+  let signalled;
+  scene.addEventListener("babyz-event-to-all", event => {
+    signals.push([event.detail.event, elapsed]);
+    signalled = event.detail.sprite;
+  });
+  const visitors = () => {
+    const sprites = [];
+    scene.dispatchEvent(new CustomEvent("babyz-lesson-visitors", {detail: {sprites}}));
+    return sprites;
+  };
   scene.closest = () => hidden ? {} : null;
   const clock = {
     Math: {random: () => (draws.shift() ?? 99) / 8192},
-    setTimeout(fn, ms) { assert.equal(ms, 1000 / 14); tick = fn; },
+    setTimeout(fn, ms) {
+      assert.equal(ms, 30);
+      tick = () => { elapsed += ms; fn(); };
+    },
   };
   bindBackYard(scene, clock);
   assert.deepEqual(requests, [player]);
@@ -114,16 +136,32 @@ test("the yard shares the baby's script functions once, draws on tick 140 and de
   assert.equal(bunny.attributes.display, "none");
   draws.push(4, 0, 50, 0); // The visit draw precedes the birds and machines.
   tick();
+  assert.equal(elapsed, 4200);
   assert.deepEqual(middle(bunny.dataset.hitRect.split(",").map(Number)), [-200, 470]);
   assert.match(bunny.innerHTML, /<path fill="#ac8765"/);
+  assert.deepEqual(visitors(), []); // Still entirely to the left of the yard.
   tick();
+  assert.equal(elapsed, 4230);
   assert.deepEqual(middle(bunny.dataset.hitRect.split(",").map(Number)), [120, 470]);
+  const [visitor] = visitors();
+  assert.equal(visitor?.concept, 102);
+  assert.deepEqual(visitor.rect, bunny.dataset.hitRect.split(",").map(Number));
+  hidden = true;
+  assert.deepEqual(visitors(), []);
+  hidden = false;
+  // The bunny starts after the sprites have updated on frame 140. Its first signal comes on frame 168.
+  run(27);
+  assert.deepEqual(signals, [[19, 5040]]);
+  assert.equal(signalled, visitor);
   doc.dispatchEvent(new Event("babyz-baby-leave"));
+  assert.deepEqual(visitors(), []);
+  assert.equal(visitor.rect, null);
   assert.equal(bunny.attributes.display, "none");
   assert.equal(bunny.dataset.hitRect, undefined);
   hidden = true;
   draws.push(5);
-  run(279); // Tick 420 while away. No visit draw.
+  run(252); // Tick 420 while away. No visit draw.
+  assert.deepEqual(signals, [[19, 5040]]);
   assert.deepEqual(draws, [5]);
   hidden = false;
   run(140);

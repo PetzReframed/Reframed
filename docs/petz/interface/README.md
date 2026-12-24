@@ -15,6 +15,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 | [Options windows](options-windows.md) | General Options, Screen Saver Options, Behavior Options, Mutation Options, Keybind Options, the keyboard and Options > Cleanup. |
 | [The pet editor (Tools > Basic Petz Editor)](pet-editor.md) | The editor that opens one of the player's pets or a template pet over the whole window while the game is saved and paused: the chooser, the swap and the way back, where the pet's bytes come from, and the editor's tools and limits. |
 | [Petz Photo, postcards and pictures](petz-photo.md) | The Case camera and the Petz Photo dialog, postcards, and how pet pictures are rendered and stored. |
+| [Petz Player for websites](petz-player.md) | Create an interactive HTML player locally and share it without the pet file. |
 | [The pet picture renderer](pet-picture-renderer.md) | The still and animations the rehoming bot posts of a waiting pet, drawn by the editor's preview outside the game: the pose, the choice of animations, the limits, the folder the bot reads, the service and what the pictures leave out. |
 | [Rehoming and sharing between players](rehoming-and-sharing.md) | Rehoming a pet to another player, the suitcase of toys that travels with it, and sending a Vase of flowers to another room. |
 | [The Scene menu](scene-menu.md) | The port's Scene menu with the settings of the room the game is in: Mouse Holes Closed, Disable Ants and Disable Cockroaches. |
@@ -25,10 +26,15 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
+- [Thick outlines formed spikes on Petz Player labels](bugs/port/player-label-outline.md)
+- [Toyz drifted across the pen after a throw](bugs/port/player-toy-motion.md)
+- [Restore Original Colors left painted fur looking different](bugs/port/restore-painted-coats.md) (port, fixed).
 - [The browser menu opened over the Toy Case menu](bugs/port/toy-case-context-menu.md)
 - [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)
 
+- [Saved pet pictures could show the wrong body size or coat](bugs/port/saved-coat-preview.md)
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
+- [The Test Pen started at the saved age after selecting Child or Adult](bugs/port/editor-trial-age.md)
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
 - [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md)
 
@@ -83,6 +89,7 @@ describes how room cropping follows the available browser or desktop window.
 | [A minimized game stayed hidden until the page was reloaded](bugs/port/minimized-game-stayed-hidden.md) | A minimized window had no way back. |
 | [Go To after deleting a playscene stopped the game](bugs/port/go-to-after-deleting-a-playscene-stopped-the-game.md) | The window place that the deleted room empties was not kept. |
 | [Go To put the home scenes above their separator](bugs/port/go-to-put-the-home-scenes-above-their-separator.md) | The scene rows were inserted at fixed places instead of after the first separator. |
+| [A shared pet could disappear while being adopted](bugs/port/shared-pet-lost-during-adoption.md) | A visit could end during adoption, and server acceptance deleted the offered file before the browser saved it. |
 | [Entering the Adoption Center with the tips Banner stopped the game](bugs/port/entering-the-adoption-center-with-the-tips-banner-stopped-the-game.md) | The tips Banner's +208 had no answer. |
 | [Turning off on-screen tips stopped the game](bugs/port/turning-off-on-screen-tips-stopped-the-game.md) | The Banner's move to the Crib asked the host for missing services. |
 | [A Bunny cat or Pig dog stopped the game where its icon is shown](bugs/port/bunny-cat-or-pig-dog-icon-stopped-the-game.md) | LoadBitmapA served only the executable's bitmaps. |
@@ -93,6 +100,7 @@ describes how room cropping follows the available browser or desktop window.
 | [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) | The search button was not placed with the Case's frame. |
 | [The port's Case buttons were drawn over toys and pets in front of the Case](bugs/port/case-buttons-drawn-over-toys-and-pets.md) | The magnifier and the gear were page elements over the whole game picture. |
 | [Pet pictures and photos had a black background](bugs/port/pet-pictures-had-a-black-background.md) | XFillRect read a palette copy that stayed zero. |
+| [Missing adoption dates showed January 1, 1970](bugs/port/missing-adoption-dates.md) | Undated editor pets now use their first save in the Petz folder. |
 | [Report a Bug... showed no introduction](bugs/port/report-a-bug-showed-no-introduction.md) | The statement that adds it sat inside a comment. |
 | [Portraits were drawn without the native full depth sort](bugs/port/portraits-drawn-without-the-full-depth-sort.md) | The renderer read +78e8 as zero during portrait capture. |
 | [Growing up part of a litter stopped the game at the Growing Up message](bugs/port/growing-up-part-of-a-litter-stopped-the-game.md) | Grow up grew one dependent at a time, and a litter restored with its first kitten still young left the dialog's first portrait at index -1. |

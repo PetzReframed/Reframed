@@ -26,17 +26,18 @@ function fixture(){
 function color(f,n){const mapped=f.world.global663388[n===255?244:n===0?245:n===8?7:n===9?248:n];return '#'+[2,1,0].map(c=>f.world.global662cd8[mapped*4+c].toString(16).padStart(2,'0')).join('');}
 test('clipped flat outlines match independent pixel masks across fuzz, insets and all clipping sides',()=>{
  const f=fixture(),before=f.draws();let cases=0;
- for(const [x,y] of [[-16,-16],[-16,-6],[-6,-16],[5,5],[-6,8],[-6,-6],[12,0],[-24,0]])for(const outline of [-1,2,4,9])for(const fuzz of [0,3]){
-  const parentFuzz=fuzz?4:0,parentOutline=outline===4?3:-1;f.parent.fieldc=parentFuzz;f.parent.field1c=parentOutline;
-  Object.assign(f.child,{field20:80+x,field24:75+y,field28:90+x,field2c:85+y,fieldc:fuzz,field1c:outline});f.s.field94.fill(0);
-  const reference=rasterNativeClippedCircle({parent:{radius:12,fuzz:parentFuzz,outline:parentOutline},geometry:{extent:10,bounds:{left:x,top:y,right:x+10,bottom:y+10}},material:{fuzz,outline,color:color(f,2),outlineColor:color(f,8)},lookup:f.lookup});
+ for(const [x,y] of [[-16,-16],[-16,-6],[-6,-16],[5,5],[-6,8],[-6,-6],[12,0],[-24,0]])for(const outline of [-4,-3,-2,-1,0,1,2,4,9])for(const fuzz of [0,3]){
+  const parentFuzz=fuzz?4:0,parentOutline=outline===4?3:outline===0?-3:-1;f.parent.fieldc=parentFuzz;f.parent.field1c=parentOutline;
+  const edge=outline===-4||outline===-3?-1:8;
+  Object.assign(f.child,{field20:80+x,field24:75+y,field28:90+x,field2c:85+y,fieldc:fuzz,field1c:outline,field8:edge});f.s.field94.fill(0);
+  const reference=rasterNativeClippedCircle({parent:{radius:12,fuzz:parentFuzz,outline:parentOutline},geometry:{extent:10,bounds:{left:x,top:y,right:x+10,bottom:y+10}},material:{fuzz,outline,color:color(f,2),outlineColor:edge<0?null:color(f,8)},lookup:f.lookup,paint:true});
   const result=f.api.draw(f.s,f.child),expected=new Uint8Array(f.s.field94.length);assert.equal(result,reference!==null,`${x},${y} outline${outline} fuzz${fuzz}`);
   if(reference)for(let row=0;row<reference.height;row++)for(let col=0;col<reference.width;col++){
    const at=(row*reference.width+col)*4;if(reference.data[at+3])expected.set([reference.data[at+2],reference.data[at+1],reference.data[at]],((149-(75+reference.offsetY+row))*160+80+reference.offsetX+col)*3);
   }
   assert.deepEqual(f.s.field94,expected,`${x},${y} outline${outline} fuzz${fuzz}`);cases++;
  }
- assert.equal(cases,64);assert.equal(f.draws(),before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ assert.equal(cases,144);assert.equal(f.draws(),before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
 test('zero and negative child thickness retain the native forced left-edge pixel',()=>{
  const f=fixture();Object.assign(f.child,{field20:76,field24:71,field28:84,field2c:79});
@@ -57,20 +58,21 @@ test('clipped textures compose real placement and source locks with independent 
  const image=createNativeTextureImages(f.world),source=createNativeTextureDataStorage(f.alloc(0x184));image.constructData(source,null,texture.field4);texture.field134=source;source.field17c=128;source.field180=128;
  const memory=createNativeRawMemory(f.world);memory.allocate(source.field134,65536,2);const pixels=memory.lock(source.field134,0,0);
  const indexAt=(x,y)=>(x%16+(y%16)*3)%15;for(let y=0;y<256;y++)for(let x=0;x<256;x++)pixels[y*256+x]=indexAt(x,y);memory.unlock(source.field134);
- f.child.field10=texture;f.child.field14=250;f.child.fieldc=3;f.child.field1c=4;f.parent.fieldc=4;f.parent.field1c=3;
+ f.child.field10=texture;f.child.field14=250;f.child.fieldc=3;f.parent.fieldc=4;f.parent.field1c=3;
  const before=f.draws();
- for(const [x,y] of [[-16,-6],[-6,8],[-6,-16],[-6,-6]])for(const selective of [0,1]){
+ for(const [x,y] of [[-16,-6],[-6,8],[-6,-16],[-6,-6]])for(const selective of [0,1])for(const outline of [-2,0,1,4]){
+  f.child.field1c=outline;
   f.child.flag18=selective;Object.assign(f.child,{field20:80+x,field24:75+y,field28:90+x,field2c:85+y});f.s.field94.fill(0);
   const rgba=new Uint8ClampedArray(16*16*4);for(let row=0;row<16;row++)for(let col=0;col<16;col++){
    let value=indexAt(col,15-row);if(!selective||value<10)value=(value+250)&255;const at=(row*16+col)*4,palette=f.world.global662cd8;
    rgba.set([palette[value*4+2],palette[value*4+1],palette[value*4],255],at);
   }
-  const reference=rasterNativeClippedCircle({parent:{radius:12,fuzz:4,outline:3},geometry:{extent:10,bounds:{left:x,top:y,right:x+10,bottom:y+10}},material:{fuzz:3,outline:4,color:color(f,2),outlineColor:color(f,8)},lookup:f.lookup,source:{width:16,height:16,data:rgba}});
+  const reference=rasterNativeClippedCircle({parent:{radius:12,fuzz:4,outline:3},geometry:{extent:10,bounds:{left:x,top:y,right:x+10,bottom:y+10}},material:{fuzz:3,outline,color:color(f,2),outlineColor:color(f,8)},lookup:f.lookup,paint:true,source:{width:16,height:16,data:rgba}});
   assert.equal(f.api.draw(f.s,f.child),reference!==null);const expected=new Uint8Array(f.s.field94.length);
   if(reference)for(let row=0;row<reference.height;row++)for(let col=0;col<reference.width;col++){
    const at=(row*reference.width+col)*4;if(reference.data[at+3])expected.set([reference.data[at+2],reference.data[at+1],reference.data[at]],((149-(75+reference.offsetY+row))*160+80+reference.offsetX+col)*3);
   }
-  assert.deepEqual(f.s.field94,expected,`texture ${x},${y}, selective${selective}`);assert.equal(source.field134.fieldc,0);
+  assert.deepEqual(f.s.field94,expected,`texture ${x},${y}, selective${selective}, outline${outline}`);assert.equal(source.field134.fieldc,0);
  }
  assert.equal(f.draws(),before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });

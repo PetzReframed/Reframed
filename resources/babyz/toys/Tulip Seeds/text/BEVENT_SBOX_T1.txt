@@ -1,0 +1,1 @@
+Place the seeds of this flower in the ground to grow Tulips.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	70	0

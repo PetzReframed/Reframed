@@ -167,46 +167,53 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
  let cacheFull=false,streamWrites=true;
  async function storeVerified(cache,url,bytes,sha256){
   if(!cache||cacheFull)return false;
-  let finishBody;
+  let releaseSource;
   try{return await cacheCall(async guard=>{
    if(cacheFull)return false;
    try{
     const options={headers:{'Content-Type':'application/octet-stream',[VERIFIED]:sha256}};
-    let response;
+    let response,controller,complete=false;
     if(streamWrites&&privateNetworkBytes&&bytes instanceof ArrayBuffer&&!bytes.resizable&&bytes.byteLength>=256*1024&&typeof ReadableStream==='function'){
      // A BufferSource Response eagerly snapshots the entire packet. Only the
      // native transport owns these network bytes until this write returns.
      // Queue independent chunks on demand; the loader can then transfer the
      // original even when a timed-out cache write still holds delivered chunks.
-     let source=new Uint8Array(bytes),position=0,controller;
+     let source=new Uint8Array(bytes),position=0;
+     releaseSource=()=>{source=null;};
      try{const stream=new ReadableStream({
       start(value){controller=value;},
       pull(value){
+       // A pending write outlived its deadline. Reject a late pull instead
+       // of handing the cache a truncated packet with a verified header.
+       if(!source){controller=null;value.error(new DOMException('Cache write interrupted.','AbortError'));return;}
        const end=Math.min(position+64*1024,source.length);
        value.enqueue(source.slice(position,end));position=end;
-       if(end===source.length){value.close();source=null;controller=null;}
+       if(end===source.length){complete=true;value.close();source=null;controller=null;}
       },
       cancel(){source=null;controller=null;}
      },{highWaterMark:0});
-     finishBody=()=>{source=null;if(controller){controller.error(cacheUnavailable);controller=null;}};
      const candidate=new Response(stream,options);if(candidate.body===stream)response=candidate;
      }catch{/* Older Response implementations accept only a BufferSource here. */}
      if(!response)streamWrites=false;
     }
-    if(response){
-     try{await cache.put(url,response);}
-     catch(error){
-      if(error?.name!=='TypeError')throw error;
-      guard();streamWrites=false;finishBody?.();
-      await cache.put(url,new Response(bytes,options));
+    try{
+     if(response){
+      try{await cache.put(url,response);if(complete)return true;}
+      catch(error){if(error?.name!=='TypeError')throw error;}
+      guard();streamWrites=false;
      }
-    }else await cache.put(url,new Response(bytes,options));
+    }finally{
+     // Once put has settled, erroring an abandoned reader can surface as
+     // an unrelated unhandled rejection in the application worker.
+     controller?.close();
+    }
+    await cache.put(url,new Response(bytes,options));
     return true;
    }catch(error){
     if(error?.name==='QuotaExceededError')cacheFull=true;
     throw error;
    }
-  })===true;}finally{try{finishBody?.();}catch{/* Disposal cannot replace the transport result or abort reason. */}}
+  })===true;}finally{releaseSource?.();}
  }
  let cachePromise;
  function packetCache(){

@@ -43,12 +43,11 @@ export function bindDiaperGenie(genie, getStorage) {
     genie.dispatchEvent(new Event(next ? "babyz-diaper-genie-open" : "babyz-diaper-genie-close", {bubbles: true}));
   }
   // DiaperGenie::GetDropTest answers for a sprite whose draw point lies in the genie's draw rectangle, widened by 5
-  // pixels on each side and by 90 below: 2 for a dirty diaper and 1 for any other sprite, which stays where the hand
-  // let it go (Clothes Closet RVA 0x16a0-0x1767). The page asks only for a dirty diaper
-  // (babyz/clothing.md#the-diaper-genie-on-the-pages).
-  function takes([x, y]) {
+  // pixels on each side and by 90 below (Clothes Closet RVA 0x16a0-0x1767). Return the bottom of the drawn frame
+  // for sorting, without the 90 extra pixels used to test a drop.
+  function dropBottom([x, y]) {
     const [left, top, right, bottom] = bounds(state ? open : shut);
-    return x >= left - 5 && x < right + 5 && y >= top && y < bottom + 90;
+    if (x >= left - 5 && x < right + 5 && y >= top && y < bottom + 90) return bottom;
   }
   // The draw point of a dirty diaper in the hand: the middle of its shown frame, each sum halved toward zero
   // (XSprite::GetDrawPoint, VA 0x42c6f7-0x42c718).
@@ -62,17 +61,22 @@ export function bindDiaperGenie(genie, getStorage) {
   }
   // While the hand carries a sprite, the genie's RunClicks asks its own drop test, and an answer of 2 opens a shut
   // genie. Nothing shuts it when the diaper moves away again (Clothes Closet RVA 0x1c5e-0x1cf2). The page asks at each
-  // move of the hand. The banner line the opening sets is left out: the pages have no banner.
+  // move of the hand. The opening event also tells the house banner to show the disposal hint.
   doc.addEventListener("pointermove", () => {
     const point = state ? null : heldDiaperPoint();
-    if (point && takes(point)) change(1);
+    if (point && dropBottom(point) !== undefined) change(1);
   });
   // A dirty diaper let go gently in the drop rectangle goes inside: MoveAlpoInside deletes it, shuts the genie and
   // plays its closing (Clothes Closet RVA 0x1770-0x17de).
   scene.addEventListener("babyz-genie-drop", event => {
-    if (!takes(event.detail.point)) return;
+    if (dropBottom(event.detail.point) === undefined) return;
     event.preventDefault();
     change(0);
+  });
+  // For anything else the genie answers 1. RunClicks stops asking sprites behind it and releases the toy
+  // normally (VA 0x6409e6-0x640afc). Leave the closet test in front of the genie to closet.mjs.
+  scene.addEventListener("babyz-closet-drop", event => {
+    event.detail.genieBottom = dropBottom(event.detail.point);
   });
   // A new press on the genie while the hand holds nothing opens it when shut and shuts it when open (Clothes Closet RVA
   // 0x1ab0-0x1c20). The page takes the press on the shown frame. The keyboard presses it with Enter or Space.

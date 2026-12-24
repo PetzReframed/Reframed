@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Adpt\Sounds
+AdptButt01.wav

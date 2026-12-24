@@ -266,6 +266,7 @@ export function createNativeWorldUpdate(shell, world) {
       const antWait=world.nativeBackyardAnts?.sceneGate(destination);if(antWait)yield antWait;
       world.nativeBackyardAnts?.reset();
       world.nativeSandstorm?.reset();
+      world.nativeRareWeather?.reset();
       changeRoomSet?.leaving?.();
       // Port addition: a scene change closes the Case search (browser-case-search.js).
       if (world.nativeCaseSearch) world.nativeCaseSearch.close();

@@ -14,20 +14,25 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.scp import Expression, ScpFile, command_table, motion_frames
+from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names, room_records
 from tools.babyz.entry_animation import transition_action
 from tools.babyz.nursery_browser import (DRUM_SOUNDS, GROUND_SOUNDS, PIANO_SOUNDS, PLASTIC_DROP, PLASTIC_PICKUP,
-                                         RATTLE_SOUNDS, STAR_BALL_PICKUP, filmstrip_group, room_grounds)
+                                         RATTLE_SOUNDS, STAR_BALL_PICKUP, filmstrip_group, room_grounds,
+                                         saved_toy_placements)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import centering_offset, named_frame
+from tools.babyz.program import script_source
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_inventory import coff_symbols, host_table, sound_paths
-from tools.babyz.room_preview import ROOMS, room_module
+from tools.babyz.room_preview import ROOMS, room_module, toy_layer
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -80,6 +85,21 @@ EXE_CODE = (
     # first offered keeps the shell counter as that time.
     (0x556c90, "6a638b85d4fcffff50"), (0x556ce5, "ff5210"), (0x556e6d, "c7813454000000000000"),
     (0x556fa5, "8b917c060000899034540000"),
+    # RunClicks sets the cursor as the holder (slot +0x290). A normal toy taken from elsewhere
+    # goes to the current Area through MoveAlpoToHere. Its host at +0x43f0 is not the cursor.
+    (0x640643, "a1a0717c00508b8d18ffffff81e9503b00008b9518ffffff8b82b0c4ffffff9090020000"),
+    (0x6406b2, "8b82f0430000"), (0x6406cd, "6a0068d0b877006848b777006a008b458850"),
+    (0x6406f9, "8b0d20747c00894d808b9508ffffff3b5580743d"),
+    (0x640727, "ff923802000083f8ff75186aff8b8518ffffff2d503b000050b910747c00e82933fbff"),
+    (0x5f3c06, "8b55a08b42108945b48b4d0c518b5508528b4db4e87d2affff"),
+    # IsSpriteInContainer1 checks the host for AlpoSprite. An Area fails this cast so
+    # the unrooted offer reaches goal 23's phase 1. A hit sets the velocity before SetUsed.
+    (0x5d6571, "8b88f0430000"), (0x5d658c, "6a0068a8b777006848b777006a008b4df451e83bea0d00"),
+    (0x5d65b2, "837de400745e"), (0x5d661e, "ff923403000025ff00000085c07509c745d800000000eb07"),
+    (0x54af1c, "ff906004000025ff00000085c07532"), (0x54af89, "8b450cc7403c01000000eb65"),
+    (0x55fc50, "ff9274030000"), (0x55fc80, "ff9254030000"),
+    # In an Area, SetUsed without UsedA clears the holder.
+    (0x6430b4, "741d8b5508526a008b45d88b108b4dd8ff9290020000"),
     # IsSpriteInFrontOfMyFace measures from universal ball 1 and needs a facing within 100 units, a distance of at most
     # 200 and an angle to the sprite within 40 units of the facing.
     (0x58dbcc, "6a018b45a48b108b4da4ff9254010000"), (0x58dceb, "ff907c040000"),
@@ -102,6 +122,8 @@ EXE_CODE = (
     # BabyStateReachOutForCursorHeldSprite: GetNearestActionForCorePose(0), 433 in a chair, 1 at a 25 percent chance ...
     (0x55de93, "6a008b45e48b108b4de4ff92940900008945e0837de8007409c745e0b1010000eb29ff152c846c00c1f80299b964000000f7f9"
                "33c083fa190f9cc025ff00000085c07407c745e001000000"),
+    # ... then 1 for concept 96 with no interactor, or for the active goal 21 with one ...
+    (0x55df08, "83b9cc740000607507c745e001000000eb24"), (0x55df2e, "ff500c837804157507c745e001000000"),
     # ... and for 3, 2, 433 and any other the reach action at 0x5420, the reach state at 0x7624, the grab action at 0x7628
     # and the end state at 0x762c.
     (0x55df3e, "8b4de0898d24feffff83bd24feffff02745383bd24feffff03741181bd24feffffb10100007474e9a50000008b55e4c782205400"
@@ -207,15 +229,24 @@ EXE_CODE = (
     (0x54b20c, "6a018d45d8508b4de8518b55f08b028b4df0ff9018070000"), (0x54b531, "8b0da0717c00"),
     (0x54b6f2, "8b4d0cc74168000000008b550cc7426c00000000"), (0x54b70e, "c74044020000008b0da0717c00"),
     # FindABabyOrWallToThrowAt needs a held sprite of kind 6 (GetAdjValue(0), slot +0x238) and notes one of type 28
-    # (adjective 2). In its loop over the babies it passes over the thrower, draws percentChance(50) (slot +0x394) for
-    # each other baby, and draws again, skipping the baby on a failed draw, only with its third argument clear. With
-    # that argument set it returns after the loop.
+    # (adjective 2). A turn above -15 allows the left, below 15 the right. For each baby in the host list except
+    # the thrower, percentChance(50) picks universal ball 1 or 16 (MapFromUBall and GetBallPoint). The ball must
+    # lie more than 100 pixels to an allowed side. The third argument skips the second draw and the wall search.
+    # Each match sets a target and an initial point. The jump at 0x5cc203 continues the loop.
     (0x5cb8a5, "6a008b45088b108b4d08ff923802000083f806740732c0"),
     (0x5cb961, "6a028b45dc8b108b4ddcff923802000083f81c75068b45dc8945e0"),
+    (0x5cb991, "ff907c04000033c983f8f10f9fc1884dc8"), (0x5cb9b7, "ff927c04000033c983f80f0f9cc1884dcc"),
+    (0x5cba80, "6a006a088b9534ffffff528d45d0508b8d38ffffff51e85589e8ff"),
     (0x5cbb18, "8b4dec8b55d08b048a3b8570feffff0f84d6060000"),
     (0x5cbb59, "6a328b8570feffff8b108b8d70feffffff9294030000"),
+    (0x5cbb6f, "25ff000000f7d81bc024f183c010508b856cfeffff8b108b8d6cfeffffff9254010000"),
+    (0x5cbbb6, "ff926c0100008b088b5004894dc08955c4"),
+    (0x5cbbd5, "c745bc640000008b45c825ff00000085c074138b4de42b4dbc394dc07d088b55c08955b4eb1d"),
+    (0x5cbbfb, "8b45cc25ff00000085c074118b4de4034dbc394dc07e068b55c08955b4"),
     (0x5cbc38, "8b4d1081e1ff00000085c975236a328b9570feffff8b028b8d70feffffff909403000025ff00000085c00f849b050000"),
-    (0x5cc208, "8b4d1081e1ff00000085c97471"),
+    (0x5cbc68, "8b4dec8b55d08b048a898520ffffff8b4d0c8b9520ffffff3b510c0f84a9000000"),
+    (0x5cbd32, "c645f0018b8d70feffff8b55b48991807400008b45b8898184740000"),
+    (0x5cc203, "e9eff8ffff"), (0x5cc208, "8b4d1081e1ff00000085c97471"),
     # BabyPlanPlayWithHeldSprite::Execute plays that metascript through PlayScript3 (slot +0x814).
     (0x572555, "8b450c8b4828518b55f88b028b4df8ff9014080000"),
     # Its step 0 resets the locomotion variables (slot +0x858), sets the range of turns to -64 and 64 (fields 0x460c and
@@ -270,6 +301,7 @@ EXE_CODE = (
     (0x5788f5, "8b4d0c8b512433c03b15108c7c000f94c025ff00000085c074226a048b4d0c518b55ec8b8afc4500008b45ec8b90fc450000"
                "8b02ff5068"),
     (0x578931, "8b4d0cc6818c000000006a008b55ec8b028b4decff90240500006a008b4dec8b118b4decff9214050000"),
+    (0x5789b3, "ff50408bf08d4db8518b55ec8b028b4decff50408b0e33d2"),
     (0x5789cb, "3b080f9cc28855e48b45ec508b4dec8b118b4decff927c0400008945e8837de8007e0c8b45e425ff00000085c07513837de8"
                "007d2f8b4de481e1ff00000085c975226a048b550c528b45ec8b88fc4500008b55ec8b82fc4500008b10ff5268e9c70c0000"),
     (0x578a2f, "8b45ec8b108b4decff92580800008b45ecc7802c4600000b0000008b4de481e1ff000000f7d91bc983e12883c1e28b55ec89"
@@ -347,6 +379,7 @@ EXE_CODE = (
                "9cc1884df8"),
     (0x55fd3e, "8b9560ffffff8b821c5400008945ac837dac000f84e00500008b8d60ffffff8b911c54000033c03b15108c7c000f95c025ff"
                "00000085c00f84bc0500006a008b4d088b118b4d08ff923802000083f8060f85a3050000"),
+    (0x55fda9, "8b821c54000089855cffffff8d4dd0518b955cffffff8b028b8d5cffffffff50408b088b5004894de08955e4"),
     (0x55fdf5, "8b45f425ff00000085c074088b4dec3b4de07f1d8b55f881e2ff00000085d20f841d0500008b45ec3b45e00f8d11050000"),
     (0x55fe26, "8b8d60ffffff8b55e08991807400008b45e48981847400008d4dc0518b55e88b028b4de8ff50408b088b50048b8560ffffff"
                "89888874000089908c7400008b8d60ffffffc7819074000000000000"),
@@ -372,6 +405,14 @@ EXE_CODE = (
     (0x5577c0, "8b8514fdffff8b8d14fdffff8b90907400003b91947400000f8c550200008b8514fdffffc78090740000ffffffff"),
     (0x557821, "c682ad3d000001"), (0x6c8b40, "0000000000004e40"), (0x6cae98, "000000000000e03f"),
     (0x649406, "8a91ad3d000085d20f84f80400008b854cffffffc680ad3d0000006a018b8d4cffffff8b118b8d4cffffffff9200020000"),
+    # AlpoSprite::RunUpdate checks collisions before physics. The toy centre must lie in the other
+    # baby's drawing. Skip the thrower. ProjectPoint of a signed rand2(105, 128) and length 40
+    # replaces the velocity, then foley type 1 and the victim's thrower link follow.
+    (0x6410e5, "ff90e4020000"), (0x6411ce, "ff9098030000"),
+    (0x649519, "ff5240"), (0x649538, "ff5038"), (0x6495a3, "8b82c43d0000"), (0x6495b5, "3b458c0f84d3020000"),
+    (0x6495cc, "6a2868800000006a69e88bfbeaff"), (0x6495ef, "ff929403000025ff000000f7d81bc083e002"),
+    (0x6495fe, "83e00283c0ff0faff0568d45dc50e890f7eaff"), (0x64962e, "ff92740300006aff6a01"),
+    (0x649646, "ff9284030000"), (0x64968b, "8b88c43d0000518b4d8881c1bc510000"), (0x649695, "81c1bc510000e85088fcff"),
     (0x6497f9, "8b91c43d0000899570ffffff8b8570ffffffc680dc51000001"),
     (0x58e615, "c78290740000ffffffff8b45a48b88ac740000894dd4837dd40074228b55d08955a08b45a48b88ac740000894da06a018b55"
                "a08b028b4da0ff9000020000"),
@@ -396,7 +437,8 @@ EXE_CODE = (
     # 0x4614 and 0x4608) and goes to the target with LocomoteToSprite1. Step 1 fails the plan for a baby that holds
     # nothing and asks for a kept word (VocalizationToken::IsSet, 0x5993e8) at a percent draw below 1 (slot +0x5a8).
     # Step 2 goes to step 8, or for a kept word at a percent draw below 80 to step 4, pushing event 26 to a target that
-    # is a baby (PushEvent, slot +0x410, GetIsBaby, slot +0x1c). Step 4 asks for the kept word and watches the target
+    # is a baby (PushEvent, slot +0x410, GetIsBaby, slot +0x1c). For the cursor the jump at 0x569316 lands on
+    # the push of step 4 at 0x569348, skipping only PushEvent. Step 4 asks for the kept word and watches the target
     # with the sitting action (slots +0x994 and +0x840), step 6 goes back to step 4 at a percent draw below 75
     # (SetupGoToStep, slot +0x68), and step 8 clears byte 0x760c and calls DropSprite1(0) (slot +0x7c8). Step 10 goes
     # to step 36 for a target that is not a baby. Step 12 notes the time for the baby target
@@ -584,6 +626,12 @@ PLASTIC_DROPS = ["fo_dropplastic01.wav", "fo_dropplastic02.wav", "fo_dropplastic
 PLAYROOM_FIRETRUCK = (542, 586, 631, 644)
 # The Rattle in the hand and on the floor, in Babyz.exe (babyz/toys.md#the-rattle).
 RATTLE_EXE_CODE = (
+    # GetInvSinAfterTilt reads XBallz +0xbac0. Its constructor rounds 1 / sin(abs(-7) * 2π / 256) to 6.
+    (0x41f470, "558bec51894dfc8b45fc8b80c0ba00008be55dc3"),
+    (0x4842bd, "dd05c8ae6c00dc35508a6c00dd1d68ee7b00"),
+    (0x4839a6, "c782bcba0000f9ffffff"), (0x4839c3, "e834162300"), (0x4839d7, "dc0d68ee7b00"),
+    (0x4839e3, "e81017230083c408dc3de8ae6c00"), (0x4839fc, "e8aff2000083c40889458c8b9564ffffff8b458c8982c0ba0000"),
+    (0x492cd7, "dc1d98ae6c00dfe0f6c401740add4508e8f8222200eb54dd4508e8ee22220083c001"),
     # Sprite_Rattle::Sprite_Rattle holds the toy by ball 0 (field 0x452c), and ToySprite3D::PutToyInHand puts that
     # ball's point (XBallz::GetBallOffset) in the hand.
     (0x6a8125, "c7822c45000000000000"),
@@ -639,11 +687,11 @@ RATTLE_EXE_CODE = (
     # Fudger::DoFudgeModeSwing takes 10 over the length, the target's move since the last one (0x10 less 0x9c) and
     # the roll in radians.
     (0x4af0f4, "db80a8000000dc3dc8bc6c00dd5de48b4dd48b55d48b41102b829c0000008945ecdb4508dc0db8137c00dd5df8"),
-    # The static initializers after Fudger::InternalUpdate store 256 / 2π at 0x7c13a8 and 2π / 256 at 0x7c13b8.
+    # The static initializers after Fudger::InternalUpdate store 256 / 2ֿ€ at 0x7c13a8 and 2ֿ€ / 256 at 0x7c13b8.
     (0x4af476, "dd05508a6c00dc35a8bc6c00dd1da8137c00"), (0x4af497, "dd05a8bc6c00dc35508a6c00dd1db8137c00"),
 )
 RATTLE_CONSTANTS = {0x6cbcc8: 10.0, 0x6cc098: 0.2, 0x6e13b8: 30.0, 0x6cbca8: 2 * math.pi, 0x6c8a50: 256.0,
-                    0x6c8bc8: 0.0, 0x6cae98: 0.5, 0x6d3a98: 20.0}
+                    0x6c8bc8: 0.0, 0x6cae98: 0.5, 0x6d3a98: 20.0, 0x6caec8: 2 * math.pi, 0x6caee8: 1.0}
 # The Rattle's module, by virtual address at its image base 0x10000000.
 RATTLE = "Resource/Toyz/Rattle.toy"
 # GetRestingX and GetRestingY, the same routine, give 0 for Rest(true). For Rest(false) they draw -8 to 8 when an
@@ -673,6 +721,8 @@ RATTLE_CODE = (
     (0x10001350, "83ec08568bf18b8e543a000085c90f84ac0000008b01538d5424085752ff50408b388b58048a86ce330000"),
     # ... toward its x, with the swing's length and damping.
     (0x100013af, "8b86dc3300008b8ed83300008b96d0330000508a86cc330000515250578b3d403000108d8e88020000ffd7"),
+    # The holder's y, divided by XBallz +0xbac0 with signed integer division, drives the YZ fudger.
+    (0x100013da, "8b8edc3300008b96d83300008b86d0330000518a8ecd33000052508bc3518b8e1837000099f7b9c0ba00008d8e4003000050ffd7"),
     (0x10001570, RATTLE_RESTING_TURN), (0x100015d0, RATTLE_RESTING_TURN),
     # GetRestingZ, the roll that Rest aims at, draws -8 + (rand() >> 2) % 17.
     (0x10001630, "ff15e0340010c1f80299b911000000f7f98bc283e808c20400"),
@@ -1085,9 +1135,9 @@ DOLL_POSES = {3: (2, 110), 4: (3, 297), 7: (5, 411), 9: (4, 513), 16: (6, 437)}
 DOLL_TRANSITIONS = {(3, 5): (6, 22), (2, 5): (21, 19), (4, 5): (24, 18), (5, 3): (11, 12), (5, 2): (22, 16),
                     (5, 4): (23, 11), (3, 6): (14, 17), (2, 6): (18, 17), (4, 6): (20, 11),
                     (6, 3): (15, 14), (6, 2): (19, 11), (6, 4): (17, 11)}
-# MapFromUBall's table: universal balls 1, 7, 17 and 20 are balls 63, 91, 70 and 119.
+# MapFromUBall's table includes the two throw targets, head (1) and belly (16).
 UBALL_TABLE = 0x794694
-UBALLS = {1: 63, 7: 91, 17: 70, 20: 119}
+UBALLS = {1: 63, 7: 91, 16: 4, 17: 70, 20: 119}
 # The plan name table, by plan number.
 PLAN_NAMES = 0x7925a8
 PLANS = {2: "bringSpriteToSprite", 23: "pickUpSprite", 27: "playWithHeldSprite", 29: "reachOutForCursorHeldSprite",
@@ -1100,7 +1150,8 @@ ADJECTIVES = {0: "Type", 2: "Toyz", 5: "3D", 7: "Flavor", 8: "Size", 10: "Fricti
 # from the reach state back to them.
 REACH_ACTIONS = {268: (22, 22), 281: (22, 9), 366: (28, 28), 368: (28, 7), 372: (30, 30), 374: (30, 35),
                  460: (46, 46), 462: (46, 44)}
-TRANSITIONS = {(3, 30): 371, (24, 3): 287, (3, 2): 357, (2, 22): 267, (30, 3): 373, (3, 24): 286}
+TRANSITIONS = {(3, 30): 371, (24, 3): 287, (3, 2): 357, (2, 22): 267, (30, 3): 373, (3, 24): 286,
+               (22, 2): 269, (4, 28): 365, (28, 4): 367}
 # The Playroom page's reach groups: their states and frame counts. Transition 287 plays frames 5710 to 5714, 371
 # frames 5559 to 5571, action 372 frames 6106 to 6123 and 373 frames 6092 to 6105.
 REACH_GROUPS = {"reach-24-3-": ("24,3", 5), "reach-3-30-": ("3,30", 13), "reach-": ("30,30", 18),
@@ -1234,7 +1285,9 @@ class Tags(HTMLParser):
         self.tags.append((tag, dict(attrs)))
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the toys.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
+@patch("tools.babyz.closet.closet_names", attic_names)
 class InstalledToyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1254,6 +1307,11 @@ class InstalledToyTests(unittest.TestCase):
             with self.subTest(address=hex(address)):
                 self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
 
+    def test_the_hand_and_the_container_checks_use_different_casts_of_the_host(self):
+        self.assertEqual(self.text(0x77b748 + 8), ".?AVHost@@")
+        self.assertEqual(self.text(0x77b8d0 + 8), ".?AVArea@@")
+        self.assertEqual(self.text(0x77b7a8 + 8), ".?AVAlpoSprite@@")
+
     def test_vtables_hold_the_routines_the_offer_the_reach_and_the_throw_call(self):
         exe = pefile.PE(str(self.game / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase
@@ -1272,41 +1330,6 @@ class InstalledToyTests(unittest.TestCase):
         for adjective, name in ADJECTIVES.items():
             self.assertEqual(self.text(struct.unpack("<I", self.code(ADJECTIVE_NAMES + 4 * adjective, 4))[0]), name,
                              adjective)
-
-    def test_script_holds_the_reach_and_the_play_with_a_held_toy(self):
-        specs = command_table((self.game / "Babyz.exe").read_bytes())
-        master = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "BABY"), specs)
-        for action, states in REACH_ACTIONS.items():
-            self.assertEqual((master.actions[action].start_state, master.actions[action].end_state), states, action)
-        for (start, end), action in TRANSITIONS.items():
-            self.assertEqual(transition_action(master, start, end), action, (start, end))
-        # The table keeps no transition from state 24 to state 30 or from state 3 to state 22, so those reaches start
-        # behind 287 and 371, or behind 357 and 267. Nor one from the reach state to state 24, so action 2 after a
-        # fumble starts behind 373 and 286.
-        self.assertIsNone(transition_action(master, 24, 30))
-        self.assertIsNone(transition_action(master, 3, 22))
-        self.assertIsNone(transition_action(master, 30, 24))
-        # Metascripts 53 and 289 play action 52 or 288 two to five times, or once around action 670.
-        for metascript, action in ((53, 52), (289, 288)):
-            first, second = (master.scripts[offset] for offset in master.actions[metascript].scripts)
-            self.assertEqual([(op.command, op.arguments) for op in first.instructions[1:-1]],
-                             [("playAction2", (action, Expression("rand2", (2, 5))))])
-            self.assertEqual([(op.command, op.arguments) for op in second.instructions[1:-1]],
-                             [("playAction2", (action, Expression("rand2", (0, 1)))),
-                              ("playAction2", (670, Expression("rand2", (1, 3)))),
-                              ("playAction2", (action, Expression("rand2", (0, 1))))])
-
-    def test_saved_rooms_hold_the_toys_adjectives(self):
-        for room, toys in SAVED.items():
-            data = (self.game / f"Resource/Keys/Host {room}'s AlpoInfo.lkv").read_bytes()
-            found = {}
-            for offset in range(0, len(data), 736):
-                name = data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii")
-                adjectives = struct.unpack_from("<39i", data, offset + 0x220)
-                found[name] = (adjectives[2], adjectives[8], adjectives[12], adjectives[34])
-                if (room, name) == ("Playroom", "Rubber Star Ball"):
-                    self.assertEqual(struct.unpack_from("<4i", data, offset + 0x210), PLAYROOM_BALL)
-            self.assertEqual(found, toys, room)
 
     def test_playroom_ball_rolls_on_the_nursery_s_surfaces_and_physics(self):
         tables = {}
@@ -1368,20 +1391,6 @@ class InstalledToyTests(unittest.TestCase):
         self.assertEqual({offset: (slots[offset // 4]["routine"], slots[offset // 4]["inherited"])
                           for offset in BACK_YARD_SLOTS},
                          {offset: (name, True) for offset, name in BACK_YARD_SLOTS.items()})
-        # Global slots 70 to 76 are the sandy contacts and 77 to 83 the wet ones, each recorded in BabyzSnd.dll.
-        listing = PeFile(self.game / "Resource/BabyzRez.dll")
-        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(
-            listing, next(r for r in listing.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL")))[1]]
-        self.assertEqual({ground: [rows[slot] for slot in slots] for ground, slots in GROUND_SOUNDS.items()},
-                         {"wet": [f"fo_wetcontact0{n}.wav" for n in range(1, 8)],
-                          "sandy": [f"fo_sandycontact0{n}.wav" for n in range(1, 8)]})
-        waves = {r.name.upper() for r in PeFile(self.game / "Resource/BabyzSnd.dll").resources if r.kind == "WAV"}
-        for slots in GROUND_SOUNDS.values():
-            for slot in slots:
-                self.assertIn(PureWindowsPath(rows[slot]).stem.upper(), waves)
-        # Of the rooms that carry toys, only the Back Yard's ground sounds, and only sandy.
-        self.assertEqual({room: list(room_grounds(self.game, room)) for room in GROUND_MATERIALS},
-                         {"Attic": [], "Back Yard": ["sandy"], "Clothes Closet": [], "Family Room": [], "Playroom": []})
 
     def test_firetruck_module_draws_its_physics_and_plays_its_own_sounds(self):
         module = pefile.PE(str(self.game / FIRETRUCK))
@@ -1406,14 +1415,6 @@ class InstalledToyTests(unittest.TestCase):
         frames = decode_legacy_filmstrip(truck.get("FLH", "TRUK_F1"), truck.get("FLM", "TRUK_F1"))["frames"]
         self.assertEqual([frame["name"] for frame in frames if frame["name"]],
                          ["GrabbedA", "DroppedA", "RestingA", "UsedA"])
-        # The saved Playroom's Firetruck lies at its first-fill rectangle, with a friction and a bounce of those draws.
-        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
-        record, = [offset for offset in range(0, len(data), 736)
-                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Firetruck"]
-        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_FIRETRUCK)
-        adjectives = struct.unpack_from("<39i", data, record + 0x220)
-        self.assertIn(adjectives[10], range(28, 33))
-        self.assertIn(adjectives[26], range(15, 26))
 
     def test_rattle_turns_rests_tosses_and_shakes_by_the_code_the_page_ports(self):
         for address, expected in RATTLE_EXE_CODE:
@@ -1440,14 +1441,6 @@ class InstalledToyTests(unittest.TestCase):
         # The page's pickup and shake take the four rattles, and its slow drop the two drops.
         self.assertEqual({action: [rows[slot] for slot in slots] for action, slots in RATTLE_SOUNDS.items()},
                          {"pickup": RATTLE_ROWS[2:], "drop": RATTLE_ROWS[:2]})
-        # The saved Playroom's Rattle lies at its first-fill rectangle with the friction 40 and a bounce of that draw.
-        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
-        record, = [offset for offset in range(0, len(data), 736)
-                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Rattle"]
-        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_RATTLE[False])
-        adjectives = struct.unpack_from("<39i", data, record + 0x220)
-        self.assertEqual((adjectives[2], adjectives[7], adjectives[10]), (45, 8, 40))
-        self.assertIn(adjectives[26], range(45, 56))
 
     def test_floor_piano_module_plays_its_keys_by_its_own_code(self):
         module = pefile.PE(str(self.game / PIANO))
@@ -1503,13 +1496,6 @@ class InstalledToyTests(unittest.TestCase):
         bounds = {(frame["left"], frame["top"], frame["right"], frame["bottom"])
                   for frame in (frames[named_frame(frames, name, group)] for group in groups[2:])}
         self.assertEqual(bounds, {(49, 81, 212, 125)})
-        # The saved Playroom's piano lies at its first-fill rectangle, with the adjectives of InitToyExtraCode.
-        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
-        record, = [offset for offset in range(0, len(data), 736)
-                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Floor Piano"]
-        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_PIANO)
-        adjectives = struct.unpack_from("<39i", data, record + 0x220)
-        self.assertEqual({number: adjectives[number] for number in PIANO_ADJECTIVES}, PIANO_ADJECTIVES)
 
     def test_drum_module_lays_its_head_and_beats_by_its_own_code(self):
         module = pefile.PE(str(self.game / DRUM))
@@ -1563,15 +1549,6 @@ class InstalledToyTests(unittest.TestCase):
         rest = named_frame(frames, name, "RestingA")
         self.assertEqual({(frame["left"], frame["top"], frame["right"], frame["bottom"]) for frame in frames[rest:]},
                          {(245, 280, 311, 342)})
-        # The saved Playroom's drum lies at its first-fill rectangle, with the adjectives of InitToyExtraCode.
-        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
-        record, = [offset for offset in range(0, len(data), 736)
-                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Drum"]
-        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_DRUM[False])
-        adjectives = struct.unpack_from("<39i", data, record + 0x220)
-        self.assertEqual({number: adjectives[number] for number in DRUM_ADJECTIVES}, DRUM_ADJECTIVES)
-        for number, values in DRUM_DRAWS.items():
-            self.assertIn(adjectives[number], values, number)
 
     def test_dolls_turn_in_the_hand_and_rest_in_a_chosen_pose_by_sprite_doll_s_code(self):
         for address, expected in DOLL_EXE_CODE:
@@ -1585,7 +1562,7 @@ class InstalledToyTests(unittest.TestCase):
             for offset, expected in slots.items():
                 target, = struct.unpack("<I", exe.get_data(exports[table] - exe_base + offset, 4))
                 self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
-        for doll, (path, code, tables, own, (listing, rows), room, adjectives) in DOLLS.items():
+        for doll, (path, code, tables, own, (listing, rows), _, _) in DOLLS.items():
             with self.subTest(doll=doll):
                 module = pefile.PE(str(self.game / path))
                 base = module.OPTIONAL_HEADER.ImageBase
@@ -1615,29 +1592,14 @@ class InstalledToyTests(unittest.TestCase):
                 own_list = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", listing))
                 self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own_list)[1]],
                                  rows)
-                # No first fill places the Clown Doll. The other five have a matching saved room.
-                if room is None:
-                    continue
-                # The saved rooms keep the adjectives of InitToyExtraCode, and the small dolls a bounce of their
-                # draw, 75 to 85.
-                data = (self.game / f"Resource/Keys/Host {room}'s AlpoInfo.lkv").read_bytes()
-                record, = [offset for offset in range(0, len(data), 736)
-                           if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == doll.encode("ascii")]
-                saved = struct.unpack_from("<39i", data, record + 0x220)
-                self.assertEqual({number: saved[number] for number in adjectives}, adjectives)
-                if 26 not in adjectives:
-                    self.assertIn(saved[26], range(75, 86))
-        specs = command_table((self.game / "Babyz.exe").read_bytes())
-        script = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "DOLL"), specs)
-        for action, (state, frame) in DOLL_POSES.items():
-            pose = script.actions[action]
-            self.assertEqual((pose.start_state, pose.end_state, len(pose.scripts)), (state, state, 1), action)
-            self.assertEqual(motion_frames(script.scripts[pose.scripts[0]]), [frame] * 3, action)
-        for (start, end), (action, count) in DOLL_TRANSITIONS.items():
-            self.assertEqual(transition_action(script, start, end), action, (start, end))
-            self.assertEqual(len(motion_frames(script.scripts[script.actions[action].scripts[0]])), count, action)
-        # Lifted from the pose of action 4, a doll plays frames 390 to 411, the last of them the held pose's.
-        self.assertEqual(motion_frames(script.scripts[script.actions[6].scripts[0]]), list(range(390, 412)))
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltToyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.game = Path(GAME_DIR)
 
     def test_playroom_page_carries_its_first_fill_toys_and_the_reach(self):
         ball = PeFile(self.game / "Resource/Toyz/Rubber Star Ball.toy")
@@ -1714,6 +1676,9 @@ class InstalledToyTests(unittest.TestCase):
                         # So does the Floor Piano, with its size of 100 and its resting frame, the grabbed and dropped
                         # groups and a frame for each key.
                         group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-floor-piano"]
+                        self.assertEqual(group["data-toy-class"], "10044")
+                        fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+                        self.assertEqual({i: fields[i] for i in PIANO_ADJECTIVES}, PIANO_ADJECTIVES)
                         self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
                                          ("Playroom", "floor-piano", str(SAVED["Playroom"]["Floor Piano"][1])))
                         dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
@@ -1751,6 +1716,10 @@ class InstalledToyTests(unittest.TestCase):
                     # Both layouts carry the Drum, at its saved rectangle in the larger one, with its size of 100 and
                     # its resting frame, the grabbed and dropped groups and the frames of a beat.
                     group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-drum"]
+                    self.assertEqual(group["data-toy-class"], "10030")
+                    fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+                    self.assertEqual({i: fields[i] for i in DRUM_ADJECTIVES}, DRUM_ADJECTIVES)
+                    self.assertEqual({fields[i] for i in DRUM_DRAWS}, {-1})
                     self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
                                      ("Playroom", "drum", str(SAVED["Playroom"]["Drum"][1])))
                     dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
@@ -1789,6 +1758,118 @@ class InstalledToyTests(unittest.TestCase):
                           for slot in STAR_BALL_PICKUP], ["dropplain.wav", "dropplain2.wav"])
         own = next(r for r in ball.resources if (r.kind, r.name) == ("TXT", "SOUNDS_BALL_S1"))
         self.assertEqual(sound_paths(ball, own)[1][0].strip().lower(), "ball.wav")
+
+    def test_script_holds_the_reach_and_the_play_with_a_held_toy(self):
+        specs = command_table(script_source(self.game))
+        master = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "BABY"), specs)
+        for action, states in REACH_ACTIONS.items():
+            self.assertEqual((master.actions[action].start_state, master.actions[action].end_state), states, action)
+        for (start, end), action in TRANSITIONS.items():
+            self.assertEqual(transition_action(master, start, end), action, (start, end))
+        # The table keeps no transition from state 24 to state 30 or from state 3 to state 22, so those reaches start
+        # behind 287 and 371, or behind 357 and 267. Nor one from the reach state to state 24, so action 2 after a
+        # fumble starts behind 373 and 286.
+        self.assertIsNone(transition_action(master, 24, 30))
+        self.assertIsNone(transition_action(master, 3, 22))
+        self.assertIsNone(transition_action(master, 30, 24))
+        # Metascripts 53 and 289 play action 52 or 288 two to five times, or once around action 670.
+        for metascript, action in ((53, 52), (289, 288)):
+            first, second = (master.scripts[offset] for offset in master.actions[metascript].scripts)
+            self.assertEqual([(op.command, op.arguments) for op in first.instructions[1:-1]],
+                             [("playAction2", (action, Expression("rand2", (2, 5))))])
+            self.assertEqual([(op.command, op.arguments) for op in second.instructions[1:-1]],
+                             [("playAction2", (action, Expression("rand2", (0, 1)))),
+                              ("playAction2", (670, Expression("rand2", (1, 3)))),
+                              ("playAction2", (action, Expression("rand2", (0, 1))))])
+
+    def test_doll_poses_and_transitions(self):
+        specs = command_table(script_source(self.game))
+        script = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "DOLL"), specs)
+        for action, (state, frame) in DOLL_POSES.items():
+            pose = script.actions[action]
+            self.assertEqual((pose.start_state, pose.end_state, len(pose.scripts)), (state, state, 1), action)
+            self.assertEqual(motion_frames(script.scripts[pose.scripts[0]]), [frame] * 3, action)
+        for (start, end), (action, count) in DOLL_TRANSITIONS.items():
+            self.assertEqual(transition_action(script, start, end), action, (start, end))
+            self.assertEqual(len(motion_frames(script.scripts[script.actions[action].scripts[0]])), count, action)
+        # Lifted from the pose of action 4, a doll plays frames 390 to 411, the last of them the held pose's.
+        self.assertEqual(motion_frames(script.scripts[script.actions[6].scripts[0]]), list(range(390, 412)))
+
+    def test_download_area_ground_sounds(self):
+        # Global slots 70 to 76 are the sandy contacts and 77 to 83 the wet ones, each recorded in BabyzSnd.dll.
+        listing = PeFile(self.game / "Resource/BabyzRez.dll")
+        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(
+            listing, next(r for r in listing.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL")))[1]]
+        self.assertEqual({ground: [rows[slot] for slot in slots] for ground, slots in GROUND_SOUNDS.items()},
+                         {"wet": [f"fo_wetcontact0{n}.wav" for n in range(1, 8)],
+                          "sandy": [f"fo_sandycontact0{n}.wav" for n in range(1, 8)]})
+        waves = {r.name.upper() for r in PeFile(self.game / "Resource/BabyzSnd.dll").resources if r.kind == "WAV"}
+        for slots in GROUND_SOUNDS.values():
+            for slot in slots:
+                self.assertIn(PureWindowsPath(rows[slot]).stem.upper(), waves)
+        # Of the rooms that carry toys, only the Back Yard's ground sounds, and only sandy.
+        self.assertEqual({room: list(room_grounds(self.game, room)) for room in GROUND_MATERIALS},
+                         {"Attic": [], "Back Yard": ["sandy"], "Clothes Closet": [], "Family Room": [], "Playroom": []})
+
+    def test_playroom_and_nursery_restore_their_own_first_fill(self):
+        # Use the stock first-fill sizes and resting rectangles, with fixed draws from the native ranges.
+        values = {"Rubber Star Ball": {2: 2}, "Intercom": {2: 32}, "Milk Bottle": {2: 36, 8: 58, 12: 1},
+                  "Red Picture Frame": {2: 38}, "Rattle": {2: 45, 7: 8, 10: 40, 26: 48},
+                  "Firetruck": {2: 57, 10: 29, 26: 21},
+                  "Floor Piano": {2: 37, 6: 5, 7: 8, 9: 50, 10: 50, 19: 10, 23: 10, 24: 10, 26: 10, 34: 100},
+                  "Drum": {2: 25, 6: 0, 7: 8, 9: 65, 10: 62, 19: 55, 23: 19, 24: 29, 26: 52, 34: 100},
+                  **{name: {2: 24} for name in DOLLS}}
+        colors = indexed_bitmap(room_module(self.game, "Playroom").get("BMP", "PLAYROOM"))[3]
+        rectangles = {name: toy_layer(self.game, colors, name, point, 1024, 768)["rect"]
+                      for name, point in ROOMS["Playroom"].larger}
+        for room, toys in SAVED.items():
+            data = room_records(room, adjectives=values, rectangles=rectangles if room == "Playroom" else None)
+            placements = saved_toy_placements(data, toys, room)
+            self.assertEqual(len(data), len(toys) * 736)
+            self.assertEqual(set(placements), set(toys))
+            attributes = {}
+            for name, expected in toys.items():
+                record, = placements[name]
+                fields = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                self.assertEqual(record.adjectives, fields)
+                attributes[name] = fields
+                self.assertEqual((fields[2], record.size, fields[12], fields[34]), expected, (room, name))
+            if room == "Nursery":
+                continue
+            self.assertEqual(placements["Rubber Star Ball"][0].rect, PLAYROOM_BALL)
+            truck, = placements["Firetruck"]
+            self.assertEqual(truck.rect, PLAYROOM_FIRETRUCK)
+            self.assertIn(truck.friction, range(28, 33))
+            self.assertIn(truck.elasticity, range(15, 26))
+            rattle, = placements["Rattle"]
+            self.assertEqual(rattle.rect, PLAYROOM_RATTLE[False])
+            self.assertEqual((attributes["Rattle"][7], rattle.friction), (8, 40))
+            self.assertIn(rattle.elasticity, range(45, 56))
+            self.assertEqual(placements["Floor Piano"][0].rect, PLAYROOM_PIANO)
+            self.assertEqual(placements["Drum"][0].rect, PLAYROOM_DRUM[False])
+            for toy, fixed in (("Floor Piano", PIANO_ADJECTIVES), ("Drum", DRUM_ADJECTIVES)):
+                self.assertEqual({i: attributes[toy][i] for i in fixed}, fixed)
+                record, = placements[toy]
+                self.assertEqual((record.friction, record.elasticity), (attributes[toy][10], attributes[toy][26]))
+            for number, allowed in DRUM_DRAWS.items():
+                self.assertIn(attributes["Drum"][number], allowed, number)
+
+    def test_first_fill_dolls_keep_their_size_and_bounce(self):
+        for doll, (*_, room, expected) in DOLLS.items():
+            if room is None:  # The Clown Doll comes from the closet.
+                continue
+            with self.subTest(doll=doll):
+                large = doll == "Big Teddy Bear"
+                fields = {2: 24, 6: 0, 7: 10, 10: 100 if large else 40, 26: 0 if large else 79, 29: 100}
+                data = room_records(room, adjectives={doll: fields})
+                record, = saved_toy_placements(data, [doll], room)[doll]
+                values = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                self.assertEqual({index: values[index] for index in expected}, expected)
+                self.assertEqual((record.size, record.friction), (expected[8], expected[10]))
+                if large:
+                    self.assertEqual(record.elasticity, 0)
+                else:
+                    self.assertIn(record.elasticity, range(75, 86))
 
 
 if __name__ == "__main__":

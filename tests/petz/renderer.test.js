@@ -2545,6 +2545,15 @@ test("flat paintball thick outlines share independent inner fuzz and fall back t
   const tiny = rasterNativePaintball({ parent, geometry, mark: { ...paintMaterial, outline: 9 }, lookup: paintLookup });
   assert(tiny.data.every((value, i) => i%4!==1 || value===0), "Fully covered paint still retained interior fill");
 });
+test("large paint uses the last available inner circle and keeps the fill beyond the table", () => {
+  const parent = { radius: 64, fuzz: 0, outline: -1 };
+  const geometry = nativePaintballGeometry({ ...paintMaterial, parentExtent: 128 });
+  const draw = outline => rasterNativePaintball({ parent, geometry, mark: { ...paintMaterial, outline }, lookup: paintLookup });
+  const largest = draw(0), beyond = draw(-2);
+  assert(largest.data.some((value, i) => i % 4 === 0 && value === 255), "The 129-row circle lost its paint edge");
+  assert(beyond.paintedPixels === largest.paintedPixels && beyond.data.every((value, i) => i % 4 !== 0 || !value),
+    "A missing inner circle fabricated an edge or discarded paint pixels");
+});
 test("textured paint clips advance source X without restarting, stretching or retaining flat outlines", () => {
   const parent = { radius: 3, fuzz: 0, outline: -1 };
   const geometry = nativePaintballGeometry({ parentExtent: 6, sizePercent: 100, direction: [-1,0,0], project: false });
@@ -2566,7 +2575,7 @@ test("paint texture offsets persist across culled frames and rebase after native
     frameRadii: [[10],[10],[10],[10]],
     frameRotations: [[[0,0,0]],[[0,0,0]],[[0,-128,0]],[[0,-128,0]]] };
   const pixels = new Map([["1:65",lineTextureFixture]]);
-  const parentTextures = new Map([[0,{ trace: Array.from({length:4},()=>({horizontal:1000,vertical:0})) }]]);
+  const parentTextures = new Map([[0,{ trace: Array.from({length:4},()=>({deltaX:1000,deltaY:0})) }]]);
   const before = JSON.stringify(model), prepared = preparePaintballRendering(model,pixels,parentTextures);
   assert(prepared.frames[0][0] === null && prepared.frames[1][0] === null && prepared.frames[2][0].horizontal === 3000,
     "Culled marks reset or skipped parent angle accumulation");
@@ -2582,7 +2591,7 @@ test("viewport-rejected paint parents freeze offsets while back-facing marks sti
     paintballs:[{...paintMaterial,direction:[0,0,1],project:true,texture:1}],
     frameRadii:[[10],[10],[10],[10]],frameRotations:[[[0,0,0]],[[0,0,0]],[[0,-128,0]],[[0,-128,0]]]};
   const pixels=new Map([["1:65",lineTextureFixture]]);
-  const traces=new Map([[0,{trace:Array.from({length:4},()=>({horizontal:1000,vertical:0}))}]]);
+  const traces=new Map([[0,{trace:Array.from({length:4},()=>({deltaX:1000,deltaY:0}))}]]);
   const admission=[[true],[false],[true],[true]],before=JSON.stringify({model,admission});
   const result=preparePaintballRendering(model,pixels,traces,0,admission);
   assert(result.frames[0][0]===null && result.frames[1][0]===null && result.frames[2][0].horizontal===2000,
@@ -2604,8 +2613,8 @@ test("viewport-rejected paint parents freeze offsets while back-facing marks sti
 test("paintball pixels reject unsupported materials, malformed sources and invalid clipping bounds", () => {
   const parent = { radius: 3, fuzz: 0, outline: -1 };
   const geometry = nativePaintballGeometry({ parentExtent: 6, sizePercent: 100, direction: [0,0,-1], project: false });
-  for (const patch of [{ mark: { ...paintMaterial, outline: 0 } }, { mark: { ...paintMaterial, color: "green" } },
-    { parent: { ...parent, outline: -3 } }, { source: { ...lineTextureFixture, data: [] } },
+  for (const patch of [{ mark: { ...paintMaterial, outline: -5 } }, { mark: { ...paintMaterial, color: "green" } },
+    { parent: { ...parent, outline: -4 } }, { source: { ...lineTextureFixture, data: [] } },
     { geometry: { ...geometry, extent: 129 } }, { geometry: { ...geometry, bounds: { ...geometry.bounds, right: 99 } } }]) {
     let rejected = false;
     try { rasterNativePaintball({ parent, geometry, mark: paintMaterial, lookup: paintLookup, ...patch }); }
@@ -4074,6 +4083,27 @@ const baseBody = {
   lines: [], frames: [[[0, 0, 0]], [[10, 0, 0]]],
   frameRotations: [[[0, 0, 0]], [[0, 32, 0]]],
 };
+test("a turn outside the viewport advances the coat without wrapping it until the next visible frame", () => {
+  const turns = [64, 128, -64, 0, 0];
+  const model = {
+    baseBallCount: 1, balls: [{ color: "#00ff00", colorIndex: 65, texture: 0, outline: -1, outlineColor: null,
+      fuzz: 1, radius: 32, visible: true }], lines: [],
+    frames: turns.map((_, i) => [[i === 3 ? 100 : 0, 0, 0]]),
+    frameRadii: turns.map((_, i) => [i === 4 ? 16 : 32]),
+    frameRotations: turns.map(() => [[0, 0, 0]]),
+    actorRotationFrames: turns.map(yaw => ({ yaw, pitch: 0, roll: 0, tilt: 0 })),
+  };
+  const pixels = new Map([["0:65", { width: 8, height: 8, data: new Uint8ClampedArray(256) }]]);
+  const preview = new BaseTexturePreview(model, pixels, {
+    fur: new NativeFuzzLookup(() => 0), ballViewport: { left: -40, top: -40, right: 40, bottom: 40 },
+  });
+  try {
+    const { trace } = preview.traces.get(0);
+    assert(trace[3].placement === null && trace[3].horizontal === 256 && trace[4].placement.x === 176,
+      "An offscreen texture was sampled or its rotation was lost");
+  } finally { preview.dispose(); }
+});
+
 function viewportBodyFixture() {
   const eye={...nativeEyeFixture.eye,fuzz:0,colorIndex:65,texture:0,visible:true};
   const iris={...nativeEyeFixture.iris,colorIndex:244,texture:-1,visible:true};
@@ -4319,8 +4349,10 @@ test("body ball viewport skips rejected paint eyes and whiskers without dropping
     "Rejected parent retained a fill, paint or iris/lid");
   assert(arcs===0 && strokes===0 && images.includes(preview.lineSurfaces.get(0).image),
     "Rejected parent fell back to Canvas, drew whiskers or suppressed an after-ball line");
-  assert(JSON.stringify(preview.traces.get(0).trace)===JSON.stringify(baseline.traces.get(0).trace),
-    "Viewport rejection stopped the earlier parent-coat update");
+  // The pen turns before the viewport check. A rejected draw skips only the sample here.
+  const expected=baseline.traces.get(0).trace.map((step,i)=>i===1?{...step,placement:null}:step);
+  assert(JSON.stringify(preview.traces.get(0).trace)===JSON.stringify(expected),
+    "The rejected coat must turn without sampling and resume at the next visible frame");
   preview.draw(ctx,2,false);preview.draw(ctx,0,true);
   assert(read().every((v,i)=>v===original[i]) && JSON.stringify(model)===before,"Re-entry/replay changed pixels or geometry");
   const empty=new BaseTexturePreview(model,pixels,{...options,ballViewport:{left:0,top:0,right:0,bottom:0}});
@@ -4484,6 +4516,20 @@ test("native shaded eye dispatch ignores iris paint coats without dropping mater
   } catch(error) { rejected=error instanceof Error; }
   assert(rejected && JSON.stringify(model)===before,"Iris dispatch masked malformed input or mutated shaded material state");
 });
+test("paintball preview clips to a fuzzy highlight parent without shifting its smooth layers", () => {
+  const model = { baseBallCount: 1, palette: Array(256).fill("#0000ff"),
+    balls: [{ radius: 5, color: "#123456", colorIndex: 65, texture: -1, visible: true, fuzz: 4, outline: -3, outlineColor: null }],
+    lines: [], frames: [[[0,0,0]]], frameRotations: [[[0,0,0]]], frameRadii: [[5]],
+    paintballs: [{ ...paintMaterial, sizePercent: 60, outline: 1 }] };
+  const preview = new BaseTexturePreview(model, new Map(), { fur: paintLookup, paintballs: true });
+  preview.draw(new OffscreenCanvas(64,64).getContext("2d"), 0, true);
+  const { image, offsetX, offsetY } = preview.surfaces.get(0);
+  assert(offsetX === -7 && offsetY === -5 && image.width === 14 && image.height === 10, "Paint padding shifted the parent");
+  const data = image.getContext("2d").getImageData(0, 4, image.width, 1).data;
+  const pixel = x => data.slice((x - offsetX) * 4, (x - offsetX + 1) * 4).join();
+  assert(pixel(-6) === "0,0,0,0" && pixel(-5) === "0,0,255,255", "Highlight layers inherited the paint fuzz");
+  assert(pixel(-3) === "255,0,0,255" && pixel(-2) === "0,255,0,255", "Paint edge or fill missed its position");
+});
 test("paintball preview loads paint-only coats, composites reverse order and preserves toggles and replay", () => {
   const model = { baseBallCount: 1,
     balls: [{ radius: 3, color: "#123456", colorIndex: 65, texture: -1, visible: true, fuzz: 0, outline: -1, outlineColor: null }],
@@ -4553,6 +4599,31 @@ test("color snapshot material requests and painted pixels use resolved groups wi
   reset.draw(ctx,0,false);
   assert(reset.paintballs.rows[0].colorIndex===65 && restored.balls[0].colorIndex===75,"Group fallback or inactive ball semantics changed");
   assert(JSON.stringify(model)===before,"Snapshot rendering mutated original breed model");
+});
+test("both whisker passes keep the definition's tip ink when the ball is painted and shaded", () => {
+  const palette=Array.from({length:256},(_,i)=>"#"+i.toString(16).padStart(6,"0"));
+  const ball={radius:6,color:palette[65],colorIndex:65,texture:-1,visible:true,fuzz:0,outline:-1,outlineColor:null};
+  const model={baseBallCount:2,palette,balls:[ball,{...ball,whiskerTip:true}],attachments:{balls:[],lines:[]},
+    lines:[],whiskers:[{start:0,end:1}],shading:{referenceBalls:[0,1]},
+    frames:[[[0,0,-20],[30,0,20]]],frameRotations:[[[0,0,0],[0,0,0]]],frameRadii:[[6,6]]};
+  const bytes=new Uint8Array(NATIVE_COLOR_STATE_BYTES),view=new DataView(bytes.buffer);
+  bytes[8+1]=1;view.setInt32(0x244+4,75,true);
+  const shaded=prepareNativeShading(applyNativeColorState(model,bytes),0);
+  assert(shaded.balls[1].colorIndex===75 && shaded.nativeShading.frames[0].balls[1].colorIndex!==75,
+    "The tip's ball must still take its paint and depth shade");
+  for(const nativeWhiskers of [false,true]) {
+    const preview=new BaseTexturePreview(shaded,new Map(),{fur:paintLookup,nativeWhiskers});
+    const ctx=new OffscreenCanvas(120,80).getContext("2d");
+    let stroke;
+    ctx.stroke=()=>{stroke=ctx.strokeStyle;};
+    try {
+      preview.draw(ctx,0,true);
+      if(nativeWhiskers) {
+        const ink=preview.whiskerSurfaces.get(0).image.getContext("2d").getImageData(0,0,1,1).data;
+        assert(ink.join()==="0,0,65,255","The pixel whisker changed color");
+      } else assert(stroke===palette[65],"The Canvas whisker changed color");
+    } finally {preview.dispose();}
+  }
 });
 test("shaded body, line and paint coats use their frame remaps with exact flat toggles and replay", () => {
   const palette=Array.from({length:256},(_,i)=>`#${i.toString(16).padStart(6,"0")}`);

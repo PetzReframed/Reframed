@@ -35,6 +35,11 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
  // commits the converted pet under the same name. An existing file is
  // ERROR_FILE_EXISTS (0x50) when the copy may not replace it.
  const adopted='c:\\petz\\adopted petz\\',adoptedName=path=>{if(typeof path!=='string')return null;const key=pathKey(path);return key.startsWith(adopted)&&!key.slice(adopted.length).includes('\\')?path.slice(adopted.length):null;};
+ // Only a durable roster entry has a first import time. A visitor's temporary file has none.
+ function getBrowserAdoptedPetTime(path){
+  const name=ansi(path);
+  return adoptedName(name)===null?0:heads.get(pathKey(name))?.ctime??0;
+ }
  function placeNew(path,bytes,failIfExists){
   if(failIfExists&&filesystem.fileExists(path)){filesystem.setLastError(0x50);return 0;}
   const seconds=nativeUnixTime(now());filesystem.mountFile({path,bytes,stat:{ctime:seconds,mtime:seconds}});petPaint?.mount(bytes);return 1;
@@ -136,5 +141,5 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   filesystem.mountFile(file);
   return true;
  }
- return{save,importPet,restoreReturned,hostServices:{nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
+ return{save,importPet,restoreReturned,hostServices:{getBrowserAdoptedPetTime,nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
 }

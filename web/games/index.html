@@ -20,13 +20,15 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/shared/xp-window.css">
   <link rel="stylesheet" href="/games/chooser.css">
   <script type="module" src="/games/chooser.js"></script>
 </head>
 <body>
   <main>
-    <h1 hidden id="chooser-title" data-i18n="chooser.title">Choose a game</h1>
+    <header>Reframed</header>
     <nav aria-labelledby="chooser-title">
+      <h1 id="chooser-title" data-i18n="chooser.title">Choose a game</h1>
       <ul>
         <li>
           <a href="/petz/" data-game="petz5"><span class="tile"><img src="/icons/icon-192.png" alt="" width="96" height="96"></span><span class="card-heading"><span class="name" id="petz5-name">Petz Reframed</span><span class="play"><span data-i18n="chooser.play">Play in browser</span><span aria-hidden="true">&#8599;</span></span></span></a>
@@ -50,16 +52,24 @@
             </div>
           </div>
         </li>
-        <!-- Babyz Reframed is greyed until the game is ready for public testing: no link and no downloads. To make it
-             playable, give it the form of the Oddballz card: the group becomes a link to /babyz/ that keeps data-game
-             (without role, aria-labelledby and aria-disabled), the Coming soon label becomes the chooser.play label
-             with its arrow, a downloads block follows with the Babyz-Reframed release files, and the card loses the
-             class soon. -->
+        <!-- babyz-card -->
         <li class="soon">
           <div data-game="babyz" role="group" aria-labelledby="babyz-name babyz-soon" aria-disabled="true"><span class="tile"><img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span><span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span><span class="soon-label" id="babyz-soon" data-i18n="chooser.soon">Coming soon</span></span></div>
         </li>
+        <!-- /babyz-card -->
       </ul>
     </nav>
+    <section class="tools" aria-labelledby="tools-title">
+      <h2 id="tools-title" data-i18n="chooser.tools">Tools</h2>
+      <a class="tool" href="/tools/petz-player/" aria-labelledby="player-name player-action" aria-describedby="player-description">
+        <img src="/petz/player/icon.png" alt="" width="52" height="52">
+        <span>
+          <span id="player-name">Petz Player</span>
+          <span id="player-description" data-i18n="chooser.playerDescription">Let visitors play with your pet on your website.</span>
+        </span>
+        <span class="play"><span id="player-action" data-i18n="chooser.openTool">Open tool</span><span aria-hidden="true">&#8599;</span></span>
+      </a>
+    </section>
   </main>
 </body>
 </html>

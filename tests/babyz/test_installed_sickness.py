@@ -1,15 +1,14 @@
-"""Compare the documented rules of the baby's illness and chicken pox with an installed Babyz.exe and its appearances.
+"""Check the chicken pox spots in the stock appearances.
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_sickness`. Each case decodes the
-instructions at addresses named in `docs/babyz/illness.md`, so a different build fails instead of passing silently.
-The installation is read, never written.
+Set BABYZ_GAME_DIR to rebuilt files or an installation. With Babyz.exe present the installation checks
+also decode the instructions documented in docs/babyz/illness.md.
 """
 import os
 from pathlib import Path
 import struct
 import unittest
 
-from server.petz.assets import PeFile, lnz_sections
+from server.petz.assets import PeFile, lnz_sections, numbers
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -19,9 +18,8 @@ BABY_VTABLE = 0x6ce744
 SLOTS = {0x694: 0x55a218, 0x9d8: 0x59872f, 0x9dc: 0x55ae2a, 0xa1c: 0x597c16, 0xa20: 0x598431}
 # The appearances whose paint balls are all spots (babyz/illness.md#the-spots).
 SPOTTED = {"AB", "ABX", "AG", "AGX", "BB", "BBX", "BG", "BGX", "BRB", "BRBX", "BRG", "BRGX", "WB", "WBX", "WG", "WGX"}
-# Every instruction of the code that names baby field 0x46f0, 0x46f4 or 0x46f8: SetDiaperStatus and HandleBiorhythms
-# set the first two to 1 or 0, the held and the tickled states clear the third, and HandleSickness compares all three
-# with 25,200 (babyz/bugs/original/the-baby-never-falls-ill-while-it-plays.md).
+# Instructions naming the counters relative to the whole baby. RunUpdate increments them from its
+# subobject at +0x3b50 instead (babyz/bugs/port/illness-in-play.md).
 NEGLECT = [(0x539cb1, "mov", "dword ptr [edx + 0x46f8], 0"), (0x55a633, "cmp", "dword ptr [eax + 0x46f4], 0"),
            (0x55a642, "mov", "dword ptr [ecx + 0x46f4], 1"), (0x55a65a, "mov", "dword ptr [edx + 0x46f4], 0"),
            (0x55ae6c, "cmp", "dword ptr [ecx + 0x46f8], 0x6270"), (0x55ae7b, "cmp", "dword ptr [edx + 0x46f0], 0x6270"),
@@ -52,14 +50,14 @@ DOSE_WRITES = [(0x5dd672, "mov", "byte ptr [ecx + 0x4570], 1"), (0x5dd6c6, "mov"
                (0x69d90b, "mov", "byte ptr [edx + 0x4570], cl")]
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the illness with Babyz.exe.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation to compare the illness with Babyz.exe.")
 class InstalledSicknessTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import capstone
         cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        cls.module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
 
     def read(self, address, size, image=None, base=IMAGE_BASE):
         image = image or self.exe
@@ -88,10 +86,36 @@ class InstalledSicknessTests(unittest.TestCase):
             at = code.find(field.to_bytes(4, "little"), at + 1)
         return found
 
+    def test_original_sliders_label_the_nine_care_values_in_order(self):
+        dialog = self.exe.get("5", "111").decode("utf-16-le")
+        labels = ["Energy", "Fullness", "Fatness", "Sickness", "Medicined", "Fever", "Chicken Pox", "Neglect", "Age"]
+        positions = [dialog.index(label + ":\0") for label in labels]
+        self.assertEqual(positions, sorted(positions))
+
     def test_the_baby_keeps_the_routines_of_the_illness_in_its_slots(self):
         for slot, address in SLOTS.items():
             with self.subTest(slot=hex(slot)):
                 self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
+
+    def test_carried_and_dropped_states_share_the_baby_update_before_state_dispatch(self):
+        # SwitchToNewEnvironment sets an arrival countdown. RunUpdate's early exit is for that delay
+        # (+0x5214 from the baby, +0x16c4 from its subobject), before normal state processing resumes.
+        self.same([(0x58e934, "mov", "dword ptr [ecx + 0x5214], eax"), (0x587a91, "sub", "ecx, 0x3b50"),
+                   (0x587aaf, "cmp", "dword ptr [ecx + 0x16c4], 0"), (0x587ab6, "jle", "0x587dc9"),
+                   (0x587c47, "mov", "dword ptr [ecx + 0x16c4], eax"), (0x587c5a, "jg", "0x587dc4"),
+                   (0x587dc4, "jmp", "0x5885cc")])
+        # There is no state test skipping HandleBiorhythms between vocalization and state dispatch.
+        self.same([(0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x58814c, "call", "dword ptr [edx + 0x694]"),
+                   (0x5881cd, "add", "ecx, 0xa60"), (0x5881df, "call", "dword ptr [edx + 0x10]")])
+        start, end = 0x5880d4, 0x5881e2
+        steps = list(self.decoder.disasm(self.read(start, end - start), start))
+        self.assertEqual(steps[-1].address + steps[-1].size, end)
+        self.assertFalse(any(step.mnemonic.startswith(("j", "ret")) for step in steps))
+        # Every such call updates age and the diaper before the 140 skipped illness updates.
+        self.same([(0x55a2ae, "cmp", "dword ptr [eax + 0x46e0], 0x127500"), (0x55a2d9, "push", "6"),
+                   (0x55a4d2, "add", "ecx, 0x95458"), (0x55a4e6, "sub", "eax, 1"),
+                   (0x55a524, "cmp", "dword ptr [eax + 0x46e4], 0"), (0x55a52b, "jle", "0x55a54d"),
+                   (0x55a539, "sub", "edx, 1"), (0x55a548, "jmp", "0x55ae1c")])
 
     def test_the_biorhythms_block_calls_handle_sickness_first(self):
         self.same([(0x55a5a8, "mov", "dword ptr [eax + 0x46e4], 0x8c"), (0x55a5c0, "call", "dword ptr [edx + 0x9dc]")])
@@ -118,9 +142,38 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x55b0ac, "call", "dword ptr [edx + 0x9d8]"), (0x55b0b5, "mov", "eax, 0x64"),
             (0x55b0f2, "call", "dword ptr [edx + 0x10]")])
 
-    def test_the_illness_never_starts_while_the_baby_plays(self):
-        # A well baby falls ill when one of the three fields is above 25,200, and none of them is ever set above 1.
-        self.same([(0x55aeac, "mov", "byte ptr [eax + 0x95480], 1")])
+    def test_active_care_counters_can_start_illness_while_the_baby_plays(self):
+        # RunUpdate counts time since being held or tickled every update. It advances dirty and
+        # hungry only from a positive value. The same saved pointer needs -0x3b50 for the baby.
+        self.same([(0x5874b8, "mov", "dword ptr [ebp - 0x4e4], ecx"),
+                   (0x5874e4, "mov", "eax, dword ptr [ebp - 0x4e4]"),
+                   (0x5874ea, "mov", "ecx, dword ptr [eax + 0xba8]"), (0x5874f0, "add", "ecx, 1"),
+                   (0x5874f9, "mov", "dword ptr [edx + 0xba8], ecx"),
+                   (0x587505, "cmp", "dword ptr [eax + 0xba0], 0"), (0x58750c, "jle", "0x587529"),
+                   (0x587514, "mov", "edx, dword ptr [ecx + 0xba0]"), (0x58751a, "add", "edx, 1"),
+                   (0x587523, "mov", "dword ptr [eax + 0xba0], edx"),
+                   (0x58752f, "cmp", "dword ptr [ecx + 0xba4], 0"), (0x587536, "jle", "0x587553"),
+                   (0x58753e, "mov", "eax, dword ptr [edx + 0xba4]"), (0x587544, "add", "eax, 1"),
+                   (0x58754d, "mov", "dword ptr [ecx + 0xba4], eax"),
+                   (0x58756f, "mov", "ecx, dword ptr [ebp - 0x4e4]"), (0x587575, "sub", "ecx, 0x3b50"),
+                   (0x587581, "mov", "eax, dword ptr [edx - 0x3b50]")])
+        # A food request skips the reset. Starting needs fullness below 10 and resetting needs above 10.
+        self.same([(0x55a5e6, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x55a5ea, "jl", "0x55a611"),
+                   (0x55a5ec, "cmp", "dword ptr [ebp - 0x40], 0x1e"), (0x55a5f0, "jge", "0x55a64e"),
+                   (0x55a5f2, "push", "5"), (0x55a60f, "je", "0x55a64e"),
+                   (0x55a621, "call", "dword ptr [edx + 0x604]"),
+                   (0x55a627, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x55a62b, "jge", "0x55a64c"),
+                   (0x55a63a, "jne", "0x55a64c"), (0x55a64c, "jmp", "0x55a664"),
+                   (0x55a64e, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x55a652, "jle", "0x55a664"),
+                   (0x590c13, "jne", "0x590c22")])
+        # At zero fever, any counter strictly above 25,200 sets fever to one and the sick flag.
+        # HandleSickness then increments the fever again in this same call.
+        self.same([(0x55ae63, "cmp", "dword ptr [ebp - 0x10], 0"), (0x55ae67, "jne", "0x55aeb3"),
+                   (0x55ae76, "jg", "0x55ae96"), (0x55ae85, "jg", "0x55ae96"), (0x55ae94, "jle", "0x55aeb3"),
+                   (0x55ae96, "mov", "dword ptr [ebp - 0x10], 1"), (0x55aeac, "mov", "byte ptr [eax + 0x95480], 1"),
+                   (0x55aeb3, "cmp", "dword ptr [ebp - 0x10], 0"), (0x55aeb7, "jle", "0x55af1f"),
+                   (0x55aeda, "mov", "edx, dword ptr [ebp - 0x10]"), (0x55aedd, "add", "edx, 1"),
+                   (0x55aee0, "mov", "dword ptr [ebp - 0x10], edx")])
         # Each of the four calls of the BabySprite constructor (VA 0x580438) takes the baby's 0x768c bytes through
         # PetzNew (VA 0x4a0bf2), which takes them from calloc, so the three fields start at 0.
         self.same([(0x519d13, "push", "0x768c"), (0x519d18, "call", "0x4a0ca4"), (0x519d3b, "call", "0x580438"),
@@ -252,6 +305,18 @@ class InstalledSicknessTests(unittest.TestCase):
 
     def test_play_lowers_value_7_loading_the_pets_raises_it_and_a_pet_runs_away_when_it_grows(self):
         self.same([
+            # A successful tickle and events with the cursor second, except 19 and 8.
+            (0x55b978, "call", "dword ptr [edx + 0x8cc]"),
+            (0x57fef9, "mov", "eax, dword ptr [0x7c71a0]"), (0x57ff15, "call", "dword ptr [edx + 0x410]"),
+            (0x53100e, "cmp", "ecx, dword ptr [0x7c71a0]"), (0x531014, "jne", "0x531036"),
+            (0x531016, "cmp", "dword ptr [ebp - 0x2c], 0x13"), (0x53101a, "je", "0x531036"),
+            (0x53101c, "cmp", "dword ptr [ebp - 0x2c], 8"), (0x531020, "je", "0x531036"),
+            (0x531030, "call", "dword ptr [eax + 0x8cc]"),
+            # GotPlayedWith tests whole days since field 0x38, and dates both fields even for a short visit.
+            (0x560c8c, "mov", "eax, dword ptr [edx + 0x38]"), (0x560c94, "call", "dword ptr [0x6c8420]"),
+            (0x560c9d, "fdiv", "qword ptr [0x6c8b50]"), (0x560caf, "jle", "0x560d13"),
+            (0x560d15, "call", "dword ptr [0x6c841c]"), (0x560d33, "mov", "dword ptr [ecx + 0x38], eax"),
+            (0x560d38, "call", "dword ptr [0x6c841c]"), (0x560d56, "mov", "dword ptr [edx + 0x4c], ecx"),
             # GotPlayedWith lowers value 7 by PetzInfo field 0x20 (XBrain::Decrement) and prints it.
             (0x560ccc, "mov", "ecx, dword ptr [eax + 0x20]"), (0x560cd0, "mov", "edx, 7"),
             (0x560cee, "call", "dword ptr [eax + 0x18]"), (0x560d06, "push", "0x791a8c"),
@@ -430,6 +495,28 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x576a1e, "mov", "dword ptr [edx + 0x34], 5"), (0x576a3d, "call", "dword ptr [edx + 0x50]"),
             (0x576ab9, "cmp", "ecx, 3"), (0x576ad2, "call", "dword ptr [eax + 0x58]")])
 
+    def test_plan_37_waits_for_one_other_baby_to_finish_suckling(self):
+        for slot, address in ((0x508, 0x5da8d6), (0x1b4, 0x426690)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
+        self.same([
+            # GetOtherSuitableChrz calls GetOtherChrzSprites, excluding the caller.
+            (0x5dad22, "call", "dword ptr [edx + 0x508]"), (0x5daaf3, "call", "dword ptr [eax + 0x18]"),
+            (0x5dab0c, "cmp", "eax, dword ptr [ebp - 0xc4]"), (0x5dab12, "je", "0x5dac09"),
+            # The constructor clears the preferred partner. With this field clear the first
+            # nondependent baby in the list wins, using the dependent flag in the saved baby.
+            (0x580541, "add", "ecx, 0x4578"), (0x580547, "call", "0x58a3f0"),
+            (0x58a415, "mov", "dword ptr [edx + 0xc], 0"), (0x5dad42, "mov", "ecx, dword ptr [eax + 0x4584]"),
+            (0x5dad58, "je", "0x5dadd9"), (0x5dae27, "call", "dword ptr [edx + 0x1b4]"),
+            (0x4266a8, "call", "0x6012b4"), (0x6012be, "mov", "al, byte ptr [eax + 0x953da]"),
+            (0x5dae34, "jne", "0x5daf21"), (0x5daeb3, "mov", "byte ptr [ebp - 0x24], 1"),
+            (0x5daf1c, "jmp", "0x5db0ab"),
+            # Step 5 may advance without a partner. A partner in state 46 clears the flag
+            # and sends the plan back to the common update without starting step 8.
+            (0x57663c, "je", "0x576663"), (0x52dc24, "mov", "eax, dword ptr [eax + 0x45b4]"),
+            (0x576659, "cmp", "dword ptr [ebp - 0x1c], 0x2e"), (0x57665d, "jne", "0x576663"),
+            (0x57665f, "mov", "byte ptr [ebp - 0x10], 0"), (0x57666e, "je", "0x5766c6"),
+            (0x5766c6, "jmp", "0x5768d2")])
+
     def test_state_46_empties_the_dropper_and_ends_by_itself_only_at_100(self):
         self.same([
             # The suckle state ends with status 4 once the hand is more than 100 from the mouth
@@ -514,6 +601,27 @@ class InstalledSicknessTests(unittest.TestCase):
         self.same([(0x563d18, "cmp", "dword ptr [ebp - 0x2c], 0x64"), (0x563d22, "mov", "ecx, dword ptr [ebp + 0xc]"),
                    (0x563d2d, "jne", "0x563dd1"), (0x563ddc, "je", "0x563de6"), (0x563de1, "shl", "eax, 1")])
 
+    def test_state_46_tracks_the_hand_with_the_torso_and_turns_forward_on_exit(self):
+        for slot, address in {0x14c: 0x4db4fc, 0xec: 0x4d9b8f, 0x108: 0x4dbbd5}.items():
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
+        self.same([
+            # SetTorsoTracking(true, cursor, 400) on entry, then stop and TorsoForward on exit.
+            (0x58aea5, "push", "0x190"), (0x58aeaa, "mov", "eax, dword ptr [0x7c71a0]"),
+            (0x58aeb0, "push", "1"), (0x58aeba, "call", "dword ptr [edx + 0x14c]"),
+            (0x58afe5, "push", "0"), (0x58afef, "call", "dword ptr [edx + 0x14c]"),
+            (0x58affd, "call", "dword ptr [edx + 0x108]"),
+            # InitBabySprite gives channels 12 and 13 a divisor of two, damping 90 and rate 700.
+            (0x583136, "push", "0x5a"), (0x583138, "push", "2"), (0x58313a, "push", "0x2bc"),
+            (0x58313f, "mov", "edx, 0xc"), (0x58315e, "push", "0x5a"), (0x583160, "push", "2"),
+            (0x583162, "push", "0x2bc"), (0x583167, "mov", "ecx, 0xd"),
+            # SetTorsoTarget caps the distance before it takes the two components.
+            (0x4d9d36, "cmp", "dword ptr [ebp - 0x2c], 0x40"),
+            (0x4d9d3c, "mov", "dword ptr [ebp - 0x2c], 0x40")])
+        # The base balls in the arm areas, in addition to the head and the explicit torso list.
+        areas = struct.unpack("<240i", self.read(0x6cc8cc, 960))[::2]
+        self.assertEqual([index for index, area in enumerate(areas) if area in {4, 5, 9, 10}],
+                         [30, 31, *range(47, 59), *range(88, 94), *range(98, 102), 116, 117, 119])
+
     def test_state_46_turns_talk_and_look_off_and_its_exit_makes_a_hungry_baby_cry(self):
         self.same([
             # Every update turns automatic talking off, and the entry tracks the torso, turns the automatic look off,
@@ -542,13 +650,34 @@ class InstalledSicknessTests(unittest.TestCase):
                    (0x52dc63, "imul", "edx, edx, 0x2c"), (0x52dc69, "mov", "ecx, dword ptr [eax + 0x9b8]"),
                    (0x52dc7c, "call", "dword ptr [eax + 0xc]")])
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltSicknessTests(unittest.TestCase):
+    def test_the_stock_feeding_points_turn_with_the_arm_and_head_about_the_belly(self):
+        from tools.babyz.baby_appearance import baby_head
+
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        master = lnz_sections(module.get("LNZ", "BABYMASTER"))
+        for name in sorted(SPOTTED | {"CU"}):
+            with self.subTest(appearance=name):
+                form = {**master, **lnz_sections(module.get("LNZ", name))}
+                self.assertEqual(len(form["ballz info"]), 120)
+                self.assertEqual(form["key balls"][9].split()[0], "4")
+                self.assertEqual(form["key balls"][11].split()[0], "95")
+                # Points 120 and 121 take the body area of ball 119. The mouth follows the head.
+                grips = [numbers(row) for row in form["add ball"][:2]]
+                self.assertEqual([(row[0], row[11]) for row in grips], [(119, 0), (119, 0)])
+                self.assertEqual(tuple(grips[1][1:4]), (0, 0, 0))
+                self.assertIn(123, baby_head(form, 120)["balls"])
+
     def test_the_spots_come_with_the_adoptable_appearances(self):
         # Seventeen paint balls, all of a negative size, which SetChickenPoxLevel keeps as the spots. No other
         # appearance has a paint ball of a negative size, so a baby drawn from the stock appearance shows no spots.
         sizes = {}
-        for resource in self.module.resources:
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        for resource in module.resources:
             if resource.kind == "LNZ":
-                rows = lnz_sections(self.module.get("LNZ", resource.name)).get("paint ballz", [])
+                rows = lnz_sections(module.get("LNZ", resource.name)).get("paint ballz", [])
                 sizes[resource.name] = [int(row.replace(",", " ").split()[1]) for row in rows]
         self.assertEqual({name for name, found in sizes.items() if any(size < 0 for size in found)}, SPOTTED)
         self.assertEqual({len(sizes[name]) for name in SPOTTED}, {17})

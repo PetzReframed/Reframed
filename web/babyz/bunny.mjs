@@ -8,14 +8,21 @@ import {createLook} from "./look.mjs";
 const center = ([l, t, r, b]) => [Math.trunc((l + r) / 2), Math.trunc((t + b) / 2)];
 const distance = ([x, y], [px, py]) => Math.round(Math.hypot(x - px, y - py));
 
-// GetChrzNearby (0x62325e) prefers a held Watering Can. A tie between the baby and the hand goes to the baby.
-// RunUpdate (0x622520-0x6226b8) takes a second distance test to decide whether to run away.
-export function nearBunny(point, {can, hand, baby}) {
+// GetChrzNearby (0x62325e) prefers a held Watering Can, then the nearest baby or hand. A tie goes to the
+// first character (0x6236c9–0x6236e8), with the hand last. RunUpdate tests the distance again to decide to flee.
+export function nearBunny(point, {can, hand, baby, babies = baby ? [baby] : []}) {
   if (can && distance(point, can) < 300) return {at: can, flee: true};
-  const child = baby ? distance(point, baby) : Infinity;
+  let nearest = 500, target = null;
+  for (const baby of babies) {
+    const child = distance(point, baby);
+    if (child < nearest) {
+      nearest = child;
+      target = baby;
+    }
+  }
   const cursor = hand ? distance(point, hand) : Infinity;
-  if (cursor < 100 && cursor < child) return {at: hand, flee: true};
-  return child < 500 ? {at: baby, flee: child < 200} : null;
+  if (cursor < 100 && cursor < nearest) return {at: hand, flee: true};
+  return target && {at: target, flee: nearest < 200};
 }
 
 // IsLocomotionTargetReached (0x622ffb-0x6231cd), whose reach is greatest at a sideways turn.
@@ -176,6 +183,11 @@ export function bindBunny(scene, rand15) {
   const {width, height} = node.ownerSVGElement.viewBox.baseVal;
   const floor = scene.querySelector("[data-room-floors]").dataset, floors = floor.roomFloors.split(",").map(Number);
   let hand = null, bunny = null;
+  scene.addEventListener("babyz-lesson-visitors", ({detail}) => {
+    if (!bunny?.sprite.rect || scene.closest("[hidden]")) return;
+    const [left, top, right, bottom] = bunny.sprite.rect;
+    if (left < width && top < height && right > 0 && bottom > 0) detail.sprites.push(bunny.sprite);
+  });
   scene.addEventListener("pointermove", event => {
     const box = scene.getBoundingClientRect(), scale = width / box.width;
     hand = [Math.round((event.clientX - box.left) * scale), Math.round((event.clientY - box.top) * scale)];
@@ -185,8 +197,9 @@ export function bindBunny(scene, rand15) {
     form, width, height,
     floor: x => floors[Math.floor(x / Number(floor.floorCell))],
     points() {
-      const baby = {};
-      scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: baby}));
+      const drawing = {}, babies = [];
+      scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: drawing}));
+      for (const {rect} of drawing.babies?.values() ?? [drawing]) if (rect) babies.push(center(rect));
       const held = scene.dataset.heldToy && doc.getElementById(scene.dataset.heldToy);
       let can = null;
       if (held?.dataset.toyKind === "watering-can") {
@@ -194,7 +207,7 @@ export function bindBunny(scene, rand15) {
         can = [Math.trunc((rect.left + rect.width / 2 - box.left) * scale),
                Math.trunc((rect.top + rect.height / 2 - box.top) * scale)];
       }
-      return {can, hand, baby: baby.rect && center(baby.rect)};
+      return {can, hand, babies};
     },
     show(picture, [x, y], rect) {
       node.dataset.hitRect = rect.join(",");

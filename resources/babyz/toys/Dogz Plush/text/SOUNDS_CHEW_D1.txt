@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\Chew_D1\Sounds
+DogBone1.wav
+DogBone2.wav
+DogBowl1.wav
+DogBowl2.wav
+DogBowl3.wav
+DogBrus1.wav

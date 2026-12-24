@@ -66,7 +66,8 @@ export function driveCar(body, keys) {
   const sprite = {
     toy: body.toy, type: 1, kind: 6, concept: 105, mouselike: 60,
     get rect() {
-      if (body.away() || body.hidden() || body.held()) return null;
+      // Picking up a car stops the driver but leaves it in the room for the baby to follow.
+      if (body.away() || body.hidden()) return null;
       const [x, y] = body.translation(), {left, top, right, bottom} = body.bounds(body.current());
       return [x + left, y + top, x + right, y + bottom];
     },
@@ -102,12 +103,14 @@ export function driveCar(body, keys) {
   function hit(rect) {
     const scene = body.scene, hits = [];
     scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
-    const baby = body.babyRect();
-    if (baby && overlaps(rect, baby)) hits.push({view: scene.querySelector(":scope > svg.entry-centers")});
+    for (const [view, baby] of body.roomBabies()) {
+      if (overlaps(rect, baby.rect)) hits.push({view: view ?? scene.querySelector(":scope > svg.entry-centers")});
+    }
     const chest = scene.querySelector("#babyz-chest");
     if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none" &&
         overlaps(rect, chest.dataset.drawRect.split(",").map(Number))) hits.push({view: chest});
-    const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex) || Number.MAX_SAFE_INTEGER;
+    // The player's needle and mounted record share the player's level.
+    const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex ?? Number.MAX_SAFE_INTEGER);
     return hits.sort((a, b) => level(a) - level(b))[0];
   }
   // BumpLove (0x10002ea0), while the car drives: its drawn rectangle less 20 pixels at the sides and the bottom and

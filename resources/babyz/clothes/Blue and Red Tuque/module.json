@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue and Red Tuque.clo",
+  "origin": "installation",
+  "size": 111080,
+  "sha256": "2128555f78c7f39abe9ea178f13d31635f17ef22f297c3086d8cd633c3cc33af",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 19672
+    },
+    "sha256": {
+      "pe/headers.bin": "d418ed586226dbdcd8f9291129fc3f43d7547682f054b48d7c01ecb0ac08061c",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "da8fdedd1974fb181fb2afcb337d71e58da50f4b0e2a282428c14f78fc46eb1b",
+      "pe/.data.bin": "05cdda5b9ec7604c49886946230bb51f3efbea1d36ab87d62a09dec3e93d0435",
+      "pe/.reloc.bin": "57dbb3a487b2a3d3ebae9deaa81b3c3d004d4b9b8c18a56192c982865d511ccd",
+      "pe/debug.bin": "9ffce618f949ea3fad6bd24744dc7a42a4cbabb105e81d135d987c412dfb2176"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Balloon Party Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATKNIT_BLUERED", "language": 1033, "codepage": 0, "rva": 33632, "size": 10487, "sha256": "9946b9fbc085fae17fc2024e9d8bc0e8852a613fa81bc78a92ca676b4258663b", "kind": "lnz", "file": "lnz/CLOT_HATKNIT_BLUERED.clz"},
+    {"type": "FLH", "name": "CLOT_HATKNIT_BLUERED_AWAY", "language": 1033, "codepage": 0, "rva": 44120, "size": 212, "sha256": "f6827cbf3992bc56cfdfe64591b86bc9448634aec9d8ee09c9413ef2ba49d662", "kind": "filmstrips", "file": "filmstrips/CLOT_HATKNIT_BLUERED_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HATKNIT_BLUERED_AWAY", "language": 1033, "codepage": 0, "rva": 44336, "size": 7744, "sha256": "e6ec87ac67aa416757da15f2d0d0bfcce3c00030c7d278831d0c5004ea8e02b8", "kind": "filmstrips", "file": "filmstrips/CLOT_HATKNIT_BLUERED_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HATKNIT_BLUERED_AWAY.flh", "palette": "game"}, "picture": {"sha256": "5477b39965926bbc2be57b27d02dd155200ff8dae4de7eb4a8c3580e49ef5793", "size": 8822, "width": 44, "height": 176, "bits": 8, "head": "424d762200000000000036040000280000002c000000b00000000100080000000000401e000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATKNIT_BLUERED", "language": 1033, "codepage": 0, "rva": 52080, "size": 60, "sha256": "ce97095078910597948de819438528866cdcff5fe656722b6da67f5942a40dbe", "kind": "text", "file": "text/BEVENT_CLOT_HATKNIT_BLUERED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATKNIT_BLUERED", "language": 1033, "codepage": 0, "rva": 52144, "size": 69, "sha256": "c94a257c7096aff065717221711f4a8ab425d93372698edfd5b1b52215a0f5c5", "kind": "text", "file": "text/SOUNDS_CLOT_HATKNIT_BLUERED.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 52216, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 52296, "size": 144, "sha256": "8be8dbc9d71a1e0ecc9919d949d8ef6e6182fd12609a2c72b9bed9ab683c6e38", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33552, "size": 76, "sha256": "5a1909d855b90fc2a80d6ecba47c85ddc5af841d285e39b91f9119affd9d24f5", "kind": "load info", "file": "load info.json"}
+  ]
+}

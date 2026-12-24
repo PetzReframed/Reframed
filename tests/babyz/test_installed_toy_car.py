@@ -11,17 +11,19 @@ import os
 from pathlib import Path, PureWindowsPath
 import re
 import struct
-from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names, playroom_toy_pages
+from tests.babyz.test_room_toys import toy_attributes
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import named_frame
-from tools.babyz.room_browser import CAR_INSTRUCTIONS, write_room_page
+from tools.babyz.room_browser import CAR_INSTRUCTIONS
 from tools.babyz.room_inventory import catalogue, sound_paths
 from tools.babyz.room_preview import room_module
 
@@ -226,7 +228,9 @@ VTABLES = {
                  0x238: "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z", 0x23c: "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z",
                  0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ", 0x2b0: "?GetFalling@AlpoSprite@@UBE_NXZ",
                  0x2d4: "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ", 0x334: "?GetRooted@AlpoSprite@@UAE_NXZ",
-                 0x354: "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x378: "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z",
+                 0x21c: "?GetPhysicsMode@AlpoSprite@@UBE?AW4PhysicsMode@@XZ", 0x360: "?GetAngle@AlpoSprite@@UAENXZ",
+                 0x354: "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x370: "?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U2@@Z",
+                 0x378: "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z",
                  0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
                  0x388: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ",
                  0x39c: "?DoDefaultPhysics@AlpoSprite@@UAEX_N@Z", 0x3c8: "?InitToy@ToySprite@@UAEX_NPAVHost@@@Z"},
@@ -249,6 +253,17 @@ MODULE_IMPORTS = {0x10005270: "?NonTestingKeyIsPressed@XSystem@@SA_NH@Z",
                   0x100054a0: "?RunClicksDropped@ToySprite@@UAEXPBD0@Z", 0x100054d8: "sprintf", 0x100054e0: "rand"}
 # Babyz.exe, by virtual address.
 EXE_CODE = (
+    # Sprite_Block_X1::RunUpdate asks the room, then checks speed, holder, physics mode and full draw
+    # rectangle. Mode 1 must match the base row. The push reads GetSpeed and GetAngle independently.
+    (0x616d4b, "6a00"), (0x616d6e, "e82ccdfcff"), (0x616e9a, "ff9058030000dc1de8ae6c00"),
+    (0x616ecc, "ff928c02000085c0"), (0x616ef8, "ff921c02000083f803"), (0x616f25, "ff5238"),
+    (0x616fb3, "ff921c02000083e801f7d81bc040"), (0x616fd5, "3bc17405e965feffff"),
+    (0x617035, "ff9258030000"), (0x617061, "ff9260030000"), (0x617096, "ff9078030000"),
+    # The car inherits mode (+0x44a0) and angle (+0x4468). It starts in mode 1 at angle zero.
+    # The end of a roll clears speed (+0x4460) and skips ahead to the motion remainders.
+    (0x40f07a, "8b80a0440000"), (0x4111ea, "dd8068440000"), (0x63f839, "c781a044000001000000"),
+    (0x63f76e, "c7826844000000000000c7826c44000000000000"), (0x642e0c, "c782a044000001000000"),
+    (0x6485f8, "c7826044000000000000c78264440000000000008b85ccf9ffffc7807844000000000000"),
     # MoveCase puts g_Case in the current room through MoveAlpoToHere and AddAlpo. Its size adjective
     # is 100, so BumpLove can stop on the chest but cannot push it or call SetUsed on it.
     (0x5f3d12, "a15c907c008945f46aff8b4df4518b4de4e84bfdffff"),
@@ -265,6 +280,8 @@ EXE_CODE = (
     (0x5e4088, "8b028901"), (0x5e40b9, "8b4d10518b550c528b4508508b8d08ffffff8b91100100008b45f88b0c8281c1503b0000"
                                        "e8bdf9ffffe9cbfeffff"),
     (0x5e63be, "8b82100100008b4dec8b55ec8b75dc8b1496891488"),
+    # Like the modules, the executable sets size 100 on the player and on each record.
+    (0x639de8, "6a646a088b45fc8b108b4dfcff923c020000"), (0x63bf2e, "6a646a088b45fc8b108b4dfcff923c020000"),
     # AlpoSprite::SetUsed: a toy whose filmstrip names UsedA pushes UsedA and RestingA when no frame is to come (the
     # stack's count at +0x90 no more than its read position at +0x98), plays foley type 1 (slot +0x384) and returns.
     (0x642f94, "6818447a008b4dd88b89b4440000e8cc80e6ff0fbfd085d20f8cb60000008b45d88b88b44400008b51188955f88b45f88b4df8"
@@ -272,6 +289,19 @@ EXE_CODE = (
                "0fbfc085c07c186a006820447a008b4df4e86380e6ff508b4df4e87e82e6ff8b4dd88b91b44400008955f06828447a008b4df0"
                "e84180e6ff0fbfc085c07c186a006828447a008b4df0e82b80e6ff508b4df0e84682e6ff6aff6a018b4dd88b118b4dd8ff9284"
                "030000e96d010000"),
+    # BumpLove calls AddVelocity before SetUsed. The old heading and speed (+0x4468, +0x4460)
+    # give the first vector. Add the push's components with the same cos and sin and pass the
+    # sum to SetVelocity (+0x370), which writes the speed and heading and clears both remainders.
+    (0x643645, "8b45cc8b8868440000894dd08b906c4400008955d48b45cc8b8860440000894dd88b90644400008955dc"),
+    (0x64366f, "8b45d4508b4dd051e8881a070083c408dc4dd8dc45f0dd5df0"),
+    (0x643688, "8b55d4528b45d050e8631a070083c408dc4dd88d4df8dc018d55f8dd1a"),
+    (0x6436a5, "8b4518508b4d1451e8521a070083c408dc4d0cdc45f0dd5df0"),
+    (0x6436be, "8b5518528b451450e82d1a070083c408dc4d0c8d4df8dc018d55f8dd1a"),
+    (0x6436db, "83ec108bc48b4df089088b55f48950048b4df88948088b55fc89500c8d45e0508b4dcc8b118b4dccff9270030000"),
+    (0x6b5104, "ff25b4836c00"), (0x6b50f8, "ff25bc836c00"),
+    (0x6433b2, "8b4de8dd9960440000"),
+    (0x64340b, "d945f08b4de8dd99684400008b55e881c2704400008955ec8b45ecc70000000000c74004000000008b4decc7410800000000"
+               "c7410c00000000"),
     # Without UsedA, a toy in an Area plays foley type 1 only at a speed (field 0x4460) of 30.0 (0x6daa08) or more.
     (0x6431a0, "8b4dd8dd8160440000dc1d08aa6d00dfe0f6c401740d8b55fc81e2ff00000085d275126aff6a018b45d88b108b4dd8ff928403"
                "00008be55dc20400"),
@@ -328,6 +358,7 @@ EXE_EXPORTS = {"?RunUpdate@AlpoSprite@@UAEXXZ": 0x641094, "?UpdateFilmstripAndRe
                "?SetSize@Sprite_Case@@QAE?AW4ECaseSize@@W42@@Z": 0x68329f,
                "?SetUsed@AlpoSprite@@UAEXPAV1@@Z": 0x642f7b,
                "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z": 0x643620,
+               "?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U2@@Z": 0x643379,
                "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z": 0x643791,
                "?GetWorldBoundary@Area@@UBEXAAU?$XTRect@HJ@@@Z": 0x68722e,
                "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z": 0x416420,
@@ -364,6 +395,99 @@ CAR_EVENTS = (("pickup", "pickup"), ("drop", "drop"), ("crash", "crash"), ("star
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the Red Toy Car.")
 class InstalledToyCarTests(unittest.TestCase):
+    def test_red_toy_car_code_of_babyz_exe(self):
+        exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
+        base = exe.OPTIONAL_HEADER.ImageBase
+        for address, expected in EXE_CODE:
+            self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+        for address, text in EXE_STRINGS.items():
+            self.assertEqual(exe.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0", hex(address))
+        self.assertEqual(struct.unpack("<d", exe.get_data(0x6caee8 - base, 8)), (1.0,))
+        self.assertEqual(struct.unpack("<d", exe.get_data(0x6daa08 - base, 8)), (30.0,))
+        imports = {item.address: item.name for entry in exe.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        self.assertEqual((imports[0x6c83b4], imports[0x6c83bc]), (b"cos", b"sin"))
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        self.assertEqual({name: exports.get(name) for name in EXE_EXPORTS}, EXE_EXPORTS)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltToyCarTests(unittest.TestCase):
+    def test_only_the_spoon_is_small_enough_for_a_push_among_meals_and_records(self):
+        toys = Path(GAME_DIR) / "Resource/Toyz"
+        spoon = pefile.PE(str(toys / "Spoon.toy"))
+        base = spoon.OPTIONAL_HEADER.ImageBase
+        # BumpLove asks for size below 100, then GetRooted, AddVelocity and SetUsed. A Spoon
+        # draws 55 + (rand() >> 2) % 11 and inherits the same methods as the Milk Bottle.
+        self.assertEqual(spoon.get_dword_at_rva(0x2600 + 0x3e8), base + 0x1120)
+        self.assertEqual(spoon.get_data(0x1187, 35).hex(),
+                         "8b3de82400108b1effd7c1f80299b90b000000f7f98bce83c237526a08ff933c020000")
+        imports = {item.address: item.name for entry in spoon.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        for slot, method in ((0x334, "GetRooted"), (0x378, "AddVelocity"), (0x354, "SetUsed"), (0x398, "DoPhysics")):
+            thunk = spoon.get_dword_at_rva(0x2600 + slot) - base
+            self.assertEqual(spoon.get_data(thunk, 2), b"\xff\x25")
+            self.assertTrue(imports[spoon.get_dword_at_rva(thunk + 2)].startswith(f"?{method}@AlpoSprite@@".encode()))
+
+        # InitToyExtraCode in each jar, bowl, record and player pushes 100, then adjective 8.
+        for name in ("Banana Food Jar", "Carrot Food Jar", "Peas Food Jar", "Bowl of Meat With Gravy",
+                     "Oatmeal Food Bowl", "Veggies Food Bowl"):
+            module = pefile.PE(str(toys / f"{name}.toy"))
+            self.assertEqual(module.get_dword_at_rva(0x35c0 + 0x3e8), module.OPTIONAL_HEADER.ImageBase + 0x1120, name)
+            self.assertEqual(module.get_data(0x116b + int("Jar" in name), 12).hex(), "6a646a088bcbff923c020000", name)
+        for name, table, init in (("Record", 0x3664, 0x2020), ("Record Player", 0x4aa4, 0x2250)):
+            module = pefile.PE(str(toys / f"{name}.toy"))
+            self.assertEqual(module.get_dword_at_rva(table + 0x3e8), module.OPTIONAL_HEADER.ImageBase + init, name)
+            self.assertEqual(module.get_data(init + 0x39, 12).hex(), "6a646a088bceff923c020000", name)
+            if name == "Record Player":
+                # The player initializes a mode 3 host and adds the needle at +0x4554 to it.
+                self.assertEqual(module.get_dword_at_rva(table + 0x3ec), module.OPTIONAL_HEADER.ImageBase + 0x19a0)
+                self.assertEqual(module.get_data(0x19a0, 18).hex(), "6a006a006a0381c1503b0000ff15d4440010")
+                self.assertEqual(module.get_string_at_rva(module.get_dword_at_rva(0x44d4) + 2),
+                                 b"?InitHost@Host@@QAEXW4EOpen@@_NH@Z")
+                self.assertEqual(module.get_data(0x23d6, 24).hex(), "8b87544500008b97503b00008d8f503b00006a0050ff5218")
+
+    def test_playroom_pages_carry_the_red_toy_car_from_the_closet(self):
+        game = Path(GAME_DIR)
+        driver = (Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs").read_text(encoding="utf-8")
+        # The model shows each group of each heading, SW first, then the turns, with RestingSW alone shown.
+        expected = [group + heading for heading in ("SW", "SE", "NW", "NE")
+                    for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping")
+                    for _ in range(GROUPS[group + heading][1])]
+        expected += ["Turning" + turn for turn in TURNS for _ in range(GROUPS["Turning" + turn][1])]
+        for layout, html in playroom_toy_pages(game):
+            with self.subTest(layout=layout):
+                start = html.index('id="playroom-toy-car"')
+                element = html[start:html.index("</svg>", start)]
+                # No first fill places a car, so the element is the hidden model of the closet's copies, and each copy
+                # draws its size.
+                frame, car = toy_attributes(html[html.rindex("<svg", 0, start):html.index(">", start) + 1])
+                self.assertEqual(frame["display"], "none")
+                self.assertEqual(car["data-toy-kind"], "toy-car")
+                self.assertEqual((car["role"], car["tabindex"], car["aria-pressed"]), ("button", "0", "false"))
+                self.assertEqual(car["aria-label"], "Red Toy Car")
+                self.assertEqual(car["data-room"], "Playroom")
+                self.assertTrue(car["transform"].startswith("translate("))
+                self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), expected)
+                self.assertEqual(element.count('display="none"'), len(expected) - 1)
+                self.assertRegex(html, 'data-closet-item="red-toy-car"[^>]*data-takes="toy-car"')
+                self.assertRegex(html, r' data-keeps="[^"]*\btoy-car\b')
+                sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+                self.assertEqual(len(sounds["toyCar"]["clips"]), 31)
+                self.assertEqual({action: sounds["toyCar"][action] for action in CAR_ACTIONS}, CAR_ACTIONS)
+                for event, action in CAR_EVENTS:
+                    self.assertIn(f'toyScene.addEventListener("babyz-toy-car-{event}", () => '
+                                  f'playFoley(toySounds.toyCar, "{action}"));', html)
+                for beep in range(12):
+                    self.assertIn(f'toyScene.addEventListener("babyz-toy-car-beep{beep}", () => '
+                                  f'playFoley(toySounds.toyCar, "beep", {beep}));', html)
+                # The driver follows the movable toy module, both written into the page as they are.
+                self.assertLess(html.index("export function bindNurseryToy"),
+                                html.index(f'<script type="module">{driver}</script>'))
+                self.assertEqual(html.count("export function bindToyCars"), 1)
+                self.assertIn(CAR_INSTRUCTIONS, html)
+                self.assertRegex(html, r"Drag [^.]*\bthe red toy car\b[^.]* out of the closet to take one\.")
+
     def test_red_toy_car_module(self):
         module = pefile.PE(str(Path(GAME_DIR) / MODULE))
         base = module.OPTIONAL_HEADER.ImageBase
@@ -413,18 +537,6 @@ class InstalledToyCarTests(unittest.TestCase):
                     target = imports.get(struct.unpack("<I", jump[2:])[0])
                 self.assertEqual(target, expected, f"{table:#x}+{slot:#x}")
 
-    def test_red_toy_car_code_of_babyz_exe(self):
-        exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
-        base = exe.OPTIONAL_HEADER.ImageBase
-        for address, expected in EXE_CODE:
-            self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
-        for address, text in EXE_STRINGS.items():
-            self.assertEqual(exe.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0", hex(address))
-        self.assertEqual(struct.unpack("<d", exe.get_data(0x6daa08 - base, 8)), (30.0,))
-        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
-                   if symbol.name}
-        self.assertEqual({name: exports.get(name) for name in EXE_EXPORTS}, EXE_EXPORTS)
-
     def test_red_toy_car_catalogue_filmstrip_sounds_and_banner(self):
         game = Path(GAME_DIR)
         toy = PeFile(game / MODULE)
@@ -448,49 +560,6 @@ class InstalledToyCarTests(unittest.TestCase):
         # The banner the original shows for the car.
         self.assertTrue(toy.get("TXT", f"BEVENT_{FILM}").startswith(
             b"Drive the Red Toy Car by using the arrow keys on your keyboard!\t"))
-
-    def test_playroom_pages_carry_the_red_toy_car_from_the_closet(self):
-        game = Path(GAME_DIR)
-        driver = (Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs").read_text(encoding="utf-8")
-        # The model shows each group of each heading, SW first, then the turns, with RestingSW alone shown.
-        expected = [group + heading for heading in ("SW", "SE", "NW", "NE")
-                    for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping")
-                    for _ in range(GROUPS[group + heading][1])]
-        expected += ["Turning" + turn for turn in TURNS for _ in range(GROUPS["Turning" + turn][1])]
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"playroom-{layout}.html"
-                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
-            with self.subTest(layout=layout):
-                start = html.index('id="playroom-toy-car"')
-                element = html[start:html.index("</svg>", start)]
-                # No first fill places a car, so the element is the hidden model of the closet's copies, and each copy
-                # draws its size.
-                self.assertIn('data-toy-kind="toy-car" tabindex="0" role="button" aria-label="Red Toy Car" '
-                              'aria-pressed="false" data-room="Playroom" transform="', element)
-                self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
-                self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), expected)
-                self.assertEqual(element.count('display="none"'), len(expected) - 1)
-                self.assertRegex(html, 'data-closet-item="red-toy-car"[^>]*data-takes="toy-car"')
-                self.assertRegex(html, r' data-keeps="[^"]*\btoy-car\b')
-                sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
-                self.assertEqual(len(sounds["toyCar"]["clips"]), 31)
-                self.assertEqual({action: sounds["toyCar"][action] for action in CAR_ACTIONS}, CAR_ACTIONS)
-                for event, action in CAR_EVENTS:
-                    self.assertIn(f'toyScene.addEventListener("babyz-toy-car-{event}", () => '
-                                  f'playFoley(toySounds.toyCar, "{action}"));', html)
-                for beep in range(12):
-                    self.assertIn(f'toyScene.addEventListener("babyz-toy-car-beep{beep}", () => '
-                                  f'playFoley(toySounds.toyCar, "beep", {beep}));', html)
-                # The driver follows the movable toy module, both written into the page as they are.
-                self.assertLess(html.index("export function bindNurseryToy"),
-                                html.index(f'<script type="module">{driver}</script>'))
-                self.assertEqual(html.count("export function bindToyCars"), 1)
-                self.assertIn(CAR_INSTRUCTIONS, html)
-                self.assertRegex(html, r"Drag [^.]*\bthe red toy car\b[^.]* out of the closet to take one\.")
 
 
 if __name__ == "__main__":

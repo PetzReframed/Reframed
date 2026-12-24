@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Black Bow Tie.clo",
+  "origin": "installation",
+  "size": 98691,
+  "sha256": "ea516e8918972208de68369adc732b63e93ad9edfa596e2a02d4042f680a379c",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 6272
+    },
+    "sha256": {
+      "pe/headers.bin": "da72c52a5c2376f2b63d56bbecc0035330ca104ebaa47a82cd75155e242dbf9f",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "af7a7a8141e3ae7817725f1b8e40754e4d80b245211b5cd052f396f5c89a3e07",
+      "pe/.data.bin": "75473e095c31de3d3925b1f32619253d0716b708d3592305eb4f89322a1c7b3a",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "44ebd1419a104b6f65247aaf5c0c0018dcaa8a9ca866c4d0edf651e92936dd7e"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_BOWTIEBLACK", "language": 1033, "codepage": 0, "rva": 33600, "size": 1500, "sha256": "e91832321bf17d9b7953a5861332c1beafa47cbd123496195345704a0c18b8f1", "kind": "lnz", "file": "lnz/CLOT_BOWTIEBLACK.clz"},
+    {"type": "FLH", "name": "CLOT_BOWTIEBLACK_AWAY", "language": 1033, "codepage": 0, "rva": 35104, "size": 132, "sha256": "b95f34a1048f19d340a4a1f75ec4c3cf0244e839686348220aa1ada1c3038a2e", "kind": "filmstrips", "file": "filmstrips/CLOT_BOWTIEBLACK_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_BOWTIEBLACK_AWAY", "language": 1033, "codepage": 0, "rva": 35240, "size": 3472, "sha256": "ab735788151e9a999c05d37c89a81def7e1ec16df954cd6a4b146a854b2265cb", "kind": "filmstrips", "file": "filmstrips/CLOT_BOWTIEBLACK_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_BOWTIEBLACK_AWAY.flh", "palette": "game"}, "picture": {"sha256": "fd9784dcdca98c0f28465214514fee6d18f086a67be2be6a44cdbe0c67c08f7a", "size": 4550, "width": 56, "height": 62, "bits": 8, "head": "424dc6110000000000003604000028000000380000003e0000000100080000000000900d000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_BOWTIEBLACK", "language": 1033, "codepage": 0, "rva": 38712, "size": 52, "sha256": "14b7bd1184aaf9bbdd44e23f04e14f6705355c1411491f36fa017ba59f7f8029", "kind": "text", "file": "text/BEVENT_CLOT_BOWTIEBLACK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_BOWTIEBLACK", "language": 1033, "codepage": 0, "rva": 38768, "size": 65, "sha256": "7841252a20528f815579e898e24766ce70bba7d5a33adcbcfd04f643ba42169a", "kind": "text", "file": "text/SOUNDS_CLOT_BOWTIEBLACK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 38840, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 38920, "size": 116, "sha256": "ac02ebcbe710a7deaa309a832b6a058065e435d753d651e0ec8bb36b87bf0a2f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33520, "size": 76, "sha256": "4f9ca24572c532c62fa3678abbf5aeb2057fbdeb3b7a24bd950eb96fe073afd1", "kind": "load info", "file": "load info.json"}
+  ]
+}

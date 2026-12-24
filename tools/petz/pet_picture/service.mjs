@@ -49,7 +49,7 @@ export const SERVICE = Object.freeze({ interval: 30, timeout: 60, heap: 768, que
 const FILE_MODE = 0o644, FOLDER_MODE = 0o755;
 const MAX_OUTPUT = 1024 * 1024;
 // Earlier drawings failed on inherited outline colour -1. Retry those failure records once.
-const DRAW_VERSION = 2;
+const DRAW_VERSION = 3;
 // A child's environment: PATH and, on Windows, SystemRoot (which Windows' network layer needs), none of the service's
 // own settings.
 const childEnvironment = () => ({ PATH: process.env.PATH ?? '', ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) });
@@ -92,7 +92,7 @@ export function contractValid(set, { size, fileBytes, maxSide }) {
 // where a line of JSON about each event goes, clock: the time in milliseconds.
 export function createService({ rehomingDir, picturesDir, cacheDir = join(picturesDir, '.cache'), bundle, interval = SERVICE.interval,
  timeout = SERVICE.timeout, heap = SERVICE.heap, queue = SERVICE.queue, removals = SERVICE.removals, keep = SERVICE.keep,
- heartbeat = SERVICE.heartbeat, size = SET.size, bytes = SET.bytes, fileBytes = SET.fileBytes, maxSide = SET.maxSide, seed = 1,
+ heartbeat = SERVICE.heartbeat, size = SET.size, bytes = SET.bytes, fileBytes = SET.fileBytes, maxSide = SET.maxSide, seed,
  command = process.execPath, args = job => [`--max-old-space-size=${heap}`, CHILD, JSON.stringify(job)],
  log = line => console.log(JSON.stringify(line)), clock = Date.now }) {
  const source = bundle?.url ? httpSource({ url: bundle.url, cacheDir }) : folderSource(bundle.dir);

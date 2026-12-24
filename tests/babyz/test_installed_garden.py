@@ -14,14 +14,18 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names, room_records
+from tests.babyz.test_room_toys import toy_attributes
 from tools.babyz.chest import CHEST_FOLDER, CHESTS
 from tools.babyz.closet import CLOSETS, TOY_KINDS, closet_toys
-from tools.babyz.nursery_browser import SEED_GROUPS, SEEDS, filmstrip_group
+from tools.babyz.nursery_browser import SEED_GROUPS, SEEDS, filmstrip_group, movable_toy_view, saved_toy_placements
 from tools.babyz.nursery_preview import centering_offset, named_frame
 from tools.babyz.room_browser import (CAN_INSTRUCTIONS, NO_GROUND_INSTRUCTIONS, SEED_BOX_INSTRUCTIONS, SEED_GROUND,
                                       SEED_INSTRUCTIONS, write_room_page)
@@ -324,7 +328,8 @@ def view(html: str, toy_id: str) -> str:
     return html[html.rindex("<svg", 0, start):html.index("</svg>", start)]
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the gardening toys.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledGardenTests(unittest.TestCase):
     def test_seed_box_and_can_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
@@ -349,6 +354,48 @@ class InstalledGardenTests(unittest.TestCase):
         self.assertEqual(exe.get_data(0x4ab117 - base, 6).hex(), "66c745e4ffff")
         self.assertEqual(exe.get_data(0x4ab12c - base, 4).hex(), "668b45e4")
         self.assertEqual(set(SEED_GROUPS[6:]), set().union(*EXE_TABLES.values()) - {"PlantedDE", "PlantedDF"})
+
+    def test_seed_and_treat_boxes_keep_the_other_kind_on_top_of_their_own_supply(self):
+        with pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"), fast_load=True) as exe:
+            base = exe.OPTIONAL_HEADER.ImageBase
+            for addresses, code in (
+                # Both constructors set both flags. SetLive clears them when a seed sprouts.
+                ((0x6a87f0, 0x6a9ee0), "c680d13d0000018b4de8c681d23d000001"),
+                ((0x6a9206,), "8b4dfcc681d13d0000008b55fcc682d23d000000"),
+                ((0x40e640,), "558bec51894dfc8b45fc8a80d13d00008be55dc3"),
+                ((0x40e660,), "558bec51894dfc8b45fc8a80d23d00008be55dc3"),
+                # Each initializes a mode 1 host with no fixed slots. MoveAlpoInside deletes one type only.
+                ((0x6a96e1, 0x6aa062), "558bec51894dfc6a006a006a018b4dfc81c1503b0000"),
+                ((0x6a9831,), "83f834751a837d0c0074146a018b45088b108b4d08ff527c"),
+                ((0x6aa1b2,), "83f837751a837d0c0074146a018b45088b108b4d08ff527c"),
+                # Otherwise set the grab rectangle and call Host::MoveAlpoInside (0x5e5f80).
+                ((0x6a98c2,), "ff92000300008b450c508b4d08518b4dd8e8a8c6f3ff"),
+                ((0x6aa243,), "ff92000300008b450c508b4d08518b4dd8e827bdf3ff"),
+                # Give the last child the grab band. RunClicks starts with the last child.
+                ((0x6a9b92, 0x6aa513), "44e96affffff8b45e8894588837d880074318b8d74ffffff81c128450000518b55e8"
+                                       "8b45e48b4c90fc898d64ffffff8b9564ffffff8b028b8d64ffffffff9000030000"),
+                ((0x5e38db,), "83e8018945fc837dfc007c448b4df08b91100100008b45fc833c82007430"),
+                # RemAlpoExtraCode draws a replacement at +0x3f0 only when the size reached zero.
+                ((0x6a98ef, 0x6aa270), "85c075188b4dfc81e9503b00008b45fc8b90b0c4ffffff92f0030000"),
+                # Host::~Host marks each remaining child for deletion.
+                ((0x5e31b2,), "8b85a4feffff8b108b8da4feffffff527c"),
+            ):
+                for address in addresses:
+                    self.assertEqual(exe.get_data(address - base, len(code) // 2).hex(), code, hex(address))
+
+        # All three seed varieties, the cookie and all four crackers use both AlpoSprite getters.
+        for name, tables in [
+            *((f"{flower} Seeds", (0x364c,)) for flower in FLOWERS),
+            ("Cookie Jar", (0x3a90,)), ("Cracker Box", (0x4600, 0x4a5c, 0x4eb8, 0x5314)),
+        ]:
+            with self.subTest(toy=name), pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy")) as module:
+                imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+                for table in tables:
+                    for slot, expected in ((0x1d8, b"?GetSBoxable@AlpoSprite@@UBE_NXZ"),
+                                           (0x1dc, b"?GetTBoxable@AlpoSprite@@UBE_NXZ")):
+                        routine = module.get_dword_at_rva(table + slot) - module.OPTIONAL_HEADER.ImageBase
+                        self.assertEqual(module.get_data(routine, 2), b"\xff\x25")
+                        self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected)
 
     def test_watering_can_checks_the_baby_behind_the_chest_in_room_draw_order(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
@@ -408,11 +455,32 @@ class InstalledGardenTests(unittest.TestCase):
                 self.assertEqual(module.get_data(routine, 2), b"\xff\x25", name)
                 self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected, name)
 
+    def test_spoon_meals_and_music_player_answer_the_watering_cans_toy_test(self):
+        # GetSprite installs the table for the actual toy. The player's needle has a separate table.
+        for name, constructor, table in (
+            ("Spoon", 0x1381, 0x2600), ("Record", 0x244d, 0x3664), ("Record Player", 0x2a2c, 0x4aa4),
+            ("Banana Food Jar", 0x162b, 0x35c0), ("Carrot Food Jar", 0x162b, 0x35c0),
+            ("Peas Food Jar", 0x162b, 0x35c0), ("Bowl of Meat With Gravy", 0x162b, 0x35c0),
+            ("Oatmeal Food Bowl", 0x162b, 0x35c0), ("Veggies Food Bowl", 0x162b, 0x35c0),
+        ):
+            module = pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy"))
+            base = module.OPTIONAL_HEADER.ImageBase
+            self.assertEqual(module.get_dword_at_rva(constructor), base + table, name)
+            imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+            for slot, expected in ((0x30, b"?GetIsToyz@ToySprite@@UBE_NXZ"),
+                                   (0x38, b"?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ")):
+                routine = module.get_dword_at_rva(table + slot) - base
+                self.assertEqual(module.get_data(routine, 2), b"\xff\x25", name)
+                self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected, name)
+
     def test_garden_updates_follow_the_room_timer(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase
         imports = {item.address: item.name for entry in exe.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
         self.assertEqual(imports[0x6c86d4], b"SetTimer")
+        self.assertEqual(imports[0x6c860c], b"PeekMessageA")
+        self.assertEqual(imports[0x6c86cc], b"PostMessageA")
+        self.assertEqual(exe.get_string_at_rva(0x784ac8 - base), b"Hyper Mode")
         for address, code in (
             # PetzApp::Run requests 30 ms for timer 0x3eb. DoWndProc routes it to DoWM_TIMER and the two
             # DoDrawFrame routines run the frame, increment the frame counter and call Oberon::Run.
@@ -420,6 +488,18 @@ class InstalledGardenTests(unittest.TestCase):
             (0x50b2b7, "817d10eb030000750f8b4da8e877070000"), (0x50bb2f, "e806efffff"),
             (0x50aa8c, "e8a86b1000"), (0x6116c7, "8b827c06000083c0018b0d58487c0089817c060000"),
             (0x6117ae, "e8d41afeff"),
+            # The skip count, a draw in progress and a room transition can suppress an update.
+            (0x50ba76, "8b0d60487c0083793000743e"), (0x50bac0, "8b55d833c08a420485c07405"),
+            (0x6116a2, "b910747c00e83618feff8845848b4d8481e1ff00000085c97405e9a2030000"),
+            # Hyper Mode defaults to off. Only with it on and the queue empty does DoWM_TIMER
+            # post another WM_TIMER for 0x3eb after the draw.
+            (0x4cacef, "c6400900"), (0x4cc811, "6a016a0068c84a7800b990167c00e84ed7ffff8b4df4884109"),
+            (0x50bb54, "8b1558487c0033c08a420985c07435"),
+            (0x50bb6f, "ff150c866c0085c0751f6a0068eb03000068130100008b1558487c008b82f407000050ff15cc866c00"),
+            # GetSecondsSinceFrame divides elapsed frames from +0x67c by 14. BabySprite::RunUpdate
+            # checks the same counter modulo 14 for one decrement, then continues to HandleBiorhythms.
+            (0x5d69f7, "a158487c008b807c0600002b450899b90e000000f7f9"),
+            (0x58770c, "8b0d58487c008b817c06000099b90e000000f7f985d2753a"), (0x58814c, "ff9294060000"),
             # The room's RunAlways and RunUpdate, then Host's calls to those two slots of its sprites.
             (0x5f32cd, "ff5204"), (0x5f32e7, "ff5208"), (0x5e39cf, "ff5204"), (0x5e3a87, "ff5008"),
         ):
@@ -427,6 +507,10 @@ class InstalledGardenTests(unittest.TestCase):
         self.assertEqual(exe.get_dword_at_rva(0x6eec0c + 4 - base), 0x6a89ae)  # Sprite_Seed::RunAlways
         self.assertEqual(exe.get_dword_at_rva(0x6efddc + 8 - base), 0x6aa9a8)  # Sprite_WCan::RunUpdate
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltGardenTests(unittest.TestCase):
     def test_watering_can_module(self):
         game = Path(GAME_DIR)
         path = game / "Resource/Toyz/Watering Can.toy"
@@ -439,19 +523,11 @@ class InstalledGardenTests(unittest.TestCase):
                                  f"{table:#x}+{slot:#x}")
         for address, expected in CAN_CODE:
             self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
-        toy = PeFile(path)
-        # Its LoadInfo flags hold the Attic closet's category, 0x40000.
-        record, = catalogue(toy)
-        self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_WCan_X1", 10076, 0x40003))
-        self.assertEqual(record["flags"] & CLOSETS["attic-closet"].category, 0x40000)
-        self.assertEqual(group_counts(toy, "WCAN_X1", CAN_GROUPS), CAN_GROUPS)
-        self.assertEqual(rest_rect(toy, "WCAN_X1"), (57, 89, 164, 179))
-        self.assertEqual(sound_rows(toy, "SOUNDS_WCAN_X1"), CAN_SOUNDS)
 
     def test_seed_modules(self):
         game = Path(GAME_DIR)
         texts = []
-        for flower, (box_class, box_id, seed_class, seed_id) in FLOWERS.items():
+        for flower in FLOWERS:
             with self.subTest(flower=flower):
                 path = game / "Resource/Toyz" / f"{flower} Seeds.toy"
                 module = pefile.PE(str(path))
@@ -465,31 +541,9 @@ class InstalledGardenTests(unittest.TestCase):
                 for address, expected in SEED_CODE:
                     self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
                 texts.append(module.get_data(0x1000, 0x1000))
-                toy = PeFile(path)
-                # The box's LoadInfo flags hold the Attic closet's category, and the seed's hold no closet's.
-                self.assertEqual({(record["name"], record["id"], record["flags"]) for record in catalogue(toy)},
-                                 {(box_class, box_id, 0x40003), (seed_class, seed_id, 1)})
-                letter = flower[0]
-                self.assertEqual(SEEDS[flower], (f"{flower} Seeds", f"{flower.lower()}-seed"))
-                # Every seed filmstrip holds the groups the pages show and the 18 Planted groups, and none holds the
-                # two names the executable's table misspells.
-                names = {frame["name"] for frame in decode_legacy_filmstrip(
-                    toy.get("FLH", f"SEED_{letter}1"), toy.get("FLM", f"SEED_{letter}1"))["frames"]}
-                self.assertLessEqual({*SEED_GROUPS, *TULIP_GROUPS}, names)
-                self.assertFalse({"PlantedDE", "PlantedDF"} & names)
-                self.assertLessEqual(set(BOX_GROUPS), {frame["name"] for frame in decode_legacy_filmstrip(
-                    toy.get("FLH", f"SBOX_{letter}1"), toy.get("FLM", f"SBOX_{letter}1"))["frames"]})
-                self.assertEqual(sound_rows(toy, f"SOUNDS_SBOX_{letter}1"), BOX_SOUNDS)
         self.assertEqual(len(set(texts)), 1)
-        tulip = PeFile(game / "Resource/Toyz/Tulip Seeds.toy")
-        self.assertEqual(group_counts(tulip, "SBOX_T1", BOX_GROUPS), BOX_GROUPS)
-        self.assertEqual((rest_rect(tulip, "SBOX_T1"), rest_rect(tulip, "SBOX_T1", "GrabbedA")),
-                         ((106, 68, 152, 117), (102, 60, 149, 112)))
-        self.assertEqual(group_counts(tulip, "SEED_T1", TULIP_GROUPS), TULIP_GROUPS)
-        self.assertEqual((rest_rect(tulip, "SEED_T1"), rest_rect(tulip, "SEED_T1", "RestingB")),
-                         ((125, 91, 134, 98), (81, 89, 135, 111)))
 
-    def test_back_yard_ground_and_saved_toys(self):
+    def test_back_yard_ground(self):
         game = Path(GAME_DIR)
         yard = pefile.PE(str(game / "Resource/Area/Back Yard.env"))
         (address, expected), = YARD_CODE
@@ -506,17 +560,6 @@ class InstalledGardenTests(unittest.TestCase):
             self.assertIn(pushes + b"\x8d\x4c\x24\x18\xe8", code, number)
         # All four go to the row at 0x58, row 2.
         self.assertEqual(code.count(b"\x83\xc1\x58"), 4)
-        # The saved Back Yard keeps the first fill's can and seed box at their points, as empty rectangles, with the
-        # adjectives of their InitToyExtraCode.
-        data = (game / "Resource/Keys/Host Back Yard's AlpoInfo.lkv").read_bytes()
-        records = {data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii"): offset
-                   for offset in range(0, len(data), 736)}
-        points = dict(ROOMS["Back Yard"].larger)
-        for toy, expected in SAVED.items():
-            with self.subTest(toy=toy):
-                self.assertEqual(struct.unpack_from("<4i", data, records[toy] + 0x210), points[toy] * 2)
-                adjectives = struct.unpack_from("<39i", data, records[toy] + 0x220)
-                self.assertEqual({number: adjectives[number] for number in expected}, expected)
 
     def test_back_yard_pages_carry_the_can_and_the_seed_box(self):
         game = Path(GAME_DIR)
@@ -527,7 +570,7 @@ class InstalledGardenTests(unittest.TestCase):
         for smaller in (False, True):
             with self.subTest(smaller=smaller), TemporaryDirectory() as temp:
                 page = Path(temp) / "back-yard.html"
-                write_room_page(game, "Back Yard", page, smaller_layout=smaller)
+                write_room_page(game, "Back Yard", page, smaller_layout=smaller, pose_view="")
                 html = page.read_text(encoding="utf-8")
                 points = dict(ROOMS["Back Yard"].smaller if smaller else ROOMS["Back Yard"].larger)
                 for toy_id, name, groups in (("back-yard-watering-can", "Watering Can", CAN_GROUPS),
@@ -536,19 +579,28 @@ class InstalledGardenTests(unittest.TestCase):
                     dx, dy = centering_offset({"left": left, "top": top, "right": right, "bottom": bottom},
                                               points[name])
                     element = view(html, toy_id)
-                    self.assertTrue(element.startswith(
-                        f'<svg class="movable-toy" viewBox="0 0 1024 768"><g id="{toy_id}" '
-                        f'data-toy-kind="{TOY_KINDS[name]}" tabindex="0" role="button" aria-label="{name}" '
-                        f'aria-pressed="false" data-room="Back Yard" data-toy-size="100" '
-                        f'transform="translate({dx} {dy})">'), element[:300])
+                    frame, toy = toy_attributes(element)
+                    self.assertEqual(frame, {"class": "movable-toy", "viewbox": "0 0 1024 768"})
+                    self.assertEqual(toy["id"], toy_id)
+                    self.assertEqual(toy["data-toy-kind"], TOY_KINDS[name])
+                    self.assertEqual((toy["role"], toy["tabindex"], toy["aria-pressed"]), ("button", "0", "false"))
+                    self.assertEqual(toy["aria-label"], name)
+                    self.assertEqual(toy["data-room"], "Back Yard")
+                    self.assertEqual(toy["data-toy-size"], "100")
+                    self.assertEqual(toy["transform"], f"translate({dx} {dy})")
                     self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
                                      [group for group, count in groups.items() for _ in range(count)])
                 # The seed's hidden model names no size and holds the groups a plant shows.
                 element = view(html, "back-yard-tulip-seed")
-                self.assertTrue(element.startswith(
-                    '<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="back-yard-tulip-seed" '
-                    'data-toy-kind="tulip-seed" tabindex="0" role="button" aria-label="Tulip" aria-pressed="false" '
-                    'data-room="Back Yard" transform="translate('), element[:300])
+                frame, toy = toy_attributes(element)
+                self.assertEqual(frame, {"class": "movable-toy", "display": "none", "viewbox": "0 0 1024 768"})
+                self.assertEqual(toy["id"], "back-yard-tulip-seed")
+                self.assertEqual(toy["data-toy-kind"], "tulip-seed")
+                self.assertEqual((toy["role"], toy["tabindex"], toy["aria-pressed"]), ("button", "0", "false"))
+                self.assertEqual(toy["aria-label"], "Tulip")
+                self.assertEqual(toy["data-room"], "Back Yard")
+                self.assertNotIn("data-toy-size", toy)
+                self.assertTrue(toy["transform"].startswith("translate("))
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), seed_frames)
                 self.assertIn('<div class="scene" data-room="Back Yard" '
                               'data-seed-ground="0,464,1023,767;0,273,113,463;423,326,790,463;938,329,1023,463">', html)
@@ -572,7 +624,7 @@ class InstalledGardenTests(unittest.TestCase):
                          ["Watering Can", "Tulip Seeds", "Daisy Seeds", "Rose Seeds"])
         with TemporaryDirectory() as temp:
             page = Path(temp) / "attic.html"
-            write_room_page(game, "Attic", page)
+            write_room_page(game, "Attic", page, pose_view="")
             html = page.read_text(encoding="utf-8")
         for kind in kinds:
             with self.subTest(kind=kind):
@@ -593,6 +645,68 @@ class InstalledGardenTests(unittest.TestCase):
         sounds = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', html)[1])
         clips = {"wateringCan": 8, "tulipSeeds": 6, "daisySeeds": 6, "roseSeeds": 6}
         self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in clips}, clips)
+
+    def test_watering_can_and_seed_resources(self):
+        game = Path(GAME_DIR)
+        path = game / "Resource/Toyz/Watering Can.toy"
+        toy = PeFile(path)
+        # Its LoadInfo flags hold the Attic closet's category, 0x40000.
+        record, = catalogue(toy)
+        self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_WCan_X1", 10076, 0x40003))
+        self.assertEqual(record["flags"] & CLOSETS["attic-closet"].category, 0x40000)
+        self.assertEqual(group_counts(toy, "WCAN_X1", CAN_GROUPS), CAN_GROUPS)
+        self.assertEqual(rest_rect(toy, "WCAN_X1"), (57, 89, 164, 179))
+        self.assertEqual(sound_rows(toy, "SOUNDS_WCAN_X1"), CAN_SOUNDS)
+        for flower, (box_class, box_id, seed_class, seed_id) in FLOWERS.items():
+            with self.subTest(flower=flower):
+                path = game / "Resource/Toyz" / f"{flower} Seeds.toy"
+                toy = PeFile(path)
+                # The box's LoadInfo flags hold the Attic closet's category, and the seed's hold no closet's.
+                self.assertEqual({(record["name"], record["id"], record["flags"]) for record in catalogue(toy)},
+                                 {(box_class, box_id, 0x40003), (seed_class, seed_id, 1)})
+                letter = flower[0]
+                self.assertEqual(SEEDS[flower], (f"{flower} Seeds", f"{flower.lower()}-seed"))
+                # Every seed filmstrip holds the groups the pages show and the 18 Planted groups, and none holds the
+                # two names the executable's table misspells.
+                names = {frame["name"] for frame in decode_legacy_filmstrip(
+                    toy.get("FLH", f"SEED_{letter}1"), toy.get("FLM", f"SEED_{letter}1"))["frames"]}
+                self.assertLessEqual({*SEED_GROUPS, *TULIP_GROUPS}, names)
+                self.assertFalse({"PlantedDE", "PlantedDF"} & names)
+                self.assertLessEqual(set(BOX_GROUPS), {frame["name"] for frame in decode_legacy_filmstrip(
+                    toy.get("FLH", f"SBOX_{letter}1"), toy.get("FLM", f"SBOX_{letter}1"))["frames"]})
+                self.assertEqual(sound_rows(toy, f"SOUNDS_SBOX_{letter}1"), BOX_SOUNDS)
+        tulip = PeFile(game / "Resource/Toyz/Tulip Seeds.toy")
+        self.assertEqual(group_counts(tulip, "SBOX_T1", BOX_GROUPS), BOX_GROUPS)
+        self.assertEqual((rest_rect(tulip, "SBOX_T1"), rest_rect(tulip, "SBOX_T1", "GrabbedA")),
+                         ((106, 68, 152, 117), (102, 60, 149, 112)))
+        self.assertEqual(group_counts(tulip, "SEED_T1", TULIP_GROUPS), TULIP_GROUPS)
+        self.assertEqual((rest_rect(tulip, "SEED_T1"), rest_rect(tulip, "SEED_T1", "RestingB")),
+                         ((125, 91, 134, 98), (81, 89, 135, 111)))
+
+    def test_back_yard_restores_the_can_and_seed_box_before_the_first_frame(self):
+        # The size comes from the stock first fill, independently of these saved draws.
+        draws = {name: {i: value for i, value in fields.items() if i != 8} for name, fields in SAVED.items()}
+        data = room_records("Back Yard", adjectives=draws)
+        records = saved_toy_placements(data, SAVED, "Back Yard")
+        points = dict(ROOMS["Back Yard"].larger)
+        game = Path(GAME_DIR)
+        colors = indexed_bitmap(room_module(game, "Back Yard").get("BMP", "BACKYARD"))[3]
+        for toy, expected in SAVED.items():
+            with self.subTest(toy=toy):
+                record, = records[toy]
+                self.assertEqual(record.rect, points[toy] * 2)
+                fields = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                self.assertEqual({number: fields[number] for number in expected}, expected)
+                self.assertEqual((record.size, record.friction, record.elasticity),
+                                 (expected[8], expected[10], expected[26]))
+                view = movable_toy_view(game, 1024, 768, colors, toy, record, room="Back Yard")
+                self.assertIn(f'data-toy-size="{expected[8]}"', view)
+                self.assertIn(f'data-friction="{expected[10]}" data-elasticity="{expected[26]}"', view)
+                film = "WCAN_X1" if toy == "Watering Can" else "SBOX_T1"
+                left, top, right, bottom = rest_rect(PeFile(game / "Resource/Toyz" / f"{toy}.toy"), film)
+                dx = points[toy][0] - (left + right) // 2
+                dy = points[toy][1] - (top + bottom) // 2
+                self.assertIn(f'transform="translate({dx} {dy})"', view)
 
 
 if __name__ == "__main__":

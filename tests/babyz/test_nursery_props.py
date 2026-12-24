@@ -10,6 +10,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import AssetError, PeFile
+from tests.babyz.baby_fixture import bitmap
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, START, descriptors, fixture as script_fixture
 from tools.babyz.ball_raster import (LineFill, Material, Texture, TEXTURE_SHADES, ball_pixels, circle_block,
@@ -42,15 +43,6 @@ def picture(pixels: dict, letters: dict) -> list[str]:
     return ["".join(letters.get(pixels.get((x, y)), ".") for x in range(min(xs), max(xs) + 1))
             for y in range(min(ys), max(ys) + 1)]
 
-
-def bitmap(width: int, height: int, rows: list[bytes]) -> bytes:
-    """An 8-bit bottom-up Windows bitmap with the gray palette."""
-    stride = (width + 3) & ~3
-    pixels = b"".join(row.ljust(stride, b"\0") for row in reversed(rows))
-    palette = b"".join(bytes((index, index, index, 0)) for index in range(256))
-    dib = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 8, 0, len(pixels), 0, 0, 256, 0)
-    start = 14 + len(dib) + len(palette)
-    return struct.pack("<2sIHHI", b"BM", start + len(pixels), 0, 0, start) + dib + palette + pixels
 
 # Milk-like model: ball 0 omitted, ball 1 deeper than the tied balls 2 and 3, one line drawn after its balls.
 MILK = b"""[Num Ballz]
@@ -524,6 +516,11 @@ class NurseryPropTests(unittest.TestCase):
             "Rubber Star Ball",
         ])
 
+        page = (self.root / "nursery.html").read_text(encoding="utf-8")
+        self.assertIn('nurseryToys.addEventListener("babyz-rattle-drop", () => playFoley(rattleSounds, "drop"));', page)
+        self.assertIn('nurseryToys.addEventListener("babyz-rattle-plastic", () => playFoley(propSounds, "intercomDrop"));',
+                      page)
+
     def test_saved_rattle_comes_back_about_its_rectangle_with_its_record(self):
         # A saved rectangle holds the roll the Rattle was saved at, here upright, 22 by 40 pixels. The page shows the
         # resting roll, 40 by 22, about that rectangle's midpoint, with the record's size, friction and bounce, and the
@@ -533,6 +530,9 @@ class NurseryPropTests(unittest.TestCase):
         self.assertEqual((group.get("id"), group.get("transform"), group.get("data-toy-size"),
                           group.get("data-placement"), group.get("data-friction"), group.get("data-elasticity")),
                          ("rattle-9", "translate(111 220)", "50", "100,200,122,240,40,50", "40", "50"))
+        model = json.loads(group.attrib["data-rattle-model"])
+        self.assertEqual((model["name"], model["roll"], len(model["balls"])), ("Rattle", -64, 3))
+        self.assertTrue(model["outline"])
         # A rectangle of the resting frame's size keeps its place, as the other saved toys do, and an inverted one is
         # refused.
         placement = placement._replace(rect=(300, 100, 340, 122))

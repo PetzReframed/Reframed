@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Amoeba Diaper.clo",
+  "origin": "installation",
+  "size": 161435,
+  "sha256": "43615e5bea29f329bdfafcda42638f8a8116ba981a6c1fda80c524d33eb00954",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 73728,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 106496,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 110592,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 72680
+    },
+    "sha256": {
+      "pe/headers.bin": "deec4f98a2666c08a152e9f7dd9b2a78ab7aa66e41eb241ef765809ffe46205d",
+      "pe/.text.bin": "912914dfeddabaee6a65cb111bacf9f9f93aa26ffe57c766a35f69cdd47cd1c6",
+      "pe/.rdata.bin": "3d17b1af0ea3613750fe1fe8e18a65b1a38e81138f7aaed6a0a031e8d65f23f9",
+      "pe/.data.bin": "9a53d74e1edc12a33a4e830ab79dff33c0ab1c8732311e453188ad46c048c7e2",
+      "pe/.reloc.bin": "b593bf9f741c094a1ffaea33975f730a93e7475245e5a4a665b0c43b42eaa49a",
+      "pe/debug.bin": "b6eb00e188cfc4a4e8b7cabc0221d5802a39e7da6542b3b9ac87358aaa3d2086"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_DIAPERAMEOBA", "language": 1033, "codepage": 0, "rva": 33712, "size": 621, "sha256": "e0bfdc21bdc4ab8692b36c275c28360dd731c61dcb42f63e730448b0fd678ac7", "kind": "lnz", "file": "lnz/CLOT_DIAPERAMEOBA.clz"},
+    {"type": "FLH", "name": "CLOT_DIAPERAMEOBA", "language": 1033, "codepage": 0, "rva": 34336, "size": 1132, "sha256": "155bf03788a8caf7f44870b58815679ddf35414e5b1872efd760b1eea67e38aa", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERAMEOBA.flh", "note": {"label": "Amoeba Diaper"}},
+    {"type": "FLH", "name": "CLOT_DIAPERAMEOBA_AWAY", "language": 1033, "codepage": 0, "rva": 35472, "size": 52, "sha256": "0e598fb7962f542bdc33033337b14829ff98b292713acd50cffeec6a79e7ca00", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERAMEOBA_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_DIAPERAMEOBA", "language": 1033, "codepage": 0, "rva": 35528, "size": 68228, "sha256": "d0aec4adea7691aa6381889b73255bd1f6640b24b8d71bb806538d8c3c6b8d41", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERAMEOBA.jxl", "note": {"frames": "filmstrips/CLOT_DIAPERAMEOBA.flh", "palette": "game", "label": "Amoeba Diaper"}, "picture": {"sha256": "db296116c7794504fb65a4f9cdbeffc9f6b624132b3adddbe8c2feda5d7efbbd", "size": 80758, "width": 64, "height": 1245, "bits": 8, "head": "424d763b010000000000360400002800000040000000dd04000001000800000000004037010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_DIAPERAMEOBA_AWAY", "language": 1033, "codepage": 0, "rva": 103760, "size": 1360, "sha256": "752cf4c01cf6a2b33131be2716adede577d118e7396d8ec30d601439e7b1afbd", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERAMEOBA_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_DIAPERAMEOBA_AWAY.flh", "palette": "game"}, "picture": {"sha256": "8af384356a5f93f40c5a333dc7d398c80d3dc45bb894098f69475783ad03d275", "size": 2438, "width": 68, "height": 20, "bits": 8, "head": "424d86090000000000003604000028000000440000001400000001000800000000005005000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_DIAPERAMEOBA", "language": 1033, "codepage": 0, "rva": 105120, "size": 52, "sha256": "459077db42eeba1668f6f7dc4e434f70eea0de4fc016381c1b80151e8be158ef", "kind": "text", "file": "text/BEVENT_CLOT_DIAPERAMEOBA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_DIAPERAMEOBA", "language": 1033, "codepage": 0, "rva": 105176, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_DIAPERAMEOBA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 105248, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 105328, "size": 118, "sha256": "5098374b557a67e47fa5d78518dafdd9c5246d09581ad2c0d365e296cbbee067", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "9bf29fe3eeb8ede54a3a032a6cb5c3fca60a42194f64323b0d2bec52d523c29c", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -4,7 +4,7 @@
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_music_goal`. Each case decodes the
 instructions at the addresses that `searchEventGoals` and `PLANS[7]` in `web/babyz/entry-playback.mjs` and the section
 of the documentation cite, or reads the scripts and groups the preparer takes for the dance, so a different build fails
-instead of passing silently.
+instead of passing silently. The dance and singing scripts also run against rebuilt files.
 """
 import itertools
 import os
@@ -17,6 +17,7 @@ from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import (LIFT_STATES, MUSIC_CUES, MUSIC_FOLLOW_UP, MUSIC_GROUPS, MUSIC_METASCRIPTS,
                                          MUSIC_MOVES, MUSIC_VOCAL, follow_up_groups, metascripts, table_groups,
                                          transition_action, vocal_actions)
+from tools.babyz.program import EXECUTABLE, script_source
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -26,18 +27,14 @@ RECORD_PLAYER_VTABLE = 0x6d9b48
 RECORD_VTABLE = 0x6da064
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to compare the reaction to music with a Babyz installation")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / EXECUTABLE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledMusicGoalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import capstone
-        game = Path(GAME_DIR)
-        cls.exe = PeFile(game / "Babyz.exe")
+        cls.exe = PeFile(Path(GAME_DIR) / EXECUTABLE)
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        module = PeFile(game / "Resource/BabyzRez.dll")
-        specs = command_table((game / "Babyz.exe").read_bytes())
-        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
-        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
 
     def read(self, address, size):
         offset = self.exe.rva_offset(address - IMAGE_BASE, size)
@@ -130,9 +127,13 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # The Record Player's InitToyExtraCode, slot +0x3e8, sets adjectives 2, 6 to 10, 19, 23, 24 and 26 with
         # SetAdjValue, slot +0x23c, and leaves adjectives 0 and 34 alone.
         code = list(self.decoder.disasm(self.read(0x639d9b, 0xd1), 0x639d9b))
-        self.assertEqual([int(code[index - 4].op_str, 0) for index, instruction in enumerate(code)
+        self.assertEqual([(int(code[index - 4].op_str, 0), int(code[index - 5].op_str, 0))
+                          for index, instruction in enumerate(code)
                           if (instruction.mnemonic, instruction.op_str) == ("call", "dword ptr [edx + 0x23c]")],
-                         [2, 6, 7, 8, 9, 10, 19, 23, 24, 26])
+                         [(2, 47), (6, 5), (7, 8), (8, 100), (9, 50), (10, 50), (19, 10), (23, 10), (24, 10), (26, 10)])
+        # SetUsed clears the holder through SetGrabbing when a baby swats the player in the room.
+        self.assertEqual([self.slot(RECORD_PLAYER_VTABLE, offset) for offset in (0x354, 0x290)], [0x638e2e, 0x642b58])
+        self.assertEqual(self.at(0x638fcc), [("call", "dword ptr [edx + 0x290]")])
         # HandleEvents calls EventMusicalInstrument only for a sprite whose adjective 34 is above 0. Goal 22 refuses a
         # sprite whose adjective 34 is not, and goal 23 one whose adjective 34 is. Goal 4 refuses a sprite whose
         # adjective 0 is 4 or 5 before it asks AmIOKToDoStuff.
@@ -199,6 +200,37 @@ class InstalledMusicGoalTests(unittest.TestCase):
                           ("cmp", "edx, 0x1e"), ("je", "0x56afa7"), ("push", "0xc"), ("call", "dword ptr [edx + 0x68]"),
                           ("push", "8"), ("call", "dword ptr [edx + 0x68]")])
 
+    def test_plan_7_chooses_a_playmate_and_repeats_the_watch_or_resumes_the_dance(self):
+        # GetOtherChrzSprites and GetActiveGoalToken. GetIsBaby precedes the goal test.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x508), 0x5da8d6)
+        self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, 0xc), 0x5ac5ba)
+        for step, code in ((10, 0x56ac8d), (12, 0x56b0be), (14, 0x56b26b)):
+            case = self.read(0x56b9d3 + step, 1)[0]
+            self.assertEqual(self.slot(0x56b99f, 4 * case), code)
+        # GoalToken constructs PlanToken at +0x40. The flag at goal +0xcc is plan +0x8c,
+        # regardless of the peer's plan ID. The winning partner goes into the link at +0x64.
+        self.assertEqual(self.at(0x5a9f22, 0x5a9f25, 0x56ac81, 0x56ad6b, 0x56ad75, 0x56adab,
+                                 0x56adb5, 0x56adc0, 0x56adc8, 0x56ae0a),
+                         [("add", "ecx, 0x40"), ("call", "0x5a900f"), ("mov", "byte ptr [eax + 0x8c], 0"),
+                          ("call", "dword ptr [eax + 0x1c]"), ("je", "0x56afa7"),
+                          ("call", "dword ptr [eax + 0xc]"), ("je", "0x56afa7"),
+                          ("mov", "dl, byte ptr [ecx + 0xcc]"), ("jne", "0x56afa7"), ("add", "ecx, 0x64")])
+        # Step 12 resumes at 8 after interruption. Watch the partner with the sitting action from
+        # GetNearestActionForCorePose(0). Replace the emotion with type 4 about the same partner.
+        self.assertEqual(self.at(0x56b0c1, 0x56b0cb, 0x56b0d5, 0x56b0de, 0x56b0e8, 0x56b0fe, 0x56b11f,
+                                 0x56b128, 0x56b12a, 0x56b12c, 0x56b135, 0x56b16a, 0x56b186, 0x56b195,
+                                 0x56b1ce, 0x56b1d4),
+                         [("mov", "dword ptr [eax + 0x4c], 8"), ("mov", "byte ptr [ecx + 0x8c], 1"),
+                          ("mov", "eax, dword ptr [edx + 0x70]"), ("push", "0"),
+                          ("call", "dword ptr [edx + 0x994]"), ("call", "dword ptr [edx + 0x840]"),
+                          ("call", "dword ptr [eax + 0x18]"), ("push", "0x64"), ("push", "0xa"),
+                          ("call", "0x4f9165"), ("push", "0x4b"), ("add", "ecx, 0x64"), ("push", "4"),
+                          ("call", "0x5a24f0"), ("call", "dword ptr [eax + 0x10]"),
+                          ("mov", "dword ptr [ecx + 0x50], eax")])
+        self.assertEqual(self.at(0x56b27e, 0x56b28b, 0x56b28d, 0x56b2a7, 0x56b2af, 0x56b2c9),
+                         [("cmp", "edx, 0x4b"), ("je", "0x56b2af"), ("push", "0xc"),
+                          ("call", "dword ptr [eax + 0x68]"), ("push", "8"), ("call", "dword ptr [eax + 0x68]")])
+
     def test_plan_7_s_running_phase_and_clean_up(self):
         # The tail returns for another plan, runs phase 1 and fails the plan for a player in a container.
         self.assertEqual(self.at(0x56b438, 0x56b454, 0x56b478, 0x56b49b),
@@ -227,14 +259,43 @@ class InstalledMusicGoalTests(unittest.TestCase):
         self.assertEqual(self.at(0x56b875, 0x56b88b, 0x56b8c8, 0x56b8f3, 0x56b902, 0x56b91c),
                          [("cmp", "dword ptr [edx + 0x38], 0x11"), ("mov", "ecx, 0xe"), ("cmp", "eax, 0x2f"),
                           ("call", "dword ptr [edx + 0x3f4]"), ("push", "0x10"), ("call", "dword ptr [edx + 0x68]")])
-        # CleanUp takes the emotion away and draws a percent below the urgency of drama variable 4 and one below 50,
-        # and then sets the want of a baby without one to concept 104 at 25.
-        self.assertEqual(self.at(0x56ba43, 0x56ba46, 0x56ba51, 0x56ba6c, 0x56ba8e, 0x56baa0, 0x56baa9, 0x56baab,
+        # CleanUp removes the emotion and checks drama variable 4. Only a draw below its urgency reaches the
+        # second draw. Below 50 on that draw, and only with no current want, it requests concept 104 at strength 25.
+        self.assertEqual(self.at(0x56ba43, 0x56ba46, 0x56ba51, 0x56ba59, 0x56ba6c, 0x56ba6f, 0x56ba79,
+                                 0x56ba7b, 0x56ba8e, 0x56ba91, 0x56ba9b, 0x56baa0, 0x56baa7, 0x56baa9, 0x56baab,
                                  0x56bab5),
                          [("call", "dword ptr [edx + 0x18]"), ("push", "4"), ("call", "0x453851"),
-                          ("cmp", "edx, dword ptr [ebp - 4]"), ("cmp", "edx, 0x32"),
-                          ("cmp", "dword ptr [ecx + 0x74cc], -1"), ("push", "0x19"), ("push", "0x68"),
-                          ("call", "dword ptr [eax + 0x608]")])
+                          ("call", "dword ptr [0x6c842c]"), ("cmp", "edx, dword ptr [ebp - 4]"), ("setl", "al"),
+                          ("je", "0x56babb"), ("call", "dword ptr [0x6c842c]"), ("cmp", "edx, 0x32"),
+                          ("setl", "al"), ("je", "0x56babb"), ("cmp", "dword ptr [ecx + 0x74cc], -1"),
+                          ("jne", "0x56babb"), ("push", "0x19"), ("push", "0x68"), ("call", "dword ptr [eax + 0x608]")])
+        # SetWhatICurrentlyWant writes the concept, strength and frame and marks drama variable 4.
+        self.assertEqual(self.at(0x52fbdd, 0x52fbe9, 0x52fbfe, 0x52fc04, 0x52fc0f),
+                         [("mov", "dword ptr [eax + 0x74cc], ecx"), ("mov", "dword ptr [edx + 0x74d0], eax"),
+                          ("mov", "dword ptr [ecx + 0x74d4], eax"), ("push", "4"), ("call", "0x453870")])
+
+    def test_plan_7_answers_a_cry_for_music_before_a_want(self):
+        # Both constructors give the sprite concept 104. GetWordConceptIndex reads this field.
+        for table in (RECORD_PLAYER_VTABLE, RECORD_VTABLE):
+            self.assertEqual(self.slot(table, 0x240), 0x40f570)
+        self.assertEqual(self.at(0x638d12, 0x63adcd, 0x40f57a),
+                         [("mov", "dword ptr [edx + 0x3e08], 0x68"), ("mov", "dword ptr [eax + 0x3e08], 0x68"),
+                          ("mov", "eax, dword ptr [eax + 0x3e08]")])
+        # Step 0 checks the player's concept before locomotion. A matching cry takes substate 4 and skips
+        # the want test. Otherwise GotWhatICurrentlyWant clears a matching want without setting another.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x5e8, 0x5ec, 0x60c, 0x610)],
+                         [0x52fa05, 0x52fa4d, 0x52fc1a, 0x52fc56])
+        self.assertEqual(self.at(0x56a69f, 0x56a6ae, 0x56a6bb, 0x56a6c5, 0x56a6cb, 0x56a6f3, 0x56a702, 0x56a70f,
+                                 0x56a719, 0x56a727),
+                         [("call", "dword ptr [edx + 0x240]"), ("call", "dword ptr [edx + 0x5e8]"), ("je", "0x56a6cd"),
+                          ("call", "dword ptr [edx + 0x5ec]"), ("jmp", "0x56a71f"), ("call", "dword ptr [edx + 0x240]"),
+                          ("call", "dword ptr [edx + 0x60c]"), ("je", "0x56a71f"), ("call", "dword ptr [edx + 0x610]"),
+                          ("call", "dword ptr [edx + 0x858]")])
+        self.assertEqual(self.at(0x52fa11, 0x52fa1d, 0x52fa2f, 0x52fa63, 0x52fc26, 0x52fc38, 0x52fc60),
+                         [("cmp", "dword ptr [eax + 0x5490], -1"), ("cmp", "dword ptr [ecx + 0x54b0], -1"),
+                          ("cmp", "eax, dword ptr [ebp + 8]"), ("mov", "dword ptr [ecx + 0x5494], 4"),
+                          ("cmp", "dword ptr [eax + 0x74cc], -1"), ("cmp", "edx, dword ptr [ebp + 8]"),
+                          ("mov", "dword ptr [eax + 0x74cc], 0xffffffff")])
 
     def test_the_core_pose_of_the_watch_and_the_lift_of_the_dance_s_states(self):
         # GetNearestActionForCorePose(0) gives action 1 in states 2, 10, 22 and 29, 2 in states 3, 13, 16 and 25, 3 in
@@ -247,6 +308,17 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # The lift of the dance's states 22 and 61 is that of states 2 and 23.
         for state in (22, 61):
             self.assertEqual(self.pose_actions(state)[0], self.pose_actions(LIFT_STATES[state])[0], state)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltMusicGoalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table(script_source(game))
+        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
+        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
 
     def test_the_dance_s_metascripts_moves_and_groups(self):
         scripts = metascripts(self.sources, MUSIC_METASCRIPTS)

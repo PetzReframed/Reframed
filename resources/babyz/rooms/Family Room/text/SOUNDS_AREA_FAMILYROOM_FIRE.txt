@@ -1,0 +1,10 @@
+Sounds root path=.
+Art\Sprites\Area\FamilyRoom\Sounds\env_fireplaceturnon01.wav
+Art\Sprites\Area\FamilyRoom\Sounds\env_firehissloop.wav
+Art\Sprites\Area\FamilyRoom\Sounds\env_firecrackle1.wav
+Art\Sprites\Area\FamilyRoom\Sounds\env_firecrackle2.wav
+Art\Sprites\Area\FamilyRoom\Sounds\env_firecrackle3.wav
+Art\Sprites\Area\FamilyRoom\Sounds\env_firehissfadeout.wav
+Art\Sprites\Area\FamilyRoom\Sounds\env_fireplaceswitch02.wav
+Art\Sprites\Area\FamilyRoom\Sounds\env_fireplaceswitch04.wav
+Art\Sprites\Area\FamilyRoom\Sounds\env_fireplaceswitch05.wav

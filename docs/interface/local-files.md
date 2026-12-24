@@ -136,8 +136,8 @@ to clear the selection. Escape clears a multiple selection.
 
 Right-click a selected row for group actions. Drag the selection or use Move To
 to move personal files and folders together. Space switches eligible items off
-together if any are on, or on if all are off. Rename, Download and Delete
-work on one item at a time.
+together if any are on, or on if all are off. Rename and Download work on one
+item at a time. Delete also accepts multiple files in **Petz** and **Returned**.
 
 Folders are an index in each game's settings. Moving a file between subfolders
 does not change its game path, switch it off or allow two files with the same
@@ -389,7 +389,8 @@ until you put it away and take it out again.
 
 - Keep the original ID to replace an item's appearance. File Manager asks before
   replacing a file. Delete the imported copy to restore the original.
-- Give a single closet item an unused ID to keep both versions. If the internal
+- Give a closet item an unused ID to keep both versions. Petz 4 toys can also
+  use IDs from 32768 through 65534. File Manager shows the number in the file. If the internal
   name is unchanged, File Manager uses the new filename or adds the ID to the name.
   An update with the same custom ID asks before replacing the installed item
   and keeps its path so that saved outfits and rooms can still find it.
@@ -399,12 +400,35 @@ until you put it away and take it out again.
   and saved pets that use it. Put a new toy away or take a new garment off before
   deleting its file.
 
-The item keeps the built-in behavior. Compatible changes to sprites, textures,
-colors and model data are read from the file. Petz 4 shelf pictures keep
+When a recognized Petz 4 edit uses a stock behavior, the upload result and
+the selected row name it. You can also import your own Despawn Phaser, Pet
+Despawn Phaser or Sleep Ray. These toys only appear after import. Reframed
+handles [their effects](../petz/world/toys-in-the-port.md#rays-imported-through-file-manager)
+without running Windows code from the file.
+
+Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish
+and Water, Flea and Perfume Spray Bottles can use their own pictures
+for what they dispense. Some toys with several parts, such as a Paint
+Can and its brush, still need the original ID to replace the stock toy.
+
+Compatible changes to sprites, textures, colors and model data are read
+from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
 extra balls and connecting lines while keeping their original skeleton.
-Incompatible original host costumes
-can use the built-in definition. Select the file to see a compatibility notice.
+Incompatible original host costumes can use the built-in definition.
+Select the file to see a compatibility notice.
+
+A garment with its own ID can replace one Add Clothing model with another.
+It can use a different clothing slot and its own connected geometry.
+Cats and dogs can share the same three size values and anchor or use
+separate ones. A size row can end with `-1 -1` to keep all the balls
+and lines. This import path accepts up to 16 textures, 64 balls
+including the anchor and 128 lines. It expects no remap table. Stock
+replacements still keep the original slot and attachments.
+
+A garment can carry its own indexed BMP patterns inside the `.clo`.
+File Manager loads these automatically. If a pattern comes as a
+separate BMP, add it to **Textures** with its original filename.
 
 **Pigz and Bunnyz.** Add a pig or bunny breed as `.pig` or `.bunny`. A breed made
 from the original Pig.dog or Bunny.cat can also use its original extension.
@@ -502,6 +526,18 @@ Both folders allow downloads. Only **Returned** allows deletion.
 Confirm **Delete** to move the returned copy to the Recycle Bin.
 A pet in **Petz** with the same name stays in the game. Future backups
 omit the deleted copy. Existing backup archives keep their contents.
+
+*Deleting several pets.* Select pet rows with Ctrl or Command, or use Shift
+for a range. Choose **Delete** on the toolbar or the right-click menu, or
+press the Delete key. Check the count and filenames before confirming.
+Even with Select All, only selected files in the current folder are included.
+Folders and their contents stay in place.
+
+If a selected pet cannot leave, File Manager names the pet before asking for
+confirmation. After confirmation each file goes through the Recycle Bin
+separately. If the game refuses a deletion, the results list gives the reason
+and processing continues. Closing File Manager stops the remaining deletions
+after the current file.
 
 *Download and Delete.* **Download** (or Enter) gives the pet's saved file, as the
 game last saved it. **Delete** (or the Delete key) asks for confirmation and
@@ -957,8 +993,10 @@ File Manager reads data from known Petz 4 and 5 toy and clothing programs.
 It matches the code fingerprint to a shipped template and validates appearance
 resources before the closet scan. The game runs only its built-in implementations.
 A different program, conflicting ID or incompatible attachment change is refused.
-Items with several selectors can replace their original but cannot be duplicated
-with a single new ID. See [item validation](../../web/petz/browser-item-file.js)
+Petz 4 copies of the Coal Bag, Bone Treat Box and Water Spray Bottle can keep
+their own secondary artwork. The second object comes from the same file as
+the first and keeps the built-in type. Other items with several selectors
+can only replace their original. See [item validation](../../web/petz/browser-item-file.js)
 and [catalog registration](../../web/petz/native-starter-toy-module-platform.js).
 
 [Custom breeds](../petz/interface/file-storage.md#players-breed-files) must use
@@ -984,10 +1022,15 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Custom Petz 4 toys failed to load](bugs/port/custom-toy-imports.md)
 - [File Manager rejected every toy and clothing download](bugs/port/file-manager-closet-imports.md)
 - [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
 - [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)
 - [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md)
+- [Blank lines in imported clothing could stop the closet](bugs/port/clothing-section-breaks.md)
+- [File Manager refused custom clothing with a different shape](bugs/port/custom-clothing-geometry.md)
+- [Petz 4 clothing could fail to import or lose its pattern](bugs/port/clothing-templates-and-textures.md)
+- [Delete was unavailable for multiple selected Petz](bugs/port/file-manager-pet-selection.md)
 - [Returned Petz was missing from File Manager](bugs/port/returned-pet-files.md)
 - [A pet could stay silent after choosing a voice](bugs/port/muted-pet-voice.md)
 - [Sound folder errors hid the failing file](bugs/port/sound-folder-errors.md)
@@ -996,5 +1039,6 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 - [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md)
 - [File Manager rejected Resource sound lists](bugs/port/imported-sound-list-paths.md)
 - [Room sounds could stop the game with a custom sound folder active](bugs/port/custom-sounds-on-room-objects.md)
+- [Returning to My Files could stop the game](bugs/port/file-manager-return-to-root.md)
 - [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md)
 - [Import From > Petz II crashes when a file cannot be opened](../petz/interface/bugs/original/import-from-petz-ii-crashes-on-a-file-it-cannot-open.md) (original game): The Petz II importer reads through a null file when a file cannot be opened.

@@ -1,3 +1,4 @@
+import {legacyToyChildren} from './native-legacy-toy-load-info.js';
 import {validateRestoredFamilyRoomArt} from './native-restored-family-room-art.js';
 import {correctNativeStockCatAppearance} from './native-stock-cat-appearance.js';
 import {nativeResourceFailure as fail,nativeResourceName as nameKey,isNativeResourceName,lnzResourceName,nativeLnzInventory as lnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
@@ -130,10 +131,14 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
     if (!row.pinned && row.references === 0) fail("released module handle");
     return row;
   };
+  // A garment replacement can add textures to its own definition. An editor
+  // trial of the stock garment must still see only the original resources.
+  const itemResource = (module, row, key) => row.resources.get(key) ??
+    (row.itemPictures && !trialOverrides?.has(module.container) ? row.itemPictures.get(key) : undefined);
   const resourceRecord = (module, resource) => {
     const row = live(module), key = `${resource?.type}:${resource?.name?.toUpperCase()}`;
     const variant = row.roomArt?.get(key), family = row.restoredArt?.get(key);
-    const value = variant?.resource === resource ? variant : family?.resource === resource ? family : row.resources.get(key);
+    const value = variant?.resource === resource ? variant : family?.resource === resource ? family : itemResource(module,row,key);
     if (!value || value.resource !== resource) fail("foreign module/resource handle");
     return value;
   };
@@ -191,7 +196,7 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
       if (typeof name === "string" && !isNativeResourceName(name)) return null;
       const key = `${kind}:${nameKey(name)}`;
       const art = state.profile === 'restored' ? row.roomArt : state.profile === null ? row.restoredArt : null;
-      return (art?.get(key) ?? row.resources.get(key))?.resource ?? null;
+      return (art?.get(key) ?? itemResource(module,row,key))?.resource ?? null;
     },
     sizeofResource(module, resource) { return loaded(module,resourceRecord(module, resource)).length; },
     loadResource(module, resource) {
@@ -422,7 +427,7 @@ export function nativeItemTemplateResources(registry,container){
 // Only appearance rows from the item's reader can enter the registry. A
 // separate item borrows its template's original data, never an installed
 // replacement or trial. The stock snapshot remains available for verification.
-export function installNativeItemResources(registry,template,{container,id,originalId},edits){
+export function installNativeItemResources(registry,template,{container,id,originalId,kind},edits){
   const state=moduleRegistries.get(registry),owner=itemTemplate(state,template);
   const descriptor=owner.resources.get('10:1003')?.bytes;
   if(!descriptor||descriptor.length<76)fail('item descriptor required');
@@ -430,7 +435,10 @@ export function installNativeItemResources(registry,template,{container,id,origi
   if(data.getInt16(0x44,true)!==originalId)fail('item template ID mismatch');
   const replaces=container===template.container;
   if(!replaces){
-    if(data.getInt32(0,true)!==1||!(data.getInt32(0x48,true)&2))fail('a single closet item is required');
+    const count=data.getInt32(0,true);
+    if(!(data.getInt32(0x48,true)&2)||count!==1&&
+       !(count===2&&kind==='toy'&&legacyToyChildren.has(template.container)&&descriptor.length===148&&data.getInt32(144,true)===1))
+      fail('a supported closet item is required');
     if(state.modules.has(container.toLowerCase()))fail('item path already in use');
     // Reserve secondary selectors too. They share the catalog with the
     // primary IDs, even if the corresponding toy stays out of the Closet.
@@ -441,21 +449,29 @@ export function installNativeItemResources(registry,template,{container,id,origi
         const bytes=state.records.get(stock).resources.get('10:1003')?.bytes;
         if(!bytes)continue;
         const rows=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
-        for(let offset=0x44;offset+2<=bytes.length;offset+=72)state.itemIds.add(rows.getInt16(offset,true));
+        for(let offset=0x44;offset+2<=bytes.length;offset+=72)state.itemIds.add(rows.getUint16(offset,true));
       }
     }
     if(state.itemIds.has(id))fail('item ID already in use');
   }
-  const changes=new Map();
+  const changes=new Map(),pictures=new Map();
   for(const {type,name,language,bytes} of edits){
     const key=type+':'+nameKey(name),row=owner.resources.get(key);
-    if(!itemAppearance.has(type)||!row?.bytes||String(row.resource.language)!==String(language)||
-      !(bytes instanceof Uint8Array)||!bytes.length||changes.has(key))fail('invalid item appearance');
+    if(!itemAppearance.has(type)||!(bytes instanceof Uint8Array)||!bytes.length||changes.has(key)||pictures.has(key))fail('invalid item appearance');
+    if(!row&&type==='BMP'&&kind==='clothes'&&template.container.startsWith('Clothes/')&&container.startsWith('Clothes/')){
+      if(typeof language!=='string'||!/^\d{1,5}$/.test(language)||Number(language)>65535||bytes.length>RESOURCE_LIMIT)fail('invalid garment bitmap');
+      validateNativeResourceBitmap(bytes);
+      const resource=Object.freeze({type,name,language,container,offset:null,sha256:null,size:bytes.length,port:true});
+      pictures.set(key,{resource,bytes:new Uint8Array(bytes)});
+      continue;
+    }
+    if(!row?.bytes||String(row.resource.language)!==String(language))fail('invalid item appearance');
     changes.set(key,bytes.slice());
   }
   if(replaces){
     if(owner.itemInstalled)fail('item already replaced');
     for(const [key,bytes] of changes)owner.resources.get(key).itemBytes=bytes;
+    owner.itemPictures=pictures;
     owner.itemInstalled=true;
     return template;
   }
@@ -465,6 +481,7 @@ export function installNativeItemResources(registry,template,{container,id,origi
     resources.push({metadata:Object.freeze({...resource,container,offset:null,sha256:null,size:value.length,port:true}),bytes:value});
   }
   registerNativeResourceModules(registry,[{module,resources}]);
+  state.records.get(module).itemPictures=pictures;
   state.itemIds.add(id);
   return module;
 }
@@ -483,8 +500,10 @@ export function detachNativeItemResources(registry,module,id){
   for(const row of owner.resources.values()){
     if(row.itemBytes){previous.push([row,row.itemBytes]);delete row.itemBytes;}
   }
+  const pictures=owner.itemPictures;
+  delete owner.itemPictures;
   owner.itemInstalled=false;
-  return ()=>{for(const [row,bytes] of previous)row.itemBytes=bytes;owner.itemInstalled=true;};
+  return ()=>{for(const [row,bytes] of previous)row.itemBytes=bytes;owner.itemPictures=pictures;owner.itemInstalled=true;};
 }
 
 // The canonical module registered for container and the metadata of its

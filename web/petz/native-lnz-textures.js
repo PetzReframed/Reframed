@@ -106,7 +106,7 @@ export function createNativeLnzTextures(world, { pointerView = nativeLnzPointerV
       return false;
     }
   }
-  function load(section, vector, libraries) {
+  function load(section, vector, libraries, coat = false) {
     record(vector);
     const previous = pointer(vector.field0), count = signed(vector.field4) >>> 0;
     for (let i = 0; i < count; i++) ownership.clearSlot(pointerView(previous), i);
@@ -133,7 +133,7 @@ export function createNativeLnzTextures(world, { pointerView = nativeLnzPointerV
           if (!nil(allocation)) {
             try {
               temporary = ownership.constructSource(allocation, libraries, path(row.path),
-                signed(row.width), signed(row.height), flag, color);
+                signed(row.width), signed(row.height), flag, color, coat);
             } catch (error) {
               if (Number.isInteger(error?.nativeCode)) call("freeNativePetConstruction", allocation);
               throw error;
@@ -166,7 +166,7 @@ export function createNativeLnzTextures(world, { pointerView = nativeLnzPointerV
   }
   function populate(lnz, section) {
     record(lnz);
-    load(section, record(lnz.field8cc), pointer(lnz.field8b8));
+    load(section, record(lnz.field8cc), pointer(lnz.field8b8), true);
     lnz.field8d8 = signed(record(lnz.field8cc).field4);
   }
   function copy(destination, source) {

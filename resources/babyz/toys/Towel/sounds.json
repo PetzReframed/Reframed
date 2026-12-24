@@ -1,0 +1,13 @@
+{
+ "TOWELDROP1": {"file": "sounds/TOWELDROP1.wav", "label": "toweldrop1", "format": "IMA ADPCM, 22050 Hz, mono, 0.262 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [0]}},
+ "TOWELDROP2": {"file": "sounds/TOWELDROP2.wav", "label": "toweldrop2", "format": "IMA ADPCM, 22050 Hz, mono, 0.264 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [1]}},
+ "TOWELDROP3": {"file": "sounds/TOWELDROP3.wav", "label": "toweldrop3", "format": "IMA ADPCM, 22050 Hz, mono, 0.306 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [2]}},
+ "TOWELDROP4": {"file": "sounds/TOWELDROP4.wav", "label": "toweldrop4", "format": "IMA ADPCM, 22050 Hz, mono, 0.286 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [3]}},
+ "TOWELDROP5": {"file": "sounds/TOWELDROP5.wav", "label": "toweldrop5", "format": "IMA ADPCM, 22050 Hz, mono, 0.229 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [4]}},
+ "TOWELWIPE1": {"file": "sounds/TOWELWIPE1.flac", "label": "towelwipe1", "format": "PCM 16-bit, 22050 Hz, mono, 0.943 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [5]}},
+ "TOWELWIPE2": {"file": "sounds/TOWELWIPE2.flac", "label": "towelwipe2", "format": "PCM 16-bit, 22050 Hz, mono, 0.462 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [6]}},
+ "TOWELWIPE3": {"file": "sounds/TOWELWIPE3.flac", "label": "towelwipe3", "format": "PCM 16-bit, 22050 Hz, mono, 0.863 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [7]}},
+ "TOWELWIPE4": {"file": "sounds/TOWELWIPE4.flac", "label": "towelwipe4", "format": "PCM 16-bit, 22050 Hz, mono, 0.362 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [8]}},
+ "TOWELWIPE5": {"file": "sounds/TOWELWIPE5.flac", "label": "towelwipe5", "format": "PCM 16-bit, 22050 Hz, mono, 1.016 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [9]}},
+ "TOWELWIPE6": {"file": "sounds/TOWELWIPE6.flac", "label": "towelwipe6", "format": "PCM 16-bit, 22050 Hz, mono, 0.390 s", "lists": {"Toyz/Towel.toy SOUNDS_TOWEL_X1": [10]}}
+}

@@ -4,6 +4,7 @@
 // (babyz/clothing.md#a-garment-in-the-hand), and the page draws each of its frames as it turns there.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {bindLiveModels} from "../../web/babyz/live-models.mjs";
 import {aimRoll, bindNurseryToy, driftRoll, normalizeAngle, roundAway, swingRoll, updateRoll}
   from "../../web/babyz/intercom.mjs";
 
@@ -160,6 +161,120 @@ test("a move of more than 25 pixels between two updates shakes the Rattle", () =
   assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-shake", "babyz-rattle-shake"]);
 });
 
+test("a baby can shake a Rattle picked up from rest or offered by the hand", () => {
+  for (const offered of [false, true]) {
+    const sounds = [], rattle = rattleToy({sounds});
+    rattle.ownerDocument = new EventTarget();
+    const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
+    bindNurseryToy(rattle, clock);
+    if (offered) {
+      rattle.pointerdown({...HAND, clientX: 89, clientY: 150});
+      for (let update = 0; update < 3; update++) advance();
+    }
+    const detail = {toy: rattle.id, actor: "main", offered};
+    rattle.ownerDocument.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+    assert.equal(detail.accepted, true);
+    // carryToy places it at the baby's hand. The cursor's old swing must not move it away.
+    rattle.setAttribute("transform", "translate(100 150)");
+    for (let update = 0; update < 30; update++) advance();
+    assert.equal(rattle.transform, "translate(100 150)");
+    const shakes = () => sounds.filter(sound => sound === "babyz-rattle-shake").length;
+    assert.equal(shakes(), 0);
+    rattle.setAttribute("transform", "translate(118 168)");
+    advance();
+    assert.equal(shakes(), 0); // 25.46 rounds to 25.
+    rattle.setAttribute("transform", "translate(136 187)");
+    advance();
+    assert.equal(shakes(), 1); // 26.17 rounds to 26.
+    advance();
+    assert.equal(shakes(), 1);
+    rattle.ownerDocument.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+    for (let update = 0; update < 100 && pending(); update++) advance();
+    assert.equal(pending(), 0);
+  }
+});
+
+function liveRattle() {
+  const toy = rattleToy(), doc = toy.ownerDocument = new EventTarget();
+  doc.getElementById = () => null;
+  doc.createElementNS = () => {
+    const attributes = {};
+    return {attributes, getAttribute: key => attributes[key] ?? null,
+            setAttribute: (key, value) => { attributes[key] = String(value); },
+            removeAttribute: key => { delete attributes[key]; }};
+  };
+  toy.append = frame => {
+    toy.frames.push(frame);
+    frame.remove = () => toy.frames.splice(toy.frames.indexOf(frame), 1);
+  };
+  // Two balls 20 pixels apart on the depth axis. Turn them to expose the separation on each axis.
+  const frame = [[0, 0, 0, 0, 0, 0], [0, 0, 20, 0, 0, 0]];
+  toy.dataset.rattleModel = JSON.stringify({
+    palette: Array(256).fill("#336699"), roll: -64, scales: {points: 256, balls: 256}, drawSmallBalls: false,
+    frame, balls: frame.map(() => ({diameter: 4, shown: true, fill: 40, outline: -1, outlineColor: -1,
+                                    fuzz: 0, texture: null})), lines: [], paintBalls: [], textures: [],
+  });
+  const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+  bindLiveModels(doc, clock);
+  bindNurseryToy(toy, clock);
+  return {toy, doc, advance};
+}
+
+test("vertical hand movement swings a held Rattle in depth and keeps the grip under the pointer", () => {
+  for (const cancel of [false, true]) {
+    const {toy, doc, advance} = liveRattle(), poses = [];
+    doc.addEventListener("babyz-rattle-frame", ({detail}) => poses.push(detail));
+    toy.pointerdown({...HAND, clientX: 89, clientY: 150});
+    const move = y => {
+      toy.pointermove({...HAND, clientX: 89, clientY: y});
+      advance();
+    };
+    advance();
+    // Both targets truncate to 25. Moving to 12 changes it to 2, tipping the pendulum by -6.
+    move(155);
+    assert.deepEqual(shown(toy), [-59]);
+    move(12);
+    assert.equal(poses.at(-1)?.rotationYZ, -6);
+    assert.deepEqual(shown(toy), [-53]);
+    const [hx, hy] = poses.at(-1).frame.getAttribute("data-hold").split(",").map(Number);
+    assert.equal(toy.transform, `translate(${89 - hx} ${12 - hy})`);
+    if (cancel) toy.pointercancel(HAND);
+    else toy.pointerup({...HAND, clientX: 89, clientY: 12});
+    assert.equal(toy.frames.length, 256);
+    assert.deepEqual(shown(toy), [cancel ? -64 : -53]);
+    if (cancel) assert.equal(toy.transform, "translate(100 150)");
+  }
+});
+
+test("the baby's wrist turns the Rattle in three dimensions until the hand takes or drops it", () => {
+  for (const take of [false, true]) {
+    const {toy, doc, advance} = liveRattle();
+    const detail = {toy: toy.id, actor: "main"};
+    doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+    const align = (point, yaw, roll, rotationYZ) => {
+      toy["babyz-rattle-align"]({detail: {point, yaw, roll, rotationYZ}});
+      advance();
+      const visible = toy.frames.filter(f => f.getAttribute("display") !== "none");
+      assert.equal(visible.length, 1);
+      assert.equal(toy.frames.length, 257);
+      const [hx, hy] = visible[0].getAttribute("data-hold").split(",").map(Number);
+      assert.equal(toy.transform, `translate(${point[0] - hx} ${point[1] - hy})`);
+      return visible[0];
+    };
+    const first = align([90, 150], 64, 0, 0);
+    assert.equal(Number(first.attributes.width) - Number(first.attributes.height), 20);
+    assert.equal(align([95, 150], 64, 0, 0), first);
+    const second = align([95, 150], 0, 0, 64);
+    assert.equal(Number(second.attributes.height) - Number(second.attributes.width), 20);
+    const last = align([95, 150], 64, -64, 0);
+    assert.equal(Number(last.attributes.height) - Number(last.attributes.width), 20);
+    if (take) toy.keydown({key: "Enter", preventDefault() {}});
+    else doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+    assert.equal(toy.frames.length, 256);
+    assert.deepEqual(shown(toy), [-64]);
+  }
+});
+
 test("a slow release rests the Rattle, which turns back to its resting roll on its bottom and comes back there", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records), () => 0);
@@ -182,13 +297,35 @@ test("a slow release rests the Rattle, which turns back to its resting roll on i
   assert.deepEqual(rolls, [-56, -64, -64, -64]);
   assert.equal(pending(), 0);
   assert.equal(rattle.transform, "translate(100 155)");
-  assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-drop"]);
+  assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-drop", "babyz-rattle-plastic"]);
   // The Rattle's initializer sets the friction 40 and draws a bounce of 45 to 55.
   assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 144, 120, 166], friction: 40, elasticity: 45});
   const reopened = rattleToy();
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept Rattle drew its bounce again")).clock);
   assert.equal(reopened.transform, "translate(100 155)");
   assert.deepEqual(shown(reopened), [-64]);
+});
+
+test("a Rattle left in the Back Yard sounds the sand between its own drop and the plastic sound", () => {
+  const sounds = [], rattle = rattleToy({sounds}), home = rattle.closest(".scene");
+  const yard = rattleToy().closest(".scene");
+  yard.dataset.room = "Back Yard";
+  yard.querySelector("[data-room-floors]").dataset.roomMaterials = "dddd,dddd,d2dd,dddd";
+  yard.append = view => { view.parentElement = yard; };
+  yard.addEventListener = () => {};
+  // The chest moved the Rattle. Its own recordings still come from the Playroom.
+  home.dispatchEvent = event => sounds.push("home-" + event.type);
+  rattle.ownerSVGElement.getAttribute = () => null;
+  rattle.ownerDocument.getElementById = id => ["babyz-chest", "chest-picture-rattle"].includes(id) ? {} : null;
+  rattle.ownerDocument.querySelectorAll = () => [{dataset: yard.dataset, querySelector: () => yard}];
+  const saved = {rect: [80, 139, 120, 161], destination: "Back Yard", friction: 40, elasticity: 45};
+  bindNurseryToy(rattle, clockWith(keptIn(new Map([[KEY, JSON.stringify(saved)]])), () => 0).clock);
+  assert.equal(rattle.ownerSVGElement.parentElement, yard);
+  const press = {...HAND, clientX: 89, clientY: 150};
+  rattle.pointerdown(press);
+  rattle.pointerup(press);
+  assert.deepEqual(sounds, ["home-babyz-rattle-pickup", "babyz-chest-drop", "home-babyz-rattle-drop",
+                            "babyz-surface-sandy", "home-babyz-rattle-plastic"]);
 });
 
 test("a throw that turns the Rattle past upright aims it at positive 64 after the first frame", () => {

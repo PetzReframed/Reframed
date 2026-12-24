@@ -12,7 +12,7 @@ from server.petz.assets import (
     AssetError, AssetStore, PeFile, Resource, actor_tilt_specs, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
     bitmap, breed_geometry, decode_foot_sprite, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
     frame_alignment, frame_composition_specs, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
-    lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, shading_specs, depth_order_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
+    lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, shading_specs, texture_rotation_locks, depth_order_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
 )
 
 
@@ -123,6 +123,17 @@ class FootSpriteTests(unittest.TestCase):
 
 
 class ShadingSpecTests(unittest.TestCase):
+    def test_coat_settings_follow_native_scalar_and_list_rules(self):
+        master = {"z shade slope": ["100"], "no texture rotate": ["2", "68"]}
+        self.assertEqual(shading_specs(master, {}, 67)["contrast"], 100)
+        self.assertEqual(shading_specs(master, {"z shade slope": ["-12.5"]}, 67)["contrast"], -12)
+        self.assertEqual(shading_specs(master, {"z shade slope": ["0"]}, 67)["contrast"], 0)
+        self.assertEqual(texture_rotation_locks(master, {}), {2, 68})
+        self.assertEqual(texture_rotation_locks(master, {"no texture rotate": []}), set())
+        self.assertEqual(texture_rotation_locks(master, {"no texture rotate": ["-1", "512"]}), set(range(512)))
+        with self.assertRaises(AssetError):
+            texture_rotation_locks({}, {"no texture rotate": ["512"]})
+
     def test_shading_reads_second_and_ninth_key_balls(self):
         master = {"key balls": ["24", "6", "36", "-1", "55", "56", "-1", "37", "3", "2"]}
         self.assertEqual(shading_specs(master, {}, 67), {"referenceBalls": [6, 3]})
@@ -1340,6 +1351,19 @@ class PaintballTests(unittest.TestCase):
         for flag in (0, 1, -2):
             self.assertEqual(self.decode(f"{self.row} {flag}")["project"], flag != 0)
 
+    def test_native_exponents_are_limited_to_paint_normals(self):
+        mark = self.decode("0,50,1e-005,-2.5E-006,+.1e+001,29,-1,0,-1,2,-1,0")
+        self.assertEqual(mark["direction"], [1e-5, -2.5e-6, 1])
+        self.assertEqual((mark["colorIndex"], mark["colorGroup"], mark["project"]), (29, 2, False))
+        for normal in ("1e", "1e--5", "1e309", "1e-005.1", "1e" + "0" * 26):
+            with self.subTest(normal=normal), self.assertRaisesRegex(AssetError, "Paint Ballz"):
+                self.decode(f"0 50 {normal} 1 0 29 -1 0 -1 2 -1")
+        for index in (0, 1, *range(5, 12)):
+            fields = (self.row + " 0").split()
+            fields[index] += "e0"
+            with self.subTest(index=index), self.assertRaisesRegex(AssetError, "Paint Ballz"):
+                self.decode(" ".join(fields))
+
     def test_paint_color_aliases_are_resolved_without_losing_numeric_indices(self):
         for raw, resolved in ((0, 244), (255, 245), (8, 248), (9, 7), (29, 29)):
             with self.subTest(raw=raw):
@@ -1441,7 +1465,8 @@ class GeometryTests(unittest.TestCase):
 
         adult_texture = "spots.bmp 0 256 256"
         adult = saved_definition(26, 3, 102, 114, adult_texture)
-        juvenile = saved_definition(47, -2, 82, 94, "kitten.bmp 0 256 256")
+        juvenile = saved_definition(47, -2, 82, 94, "kitten.bmp 0 256 256").replace(
+            "47 -1 -1 0", "47 -1 -1 5") + "[Paint Ballz]\n0 25 0 1 0 55 -1 3 -1 0 -1\n"
         model, textures = store.individual_model(key, adult, juvenile, 0)
 
         self.assertEqual(model["source"]["appearance"], "individual-saved-lnz")
@@ -1453,8 +1478,35 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(scales["juvenile"], {"points": 82, "balls": 94})
         self.assertEqual(scales["anatomy"]["adult"]["sizeOffsets"][0], 3)
         self.assertEqual(scales["anatomy"]["juvenile"]["sizeOffsets"][0], -2)
+        coat = scales["anatomy"]["juvenile"]
+        self.assertEqual(coat["baseFuzz"], [5] + [0] * 66)
+        self.assertEqual(coat["paintballs"], [
+            {"ball": 0, "sizePercent": 25, "direction": [0, 1, 0], "fuzz": 3}])
         self.assertEqual((stock["balls"][0]["colorIndex"], stock["balls"][0]["radius"]), (1, 5))
         self.assertEqual(store.texture_model(key, 0), stock)
+
+    def test_texture_model_keeps_interleaved_line_positions_for_attachment_drawing(self):
+        rows = [b"0 67 0 20 -1 -1 100 100", b"0 2 0 21 -1 -1 100 100",
+                b"0 67 0 22 -1 -1 100 100", b"0 1 0 -1 -1 -1 100 100", b"3 67 0 15 -1 -1 50 50"]
+        for ordered in (False, True):
+            with self.subTest(ordered=ordered):
+                lines = rows[1::2] + rows[::2] if ordered else rows
+                store, key = self.authored_cat(b"[Linez]\n" + b"\n".join(lines) + b"\n")
+                preview = store.texture_model(key, 0)
+                self.assertEqual([line["colorIndex"] for line in preview["lines"]], [21, -1])
+                added = preview["attachments"]
+                self.assertEqual([line["colorIndex"] for line in added["lines"]], [20, 22, 15])
+                if ordered:
+                    self.assertNotIn("linePositions", added)
+                else:
+                    self.assertEqual(added["linePositions"], [0, 2, 4])
+
+    def test_texture_model_keeps_added_whiskers_in_definition_order(self):
+        store, key = self.authored_cat(b"[Whiskers]\n24 67\n24 25\n")
+        preview = store.texture_model(key, 0)
+        self.assertEqual(preview["whiskers"], [{"start": 24, "end": 25}])
+        self.assertEqual(preview["attachments"]["whiskers"], [{"start": 24, "end": 67}])
+        self.assertEqual(preview["attachments"]["whiskerPositions"], [0])
 
     def test_texture_model_partitions_synthetic_added_paintballs_without_losing_per_parent_order(self):
         marks = (b"[Paint Ballz]\n0 50 0 0 -1 29 -1 0 -1 -1 -1\n"

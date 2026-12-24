@@ -2539,7 +2539,9 @@ def approach_walret_jar(move, jar, until):
     def ready(data):
         nonlocal entered, walking_since
         tick = int(data['updates'])
-        walking = data['creature'] and data['states'] == '14,25' and data.get('cursor') == '1000'
+        # BeginLocomotion (24) and Locomotion (25) belong to the same walk.
+        # A skid or a navigation search interrupts it. Only pick up during 25.
+        walking = data['creature'] and data['states'] in ('14,24', '14,25') and data.get('cursor') == '1000'
         if not walking:
             walking_since = None
         if not walret_ready_for_grub(data):
@@ -2551,7 +2553,7 @@ def approach_walret_jar(move, jar, until):
             if walking:
                 if walking_since is None:
                     walking_since = tick
-                return tick - walking_since >= 160
+                return data['states'] == '14,25' and tick - walking_since >= 160
             return False
         if entered is None:
             move(*jar)
@@ -2560,6 +2562,22 @@ def approach_walret_jar(move, jar, until):
 
     state = until(ready, 'Walret ready for a new Grub offer')
     return state if entered is not None else None
+
+
+def walret_return_interrupted(until):
+    # A favorite Grub can start a new approach (14) even during the descent
+    # (37). Only that interruption warrants another pickup with the free hand.
+    descending = False
+
+    def finished(data):
+        nonlocal descending
+        state = data['states']
+        if descending and state in ('14,24', '14,25'):
+            return data['egg'] == 'WA' and data['creature'] and data['cursor'] == '1000'
+        descending = state.endswith(',37')
+        return state == '28,84' and not data['creature'] and not data['egg']
+
+    return until(finished, 'funnel return')['states'] != '28,84'
 
 
 def walret_offer_point(data, after_update, width, height):
@@ -2780,7 +2798,8 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                     hint.dispose()
                     verify_funnel_hint(before_hint, held_hint)
                 move(sx + 40, sy - 80); page.clock.run_for(80); page.mouse.up(button='right')
-                until(lambda d: d['states'] == '28,84' and not d['creature'] and not d['egg'], 'funnel return')
+                if walret_return_interrupted(until):
+                    return_visible_creature(page, move, lambda: page.clock.run_for(80), (sx + 40, sy - 80), 'WA')
                 naming = page.locator('#egg-name-dialog')
                 if day == 18:
                     naming.wait_for(state='visible', timeout=10000)

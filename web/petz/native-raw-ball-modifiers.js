@@ -1,6 +1,6 @@
-import { rotateNativeAddedOffset } from "../shared/texture-orientation.js";
+import { rotateNativeAddedOffsetInPlace } from "../shared/texture-orientation.js";
 import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
-import { nativeLnzMoveDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
+import { nativeLnzMoveDefinition, nativeLnzProjectionDefinition, nativeLnzRuleWord } from "./native-lnz-added-storage.js";
 
 // Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // MoveBallz 450e70..450fcc (348 bytes):
@@ -41,6 +41,8 @@ const rawBall = (frame, ball) => {
   const data = nativeRawFrameStorageData(frame);
   return data !== null && Number.isInteger(ball) && ball >= 0 && ball < data.ballCount ? data.data : null;
 };
+
+const signedByte = value => Number.isInteger(value) && value >= -128 && value <= 127;
 
 export function createNativeRawBallModifiers(actor, world) {
   const fail = message => { throw new Error(`Native raw ball modifiers ${message}.`); };
@@ -85,6 +87,7 @@ export function createNativeRawBallModifiers(actor, world) {
       count -= start;
     }
     const groupHeader = call("lockRawFrameMemory", item(header.field496, group, "field496"), false, false);
+    const rotated = move ? new Int32Array(3) : null;
     for (let frameIndex = start; count > 0; frameIndex++, count--) {
       // Move captures the fieldc receiver before loading the offset; Project
       // captures it afterwards. Move also reloads field184 at every row entry.
@@ -98,24 +101,30 @@ export function createNativeRawBallModifiers(actor, world) {
       while (rowIndex < integer(p[countField], countField)) {
         if (move) p = params(receiver);
         const rows = p[move ? "field12908" : "field1b270"];
-        const row = rows instanceof Int32Array
+        const packed = ArrayBuffer.isView(rows) && rows instanceof Int32Array;
+        const row = packed ? null : rows instanceof Int32Array
           ? (move ? nativeLnzMoveDefinition(rows, rowIndex) : nativeLnzProjectionDefinition(rows, rowIndex))
           : object(item(rows, rowIndex, "rows"), "row");
         if (move) {
-          const xyz = [integer(row.field4, "move x"), integer(row.field8, "move y"), integer(row.fieldc, "move z")];
-          const reference = integer(row.field10, "move reference");
+          rotated[0] = integer(packed ? nativeLnzRuleWord(rows, rowIndex, true, 1) : row.field4, "move x");
+          rotated[1] = integer(packed ? nativeLnzRuleWord(rows, rowIndex, true, 2) : row.field8, "move y");
+          rotated[2] = integer(packed ? nativeLnzRuleWord(rows, rowIndex, true, 3) : row.fieldc, "move z");
+          const reference = integer(packed ? nativeLnzRuleWord(rows, rowIndex, true, 4) : row.field10, "move reference");
           let rx, ry, rz, data = rawBall(frame, reference);
           if (data !== null) {
             const at = 20 + reference * 10;
             rx = data.getInt8(at); rz = data.getInt8(at + 2); ry = data.getInt8(at + 1);
+            if (!signedByte(rx) || !signedByte(ry) || !signedByte(rz)) {
+              throw new Error("Native added offsets require signed 32-bit coordinates and signed rotation bytes.");
+            }
           } else {
             const rotation = item(object(frame, "frame").rotations, reference, "rotations");
             rx = integer(item(rotation, 0, "rotation"), "rotation byte", -128, 127);
             rz = integer(item(rotation, 2, "rotation"), "rotation byte", -128, 127);
             ry = integer(item(rotation, 1, "rotation"), "rotation byte", -128, 127);
           }
-          const rotated = rotateNativeAddedOffset(xyz, [rx, ry, rz]);
-          const target = integer(row.field0, "move target");
+          rotateNativeAddedOffsetInPlace(rotated, rx, ry, rz);
+          const target = integer(packed ? nativeLnzRuleWord(rows, rowIndex, true, 0) : row.field0, "move target");
           data = rawBall(frame, target);
           if (data !== null) {
             for (let axis = 0, at = 14 + target * 10; axis < 3; axis++, at += 2) data.setInt16(at, short(data.getInt16(at, true) + rotated[axis]), true);
@@ -124,12 +133,12 @@ export function createNativeRawBallModifiers(actor, world) {
             for (let axis = 0; axis < 3; axis++) point[axis] = short(coordinate(point, axis) + rotated[axis]);
           }
         } else {
-          const anchor = integer(row.field0, "projection anchor");
+          const anchor = integer(packed ? nativeLnzRuleWord(rows, rowIndex, false, 0) : row.field0, "projection anchor");
           const ballCount = integer(node.field150, "field150");
           if (anchor < ballCount) {
-            const target = integer(row.field4, "projection target");
+            const target = integer(packed ? nativeLnzRuleWord(rows, rowIndex, false, 1) : row.field4, "projection target");
             if (target < ballCount) {
-              const percent = integer(row.field8, "projection percent");
+              const percent = integer(packed ? nativeLnzRuleWord(rows, rowIndex, false, 2) : row.field8, "projection percent");
               const data = rawBall(frame, anchor) !== null ? rawBall(frame, target) : null;
               if (data !== null) {
                 const from = 14 + anchor * 10, to = 14 + target * 10, x = data.getInt16(from, true);

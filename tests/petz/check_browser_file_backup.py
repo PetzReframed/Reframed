@@ -29,6 +29,7 @@ MODULE_ROUTES = frozenset({
     "/petz/breed-file.js",
     "/petz/byte-patches.js",
     "/petz/goal-selection.js",
+    "/petz/native-fatness-offsets.js",
     "/petz/native-goals.js",
     "/petz/pet-save.js",
     "/shared/browser-file-backup.js",

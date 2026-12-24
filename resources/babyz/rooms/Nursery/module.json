@@ -1,0 +1,108 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Nursery.env",
+  "origin": "installation",
+  "size": 3058401,
+  "sha256": "2a8f3952d6191f6e168be41c4515a9bcc5b565428634bed3b1d3f056b1ca01f5",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 32768,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 53248,
+        "size": 2912256,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 2965504,
+        "size": 12288,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 2977792,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 53248,
+      "size": 2909080
+    },
+    "sha256": {
+      "pe/headers.bin": "e61b8ff6f561bf54c604b47aa597bac1b5193a99139cf472e4bbc2731f994c0e",
+      "pe/.text.bin": "646673e05d71d3597b40e185d0836e435eae5ab85ac9516e37a5cda8f277b015",
+      "pe/.rdata.bin": "fb36b189abedbf5a709293c1ac9412d73031780056bf9412fbf42a0eb1adbe38",
+      "pe/.data.bin": "8e9114b85b2a3ad22471e560afe6c5f67cb9a002f31840d72806b4f8aaffe4f8",
+      "pe/.reloc.bin": "e86520ec62c919cf59635f21e3c57c74876b94f4ba0288fa838ba95052a50c1d",
+      "pe/debug.bin": "32496590054abc8d82e3bae856a7519fce71e0274160729819d73ff47affcf9c"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "ICON_NURSERY", "language": 1033, "codepage": 0, "rva": 57072, "size": 1776, "sha256": "a2d1a4322ace971ec9704cbd922f3d77b94b3bfe004d25773ba1524e29700270", "kind": "bitmaps", "file": "bitmaps/ICON_NURSERY.jxl", "picture": {"sha256": "a2d1a4322ace971ec9704cbd922f3d77b94b3bfe004d25773ba1524e29700270", "size": 1776, "width": 25, "height": 25, "bits": 8, "head": "424df00600000000000032040000280000001900000019000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
+    {"type": "BMP", "name": "NURSERY", "language": 1033, "codepage": 0, "rva": 58848, "size": 787510, "sha256": "ddf3cfe6a4c9138c74a6e62ce32dca507cf0513c93969c5c45a6dcba80601095", "kind": "bitmaps", "file": "bitmaps/NURSERY.jxl", "picture": {"sha256": "ddf3cfe6a4c9138c74a6e62ce32dca507cf0513c93969c5c45a6dcba80601095", "size": 787510, "width": 1024, "height": 768, "bits": 8, "head": "424d36040c000000000036040000280000000004000000030000010008000000000000000c00120b0000120b00000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLH", "name": "NURSERY_ANIMAL_MOBILE", "language": 1033, "codepage": 0, "rva": 846360, "size": 1972, "sha256": "698a01a3019b0f965badff0725e895957eddae9cd661e046df319fed0ea361cb", "kind": "filmstrips", "file": "filmstrips/NURSERY_ANIMAL_MOBILE.flh"},
+    {"type": "FLH", "name": "NURSERY_BEAR_MOBILE", "language": 1033, "codepage": 0, "rva": 848336, "size": 1972, "sha256": "494921f21b83dc94aa8aebc7320f52f44ddde0755f67225eca355599aa50ed9b", "kind": "filmstrips", "file": "filmstrips/NURSERY_BEAR_MOBILE.flh"},
+    {"type": "FLH", "name": "NURSERY_CLOSET", "language": 1033, "codepage": 0, "rva": 850312, "size": 92, "sha256": "abc9717151872085987df707484a63e0cbb4053f53868fc4f9bed7437207267d", "kind": "filmstrips", "file": "filmstrips/NURSERY_CLOSET.flh"},
+    {"type": "FLH", "name": "NURSERY_CLOSET_BUTTONS", "language": 1033, "codepage": 0, "rva": 850408, "size": 172, "sha256": "24e48d9c5aaca60c3eaaef8dc1f2fc7aef54795e74b7c95337d2147af9cec93d", "kind": "filmstrips", "file": "filmstrips/NURSERY_CLOSET_BUTTONS.flh"},
+    {"type": "FLH", "name": "NURSERY_CRIB", "language": 1033, "codepage": 0, "rva": 850584, "size": 52, "sha256": "c3b8edd7ad58d400c73f2afd6f493f442115db7e133361bcda2821defcdcbbbd", "kind": "filmstrips", "file": "filmstrips/NURSERY_CRIB.flh"},
+    {"type": "FLH", "name": "NURSERY_L_WIND", "language": 1033, "codepage": 0, "rva": 850640, "size": 92, "sha256": "3dc502caf57bce5bb5fd3c78c09e3eafb0399607ba071c6e727ca1276915e7b0", "kind": "filmstrips", "file": "filmstrips/NURSERY_L_WIND.flh"},
+    {"type": "FLH", "name": "NURSERY_R_WIND", "language": 1033, "codepage": 0, "rva": 850736, "size": 92, "sha256": "179d7f1deb0bf1f32d34d53f5462ff803b058b0284eaf57264cc4ca3ef2a8d46", "kind": "filmstrips", "file": "filmstrips/NURSERY_R_WIND.flh"},
+    {"type": "FLH", "name": "NURSERY_SPACE_MOBILE", "language": 1033, "codepage": 0, "rva": 850832, "size": 1212, "sha256": "4057453c0a2501a268617fda59796580aa2b19c16896bc8403f8ea3baa531a2d", "kind": "filmstrips", "file": "filmstrips/NURSERY_SPACE_MOBILE.flh"},
+    {"type": "FLM", "name": "NURSERY_ANIMAL_MOBILE", "language": 1033, "codepage": 0, "rva": 852048, "size": 534940, "sha256": "1b9c376ca57a1b4c0c40cf1313085a1192534692bcc9b4ed586bb93d8108ed0c", "kind": "filmstrips", "file": "filmstrips/NURSERY_ANIMAL_MOBILE.jxl", "note": {"frames": "filmstrips/NURSERY_ANIMAL_MOBILE.flh", "palette": "game"}, "picture": {"sha256": "ecd17b964fdf5924ec16875e775724c9aeb0ac4ac20ad2a8c983974cce07b16a", "size": 588598, "width": 136, "height": 4320, "bits": 8, "head": "424d36fb080000000000360400002800000088000000e0100000010008000000000000f7080000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "NURSERY_BEAR_MOBILE", "language": 1033, "codepage": 0, "rva": 1386992, "size": 459360, "sha256": "4cc43c3d2766e753338ebb19b35406ee518cc7380a01ab572b0979d2c37d1fa7", "kind": "filmstrips", "file": "filmstrips/NURSERY_BEAR_MOBILE.jxl", "note": {"frames": "filmstrips/NURSERY_BEAR_MOBILE.flh", "palette": "game"}, "picture": {"sha256": "997ca3820131607226d503dc516dd0c33b78de82f837d969e4392fb900f226e5", "size": 467638, "width": 108, "height": 4320, "bits": 8, "head": "424db62207000000000036040000280000006c000000e01000000100080000000000801e070000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "NURSERY_CLOSET", "language": 1033, "codepage": 0, "rva": 1846352, "size": 37728, "sha256": "3efd4ffe3ce84783e380a518d8e171ca74cdd2c438141623620bc90eaddba855", "kind": "filmstrips", "file": "filmstrips/NURSERY_CLOSET.jxl", "note": {"frames": "filmstrips/NURSERY_CLOSET.flh", "palette": "game"}, "picture": {"sha256": "d833af569df3d6826fb26777666e06fe2840630818c337b94301c9525cd16d97", "size": 44638, "width": 360, "height": 121, "bits": 8, "head": "424d5eae00000000000036040000280000006801000079000000010008000000000028aa000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "NURSERY_CLOSET_BUTTONS", "language": 1033, "codepage": 0, "rva": 1884080, "size": 7432, "sha256": "9f8b01f1a599798606970f7b660d6f0ea60a651ac99b08a1bd2d5c5ce6367f7a", "kind": "filmstrips", "file": "filmstrips/NURSERY_CLOSET_BUTTONS.jxl", "note": {"frames": "filmstrips/NURSERY_CLOSET_BUTTONS.flh", "palette": "game"}, "picture": {"sha256": "1bdda04fc573e3a7bf187ab789418d3fe8aa55b2bd52ed36e3b9db647e51c97a", "size": 9262, "width": 44, "height": 186, "bits": 8, "head": "424d2e2400000000000036040000280000002c000000ba0000000100080000000000f81f000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "NURSERY_CRIB", "language": 1033, "codepage": 0, "rva": 1891512, "size": 87468, "sha256": "83db87ad83c7796732081684e2fe16724438ecd269e3346c5d36ccec033bc325", "kind": "filmstrips", "file": "filmstrips/NURSERY_CRIB.jxl", "note": {"frames": "filmstrips/NURSERY_CRIB.flh", "palette": "game"}, "picture": {"sha256": "54ab95361d58e2ffc69a8a9862a36e6378438dbbbc3cc189286dde75a68d0cb2", "size": 88546, "width": 444, "height": 197, "bits": 8, "head": "424de2590100000000003604000028000000bc010000c50000000100080000000000ac55010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "NURSERY_L_WIND", "language": 1033, "codepage": 0, "rva": 1978984, "size": 106256, "sha256": "cf759f5e07b8dce30d8d270e4bb5cfd2ad0bfb003f5616f1db4144e0589bcd7c", "kind": "filmstrips", "file": "filmstrips/NURSERY_L_WIND.jxl", "note": {"frames": "filmstrips/NURSERY_L_WIND.flh", "palette": "game"}, "picture": {"sha256": "b830f795469bd480d11bcdce5ac72c765566f1795a3dabdb0dfd2e7b09e55074", "size": 107334, "width": 232, "height": 458, "bits": 8, "head": "424d46a30100000000003604000028000000e8000000ca0100000100080000000000109f010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "NURSERY_R_WIND", "language": 1033, "codepage": 0, "rva": 2085240, "size": 106720, "sha256": "a194cae40d3fbcfaf922fb6c6c26747d0d0146472e1ba5c37c473b21f7ea7208", "kind": "filmstrips", "file": "filmstrips/NURSERY_R_WIND.jxl", "note": {"frames": "filmstrips/NURSERY_R_WIND.flh", "palette": "game"}, "picture": {"sha256": "1bd7a988a444aabfe219463dcc41032ddb5e10a1a175ffa5aa5d5206e52a1d60", "size": 107798, "width": 232, "height": 460, "bits": 8, "head": "424d16a50100000000003604000028000000e8000000cc0100000100080000000000e0a0010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "NURSERY_SPACE_MOBILE", "language": 1033, "codepage": 0, "rva": 2191960, "size": 279804, "sha256": "6fa2bc37d4eea2e05623de77b5fbf0c81f90d03763a9989749beb68e942832b7", "kind": "filmstrips", "file": "filmstrips/NURSERY_SPACE_MOBILE.jxl", "note": {"frames": "filmstrips/NURSERY_SPACE_MOBILE.flh", "palette": "game"}, "picture": {"sha256": "4032adbfe4fcaf5b0da64abf4376fdf1fba5c099a45924944716cdf4736b113b", "size": 296158, "width": 120, "height": 2459, "bits": 8, "head": "424dde840400000000003604000028000000780000009b0900000100080000000000a880040000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "SRF", "name": "NURSERY", "language": 1033, "codepage": 0, "rva": 2471768, "size": 13324, "sha256": "45ef328bc57ee57ae89b813fb243ef72d817564b4e5a3542b4f87ccacbb84890", "kind": "surface maps", "file": "surface maps/NURSERY.json"},
+    {"type": "TXT", "name": "BEVENT_NURSERY", "language": 1033, "codepage": 0, "rva": 2485096, "size": 210, "sha256": "f9f1f41644d27672e5743f806dad2cbf76328318a9f2c09c8ecf77ba71ff75cd", "kind": "text", "file": "text/BEVENT_NURSERY.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_NURSERY", "language": 1033, "codepage": 0, "rva": 2485312, "size": 12221, "sha256": "ddf770255916dee456a447335bfa1f5f53dc8698a476f29a43a0d7667ac51d36", "kind": "text", "file": "text/SOUNDS_AREA_NURSERY.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_NURSERY_CRIB", "language": 1033, "codepage": 0, "rva": 2497536, "size": 456, "sha256": "6ac9228ad767a8147a59bf52ea79d1b6d3f6ff1835d4251f23eed508f4316181", "kind": "text", "file": "text/SOUNDS_AREA_NURSERY_CRIB.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_NURSERY_WINDOW", "language": 1033, "codepage": 0, "rva": 2497992, "size": 1159, "sha256": "a43beb083929219ff1949e6c20071c0abda80878422a3846f96b6e927fbacd92", "kind": "text", "file": "text/SOUNDS_AREA_NURSERY_WINDOW.txt"},
+    {"type": "WAV", "name": "CRIB1", "language": 1033, "codepage": 0, "rva": 2499152, "size": 10132, "sha256": "814abc94efcacbc11226bac37a292cabece70d26d868ee805d528e0dde6ed01c", "kind": "sounds", "file": "sounds/CRIB1.wav", "note": {"label": "crib1"}},
+    {"type": "WAV", "name": "CRIB2", "language": 1033, "codepage": 0, "rva": 2509288, "size": 7240, "sha256": "9a43ca107d356d103ef2750f7627306771e76c8735cfae019d33e60cba3852ec", "kind": "sounds", "file": "sounds/CRIB2.wav", "note": {"label": "crib2"}},
+    {"type": "WAV", "name": "CRIB3", "language": 1033, "codepage": 0, "rva": 2516528, "size": 8288, "sha256": "2e5a7616b5a2fb8d838d6fdde0bfdf7c9cd9070eee2c74ec5d4770e828ef1829", "kind": "sounds", "file": "sounds/CRIB3.wav", "note": {"label": "crib3"}},
+    {"type": "WAV", "name": "CRIB4", "language": 1033, "codepage": 0, "rva": 2524816, "size": 6616, "sha256": "69b58dc30456d257c4986681895a87f0288c5e045dda130e2f98fa1199e492c5", "kind": "sounds", "file": "sounds/CRIB4.wav", "note": {"label": "crib4"}},
+    {"type": "WAV", "name": "CRIB5", "language": 1033, "codepage": 0, "rva": 2531432, "size": 5400, "sha256": "733ae6c698f40f6e4a93d0868880ea06c8bcf75ff39a275f0352c631a257e697", "kind": "sounds", "file": "sounds/CRIB5.wav", "note": {"label": "crib5"}},
+    {"type": "WAV", "name": "CRIB6", "language": 1033, "codepage": 0, "rva": 2536832, "size": 10824, "sha256": "63f1056bb9c128fbf377216fecf698fd10a51ada976a71b90cd6e7ce9839b3d8", "kind": "sounds", "file": "sounds/CRIB6.wav", "note": {"label": "crib6"}},
+    {"type": "WAV", "name": "CRIB7", "language": 1033, "codepage": 0, "rva": 2547656, "size": 8136, "sha256": "836d15b77a6c0da2fca86fc32d71982c9061904846fad26902bb5ac92fb73084", "kind": "sounds", "file": "sounds/CRIB7.wav", "note": {"label": "crib7"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRP03", "language": 1033, "codepage": 0, "rva": 2555792, "size": 13996, "sha256": "56bd37d2a7f955d5e67f9ba740e280bfafea50b4506224ef4c4de43f58154c14", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRP03.flac", "note": {"label": "nurs_birdschirp03"}, "sound": {"sha256": "56bd37d2a7f955d5e67f9ba740e280bfafea50b4506224ef4c4de43f58154c14", "size": 13996, "head": "52494646a436000057415645666d742010000000010001002256000044ac0000020010006461746180360000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRP18", "language": 1033, "codepage": 0, "rva": 2569792, "size": 21804, "sha256": "ea4b26023739f20cbe75323c3f9856ee9816bbb5a3ef277f999de6534abc00e5", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRP18.flac", "note": {"label": "nurs_birdschirp18"}, "sound": {"sha256": "ea4b26023739f20cbe75323c3f9856ee9816bbb5a3ef277f999de6534abc00e5", "size": 21804, "head": "524946462455000057415645666d742010000000010001002256000044ac0000020010006461746100550000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRP19", "language": 1033, "codepage": 0, "rva": 2591600, "size": 5420, "sha256": "72a5993fd40818846e9b4ed33d02a6b6da94cfc4d06d564ab2151217ab73272e", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRP19.flac", "note": {"label": "nurs_birdschirp19"}, "sound": {"sha256": "72a5993fd40818846e9b4ed33d02a6b6da94cfc4d06d564ab2151217ab73272e", "size": 5420, "head": "524946462415000057415645666d742010000000010001002256000044ac0000020010006461746100150000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING23", "language": 1033, "codepage": 0, "rva": 2597024, "size": 14124, "sha256": "27d7638555584117ad60da1a67f00a23f2e98ab85ccf208729aa5e08c2bbe250", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING23.flac", "note": {"label": "nurs_birdschirping23"}, "sound": {"sha256": "27d7638555584117ad60da1a67f00a23f2e98ab85ccf208729aa5e08c2bbe250", "size": 14124, "head": "524946462437000057415645666d742010000000010001002256000044ac0000020010006461746100370000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING24", "language": 1033, "codepage": 0, "rva": 2611152, "size": 41516, "sha256": "1605e40a7512c74ffde559f1b73a22ddfe36a6d08e64d4b9fe87a23371b5bb81", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING24.flac", "note": {"label": "nurs_birdschirping24"}, "sound": {"sha256": "1605e40a7512c74ffde559f1b73a22ddfe36a6d08e64d4b9fe87a23371b5bb81", "size": 41516, "head": "5249464624a2000057415645666d742010000000010001002256000044ac0000020010006461746100a20000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING25", "language": 1033, "codepage": 0, "rva": 2652672, "size": 51116, "sha256": "d9fbd94adf18681bffff6e5daab7f7f4c0cca2c60c7a21a2f17814b57cc74e48", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING25.flac", "note": {"label": "nurs_birdschirping25"}, "sound": {"sha256": "d9fbd94adf18681bffff6e5daab7f7f4c0cca2c60c7a21a2f17814b57cc74e48", "size": 51116, "head": "52494646a4c7000057415645666d742010000000010001002256000044ac0000020010006461746180c70000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING26", "language": 1033, "codepage": 0, "rva": 2703792, "size": 35372, "sha256": "8c52ef370d52cdbf68f5c29a49de9b555ee4a4871fc7892e48982aa5c5f65cc9", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING26.flac", "note": {"label": "nurs_birdschirping26"}, "sound": {"sha256": "8c52ef370d52cdbf68f5c29a49de9b555ee4a4871fc7892e48982aa5c5f65cc9", "size": 35372, "head": "52494646248a000057415645666d742010000000010001002256000044ac00000200100064617461008a0000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING27", "language": 1033, "codepage": 0, "rva": 2739168, "size": 40108, "sha256": "3038bd5e32a2dc70c204f3d6a28b82eabfad12eeabb47e5cfc5734f14c3bd11f", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING27.flac", "note": {"label": "nurs_birdschirping27"}, "sound": {"sha256": "3038bd5e32a2dc70c204f3d6a28b82eabfad12eeabb47e5cfc5734f14c3bd11f", "size": 40108, "head": "52494646a49c000057415645666d742010000000010001002256000044ac00000200100064617461809c0000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING28", "language": 1033, "codepage": 0, "rva": 2779280, "size": 20034, "sha256": "50166bf569c13ea296194fc76e773d8bca41a796aab6671be09691ebb7a52330", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING28.flac", "note": {"label": "nurs_birdschirping28"}, "sound": {"sha256": "50166bf569c13ea296194fc76e773d8bca41a796aab6671be09691ebb7a52330", "size": 20034, "head": "524946463a4e000057415645666d742010000000010001002256000044ac00000200100064617461164e0000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING29", "language": 1033, "codepage": 0, "rva": 2799320, "size": 23084, "sha256": "de4b02b0c2f66d62eae349359315e52459140a26a09c21b7f2a0a9aee120b665", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING29.flac", "note": {"label": "nurs_birdschirping29"}, "sound": {"sha256": "de4b02b0c2f66d62eae349359315e52459140a26a09c21b7f2a0a9aee120b665", "size": 23084, "head": "52494646245a000057415645666d742010000000010001002256000044ac00000200100064617461005a0000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING30", "language": 1033, "codepage": 0, "rva": 2822408, "size": 26480, "sha256": "367c2c21dcce2aa053faa9c401ccada5ea80934d50862ce91d6b5791bfd5972f", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING30.flac", "note": {"label": "nurs_birdschirping30"}, "sound": {"sha256": "367c2c21dcce2aa053faa9c401ccada5ea80934d50862ce91d6b5791bfd5972f", "size": 26480, "head": "524946466867000057415645666d742010000000010001002256000044ac0000020010006461746144670000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING31", "language": 1033, "codepage": 0, "rva": 2848888, "size": 28972, "sha256": "e4781a99e907bb187350825d70bd761b01d291eb59b979eb59f04b37e9746b72", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING31.flac", "note": {"label": "nurs_birdschirping31"}, "sound": {"sha256": "e4781a99e907bb187350825d70bd761b01d291eb59b979eb59f04b37e9746b72", "size": 28972, "head": "524946462471000057415645666d742010000000010001002256000044ac0000020010006461746100710000"}},
+    {"type": "WAV", "name": "NURS_BIRDSCHIRPING32", "language": 1033, "codepage": 0, "rva": 2877864, "size": 48372, "sha256": "46f384be071eb39e0c69515d1085e81a2ac352b78cdc5145da103facd3575579", "kind": "sounds", "file": "sounds/NURS_BIRDSCHIRPING32.flac", "note": {"label": "nurs_birdschirping32"}, "sound": {"sha256": "46f384be071eb39e0c69515d1085e81a2ac352b78cdc5145da103facd3575579", "size": 48372, "head": "52494646ecbc000057415645666d742010000000010001002256000044ac00000200100064617461c8bc0000"}},
+    {"type": "WAV", "name": "NURS_WINDOWCLOSE", "language": 1033, "codepage": 0, "rva": 2926240, "size": 20026, "sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "kind": "sounds", "file": "sounds/NURS_WINDOWCLOSE.flac", "note": {"label": "nurs_windowclose"}, "sound": {"sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "size": 20026, "head": "52494646324e000057415645666d742010000000010001002256000044ac000002001000646174610e4e0000"}},
+    {"type": "WAV", "name": "NURS_WINDOWOPEN", "language": 1033, "codepage": 0, "rva": 2946272, "size": 15892, "sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "kind": "sounds", "file": "sounds/NURS_WINDOWOPEN.flac", "note": {"label": "nurs_windowopen"}, "sound": {"sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "size": 15892, "head": "524946460c3e000057415645666d742010000000010001002256000044ac00000200100064617461e83d0000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 2962168, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 2962248, "size": 74, "sha256": "35ff5bb219886fc5125c0dfae19eb3e425c35ad8aedd4ae53ec4a273f3d00cd8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 56992, "size": 76, "sha256": "799be46a0768be7186415faffa55b29d380223425f0561e19ad73d90fff02abc", "kind": "load info", "file": "load info.json"}
+  ]
+}

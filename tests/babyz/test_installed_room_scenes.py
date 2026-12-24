@@ -1,6 +1,8 @@
 """Compare the prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom with a supplied Babyz installation
 (babyz/rooms.md), the butterflies at their windows (babyz/toys.md#the-flowers-and-the-butterflies) and the Back
-Yard's outdoor recordings and the sound settings (babyz/rooms.md#sound-settings)."""
+Yard's outdoor recordings and the sound settings (babyz/rooms.md#sound-settings).
+The module, layout, generated toy placement and hosted page checks also run against rebuilt files.
+"""
 
 from hashlib import sha256
 import json
@@ -10,17 +12,22 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names, room_records, write_room_keys
 from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
 from tools.babyz.back_yard import SOUND_LIST as YARD_SOUND_LIST, SOUNDS as YARD_SOUNDS
 from tools.babyz.butterflies import GROUPS as FLIGHT_GROUPS, KINDS as BUTTERFLY_KINDS, WINDOWS as BUTTERFLY_WINDOWS
+from tools.babyz.closet import closet_toys
 from tools.babyz.kitchen_fridge import frames_of
-from tools.babyz.nursery_browser import filmstrip_group, saved_toy_placements
-from tools.babyz.nursery_preview import RESTING_3D_TOYS, named_frame
+from tools.babyz.kitchen_preview import first_fill_points as kitchen_fill
+from tools.babyz.nursery_browser import filmstrip_group, larger_layout_toys, room_toys, saved_center, saved_toy_placements
+from tools.babyz.nursery_preview import RESTING_3D_TOYS, first_fill_points as nursery_fill, named_frame
+from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.room_browser import BUTTERFLY_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import saved_keys, sound_paths
 from tools.babyz.room_preview import MIRROR_STRIP, RESTING_FILMSTRIPS, ROOMS, room_layers, room_module, write_preview
@@ -170,6 +177,26 @@ CODE = (
                     "4da48b500c3b51047e0cc78520ffffff00000000eb0ac78520ffffff0100000033c083bd20ffffff000f94c025ff00000085"
                     "c07571"),
     (EXE, 0x40fb90, "558bec51894dfc8b45fc8a4d08888804440000"), (EXE, 0x5e6437, "c6810444000000"),
+    # DroppedAtFoodBowl and FoodFight write mode 3 and the mark to the landing and play targets respectively.
+    (EXE, 0x532f9c, "c7850cfeffff03000000eb0ac7850cfeffffffffffff8b8d40feffff8b950cfeffff899118440000"
+                    "8b45ec8b88b8470000898d3cfeffff8b953cfeffffc6820444000001"),
+    (EXE, 0x53376a, "c785dcfdffff03000000eb0ac785dcfdffffffffffff8b8de4feffff8b95dcfdffff899118440000"
+                    "8b45e88b880c540000898de0feffff8b95e0feffffc6820444000001"),
+    # DroppedAtBlocks skips the mark for adjective 2 equal to 6 (a block). The bucket gets mode 3.
+    (EXE, 0x5bef72, "6a028b959cfcffff8b028b8d9cfcffffff903802000033c983f8060f94c1884dec"),
+    (EXE, 0x5bf240, "8b55ec81e2ff00000085d2756e8b45e88b88b8470000"),
+    (EXE, 0x5bf277, "c78594fcffff03000000eb0ac78594fcffffffffffff8b85b8fcffff8b8d94fcffff898818440000"
+                    "8b55e88b82b84700008985b4fcffff8b8db4fcffffc6810444000001"),
+    # PlayBlocks marks the base at +0x541c with mode 0 and the bucket at +0x7668 with mode 3.
+    (EXE, 0x5bdb7a, "c78534ffffff00000000eb0ac78534ffffffffffffff8b8574ffffff8b8d34ffffff898818440000"
+                    "8b55f48b821c540000898568ffffff8b8d68ffffffc6810444000001"),
+    (EXE, 0x5bdc7d, "c78530ffffff03000000eb0ac78530ffffffffffffff8b8d60ffffff8b9530ffffff899118440000"
+                    "8b45f48b8868760000898d54ffffff8b9554ffffffc6820444000001"),
+    # Host::FixZFixes switches on +0x4418. Mode 0 skips a toy already behind, mode 3 one already in front.
+    (EXE, 0x5e6c4b, "8b82184400008945c4837dc4030f870c0300008b4dc4ff248d706f5e00"),
+    (EXE, 0x5e6f70, "526f5e002a6e5e00686c5e00936d5e00"),
+    (EXE, 0x5e6f52, "8b45083b45fc7e108b4dfc518b5508528b4d0ce816000000"),
+    (EXE, 0x5e6d93, "8b45083b45fc0f8d860000008b4d083b4dfc747e8b550c8b028b4d088b14888955d8"),
 )
 # Babyz.exe string literals the code above pushes.
 LITERALS = {0x7b216c: "HangingA", 0x7b219c: "RestingA", 0x7b21a8: "HangingA", 0x7b21b4: "GrabbedA", 0x7b21c0: "MountedA",
@@ -302,6 +329,11 @@ FLOWERS_CODE = (
     (0x1000182e, "6af68b118b82c805000083c00a50ff15a8540010"),
     (0x10001855, "ff1578550010c1f80299f77d0c"),
     (0x10001874, "ff1578550010c1f80299f77f08a1a05400106af68b088bfa8b91cc05000083c20a52ff15a8540010"),
+    # RunUpdate decrements a positive life on each active frame. Only the test for event 19 divides
+    # the shell's frame count by 56. A nonzero remainder skips the event.
+    (0x10001c7e, "8b86f40900003bc57e07488986f4090000"),
+    (0x10001cfd, "8b0da05400108b39b9380000008b877c06000099f7f985d27559"),
+    (0x10001d65, "6a13ff15e0540010"),
     # When life ends with no window to choose, byte 0x455c is set. A departing butterfly goes once its
     # rectangle lies fully outside the shell.
     (0x10001c9f, "a1c45400108b401039a83c0200007e128b96b0c4ffff8d8eb0c4ffffff92fc03000039aed80900007c0a8a86180a000084"
@@ -361,6 +393,8 @@ FLOWERS_VTABLES = {0x10005684: {0x3e4: 0x100013d0, 0x3e8: 0x100014e0, 0x3f4: 0x1
                    0x1000564c: {0x8: 0x100019b0}}
 # Babyz.exe, by virtual address at its image base 0x400000.
 BUTTERFLY_EXE_CODE = (
+    # DownloadArea calls Area and Host runs the sprites' slot +8 before the room tests the frame count.
+    (0x689cde, "e8efc6ffff"), (0x6863de, "e802d6f5ff"), (0x5e3a82, "8b028b4decff5008ebba"),
     # GetSecondsSinceFrame subtracts the saved count from the shell's and divides by 14.
     (0x5d6a02, "2b450899b90e000000f7f9"),
     # DownloadArea::RunUpdate looks on every 14th update of the game, once the update its last look chose, at 0xa4c,
@@ -440,9 +474,11 @@ BUTTERFLY_FILM_RECTS = {
 YARD_CODE = (
     # RunUpdate first runs DownloadArea's, then looks on every 14th update of the shell's count. On every 140th, at a
     # chance of 5 and with no bunny out, it sends for the bunny through Host slot 0x134, CreateBunnySprite.
-    (0x10001429, "call dword ptr [0x10004188]"), (0x10001434, "mov edi, 0xe"),
+    (0x10001429, "call dword ptr [0x10004188]"), (0x1000142f, "mov eax, dword ptr [0x10004178]"),
+    (0x10001434, "mov edi, 0xe"),
     (0x1000143b, "mov ecx, dword ptr [ecx + 0x67c]"), (0x10001444, "idiv edi"), (0x10001448, "jne 0x100019d4"),
-    (0x10001450, "mov ecx, 0x8c"), (0x1000146f, "cmp edx, 5"), (0x10001474, "mov eax, dword ptr [esi + 0xa98]"),
+    (0x10001450, "mov ecx, 0x8c"), (0x10001456, "idiv ecx"), (0x10001460, "jne 0x10001488"),
+    (0x1000146f, "cmp edx, 5"), (0x10001474, "mov eax, dword ptr [esi + 0xa98]"),
     (0x10001482, "call dword ptr [edx + 0x134]"),
     # Singing birds chirp at a chance of 30, slot 0x103 + a draw of 13, or else at a chance of 10, slot 0x110 + a draw
     # of 5, each at rand2(-100, 100), through Host slot 0x130, PlaySoundIndexMaybe. They sing on at a chance of 90,
@@ -459,10 +495,11 @@ YARD_CODE = (
     (0x1000158a, "jge 0x10001604"), (0x1000158c, "add eax, 0x70"), (0x100015a4, "mov ecx, dword ptr [esi + 0xa74]"),
     (0x100015b1, "push 0x126"), (0x100015b8, "cmp edx, 0x5a"), (0x100015de, "cmp edx, 2"),
     (0x100015f0, "cmp edx, 2"), (0x10001604, "mov al, byte ptr [esi + 0xa60]"),
-    (0x10001614, "mov ecx, dword ptr [esi + 0xa64]"), (0x10001626, "add eax, 0x9a"),
+    (0x10001614, "mov ecx, dword ptr [esi + 0xa64]"), (0x10001624, "jge 0x100016a0"), (0x10001626, "add eax, 0x9a"),
     (0x10001640, "mov ecx, dword ptr [esi + 0xa68]"), (0x1000164d, "push 0x124"),
     (0x100016a0, "mov al, byte ptr [esi + 0xa55]"), (0x100016b0, "mov ecx, dword ptr [esi + 0xa58]"),
-    (0x100016c2, "add eax, 0x70"), (0x100016da, "mov ecx, dword ptr [esi + 0xa5c]"), (0x100016e7, "push 0x120"),
+    (0x100016c0, "jge 0x1000173a"), (0x100016c2, "add eax, 0x70"),
+    (0x100016da, "mov ecx, dword ptr [esi + 0xa5c]"), (0x100016e7, "push 0x120"),
     # The hammering sounds at a chance of 20, goes on at a chance of 95 and plays slot 0x121 + a draw of 3 at -90.
     (0x1000173a, "mov al, byte ptr [esi + 0xa78]"), (0x10001751, "cmp edx, 0x14"), (0x10001767, "push -0x5a"),
     (0x1000176c, "cmp edx, 0x5f"), (0x1000177e, "mov ecx, 3"), (0x10001787, "add edx, 0x121"),
@@ -521,6 +558,10 @@ YARD_IMPORTS = {
 }
 # Babyz.exe's path for those recordings, by virtual address.
 YARD_EXE_CODE = (
+    # The shell advances the counter once before Oberon runs the active room's slot +8 on each
+    # completed frame (test_installed_garden.py checks the 30 ms timer and the skips).
+    (0x6116cd, "add eax, 1"), (0x6116d6, "mov dword ptr [ecx + 0x67c], eax"),
+    (0x6117ae, "call 0x5f3287"), (0x5f32e7, "call dword ptr [edx + 8]"),
     # rand2(low, high) is low + (rand() >> 2) % (high - low + 1).
     (0x4f9184, "add esi, 1"), (0x4f918d, "sar eax, 2"), (0x4f9191, "idiv esi"),
     (0x4f9193, "add edx, dword ptr [ebp + 8]"),
@@ -646,8 +687,7 @@ def string_resource(module: PeFile, ident: int) -> str:
     return data[pos + 2:pos + 2 + 2 * length].decode("utf-16-le")
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
-class InstalledRoomSceneTests(unittest.TestCase):
+class RoomSceneInputs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pe = {}
@@ -661,22 +701,94 @@ class InstalledRoomSceneTests(unittest.TestCase):
         return {item.address: item.name.decode() for entry in self.module(name).DIRECTORY_ENTRY_IMPORT
                 for item in entry.imports if item.name}
 
-    def layers(self, room: str, larger: bool) -> list[dict]:
-        module = room_module(GAME, room)
-        width, height, _, colors = indexed_bitmap(module.get("BMP", ROOMS[room].backdrop))
-        return room_layers(GAME, room, module, colors, width, height, larger)
-
-    def test_original_code_behind_the_prepared_rooms(self):
-        for name in (EXE, ATTIC, BACK_YARD, CLOSET, FAMILY, PLAYROOM):
-            self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), ROOM_FINGERPRINTS[name], name)
-        for toy, digest in TOYS.items():
-            self.assertEqual(sha256((GAME / f"Resource/Toyz/{toy}.toy").read_bytes()).hexdigest(), digest, toy)
+    def check_code(self, *, executable: bool):
         for name, address, expected in CODE:
+            if (name == EXE) != executable:
+                continue
             pe = self.module(name)
             data = pe.get_data(address - pe.OPTIONAL_HEADER.ImageBase, len(expected) // 2)
             self.assertEqual(data.hex(), expected, f"{name} {address:#x}")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
+class InstalledRoomSceneTests(RoomSceneInputs):
+    def test_executable_code_behind_the_prepared_rooms(self):
+        self.assertEqual(sha256((GAME / EXE).read_bytes()).hexdigest(), ROOM_FINGERPRINTS[EXE])
+        self.check_code(executable=True)
         exe = self.module(EXE)
         self.assertEqual({address: text_at(exe, address) for address in LITERALS}, LITERALS)
+
+    def test_vtables_route_the_drawing_and_resting_routines(self):
+        exe = self.module(EXE)
+        base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for table, slots in EXE_VTABLES.items():
+            for offset, expected in slots.items():
+                target, = struct.unpack("<I", exe.get_data(exports[table] - base + offset, 4))
+                self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
+
+    def test_host_loader_passes_the_saved_class_number_to_the_module(self):
+        exe = self.module(EXE)
+        # Host::load_contained_sprites reads the class number at +0x208 for DLLNew.
+        self.assertEqual(exe.get_data(0x5e5276 - exe.OPTIONAL_HEADER.ImageBase, 6).hex(), "8b9108020000")
+
+    def test_butterfly_code_of_babyz_exe(self):
+        exe = self.module(EXE)
+        base = exe.OPTIONAL_HEADER.ImageBase
+        for address, expected in BUTTERFLY_EXE_CODE:
+            self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+        for address, size, digest in BUTTERFLY_EXE_ROUTINES:
+            self.assertEqual(sha256(exe.get_data(address - base, size)).hexdigest(), digest, hex(address))
+        # The module DLLNew loads, the update between looks, the shell's width and the entry's delay.
+        self.assertEqual(text_at(exe, 0x7ae8c0), r"\Resource\Toyz\Flowers.toy")
+        self.assertEqual(struct.unpack("<i", exe.get_data(0x689cf0 - base, 4)), (14,))
+        self.assertEqual(struct.unpack("<i", exe.get_data(0x689db1 - base, 4)), (950,))
+        self.assertEqual(struct.unpack("<i", exe.get_data(0x689317 - base, 4)), (840,))
+
+    def check_instructions(self, name: str, rows: tuple):
+        import capstone
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        pe = self.module(name)
+        for address, expected in rows:
+            found = next(decoder.disasm(pe.get_data(address - pe.OPTIONAL_HEADER.ImageBase, 16), address))
+            self.assertEqual(f"{found.mnemonic} {found.op_str}".strip(), expected, f"{name} {address:#x}")
+
+    def test_back_yard_and_bunny_instructions(self):
+        self.check_instructions(BACK_YARD, YARD_CODE)
+        self.check_instructions(EXE, YARD_EXE_CODE)
+        self.assertEqual(text_at(self.module(EXE), 0x79baf0), "Limbo")
+
+    def test_sound_settings_in_the_globals_and_general_options(self):
+        self.check_instructions(EXE, SOUND_OPTIONS)
+        exe = self.module(EXE)
+        for names in ((0x784968, 0x78497c, 0x784990), (0x784d6c, 0x784d80, 0x784d94)):
+            self.assertEqual([text_at(exe, address) for address in names],
+                             ["Play Sound Effects", "Play Area Sounds", "Only Sound in Front"])
+        exe_imports = self.imports(EXE)
+        self.assertEqual([exe_imports[k] for k in (0x6c86a8, 0x6c8700, 0x6c86fc, 0x6c8670)],
+                         ["DialogBoxParamA", "CheckDlgButton", "IsDlgButtonChecked", "EnableWindow"])
+        # General Options reads the missing 0x401 at OK.
+        # See babyz/bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md.
+        dialog = dialogs.decode(PeFile(GAME / EXE).get("5", "128"))
+        controls = {control["id"]: control["text"] for control in dialog["controls"]}
+        self.assertEqual(dialog["caption"], "General Options")
+        self.assertEqual({ident: controls.get(ident) for ident in GENERAL_OPTIONS}, GENERAL_OPTIONS)
+        self.assertNotIn(0x401, controls)
+
+    def test_effects_follow_focus_and_the_song_follows_the_master(self):
+        self.check_instructions(EXE, SOUND_PLAYBACK)
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltRoomModuleTests(RoomSceneInputs):
+    def test_module_code_behind_the_prepared_rooms(self):
+        for name in (ATTIC, BACK_YARD, CLOSET, FAMILY, PLAYROOM):
+            self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), ROOM_FINGERPRINTS[name], name)
+        for toy, digest in TOYS.items():
+            self.assertEqual(sha256((GAME / f"Resource/Toyz/{toy}.toy").read_bytes()).hexdigest(), digest, toy)
+        self.check_code(executable=False)
         for name, address, text in MODULE_LITERALS:
             self.assertEqual(text_at(self.module(name), address), text)
 
@@ -693,15 +805,7 @@ class InstalledRoomSceneTests(unittest.TestCase):
                     self.assertEqual(instruction[0], 0x68)
                     self.assertEqual(text_at(pe, struct.unpack_from("<I", instruction, 1)[0]), text)
 
-    def test_vtables_route_the_drawing_and_resting_routines(self):
-        exe = self.module(EXE)
-        base = exe.OPTIONAL_HEADER.ImageBase
-        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
-                   if symbol.name}
-        for table, slots in EXE_VTABLES.items():
-            for offset, expected in slots.items():
-                target, = struct.unpack("<I", exe.get_data(exports[table] - base + offset, 4))
-                self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
+    def test_room_and_toy_vtables_route_the_drawing_and_resting_routines(self):
         for (name, vtable), slots in MODULE_VTABLES.items():
             pe = self.module(name)
             base, imports = pe.OPTIONAL_HEADER.ImageBase, self.imports(name)
@@ -725,112 +829,6 @@ class InstalledRoomSceneTests(unittest.TestCase):
                 self.assertEqual(text_at(pe, struct.unpack_from("<I", pe.get_data(0x1000112a - base, 4))[0]).upper(),
                                  RESTING_3D_TOYS[toy][0])
                 self.assertEqual(pe.get_data(call - base, 6).hex(), "ff9040040000")
-
-    def test_first_visit_layers_in_both_layouts(self):
-        for (room, larger), expected in LAYERS.items():
-            with self.subTest(room=room, larger=larger):
-                layers = self.layers(room, larger)
-                self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], expected)
-                # The mirror reflects what is drawn before it. Nothing drawn after it reaches its strip or its glass.
-                names = [layer["name"] for layer in layers]
-                if "CHANGEROOM_MIRROR" in names:
-                    left, top, right, bottom = layers[names.index("CHANGEROOM_MIRROR")]["rect"]
-                    for later in layers[names.index("CHANGEROOM_MIRROR") + 1:]:
-                        l, t, r, b = later["rect"]
-                        for strip in ((left - MIRROR_STRIP, right - MIRROR_STRIP), (left, right)):
-                            self.assertFalse(l < strip[1] and strip[0] < r and t < bottom and top < b, later["name"])
-
-    def test_host_loader_takes_each_saved_toy_by_module_and_class_in_record_order(self):
-        exe = self.module(EXE)
-        # Host::load_contained_sprites reads the class number at +0x208 for DLLNew.
-        self.assertEqual(exe.get_data(0x5e5276 - exe.OPTIONAL_HEADER.ImageBase, 6).hex(), "8b9108020000")
-        saved = saved_keys(GAME)["hosts"]
-        for room, spec in ROOMS.items():
-            with self.subTest(room=room):
-                path = GAME / "Resource/Keys" / f"Host {room}'s AlpoInfo.lkv"
-                placements = saved_toy_placements(path.read_bytes(), dict(spec.larger), room)
-                ordered = sorted((p.record, name, p.session_id, list(p.rect))
-                                 for name, copies in placements.items() for p in copies)
-                self.assertEqual(ordered, [(i, row["name"], row["sessionId"], row["rect"])
-                                           for i, row in enumerate(saved[room]) if row])
-                self.assertEqual(set(placements), dict(spec.larger).keys())
-
-    def test_first_fill_matches_the_reference_saved_rooms(self):
-        saved = saved_keys(GAME)["hosts"]
-        for room in ROOMS:
-            with self.subTest(room=room):
-                drawn = {layer["name"]: layer["rect"] for layer in self.layers(room, True)}
-                records = [row for row in saved[room] if row]
-                self.assertEqual(sorted(row["name"] for row in records), sorted(toy for toy, _ in ROOMS[room].larger))
-                for row in records:
-                    left, top, right, bottom = row["rect"]
-                    x0, y0, x1, y1 = drawn[row["name"]]
-                    if row["name"] in RESTING_3D_TOYS:
-                        # The 3D toys keep their saved centres within a pixel.
-                        self.assertLessEqual(max(abs((left + right - x0 - x1) / 2), abs((top + bottom - y0 - y1) / 2)),
-                                             1, row)
-                    elif (left, top) == (right, bottom):
-                        # A toy saved before its first frame keeps the point its rectangle is centred on.
-                        self.assertEqual((int((x0 + x1) / 2), int((y0 + y1) / 2)), (left, top), row)
-                    else:
-                        self.assertEqual((left, top, right, bottom), (x0, y0, x1, y1), row)
-
-    def test_preview_and_hosted_page_from_the_installation(self):
-        poop = []
-        with TemporaryDirectory() as temp:
-            for room in ROOMS:
-                with self.subTest(room=room):
-                    slug = room.lower().replace(" ", "-")
-                    picture = Path(temp) / f"{slug}.png"
-                    write_preview(GAME, room, picture)
-                    data = picture.read_bytes()
-                    self.assertEqual((data[:8], struct.unpack(">II", data[16:24])),
-                                     (b"\x89PNG\r\n\x1a\n", (1024, 768)))
-                    site = Path(temp) / slug
-                    write_room_page(GAME, room, site, hosted=True)
-                    html = (site / "index.html").read_text(encoding="utf-8")
-                    self.assertIn(f'aria-label="Baby in the {room}"', html)
-                    self.assertIn(f'data-room="{room}"', html)
-                    # The baby enters around x 512 over the room's own floor.
-                    self.assertEqual(re.search(r'data-first-x="([^"]+)"', html)[1], "487")
-                    floors = {int(value) for value in re.search(r'data-entry-floors="([^"]+)"', html)[1].split(",")}
-                    self.assertEqual(floors, ENTRY_FLOORS[room])
-                    surface = room_module(GAME, room).get("SRF", ROOMS[room].backdrop)
-                    self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1],
-                                     ",".join(map(str, decode_surface_map(surface)["horizon"])))
-                    # The three movable windows keep the four open and three close slots from their own rooms.
-                    window = re.search(r'data-window-audio="([^"]+)"', html)
-                    self.assertEqual(bool(window), room in ("Attic", "Family Room", "Playroom"))
-                    if window:
-                        self.assertEqual(window[1], f"{ROOMS[room].backdrop}-window-audio")
-                        bank = json.loads(re.search(f'id="{window[1]}">(.*?)</script>', html)[1])
-                        self.assertEqual((bank["open"], bank["close"]), ([0] * 4, [1] * 3))
-                        self.assertTrue(all((site / clip).is_file() for clip in bank["clips"]))
-                    # Only the Back Yard plays its outdoor recordings, each slot a recording of its own and a file of
-                    # the site (babyz/rooms.md#the-outdoor-recordings).
-                    yard = re.search(r'id="back-yard-audio">(.*?)</script>', html)
-                    self.assertEqual(bool(yard), room == "Back Yard")
-                    if yard:
-                        self.assertIn('id="back-yard-butterflies" data-butterfly-layer="" data-room="Back Yard">', html)
-                        self.assertEqual(html.count(' data-butterfly-frame="'), 160)
-                        bank = json.loads(yard[1])
-                        self.assertEqual([clip for kind in YARD_SOUNDS for clip in bank[kind]], list(range(36)))
-                        self.assertEqual(len(bank["clips"]), 36)
-                        self.assertTrue(all((site / clip).is_file() for clip in bank["clips"]))
-                    # Where the pose view holds the poop, the script bank holds the farts' recordings (slots 158-161
-                    # and 162-165), and the pose view's one listener, a script file of its own, plays them
-                    # (babyz/autonomous-play.md#poop-on-the-pages).
-                    if 'id="events-662-0"' in html:
-                        poop.append(room)
-                        bank = json.loads(re.search(r'id="held-audio"[^>]*>(.*?)</script>', html)[1])["script"]
-                        for slots in ("158,159,160,161", "162,163,164,165"):
-                            self.assertTrue(bank[slots] and None not in bank[slots], slots)
-                        listeners = [path.name for path in (site / "assets").glob("*.js")
-                                     if 'addEventListener("babyz-script-sound"' in path.read_text(encoding="utf-8")]
-                        self.assertEqual(len(listeners), 1)
-                        self.assertEqual(html.count(listeners[0]), 1)
-        # The rooms with carried toys or models hold the reach, and with it the poop.
-        self.assertTrue(poop)
 
     def test_butterfly_code_of_the_flowers_module(self):
         flowers = self.module(FLOWERS)
@@ -860,19 +858,6 @@ class InstalledRoomSceneTests(unittest.TestCase):
                               (0x1000547c, "?PushGroup@Filmstrip@@QAEXF_N@Z"), (0x10005578, "rand"),
                               (0x100054c4, "?g_Oberon@@3VOberon@@A")):
             self.assertEqual(imports[address], name)
-
-    def test_butterfly_code_of_babyz_exe(self):
-        exe = self.module(EXE)
-        base = exe.OPTIONAL_HEADER.ImageBase
-        for address, expected in BUTTERFLY_EXE_CODE:
-            self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
-        for address, size, digest in BUTTERFLY_EXE_ROUTINES:
-            self.assertEqual(sha256(exe.get_data(address - base, size)).hexdigest(), digest, hex(address))
-        # The module DLLNew loads, the update between looks, the shell's width and the entry's delay.
-        self.assertEqual(text_at(exe, 0x7ae8c0), r"\Resource\Toyz\Flowers.toy")
-        self.assertEqual(struct.unpack("<i", exe.get_data(0x689cf0 - base, 4)), (14,))
-        self.assertEqual(struct.unpack("<i", exe.get_data(0x689db1 - base, 4)), (950,))
-        self.assertEqual(struct.unpack("<i", exe.get_data(0x689317 - base, 4)), (840,))
 
     def test_attic_window_and_update(self):
         attic = self.module(ATTIC)
@@ -939,60 +924,7 @@ class InstalledRoomSceneTests(unittest.TestCase):
                 rect = tuple(struct.unpack("<i", area.get_data(address, 4))[0] for address in edges)
                 self.assertEqual(BUTTERFLY_WINDOWS[room], (rect, ((area.get_dword_at_rva(point), rect[3]),)))
 
-    def test_butterfly_filmstrips(self):
-        flowers = PeFile(GAME / FLOWERS)
-        for name in BUTTERFLY_KINDS:
-            with self.subTest(filmstrip=name):
-                frames = frames_of(flowers, name)
-                self.assertEqual(len(frames), 80)
-                self.assertEqual({group: (named_frame(frames, name, group),
-                                          len(filmstrip_group(frames, named_frame(frames, name, group))))
-                                  for group in BUTTERFLY_FILM_GROUPS}, BUTTERFLY_FILM_GROUPS)
-                for group, rect in BUTTERFLY_FILM_RECTS[name].items():
-                    frame = frames[named_frame(frames, name, group)]
-                    self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, group)
-
-    def test_attic_pages_fly_the_butterflies_behind_the_props(self):
-        flowers = PeFile(GAME / FLOWERS)
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"attic-{layout}.html"
-                write_room_page(GAME, "Attic", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
-            with self.subTest(layout=layout):
-                self.assertEqual(html.count(' data-butterfly-layer=""'), 1)
-                layer = html.index('<svg class="butterflies" viewBox="0 0 1024 768" aria-hidden="true">'
-                                   '<g id="attic-butterflies" data-butterfly-layer="" data-room="Attic" '
-                                   'data-window="395,18,631,180" data-sill="465,176 512,176 565,176">')
-                self.assertLess(html.index('<img class="backdrop"'), layer)
-                self.assertLess(layer, html.index('<img style="inset:0;width:100%;height:100%"'))
-                models = re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', html)
-                self.assertEqual([variety for variety, _ in models], ["0", "1"])
-                for (_, images), name in zip(models, BUTTERFLY_KINDS):
-                    frames = frames_of(flowers, name)
-                    expected = [(group, frame["left"], frame["top"], frame["width"], frame["height"])
-                                for group in FLIGHT_GROUPS
-                                for frame in filmstrip_group(frames, named_frame(frames, name, group))]
-                    found = re.findall(r'<image data-butterfly-frame="(\w+)" display="none" x="(-?\d+)" y="(-?\d+)" '
-                                       r'width="(\d+)" height="(\d+)"', images)
-                    self.assertEqual([(group, *map(int, numbers)) for group, *numbers in found], expected, name)
-                    self.assertEqual(len(found), 80)
-                self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
-                self.assertIn(BUTTERFLY_INSTRUCTIONS.strip(), html)
-
-    def check_instructions(self, name: str, rows: tuple):
-        import capstone
-        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        pe = self.module(name)
-        for address, expected in rows:
-            found = next(decoder.disasm(pe.get_data(address - pe.OPTIONAL_HEADER.ImageBase, 16), address))
-            self.assertEqual(f"{found.mnemonic} {found.op_str}".strip(), expected, f"{name} {address:#x}")
-
     def test_back_yard_recordings_and_bunny_code(self):
-        self.check_instructions(BACK_YARD, YARD_CODE)
-        self.check_instructions(EXE, YARD_EXE_CODE)
         yard = self.module(BACK_YARD)
         base = yard.OPTIONAL_HEADER.ImageBase
         for address, size, digest in YARD_ROUTINES:
@@ -1023,7 +955,6 @@ class InstalledRoomSceneTests(unittest.TestCase):
         self.assertEqual(routes, {0x40: "?GetDrawPoint@XSprite@@UBE?AU?$XTPoint@H@@XZ",
                                   0x2c8: "?InitAlpoSprite@AlpoSprite@@UAEXABVLoadInfo@@W4EType@@@Z",
                                   0x23c: "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z"})
-        self.assertEqual(text_at(self.module(EXE), 0x79baf0), "Limbo")
         # GoalDistantDogBarking's Filter, vtable slot 0xc, answers 0 to every event, and its Execute, slot 0x4, does
         # nothing.
         goal_filter, execute = (struct.unpack("<I", yard.get_data(0x1000469c + offset - base, 4))[0]
@@ -1033,34 +964,6 @@ class InstalledRoomSceneTests(unittest.TestCase):
         goal_name, = struct.unpack("<I", yard.get_data(0x1000a11c - base, 4))
         self.assertEqual([text_at(yard, address) for address in (goal_name, 0x1000a5cc, 0x1000a654)],
                          ["backyard_distantDogBarking", "DistantDog", r"\Resource\Toyz\Bunny.toy"])
-        # The slots RunUpdate plays name these recordings of the room's own module.
-        room = PeFile(GAME / BACK_YARD)
-        entry = next(r for r in room.resources if (r.kind, r.name) == ("TXT", YARD_SOUND_LIST))
-        rows = [PureWindowsPath(row.strip()).stem.upper() for row in sound_paths(room, entry)[1]]
-        self.assertEqual({kind: [rows[slot] for slot in slots] for kind, slots in YARD_SOUNDS.items()},
-                         YARD_RECORDINGS)
-        self.assertLessEqual({name for names in YARD_RECORDINGS.values() for name in names},
-                             {r.name for r in room.resources if r.kind == "WAV"})
-
-    def test_sound_settings_in_the_globals_and_general_options(self):
-        self.check_instructions(EXE, SOUND_OPTIONS)
-        exe = self.module(EXE)
-        for names in ((0x784968, 0x78497c, 0x784990), (0x784d6c, 0x784d80, 0x784d94)):
-            self.assertEqual([text_at(exe, address) for address in names],
-                             ["Play Sound Effects", "Play Area Sounds", "Only Sound in Front"])
-        exe_imports = self.imports(EXE)
-        self.assertEqual([exe_imports[k] for k in (0x6c86a8, 0x6c8700, 0x6c86fc, 0x6c8670)],
-                         ["DialogBoxParamA", "CheckDlgButton", "IsDlgButtonChecked", "EnableWindow"])
-        # General Options reads the missing 0x401 at OK.
-        # See babyz/bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md.
-        dialog = dialogs.decode(PeFile(GAME / EXE).get("5", "128"))
-        controls = {control["id"]: control["text"] for control in dialog["controls"]}
-        self.assertEqual(dialog["caption"], "General Options")
-        self.assertEqual({ident: controls.get(ident) for ident in GENERAL_OPTIONS}, GENERAL_OPTIONS)
-        self.assertNotIn(0x401, controls)
-
-    def test_effects_follow_focus_and_the_song_follows_the_master(self):
-        self.check_instructions(EXE, SOUND_PLAYBACK)
 
     def test_play_area_sounds_covers_the_yard_compressor_and_faucets(self):
         kitchen = "Resource/Area/Kitchen.env"
@@ -1078,11 +981,223 @@ class InstalledRoomSceneTests(unittest.TestCase):
         self.assertEqual(self.imports(kitchen)[0x10009510], "?PlaySoundIndexMaybe@DownloadArea@@UBE?AVDxSHandle@@H_NHHH@Z")
         # RunUpdate starts, loops and stops the compressor, then starts, loops and stops the running water,
         # and sometimes plays a drip. InitTempAlpo resumes the same loop for a tap already on.
-        self.check_instructions(kitchen, (
-            (0x100046fe, "push 0x103"), (0x100045e3, "push 0x104"), (0x10004627, "push 0x105"),
-            (0x100048a8, "push 0x106"), (0x100047b8, "push 0x107"), (0x10004805, "add eax, 0x108"),
-            (0x10004914, "add eax, 0x10a"), (0x10005f95, "push 0x107"),
-        ))
+        # Each slot is an immediate after PUSH (68) or ADD EAX (05).
+        for rva, opcode, slot in ((0x46fe, 0x68, 0x103), (0x45e3, 0x68, 0x104), (0x4627, 0x68, 0x105),
+                                  (0x48a8, 0x68, 0x106), (0x47b8, 0x68, 0x107), (0x4805, 0x05, 0x108),
+                                  (0x4914, 0x05, 0x10a), (0x5f95, 0x68, 0x107)):
+            self.assertEqual(room.get_data(rva, 5), struct.pack("<BI", opcode, slot), hex(rva))
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltRoomPageTests(unittest.TestCase):
+    def test_smaller_house_keeps_one_hidden_model_for_each_omitted_toy(self):
+        nursery = room_module(GAME, "Nursery")
+        width, height, _, colors = indexed_bitmap(nursery.get("BMP", "NURSERY"))
+        language = next(r.language for r in nursery.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
+        layouts = {room: (spec.larger, spec.smaller) for room, spec in ROOMS.items()}
+        layouts["Kitchen"] = kitchen_fill(True), kitchen_fill(False)
+        layouts["Nursery"] = nursery_fill(width, height), nursery_fill(800, 600)
+        expected = {
+            "Attic": ["Stuffed Man", "Blue Pillow", "White Pillow"],
+            "Back Yard": [],
+            "Clothes Closet": ["Towel"],
+            "Family Room": ["Tall Green Plant", "Cuckoo Clock", "Train", "Plane"],
+            "Playroom": ["Floor Piano", "Firetruck", "Big Teddy Bear"],
+            "Kitchen": ["Pink Rag Doll", "Yellow Flowers Plant"],
+            "Nursery": ["Panda Bear"],
+        }
+        for room, (large, small) in layouts.items():
+            with self.subTest(room=room):
+                omitted = larger_layout_toys(GAME, large, small)
+                self.assertEqual(omitted, expected[room])
+                if not omitted:
+                    continue
+                held = closet_toys(GAME, room, room_module(GAME, room)) if room in ROOMS else []
+                # Prepare only these models. The Playroom already supplies the piano and truck for its closet.
+                models = [toy for toy in held if toy in omitted]
+                views, _, _ = room_toys(GAME, room, [], width, height, colors, language, models, larger_only=omitted)
+                self.assertEqual(views.count('<svg class="movable-toy"'), len(omitted))
+                restored = re.findall(r'<svg class="movable-toy" display="none" [^>]+><g [^>]*aria-label="([^"]+)"'
+                                      r'[^>]* data-larger-only=""', views)
+                self.assertCountEqual(restored, omitted)
+
+    def test_preview_and_hosted_page_for_each_room(self):
+        # As in the house, prepare one live pose library for all five rooms.
+        colors = indexed_bitmap(room_module(GAME, "Attic").get("BMP", ROOMS["Attic"].backdrop))[3]
+        pose = entry_pose_view(GAME, colors, 0, 0, 0, room_pose=True, interactive=True, reach=True, live=True,
+                               table=True, crawl=True, blocks=True, slide=True, couch=True, pillow=True)
+        poop = []
+        with TemporaryDirectory() as temp:
+            for room in ROOMS:
+                with self.subTest(room=room):
+                    slug = room.lower().replace(" ", "-")
+                    picture = Path(temp) / f"{slug}.png"
+                    write_preview(GAME, room, picture)
+                    data = picture.read_bytes()
+                    self.assertEqual((data[:8], struct.unpack(">II", data[16:24])),
+                                     (b"\x89PNG\r\n\x1a\n", (1024, 768)))
+                    site = Path(temp) / slug
+                    write_room_page(GAME, room, site, hosted=True, pose_view=pose)
+                    html = (site / "index.html").read_text(encoding="utf-8")
+                    self.assertIn(f'aria-label="Baby in the {room}"', html)
+                    self.assertIn(f'data-room="{room}"', html)
+                    # The baby enters around x 512 over the room's own floor.
+                    self.assertEqual(re.search(r'data-first-x="([^"]+)"', html)[1], "487")
+                    floors = {int(value) for value in re.search(r'data-entry-floors="([^"]+)"', html)[1].split(",")}
+                    self.assertEqual(floors, ENTRY_FLOORS[room])
+                    surface = room_module(GAME, room).get("SRF", ROOMS[room].backdrop)
+                    self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1],
+                                     ",".join(map(str, decode_surface_map(surface)["horizon"])))
+                    # The three movable windows keep the four open and three close slots from their own rooms.
+                    window = re.search(r'data-window-audio="([^"]+)"', html)
+                    self.assertEqual(bool(window), room in ("Attic", "Family Room", "Playroom"))
+                    if window:
+                        self.assertEqual(window[1], f"{ROOMS[room].backdrop}-window-audio")
+                        bank = json.loads(re.search(f'id="{window[1]}">(.*?)</script>', html)[1])
+                        self.assertEqual((bank["open"], bank["close"]), ([0] * 4, [1] * 3))
+                        self.assertTrue(all((site / clip).is_file() for clip in bank["clips"]))
+                    # Only the Back Yard plays its outdoor recordings, each slot a recording of its own and a file of
+                    # the site (babyz/rooms.md#the-outdoor-recordings).
+                    yard = re.search(r'id="back-yard-audio">(.*?)</script>', html)
+                    self.assertEqual(bool(yard), room == "Back Yard")
+                    if yard:
+                        layer = re.search(r'<g id="back-yard-butterflies" [^>]*>', html)[0]
+                        for attribute in ('data-butterfly-layer=""', 'data-room="Back Yard"', 'data-toy-class="10009"'):
+                            self.assertIn(attribute, layer)
+                        self.assertEqual(html.count(' data-butterfly-frame="'), 160)
+                        bank = json.loads(yard[1])
+                        self.assertEqual([clip for kind in YARD_SOUNDS for clip in bank[kind]], list(range(36)))
+                        self.assertEqual(len(bank["clips"]), 36)
+                        self.assertTrue(all((site / clip).is_file() for clip in bank["clips"]))
+                    # Where the pose view holds the poop, the script bank holds the farts' recordings (slots 158-161
+                    # and 162-165), and the pose view's one listener, a script file of its own, plays them
+                    # (babyz/autonomous-play.md#poop-on-the-pages).
+                    if 'id="events-662-0"' in html:
+                        poop.append(room)
+                        bank = json.loads(re.search(r'id="held-audio"[^>]*>(.*?)</script>', html)[1])["script"]
+                        for slots in ("158,159,160,161", "162,163,164,165"):
+                            self.assertTrue(bank[slots] and None not in bank[slots], slots)
+                        listeners = [path.name for path in (site / "assets").glob("*.js")
+                                     if 'addEventListener("babyz-script-sound"' in path.read_text(encoding="utf-8")]
+                        self.assertEqual(len(listeners), 1)
+                        self.assertEqual(html.count(listeners[0]), 1)
+        # The rooms with carried toys or models hold the reach, and with it the poop.
+        self.assertTrue(poop)
+
+    def test_attic_pages_fly_the_butterflies_behind_the_props(self):
+        flowers = PeFile(GAME / FLOWERS)
+        pages = {}
+        with TemporaryDirectory() as temp:
+            for layout in ("larger", "smaller"):
+                page = Path(temp) / f"attic-{layout}.html"
+                write_room_page(GAME, "Attic", page, smaller_layout=layout == "smaller", pose_view="")
+                pages[layout] = page.read_text(encoding="utf-8")
+        for layout, html in pages.items():
+            with self.subTest(layout=layout):
+                self.assertEqual(html.count(' data-butterfly-layer=""'), 1)
+                layer = html.index('<svg class="butterflies" viewBox="0 0 1024 768" aria-hidden="true">'
+                                   '<g id="attic-butterflies" data-butterfly-layer="" data-room="Attic" data-toy-class="10009" '
+                                   'data-window="395,18,631,180" data-sill="465,176 512,176 565,176">')
+                self.assertLess(html.index('<img class="backdrop"'), layer)
+                self.assertLess(layer, html.index('<img style="inset:0;width:100%;height:100%"'))
+                models = re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', html)
+                self.assertEqual([variety for variety, _ in models], ["0", "1"])
+                for (_, images), name in zip(models, BUTTERFLY_KINDS):
+                    frames = frames_of(flowers, name)
+                    expected = [(group, frame["left"], frame["top"], frame["width"], frame["height"])
+                                for group in FLIGHT_GROUPS
+                                for frame in filmstrip_group(frames, named_frame(frames, name, group))]
+                    found = re.findall(r'<image data-butterfly-frame="(\w+)" display="none" x="(-?\d+)" y="(-?\d+)" '
+                                       r'width="(\d+)" height="(\d+)"', images)
+                    self.assertEqual([(group, *map(int, numbers)) for group, *numbers in found], expected, name)
+                    self.assertEqual(len(found), 80)
+                self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
+                self.assertIn(BUTTERFLY_INSTRUCTIONS.strip(), html)
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltRoomSceneTests(unittest.TestCase):
+    def layers(self, room: str, larger: bool, *, saved=None) -> list[dict]:
+        module = room_module(GAME, room)
+        width, height, _, colors = indexed_bitmap(module.get("BMP", ROOMS[room].backdrop))
+        return room_layers(GAME, room, module, colors, width, height, larger, saved=saved)
+
+    def test_first_visit_layers_in_both_layouts(self):
+        for (room, larger), expected in LAYERS.items():
+            with self.subTest(room=room, larger=larger):
+                layers = self.layers(room, larger)
+                self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], expected)
+                # The mirror reflects what is drawn before it. Nothing drawn after it reaches its strip or its glass.
+                names = [layer["name"] for layer in layers]
+                if "CHANGEROOM_MIRROR" in names:
+                    left, top, right, bottom = layers[names.index("CHANGEROOM_MIRROR")]["rect"]
+                    for later in layers[names.index("CHANGEROOM_MIRROR") + 1:]:
+                        l, t, r, b = later["rect"]
+                        for strip in ((left - MIRROR_STRIP, right - MIRROR_STRIP), (left, right)):
+                            self.assertFalse(l < strip[1] and strip[0] < r and t < bottom and top < b, later["name"])
+
+    def test_host_loader_takes_each_saved_toy_by_module_and_class_in_record_order(self):
+        with TemporaryDirectory() as temp:
+            keys = write_room_keys(Path(temp))
+            saved = saved_keys(Path(temp))["hosts"]
+            for room, spec in ROOMS.items():
+                with self.subTest(room=room):
+                    data = (keys / f"Host {room}'s AlpoInfo.lkv").read_bytes()
+                    # A second class from the same module must not load as another default toy.
+                    other = bytearray(data[:736])
+                    struct.pack_into("<i", other, 0x208, 1)
+                    placements = saved_toy_placements(data + other, dict(spec.larger), room)
+                    ordered = sorted((p.record, name, p.session_id, list(p.rect))
+                                     for name, copies in placements.items() for p in copies)
+                    self.assertEqual(ordered, [(i, row["name"], row["sessionId"], row["rect"])
+                                               for i, row in enumerate(saved[room]) if row])
+                    self.assertEqual(set(placements), dict(spec.larger).keys())
+
+    def test_generated_first_fill_restores_the_same_layers(self):
+        for room, spec in ROOMS.items():
+            with self.subTest(room=room):
+                placements = saved_toy_placements(room_records(room), dict(spec.larger), room)
+                ordered = sorted((p.record, name, p.rect) for name, copies in placements.items() for p in copies)
+                self.assertEqual([name for _, name, _ in ordered], [name for name, _ in spec.larger])
+                toys = [(name, saved_center(rect, name), rect) for _, name, rect in ordered]
+                layers = self.layers(room, True, saved=toys)
+                self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], LAYERS[room, True])
+                drawn = dict(LAYERS[room, True])
+                for name, (x, y), rect in toys:
+                    left, top, right, bottom = rect
+                    x0, y0, x1, y1 = drawn[name]
+                    if name in RESTING_3D_TOYS:
+                        # A 3D toy keeps its saved centre within a pixel of its resting frame's centre.
+                        self.assertLessEqual(max(abs((left + right - x0 - x1) / 2), abs((top + bottom - y0 - y1) / 2)),
+                                             1, name)
+                    elif (left, top) == (right, bottom):
+                        self.assertEqual(((x0 + x1) // 2, (y0 + y1) // 2), (x, y), name)
+                    else:
+                        self.assertEqual(rect, drawn[name], name)
+
+    def test_butterfly_filmstrips(self):
+        flowers = PeFile(GAME / FLOWERS)
+        for name in BUTTERFLY_KINDS:
+            with self.subTest(filmstrip=name):
+                frames = frames_of(flowers, name)
+                self.assertEqual(len(frames), 80)
+                self.assertEqual({group: (named_frame(frames, name, group),
+                                          len(filmstrip_group(frames, named_frame(frames, name, group))))
+                                  for group in BUTTERFLY_FILM_GROUPS}, BUTTERFLY_FILM_GROUPS)
+                for group, rect in BUTTERFLY_FILM_RECTS[name].items():
+                    frame = frames[named_frame(frames, name, group)]
+                    self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, group)
+
+    def test_back_yard_sound_slots_name_the_outdoor_recordings(self):
+        # The slots RunUpdate plays name these recordings of the room's own module.
+        room = PeFile(GAME / BACK_YARD)
+        entry = next(r for r in room.resources if (r.kind, r.name) == ("TXT", YARD_SOUND_LIST))
+        rows = [PureWindowsPath(row.strip()).stem.upper() for row in sound_paths(room, entry)[1]]
+        self.assertEqual({kind: [rows[slot] for slot in slots] for kind, slots in YARD_SOUNDS.items()},
+                         YARD_RECORDINGS)
+        self.assertLessEqual({name for names in YARD_RECORDINGS.values() for name in names},
+                             {r.name for r in room.resources if r.kind == "WAV"})
 
 
 if __name__ == "__main__":

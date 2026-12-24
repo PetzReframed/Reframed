@@ -190,7 +190,9 @@ class WebReleaseTests(unittest.TestCase):
                 releases = WebReleases(image, archive, keep=2)
                 if number:
                     self.assertEqual(releases.releases[ids[number - 1]].read('app.js')[0], f'{number - 1}:app.js'.encode())
-                os.utime(archive / identifier, ns=(1_000_000_000 + number, 1_000_000_000 + number))
+                # NTFS rounds adjacent nanoseconds to the same timestamp, making the digest break the tie.
+                stamp = (number + 1) * 1_000_000_000
+                os.utime(archive / identifier, ns=(stamp, stamp))
             self.assertEqual(set(releases.releases), set(ids[-2:]))
             self.assertFalse((archive / ids[0]).exists())
             self.assertEqual((reports / 'report.log').read_bytes(), b'leave this report alone')

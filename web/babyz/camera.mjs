@@ -17,14 +17,11 @@ import {AUTO_SAVE_HINT, autoSaveFull, clipShapes, covered, dialogPixels, drawing
   NO_BABY, paintItems, paintRuns, PHOTO_DIALOG, PHOTO_FILL, PHOTO_KINDS, photoLayers, photoMatrix, photoNote, photoRect,
   photoSubjects, previewPlace, referencedIds, RESOURCES, rgbOf, roomBox, saveFull, snapped,
   takeButtons} from "./camera-plan.mjs";
-import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, loadShared} from "./photos.mjs";
+import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, galleryBitmap, loadShared} from "./photos.mjs";
 import {BABYZ_STORAGE_PREFIX} from "./storage.mjs";
 
 const SVG = "http://www.w3.org/2000/svg", XLINK = "http://www.w3.org/1999/xlink";
 const IDENTITY = [1, 0, 0, 1, 0, 0];
-const DISABLED = {
-  help: "The pages have no help file.",
-};
 
 // The game's names for the shared options: Babyz keeps every choice under its own prefix.
 const babyzNames = storage => ({getItem: key => storage.getItem(BABYZ_STORAGE_PREFIX + key),
@@ -73,6 +70,8 @@ function drawingRun(doc, svg, vectors, {visible, size}) {
         if (!source) continue;
         const referred = source.cloneNode(true);
         prune(source, referred, displayed, null);
+        // A pose already contains its foreground group, used again above a held toy.
+        for (const child of referred.querySelectorAll("[id]")) present.add(child.id);
         defs.append(referred);
         pending.push(referred);
       }
@@ -151,17 +150,35 @@ function photoShot(doc, scene, size, {background, kind, last}) {
   const box = scene.getBoundingClientRect();
   if (!box.width || !box.height) return null;
   const toRoom = node => roomBox(node.getBoundingClientRect(), box, size);
-  const babies = Array.from(scene.querySelectorAll("use[data-house-baby]"))
-    .filter(node => visible(node) && node.getBoundingClientRect().width > 0);
+  const drawn = node => visible(node) && node.getBoundingClientRect().width > 0;
+  const imagePlace = node => ["x", "y", "width", "height"].map(name => node[name].baseVal.value);
+  const babies = Array.from(scene.querySelectorAll("use[data-house-baby]")).filter(drawn);
   const chosen = photoSubjects(babies, last, kind);
   if (!chosen) return null;
-  // The sprites that can be photographed: the movable toys and the Nursery's props, each in its own group.
-  const sprites = Array.from(scene.querySelectorAll("svg.movable-toy > g[id], svg.nursery-prop > g[id]"))
-    .filter(node => visible(node.ownerSVGElement) && visible(node) && node.getBoundingClientRect().width > 0)
+  // GetPhotoRectAndList (0x504e17) widens the shot by the control sprite. Each baby draws
+  // its own held toy and the foreground of its pose together in one SVG (entry-playback.mjs).
+  const parts = chosen.babies.flatMap(pose => Array.from(pose.ownerSVGElement
+    .querySelectorAll("use[data-baby-toy], use[data-baby-over-toy]")).filter(drawn));
+  const subjects = [...chosen.babies, ...parts.filter(node => node.hasAttribute("data-baby-toy"))];
+  // While a baby holds a toy its own drawing stays transparent to take pointer input.
+  const sprites = Array.from(scene.querySelectorAll("svg.movable-toy > g[id], svg.nursery-prop > g[id], g[data-butterfly]"))
+    .filter(node => node.ownerSVGElement.getAttribute("opacity") !== "0" && visible(node.ownerSVGElement) && drawn(node))
     .map(node => ({node, rect: covered(toRoom(node))}));
-  const {rect, joined} = photoRect(chosen.babies.map(node => covered(toRoom(node))), sprites);
-  const keep = background ? null : [...chosen.babies, ...joined.map(sprite => sprite.node),
-                                    ...scene.querySelectorAll("use[data-baby-toy], use[data-baby-over-toy]")];
+  // The camera checks direct room sprites. The player draws both attachments in its own turn (0x63a510).
+  for (const node of scene.querySelectorAll("svg[data-record-layer]")) {
+    if (visible(node) && drawn(node.firstElementChild)) sprites.push({node, rect: node.babyzRecordRect()});
+  }
+  // A door can stop a stain drawing (+0x4510) without clearing its photo flag (+0x3dde). The frame's
+  // room coordinates remain available while the open door hides the image (0x659309, 0x628b72).
+  for (const node of scene.querySelectorAll("svg.food-stains > image[data-food-stain]")) {
+    const [x, y, w, h] = imagePlace(node);
+    sprites.push({node, rect: [x, y, x + w, y + h]});
+  }
+  // Type 19 joins only a background shot (0x50500f). InitCrib takes the Front bounds at 0x670da8.
+  const crib = background && scene.querySelector("img[data-crib-front]");
+  if (crib && drawn(crib)) sprites.push({node: crib, rect: covered(toRoom(crib))});
+  const {rect, joined} = photoRect(subjects.map(node => covered(toRoom(node))), sprites);
+  const keep = background ? null : [...chosen.babies, ...parts, ...joined.map(sprite => sprite.node)];
   const layers = photoLayers(scene, visible).filter(node => !keep || (node.localName === "svg" &&
     keep.some(kept => node.contains(kept))));
   const resolve = usedBy(doc), place = keepPlace(keep), shown = displayedIn(view);
@@ -170,17 +187,22 @@ function photoShot(doc, scene, size, {background, kind, last}) {
     paintRuns(paintItems(node, {visible, shown, place, resolve})).map(run => run.vectors ?
       {drawing: drawingRun(doc, node, run.vectors, {visible, size})} :
       {image: run.image, matrix: toPhoto(imageMatrix(run.image, run.uses, resolve)),
-        place: ["x", "y", "width", "height"].map(name => run.image[name].baseVal.value),
+        place: imagePlace(run.image),
         clips: clipsOf(doc, run.uses[0] ?? run.image, node)
           .map(clip => ({shapes: clip.shapes, matrix: toPhoto(clip.matrix)}))}));
-  return {subject: chosen.subject, count: babies.length, rect, steps};
+  // A different room or a new choice of playmates may follow this shot. Keep the
+  // pictured adoptions with the preview. A solo house can also be a prepared save.
+  const adoptions = chosen.babies.some(pose => pose.hasAttribute("data-playmate")) ?
+    chosen.babies.map(pose => pose.hasAttribute("data-playmate") ? pose.getAttribute("data-adoption-id") :
+      doc.getElementById("babyz-storage")?.dataset.adoptionId) : null;
+  return {subject: chosen.subject, count: babies.length, adoptions, rect, steps};
 }
 
 // A photo of the scene: null without a baby, otherwise the baby it is of, the number of babies in the room and the
 // photo's canvas, drawn from what the page shows at the call.
 export function capturePhoto(doc, scene, size, options) {
   const shot = photoShot(doc, scene, size, options);
-  return shot && {subject: shot.subject, count: shot.count, canvas: drawShot(doc, shot, size)};
+  return shot && {subject: shot.subject, count: shot.count, adoptions: shot.adoptions, canvas: drawShot(doc, shot, size)};
 }
 
 async function drawShot(doc, {rect, steps}, size) {
@@ -235,6 +257,7 @@ function photoDialog(doc, book) {
   Object.assign(client.style, {position: "relative", width: `${width}px`, height: `${height}px`});
   dialog.append(title, client);
   const parts = {};
+  const general = doc.getElementById("house-options-form");
   for (const {name, text, rect} of PHOTO_DIALOG.controls) {
     const [x, y, w, h] = dialogPixels(rect);
     let node;
@@ -253,7 +276,7 @@ function photoDialog(doc, book) {
       const box = doc.createElement("input");
       box.type = "checkbox";
       node.append(box, " " + text);
-      if (name === "autoSave") node.title = AUTO_SAVE_HINT;
+      if (name === "autoSave") node.title = general ? "Turn this off in General Options." : AUTO_SAVE_HINT;
       Object.assign(box.style, {margin: "0"});
       Object.assign(node.style, {display: "flex", alignItems: "center", gap: "4px", whiteSpace: "nowrap"});
       parts[name + "Box"] = box;
@@ -262,10 +285,6 @@ function photoDialog(doc, book) {
       node.type = "button";
       node.textContent = text;
       Object.assign(node.style, {font: "inherit", padding: "0", whiteSpace: name === "frame" ? "normal" : "nowrap"});
-      if (DISABLED[name]) {
-        node.disabled = true;
-        node.title = DISABLED[name];
-      }
       if (name === "book") node.disabled = !book;
       if (name === "frame" && !doc.getElementById("babyz-photo-frame")) {
         node.disabled = true;
@@ -277,8 +296,48 @@ function photoDialog(doc, book) {
     client.append(node);
     parts[name] = node;
   }
-  doc.body.append(dialog);
-  return {dialog, ...parts};
+  // The original opens the Camera Button topic (0x504d11). Keep the pending
+  // photo and keyboard focus in the same page while the player reads it.
+  const help = doc.createElement("dialog"), heading = doc.createElement("h2");
+  help.id = "babyz-camera-help";
+  help.className = "house-panel";
+  heading.id = "babyz-camera-help-title";
+  heading.textContent = "Camera Button";
+  help.setAttribute("aria-labelledby", heading.id);
+  help.append(heading);
+  for (const text of [
+    "Take Another Photo keeps the same baby. With playmates in the room, Take Other Babyz Photos switches babies and Take All Babyz Photos takes a group picture.",
+    "Tick Include background before taking the next photo to show the room.",
+    "Save keeps this picture in the Picture Gallery. Cancel drops this picture.",
+    book && "Put in Babybook adds the photo to a baby’s book. For a group picture, choose which books get a copy.",
+    !parts.frame.disabled && "Put in new picture frame puts the photo in a frame you can move around the room.",
+    "Tick Auto Save Photos and choose Save to skip this window next time. Switch it off " +
+      (general ? "in General Options." : "beside Picture Gallery."),
+  ]) {
+    if (!text) continue;
+    const line = doc.createElement("p");
+    line.textContent = text;
+    help.append(line);
+  }
+  const back = doc.createElement("button");
+  back.type = "button";
+  back.textContent = "Back to photo";
+  back.addEventListener("click", () => help.close());
+  help.append(back);
+  doc.body.append(dialog, help);
+  return {dialog, ...parts, topic: help};
+}
+
+// Both the camera and File Manager give the frame a reference to one saved photo.
+export const frameScene = doc => doc.querySelector("section.house-room:not([hidden])")?.querySelector(".scene");
+export const canFramePhoto = item => !item?.damaged && ["bmp", "jxl", "png"].includes(item?.format);
+
+export function frameGalleryPhoto(doc, scene, {key, id}) {
+  const detail = {scene, photo: {key, id}, placed: false};
+  doc.dispatchEvent(new CustomEvent("babyz-frame-photo", {detail}));
+  if (!detail.placed) return "The photo is in the Picture Gallery, but a frame could not be placed.";
+  if (!detail.saved) return "The frame can show this photo for this visit only. The photo stays in the Picture Gallery.";
+  return "";
 }
 
 // options: storage, the page's localStorage; indexedDB; say(text), the page's status line; load(name), a module of the
@@ -333,13 +392,15 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
   }
   doc.addEventListener("babyz-frame-inset", async ({detail: {image, photo, width, height}}) => {
     framed.set(image, photo);
+    let bitmap;
     try {
       const shelf = await getGallery();
       watchFrames(shelf);
       image.setAttribute("data-framed-photo", "");
       const item = (await shelf.items()).find(row => row.key === photo.key && row.id === photo.id);
-      if (!item || !framed.has(image)) return;
-      const pixels = await shelf.pixels(item);
+      if (!canFramePhoto(item) || !framed.has(image)) return;
+      if (item.format === "bmp") bitmap = await galleryBitmap(doc, shelf, item);
+      const pixels = bitmap ?? await shelf.pixels(item);
       const canvas = doc.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
@@ -354,6 +415,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         for (let col = 0; col < width; col++) {
           const u = col - x, v = row - y, at = (row * width + col) * 4;
           if (u >= 0 && u < w && v >= 0 && v < h) {
+            if (bitmap) continue;
             const src = (Math.floor(v * pixels.height / h) * pixels.width + Math.floor(u * pixels.width / w)) * 4;
             data.data.set(pixels.rgba.subarray(src, src + 4), at);
           } else {
@@ -362,6 +424,10 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         }
       }
       ctx.putImageData(data, 0, 0);
+      if (bitmap) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bitmap, x, y, w, h);
+      }
       // Hosted pages permit blob: pictures. Keep the URL live so another photo of the room
       // can draw this one too, until the frame leaves the room or the document closes.
       const blob = await new Promise(resolve => canvas.toBlob(resolve));
@@ -374,6 +440,8 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
       if (image.isConnected && framed.has(image)) {
         say("The framed photo could not be shown: " + error.message);
       }
+    } finally {
+      bitmap?.close?.();
     }
   });
   // The kind the camera button takes, the kind of the dialog's default button, the baby photographed last, and the
@@ -411,6 +479,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     const takes = {another: PHOTO_KINDS.another, other: PHOTO_KINDS.other, all: PHOTO_KINDS.all};
     for (const [name, kind] of Object.entries(takes)) {
       made[name].addEventListener("click", () => {
+        if (busy) return;
         // A take button becomes the default button and keeps its kind for the camera button (VA 0x504189).
         chosen = kind;
         kept = keptKind(kind);
@@ -430,10 +499,8 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         if (!saved) return say(saveFull(BABYZ_PHOTO_LIMIT));
         close();
         if (framed) {
-          const scene = doc.querySelector("section.house-room:not([hidden])")?.querySelector(".scene");
-          const detail = {scene, photo: {key: saved.key, id: saved.id}, placed: false};
-          doc.dispatchEvent(new CustomEvent("babyz-frame-photo", {detail}));
-          if (!detail.placed) return say("The photo is in the Picture Gallery, but a frame could not be placed.");
+          const warning = frameGalleryPhoto(doc, frameScene(doc), saved);
+          if (warning) return say(warning);
         }
         say(`The photo is kept in the Picture Gallery as ${saved.name}.`);
       } catch (error) {
@@ -442,33 +509,35 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         busy = false;
       }
     }
+    made.help.addEventListener("click", () => { if (!busy) made.topic.showModal(); });
     made.save.addEventListener("click", () => keepPhoto(false));
     made.frame.addEventListener("click", () => keepPhoto(true));
-    // Put in Babybook keeps the photo in the gallery and puts it on a new last page of the baby's book; the dialog
-    // closes once the photo is kept.
-    made.book.addEventListener("click", () => book?.putPhoto(async () => {
-      if (!photo || busy) return null;
+    // Keep the preview in place while the player chooses books. Cancel in the
+    // chooser returns to the same snapshot. A camera press cannot replace it.
+    made.book.addEventListener("click", async () => {
+      if (!photo || busy || !book) return;
       busy = true;
       try {
-        const saved = await save();
-        if (!saved) say(saveFull(BABYZ_PHOTO_LIMIT));
-        else close();
-        return saved;
+        await book.putPhoto(async () => {
+          const saved = await save();
+          if (!saved) say(saveFull(BABYZ_PHOTO_LIMIT));
+          else close();
+          return saved;
+        }, photo.adoptions);
       } catch (error) {
         say("The photo could not be kept: " + error.message);
-        return null;
       } finally {
         busy = false;
       }
-    }));
-    made.cancel.addEventListener("click", close);
+    });
+    made.cancel.addEventListener("click", () => { if (!busy) close(); });
     made.dialog.addEventListener("keydown", event => {
-      if (event.key === "Escape") close();
+      if (!busy && event.key === "Escape") close();
     });
     return made;
   }
   async function take(kind) {
-    if (busy) return;
+    if (busy || parts?.topic.open) return;
     busy = true;
     try {
       const {settings} = await ready();
@@ -478,7 +547,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
       if (!shot) return say(NO_BABY);
       last = shot.subject;
       doc.dispatchEvent(new CustomEvent("babyz-camera-shutter"));
-      photo = {canvas: await shot.canvas, room: section.dataset.room};
+      photo = {canvas: await shot.canvas, room: section.dataset.room, adoptions: shot.adoptions};
       if (settings.autoSave) {
         // Auto Save keeps the photo under the next free name and opens no dialog; with every name taken it warns and
         // opens the dialog (VA 0x505de2).
@@ -498,9 +567,20 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
 
   // A camera press while the dialog is open presses its default button (PetzApp::HandleShlRequest_Photo,
   // VA 0x50e390), otherwise it takes the kind the take buttons kept.
-  doc.addEventListener("babyz-house-camera-press", () => take(parts?.dialog.open ? chosen : kept));
-  // The page's Auto Save Photos box, the original's in General Options, beside the Picture Gallery button: with Auto
-  // Save on, the camera opens no dialog, so the dialog's own box cannot turn it off.
+  const press = () => take(parts?.dialog.open ? chosen : kept);
+  doc.addEventListener("babyz-house-camera-press", press);
+  // PetzApp::DoWM_KEYDOWN (VA 0x50dbf8) lets Space take a photo without a free hand. Leave focused
+  // controls and keyboard toys their own Space, and don't fill the gallery with key repeats under Auto Save.
+  doc.addEventListener("keydown", event => {
+    if (event.key !== " " || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey ||
+        event.metaKey || event.shiftKey || event.target !== doc.body || doc.body.isContentEditable ||
+        controls.hidden || button.hidden ||
+        doc.querySelector("dialog[open]:not(#babyz-camera), :popover-open, #house-nav:not([hidden])")) return;
+    event.preventDefault();
+    if (!event.repeat) return press();
+  });
+  // With Auto Save on, the camera opens no dialog. General Options or the
+  // standalone gallery control can turn it off again.
   const opener = doc.getElementById("babyz-photos-open");
   if (opener) {
     const label = doc.createElement("label"), box = doc.createElement("input");
@@ -508,12 +588,21 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     box.id = "babyz-auto-save";
     box.disabled = true;
     label.append(box, " Auto Save Photos");
-    (doc.getElementById("babyz-book-open") ?? opener).after(label);
+    const form = doc.getElementById("house-options-form");
+    if (form) doc.getElementById("house-options-camera").append(label);
+    else (doc.getElementById("babyz-book-open") ?? opener).after(label);
     ready().then(({settings}) => {
       box.checked = settings.autoSave;
       box.disabled = false;
-      settings.subscribe(() => { box.checked = settings.autoSave; });
-      box.addEventListener("change", () => settings.setAutoSave(box.checked));
+      const refresh = () => { box.checked = settings.autoSave; };
+      const save = () => settings.setAutoSave(box.checked);
+      if (form) {
+        form.addEventListener("babyz-options-open", refresh);
+        form.addEventListener("submit", save);
+      } else {
+        settings.subscribe(refresh);
+        box.addEventListener("change", save);
+      }
     }, () => {});
   }
   button.hidden = false;

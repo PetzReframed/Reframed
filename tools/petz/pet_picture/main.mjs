@@ -46,11 +46,11 @@
 //   --set-bytes N     what a set's enlarged files may take together (default 8388608, 8 MiB); the last go first
 //   --file-bytes N    what one file of a set may take (default 4194304, 4 MiB)
 //   --max-side N      the most pixels a side of a set's file may measure (default 1024)
-//   --seed N          the fur's seed (default 1): the same seed draws the same pixels
+//   --seed N          the fur's seed (default from the save): the same seed draws the same pixels
 //   --frames N        the most frames a GIF takes (default 80)
 //   --sheet-scale N   the sheet's whole enlargement (default 1)
-//   --depth-order     the game's draw order (texture-body.js prepareNativeDepthOrder), which the editor leaves off
-//   --shading         the game's depth shading (prepareNativeShading), which the editor leaves off
+//   --no-depth-order  omit the game's draw order for comparisons
+//   --no-shading      omit depth shading for comparisons
 // A pet's files go to DIR/<its file name without .pet>/. One JSON line is printed per pet, then one with the totals.
 // Times are milliseconds and file sizes bytes. Memory is in MiB and is the process's: rss, heapUsed, external and
 // arrayBuffers are the largest process.memoryUsage() values seen so far, maxRss the operating system's peak. A draw
@@ -78,7 +78,8 @@ try {
  parsed = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, bundle: { type: 'string' }, 'bundle-url': { type: 'string' },
   cache: { type: 'string' }, clip: { type: 'string' }, clips: { type: 'string' }, 'cat-clips': { type: 'string' }, 'dog-clips': { type: 'string' },
   shortlist: { type: 'string' }, view: { type: 'string' }, 'no-blink': { type: 'boolean' }, seed: { type: 'string' }, frames: { type: 'string' },
-  'sheet-scale': { type: 'string' }, 'depth-order': { type: 'boolean' }, shading: { type: 'boolean' }, 'set-size': { type: 'string' },
+  'sheet-scale': { type: 'string' }, 'depth-order': { type: 'boolean' }, shading: { type: 'boolean' },
+  'no-depth-order': { type: 'boolean' }, 'no-shading': { type: 'boolean' }, 'set-size': { type: 'string' },
   'set-bytes': { type: 'string' }, 'file-bytes': { type: 'string' }, 'max-side': { type: 'string' }, rehoming: { type: 'string' },
   pictures: { type: 'string' }, interval: { type: 'string' }, timeout: { type: 'string' }, heap: { type: 'string' }, queue: { type: 'string' },
   removals: { type: 'string' }, keep: { type: 'string' }, heartbeat: { type: 'string' } } });
@@ -112,10 +113,10 @@ function clipList(name) {
 // The pose: the head shot's (yaw null), or a view of the editor's.
 const view = options.view ?? 'head-shot';
 const yaw = view === 'head-shot' ? null : Object.hasOwn(VIEWS, view) ? VIEWS[view] : whole('view', 0, -128, 128);
-const seed = whole('seed', 1, 0, 0xffffffff), maxFrames = whole('frames', 80, 1, 400), sheetScale = whole('sheet-scale', 1, 1, 4);
+const seed = whole('seed', undefined, 0, 0xffffffff), maxFrames = whole('frames', 80, 1, 400), sheetScale = whole('sheet-scale', 1, 1, 4);
 const shortlistCount = whole('shortlist', SHORTLIST.count, 1, 200), chosenClip = options.clip === undefined ? null : whole('clip', 0, 0, 4095);
 const lists = { all: clipList('clips'), cat: clipList('cat-clips'), dog: clipList('dog-clips') };
-const passes = { depthOrder: options['depth-order'] === true, shading: options.shading === true }, blink = options['no-blink'] !== true;
+const passes = { depthOrder: !options['no-depth-order'], shading: !options['no-shading'] }, blink = options['no-blink'] !== true;
 const setSize = whole('set-size', SET.size, 1, SET.size), setBytes = whole('set-bytes', SET.bytes, 1, 2 ** 31 - 1);
 const fileBytes = whole('file-bytes', SET.fileBytes, 1, 2 ** 31 - 1), maxSide = whole('max-side', SET.maxSide, 64, 16384);
 const root = fileURLToPath(new URL('../../../', import.meta.url)), out = resolve(options.out);

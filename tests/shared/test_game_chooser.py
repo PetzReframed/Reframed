@@ -17,7 +17,7 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/shared/runtime_config.py)
-from deploy.server import GameServer, allowed_get, production_handler
+from deploy.server import GameServer, allowed_get, load_babyz_nursery, packaged_babyz_house, production_handler
 from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
 from server.shared.browser_i18n import browser_i18n_module
@@ -208,6 +208,127 @@ class SettingTests(unittest.TestCase):
 
 
 class RouteTableTests(unittest.TestCase):
+    @patch('server.shared.server.report_build_id', return_value='test-build')
+    def test_open_babyz_rooms_keep_their_files_for_three_distinct_stock_builds(self, _build):
+        root = Path(_cleanup.enter_context(tempfile.TemporaryDirectory()))
+        house, cache = root / 'house', root / 'cache'
+        (house / 'assets').mkdir(parents=True)
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=house)
+        def base(chooser):
+            return handler_for(store, runtime_config={}, game_chooser=chooser,
+                               crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
+
+        def make(data, extension):
+            name = sha256(data).hexdigest() + '.' + extension
+            (house / 'assets' / name).write_bytes(data)
+            return name
+
+        shared = make(b'shared', 'css')
+        song = make(b'recording', 'wav')
+        modules = [make(bytes([n]), 'mjs') for n in range(4)]
+        def activate(n, chooser=True):
+            files = [shared, modules[n]] + ([song] if n == 1 else [])
+            html = ('<form id="babyz-stock-form"></form>' + ''.join(f'"./assets/{name}"' for name in files)).encode()
+            (house / 'index.html').write_bytes(html)
+            (house / 'stock-house.sha256').write_text(sha256(html).hexdigest(), encoding='ascii')
+            return start(production_handler(base(chooser), babyz_house_dir=house, babyz_cache=cache), GameServer)
+
+        path = '/babyz/assets/'
+        off = activate(0, False)
+        self.assertEqual(off(path + modules[0])[0], 404)
+        self.assertFalse(cache.exists())
+        activate(0)
+        activate(1)
+        activate(2)
+        again = activate(2)
+        self.assertEqual(again(path + modules[0])[2], bytes([0]))
+        self.assertEqual(again(path + modules[3])[0], 404)
+        # A rollback counts as another activation. The fourth house should now evict the second.
+        rollback = activate(0)
+        status, headers, body = rollback(path + song, Range='bytes=2-4')
+        self.assertEqual((status, body), (206, b'cor'))
+        self.assertIn('immutable', headers['Cache-Control'])
+        self.assertEqual(headers['ETag'], '"' + song.split('.')[0] + '"')
+        page = activate(3)
+        self.assertIn(modules[3].encode(), page('/babyz/')[2])
+        self.assertEqual([page(path + name)[0] for name in modules], [200, 404, 200, 200])
+        self.assertEqual(page(path + song)[0], 404)
+        self.assertEqual(page(path + shared)[2], b'shared')
+        self.assertEqual(page(path + 'releases.json')[0], 404)
+        self.assertEqual(activate(3, False)(path + modules[0])[0], 404)
+        # Only the offered stock files belong to the cache. Never serve a changed body at an immutable URL.
+        self.assertFalse((cache / song).exists())
+        self.assertFalse((cache / 'index.html').exists())
+        (cache / modules[0]).write_bytes(b'changed')
+        self.assertEqual(page(path + modules[0])[0], 404)
+        self.assertEqual(page(path + modules[3])[0], 200)
+        # Never follow paths found in a damaged history, including during pruning.
+        outside = root / 'sibling'
+        outside.write_bytes(b'untouched')
+        (cache / 'releases.json').write_text(json.dumps({'a' * 64: ['../sibling']}), encoding='ascii')
+        with self.assertRaisesRegex(ValueError, 'Babyz release cache'):
+            activate(3)
+        self.assertEqual(outside.read_bytes(), b'untouched')
+
+    def test_packaged_house_needs_a_stock_build_and_both_settings(self):
+        house = SimpleNamespace(babyz_house_root=Path('babyz'))
+        self.assertEqual(packaged_babyz_house(house, True, 'TRUE'), house.babyz_house_root)
+        self.assertIsNone(packaged_babyz_house(house, True, 'false'))
+        self.assertIsNone(packaged_babyz_house(house, False, 'true'))
+        self.assertIsNone(packaged_babyz_house(None, False, 'false'))
+        for missing in (None, SimpleNamespace(babyz_house_root=None)):
+            with self.assertRaisesRegex(ValueError, 'stock Babyz house'):
+                packaged_babyz_house(missing, True, 'true')
+        with self.assertRaisesRegex(ValueError, 'true or false'):
+            packaged_babyz_house(house, True, 'yes')
+
+    @patch('server.shared.server.report_build_id', return_value='test-build')
+    def test_only_the_opted_in_stock_house_gets_a_playable_card(self, _build):
+        house = Path(_cleanup.enter_context(tempfile.TemporaryDirectory()))
+        index, marker = house / 'index.html', house / 'stock-house.sha256'
+        index.write_bytes(b'<form id="babyz-stock-form"></form>')
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=house)
+        def base(chooser):
+            return handler_for(store, runtime_config={}, game_chooser=chooser,
+                               crash_report_config=CrashReportConfig(enabled=False, directory=house / 'reports'))
+
+        with self.assertRaisesRegex(ValueError, 'stock house'):
+            production_handler(base(True), babyz_house_dir=house)
+        marker.write_text(sha256(index.read_bytes()).hexdigest(), encoding='ascii')
+        private = load_babyz_nursery(house)
+        with self.assertRaisesRegex(ValueError, 'one Babyz'):
+            production_handler(base(True), babyz_nursery=private, babyz_house_dir=house)
+        for chooser, stock, nursery in ((True, True, False), (True, False, True),
+                                        (True, False, False), (False, True, False), (False, False, True)):
+            with self.subTest(chooser=chooser, stock=stock, nursery=nursery):
+                get = start(production_handler(base(chooser), babyz_house_dir=house if stock else None,
+                                               babyz_nursery=private if nursery else None), GameServer)
+                if chooser:
+                    status, headers, games = get('/games/')
+                    self.assertEqual(status, 200)
+                    self.assertEqual(b'href="/babyz/"' in games, stock)
+                    self.assertEqual(b'id="babyz-soon"' in games, not stock)
+                    self.assertEqual(games.count(b'data-game="babyz"'), 1)
+                    self.assertEqual(games.count(b'data-i18n="chooser.play"'), 2 + int(stock))
+                    self.assertNotIn(b'Babyz-Reframed-', games)
+                    self.assertEqual(headers['ETag'], '"' + sha256(games).hexdigest() + '"')
+                enabled = (chooser and stock) or nursery
+                self.assertEqual(get('/babyz')[0], 308 if enabled else 404)
+                self.assertEqual(get('/babyz/')[0], 200 if enabled else 404)
+                self.assertEqual(get('/babyz/stock-house.sha256')[0], 404)
+        get = start(production_handler(base(True), babyz_house_dir=house), GameServer)
+        opening, closing = b'<!-- babyz-card -->', b'<!-- /babyz-card -->'
+        for malformed in (opening, closing, closing + opening, opening * 2 + closing, opening + closing * 2):
+            with self.subTest(markers=malformed), patch('server.shared.server.with_public_url', return_value=malformed):
+                self.assertEqual(get(GAMES_PAGE)[2], malformed)
+        index.write_bytes(index.read_bytes() + b'<!-- changed -->')
+        with self.assertRaisesRegex(ValueError, 'stock house'):
+            production_handler(base(True), babyz_house_dir=house)
+        index.write_bytes(index.read_bytes() + b'<script id="babyz-saved-baby"></script>')
+        marker.write_text(sha256(index.read_bytes()).hexdigest(), encoding='ascii')
+        with self.assertRaisesRegex(ValueError, 'stock house'):
+            production_handler(base(True), babyz_house_dir=house)
+
     def test_redirect_preserves_query_syntax_and_encodes_text_for_a_header(self):
         self.assertEqual(redirect_location('/petz/', 'name=Zoë Bell&return=%2Fgames%2F'),
                          '/petz/?name=Zo%C3%AB%20Bell&return=%2Fgames%2F')
@@ -376,7 +497,31 @@ class OnTests(unittest.TestCase):
                     status, headers, body = get(route)
                     self.assertEqual((status, body, headers['Content-Type']), (200, chooser, 'text/html; charset=utf-8'), route)
                     self.assertIn(b'href="/petz/" data-game="petz5"', body)
+                    self.assertIn(b'href="/tools/petz-player/"', body)
                     self.assert_isolated(headers)
+
+    def test_petz_player_is_public_with_or_without_the_chooser(self):
+        page = '/tools/petz-player/'
+        index = (WEB_ROOT / 'petz/player/index.html').read_bytes()
+        for variant in VARIANTS:
+            for chooser in (True, False):
+                with self.subTest(variant=variant, chooser=chooser):
+                    get, _ = served(variant, chooser)
+                    status, headers, body = get(page)
+                    self.assertEqual((status, body, headers['Content-Type']), (200, index, 'text/html; charset=utf-8'))
+                    self.assert_isolated(headers)
+                    if variant.startswith('production'):
+                        self.assertEqual(headers['Cache-Control'], 'no-cache')
+                        self.assertEqual(get(page, If_None_Match=headers['ETag'])[0], 304)
+                    status, headers, _ = get(page[:-1] + '?a=1')
+                    self.assertEqual((status, headers['Location']), (308, page + '?a=1'))
+                    self.assertEqual(get('/petz/player/index.html')[0], 404)
+                    status, headers, body = get('/petz/player/icon.png')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
+                    self.assertEqual(body, (WEB_ROOT / 'petz/player/icon.png').read_bytes())
+                    status, headers, body = get('/shared/xp-window.css')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'text/css; charset=utf-8'))
+                    self.assertEqual(body, (WEB_ROOT / 'shared/xp-window.css').read_bytes())
 
     def test_the_petz_page_is_served_with_isolation_and_revalidation(self):
         index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()

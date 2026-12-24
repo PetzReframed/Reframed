@@ -4,35 +4,12 @@ import { NativeSurfaceLookups } from "../shared/line-surface.js";
 import { materializeNativeIndividualResources } from "./native-individual-resources.js";
 import { createNativeLiveCartesianCache } from "./native-live-cartesian-cache.js";
 import { NativeRandom } from "./goal-selection.js";
+import { remapIndividualTexture, validateTextureSource } from "./individual-surface.js";
+
+export { remapIndividualTexture };
 
 let surfaceLookups = null;
 const rawResourceOwners = new WeakMap();
-
-function validateTextureSource(source) {
-  if (!source || !Number.isInteger(source.width) || !Number.isInteger(source.height) ||
-      source.width < 1 || source.height < 1 || source.width > 256 || source.height > 256 ||
-      !(source.indices instanceof Uint8Array) || source.indices.length !== source.width * source.height ||
-      !(source.remaps instanceof Uint8Array) || source.remaps.length !== 140 * 256) {
-    throw new Error("Individual remapping requires a bounded indexed tile and all 140 native color mappings.");
-  }
-}
-
-export function remapIndividualTexture(source, color, palette) {
-  validateTextureSource(source);
-  if (!Number.isInteger(color) || color < 10 || color >= 150 ||
-      !Array.isArray(palette) || palette.length < 1 || palette.length > 256 ||
-      !Array.from(palette).every(value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value))) {
-    throw new Error("Individual remapping requires a color from 10 through 149 and an explicit RGB palette.");
-  }
-  const colors = palette.map(value => [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16)));
-  const data = new Uint8ClampedArray(source.indices.length * 4), offset = (color - 10) * 256;
-  source.indices.forEach((index, pixel) => {
-    const rgb = colors[source.remaps[offset + index]];
-    if (!rgb) throw new Error("Individual remapped index exceeds the breed palette.");
-    data.set([...rgb, 255], pixel * 4);
-  });
-  return new ImageData(data, source.width, source.height);
-}
 
 // furSeed (port addition, tools/petz/pet_picture): fur lookups of the renderer's own, drawn from the MSVCRT rand stream
 // (goal-selection.js NativeRandom) started at that seed, so the same seed gives the same fur on every run. Without a
@@ -149,28 +126,33 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
 // furSeed: an unsigned 32-bit seed for the fur (individualSurfaceLookups); null, the page's shared fur.
 export function individualRenderer(base, pixels, age, fatness, trace = null,
   { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null,
-    actorRotation = null, headRotation = null, furSeed = null } = {}) {
+    actorRotation = null, headRotation = null, furSeed = null, texturedIrises = false, enableTransparency = false,
+    actorRotations = null, headRotations = null } = {}) {
   if (typeof depthOrder !== "boolean") {
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
   if (typeof shading !== "boolean") throw new Error("Individual native shading requires an explicit boolean option.");
+  const drawOptions = { paintballs: true, eyelids, gaze, eyeBallStates,
+    nativeWhiskers: trace === null && (depthOrder || shading || eyelids !== null || eyeBallStates !== null) };
   const source = rawResourceOwners.get(base);
+  drawOptions.texturedIrises = texturedIrises;
+  drawOptions.transparentIndex = enableTransparency ? 253 : null;
   const model = prepareBodyModel(base, {
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
     nativeAddedPoseMetadata: source?.nativeAddedPoseMetadata ?? null,
-    headRotations: headRotation === null ? null : base.frames.map(() => headRotation),
-    actorRotations: actorRotation === null ? null : base.frames.map(() => actorRotation),
+    headRotations: headRotations ?? (headRotation === null ? null : base.frames.map(() => headRotation)),
+    actorRotations: actorRotations ?? (actorRotation === null ? null : base.frames.map(() => actorRotation)),
   });
   const geometry = trace ? prepareTraceModel(model, trace) : model;
   const ordered = depthOrder ? prepareNativeDepthOrder(geometry) : geometry;
-  const prepared = shading ? prepareNativeShading(ordered, 0) : ordered;
+  const prepared = shading ? prepareNativeShading(ordered, ordered.shading?.contrast ?? 0) : ordered;
   let renderPixels = pixels;
   if (shading) {
     if (!(textureSources instanceof Map)) throw new Error("Individual native shading requires indexed texture sources.");
     renderPixels = new Map(pixels);
     for (const [key, request] of bodyTextureRequests(prepared, {
-      lineCoats: true, paintballs: true, eyePass: eyelids !== null || eyeBallStates !== null,
+      lineCoats: true, paintballs: true, eyePass: eyelids !== null || eyeBallStates !== null, texturedIrises,
     })) {
       if (renderPixels.has(key)) continue;
       const source = textureSources.get(request.index);
@@ -187,8 +169,10 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
       ...prepared,
       limitations: [...prepared.limitations,
         "The playable individual uses native ball fills, outlines, fur, connecting-line surfaces/coats and clipped paintball markings.",
-        "Fur lookups persist for this page; their browser-generated randomness is not the original game's seed.",
-        "Paintball offsets follow actor yaw; the optional preview camera and actor texture orientation remain approximate.",
+        furSeed === null
+          ? "Fur lookups persist for this page and use browser randomness."
+          : "A fixed fur seed repeats the preview without reproducing the running game’s random state.",
+        "Paintball offsets follow the parent’s texture motion from the first preview frame.",
         eyelids !== null || eyeBallStates !== null
           ? "Native eyes use explicit preview expressions/gaze, not saved or automatically scheduled eye state."
           : "Native eye composition is off.",
@@ -196,10 +180,9 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
           ? "Native draw order replays a reset-once, static-group timeline in the neutral camera, not a live ordering lifecycle."
           : "Native draw order is off.",
         shading
-          ? "Native depth shading replays a prepared contrast-zero probe, not saved or live contrast state."
+          ? "Native depth shading uses the model’s Z Shade Slope and starts its depth history at the first frame."
           : "Native depth shading is off."],
-    }, renderPixels, { ...individualSurfaceLookups(furSeed), paintballs: true, eyelids, gaze, eyeBallStates,
-      preparedGeometryCache });
+    }, renderPixels, { ...individualSurfaceLookups(furSeed), ...drawOptions, preparedGeometryCache });
   } catch (cause) {
     preparedGeometryCache?.dispose();
     throw cause;

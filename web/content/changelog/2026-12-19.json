@@ -1,6 +1,30 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Use Child, Adult and Saved Age in the AI Asset Editor to compare life stages while a pet poses or plays an animation. Connected AI apps can switch the preview too. The pet’s saved age stays the same."
+    },
+    {
+      "type": "fix",
+      "message": "Petz Profile now uses the date a pet first joined your Petz folder if its adoption date is missing. When no date is available, the profile, Family Tree and rehoming details show unknown instead of January 1, 1970."
+    },
+    {
+      "type": "add",
+      "message": "Connected AI apps can play Basic Petz Editor animations in the Test Pen, measure a pet at game size and resize a draft by percentage or target height."
+    },
+    {
+      "type": "fix",
+      "message": "Petz can finish loading if the browser stops saving a large game file to its cache."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager now counts saved breed drafts under Breeds and the matching species. The AI Asset Editor opens the species list when you select a breed and shows the exact numbered copy after saving."
+    },
+    {
+      "type": "add",
+      "message": "Connected editor apps can filter open drafts by species and find a pet’s linked breed to save it separately."
+    },
+    {
       "type": "fix",
       "message": "Pet Manager explains how to edit pets in the Case and no longer labels them all as adults."
     },

@@ -69,6 +69,9 @@ so none is re-slotted there.
 
 ### What to expect with many pets out
 
+See [Crowded Family Room](../performance/profiling.md#crowded-family-room) for paired
+measurements with up to 100 pets and the costs of movement, animation and drawing.
+
 Every pet out thinks, moves and is drawn in every update, and the game updates
 20 times a second, as the original does (50 ms an update). The cost of an
 update grows with each pet, so beyond a few pets the game runs slower than the

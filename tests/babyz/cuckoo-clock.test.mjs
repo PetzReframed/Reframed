@@ -4,6 +4,7 @@
 // lets it fall.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {
   CALL_UPDATES, bindCuckooClocks, clockHands, cuckooCalls, handsPath, linePixels, roundAway, runClock,
 } from "../../web/babyz/cuckoo-clock.mjs";
@@ -370,6 +371,20 @@ test("a clock let go still on a wall hangs there with a hook's sound", () => {
   assert.equal(JSON.parse(records.get(KEY)).physical, false);
 });
 
+test("Clean Up Toyz leaves the Cuckoo Clock on the wall but puts away one that has fallen", () => {
+  const {clock, advance, pending} = clockWith(new Map());
+  const {scene, placed} = room(), toy = placed("cuckoo-clock", [120, 20]);
+  bindNurseryToy(toy, clock);
+  const detail = {scene, count: 0};
+  toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+  assert.equal(detail.count, 0);
+  carry(toy, [20, 40]);
+  settle(advance, pending);
+  toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+  assert.equal(detail.count, 1);
+  assert.equal(toy.ownerSVGElement.getAttribute("display"), "none");
+});
+
 test("a clock let go off the wall falls and rests on the floor, and a reload shows it there", () => {
   const records = new Map();
   const {clock, advance, pending} = clockWith(records);
@@ -420,6 +435,20 @@ test("a clock let go while it moves, or over a toy or the room's image of one, f
   }
 });
 
+test("a clock cannot hang over a visiting baby but the edges may meet", () => {
+  for (const left of [169, 170]) {
+    const {clock} = clockWith(new Map()), page = room();
+    const toy = page.placed("cuckoo-clock", [120, 20]);
+    page.scene.addEventListener("babyz-draw-order", ({detail}) => {
+      if (detail.toyTargets) detail.babies = new Map([[{}, {rect: [0, 0, 50, 60]}], [{}, {rect: [left, 40, 210, 90]}]]);
+    });
+    bindNurseryToy(toy, clock);
+    carry(toy, [150, 40]);
+    assert.deepEqual(page.shown(toy), [left === 170 ? "MountedA 0" : "DroppedA 0"]);
+    assert.equal(page.foley().includes("hook"), left === 170);
+  }
+});
+
 test("a clock falls in a room without a wall, and the keyboard hangs one as the hand does", () => {
   const {clock, advance, pending} = clockWith(new Map());
   const bare = room();
@@ -457,8 +486,12 @@ test("a clock from a closet shows MountedA in the hand", () => {
 test("a clock from the chest hangs on the Nursery wall and keeps its original sounds on reload", () => {
   const records = new Map();
   function house() {
-    const {clock, advance} = clockWith(records, [15, 0]);
+    const {clock, advance, pending} = clockWith(records, [15, 0]);
     const page = room(), nursery = room().scene;
+    const rooms = createHouseTimers(clock);
+    page.scene.babyzTimers = rooms.forScene(page.scene);
+    nursery.babyzTimers = rooms.forScene(nursery);
+    rooms.enter(page.scene);
     const toy = page.placed("cuckoo-clock", [120, 20]);
     // Only the destination has a wall on the left. The clock's sound bank belongs to the Family Room.
     page.scene.dataset.room = "Family Room";
@@ -481,7 +514,7 @@ test("a clock from the chest hangs on the Nursery wall and keeps its original so
     });
     bindCuckooClocks(page.doc);
     bindNurseryToy(toy, clock);
-    return {page, toy, advance, nursery, familySounds, nurserySounds};
+    return {page, toy, advance, pending, rooms, nursery, familySounds, nurserySounds};
   }
   const first = house();
   carry(first.toy, [75, 80]);
@@ -489,6 +522,8 @@ test("a clock from the chest hangs on the Nursery wall and keeps its original so
   for (let i = 0; i < 5; i++) first.advance();
   assert.deepEqual(first.familySounds, []);
   const pointer = {...HAND, pointerId: 2, clientX: 148, clientY: 120};
+  first.rooms.enter(first.nursery);
+  assert.equal(first.pending(), 0);
   const take = {scene: first.nursery, pointer};
   first.toy.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: take}));
   assert.equal(take.taken, true);
@@ -502,6 +537,10 @@ test("a clock from the chest hangs on the Nursery wall and keeps its original so
   assert.deepEqual(saved.rect, [20, 30, 40, 50]);
   for (const visit of [first, house()]) {
     assert.equal(visit.toy.closest(".scene"), visit.nursery);
+    visit.rooms.enter(visit.page.scene);
+    assert.equal(visit.pending(), 0);
+    visit.rooms.enter(visit.nursery);
+    assert.equal(visit.pending(), 1);
     assert.deepEqual(translation(visit.toy), [20, 30]);
     assert.deepEqual(visit.page.shown(visit.toy), ["HangingA 0"]);
     for (let i = 0; i < 5; i++) visit.advance();

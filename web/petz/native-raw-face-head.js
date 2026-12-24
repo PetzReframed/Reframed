@@ -1,4 +1,7 @@
 import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
+import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
+import { nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
+import { nativeRuntimeKnownPointer, nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // PeFile/Capstone read-only verification, whole bodies including RET:
@@ -54,6 +57,40 @@ const rawPoints = (frame, a, b = a) => {
   return data !== null && Number.isInteger(a) && a >= 0 && a < data.ballCount && Number.isInteger(b) && b >= 0 && b < data.ballCount ? data.data : null;
 };
 const at = (ball, axis) => 14 + ball * 10 + axis * 2;
+
+// The main Ballz node owns its parameters. After each frame callback, its
+// count and pointers stay fixed only if point writes cannot reach the node
+// and neither the heap nor the points can call back into the modifier.
+const HEAD_NODE = ["field150", "fieldc", "field184"], HEAD_PARAMS = ["field118f0"];
+const headMethods = ["getInt16", "setInt16", "getInt32", "getUint32"].map(name => [name, DataView.prototype[name]]);
+function fixedView(view, type) {
+  return ArrayBuffer.isView(view) && Object.getPrototypeOf(view) === type.prototype &&
+    !Object.hasOwn(view, "buffer") && view.buffer instanceof ArrayBuffer && !view.buffer.resizable;
+}
+function packedHead(node, frame, anchor) {
+  const raw = nativeRawFrameStorageData(frame);
+  if (!raw || !nativeBallzAccessorsIntact(node, HEAD_NODE) || !fixedView(node, Uint8Array)) return null;
+  for (const [name, original] of headMethods) {
+    if (Object.getOwnPropertyDescriptor(DataView.prototype, name)?.value !== original) return null;
+  }
+  const data = Object.getOwnPropertyDescriptor(raw, "data")?.value;
+  const balls = Object.getOwnPropertyDescriptor(raw, "ballCount")?.value;
+  if (!Number.isInteger(balls) || anchor >= balls || !fixedView(data, DataView) ||
+      Object.hasOwn(data, "getInt16") || Object.hasOwn(data, "setInt16") || data.buffer === node.buffer) return null;
+  const span = nativeRuntimeSpan(node);
+  if (!span || span.bytes !== node || span.length < 0x188 || Object.hasOwn(node, "byteOffset") || (node.byteOffset & 3) ||
+      Object.hasOwn(span.data, "getUint32") || Object.hasOwn(span.data, "getInt32")) return null;
+  const count = node.field150;
+  if (!Number.isInteger(count) || count <= 0 || count > balls) return null;
+  // An unresolved pointer can call the host on every ball. Leave both
+  // lookups to the checked loop unless their tokens are already bound.
+  if (nativeRuntimeKnownPointer(span.memory, span.data.getUint32(0xc, true)) !== node) return null;
+  const params = nativeRuntimeKnownPointer(span.memory, span.data.getUint32(0x184, true));
+  if (!nativeHeapRecordHasDirectFields(params, HEAD_PARAMS, true)) return null;
+  const areas = Object.getOwnPropertyDescriptor(params, "field74")?.value;
+  if (!fixedView(areas, Int32Array) || Object.hasOwn(areas, "length") || areas.length < count) return null;
+  return { count, areas, data };
+}
 
 export function createNativeRawFaceHead(actor, world) {
   const fail = message => { throw new Error(`Native raw face/head ${message}.`); };
@@ -111,12 +148,13 @@ export function createNativeRawFaceHead(actor, world) {
         const offset = integer(offsetAt(index), "unsigned frame offset", 0, 0xffffffff);
         const frame = call("getRawFramePointer", locked, offset);
         if (head) {
+          const anchor = species === "cat" ? 24 : 52, packed = packedHead(node, frame, anchor);
           let ball = 0;
-          while (ball < integer(node.field150, "field150")) {
-            const p = params(owner(node));
-            const area = integer(item(p.field74, ball, "field74"), "body area");
-            if (item(HEAD_FLAGS, area, "head flags") !== 0) {
-              const anchor = species === "cat" ? 24 : 52, data = rawPoints(object(frame, "frame"), anchor, ball);
+          while (ball < (packed ? packed.count : integer(node.field150, "field150"))) {
+            const area = packed ? packed.areas[ball] : integer(item(params(owner(node)).field74, ball, "field74"), "body area");
+            const flag = packed && area >= 0 && area < HEAD_FLAGS.length ? HEAD_FLAGS[area] : item(HEAD_FLAGS, area, "head flags");
+            if (flag !== 0) {
+              const data = packed ? packed.data : rawPoints(object(frame, "frame"), anchor, ball);
               if (data !== null) {
                 for (let axis = 0; axis < 3; axis++) {
                   const origin = data.getInt16(at(anchor, axis), true);
@@ -127,7 +165,7 @@ export function createNativeRawFaceHead(actor, world) {
               }
               const points = object(frame, "frame").points;
               for (let axis = 0; axis < 3; axis++) {
-                const origin = coordinate(item(points, species === "cat" ? 24 : 52, "points"), axis);
+                const origin = coordinate(item(points, anchor, "points"), axis);
                 const point = item(points, ball, "points");
                 point[axis] = short(origin + Math.trunc(Math.imul(coordinate(point, axis) - origin, factor) / 100));
               }

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
+import {bindToyChest} from "../../web/babyz/chest.mjs";
+import {createBabyState} from "../../web/babyz/entry-playback.mjs";
+import {playmateScope} from "../../web/babyz/house-playmates.mjs";
+import {memoryStorage} from "./kept-baby-fixture.mjs";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
+import {bindKitchenFridge} from "../../web/babyz/kitchen-fridge.mjs";
+import {bindDrawOrder} from "../../web/babyz/draw-order.mjs";
 import {COLORS_KEY, TAKEN_UPDATES, bindRecords, colorTable, musicStyle, rarestColor} from "../../web/babyz/records.mjs";
 
 test("a new song takes the rarest colour, and a draw picks among equally rare ones", () => {
@@ -25,8 +33,29 @@ test("the song table keeps each listed song's colour in its order and adds the s
 class FakeNode {
   constructor(tag, {id = "", dataset = {}, attributes = {}, children = []} = {}) {
     Object.assign(this, {tagName: tag.toUpperCase(), id, dataset: {...dataset}, attributes: {...attributes}, children,
-                         parent: null, listeners: {}});
+                         parent: null, listeners: {}, style: {zIndex: ""}});
     for (const child of children) child.parent = this;
+  }
+  get href() {
+    const node = this;
+    return {set baseVal(value) { node.setAttribute("href", value); }};
+  }
+  get firstElementChild() { return this.children[0] ?? null; }
+  append(...children) {
+    for (const child of children) {
+      child.remove();
+      child.parent = this;
+      this.children.push(child);
+    }
+  }
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this);
+    this.parent = null;
+  }
+  cloneNode(deep = false) {
+    const children = deep ? this.children.map(child => child.cloneNode(true)) : [];
+    return Object.assign(new FakeNode(this.tagName, {dataset: this.dataset, attributes: this.attributes, children}),
+                         {viewBox: this.viewBox, getScreenCTM: this.getScreenCTM, createSVGPoint: this.createSVGPoint});
   }
   getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
@@ -35,6 +64,7 @@ class FakeNode {
   dispatchEvent(event) {
     for (let node = this; node; node = event.bubbles ? node.parent : null) {
       for (const listener of node.listeners[event.type] ?? []) listener(event);
+      if (event.stopped) break;
     }
     return true;
   }
@@ -50,7 +80,10 @@ class FakeNode {
       return this.tagName === part.trim().toUpperCase();
     });
   }
-  querySelectorAll(selector) { return this.descendants().filter(node => node.matches(selector)); }
+  querySelectorAll(selector) {
+    if (selector === ":scope > svg") return this.children.filter(node => node.matches("svg"));
+    return this.descendants().filter(node => node.matches(selector));
+  }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   closest(selector) {
     for (let node = this; node; node = node.parent) if (node.matches(selector)) return node;
@@ -61,18 +94,42 @@ class FakeNode {
 
 const withLabel = () => [new FakeNode("title"), new FakeNode("use")];
 
+// The open refrigerator has two slots. A third is behind the left door, accessible in the wider layout only.
+function cabinetFixture(svg, occupied) {
+  const shelves = new FakeNode("g", {dataset: {fridgeShown: "open"}});
+  if (occupied) shelves.append(new FakeNode("g", {dataset: {stored: "sponge", slot: "1", caseable: "sponge"}}));
+  const models = ["player", "0", "1", "2"].map(kind => new FakeNode("g", {
+    dataset: {shelfKind: "record-" + kind, places: kind === "player" ? "[[1,20,30],[1,90,30],[2,210,40]]" :
+      "[[0,30,40],[0,110,40],[0,230,40]]"},
+    children: [0, 1, 2].map(frame => new FakeNode("image", {dataset: {awayFrame: String(frame)}})),
+  }));
+  const fridge = svg.cloneNode(false);
+  fridge.id = "kitchen-fridge";
+  Object.assign(fridge.dataset, {
+    container: "20,20,200,110", slots: "25,25,95,100;105,25,195,100", open: "true",
+    leftContainer: "218,20,290,120", leftSlots: "220,25,290,100", leftOpen: String(svg.viewBox.baseVal.width > 950),
+  });
+  fridge.append(new FakeNode("defs", {children: models}), shelves, new FakeNode("g", {dataset: {leftShown: "open"}}));
+  return fridge;
+}
+
 // An authored Family Room: three songs, a cabinet (200, 0)-(380, 100) of two columns and two rows of slots, a player
 // (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
 // dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
-function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11} = {}) {
+function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, firstSpin = 5, grip = 1,
+                     house = false, kitchen = false, lateFridge = false, occupiedShelf = false, narrow = false,
+                     memory = new Map(), travel = false, occupied = [], lateChest = false} = {}) {
   const files = ["One.mid", "Two.mid", "Three.mid"];
   const songs = files.map(file => ({file, banner: `Song: "${file.slice(0, -4)}"`}));
   const data = {
     rects: {0: [290, 294, 20, 12], 1: [290, 295, 20, 10], 2: [290, 296, 20, 10], 3: [290, 296, 20, 8],
             4: [289, 296, 22, 8], 5: [289, 296, 22, 8], 6: [289, 296, 22, 8]},
     groups: {grabbed: [0], dropped: [1, 2], resting: [3]},
-    onPlayer: {resting: [[4, -245, -137]], play: [[5, -245, -137], [6, -245, -137]]},
-    needle: {resting: [[10, 30, -20]], playing: [[firstNeedle, 31, -20], [12, 32, -20]]},
+    onPlayer: {resting: [[4, -245, -137]], play: [[firstSpin, -245, -137], [6, -245, -137]]},
+    body: {rects: {0: [260, 280, 80, 60], 1: [260, 300, 80, 40], 2: [260, 300, 80, 40], 3: [260, 290, 80, 50]},
+           groups: {resting: [0], grabbed: [grip], dropped: [2, 3]}, holdMagic: [300, 310]},
+    needle: {resting: [[10, 30, -20]], playing: [[firstNeedle, 31, -20], [12, 32, -20]],
+             grabbed: [[13, 33, -20]], dropped: [[14, 34, -20], [15, 35, -20]]},
     cabinet: [200, 0, 380, 100],
     slots: [[210, 10, 240, 40], [250, 10, 280, 40], [210, 50, 240, 90], [250, 50, 280, 90]],
     columns: 2, scroll: 0, player: [40, 150, 120, 210], holdMagic: [300, 300], colors: 3, songs};
@@ -81,12 +138,15 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   const records = files.map((file, index) => new FakeNode("g", {
     dataset: {record: String(index), audio: `data:audio/flac;base64,${Buffer.from(file).toString("base64")}`},
     attributes: {display: "none", transform: "translate(0 0)"}, children: withLabel()}));
+  const player = new FakeNode("g", {id: "record-player", dataset: {recordPlayer: "", drawRect: data.player.join(",")},
+                                    attributes: {transform: "translate(-220 -130)"},
+                                    children: [new FakeNode("use", {attributes: {href: "#record-player-0"}})]});
   const needle = new FakeNode("g", {dataset: {needle: ""}, attributes: {transform: "translate(30 -20)"},
                                     children: [new FakeNode("use", {attributes: {href: "#record-needle-10"}})]});
   const svg = new FakeNode("svg", {id: "family-room-records", children: [
-    new FakeNode("g", {dataset: {cabinetRecords: ""}, children: slots}),
+    new FakeNode("g", {dataset: {cabinetRecords: ""}, children: slots}), player,
     new FakeNode("g", {dataset: {records: ""}, children: records}), needle]});
-  svg.viewBox = {baseVal: {width: 400, height: 300}};
+  svg.viewBox = {baseVal: {width: kitchen && !narrow ? 1024 : 400, height: 300}};
   svg.getScreenCTM = () => ({inverse: () => ({})});
   svg.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
   const floors = new FakeNode("use", {dataset: {roomFloors: "250,250,250,250", floorCell: "100"}});
@@ -94,7 +154,37 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [floors, svg, carried]});
   const source = Object.assign(new FakeNode("script", {id: "family-room-record-data"}),
                                {textContent: JSON.stringify(data)});
-  const doc = new FakeNode("document", {children: [scene, source]});
+  const observers = [];
+  const section = new FakeNode("section", {children: [scene]});
+  section.matches = selector => selector === "section.house-room" || (selector === "[hidden]" && section.hidden);
+  const storagePanel = new FakeNode("section", {id: "babyz-storage"});
+  const doc = new FakeNode("document", {children: [house ? section : scene, source, storagePanel]});
+  // A second room and an open, two-slot Frog use the house chest's own take, restore and drop handlers.
+  const other = new FakeNode("div", {dataset: {room: kitchen ? "Kitchen" : "Nursery"}, attributes: {class: "scene"},
+                                     children: [floors.cloneNode()]});
+  const fridge = kitchen && cabinetFixture(svg, occupiedShelf);
+  if (fridge) other.append(fridge);
+  const nursery = new FakeNode("section", {children: [other]});
+  nursery.matches = selector => selector === "section.house-room" || (selector === "[hidden]" && nursery.hidden);
+  nursery.hidden = true;
+  let here = scene, chest, items;
+  if (travel) {
+    scene.dataset.room = "Family Room";
+    doc.createElementNS = (_, tag) => new FakeNode(tag);
+    doc.append(nursery);
+    items = new FakeNode("g", {dataset: {chestItems: ""}});
+    const frog = new FakeNode("g", {dataset: {chest: "Frog", rect: "300,120,400,195", openRect: "0,0,100,75",
+                              slots: "[[20,50],[70,50]]", sounds: "{}"}, children: [items]});
+    chest = new FakeNode("svg", {id: "babyz-chest", attributes: {viewBox: "0 0 400 300"}, children: [frog]});
+    chest.getScreenCTM = svg.getScreenCTM;
+    chest.createSVGPoint = svg.createSVGPoint;
+    scene.append(chest);
+    memory.set("babyz:toy-chest", JSON.stringify({name: "Frog", x: 300, y: 120, open: true}));
+    for (const kind of ["player", "0", "1", "2"]) {
+      const image = new FakeNode("image", {attributes: {width: "21", height: "49", x: "0", y: "0", href: kind}});
+      svg.append(new FakeNode("g", {id: "chest-picture-record-" + kind, children: [image]}));
+    }
+  }
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   const pending = new Set(), audios = [], saves = [], events = [], pushes = [], sprites = [];
   class Audio {
@@ -102,9 +192,18 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     play() { this.paused = false; return Promise.resolve(); }
     pause() { this.paused = true; }
   }
-  const memory = new Map(stored === null ? [] : [[COLORS_KEY, JSON.stringify(stored)]]);
+  if (stored !== null) memory.set(COLORS_KEY, JSON.stringify(stored));
   const clock = {
     Audio, Math: {random: () => random},
+    addEventListener: (type, fn) => doc.addEventListener(type, fn),
+    MutationObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(target, options) {
+        assert.ok(target === section || target === nursery);
+        assert.deepEqual(options, {attributes: true, attributeFilter: ["hidden"]});
+        observers.push(this.callback);
+      }
+    },
     localStorage: storage ?? {getItem: key => memory.get(key) ?? null,
                               setItem(key, value) { saves.push(value); memory.set(key, value); }},
     setTimeout(callback, delay) {
@@ -126,17 +225,53 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     assert.equal(detail.audio.paused, true);
     detail.audio.group = detail.group;
   });
+  const rooms = house && createHouseTimers(clock);
+  if (rooms) {
+    scene.babyzTimers = rooms.forScene(scene);
+    if (travel) other.babyzTimers = rooms.forScene(other);
+    rooms.enter(scene);
+  }
+  if (travel && !lateChest) {
+    bindToyChest(doc, clock);
+    for (const slot of occupied) {
+      const frame = new FakeNode("image", {attributes: {width: 30, height: 30, x: 0, y: 0, href: "ball"}});
+      const detail = {slot, toy: carried, frame, accepted: false};
+      doc.dispatchEvent(new CustomEvent("babyz-chest-restore", {detail}));
+      assert.ok(detail.accepted);
+    }
+  }
+  if (fridge && !lateFridge) bindKitchenFridge(doc, clock);
   bindRecords(doc, clock);
+  if (fridge && lateFridge) bindKitchenFridge(doc, clock);
+  if (travel && lateChest) bindToyChest(doc, clock);
   // The page's module of the movable toys runs the fall that a record asks for with babyz-toy-motion.
   bindToyMotion(doc, clock);
-  const pointer = (type, [clientX, clientY], timeStamp, {button = 0, target = scene} = {}) => {
+  const pointer = (type, [clientX, clientY], timeStamp, {button = 0, target = here} = {}) => {
     const event = {type, clientX, clientY, timeStamp, button, target, pointerId: 1, isPrimary: true, bubbles: true,
-                   prevented: false, preventDefault() { event.prevented = true; }};
+                   prevented: false, preventDefault() { event.prevented = true; },
+                   stopPropagation() { event.stopped = true; }};
     target.dispatchEvent(event);
     return event;
   };
   return {
-    files, songs, slots, records, needle, scene, carried, audios, memory, saves, events, pushes, sprites,
+    files, songs, slots, records, player, needle, scene, carried, audios, memory, saves, events, pushes, sprites,
+    other,
+    swat: (offered = false) => doc.dispatchEvent(new CustomEvent("babyz-toy-swat", {
+      detail: {toy: player.id, dx: 23, dy: 3, use: true, offered}})),
+    visit(target) {
+      here = target;
+      section.hidden = here !== scene;
+      nursery.hidden = here !== other;
+      rooms.enter(here);
+      here.append(chest);
+      for (const callback of observers) callback();
+    },
+    chestItems: () => items.children.map(group => group.firstElementChild.getAttribute("href")),
+    shelfItems: () => fridge.querySelectorAll("[data-stored]").map(item => [item.dataset.stored, item.dataset.slot]),
+    unpack(index, time) {
+      const group = items.children.find(child => Number(child.getAttribute("data-slot")) === index);
+      pointer("pointerdown", [320 + 50 * index, 160], time, {target: group});
+    },
     press: (point, time) => pointer("pointerdown", point, time),
     pressOn: (target, point) => pointer("pointerdown", point, 0, {target}),
     rightPress: (point, time = 0) => pointer("pointerdown", point, time, {button: 2}),
@@ -149,6 +284,15 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
       for (let step = 0; step < count; step++) {
         for (const timer of [...pending]) if (pending.delete(timer)) timer.callback();
       }
+    },
+    hide(hidden) {
+      section.hidden = hidden;
+      rooms.enter(hidden ? {} : scene);
+      for (const callback of observers) callback();
+    },
+    pagehide(restored = false) {
+      if (restored) storagePanel.dataset.roomsRestored = "true";
+      doc.dispatchEvent(new Event("pagehide"));
     },
     pending: () => pending.size,
     href: node => node.querySelector("use").getAttribute("href"),
@@ -222,6 +366,116 @@ test("a press on a slot puts its record in the hand, and the slot stays empty wh
   assert.equal(room.pending(), 0);
 });
 
+test("a reload keeps loose records and a silent turntable by song even if the cabinet order changes", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  room.press([260, 20], 2000);
+  room.move([150, 100], 2100);
+  room.release([150, 100], 2200);
+  room.update(30);
+  const where = room.records[1].getAttribute("transform");
+  const stored = JSON.parse(room.memory.get(COLORS_KEY)).reverse();
+  const again = familyRoom({memory: room.memory, stored, house: true});
+  assert.deepEqual(again.slots.map(again.shown), [true, false, false, false]);
+  assert.deepEqual(again.records.map(again.shown), [true, true, false]);
+  assert.equal(again.records[1].getAttribute("transform"), where);
+  assert.equal(again.href(again.records[1]), "#record-1-3");
+  assert.equal(again.title(again.records[1]), again.songs[1].banner);
+  assert.equal(again.href(again.records[0]), "#record-0-4");
+  assert.equal(again.records[0].getAttribute("transform"), "translate(-245 -137)");
+  again.update();
+  assert.equal(again.href(again.records[0]), "#record-0-5");
+  again.hide(true);
+  again.update(3);
+  assert.equal(again.pending(), 0);
+  again.hide(false);
+  again.update();
+  assert.equal(again.href(again.records[0]), "#record-0-6");
+  assert.equal(again.href(again.needle), "#record-needle-10");
+  assert.deepEqual([again.audios, again.events, again.pushes, again.saves], [[], [], [], []]);
+
+  again.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail: {count: 0}}));
+  const cleaned = familyRoom({memory: room.memory});
+  assert.deepEqual(cleaned.records.map(cleaned.shown), [true, false, false]);
+  cleaned.press([55, 163], 2500);
+  cleaned.cancel(2510);
+  assert.deepEqual(cleaned.audios, []);
+  cleaned.rightPress([100, 200]);
+  assert.deepEqual(cleaned.events, ["pickup", "scratch"]);
+  assert.equal(cleaned.audios[0].src, cleaned.records[0].dataset.audio);
+  cleaned.press([55, 163], 3000);
+  cleaned.move([260, 50], 3100);
+  cleaned.release([260, 50], 3200);
+  const putBack = familyRoom({memory: room.memory});
+  assert.deepEqual(putBack.slots.map(putBack.shown), [true, true, true, false]);
+  assert.deepEqual(putBack.records.map(putBack.shown), [false, false, false]);
+});
+
+test("a gentle release on the floor is saved even when the record has no distance to fall", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([150, 270], 1100);
+  room.release([150, 270], 1200);
+  room.update(10);
+  const again = familyRoom({memory: room.memory});
+  assert.equal(again.shown(again.records[0]), true);
+  assert.equal(again.records[0].getAttribute("transform"), room.records[0].getAttribute("transform"));
+});
+
+test("closing settles a falling record unless Restore has already replaced the room", () => {
+  for (const restored of [false, true]) {
+    const room = familyRoom({house: true});
+    room.press([260, 20], 1000);
+    room.move([150, 100], 1100);
+    room.release([150, 100], 1200);
+    room.hide(true);
+    room.pagehide(restored);
+    const again = familyRoom({memory: room.memory});
+    assert.equal(again.shown(again.records[1]), !restored);
+    if (!restored) assert.equal(again.records[1].getAttribute("transform"), room.records[1].getAttribute("transform"));
+  }
+});
+
+test("legacy record positions reject duplicate songs, missing songs and bad coordinates", () => {
+  const key = "babyz:Family Room:records";
+  const [one, two, three] = familyRoom().files;
+  const floor = [null, [one, -1, -1], [two, -150, -35], [two, 0, 0], [three, null, -35], ["Missing.mid", 0, 0]];
+  const room = familyRoom({memory: new Map([[key, JSON.stringify({player: one, floor})]])});
+  assert.deepEqual(room.records.map(room.shown), [true, true, false]);
+  assert.equal(room.records[0].getAttribute("transform"), "translate(-245 -137)");
+  assert.equal(room.records[1].getAttribute("transform"), "translate(-150 -35)");
+  for (const saved of ["{", "null", JSON.stringify({player: "Missing.mid", floor: [[one, 1.5, 2]]})]) {
+    const again = familyRoom({memory: new Map([[key, saved]])});
+    assert.deepEqual(again.slots.map(again.shown), [true, true, true, false]);
+  }
+});
+
+test("Clean Up Toyz returns a falling record and leaves the song and turntable running", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  room.press([260, 20], 2000);
+  room.move([150, 100], 2100);
+  room.release([150, 100], 2200);
+  const loose = room.records[1], before = loose.getAttribute("transform");
+  const detail = {scene: room.scene, count: 0};
+  room.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  room.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  assert.equal(detail.count, 1);
+  assert.deepEqual(room.records.map(room.shown), [true, false, false]);
+  room.update(TAKEN_UPDATES);
+  assert.equal(loose.getAttribute("transform"), before);
+  assert.deepEqual(room.slots.map(room.shown), [false, true, true, false]);
+  assert.equal(room.title(room.slots[1]), room.songs[1].banner);
+  assert.equal(room.audios[0].paused, false);
+  assert.equal(room.href(room.records[0]), "#record-0-6");
+  room.press([260, 20], 3000);
+  assert.equal(loose.dataset.held, "true");
+});
+
 test("invalid needle frames leave the last local symbol in place until the next frame", () => {
   for (const firstNeedle of ["11", "invalid", null, -1, 1.5]) {
     const room = familyRoom({firstNeedle});
@@ -231,6 +485,22 @@ test("invalid needle frames leave the last local symbol in place until the next 
     assert.equal(room.href(room.needle), "#record-needle-10");
     room.update();
     assert.equal(room.href(room.needle), "#record-needle-12");
+  }
+});
+
+test("a player or record keeps the last prepared frame when a frame number is invalid", () => {
+  for (const invalid of ["1", "other", null, 1.5, -1, 1000]) {
+    const room = familyRoom({firstSpin: invalid, grip: invalid});
+    room.press([220, 20], 1000);
+    room.move([55, 163], 1100);
+    room.release([55, 163], 1200);
+    room.update();
+    assert.equal(room.href(room.records[0]), "#record-0-4");
+    room.update();
+    assert.equal(room.href(room.records[0]), "#record-0-6");
+    room.press([100, 200], 1300);
+    assert.equal(room.player.dataset.held, "true");
+    assert.equal(room.href(room.player), "#record-player-0");
   }
 });
 
@@ -280,6 +550,676 @@ test("a record released gently on the player plays its song, and a press on the 
   assert.deepEqual([room.contextMenu([100, 200]).prevented, room.contextMenu([130, 200]).prevented], [true, false]);
 });
 
+test("the player moves by its own grip, drops with its silent needle and takes records only at its new place", () => {
+  const room = familyRoom(), {player, needle} = room;
+  room.pressOn(player, [100, 200]);
+  assert.equal(player.dataset.held, "true");
+  assert.deepEqual([room.href(player), room.href(needle)], ["#record-player-1", "#record-needle-13"]);
+  room.move([290, 230], 100);
+  assert.equal(player.getAttribute("transform"), "translate(-10 -80)");
+  assert.equal(player.dataset.drawRect, "250,220,330,260");
+  assert.equal(needle.getAttribute("transform"), "translate(243 40)");
+  room.release([290, 230], 200);
+  assert.deepEqual([player.dataset.held, room.scene.dataset.heldToy], [undefined, undefined]);
+  assert.deepEqual(room.events, ["pickup", "drop"]);
+  assert.deepEqual([room.href(player), room.href(needle)], ["#record-player-2", "#record-needle-14"]);
+  room.update();
+  assert.deepEqual([room.href(player), room.href(needle)], ["#record-player-3", "#record-needle-15"]);
+  room.update();
+  assert.deepEqual([room.href(player), room.href(needle)], ["#record-player-0", "#record-needle-10"]);
+  assert.equal(player.dataset.drawRect, "250,200,330,260");
+  assert.equal(needle.getAttribute("transform"), "translate(240 30)");
+  assert.equal(room.memory.has("babyz:Family Room:records"), false);
+  assert.deepEqual([room.contextMenu([100, 200]).prevented, room.contextMenu([300, 240]).prevented], [false, true]);
+  room.press([220, 20], 300);
+  room.move([55, 163], 400);
+  room.release([55, 163], 500);
+  assert.equal(room.audios.length, 0);
+  room.press([260, 20], 600);
+  room.move([260, 205], 700);
+  room.release([260, 205], 800);
+  assert.equal(room.audios[0].src, room.records[1].dataset.audio);
+  assert.deepEqual(room.pushes, [[17, [290, 230]]]);
+});
+
+test("a baby can bat an offered player from the hand but a passing nudge cannot take it", () => {
+  const room = familyRoom({house: true});
+  room.press([100, 200], 1000);
+  room.move([290, 190], 1100);
+  room.swat();
+  assert.equal(room.scene.dataset.heldToy, room.player.id);
+  room.swat(true);
+  assert.equal(room.scene.dataset.heldToy, undefined);
+  assert.equal(room.player.dataset.held, undefined);
+  const release = room.player.dataset.drawRect;
+  room.move([120, 160], 1200);
+  room.release([120, 160], 1300);
+  assert.equal(room.player.dataset.drawRect, release);
+  room.update(40);
+  assert.ok(Number(room.player.dataset.drawRect.split(",")[0]) > 250);
+});
+
+test("a swat moves the player with the disc and needle and leaves the song playing", () => {
+  const room = familyRoom({house: true}), {player, records: [disc], needle} = room;
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  const [sprite] = room.sprites;
+  const start = [...sprite.rect];
+  room.swat();
+  room.update(40);
+  assert.ok(sprite.rect[0] > start[0]);
+  const [left, top, right, bottom] = sprite.rect;
+  const x = Math.trunc((left + right) / 2), y = Math.trunc((top + bottom) / 2);
+  assert.equal(player.dataset.drawRect, sprite.rect.join(","));
+  assert.equal(disc.getAttribute("transform"), `translate(${x - 325} ${y - 317})`);
+  const needleX = room.href(needle) === "#record-needle-11" ? 31 : 32;
+  assert.equal(needle.getAttribute("transform"), `translate(${x - 80 + needleX} ${y - 200})`);
+  assert.equal(sprite.playing(), true);
+  assert.equal(room.audios.length, 1);
+});
+
+test("carrying a playing record player and letting it fall keeps the music, disc and needle together", () => {
+  const room = familyRoom({house: true}), {player, records: [disc], needle} = room;
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  const saved = room.memory.get("babyz:Family Room:records");
+  room.press([100, 200], 1300);
+  room.move([290, 115], 1400);
+  assert.equal(player.dataset.held, "true");
+  assert.equal(room.href(needle), "#record-needle-11");
+  assert.equal(disc.getAttribute("transform"), "translate(-35 -192)");
+  assert.equal(needle.getAttribute("transform"), "translate(241 -75)");
+  room.cancel(1450);
+  assert.equal(player.dataset.drawRect, "40,150,120,210");
+  assert.equal(disc.getAttribute("transform"), "translate(-245 -137)");
+  assert.equal(needle.getAttribute("transform"), "translate(31 -20)");
+  room.press([100, 200], 1500);
+  room.move([290, 115], 1600);
+  room.release([290, 115], 1700);
+  const sprite = room.sprites[0];
+  assert.deepEqual(sprite.rect, [250, 105, 330, 145]);
+  for (let tick = 1; tick <= 98; tick++) {
+    room.update();
+    const [left, top, right, bottom] = sprite.rect;
+    const x = Math.trunc((left + right) / 2), y = Math.trunc((top + bottom) / 2);
+    assert.equal(player.dataset.drawRect, sprite.rect.join(","));
+    assert.equal(disc.getAttribute("transform"), `translate(${x - 325} ${y - 317})`);
+    const needleX = room.href(needle) === "#record-needle-11" ? 31 : 32;
+    assert.equal(needle.getAttribute("transform"), `translate(${x - 80 + needleX} ${y - 200})`);
+    assert.equal(sprite.playing(), true);
+  }
+  assert.equal(room.audios.length, 1);
+  assert.equal(room.memory.get("babyz:Family Room:records"), saved);
+  const [left, top, right, bottom] = sprite.rect;
+  assert.ok(bottom >= 250);
+  const at = [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [13, at]]);
+  Object.assign(room.audios[0], {ended: true, paused: true});
+  room.rightPress([100, 200]);
+  assert.equal(room.audios.length, 1);
+  room.rightPress(at);
+  assert.equal(room.audios.length, 2);
+  room.press([at[0] - 25, at[1] - 17], 1800);
+  assert.equal(disc.dataset.held, "true");
+  assert.ok(room.audios[1].paused);
+  assert.equal(player.dataset.held, undefined);
+});
+
+const RECORDS_KEY = "babyz:Family Room:records";
+
+function packPlayer(room) {
+  room.press([220, 20], 100);
+  room.move([55, 163], 200);
+  room.release([55, 163], 300);
+  room.press([100, 200], 400);
+  room.move([320, 155], 500);
+  room.release([320, 155], 600);
+}
+
+test("the travelling chest packs a loaded player in one slot and the song stays quiet until replay", () => {
+  const room = familyRoom({house: true, travel: true}), {player, records: [disc], needle} = room;
+  packPlayer(room);
+  assert.deepEqual(room.chestItems(), ["player"]);
+  assert.equal(room.audios[0].paused, true);
+  assert.deepEqual([player, disc, needle].map(room.shown), [false, false, false]);
+  assert.equal(room.shown(room.slots[0]), false);
+  const saved = room.memory.get(RECORDS_KEY);
+  assert.deepEqual(JSON.parse(saved), {player: room.files[0], floor: [], deck: {chest: 0}});
+  room.update(100);
+  assert.equal(room.pending(), 0);
+  room.rightPress([320, 165]);
+  assert.equal(room.audios.length, 1);
+
+  room.visit(room.other);
+  room.unpack(0, 800);
+  assert.equal(room.other.dataset.heldToy, "record-player");
+  assert.equal(room.scene.dataset.heldToy, undefined);
+  assert.equal(room.memory.get(RECORDS_KEY), saved);
+  assert.deepEqual(room.chestItems(), []);
+  room.cancel(850);
+  assert.deepEqual(room.chestItems(), ["player"]);
+  assert.equal(room.shown(disc), false);
+  room.unpack(0, 900);
+  room.move([160, 230], 1000);
+  room.release([160, 230], 1100);
+  room.update(4);
+  for (const node of [player, disc, needle]) {
+    assert.equal(node.closest(".scene"), room.other);
+    assert.equal(room.shown(node), true);
+  }
+  assert.equal(player.dataset.drawRect, "120,200,200,260");
+  assert.equal(disc.getAttribute("transform"), "translate(-165 -87)");
+  assert.equal(room.href(needle), "#record-needle-10");
+  assert.equal(room.audios.length, 1);
+  room.rightPress([180, 240]);
+  room.update(98);
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [17, [160, 230]], [13, [160, 230]]]);
+  room.visit(room.scene);
+  assert.equal(room.audios[1].paused, true);
+  room.rightPress([180, 240]);
+  room.press([180, 240], 1200);
+  assert.equal(room.scene.dataset.heldToy, undefined);
+  assert.equal(room.audios.length, 2);
+  room.visit(room.other);
+  room.rightPress([180, 240]);
+  room.press([135, 213], 1300);
+  assert.equal(disc.dataset.held, "true");
+  assert.equal(room.audios[2].paused, true);
+  room.move([140, 270], 1400);
+  room.release([140, 270], 1500);
+  room.update(5);
+
+  const again = familyRoom({house: true, travel: true, memory: room.memory});
+  assert.equal(again.player.closest(".scene"), again.other);
+  assert.equal(again.player.dataset.drawRect, player.dataset.drawRect);
+  assert.equal(again.records[0].closest(".scene"), again.other);
+  assert.equal(again.records[0].getAttribute("transform"), disc.getAttribute("transform"));
+  again.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail: {count: 0}}));
+  assert.equal(again.shown(again.slots[0]), true);
+  again.visit(again.other);
+  again.press([140, 270], 2000);
+  again.move([160, 230], 2100);
+  again.release([160, 230], 2200);
+  assert.equal(again.audios[0].src, disc.dataset.audio);
+});
+
+test("a player left in the Nursery frees its song in the Family Room without losing the mounted disc", async () => {
+  const room = familyRoom({house: true, travel: true});
+  packPlayer(room);
+  room.update(TAKEN_UPDATES);
+  assert.equal(room.shown(room.slots[0]), false);
+  room.visit(room.other);
+  room.unpack(0, 700);
+  room.move([160, 230], 800);
+  room.release([160, 230], 900);
+  room.update(5);
+  room.visit(room.scene);
+  assert.equal(room.title(room.slots[0]), room.songs[0].banner);
+  room.press([220, 20], 1000);
+  const copy = room.scene.querySelector('[data-record="0"]');
+  assert.notEqual(copy, room.records[0]);
+  assert.equal(room.href(copy), "#record-0-0");
+  assert.equal(room.records[0].closest(".scene"), room.other);
+  room.move([150, 270], 1100);
+  room.release([150, 270], 1200);
+  room.update(TAKEN_UPDATES);
+  assert.equal(room.shown(room.slots[0]), false);
+  assert.deepEqual(JSON.parse(room.memory.get(RECORDS_KEY)), {
+    player: room.files[0], deck: {area: "Nursery", at: [-140, -80]}, floor: [[room.files[0], -150, -30]], copies: true,
+  });
+
+  const {file} = await exportBabyzBackup({storage: memoryStorage(room.memory)});
+  const storage = memoryStorage();
+  await restoreBabyzBackup({file, storage});
+  const again = familyRoom({house: true, travel: true, memory: storage.values});
+  assert.equal(again.shown(again.slots[0]), false);
+  assert.equal(again.title(again.scene.querySelector('[data-record="0"]')), room.songs[0].banner);
+  assert.deepEqual(again.audios, []);
+  const detail = {count: 0};
+  again.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  assert.equal(detail.count, 1);
+  assert.equal(again.shown(again.slots[0]), true);
+  assert.equal(again.scene.querySelector('[data-record="0"]'), null);
+  assert.equal(JSON.parse(again.memory.get(RECORDS_KEY)).copies, undefined);
+  again.visit(again.other);
+  again.rightPress([180, 240]);
+  assert.equal(again.audios[0].src, room.records[0].dataset.audio);
+});
+
+test("a second disc can travel through the chest and rejoin a loose copy of its song", () => {
+  const [song] = familyRoom().files;
+  const floor = [[song, -150, -35, "Nursery"]];
+  const memory = new Map([[RECORDS_KEY, JSON.stringify({player: null, floor})]]);
+  const room = familyRoom({house: true, travel: true, memory});
+  room.press([220, 20], 100);
+  room.cancel(110);
+  room.update(TAKEN_UPDATES);
+  assert.equal(room.shown(room.slots[0]), true);
+  assert.equal(room.scene.querySelector('[data-record="0"]'), null);
+  room.press([220, 20], 200);
+  room.move([370, 155], 300);
+  room.release([370, 155], 400);
+  room.update(TAKEN_UPDATES);
+  assert.deepEqual(room.chestItems(), ["0"]);
+  assert.equal(room.shown(room.slots[0]), false);
+  assert.deepEqual(JSON.parse(memory.get(RECORDS_KEY)), {player: null, floor, chest: [[song, 1]], copies: true});
+
+  const again = familyRoom({house: true, travel: true, memory, lateChest: true});
+  assert.equal(again.shown(again.slots[0]), false);
+  assert.deepEqual(again.chestItems(), ["0"]);
+  again.visit(again.other);
+  again.unpack(1, 500);
+  again.move([90, 270], 600);
+  again.release([90, 270], 700);
+  again.update(20);
+  assert.deepEqual(again.chestItems(), []);
+  assert.equal(JSON.parse(memory.get(RECORDS_KEY)).floor.length, 2);
+  const both = familyRoom({house: true, travel: true, memory});
+  assert.equal(both.shown(both.slots[0]), true);
+  both.visit(both.other);
+  const copies = both.other.querySelectorAll('[data-record="0"]');
+  assert.deepEqual(copies.map(node => node.getAttribute("transform")).sort(),
+                   ["translate(-150 -35)", "translate(-210 -30)"]);
+  const detail = {count: 0};
+  both.other.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  assert.equal(detail.count, 2);
+  assert.deepEqual(JSON.parse(memory.get(RECORDS_KEY)), {player: null, floor: []});
+});
+
+test("a cabinet keeps a loaded player quiet and a separate copy of its song through a backup", async () => {
+  const room = familyRoom({house: true, travel: true, kitchen: true});
+  packPlayer(room);
+  room.visit(room.other);
+  room.unpack(0, 700);
+  room.move([160, 230], 800);
+  room.release([160, 230], 900);
+  room.update(5);
+  room.rightPress([180, 240]);
+  const music = room.audios.at(-1);
+  assert.equal(music.paused, false);
+  room.press([180, 240], 1000);
+  room.move([60, 60], 1100);
+  room.release([60, 60], 1200);
+  assert.equal(music.paused, true);
+  assert.deepEqual([room.player, room.records[0], room.needle].map(room.shown), [false, false, false]);
+  assert.deepEqual(room.shelfItems(), [["record-player", "0"]]);
+  room.rightPress([60, 60]);
+  room.swat();
+  room.update(98);
+  assert.equal(room.audios.length, 2);
+  assert.equal(room.player.dataset.shelfSlot, "0");
+
+  room.visit(room.scene);
+  assert.equal(room.shown(room.slots[0]), true);
+  room.press([220, 20], 1300);
+  room.move([370, 155], 1400);
+  room.release([370, 155], 1500);
+  room.visit(room.other);
+  room.unpack(1, 1600);
+  room.move([150, 60], 1700);
+  room.release([150, 60], 1800);
+  const shelves = [["record-player", "0"], ["record-0", "1"]];
+  assert.deepEqual(room.shelfItems(), shelves);
+  const saved = room.memory.get(RECORDS_KEY);
+  assert.deepEqual(JSON.parse(saved), {player: room.files[0], deck: {area: "Kitchen", at: [-240, -250], shelf: 0},
+    floor: [[room.files[0], -150, -240, "Kitchen", 1]], copies: true});
+  room.press([60, 60], 1900);
+  room.move([180, 210], 2000);
+  assert.equal(room.player.dataset.held, "true");
+  assert.deepEqual(room.shelfItems(), [shelves[1]]);
+  const {file} = await exportBabyzBackup({storage: memoryStorage(room.memory)});
+  room.cancel(2010);
+  assert.equal(room.shown(room.player), false);
+  assert.equal(room.memory.get(RECORDS_KEY), saved);
+  assert.deepEqual(room.shelfItems().sort(), [...shelves].sort());
+
+  const storage = memoryStorage();
+  await restoreBabyzBackup({file, storage});
+  const again = familyRoom({house: true, travel: true, kitchen: true, memory: storage.values, lateFridge: true});
+  assert.deepEqual(again.shelfItems(), shelves);
+  assert.equal(again.shown(again.slots[0]), true);
+  assert.deepEqual(again.audios, []);
+  again.visit(again.other);
+  const detail = {count: 0};
+  again.other.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  assert.equal(detail.count, 0);
+  again.press([150, 60], 2100);
+  again.move([370, 155], 2200);
+  again.release([370, 155], 2300);
+  assert.deepEqual(again.chestItems(), ["0"]);
+  again.press([60, 60], 2400);
+  again.move([160, 230], 2500);
+  again.release([160, 230], 2600);
+  again.update(5);
+  assert.deepEqual(again.shelfItems(), []);
+  assert.deepEqual(again.audios, []);
+  again.rightPress([180, 240]);
+  assert.equal(again.audios[0].src, room.records[0].dataset.audio);
+  again.visit(again.scene);
+  assert.equal(again.shown(again.slots[0]), false);
+});
+
+test("inaccessible, occupied and missing shelves leave the player and discs in the Kitchen", () => {
+  const [song, other] = familyRoom().files;
+  for (const lateFridge of [false, true]) {
+    const deck = {area: "Kitchen", at: [-50, -250]}, floor = [[song, -150, -240, "Kitchen"], [other, -230, -240, "Kitchen"]];
+    const saved = {player: song, copies: true, deck: {...deck, shelf: 2}, floor: [[...floor[0], 1], [...floor[1], 99]]};
+    const memory = new Map([[RECORDS_KEY, JSON.stringify(saved)]]);
+    const room = familyRoom({house: true, travel: true, kitchen: true, memory, lateFridge, narrow: true, occupiedShelf: true});
+    assert.deepEqual(room.shelfItems(), [["sponge", "1"]]);
+    // The prepared discs and extra copies can be saved in either order. Each keeps its own song and position.
+    const restored = JSON.parse(memory.get(RECORDS_KEY));
+    restored.floor.sort(([a], [b]) => a.localeCompare(b));
+    assert.deepEqual(restored, {player: song, copies: true, deck, floor});
+    assert.equal(room.shown(room.player), true);
+    assert.equal(room.player.closest(".scene"), room.other);
+    const discs = room.other.querySelectorAll("[data-record]");
+    assert.deepEqual(discs.map(room.shown), [true, true, true]);
+    assert.deepEqual(room.audios, []);
+    const wide = familyRoom({house: true, travel: true, kitchen: true, memory});
+    assert.deepEqual(wide.shelfItems(), []);
+    wide.visit(wide.other);
+    wide.rightPress([260, 60]);
+    assert.equal(wide.audios[0].src, room.records[0].dataset.audio);
+  }
+});
+
+test("replaying after chest travel sends music events and sounds to the room with the player", () => {
+  const room = familyRoom({house: true, travel: true});
+  const doc = room.scene.closest("document");
+  doc.createElement = tag => new FakeNode(tag);
+  function audience(scene) {
+    const sounds = [], events = [], heard = [];
+    const pose = new FakeNode("use");
+    scene.append(pose);
+    const actor = playmateScope(doc, pose, scene.dataset.room);
+    createBabyState(actor, () => 0, () => ({pushed: ({event}) => heard.push(event)}));
+    scene.addEventListener("babyz-event-to-all", ({detail}) => events.push([detail.event, detail.at]));
+    for (const sound of ["pickup", "drop", "scratch"]) {
+      scene.addEventListener("babyz-record-" + sound, () => sounds.push(sound));
+    }
+    return {events, sounds, heard};
+  }
+  const family = audience(room.scene), nursery = audience(room.other);
+  packPlayer(room);
+  room.visit(room.other);
+  room.unpack(0, 700);
+  room.move([160, 230], 800);
+  room.release([160, 230], 900);
+  room.update(4);
+  room.rightPress([180, 240]);
+  room.update(98);
+  assert.deepEqual(family.events, [[17, [80, 180]]]);
+  assert.deepEqual(nursery.events, [[17, [160, 230]], [13, [160, 230]]]);
+  assert.deepEqual(family.heard, [17]);
+  assert.deepEqual(nursery.heard, [17, 13]);
+  assert.deepEqual(family.sounds, ["pickup", "scratch", "pickup"]);
+  assert.deepEqual(nursery.sounds, ["pickup", "drop", "scratch"]);
+  room.visit(room.scene);
+  room.update(98);
+  assert.deepEqual(family.heard, [17]);
+  assert.deepEqual(nursery.heard, [17, 13]);
+});
+
+test("a loaded player returned to the Family Room reopens at first fill with its record", () => {
+  const room = familyRoom({house: true, travel: true});
+  packPlayer(room);
+  room.visit(room.other);
+  room.unpack(0, 700);
+  room.move([160, 230], 800);
+  room.release([160, 230], 900);
+  room.update(4);
+  room.press([180, 240], 1000);
+  room.move([320, 155], 1100);
+  room.release([320, 155], 1200);
+  room.visit(room.scene);
+  room.unpack(0, 1300);
+  room.move([290, 230], 1400);
+  room.release([290, 230], 1500);
+  room.update(4);
+  assert.equal(room.player.dataset.drawRect, "250,200,330,260");
+  assert.deepEqual(JSON.parse(room.memory.get(RECORDS_KEY)), {player: room.files[0], floor: []});
+  const again = familyRoom({house: true, travel: true, memory: room.memory});
+  assert.equal(again.player.dataset.drawRect, "40,150,120,210");
+  assert.equal(again.records[0].getAttribute("transform"), "translate(-245 -137)");
+  assert.deepEqual(again.chestItems(), []);
+  assert.deepEqual(again.audios, []);
+  again.rightPress([100, 200]);
+  assert.equal(again.audios[0].src, again.records[0].dataset.audio);
+});
+
+test("a room backup during a chest pickup keeps its old slot when a different record lands", async () => {
+  const room = familyRoom({house: true, travel: true});
+  packPlayer(room);
+  room.press([260, 20], 700);
+  room.move([150, 100], 800);
+  room.release([150, 100], 900);
+  room.unpack(0, 1000);
+  room.move([170, 160], 1100);
+  room.update(30);
+  assert.equal(room.player.dataset.held, "true");
+  const {file} = await exportBabyzBackup({storage: memoryStorage(room.memory)});
+  const storage = memoryStorage();
+  await restoreBabyzBackup({file, storage});
+  const again = familyRoom({house: true, travel: true, memory: storage.values});
+  assert.deepEqual(again.chestItems(), ["player"]);
+  assert.equal(again.player.dataset.held, undefined);
+  assert.equal(again.shown(again.records[0]), false);
+  assert.equal(again.shown(again.records[1]), true);
+  assert.equal(again.records[1].getAttribute("transform"), room.records[1].getAttribute("transform"));
+  again.unpack(0, 1200);
+  assert.equal(again.shown(again.records[0]), true);
+  assert.deepEqual(again.audios, []);
+});
+
+test("a room backup while unpacked toys are falling remembers their destination and frees their chest slots", async () => {
+  const room = familyRoom({house: true, travel: true});
+  packPlayer(room);
+  room.press([260, 20], 700);
+  room.move([370, 155], 800);
+  room.release([370, 155], 900);
+  room.visit(room.other);
+  room.unpack(0, 1000);
+  room.move([160, 80], 1100);
+  room.release([160, 80], 1200);
+  room.unpack(1, 1300);
+  room.move([40, 80], 1400);
+  room.release([40, 80], 1500);
+  room.visit(room.scene);
+  const {file} = await exportBabyzBackup({storage: memoryStorage(room.memory)});
+  const storage = memoryStorage();
+  await restoreBabyzBackup({file, storage});
+  const again = familyRoom({house: true, travel: true, memory: storage.values});
+  assert.deepEqual(again.chestItems(), []);
+  assert.equal(again.player.closest(".scene").dataset.room, "Nursery");
+  for (const record of again.records.slice(0, 2)) {
+    assert.equal(record.closest(".scene").dataset.room, "Nursery");
+    assert.equal(again.shown(record), true);
+  }
+  assert.deepEqual(again.audios, []);
+});
+
+test("the travelling chest restores both a player and a separate coloured disc from a room backup", async () => {
+  const room = familyRoom({house: true, travel: true});
+  packPlayer(room);
+  room.press([260, 20], 700);
+  room.move([370, 155], 800);
+  room.release([370, 155], 900);
+  assert.deepEqual(room.chestItems(), ["player", "1"]);
+  const {file} = await exportBabyzBackup({storage: memoryStorage(room.memory)});
+  const storage = memoryStorage();
+  await restoreBabyzBackup({file, storage});
+  const again = familyRoom({house: true, travel: true, memory: storage.values, lateChest: true});
+  assert.deepEqual(again.chestItems().sort(), ["1", "player"]);
+  assert.deepEqual(again.slots.map(again.shown), [false, false, true, false]);
+  assert.deepEqual(again.audios, []);
+  again.visit(again.other);
+  again.unpack(1, 1000);
+  again.cancel(1010);
+  assert.deepEqual(again.chestItems().sort(), ["1", "player"]);
+  again.unpack(1, 1100);
+  // The other room has no cabinet at the Family Room's cabinet coordinates.
+  again.move([220, 20], 1200);
+  again.release([220, 20], 1300);
+  again.update(30);
+  const disc = again.records[1];
+  assert.equal(disc.closest(".scene"), again.other);
+  assert.equal(again.shown(disc), true);
+  const detail = {count: 0};
+  again.other.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  assert.equal(detail.count, 1);
+  assert.equal(again.shown(again.slots[1]), true);
+  assert.deepEqual(again.chestItems(), ["player"]);
+});
+
+test("the car can hit the mounted record as well as the targets of the Watering Can", () => {
+  const [one, two, three] = familyRoom().files;
+  const places = {player: one, chest: [[two, 0]], floor: [[three, -150, -35, "Nursery"]]};
+  const memory = new Map([[RECORDS_KEY, JSON.stringify(places)]]);
+  const room = familyRoom({house: true, travel: true, memory});
+  // The needle protrudes at the top right, from (126,145) to (134,150).
+  room.scene.append(new FakeNode("image", {id: "record-needle-10", attributes: {x: 96, y: 165, width: 8, height: 5}}));
+  function under(scene, rect) {
+    const detail = {rect, under: []};
+    scene.dispatchEvent(new CustomEvent("babyz-toy-pour", {detail}));
+    return detail.under.map(node => node.dataset.record ?? node.id);
+  }
+  function hits(scene, rect) {
+    const detail = {rect, hits: []};
+    scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail}));
+    return detail.hits.map(({toy, size}) => [toy.dataset.record ?? toy.id, size]);
+  }
+  assert.deepEqual(under(room.scene, [0, 0, 400, 300]), [room.player.id]);
+  assert.deepEqual(under(room.scene, [120, 150, 140, 210]), []);
+  assert.deepEqual(under(room.scene, [119, 150, 140, 210]), [room.player.id]);
+  assert.deepEqual(hits(room.scene, [0, 0, 400, 300]), [[room.player.id, 100], ["0", 100]]);
+  assert.deepEqual(hits(room.scene, [120, 150, 140, 210]), []);
+  assert.deepEqual(hits(room.scene, [119, 150, 140, 210]), [[room.player.id, 100]]);
+  assert.deepEqual(hits(room.scene, [125, 144, 127, 146]), [[room.player.id, 100]]);
+  assert.deepEqual(under(room.scene, [125, 144, 127, 146]), []);
+  room.press([110, 180], 0);
+  room.move([320, 160], 30);
+  room.release([320, 160], 60);
+  assert.deepEqual(hits(room.scene, [0, 0, 400, 300]), []);
+  // The resting disc is at (140,261) to (160,269) in the Nursery.
+  room.visit(room.other);
+  assert.deepEqual(under(room.other, [125, 250, 140, 262]), []);
+  assert.deepEqual(under(room.other, [125, 250, 141, 262]), [room.records[2].dataset.record]);
+  assert.deepEqual(hits(room.other, [125, 250, 140, 262]), []);
+  assert.deepEqual(hits(room.other, [125, 250, 141, 262]), [["2", 100]]);
+  assert.deepEqual(room.audios, []);
+});
+
+test("refused player and record slots stay free on a quick reload without losing a loose record", () => {
+  const [one, two, three] = familyRoom().files;
+  const floor = [[three, -150, -35, "Nursery"]];
+  const memory = new Map([[RECORDS_KEY, JSON.stringify({player: one, deck: {chest: 1}, chest: [[two, 0]], floor})]]);
+  const first = familyRoom({house: true, travel: true, occupied: [0, 1], memory});
+  assert.deepEqual(first.chestItems(), ["ball", "ball"]);
+  assert.deepEqual(JSON.parse(memory.get(RECORDS_KEY)), {player: one, floor});
+  const next = familyRoom({house: true, travel: true, memory});
+  assert.deepEqual(next.chestItems(), []);
+  assert.equal(next.shown(next.player), true);
+  assert.equal(next.shown(next.records[0]), true);
+  assert.equal(next.shown(next.slots[1]), true);
+  assert.equal(next.records[2].closest(".scene"), next.other);
+  assert.deepEqual(next.audios, []);
+});
+
+test("a smaller chest drops only the unavailable record claim in either binding order", () => {
+  const [one, two, three] = familyRoom().files;
+  for (const lateChest of [false, true]) {
+    const kept = {player: one, deck: {chest: 0}, floor: []};
+    const memory = new Map([[RECORDS_KEY, JSON.stringify({...kept, chest: [[two, 3], [three, 1]]})]]);
+    const room = familyRoom({house: true, travel: true, memory, lateChest});
+    assert.equal(room.chestItems().length, 2);
+    assert.deepEqual(JSON.parse(memory.get(RECORDS_KEY)), {...kept, chest: [[three, 1]]});
+    assert.equal(room.shown(room.slots[1]), true);
+    assert.deepEqual(room.audios, []);
+  }
+});
+
+test("the travelling chest refuses occupied slots without losing the player, mounted disc or other toys", () => {
+  const full = familyRoom({house: true, travel: true, occupied: [0, 1]});
+  packPlayer(full);
+  assert.deepEqual(full.chestItems(), ["ball", "ball"]);
+  assert.equal(full.shown(full.player), true);
+  assert.equal(full.audios[0].paused, false);
+  const memory = new Map([[RECORDS_KEY, JSON.stringify({player: full.files[0], floor: [], deck: {chest: 1},
+    chest: [[full.files[1], 0], [full.files[0], 0], [full.files[2], 0], ["Missing.mid", 3]]})]]);
+  const room = familyRoom({house: true, travel: true, occupied: [1], memory});
+  assert.deepEqual(room.chestItems(), ["ball", "1"]);
+  assert.deepEqual([room.player, room.records[0], room.needle].map(room.shown), [true, true, true]);
+  assert.equal(room.shown(room.slots[2]), true);
+  assert.equal(room.player.dataset.chestSlot, undefined);
+  assert.equal(room.records[1].dataset.chestSlot, "0");
+  room.rightPress([100, 200]);
+  assert.equal(room.audios[0].src, room.records[0].dataset.audio);
+  // A smaller chest can send the loose record to the room that is now open.
+  room.visit(room.other);
+  room.records[1].dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: room.other, slot: null}}));
+  room.update(30);
+  assert.equal(room.records[1].dataset.chestSlot, undefined);
+  assert.equal(room.records[1].closest(".scene"), room.other);
+  assert.equal(room.shown(room.records[1]), true);
+});
+
+test("a dropped record keeps its frame and height while the Family Room is hidden", () => {
+  const room = familyRoom({house: true}), record = room.records[1];
+  room.press([260, 20], 1000);
+  room.move([150, 100], 1100);
+  room.release([150, 100], 1200);
+  room.hide(true);
+  room.update(TAKEN_UPDATES);
+  assert.deepEqual([room.href(record), record.getAttribute("transform")], ["#record-1-1", "translate(-150 -200)"]);
+  assert.deepEqual(room.events, ["pickup", "drop"]);
+
+  room.hide(false);
+  room.update();
+  assert.equal(room.href(record), "#record-1-2");
+  room.update(TAKEN_UPDATES);
+  assert.deepEqual([room.href(record), record.getAttribute("transform")], ["#record-1-3", "translate(-150 -35)"]);
+  assert.deepEqual(room.events, ["pickup", "drop"]);
+  assert.equal(room.pending(), 0);
+});
+
+test("leaving the Family Room stops the song and returning resumes only the record's spin", () => {
+  const room = familyRoom({house: true}), record = room.records[0];
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  const [player] = room.sprites;
+  room.update();
+  assert.equal(room.href(record), "#record-0-5");
+  assert.equal(player.playing(), true);
+
+  // The room changes without a baby leaving event when the baby is in its crib.
+  room.hide(true);
+  assert.equal(room.audios[0].paused, true);
+  assert.deepEqual([player.playing(), player.style()], [false, 0]);
+  assert.equal(room.href(room.needle), "#record-needle-10");
+  room.update(98);
+  assert.equal(room.pending(), 0);
+  assert.equal(room.href(record), "#record-0-5");
+  assert.deepEqual(room.events, ["pickup", "scratch"]);
+
+  room.hide(false);
+  assert.equal(room.shown(room.slots[0]), false);
+  room.update();
+  assert.equal(room.href(record), "#record-0-6");
+  room.update(98);
+  assert.equal(room.href(room.needle), "#record-needle-10");
+  assert.equal(room.audios.length, 1);
+  assert.deepEqual(room.pushes, [[17, [80, 180]]]);
+  room.rightPress([100, 200]);
+  assert.deepEqual(room.audios.map(audio => audio.paused), [true, false]);
+  assert.equal(room.href(room.needle), "#record-needle-11");
+  room.update(98);
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [17, [80, 180]], [13, [80, 180]]]);
+});
+
 test("the player sends event 17 as a song starts and event 13 every 98th update while it plays", () => {
   const room = familyRoom();
   room.press([220, 20], 1000);
@@ -317,8 +1257,12 @@ test("the player sends itself with its events: toy type 47, its rectangle, its s
   // Events 17 and 13 carry the same player, which the baby's music goal keeps as its sprite.
   const [started, playing] = room.sprites;
   assert.equal(started, playing);
-  assert.deepEqual([started.type, started.rect, started.playing(), started.style()],
-                   [47, [40, 150, 120, 210], true, 0]);
+  assert.equal(started.toy === room.player, true);
+  const detail = {};
+  room.player.dispatchEvent(new CustomEvent("babyz-toy-sprite", {detail}));
+  assert.equal(detail.sprite === started, true);
+  assert.deepEqual([started.type, started.concept, started.rect, started.playing(), started.style()],
+                   [47, 104, [40, 150, 120, 210], true, 0]);
   // GetPlaying answers false once the song has ended, and a player without a record has no style.
   Object.assign(room.audios[0], {ended: true, paused: true});
   assert.equal(started.playing(), false);
@@ -330,6 +1274,46 @@ test("a song's music style is 1 for a song to sing along to, 2 for a lullaby and
   // GetMusicStyle compares the file names with strcmp, so another case is another song.
   assert.deepEqual(["Row Row.mid", "Good Fellow.mid", "Brahms.mid", "Twinkle.mid", "Bingo.mid", "brahms.mid"]
     .map(musicStyle), [1, 1, 2, 2, 0, 0]);
+});
+
+test("the nearer loose record takes the press and joins the player's drawing only while mounted", () => {
+  const [first, second] = familyRoom().files;
+  const memory = new Map([[RECORDS_KEY, JSON.stringify({floor: [[first, -160, -151], [second, -160, -154]]})]]);
+  const room = familyRoom({memory});
+  let update;
+  bindDrawOrder(room.scene.closest("document"), {setInterval(tick) { update = tick; }});
+  const layer = node => node.closest("[data-record-layer]");
+  const level = node => Number(layer(node).style.zIndex);
+  const [near, far] = room.records, deck = layer(room.player);
+  // The discs end at y 153 and 150. The lower one was inserted first.
+  assert.ok(level(far) < level(near) && level(near) < level(room.player));
+  room.press([140, 148], 1000);
+  assert.equal(near.dataset.held, "true");
+  room.move([55, 163], 1100);
+  update();
+  assert.ok(level(near) > level(room.player));
+  room.release([55, 163], 1200);
+  update();
+  assert.equal(layer(near), deck);
+  assert.equal(deck.firstElementChild, room.player);
+  assert.equal(deck.children[1].firstElementChild, near);
+  assert.equal(deck.children[2], room.needle);
+  assert.equal(room.scene.querySelectorAll("[data-record-layer]").length, 2);
+  // Picking up the spinning disc gives it a drawing again. Cancelling puts it back under the needle.
+  room.press([55, 163], 1300);
+  update();
+  assert.ok(level(near) > level(room.player));
+  room.cancel(1400);
+  update();
+  assert.equal(layer(near), deck);
+  assert.equal(room.scene.querySelectorAll("[data-record-layer]").length, 2);
+  room.press([110, 200], 1500);
+  room.move([140, 125], 1600);
+  update();
+  assert.equal(room.player.dataset.held, "true");
+  assert.equal(layer(room.needle), deck);
+  assert.equal(layer(near), deck);
+  assert.ok(level(room.player) > level(far));
 });
 
 test("a player that holds a record takes no other, and a fast release throws a record without the drop", () => {

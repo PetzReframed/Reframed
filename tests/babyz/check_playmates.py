@@ -1,0 +1,253 @@
+"""Exercise three independent babies through the hosted house controls."""
+from datetime import datetime, timedelta, timezone
+
+from tests.babyz.baby_fixture import TWIN_CODE, baby_name
+from tests.shared import browser_launch_guard  # noqa: F401
+from playwright.sync_api import expect
+
+
+def open_menu(page, name):
+    panel = page.locator(f"#house-{name}")
+    if not panel.is_visible():
+        page.locator(f'button[popovertarget="house-{name}"]').click()
+    expect(panel).to_be_visible()
+    assert panel.evaluate("""menu => {
+      const box = menu.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth + 1 && box.top >= 0 && box.bottom <= innerHeight + 1
+        && menu.scrollWidth <= menu.clientWidth + 1;
+    }"""), name
+
+
+def apply_guests(page, names, playing):
+    open_menu(page, "babies")
+    form = page.locator("#babyz-playmates")
+    if not form.is_visible():
+        page.get_by_text("Play Together", exact=True).click()
+    expect(form.locator("input[type=checkbox]")).to_have_count(2)
+    for name in names:
+        option = form.get_by_label(name, exact=True)
+        assert option.is_checked() != playing, name
+        option.set_checked(playing)
+    with page.expect_navigation(timeout=60000):
+        form.locator("button[type=submit]").click()
+    expect(page.locator("#house-room")).to_have_text("Playroom")
+
+
+def see_group(page, names, room="Playroom"):
+    scene = page.locator(f'.scene[data-room="{room}"]')
+    scene.evaluate('room => room.scrollIntoView({block: "center"})')
+    expect(scene.locator("use[data-house-baby]")).to_have_count(3)
+    labels = scene.locator("svg[data-playmate]").evaluate_all('views => views.map(v => v.getAttribute("aria-label"))')
+    assert sorted(labels) == sorted(names), labels
+    # Wait for the returning baby to enter the room. A hidden definition can still have a
+    # valid href, so require painted paths and the physical centres of the three uses.
+    page.wait_for_function("""room => {
+      const scene = document.querySelector('.scene[data-room="' + room + '"]');
+      const box = scene.getBoundingClientRect(), centres = [];
+      for (const prefix of ["", "playmate1-", "playmate2-"]) {
+        const pose = scene.querySelector('use[data-house-baby="' + prefix + '"]');
+        const id = pose.getAttribute("href")?.slice(1);
+        if (!id || (prefix ? !id.startsWith(prefix) : id.startsWith("playmate"))) return false;
+        const frame = document.getElementById(id), rect = pose.getBoundingClientRect();
+        if (!frame?.querySelector("path[d]") || !rect.width || !rect.height) return false;
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) return false;
+        if (centres.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 20)) return false;
+        centres.push([x, y]);
+      }
+      return true;
+    }""", arg=room, timeout=15000)
+    return scene
+
+
+def lift(page, scene, prefix):
+    pose = scene.locator(f'use[data-house-baby="{prefix}"]')
+    # Aim at a real ball in the pickup square and clear of both other babies. The
+    # paused page clock keeps the pose still between choosing the point and pressing.
+    for _ in range(30):
+        point = pose.evaluate("""pose => {
+          const scene = pose.closest(".scene");
+          const data = document.getElementById(pose.getAttribute("href").slice(1)).dataset;
+          if (!data.grabCenter || !data.hitBalls) return null;
+          const [gx, gy] = data.grabCenter.split(",").map(Number);
+          const other = [...scene.querySelectorAll("use[data-house-baby]")].filter(p => p !== pose)
+            .map(p => p.getBoundingClientRect());
+          for (const [, x, y, radius] of JSON.parse(data.hitBalls).sort((a, b) => b[3] - a[3])) {
+            if (radius < 4 || Math.abs(gx - x) > 70 || Math.abs(gy - y) > 70) continue;
+            const p = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM());
+            if (other.some(r => r.left <= p.x && p.x <= r.right && r.top <= p.y && p.y <= r.bottom)) continue;
+            const hit = document.elementFromPoint(p.x, p.y);
+            if (hit?.closest(".scene") === scene &&
+                !hit.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest")) return [p.x, p.y];
+          }
+          return null;
+        }""")
+        if point:
+            break
+        page.clock.run_for(120)
+    assert point, (prefix, pose.get_attribute("href"), pose.get_attribute("transform"))
+    held = scene.locator('use[data-house-baby][data-held="true"]')
+    page.mouse.move(*point)
+    button = "right" if prefix == "playmate1-" else "left"
+    page.mouse.down(button=button)
+    try:
+        expect(held).to_have_count(1)
+        expect(held).to_have_attribute("data-house-baby", prefix)
+        before = pose.get_attribute("transform")
+        page.mouse.move(point[0] + 15, point[1] + 35)
+        expect(pose).not_to_have_attribute("transform", before)
+        page.clock.run_for(90)
+        expect(held).to_have_count(1)
+        expect(held).to_have_attribute("data-house-baby", prefix)
+        frame = pose.get_attribute("href")[1:]
+        assert frame.startswith(prefix) if prefix else not frame.startswith("playmate"), frame
+        assert page.locator(f'[id="{frame}"] path[d]').count(), frame
+    finally:
+        page.mouse.up(button=button)
+    expect(held).to_have_count(0)
+
+
+def check_playmates(browser, house, *, visit, name_baby):
+    """Adopt twins alongside a stock baby in an isolated profile, visit and return to solo play."""
+    page = browser.new_page(viewport={"width": 1280, "height": 1080})
+    page.set_default_timeout(15000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.clock.install()
+        page.goto(house, timeout=60000)
+        expect(page.locator("#house-room")).to_have_text("Playroom")
+        first = name_baby(page, "playroom")
+        active, twin = baby_name("leader"), baby_name("sibling")
+        open_menu(page, "babies")
+        page.get_by_text("Adopt with a code", exact=True).click()
+        page.locator("#babyz-code").fill(TWIN_CODE)
+        page.locator("#babyz-code-name").fill(active)
+        page.locator("#babyz-code-twin").fill(twin)
+        page.locator("#babyz-code-form button").click()
+        expect(page.locator("#adoption-names")).to_have_text(active + " and " + twin)
+        with page.expect_navigation(timeout=60000):
+            page.locator("#adoption-confirm").click()
+        expect(page.locator("#babyz-stock-name")).to_have_value(active)
+        guests = (first, twin)
+        pair = page.locator('.scene[data-room="Playroom"]')
+        expect(pair.locator("use[data-house-baby]")).to_have_count(2)
+        expect(pair.locator("svg[data-playmate]")).to_have_attribute("aria-label", twin)
+        expect(pair.locator("use[data-playmate]")).to_be_visible()
+        expect(page.locator("#second-chair")).not_to_have_attribute("display", "none")
+        # The house joins the playmates on the document event. Read their private groups
+        # when that event reaches the window, before either entry clock can advance.
+        page.add_init_script("""document.addEventListener("babyz-bind-playmate", ({detail}) => {
+            window.guestDocument = detail.doc;
+        }, {once: true});
+        window.addEventListener("DOMContentLoaded", () => {
+            window.guestEntries = [1, 2].map(index => {
+                const selector = '.scene[data-room="Playroom"] use[data-playmate="playmate' + index + '-"]';
+                const href = document.querySelector(selector)?.getAttribute("href");
+                const frame = href && document.getElementById(href.slice(1));
+                return frame && [href, frame.dataset.states, !!frame.dataset.liveFrame, !!frame.dataset.pickupSequence];
+            });
+        }, {once: true})""")
+        apply_guests(page, (first,), True)
+        entries = page.evaluate("window.guestEntries")
+        assert entries == [["#playmate1-idle-2-0", "2,2", True, True],
+                           ["#playmate2-idle-4-0", "4,4", True, True]], entries
+        scene = see_group(page, guests)
+        now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+        page.clock.pause_at(now + timedelta(seconds=1))
+        for prefix in ("", "playmate1-", "playmate2-"):
+            lift(page, scene, prefix)
+        page.clock.resume()
+        page.locator("#house-help-open").click()
+        learning = page.locator("#babyz-progress summary")
+        expect(learning).to_have_count(3)
+        assert sorted(learning.all_text_contents()) == sorted(f"What can {name} do?" for name in (active, *guests))
+        for index in range(3):
+            learning.nth(index).click()
+        # Exercise the same per-baby event that carries a passing request. Keep the
+        # reads and the clear together so a live decision cannot change between them.
+        assert page.evaluate("""() => {
+            const target = window.guestDocument;
+            const name = target.getElementById("babyz-storage").dataset.adoptionName;
+            const cards = [...document.querySelectorAll("#babyz-progress details[open]")];
+            const send = concept => target.dispatchEvent(new CustomEvent("babyz-request", {detail: {concept}}));
+            const texts = () => cards.map(card => card.innerText);
+            send(-1);
+            const before = texts();
+            send(31);
+            const asked = texts();
+            send(-1);
+            const after = texts();
+            const changed = cards.filter((card, i) => asked[i] !== before[i]);
+            return cards.length === 3 && changed.length === 1 &&
+                changed[0].querySelector("summary").textContent === "What can " + name + " do?" &&
+                asked[cards.indexOf(changed[0])].includes("pick them up") && before.every((text, i) => text === after[i]);
+        }""")
+        page.keyboard.press("Escape")
+        audience = page.locator("#babyz-say-to")
+        open_menu(page, "speech")
+        expect(audience).to_be_visible()
+        expect(audience.locator("option")).to_have_count(4)
+        hints = page.locator("#babyz-say-progress")
+        page.locator("#babyz-say-word").select_option(label="ball")
+        for name in (active, *guests):
+            expect(hints).to_contain_text(name + " —")
+        audience.select_option(label=twin)
+        expect(hints).to_contain_text(twin + " —")
+        for name in (active, first):
+            expect(hints).not_to_contain_text(name + " —")
+        page.keyboard.press("Escape")
+        visit(page, "Nursery")
+        see_group(page, guests, "Nursery")
+        expect(scene.locator('use[data-playmate][display="none"]')).to_have_count(2)
+        for room in ("Attic", "Back Yard", "Family Room", "Clothes Closet", "Kitchen", "Playroom"):
+            visit(page, room)
+            visited = see_group(page, guests, room)
+            if room == "Kitchen":
+                expect(visited.locator("#second-chair")).to_be_visible()
+                expect(visited.locator("#second-chair [data-second-chair-frame]")).to_have_count(12)
+        expect(audience.locator("option:checked")).to_have_text(twin)
+
+        # Reopen the house without the temporary state a previous tab could pass on.
+        page.evaluate("sessionStorage.clear()")
+        page.reload(timeout=60000)
+        expect(page.locator("#babyz-stock-name")).to_have_value(active)
+        see_group(page, guests)
+        apply_guests(page, guests, False)
+        open_menu(page, "speech")
+        expect(audience).to_be_hidden()
+        expect(page.locator("#babyz-say-one")).to_be_visible()
+        expect(page.locator("#second-chair")).to_have_attribute("display", "none")
+        expect(scene.locator("use[data-house-baby]")).to_have_count(1)
+        pose = page.locator("#room-entry-pose")
+        expect(pose).to_be_visible()
+        expect(page.locator("#babyz-stock-name")).to_have_value(active)
+
+        # Send the baby on screen. Freeze the clock to see the hands and the
+        # moving seat anchor before the house reloads with the next baby.
+        now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+        page.clock.pause_at(now + timedelta(seconds=1))
+        open_menu(page, "babies")
+        page.get_by_text("Grandma's House", exact=True).click()
+        expect(page.locator("#babyz-grandma-home option:checked")).to_have_text(active)
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#babyz-grandma-send").click()
+        expect(page.locator("#house-babies")).to_be_hidden()
+        expect(scene.locator("[data-pickup-hand]")).to_have_count(2)
+        anchor = """pose => {
+          const frame = document.getElementById(pose.getAttribute("href").slice(1));
+          const [x, y] = frame.dataset.landingBall.split(",").map(Number);
+          const point = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM());
+          return [point.x, point.y];
+        }"""
+        x, y = pose.evaluate(anchor)
+        page.clock.run_for(360)
+        left, up = pose.evaluate(anchor)
+        assert left < x and up < y, (x, y, left, up)
+        with page.expect_navigation(timeout=60000):
+            page.clock.resume()
+        expect(page.locator("#babyz-grandma-list option:checked")).to_have_text(active)
+        expect(page.locator("#babyz-stock-list option")).to_have_count(2)
+        assert not errors, errors[:5]
+    finally:
+        page.close()

@@ -19,7 +19,7 @@ function frameSize(width,height,indexed){
 function scan(bytes,select,filmstrip=false){
  const d=view(bytes),u=i=>d.getUint32(i,true),count=u(0),base=4+4*count,groups=[];
  check(bounded(count,1,256)&&u(4)===0);
- let pixels=0,frameCount=0;
+ let pixels=0,frameCount=0,hasArtwork=false;
  for(let i=0;i<count;i++){
   const at=base+u(4+i*4),end=i+1===count?bytes.length:base+u(8+i*4);
   const length=bytes[at],header=at+length+2,records=header+8,total=u(header+4),bits=u(header);
@@ -35,6 +35,7 @@ function scan(bytes,select,filmstrip=false){
    const r=records+frame*24,width=d.getUint16(r+10,true),height=d.getUint16(r+8,true);
    const x=d.getInt16(r,true),y=d.getInt16(r+2,true);
    const encoding=u(r+20),mask=encoding===3?63:127;
+   check(bounded(x,-1024,1024)&&bounded(y,-1024,1024));
    if(filmstrip&&indexed&&encoding===5){
     check(width===0&&height===0&&payload+u(r+12)===start);
     frames.push({record:bytes.subarray(r,r+24)});
@@ -45,7 +46,7 @@ function scan(bytes,select,filmstrip=false){
    pixels+=size;
    check(pixels<=pixelLimit,'Too many toy sprite pixels.');
    const stop=start+u(start);
-   check(payload+u(r+12)===start&&stop<=end&&bounded(x,-1024,1024)&&bounded(y,-1024,1024));
+   check(payload+u(r+12)===start&&stop<=end);
    const data=select?.(sequence,frame)?new Uint8Array(size*(indexed?2:4)):null;
    let written=0,visible=false;
    for(let pos=start+4;pos<stop;){
@@ -64,26 +65,45 @@ function scan(bytes,select,filmstrip=false){
     }
     written+=run;
    }
-   check(written===size&&visible,'A frame must contain visible pixels.');
+   check(written===size&&(visible||filmstrip&&indexed),'A frame must contain visible pixels.');
+   hasArtwork||=visible;
    frames.push({frame,x,y,width,height,encoding,data,record:bytes.subarray(r,r+24),runs:bytes.subarray(start,stop)});
    start=stop;
   }
   check(start===end||i===count-1&&bytes.subarray(start).every(v=>v===0));
   groups.push({sequence,indexed,frames,header:bytes.subarray(at,records)});
  }
+ check(!filmstrip||hasArtwork,'A filmstrip must contain visible pixels.');
  return groups;
 }
 
-// Recheck installed differences against the original directory. Only position,
-// dimensions and the validated pixel streams and their offsets may change.
+// Converted FLH groups retain their own timing, including transparent frames.
+// The Case indexes Away frames by shelf position, so keep those slots available.
 export function validateToySprite(original,candidate,filmstrip=false){
  const before=scan(original,null,filmstrip),after=scan(candidate,null,filmstrip);
  check(before.length===after.length);
  before.forEach((group,i)=>{
+  if(filmstrip){
+   const edited=after[i];
+   // Five indexed shelf frames are standard in Petz 4. Some Petz 5
+   // previews use true color and add a sixth frame.
+   const away=group.sequence==='AwayA';
+   check((group.indexed||away)&&edited.indexed&&group.sequence===edited.sequence,'Expected the original filmstrip groups in order.');
+   if(away)check(edited.frames.length>=Math.min(5,group.frames.length),'Missing Case frames.');
+   let raw=0;
+   for(const {record,width=0,height=0} of edited.frames){
+    const d=view(record);
+    check(d.getUint32(4,true)===0&&d.getUint32(16,true)===raw);
+    raw+=width*height;
+   }
+   return;
+  }
+  // Direct SPR edits preserve the directory and per-frame metadata.
   check(same(group.header,after[i].header));
   group.frames.forEach(({record},j)=>{
-   const other=after[i].frames[j].record;
-   check(same(record.subarray(4,8),other.subarray(4,8))&&same(record.subarray(16),other.subarray(16)));
+   const {record:other}=after[i].frames[j];
+   check(same(record.subarray(4,8),other.subarray(4,8))&&same(record.subarray(20),other.subarray(20)));
+   check(view(other).getUint32(16,true)===view(record).getUint32(16,true));
   });
  });
 }

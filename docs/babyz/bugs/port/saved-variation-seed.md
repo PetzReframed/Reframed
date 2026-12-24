@@ -1,0 +1,7 @@
+# An imported baby could use the wrong variation seed
+
+The stock house used the number at the start of a saved baby's adoption code to choose details such as hair and head position. That number can be zero, which asks the original game to choose a variation, or can differ from the variation recorded in the save. The imported baby could then look different even with the correct appearance selected.
+
+For an adopted baby, `LoadLinezFileStuff` uses `PetzInfo+0x54` instead of the new baby's code field (`0x58bd6c–0x58bdc7`). The [save reader](../../../../web/babyz/save-layout.mjs) reads the nonzero unsigned seed at [file offset `0x484`](../../save-layout.md#header-and-fixed-positions) after it recognizes the complete body. [Stock house imports](../../storage.md#import-a-baby-into-the-house) use it only on the appearance named by a valid code. If the field is zero or the layout is unknown, the house keeps the previous code-based preview. The code and seed in the file stay intact.
+
+The [storage tests](../../../../tests/babyz/babyz-storage.test.mjs) use generated babies, including one with a zero code prefix. They switch appearances and check ZIP restore and native download. The [instruction comparison](../../../../tests/babyz/test_installed_save_layout.py) checks the seed's location and use. The [drawing comparison](../../../../tests/babyz/test_installed_adoption.py) checks four turns against a stock form built from the saved variation and colors. It does not compare with a running original game.

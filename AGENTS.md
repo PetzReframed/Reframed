@@ -82,6 +82,9 @@ This project is public. Everything tracked here (comments, test names and notes,
 documentation, workflow files) is read by people who never saw the conversation
 that produced it.
 
+- Write interface text for players. In a tool description, say what someone can
+  do with it. Leave out development instructions and implementation details.
+  Put privacy and compatibility guidance beside the choice it affects.
 - A comment or a document says what the code does and the technical reason: the
   game rule, the original routine's address, the case a test reproduces, a design
   choice with its trade-off, the limits of what was verified.

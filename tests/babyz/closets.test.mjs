@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {REPEAT_UPDATES, TAKEN_UPDATES, bindClosetDrops, bindRoomCloset, buttonUpdate, closetTaking}
   from "../../web/babyz/closet.mjs";
 
@@ -21,6 +22,7 @@ class FakeNode {
   }
   descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
   matches(selector) {
+    if (selector.includes(",")) return selector.split(",").some(part => this.matches(part));
     const compound = /^(\.[\w-]+)(\[.+\])$/.exec(selector.trim());
     if (compound) return this.matches(compound[1]) && this.matches(compound[2]);
     const data = /^\[data-([\w-]+)(?:="([^"]*)")?\]$/.exec(selector.trim());
@@ -38,6 +40,40 @@ class FakeNode {
     return null;
   }
 }
+
+test("the Nursery shelf takes the slot under the pointer at native size and scaled down", () => {
+  // The 58-pixel covers overlap, but RunClicks tests the slot edges from Nursery.env (RVA 0x207a).
+  const titles = ["toy-book", "shape-book", "number-book", "color-book", "alphabet-book"];
+  const shelf = new FakeNode("svg", {id: "nursery-bookshelf", dataset: {
+    columns: "1", limit: "-1", slots: "170,289,215,364;215,291,260,366;260,293,305,368;305,295,360,370;" +
+      "360,297,405,372;405,299,460,374;460,301,505,376"},
+    children: titles.map((takes, i) => new FakeNode("use", {dataset: {
+      closetItem: takes, slot: String(i), entry: String(i), takes, unique: ""}}))});
+  const prop = new FakeNode("svg", {attributes: {class: "movable-toy"}});
+  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shelf, prop]});
+  const doc = new FakeNode("document", {children: [scene]});
+  const taken = [];
+  doc.addEventListener("babyz-closet-take", event => taken.push(event.detail.toy));
+  const closet = bindRoomCloset(doc, shelf, {setTimeout() {}, clearTimeout() {}});
+  for (const scale of [1, 0.625]) {
+    shelf.getScreenCTM = () => ({inverse: () => ({scale: 1 / scale})});
+    shelf.createSVGPoint = () => ({matrixTransform(m) { return {x: this.x * m.scale, y: this.y * m.scale}; }});
+    function press(x, y, target = scene) {
+      closet.reset();
+      scene.dispatchEvent({type: "pointerdown", target, isPrimary: true, button: 0, clientX: x * scale, clientY: y * scale});
+      return taken.pop();
+    }
+    assert.equal(press(198, 288), undefined);
+    assert.equal(press(198, 289), "toy-book");
+    assert.equal(press(214, 330), "toy-book");
+    assert.equal(press(215, 330), "shape-book");
+    assert.equal(press(404, 330), "alphabet-book");
+    assert.equal(press(405, 330), undefined);
+    assert.equal(press(198, 364), undefined);
+    // A toy restored in front of the shelf gets the press first.
+    assert.equal(press(198, 330, prop), undefined);
+  }
+});
 
 test("a closet button lights under the pointer, fires at a press and again every eighth held update", () => {
   const button = {hit: [10, 10, 20, 20], state: 0, repeat: 0};
@@ -74,7 +110,7 @@ test("a closet button lights under the pointer, fires at a press and again every
 // Two authored one-column closets of two shown slots in one room. The first holds four entries, so its limit is
 // 4 - (2 - 1) = 3, and its buttons also move the second, which holds three entries and no buttons. Entry 1 of the
 // first closet is a ball the page carries, which the closet also takes back over (0, 0)-(20, 40).
-function room(books = null) {
+function room(books = null, house = false) {
   const items = (closet, count) => Array.from({length: count}, (_, entry) => [0, 1].flatMap(slot =>
     entry - slot >= 0 && entry - slot < count - 1 ? [new FakeNode("use", {dataset: {
       closetItem: `${closet}-${entry}`, slot: String(slot), entry: String(entry), ...(closet === "a" && entry === 1 ?
@@ -104,12 +140,23 @@ function room(books = null) {
       scene.children.push(book.ownerSVGElement);
     }
   }
-  const doc = new FakeNode("document", {children: [scene]});
+  const section = house && new FakeNode("section", {children: [scene]});
+  const doc = new FakeNode("document", {children: [section || scene]});
   const timers = [];
   const clock = {
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
   };
+  const observers = [], rooms = house && createHouseTimers(clock);
+  if (rooms) {
+    section.matches = selector => selector === "section.house-room";
+    clock.MutationObserver = class {
+      constructor(callback) { this.callback = callback; }
+      observe(target) { assert.equal(target, section); observers.push(this.callback); }
+    };
+    scene.babyzTimers = rooms.forScene(scene);
+    rooms.enter(scene);
+  }
   const events = [];
   for (const type of ["babyz-closet-scroll", "babyz-closet-refill", "babyz-closet-take"]) {
     doc.addEventListener(type, event => events.push([type, event.detail?.toy]));
@@ -119,6 +166,11 @@ function room(books = null) {
     ({type, clientX, clientY, target: scene, pointerId: 1, isPrimary: true, button: 0, bubbles: true});
   return {
     doc, scene, first, second, up, down, closets, timers, events,
+    hide(hidden) {
+      section.hidden = hidden;
+      rooms.enter(hidden ? {} : scene);
+      for (const callback of observers) callback();
+    },
     at: (type, point) => scene.dispatchEvent(pointer(type, point)),
     press(point) {
       scene.dispatchEvent(pointer("pointerdown", point));
@@ -206,6 +258,28 @@ test("a slot gives the hand the toy the page carries, then shows nothing for 14 
   assert.deepEqual(r.shown(r.first), ["a-1", "a-2"]);
 });
 
+test("travel discards the old closet's refill sound and a held button when the closet is rebuilt", () => {
+  const r = room(null, true);
+  r.press([5, 25]);
+  for (let i = 1; i < TAKEN_UPDATES; i++) r.tick();
+  assert.deepEqual(r.closets[0].counts, [0, 1]);
+  r.hide(true);
+  r.tick();
+  r.hide(false);
+  assert.deepEqual(r.events, [["babyz-closet-take", "star-ball"]]);
+  assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
+  assert.equal(r.timers.length, 0);
+
+  r.at("pointerdown", [105, 15]);
+  assert.equal(r.closets[0].position, 1);
+  r.hide(true);
+  r.hide(false);
+  assert.equal(r.timers.length, 0);
+  assert.equal(r.closets[0].position, 0);
+  r.press([105, 15]);
+  assert.equal(r.closets[0].position, 1);
+});
+
 function bookCopy(id, kind = "alphabet-book") {
   const toy = new FakeNode("g", {id, dataset: {toyKind: kind, pictureBook: "1"}});
   toy.ownerSVGElement = new FakeNode("svg", {children: [toy]});
@@ -242,6 +316,19 @@ test("a unique book stays off the shelf until the last imported copy is put away
   assert.deepEqual(r.events.at(-1), ["babyz-closet-take", "alphabet-book"]);
 });
 
+test("Clean Up Toyz refreshes a unique book's shelf after the last copy goes away", () => {
+  const first = bookCopy("alphabet-book-7"), second = bookCopy("alphabet-book-7-2");
+  const r = room([first, second]);
+  first.ownerSVGElement.setAttribute("display", "none");
+  r.doc.dispatchEvent(new CustomEvent("babyz-toys-cleaned"));
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  second.ownerSVGElement.setAttribute("display", "none");
+  r.doc.dispatchEvent(new CustomEvent("babyz-toys-cleaned"));
+  assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
+  r.press([5, 25]);
+  assert.deepEqual(r.events, [["babyz-closet-take", "alphabet-book"]]);
+});
+
 test("a shelf copy stays unique after a refill count or a browser restore", async () => {
   const r = room([]);
   bindClosetDrops(r.doc);
@@ -268,42 +355,42 @@ test("a shelf copy stays unique after a refill count or a browser restore", asyn
   assert.equal(r.closets[0].itemAt(1), undefined);
 });
 
-test("a unique book stays off the Nursery shelf in the Frog and in another room until put away", async () => {
+test("the Nursery shelf checks the travelling Frog and leaves out books unpacked elsewhere", () => {
   const copy = bookCopy("alphabet-book-closet-1"), view = copy.ownerSVGElement;
   copy.dataset.chestSlot = "0";
   view.setAttribute("display", "none");
-  const r = room([copy]);
+  const r = room([copy], true);
   assert.deepEqual(r.shown(r.first), ["a-0"]);
   r.press([5, 25]);
   assert.deepEqual(r.events, []);
 
-  // Another room with a closet that accepts this title. Taking out the book moves its original view.
-  const closet = new FakeNode("svg", {id: "other-bookshelf", attributes: {class: "closet-contents"},
-                                      dataset: {keeps: "alphabet-book", drop: "0,0,20,40"}});
-  const other = new FakeNode("div", {attributes: {class: "scene"}, children: [closet]});
+  // The hand unpacked and packed the book again in the Kitchen. Its hidden view remains there.
+  r.hide(true);
+  const other = new FakeNode("div", {attributes: {class: "scene"}});
   other.parent = r.doc;
   r.doc.children.push(other);
-  bindRoomCloset(r.doc, closet);
-  bindClosetDrops(r.doc);
   r.scene.children.splice(r.scene.children.indexOf(view), 1);
   other.children.push(view);
   view.parent = other;
-  delete copy.dataset.chestSlot;
-  view.removeAttribute("display");
-  r.closets[0].reset();
+  r.hide(false);
   assert.deepEqual(r.shown(r.first), ["a-0"]);
-  r.press([5, 25]);
-  assert.deepEqual(r.events, []);
+  assert.equal(r.closets[0].itemAt(1), undefined);
 
-  let returned = false;
-  copy.dispatchEvent({type: "babyz-closet-drop", bubbles: true, preventDefault() { returned = true; },
-                      detail: {kind: "alphabet-book", point: [5, 25], scene: other}});
-  assert.equal(returned, true);
-  other.children.pop();
-  await Promise.resolve();
+  // A Kitchen cabinet and a loose book in that room are both outside the Nursery's search.
+  r.hide(true);
+  delete copy.dataset.chestSlot;
+  copy.dataset.shelfSlot = "2";
+  r.hide(false);
   assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
   r.press([5, 25]);
   assert.deepEqual(r.events, [["babyz-closet-take", "alphabet-book"]]);
+  r.hide(true);
+  delete copy.dataset.shelfSlot;
+  view.removeAttribute("display");
+  r.hide(false);
+  assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
+  r.press([5, 25]);
+  assert.equal(r.events.length, 2);
 });
 
 test("a closet takes back a toy of a kind it keeps whose draw point lies in its rectangle", () => {

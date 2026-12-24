@@ -12,9 +12,9 @@ on:
         options: [source, release]
         default: source
       workload:
-        description: Room workload (fixed replays and main-20-abba compare two releases)
+        description: Room workload (fixed replays and ABBA runs compare two releases)
         type: choice
-        options: [family, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba, worker-20-abba]
+        options: [family, family-50, family-100, family-sustained, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba, worker-20-abba, worker-20-crowded-abba]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   measure:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: ${{ (github.event_name == 'push' || inputs.workload == 'family-sustained') && 60 || 40 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,11 +66,11 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba || "$workload" == worker-20-abba ]]
+          [[ "$workload" == family || "$workload" == family-50 || "$workload" == family-100 || "$workload" == family-sustained || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba || "$workload" == worker-20-abba || "$workload" == worker-20-crowded-abba ]]
           replay=false
           if [[ "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 ]]; then replay=true; fi
           echo "replay=$replay" >> "$GITHUB_OUTPUT"
-          if [[ "$replay" == true || "$workload" == main-20-abba || "$workload" == worker-20-abba ]]; then
+          if [[ "$replay" == true || "$workload" == *-abba ]]; then
             [[ -n "$baseline" ]] || { echo 'The selected workload requires a baseline commit SHA.' >&2; exit 1; }
             modules=release
           fi
@@ -198,10 +198,35 @@ jobs:
           room="$WORKLOAD"
           lanes=(--runtime worker,main --measure 2,4,8 --fps 20 40 60 --motion-census)
           max_pets=8
+          settle=40
           timing=(--profile-main --updates 120 --seconds 60)
           if [[ "$WORKLOAD" == restored-yard ]]; then
             max_pets=12
             lanes=(--runtime worker,main --measure 4,8,12 --fps 20 40 60 --motion-census --allocation-profile worker)
+          elif [[ "$WORKLOAD" == family-50 || "$WORKLOAD" == family-100 || "$WORKLOAD" == family-sustained ]]; then
+            room=family
+            max_pets=50
+            counts=2,10,20,50
+            settle=16
+            timing=(--updates 80 --seconds 200)
+            if [[ "$WORKLOAD" == family-100 ]]; then
+              max_pets=100
+              counts+=,80,100
+              settle=8
+              timing=(--updates 40 --seconds 240)
+            elif [[ "$WORKLOAD" == family-sustained ]]; then
+              max_pets=100
+              counts=2,50,100
+              settle=20
+              timing=(--updates 180 --seconds 360)
+            fi
+            lanes=(--runtime worker --measure "$counts" --fps 20)
+            if [[ ! -d baseline-game/.git ]]; then lanes+=(--profile-worker); fi
+          elif [[ "$WORKLOAD" == worker-20-crowded-abba ]]; then
+            max_pets=50
+            lanes=(--repeat-worker-20 --runtime worker --measure 2,10,20,50 --fps 20)
+            timing=(--updates 180 --seconds 180)
+            room=family
           elif [[ "$WORKLOAD" == worker-20-abba ]]; then
             max_pets=10
             lanes=(--repeat-worker-20 --runtime worker --measure 2,10 --fps 20)
@@ -224,16 +249,34 @@ jobs:
             curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
               --max-time 5 http://127.0.0.1:8181/content/ui-en.json -o /dev/null
             pair_args+=(--baseline-origin http://127.0.0.1:8181)
-            if [[ "$WORKLOAD" != main-20-abba && "$WORKLOAD" != worker-20-abba ]]; then pair_args+=(--profile-worker); fi
+            if [[ "$WORKLOAD" != *-abba ]]; then pair_args+=(--profile-worker); fi
           fi
           python -u -m tests.petz.check_browser_many_pets --channel chromium \
             "${lanes[@]}" "${timing[@]}" \
-            --settle 40 --out "$RUNNER_TEMP/petz-room-rates" \
+            --settle "$settle" --out "$RUNNER_TEMP/petz-room-rates" \
             --workload "$room" "${module_args[@]}" "${pair_args[@]}"
           if [[ -n "${server_pid:-}" ]]; then
             printf 'before %s\nafter %s\n' "$(git -C baseline-game rev-parse HEAD)" "$(git rev-parse HEAD)" \
               > "$RUNNER_TEMP/petz-room-rates/revisions.txt"
           fi
+      - name: Summarize crowded rooms
+        if: startsWith(steps.pair.outputs.workload, 'family-')
+        shell: python
+        run: |
+          import json, os
+          from pathlib import Path
+          folder = Path(os.environ['RUNNER_TEMP']) / 'petz-room-rates'
+          lanes = ['before', 'after'] if (folder / 'revisions.txt').exists() else ['.']
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print('| Run | Pets | TPS | Update median / p95 ms | Over 50 ms | FPS | Visible gap p95 ms | Pointer median / max ms | Worker draws / attempts | Native / browser private MiB |', file=summary)
+              print('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|', file=summary)
+              for lane in lanes:
+                  for row in json.loads((folder / lane / 'measure.json').read_text())['rows']:
+                      response = row.get('pointerResponse')
+                      pointer = f"{response['medianMs']} / {response['maxMs']}" if response else '–'
+                      print(f"| {lane if lane != '.' else 'single'} | {row['pets']} | {row['tps']} | {row['updateMedian']} / {row['updateP95']} | "
+                            f"{row['overBudgetUpdates']} / {row['updates']} | {row['fps']} | {row['visibleFramePacing']['p95Ms']} | "
+                            f"{pointer} | {row['workerDraws']} / {row['drawCalls']} | {row['nativeHeapMB']} / {row['edgePrivateMB']} |", file=summary)
       - name: Summarize paired room measurements
         if: steps.pair.outputs.sha != '' && steps.pair.outputs.replay != 'true'
         shell: python

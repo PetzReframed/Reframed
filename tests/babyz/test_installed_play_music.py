@@ -4,7 +4,8 @@
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_play_music`. Each case decodes the
 instructions at the addresses that `searchEventGoals`, `PLANS[26]`, `playMusic` and `musicUpdate` in
 `web/babyz/entry-playback.mjs` and the section of the documentation cite, or reads the metascripts and the toy modules
-they rely on, so a different build fails instead of passing silently.
+they rely on, so a different build fails instead of passing silently. The scripts for the Floor Piano and Drum
+also run against rebuilt files.
 """
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import MUSIC_METASCRIPTS, drum_groups, metascripts, piano_groups
+from tools.babyz.program import EXECUTABLE, script_source
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -21,18 +23,14 @@ BABY_VTABLE = 0x6ce744
 GOAL_MANAGER_VTABLE = 0x6c9b30
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to compare the play at an instrument with a Babyz installation")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / EXECUTABLE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledPlayMusicTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import capstone
-        game = Path(GAME_DIR)
-        cls.exe = PeFile(game / "Babyz.exe")
+        cls.exe = PeFile(Path(GAME_DIR) / EXECUTABLE)
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        module = PeFile(game / "Resource/BabyzRez.dll")
-        specs = command_table((game / "Babyz.exe").read_bytes())
-        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
-        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
 
     def read(self, address, size):
         offset = self.exe.rva_offset(address - IMAGE_BASE, size)
@@ -54,7 +52,8 @@ class InstalledPlayMusicTests(unittest.TestCase):
         # GetSpriteHoldingSprite1, GetWhatThisSpriteIsHolding1, IsSpriteInStrongContainer1, GetSpriteRotation1,
         # SetFreeToAutoTalk, PopScript, FilterCryingForIt, GetDevelopmentStageForSkill, SetDevelopmentStageForSkill,
         # HandleMusicalInstrumentTapped, PickNextSoloMusicalScript, HandleJamming, UpdateJamSessionPartners,
-        # ComposeAndStartANewJam, CheckForScrubbingOrTickling, DockToDrum1, LocomoteToSprite1, PlayMusic2,
+        # PickNextJamMusicalScript, ComposeAndStartANewJam, CheckForScrubbingOrTickling, DockToDrum1, LocomoteToSprite1,
+        # PlayMusic2,
         # GetBabyBiorhythm2, ResetLocomoteVariables0, EventMusicalInstrument, AmIOKToDoStuff, GotPlayedWith,
         # IFeelOKAbout, HandleRewarded, PushScript and GetMusicalInstrumentNearby of BabySprite, and
         # ScriptSprite::SetHeadTracking.
@@ -62,7 +61,8 @@ class InstalledPlayMusicTests(unittest.TestCase):
                                (0x420, 0x5d5961), (0x444, 0x5d6979), (0x448, 0x5d699c), (0x464, 0x5d6646),
                                (0x47c, 0x5d6aa5), (0x524, 0x5db168), (0x578, 0x588a4d), (0x588, 0x551748),
                                (0x624, 0x44a03c), (0x628, 0x44a074), (0x6fc, 0x6068bf), (0x700, 0x60732b),
-                               (0x704, 0x607624), (0x708, 0x6076c7), (0x710, 0x607b77), (0x714, 0x5cb095),
+                               (0x704, 0x607624), (0x708, 0x6076c7), (0x70c, 0x608bcf), (0x710, 0x607b77),
+                               (0x714, 0x5cb095),
                                (0x7c4, 0x52bcc7), (0x7ec, 0x52c36c), (0x810, 0x52cc65), (0x84c, 0x52dc30),
                                (0x858, 0x52d84a), (0x8bc, 0x532701), (0x8c8, 0x560933), (0x8cc, 0x560c66),
                                (0x8d0, 0x560a68), (0x8dc, 0x5cf0e8), (0x8e8, 0x58baf8), (0x9a8, 0x593667),
@@ -110,6 +110,35 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("add", "edx, 0x1f4"), ("mov", "esi, 3"), ("fild", "dword ptr [ebp - 0x15c]"),
                           ("fmul", "qword ptr [ebp - 0x20]"), ("call", "0x6b4fe4")])
 
+    def test_stage_seven_can_choose_another_instrument_from_the_area_before_matching_it(self):
+        # Store the peer only for this same interactor. A failed draw, no match or the same instrument
+        # leaves the event sprite alone. The sprite used for the attitude match is read back after the swap.
+        self.assertEqual(self.at(0x54950d, 0x549644, 0x549654, 0x54965f, 0x54966b, 0x549684, 0x549691,
+                                 0x54969f, 0x5496ac, 0x5496b8, 0x5496bb, 0x549727, 0x5498df, 0x5498e2, 0x549969),
+                         [("jne", "0x5497bb"), ("cmp", "edx, dword ptr [ebp - 0xe4]"), ("je", "0x549662"),
+                          ("mov", "dword ptr [ebp - 0x40], eax"), ("je", "0x54975e"), ("cmp", "edx, 0x5a"),
+                          ("je", "0x54975e"), ("call", "dword ptr [edx + 0x9a8]"), ("je", "0x54975e"),
+                          ("cmp", "ecx, dword ptr [eax + 0xc]"), ("je", "0x54975e"),
+                          ("mov", "dword ptr [edx + 0xc], eax"), ("mov", "eax, dword ptr [ebp + 0x18]"),
+                          ("mov", "ecx, dword ptr [eax + 0xc]"), ("call", "0x5b647e")])
+        # GetMusicalInstrumentNearby asks the current area for adjective 34 and uses rand2(0, count - 1).
+        self.assertEqual(self.at(0x593719, 0x59371b, 0x59371d, 0x593722, 0x593735, 0x59373e, 0x593740, 0x59374e,
+                                 0x593756, 0x5937d4, 0x5937dd, 0x5937e1, 0x5937e3, 0x5937ee, 0x593871),
+                         [("push", "1"), ("push", "1"), ("push", "0x22"), ("call", "0x4087e0"),
+                          ("mov", "ecx, dword ptr [0x7c7420]"), ("push", "0"), ("push", "0"), ("call", "0x506140"),
+                          ("mov", "dword ptr [ebp - 0x1c], eax"), ("jle", "0x593871"), ("sub", "edx, 1"),
+                          ("push", "0"), ("call", "0x4f9165"), ("lea", "edx, [ecx + eax*4]"),
+                          ("mov", "dword ptr [ebp - 0x58], 0")])
+        # Zero flags skip the recursive branches of GetHostList and scan the area's own entries.
+        # Attaching the Drum reparents it to the baby at +0x3b50 with MoveAlpoToHost.
+        self.assertEqual(self.at(0x5061ec, 0x5061fb, 0x5e3c45, 0x5e3c4a, 0x5e3d3f, 0x5e3d44, 0x5e3f8b,
+                                 0x5e3f90, 0x5e4105, 0x5e410a, 0x5e4228, 0x5e423d, 0x5d80e7, 0x5d8108),
+                         [("mov", "eax, dword ptr [ebp + 0x14]"), ("call", "0x5e3a9f"),
+                          ("and", "eax, 2"), ("je", "0x5e3d3c"), ("and", "ecx, 4"), ("je", "0x5e3f88"),
+                          ("and", "edx, 8"), ("je", "0x5e40ec"), ("and", "eax, 1"), ("je", "0x5e41ef"),
+                          ("mov", "ecx, dword ptr [eax + 0x110]"), ("call", "dword ptr [edx + 0xc]"),
+                          ("add", "ecx, 0x3b50"), ("call", "0x5f3c95")])
+
     def test_goal_22_s_execute_and_byte_0x17(self):
         # Execute sets bytes 0x15c and 0x15f and selects plan 26 at status 0, and turns statuses 3 and 4 into 5. The
         # constructor, which RegisterDefaultGoals calls, sets byte 0x17, which AddGoal reads for a goal whose sprite the
@@ -128,7 +157,7 @@ class InstalledPlayMusicTests(unittest.TestCase):
         targets = [struct.unpack("<I", self.read(0x57228b + 4 * case, 4))[0] for case in self.read(0x5722bb, 75)]
         self.assertEqual(targets, [cases.get(counter, 0x5721ff) for counter in range(75)])
         # Counter 0 goes to step 12 for a baby that holds the instrument or keeps it at field 0x47b8, and to step 68,
-        # the jam, while another baby's active goal is goal 22.
+        # when another baby plays this same instrument in goal 22.
         self.assertEqual(self.at(0x571723, 0x571740, 0x57175b, 0x571775, 0x5718be, 0x571a02, 0x571a1c),
                          [("call", "dword ptr [edx + 0x448]"), ("mov", "eax, dword ptr [edx + 0x47b8]"),
                           ("push", "0xc"), ("call", "dword ptr [edx + 0x68]"), ("cmp", "dword ptr [eax + 4], 0x16"),
@@ -185,6 +214,67 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("cmp", "ecx, 2"), ("mov", "dword ptr [edx + 0x34], 5"), ("call", "dword ptr [edx + 0x50]"),
                           ("cmp", "ecx, 3"), ("call", "dword ptr [eax + 0x58]"),
                           ("mov", "dword ptr [ecx + 0x54e8], 0")])
+
+    def test_plan_26_approaches_an_occupied_instrument_and_watches_or_plays_along(self):
+        # Skip self, a peer outside goal 22 or one with a different interactor. Store the peer at plan +0x24.
+        self.assertEqual(self.at(0x57188f, 0x571892, 0x5718be, 0x5718c2, 0x5718dd, 0x5718e5, 0x5718f6,
+                                 0x57190e, 0x571a02),
+                         [("cmp", "eax, dword ptr [ebp - 0x14]"), ("je", "0x571a81"),
+                          ("cmp", "dword ptr [eax + 4], 0x16"), ("jne", "0x571a81"),
+                          ("mov", "eax, dword ptr [edx + 0x540c]"), ("cmp", "eax, dword ptr [ebp - 0xa4]"),
+                          ("je", "0x571a81"), ("add", "edx, 0x18"), ("push", "0x44")])
+        # Approach the instrument itself. PickFrom3(3, 2, 1) keeps one watching pose at plan +0x50.
+        self.assertEqual(self.at(0x572000, 0x57200a, 0x572010, 0x57201a, 0x572028, 0x572031, 0x57203e, 0x57204b,
+                                 0x572063, 0x57206e, 0x572070, 0x572072, 0x572074, 0x57207f),
+                         [("push", "0"), ("call", "dword ptr [edx + 0x524]"), ("push", "1"),
+                          ("call", "dword ptr [edx + 0x514]"), ("call", "dword ptr [edx + 0x858]"),
+                          ("mov", "dword ptr [eax + 0x4614], 0x40"), ("mov", "dword ptr [ecx + 0x4608], 0xc8"),
+                          ("mov", "eax, dword ptr [edx + 0x14]"), ("call", "dword ptr [eax + 0x7ec]"),
+                          ("push", "1"), ("push", "2"), ("push", "3"), ("call", "0x4f8f9a"),
+                          ("mov", "dword ptr [ecx + 0x50], eax")])
+        # Only skill 2 above zero can join in, only stage seven tries a second draw.
+        self.assertEqual(self.at(0x572087, 0x572091, 0x57209e, 0x5720b3, 0x5720c0, 0x5720c2, 0x5720c6, 0x5720db,
+                                 0x5720e8, 0x5720ed, 0x5720fd, 0x57210c),
+                         [("push", "2"), ("call", "dword ptr [eax + 0x624]"), ("jle", "0x572117"),
+                          ("cmp", "edx, 0x32"), ("jne", "0x5720ea"), ("cmp", "dword ptr [ebp - 0x28], 7"),
+                          ("jne", "0x572117"), ("cmp", "edx, 0x5a"), ("je", "0x572117"),
+                          ("mov", "edx, dword ptr [ecx + 0x24]"), ("mov", "ecx, dword ptr [0x7c8c10]"),
+                          ("call", "dword ptr [eax + 0x810]")])
+        # WaitAndWatchSprite2 watches the toy or its holder. A repeat skips the approach and pose choice.
+        self.assertEqual(self.at(0x57212a, 0x572137, 0x572148, 0x57215b, 0x572172, 0x572185, 0x572194,
+                                 0x5721af, 0x5721bc, 0x5721be, 0x5721e0),
+                         [("cmp", "edx, 0x32"), ("je", "0x572163"), ("mov", "ecx, dword ptr [eax + 0x50]"),
+                          ("call", "dword ptr [edx + 0x840]"), ("mov", "eax, dword ptr [edx + 0x50]"),
+                          ("call", "dword ptr [eax + 0x444]"), ("call", "dword ptr [edx + 0x840]"),
+                          ("cmp", "edx, 0x50"), ("je", "0x5721e0"), ("push", "0x48"), ("push", "0x10")])
+
+    def test_the_empty_instrument_plays_549_without_a_key_hit_or_a_position_check(self):
+        # PlayMusic2 saves the second sprite independently. The empty first sprite skips the single strike,
+        # the instrument checks and the piano hit. Both practice branches keep the clapping phrase.
+        self.assertEqual(self.at(0x52cd22, 0x52cd9b, 0x52cd9e, 0x605651, 0x60565a, 0x6059b6, 0x6059c1, 0x605a2f,
+                                 0x605c06, 0x60656c, 0x606579, 0x607527, 0x6075c7),
+                         [("add", "ecx, 0x5410"), ("mov", "edx, dword ptr [ebp + 0xc]"),
+                          ("mov", "dword ptr [ecx + 0xc], edx"), ("cmp", "eax, dword ptr [0x7c8c10]"),
+                          ("mov", "byte ptr [ebp - 0x20], cl"), ("mov", "edx, dword ptr [ebp - 0x20]"),
+                          ("jne", "0x605a1f"), ("mov", "dword ptr [eax + 0x5420], 0x225"), ("jne", "0x605d61"),
+                          ("mov", "edx, dword ptr [ebp - 0x20]"), ("jmp", "0x606662"),
+                          ("mov", "dword ptr [eax + 0x5420], 0x225"), ("mov", "dword ptr [ecx + 0x5420], 0x225")])
+
+    def test_stroking_an_instrumentalist_skips_the_ordinary_tickle_but_clapping_allows_it(self):
+        # State 39 sets the guard for types 25 and 37 except during actions 549 and 504.
+        # CheckForScrubbingOrTickling(true) checks the upper half. HandleTickling clears
+        # the guard and returns before it can detach a held instrument.
+        self.assertEqual(self.at(0x60563d, 0x605690, 0x6056a4, 0x6056b0, 0x6056b5, 0x6056bf, 0x6056c4, 0x6056ce,
+                                 0x6056d0, 0x6056dc, 0x6056ef, 0x605702, 0x605704, 0x60570e),
+                         [("cmp", "eax, 0x19"), ("cmp", "eax, 0x25"), ("jne", "0x6056b2"), ("je", "0x6056dc"),
+                          ("cmp", "dword ptr [ecx + 0x5420], 0x225"), ("je", "0x6056dc"),
+                          ("cmp", "dword ptr [edx + 0x5420], 0x1f8"), ("je", "0x6056dc"),
+                          ("mov", "dword ptr [ebp - 0x178], 1"), ("mov", "dword ptr [ebp - 0x178], 0"),
+                          ("mov", "byte ptr [eax + 0x51e0], cl"), ("je", "0x605714"), ("push", "1"),
+                          ("call", "dword ptr [edx + 0x714]")])
+        self.assertEqual(self.at(0x55b63d, 0x55b645, 0x55b64a, 0x55b651),
+                         [("mov", "al, byte ptr [edx + 0x51e0]"), ("je", "0x55b656"),
+                          ("mov", "byte ptr [ecx + 0x51e0], 0"), ("jmp", "0x55bb4c")])
 
     def test_state_39_s_entry(self):
         # PlayMusic2 keeps the rest of the shown action and enters state 39, which first checks for scrubbing or
@@ -248,9 +338,9 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("push", "1"), ("call", "dword ptr [eax + 0x524]"), ("push", "0x29a"), ("push", "-1"),
                           ("call", "dword ptr [eax + 0x4a8]")])
         # Cue 4 turns the head to the instrument and cue 6 sounds it (ScriptSprite::IsCued, VA 0x4d4774,
-        # Sprite_Piano::HitPiano, VA 0x633b97). A pop that completes the script ends the step with status 3 after more
-        # than 420 updates at a percent draw below 3, which ends the update, and otherwise, without a jam,
-        # PickNextSoloMusicalScript runs and the state pushes and pops the metascript at field 0x5420.
+        # Sprite_Piano::HitPiano, VA 0x633b97). A completed solo script ends the step with status 3 after more than
+        # 420 updates at a percent draw below 3. Otherwise PickNextSoloMusicalScript runs and the state pushes and
+        # pops the metascript at field 0x5420.
         self.assertEqual(self.at(0x6064b0, 0x6064b5, 0x60651f, 0x606525, 0x60652a, 0x60665d, 0x606675, 0x606683,
                                  0x60668d, 0x60668f, 0x6066a2, 0x6066b1, 0x6066c7, 0x6066ca, 0x6066cf, 0x6066e0,
                                  0x6066e9, 0x6066f8, 0x60670a),
@@ -281,20 +371,128 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"), ("mov", "ecx, 0x64"),
                           ("cmp", "edx, dword ptr [ebp + 8]"), ("setl", "al")])
 
-    def test_metascript_536_sits_without_the_cue_that_sounds_the_instrument(self):
-        # Metascript 536 looks at the instrument with cue 4 and plays action 3, and 537, the Drum's, action 2. Neither
-        # carries cue 6, and neither action carries a cue: they are single sequences of frames, action 3 in state 4.
-        self.assertIn(536, MUSIC_METASCRIPTS)
-        scripts = metascripts(self.sources, (536, 537))
-        for name, action in (("536", 3), ("537", 2)):
-            script, = scripts[name]
-            self.assertEqual(script[0], ["cueCode1", 4])
-            self.assertEqual({op[1] for op in script if op[0] == "playAction2"}, {action})
-            self.assertEqual({op[1] for op in script if op[0] == "cueCode1"}, {4})
-        for action in (2, 3):
-            self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
-                              for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
-        self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
+    def test_jam_partners_are_stage_seven_musicians_and_the_hand_after_two_hits(self):
+        # State 39 clears the hit counter. EventMusicalInstrument counts events with the cursor second.
+        self.assertEqual(self.at(0x60574a, 0x53270b, 0x532714, 0x53271d, 0x532722, 0x532733, 0x532738, 0x53273e,
+                                 0x532744),
+                         [("mov", "dword ptr [eax + 0x7440], 0"), ("cmp", "dword ptr [eax + 4], 0xd"),
+                          ("cmp", "dword ptr [ecx + 4], 0x11"), ("mov", "eax, dword ptr [edx + 0x24]"),
+                          ("cmp", "eax, dword ptr [0x7c71a0]"), ("je", "0x53274a"),
+                          ("mov", "eax, dword ptr [edx + 0x7440]"), ("add", "eax, 1"),
+                          ("mov", "dword ptr [ecx + 0x7440], eax")])
+        # RunUpdate's pointer starts 0x3b50 into the baby. Every 14th shell update removes a hand hit.
+        self.assertEqual(self.at(0x587712, 0x587719, 0x58771e, 0x587722, 0x58772a, 0x587730, 0x587739,
+                                 0x587745, 0x58774c, 0x587754),
+                         [("mov", "eax, dword ptr [ecx + 0x67c]"), ("mov", "ecx, 0xe"), ("idiv", "ecx"),
+                          ("jne", "0x58775e"), ("mov", "eax, dword ptr [edx + 0x38f0]"), ("sub", "eax, 1"),
+                          ("mov", "dword ptr [ecx + 0x38f0], eax"), ("cmp", "dword ptr [edx + 0x38f0], 0"),
+                          ("jge", "0x58775e"), ("mov", "dword ptr [eax + 0x38f0], 0")])
+        # The Drum and the Floor Piano forward the playing baby to PushEvent for the baby's own notes.
+        self.assertEqual(self.at(0x606558, 0x60655b, 0x606562, 0x6260cb, 0x6260d5, 0x606646, 0x606649, 0x60665d,
+                                 0x633b9e, 0x633ba9, 0x6343fa, 0x634404),
+                         [("mov", "ecx, dword ptr [ebp - 0x28]"), ("push", "ecx"), ("call", "0x626008"),
+                          ("mov", "edx, dword ptr [ebp + 8]"), ("call", "0x5f4c66"),
+                          ("mov", "edx, dword ptr [ebp - 0x28]"), ("push", "edx"), ("call", "0x633b97"),
+                          ("mov", "eax, dword ptr [ebp + 0xc]"), ("call", "0x63439e"),
+                          ("mov", "edx, dword ptr [ebp + 0xc]"), ("call", "0x5f4c66")])
+        # A soloist or leader checks every 14 updates. A larger list calls ComposeAndStartANewJam.
+        self.assertEqual(self.at(0x60763c, 0x607648, 0x60764f, 0x607654, 0x60765b, 0x607664, 0x607678, 0x60768d,
+                                 0x607690, 0x6076bd),
+                         [("cmp", "dword ptr [edx + 0x54e8], 0"), ("cmp", "dword ptr [eax + 0x54e8], 1"),
+                          ("jne", "0x6076c3"), ("mov", "eax, dword ptr [ecx + 0x7564]"), ("mov", "ecx, 0xe"),
+                          ("jne", "0x6076c3"), ("call", "dword ptr [edx + 0x708]"), ("cmp", "edx, dword ptr [ebp - 4]"),
+                          ("jle", "0x6076c3"), ("call", "dword ptr [edx + 0x710]")])
+        self.assertEqual(self.at(0x60775b, 0x60775f, 0x607828, 0x607847, 0x607850, 0x607854, 0x607863, 0x60786a,
+                                 0x60798e, 0x607995, 0x607a02),
+                         [("cmp", "dword ptr [ebp - 0x10], 7"), ("jge", "0x607766"), ("push", "2"),
+                          ("call", "dword ptr [edx + 0x624]"), ("cmp", "dword ptr [ebp - 0x10], 7"),
+                          ("jl", "0x607983"), ("cmp", "dword ptr [edx + 0x45b4], 0x27"), ("jne", "0x607983"),
+                          ("cmp", "dword ptr [eax + 0x7440], 2"), ("jl", "0x607af0"),
+                          ("mov", "edx, dword ptr [0x7c71a0]")])
+
+    def test_jam_score_patterns_and_their_shared_starting_frame(self):
+        # A piano in the group opens three more patterns. Skip a repeat and start the second score sooner.
+        self.assertEqual(self.at(0x605850, 0x607de4, 0x607df4, 0x608041, 0x608044, 0x608054, 0x60806f, 0x608080,
+                                 0x6080a6, 0x6080b0, 0x6080b6, 0x6080b8, 0x6080ba, 0x6080ca, 0x6080da, 0x6080e0),
+                         [("mov", "dword ptr [edx + 0x54f8], 0xffffffff"), ("cmp", "eax, 0x25"),
+                          ("mov", "byte ptr [ebp - 0x14], 1"), ("and", "eax, 3"), ("add", "eax, 2"),
+                          ("idiv", "dword ptr [ebp - 0x34]"), ("cmp", "eax, dword ptr [ebp - 0x30]"),
+                          ("add", "edx, 1"), ("mov", "dword ptr [eax + 0x54f8], 1"),
+                          ("cmp", "dword ptr [ebp - 0x30], -1"), ("push", "0x50"), ("push", "0x1e"),
+                          ("call", "0x4f9165"), ("mov", "dword ptr [ebp - 0x16c], 2"),
+                          ("mov", "edx, dword ptr [ecx + 0x67c]"), ("add", "edx, dword ptr [ebp - 0x16c]")])
+        self.assertEqual(struct.unpack("<5I", self.read(0x608bbb, 20)),
+                         (0x608115, 0x608115, 0x60834e, 0x60834e, 0x608672))
+        # Patterns 0 and 1 alternate turns. Pattern 1 with the hand alone gives each hit 25 frames.
+        self.assertEqual(self.at(0x608115, 0x608117, 0x608133, 0x608135, 0x608169, 0x60816b, 0x60817d, 0x60817f,
+                                 0x6081b4, 0x60829e, 0x6082d6),
+                         [("push", "0xc"), ("push", "0xa"), ("push", "4"), ("push", "1"),
+                          ("push", "0x10"), ("push", "5"), ("push", "0x32"), ("push", "0xc"),
+                          ("mov", "dword ptr [ebp - 0x48], 0x19"),
+                          ("mov", "dword ptr [ecx + eax*4 + 0x54fc], edx"), ("call", "0x4f9033")])
+        # Patterns 2 and 3 use separate turn lengths for percussion and keys. The first note of
+        # pattern 2 gets two range assignments. The second test also covers the third note.
+        self.assertEqual(self.at(0x60834e, 0x608355, 0x608357, 0x608364, 0x608366, 0x608382, 0x608389, 0x60838b,
+                                 0x608559, 0x60856a, 0x6085cd, 0x6085d4, 0x6085e6, 0x6085ff, 0x60860e, 0x608621),
+                         [("mov", "dword ptr [ebp - 0x60], 0xa"), ("push", "3"), ("push", "1"),
+                          ("push", "3"), ("push", "2"), ("mov", "dword ptr [ebp - 0x58], 3"),
+                          ("push", "0x10"), ("push", "5"), ("and", "edx, 0x80000001"), ("push", "0x50"),
+                          ("mov", "dword ptr [edx + eax*4 + 0x649c], ecx"), ("cmp", "dword ptr [ebp - 0x38], 1"),
+                          ("mov", "dword ptr [edx + ecx*4 + 0x649c], 1"), ("and", "eax, 2"),
+                          ("mov", "dword ptr [ecx + edx*4 + 0x649c], eax"), ("call", "0x4f9033")])
+        # Pattern 4 runs the piano up and down, with percussion at every second to fourth beat.
+        self.assertEqual(self.at(0x608672, 0x608674, 0x608681, 0x608683, 0x608690, 0x608692, 0x6087d6, 0x608842,
+                                 0x608870, 0x60889f, 0x6088c5, 0x6088f7),
+                         [("push", "0xa"), ("push", "8"), ("push", "4"), ("push", "2"), ("push", "0x64"),
+                          ("push", "0x19"), ("idiv", "dword ptr [ebp - 0x74]"), ("and", "edx, 0x80000003"),
+                          ("mov", "dword ptr [edx + ecx*4 + 0x649c], 0"),
+                          ("mov", "dword ptr [edx + ecx*4 + 0x649c], 1"),
+                          ("mov", "dword ptr [edx + ecx*4 + 0x649c], 2"), ("add", "eax, dword ptr [ebp - 0x7c]")])
+
+    def test_jam_deadlines_select_strikes_rests_and_the_end_of_a_phrase(self):
+        self.assertEqual(self.at(0x608c33, 0x608c55, 0x608c5b, 0x608c62, 0x608c68, 0x608c6a, 0x608c74, 0x608c82,
+                                 0x608cae, 0x608ce3, 0x608cff, 0x608d08, 0x608d1b),
+                         [("cmp", "dword ptr [eax + edx*4 + 0x54fc], -1"), ("mov", "eax, dword ptr [eax + 0x67c]"),
+                          ("cmp", "eax, dword ptr [ecx + edx*4 + 0x54fc]"), ("jne", "0x608eac"),
+                          ("push", "5"), ("push", "2"), ("call", "dword ptr [edx + 0x98]"),
+                          ("call", "dword ptr [edx + 0xd4]"), ("cmp", "edx, dword ptr [0x7c71a0]"), ("push", "0x32"),
+                          ("cmp", "dword ptr [eax + 0x743c], 5"), ("push", "0x223"), ("push", "0x222")])
+        self.assertEqual(self.at(0x608dcf, 0x608dd4, 0x608dfc, 0x608e21, 0x608e46, 0x608e55, 0x608ec9, 0x608ee2,
+                                 0x608ee5),
+                         [("push", "0x212"), ("push", "0x210"), ("mov", "dword ptr [eax + 0x5420], 0x1f8"),
+                          ("mov", "dword ptr [ecx + 0x5420], 0x206"), ("mov", "dword ptr [edx + 0x5420], 0x1f9"),
+                          ("mov", "dword ptr [eax + 0x5420], 0x205"), ("mov", "dword ptr [eax + 0x5420], 0x20d"),
+                          ("and", "ecx, 0xd"), ("add", "ecx, 0x204")])
+        # Leaving state 39 ends the other babies' steps. At the end of a score the leader may stop.
+        self.assertEqual(self.at(0x6063d0, 0x6063d9, 0x6063ef, 0x606408, 0x606424, 0x606440, 0x60644f, 0x60647f),
+                         [("cmp", "dword ptr [eax + 0x45b4], 0x27"), ("push", "3"),
+                          ("call", "dword ptr [edx + 0x5c]"), ("call", "dword ptr [edx + 0x70c]"),
+                          ("cmp", "dword ptr [ecx + 0x54e8], 1"), ("cmp", "edx, 0x19"), ("push", "3"),
+                          ("call", "dword ptr [eax + 0x710]")])
+
+    def test_a_jam_pops_a_due_strike_before_cues_and_skips_the_solo_timeout(self):
+        # State 39 saves whether a jam is active. It checks the cues after the jam step, then tests the same
+        # byte to skip the entire solo tail, including the 420-update check, the next script and the pop.
+        self.assertEqual(self.at(0x6062ce, 0x6062d5, 0x6062d8, 0x6062e6, 0x606408, 0x60641b, 0x6064b0, 0x606525,
+                                 0x606662, 0x60666c, 0x606675, 0x606683),
+                         [("cmp", "dword ptr [eax + 0x54e8], 0"), ("setg", "cl"),
+                          ("mov", "byte ptr [ebp - 0x1c], cl"), ("je", "0x6064b0"),
+                          ("call", "dword ptr [edx + 0x70c]"), ("jne", "0x6064b0"), ("push", "4"), ("push", "6"),
+                          ("mov", "eax, dword ptr [ebp - 0x1c]"), ("jne", "0x606710"), ("and", "ecx, 1"),
+                          ("cmp", "dword ptr [edx + 0x7564], 0x1a4")])
+        # PickNextJamMusicalScript keeps the completion bit. A due strike pushes, advances and pops only if
+        # the last action finished. A rest just pushes and returns. With no beats left a follower that finished
+        # its action pushes GetNearestActionForCorePose(0).
+        self.assertEqual(self.at(0x608c21, 0x608c24, 0x608c62, 0x608e71, 0x608e86, 0x608e8c, 0x608e96, 0x608ea4,
+                                 0x608eac, 0x608eb7, 0x608f06, 0x608f0c),
+                         [("and", "eax, 1"), ("mov", "byte ptr [ebp - 8], al"), ("jne", "0x608eac"),
+                          ("call", "dword ptr [edx + 0x8e8]"), ("mov", "dword ptr [edx + 0x743c], ecx"),
+                          ("mov", "eax, dword ptr [ebp - 8]"), ("je", "0x608eaa"),
+                          ("call", "dword ptr [eax + 0x578]"), ("mov", "ecx, dword ptr [ebp - 8]"),
+                          ("je", "0x608f0c"), ("call", "dword ptr [eax + 0x8e8]"), ("mov", "al, 1")])
+        self.assertEqual(self.at(0x60642b, 0x606485, 0x60648a, 0x60648f, 0x606491, 0x60649b, 0x6064aa),
+                         [("jne", "0x606487"), ("jmp", "0x6064b0"), ("and", "ecx, 1"), ("je", "0x6064b0"),
+                          ("push", "0"), ("call", "dword ptr [eax + 0x994]"), ("call", "dword ptr [edx + 0x8e8]")])
 
     def test_the_drum_docks_and_attaches_at_universal_ball_24_and_beats_on_the_strike_frames(self):
         self.assertEqual(self.at(0x6067c0, 0x6067ea, 0x60680f, 0x606819, 0x60684e,
@@ -305,17 +503,19 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("push", "3"), ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"),
                           ("call", "dword ptr [edx + 0x49c]")])
         self.assertEqual(int.from_bytes(self.read(0x794694 + 24 * 4, 4), "little"), 122)
+        # InitBabySprite sets controller 0x34 to 100. UpdateFudgers subtracts
+        # 0x33 to select group one, then calls MorphAddedBallz for that group.
+        self.assertEqual(self.at(0x5837d0, 0x5837d2, 0x5837d7, 0x5837e3, 0x5837ea,
+                                 0x4e6f16, 0x4e6f35, 0x4e6f56, 0x4e6f9e, 0x4e7023),
+                         [("push", "0x64"), ("mov", "eax, 0x34"), ("imul", "eax, eax, 0xb8"),
+                          ("lea", "ecx, [ecx + eax + 0x1d0]"), ("call", "0x4ae3f7"),
+                          ("mov", "dword ptr [ebp - 4], 0x34"), ("sub", "ecx, 0x33"),
+                          ("mov", "eax, dword ptr [edx + ecx*4 + 0xb9c]"),
+                          ("lea", "ecx, [eax + edx + 0x1d0]"), ("call", "0x48488c")])
         self.assertEqual(self.at(0x6059d5, 0x6059da, 0x6059df, 0x605a48, 0x606562, 0x6074ce, 0x6074d3, 0x607507),
                          [("push", "0x212"), ("push", "0x210"), ("call", "0x4f8f5f"),
                           ("add", "ecx, 0x221"), ("call", "0x626008"), ("push", "0x212"),
                           ("push", "0x210"), ("add", "eax, 0x219")])
-        groups, scripts, names, align = drum_groups(self.sources, self.master)
-        self.assertEqual(set(scripts), {"537", "540", "544", "546", "547"})
-        self.assertEqual(set(names), {"528", "529", "530"})
-        self.assertEqual([(a, b, len(frames)) for _, a, b, frames in groups],
-                         [(55, 55, 10), (55, 55, 14), (55, 55, 10), (4, 3, 26)])
-        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [5839, 5849])
-        self.assertEqual(groups[-1][-1][align][0], 1576)
 
     def test_the_saved_music_stage_selects_the_key_range_and_solo_actions(self):
         self.assertEqual(self.at(0x6059c3, 0x6059ef, 0x605a48, 0x6065c0, 0x6065df, 0x6065e1, 0x6065e3,
@@ -331,13 +531,6 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("push", "0x64"), ("push", "0x14"), ("push", "8"), ("push", "5"),
                           ("call", "0x4f9033"), ("push", "0x32"), ("mov", "dword ptr [eax + 0x5420], 0x1f9"),
                           ("push", "0x50"), ("and", "eax, 0xc"), ("add", "eax, 0x218"), ("add", "edx, 0x221")])
-        groups, scripts, names, commands = piano_groups(self.sources, self.master)
-        self.assertEqual({key: len(value) for key, value in scripts.items()},
-                         {"545": 1, "546": 7, "547": 3, "548": 1})
-        self.assertEqual([group[1:3] for group in groups[:2]], [(4, 53), (53, 4)])
-        self.assertEqual(set(names), {"505", "516", "517", "518"})
-        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [1040, 1049, 1058])
-        self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
 
     def test_hits_on_the_current_instrument_restart_one_timer_and_can_advance_a_beginner(self):
         self.assertEqual(self.at(0x5308c6, 0x5308cc, 0x5308e9, 0x5308f8, 0x530906, 0x606058, 0x606976,
@@ -398,6 +591,59 @@ class InstalledPlayMusicTests(unittest.TestCase):
                         if pushes and pushes[-1] == "0x22":
                             found.add(path.name)
         self.assertEqual(found, {"Drum.toy", "Floor Piano.toy"})
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltPlayMusicTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table(script_source(game))
+        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
+        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
+
+    def test_metascript_536_sits_without_the_cue_that_sounds_the_instrument(self):
+        # Metascript 536 looks at the instrument with cue 4 and plays action 3, and 537, the Drum's, action 2. Neither
+        # carries cue 6, and neither action carries a cue: they are single sequences of frames, action 3 in state 4.
+        self.assertIn(536, MUSIC_METASCRIPTS)
+        scripts = metascripts(self.sources, (536, 537))
+        for name, action in (("536", 3), ("537", 2)):
+            script, = scripts[name]
+            self.assertEqual(script[0], ["cueCode1", 4])
+            self.assertEqual({op[1] for op in script if op[0] == "playAction2"}, {action})
+            self.assertEqual({op[1] for op in script if op[0] == "cueCode1"}, {4})
+        for action in (2, 3):
+            self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
+                              for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
+        self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
+
+    def test_the_partner_uses_the_clapping_and_resting_actions_in_state_52(self):
+        self.assertEqual(metascripts(self.sources, (549,))["549"], [
+            [["startBlockLoop1", ["rand2", 1, 2]], ["playAction2", 547, 1], ["playAction2", 546, 1],
+             ["playAction2", 504, ["rand2", 1, 4]], ["playAction2", 525, ["rand2", 0, 1]], ["endBlock0"],
+             ["cueCode1", 23], ["playAction2", 546, 1], ["playAction2", 525, ["rand2", 0, 2]]]])
+        for number in (504, 525):
+            action = self.master.actions[number]
+            self.assertEqual((action.start_state, action.end_state), (52, 52))
+
+    def test_the_drum_strike_and_alignment_frames(self):
+        groups, scripts, names, align = drum_groups(self.sources, self.master)
+        self.assertEqual(set(scripts), {"537", "540", "544", "546", "547"})
+        self.assertEqual(set(names), {"528", "529", "530"})
+        self.assertEqual([(a, b, len(frames)) for _, a, b, frames in groups],
+                         [(55, 55, 10), (55, 55, 14), (55, 55, 10), (4, 3, 26)])
+        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [5839, 5849])
+        self.assertEqual(groups[-1][-1][align][0], 1576)
+
+    def test_the_floor_piano_solo_actions_and_cues(self):
+        groups, scripts, names, commands = piano_groups(self.sources, self.master)
+        self.assertEqual({key: len(value) for key, value in scripts.items()},
+                         {"545": 1, "546": 7, "547": 3, "548": 1})
+        self.assertEqual([group[1:3] for group in groups[:2]], [(4, 53), (53, 4)])
+        self.assertEqual(set(names), {"505", "516", "517", "518"})
+        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [1040, 1049, 1058])
+        self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
 
 
 if __name__ == "__main__":

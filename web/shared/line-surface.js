@@ -102,7 +102,7 @@ function walkEdge(a, b, visit) {
   }
 }
 
-export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = null }) {
+export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = null, transparent = false }) {
   validateEndpoints(a, b);
   const rgb = rgbColor(color);
   if (twitch !== null && (!twitch || !Number.isInteger(twitch.counter) ||
@@ -124,6 +124,8 @@ export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = nul
   if (viewport !== null && !nativeViewportContains({
     left, top, right: left + width, bottom: top + height,
   }, viewport)) return null;
+  // The game consumes a twitch sample even when the tip ink is transparent.
+  if (transparent) return null;
   validateSurfaceSize(width, height);
   const data = new Uint8ClampedArray(width * height * 4);
   walkEdge(a, b, (x, y) => {
@@ -184,9 +186,11 @@ export class NativeSurfaceLookups {
   }
 }
 
-function lineMaterial({ color, leftColor, rightColor, outline, lookup }) {
-  const fill = rgbColor(color), left = leftColor === null ? fill : rgbColor(leftColor);
-  const right = rightColor === null ? fill : rgbColor(rightColor);
+function lineMaterial({ color, leftColor, rightColor, outline, lookup, transparentIndex = null,
+  colorIndex, leftColorIndex, rightColorIndex }) {
+  const ink = (value, index) => transparentIndex !== null && index === transparentIndex ? [0, 0, 0, 0] : rgbColor(value);
+  const fill = ink(color, colorIndex), left = leftColor === null ? fill : ink(leftColor, leftColorIndex);
+  const right = rightColor === null ? fill : ink(rightColor, rightColorIndex);
   if (outline === -2) outline = leftColor === null && rightColor === null ? -1 : 0;
   if (![-1, 0, 1].includes(outline)) throw new Error("Native line outline must be -2 (automatic), -1, 0 or 1.");
   if (!(lookup instanceof NativeLineFuzzLookup)) throw new Error("Native lines require an initialized line-fuzz lookup.");
@@ -194,10 +198,18 @@ function lineMaterial({ color, leftColor, rightColor, outline, lookup }) {
 }
 
 export function rasterNativeLine({ color, leftColor = null, rightColor = null, outline = -2, lookup,
-  source = null, ...options }) {
-  const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
+  transparentIndex = null, colorIndex, textureColorIndex, leftColorIndex, rightColorIndex, source = null, ...options }) {
+  const material = lineMaterial({ color, leftColor, rightColor, outline, lookup,
+    transparentIndex, colorIndex: textureColorIndex ?? colorIndex, leftColorIndex, rightColorIndex });
   const geometry = nativeLineGeometry(options);
   if (!geometry) return null;
+  if (source !== null) {
+    validateTextureSource(source);
+    if (geometry.width > TILE_SIZE || geometry.height > TILE_SIZE) {
+      if (options.skipOversizedTexture) return null;
+      throw new Error("Native line texture window cannot fit inside the 256-pixel tile.");
+    }
+  }
   return { ...fillQuad(geometry, material, source),
     offsetX: geometry.left - options.a.x, offsetY: geometry.top - options.a.y };
 }
@@ -220,10 +232,6 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   const { width, height, fuzz } = geometry;
   let placement = null;
   if (source !== null) {
-    validateTextureSource(source);
-    if (width > TILE_SIZE || height > TILE_SIZE) {
-      throw new Error("Native line texture window cannot fit inside the 256-pixel tile.");
-    }
     placement = { x: Math.trunc((TILE_SIZE - width) / 2), y: Math.trunc((TILE_SIZE - height) / 2),
       width, height };
   }
@@ -260,8 +268,8 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   }
   if (outline === 1) {
     // This mode overlays straight, unfuzzed sides after the fuzzy fill.
-    walkEdge(vertices[0], vertices[3], (x, y) => pixel(x, y, left));
-    walkEdge(vertices[1], vertices[2], (x, y) => pixel(x, y, right));
+    if (left[3] !== 0) walkEdge(vertices[0], vertices[3], (x, y) => pixel(x, y, left));
+    if (right[3] !== 0) walkEdge(vertices[1], vertices[2], (x, y) => pixel(x, y, right));
   }
   return { width, height, data, placement };
 }

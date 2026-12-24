@@ -7,9 +7,9 @@ import {isNativeSeedFileName,nativeFamilyRoomToyFileKind} from './native-family-
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 import {NATIVE_GARMENT_RESOURCE_INVENTORY} from './native-garment-resource-inventory.js';
 import {caseTextRgb} from './browser-case-text-color.js';
-import {drainTrialScene} from './browser-asset-trial-cleanup.js';
+import {drainTrialScene,removeTrialToy} from './browser-asset-trial-cleanup.js';
 import {prepareDesktopAssetTrial,prepareDraftBreed} from './browser-asset-trial-files.js';
-import {openTrialScene,spawnTrialToy,removeTrialToy} from './browser-asset-trial-scene.js';
+import {openTrialScene,spawnTrialToy} from './browser-asset-trial-scene.js';
 
 // These primary sprites can be placed on the floor and removed with their
 // actor. Fixtures and toys with their own room state need separate setup.
@@ -143,6 +143,7 @@ export function createBrowserAssetTrial(context){
    await s.changing?.catch(()=>{});
    if(!s.scene)return;
    await atRest(async()=>{
+    let pending;
     try{
      try{
       // A client or the timeout can end a trial in the middle of a drag.
@@ -152,11 +153,11 @@ export function createBrowserAssetTrial(context){
        setNativeAlpoHolder(held.fieldc,world,0,0);
        if(held.fieldc)createNativeReferenceLink(world).assign(held,null);
       }
-      removeTrialToy(context,s.toy);
+      pending=removeTrialToy(context,s.toy);
      }
      finally{await s.pet?.close();}
     }finally{
-     try{await drainTrialScene(context,s.scene.area);world.global668e30.flag10=1;}
+     try{await drainTrialScene(context,s.scene.area,pending);world.global668e30.flag10=1;}
      finally{trialOverrides.clear();await s.unmount?.();}
     }
    });

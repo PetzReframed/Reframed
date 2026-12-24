@@ -17,10 +17,10 @@ function element(dataset, attributes = {}) {
   };
 }
 
-function kitchen({records = new Map(), second = false, placement, loose = false} = {}) {
+function kitchen({records = new Map(), second = false, placement, loose = false, largerOnly = false} = {}) {
   const timers = new Set(), sounds = [];
   const clock = {
-    setTimeout(fn, delay) { assert.equal(delay, 1000 / 14); timers.add(fn); return fn; },
+    setTimeout(fn, delay) { assert.equal(delay, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
     Math: {random: () => 0},
     localStorage: {getItem: key => records.get(key), setItem: (key, value) => records.set(key, value)},
@@ -53,6 +53,10 @@ function kitchen({records = new Map(), second = false, placement, loose = false}
     frames.push(element({toyFrame: group}, {x, y, width, height, display: visible ? null : "none"}));
   }
   const data = {room: "Kitchen", toyKind: "kitchen-magnet", magnet: loose ? "loose" : "fridge"};
+  if (largerOnly) {
+    data.largerOnly = "";
+    view.setAttribute("display", "none");
+  }
   if (placement) Object.assign(data, {placement, friction: "66", elasticity: "44"});
   const letter = element(data, {transform: loose ? "translate(0 80)" : "translate(-176 -190)"});
   Object.assign(letter, {
@@ -117,6 +121,63 @@ test("a press lifts the letter instead of opening the door and a fast release ca
   again.door(10);
   assert.equal(again.view.getAttribute("display"), null);
   assert.deepEqual(again.shown(), ["Stuck"]);
+});
+
+test("changing to the smaller house keeps the two Bs apart on the freezer and the floor", () => {
+  const first = kitchen();
+  first.press("pointerdown", 130, 120);
+  first.press("pointerup", 100, 25, 80);
+  first.door(100, 40);
+  const {records} = first;
+  records.set("babyz:Kitchen:toy:kitchen-magnet-b2", JSON.stringify({rect: [500, 642, 522, 658], stuck: false}));
+  const stuck = kitchen({records, largerOnly: true});
+  assert.equal(stuck.view.dataset.freezerShown, "shut");
+  assert.equal(stuck.view.getAttribute("display"), "none");
+  stuck.door(10, 40);
+  assert.equal(stuck.view.getAttribute("display"), null);
+  assert.equal(stuck.position(), first.position());
+  const loose = kitchen({records, largerOnly: true, second: true});
+  assert.equal(loose.view.getAttribute("display"), null);
+  assert.equal(loose.position(), "translate(201 307)");
+  assert.deepEqual(loose.shown(), ["RestingA"]);
+  loose.door(100);
+  assert.equal(loose.view.getAttribute("display"), null);
+  loose.press("pointerdown", 510, 650);
+  assert.equal(loose.scene.dataset.heldToy, loose.letter.id);
+});
+
+test("the smaller Kitchen leaves untouched or invalid letters hidden even after both doors close", () => {
+  for (const saved of [null, {stuck: true, rect: [0, 0, 1, 1]}, {stuck: "0", rect: [59, 25, 83, 56]}]) {
+    const records = new Map();
+    if (saved) records.set("babyz:Kitchen:toy:kitchen-magnet-b1", JSON.stringify(saved));
+    const k = kitchen({records, largerOnly: true});
+    assert.equal(k.view.getAttribute("display"), "none");
+    assert.equal(k.view.dataset.fridgeShown, undefined);
+    assert.equal(k.view.dataset.freezerShown, undefined);
+    k.door(100, 40);
+    k.door(10, 40);
+    k.door(100);
+    k.door(10);
+    assert.equal(k.view.getAttribute("display"), "none");
+    assert.equal(k.timers.size, 0);
+  }
+});
+
+test("restored cold doors hide letters according to their saved attachment", () => {
+  const k = kitchen();
+  k.press("pointerdown", 130, 120);
+  k.press("pointerup", 100, 25, 80);
+  k.door(100, 40);
+  const next = kitchen({records: k.records});
+  assert.equal(next.fridge.dataset.freezerOpen, "true");
+  assert.equal(next.view.dataset.freezerShown, "shut");
+  assert.equal(next.view.getAttribute("display"), "none");
+  next.door(10, 40);
+  assert.equal(next.view.getAttribute("display"), null);
+  next.door(100);
+  const last = kitchen({records: k.records});
+  assert.equal(last.fridge.dataset.open, "true");
+  assert.equal(last.view.getAttribute("display"), null);
 });
 
 test("the freezer's strips hide only its own letters and both doors can open at once", () => {

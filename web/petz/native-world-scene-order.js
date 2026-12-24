@@ -130,19 +130,24 @@ export function createNativeWorldSceneOrder(world) {
       }
     } catch { return false; } //diagnostics occur at their original live access
     const forced = (Number(force) & 255) !== 0;
-    //Keep the native adjacent comparison schedule: overlap constraints make
-    //this comparator nontransitive, so a general-purpose sort is incorrect.
-    //A pass without a swap leaves the rows as they were, so every later pass
-    //would compare the same pairs again and swap nothing.
+    // Overlap makes the comparison nontransitive. Keep native left-to-right
+    // passes, skipping only unchanged pairs on these fixed snapshots. A swap
+    // at i can affect i-1 next pass and i+1 immediately, even at the boundary.
+    let start = 1, end = count - 1;
     for (let pass = 0; pass < count; pass++) {
-      let swapped = false;
-      for (let i = 1; i < count; i++) {
+      let first = 0, last = 0;
+      for (let i = start; i <= end; i++) {
         const a = rows[i-1], b = rows[i];
-        if ((forced || a.dirty || b.dirty || !(a.left < b.right && a.top < b.bottom && a.right > b.left && a.bottom > b.top)) && a.depth > b.depth) {
-          rows[i-1] = b; rows[i] = a; swapped = true;
+        if (a.depth > b.depth && (forced || a.dirty || b.dirty || !(a.left < b.right && a.top < b.bottom && a.right > b.left && a.bottom > b.top))) {
+          rows[i-1] = b; rows[i] = a;
+          if (!first) first = i;
+          last = i;
+          if (i === end && end < count - 1) end++;
         }
       }
-      if (!swapped) break;
+      if (!last) break;
+      start = Math.max(1, first - 1);
+      end = last;
     }
     // The stores go to the vector's storage, not to the frame holding +0.
     const storage = vector.field0;

@@ -19,10 +19,10 @@ const supportedPaths=new Set([...NATIVE_TOY_RESOURCE_INVENTORY,...NATIVE_FAMILY_
 const text=bytes=>{const end=bytes.indexOf(0);if(end<0)throw Error('Cheat inventory requires terminated native names.');return String.fromCharCode(...bytes.subarray(0,end));};
 const key=bytes=>text(bytes).replaceAll('/','\\').toLowerCase();
 const nil=value=>value===null||value===0||value===undefined;
-// The native Case always puts starter toys back at load. Record explicit locks
-// separately, one bit per catalog ID below 15000. The 1875 bytes fit one native
-// option and commit with the Case inventory in the same world checkpoint.
-const LOCKS='Case Toy Locks',KEEP_DEFAULTS='Keep Default Toyz Unlocked',BYTES=15000/8;
+// Keep the existing lock bits for IDs below 15000. High toy IDs are signed
+// WORDs in LoadInfo. Split their bits at the 2048-byte native option limit.
+const LOCKS=[['Case Toy Locks',0,15000],['Case Toy Locks 32768',-32768,16384],['Case Toy Locks 49152',-16384,16384]];
+const KEEP_DEFAULTS='Keep Default Toyz Unlocked';
 const byName=new Intl.Collator('en',{sensitivity:'base',numeric:true});
 const toyName=row=>nativeAnsiDisplay(text(row.field102)||text(row.field202).split('\\').pop().replace(/\.toy$/i,''));
 export function createBrowserCheatInventory(world){
@@ -33,13 +33,16 @@ export function createBrowserCheatInventory(world){
  function locks(){
   if(nil(world.global6658d0))return null;
   if(owner!==world.global6658d0){
-   const storage=createNativeOptionStorage(world),bytes=new Uint8Array(BYTES),keep=Uint8Array.of(1);
-   storage.read(world.global6658d0,LOCKS,bytes,BYTES,3,1);
+   const storage=createNativeOptionStorage(world),keep=Uint8Array.of(1);
+   locked=new Set();
+   for(const [name,first,count] of LOCKS){
+    const bytes=new Uint8Array(count/8);
+    if(!storage.read(world.global6658d0,name,bytes,bytes.length,3,1))continue;
+    for(let i=0;i<bytes.length;i++)if(bytes[i])for(let j=0;j<8;j++)if(bytes[i]&(1<<j))locked.add(first+i*8+j);
+   }
    storage.read(world.global6658d0,KEEP_DEFAULTS,keep,1,3,1);
    keepDefaults=!!keep[0];
    starters=new Set((NATIVE_CASE_DEFAULT_TOYS[world.getShlGlobals().field278]??[]).map(path=>path.toLowerCase()));
-   locked=new Set();
-   for(let i=0;i<BYTES;i++)if(bytes[i])for(let j=0;j<8;j++)if(bytes[i]&(1<<j))locked.add(i*8+j);
    // An older save can have starter locks but no preference. Apply the default before the first Case draw.
    if(keepDefaults&&locked.size)unlockStarters();
    owner=world.global6658d0;
@@ -48,16 +51,19 @@ export function createBrowserCheatInventory(world){
  }
  world.nativeCaseToyLocks=locks;
  function saveLocks(){
-  const bytes=new Uint8Array(BYTES);
-  for(const id of locked)bytes[id>>3]|=1<<(id&7);
-  createNativeOptionWriting(world).write(owner,LOCKS,bytes,BYTES,3);
+  const storage=createNativeOptionWriting(world);
+  for(const [name,first,count] of LOCKS){
+   const bytes=new Uint8Array(count/8);
+   for(const id of locked)if(id>=first&&id<first+count)bytes[(id-first)>>3]|=1<<(id&7);
+   storage.write(owner,name,bytes,bytes.length,3);
+  }
  }
  function caseActor(){const value=world.global66ab54,heap=nativeRuntimeMemoryFor(value);if(nil(value)||!heap)return null;const actor=createNativeActorStorage(heap,heap.owner(value),'alpo');return isNativeCaseTable(actor.execution.field0)?actor:null;}
  function toys(){const result=[],seen=new Set();if(nil(world.global66a348))return result;const rows=nativeLoadInfoRows(world.global66a348);
   for(let i=0;i<(world.global66a34c|0);i++){const row=rows[i],path=key(row.field202),id=(row.field0<<16)>>16;
    // Case4e49f0 eligibility, restricted to implemented primary ToySprite exports.
    // The Case refuses the Hermit Crab (no away strip; petz/world/bugs/original/case-takes-a-hermit-crab-and-crashes.md), so it is never unlocked.
-   if(!(row.field314&2)||id<0||id>=15000||row.field308!==0||!(supportedPaths.has(path)||world.localCaseToys?.has(id))||path==='\\resource\\toyz\\hermit crab.toy'||seen.has(path))continue;
+   if(!(row.field314&2)||id===0||id===-1||id>=15000||row.field308!==0||!(id>0&&supportedPaths.has(path)||world.localCaseToys?.has(id))||path==='\\resource\\toyz\\hermit crab.toy'||seen.has(path))continue;
    seen.add(path);result.push(row);
   }return result;
  }

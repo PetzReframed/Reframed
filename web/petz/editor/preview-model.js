@@ -1,4 +1,5 @@
 import { encodeLnzText } from "./lnz-text.js";
+import { lnzNumberTokens } from "./lnz-fields.js";
 import { lnzSections, readBreedModule } from "../custom-breed-file.js";
 import { decodeRawFrameDirectory } from "../raw-frame-directory.js";
 import { decodeRawBallFrame } from "../raw-frame-data.js";
@@ -27,8 +28,8 @@ import { PetEditorRefusal } from "./pet-editor-refusal.js";
 // through the texture's own colour table, as the game's bitmap decode reads them (previewTextureSources). The two agree
 // on a texture whose pixels are not 0 or 255 and have the palette's own colours, as the coats that test compares do.
 // Only what the editor's renderer reads is made: the script-motion fields (default glue ball; frame headings are left
-// empty) and the native passes the editor does not turn on (head rotation, frame composition, shading, actor tilt,
-// depth order) are not, nor are the checks of their rows.
+// empty), frame composition and automatic tilt are omitted. Head turns, depth order and shading read the extra
+// key balls only on request so ordinary previews still accept definitions without those keys.
 // The errors are the server's sentences, each a refusal of the catalog (pet-editor-refusal.js:
 // petEditor.refusal.model.<code>) whose English message is that sentence; the editor's error line says it in the page's
 // words. A section's name, a texture's, a file's and the numbers are values; a word the sentence is made of (a life
@@ -40,11 +41,8 @@ const int32 = value => Number.isInteger(value) && value >= -2147483648 && value 
 const whole = value => value + 0;
 const title = word => word[0].toUpperCase() + word.slice(1);
 const rows = (sections, name) => sections.get(name) ?? [];
-// assets.py numbers: the numbers at the start of a row (the same rule lnz-fields.js reads its tokens by).
-const numbers = line => {
-  const prefix = /^[\s,\d.+-]+/.exec(line);
-  return prefix ? Array.from(prefix[0].matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/g), match => Number(match[0])) : [];
-};
+// assets.py numbers: the numbers at the start of a row.
+const numbers = (line, section) => Array.from(lnzNumberTokens(line, section), match => Number(match[0]));
 const MAX_DEFINITION = 262144;
 // Body categories 1 to 20 (the original's DAT_005aaaa0 order); category 16 has no named section.
 export const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left leg balls", "right hand balls",
@@ -82,11 +80,15 @@ export function previewDefinition(text, label, species) {
   return sections;
 }
 
-// textures.py individual: a saved row is "<path>.bmp <mode> 256 256"; the texture is the path's file name.
-export function previewTextureList(sections) {
+// Saved rows normally include 256 256. The player's loose rows can omit both dimensions,
+// as in native-lnz-texture-row.js, or specify a bounded tiling area.
+export function previewTextureList(sections, { looseTextures = false } = {}) {
+  const size = value => looseTextures ? /^\d{1,4}$/.test(value) && +value >= 1 && +value <= 1024 : value === "256";
   const definitions = rows(sections, "texture list").map(row => {
-    const parts = row.split(/\s+/);
-    if (parts.length !== 4 || parts[2] !== "256" || parts[3] !== "256" || parts[1].length > 3) {
+    // The native reader also accepts a comma between the two dimensions.
+    const parts = (looseTextures ? row.replace(/,\s*(?=\d+$)/, " ") : row).split(/\s+/);
+    const valid = looseTextures && parts.length === 2 || parts.length === 4 && size(parts[2]) && size(parts[3]);
+    if (!valid || parts[1].length > 3) {
       fail("model.textureFields");
     }
     const match = /^(\S+\.bmp)\s+(-?\d+)$/i.exec(`${parts[0]} ${parts[1]}`);
@@ -94,7 +96,12 @@ export function previewTextureList(sections) {
     const file = match[1].slice(Math.max(match[1].lastIndexOf("\\"), match[1].lastIndexOf("/")) + 1);
     const mode = Number(match[2]);
     if (mode < 0 || mode >= 150 || (mode >= 2 && mode < 10)) fail("model.remapMode", { mode });
-    return { name: file.slice(0, -4).toUpperCase(), mode };
+    const definition = { name: file.slice(0, -4).toUpperCase(), mode };
+    if (parts.length === 4 && (parts[2] !== "256" || parts[3] !== "256")) {
+      definition.width = Number(parts[2]);
+      definition.height = Number(parts[3]);
+    }
+    return definition;
   });
   if (definitions.length > 256) fail("model.textureCount");
   return definitions;
@@ -266,6 +273,63 @@ function addedAnatomySpecs(sections, baseCount) {
   return result;
 }
 
+// [Key Balls] as server/petz/assets.py _key_ball_references reads them: the master's rows, replaced by the definition's
+// when it has the section; the first number of each row is a base ball, or negative for none.
+function keyBalls(master, definition, count, slots) {
+  let references = slots.map(() => -1);
+  for (const sections of [master, definition]) {
+    const rows = sections.get('key balls');
+    if (!rows) continue;
+    references = slots.map(row => {
+      if (rows.length <= row) return -1;
+      const value = numbers(rows[row])[0];
+      if (!int32(value) || value >= count) throw Error('A [Key Balls] row is neither a base ball nor a negative none.');
+      return value;
+    });
+  }
+  return references;
+}
+// The head's members as server/petz/assets.py head_rotation_specs finds them: the base head balls, each added ball of a
+// head body area (its own column, else its parent's; a head ball added takes the area of the last line neighbour of
+// another area, lines read from the last), and the whisker ends.
+function headMembers(base, definition) {
+  const count = base.baseBallCount, categories = [...NATIVE_BASE_BODY_AREAS[base.species]];
+  (definition.get('add ball') ?? []).forEach((line, index) => {
+    const values = numbers(line), area = values[11], parent = base.attachments.balls[index]?.parent;
+    if (values.length < 13 || !Number.isInteger(area) || area < 0 || area > 20) throw Error('An added ball of the head needs a body area from 0 to 20.');
+    if (!Number.isInteger(parent) || parent < 0 || parent >= count + index) throw Error('An added ball of the head needs an earlier parent ball.');
+    categories.push(area || categories[parent]);
+  });
+  const lines = [...base.lines, ...base.attachments.lines];
+  for (let ball = count; ball < categories.length; ball++) {
+    if (categories[ball] !== 8) continue;
+    let area = 8;
+    for (let at = lines.length - 1; at >= 0; at--) {
+      const { start, end } = lines[at];
+      if (start !== ball && end !== ball) continue;
+      const other = start === ball ? end : start;
+      if (categories[other] !== 1 && categories[other] !== 8) area = categories[other];
+    }
+    categories[ball] = area;
+  }
+  const members = new Set(base.head.balls);
+  for (let ball = count; ball < categories.length; ball++) if (inHead(categories[ball])) members.add(ball);
+  for (const { end } of [...base.whiskers, ...base.attachments.whiskers]) members.add(end);
+  return [...members].sort((a, b) => a - b);
+}
+
+// Read these keys only for renderers that turn the head, sort balls by depth or shade the coat.
+export function previewPassSpecs(base, definition, masterSections) {
+  const count = base.baseBallCount, order = keyBalls(masterSections, definition, count, [0, 3, 6, 4, 5]), neck = keyBalls(masterSections, definition, count, [2])[0];
+  // Scalar LNZ fields use the signed decimal prefix of the first row.
+  const slope = definition.get("z shade slope")?.[0] ?? masterSections.get("z shade slope")?.[0];
+  const contrast = Number.parseInt(slope, 10) || 0;
+  if (!int32(contrast)) fail("model.integers", { section: "Z Shade Slope", count: 1 });
+  return { depthOrder: { headBall: order[0], mouthBalls: order.slice(1) },
+    shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8]), contrast },
+    headRotation: { pivot: neck >= 0 ? neck : null, balls: headMembers(base, definition) } };
+}
+
 // Head or feet enlargement: percentage and balance, the members (the body categories the area selects, after the
 // definition's own group rows from LNZ version 2 and its whisker ends), BHD sizes and the breed's size offsets.
 function enlargementSpecs(sections, species, sizes, area) {
@@ -365,7 +429,7 @@ function paintballSpecs(sections, ballCount, colors) {
     return colors[resolved];
   };
   return list.map(line => {
-    const row = numbers(line);
+    const row = numbers(line, "paint ballz");
     if (![11, 12].includes(row.length) || !row.every(Number.isFinite)) fail("model.paintValues");
     if (row.some((value, index) => (index < 2 || index >= 5) && !int32(value))) {
       fail("model.paintIntegers");
@@ -387,7 +451,7 @@ function paintballSpecs(sections, ballCount, colors) {
 
 // assets.py breed_geometry: balls (base, then added), omissions, Move as fixed shifts of the decoded frames (the base
 // frames the model keeps), Linez, whiskers and paint markings.
-function breedGeometry(sections, sizes, frames, colors) {
+function breedGeometry(sections, sizes, frames, colors, enableTransparency = false) {
   const rowValues = (section, line, minimum) => {
     const row = numbers(line);
     if (row.length < minimum || !row.every(Number.isFinite)) fail("model.rowValues", { section, minimum });
@@ -413,6 +477,7 @@ function breedGeometry(sections, sizes, frames, colors) {
   const balls = base.map((row, ball) => ({
     radius: Math.max(0, (sizes[ball] + row[5]) / 2),
     color: color(row[0]), colorIndex: nativeDefinitionColor(Math.trunc(row[0])), outlineColor: outlineColor(row[1], row[4]),
+    ...(enableTransparency && { outlineColorIndex: row[1] }),
     fuzz: row[3], outline: row[4], texture: row[7], visible: true, omitted: false, parent: null,
   }));
   for (const line of rows(sections, "add ball")) {
@@ -425,6 +490,7 @@ function breedGeometry(sections, sizes, frames, colors) {
       radius: Math.max(0, diameter / 2), sizeValue: row[10],
       color: color(row[4]), colorIndex: nativeDefinitionColor(Math.trunc(row[4])),
       outlineColor: outlineColor(row[5], row[9]), fuzz: row[7],
+      ...(enableTransparency && { outlineColorIndex: row[5] }),
       outline: row[9], texture: row.length >= 14 ? row[13] : -1,
       visible: row[12] === 0, omitted: false, parent, offset: row.slice(1, 4),
       addGroup: row[12], sizeReference: reference,
@@ -464,6 +530,7 @@ function breedGeometry(sections, sizes, frames, colors) {
       color: textureBall !== null ? balls[textureBall].color : color(row[3]),
       textureBall, colorIndex: nativeDefinitionColor(Math.trunc(row[3])),
       leftColor: color(row[4], true), rightColor: color(row[5], true),
+      ...(enableTransparency && { leftColorIndex: row[4], rightColorIndex: row[5] }),
       startWidth: row[6] / 100, endWidth: row[7] / 100, drawAfter, extra: row.slice(8),
     };
   });
@@ -481,10 +548,26 @@ function anatomyParameters(sections, species, sizes, ballCount, added) {
     thinFat: thinFatSpecs(sections, ballCount), projections: projectBallSpecs(sections, ballCount), added };
 }
 
+// native-lnz-loading.js reads one integer per line, replacing the master's whole list if the section is present.
+// The table has 512 slots even when the model draws only a subset of them.
+function applyNoTextureRotate(balls, adult, master) {
+  const list = adult.get("no texture rotate") ?? rows(master, "no texture rotate");
+  for (const [index, line] of list.entries()) {
+    const ball = Number.parseInt(line, 10) || 0;
+    if (index === 0 && ball === -1) {
+      for (const item of balls) item.noTextureRotate = true;
+      return;
+    }
+    if (ball < 0 || ball >= 512) fail("model.groupBall", { section: "No Texture Rotate" });
+    if (ball < balls.length) balls[ball].noTextureRotate = true;
+  }
+}
+
 // The compact individual model (individual_model without the four raw fields the raw-frame cache restores: raw frames,
 // frame rotations, frame flags and size changes). adult, juvenile and master are section maps; directory the decoded
 // species BHD, group the animation's BDT bytes, palette the breed's colours.
-export function assemblePreviewModel({ species, file, adult, juvenile, master, directory, group, animation, palette }) {
+export function assemblePreviewModel({ species, file, adult, juvenile, master, directory, group, animation, palette,
+  enableTransparency = false }) {
   const animations = directory.groups;
   if (!Number.isInteger(animation) || animation < 0 || animation >= animations.length) {
     fail("model.animation", { last: animations.length - 1 });
@@ -492,7 +575,7 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
   const sizes = directory.sizes;
   const frames = animations[animation].map(offset => decodeRawBallFrame(group, offset, sizes.length).points);
   if (!frames.length) fail("model.frames");
-  const geometry = breedGeometry(adult, sizes, frames, palette);
+  const geometry = breedGeometry(adult, sizes, frames, palette, enableTransparency);
   const count = geometry.baseBallCount, first = animation === 0 ? 0 : directory.groupEnds[animation - 1];
   const head = enlargementSpecs(adult, species, sizes, "head");
   const overrides = sizeOverrideSpecs(adult, geometry.balls.length);
@@ -507,10 +590,24 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
       ball.radius = Math.max(0, ball.sizeValue / 2 + (ball.sizeReference !== null ? balls[ball.sizeReference].radius : 0));
     }
   }
+  applyNoTextureRotate(balls, adult, master);
   const own = balls.slice(0, count), inBase = row => row.start < count && row.end < count;
+  function splitConnections(rows) {
+    const base = [], added = [], positions = [];
+    rows.forEach((row, index) => {
+      if (inBase(row)) base.push(row);
+      else {
+        added.push(row);
+        positions.push(index);
+      }
+    });
+    return [base, added, positions[0] < base.length ? positions : null];
+  }
+  const [lines, addedLines, linePositions] = splitConnections(geometry.lines);
+  const [whiskers, addedWhiskers, whiskerPositions] = splitConnections(geometry.whiskers);
   const model = {
     baseBallCount: count, geometryVersion: 2, breed: file.replace(/\.[^.]*$/, ""), species,
-    balls: own, lines: geometry.lines.filter(inBase), whiskers: geometry.whiskers.filter(inBase),
+    balls: own, lines, whiskers,
     paintballs: geometry.paintballs.filter(row => row.ball < count),
     frames: geometry.frames.map(frame => frame.slice(0, count)),
     frameHeadings: frames.map(() => null), animation, animationCount: animations.length, frameIds: null,
@@ -525,18 +622,23 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
       thinFat: thinFatSpecs(adult, geometry.balls.length) },
     moves: moveSpecs(adult, count), projections: projectBallSpecs(adult, geometry.balls.length),
     attachments: {
-      balls: balls.slice(count), lines: geometry.lines.filter(line => !inBase(line)),
-      whiskers: geometry.whiskers.filter(row => !inBase(row)), paintballs: geometry.paintballs.filter(row => row.ball >= count),
+      balls: balls.slice(count), lines: addedLines,
+      ...(linePositions && { linePositions }),
+      whiskers: addedWhiskers,
+      ...(whiskerPositions && { whiskerPositions }),
+      paintballs: geometry.paintballs.filter(row => row.ball >= count),
     },
   };
   // The juvenile definition is checked as a complete geometry of the same skeleton.
-  breedGeometry(juvenile, sizes, [frames[0]], palette);
+  const child = breedGeometry(juvenile, sizes, [frames[0]], palette);
   const adultAdded = addedAnatomySpecs(adult, sizes.length), juvenileAdded = addedAnatomySpecs(juvenile, sizes.length);
   model.ageScales = {
     scope: "partial-anatomy", adult: defaultScaleSpecs(adult), juvenile: defaultScaleSpecs(juvenile),
     anatomy: {
       adult: anatomyParameters(adult, species, sizes, sizes.length + adultAdded.length, adultAdded),
-      juvenile: anatomyParameters(juvenile, species, sizes, sizes.length + juvenileAdded.length, juvenileAdded),
+      juvenile: { ...anatomyParameters(juvenile, species, sizes, sizes.length + juvenileAdded.length, juvenileAdded),
+        baseFuzz: child.balls.slice(0, count).map(ball => ball.fuzz),
+        paintballs: child.paintballs.map(({ ball, sizePercent, direction, fuzz }) => ({ ball, sizePercent, direction, fuzz })) },
     },
   };
   return model;
@@ -596,23 +698,36 @@ function bitmapColors(layout) {
 
 // textures.py indexed_bitmap: an uncompressed 8-bit bitmap's palette indices, top row first.
 export function indexedBitmap(bytes) {
-  const layout = bitmapLayout(bytes), { width, height, view } = layout;
-  if (layout.planes !== 1 || layout.bits !== 8 || layout.compression !== 0 || width <= 0 || height === 0 ||
-      width * Math.abs(height) > 1024 * 1024 || layout.header !== 40) {
+  return readBitmap(bytes);
+}
+
+function readBitmap(bytes, texture = null) {
+  const layout = bitmapLayout(bytes), { view, width: columns } = layout, rows = Math.abs(layout.height);
+  const rgb = texture && layout.bits === 24;
+  if (texture && (columns > 1024 || rows > 1024)) fail("model.textureSize");
+  if (layout.planes !== 1 || (!rgb && layout.bits !== 8) || layout.compression !== 0 || columns <= 0 || !rows ||
+      columns * rows > 1024 * 1024 || layout.header !== 40) {
     fail("model.bitmap");
   }
-  const colors = bitmapColors(layout), rowCount = Math.abs(height), stride = (width + 3) & ~3;
-  const start = layout.file ? view.getUint32(10, true) : 40 + colors.length * 4;
-  if (start < layout.base + 40 + colors.length * 4 || start + stride * rowCount > bytes.length) {
-    fail("model.pixels");
+  const colors = rgb ? null : bitmapColors(layout), stride = (columns * (rgb ? 3 : 1) + 3) & ~3;
+  const header = layout.base + 40 + (colors?.length ?? 0) * 4;
+  const start = layout.file ? view.getUint32(10, true) : header;
+  if (start < header || start + stride * rows > bytes.length) fail("model.pixels");
+  // Native texture drawing clips a bottom-up DIB to the destination. The ball renderer
+  // samples at most the first 256 columns and bottom 256 rows, even for a larger BMP.
+  const width = texture ? Math.min(columns, texture.width ?? 256, 256) : columns;
+  const height = texture ? Math.min(rows, texture.height ?? 256, 256) : rows;
+  const indices = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const at = start + (layout.height > 0 ? height - 1 - y : rows - height + y) * stride;
+    if (rgb) {
+      for (let x = 0, p = at; x < width; x++, p += 3) {
+        indices[y * width + x] = texture.nearest(bytes[p], bytes[p + 1], bytes[p + 2]);
+      }
+    } else indices.set(bytes.subarray(at, at + width), y * width);
   }
-  const indices = new Uint8Array(width * rowCount);
-  for (let y = 0; y < rowCount; y++) {
-    const at = start + (height > 0 ? rowCount - 1 - y : y) * stride;
-    indices.set(bytes.subarray(at, at + width), y * width);
-  }
-  if (indices.some(value => value >= colors.length)) fail("model.pixelIndex");
-  return { width, height: rowCount, indices, colors };
+  if (colors && indices.some(value => value >= colors.length)) fail("model.pixelIndex");
+  return { width, height, indices, colors };
 }
 
 // assets.py breed_palette: the colours of the breed module's first 8-bit bitmap, in the module's resource order.
@@ -651,6 +766,15 @@ export function textureRemaps(mode) {
   return remaps;
 }
 
+// The same 12-bit lookup serves RGB coats and indexed colours outside the breed palette.
+const bgr = color => [5, 3, 1].map(at => parseInt(color.slice(at, at + 2), 16));
+function texturePaletteLookup(palette) {
+  const tables = new Uint8Array(1024);
+  palette.forEach((color, index) => tables.set(bgr(color), index * 4));
+  const { lookup } = createNativeBitmapPaletteTables(tables);
+  return (blue, green, red) => lookup[((blue & 0xf0) << 4) | (green & 0xf0) | (red >>> 4)];
+}
+
 // A texture's pixels as the game reads them, through the texture's own colour table (native-texture-codec.js decode,
 // 4376e0, which the texture load 4919a0 reaches through 4361b0): a pixel keeps its index where the table's colour is
 // the palette's. Pixel 0, pixel 255 and every pixel of another colour take the palette's nearest colour (the lookup
@@ -658,16 +782,10 @@ export function textureRemaps(mode) {
 // Petz 5's COTTONWHITE, the white bunny's coat, has a table of its own. Its specks are pixel 64, pale grey in that
 // table, which the game reads as palette 11. Read raw, 64 is in the game palette's orange band. Its white, pixel 0, is
 // read as 245.
-function gameTextureIndices(indices, colors, palette) {
-  // A colour "#rrggbb" as the blue, green and red bytes of a Windows colour table entry.
-  const bgr = color => [5, 3, 1].map(at => parseInt(color.slice(at, at + 2), 16));
-  const tables = new Uint8Array(1024);
-  palette.forEach((color, index) => tables.set(bgr(color), index * 4));
-  const { lookup } = createNativeBitmapPaletteTables(tables);
+function gameTextureIndices(indices, colors, palette, nearest) {
   const read = colors.map((color, index) => {
     if (index !== 0 && index !== 255 && color === palette[index]) return index;
-    const [blue, green, red] = bgr(color);
-    return lookup[((blue & 0xf0) << 4) | (green & 0xf0) | (red >>> 4)];
+    return nearest(...bgr(color));
   });
   return indices.map(index => read[index]);
 }
@@ -677,6 +795,7 @@ function gameTextureIndices(indices, colors, palette) {
 // reads them (gameTextureIndices) against palette, the breed's colours.
 export function previewTextureSources(requests, definitions, bitmaps, palette) {
   const sources = new Map(), remaps = new Map();
+  let nearest;
   for (const [index] of requests) {
     if (sources.has(index)) continue;
     const { name, mode } = definitions[index];
@@ -685,10 +804,10 @@ export function previewTextureSources(requests, definitions, bitmaps, palette) {
     if (found.some(bytes => bytes.length !== found[0].length || bytes.some((value, at) => value !== found[0][at]))) {
       fail("model.textureAmbiguous", { name });
     }
-    const { width, height, indices, colors } = indexedBitmap(found[0]);
-    if (width > 256 || height > 256) fail("model.textureSize");
+    nearest ??= texturePaletteLookup(palette);
+    const { width, height, indices, colors } = readBitmap(found[0], { ...definitions[index], nearest });
     if (!remaps.has(mode)) remaps.set(mode, textureRemaps(mode));
-    sources.set(index, { width, height, indices: gameTextureIndices(indices, colors, palette),
+    sources.set(index, { width, height, indices: colors ? gameTextureIndices(indices, colors, palette, nearest) : indices,
       remaps: remaps.get(mode) });
   }
   return sources;
@@ -701,7 +820,8 @@ export function previewTextureSources(requests, definitions, bitmaps, palette) {
 // text. missingTextures: "refuse" (the editor's: a texture none of the breed's modules holds is the model.textureMissing
 // refusal) or "undrawn" (port tool, tools/petz/pet_picture: as the game draws a ball whose texture did not load, without
 // it, in its colour, native-lnz-textures.js reportNativeLnzTextureLoadFailure); the load names those it left out.
-export function createPreviewModels(source, { missingTextures = "refuse", paletteOverride = null } = {}) {
+export function createPreviewModels(source, { missingTextures = "refuse", paletteOverride = null,
+  looseTextures = false, enableTransparency = false } = {}) {
   if (typeof source !== "function") throw new TypeError("The editor's preview requires the game's resources.");
   if (missingTextures !== "refuse" && missingTextures !== "undrawn") {
     throw new TypeError("The editor's preview requires a missing-texture mode.");
@@ -719,7 +839,8 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     const species = breed?.species;
     if (species !== "cat" && species !== "dog") fail("model.breedSpecies");
     const definitions = { adult: previewDefinition(adult, "adult", species), juvenile: previewDefinition(juvenile, "juvenile", species) };
-    const textures = previewTextureList(definitions.adult), names = [...new Set(textures.map(texture => texture.name))];
+    const textures = previewTextureList(definitions.adult, { looseTextures });
+    const names = [...new Set(textures.map(texture => texture.name))];
     const kind = species.toUpperCase();
     const answer = await read(breed, { module: !palettes.has(breed.id), resources: [
       { type: "BHD", name: kind }, { type: "BDT", name: `${kind}${animation}` }, { type: "LNZ", name: `${kind}MASTER` },
@@ -746,7 +867,8 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     // and a definition without [Eyes] is refused by the eyes' own check (model.eyeRows).
     const masterBytes = found.get(`LNZ:${kind}MASTER`)?.[1];
     const group = library("BDT", `${kind}${animation}`), master = masterBytes ? lnzSections(masterBytes) : new Map();
-    const assembled = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette });
+    const assembled = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette,
+      enableTransparency });
     const bitmaps = new Map(names.map(name => [name, found.get(`BMP:${name}`) ?? []]));
     const lacking = new Set(missingTextures === "undrawn"
       ? textures.flatMap(({ name }, index) => bitmaps.get(name).some(bytes => bytes instanceof Uint8Array) ? [] : [index]) : []);
@@ -756,13 +878,15 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
         paintballs: assembled.attachments.paintballs.map(bare) } } : assembled;
     const requests = previewTextureRequests(compact, textures.length);
     const textureSources = previewTextureSources(requests, textures, bitmaps, originalPalette);
+    if (enableTransparency) for (const tile of textureSources.values()) tile.transparentIndex = 253;
     const groups = new Map([[animation, group]]);
     const resources = createNativeLiveRawResources({ actor: compact, rootKey: `${species}-individual-original`, species,
       directoryBytes, groups });
     const { model: base } = materializeNativeIndividualFrames(compact, resources, groups, { signal });
     const pixels = new Map(requests.map(([index, color]) =>
       [`${index}:${color}`, remapIndividualTexture(textureSources.get(index), color, palette)]));
-    return { base, pixels, textureSources, missingTextures: [...new Set([...lacking].map(index => textures[index].name))] };
+    return { base, pixels, textureSources, nativePasses: () => previewPassSpecs(base, definitions.adult, master),
+      missingTextures: [...new Set([...lacking].map(index => textures[index].name))] };
   }
   return Object.freeze({ load });
 }

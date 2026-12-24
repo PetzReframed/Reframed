@@ -662,8 +662,38 @@ def _key_ball_references(master: dict[str, list[str]], sections: dict[str, list[
     return references
 
 
+def _lnz_integer_prefix(line: str) -> int:
+    prefix = re.match(r"[+-]?[0-9]+", line.lstrip())
+    if not prefix:
+        return 0
+    try:
+        value = int(prefix[0])
+    except ValueError as error:
+        raise AssetError("LNZ integer outside signed 32-bit range") from error
+    if not -(1 << 31) <= value < (1 << 31):
+        raise AssetError("LNZ integer outside signed 32-bit range")
+    return value
+
+
 def shading_specs(master: dict[str, list[str]], sections: dict[str, list[str]], ball_count: int) -> dict:
-    return {"referenceBalls": _key_ball_references(master, sections, ball_count, (1, 8), "shading")}
+    result = {"referenceBalls": _key_ball_references(master, sections, ball_count, (1, 8), "shading")}
+    slope = sections.get("z shade slope") or master.get("z shade slope")
+    if slope:
+        result["contrast"] = _lnz_integer_prefix(slope[0])
+    return result
+
+
+def texture_rotation_locks(master: dict[str, list[str]], sections: dict[str, list[str]]) -> set[int]:
+    lines = sections.get("no texture rotate", master.get("no texture rotate", []))
+    locked = set()
+    for index, line in enumerate(lines):
+        ball = _lnz_integer_prefix(line)
+        if index == 0 and ball == -1:
+            return set(range(512))
+        if not 0 <= ball < 512:
+            raise AssetError("Invalid texture rotation ball index")
+        locked.add(ball)
+    return locked
 
 
 def actor_tilt_specs(master: dict[str, list[str]], sections: dict[str, list[str]], ball_count: int) -> dict:
@@ -836,6 +866,24 @@ def added_anatomy_specs(
     return result
 
 
+def _paint_numbers(line: str) -> list[float]:
+    if not re.search(r"[\d.][eE]", line):
+        return numbers(line)
+    # Match the native double scanner's 27-byte limit for the three normals.
+    if re.search(r"^\s*,|,\s*,", line):
+        return []
+    values = []
+    for token in re.finditer(r"[^\s,]+", line):
+        text = token[0]
+        if 2 <= len(values) < 5:
+            if len(text) >= 28 or not re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", text):
+                return []
+        elif len(values) >= 12 or not re.fullmatch(r"[-+]?\d+", text):
+            return []
+        values.append(float(text))
+    return values
+
+
 def paintball_specs(sections: dict[str, list[str]], ball_count: int, colors: list[str]) -> list[dict]:
     rows = sections.get("paint ballz", [])
     if len(rows) > 512:
@@ -851,7 +899,7 @@ def paintball_specs(sections: dict[str, list[str]], ball_count: int, colors: lis
         return colors[resolved]
 
     for line in rows:
-        row = numbers(line)
+        row = _paint_numbers(line)
         if len(row) not in (11, 12) or not all(math.isfinite(value) for value in row):
             raise AssetError("Paint Ballz requires 11 or 12 finite values per marking")
         if any(not row[i].is_integer() or not -(1 << 31) <= row[i] < (1 << 31)
@@ -1250,8 +1298,13 @@ class AssetStore:
         head = head_specs(sections, model["species"], sizes)
         overrides = size_override_specs(sections, len(model["balls"]))
         balls = model["balls"]
-        if overrides:
+        locked = texture_rotation_locks(master, sections)
+        if overrides or locked:
             balls = [dict(ball) for ball in balls]
+            for index in locked:
+                if index < len(balls):
+                    balls[index]["noTextureRotate"] = True
+        if overrides:
             for row in overrides:
                 ball = row["ball"]
                 if ball < count:
@@ -1263,9 +1316,21 @@ class AssetStore:
                 reference = ball["sizeReference"]
                 ball["radius"] = max(0, ball["sizeValue"] / 2 +
                                      (balls[reference]["radius"] if reference is not None else 0))
+        def split_connections(rows):
+            base, added, positions = [], [], []
+            for index, row in enumerate(rows):
+                if row["start"] < count and row["end"] < count:
+                    base.append(row)
+                else:
+                    added.append(row)
+                    positions.append(index)
+            return base, added, positions if positions and positions[0] < len(base) else None
+
+        lines, added_lines, line_positions = split_connections(model["lines"])
+        whiskers, added_whiskers, whisker_positions = split_connections(model["whiskers"])
         return {**model, "palette": colors, "balls": balls[:count],
-                "lines": [line for line in model["lines"] if line["start"] < count and line["end"] < count],
-                "whiskers": [row for row in model["whiskers"] if row["start"] < count and row["end"] < count],
+                "lines": lines,
+                "whiskers": whiskers,
                 "paintballs": [row for row in model.get("paintballs", []) if row["ball"] < count],
                 "frames": [frame[:count] for frame in model["frames"]], "frameRotations": rotations,
                 "rawFrames": raw_frames, "resourceFrameIds": resource_frame_ids,
@@ -1293,8 +1358,10 @@ class AssetStore:
                 "projections": project_ball_specs(sections, len(model["balls"])),
                 "attachments": {
                     "balls": balls[count:],
-                    "lines": [line for line in model["lines"] if line["start"] >= count or line["end"] >= count],
-                    "whiskers": [row for row in model["whiskers"] if row["start"] >= count or row["end"] >= count],
+                    "lines": added_lines,
+                    **({"linePositions": line_positions} if line_positions else {}),
+                    "whiskers": added_whiskers,
+                    **({"whiskerPositions": whisker_positions} if whisker_positions else {}),
                     "paintballs": [row for row in model.get("paintballs", []) if row["ball"] >= count],
                 },
                 "limitations": [
@@ -1338,7 +1405,7 @@ class AssetStore:
         sizes = model["sizing"]["baseSizes"]
         # Saved juvenile LNZ is complete; unlike stock partial definitions its
         # Ballz Info supplies its own size offsets rather than adult inheritance.
-        breed_geometry(juvenile, sizes, [model["rawFrames"][0]], self.breed_palette(breed_id))
+        child = breed_geometry(juvenile, sizes, [model["rawFrames"][0]], self.breed_palette(breed_id))
         adult_added = added_anatomy_specs(adult, len(sizes))
         juvenile_added = added_anatomy_specs(juvenile, len(sizes))
         count = len(sizes) + len(adult_added)
@@ -1350,6 +1417,10 @@ class AssetStore:
                 "juvenile": self._anatomy_parameters(juvenile, species, sizes,
                                                    len(sizes) + len(juvenile_added), juvenile_added)},
         }
+        coat = model["ageScales"]["anatomy"]["juvenile"]
+        coat["baseFuzz"] = [ball["fuzz"] for ball in child["balls"][:len(sizes)]]
+        coat["paintballs"] = [{key: mark[key] for key in ("ball", "sizePercent", "direction", "fuzz")}
+                              for mark in child["paintballs"]]
         model["source"]["appearance"] = "individual-saved-lnz"
         return model, adult.get("texture list", [])
 

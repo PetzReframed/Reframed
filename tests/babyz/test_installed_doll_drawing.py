@@ -26,7 +26,7 @@ DOLLS = tuple(sorted(ALL_DOLLS))
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the live dolls.")
 @unittest.skipUnless(NODE, "Node.js draws the converted dolls with web/babyz/ball-model-drawing.mjs")
-class InstalledDollDrawingTests(unittest.TestCase):
+class RebuiltDollDrawingTests(unittest.TestCase):
     def test_the_live_dolls_match_the_prepared_pictures_of_their_resting_frame(self):
         game = Path(GAME_DIR)
         # The pictures take the Nursery backdrop's palette, as the page does.
@@ -47,6 +47,13 @@ class InstalledDollDrawingTests(unittest.TestCase):
         self.assertEqual(set(data["models"]), set(DOLLS))
         self.assertEqual(data["actions"][6][-1], 411)
         self.assertEqual(data["actions"][14][-1], 437)
+        for name, model in data["models"].items():
+            with self.subTest(name=name):
+                if name == "Big Teddy Bear":
+                    self.assertFalse(model["attached"])
+                else:
+                    self.assertEqual(model["attached"][0], [2, -20, 0, 0])
+                    self.assertFalse(model["balls"][18]["shown"])
         script = """
 import {readFileSync} from "node:fs";
 import {playableDollFrame} from "./web/babyz/live-models.mjs";
@@ -60,6 +67,7 @@ for (const [name, model] of Object.entries(data.models)) {
       if (seen.has(number)) continue;
       seen.add(number);
       const {frame, count} = playableDollFrame(doc, data, {name, action, index, yaw: (number << 24) >> 24});
+      if (model.attached.length && !/^-?[0-9]+,-?[0-9]+$/.test(frame["data-baby-hold"])) throw Error(name + " grip " + number);
       if (sequence.length !== count || !frame.innerHTML.includes("<path") ||
           !frame["data-hold"].split(",").every(n => Number.isFinite(+n))) throw Error(name + " frame " + number);
     }
@@ -75,6 +83,18 @@ console.log(JSON.stringify(resting));
         for toy in DOLLS:
             with self.subTest(toy=toy):
                 self.assertEqual(records[toy], doll_model(game, colors, toy)["frame"])
+
+    def test_the_live_rattle_matches_the_loose_toy_at_rest_and_upright(self):
+        game = Path(GAME_DIR)
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        model = toy_model(module, colors, "Rattle", toy_materials(module, colors, "RATTLE", "Rattle", -64))
+        poses = posed_3d_toys(game, colors, "Rattle", (-64, 0))
+        for live, pose in zip(live_pictures([model, {**model, "roll": 0}]), poses, strict=True):
+            self.assertEqual(tuple(live["bounds"]), pose["bounds"])
+            self.assertEqual(live["pixels"], prepared_picture(pose["shapes"]))
+            grip = next(ball for ball in live["balls"] if ball[0] == 0)
+            self.assertEqual(tuple(grip[1:3]), pose["points"][0])
 
     def test_the_rattle_and_the_spoon_are_outlined_and_the_milk_bottle_is_not(self):
         # Their modules set both outline bytes of the ball state, as Sprite_Doll's code does for a doll, and the Milk

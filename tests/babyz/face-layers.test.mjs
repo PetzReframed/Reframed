@@ -237,23 +237,27 @@ test("the seated baby's place names the layers of each frame of a spoonful", () 
   // An update: the frame it shows, the layers the place names as the frame is shown, and those at the update's end.
   const update = () => [baby.tick(), baby.shown.at(-1)[1], baby.room.dataset.layers];
   // The 7th update opens the mouth and bites at once, so the mouth asks for the bite's script before the open
-  // mouth's intro could start. The first chew is pushed at the update's end, and its first frame is its reference.
+  // mouth's intro could start. The first chew waits for the next update.
   assert.deepEqual(update(), ["spoon-bite-0", REST, REST]);
   assert.deepEqual([mouth.requested, brows.requested], [57, 64]);
-  assert.deepEqual(Array.from({length: 6}, update), [
-    // The chew's frames lie on slot 0, before the mouth's and the brows'.
-    ["spoon-bite-1", "700:701 " + REST, "700:701 " + REST],
-    // The chew's last frame is shown, and the next chew's first frame replaces it at the update's end. The brows
-    // start the outro of their rest type.
-    ["chair-sit-0", "700:702 " + REST, REST],
-    // The rest mouth's script has ended and the bite's follows. The outro's last frame is the brows' reference.
-    ["chair-sit-1", "700:701 900:901", "700:701 900:901"],
-    // The intro and then the loop of the brows' layer 3.
-    ["chair-sit-0", "700:702 900:901 800:802", "900:901 800:802"],
+  assert.equal(baby.state.bite.chews, 4);
+  assert.deepEqual(Array.from({length: 9}, update), [
+    // A chew's first frame is its reference. On slot 0 the next two precede the mouth's and the brows'.
+    ["spoon-bite-1", REST, REST],
+    ["chair-sit-0", "700:701 " + REST, "700:701 " + REST],
+    // The bite's mouth follows the rest mouth. The brows' outro ends on their reference frame.
+    ["chair-sit-1", "700:702 900:901", "700:702 900:901"],
+    // All three frames of each remaining chew stay through the end of their update.
+    ["chair-sit-0", "900:901 800:802", "900:901 800:802"],
     ["chair-sit-1", "700:701 900:901 800:803", "700:701 900:901 800:803"],
-    // The last chew swallows: the swallow's first frame replaces the chew's last, and the mouth asks for its rest.
-    ["chair-sit-0", "700:702 900:901 800:803", "710:711 900:901 800:803"],
+    ["chair-sit-0", "700:702 900:901 800:803", "700:702 900:901 800:803"],
+    ["chair-sit-1", "900:901 800:803", "900:901 800:803"],
+    ["chair-sit-0", "700:701 900:901 800:803", "700:701 900:901 800:803"],
+    ["chair-sit-1", "700:702 900:901 800:803", "700:702 900:901 800:803"],
   ]);
+  assert.equal(baby.state.bite.chews, 1);
+  assert.deepEqual(baby.of("meal"), []);
+  assert.deepEqual(update(), ["chair-sit-0", "710:711 900:901 800:803", "710:711 900:901 800:803"]);
   assert.equal(mouth.requested, 50);
   assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
   // The bite cleared the expression, which comes back once the mouth no longer asks for the bite's script. The brows
@@ -273,7 +277,7 @@ test("a bite closes the baby's eyes at four chances in five, and the completed a
   // The mouth that opens for the food asks for normal eyes. The bite's draw for the eyes follows the chew count's: word
   // 316 (79) closes them, word 320 (80) leaves them open.
   for (const [word, asks] of [[316, ["normal", "closed", "normal"]], [320, ["normal"]]]) {
-    const baby = seatedBaby({words: [0, 0, word, 4, 0, 0, 0, 0, 0]});
+    const baby = seatedBaby({words: [0, 0, word, 4, 0, 0, 0]});
     baby.hold([150, 85], "banana-food-jar");
     const seen = [];
     for (let update = 5; update <= 13; update++) {
@@ -288,10 +292,10 @@ test("a bite closes the baby's eyes at four chances in five, and the completed a
 });
 
 test("a page without layer frames gives the baby's place no layers", () => {
-  const baby = seatedBaby({face: false, words: [0, 0, 0, 4, 0, 0, 0, 0, 0]});
+  const baby = seatedBaby({face: false, words: [0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0]});
   assert.equal(baby.state.face, null);
   baby.hold([150, 85], "banana-food-jar");
-  for (let update = 5; update <= 13; update++) baby.tick();
+  for (let update = 5; update <= 17; update++) baby.tick();
   assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
   assert.equal("layers" in baby.room.dataset, false);
 });
@@ -360,7 +364,7 @@ test("a lift shuts an open mouth but a baby with a bite keeps chewing until the 
   // Lift the baby at the second frame of a chew. Its first pickup frame keeps that pose and the bite's mouth.
   const chewing = seatedBaby({words: [0, 0, 0, 4, 0]});
   chewing.hold([150, 85], "banana-food-jar");
-  for (let update = 5; update <= 8; update++) chewing.tick();
+  for (let update = 5; update <= 9; update++) chewing.tick();
   assert.equal(chewing.room.dataset.layers, "700:701 " + REST);
   assert.equal(chewing.state.face.mouth.requested, 57);
   chewing.hold(null);
@@ -369,7 +373,7 @@ test("a lift shuts an open mouth but a baby with a bite keeps chewing until the 
   assert.equal(chewing.room.dataset.layers, "700:701 " + REST);
   assert.equal(chewing.state.face.mouth.requested, 57);
   chewing.words.push(0, 0, 0);
-  for (let i = 0; i < 4; i++) chewing.tick();
+  for (let i = 0; i < 7; i++) chewing.tick();
   assert.deepEqual(chewing.of("meal"), []);
   assert.equal(chewing.state.face.mouth.requested, 57);
   chewing.tick();

@@ -75,6 +75,24 @@ class InstalledLocomotionTests(unittest.TestCase):
         self.assertEqual(self.at(0x5639a8, 0x5639c0, 0x5639cf), [("cmp", "edx, 2"), ("cmp", "edx, 0x19"),
                                                                  ("push", "4")])
 
+    def test_mode_9_watches_the_instrument_while_crawling_to_a_separate_point(self):
+        # Plan 26 stores the instrument for the eyes and gives LocomoteToSprite1 the location sprite.
+        self.assertEqual(self.at(0x571bea, 0x571bf1, 0x571bff, 0x571c0c, 0x571c1e, 0x571c27, 0x52c378),
+                         [("mov", "ecx, dword ptr [eax + 0x14]"), ("add", "ecx, 0x4684"),
+                          ("mov", "dword ptr [edx + 0x462c], 9"), ("mov", "ecx, dword ptr [eax + 0x53dc]"),
+                          ("push", "edx"), ("call", "dword ptr [edx + 0x7ec]"), ("add", "eax, 0x4674")])
+        # State 33 measures toward +0x4680. On entry and after a stride DoLocomoteHeadTracking
+        # gives SetHeadTracking the sprite at +0x4690, so the gaze follows a moving instrument.
+        self.assertEqual(self.at(0x56178b, 0x5617da, 0x56357e, 0x564659, 0x5646b0, 0x5646cd, 0x5646d7),
+                         [("call", "dword ptr [edx + 0x6dc]"), ("mov", "eax, dword ptr [edx + 0x4680]"),
+                          ("call", "dword ptr [edx + 0x6dc]"), ("mov", "ecx, dword ptr [eax + 0x4690]"),
+                          ("mov", "eax, dword ptr [edx + 0x4690]"), ("push", "1"), ("call", "dword ptr [eax + 0x13c]")])
+        # Even within 200 an untired crawler in mode 9 takes action 72 and skips the short-stride draw.
+        self.assertEqual(self.at(0x5631ad, 0x5631b4, 0x5631b6, 0x5631c4, 0x5631c6, 0x5631d0, 0x5631d2),
+                         [("cmp", "dword ptr [eax + 0x462c], 9"), ("jne", "0x5631d2"),
+                          ("mov", "ecx, dword ptr [ebp - 0x150]"), ("jne", "0x5631d2"),
+                          ("mov", "dword ptr [ebp - 0x378], 0x48"), ("jmp", "0x5631ff"), ("call", "dword ptr [0x6c842c]")])
+
     def test_state_33_uses_the_last_stop_and_fails_the_instrument_approach(self):
         # HandleDodging resets the current stop. The secondary link at 0x5210 needs only the projected x test.
         # The primary link at 0x5200 and current side at 0x51f0 need a stop. The draw side at 0x5218 can outlast it.
@@ -237,16 +255,219 @@ class InstalledLocomotionTests(unittest.TestCase):
                          [("fdiv", "qword ptr [0x6ce238]"), ("push", "0x64"), ("call", "0x4ae5f2"),
                           ("call", "dword ptr [edx + 0x9d8]")])
         # A control sprite: a baby that cannot crawl fails the step, one that can plays 384.
-        self.assertEqual(self.at(0x5630ac, 0x5630ee, 0x563104, 0x56317f),
-                         [("mov", "edx, dword ptr [ecx + 0x39fc]"), ("push", "4"), ("call", "dword ptr [edx + 0x5c]"),
-                          ("mov", "dword ptr [ecx + 0x4668], 0x180")])
-        # A crawler: 72 beyond 200 in mode other than 9 without the tired draw, otherwise 15 at 99 percent and 71.
+        self.assertEqual(self.at(0x5630ac, 0x5630ec, 0x5630ee, 0x563104, 0x56317a, 0x56317f, 0x563189),
+                         [("mov", "edx, dword ptr [ecx + 0x39fc]"), ("jne", "0x56316d"), ("push", "4"),
+                          ("call", "dword ptr [edx + 0x5c]"), ("je", "0x56318e"),
+                          ("mov", "dword ptr [ecx + 0x4668], 0x180"), ("jmp", "0x563226")])
+        # GetNearestActionForCorePose uses lift 18 and sitting action 262 in both holding states.
+        self.assertEqual([self.read(0x59450a + state - 2, 1) for state in (7, 31)], [b"\x02"] * 2)
+        self.assertEqual(struct.unpack("<I", self.read(0x5944d2 + 2 * 4, 4))[0], 0x59435c)
+        self.assertEqual(self.at(0x59435c, 0x594362, 0x59436c, 0x594372),
+                         [("cmp", "dword ptr [ebp + 8], 1"), ("mov", "eax, 0x12"),
+                          ("cmp", "dword ptr [ebp + 8], 0"), ("mov", "eax, 0x106")])
+        # A crawler takes the longer stride if past 200 or in mode 9 and the tired draw failed.
+        # A short stride draws 15 at 99 percent and 71 otherwise.
+        self.assertEqual((self.double(0x6ce238), self.double(0x6caee8)), (64.0, 1.0))
+        self.assertEqual(self.at(0x562ff5, 0x563047, 0x563054, 0x56309a, 0x5631a8, 0x5631b4, 0x5631c4),
+                         [("sub", "eax, 0x40"), ("fadd", "qword ptr [0x6caee8]"),
+                          ("mov", "dword ptr [ebp - 0x154], eax"), ("cmp", "edx, dword ptr [ebp - 0x2ec]"),
+                          ("jg", "0x5631b6"), ("jne", "0x5631d2"), ("jne", "0x5631d2")])
         self.assertEqual(self.at(0x56319e, 0x5631ad, 0x5631c6, 0x5631e5, 0x5631f4, 0x5631f6),
                          [("cmp", "dword ptr [ebp - 0x154], 0xc8"), ("cmp", "dword ptr [eax + 0x462c], 9"),
                           ("mov", "dword ptr [ebp - 0x378], 0x48"), ("cmp", "edx, 0x63"), ("and", "al, 0xc8"),
                           ("add", "eax, 0x47")])
         # A baby that cannot crawl plays 432.
         self.assertEqual(self.at(0x56320d), [("mov", "dword ptr [ebp - 0x37c], 0x1b0")])
+
+    def test_the_standing_goal_is_separate_from_crawling_toward_a_toy(self):
+        # Goal 38 needs stage 4, a draw of 50 or more and the urgency of drama variable 7.
+        # Its plan 42 first calls TryToStand0 (state 51) and then TryToWalk0 (state 52).
+        self.assertEqual(self.at(0x5502e8, 0x550312, 0x55033c, 0x5503d2, 0x5503d6, 0x5503eb, 0x5503f8,
+                                 0x550401, 0x55040c, 0x550427, 0x5508de),
+                         [("call", "dword ptr [edx + 0x8c8]"), ("call", "dword ptr [edx + 0x418]"),
+                          ("cmp", "eax, 0x19"), ("cmp", "dword ptr [ebp - 0x14], 4"), ("jl", "0x5503fa"),
+                          ("cmp", "edx, 0x32"), ("je", "0x550401"), ("push", "7"), ("call", "0x453851"),
+                          ("cmp", "edx, dword ptr [ebp - 0x74]"), ("mov", "dword ptr [eax + 0x44], 0x2a")])
+        # Even on a running step the plan sets automatic speech off and look mode 1 before dispatch.
+        self.assertEqual([struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0] for slot in (0x524, 0x514)],
+                         [0x5db168, 0x5db136])
+        self.assertEqual(self.at(0x57982e, 0x57983a, 0x579844, 0x57984a, 0x579854, 0x579878),
+                         [("jne", "0x57983a"), ("push", "0"), ("call", "dword ptr [eax + 0x524]"),
+                          ("push", "1"), ("call", "dword ptr [edx + 0x514]"), ("jmp", "dword ptr [edx*4 + 0x579a5f]")])
+        self.assertEqual([self.read(0x579a77 + step, 1)[0] for step in (0, 3, 4, 6, 7, 72)], [0, 1, 2, 3, 3, 4])
+        self.assertEqual(struct.unpack("<6I", self.read(0x579a5f, 24)),
+                         (0x57987f, 0x579892, 0x579901, 0x579914, 0x579983, 0x5799df))
+        self.assertEqual(self.at(0x579887, 0x52d549, 0x579895, 0x579909, 0x52d570, 0x579917),
+                         [("call", "dword ptr [edx + 0x838]"), ("push", "0x33"),
+                          ("cmp", "dword ptr [eax + 0x3c], 0xf"), ("call", "dword ptr [edx + 0x83c]"),
+                          ("push", "0x34"), ("cmp", "dword ptr [eax + 0x3c], 0x1e")])
+        # Each state checks for help, then has its own stage limit and skill increment.
+        self.assertEqual(self.at(0x59c091, 0x59c0b4, 0x59c0cd, 0x59c124, 0x59c181, 0x59d34d, 0x59d395, 0x59d3f1),
+                         [("call", "dword ptr [edx + 0x61c]"), ("cmp", "dword ptr [ebp - 0x124], 0x2f"),
+                          ("cmp", "eax, 6"), ("cmp", "dword ptr [ebp - 0x28], 6"),
+                          ("call", "dword ptr [edx + 0x628]"), ("call", "dword ptr [edx + 0x61c]"),
+                          ("cmp", "dword ptr [ebp - 0x4c], 9"), ("call", "dword ptr [edx + 0x628]")])
+
+    def test_standing_practice_uses_the_attempted_stage_and_the_hand_at_the_end_of_the_fall(self):
+        # InitDramaManager gives variable 7 a period of 120 seconds and a draw of one.
+        self.assertEqual(self.at(0x453b05), [("mov", "eax, 7")])
+        self.assertEqual([struct.unpack("<I", self.read(address, 4))[0] for address in (0x453b1a, 0x453b33, 0x453b4c)],
+                         [120, 1, 1])
+        self.assertEqual(self.at(0x5507e8, 0x5507ee, 0x5508c2, 0x5508cb, 0x5798ae, 0x5798df),
+                         [("mov", "dword ptr [eax], 0x63"), ("mov", "dword ptr [ebp - 0x18], 0xc8"),
+                          ("cmp", "edx, 0x32"), ("mov", "byte ptr [ecx + 0x15c], al"),
+                          ("cmp", "edx, 0x32"), ("push", "0x48")])
+        # The opening chooses a side, may lower the attempted stage and can go straight to 511
+        # only at stage 4. The two side poses are 389 and 398.
+        self.assertEqual(struct.unpack("<3I", self.read(0x59ce86, 12)), (0x59bd6a, 0x59bdcf, 0x59bdf4))
+        self.assertEqual(self.at(0x59bc46, 0x59bd12, 0x59bd7d, 0x59bd9e, 0x59bde1),
+                         [("cmp", "edx, 0x4b"), ("cmp", "edx, 0x1e"), ("cmp", "edx, 0x32"),
+                          ("mov", "dword ptr [ecx + 0x5420], 0x1ff"), ("add", "eax, 0x185")])
+        # Empty hand, pointer inside the draw rectangle, +0x51e2 set on help and cleared on release.
+        self.assertEqual(self.at(0x59dd47, 0x59dd59, 0x59dd95, 0x59ddb1, 0x59deee, 0x59df6e),
+                         [("mov", "al, byte ptr [edx + 0x5f6]"), ("cmp", "dword ptr [ebp - 0x24], 0"),
+                          ("cmp", "eax, dword ptr [edx + 8]"), ("cmp", "eax, dword ptr [edx + 0xc]"),
+                          ("mov", "byte ptr [ecx + 0x51e2], 1"), ("mov", "byte ptr [edx + 0x51e2], 0")])
+        # Attempted stage below the saved one skips the gain. The help bit subtracts 5 from 15.
+        self.assertEqual(self.at(0x59c11f, 0x59c122, 0x59c12f, 0x59c13c, 0x59c187),
+                         [("cmp", "edx, dword ptr [ebp - 0x28]"), ("jl", "0x59c187"),
+                          ("mov", "cl, byte ptr [eax + 0x51e2]"), ("add", "ecx, 0xf"), ("push", "4")])
+        self.assertEqual(self.read(0x59c135, 7), bytes.fromhex("f7d91bc983e1fb"))
+        # Later choices try stage 6 with help. Without it the chances of ending the attempt
+        # are 80 and 30. The later action marks variable 7 and can ask for the player in tone 2.
+        self.assertEqual(self.at(0x59c1c0, 0x59c219, 0x59c386, 0x59c629, 0x59c6f7, 0x59c838, 0x59c83a, 0x59c848),
+                         [("mov", "dword ptr [ebp - 0x24], 6"), ("cmp", "edx, 0x50"), ("cmp", "edx, 0x1e"),
+                          ("cmp", "edx, 0x19"), ("push", "7"), ("push", "2"), ("push", "0x1f"),
+                          ("call", "dword ptr [edx + 0x5a0]")])
+
+    def test_standing_practice_marks_and_counts_shell_frames(self):
+        # State 51 marks variable 7 after its opening action. SetJustOccured takes the shell frame.
+        self.assertEqual(self.at(0x59c6f7, 0x59c6fc, 0x59c702, 0x453567, 0x45356d),
+                         [("push", "7"), ("add", "ecx, 0x75c8"), ("call", "0x453870"),
+                          ("mov", "edx, dword ptr [0x7c4858]"), ("add", "edx, 0x67c")])
+        # The goal's urgency counts a mark only while elapsed shell frames < 14 * seconds.
+        self.assertEqual(self.at(0x550401, 0x55040c, 0x45374a, 0x453752, 0x453758, 0x453761, 0x453764, 0x453766),
+                         [("push", "7"), ("call", "0x453851"), ("mov", "eax, dword ptr [0x7c4858]"),
+                          ("mov", "eax, dword ptr [eax + 0x67c]"), ("sub", "eax, dword ptr [edx + ecx*4]"),
+                          ("imul", "edx, edx, 0xe"), ("cmp", "eax, edx"), ("jge", "0x453771")])
+
+    def test_help_tracks_a_hand_and_draws_the_look_period_on_each_supported_update(self):
+        # Both update routines call HandleBeingHelpedToStand before checking for the end of the action.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x61c, 4))[0], 0x59dd25)
+        self.assertEqual(self.at(0x59c091, 0x59d34d), [("call", "dword ptr [edx + 0x61c]")] * 2)
+        # The old help flag gates GetSpriteRotation1, MapFromUBall, GetBallPoint and the cursor move.
+        self.assertEqual(self.at(0x59ddee, 0x59ddf6, 0x59de08, 0x59de13, 0x59de17, 0x59de1a,
+                                 0x59de26, 0x59de39, 0x59de4d, 0x59de5d),
+                         [("mov", "cl, byte ptr [eax + 0x51e2]"), ("je", "0x59dec3"),
+                          ("call", "dword ptr [edx + 0x47c]"), ("cmp", "dword ptr [ebp - 0x14], -0x20"),
+                          ("setle", "al"), ("add", "eax, 6"), ("call", "dword ptr [edx + 0x154]"),
+                          ("call", "dword ptr [edx + 0x16c]"), ("add", "eax, 0xa"), ("call", "0x49952c")])
+        self.assertEqual(self.at(0x58b9d4), [("mov", "ecx, dword ptr [eax*4 + 0x794694]")])
+        self.assertEqual(struct.unpack("<2I", self.read(0x794694 + 6 * 4, 8)), (90, 91))
+        # Only a shell frame divisible by 14 * rand2(1, 2) draws 90% for LookAtUser, else LookForward.
+        self.assertEqual(self.at(0x59de62, 0x59de64, 0x59de66, 0x59de70, 0x59de79, 0x59de80,
+                                 0x59de84, 0x59de86, 0x59de90, 0x59de9d, 0x59dea7, 0x59deba),
+                         [("push", "2"), ("push", "1"), ("call", "0x4f9165"), ("imul", "ecx, ecx, 0xe"),
+                          ("mov", "eax, dword ptr [edx + 0x67c]"), ("idiv", "ecx"), ("jne", "0x59dec3"),
+                          ("push", "0x5a"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x59deb2"),
+                          ("call", "dword ptr [edx + 0xf4]"), ("call", "dword ptr [edx + 0xf0]")])
+
+    def test_help_closes_and_opens_the_hand_with_four_cursor_frames(self):
+        self.assertEqual(self.at(0x59df1a, 0x59df22, 0x59df37, 0x59dfb1, 0x59dfb9),
+                         [("push", "0xc"), ("call", "0x499157"), ("mov", "byte ptr [eax + 0x51e5], 1"),
+                          ("push", "0xd"), ("call", "0x499157")])
+        # Both states clear help on exit and include action 13 in the cursor reset.
+        self.assertEqual(self.at(0x59bfb9, 0x59c029, 0x59c031, 0x59d275, 0x59d2e5, 0x59d2ed),
+                         [("mov", "byte ptr [eax + 0x51e2], 0"), ("push", "0xd"), ("call", "0x499157"),
+                          ("mov", "byte ptr [edx + 0x51e2], 0"), ("push", "0xd"), ("call", "0x499157")])
+        # Each action row begins and ends with the cursor states. Resource IDs add 1000.
+        self.assertEqual(self.at(0x4991a6, 0x499247, 0x49924d, 0x499715),
+                         [("call", "0x4991e2"), ("imul", "edx, edx, 0x78"),
+                          ("mov", "ecx, dword ptr [edx + eax*4 + 0x782900]"), ("add", "eax, 0x3e8")])
+        for action, frames in ((12, (2, 240, 241, 242, 243, 3)), (13, (3, 243, 242, 241, 240, 2))):
+            self.assertEqual(struct.unpack("<6I", self.read(0x782900 + action * 0x78, 24)), frames)
+
+    def test_only_daily_growth_standing_and_walking_set_the_movement_stage(self):
+        # The first section is the executable code. The indexed stage array appears in
+        # InitDevelopment, the getter, the setter and the two PetzInfo streams.
+        rva, size, _ = self.exe.sections[0]
+        start = IMAGE_BASE + rva
+        code = self.read(start, size)
+        self.assertEqual([start + m.start() for m in re.finditer(struct.pack("<I", 0x95448), code)],
+                         [0x44a02e, 0x44a06a, 0x44a0b1, 0x6013c8, 0x601d69])
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x628, 4))[0], 0x44a074)
+        self.assertEqual(self.at(0x44a0ae), [("mov", "dword ptr [eax + edx*4 + 0x95448], ecx")])
+
+        def calls(slot):
+            # call dword ptr [register + offset] with the slot as a four-byte displacement.
+            pattern = rb"\xff[\x90-\x97]" + re.escape(struct.pack("<I", slot))
+            return [start + m.start() for m in re.finditer(pattern, code)]
+
+        # The skill pushed for each SetDevelopmentStageForSkill call. The sound reaction
+        # uses 1. All five instrument calls use 2. Only three sites use movement skill 0.
+        self.assertEqual(calls(0x628), [0x44a1f6, 0x44a2ae, 0x44a34e, 0x575455, 0x59c181, 0x59d3f1,
+                                        0x606ec6, 0x606ffe, 0x60744e, 0x6075b0, 0x60761a])
+        self.assertEqual(self.at(0x44a1ec, 0x44a2a4, 0x44a344, 0x57544b, 0x59c177, 0x59d3e7,
+                                 0x606eb6, 0x606fee, 0x607444, 0x6075a6, 0x607610),
+                         [("push", str(skill)) for skill in (0, 1, 3, 1, 0, 0, 2, 2, 2, 2, 2)])
+        # IfOffscreenThenAnimateOnscreen also sets the shared flag, but its two callers
+        # are the metascript and look-around states.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x668, 4))[0], 0x53dbd9)
+        self.assertEqual(self.at(0x53dcdb), [("mov", "byte ptr [edx + 0x7568], 1")])
+        self.assertEqual(calls(0x668), [0x539871, 0x53d3ab])
+
+    def test_stage_six_balances_but_skips_the_walking_fall_and_gain(self):
+        # Stages 7 and 8 normally start with the rise to script state 47. At stage 6 the baby first
+        # holds 389 or 398 or plays 388 or 397. Stage 9 always goes straight to 472 or 468.
+        self.assertEqual(self.at(0x59bc71, 0x59bc7d, 0x59bc99, 0x59be07, 0x59be28, 0x59be4b, 0x59be6e),
+                         [("cmp", "dword ptr [edx + 0x7614], 9"), ("cmp", "dword ptr [eax + 0x7614], 7"),
+                          ("cmp", "edx, 0x4b"), ("cmp", "edx, 0x5a"), ("add", "edx, 0x185"),
+                          ("add", "edx, 0x184"), ("add", "edx, 0x1d8")])
+        # State 52 clears the fall byte on entry, skips the gain while it is clear, dispatches
+        # on the stage less six and jumps from the stage 6 branch straight to the action push.
+        self.assertEqual(self.at(0x59cf3e, 0x59d366, 0x59d36e, 0x59d431, 0x59d5ae, 0x59d936),
+                         [("mov", "byte ptr [edx + 0x7568], 0"), ("mov", "dl, byte ptr [ecx + 0x7568]"),
+                          ("je", "0x59d415"), ("sub", "edx, 6"), ("jmp", "0x59d924"),
+                          ("call", "dword ptr [edx + 0x8e8]")])
+        self.assertEqual(struct.unpack("<4I", self.read(0x59dd15, 16)), (0x59d454, 0x59d5b3, 0x59d6cb, 0x59d819))
+        # All direct references to the byte in this state. Only cases 7, 8 and 9 store the chance result.
+        code = self.read(0x59cee9, 0x59dd15 - 0x59cee9)
+        self.assertEqual([0x59cee9 + match.start() for match in re.finditer(struct.pack("<I", 0x7568), code)],
+                         [0x59cf40, 0x59d368, 0x59d627, 0x59d632, 0x59d695, 0x59d73f, 0x59d74a, 0x59d7e3,
+                          0x59d88d, 0x59d898, 0x59d8f3])
+        self.assertEqual(self.at(0x59d625, 0x59d73d, 0x59d88b), [("mov", "byte ptr [ecx + 0x7568], dl")] * 3)
+        # The stage 6 entry and repetition each choose 473 or 509, then ask for the player in tone 4
+        # or a sound of type 11, 5 or 18. The original plan's retry check is after a finished attempt.
+        self.assertEqual(self.at(0x59d026, 0x59d037, 0x59d467, 0x59d478, 0x59d4cd, 0x59d4cf, 0x579917, 0x579930),
+                         [("cmp", "edx, 0x5a"), ("add", "eax, 0x1fd"), ("cmp", "edx, 0x4b"),
+                          ("add", "eax, 0x1fd"), ("push", "4"), ("push", "0x1f"),
+                          ("cmp", "dword ptr [eax + 0x3c], 0x1e"), ("cmp", "edx, 0x32")])
+        for address in (0x59d212, 0x59d58f, 0x59dcd4):
+            self.assertEqual(self.read(address, 8), bytes.fromhex("6a016a126a056a0b"))
+        self.assertEqual([struct.unpack("<I", self.read(0x434ee4 + (kind - 1) * 4, 4))[0] for kind in (11, 5, 18)],
+                         [0x434e1f, 0x434d9f, 0x434e98])
+        self.assertEqual(self.at(0x434e27, 0x434da2, 0x434e9b),
+                         [("call", "dword ptr [eax + 0x5d8]"), ("mov", "dword ptr [edx + 0x7518], 0x17"),
+                          ("mov", "dword ptr [edx + 0x7518], 0x6f")])
+        self.assertEqual(self.read(0x43588b, 8), bytes.fromhex("6a186a1a6a1a6a1a"))
+
+    def test_later_walking_attempts_can_take_steps_fall_and_gain(self):
+        # Stage 8 can try 7. Stage 9 skips this test. A lower attempt cannot earn a gain.
+        self.assertEqual(self.at(0x59cf75, 0x59cf95, 0x59cfbc, 0x59d390, 0x59d393, 0x59d3ac, 0x59d3f7),
+                         [("cmp", "dword ptr [edx + 0x7614], 9"), ("cmp", "dword ptr [ebp - 0x18], 7"),
+                          ("cmp", "edx, 0x1e"), ("cmp", "ecx, dword ptr [ebp - 0x4c]"),
+                          ("jl", "0x59d3f7"), ("add", "eax, 0x28"), ("push", "3")])
+        # The help bit subtracts 10 from 40 on a completed fall. It also reduces the chance of falling.
+        self.assertEqual(self.read(0x59d3a6, 6), bytes.fromhex("f7d81bc024f6"))
+        self.assertEqual(self.at(0x59d5c6, 0x59d6de, 0x59d82c), [("cmp", "edx, 0x1e")] * 3)
+        self.assertEqual(self.at(0x59d5f7, 0x59d70f, 0x59d85d), [("cmp", "edx, 0xa")] * 3)
+        # The fall choices in argument order. Stage 8 sometimes steps, stage 9 steps on half its choices.
+        for address, choices in ((0x59d63a, [510, 503, 511]), (0x59d752, [510, 503, 511, 652]),
+                                 (0x59d8a0, [510, 503, 511, 652]), (0x59d79b, [494, 495]),
+                                 (0x59d7b5, [473, 509]), (0x59d8c7, [494, 495, 473, 473])):
+            self.assertEqual(self.read(address, len(choices) * 5),
+                             b"".join(struct.pack("<BI", 0x68, action) for action in reversed(choices)))
+        self.assertEqual(self.at(0x59d78c, 0x59db92), [("cmp", "edx, 0x19"), ("cmp", "edx, 0x1e")])
 
     def test_turning_in_place(self):
         # A turn of more than 30 at a distance between field 0x46b0 and twice it, or mode 11, enters state 45.
@@ -255,8 +476,9 @@ class InstalledLocomotionTests(unittest.TestCase):
                           ("cmp", "ecx, dword ptr [eax + 0x46b0]"), ("shl", "eax, 1"),
                           ("mov", "dword ptr [ecx + 0x7618], edx"), ("push", "0x2d")])
         # State 45 plays action 363 or 364 by the turn's sign, or 584 with a control sprite, and returns to state 33.
-        self.assertEqual(self.at(0x5636c6, 0x5636c9, 0x56370d, 0x5637b2),
-                         [("setle", "al"), ("add", "eax, 0x16b"), ("add", "edx, 0x248"), ("push", "0x21")])
+        self.assertEqual(self.at(0x5636c6, 0x5636c9, 0x5636ee, 0x5636fb, 0x56370a, 0x56370d, 0x5637b2),
+                         [("setle", "al"), ("add", "eax, 0x16b"), ("mov", "ecx, dword ptr [eax + 0x39fc]"),
+                          ("je", "0x563716"), ("and", "edx, 0"), ("add", "edx, 0x248"), ("push", "0x21")])
         # The rotation fudger at field 0x1d0, named "rotation".
         self.assertEqual(self.at(0x4d0f52, 0x4d0f62, 0x4d0f69),
                          [("push", "0x786f38"), ("lea", "ecx, [ecx + eax + 0x1d0]"), ("call", "0x4ae3e2")])

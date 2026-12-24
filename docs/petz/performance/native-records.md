@@ -96,6 +96,14 @@ The runtime memory side:
   Before this change they reached 12.96 and 9.92. Machine load varied substantially.
   The shelf checks improved in isolation, but the room measurements cannot establish
   a throughput gain.
+- Automatic stack frames borrowed through `heap.borrowStackBytes` in
+  [native-runtime-memory.js](../../../web/shared/native-runtime-memory.js) carve eight-byte-aligned, zero-filled slices
+  from one contiguous 256 KiB per-heap slab (`STACK_ARENA_BYTES`) for frames up to 32 KiB instead of allocating a new
+  `ArrayBuffer` on each call. `releaseStackStorage` pops live arena registrations in constant time and rewinds the
+  slab cursor across freed trailing frames while keeping a freed sentinel record on the slab so stale views still
+  fail the freed-allocation check. Frames larger than 32 KiB or overflowing active slab frames fall back to
+  standalone `Uint8Array` allocations. Verified in
+  [perf-phase4-arena-wasm.test.mjs](../../../tests/petz/perf-phase4-arena-wasm.test.mjs).
 
 **Verification**, on copies of the same tree with only these files reverted:
 

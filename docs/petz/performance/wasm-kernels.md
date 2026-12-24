@@ -22,8 +22,8 @@ The kernels are written in AssemblyScript (`wasm/native-wasm-kernels.ts`). `npm 
 [browser dependencies](../../setup/browser-dependencies.md#build-tools-development-only)) compiles two committed
 modules:
 
-- `web/petz/native-wasm-kernels.wasm`, with SIMD (1,159 bytes);
-- `web/petz/native-wasm-kernels-scalar.wasm`, without SIMD (583 bytes).
+- `web/petz/native-wasm-kernels.wasm`, with SIMD (3,469 bytes);
+- `web/petz/native-wasm-kernels-scalar.wasm`, without SIMD (1,199 bytes).
 
 Serving the game needs no build step. The build is reproducible: a rebuild gives the same bytes.
 `server/shared/server.py` serves both modules as `application/wasm`. `web/petz/native-wasm-kernels.js` fetches each
@@ -66,6 +66,16 @@ Each module exports its kernels and its own non-shared scratch memory, starting 
   The capture checks the actual reserve function, scratch views and mask kernel used by the draw before
   narrowing the download. A delegated kernel may restore the stock function before returning while supplying
   different depth values outside the mask. The regression checks that those values still reach the published patch.
+- `blendRawFramePoints`: the per-ball coordinate blend of `GenerateBlendFrame` (`455520`) in
+  [native-raw-frame-composition.js](../../../web/petz/native-raw-frame-composition.js) over packed 10-byte raw-frame
+  records when at least eight balls are blended on private byte views. The SIMD body processes four balls per step
+  with `i32x4` wrapping arithmetic and truncating division by 100, preserving bytes `6..9` of each record.
+- `diffRawFramePoints`: the per-ball coordinate difference and three-stage `RotateBallPoint` transform (`XZ` by byte
+  7, `XY` by byte 8, `YZ` by byte 6) of `GenerateDiffFrame` (`455920`) over packed 10-byte raw-frame records, using
+  the 257-entry cosine and sine table for angles `-128..128`. The SIMD body skips stationary four-ball groups in one
+  vector test and rotates moving groups across four lanes. Verified against the JavaScript loops across seeded
+  differential cases in [perf-phase4-arena-wasm.test.mjs](../../../tests/petz/perf-phase4-arena-wasm.test.mjs) and
+  [native-pose-raw-paths.test.mjs](../../../tests/petz/native-pose-raw-paths.test.mjs).
 
 Both kernels have a SIMD body and a scalar tail. The SIMD body does four pixels per step: one 16-byte load, then
 swizzles. A host without SIMD gets the scalar module. A host without WebAssembly gets `null` and the original JS

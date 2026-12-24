@@ -65,7 +65,7 @@ export async function prepareFileImport(sources,fileBytes,alive,refuse){
     const path=parts.concat(member.parts),leaf=path.pop();
     if(path.length>16)throw Error('path');
     remaining.bytes-=member.data.length;remaining.files--;
-    rows.push({path,file:new File([member.data],leaf,{lastModified:file.lastModified}),archive:name.replace(archive,'')});
+    rows.push({path,file:new File([member.data],leaf,{lastModified:file.lastModified}),archive:name.replace(archive,''),archiveIndex:archives});
    }
   }else{
    // A loose file over the individual limit gets its own refusal in the window.

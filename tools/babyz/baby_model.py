@@ -31,8 +31,12 @@ from pathlib import Path
 from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
                                 eye_specs, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
+from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance
+from tools.babyz.adoption_variants import (adoption_cache_runs, adoption_detail_rows, adoption_projections,
+                                           adoption_variants)
 from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_head, baby_paints, baby_sections,
                                          baby_spots, baby_textures, shown_texture)
+from tools.babyz.ball_raster import TILE, load_texture, texture_list
 from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import AddedGarment, Garment
 from tools.babyz.doll_model import model_ball, model_line, texture_entry
@@ -40,12 +44,31 @@ from tools.babyz.entry_animation import candidate_poses, entry_animation, frame_
 from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
-from tools.babyz.pose_preview import added_ball, moved_pose_balls
-from tools.babyz.pose_tears import AFTER_TILT_BASE, tear_balls
+from tools.babyz.pose_preview import TOY_LANDING_BALL, added_ball, appearance_eyes, landing_ball, moved_pose_balls
+from tools.babyz.pose_tears import AFTER_TILT_BASE, default_attachments, tear_balls
+from tools.babyz.program import script_source
 
 # The level TearsWellUp has moved the tears to when their balls are sized, the first from 0 (VA 0x52f857): the balls
 # keep the sizes of that level while the tears are up (babyz/poses-and-saves.md).
 TEAR_LEVEL = 10
+
+
+def _model_lines(rows) -> list:
+    lines = []
+    for row in rows:
+        # A line keeps its draw mode: before the first of its balls (0), after the last (1), right after its first
+        # ball (2) or its second (3), and -1 takes [Draw Linez Before Ballz] (web/babyz/ball-model-drawing.mjs).
+        line = model_line(row.start, row.end, row.fill, row.left, row.right, row.start_percent, row.end_percent,
+                          row.outline, row.fuzz)
+        if line is not None:
+            lines.append({**line, "mode": row.mode})
+    return lines
+
+
+def _model_paint(paint: dict, texture) -> dict:
+    return {"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
+            "project": paint["project"], "fill": paint["fill"], "fuzz": paint["fuzz"],
+            "texture": texture(paint["texture"], paint["fill"])}
 
 
 def baby_form(module: PeFile, colors: list[str], poses: list[dict],
@@ -95,7 +118,7 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         groups.append(int(fields[12]))
     # The added balls are the same in every frame: `attached` names the base ball and the offset of each that has a
     # place, for the page to put it there (web/babyz/live-models.mjs). InitAddedBallz clears the balls of the groups
-    # other than 0 until they are morphed (VA 0x4840b9), which the pages do for the tears alone, and the prepared
+    # other than 0 until they are morphed (VA 0x4840b9). The pages keep the tears and landing point too. Prepared
     # pictures leave out a ball of group 0 whose texture they do not draw (tools/babyz/baby_appearance.py
     # baby_attachments). That one keeps its place, as the mouth's ball 123 does, which food and drink are measured from.
     tears = {}
@@ -108,7 +131,10 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         added_balls.append(model_ball(0, False, -1, -1, -1, 0) if ball is None else
                            model_ball(ball.diameter, index not in omitted and index not in tears, int(fields[4]),
                                       ball.outline, int(fields[5]), ball.fuzz, texture(ball.texture, ball.color)))
-        place = added_ball(sections, count, index) if ball or group == 0 else None
+        if index == TOY_LANDING_BALL:
+            place = landing_ball(sections, count)
+        else:
+            place = added_ball(sections, count, index) if ball or group == 0 else None
         if place:
             attached[str(index)] = [place[0], *place[1]]
     balls, frames = None, []
@@ -133,24 +159,12 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
     before = sections.get("draw linez before ballz", [])
     if rows and (len(before) != 1 or numbers(before[0]) not in ([0], [1])):
         raise AssetError("Missing or invalid BABYMASTER line draw order")
-    lines = []
-    for row in rows:
-        # A line keeps its draw mode: before the first of its balls (0), after the last (1), right after its first
-        # ball (2) or its second (3), and -1 takes [Draw Linez Before Ballz] (web/babyz/ball-model-drawing.mjs).
-        line = model_line(row.start, row.end, row.fill, row.left, row.right, row.start_percent, row.end_percent,
-                          row.outline, row.fuzz)
-        if line is not None:
-            lines.append({**line, "mode": row.mode})
-    # A paint ball keeps what the renderer reads, as a doll's does (tools/babyz/doll_model.py toy_model).
-    def painted(paint: dict) -> dict:
-        return {"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
-                "project": paint["project"], "fill": paint["fill"], "fuzz": paint["fuzz"],
-                "texture": texture(paint["texture"], paint["fill"])}
-
-    paints = [painted(paint) for paint in baby_paints(sections, count + len(added), colors)]
+    lines = _model_lines(rows)
+    paints = [_model_paint(paint, texture) for paint in baby_paints(sections, count + len(added), colors)]
     # The spots of the chicken pox, which the page draws among the paint balls where `at` places each, while the level
     # shows it (web/babyz/live-models.mjs spottedForm). A spot that neither side draws stays None.
-    spots = [spot and {**painted(spot), "at": spot["at"]} for spot in baby_spots(sections, count + len(added), colors)]
+    spots = [spot and {**_model_paint(spot, texture), "at": spot["at"]}
+             for spot in baby_spots(sections, count + len(added), colors)]
     # A face keeps its corners and its palette index. base_polygons refuses a face material the prepared pictures do
     # not draw and leaves out a face with an added ball for a corner, as they do.
     base_polygons(sections, count, colors)
@@ -336,11 +350,246 @@ def layer_form(module: PeFile, groups: dict, face: dict | None, sections: dict |
     return form
 
 
+def _house_details(module: PeFile, colors: list[str], data: bytes, sections: dict, form: dict, pool: dict) -> dict | None:
+    """Convert the base textures, the added suffix of each hairstyle and the independently chosen paint rows.
+
+    Texture choices are a separate list. All stock hair materials use mode zero, so every
+    displayed ball color uses the same palette mapping and every house can share one bitmap.
+    """
+    count = form["baseBallCount"]
+    rows = adoption_detail_rows(data, count, len(colors))
+    if not rows:
+        return None
+    start = rows["start"]
+    before = _model_lines(base_lines({"linez": rows["before"]}, start))
+    after = _model_lines(base_lines({"linez": rows["after"]}, start))
+    end = len(form["lines"]) - len(after)
+    if end < len(before) or form["lines"][:len(before)] != before or form["lines"][end:] != after:
+        return None
+
+    selected, textures = {}, []
+
+    def texture(number: int, color: int) -> int | None:
+        if number < 0 or not 10 <= color <= 229:
+            return None
+        if number >= len(rows["slots"]):
+            raise AssetError("An adoption detail names a missing texture slot")
+        if number not in selected:
+            draw, choices = rows["slots"][number]
+            indices = []
+            for name, mode, tile in texture_list(choices):
+                if mode != 0 or tile != (TILE, TILE):
+                    raise AssetError("Unsupported adoption detail texture mode or tile")
+                if name not in pool:
+                    if len(pool) >= 17:
+                        raise AssetError("Too many stock adoption detail textures")
+                    bitmap = load_texture(module, name, mode, tile, colors)
+                    if (bitmap is None or max(bitmap.width, bitmap.height) > 128
+                            or not any(bitmap.color(value, 10) is not None for value in bitmap.pixels)):
+                        raise AssetError("Unsupported adoption detail bitmap")
+                    pool[name] = (len(pool), texture_entry(bitmap, 10))
+                indices.append(pool[name][0])
+            selected[number] = len(textures)
+            textures.append([draw, indices])
+        return selected[number]
+
+    shapes = []
+    omitted = {int(numbers(row)[0]) for row in sections.get("omissions", [])}
+    for additions, strands in zip(rows["shapes"], rows["strands"], strict=True):
+        # Some hair tips omit their final texture field, as in adoption_appearance.
+        additions = [row.rstrip(", ") + ", -1" if len(numbers(row)) == 13 else row for row in additions]
+        balls = default_attachments({"add ball": additions}, count, colors,
+                                    lambda slot, fill: texture(slot, fill) is not None)
+        if len(balls) != len(additions) or any(ball.size_reference >= 0 for ball in balls):
+            return None
+        changes = {"balls": [], "attached": {}, "groups": [0] * len(balls)}
+        for index, (ball, row) in enumerate(zip(balls, additions), start):
+            changes["balls"].append(model_ball(ball.diameter, index not in omitted, ball.color, ball.outline,
+                                               int(numbers(row)[5]), ball.fuzz, texture(ball.texture, ball.color)))
+            changes["attached"][str(index)] = [ball.parent, *ball.offset]
+        head = baby_head({**sections, "add ball": sections["add ball"][:start - count] + additions}, count)
+        changes["head"] = [index for index in head["balls"] if index >= start] if head else []
+        lines = base_lines({"linez": strands}, start + len(balls))
+        if len(lines) != len(strands):
+            return None
+        changes["lines"] = _model_lines(lines)
+        shapes.append(changes)
+
+    def paints(branch):
+        # A trailing zero after the projection flag is outside the twelve paint fields.
+        normalized = []
+        for row in branch:
+            fields = numbers(row)
+            normalized.append(", ".join(map(str, fields[:12])) if len(fields) == 13 and fields[-1] == 0 else row)
+        return [_model_paint(paint, texture) for paint in baby_paints({"paint ballz": normalized}, start, colors)]
+
+    groups = []
+    for draw, choices in rows["paints"]:
+        options = [paints(branch) for branch in choices]
+        if any(options):
+            groups.append([draw, options])
+    # The eyebrows are base balls. Resolve their original [Texture List] slots
+    # through the same draws as the hair, even when only the brows use a slot.
+    base = []
+    for index, row in enumerate(sections["ballz info"]):
+        ball = form["balls"][index]
+        if ball["texture"] is not None:
+            base.append([index, texture(int(numbers(row)[7]), ball["fill"])])
+    result = {"start": start, "lineAt": len(before), "lineCount": end - len(before),
+              "hair": [rows["draw"], shapes], "paints": groups, "textures": textures, "fills": rows["fills"]}
+    if base:
+        result["baseTextures"] = base
+    return result
+
+
+def _face_geometry(module, candidate, poses, sections, moves, rows, ball):
+    """Only the stock head, eye pairs and fixed projection anchor before MoveBallz.
+    Reversing an already rounded projection loses a coordinate on some frames.
+    """
+    count = len(sections["ballz info"])
+    targets = [move["target"] for move in moves]
+    if (not 1 <= len(targets) <= 5 or ball not in targets or len(set(targets)) != len(targets)
+            or any(move["target"] != move["reference"] for move in moves)):
+        return None
+    # A fixed projection to an added ball is skipped by moved_pose_balls.
+    rules = [project_ball_specs({"project ball": row}, count + len(sections["add ball"])) for row in rows]
+    anchor = rules[0][-1]["anchor"]
+    if (anchor in targets or any(branch[-1]["anchor"] != anchor or
+                                any(rule["target"] < count for rule in branch[:-1]) for branch in rules)):
+        return None
+    indices = [anchor, *targets]
+    # Include the endpoints of the voice and face layers even when the stock
+    # points coincide. Moving an eye can give that pair a nonzero difference.
+    scripts = [script for group in candidate.get("layerPoses", {}).values() for script in group]
+    scripts.extend((candidate.get("facePoses") or {}).get("scripts", {}).values())
+    pairs = sorted({(start, end) for start, frames in scripts for end in frames})
+    extra = sorted({frame for pair in pairs for frame in pair} - poses.keys())
+    raw = dict(poses)
+    if extra:
+        raw.update(zip(extra, frame_poses(module, extra), strict=True))
+    frames = {str(n): pack_frame([[*pose["balls"][i]["position"], *frame_angles(pose["balls"][i]["words"])]
+                                  for i in indices]) for n, pose in raw.items()}
+    return {"indices": indices, "moves": [[move["target"], *move["offset"]] for move in moves],
+            "percentages": [branch[-1]["percent"] for branch in rules], "frames": frames, "pairs": pairs}
+
+
+def _house_projection(module: PeFile, candidate: dict, sections: dict, stock: dict, house: dict) -> dict | None:
+    """Changes from the seed-one positions and layer moves for each draw of BABYMASTER."""
+    count = len(sections["ballz info"])
+    projection = adoption_projections(module.get("LNZ", "BABYMASTER"), count)
+    if not projection:
+        return None
+    ball, rows = projection
+    moves = move_specs(sections, count)
+    poses = candidate_poses(candidate)
+    layers = house["layers"]
+    choices = []
+    for selected in rows:
+        if selected == sections["project ball"]:
+            choices.append(None)
+            continue
+        variant = {**sections, "project ball": selected}
+        rules = project_ball_specs(variant, count + len(sections["add ball"]))
+        positions = {}
+        for number, pose in poses.items():
+            key = str(number)
+            original = house["positions"].get(key, {}).get(ball, stock["frames"][key]["frame"][ball][:3])
+            point = list(moved_pose_balls(pose["balls"], moves, rules)[ball]["position"])
+            if point != original:
+                positions[key] = point
+        # Project both endpoints before subtracting. Integer rounding can remove a layer move
+        # entirely, in which case a null entry clears the move from the seed-one layer.
+        converted = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), variant)
+        changed = converted.get("layers", {})
+        patches = {key: changed.get(key) for key in sorted(layers.keys() | changed.keys())
+                   if changed.get(key) != layers.get(key)}
+        choices.append({"positions": positions, "layers": patches})
+    result = {"ball": ball, "choices": choices}
+    geometry = _face_geometry(module, candidate, poses, sections, moves, rows, ball)
+    if geometry:
+        result["geometry"] = geometry
+    return result
+
+
+def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock: dict, *,
+                      include_cache: bool = False) -> dict:
+    """The original adoption forms for the stock house, sharing CU's animation and garment data.
+
+    The seed-one forms share projected positions and layer moves relative to unseeded CU.
+    Other seeds can change one projected ball, with sparse patches shared by every appearance.
+    """
+    poses = candidate_poses(candidate)
+    first = next(iter(poses.values()))
+    parents = {garment["parent"] for garment in stock.get("clothing", {}).get("garments", {}).values()
+               if "parent" in garment}
+    sizes = animation_layout(module.get("BHD", "BABY"))[0]
+    forms, positions, texture_pool = {}, {}, {}
+    geometry = None
+    shared_projection = True
+    for name in APPEARANCES:
+        sections = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
+        # Frame-specific size changes apply equally to all appearances. Keep the first frame's sizes
+        # with each form so the page can add the other frames' changes relative to those sizes.
+        form, _ = baby_form(module, colors, [first], sections)
+        del form["palette"]
+        form["name"] = name
+        materials = [numbers(row) for row in sections["ballz info"]]
+        _, lids = appearance_eyes(sections, materials, colors)
+        forms[name] = {"form": form, "lids": lids,
+                       "headBall": _key_ball_references({}, sections, len(materials), (0,), "head")[0],
+                       "sizeDifferences": [int(row[5]) for row in materials],
+                       "garmentSizes": {parent: sizes[parent] + int(materials[parent][5]) for parent in parents}}
+        count = form["baseBallCount"]
+        data = module.get("LNZ", name)
+        if b"[project ball]" in data.lower():
+            shared_projection = False
+        variants = adoption_variants(data, count, len(colors))
+        if variants:
+            forms[name]["variants"] = variants
+        # Publish the new textures only if the whole appearance converted successfully.
+        with suppress(AssetError):
+            pool = texture_pool.copy()
+            details = _house_details(module, colors, data, sections, form, pool)
+            if details:
+                forms[name]["details"] = details
+                texture_pool = pool
+        rules = move_specs(sections, count), project_ball_specs(sections, len(form["balls"]))
+        if geometry is not None:
+            if rules != geometry:
+                raise AssetError("The house appearances need different skeletal moves or projections")
+            continue
+        geometry = rules
+        for number, pose in poses.items():
+            moved = moved_pose_balls(pose["balls"], *rules)
+            original = stock["frames"][str(number)]["frame"]
+            changed = {index: list(ball["position"]) for index, ball in enumerate(moved)
+                       if list(ball["position"]) != original[index][:3]}
+            if changed:
+                positions[str(number)] = changed
+        layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), sections)
+    result = {"forms": forms, "positions": positions, "layers": layered.get("layers", {})}
+    if include_cache:
+        result["cache"] = adoption_cache_runs(module)
+    if texture_pool:
+        result["textureNames"] = list(texture_pool)
+        result["textures"] = [entry for _, entry in texture_pool.values()]
+    if shared_projection:
+        # An unsupported alternate layer must not invalidate the prepared house.
+        with suppress(AssetError):
+            projection = _house_projection(module, candidate, sections, stock, result)
+            if projection:
+                result["projection"] = projection
+    # Saved forms can attach the landing point at a different offset than CU.
+    if all(str(TOY_LANDING_BALL) in item["form"]["attached"] for item in forms.values()):
+        result["landingBall"] = TOY_LANDING_BALL
+    return result
+
+
 def house_form(game_dir: Path) -> dict:
     """The packed form of every frame the house page shows of a fresh baby, in the Nursery's palette."""
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     colors = indexed_bitmap(PeFile(game_dir / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0, include_held=True,
+    entry = entry_animation(module, script_source(game_dir), 0, 0, pose_variant=0, include_held=True,
                             include_chair=True, include_crib=True, include_reach=True, include_table=True,
                             include_crawl=True, include_tickle=True, include_music=True)
     return packed_form(live_frames(module, colors, candidate_poses(entry["candidates"][0])))

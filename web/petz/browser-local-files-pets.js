@@ -75,7 +75,7 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persiste
  const find=(name,folder)=>typeof name==='string'?files(folder).find(row=>nativeAnsiDisplay(row.name).toLowerCase()===name.toLowerCase())??null:null;
  function read({file,returned=false,runaway=false}={}){const folder=runaway?RUNAWAY:returned?RETURNED:FOLDER,found=find(file,folder);if(!found)return{ok:false,code:'missing'};const bytes=filesystem.fileBytes(folder+'\\'+found.name);return bytes?{ok:true,name:nativeAnsiDisplay(found.name),bytes}:{ok:false,code:'missing'};}
  const CODES={window:'pet-window',newborn:'pet-newborn',mother:'pet-mother',missing:'busy','put-away':'pet-put-away',failed:'pet-delete-failed'};
- async function remove({file,returned=false,runaway=false}={}){
+ async function remove({file,id,hexPetKey,returned=false,runaway=false}={}){
   if(runaway)return{ok:false,code:'pet-delete-not-allowed'};
   // Returned copies can share a name and GUID with a live pet. Never use roster removal here.
   if(returned){
@@ -84,6 +84,8 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persiste
    return deleted?{ok:true,name:nativeAnsiDisplay(found.name)}:{ok:false,code:'pet-delete-failed'};
   }
   const row=find(file)?list().find(p=>p.file.toLowerCase()===file.toLowerCase()):null;if(!row)return{ok:false,code:'missing'};if(row.id===null)return{ok:false,code:'pet-not-loaded'};
+  // A filename or roster slot can be reused while a selection waits for confirmation or earlier saves.
+  if(id!==undefined&&id!==row.id||hexPetKey!==undefined&&hexPetKey!==row.hexPetKey)return{ok:false,code:'file-changed'};
   const made=await cheatPets.remove(row.id);return made?.ok===true?{ok:true,name:nativeAnsiDisplay(made.name),file:row.file}:{ok:false,code:CODES[made?.code]??'pet-delete-failed'};
  }
  async function neglect({file,id,hexPetKey,returned=false,runaway=false}={}){

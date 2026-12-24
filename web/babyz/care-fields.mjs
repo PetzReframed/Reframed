@@ -2,7 +2,9 @@
 // (babyz/feeding.md#care-fields-in-the-save). PetzInfoPOD::StreamOut (Babyz.exe VA 0x603b72) writes the 9-byte marker
 // pfmagic1 at the body's start, file offset 0x435, then 20 packed fields in 74 bytes, a 0x960-byte block and nine
 // XBrain values of four bytes each (XBrain::StreamOut, 0x493426). The offsets below follow from that field table.
+import {validFamiliarToys} from "./adoption-tail.mjs";
 import {babySaveHeaderSum, readBabySaveParts} from "./save-copy.mjs";
+import {emptySpotLists, MAX_SPRITE_KEYS, savedBabyLayout, savedPlaymates, savedToyMatrix} from "./save-layout.mjs";
 import {createWardrobe} from "./clothing.mjs";
 
 const BODY = 0x435;
@@ -12,12 +14,46 @@ const SAVED_TIME = 0x480; // POD field 0x50: BabySprite::SavePetzInfo stores tim
 const BRAINS = 0xde8;
 const BRAIN_COUNT = 9;
 // Energy, fullness and fatness, which locomotion and a meal change, and values 3 to 6, which the illness changes
-// (babyz/illness.md). The age (value 8) changes only in a validated development record. Value 7 is read only.
+// (babyz/illness.md). The age (value 8) changes only in a validated development record. Only play can lower value 7.
 const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medicine: 4, illness: 5, chickenPox: 6};
+
+// GotPlayedWith (0x560c66) updates two clocks. Only the first interaction after
+// at least a day lowers brain 7, by one step even after several days away.
+const PLAY_STEP = 0x457, LAST_PLAY = 0x468, LAST_CONTACT = 0x47c, NEGLECT = BRAINS + 7 * 4;
+const DAY_SECONDS = 86400;
+
+function playRecord(view) {
+  const at = view.getInt32(LAST_PLAY, true), last = view.getInt32(LAST_CONTACT, true);
+  const step = view.getInt32(PLAY_STEP, true), score = view.getInt32(NEGLECT, true);
+  if (at < 0 || (last !== 0 && last !== at && last !== at + 1) || step <= 0 || step > 100 || !validStrength(score)) return;
+  return {at, last, step, score};
+}
+
+function setPlay(view, at, last, score) {
+  view.setInt32(LAST_PLAY, at, true);
+  view.setInt32(LAST_CONTACT, last, true);
+  view.setInt32(NEGLECT, score, true);
+}
+
+// A download can predate the current visit. In either direction the newer record
+// needs paired clocks. Each decrease needs a full day between two interactions.
+// Shorter gaps can move both clocks many times without changing the score.
+function replayPlay(save, copy) {
+  const view = new DataView(save.buffer, save.byteOffset, save.byteLength);
+  const source = playRecord(view), target = playRecord(new DataView(copy.buffer, copy.byteOffset, copy.byteLength));
+  if (!source || !target || source.step !== target.step) return;
+  const [first, next] = source.at <= target.at ? [source, target] : [target, source];
+  if (next.at !== next.last || next.at <= Math.max(first.at, first.last) || next.score > first.score) return;
+  const steps = Math.ceil((first.score - next.score) / first.step);
+  if (next.at - first.at < steps * DAY_SECONDS || Math.max(0, first.score - steps * first.step) !== next.score) return;
+  const end = checkedBody(save);
+  setPlay(view, target.at, target.last, target.score);
+  finishCopy(save, end);
+}
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
 // care writer can reproduce it from that save, including both checksums and every portrait byte.
-export function checkBabyCopy(original, copy, spotLists, wardrobe, memory) {
+export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writableWords) {
   const before = readCareFields(original), after = readCareFields(copy);
   const fields = {};
   for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
@@ -28,14 +64,18 @@ export function checkBabyCopy(original, copy, spotLists, wardrobe, memory) {
   }
   const care = readSavedCare(copy, spotLists);
   let save = editCareFields(original, fields, spotLists, care ?? {});
+  if (care) replayPlay(save, copy);
   // Reproduce just the strengths at the original offsets. The final comparison also checks every
   // token id, count and phoneme, even when this room has no dictionary.
-  if (memory?.length) save = memory.write(save, memory.read(copy));
+  if (memory?.length) save = memory.write(save, memory.read(copy), writableWords);
   const clothes = wardrobe?.read(copy);
   const expected = clothes ? wardrobe.dress(save, clothes) : save;
   if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
     throw new Error("This file belongs to a different baby or has other edits. Choose a copy downloaded from this page.");
   }
+  // A partial transfer proves the file belongs to this baby but cannot reconstruct
+  // the whole browser outfit. Restore just the care and keep the source garments.
+  if (wardrobe?.preview) return {...care, save};
   // Keep the outfit in the existing browser setting. A room without a full wardrobe can read the same care record.
   return clothes ? {...care, clothes, save} : care;
 }
@@ -97,9 +137,10 @@ export function nativeWordMemory(original, at, spotLists) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     return slots.map(({id, phonemes, offset}) => [id, phonemes, view.getInt32(offset, true)]);
   }
-  function write(bytes, words) {
+  function write(bytes, words, writable) {
     const copy = new Uint8Array(bytes), view = new DataView(copy.buffer);
     for (const [i, slot] of slots.entries()) {
+      if (writable && !writable.has(i)) continue;
       const [id, phonemes, strength] = words[i];
       if (id !== slot.id || phonemes !== slot.phonemes || !validStrength(strength)) {
         throw new Error("Invalid saved word strength.");
@@ -109,6 +150,206 @@ export function nativeWordMemory(original, at, spotLists) {
     return finishCopy(copy, checkedBody(bytes));
   }
   return {length: slots.length, read, write};
+}
+
+// The original initializes a baby's entire vocabulary on first use. A list of
+// just the practised words would suppress the rest of the dictionary on load.
+export function encodeWordMemory(words) {
+  const length = words.reduce((n, [, sounds]) => n + 3 + sounds.length, 1);
+  const bytes = new Uint8Array(length * 4), view = new DataView(bytes.buffer);
+  let at = 0;
+  function add(n) {
+    view.setInt32(at, n, true);
+    at += 4;
+  }
+  add(words.length);
+  for (const [id, sounds, strength] of words) {
+    if (!Number.isInteger(id) || id < 0 || id > 0x7fffffff || !validStrength(strength) ||
+        !sounds.length || !sounds.every(n => Number.isInteger(n) && n >= 0 && n < 22)) {
+      throw new Error("Invalid Babyz vocabulary.");
+    }
+    add(id);
+    add(strength);
+    add(sounds.length);
+    sounds.forEach(add);
+  }
+  return bytes;
+}
+
+// Append new pronunciations after the original rows. Restore removes just that addition
+// before checkBabyCopy compares the original words and the rest of the file.
+export function transferFirstWords(bytes, layout, words, limit, prefix = 0) {
+  const start = layout.wordsAt, end = layout.spotLists - 25;
+  const memory = nativeWordMemory(bytes, start, layout.spotLists);
+  if (!memory || prefix > memory.length || (memory.length === prefix) === (words.length === 0)) return null;
+  const rows = prefix ? memory.read(bytes).slice(0, prefix).concat(words) : words;
+  return replaceRecord(bytes, start, end, encodeWordMemory(rows), limit);
+}
+
+function replaceRecord(bytes, start, end, record, limit) {
+  const delta = record.length - (end - start);
+  if (bytes.length + delta > limit) return null;
+  const copy = new Uint8Array(bytes.length + delta);
+  copy.set(bytes.subarray(0, start));
+  copy.set(record, start);
+  copy.set(bytes.subarray(end), start + record.length);
+  return finishCopy(copy, checkedBody(bytes) + delta);
+}
+
+// SetChickenPoxLevel (0x597e0d–0x597e6e) keeps negative paint diameters
+// and their paint numbers in order. A positive size makes a spot visible.
+function newSpotLists(bytes, stock, spots) {
+  if (stock?.marks?.length !== 17 || typeof spots !== "string" || !/^[01]{17}$/.test(spots)) return null;
+  const at = emptySpotLists(bytes, stock.record);
+  if (at === null || readSavedCare(bytes, at)?.illness.spots !== null) return null;
+  const paints = (1 + 17) * 4;
+  const lists = new Uint8Array(2 * paints), view = new DataView(lists.buffer);
+  view.setInt32(0, 17, true);
+  view.setInt32(paints, 17, true);
+  for (const [i, [paint, size]] of stock.marks.entries()) {
+    if (!Number.isInteger(size) || size >= 0 || size <= -0x80000000) return null;
+    view.setInt32(4 + 4 * i, spots[i] === "1" ? -size : size, true);
+    view.setInt32(paints + 4 + 4 * i, paint, true);
+  }
+  return {at, lists};
+}
+
+export function transferNewSpots(bytes, stock, spots, limit) {
+  if (!Number.isSafeInteger(limit)) return null;
+  const added = newSpotLists(bytes, stock, spots);
+  return added && replaceRecord(bytes, added.at, added.at + 8, added.lists, limit);
+}
+
+// A new vocabulary may also have moved the lists. Read their position from
+// the copy, then reproduce every byte from the original appearance and signs.
+export function restoreNewSpots(original, copy, stock) {
+  if (!stock || copy.length < original.length + 2 * 17 * 4) return null;
+  const at = savedBabyLayout(copy)?.spotLists;
+  const spots = readSavedCare(copy, at)?.illness.spots;
+  const added = spots && newSpotLists(original, stock, spots);
+  if (!added || !added.lists.every((value, i) => value === copy[at + i])) return null;
+  return {copy: replaceRecord(copy, at, at + added.lists.length, new Uint8Array(8), copy.length), spots};
+}
+
+// LearnAboutSprite connects a fresh key to goal 20000 (0x5b56bb). Append
+// equal indices to both lists, then a zero score and this copy's save time.
+// Copy older connections verbatim, including scores for other goals.
+function withIntroductions(matrix, added, bytes) {
+  const {start, data, toys, links, goalsAt, introduction, values, times} = matrix;
+  const time = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(SAVED_TIME, true);
+  if (time < 0 || matrix.count + added.length > MAX_SPRITE_KEYS ||
+      !validFamiliarToys(toys.concat(added)) || added.includes(100)) return null;
+  const record = new Uint8Array(data.length + added.length * 38), view = new DataView(record.buffer);
+  let offset = 0, shift = 0;
+  function grow(countAt, count, insertAt, width, write) {
+    const at = insertAt - start;
+    record.set(data.subarray(offset, at), offset + shift);
+    view.setUint32(countAt - start + shift, count + added.length, true);
+    for (const [i, kind] of added.entries()) {
+      write(at + shift, i, kind);
+      shift += width;
+    }
+    offset = at;
+  }
+  grow(start, matrix.count, goalsAt, 26, (at, i, kind) => {
+    view.setUint32(at, 1, true);
+    view.setUint32(at + 4, links + i, true);
+    view.setInt16(at + 24, kind, true);
+  });
+  grow(introduction.at, introduction.size, introduction.id, 4, (at, i) => view.setUint32(at, links + i, true));
+  grow(values - 4, links, times - 4, 4, at => view.setInt32(at, 0, true));
+  grow(times - 4, links, matrix.end - 4, 4, at => view.setInt32(at, time, true));
+  record.set(data.subarray(offset), offset + shift);
+  return record;
+}
+
+export function transferFamiliarToys(bytes, familiar, limit) {
+  if (!Number.isSafeInteger(limit) || bytes.length > limit || !validFamiliarToys(familiar)) return null;
+  const matrix = savedToyMatrix(bytes);
+  if (!matrix) return null;
+  const known = new Set([100, ...matrix.toys]);
+  const added = familiar.filter(id => !known.has(id));
+  if (!added.length) return bytes;
+  const record = withIntroductions(matrix, added, bytes);
+  return record && replaceRecord(bytes, matrix.start, matrix.end, record, limit);
+}
+
+// Normalize the matrix before the optional vocabulary. A longer copy can contain
+// both. Only checkBabyCopy can accept the rest of the file, including its portraits.
+export function restoreFamiliarToys(original, copy) {
+  const unchanged = {copy, familiar: null};
+  if (copy.length <= original.length) return unchanged;
+  const before = savedToyMatrix(original), after = savedToyMatrix(copy);
+  if (!before || !after || after.toys.length <= before.toys.length ||
+      copy.length - original.length < after.data.length - before.data.length) return unchanged;
+  const familiar = after.toys.slice(before.toys.length);
+  const expected = withIntroductions(before, familiar, copy);
+  if (!expected || expected.length !== after.data.length || !expected.every((value, i) => value === after.data[i])) return unchanged;
+  return {copy: replaceRecord(copy, after.start, after.end, before.data, copy.length), familiar};
+}
+
+// SetRelationshipValueToOtherBaby (0x57e054) introduces a partner. Greetings
+// change only the time (+16). A hit appends a separate zero-time row (0x578c8e).
+function meetingRecords(table, ids, desired) {
+  const updates = [], changes = new Map();
+  let introductions = 0, hits = 0, matched = 0;
+  for (const [uuid, id] of ids) {
+    const entry = desired(uuid, id);
+    if (!entry || !Number.isInteger(entry.lastInteraction) || entry.lastInteraction < 0 ||
+        entry.lastInteraction > 0x7fffffff || !Number.isInteger(entry.value) || entry.value < 0 || entry.value > 100) continue;
+    const row = table.find(uuid), old = row?.entry;
+    if (!row || row.invalidThrow || (old && entry.value !== old.value)) continue;
+    const hit = entry.lastThrow !== old?.lastThrow;
+    if (hit && entry.lastThrow !== 0) continue;
+    matched++;
+    if (!hit && old?.lastInteraction === entry.lastInteraction) continue;
+    changes.set(id, entry);
+    updates.push({row, entry, hit});
+    if (!old) introductions++;
+    if (hit) hits++;
+  }
+  const {data, split} = table, offset = split + 24 * introductions;
+  const bytes = new Uint8Array(data.length + 24 * (introductions + hits)), view = new DataView(bytes.buffer);
+  bytes.set(data.subarray(0, split));
+  bytes.set(data.subarray(split), offset);
+  view.setUint32(0, view.getUint32(0, true) + introductions, true);
+  view.setUint32(offset, view.getUint32(offset, true) + hits, true);
+  let at = split, next = bytes.length - 24 * hits;
+  for (const {row, entry, hit} of updates) {
+    if (row.entry) view.setInt32(row.offset - table.start + 16, entry.lastInteraction, true);
+    else {
+      bytes.set(row.key, at);
+      view.setInt32(at + 16, entry.lastInteraction, true);
+      view.setInt32(at + 20, entry.value, true);
+      at += 24;
+    }
+    if (hit) {
+      bytes.set(row.key, next);
+      next += 24;
+    }
+  }
+  return {bytes, changes, matched};
+}
+
+export function transferPlaymates(bytes, ids, meetings, limit) {
+  const table = Number.isSafeInteger(limit) && bytes.length <= limit && savedPlaymates(bytes);
+  if (!table) return {bytes, partial: true};
+  const record = meetingRecords(table, ids, (_, id) => meetings.get(id));
+  const copy = replaceRecord(bytes, table.start, table.end, record.bytes, limit);
+  return {bytes: copy ?? bytes, partial: !copy || record.matched !== meetings.size};
+}
+
+// Reproduce both lists before removing them from a temporary copy. An unchanged
+// table is not a request to forget meetings held only in browser storage.
+export function restorePlaymates(original, copy, getIds) {
+  const before = savedPlaymates(original), after = savedPlaymates(copy);
+  if (!before || !after || (before.data.length === after.data.length &&
+      before.data.every((byte, i) => byte === after.data[i]))) return {copy};
+  const record = meetingRecords(before, getIds(), uuid => after.find(uuid)?.entry);
+  if (record.bytes.length !== after.data.length || record.bytes.some((byte, i) => byte !== after.data[i])) {
+    throw new Error("The playmate list belongs to a different baby or has other edits.");
+  }
+  return {copy: replaceRecord(copy, after.start, after.end, before.data, copy.length), changes: record.changes};
 }
 
 export function validFoodChoice(concept) {
@@ -215,7 +456,7 @@ export function adoptionFields(care) {
 // savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
 // SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
 export function editCareFields(bytes, changes, spotLists,
-                               {illness, diaper, diaperClock, favoriteFood, favoriteToy, development, age, visits} = {}) {
+                               {illness, diaper, diaperClock, favoriteFood, favoriteToy, development, age, visits, playedAt} = {}) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -226,6 +467,13 @@ export function editCareFields(bytes, changes, spotLists,
     view.setInt32(at, value, true);
   }
   const at = spotLists === undefined ? null : careOffsets(view, bodyEnd, spotLists);
+  if (at && Number.isInteger(playedAt) && playedAt <= 0x7fffffff) {
+    const prior = playRecord(view);
+    if (prior && playedAt > Math.max(prior.at, prior.last)) {
+      const credit = playedAt - prior.at >= DAY_SECONDS ? prior.step : 0;
+      setPlay(view, playedAt, playedAt, Math.max(0, prior.score - credit));
+    }
+  }
   if (at && age != null && validAge(view.getInt32(BRAINS + 8 * 4, true))) {
     if (!validAge(age)) throw new Error("Invalid saved age.");
     view.setInt32(BRAINS + 8 * 4, age, true);
@@ -291,7 +539,7 @@ function finishCopy(copy, bodyEnd) {
 
 // Clothing::SaveClothingSpec (0x441a26) stores a kind, a 64-byte module path and a 128-byte CLZ path in each slot.
 // Only the first baby's verified slots and two remembered names are transferable (babyz/clothing.md).
-export function nativeWardrobe(original, spotLists, offsets, garments) {
+export function nativeWardrobe(original, spotLists, offsets, garments, allowPartial = false) {
   const [slots, names] = offsets.split(",").map(Number), end = checkedBody(original), size = 196;
   if (!Number.isInteger(slots) || !Number.isInteger(names) || slots < BRAINS + 4 * BRAIN_COUNT ||
       slots + 21 * size > spotLists - 25 || names < spotLists + 65 || names + 256 > end) return null;
@@ -315,21 +563,40 @@ export function nativeWardrobe(original, spotLists, offsets, garments) {
     }
     return wardrobe;
   }
-  function read(bytes) {
+  function read(bytes, unavailable) {
     const state = {worn: [], diaper: text(bytes, names, 128), socks: text(bytes, names + 128, 128)};
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     for (let kind = 1; kind <= 20; kind++) {
       const at = slots + kind * size;
       if (!bytes.subarray(at, at + size).some(Boolean)) continue;
-      const name = modules.get(text(bytes, at + 4, 64));
-      if (!name || view.getInt32(at, true) !== kind || garments[name].kind !== kind ||
-          text(bytes, at + 68, 128) !== description(garments[name].art)) return null;
+      const path = text(bytes, at + 4, 64), art = text(bytes, at + 68, 128);
+      if (!path || !art || view.getInt32(at, true) !== kind) return null;
+      const name = modules.get(path);
+      if (!name || garments[name].kind !== kind || art !== description(garments[name].art)) {
+        // LoadClothingSpec reports an unavailable garment and tries the next
+        // slot (0x4417c4–0x4417f4). Keep the bubble suit indivisible.
+        if (!unavailable || kind >= 18) return null;
+        unavailable.add(kind);
+        continue;
+      }
       state.worn.push(name);
+    }
+    if (unavailable) {
+      for (const [field, kind] of [["diaper", 1], ["socks", 7]]) {
+        if (state[field] && !matches(state[field], kind)) {
+          unavailable.add(kind);
+          state[field] = "";
+        }
+      }
     }
     return checked(state) ? state : null;
   }
-  const before = read(original);
+  const missing = new Set();
+  const before = read(original, allowPartial ? missing : null);
   if (!before) return null;
+  // IsBeingWorn (0x440afb) checks accessories 8–17 by their own kind. The
+  // other clothes can displace one another or the suit and recall earlier names.
+  const keepClothes = [...missing].some(kind => kind <= 7);
   // InitBabySprite (0x585d1b) removes the suit on load. Match the live drawing for the next download,
   // leaving the browser setting alone until someone changes the clothes.
   function afterLoad(state) {
@@ -344,6 +611,7 @@ export function nativeWardrobe(original, spotLists, offsets, garments) {
     // The prepared catalog contains only ASCII paths that fit, including their terminating NUL.
     const write = (at, value) => copy.set(new TextEncoder().encode(value + "\0"), at);
     for (let kind = 1; kind <= 20; kind++) {
+      if (missing.has(kind) || (keepClothes && (kind <= 7 || kind >= 18))) continue;
       const sameKind = name => garments[name].kind === kind;
       const name = state.worn.find(sameKind);
       if (name === before.worn.find(sameKind)) continue;
@@ -355,9 +623,21 @@ export function nativeWardrobe(original, spotLists, offsets, garments) {
       write(at + 68, description(garments[name].art));
     }
     // DropOnChrz and RunClicks copy a NUL-terminated name. Bytes past the terminator stay intact.
-    if (state.diaper !== before.diaper) write(names, state.diaper);
-    if (state.socks !== before.socks) write(names + 128, state.socks);
+    if (!keepClothes && state.diaper !== before.diaper) write(names, state.diaper);
+    if (!keepClothes && state.socks !== before.socks) write(names + 128, state.socks);
     return finishCopy(copy, end);
+  }
+  if (missing.size) {
+    const preview = afterLoad(before);
+    if (!preview) return null;
+    const notice = (keepClothes ?
+      "Only changes to available accessories travel in the .baby file. The original clothes, diaper, socks and " +
+      "bubble suit stay as saved." :
+      "Unavailable accessories stay as saved in the .baby file. Changes to the other clothes travel with the baby.") +
+      " Back Up keeps the full browser outfit.";
+    // Restore reads a proposed copy with a fresh set. Only the original can
+    // decide which slots the writer may change for the full byte comparison.
+    return {preview, notice, read: bytes => read(bytes, new Set()), dress};
   }
   return {read, afterLoad, dress};
 }

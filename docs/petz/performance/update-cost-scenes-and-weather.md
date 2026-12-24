@@ -426,6 +426,16 @@ rows instead of 120 and avoids 240 temporary field-name arrays. A change in dept
 new row while preserving the previous snapshot for a sort already in progress. These counts
 describe allocation, with no new whole-scene timing.
 
+During a sort of fixed snapshots, [scene order](../../../web/petz/native-world-scene-order.js)
+resumes one pair before the first swap and checks through the last swap.
+A swap at the right boundary extends the current pass. An unchanged pair
+keeps its previous result, even where overlapping sprites prevent an
+otherwise valid swap. Live callbacks still receive every comparison.
+The [ordering tests](../../../tests/petz/native-world-scene-order.test.mjs)
+compare this with live dispatch. In a sorted list of 399 actors followed by
+the shallowest actor, forced sorting uses 1,196 comparisons instead of
+159,600. A list already in order takes 399 comparisons either way.
+
 After the change above, the walks were about 11 ms per update in the browser with two pets. Of the 8.4 ms in the
 candidate, order, membership, CaseZSort and physics walks, the walking modules' own code was 2.7 ms; 3.7 ms was
 record and heap accessors, and the rest was callees in other modules (the predicates' callbacks, the frame

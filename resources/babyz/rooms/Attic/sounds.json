@@ -1,0 +1,17 @@
+{
+ "ATTIC_BIRDSCHIRP03": {"file": "sounds/ATTIC_BIRDSCHIRP03.flac", "label": "attic_birdschirp03", "format": "PCM 16-bit, 22050 Hz, mono, 0.316 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [9]}},
+ "ATTIC_BIRDSCHIRP18": {"file": "sounds/ATTIC_BIRDSCHIRP18.flac", "label": "attic_birdschirp18", "format": "PCM 16-bit, 22050 Hz, mono, 0.493 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [10]}},
+ "ATTIC_BIRDSCHIRP19": {"file": "sounds/ATTIC_BIRDSCHIRP19.flac", "label": "attic_birdschirp19", "format": "PCM 16-bit, 22050 Hz, mono, 0.122 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [11]}},
+ "ATTIC_BIRDSCHIRPING23": {"file": "sounds/ATTIC_BIRDSCHIRPING23.flac", "label": "attic_birdschirping23", "format": "PCM 16-bit, 22050 Hz, mono, 0.319 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [12]}},
+ "ATTIC_BIRDSCHIRPING24": {"file": "sounds/ATTIC_BIRDSCHIRPING24.flac", "label": "attic_birdschirping24", "format": "PCM 16-bit, 22050 Hz, mono, 0.940 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [13]}},
+ "ATTIC_BIRDSCHIRPING25": {"file": "sounds/ATTIC_BIRDSCHIRPING25.flac", "label": "attic_birdschirping25", "format": "PCM 16-bit, 22050 Hz, mono, 1.158 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [14]}},
+ "ATTIC_BIRDSCHIRPING26": {"file": "sounds/ATTIC_BIRDSCHIRPING26.flac", "label": "attic_birdschirping26", "format": "PCM 16-bit, 22050 Hz, mono, 0.801 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [15]}},
+ "ATTIC_BIRDSCHIRPING27": {"file": "sounds/ATTIC_BIRDSCHIRPING27.flac", "label": "attic_birdschirping27", "format": "PCM 16-bit, 22050 Hz, mono, 0.908 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [16]}},
+ "ATTIC_BIRDSCHIRPING28": {"file": "sounds/ATTIC_BIRDSCHIRPING28.flac", "label": "attic_birdschirping28", "format": "PCM 16-bit, 22050 Hz, mono, 0.453 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [17]}},
+ "ATTIC_BIRDSCHIRPING29": {"file": "sounds/ATTIC_BIRDSCHIRPING29.flac", "label": "attic_birdschirping29", "format": "PCM 16-bit, 22050 Hz, mono, 0.522 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [18]}},
+ "ATTIC_BIRDSCHIRPING30": {"file": "sounds/ATTIC_BIRDSCHIRPING30.flac", "label": "attic_birdschirping30", "format": "PCM 16-bit, 22050 Hz, mono, 0.599 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [19]}},
+ "ATTIC_BIRDSCHIRPING31": {"file": "sounds/ATTIC_BIRDSCHIRPING31.flac", "label": "attic_birdschirping31", "format": "PCM 16-bit, 22050 Hz, mono, 0.656 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [20]}},
+ "ATTIC_BIRDSCHIRPING32": {"file": "sounds/ATTIC_BIRDSCHIRPING32.flac", "label": "attic_birdschirping32", "format": "PCM 16-bit, 22050 Hz, mono, 1.096 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [21]}},
+ "ATTIC_WINDOWCLOSE": {"file": "sounds/ATTIC_WINDOWCLOSE.flac", "label": "attic_windowclose", "format": "PCM 16-bit, 22050 Hz, mono, 0.453 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [4, 5, 6]}},
+ "ATTIC_WINDOWOPEN": {"file": "sounds/ATTIC_WINDOWOPEN.flac", "label": "attic_windowopen", "format": "PCM 16-bit, 22050 Hz, mono, 0.359 s", "lists": {"Area/Attic.env SOUNDS_AREA_ATTIC_WINDOW": [0, 1, 2, 3]}}
+}

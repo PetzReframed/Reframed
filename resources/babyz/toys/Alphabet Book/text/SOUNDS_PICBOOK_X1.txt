@@ -1,0 +1,18 @@
+Sounds root path=Art\Sprites\Toyz\PicBook_X1\Sounds
+pbx1_bookopen1.wav
+pbx1_bookopen2.wav
+pbx1_bookopen3.wav
+pbx1_bookopen4.wav
+pbx1_bookopen5.wav
+pbx1_bookopen6.wav
+pbx1_bookopen7.wav
+pbx1_bookopen8.wav
+pbx1_bookopen9.wav
+pbx1_pageturn1.wav
+pbx1_pageturn2.wav
+pbx1_pageturn3.wav
+pbx1_pageturn4.wav
+pbx1_pageturn5.wav
+pbx1_pageturn6.wav
+pbx1_pageturn7.wav
+

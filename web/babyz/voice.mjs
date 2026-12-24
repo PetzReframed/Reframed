@@ -10,6 +10,7 @@
 // babyz-voice-sound. The baby's entry playback reacts to both (web/babyz/entry-playback.mjs).
 // The engine runs only from the game server, so the button stays hidden on a page opened from disk or another server.
 import {BABYZ_VOICE_KEY} from "./storage.mjs";
+import {knowsWord, topicWord} from "./speech.mjs";
 
 // The player's lines of the page.
 const HEARD = text => `Heard “${text}”.`;
@@ -54,21 +55,56 @@ export function voiceEngineCanRun(view) {
     typeof view.navigator?.mediaDevices?.getUserMedia === "function";
 }
 
-// The game side the capture talks to (browser-voice-capture.js): the words to listen for, no names, and the heard ids.
+// RealRecoWordCB checks the dictionary first, then uses 1000 plus the baby's place for a name.
+// Keep the places stable when some babies stay in their cribs. Only send the current names to
+// the recognizer. The adoption IDs belong to the local Say to control.
+function voiceListeners(doc) {
+  const audience = doc.getElementById?.("babyz-say-to");
+  if (audience && !audience.hidden) {
+    return Array.from(audience.children).filter(option => option.value)
+      .map((option, index) => ({id: 1000 + index, text: option.textContent, option}))
+      .filter(({option}) => !option.disabled);
+  }
+  const text = doc.getElementById?.("babyz-storage")?.dataset.adoptionName;
+  return text ? [{id: 1000, text}] : [];
+}
+
+// The game side the capture talks to (browser-voice-capture.js).
 // The capture also reports, without ids, when its level reaches 3 or drops below it: the page event babyz-voice-sound,
-// detail {loud}. While the level is 3 or more, HandleVoiceRec pushes event 42, a sound without a word, once every 28
-// frames (VA 0x611ab5-0x611af6), which the baby's entry playback counts.
+// detail {loud}. With no word and a level of 3 or more, HandleVoiceRec pushes event 42 after
+// more than 28 frames since the last one (VA 0x611a74-0x611af6). Entry playback counts the frames.
 export function babyzVoiceGame(doc, words) {
   const listed = words.map(({id, text, concept}) => ({id, text, concept}));
-  const snapshot = () => ({words: listed, names: [], focus: null});
+  const snapshot = () => ({words: listed, names: voiceListeners(doc).map(({id, text}) => ({id, text})), focus: null});
   return {voiceOptions: {
     enable: snapshot,
     disable: snapshot,
     snapshot,
-    words({ids = [], level = 0} = {}) {
+    words({ids = [], level = 0, teach = false} = {}) {
+      const name = ids.findLast(id => id >= 1000 && id < 10000);
+      if (name !== undefined) {
+        const listener = voiceListeners(doc).find(row => row.id === name);
+        // The worker can still be using the vocabulary of the previous room.
+        if (!listener) return true;
+        const {text, option} = listener;
+        if (name === ids.at(-1)) {
+          doc.dispatchEvent(new CustomEvent("babyz-voice-word", {
+            detail: {word: name, text, concept: 1, address: option?.value},
+          }));
+        }
+        if (option) {
+          const audience = doc.getElementById("babyz-say-to");
+          if (audience.value !== option.value) {
+            audience.value = option.value;
+            audience.dispatchEvent(new Event("change"));
+          }
+        }
+        if (name === ids.at(-1)) return true;
+      }
       const word = heardWord(words, ids);
       if (word) {
         const detail = {word: word.id, text: word.text, concept: word.concept, name: word.name};
+        if (teach) detail.teach = true;
         doc.dispatchEvent(new CustomEvent("babyz-voice-word", {detail}));
       } else if (!ids.length) doc.dispatchEvent(new CustomEvent("babyz-voice-sound", {detail: {loud: level > 2}}));
       return true;
@@ -91,6 +127,78 @@ function babyzCatalog(createBrowserI18n) {
   return createBrowserI18n({messages: Object.fromEntries(OWN_TEXT.map(key => [key, t("babyz." + key, kept)]))});
 }
 
+// Read the same in-memory pronunciations the baby uses. Looking up a word must never
+// make the baby learn it, vary the choice or change a saved score.
+function practiceHint({words, development}, index) {
+  const phrase = words.heard.get(index);
+  if (phrase?.id == null) return "Try this with a picture book.";
+  const best = topicWord(words, phrase.concept, 0);
+  if (!best) return "A sound is missing. Try showing the matching toy.";
+  const stage = development[1];
+  if (!stage) return "Still babbling. Choose Say to practice.";
+  if (!best.strength) return "A new word. Choose Say to practice.";
+  if (!phrase.entry.talk.some(([id]) => id === best.id)) {
+    const other = phrase.entries.find(entry => entry.talk.some(([id]) => id === best.id));
+    if (other?.words.length) return "More familiar with “" + other.words[0][1] + "”.";
+  }
+  if (!knowsWord(stage, best)) return "Still learning. Say it again after the reply.";
+  return stage === 1 ? "Ready to try a syllable." : "Ready to use this word.";
+}
+
+function bindPractice(doc, select) {
+  const panel = doc.getElementById("house-speech"), hint = doc.getElementById("babyz-say-progress");
+  if (!panel || !hint) return;
+  const audience = doc.getElementById("babyz-say-to"), babies = new Map();
+  const yes = doc.getElementById("babyz-say-yes"), no = doc.getElementById("babyz-say-no");
+  function update() {
+    if (!panel.matches(":popover-open")) return;
+    const index = Number(select.value);
+    const lines = [];
+    let waiting = 0;
+    function describe(speech, name = "") {
+      if (!speech) return;
+      let line = name + practiceHint(speech, index);
+      if (speech.lesson) {
+        const {word, turn} = speech.lesson;
+        if (turn === "ready") line += " Choose Yes or No now for “" + word + "”.";
+        else {
+          waiting++;
+          if (turn === "yes" || turn === "no") line += turn === "yes" ? " Heard Yes." : " Heard No.";
+          line += " Wait for the baby to try “" + word + "”.";
+        }
+      }
+      lines.push(line);
+    }
+    if (audience.hidden) {
+      describe(doc.getElementById("babyz-storage")?.liveSpeech);
+    } else {
+      for (const {text, option} of voiceListeners(doc)) {
+        if (audience.value && audience.value !== option.value) continue;
+        describe(babies.get(option.value)?.liveSpeech, text + " — ");
+      }
+    }
+    // An ordinary Yes or No still belongs to other listeners in a mixed group.
+    yes.disabled = no.disabled = waiting > 0 && waiting === lines.length;
+    const text = lines.join("\n");
+    if (hint.textContent !== text) hint.textContent = text;
+  }
+  function listen(actor) {
+    const section = actor.getElementById("babyz-storage");
+    if (!section) return;
+    babies.set(section.dataset.adoptionId, section);
+    actor.addEventListener("babyz-lesson-turn", ({detail}) => {
+      section.liveSpeech.lesson = detail.turn ? detail : null;
+      update();
+    });
+    for (const type of ["babyz-development", "babyz-word-strength", "babyz-new-word"]) actor.addEventListener(type, update);
+  }
+  listen(doc);
+  doc.addEventListener("babyz-bind-playmate", event => listen(event.detail.doc));
+  panel.addEventListener("toggle", update);
+  audience.addEventListener("change", update);
+  select.addEventListener("change", update);
+}
+
 export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared} = {}) {
   const data = doc.getElementById("babyz-voice-words"), button = doc.getElementById("babyz-mic-button");
   const line = doc.getElementById("babyz-voice");
@@ -108,6 +216,10 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
       option.hidden = say.hidden = false;
     }
     const select = doc.getElementById("babyz-say-word"), go = doc.getElementById("babyz-say-go");
+    // A book also understands letters, numbers and shapes that have no baby pronunciation.
+    if (doc.querySelector?.("[data-book-lessons]")) {
+      phrases.push(...words.filter(word => word.concept >= 9 && word.concept <= 30));
+    }
     if (select && go && phrases.length) {
       for (const word of phrases) {
         const option = doc.createElement("option");
@@ -117,6 +229,12 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
       }
       go.addEventListener("click", () => application.voiceOptions.words({ids: [Number(select.value)]}));
       select.hidden = go.hidden = say.hidden = false;
+      bindPractice(doc, select);
+      const teach = doc.getElementById("babyz-teach");
+      if (teach) {
+        teach.addEventListener("click", () => application.voiceOptions.words({ids: [Number(select.value)], teach: true}));
+        teach.hidden = false;
+      }
     }
   }
   if (!button || !line || !voiceEngineCanRun(view)) return null;

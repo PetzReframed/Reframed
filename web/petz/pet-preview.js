@@ -1,4 +1,5 @@
 import { individualRenderer, loadIndividualModel, resourceBreed } from "./individual-model.js";
+import { previewDefinitions } from "./editor/saved-appearance.js";
 import { eyelidExpressionTargets } from "./eyelids.js";
 
 const canvas = document.getElementById("pet-preview-canvas");
@@ -59,10 +60,11 @@ export function setPreviewPet(inspection) {
   pet = inspection;
   animation.value = "1";
   age.value = String(pet.biorhythms[8].value);
-  fatness.value = String(pet.biorhythms[2].value);
+  fatness.value = String(pet.bodyFatness);
   load.disabled = animation.disabled = age.disabled = fatness.disabled = false;
-  nativeEyes.disabled = nativeShading.disabled = false;
-  status.textContent = `${pet.name}: ready to preview using saved age ${age.value} and fatness ${fatness.value}. Nothing sent yet.`;
+  nativeEyes.disabled = nativeOrder.disabled = nativeShading.disabled = eyeExpression.disabled = false;
+  nativeEyes.checked = nativeOrder.checked = nativeShading.checked = true;
+  status.textContent = `${pet.name}: ready to preview using saved age ${age.value} and body size ${fatness.value}. Nothing sent yet.`;
 }
 
 function parameter(input, label) {
@@ -80,7 +82,7 @@ function draw() {
     `${textured.checked ? "Saved coat textures" : "Flat-color comparison"}; ` +
     `${nativeEyes.checked ? `native eyes: ${eyeExpression.value}` : "native eye pass off"}; ` +
     `${nativeOrder.checked ? "native draw order: reset-once" : "native draw order off"}; ` +
-    `${nativeShading.checked ? "native shading: contrast 0" : "native shading off"}; experimental anatomy, not gameplay import.`;
+    `${nativeShading.checked ? `native shading: contrast ${preview.model.nativeShading.contrast}` : "native shading off"}; experimental anatomy, not gameplay import.`;
 }
 
 function showFailure(cause) {
@@ -100,10 +102,10 @@ function rebuild() {
   stop();
   error.hidden = true;
   const eyelids = nativeEyes.checked ? eyelidExpressionTargets({
-    leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0,
+    leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10,
   }, eyeExpression.value) : null;
   const next = individualRenderer(base, pixels, parameter(age, "Native age"), parameter(fatness, "Native fatness"), null,
-    { eyelids, depthOrder: nativeOrder.checked, shading: nativeShading.checked, textureSources });
+    { eyelids, depthOrder: nativeOrder.checked, shading: nativeShading.checked, textureSources, furSeed: pet.lnzVariationSeed });
   preview?.dispose();
   preview = next;
   const model = preview.model;
@@ -144,8 +146,8 @@ load.addEventListener("click", async () => {
     parameter(fatness, "Native fatness");
     const catalog = await json("/api/catalog", { signal });
     const breed = resourceBreed(catalog, selected.species, selected.breedName);
-    const result = await loadIndividualModel(breed.id, selected.appearance.adult.text,
-      selected.appearance.juvenile.text, index, signal);
+    const { adult, juvenile } = previewDefinitions(selected);
+    const result = await loadIndividualModel(breed.id, adult, juvenile, index, signal);
     if (current !== generation) return;
     base = result.base;
     pixels = result.pixels;

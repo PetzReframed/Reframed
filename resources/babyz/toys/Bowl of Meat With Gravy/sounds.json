@@ -1,0 +1,17 @@
+{
+ "FBX2_SQUISH1": {"file": "sounds/FBX2_SQUISH1.flac", "label": "fbx2_squish1", "format": "PCM 8-bit, 22050 Hz, mono, 0.546 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [12]}},
+ "FBX2_SQUISH2": {"file": "sounds/FBX2_SQUISH2.flac", "label": "fbx2_squish2", "format": "PCM 8-bit, 22050 Hz, mono, 0.362 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [13]}},
+ "FBX2_SQUISH3": {"file": "sounds/FBX2_SQUISH3.flac", "label": "fbx2_squish3", "format": "PCM 8-bit, 11025 Hz, mono, 0.403 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [14]}},
+ "FOODBOWL2DROP1": {"file": "sounds/FOODBOWL2DROP1.flac", "label": "foodbowl2drop1", "format": "PCM 16-bit, 22050 Hz, mono, 0.178 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [0]}},
+ "FOODBOWL2DROP2": {"file": "sounds/FOODBOWL2DROP2.flac", "label": "foodbowl2drop2", "format": "PCM 16-bit, 22050 Hz, mono, 0.107 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [1]}},
+ "FOODBOWL2DROP3": {"file": "sounds/FOODBOWL2DROP3.flac", "label": "foodbowl2drop3", "format": "PCM 16-bit, 22050 Hz, mono, 0.320 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [2]}},
+ "FOODBOWL2DROP4": {"file": "sounds/FOODBOWL2DROP4.flac", "label": "foodbowl2drop4", "format": "PCM 16-bit, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [3]}},
+ "FOODBOWL2DROP5": {"file": "sounds/FOODBOWL2DROP5.flac", "label": "foodbowl2drop5", "format": "PCM 16-bit, 22050 Hz, mono, 0.269 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [4]}},
+ "FOODBOWL2DROP6": {"file": "sounds/FOODBOWL2DROP6.flac", "label": "foodbowl2drop6", "format": "PCM 16-bit, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [5]}},
+ "FOODBOWL2DROP7": {"file": "sounds/FOODBOWL2DROP7.flac", "label": "foodbowl2drop7", "format": "PCM 16-bit, 22050 Hz, mono, 0.112 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [6]}},
+ "FOODBOWL2DROP8": {"file": "sounds/FOODBOWL2DROP8.flac", "label": "foodbowl2drop8", "format": "PCM 16-bit, 22050 Hz, mono, 0.244 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [7]}},
+ "FOODBOWL2PICK1": {"file": "sounds/FOODBOWL2PICK1.flac", "label": "foodbowl2pick1", "format": "PCM 16-bit, 22050 Hz, mono, 0.194 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [8]}},
+ "FOODBOWL2PICK2": {"file": "sounds/FOODBOWL2PICK2.flac", "label": "foodbowl2pick2", "format": "PCM 16-bit, 22050 Hz, mono, 0.172 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [9]}},
+ "FOODBOWL2PICK3": {"file": "sounds/FOODBOWL2PICK3.flac", "label": "foodbowl2pick3", "format": "PCM 16-bit, 22050 Hz, mono, 0.115 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [10]}},
+ "FOODBOWL2PICK4": {"file": "sounds/FOODBOWL2PICK4.flac", "label": "foodbowl2pick4", "format": "PCM 16-bit, 22050 Hz, mono, 0.209 s", "lists": {"Toyz/Bowl of Meat With Gravy.toy SOUNDS_FOODBOWL_X2": [11]}}
+}

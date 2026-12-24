@@ -14,6 +14,7 @@ import zlib
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.scp import Action, Instruction, Script
+from tests.babyz.baby_fixture import baby_name
 from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, held_motion_prefix, layered_actions
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import DONE, END, SEQUENCE, START, TO_END, TO_START, descriptors, fixture as script_fixture
@@ -126,16 +127,18 @@ class NurseryInventoryTests(unittest.TestCase):
         self.module.parent.mkdir(parents=True)
 
     def test_saved_baby_header_selects_name_and_child_without_reading_the_body(self):
-        path = self.root / "sample.baby"
+        stem = baby_name("header")
+        path = self.root / f"{stem}.baby"
+        name = stem + "é<&"
         header = bytearray(0x435)
-        header[2:7] = b"Ev\xe9<&"
+        struct.pack_into("<256s", header, 2, name.encode("cp1252"))
         struct.pack_into("<I", header, 0x318, 0x0acb0002)
         header[0x31e:0x320] = b"\xff\xfe"
         struct.pack_into("<i", header, 0x431, 3)
         struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
         original = header + b"preserved unknown body"
         path.write_bytes(original)
-        self.assertEqual(saved_baby_identity(path), ("Evé<&", 3))
+        self.assertEqual(saved_baby_identity(path), (name, 3))
         self.assertEqual(path.read_bytes(), original)
         header[0x431] = 2
         path.write_bytes(header)
@@ -147,17 +150,20 @@ class NurseryInventoryTests(unittest.TestCase):
 
     def test_renamed_save_preserves_body_portraits_and_unknown_header_bytes(self):
         header = bytearray([0xa7] * 0x435)
-        header[2:7] = b"Baby\0"
-        body = b"pfmagic1\0Baby\0unknown pfmagic2\0 inside a body field"
+        encoded = baby_name("source").encode("cp1252") + b"\0"
+        header[2:2 + len(encoded)] = encoded
+        body = b"pfmagic1\0" + encoded + b"unknown pfmagic2\0 inside a body field"
         struct.pack_into("<IHH", header, 0x318, 0x0acb0002, 0, sum(body) & 0xffff)
         struct.pack_into("<i", header, 0x431, 3)
         struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
         dib = backdrop()[14:]
         portrait = struct.pack("<I", len(dib)) + dib
         original = bytes(header) + body + b"pfmagic2\0" + portrait * 2
-        source, output = self.root / "Baby.baby", self.root / "export.baby"
+        source = self.root / f"{saved_baby_identity(original)[0]}.baby"
+        output = source.with_name("export-" + source.name)
         source.write_bytes(original)
-        for name in ("Al", "Renée", "a" * 255):
+        retry = baby_name("retry")
+        for name in (baby_name("short")[-2:], baby_name("copy") + "é", baby_name("long").ljust(255, "a")):
             rename_saved_baby(source, output, name)
             changed = output.read_bytes()
             self.assertEqual(saved_baby_identity(output), (name, 3))
@@ -166,7 +172,7 @@ class NurseryInventoryTests(unittest.TestCase):
             self.assertEqual(changed[3 + len(name):0x31c], original[3 + len(name):0x31c])
             self.assertEqual(changed[0x31e:], original[0x31e:])
             with self.assertRaises(FileExistsError):
-                rename_saved_baby(source, output, "New")
+                rename_saved_baby(source, output, retry)
             self.assertEqual(output.read_bytes(), changed)
             output.unlink()
         for invalid in ("", "a\0b", "b" * 256, "猫"):
@@ -179,7 +185,7 @@ class NurseryInventoryTests(unittest.TestCase):
             corrupt[offset] ^= 1
             source.write_bytes(corrupt)
             with self.assertRaises(AssetError):
-                rename_saved_baby(source, output, "New")
+                rename_saved_baby(source, output, retry)
             self.assertFalse(output.exists())
 
     def test_saved_baby_portrait_verifies_body_sum_and_sized_dib_trailer(self):
@@ -450,6 +456,7 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual([tag for tag, _ in nodes], ["img", "input", "img", "img", "input", "img", "img",
                                                     "img", "img", "img", "img", "button"])
         self.assertEqual([attrs["aria-label"] for tag, attrs in nodes if tag == "input"], ["Left window", "Right window"])
+        self.assertEqual([attrs["data-stain-area"] for tag, attrs in nodes if tag == "input"], ["1,0,3,1", "0,0,2,1"])
         for control, closed, opened in (nodes[1:4], nodes[4:7]):
             self.assertNotEqual(closed[1]["style"], opened[1]["style"])
             self.assertEqual(control[1]["style"], opened[1]["style"])
@@ -685,6 +692,36 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertNotIn("Select the red frame", html)
         self.assertNotIn('id="star-ball"', html)
 
+    def test_saved_nursery_keeps_toys_carried_in_from_other_rooms(self):
+        from tests.babyz.test_kitchen_scene import filmstrip
+        from tests.babyz.test_room_inventory import saved
+        from tests.babyz.test_nursery_props import bitmap
+
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): bitmap(80, 60, [bytes(80)] * 60)})[0])
+        toys = self.root / "Resource/Toyz"
+        toys.mkdir()
+        for name, strip in (("Train", "TRAIN_X1"), ("Plane", "PLANE_X1")):
+            frames = [(group, (0, 0, 10, 6), n) for n, group in enumerate(("RestingA", "GrabbedA", "DroppedA"), 1)]
+            (toys / f"{name}.toy").write_bytes(resource_pe(filmstrip(strip, frames))[0])
+
+        def record(name, x, y):
+            return saved(f"\\Resource\\Toyz\\{name}.toy", name, 12, (x, y, x + 10, y + 6))
+
+        host = self.root / "room.lkv"
+        host.write_bytes(record("Train", 24, 20) + record("Plane", 34, 12) + record("Train", 44, 12)
+                         + record("Firetruck", 18, 18))
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value="")):
+            rooms = []
+            write_browser_preview(self.root, None, toy_placements=host, pose_view="", house=rooms)
+        room, = rooms
+        self.assertEqual(re.findall(r'<g id="([^"]+)" data-toy-kind=', room.parts.scene),
+                         ["plane-12", "train-12-2", "train-12"])
+        self.assertIn('data-placement="44,12,54,18,0,0,0"', room.parts.scene)
+        self.assertIn('transform="translate(44 12)"', room.parts.scene)
+        self.assertEqual(room.parts.data.count('id="nursery-toy-audio"'), 1)
+        self.assertEqual(room.parts.lines.count('"babyz-train-pickup"'), 1)
+
     def test_saved_room_draws_its_first_fill_toys_by_the_bottoms_of_their_rectangles(self):
         # A saved Nursery's records place the resting Milk Bottle and dolls about their rectangles' midpoints and the
         # carried Rattle and Intercom, and the page draws them by their rectangles' bottoms, the records' order deciding
@@ -827,6 +864,13 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(len(encode.call_args_list), 9)
         for call in encode.call_args_list:
             self.assertEqual(call.args[0]["indices"][7 * 16 + 6:7 * 16 + 9], [247, 1, 247])
+        # The same filmstrip in the Attic starts on its floor pose. A future closet copy needs the inset
+        # of every pose, but has no separate Nursery picture element or storage key.
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({("BMP", "PICTURE2"): backdrop()})[0])
+        model = movable_toy_view(self.root, 24, 24, room, "Red Picture Frame", room="Attic", center=(12, 12), hidden=True)
+        self.assertEqual(re.findall(r'data-inset="([0-9,]+)"', model), [f"1,{y},13,12" for y in (2, 2, 2, 2, 3, 4, 5, 4, 4)])
+        self.assertNotIn("data-picture-inset", model)
+        self.assertNotIn("data-storage-key", model)
 
     def test_a_picture_frames_picture_fills_the_inset_of_the_frame_nine_on_and_is_cut_to_the_frame(self):
         # The Attic's picture frames (babyz/toys.md#the-yellow-red-and-blue-picture-frame): the inset, 9 by 4 at (3, -1)

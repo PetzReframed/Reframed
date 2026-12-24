@@ -27,7 +27,8 @@ function chairBaby({words = [], fullness, feels = false} = {}) {
                                  children: [{dataset: {layerFrame: "1", sound: "112a", script: "0"}}]}};
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12],[35,8,-30,9],[36,-8,-30,9]]", grabCenter: "0,0",
                                      holdCenter: "0,0", landingBall: "0,5", frameHeight: "24", ...extra}});
-  for (const id of ["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]) nodes[id] = frame({});
+  for (const id of ["entry-reference-0", "held-reference-0", "held-reference-1", "held-reference-2",
+                    "landing-0", "landing-1"]) nodes[id] = frame({});
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(GROUPS)) {
     for (let i = 0; i < count; i++) {
       nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence, ...(i ? {} : {states})});
@@ -219,6 +220,24 @@ test("a baby shuts its eyes at a fifth of its completed suckle actions", () => {
     seen.push(...baby.asks());
   }
   assert.deepEqual(seen, ["closed", "normal"]);
+});
+
+test("a hungry baby cries for the bottle during pickup before the held action finishes", () => {
+  const baby = chairBaby({words: [0], fullness: 5});
+  baby.seat();
+  baby.hold(null);
+  baby.asks();
+  baby.press(150, 95);
+  // Leaving the suckle asks for sad eyes. The first held update keeps them without repeating the cue.
+  assert.deepEqual(baby.asks(), ["sad"]);
+  // A clear layer lets the cry draw. Word 80 misses the bottle word and closes the eyes.
+  baby.words.push(80, 80, 80, 80, 80, 80);
+  assert.equal(baby.tick(), "held-reference-1");
+  assert.equal(baby.state.voice.cry.plays, 1);
+  assert.equal(baby.tick(), "held-reference-2");
+  assert.deepEqual(baby.voices(), ["112a"]);
+  assert.deepEqual(baby.asks(), ["closed"]);
+  assert.deepEqual(baby.words, []);
 });
 
 test("a hungry baby lifted out of the suckle state runs the same exit and starts the cry", () => {

@@ -12,7 +12,7 @@ remains an optional independent manual deployment check. None deploys a public s
 
 The source job first checks out the changelogs and the scripts that classify changes. Documentation-only PRs finish at that point. Other PRs expand the checkout for game checks. Pushes also expand it so the engine artifact can be produced for the exact commit.
 
-The [browser workflow](../../.github/workflows/browser-tests.yml) installs Chromium once for the generated Petz, Oddballz, Babyz and Mods scenarios. That job checks out source and tests without game assets. A failed scenario leaves independent checks running and fails the job.
+The [browser workflow](../../.github/workflows/browser-tests.yml) installs Chromium once for the generated Petz, Oddballz, Babyz and Mods scenarios. The default job checks out source and tests without game assets. A [manual Babyz run](../babyz/assets.md#check-the-rebuilt-house) adds the stock resource tree to check the rebuilt house on its own. A failed scenario leaves independent checks running and fails the job.
 
 The [asset selector](../../tools/shared/browser_test_scope.py) reads both sides of a pull request diff. Changes to shared code and the asset tools run both integration jobs. Changes confined to one game's code select only its assets. A missing comparison runs both. The Petz job checks room files, weather, live switching and shutdown. The Oddballz job checks the original data, profile recovery and browser input with Chromium and WebKit.
 
@@ -80,6 +80,10 @@ To verify installer changes, run **Desktop installers** from Actions, select the
 | Windows x64 | NSIS executable using WebView2 |
 | macOS, Apple silicon and Intel | Universal application in a DMG |
 | Debian and Ubuntu x64 | Debian package using WebKitGTK 4.1 |
+
+Both games use the [Intel macOS runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+because GitHub repeatedly cancelled jobs waiting for an Apple silicon runner. The build targets both architectures.
+The installer check verifies both slices with `lipo` and runs the packaged app on Intel.
 
 Each native runner opens the packaged application before publication. The release job waits for all six installers
 and verifies their uploaded SHA-256 digests. A version-tag build uses the corresponding GitHub release. A main
@@ -463,14 +467,17 @@ Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`,
 
 **The required check is `pr-gate`**, and only it. Its first step is green when `source` succeeded and `image` either
 succeeded or was skipped because the scope step answered no. A failed, cancelled or unexpectedly skipped `image` makes
-it red. Its second step reads every other check of the pull request's head commit from the checks API. It waits while
-one is queued or running, for at most 70 minutes, and fails when one ended with anything other than success, skipped
-or neutral. That covers browser checks, platform tests, the wiki and code scanning.
+it red. Its second step reads every other check of the pull request's head commit from the checks API every 30 seconds.
+It reports the pending checks, elapsed time and current limit every five minutes. The limit is 70 minutes unless
+the only pending check is CodeQL's `Analyze (javascript-typescript)`. In that case the gate can wait up to 355 minutes
+from the start of polling, leaving five minutes before the [hosted job limit](https://docs.github.com/en/actions/reference/limits).
+The gate fails as soon as any completed check has a result other than success, skipped or neutral.
+That covers browser checks, platform tests, the wiki and code scanning.
 Those workflows have path filters, so they do not report on every pull request and cannot be required checks
 themselves. Without the second step a pull request set to merge automatically merged as soon as `pr-gate` passed,
 with another workflow's check still red.
 
-The gate reads the checks once they have all ended. When a failed check of another workflow is run again and passes,
+When a failed check of another workflow is run again and passes,
 run `pr-gate` again too, or push a new commit. The check list holds the latest run of each check, so the new result
 counts.
 
@@ -560,6 +567,12 @@ version tag. There is no `latest` tag. Use the registry digest in the workflow
 summary to pin exact image bytes. Publishing is serialized and does not change
 DNS, Nginx or a running site.
 
+The workflow pushes both source tags and checks their digests before it updates the
+renderer channel and then the game channel. The registry updates these separately.
+GHCR can accept more layers on each push and still report a missing blob. For that
+error the job retries the same checked image and tag after delays of 5, 15, 30 and
+60 seconds. Other errors stop the job immediately.
+
 The first push creates a missing package. For an existing package, grant this repository write access
 under **Manage Actions access**. The workflow preserves each package's visibility.
 
@@ -648,9 +661,15 @@ Cleanup removes this run's containers and named volumes; the approved source bun
 
 ## Code scanning
 
-GitHub runs CodeQL separately from the component tests. Check the JavaScript analysis job for the commit under review.
+GitHub runs CodeQL through its default setup. Check the JavaScript analysis job for the commit under review.
 CodeQL can classify scripts as minified and skip them, so a successful scan alone does not establish coverage for
 every file.
+
+A line that says `Evaluation done` identifies a query that finished. The next result can take hours to appear.
+In [one successful incremental scan](https://github.com/PetzReframed/Reframed/actions/runs/51055899154/job/157639529380),
+87 of 89 queries finished in about 16 minutes. The last two, `PrototypePollutingAssignment` and
+`UnvalidatedDynamicMethodCall`, took about 240 and 343 minutes respectively. Their evaluations overlapped.
+The longer wait in `pr-gate` lets CodeQL report its result without changing which queries run.
 
 Earlier scans timed out on the prototype-polluting assignment and unvalidated dynamic method call queries when
 analysing [the browser runtime](../../web/petz/browser-native-application.js). Both queries completed in

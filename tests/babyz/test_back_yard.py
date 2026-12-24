@@ -104,6 +104,7 @@ class BackYardTests(unittest.TestCase):
         self.page(output)
         html = output.read_text(encoding="utf-8")
         self.assertIn(YARD_INSTRUCTIONS, html)
+        self.assertEqual(html.count("<img data-slide-front "), 1)
         # The recordings, the listeners and the module follow the page's script, whose playFoley they use, once each.
         places = [html.index(text) for text in ("function playFoley(", 'id="back-yard-audio"',
                                                 'document.addEventListener("babyz-back-yard-sound"',

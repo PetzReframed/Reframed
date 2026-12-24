@@ -1289,6 +1289,39 @@ A stock WASM motion mask with exactly one changed pixel updates one depth word d
 
 The coordinator ran all five focused depth regressions successfully. These checks cover depth ownership in the compositor. They do not measure end-to-end gameplay frame time.
 
+### LUT-exact WebGL2 display-list poses and worker synchronization
+
+When `gpuDrawing` is active (`createBrowserFramePresenter` with `gpuDrawing === null` or `gpuDrawing.enabled`),
+[browser-frame-producer.js](../../../web/petz/browser-frame-producer.js) enables structured pose display lists in
+[browser-ballz-pose-frames.js](../../../web/petz/browser-ballz-pose-frames.js) and suppresses spawning the separate
+CPU pose replica worker. Instead of copying 250 KiB of native heap records per pet and software-rasterizing two extra
+Ballz poses per tick, [browser-scene-display-list.js](../../../web/petz/browser-scene-display-list.js) snapshots compact
+pose endpoints backed by `SharedArrayBuffer` circle lookup tables (`global663530` and `global663328`), breed topology
+and 8-bit fur textures. On the page,
+[browser-webgl2-scene-renderer.js](../../../web/petz/browser-webgl2-scene-renderer.js) compiles the interpolated
+primitive stream (`458310` depth sort and shading hysteresis, `467500` circle modes and `466920` parent-clipped
+paintballs and irises, `458740` 3D fur orientation, `4684a0` tapered lines and fuzz, and `467bf0` whiskers) and
+draws it with instanced pure-integer GLSL ES 3.00 shaders inside the single `WebGL2RenderingContext` owned by
+[browser-frame-gpu.js](../../../web/petz/browser-frame-gpu.js), occluded against `uBase` and higher moving layers.
+Its pure-integer CPU twin `evaluateBallzScenePoseCpu` feeds the initial 32-frame GPU parity verification and any
+WebGL context-loss fallback. Verified byte-for-byte against `createNativeBallzDrawing` across live two-cat Family Room
+ticks in [perf-phase2-webgl2-display-list.test.mjs](../../../tests/petz/perf-phase2-webgl2-display-list.test.mjs).
+
+On the worker bridge, gameplay pointer and key events on the native client surface apply `preventDefault` and focus
+synchronously on the page and post asynchronously without entering the 250 ms `Atomics.wait` spin-lock
+([browser-remote-objects.js](../../../web/petz/browser-remote-objects.js),
+[browser-application-client-input.js](../../../web/petz/browser-application-client-input.js)). Worker tick state uses
+shared atomic words (`BROWSER_REMOTE_STATE_WORD`, `BROWSER_REMOTE_TICK_WORD`, `BROWSER_REMOTE_CAR_WORD` in
+[browser-remote-channel.js](../../../web/petz/browser-remote-channel.js)) while diagnostic `publishSnapshot` posts at
+1 Hz, and `managedIdle` in [browser-frame-producer.js](../../../web/petz/browser-frame-producer.js) wakes on
+timer/frame boundary notifications instead of a continuous 2 ms polling timer. Inside the 20 Hz tick,
+[native-world-update.js](../../../web/petz/native-world-update.js),
+[native-pet-update.js](../../../web/petz/native-pet-update.js),
+[native-goal-candidate-filters.js](../../../web/petz/native-goal-candidate-filters.js) and
+[native-pet-state-dispatch.js](../../../web/petz/native-pet-state-dispatch.js) reuse world-scoped dispatch tables and
+singletons across ticks and execute steady-state phases synchronously unless an inner task yields a continuation
+([perf-phase3-sync-simulation.test.mjs](../../../tests/petz/perf-phase3-sync-simulation.test.mjs)).
+
 ## Bugs
 
 - [An already locked texture could leave a pose without its pixels](bugs/port/locked-texture-first-pose.md)

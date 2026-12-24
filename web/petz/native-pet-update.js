@@ -20,6 +20,7 @@ import { createNativePetCaseZSort } from './native-pet-case-z-sort.js';
 import { createNativePetBiorhythmUpdate } from './native-pet-biorhythm-update.js';
 import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation,runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetHandleCatnipped} from './native-pet-handle-catnipped.js';
+import {createNativePetDiscipline} from './native-pet-discipline.js';
 
 // The native defaults receive the actor on each call and read live world
 // services. A world can reuse them across ticks, including nested updates.
@@ -325,10 +326,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     }
     // Petz 4 RunUpdate 4ce636 called HandleVoiceRecognition (+610) here.
     if (voice) yield* voice.handleTask(actor);
-<<<<<<< Updated upstream
-=======
     if (world.nativeRareWeather?.lightningDue()) yield* (svc.discipline??=createNativePetDiscipline(world)).lightningTask(actor);
->>>>>>> Stashed changes
     virtual("handleMiscEnvironment", () => environmentFor(world).handleMiscEnvironment(actor));
     virtual("handleMiscLayering", () => environmentFor(world).handleMiscLayering(actor));
     virtual('handleSocialAwareness', () => (svc.socialAwareness??=createNativePetSocialAwareness(world)).handleSocialAwareness(actor));

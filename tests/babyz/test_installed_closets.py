@@ -6,15 +6,19 @@ the addresses the pages cite, so a different build fails instead of passing sile
 import os
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from server.petz.assets import PeFile
+from tests.babyz.room_fixture import write_room_keys
 from tools.babyz.closet import (CLOSETS, ROOM_CLOSETS, TOY_KINDS, closet_buttons, closet_entries, closet_keeps,
                                 module_string, scroll_limit)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.record_player import CABINET_CLOSET
 from tools.babyz.room_inventory import catalogue, closet_names
+from tools.babyz.room_preview import room_module
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -165,7 +169,8 @@ ROOMS = {"nursery-bookshelf": "Nursery", "attic-closet": "Attic", "playroom-clos
          "kitchen-closet": "Kitchen", **{key: "Clothes Closet" for key in ROOM_CLOSETS["Clothes Closet"]}}
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the closets.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledClosetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -258,12 +263,20 @@ class InstalledClosetTests(unittest.TestCase):
             with self.subTest(room=room, rva=hex(rva)):
                 self.assertEqual(self.code(self.room(room), rva, len(expected) // 2).hex(), expected)
 
-    def test_catalogues_limits_and_buttons(self):
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltClosetTests(unittest.TestCase):
+    @patch("tools.babyz.closet.closet_names")
+    def test_catalogues_limits_and_buttons(self, names):
+        game = Path(GAME_DIR)
+        with TemporaryDirectory() as folder:
+            write_room_keys(Path(folder))
+            names.return_value = closet_names(Path(folder))
         for key, (count, limit) in CATALOGUES.items():
             with self.subTest(closet=key):
                 closet = CLOSETS[key]
-                self.assertEqual((len(closet_entries(self.game, closet)), scroll_limit(count, closet)), (count, limit))
-                room = self.room(ROOMS[key])
+                self.assertEqual((len(closet_entries(game, closet)), scroll_limit(count, closet)), (count, limit))
+                room = room_module(game, ROOMS[key])
                 frames = frames_of(room, closet.filmstrip)
                 self.assertIsNotNone(bounds(frames[named_frame(frames, closet.filmstrip, "EntireArea")]))
                 buttons = closet_buttons(room, ["#000000"] * 256, closet)
@@ -272,17 +285,17 @@ class InstalledClosetTests(unittest.TestCase):
                     self.assertIn(f'<g data-closet-button="{name}" data-hit="{",".join(map(str, rect))}">', buttons)
                 self.assertEqual(buttons.count("data-closet-button="), len(expected))
         # The record cabinet's buttons.
-        buttons = closet_buttons(self.room("Family Room"), ["#000000"] * 256, CABINET_CLOSET)
+        buttons = closet_buttons(room_module(game, "Family Room"), ["#000000"] * 256, CABINET_CLOSET)
         self.assertIn('<g data-closet-button="up" data-hit="380,65,399,84">', buttons)
         self.assertIn('<g data-closet-button="down" data-hit="380,84,399,103">', buttons)
         # The saved names hold only the Attic's modules, so every closet shows its catalogue by ID.
-        books = closet_entries(self.game, CLOSETS["nursery-bookshelf"])
+        books = closet_entries(game, CLOSETS["nursery-bookshelf"])
         self.assertEqual({entry.path.stem for entry in books if entry.flags & 0x20},
                          {"Alphabet Book", "Color Book", "Number Book", "Shape Book", "Toy Book"})
-        attic = closet_entries(self.game, CLOSETS["attic-closet"])
-        self.assertEqual(sorted(closet_names(self.game)[1]), sorted(entry.native for entry in attic))
+        attic = closet_entries(game, CLOSETS["attic-closet"])
+        self.assertEqual(sorted(names.return_value[1]), sorted(entry.native for entry in attic))
         self.assertEqual([entry.id for entry in attic], sorted((entry.id for entry in attic), reverse=True))
-        self.assertEqual([entry.path.stem for entry in closet_entries(self.game, CLOSETS["playroom-closet"])][:6],
+        self.assertEqual([entry.path.stem for entry in closet_entries(game, CLOSETS["playroom-closet"])][:6],
                          ["Firetruck", "Train", "Rattle", "Plane", "Floor Piano", "Drum"])
 
 

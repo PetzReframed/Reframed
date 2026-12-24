@@ -38,6 +38,11 @@ export function createNativePetSaveFileLoading(world){
      else if(!(Number(screensaver().flag10)&255)&&!species[0])yield* report(9,path);
     }else if(!headerOnly){
      h.bytes(info,4,1)[0]=0;
+     // Editor templates can join the roster without passing through Adopt Now.
+     // Recover only a missing adoption time, never a birth date or an ancestor's date.
+     const family=info.field5bbb4;
+     if(family&&!family.field0&&!family.field4&&!family.field14&&!family.field18&&world.getBrowserAdoptedPetTime)
+      family.field18=call('getBrowserAdoptedPetTime',resolved);
      if(modified!==null&&modified!==0){if(!(modified instanceof Uint8Array)||modified.length<4)fail('timestamp DWORD output');const stat=h.bytes(scratch,0x60,0x24),status=call('nativePetSaveFstat',input.fileDescriptor,stat),output=new DataView(modified.buffer,modified.byteOffset,4);if(status!==0)output.setInt32(0,0x7fffffff,true);else{const data=new DataView(stat.buffer,stat.byteOffset,stat.byteLength);output.setInt32(0,Math.max(data.getInt32(28,true),data.getInt32(32,true)),true);}}
     }
    }

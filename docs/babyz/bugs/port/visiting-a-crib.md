@@ -1,0 +1,15 @@
+# A baby missed a visit to the crib or couch
+
+An awake baby on the couch could notice a playmate and form a first impression. The playmate never came over. The [house](../../../../web/babyz/entry-playback.mjs) required both babies to be on the floor before it sent an invitation or started a [greeting](../../autonomous-play.md#greeting-a-playmate).
+
+## The invitation
+
+The original [glance](../../live-drawing.md#the-glance) looks for characters in the room. The crib and couch use ledges. The baby stays in the room's character list. An introduction adds goal 10 at priority 98 and sends event 24 to the other baby (`0x530bb8`, `0x530dbe`). Event 24 lets the recipient choose its own greeting (`0x5317ef–0x5318a6`). The [ledge goal](../../sleep.md#putting-the-baby-to-bed) has priority 100 (`0x5c39c2–0x5c3a1f`).
+
+Plan 12 asks the visitor to approach within 200 pixels and 50 units of turn (`0x56c717–0x56c74c`). A raised target can send the visitor to wait below the horizon in state 54 (`0x562bd2–0x562c15`). The first chance to give up comes after four completed actions (`0x5639a8–0x5639cf`). If the approach succeeds, step 4 dates the visitor's meeting and starts the gesture. Step 5 ends a paired greeting when the partner stops. A visitor who never received a gesture can continue alone (`0x56c757–0x56c895`).
+
+## On the page
+
+Either baby can notice the other. Only the visitor starts walking. The invitation identifies the sender and its current placement, so lifting a baby before the next update withdraws its invitation. A missing or sleeping playmate also ends a visit. Gifts and directed throws still need two babies on the floor.
+
+[Room tests](../../../../tests/babyz/idle-goal.test.mjs) place generated babies on a low ledge and at a raised crib. They cover a greeting without a reply, a closer third baby, lifting or hiding the target and a baby falling asleep while the player is away. The [glance](../../../../tests/babyz/test_installed_glance.py) and [locomotion](../../../../tests/babyz/test_installed_locomotion.py) comparisons identify the instructions. The exact approaches at the stock room heights have not been compared with the running game.

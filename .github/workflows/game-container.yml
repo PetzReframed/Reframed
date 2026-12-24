@@ -42,11 +42,13 @@ jobs:
             server
             tools
             tests/petz
+            tests/babyz
             tests/shared
             wasm
             deploy
             resources/petz
             resources/oddballz
+            resources/babyz
             resources/restored-rooms
             resources/shared
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -203,6 +205,11 @@ jobs:
           export REQUIRED_NODE_TEST_FILES
           node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr "${suites[@]}"
+      - name: Rebuild the Babyz house from the committed assets
+        run: |
+          docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
+          "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
+          "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source" --parallel
       - name: Build and validate the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
@@ -213,7 +220,7 @@ jobs:
           JS
       - name: Export runtime assets and record the manifest digest
         run: |
-          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
+          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --babyz-house "$READY_WORK/babyz/house" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
           python - <<'PY'
           import hashlib, os
           from pathlib import Path
@@ -229,6 +236,9 @@ jobs:
       - name: Compress the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
+      - name: Verify and reuse the stock house compression
+        run: |
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz --root "$READY_WORK/context/assets/babyz" --out "$READY_WORK/context/http-compression/babyz" --cache "$READY_WORK/babyz/house/http-compression" --brotli node
       - name: Build the production image
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
@@ -244,7 +254,7 @@ jobs:
           # server, the browser code, its release and their compressed forms, nothing else; no original installation or
           # source tree, no .env, nothing of local/, build/ or Git; and no player file in the data folder.
           docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git']); top = sorted(p.name for p in Path('/app').iterdir()); assert top == ['LICENSE', 'asset-compression', 'asset-compression-brotli-verified', 'assets', 'deploy', 'server', 'web', 'web-compression', 'web-release'], top; assert not list(Path('/app').rglob('.env')); assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]"
-      - name: Start the image and verify Oddballz and HTTP readiness
+      - name: Verify the chooser, Babyz, Oddballz and HTTP readiness
         id: ready
         run: |
           start_image() {
@@ -258,6 +268,13 @@ jobs:
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
           start_image -e PETZ_GAME_CHOOSER=true
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/babyz/)" = 404
+          curl -fsS http://127.0.0.1:18080/games/ -o "$READY_WORK/chooser.html"
+          grep -q 'id="babyz-soon"' "$READY_WORK/chooser.html"
+          docker rm -f "$READY_CONTAINER"
+          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=true
+          # Allow the same four minutes for the full house as the stock rebuild in browser-tests.yml.
+          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 4m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
           timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
           failed=0
           for browser in chromium firefox; do
@@ -269,7 +286,10 @@ jobs:
           done
           if (( failed )); then exit 1; fi
           docker rm -f "$READY_CONTAINER"
-          start_image -e PETZ_GAME_CHOOSER=false
+          start_image -e PETZ_GAME_CHOOSER=false -e BABYZ_ENABLED=true
+          for route in /babyz /babyz/; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
+          done
           "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
       # Each browser reports independently against the same running image.
@@ -366,14 +386,35 @@ jobs:
           docker tag "$READY_IMAGE" "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
           docker tag "$PICTURE_IMAGE" "$PRODUCTION_PICTURE_IMAGE:$tag"
           docker tag "$PICTURE_IMAGE" "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"
-          docker push "$PRODUCTION_IMAGE:$tag"
-          docker push "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
-          docker push "$PRODUCTION_PICTURE_IMAGE:$tag"
-          docker push "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"
+          # GHCR can report a missing blob after accepting layers. Retry just that tag
+          # from the checked local image. Other failures keep their original exit status.
+          push_checked_tag() {
+            local ref=$1 delay log status
+            for delay in 0 5 15 30 60; do
+              if (( delay )); then
+                echo "::warning::Registry reported a missing blob for $ref. Retrying in ${delay}s."
+                sleep "$delay"
+              fi
+              status=0
+              log=$(docker push "$ref" 2>&1) || status=$?
+              printf '%s\n' "$log"
+              if (( status == 0 )); then return 0; fi
+              case "${log,,}" in
+                *"unknown blob"*|*"blob unknown"*) ;;
+                *) return "$status" ;;
+              esac
+            done
+            return "$status"
+          }
+          # Verify both versioned images before moving either public channel.
+          push_checked_tag "$PRODUCTION_IMAGE:$tag"
+          push_checked_tag "$PRODUCTION_PICTURE_IMAGE:$tag"
           digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PRODUCTION_IMAGE:$tag")"
           [[ "${digest%@*}" == "$PRODUCTION_IMAGE" && "${digest#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
           picture_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$PRODUCTION_PICTURE_IMAGE:$tag")"
           [[ "${picture_digest%@*}" == "$PRODUCTION_PICTURE_IMAGE" && "${picture_digest#*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          push_checked_tag "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"
+          push_checked_tag "$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL"
           printf 'image=%s\n' "$digest" >> "$GITHUB_OUTPUT"
           printf 'Production image: `%s:%s`\nSource/assets tag: `%s:%s`\nDigest: `%s`\nAssets included; no asset mount is needed.\n' "$PRODUCTION_IMAGE" "$PRODUCTION_CHANNEL" "$PRODUCTION_IMAGE" "$tag" "$digest" >> "$GITHUB_STEP_SUMMARY"
           printf 'Pet picture renderer: `%s:%s`\nSame tag: `%s:%s`\nDigest: `%s`\nNo game asset; it fetches the breeds from the game server.\n' "$PRODUCTION_PICTURE_IMAGE" "$PRODUCTION_CHANNEL" "$PRODUCTION_PICTURE_IMAGE" "$tag" "$picture_digest" >> "$GITHUB_STEP_SUMMARY"

@@ -2,9 +2,9 @@
 // Oddballz reads, backs up, restores or resets it, and Babyz touches no other name. The names live in the page's
 // localStorage, the Storage each function is given:
 // - babyz:baby:<id>, a baby as last saved, {"version":1,"room":"Nursery","save":"<the .baby file in base64>"}. Its
-//   id is the SHA-256 of the save its page was prepared with, so each page finds its own baby. The save is kept whole,
+//   id is the SHA-256 of the save its page was prepared with or a random id for a house import. The save is kept whole,
 //   every byte the page does not change as it was.
-// - babyz:adoption:<id> holds a code adoption's care with the room settings in a backup.
+// - babyz:adoption:<id> holds the house baby's or a code adoption's care with the room settings in a backup.
 // - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs),
 //   the diaper genie (diaper-genie.mjs),
 //   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods
@@ -13,8 +13,11 @@
 //   the room the player is in (house-travel.mjs). The Picture Gallery's choices (babyzPreferences), sound
 //   settings (BABYZ_SOUND_KEY) and voice option (BABYZ_VOICE_KEY) are kept and backed up with them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
-import {adoptionFields} from "./care-fields.mjs";
-import {readBabySaveParts} from "./save-copy.mjs";
+import {adoptionFields, readCareFields} from "./care-fields.mjs";
+import {savedPlaymates} from "./save-layout.mjs";
+import {adoptionUuid, hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
+export {newBabyTraits} from "./adoption-traits.mjs";
+export {validFamiliarToys} from "./adoption-tail.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";
 // The rooms whose prepared pages keep a baby: the seven rooms of the house.
@@ -23,6 +26,8 @@ export const BABYZ_ROOMS = Object.freeze(["Nursery", "Kitchen", "Attic", "Back Y
 // The room the player is in on the house page, which a reload goes back to, as the original keeps it under
 // "Oberon's Area" (babyz/travel.md).
 export const BABYZ_AREA_KEY = BABYZ_STORAGE_PREFIX + "area";
+export const BABYZ_TIPS_KEY = BABYZ_STORAGE_PREFIX + "tips";
+export const BABYZ_BUBBLES_OFF_KEY = BABYZ_STORAGE_PREFIX + "bubbles-off";
 export const BABYZ_BAR_KEY = BABYZ_STORAGE_PREFIX + "bar-corner";
 export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
 export const BABYZ_SOUND_KEY = BABYZ_STORAGE_PREFIX + "sound";
@@ -45,13 +50,74 @@ export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" 
 export const babyzDevelopmentKey = id => BABYZ_STORAGE_PREFIX + "development:" + id;
 // Learned strengths when the baby has no native word slots. Existing slots stay in the save itself.
 export const babyzWordsKey = id => BABYZ_STORAGE_PREFIX + "words:" + id;
+export const babyzFamiliarKey = id => BABYZ_STORAGE_PREFIX + "familiar:" + id;
+export const babyzRelationsKey = id => BABYZ_STORAGE_PREFIX + "relations:" + id;
+// Only a save explicitly imported into the stock house joins its roster. The value
+// is the stock appearance to display. The .baby bytes stay in the native saves section.
+export const IMPORT_PREFIX = BABYZ_STORAGE_PREFIX + "import:";
+// A visit to Grandma changes the roster, leaving the baby's record and book in place.
+export const GRANDMA_PREFIX = BABYZ_STORAGE_PREFIX + "grandma:";
+export const HOUSE_SAVE_BYTES = 1048576;
+export const HOUSE_SAVE_COUNT = 16;
+export const validAppearance = value => typeof value === "string" && /^(?:A|B|BR|W)[BG]X?$/.test(value);
+
 // Include the same settings in stale tab checks and when keeping an adoption absent from a backup.
 export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id),
                                            babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id),
-                                           babyzWordsKey(id)];
+                                           babyzWordsKey(id), babyzRelationsKey(id), babyzFamiliarKey(id),
+                                           IMPORT_PREFIX + id, GRANDMA_PREFIX + id];
+
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+// A playmate can come back in a different room or slot. Remember the house identifier
+// across visits, while the behavior code continues to address the other baby's live state.
+const validPeer = (id, peer) => peer !== id && typeof peer === "string" && ID.test(peer);
+
+export function readMeetings(id, raw) {
+  const peers = new Map();
+  try {
+    for (const [peer, entry] of Object.entries(JSON.parse(raw) ?? {})) {
+      if (validPeer(id, peer) && Number.isInteger(entry?.value) && entry.value >= 0 && entry.value <= 100 &&
+          Number.isSafeInteger(entry.lastInteraction) && entry.lastInteraction >= 0) {
+        const record = {value: entry.value, lastInteraction: entry.lastInteraction};
+        if (Number.isInteger(entry.lastThrow) && entry.lastThrow >= 0 && entry.lastThrow <= 0x7fffffff) {
+          record.lastThrow = entry.lastThrow;
+        }
+        peers.set(peer, record);
+      }
+    }
+  } catch {
+    // An unreadable list leaves this baby free to meet the others again.
+  }
+  return peers;
+}
+
+export function babyzRelations(id, raw, save, imported) {
+  const peers = readMeetings(id, raw);
+  // Keep original impressions out of browser writes until a meeting changes them.
+  // Cache misses too so repeated glances only search the file once per playmate.
+  const saved = new WeakMap();
+  function get(other) {
+    const key = other.houseId;
+    if (!validPeer(id, key)) return;
+    if (peers.has(key)) return peers.get(key);
+    if (!saved.has(other)) saved.set(other, imported?.lookup(other.relations?.uuid));
+    return saved.get(other);
+  }
+  return {
+    uuid: imported?.uuid,
+    changes: () => new Map(peers),
+    has: other => get(other) !== undefined,
+    get,
+    set(other, entry) {
+      if (!validPeer(id, other.houseId)) return;
+      peers.set(other.houseId, entry);
+      save(JSON.stringify(Object.fromEntries(peers)));
+    },
+  };
+}
 
 export const babyzStorageKey = key => typeof key === "string" && key.startsWith(BABYZ_STORAGE_PREFIX);
 export const babyzRoomStateKey = key => babyzStorageKey(key) && !key.startsWith(BABY);
@@ -76,6 +142,26 @@ export function decodeBabySave(text) {
 }
 
 export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
+// The original house baby keeps its fixed ID. Only additional house babies carry the house
+// flag. A code adoption belongs to a separately prepared page with its own model and scripts.
+export const HOUSE_BABY_KEY = BABYZ_STORAGE_PREFIX + "house-baby";
+export const HOUSE_PLAYMATES_KEY = BABYZ_STORAGE_PREFIX + "playmates";
+
+// A group belongs to one active baby. The caller checks membership against the
+// roster in the same browser or ZIP, before adding any babies from another house.
+export function playmateIds(raw, active) {
+  let group;
+  try {
+    group = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const ids = group?.ids;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 2 || Object.keys(group).length !== 2 ||
+      group.active !== active || typeof active !== "string" || !ID.test(active) ||
+      new Set(ids).size !== ids.length || !ids.every(id => validPeer(active, id))) return null;
+  return ids;
+}
 
 export function readAdoption(key, value) {
   let record;
@@ -84,14 +170,113 @@ export function readAdoption(key, value) {
   } catch {
     throw new Error("The adoption cannot be read.");
   }
-  if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(key.slice(ADOPTION_PREFIX.length)) ||
-      record?.version !== 1 || Object.keys(record).sort().join() !== "care,name,room,version" ||
+  // Stock house records without an appearance use the original CU model. The other choices are
+  // the sixteen adoption forms in baby.dat, one of two variants per outfit and base appearance.
+  const selected = record?.appearance !== undefined;
+  const dislike = record?.dislikedFood, initial = record?.initialFatness, seed = record?.seed;
+  const loadType = record?.loadType, nativeId = record?.nativeId;
+  const id = key.slice(ADOPTION_PREFIX.length);
+  const fields = (selected ? "appearance," : "") + "care," + (dislike !== undefined ? "dislikedFood," : "") +
+    (record?.house === true ? "house," : "") + (initial !== undefined ? "initialFatness," : "") +
+    (loadType !== undefined ? "loadType," : "") + "name," + (nativeId !== undefined ? "nativeId," : "") +
+    "room," + (seed !== undefined ? "seed," : "") + "version";
+  if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(id) ||
+      record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
+      (selected && !validAppearance(record.appearance)) ||
+      (loadType !== undefined && (record.house !== true || ![1, 2, 3].includes(loadType))) ||
+      (seed !== undefined && (record.house !== true || !Number.isInteger(seed) || seed < 1 || seed > 0x7fffffff)) ||
+      (initial !== undefined && (record.house !== true || !Number.isInteger(initial) || initial < 0 || initial > 100)) ||
+      (dislike !== undefined && (record.house !== true || !Number.isInteger(dislike) || dislike < 109 || dislike > 116)) ||
       !BABYZ_ROOMS.includes(record.room) || typeof record.name !== "string" ||
       !record.name.trim() || record.name.length > 255 || record.name.includes("\0")) {
     throw new Error("The adoption cannot be read.");
   }
+  if (nativeId !== undefined) {
+    // Only the starter needs a separate identity. Its first four bytes still seed the same traits.
+    const shared = adoptionUuid(id);
+    if (record.house || typeof nativeId !== "string" || !ID.test(nativeId) || nativeId.slice(0, 8) !== id.slice(0, 8) ||
+        adoptionUuid(nativeId).every((byte, index) => byte === shared[index])) throw new Error("Invalid starter identity.");
+  }
   adoptionFields(record.care);
   return record;
+}
+
+// The Playroom, roster and Baby Book must all resolve an id to the same baby.
+// An unrelated prepared .baby file alone never grants a place in the household.
+export function readHouseRecord(storage, id) {
+  const key = ADOPTION_PREFIX + id, value = storage.getItem(key);
+  const appearance = storage.getItem(IMPORT_PREFIX + id);
+  if (value !== null) {
+    if (appearance !== null || storage.getItem(babyzBabyKey(id)) !== null) return null;
+    return {id, ...readAdoption(key, value)};
+  }
+  if (appearance !== "" && !validAppearance(appearance)) return null;
+  const baby = readKeptBaby(storage, id);
+  if (!baby || baby.save.length > HOUSE_SAVE_BYTES) return null;
+  readCareFields(baby.save);
+  return {id, ...baby, name: readBabySaveParts(baby.save).name, appearance};
+}
+
+function houseMember(storage, first, id) {
+  const record = readHouseRecord(storage, id);
+  if (!record || (id === first ? record.save : !record.house && !record.save)) return null;
+  return record;
+}
+
+// Read the active baby before the travel bar chooses the starting room, or a
+// particular playmate by id. Neither can be a visitor at Grandma's House.
+export function houseBaby(storage, first, playmate) {
+  if (!storage) return null;
+  try {
+    const id = playmate ?? storage.getItem(HOUSE_BABY_KEY) ?? first;
+    if (storage.getItem(GRANDMA_PREFIX + id) === "1") return null;
+    return houseMember(storage, first, id);
+  } catch {
+    // The storage panel handles inaccessible or damaged records.
+  }
+  return null;
+}
+
+function* houseRecords(storage, first) {
+  if (!storage) return;
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    try {
+      const prefix = key?.startsWith(IMPORT_PREFIX) ? IMPORT_PREFIX : ADOPTION_PREFIX;
+      if (!key?.startsWith(prefix)) continue;
+      const record = houseMember(storage, first, key.slice(prefix.length));
+      if (record) yield record;
+    } catch {
+      // Leave damaged records in storage, but never offer them for play.
+    }
+  }
+}
+
+export function houseBabies(storage, first, visiting = null, dependents = null) {
+  const babies = new Map();
+  for (const {id, name, save} of houseRecords(storage, first)) {
+    if (storage.getItem(GRANDMA_PREFIX + id) === "1") visiting?.set(id, name);
+    else {
+      babies.set(id, name);
+      if (dependents && save && hasDependentPortrait(save, readBabySaveParts(save).bodyEnd)) dependents.add(id);
+    }
+  }
+  return babies;
+}
+
+// A second import of the same file makes its UUID ambiguous, even at Grandma's.
+// Keep native relationship lookups bounded independently of the number of settings in a backup.
+export function housePlaymates(storage, first) {
+  const ids = new Map();
+  for (const {id, save, appearance, nativeId} of houseRecords(storage, first)) {
+    const identity = id === first ? nativeId : id;
+    const uuid = save ? savedPlaymates(save)?.uuid : appearance && identity &&
+      Array.from(adoptionUuid(identity), byte => byte.toString(16).padStart(2, "0")).join("");
+    if (!uuid) continue;
+    ids.set(uuid, ids.has(uuid) ? null : id);
+    if (ids.size > 256) return new Map();
+  }
+  return new Map([...ids].filter(([, id]) => id).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 // A kept baby's value; the save must be one the game reads.
@@ -126,33 +311,48 @@ export function keepBaby(storage, id, baby) {
   storage.setItem(babyzBabyKey(id), babyRecord(baby));
 }
 
-// Every Babyz name of a Storage, in key order, as [key, value] pairs. The shared settings store lists a game's names
-// the same way (createBackupSettingsStore); this module does not import it, so that a page loads the backup code
-// (backup.mjs) only when Back Up or Restore is used.
-export function babyzEntries(storage) {
+// Babyz names of a Storage, in key order, as [key, value] pairs. Filter before
+// reading values so Back Up reads each save and Baby Book only once.
+export function babyzEntries(storage, include) {
   const keys = [];
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
-    if (babyzStorageKey(key)) keys.push(key);
+    if (babyzStorageKey(key) && (!include || include(key))) keys.push(key);
   }
   return keys.sort().map(key => [key, storage.getItem(key)]);
 }
 
-// The babies that can be read, by id, and the number of babyz:baby: names that cannot.
-export function keptBabies(storage) {
+// Count unreadable files and let Back Up identify an affected house import
+// without reading that file again.
+export function keptBabies(storage, unreadableIds) {
   const babies = [];
   let unreadable = 0;
-  for (const [key, value] of babyzEntries(storage)) {
-    if (babyzRoomStateKey(key)) continue;
+  for (const [key, value] of babyzEntries(storage, key => key.startsWith(BABY))) {
     const id = babyzBabyId(key);
     try {
       if (id === null) throw new Error("name");
       babies.push({id, ...readBabyRecord(value)});
     } catch {
       unreadable++;
+      if (id) unreadableIds?.add(id);
     }
   }
   return {babies, unreadable};
+}
+
+// The original book chooser includes all adopted babies, even before the first photo.
+// Keep their storage keys so a rename can distinguish the current baby from a namesake.
+export function bookOwners(storage) {
+  const names = new Map();
+  for (const [key, value] of babyzEntries(storage)) {
+    try {
+      if (key.startsWith(ADOPTION_PREFIX)) names.set(key, readAdoption(key, value).name);
+      else if (babyzBabyId(key)) names.set(key, readBabySaveParts(readBabyRecord(value).save).name);
+    } catch {
+      // Unreadable records cannot supply a name to the chooser.
+    }
+  }
+  return names;
 }
 
 // The Picture Gallery panel's choices (its sort, download format and details), each under its name after "babyz:".

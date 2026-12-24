@@ -1,9 +1,8 @@
-"""Compare the clothing page and its bug page with a supplied Babyz installation (babyz/clothing.md,
+"""Compare the clothing page and its bug page with Babyz data (babyz/clothing.md,
 babyz/bugs/original/the-red-sunglasses-sound-list-has-the-black-sunglasses-name.md).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_clothing`. The cases compare the bytes at
-the addresses the pages cite, so a different build fails instead of passing silently, and read the clothing modules,
-the Clothes Closet's module, the baby script, `baby.dat` and the adopted saves.
+RebuiltClothingTests reads the clothing modules, the Clothes Closet, the baby script and baby.dat.
+The additional executable comparisons need BABYZ_GAME_DIR set to a full installation.
 """
 from collections import Counter
 from hashlib import sha256
@@ -12,16 +11,19 @@ from pathlib import Path, PureWindowsPath
 import re
 import struct
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tools.babyz.changing_table import CHANGING_TABLE, TABLE_ACTION, TABLE_GOAL, TABLE_TURN
-from tools.babyz.clothing import read_garments, saved_clothes, wardrobe_catalog
+from tools.babyz.closet import CLOSETS, closet_items, slot_rects
+from tools.babyz.clothing import AddedGarment, read_garments, wardrobe_catalog
 from tools.babyz.entry_animation import (CLOTHES_GROUPS, CLOTHES_METASCRIPTS, chair_frames, metascripts, table_groups,
                                          transition_action)
-from tools.babyz.nursery_browser import matching_saved_appearance, saved_body_and_portraits
+from tools.babyz.kitchen_fridge import slug
+from tools.babyz.program import script_source
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets.kinds import strings
 
@@ -31,7 +33,6 @@ LIBRARY = "Resource/BabyzRez.dll"
 CLOSET = "Resource/Area/Clothes Closet.env"
 OUTFITS = "baby.dat"
 CLOTHES = "Resource/Clothes"
-SAVES = "Adopted Babyz"
 FINGERPRINTS = {
     EXE: "0635926f62be3d7acb9294ff681b71c6f7e9a1d3a5a0b3c288845b564a8e8690",
     LIBRARY: "740a2c74188de9b049de73fd963e1891da1fe0ff6a85e82cfa0c7e671feba54a",
@@ -91,6 +92,7 @@ FORCE_FLAT = "?ForceFlatClothingOn@BabySprite@@UAEXPAD_N@Z"
 DIAPER_IS_DIAPER = "?is_diaper@Sprite_Clot_Diaper@@UBE_NXZ"
 SPRITE_IS_DIAPER = "?is_diaper@AlpoSprite@@UBE_NXZ"
 COMMENT_INDEX = "?GetCommentIndex@Filmstrip@@QBEFPBD@Z"
+PUSH_GROUP = "?PushGroup@Filmstrip@@QAEXF_N@Z"
 DSPRINTF = "?dsprintf@CDxSound@@SAXPBDZZ"
 LOAD_FILE = "?XLoadFromFile@XMemory@@QAE?AW4ErrorType@@PBD0I_N@Z"
 WRITE = "?write@ostream@@QAEAAV1@PBDH@Z"
@@ -332,6 +334,13 @@ CODE = (
     # ... and so does ToySprite3D::InitToyResources.
     (0x67a781, "8d8df4fdffff518d95f4fdffff526898a57a0068aca57a008d85f4feffff50ff15e0836c0083c4148d8df4feffff518b8de0"
                "fdffffe82679e7ff"),
+    # Sprite_Clot_Flat::InitToy resets the filmstrip when adjective 5 is -1 and queues DroppedA then RestingA.
+    # A tub toss leaves those groups in place unless a dirty diaper gets the baby as previous holder.
+    (0x699b92, "6a058b8de8feffff8b95e8feffff8b02ff903802000083f8ff0f85a10000006a008b8de8feffff8b89b4440000e85b18e1ff"),
+    (0x699bd6, "6858257b008b8df0feffffe88d14e1ff0fbfc885c97c1e6a006858257b008b8df0feffffe87414e1ff508b8df0feffff"
+               "e88c16e1ff"),
+    (0x699c1d, "6864257b008b8decfeffffe84614e1ff0fbfc885c97c1e6a006864257b008b8decfeffffe82d14e1ff508b8decfeffff"
+               "e84516e1ff"),
     # Sprite_Clot_Flat::RunClicksDropped passes the draw point to slot +0xc of the Clot table. When the garment goes on,
     # it pushes event 15 to the wearer, plays foley sound 1 and deletes itself, and otherwise it falls with
     # ToySprite::RunClicksDropped.
@@ -353,6 +362,15 @@ CODE = (
                "7bf410008be55dc20800"),
     # Clot::DropOnChrz compares the current area with the area named Clothes Closet. A character takes the garment ...
     (0x698f57, "6848257b00b910747c00e8b2b9f5ff33c9390520747c00"),
+    # ... in the order of Host::FixZOrder's +0x110 array. With flags zero GetHostList
+    # walks from index zero. Both the character list copy and the drop loop go forward.
+    (0x698fea, "6a006a008b55a0528d45e0508b4da451e841d1e6ff"),
+    (0x5061ec, "8b4514508b4d10518d55dc528b4d08e89fd80d00"),
+    (0x5e41ef, "c745f800000000eb098b55f883c2018955f8"),
+    (0x5e4228, "8b88100100008b55f88b0491508b4d0c8b118b4d0cff520c"),
+    (0x5e63be, "8b82100100008b4dec8b55ec8b75dc8b1496891488"),
+    (0x506324, "c745ec00000000eb098b55ec83c2018955ec"),
+    (0x69901b, "c745f000000000eb098b55f083c2018955f0"),
     # ... when the garment's point lies in the character's draw rectangle ...
     (0x69904e, "8b95d8feffff8b028b8dd8feffffff50388945988b4d988b55083b117c2d8b45988b4d083b48087d228b55988b450c3b4204"
                "7c178b4d988b550c3b510c7d0cc785d4feffff01000000eb0ac785d4feffff000000008b85d4feffff25ff00000085c00f84"
@@ -397,6 +415,10 @@ CODE = (
     # BannerAble::s_BEvent.
     (0x6996e6, "837dcc007431b90200000069c93c0200008b1508867c008b828c3d000003c1898500ffffff8bb500ffffffb98f000000bfc8"
                "987900f3a5"),
+    # PutOnNearestEmptySlot failure branches to the banner and the next character.
+    # A success returns true directly, even when more characters overlap the point.
+    (0x6994f7, "25ff00000085c00f84e2010000"), (0x699790, "e98ff8ffff"),
+    (0x6995f1, "c645b401"), (0x6996de, "8a45b4e927010000"),
     # Clot::DropOnChrz answers false when no character took the garment.
     (0x69980b, "32c08b4df464890d000000005f5e8be55dc20800"),
     # Clothing::PutOnNearestEmptySlot leaves out the parts of kinds the wearer wears, takes the diaper off before kinds
@@ -435,6 +457,12 @@ CODE = (
     # A take-off picks a garment's ball with XBallz::HitTestForClothes ...
     (0x586c13, "8b954cfeffff8b82c8fbffff8985dcfeffff6a0a8d4dd8518b954cfeffff81ead4020000528d45ec508b8ddcfeffffe81635"
                "f0ff"),
+    # HitTestForClothes starts at the last draw slot, indexes the order at +0xbac4 and steps backwards.
+    # The clothing branch widens the hit by the supplied margin, then returns that ball or tries the next.
+    (0x48a1b9, "8d4c01ff894dfceb098b55fc83ea018955fc837dfc000f8ca3010000"),
+    (0x48a1d5, "8b45fc8b4dbc8b9481c4ba00008955dc"),
+    (0x48a32d, "74448b55e00355148955e0"),
+    (0x48a36e, "8b45dceb08e94afeffff8b45f08be55dc21000"),
     # ... and any other press a ball with XBallz::HitTest.
     (0x586c4c, "8b8d4cfeffff8b91c8fbffff8995d8feffff8d45d8508b8d4cfeffff81e9d4020000518d55ec528b8dd8feffffe87733f0ff"),
     # With a ball hit and the baby's host an Area, the baby goes into AlpoSprite::s_UserStop.
@@ -808,6 +836,9 @@ CALLS = {
     0x4dd32b: SET_SWING,
     0x440179: REMOVE_BALLS, 0x698ec6: INIT_FROM_FILE, 0x698ef1: INIT_FROM_FILE, 0x698f1c: INIT_FROM_FILE,
     0x69a0cb: ADD_TO, 0x69a0fd: PUT_ON_ALL, 0x6793fa: XSOUND_INIT, 0x67a7b6: XSOUND_INIT,
+    0x699bbf: "?Reset@Filmstrip@@QAEX_N@Z",
+    0x699be1: COMMENT_INDEX, 0x699bfa: COMMENT_INDEX, 0x699c06: PUSH_GROUP,
+    0x699c28: COMMENT_INDEX, 0x699c41: COMMENT_INDEX, 0x699c4d: PUSH_GROUP,
     0x699ceb: TOY_DROPPED, 0x69a19b: TOY3D_DROPPED, 0x6abf07: FLAT_DROPPED, 0x589ab1: DROP_ON,
     0x698f61: GET_AREA, 0x69943c: "?Detach@XDLink@@UAEXXZ", 0x6994f2: PUT_ON_NEAREST,
     0x441d58: IS_WORN, 0x441e04: IS_WORN, 0x441ebc: IS_WORN, 0x441e74: REMOVE_ITEM, 0x441f2c: REMOVE_ITEM,
@@ -824,7 +855,7 @@ CALLS = {
     0x5741f3: PICK_FROM_3,
     0x590b9b: "?SetDiaperStatus@ScriptSprite@@UAEXW4EDiaperStatus@@@Z", 0x590bf2: RAND2, 0x5c4c3f: IS_WORN,
     0x6abd80: "?RunUpdate@AlpoSprite@@UAEXXZ", 0x6abe3c: COMMENT_INDEX, 0x6abe51: COMMENT_INDEX,
-    0x6abe5a: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x6abeaa: "?RunClicksGrabbed@ToySprite@@UAEXPBD@Z",
+    0x6abe5a: PUSH_GROUP, 0x6abeaa: "?RunClicksGrabbed@ToySprite@@UAEXPBD@Z",
     0x597608: IS_WORN, 0x59763c: IS_WORN, 0x597670: IS_WORN, 0x5976a4: IS_WORN, 0x5976d8: IS_WORN,
     0x597702: SET_BALL_COLOR, 0x597723: SET_BALL_COLOR, 0x597744: SET_BALL_COLOR, 0x5977c9: IS_WORN,
     0x59783e: REMOVE_ITEM, 0x5978d7: DLL_NEW, 0x597b57: PUT_ON_NEAREST,
@@ -873,6 +904,7 @@ LITERALS = {
     0x59788f: ".clo", 0x597898: "\\Resource\\Clothes\\", 0x59789d: "%s%s%s", 0x6102e0: "baby.dat",
     0x61030a: "baby.dat", 0x61030f: "<<NULL>>", 0x610337: "%s(%d) : Petz Exception %d thrown", 0x601802: "pfmagic1",
     0x4f2798: "rt", 0x4f27c2: 'Unable to load sound list "%s"', 0x4f25f5: 'XSound class failed to init because: "%s"',
+    0x699bd6: "DroppedA", 0x699bef: "DroppedA", 0x699c1d: "RestingA", 0x699c36: "RestingA",
     0x6abecd: "RestingDirty", 0x6abed6: "RestingA", 0x6abeec: "DroppedDirty", 0x6abef5: "DroppedA",
     0x6abe19: "GrabbedDirty", 0x6abe22: "GrabbedA", 0x6abe93: "GrabbedDirty", 0x6abe9c: "GrabbedA",
 }
@@ -972,14 +1004,6 @@ MAPPED, NAMED = 123, 77
 UNINSTALLED = ("Clot_HeadBand_Bunny.clz", r"\Resource\Clothes\Bunny Headband.clo")
 UNMAPPED = "Red Jumper"
 
-# A save keeps the 21 garment records after the second appearance cache's end mark and the four bytes after it.
-APPEARANCE_END = struct.pack("<I", 0x03bbccaa)
-RECORD_SIZE, RECORD_COUNT = 196, 21
-# What the reference saved baby wears, by record, and its diaper and socks names.
-WORN = {1: WHITE_DIAPER}
-SAVED_NAMES = (WHITE_DIAPER, "")
-NAMES_MARKER = b"pfmagic1\0"
-
 
 def rand2(low: int, high: int) -> Expression:
     return Expression("rand2", (low, high))
@@ -1077,13 +1101,6 @@ def items(listing: str) -> list[str]:
     return [item.strip() for item in listing.split(",") if item.strip()]
 
 
-def garment_record(kind: int, stem: str, art: str) -> bytes:
-    """A saved garment record: the kind, the module path in 64 bytes and the description path in 128 bytes."""
-    module = f"\\Resource\\Clothes\\{stem}.clo".encode("cp1252")
-    clz = f"{TOYZ}{art}\\{art}.clz".encode("cp1252")
-    return struct.pack("<I", kind) + module.ljust(64, b"\0") + clz.ljust(128, b"\0")
-
-
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
 class InstalledClothingTests(unittest.TestCase):
     @classmethod
@@ -1094,7 +1111,6 @@ class InstalledClothingTests(unittest.TestCase):
                        for symbol in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
         cls.imports = {item.address: item.name.decode() for entry in cls.exe.DIRECTORY_ENTRY_IMPORT
                        for item in entry.imports if item.name}
-        cls.garments = {path.stem: read_garment(path) for path in sorted((GAME / CLOTHES).glob("*.clo"))}
 
     def code(self, address: int, size: int = 16) -> bytes:
         return self.exe.get_data(address - self.base, size)
@@ -1126,10 +1142,6 @@ class InstalledClothingTests(unittest.TestCase):
         code = self.code(address, 6)
         self.assertEqual(code[:2].hex(), "ff25", f"{address:#x}")
         return self.imports[struct.unpack_from("<I", code, 2)[0]]
-
-    def kind(self, name: str, mapping: dict[str, str]) -> str:
-        """The kind of the garment that baby.dat's map gives for a description name."""
-        return self.garments[PureWindowsPath(mapping[name]).stem]["lines"][1]
 
     def test_reference_builds(self):
         for name, digest in FINGERPRINTS.items():
@@ -1198,9 +1210,10 @@ class InstalledClothingTests(unittest.TestCase):
         self.assertEqual(self.code(0x4415d2, 3), bytes.fromhex("83c004"))
         self.assertEqual(self.code(0x4415ff, 3), bytes.fromhex("83c044"))
         self.assertEqual(self.called(0x441603), 0x43cd2b)
-        expected = {name: {"kind": KINDS.index(item["lines"][1]) + 1, "art": item["strings"][1002]}
-                    for name, item in self.garments.items()}
-        self.assertEqual(wardrobe_catalog(GAME, read_garments(GAME)), expected)
+        # The array loader reports a failed garment and returns to the slot increment.
+        self.assertEqual(self.called(0x4417c4), 0x4415bb)
+        self.assertEqual(self.called(0x4417e8), 0x443330)
+        self.assertEqual(self.code(0x4417f4, 5), bytes.fromhex("e97cffffff"))  # jmp 0x441775
 
     def test_the_bath_suit_is_saved_as_garments_and_removed_on_load_and_room_arrival(self):
         table = self.exports["??_7BabySprite@@6BXSound@@@"]
@@ -1227,6 +1240,48 @@ class InstalledClothingTests(unittest.TestCase):
                              (0x597b79, "ff9064010000"), (0x597786, "c745f812000000"),
                              (0x597795, "c745f813000000"), (0x59779e, "c745f814000000")):
             self.assertEqual(self.code(at, len(expected) // 2).hex(), expected, hex(at))
+
+    def test_the_reaction_calls_get_a_laugh(self):
+        # BabySprite's slot +0x5d8 is GetALaugh, which has no exported name.
+        table = self.exports["??_7BabySprite@@6BXSound@@@"]
+        self.assertEqual(struct.unpack("<I", self.code(table + 0x5d8, 4))[0], 0x435884)
+
+    def test_the_program_has_no_red_sunglasses_sound_list(self):
+        self.assertNotIn(MISSING_LIST, {resource.name.upper() for resource in PeFile(GAME / EXE).resources})
+        self.assertFalse((GAME / "Art").exists())
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltClothingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.garments = {path.stem: read_garment(path) for path in sorted((GAME / CLOTHES).glob("*.clo"))}
+        cls.master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table(script_source(GAME)))
+
+    def kind(self, name: str, mapping: dict[str, str]) -> str:
+        """The kind of the garment that baby.dat's map gives for a description name."""
+        return self.garments[PureWindowsPath(mapping[name]).stem]["lines"][1]
+
+    def test_wardrobe_catalog_matches_the_garment_kinds_and_art(self):
+        expected = {name: {"kind": KINDS.index(item["lines"][1]) + 1, "art": item["strings"][1002]}
+                    for name, item in self.garments.items()}
+        self.assertEqual(wardrobe_catalog(GAME, read_garments(GAME)), expected)
+
+    def test_the_misc_closet_offers_all_accessories_across_its_seven_positions(self):
+        items = sorted(((data["catalogue"][0]["id"], name) for name, data in self.garments.items()
+                        if data["catalogue"][0]["flags"] == 0x400003), reverse=True)
+        names = [name for _, name in items]
+        garments = read_garments(GAME, names)
+        self.assertEqual(Counter(g.kind for g in garments.values()), {8: 21, 10: 1, 12: 4, 17: 7})
+        takes = {name: slug(name) for name, g in garments.items() if isinstance(g, AddedGarment)}
+        slots = slot_rects({"left": 600, "top": 0}, CLOSETS["misc-closet"])
+        # No saved shelf order. Use the actual AwayA filmstrips and check the hand target at every scroll position.
+        with patch("tools.babyz.closet.closet_names", return_value=(False, [])):
+            _, markup, limit = closet_items(GAME, ["#000000"] * 256, "misc-closet", slots, takes)
+        self.assertEqual(limit, 7)
+        targets = re.findall(r'data-slot="(\d+)" data-entry="(\d+)" data-takes="([^"]+)"', markup)
+        self.assertCountEqual(targets, [(str(slot), str(first + slot), slug(name)) for first in range(0, 21, 3)
+                                        for slot, name in enumerate(names[first:first + 15])])
 
     def test_clothing_modules(self):
         sections, classes, flags, ids, texts = Counter(), Counter(), Counter(), [], {}
@@ -1272,13 +1327,12 @@ class InstalledClothingTests(unittest.TestCase):
                for stem in texts}
         self.assertEqual({stem for stem in texts if texts[stem] != own[stem]}, {RED_SUNGLASSES})
         self.assertEqual(texts[RED_SUNGLASSES], RED_SUNGLASSES_TEXTS)
-        paths = [GAME / EXE]
+        paths = []
         for folder, pattern in MODULE_FOLDERS:
             paths += sorted((GAME / folder).glob(pattern))
         holders = [path.name for path in paths if any(resource.name.upper() == MISSING_LIST
                                                       for resource in PeFile(path).resources)]
         self.assertEqual(holders, [])
-        self.assertFalse((GAME / "Art").exists())
         self.assertLessEqual(MODEL, {(resource.kind, resource.name) for resource in PeFile(GAME / LIBRARY).resources})
 
     def test_clothes_closet_module(self):
@@ -1298,7 +1352,7 @@ class InstalledClothingTests(unittest.TestCase):
             self.assertIn(fragment, code)
         # Every group plays to its end, the table's actions name their groups, and a pose view with the crib's groups
         # plays actions 356 and 429 with those.
-        master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
+        master = self.master
         groups, actions = table_groups([("BABY", master)], master, {})
         self.assertEqual({prefix: (start, end, len(frames)) for prefix, start, end, frames in groups}, TABLE_FRAMES)
         self.assertEqual(actions, {"431": ["table-drop-"], "356": ["table-stretch-"], "428": ["table-428-"],
@@ -1317,21 +1371,17 @@ class InstalledClothingTests(unittest.TestCase):
         self.assertEqual([index for index, (_, _, scuffle, _) in enumerate(drop) if scuffle], [9])
 
     def test_reaction_and_changing_table_actions(self):
-        master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
         for number, (start, end, scripts) in ACTIONS.items():
             with self.subTest(action=number):
-                action = master.actions[number]
+                action = self.master.actions[number]
                 self.assertEqual((action.start_state, action.end_state), (start, end))
-                self.assertEqual([[(op.command, *op.arguments) for op in master.scripts[offset].instructions]
+                self.assertEqual([[(op.command, *op.arguments) for op in self.master.scripts[offset].instructions]
                                   for offset in action.scripts], scripts)
 
     def test_the_reaction_on_the_pages(self):
-        # BabySprite's slot +0x5d8 is GetALaugh, which has no exported name.
-        table = self.exports["??_7BabySprite@@6BXSound@@@"]
-        self.assertEqual(struct.unpack("<I", self.code(table + 0x5d8, 4))[0], 0x435884)
         # The pages play metascripts 479 and 480 as they are, and actions 525, 417 and 413 between the transitions that
         # BuildTransition finds for them.
-        master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
+        master = self.master
         sources = [("BABY", master)]
         scripts = metascripts(sources, CLOTHES_METASCRIPTS)
         plain = lambda value: [value.command, *value.arguments] if isinstance(value, Expression) else value
@@ -1384,27 +1434,6 @@ class InstalledClothingTests(unittest.TestCase):
         mapped = {PureWindowsPath(module).stem for module in mapping.values()}
         self.assertEqual((mapped - set(self.garments), set(self.garments) - mapped),
                          ({PureWindowsPath(path).stem}, {UNMAPPED}))
-
-    def test_saved_garments(self):
-        saves = sorted((GAME / SAVES).glob("*.baby"))
-        if not saves:
-            self.skipTest("The Babyz installation has no adopted .baby save to read.")
-        expected = b"".join(garment_record(kind, WORN[kind], self.garments[WORN[kind]]["strings"][1002])
-                            if kind in WORN else bytes(RECORD_SIZE) for kind in range(RECORD_COUNT))
-        for index, path in enumerate(saves):
-            with self.subTest(index=index):
-                data = path.read_bytes()
-                marks = [match.start() for match in re.finditer(re.escape(APPEARANCE_END), data)]
-                start = marks[1] + 8
-                end = start + RECORD_SIZE * RECORD_COUNT
-                self.assertEqual(data[start:end], expected)
-                # The list after the records is empty.
-                self.assertEqual(data[end:end + 4], bytes(4))
-                marker = data.index(NAMES_MARKER, end)
-                self.assertEqual(data[marker - 256:marker],
-                                 b"".join(name.encode("cp1252").ljust(128, b"\0") for name in SAVED_NAMES))
-                body = saved_body_and_portraits(data)[0]
-                self.assertEqual(saved_clothes(body, matching_saved_appearance(body)), list(WORN.values()))
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ export const appearanceSchema = {
       "Join two distinct balls. Supply start and end when appending. Color -1/-2 inherits start/end. Widths are percentages, default 100."),
     paint: array(object({ ...row, ball: index, size: integer(1, 100), x: direction, y: direction, z: direction,
       ...material, project: integer(0, 1) }),
-      "Supply ball, size (%), color and a nonzero direction x/y/z to append a surface marking. Use outlineWidth -1 (off) or at least 2."),
+      "Supply ball, size (%), color and a nonzero direction x/y/z to append a surface marking. Use outlineWidth -1 for no outline, 0 or 1 for the original thin edge, or 2 and up for a thicker edge."),
     hide: array(index, "Add existing or newly attached ball IDs to Omissions."),
     show: array(index, "Restore omitted ball IDs."),
   }),
@@ -58,16 +58,16 @@ const pigment = key => ["color", "outline", "leftColor", "rightColor"].includes(
 const eyeSides = ["right", "left"];
 
 export function checkAppearance(value, schema = appearanceSchema, path = "appearance") {
-  const bad = () => { throw new Error("Invalid " + path + ". Check the pet_edit schema."); };
+  const bad = () => { throw new Error("Invalid " + path + ". Check the tool schema."); };
   if (schema.type === "object") {
-    if (!value || typeof value !== "object" || Array.isArray(value) || !Object.keys(value).length ||
+    if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length < (schema.minProperties ?? 0) ||
         schema.required.some(key => !Object.hasOwn(value, key))) bad();
     for (const [key, entry] of Object.entries(value)) {
       if (!Object.hasOwn(schema.properties, key)) bad();
       checkAppearance(entry, schema.properties[key], path + "." + key);
     }
   } else if (schema.type === "array") {
-    if (!Array.isArray(value) || !value.length || value.length > schema.maxItems) bad();
+    if (!Array.isArray(value) || value.length < (schema.minItems ?? 1) || value.length > schema.maxItems) bad();
     value.forEach((entry, i) => checkAppearance(entry, schema.items, path + "[" + i + "]"));
   } else if (schema.type === "integer" || schema.type === "number") {
     if (!Number.isFinite(value) || value < schema.minimum || value > schema.maximum ||
@@ -239,7 +239,6 @@ function reviseRows(text, table, source, edits, baseCount) {
     }
     if (values.includes(null)) throw new Error("Missing " + section + " field " + fields[values.indexOf(null)] + ".");
     if (section === "Move" && values.length === 4) values.push(values[0]);
-    if (section === "Paint Ballz" && (edit.outlineWidth === 0 || edit.outlineWidth === 1)) throw new Error("Use paint outlineWidth -1 or 2 and up.");
     if (previous) {
       const tail = previous.sourceText.slice(previous.tokens.at(-1).end - previous.start);
       replacements.set(index, values.join(" ") + tail);

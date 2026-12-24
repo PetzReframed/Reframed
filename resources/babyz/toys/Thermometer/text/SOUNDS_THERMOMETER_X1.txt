@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Toyz\Thermometer_X1\Sounds
+thermbeep.wav

@@ -143,8 +143,12 @@ export function createNativePetzProfile(world){
   load(female?0x1be4:0x1be5,text(0x7e),TEXT);load(adopted?0x1bdf:0x1be0,text(0xb0),TEXT);load(female?0x1be1:0x1be2,text(0x146),TEXT);load(pet.flag5bbb1!==0?0x1be6:0x1be7,text(0x178),TEXT);
   if((female||!nil(pet.field5bb90))&&!((data.getUint32(0x314,true)>>>3)&1)){load(0x1be8,text(0x1aa),TEXT);load(nil(pet.field5bb90)?0x1be7:0x1be6,text(0x1dc),TEXT);} //"Pregnant:" for a female, and for a male that carries a litter (Affinity Goals' maleLitter, port addition)
   else{strcpy(text(0x1aa),Uint8Array.of(32,0));strcpy(text(0x1dc),Uint8Array.of(32,0));} //63b064
-  const time=frame(0x30,4),clock=new DataView(time.buffer,time.byteOffset,4);clock.setInt32(0,ancestry.field14||ancestry.field18,true);
-  const tm=call('localtime',time);if(nil(tm))fail('localtime result');strftime(text(0xe2),tm);
+  const date=ancestry.field14||ancestry.field18;
+  if(!date)load(0x1c02,text(0xe2),TEXT);
+  else{
+   const time=frame(0x30,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,date,true);
+   const tm=call('localtime',time);if(nil(tm))fail('localtime result');strftime(text(0xe2),tm);
+  }
   matchStatus(pet.field5bc00,frame(0x480,0x200));
   load(pet.flag5bc80?0x1be6:0x1be7,text(0x20e),TEXT);
   load(0x1bdd,frame(0x280,0x200),0x200);
@@ -287,7 +291,7 @@ export function createNativePetzProfile(world){
   }finally{const s=shell();s.field550=(s.field550-1)|0;}
  }
  // 40ce00 DoRestorePetColor.
- function restore(index){if(world.restoreNativePetColor40ce00===undefined)createNativePetColorRestore(world).restore(index);else call('restoreNativePetColor40ce00',index);}
+ function restore(index){return world.restoreNativePetColor40ce00===undefined?createNativePetColorRestore(world).restore(index):call('restoreNativePetColor40ce00',index);}
  // 40dda0, dialogs 161/162: "%s the %s" into 0x453; Yes 1 / No 2 / close 2.
  // Frame: PAINTSTRUCT +0, template +40, text +140.
  function returnProcedure(h,message,wp,lp){
@@ -537,7 +541,10 @@ export function createNativePetzProfile(world){
   if(id===0x525){yield* spay(global('global658a94'));return 1;}
   if(id===0x524){yield* copy(global('global658a94'));return 1;}
   if(id===0x523){yield* rename(global('global658a94'));return 1;}
-  if(id===0x526){restore(global('global658a94'));return 1;}
+  if(id===0x526){
+   if(restore(global('global658a94')))call('invalidateRect',h,null,0);
+   return 1;
+  }
   if(id===0x4f4){ //4153ce: Get_g_Case's by-value reference, 4e4ff0, then the Cancel close
    if(!(yield* returnPet(global('global658a94'))))return 1;
    const local=createNativePetStartupWorldReferences(world).caseReference();reindexCase(local.fieldc);createNativeReferenceLink(world).destroy(local,0);

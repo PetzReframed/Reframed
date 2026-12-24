@@ -6,8 +6,11 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
+from tools.babyz.chest import CHEST_FOLDER, CHESTS
+from tools.babyz.closet import CLOSETS
+from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import filmstrip_group
-from tools.babyz.nursery_preview import BOOK_SPREADS, PICTURE_BOOKS, named_frame, toy_filmstrip
+from tools.babyz.nursery_preview import BOOK_LESSONS, BOOK_SPREADS, PICTURE_BOOKS, named_frame, toy_filmstrip
 
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -15,6 +18,61 @@ GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the picture books.")
 class InstalledPictureBookTests(unittest.TestCase):
+    def test_the_words_and_reactions_of_all_five_spreads_in_each_module(self):
+        import capstone
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        decoder.detail = True
+        base = 0x10000000
+
+        def read(address, size):
+            offset = module.rva_offset(address - base, size)
+            return module.data[offset:offset + size]
+
+        def spreads(jump):
+            # Both switches index five code addresses by page minus one. Each case stores one or two
+            # immediate concept numbers in the result vector or one in the reaction's first field.
+            self.assertEqual(read(jump, 3).hex(), "ff2485")
+            table, = struct.unpack("<I", read(jump + 3, 4))
+            starts = struct.unpack("<5I", read(table, 20))
+            for start, end in zip(starts, (*starts[1:], table)):
+                yield [op.operands[1].imm for op in decoder.disasm(read(start, end - start), start)
+                       if op.mnemonic == "mov" and op.operands[0].type == capstone.CS_OP_MEM
+                       and op.operands[1].type == capstone.CS_OP_IMM]
+
+        for book in PICTURE_BOOKS:
+            with self.subTest(book=book):
+                module = PeFile(Path(GAME_DIR) / "Resource/Toyz" / f"{book}.toy")
+                # GetCurrentPageConcepts and GetCurrentPagePictureBookReaction on the toy's own table.
+                concepts, reaction = struct.unpack("<II", read(base + 0x2538 + 0x3f4, 8))
+                lessons = BOOK_LESSONS[book]
+                self.assertEqual(read(concepts, 14).hex(), "8b892845000056578d41ff83f804")
+                self.assertEqual(list(spreads(concepts + 0x14)), [row["concepts"] for row in lessons])
+                if book == "Number Book":
+                    # Instead of setting the first field, store the current page (1 to 5) at +0x1c.
+                    self.assertEqual(read(reaction, 25).hex(), "8b812845000085c07e0c83f8057f078b4c240489411cc20400")
+                    self.assertEqual([row["count"] for row in lessons], [1, 2, 3, 4, 5])
+                else:
+                    self.assertEqual(read(reaction, 12).hex(), "8b89284500008d41ff83f804")
+                    self.assertEqual(list(spreads(reaction + 0xe)), [[row["reaction"]] for row in lessons])
+
+    def test_the_number_book_counts_with_the_look_sound_and_clap_scripts(self):
+        from server.petz.scp import ScpFile, command_table
+        from tools.babyz.entry_animation import metascripts, vocal_actions
+
+        game = Path(GAME_DIR)
+        library = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table((game / "Babyz.exe").read_bytes())
+        master = ScpFile(library.get("SCP", "BABY"), specs)
+        count = metascripts([("BABY", master)], (478, 380, 12, 13))
+        self.assertEqual(count["478"], [[["startBlockChance1", 50], ["playAction2", 380, 1], ["endBlock0"],
+                                         ["startBlockChance1", 50], ["playAction2", 12, 1], ["endBlock0"],
+                                         ["startBlockElse0"], ["playAction2", 13, 1], ["endBlock0"],
+                                         ["startBlockChance1", 20], ["playLayeredAction3", 379, 1, 0],
+                                         ["endBlock0"], ["playAction2", 504, 1]]])
+        for name, variants in (("CU", 17), ("SH", 10), ("CR", 17)):
+            sources = [("BABY", master), (name, ScpFile(library.get("SCP", name), specs))]
+            self.assertEqual(len(vocal_actions(sources, (379,))["379"]), variants)
+
     def test_picture_book_handlers_and_the_five_filmstrips(self):
         game = Path(GAME_DIR)
         exe = PeFile(game / "Babyz.exe")
@@ -27,6 +85,15 @@ class InstalledPictureBookTests(unittest.TestCase):
         # after FillAlpoInfo. All five book tables bind those slots to the base class's page reader and writer.
         for table in (0x6d771c, 0x6d7ba4, 0x6d802c, 0x6d84b4, 0x6d893c):
             self.assertEqual(struct.unpack("<II", read(table + 0x1ac, 8)), (0x6a4439, 0x6a44b5))
+            # GetHoldPoint, SetHoldPoint, the book's drop, RunUpdateGrabbed, GetHoldMagic and ClipToPlaypen.
+            self.assertEqual(struct.unpack("<II", read(table + 0x48, 8)), (0x642140, 0x642436))
+            self.assertEqual(struct.unpack("<II", read(table + 0x254, 8)), (0x6a475d, 0x64129d))
+            self.assertEqual(struct.unpack("<II", read(table + 0x2e8, 8)), (0x598b90, 0x64268f))
+        # The grip is (300,300). RunClicks asks GetDropTest before calling the book's RunClicksDropped.
+        self.assertEqual(read(0x598b99, 14).hex(), "c745f82c010000c745fc2c010000")
+        self.assertEqual(read(0x642664, 6).hex(), "ff90ec020000")
+        self.assertEqual(read(0x640a78, 6).hex(), "ff9260020000")
+        self.assertEqual(read(0x640c83, 6).hex(), "ff9054020000")
         self.assertEqual(read(0x5e5990, 5).hex(), "e863d2ffff")
         self.assertEqual(read(0x5e5a87, 6).hex(), "ff92b0010000")
         self.assertEqual(read(0x5e4f0f, 6).hex(), "69c9e0020000")
@@ -78,3 +145,14 @@ class InstalledPictureBookTests(unittest.TestCase):
                                  [count, count, 9, 10, 11])
                 self.assertEqual({tuple(frames[named_frame(frames, name, g)][key] for key in ("width", "height"))
                                   for g in BOOK_SPREADS}, {(247, 133)})
+                if book == "Alphabet Book":
+                    held = filmstrip_group(frames, named_frame(frames, name, "GrabbedA"))[-1]
+                    self.assertEqual(bounds(held), (276, 298, 413, 442))
+                    self.assertEqual(bounds(frames[named_frame(frames, name, "FrontRest")]), (185, 337, 432, 470))
+        # The red chest fits to the left of the Nursery shelf with five pixels to spare.
+        strip = CHESTS["Chest"].strip
+        chest = frames_of(PeFile(game / CHEST_FOLDER / "Chest.chest"), strip)
+        self.assertEqual(bounds(chest[named_frame(chest, strip, "Open")]), (222, 272, 370, 442))
+        strip = CLOSETS["nursery-bookshelf"].filmstrip
+        shelf = frames_of(PeFile(game / "Resource/Area/Nursery.env"), strip)
+        self.assertEqual(bounds(shelf[named_frame(shelf, strip, "EntireArea")]), (153, 276, 513, 379))

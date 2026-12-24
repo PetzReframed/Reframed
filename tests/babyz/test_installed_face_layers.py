@@ -1,8 +1,7 @@
-"""Compare the documented rules of the baby's layers with an installed Babyz.exe, its scripts and its frames.
+"""Compare the baby's facial layers with the stock animation scripts and frames.
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_face_layers`. Each case decodes the
-instructions at addresses named under "The layers" in `docs/babyz/live-drawing.md`, so a different build fails instead
-of passing silently. The last case prepares the Kitchen page's pose view. The installation is read, never written.
+Set BABYZ_GAME_DIR to rebuilt files or an installation. With Babyz.exe present the installation checks
+also decode the instructions documented under "The layers" in docs/babyz/live-drawing.md.
 """
 import base64
 import json
@@ -20,6 +19,7 @@ from tools.babyz.entry_animation import (BLINK_ACTIONS, CRY_REQUESTS, FACE_LAYER
                                          TABLE_CRY_VOCAL, TICKLE_GIGGLES, VOCAL_ACTIONS, face_poses, layered_poses)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.pose_preview import entry_pose_view
+from tools.babyz.program import script_source
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -60,15 +60,26 @@ def moves(text):
     return {ball: tuple(move) for ball, *move in struct.iter_unpack("<B3b", base64.b64decode(text))}
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the baby's layers with Babyz.exe.")
-class InstalledFaceLayerTests(unittest.TestCase):
+class FaceLayerInputs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        cls.commands = command_table(script_source(Path(GAME_DIR)))
+
+    def sources(self, child):
+        master = ScpFile(self.module.get("SCP", "BABY"), self.commands)
+        return [("BABY", master), (child, ScpFile(self.module.get("SCP", child), self.commands))]
+
+
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation to compare the baby's layers with Babyz.exe.")
+class InstalledFaceLayerTests(FaceLayerInputs):
     @classmethod
     def setUpClass(cls):
         import capstone
+        super().setUpClass()
         cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        cls.module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        cls.commands = command_table(cls.exe.data)
 
     def read(self, address, size):
         offset = self.exe.rva_offset(address - IMAGE_BASE, size)
@@ -136,10 +147,6 @@ class InstalledFaceLayerTests(unittest.TestCase):
         self.assertEqual((mnemonic, operands[:11]), ("jmp", "dword ptr ["), hex(thunk))
         entry = self.words(int(operands[11:-1], 0), 1)[0]
         return self.read(IMAGE_BASE + entry + 2, 16).split(b"\0")[0].decode("ascii")
-
-    def sources(self, child):
-        master = ScpFile(self.module.get("SCP", "BABY"), self.commands)
-        return [("BABY", master), (child, ScpFile(self.module.get("SCP", child), self.commands))]
 
     def test_the_mouth_and_the_brows_each_keep_a_token_on_a_layered_slot_of_their_own(self):
         # InitBabySprite sets the sprite up in mode 0, the fifth argument, which gives it five layered slots.
@@ -447,9 +454,16 @@ class InstalledFaceLayerTests(unittest.TestCase):
             (0x5a1e8d, "call", "dword ptr [edx + 0x8ec]"),
             (0x5c6419, "push", "4"), (0x5c641b, "push", "1"), (0x5c641d, "push", "0x158"),
             (0x5c642a, "call", "dword ptr [edx + 0x8ec]"),
-            # The state that reaches out for a sprite the cursor holds plays action 277 on slot 3.
+            # State 40 starts the hand flex at 25 percent only with slot 3 free.
+            (0x55e6eb, "push", "3"), (0x55e6f5, "call", "dword ptr [edx + 0xa8]"),
+            (0x55e6fb, "test", "eax, eax"), (0x55e6fd, "jne", "0x55e738"),
+            (0x55e6ff, "call", "dword ptr [0x6c842c]"), (0x55e705, "sar", "eax, 2"),
+            (0x55e709, "mov", "ecx, 0x64"), (0x55e70e, "idiv", "ecx"),
+            (0x55e712, "cmp", "edx, 0x19"), (0x55e715, "setl", "al"), (0x55e71f, "je", "0x55e738"),
             (0x55e721, "push", "3"), (0x55e723, "push", "1"), (0x55e725, "push", "0x115"),
-            (0x55e732, "call", "dword ptr [edx + 0x8ec]")])
+            (0x55e732, "call", "dword ptr [edx + 0x8ec]"),
+            # ResetCharacter clears this slot after the voice, mouth and brows.
+            (0x58e391, "push", "3"), (0x58e39b, "call", "dword ptr [edx + 0xcc]")])
 
     def test_a_pushed_layer_script_is_measured_from_its_first_frame_unless_it_names_another(self):
         names = {spec.opcode: (spec.name, spec.argument_count) for spec in self.commands}
@@ -747,11 +761,64 @@ class InstalledFaceLayerTests(unittest.TestCase):
         self.assertEqual([row.split()[0] for row in master["key balls"][3:6]], ["-1"] * 3)
         self.assertNotIn(16, struct.unpack("<240i", self.read(0x6cc8cc, 960))[::2])
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltFaceLayerTests(FaceLayerInputs):
+    def test_the_kitchens_live_pose_view_carries_the_layers(self):
+        # The Kitchen page's pose view, with the high chair's groups.
+        game = Path(GAME_DIR)
+        colors = indexed_bitmap(PeFile(game / KITCHEN_MODULE).get("BMP", "KITCHEN"))[3]
+        view = entry_pose_view(game, colors, 0, 0, 0, room_pose=True, interactive=True, chair=True, live=True)
+        form = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', view, re.S)[1])
+        # The mouth's and the brows' types and each script's frames, as JSON names them.
+        self.assertEqual(form["face"], {
+            "mouth": {"rest": 11, "types": {str(kind): list(LAYER_SCRIPTS[kind]) for kind in range(7, 19)}},
+            "brows": {"rest": 2, "types": {str(kind): list(LAYER_SCRIPTS[kind]) for kind in range(7)}},
+            "scripts": {str(script): f"{reference}:{','.join(map(str, frames))}"
+                        for script, (reference, frames) in FACE_SCRIPTS.items()}})
+        # Each layered group of the view has its scripts' frames, as many for each script as the group counts.
+        counted = {name: [int(count) for count in frames.split(",")]
+                   for name, frames in re.findall(r'<g id="layered-([^"]+)" data-frames="([^"]*)"', view)}
+        self.assertEqual(set(counted), {"bite", "chew", "swallow", "hand-bite", "22", "24", "25", "108", "109", "110",
+                                        "112", "113", "118", "277", "351"})
+        scripts = form["layerScripts"]
+        self.assertEqual({name: [len(text.split(":")[1].split(",")) if text.split(":")[1] else 0 for text in group]
+                          for name, group in scripts.items()}, counted)
+        self.assertEqual(scripts["bite"], ["0:", "0:"])
+        self.assertEqual(scripts["swallow"], [f"{first}:{','.join(map(str, range(first, first + 13)))}"
+                                              for first in (4672, 4685)])
+        # The frames those scripts show that move a ball have their moves, and no other frame has.
+        shown = {f"{reference}:{frame}"
+                 for text in (*form["face"]["scripts"].values(), *(text for group in scripts.values() for text in group))
+                 for reference, frames in [text.split(":")] for frame in frames.split(",") if frame}
+        self.assertLessEqual(set(form["layers"]), shown)
+        # Voice 110 adds 22 distinct moves. The spit scripts share their six moves with the other actions.
+        self.assertEqual(counted["110"], [10, 15, 20, 8, 12, 17])
+        self.assertEqual(scripts["351"], ["4698:4698,4702,4703,4704,4705,4706,4707"] * 2)
+        self.assertIn("3171:4930", form["layers"])
+        # The tray handoff adds 19 moving frames. The first and last frames are at rest.
+        self.assertEqual(scripts["277"], ["4615:" + ",".join(map(str, range(4615, 4636)))])
+        self.assertEqual({pair for pair in form["layers"] if pair.startswith("4615:")},
+                         {f"4615:{frame}" for frame in range(4616, 4635)})
+        self.assertEqual(len(form["layers"]), 341)
+        self.assertLessEqual({"4906:4792", "4906:4664", "626:629", "626:631", "4636:4637", "4672:4673"},
+                             set(form["layers"]))
+        self.assertFalse({"626:626", "626:636", "4636:4636", "4636:4647"} & set(form["layers"]))
+        self.assertEqual(moves(form["layers"]["4906:4664"])[113], (-1, -3, 1))
+        # The hand, landing and mouth points move with their parents, as do the tufts and tears.
+        # The stock landing point follows ball 4 even when its group is hidden.
+        self.assertEqual(form["attached"]["122"], [4, 0, 30, -60])
+        self.assertFalse(form["balls"][122]["shown"])
+        self.assertEqual({ball: parent for ball, (parent, *_) in form["attached"].items()},
+                         {"120": 119, "121": 119, "122": 4, "123": 113, "130": 83, "131": 83,
+                          "132": 35, "133": 35, "134": 35, "135": 36, "136": 36, "137": 36})
+
     def test_the_installed_scripts_of_the_face_and_of_the_layered_actions_are_followed(self):
         for child in CHILDREN:
             with self.subTest(child):
                 sources = self.sources(child)
                 face = face_poses(sources)
+                self.assertEqual(layered_poses(sources, ["277"]), {"277": [(4615, tuple(range(4615, 4636)))]})
                 self.assertEqual(face["scripts"], FACE_SCRIPTS)
                 self.assertEqual({name: (face[name]["rest"], face[name]["types"]) for name in FACE_LAYERS},
                                  {name: (token["rest"], token["types"]) for name, token in FACE_LAYERS.items()})
@@ -775,6 +842,13 @@ class InstalledFaceLayerTests(unittest.TestCase):
                 self.assertEqual(list(voices), names)
                 self.assertTrue(all(frames and reference == frames[0]
                                     for scripts in voices.values() for reference, frames in scripts))
+
+    def test_the_reach_flexes_only_the_right_hand(self):
+        layers = layer_frames(self.module, [(4615, frame) for frame in range(4615, 4636)])
+        self.assertEqual(set(layers), {f"4615:{frame}" for frame in range(4616, 4635)})
+        self.assertEqual({ball for packed in layers.values() for ball in moves(packed)},
+                         {48, 50, 52, 54, 56, 58, 89, 91, 93, 99, 101})
+        self.assertEqual(moves(layers["4615:4623"])[54], (11, 10, 9))
 
     def test_the_installed_layer_frames_convert_to_their_moves(self):
         layers = {pair: moves(text) for pair, text in layer_frames(self.module, [
@@ -804,46 +878,6 @@ class InstalledFaceLayerTests(unittest.TestCase):
         self.assertEqual(layers["626:631"],
                          {37: (6, -12, 3), 38: (-7, -14, 3), 39: (6, -8, 4), 40: (-8, -11, 3), 41: (6, -6, 2),
                           42: (-8, -8, 2), 43: (3, -1, 2), 44: (-6, -3, 1), 46: (0, -1, 0)})
-
-    def test_the_kitchens_live_pose_view_carries_the_layers(self):
-        # The Kitchen page's pose view, with the high chair's groups.
-        game = Path(GAME_DIR)
-        colors = indexed_bitmap(PeFile(game / KITCHEN_MODULE).get("BMP", "KITCHEN"))[3]
-        view = entry_pose_view(game, colors, 0, 0, 0, room_pose=True, interactive=True, chair=True, live=True)
-        form = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', view, re.S)[1])
-        # The mouth's and the brows' types and each script's frames, as JSON names them.
-        self.assertEqual(form["face"], {
-            "mouth": {"rest": 11, "types": {str(kind): list(LAYER_SCRIPTS[kind]) for kind in range(7, 19)}},
-            "brows": {"rest": 2, "types": {str(kind): list(LAYER_SCRIPTS[kind]) for kind in range(7)}},
-            "scripts": {str(script): f"{reference}:{','.join(map(str, frames))}"
-                        for script, (reference, frames) in FACE_SCRIPTS.items()}})
-        # Each layered group of the view has its scripts' frames, as many for each script as the group counts.
-        counted = {name: [int(count) for count in frames.split(",")]
-                   for name, frames in re.findall(r'<g id="layered-([^"]+)" data-frames="([^"]*)"', view)}
-        self.assertEqual(set(counted), {"bite", "chew", "swallow", "hand-bite", "22", "24", "25", "108", "109", "112",
-                                        "113", "118"})
-        scripts = form["layerScripts"]
-        self.assertEqual({name: [len(text.split(":")[1].split(",")) if text.split(":")[1] else 0 for text in group]
-                          for name, group in scripts.items()}, counted)
-        self.assertEqual(scripts["bite"], ["0:", "0:"])
-        self.assertEqual(scripts["swallow"], [f"{first}:{','.join(map(str, range(first, first + 13)))}"
-                                              for first in (4672, 4685)])
-        # The frames those scripts show that move a ball have their moves, and no other frame has.
-        shown = {f"{reference}:{frame}"
-                 for text in (*form["face"]["scripts"].values(), *(text for group in scripts.values() for text in group))
-                 for reference, frames in [text.split(":")] for frame in frames.split(",") if frame}
-        self.assertLessEqual(set(form["layers"]), shown)
-        self.assertEqual(len(form["layers"]), 300)
-        self.assertLessEqual({"4906:4792", "4906:4664", "626:629", "626:631", "4636:4637", "4672:4673"},
-                             set(form["layers"]))
-        self.assertFalse({"626:626", "626:636", "4636:4636", "4636:4647"} & set(form["layers"]))
-        self.assertEqual(moves(form["layers"]["4906:4664"])[113], (-1, -3, 1))
-        # The layers move the base balls, and an added ball follows its base ball: balls 120 and 121, which place a toy
-        # at the hands, follow ball 119, the mouth's point, ball 123, follows ball 113, the tufts 130 and 131 ball 83
-        # and the tears the two eyes.
-        self.assertEqual({ball: parent for ball, (parent, *_) in form["attached"].items()},
-                         {"120": 119, "121": 119, "123": 113, "130": 83, "131": 83, "132": 35, "133": 35, "134": 35,
-                          "135": 36, "136": 36, "137": 36})
 
 
 if __name__ == "__main__":

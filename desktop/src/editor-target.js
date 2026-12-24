@@ -58,6 +58,7 @@ export function profile(target){
  const files={...formats},notes=[
   'The Test Pen runs Reframed. Install always requires player confirmation in Reframed. Export uses the selected game.',
   'Templates preserve the original behavior. Use list_asset_templates to find available modules.',
+  'Use pet_poses and pen_play for the Basic Petz Editor clips. For precise poses, set pose.actorRotation and pose.headRotation in 1/256 turns, pose.eyelids and pose.gaze. Native depthOrder and shading are on by default. Use pen_stage to preview juvenile, adult or saved age without editing the pet. Use pet_measure for a 1:1 image and pet_scale with height or percent to resize the pet itself.',
   'Create transparent textures with create_texture. Send a PNG uploadId or supply a pixel grid. Index 253 is the transparency key when enabled. Set alphaThreshold for partial alpha and use mode 0 or 10 to 149.',
   'Use validate_asset to check linked files and export_bundle to include them. Only the player can approve installation.',
  ];
@@ -121,12 +122,12 @@ export function forTarget(tools,target){
   const copy=structuredClone(tool);
   copy.inputSchema.properties.kind.enum=kind.enum.filter(k=>Object.hasOwn(files,k));
   if(target==='petz4'&&['inspect_asset','edit_asset','extract_bitmap','inspect_voice_template'].includes(tool.name)){
-   for(const key of ['templateId','textures','breedName','breedId','appearance'])delete copy.inputSchema.properties[key];
+   for(const key of ['templateId','textures','breedName','breedId','breedDisplayName','appearance'])delete copy.inputSchema.properties[key];
    copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'assetId'])];
    copy.description={
     inspect_voice_template:'Read the sound order of a verified Petz 4 breed draft. Use search to find a sound name or start to page through zero-based rows.',
     inspect_asset:'Inspect definitions and embedded bitmaps of a verified Petz 4 template. Use inspect_filmstrip for the animation frames.',
-    edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Keep its filename and identity. Use edit_filmstrip for animation pixels. Use pen_run to try a toy before export.',
+    edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Use breedPicture for a breed thumbnail. Keep the filename and identity. Use edit_filmstrip for animation pixels. Use pen_run to try a toy before export.',
     extract_bitmap:'Copy a bitmap from a verified Petz 4 template into a texture.'
    }[tool.name];
   }

@@ -158,6 +158,22 @@ test('Weather Effects separates the room switch from supported weather and check
  enabled=true;choices=open();room='beach';choices[2].fire('click');assert.equal(mode,'natural');
 });
 
+test('the outdoor weather menu labels and checks Thunderstorm and Fog independently of Rain',()=>{
+ let mode='thunderstorm';
+ const f=bar({rows:()=>[{kind:'weather',room:'beach',selected:'enabled',manual:{
+  selected:mode,choices:['natural','clear','rain','thunderstorm','fog'],select:value=>{mode=value;}
+ }}]});
+ function open(){
+  f.open()[0].fire('click');
+  return f.panel().parentElement.children.at(-1).children.slice(-3);
+ }
+ const choices=open();
+ assert.deepEqual(shown(choices),[['Rain','false',false],['Thunderstorm','true',false],['Fog','false',false]]);
+ choices[2].fire('click');
+ assert.equal(mode,'fog');
+ assert.deepEqual(shown(open()),[['Rain','false',false],['Thunderstorm','false',false],['Fog','true',false]]);
+});
+
 test('the deployment hides or disables the menu, a row by its key or its command',()=>{
  const all=['mouse-holes','ants','cockroaches'];
  assert.deepEqual(bar(rooms(all),{hidden:['menu.scene']}).names(),['File','Options','Tools','Help']);

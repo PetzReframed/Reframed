@@ -5,6 +5,7 @@
 // (babyz/toys.md#the-ground-under-a-toy).
 import assert from "node:assert/strict";
 import test from "node:test";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {beachQuarter, beachSpeedClass, bindNurseryToy, rollingGroup, surfaceContact}
   from "../../web/babyz/intercom.mjs";
 
@@ -25,20 +26,27 @@ function ball(id, dataset, random, storage, materials = "dddd,d55d,dddd,dddd") {
     clearTimeout(fn) { timers.delete(fn); },
   };
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: materials}};
-  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
+  const scene = Object.assign(new EventTarget(), {
+    dataset: {}, querySelectorAll: () => [],
+    querySelector: s => s === "[data-room-floors]" ? surface : s === '.movable-toy [data-toy-kind="toy-car"]' ? {} : null,
+  });
   const groups = Object.fromEntries(GROUPS.map(([group, count]) => [group, Array.from({length: count}, (_, index) => ({
     getAttribute: key => ({x: 0, y: 0, width: 36, height: 36})[key],
     setAttribute() {}, removeAttribute() { shown.push(group + " " + index); },
   }))]));
   const toy = {
     id, dataset, ownerDocument: {addEventListener(type, fn) { (heard[type] ??= []).push(fn); }}, closest: () => scene,
-    ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
+    ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getAttribute: () => null,
+                      getScreenCTM: () => ({inverse() {}}),
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
     querySelectorAll: selector => groups[selector.split('"')[1]] ?? [],
     setPointerCapture() {}, dispatchEvent(event) { sounds.push(event.type); },
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
     addEventListener(type, fn) { this[type] = fn; },
   };
+  const rooms = createHouseTimers(clock);
+  scene.babyzTimers = rooms.forScene(scene);
+  rooms.enter(scene);
   bindNurseryToy(toy, clock);
   // One update: every timer that is due runs once.
   const advance = () => {
@@ -58,7 +66,15 @@ function ball(id, dataset, random, storage, materials = "dddd,d55d,dddd,dddd") {
   const tell = (type, detail = {}) => {
     for (const fn of heard[type] ?? []) fn({type, detail: {toy: id, ...detail}});
   };
-  return {toy, shown, sounds, advance, updates, tell, pagehide: () => hides.forEach(fn => fn())};
+  function bump(dx, dy) {
+    const hits = [];
+    scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: {}, rect: [0, 0, 256, 240], hits}}));
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].free, true);
+    hits[0].push(dx, dy);
+  }
+  return {toy, shown, sounds, advance, updates, tell, bump, pagehide: () => hides.forEach(fn => fn()),
+          leave: () => rooms.enter({}), back: () => rooms.enter(scene)};
 }
 
 // The draws give the ball bounce 92 and friction 33, so the roll keeps 67 percent of its speed in each update.
@@ -154,6 +170,25 @@ test("a ball let go without a roll keeps its dropped frame, and a reload shows t
   assert.deepEqual([reopened.toy.transform, reopened.shown], ["translate(78 154)", []]);
 });
 
+test("a rolling ball waits between frames while the Playroom is hidden", () => {
+  const start = () => {
+    const room = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);
+    roll(room.toy, 12);
+    room.advance();
+    return room;
+  };
+  const visit = start(), uninterrupted = start();
+  visit.leave();
+  const position = visit.toy.transform, frames = [...visit.shown], sounds = [...visit.sounds];
+  for (let i = 0; i < 20; i++) visit.advance();
+  assert.equal(visit.toy.transform, position);
+  assert.deepEqual(visit.shown, frames);
+  assert.deepEqual(visit.sounds, sounds);
+  visit.back();
+  assert.deepEqual(visit.updates(), uninterrupted.updates());
+  assert.equal(visit.toy.transform, uninterrupted.toy.transform);
+});
+
 test("a page that closes while a ball still rolls keeps the place where the ball comes to rest", () => {
   const kept = () => {
     const records = new Map();
@@ -168,11 +203,30 @@ test("a page that closes while a ball still rolls keeps the place where the ball
   const closed = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS, early.storage);
   roll(closed.toy, -8);
   closed.advance();
+  closed.leave();
   closed.pagehide();
+  closed.back();
   // The motion ran to its end at once, so no update is left, and both records name the same place.
   assert.equal(closed.updates().length, 0);
   assert.deepEqual(early.records, whole.records);
   assert.equal(whole.records.size, 1);
+});
+
+test("the old room cannot roll a ball back out of the restored Toy Chest", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  const room = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS, storage);
+  const panel = {dataset: {}};
+  room.toy.ownerDocument.getElementById = id => id === "babyz-storage" ? panel : null;
+  roll(room.toy, -8);
+  room.advance();
+  const stowed = JSON.stringify({rect: [112, 110, 148, 146], chest: 0});
+  records.set(key, stowed);
+  panel.dataset.roomsRestored = "true";
+  room.pagehide();
+  room.updates();
+  assert.deepEqual([...records], [[key, stowed]]);
 });
 
 // A ball that has rolled to rest, which the baby then holds 134 rows above the floor line of its columns, 130.
@@ -234,10 +288,54 @@ test("a ball let go where it lies keeps no frame to come, so the baby's next use
 
 test("a ball in the hand ignores the baby's use", () => {
   const {toy, shown, sounds, tell} = heldBall();
-  toy.pointerdown({...HAND, clientX: 228, clientY: 110});
+  // Press inside the 36-pixel frame, then finish taking it from the baby.
+  toy.pointerdown({...HAND, clientX: 118, clientY: 38});
+  const detail = {actor: "main"};
+  for (let i = 0; i < 10; i++) toy["babyz-toy-tug"]({detail});
+  assert.equal(detail.taken, true);
+  assert.equal(toy.dataset.babyHolder, undefined);
   shown.length = sounds.length = 0;
   tell("babyz-toy-used");
   assert.deepEqual([shown, sounds], [[], []]);
+});
+
+test("a car bump adds to a ball's remaining roll and clears its fractional travel", () => {
+  const {toy, advance, bump, sounds} = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);
+  roll(toy, 20, 10);
+  advance();
+  advance();
+  assert.deepEqual(at(toy), [133, 170]);
+  // Two steps at 67% leave (8.978, 4.489) and remainders (0.4, 0.7). Adding (3, 2)
+  // gives a step of (11, 6). Keeping the old remainders would move one pixel farther on each axis.
+  sounds.length = 0;
+  bump(3, 2);
+  assert.deepEqual(sounds, ["babyz-star-ball-drop"]);
+  advance();
+  assert.deepEqual(at(toy), [144, 176]);
+});
+
+test("a car adds to a falling ball's velocity without restarting its descent", () => {
+  const {toy, advance, tell, bump} = heldBall();
+  tell("babyz-toy-baby-drop", {dx: 20, dy: 0});
+  advance();
+  assert.deepEqual(at(toy), [120, 28]);
+  bump(4, 0);
+  advance();
+  // Gravity has run twice and the second depth step projects the ball five pixels down.
+  assert.deepEqual(at(toy), [144, 43]);
+});
+
+test("a car can cancel a roll, while a baby's swat replaces the roll", () => {
+  const {toy, advance, bump, tell} = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);
+  roll(toy, 12);
+  bump(-12, 0);
+  assert.equal(toy.dataset.moving, undefined);
+  advance();
+  assert.deepEqual(at(toy), [100, 154]);
+  roll(toy, 12);
+  tell("babyz-toy-swat", {dx: -8, dy: 0});
+  advance();
+  assert.deepEqual(at(toy), [92, 154]);
 });
 
 test("a swat right after the baby lets a ball go throws the ball with the swat's push", () => {

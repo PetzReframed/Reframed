@@ -26,7 +26,7 @@ function carGroups() {
 
 // A room 1024 by 768 whose floor's horizon lies at 100, and a car at `at` facing SW whose draws give `draws` in turn
 // and 0 after them. `others` are the toys a bump asks, each with its drawn rectangle.
-function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], beep = 7, chest, baby} = {}) {
+function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], beep = 7, chest, baby, guest} = {}) {
   const groups = carGroups(), timers = new Set(), sounds = [], events = [];
   const toy = new EventTarget();
   toy.addEventListener("babyz-event-to-all", event => events.push(event));
@@ -55,7 +55,8 @@ function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], be
       assert.ok(value < range, `a draw of ${value} from ${range}`);
       return value;
     },
-    babyRect: () => baby?.rect, current: () => state.current, heading: () => state.heading,
+    roomBabies: () => guest ? [[baby, baby], [guest, guest]] : baby ? [[null, baby]] : [],
+    current: () => state.current, heading: () => state.heading,
     face: next => { state.heading = next; }, held: () => state.held, away: () => false,
     hidden: () => state.hidden, horizonAt: () => 100, dispatch: name => sounds.push(name),
     attach: driver => { state.driver = driver; },
@@ -149,6 +150,12 @@ test("the turn announces the car before the turning frames and tracks its curren
   car.state.hidden = false;
   car.state.driver.grab();
   car.state.held = true;
+  car.state.current = car.groups.GrabbedSW[0];
+  car.state.at = [480, 190];
+  assert.deepEqual(sprite.rect, [480, 190, 560, 270]);
+  car.state.at = [530, 100];
+  assert.deepEqual(sprite.rect, [530, 100, 610, 180]);
+  car.state.hidden = true;
   assert.equal(sprite.rect, null);
 });
 
@@ -237,6 +244,31 @@ test("a car pushes a small toy only when it comes before the chest and baby in d
     car.tick(6);
     assert.deepEqual(car.sounds, ["start", "crash", "start"]);
     assert.equal(pushes, expected);
+  }
+});
+
+test("a record in the cabinet layer stops a push from reaching the loose toy drawn over it", () => {
+  const rect = [600, 213, 700, 260];
+  const toy = {ownerSVGElement: {style: {zIndex: "1"}}};
+  const record = {ownerSVGElement: {style: {zIndex: ""}}};
+  const others = [{toy, rect, size: 60, free: true, push: () => assert.fail("pushed through a record")},
+                  {toy: record, rect, size: 100}];
+  const car = carBody({draws: [2, 0], others});
+  car.tick(6);
+  assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+});
+
+test("a car bumps a visiting baby and pushes a toy only if the toy comes first", () => {
+  const rect = [600, 213, 700, 260], baby = {rect: [10, 20, 70, 90], style: {zIndex: "1"}};
+  const guest = {rect, style: {zIndex: "4"}};
+  for (const level of [null, "3", "5"]) {
+    const toy = {ownerSVGElement: {style: {zIndex: level}}};
+    let pushed = false;
+    const others = level ? [{toy, rect, size: 40, free: true, push: () => { pushed = true; }}] : [];
+    const car = carBody({draws: [2, 0], others, baby, guest});
+    car.tick(6);
+    assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+    assert.equal(pushed, level === "3");
   }
 });
 
@@ -439,6 +471,56 @@ test("a car stays quiet in the chest and drives against its new room's horizon a
   next.pagehide();
   assert.deepEqual(saved(), {rect: [303, 202, 379, 278], friction: 31, elasticity: 30, size: 40,
                              heading: 3, beep: 4, destination: "Family Room"});
+});
+
+test("a rolling car keeps its physics direction for stacks until it is put down again in another room", () => {
+  const {scene, family, release, take, update} = loadedCar();
+  const contacts = [];
+  for (const room of [scene, family]) {
+    room.babyzHasBlockStructure = true;
+    room.addEventListener("babyz-block-bump", ({detail}) => contacts.push([room.dataset.room, detail]));
+  }
+  release(200, -40);
+  for (let i = 0; i < 20; i++) update();
+  // The roll has stopped and the car is driving NE. The incoming angle still points left.
+  assert.equal(contacts.length, 20);
+  for (const [room, {vx, vy, rolling}] of contacts) {
+    assert.equal(room, "Playroom");
+    assert.ok(rolling && vx === -10 && Math.abs(vy) < 1e-8);
+  }
+  release(500);
+  update();
+  assert.equal(contacts.length, 20);
+  take(family);
+  update();
+  assert.equal(contacts.length, 21);
+  const [room, {vx, vy}] = contacts.at(-1);
+  assert.deepEqual([room, vx, vy], ["Family Room", 10, 0]);
+});
+
+test("a smaller chest spills a car using the destination room's smooth horizon", () => {
+  const first = loadedCar();
+  first.release(500);
+  assert.equal(JSON.parse(first.records.get(carKey)).chest, 2);
+  // The car spills at the left edge with its bottom at 384. The floor under both occupied
+  // columns is 454. The other fourteen columns put the smooth horizon at 384 or 383.
+  for (const [other, remaining] of [[374, "64"], [373, undefined]]) {
+    const {car, family, records, update, pagehide} = loadedCar(undefined, new Map(first.records));
+    family.querySelector("[data-room-floors]").dataset.roomFloors = Array(16).fill(other).fill(454, 0, 2).join(",");
+    car.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: family, slot: null}}));
+    assert.equal(car.ownerSVGElement.parentElement, family);
+    assert.equal(car.dataset.chestSlot, undefined);
+    assert.equal(JSON.parse(records.get(carKey)).rect[3], 384);
+    update();
+    // When the car falls, the first step of gravity takes six pixels off the 70-pixel gap.
+    assert.equal(car.dataset.fall, remaining);
+    pagehide();
+    const saved = JSON.parse(records.get(carKey));
+    assert.equal(saved.destination, "Family Room");
+    assert.equal(saved.chest, undefined);
+    if (remaining) assert.ok(saved.rect[3] >= 454);
+    else assert.equal(saved.rect[3], 384);
+  }
 });
 
 test("a car reloaded in the Family Room can travel back to the Playroom and drive under the arrow keys", () => {

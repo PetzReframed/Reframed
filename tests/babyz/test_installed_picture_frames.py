@@ -1,11 +1,9 @@
-"""Compare the Yellow, Red and Blue Picture Frame with a supplied Babyz installation
+"""Compare the Yellow, Red and Blue Picture Frames with the rebuilt modules or a Babyz installation
 (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_picture_frames`. The cases compare the
-bytes of `Babyz.exe`, of the three frame modules and of the Attic's module at the addresses the page cites, the modules'
-slots, imports, catalogue, filmstrips and sound lists, the stock pictures and the saved Attic, so a different build
-fails instead of passing silently, and build the Attic's pages in both window layouts. Nothing is written to the
-installation.
+Run `python -m unittest tests.babyz.test_installed_picture_frames` with `BABYZ_GAME_DIR` set. Only the camera placement
+and executable code comparisons need Babyz.exe. The rebuilt modules supply the poses, pictures, hook sounds, room
+regions and both layouts of the Attic.
 """
 import base64
 import json
@@ -15,6 +13,7 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import zlib
 
 import pefile
@@ -22,8 +21,10 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names, room_records
+from tests.babyz.test_room_toys import toy_attributes
 from tools.babyz.closet import CLOSETS, closet_toys
-from tools.babyz.nursery_browser import filmstrip_group
+from tools.babyz.nursery_browser import filmstrip_group, frame_hook_audio, movable_toy_view, saved_toy_placements
 from tools.babyz.nursery_picture import frame_photo
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.room_browser import write_room_page
@@ -201,47 +202,9 @@ def png_rgba(source: str) -> tuple[int, int, bytes]:
     return width, height, b"".join(rows[y * stride + 1:(y + 1) * stride] for y in range(height))
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the picture frames.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledPictureFrameTests(unittest.TestCase):
-    def test_camera_uses_the_red_frame_and_the_matching_inset_in_each_pose(self):
-        from tools.babyz.nursery_browser import movable_toy_view
-
-        game = Path(GAME_DIR)
-        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
-        base = exe.OPTIONAL_HEADER.ImageBase
-        try:
-            self.assertEqual(exe.get_string_at_rva(0x78a9e4 - base), rb"\Resource\Toyz\Red Picture Frame.toy")
-            # The camera halves the shell width, asks the room for the horizon and adds 50.
-            self.assertEqual(exe.get_data(0x5040e0 - base, 2), bytes.fromhex("d1f8"))
-            self.assertEqual(exe.get_data(0x50411e - base, 6), bytes.fromhex("ff527883c032"))
-        finally:
-            exe.close()
-        module = room_module(game, "Attic")
-        colors = indexed_bitmap(module.get("BMP", ROOMS["Attic"].backdrop))[3]
-        model = movable_toy_view(game, 1024, 768, colors, "Red Picture Frame", instance="-camera", center=(512, 384))
-        self.assertEqual(re.findall(r'data-inset="([^"]*)"', model),
-                         [f"79,{top},100,70" for top in (91, 91, 91, 91, 94, 97, 98, 97)])
-
-    def test_nursery_wall_and_paired_picture_insets(self):
-        from tools.babyz.nursery_browser import movable_toy_view
-
-        game = Path(GAME_DIR)
-        path = game / "Resource/Area/Nursery.env"
-        nursery = pefile.PE(str(path), fast_load=True)
-        try:
-            # SetAdjRegion puts (548, 0, 992, 138) at +0x84, row 3 of the room's regions.
-            self.assertEqual(nursery.get_data(0x1e00, 0x3c), bytes.fromhex(
-                "83ec10535657688a00000033db8bf168e00300005368240200008d4c241ce82d0d00008b8e9c0700008b3dc4450010"
-                "8d44240c81c18400000050ffd7"))
-        finally:
-            nursery.close()
-        colors = indexed_bitmap(PeFile(path).get("BMP", "NURSERY"))[3]
-        picture = PeFile(game / "Resource/BabyzRez.dll").get("BMP", "PICTURE2")
-        model = movable_toy_view(game, 1024, 768, colors, "Red Picture Frame", center=(639, 68), nursery_picture=picture)
-        self.assertIn('data-wall-frame="" transform="translate(511 -63)"', model)
-        self.assertEqual(re.findall(r'data-inset="([^"]*)"', model),
-                         [f"79,{top},100,70" for top in (97, 91, 91, 91, 91, 94, 97, 98, 97)])
-
     def test_picture_frame_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase
@@ -256,6 +219,76 @@ class InstalledPictureFrameTests(unittest.TestCase):
         self.assertEqual(list(exe.get_data(0x643f2a - base, 16)), FLAVOR_INDEX)
         self.assertEqual(struct.unpack("<5I", exe.get_data(0x643f16 - base, 20)), FLAVOR_ROUTINES)
         self.assertEqual(struct.unpack("<5I", exe.get_data(0x643f62 - base, 20)), WOOD_TYPES)
+
+    def test_camera_uses_the_red_frame_at_the_middle_horizon_plus_50(self):
+        game = Path(GAME_DIR)
+        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
+        base = exe.OPTIONAL_HEADER.ImageBase
+        try:
+            self.assertEqual(exe.get_string_at_rva(0x78a9e4 - base), rb"\Resource\Toyz\Red Picture Frame.toy")
+            # The camera halves the shell width, asks the room for the horizon and adds 50.
+            self.assertEqual(exe.get_data(0x5040e0 - base, 2), bytes.fromhex("d1f8"))
+            self.assertEqual(exe.get_data(0x50411e - base, 6), bytes.fromhex("ff527883c032"))
+        finally:
+            exe.close()
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltPictureFrameTests(unittest.TestCase):
+    def assert_frame_poses(self, model, *, nursery=False):
+        self.assertIn('data-wall-frame=""', model)
+        self.assertEqual('data-picture-inset=""' in model, nursery)
+        poses = re.findall(r'<image data-toy-frame="([^"]+)"([^>]*)>', model)
+        groups = ["RestingA", "GrabbedA", "DroppedA", *["MountedA"] * 5]
+        self.assertEqual([name for name, _ in poses], ["HangingA", *groups] if nursery else [*groups, "HangingA"])
+        self.assertEqual([name for name, attrs in poses if 'display="none"' not in attrs],
+                         ["HangingA" if nursery else "RestingA"])
+
+    def test_camera_frame_has_a_matching_inset_for_each_pose(self):
+        game = Path(GAME_DIR)
+        module = room_module(game, "Attic")
+        colors = indexed_bitmap(module.get("BMP", ROOMS["Attic"].backdrop))[3]
+        model = movable_toy_view(game, 1024, 768, colors, "Red Picture Frame", instance="-camera", center=(512, 384))
+        self.assert_frame_poses(model)
+        self.assertEqual(re.findall(r'data-inset="([^"]*)"', model),
+                         [f"79,{top},100,70" for top in (91, 91, 91, 91, 94, 97, 98, 97, 97)])
+
+    def test_nursery_wall_and_paired_picture_insets(self):
+        game = Path(GAME_DIR)
+        path = game / "Resource/Area/Nursery.env"
+        nursery = pefile.PE(str(path), fast_load=True)
+        try:
+            # SetAdjRegion puts (548, 0, 992, 138) at +0x84, row 3 of the room's regions.
+            self.assertEqual(nursery.get_data(0x1e00, 0x3c), bytes.fromhex(
+                "83ec10535657688a00000033db8bf168e00300005368240200008d4c241ce82d0d00008b8e9c0700008b3dc4450010"
+                "8d44240c81c18400000050ffd7"))
+        finally:
+            nursery.close()
+        colors = indexed_bitmap(PeFile(path).get("BMP", "NURSERY"))[3]
+        picture = PeFile(game / "Resource/BabyzRez.dll").get("BMP", "PICTURE2")
+        model = movable_toy_view(game, 1024, 768, colors, "Red Picture Frame", center=(639, 68), nursery_picture=picture)
+        self.assert_frame_poses(model, nursery=True)
+        _, frame = toy_attributes(model)
+        self.assertEqual(frame["data-wall-frame"], "")
+        self.assertEqual(frame["transform"], "translate(511 -63)")
+        self.assertEqual(re.findall(r'data-inset="([^"]*)"', model),
+                         [f"79,{top},100,70" for top in (97, 91, 91, 91, 91, 94, 97, 98, 97)])
+
+    def test_house_shares_one_hook_bank_per_color_and_the_nursery_uses_red(self):
+        resources = Path(GAME_DIR) / "Resource"
+        nursery = PeFile(resources / "Area/Nursery.env")
+        language = next(r.language for r in nursery.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
+        for house in (False, True):
+            with self.subTest(house=house):
+                data, lines = frame_hook_audio(resources, language, house=house)
+                banks = json.loads(re.search(r'id="frame-hook-audio">(.*?)</script>', data)[1])
+                self.assertEqual(set(banks), {row[0] for row in FRAMES.values()} if house else {"red-picture-frame"})
+                self.assertIn('document.addEventListener("babyz-" + kind + "-hook", () => playFoley(bank, "hook"))',
+                              lines)
+                for kind, bank in banks.items():
+                    self.assertEqual(bank["hook"], [0, 1, 2], kind)
+                    self.assertEqual(len(bank["clips"]), 3, kind)
+                    self.assertTrue(all(source.startswith("data:audio/") for source in bank["clips"]), kind)
 
     def test_picture_frame_modules(self):
         game = Path(GAME_DIR)
@@ -310,10 +343,8 @@ class InstalledPictureFrameTests(unittest.TestCase):
             *_, variant, shade, _ = FRAMES[name]
             self.assertEqual({0x10000000 + rva + offset: (a, b) for offset, (a, b) in enumerate(zip(code, other))
                               if a != b}, {0x10001130: (0, variant), 0x1000114b: (4, shade)})
-        # The Attic's closet holds the three after the pillows.
-        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[2:5], list(FRAMES))
 
-    def test_the_attic_has_no_wall_region_and_the_pictures_and_sounds_are_shared(self):
+    def test_the_attic_has_no_wall_region(self):
         game = Path(GAME_DIR)
         path = game / "Resource/Area/Attic.env"
         attic = pefile.PE(str(path))
@@ -335,22 +366,8 @@ class InstalledPictureFrameTests(unittest.TestCase):
         self.assertEqual((call, kind, thunk_kind), (0x10001634, b"\xff\x15", b"\xff\x25"))
         self.assertFalse([offset for offset in range(len(code) - 4) if code[offset] in (0xe8, 0xe9) and
                           start + offset + 5 + struct.unpack_from("<i", code, offset + 1)[0] == thunk])
-        # The saved Attic holds no frame: the frames come only from the closet.
-        data = (game / "Resource/Keys/Host Attic's AlpoInfo.lkv").read_bytes()
-        names = [data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii")
-                 for offset in range(0, len(data), 736)]
-        self.assertFalse([name for name in names if name in FRAMES])
-        rez = PeFile(game / "Resource/BabyzRez.dll")
-        for *_, picture, _, _, _ in FRAMES.values():
-            with self.subTest(picture=picture):
-                bitmap = rez.get("BMP", picture)
-                self.assertEqual((len(bitmap), bitmap[:2], struct.unpack_from("<iiHH", bitmap, 18)),
-                                 (8078, b"BM", (100, 70, 1, 8)))
-        listing = next(r for r in rez.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
-        names = [PureWindowsPath(path.strip()).stem for path in sound_paths(rez, listing)[1]]
-        self.assertEqual((names[32:35], names[45:48]), ([f"fo_dropwood0{n}" for n in (1, 2, 3)],
-                                                        [f"fo_pickwood0{n}" for n in (4, 5, 6)]))
 
+    @patch("tools.babyz.closet.closet_names", attic_names)
     def test_attic_pages_carry_the_picture_frames_from_the_closet(self):
         game = Path(GAME_DIR)
         module = room_module(game, "Attic")
@@ -360,7 +377,7 @@ class InstalledPictureFrameTests(unittest.TestCase):
         with TemporaryDirectory() as temp:
             for layout in ("larger", "smaller"):
                 page = Path(temp) / f"attic-{layout}.html"
-                write_room_page(game, "Attic", page, smaller_layout=layout == "smaller")
+                write_room_page(game, "Attic", page, smaller_layout=layout == "smaller", pose_view="")
                 pages[layout] = page.read_text(encoding="utf-8")
         for layout, html in pages.items():
             for name, (kind, _, _, _, picture, _, _, (left, top, _, _)) in FRAMES.items():
@@ -369,8 +386,10 @@ class InstalledPictureFrameTests(unittest.TestCase):
                     element = html[start:html.index("</svg>", start)]
                     self.assertIn(f'data-toy-kind="{kind}" tabindex="0" role="button" aria-label="{name}" '
                                   'aria-pressed="false" data-room="Attic" data-toy-size="100" ', element)
-                    self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                                     ["RestingA", "GrabbedA", "DroppedA", *["MountedA"] * 5])
+                    self.assert_frame_poses(element)
+                    insets = re.findall(r'data-inset="([^"]*)"', element)
+                    self.assertEqual(len(insets), 9)
+                    self.assertEqual({tuple(inset.split(",")[2:]) for inset in insets}, {("100", "70")})
                     # No first fill places a frame, so each is the hidden model of the closet's copies.
                     self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
                     # The resting frame shows the stock picture in its inset, RestingB's bounds, (79, 91)-(179, 161).
@@ -381,7 +400,7 @@ class InstalledPictureFrameTests(unittest.TestCase):
                                           ((91 - top + row) * width + 179 - left) * 4] for row in range(70))
                     self.assertEqual(inset, b"".join(bytes.fromhex(colors[index][1:]) + b"\xff" for index in photo))
                     self.assertRegex(html, f'data-closet-item="{kind}"[^>]*data-takes="{kind}"')
-                    self.assertRegex(html, f' data-keeps="[^"]*\\b{kind}\\b')
+                    self.assertIsNotNone(re.search(rf' data-keeps="[^"]*\b{kind}\b', html), kind)
                     for event, call in WOOD_LINES.items():
                         self.assertIn(f'toyScene.addEventListener("babyz-{kind}-{event}", () => {call});', html)
             with self.subTest(layout=layout):
@@ -389,8 +408,31 @@ class InstalledPictureFrameTests(unittest.TestCase):
                 self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in ("wood", "woodPickup")},
                                  {"wood": 3, "woodPickup": 3})
                 self.assertEqual((sounds["wood"]["contact"], sounds["woodPickup"]["pickup"]), ([0, 1, 2], [0, 1, 2]))
+                self.assertEqual(html.count('id="picture-tools"'), 1)
+                self.assertIn(f'<canvas data-palette="{",".join(colors)}">', html)
+                self.assertIn("Right-click a picture frame", html)
                 self.assertIn("Drag the white pillow, the blue pillow, the yellow picture frame, the red picture frame, "
                               "the blue picture frame, ", html)
+
+    @patch("tools.babyz.closet.closet_names", attic_names)
+    def test_the_attic_frames_come_from_the_closet_and_share_the_pictures_and_sounds(self):
+        game = Path(GAME_DIR)
+        # The larger first fill holds no picture frames. All three are available from the closet.
+        data = room_records("Attic")
+        placed = saved_toy_placements(data, (*dict(ROOMS["Attic"].larger), *FRAMES), "Attic")
+        self.assertEqual(set(placed), dict(ROOMS["Attic"].larger).keys())
+        self.assertTrue(placed.keys().isdisjoint(FRAMES))
+        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[2:5], list(FRAMES))
+        rez = PeFile(game / "Resource/BabyzRez.dll")
+        for *_, picture, _, _, _ in FRAMES.values():
+            with self.subTest(picture=picture):
+                bitmap = rez.get("BMP", picture)
+                self.assertEqual((len(bitmap), bitmap[:2], struct.unpack_from("<iiHH", bitmap, 18)),
+                                 (8078, b"BM", (100, 70, 1, 8)))
+        listing = next(r for r in rez.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
+        names = [PureWindowsPath(path.strip()).stem for path in sound_paths(rez, listing)[1]]
+        self.assertEqual((names[32:35], names[45:48]), ([f"fo_dropwood0{n}" for n in (1, 2, 3)],
+                                                        [f"fo_pickwood0{n}" for n in (4, 5, 6)]))
 
 
 if __name__ == "__main__":

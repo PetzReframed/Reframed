@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Dogz Plush.toy",
+  "origin": "installation",
+  "size": 491244,
+  "sha256": "5174dbad41efc5a073fdadfa5b0ba94894e0defaac36b45105b19672d71b00db",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 397312,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 434176,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 438272,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 396488
+    },
+    "sha256": {
+      "pe/headers.bin": "5cc139884c15b8a2f90c0954eda11ae344d0133b43053de252b891d243648216",
+      "pe/.text.bin": "dd40fb967cc7d5d41e6a6078579dc227e84f42768c5b2a8bafdf22740336d669",
+      "pe/.rdata.bin": "b2cc619bd2d249c356855fb0a650ff2afc52586f16a8c7e0a7078a693d20fb28",
+      "pe/.data.bin": "2a71c58ffb352de61bc5d4e75c0bfcf1be45235fbc427ecc29ea9c3f866e73ad",
+      "pe/.reloc.bin": "799fd151b2e33b2d927c4d489db9fa57fdcf805a86a4394ca4c24890ad69a1ae",
+      "pe/debug.bin": "44d624fa75fe52a2ddeedd0120ef08fd0095de73b720ec6bb91d023b7a450448"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "CHEW_D1", "language": 1033, "codepage": 0, "rva": 38160, "size": 1452, "sha256": "42e3c22f0881b1471b52c3ca9f9d72e7bca52554105e728ae758bb10dbccbe99", "kind": "filmstrips", "file": "filmstrips/CHEW_D1.flh", "note": {"label": "Dogz Plush"}},
+    {"type": "FLH", "name": "CHEW_D1_AWAY", "language": 1033, "codepage": 0, "rva": 39616, "size": 212, "sha256": "0ec78c763b628229662b179fddaf3567e6d3c9453d874a970621a49b9ddc1c42", "kind": "filmstrips", "file": "filmstrips/CHEW_D1_AWAY.flh"},
+    {"type": "FLM", "name": "CHEW_D1", "language": 1033, "codepage": 0, "rva": 39832, "size": 239904, "sha256": "ab7c05442bc11f474e1c3d7d9c6b56ff976158d32fe81ab9d18025dd3690ae78", "kind": "filmstrips", "file": "filmstrips/CHEW_D1.jxl", "note": {"frames": "filmstrips/CHEW_D1.flh", "palette": "game", "label": "Dogz Plush"}, "picture": {"sha256": "e95ccb99f0c74fdc5b6aa5a5f2715cdf4564c9d3ee0bcba0db7c75d7a226abe9", "size": 272018, "width": 76, "height": 3565, "bits": 8, "head": "424d922604000000000036040000280000004c000000ed0d000001000800000000005c22040000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CHEW_D1_AWAY", "language": 1033, "codepage": 0, "rva": 279736, "size": 8100, "sha256": "27563a1ef6650ac468a655cef1e4cec99e92998712ca3ab98b219a288939acd9", "kind": "filmstrips", "file": "filmstrips/CHEW_D1_AWAY.jxl", "note": {"frames": "filmstrips/CHEW_D1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "eb7d78407697c769ff8d8bb160949929ff0efa3328c7c98ae45a82efee5bfca0", "size": 9178, "width": 36, "height": 225, "bits": 8, "head": "424dda23000000000000360400002800000024000000e10000000100080000000000a41f000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CHEW_D1", "language": 1033, "codepage": 0, "rva": 287840, "size": 113, "sha256": "8250129762d212987147c74b9ce7051cfb517d6af9f07c90964c13b6abe8006e", "kind": "text", "file": "text/BEVENT_CHEW_D1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CHEW_D1", "language": 1033, "codepage": 0, "rva": 287960, "size": 134, "sha256": "0726c2c93f6b745b4f71dcc80e677904ff0a2c69ca9b938f52ff08992fb2a7f6", "kind": "text", "file": "text/SOUNDS_CHEW_D1.txt"},
+    {"type": "TXT", "name": "VOICEREC_CHEW_D1", "language": 1033, "codepage": 0, "rva": 288096, "size": 990, "sha256": "d435728eee64805e548ff6c900b1a05ef7c1324b3a2989eefebf33f673ab6ba3", "kind": "text", "file": "text/VOICEREC_CHEW_D1.txt"},
+    {"type": "WAV", "name": "DOGBONE1", "language": 1033, "codepage": 0, "rva": 289088, "size": 40436, "sha256": "6ff80b7396dfedf2e27621867ca90174d7030c0672121cf4ec75def9f05994ca", "kind": "sounds", "file": "sounds/DOGBONE1.wav", "note": {"label": "DogBone1"}},
+    {"type": "WAV", "name": "DOGBONE2", "language": 1033, "codepage": 0, "rva": 329528, "size": 10680, "sha256": "e56bada4a74cd4e527fc743d1f44cd06a7ffb67ee8d22aae553be83b5b68b8f1", "kind": "sounds", "file": "sounds/DOGBONE2.wav", "note": {"label": "DogBone2"}},
+    {"type": "WAV", "name": "DOGBOWL1", "language": 1033, "codepage": 0, "rva": 340208, "size": 27812, "sha256": "909b29fd1367f13cfa6caa0582a344e08bea096051933ccfeccb1e236a1599f7", "kind": "sounds", "file": "sounds/DOGBOWL1.wav", "note": {"label": "DogBowl1"}},
+    {"type": "WAV", "name": "DOGBOWL2", "language": 1033, "codepage": 0, "rva": 368024, "size": 27032, "sha256": "f64a49a52bab7ecd53f2d241fe742ea773e9d7db4c8243af97b5435fe841c0f9", "kind": "sounds", "file": "sounds/DOGBOWL2.wav", "note": {"label": "DogBowl2"}},
+    {"type": "WAV", "name": "DOGBOWL3", "language": 1033, "codepage": 0, "rva": 395056, "size": 9818, "sha256": "ed01366019d8904930fc6824c153bb448a67b091a5140f19d30c62a51b2f76f3", "kind": "sounds", "file": "sounds/DOGBOWL3.wav", "note": {"label": "DogBowl3"}},
+    {"type": "WAV", "name": "DOGBRUS1", "language": 1033, "codepage": 0, "rva": 404880, "size": 28298, "sha256": "9e54cde30387436adc90f600a18e65e92843c35520bdeb63a152a9cdfdc2256b", "kind": "sounds", "file": "sounds/DOGBRUS1.wav", "note": {"label": "DogBrus1"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 433184, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 433264, "size": 86, "sha256": "b80d3152b9faa1667d4dfd09be1a1c7f918278f95d57818294fc1051dc8f6260", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38080, "size": 76, "sha256": "89c692ee7ca622b35a4a55e974666c3aaa1b6a146be00c1357636eb9445e0748", "kind": "load info", "file": "load info.json"}
+  ]
+}

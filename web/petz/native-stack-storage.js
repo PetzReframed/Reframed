@@ -10,9 +10,8 @@ const WORDS = Symbol("stack words"), BASE = Symbol("stack words base"), SPAN = S
 function cached(map, key, value) { const known = nativeRuntimeAttachments(value)?.[key]; return known !== undefined ? known : map.get(value); }
 function cache(map, key, value, item) { const slot = nativeRuntimeAttachments(value); if (slot) slot[key] = item; else map.set(value, item); }
 export const NATIVE_STACK_VTABLE = Object.freeze({ address: 0x5ab464 });
-// Filmstrips may play only a few words of their 256-cell backing before
-// destruction. Bind the view at its usual time, but defer the indexed
-// properties until the first public Array access.
+// A filmstrip or action often reads only a handful of words. Bind the view at
+// its usual time, but defer indexed properties until the first public Array access.
 const pending = new WeakMap();
 function expose(known) {
   const { view, cells } = known;
@@ -22,6 +21,16 @@ function expose(known) {
   return view;
 }
 export function nativeStackWords(allocation) { return lookup(allocation, false); }
+export function nativePlaybackWords(allocation) { return lookup(allocation, true); }
+export function exposePlaybackWords(words) {
+  const known = pending.get(words);
+  return known ? expose(known) : words;
+}
+export function readPlaybackWord(words, index) {
+  const cells = pending.get(words)?.cells;
+  if (cells && index >= 0 && index < words.length) return cells.read(index * 4);
+  return words[index];
+}
 function lookup(allocation, playback) {
   // The view of a live base allocation, while the heap's methods are its own:
   // the owner, freed and alignment checks below would pass and return it.
@@ -52,11 +61,15 @@ function lookup(allocation, playback) {
   const bind = heap.bindView;
   let cells = null;
   if (playback && base !== null && allocation === bytes && nativeRuntimeWordBinder(heap, bind)) {
-    pending.set(view, cells = { heap, read, write });
+    cells = { heap, read, write };
   } else installNativeWordArray(heap, view, read, write);
   Object.defineProperty(view, "backing", { value: bytes });
   Reflect.apply(bind, heap, [view, heap.owner(allocation)]); cache(wordViews, WORDS, allocation, view);
-  if (base !== null && allocation === bytes) cache(baseViews, BASE, allocation, { view, base, cells });
+  if (base !== null && allocation === bytes) {
+    const entry = { view, base, cells };
+    cache(baseViews, BASE, allocation, entry);
+    if (cells) pending.set(view, entry);
+  }
   if (base !== null) cache(viewBases, SPAN, view, base);
   return view;
 }
@@ -70,15 +83,13 @@ function playbackWords(stack, index) {
 export function appendNativeFilmstripWord(stack, position, frame) {
   const words = playbackWords(stack, position);
   if (!Array.isArray(words) || position < 0 || position >= words.length) return false;
-  const cells = pending.get(words);
+  const cells = pending.get(words)?.cells;
   if (cells) cells.write(position * 4, frame);
   else words[position] = frame;
   return true;
 }
 export function readNativeFilmstripWord(stack, index) {
-  const words = playbackWords(stack, index), cells = pending.get(words);
-  if (cells && index >= 0 && index < words.length) return cells.read(index * 4);
-  return words[index];
+  return readPlaybackWord(playbackWords(stack, index), index);
 }
 
 // For a view built above over a base allocation, its span: while base.direct()

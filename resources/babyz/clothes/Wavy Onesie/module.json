@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Wavy Onesie.clo",
+  "origin": "installation",
+  "size": 173189,
+  "sha256": "3f29862eb6ee0ade33b5d200d15f5ab2f4ea04850bc40ed55b0349a19198e9c3",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 82560
+    },
+    "sha256": {
+      "pe/headers.bin": "6f5f3caa5dc5100f1bcaeed2e9f368141395f9021c90f64e6bf64c70f8eaa40e",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "315b174412de3f6ee545e2cf2119c8e654cff1aa2633a7d232023f48d2e70efc",
+      "pe/.data.bin": "28b41aee83d31a196ac288fc67fc4f59981a4e54bf74947a6d48cd65535df1fe",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "a7eef195163d603386173b5c33c3d31bcb905b229ef0be7d7a264a197d46063a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_ONESIEWAVY", "language": 1033, "codepage": 0, "rva": 33696, "size": 1073, "sha256": "b664691255a29f5bd0c94b945b72de9414578c14f2a1c16fa268fa378922f03e", "kind": "lnz", "file": "lnz/CLOT_ONESIEWAVY.clz"},
+    {"type": "FLH", "name": "CLOT_ONESIEWAVY", "language": 1033, "codepage": 0, "rva": 34776, "size": 412, "sha256": "374d361a2e13fede5b32850d6f6c1deb0d9546a599352c27d1c8ff1bf0654365", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEWAVY.flh", "note": {"label": "Wavy Onesie"}},
+    {"type": "FLH", "name": "CLOT_ONESIEWAVY_AWAY", "language": 1033, "codepage": 0, "rva": 35192, "size": 52, "sha256": "be7d1da2ae6b4392ef736a4e2de7d117899369432d4801312c52d0b21a604bf0", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEWAVY_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_ONESIEWAVY", "language": 1033, "codepage": 0, "rva": 35248, "size": 72688, "sha256": "e714aaa1084fe7bc6803d51d0087eaad26256d44b6ba8a42abff2ec75dc65578", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEWAVY.jxl", "note": {"frames": "filmstrips/CLOT_ONESIEWAVY.flh", "palette": "game", "label": "Wavy Onesie"}, "picture": {"sha256": "ccfe8399aa0ca10df9fa7b582b804b58a8be8684445046e9d1c8f934e9f528ae", "size": 79594, "width": 108, "height": 727, "bits": 8, "head": "424dea3601000000000036040000280000006c000000d70200000100080000000000b432010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_ONESIEWAVY_AWAY", "language": 1033, "codepage": 0, "rva": 107936, "size": 7072, "sha256": "fbc4c0bcce21802cd0e7cd4dde49fc22f35c09f825e3170e75c03fcb98d3508c", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEWAVY_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_ONESIEWAVY_AWAY.flh", "palette": "game"}, "picture": {"sha256": "4904649dbda447a495cba7061f2b47b4826c3b41c0380e4550956b462ffd056a", "size": 8150, "width": 68, "height": 104, "bits": 8, "head": "424dd61f000000000000360400002800000044000000680000000100080000000000a01b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_ONESIEWAVY", "language": 1033, "codepage": 0, "rva": 115008, "size": 50, "sha256": "6570854b0dc33c58983e2089304d1b4c6ca7afec1df8d263b52cc4ba538b10ba", "kind": "text", "file": "text/BEVENT_CLOT_ONESIEWAVY.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_ONESIEWAVY", "language": 1033, "codepage": 0, "rva": 115064, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_ONESIEWAVY.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 115136, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 115216, "size": 106, "sha256": "424ef98840133acd8d1cd798766e95c85a37eb43be7d21498212227a6b1996b3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "f22aa451f30bc4a9073e0aa8f244de4008a62d95e8a3151950222afa9f4748f8", "kind": "load info", "file": "load info.json"}
+  ]
+}

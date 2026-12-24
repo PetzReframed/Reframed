@@ -1,0 +1,6 @@
+{
+ "BUBL_DROP": {"file": "sounds/BUBL_DROP.wav", "label": "bubl_drop", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.507 s", "lists": {"Toyz/Bubble Machine.toy SOUNDS_BMACHINE_X1": [1], "Toyz/Surprise.toy SOUNDS_BUBL_B1": [1]}},
+ "BUBL_PICKUP": {"file": "sounds/BUBL_PICKUP.wav", "label": "bubl_pickup", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.451 s", "lists": {"Toyz/Bubble Machine.toy SOUNDS_BMACHINE_X1": [0], "Toyz/Surprise.toy SOUNDS_BUBL_B1": [0]}},
+ "BUBL_PUMP1": {"file": "sounds/BUBL_PUMP1.wav", "label": "bubl_pump1", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.295 s", "lists": {"Toyz/Bubble Machine.toy SOUNDS_BMACHINE_X1": [2], "Toyz/Surprise.toy SOUNDS_BUBL_B1": [2]}},
+ "BUBL_PUMP2": {"file": "sounds/BUBL_PUMP2.wav", "label": "bubl_pump2", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.303 s", "lists": {"Toyz/Bubble Machine.toy SOUNDS_BMACHINE_X1": [3], "Toyz/Surprise.toy SOUNDS_BUBL_B1": [3]}}
+}

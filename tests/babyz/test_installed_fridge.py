@@ -7,18 +7,23 @@ import os
 from pathlib import Path
 import re
 import struct
+from tempfile import TemporaryDirectory
 import unittest
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import write_room_keys
+from tools.babyz.chest import storage_strips
+from tools.babyz.kitchen_browser import saved_foods
 from tools.babyz.kitchen_fridge import (CABINET, COLUMNS, DOOR, DOOR_SOUNDS, FILMSTRIPS, FIRST_CONTENTS, FOOD_GROUPS,
                                         FOODS, FREEZER, FREEZER_SLOT_EDGES, HOLD_MAGIC, ROW_FRAMES, SLOT_EDGES,
                                         away_place, bounds, door_regions, fridge_view, frames_of, slot_rects)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, kitchen_layers
 from tools.babyz.nursery_browser import filmstrip_group, room_grounds
 from tools.babyz.nursery_preview import named_frame
+from tools.babyz.record_player import COLORS
 from tools.babyz.room_inventory import saved_keys, sound_paths
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
@@ -210,13 +215,18 @@ CODE = (
                     "420c7d09c745dc01000000eb07c745dc000000008b4ddc81e1ff00000085c90f84a00000008b55088b45e08b8a244100"
                     "0023888445000085c90f84860000008b55088b028b4d08ff90c401000025ff00000085c0741e8b4d088b118b4d08ff92"
                     "f402000025ff00000085c07507b802000000"),
-    # SpriteCabinet::MoveAlpoInside takes the first slot under the hand and stores only into an empty one, playing
-    # the toy's foley type 1.
+    # SpriteCabinet::MoveAlpoInside rejects a null Away strip at +0x4524, then takes the first free
+    # slot under the hand and plays the toy's foley type 1.
+    (EXE, 0x65cbb3, "558bec83ec28894ddc8b45088b108b4d08ff523025ff00000085c00f84840100008b45088945fc8b4dfc8b9124450000"
+                    "8955f0837df000750732c0e967010000"),
     (EXE, 0x65cc19, "8b91bc0900008955ec8b45f43b45ec0f8d2a01000033c9c1e1038b1558487c008d840a140600008945e48b4df4c1e104"
                     "8b55dc8b82b809000003c18945e88b4de48b55e88b013b027c328b4de48b55e88b013b42087d258b4de48b55e88b4104"
                     "3b42047c178b4de48b55e88b41043b420c7d09c745d801000000eb07c745d8000000008b4dd881e1ff00000085c90f84"
                     "9d000000c645f8018b55dc8b824c0c00008b4df4833c88000f8583000000837d0c0074126aff6a018b55fc8b028b4dfc"
                     "ff9084030000"),
+    # The slot keeps both the original toy and its filmstrip. The same toy goes to Limbo.
+    (EXE, 0x65ccdf, "8b4ddc8b914c0c00008b45f48b4dfc890c828b55fc8b82244500008945e08b4ddc8b91400c00008b45f48b4de0890c82"
+                    "6aff683c647a00b910747c00e8f87bf9ff508b55fc52b910747c00e8666ff9ff"),
     # Sprite_Food_Container: the level is 0 with nothing taken, 1 up to five portions, 2 up to eight and 3 beyond,
     # and the Eating group, from one to nine taken, is the level below. Its grab, drop and leave-host handlers
     # ask for the Grabbed, Dropped and Resting groups of the level.
@@ -360,7 +370,8 @@ def string_1002(module: PeFile) -> str:
     raise AssertionError("String 1002 is missing")
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledFridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -383,6 +394,17 @@ class InstalledFridgeTests(unittest.TestCase):
         # The drop tests' speed limit.
         self.assertEqual(struct.unpack("<d", self.exe.get_data(0x6daa08 - self.exe.OPTIONAL_HEADER.ImageBase, 8)),
                          (30.0,))
+
+    def test_all_five_kitchen_doors_save_their_state(self):
+        pe = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
+        # Each call of Sprite_Bi_State_Alpo starts this sequence with PUSH 1 for the
+        # twelfth argument (save state). The next PUSH 1 is the separate click flag.
+        for rva, name in ((0x144b, "R_Cab"), (0x1b3b, "Freezer"), (0x20bb, "Fridge"),
+                          (0x262b, "M_Cab"), (0x2a5b, "L_Cab")):
+            code = pe.get_data(rva, 42)
+            self.assertEqual(code[:30].hex(), "6a01" + "68a83c0110" * 4 + "6a01515151515168")
+            self.assertEqual(text_at(pe, struct.unpack_from("<I", code, 30)[0]), name)
+            self.assertEqual(code[34:].hex(), "8bceff1578940010")
 
     def test_vtables_route_the_refrigerator(self):
         base = self.exe.OPTIONAL_HEADER.ImageBase
@@ -434,7 +456,6 @@ class InstalledFridgeTests(unittest.TestCase):
         for toy, name in FILMSTRIPS.items():
             away = frames_of(PeFile(GAME / TOYS[toy]), name + "_AWAY")
             self.assertEqual([away_place(away, slot, rect)[0] for slot, rect in enumerate(slots, 9)], [0, 0, 0], toy)
-        self.assertEqual(saved_keys(GAME)["containers"]["Kitchen_Freezer_Cabinet.flm"], [None] * 3)
 
     def test_food_modules(self):
         for toy, name in FILMSTRIPS.items():
@@ -509,6 +530,13 @@ class InstalledFridgeTests(unittest.TestCase):
             self.assertEqual(imports[0x3028], b"?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z", toy)
         self.assertEqual((list(room_grounds(GAME, "Kitchen")), list(room_grounds(GAME, "Back Yard"))), ([], ["sandy"]))
 
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltFridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.room = PeFile(GAME / KITCHEN_MODULE)
+
     def test_first_contents_stand_on_the_shelves(self):
         frames = frames_of(self.room, CABINET)
         area = frames[named_frame(frames, CABINET, "EntireArea")]
@@ -524,11 +552,16 @@ class InstalledFridgeTests(unittest.TestCase):
             left, top, right, bottom = bounds(away[index])
             drawn[toy] = (index, (left + dx, top + dy, right + dx, bottom + dy))
         self.assertEqual(drawn, STORED)
-        # The reference saved refrigerator holds the first contents slot by slot, and the stored foods' flavors are
-        # the page's.
-        saved = saved_keys(GAME)["containers"]["Kitchen_Fridge_Cabinet.flm"]
+        # The saved slots and their food flavors must also restore the same page state as a first visit.
+        with TemporaryDirectory() as folder:
+            keys = write_room_keys(Path(folder))
+            cabinets = saved_keys(Path(folder))["containers"]
+            data = (keys / "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv").read_bytes()
+            freezer = (keys / "C Kitchen_Freezer_Cabinet.flm's Sprites.lkv").read_bytes()
+        self.assertEqual(cabinets["Kitchen_Freezer_Cabinet.flm"], [None] * 3)
+        self.assertEqual(saved_foods(None, data, freezer), saved_foods(None, None))
+        saved = cabinets["Kitchen_Fridge_Cabinet.flm"]
         self.assertEqual({slot: record["name"] for slot, record in enumerate(saved) if record}, dict(FIRST_CONTENTS))
-        data = (GAME / "Resource/Keys/C Kitchen_Fridge_Cabinet.flm's Sprites.lkv").read_bytes()
         flavors = {saved[slot]["name"]: struct.unpack_from("<i", data, 736 * slot + 0x220 + 4 * 7)[0]
                    for slot, toy in FIRST_CONTENTS if toy in FOODS}
         self.assertEqual(flavors, {toy: flavor for toy, (_, flavor) in FOODS.items() if toy in flavors})
@@ -566,7 +599,7 @@ class InstalledFridgeTests(unittest.TestCase):
         walls = [next(layer for layer in layers if layer["name"] == f"KITCHEN_{letter}_CABINET") for letter in "LM"]
         toys = ("Medicine Bottle", "Sponge", "Rag", "Cracker Box", "Cookie Jar", "Spoon")
         parts = fridge_view(GAME, self.room, colors, width, height, language, cabinet, freezer,
-                            walls=walls, caseable=toys)
+                            walls=walls, caseable=toys, visitors=storage_strips(GAME, cabinet=True))
         self.assertIn('data-left-container="305,217,431,380" data-left-opening="305,217,431,380" '
                       'data-left-closing="305,217,323,380;413,217,431,380" data-left-slots="345,243,415,345" '
                       'data-left-first="medicine-bottle"', parts["images"])
@@ -578,6 +611,20 @@ class InstalledFridgeTests(unittest.TestCase):
         self.assertEqual(set(models), {"medicine-bottle", "sponge", "rag", "cracker-box", "cookie-jar", "spoon"})
         self.assertEqual([json.loads(models[name])[12][0] for name in ("medicine-bottle", "sponge", "cracker-box")],
                          [0, 2, 1])
+        visitors = dict(re.findall(r'data-shelf-kind="([\w-]+)" data-places="([^"]+)"', parts["images"]))
+        self.assertTrue(visitors.keys().isdisjoint(models))
+        self.assertTrue(visitors.keys().isdisjoint({"block", "big-teddy-bear", "medicine-dropper", "milk-bottle"}))
+        self.assertEqual({kind for kind in visitors if kind.startswith("record-")},
+                         {"record-player", *(f"record-{i}" for i in range(len(COLORS)))})
+        self.assertEqual([index for index, _, _ in json.loads(visitors["record-player"])],
+                         [1] * 3 + [2] * 6 + [0] * 3 + [2] * 2)
+        for name, kind, strip in (("Record Player", "record-player", "RECORD_PLAYER_X1"),
+                                  ("Record", "record-0", COLORS[0]), ("Record", "record-3", COLORS[3].upper()),
+                                  ("Beach Ball", "beach-ball", "BALL_B2"), ("Alphabet Book", "alphabet-book", "PICBOOK_X1"),
+                                  ("Cuckoo Clock", "cuckoo-clock", "CLOC_C1"), ("Tulip Seeds", "tulip-seed", "SEED_T1")):
+            frames = frames_of(PeFile(GAME / "Resource/Toyz" / f"{name}.toy"), strip + "_AWAY")
+            expected = [list(away_place(frames, index, slot)) for index, slot in enumerate(parts["slots"])]
+            self.assertEqual(json.loads(visitors[kind]), expected, name)
         self.assertIn('data-freezer-container="1,0,293,86" data-freezer-opening="60,0,293,86" '
                       'data-freezer-closing="1,0,42,86;252,0,293,86" '
                       'data-freezer-slots="68,3,130,77;131,3,201,77;202,3,268,77"', parts["images"])

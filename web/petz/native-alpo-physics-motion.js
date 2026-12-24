@@ -85,3 +85,31 @@ export function createNativeAlpoPhysicsMotion(c){
  }
  return{rolling,airborne,mounted,project,stop,contact};
 }
+
+// AlpoSprite::Do2DPhysics 4a9420. The Playpen, desktop and showcase
+// have four screen edges. Preserve the fractional travel between ticks.
+export function stepNativeAlpo2D(rect,screen,drag,read,write,integer,onHit,pi=Math.PI,tau=2*Math.PI){
+  const {field0:left,field4:top,field8:right,fieldc:bottom}=rect;
+  let angle=read(0x3bd8),speed=read(0x3bd0);
+  if(angle>pi||angle< -pi){
+   angle%=tau;
+   if(angle>pi)angle-=tau;
+   if(angle< -pi)angle+=tau;
+  }
+  let vx=Math.cos(angle)*speed,vy=Math.sin(angle)*speed;
+  const hit=()=>{if(speed>0)onHit();};
+  if(left<screen.left&&(angle<=-pi/2||angle>=pi/2)){vx=-vx;hit();}
+  if(right>screen.right&&angle>=-pi/2&&angle<pi/2){vx=-vx;hit();}
+  if(top<screen.top&&angle<=0){vy=-vy;hit();}
+  if(bottom>screen.bottom&&angle>=0){vy=-vy;hit();}
+  angle=Math.atan2(vy,vx);speed=Math.sqrt(vx*vx+vy*vy)*drag;
+  if(speed<1)speed=0;
+  write(0x3bd8,angle);write(0x3bd0,speed);
+  function delta(component,offset){
+   let steps=integer(component),rest=component-steps+read(offset);
+   if(rest>=1){steps++;rest--;}else if(rest<=-1){steps--;rest++;}
+   write(offset,rest);return steps;
+  }
+  const dx=delta(Math.cos(angle)*speed,0x3be0),dy=delta(Math.sin(angle)*speed,0x3be8);
+  if(dx||dy)return {field0:(left+dx)|0,field4:(top+dy)|0,field8:(right+dx)|0,fieldc:(bottom+dy)|0};
+}

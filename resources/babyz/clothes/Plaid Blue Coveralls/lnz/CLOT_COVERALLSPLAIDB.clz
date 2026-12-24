@@ -1,0 +1,24 @@
+[Flat Clothing] ; Blue Plaid Coveralls
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Coveralls
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\plaidblue.BMP		0
+\art\AutoBuild\bluerib.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;diaper
+66      86     86     0     -1       1         0       0
+67      86     86     0     -1       1         0       0
+70      86     86     0     -1       1         0       0
+;pants (include diapers above)
+0       86     86     0     -1       1         0       1
+1       86     86     0     -1       1         0       1
+71      86     86     0     0        1         0       0
+72      86     86     0     0        1         0       0
+;shirt short sleeve
+4      	86     86     0     0        1         0       0
+94      86     86     0     -2       1         0       0
+95      86     86     0     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

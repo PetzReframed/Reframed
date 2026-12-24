@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Block Bucket.toy",
+  "origin": "installation",
+  "size": 209686,
+  "sha256": "8193fc56d5b9ddf8baf09dbbd85ca35bea0a77bd11de0c001304e24bbf17e51e",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 118784,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 155648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 159744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 116184
+    },
+    "sha256": {
+      "pe/headers.bin": "f98ab8d521d640a3c1eaa3e8afa86f6eef549f6c9b6a9f27ad6e1dec24834fdd",
+      "pe/.text.bin": "d903c4e034bcbd1a70bedbb434a71e75776808fb40f9cb36c3ea999acac91a9b",
+      "pe/.rdata.bin": "3bea5fff740a20a407493b995f6246dc2bbfe7659dc969281206360d41424f37",
+      "pe/.data.bin": "b5ebf9f6b78ad834ec54095f5eaa6deeb9e3fd6bec526897d4ee01d2aeab2f06",
+      "pe/.reloc.bin": "1efae765ec9a49b097c59e8a9ad7236390b060d1cd4e487beab71ae16f2d19d8",
+      "pe/debug.bin": "7f8bc545e86f0a1f3b3c132e98798a2e6f97d8a7c04c1ad11b431f3f000e3fb1"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "BLOCK_BUCKET_X1", "language": 1033, "codepage": 0, "rva": 38192, "size": 372, "sha256": "ff3533abff81a005ec87371658a49082ffab9ada43cf6a9bc09a78fca9f61421", "kind": "filmstrips", "file": "filmstrips/BLOCK_BUCKET_X1.flh", "note": {"label": "Block Bucket"}},
+    {"type": "FLH", "name": "BLOCK_BUCKET_X1_AWAY", "language": 1033, "codepage": 0, "rva": 38568, "size": 172, "sha256": "0de7ef435a569cf9461bf99be430a944aeebe5bf00361b6b2d4740fa7848d517", "kind": "filmstrips", "file": "filmstrips/BLOCK_BUCKET_X1_AWAY.flh"},
+    {"type": "FLM", "name": "BLOCK_BUCKET_X1", "language": 1033, "codepage": 0, "rva": 38744, "size": 73860, "sha256": "3f318264c76a8aa6d2addc9896b7cd541117b92915b3cf47489e6b66abfc7092", "kind": "filmstrips", "file": "filmstrips/BLOCK_BUCKET_X1.jxl", "note": {"frames": "filmstrips/BLOCK_BUCKET_X1.flh", "palette": "game", "label": "Block Bucket"}, "picture": {"sha256": "3aa15f0f543c163ebdef3ae8d0cddb5bc076f7492b77b0ef72c9e0a629e305c4", "size": 77770, "width": 84, "height": 913, "bits": 8, "head": "424dca2f010000000000360400002800000054000000910300000100080000000000942b010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BLOCK_BUCKET_X1_AWAY", "language": 1033, "codepage": 0, "rva": 112608, "size": 10464, "sha256": "d2d4a04fe8316ae845a1e712a5ed7bbae4c7f883bdb8ad88813e71fc73e3f316", "kind": "filmstrips", "file": "filmstrips/BLOCK_BUCKET_X1_AWAY.jxl", "note": {"frames": "filmstrips/BLOCK_BUCKET_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "96bcd42dfc037a4b9eb949fc0a5f76e0788ffedc9ac488b83f5bc14dad22414f", "size": 11542, "width": 48, "height": 218, "bits": 8, "head": "424d162d000000000000360400002800000030000000da0000000100080000000000e028000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_BLOCK_BUCKET_X1", "language": 1033, "codepage": 0, "rva": 123072, "size": 88, "sha256": "39932517c28e399396178976489b902967c64617aa8e745145903d543dc10558", "kind": "text", "file": "text/BEVENT_BLOCK_BUCKET_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BLOCK_BUCKET_X1", "language": 1033, "codepage": 0, "rva": 123160, "size": 64, "sha256": "62dec50d7683cb6315a715c289e0d198785661988d2245c4bdc723f5336af1a4", "kind": "text", "file": "text/SOUNDS_BLOCK_BUCKET_X1.txt"},
+    {"type": "WAV", "name": "BLB_DROPBOX01", "language": 1033, "codepage": 0, "rva": 123224, "size": 5904, "sha256": "ab271ab6b80a91f8f1442a419ea1ba74a41ebfeb87d385566e9bd61e038dc102", "kind": "sounds", "file": "sounds/BLB_DROPBOX01.wav", "note": {"label": "BLB_DROPBOX01", "shipped": {"riffSize": 5904, "dataSize": 5802}, "wavSha256": "ddad7371d532a8a962eec2ae08701795d99cc734dabd0d88dd40107c614e67cc"}},
+    {"type": "WAV", "name": "BLB_DROPBOX02", "language": 1033, "codepage": 0, "rva": 129128, "size": 4050, "sha256": "799464b778c82f7c68e16de6735ceb7132e8a8e991fb0c72bd7f5030c2c90689", "kind": "sounds", "file": "sounds/BLB_DROPBOX02.wav", "note": {"label": "BLB_DROPBOX02", "shipped": {"riffSize": 4049, "dataSize": 3961}, "wavSha256": "31da40ffcede17c9c8f85103e11f760a60ad34fe4d96ffa62d26282080cac7e2"}},
+    {"type": "WAV", "name": "BLB_DROPBOX03", "language": 1033, "codepage": 0, "rva": 133184, "size": 4124, "sha256": "c4d59d1e9aed6c431c7dcaf27c436a4ac24a3594d6e6e029448224d86edaf05e", "kind": "sounds", "file": "sounds/BLB_DROPBOX03.wav", "note": {"label": "BLB_DROPBOX03", "shipped": {"riffSize": 4123, "dataSize": 4035}, "wavSha256": "f6c086f0c291a68dff742df95a099346e7f77985af7a85d511406dd32cfb6876"}},
+    {"type": "WAV", "name": "BLB_DROPBOX04", "language": 1033, "codepage": 0, "rva": 137312, "size": 3676, "sha256": "3bb2c3bce7ff49f843bd6e4d43bef864da66038485ffa1443a3905479d84f3a5", "kind": "sounds", "file": "sounds/BLB_DROPBOX04.wav", "note": {"label": "BLB_DROPBOX04", "shipped": {"riffSize": 3675, "dataSize": 3587}, "wavSha256": "51c9f7ade8d3565a1d73957e3450012a9313934198145d87c02e8ded83ea034b"}},
+    {"type": "WAV", "name": "BLB_PICKBOX01", "language": 1033, "codepage": 0, "rva": 140992, "size": 5300, "sha256": "ca683a8bb73e5ef9168d01b41ff1aef19498553cc6f35a59849e9a68cbc1c979", "kind": "sounds", "file": "sounds/BLB_PICKBOX01.wav", "note": {"label": "BLB_PICKBOX01", "shipped": {"riffSize": 5299, "dataSize": 5200}, "wavSha256": "d0374b42d8380cd532067168dfe304ff9588cd5db1ef6b1740007ce593eeac62"}},
+    {"type": "WAV", "name": "BLB_PICKBOX02", "language": 1033, "codepage": 0, "rva": 146296, "size": 6558, "sha256": "70fd44cc6111706131a55c37ec7cfe81bcfba07c1610eb5af0c76cbc4685de42", "kind": "sounds", "file": "sounds/BLB_PICKBOX02.wav", "note": {"label": "BLB_PICKBOX02", "shipped": {"riffSize": 6558, "dataSize": 6452}, "wavSha256": "550226e43d1f2d3cd87b4be92ab9070f0a87d954ed391baca55dca7a6ed97fad"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 152856, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 152936, "size": 110, "sha256": "4b7577bc6315655b0606007b976cc39f293ae14dde9b59ad4c7d32661742f847", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38112, "size": 76, "sha256": "d46d1561602c5e8fea401e6b7f91ccd026837bf7deada1cb0db1880a1d3670e4", "kind": "load info", "file": "load info.json"}
+  ]
+}

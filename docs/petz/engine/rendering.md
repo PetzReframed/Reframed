@@ -383,7 +383,9 @@ Recovered math/state behavior:
   signed division by 256 that truncates toward zero.
 - The resulting Z row supplies `atan2(x, z)` and `atan2(y, z)` increments.
   Degenerate-axis guards and signed rounding follow the original routine.
-  The native vertical guard also checks the current first basis vector's Y.
+  Both guards use relative Z. At `0x458882` the two arguments still on
+  the stack put Z at `esp+0x40`, back at `esp+0x38` after the pop.
+  A zero Y with negative Z therefore still advances by half a turn.
 - A new native ball object initializes its previous basis to identity and its
   accumulated angles to zero. The experiment starts each trace at that state.
   After each frame, sampler wrapping/rebasing feeds into the next frame.
@@ -1086,6 +1088,7 @@ its balls and lines and sends `ClothesAddBallzChanged`, as `TakeOff` does.
 
 ## Bugs
 
+- [Saved pictures could show the wrong build or coat, and a body rebuild could reset size](../interface/bugs/port/saved-coat-preview.md)
 - [Green outlines on toys in Desktop mode](bugs/port/green-outlines-on-desktop-toys.md)
 - [Sprite compression reads beyond the last source pixel](bugs/original/sprite-compression-reads-past-the-last-pixel.md) (original game): The sprite encoder reads one DWORD past an exactly sized bitmap.
 - [Bitmap fills use pixel width as bit depth](bugs/original/bitmap-fills-use-width-as-bit-depth.md) (original game): The surface fill derives the bit depth from the rectangle's width.

@@ -1,4 +1,4 @@
-"""Compare the house page's travel between the rooms with a supplied Babyz installation (babyz/travel.md)."""
+"""Compare house navigation with rebuilt resources and the original program (babyz/travel.md)."""
 
 from hashlib import sha256
 import json
@@ -8,16 +8,19 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
+from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import BAR, HOUSE, Page
 from tests.babyz.test_installed_rooms import immediate
 from tools.babyz.baby_book import BOOK_BITMAPS
+from tools.babyz.nursery_browser import toy_banner
 from tools.babyz.house_browser import (BAR_FILMSTRIP, CAMERA_BUTTON, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP,
-                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, house_layout,
-                                       write_house_page)
+                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, SHORTCUTS, banner_tips, house_layout,
+                                       adoption_certificate, write_house_page)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import sound_bank
 from tools.babyz.room_inventory import sound_paths
@@ -96,6 +99,8 @@ EXPORTS = {
     "?RunUpdate@BabySprite@@UAEXXZ": 0x58749a,
     "?Draw@BabySprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x5887a0,
     "?ResetCharacter@BabySprite@@UAEXXZ": 0x58e338,
+    "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z": 0x59129f,
+    "?SupressNextAutoTransition@ScriptSprite@@UAEXXZ": 0x4d8ed2,
     "?DetachSprites@CharacterSprite@@UAEXHH@Z": 0x5d8114,
     "?GetSpriteRotation1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z": 0x5d6aa5,
     "?SwitchToNewEnvironment@BabySprite@@UAEXXZ": 0x58e81e,
@@ -137,7 +142,11 @@ VTABLES = {
                                     0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z",
                                     0xc8: "?RealInitArea@DownloadArea@@UAEXXZ", 0x11c: "?InitTempAlpo@Area@@UAEXXZ",
                                     0x120: "?KillTempAlpo@Area@@UAEXXZ"},
-    "??_7BabySprite@@6BXSound@@@": {0x44: SET_DRAW_POINT, 0x2ec: "?ClipToPlaypen@AlpoSprite@@UAEXXZ",
+    "??_7Sprite_Util@@6BXSound@@@": {0x44: SET_DRAW_POINT},
+    "??_7BabySprite@@6BXSound@@@": {0x44: SET_DRAW_POINT,
+                                    0x98: "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z",
+                                    0xd4: "?SupressNextAutoTransition@ScriptSprite@@UAEXXZ",
+                                    0x2ec: "?ClipToPlaypen@AlpoSprite@@UAEXXZ",
                                     0x3c8: "?ResetCharacter@BabySprite@@UAEXXZ",
                                     0x3cc: "?SwitchToNewEnvironment@BabySprite@@UAEXXZ",
                                     0x4a8: "?DetachSprites@CharacterSprite@@UAEXHH@Z",
@@ -256,6 +265,19 @@ CODE = (
     # SwitchToNewEnvironment (+0x3cc).
     (0x6886ed, "8b55e88b028b4de8ff902c05000025ff00000085c07402eb1e6aff8b4de851b910747c00e85db3f6ff8b55e88b028b4de8ff90"
                "cc030000"),
+    # ResetCharacter discards the queued frames and suppresses the first
+    # transition. PushTransitionToNeutralPos tests the flag and PushStoredAction
+    # clears it for subsequent actions. SetDrawPoint moves the existing rectangle.
+    (0x58e341, "6a056a028b45a48b108b4da4ff92980000008b45a48b108b4da4ff92d4000000"),
+    (0x4d521f, "c7828c340000000000008b8540ffffffc7808834000000000000"),
+    (0x4d8edc, "c680ad36000001"),
+    (0x4d81d5, "8a82ad36000085c07405e942010000"),
+    (0x4d8e6e, "c681ad36000000"),
+    (0x58e8e7, "ff5244"),
+    # The location sprite used for walking to a point starts with an empty
+    # XSprite rectangle and uses the same SetDrawPoint.
+    (0x4f37c9, "05400100008945d48b4dd4c701000000008b55d4c74204000000008b45d4c74008000000008b4dd4c7410c00000000"),
+    (0x582a19, "e82a550f00"),
     # BabySprite::ResetCharacter lets go of the sprites attached to the baby: DetachSprites(-1, 666) through slot
     # +0x4a8, so a toy the baby holds stays in the room the baby leaves.
     (0x58e430, "689a0200006aff8b4da48b118b4da4ff92a8040000"),
@@ -280,6 +302,12 @@ CODE = (
     (0x56c2a0, "054e03000050682c2b7900e81c8d140083c40885c0750c8b4df481c196000000894df4c745e418fcffff"),
     (0x56c2ca, "8b1558487c008b82cc05000083e8648945d88b4df483c132894dd48b55d43b55d87e088d45d4894594eb068d4dd8894d948b55"
                "948955b48b45b48b08894dec8b15dc757c008955f0837df00175188b45ec508b4df451e840cef8ff83c4088945e8"),
+    # Group arrivals use the adopted index. A pair keeps 50 pixels at either end only when
+    # the range exceeds 150. Three babies take the midpoint and the two ends.
+    (0x56c330, "6a018b55f88b028b4df8ff901c0900008945dc8b4dec2b4df433d281f9960000000f9fc28855e0837df00275418b45dc894590"
+               "837d90017402eb1a8b4de081e1ff000000f7d91bc983e1328b55f403d18955e8eb178b45e025ff000000f7d81bc083e0328b4d"
+               "ec2bc8894de8eb378b55dc89558c837d8c017408837d8c02740aeb108b45f48945e8eb1b8b4dec894de8eb138b45ec2b45f499"
+               "2bc2d1f88b55f403d08955e8"),
     (0x56c3d5, "8b45e8508b4de4518d55cc528b45f88b108b4df8ff52446ace6abae870cdf8ff83c4088b4d0c8941506a326a14e85ecdf8ff83"
                "c4088b550c894254"),
     # Its crawl goes toward the shell's left + 400 at that height, and it moves on to step 4 once the rectangle's left
@@ -387,7 +415,8 @@ def added(code: bytes) -> int:
     return struct.unpack_from("<i", code, 1)[0]
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledTravelTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -442,6 +471,13 @@ class InstalledTravelTests(unittest.TestCase):
                        for item in entry.imports if item.name}
             self.assertEqual(pe.get_data(rva, len(expected) // 2).hex(), expected, module)
             self.assertEqual({address: imports[address] for address in used}, used, module)
+
+    def test_the_adoption_dialog_loads_the_original_pledge(self):
+        self.assertEqual(self.code(0x51a055, 5), b"\x68" + struct.pack("<I", 7867))
+        panel = adoption_certificate(GAME)
+        self.assertIn('width="605" height="480"', panel)
+        self.assertIn('data-format="I, %s,', panel)
+        self.assertEqual(panel.count("%s"), 6)
 
     def test_house_buttons_come_from_the_executable(self):
         for index, (room, (x, y), (width, height), lit, pressed, label) in enumerate(HOUSE_BUTTONS):
@@ -500,6 +536,51 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual([self.text(address) for address in (0x66ba10, 0x66ba98, 0x66bb20, 0x66bbc0, 0x66bc68,
                                                                0x66bd42, 0x66bdec, 0x66bec6, 0x66bfb9)], list(TILES))
 
+    def test_bar_shortcuts_follow_the_button_handlers_and_their_four_orientations(self):
+        for name, slot, call, label, frame in (
+            ("adopt", 0x652d36, 0x6532c8, 0x65469d, 0x6565b7),
+            ("web", 0x652da1, 0x653693, 0x654ac9, 0x6567ad),
+            ("help", 0x652dd9, 0x654085, 0x6553cd, 0x656de9),
+        ):
+            self.assertEqual(self.exports[f"?on_{name}_button_pressed@Sprite_BBar_X1@@IAEXAB_N@Z"], slot)
+            self.assertEqual(self.called(call), slot)
+            self.assertEqual(self.text(frame), name.title() + "_%s_L")
+            labels = {"adopt": "Babyz Adoption Center", "web": "Babyz Website", "help": "Online Help"}
+            self.assertTrue(self.text(label).startswith(labels[name]))
+            # Each requests slot zero of the bar's sound bank at volume 100.
+            self.assertEqual(self.code(slot + 9, 10), bytes.fromhex("6a006a006a646a006a00"))
+        for corner, start in (("TL", 0x6511b7), ("TR", 0x6510cd), ("LL", 0x650ef9), ("LR", 0x650fe3)):
+            for name, index in (("adopt", 0), ("web", 1), ("help", 4)):
+                at = start + 26 * index
+                self.assertEqual((self.value(at), self.value(at + 13)), SHORTCUTS[name][1][corner])
+
+    def test_banner_cycle_checks_frequency_and_loads_the_selected_duration(self):
+        tips = banner_tips(PeFile(GAME / LIBRARY))
+        self.assertEqual(len(tips), 32)
+        self.assertEqual(sum("right mouse button" in t["text"] for t in tips), 1)
+        self.assertEqual({t["ticks"] for t in tips}, {200})
+        self.assertEqual({t["chance"] for t in tips}, {1, 3})
+        self.assertFalse(any("Screen Saver" in t["text"] or "www." in t["text"] for t in tips))
+        self.assertEqual(self.code(0x64b708, 6), bytes.fromhex("f7b930020000"))
+        self.assertEqual(self.called(0x64b733), 0x64b8b6)
+        self.assertEqual(self.code(0x64b8da, 12), bytes.fromhex("8b913c47000089904c470000"))
+        self.assertEqual(self.code(0x64b534, 9), bytes.fromhex("8b91fc0b000083ea01"))
+
+    def test_toy_grab_posts_the_first_event_and_the_banner_takes_its_duration(self):
+        self.assertEqual(self.exports["?RunClicksGrabbed@ToySprite@@UAEXPBD@Z"], 0x679cce)
+        self.assertEqual(self.code(0x679d85, 6), bytes.fromhex("8b88903d0000"))
+        self.assertEqual(self.code(0x679d94, 8), bytes.fromhex("33d269d23c020000"))
+        self.assertEqual(self.code(0x679dad, 12), bytes.fromhex("b98f000000bfc8987900f3a5"))
+        self.assertEqual(self.value(0x64b508), 0x7998c8)
+        self.assertEqual(self.called(0x64b516), 0x64b8b6)
+        for name, sprite, words in (("Medicine Bottle", "MEDBOTTLE_X1", "High Chair"),
+                                     ("Floor Piano", "PIANO_F1", "Floor Piano"),
+                                     ("Cracker Box", "CRACKER_X1", "Elephant")):
+            banner = toy_banner(PeFile(GAME / "Resource/Toyz" / (name + ".toy")), sprite)
+            self.assertIn(words, banner)
+            self.assertIn("&quot;ticks&quot;: 70", banner)
+        self.assertEqual(toy_banner(PeFile(GAME / "Resource/Toyz/Dogz Plush.toy")), "")
+
     def test_banner_caps_and_bar_labels(self):
         frames = frames_of(PeFile(GAME / LIBRARY), "FONTBAR")
         self.assertEqual({f["name"]: (f["width"], f["height"], f["top"]) for f in frames},
@@ -507,38 +588,11 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual([self.text(at) for at in (0x65525d, 0x654ef5, 0x65553c)],
                          ["House Navigation", "Digital Camera", "Voice Recognition Microphone"])
 
-    def test_bar_and_house_frames_are_the_reference_ones(self):
-        library = PeFile(GAME / LIBRARY)
-        bar, house = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
-        for reference, frames in ((BAR, bar), (HOUSE, house)):
-            named = {frame["name"]: bounds(frame) for frame in frames}
-            self.assertEqual({frame["name"]: named.get(frame["name"]) for frame in reference},
-                             {frame["name"]: bounds(frame) for frame in reference})
-        drawn = {*TILES, *(name for _, _, _, lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed))}
-        self.assertEqual(drawn - {frame["name"] for frame in house}, set())
-        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic")
-                for state in "LD"}
-        self.assertLessEqual(used, {frame["name"] for frame in bar})
-        # Of the buttons' frames only the Back Yard's pressed one is larger than its button, so the page cuts it.
-        sizes = {frame["name"]: (frame["width"], frame["height"]) for frame in house}
-        larger = [name for _, _, (width, height), lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed)
-                  if sizes[name][0] > width or sizes[name][1] > height]
-        self.assertEqual(larger, ["HouseNavYard_L"])
-        # The authored layout tests' rooms come out the same from the installation's frames.
-        for size in ((1024, 768), (800, 600)):
-            for corner in (None, *NAV_OFFSET):
-                self.assertEqual(house_layout(bar, house, *size, corner), house_layout(BAR, HOUSE, *size, corner), size)
 
-    def test_bar_and_house_play_slot_0_of_their_lists(self):
-        library, waves = PeFile(GAME / LIBRARY), PeFile(GAME / WAVES)
-        for name, recording in (("SOUNDS_BBAR_X1", "BUTTON01"), ("SOUNDS_HOUSENAV", "HOUSEBUTTON")):
-            with self.subTest(name=name):
-                listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", name))
-                self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][0].strip()).stem.upper(), recording)
-                bank = sound_bank(library, waves, listing.language, name, {"press": [0]})
-                self.assertEqual((bank["press"], len(bank["clips"])), ([0], 1))
-
-    def test_page_from_the_installation(self):
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltTravelTests(unittest.TestCase):
+    @patch("tools.babyz.closet.closet_names", attic_names)
+    def test_house_page_from_stock_files(self):
         with TemporaryDirectory() as temp:
             output = Path(temp) / "house.html"
             write_house_page(GAME, output)
@@ -565,10 +619,14 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual(len(intercom.pop("clips")), 63)
         self.assertEqual(intercom, {"awake": list(range(14)), "asleep": list(range(14, 26)),
                                     "crying": list(range(26, 63))})
-        # The bar and the house each have their press, and the camera its shutter.
+        # Each selectable chest has its own bank, unlike the controls below.
+        self.assertEqual({name: len(bank["clips"]) for name, bank in sounds.pop("chest").items()},
+                         {"Chest": 13, "Hippo": 26, "Frog": 21})
+        # Button presses, camera shutter and the four cursor recordings for petting.
         self.assertEqual({key: ({action: slots for action, slots in bank.items() if action != "clips"},
                                 len(bank["clips"])) for key, bank in sounds.items()},
-                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1)})
+                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1),
+                          "petting": ({"stroke": [0, 1, 2, 3]}, 4)})
         # The Baby Book's bitmaps at the executable's sizes: the missing photo, the background, the cover, a button and
         # the page line's background.
         sizes = {int(attrs["data-book-bitmap"]): (int(attrs["width"]), int(attrs["height"]))
@@ -579,6 +637,37 @@ class InstalledTravelTests(unittest.TestCase):
         # Local Files' palette: the game's 256 colours, white at 245, the fill of a photo without its background.
         colors = page.having("id", "babyz-photo-palette")[0][1]["data-palette"].split(",")
         self.assertEqual((len(colors), colors[245]), (256, "#ffffff"))
+
+    def test_bar_and_house_frames_are_the_reference_ones(self):
+        library = PeFile(GAME / LIBRARY)
+        bar, house = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
+        for reference, frames in ((BAR, bar), (HOUSE, house)):
+            named = {frame["name"]: bounds(frame) for frame in frames}
+            self.assertEqual({frame["name"]: named.get(frame["name"]) for frame in reference},
+                             {frame["name"]: bounds(frame) for frame in reference})
+        drawn = {*TILES, *(name for _, _, _, lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed))}
+        self.assertEqual(drawn - {frame["name"] for frame in house}, set())
+        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic", "Adopt", "Web", "Help")
+                for state in "LD"}
+        self.assertLessEqual(used, {frame["name"] for frame in bar})
+        # Of the buttons' frames only the Back Yard's pressed one is larger than its button, so the page cuts it.
+        sizes = {frame["name"]: (frame["width"], frame["height"]) for frame in house}
+        larger = [name for _, _, (width, height), lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed)
+                  if sizes[name][0] > width or sizes[name][1] > height]
+        self.assertEqual(larger, ["HouseNavYard_L"])
+        # The authored layout tests' rooms come out the same from the resource frames.
+        for size in ((1024, 768), (800, 600)):
+            for corner in (None, *NAV_OFFSET):
+                self.assertEqual(house_layout(bar, house, *size, corner), house_layout(BAR, HOUSE, *size, corner), size)
+
+    def test_bar_and_house_play_slot_0_of_their_lists(self):
+        library, waves = PeFile(GAME / LIBRARY), PeFile(GAME / WAVES)
+        for name, recording in (("SOUNDS_BBAR_X1", "BUTTON01"), ("SOUNDS_HOUSENAV", "HOUSEBUTTON")):
+            with self.subTest(name=name):
+                listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", name))
+                self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][0].strip()).stem.upper(), recording)
+                bank = sound_bank(library, waves, listing.language, name, {"press": [0]})
+                self.assertEqual((bank["press"], len(bank["clips"])), ([0], 1))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,10 @@ import test from "node:test";
 import {createBrowserVoiceCommands} from "../../web/shared/browser-voice-capture.js";
 import {createBrowserI18n} from "../../web/shared/browser-i18n.js";
 import {BABYZ_VOICE_KEY} from "../../web/babyz/storage.mjs";
-import {aboutSprite, babySound, beginTeaching, genericBabySound, practiceWord, speechAction, speechMemory, talkToken, teachWord, wantedToken}
+import {createBabyState, sendBabyEvent} from "../../web/babyz/entry-playback.mjs";
+import {BABY_NAMES} from "./kept-baby-fixture.mjs";
+import {aboutSprite, adjustVocalization, babySound, beginTeaching, feedingWord, genericBabySound, practiceWord,
+        speechAction, speechMemory, talkToken, teachWord, topicWord, wantedToken}
   from "../../web/babyz/speech.mjs";
 import {babyzVoiceGame, bindBabyzVoice, heardWord, meterStep, voiceEngineCanRun, voiceWords}
   from "../../web/babyz/voice.mjs";
@@ -31,7 +34,7 @@ const SERVED = {location: {protocol: "https:"}, isSecureContext: true, Worker: c
   navigator: {mediaDevices: {getUserMedia() {}}}};
 
 // The page's parts: the bar with the button, its two frames and the meter's eight, the voice line and the words.
-function page({words = WORDS} = {}) {
+function page({words = WORDS, books = false} = {}) {
   const lit = node({dataset: {micState: "lit"}}), held = node({dataset: {micState: "pressed"}});
   const meter = Array.from({length: 8}, (_, index) => node({dataset: {micLevel: String(index + 1)}}));
   const bar = node({
@@ -43,20 +46,21 @@ function page({words = WORDS} = {}) {
   const ids = {"babyz-voice-words": node({textContent: JSON.stringify(words)}), "babyz-mic-button": button,
     "babyz-voice": line, "babyz-voice-options": options, "babyz-voice-heard": heard};
   const say = node({dataset: {}}), yes = node(), no = node(), shh = node();
-  const select = node({options: [], append(option) { this.options.push(option); }}), go = node();
+  const select = node({options: [], append(option) { this.options.push(option); }}), go = node(), teach = node();
   Object.assign(ids, {"babyz-say": say, "babyz-say-yes": yes, "babyz-say-no": no, "babyz-say-shh": shh,
-                      "babyz-say-word": select, "babyz-say-go": go});
+                      "babyz-say-word": select, "babyz-say-go": go, "babyz-teach": teach});
   const events = [];
   const visible = "section.house-room:not([hidden]) .scene";
   const doc = node({body: node(), getElementById: id => ids[id] ?? null,
                     createElement: tag => (assert.equal(tag, "option"), node()),
-                    querySelector: selector => (assert.equal(selector, visible), scene)});
+                    querySelector: selector => selector === "[data-book-lessons]" ? books :
+                      (assert.equal(selector, visible), scene)});
   for (const type of ["babyz-voice-word", "babyz-house-bar-press"]) {
     doc.addEventListener(type, event => events.push([type, event.detail ?? null]));
   }
   const shown = () => ({lit: !lit.hidden, pressed: !held.hidden,
                         step: meter.findIndex(image => !image.hidden) + 1});
-  return {doc, button, line, options, heard, scene, events, shown, say, yes, no, shh, select, go};
+  return {doc, ids, button, line, options, heard, scene, events, shown, say, yes, no, shh, select, go, teach};
 }
 
 // A stand-in for the shared capture: it records the options and calls, and its state follows them.
@@ -103,7 +107,7 @@ test("a heard word is the last of the recognition, and its concept is the one of
   assert.equal(heardWord(words, [7]), null);
 });
 
-test("the game side lists the words without names and announces a heard word, or a loud sound without one", () => {
+test("a page with no baby lists only the words and announces a heard word, or a loud sound without one", () => {
   const doc = new EventTarget(), heard = [], sounds = [];
   doc.addEventListener("babyz-voice-word", event => heard.push(event.detail));
   doc.addEventListener("babyz-voice-sound", event => sounds.push(event.detail.loud));
@@ -136,7 +140,7 @@ test("the house can send praise, no and shh using its dictionary without loading
     await bindBabyzVoice(p.doc, {view, load: async () => { throw Error("404"); }});
     assert.equal(p.button.hidden, true);
     assert.equal(p.say.hidden, false);
-    assert.ok(p.select.hidden && p.go.hidden);
+    assert.ok(p.select.hidden && p.go.hidden && p.teach.hidden);
     for (const button of [p.yes, p.no, p.shh]) {
       assert.equal(button.hidden, false);
       button.dispatchEvent(new Event("click"));
@@ -159,7 +163,7 @@ test("Say repeats a word from a talk entry by its original place in the full lis
   const p = page({words});
   let loads = 0;
   await bindBabyzVoice(p.doc, {view: {location: {protocol: "file:"}}, load: () => { loads++; }});
-  for (const control of [p.say, p.select, p.go]) assert.equal(control.hidden, false);
+  for (const control of [p.say, p.select, p.go, p.teach]) assert.equal(control.hidden, false);
   for (const control of [p.button, p.yes, p.no, p.shh]) assert.equal(control.hidden, true);
   assert.deepEqual(p.select.options.map(o => [o.value, o.textContent]), [["2", "mama"], ["3", "mommy"], ["4", "ball"]]);
   p.select.value = p.select.options[1].value;
@@ -168,8 +172,161 @@ test("Say repeats a word from a talk entry by its original place in the full lis
   for (let i = 0; i < 2; i++) p.go.dispatchEvent(new Event("click"));
   const event = ["babyz-voice-word", {word: 3, text: "mommy", concept: 31, name: "userName"}];
   assert.deepEqual(p.events, [event, event]);
+  p.select.value = p.select.options[2].value;
+  p.teach.dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events.at(-1), ["babyz-voice-word",
+    {word: 4, text: "ball", concept: 88, name: "ball", teach: true}]);
+  p.go.dispatchEvent(new Event("click"));
+  assert.equal(p.events.at(-1)[1].teach, undefined);
   assert.equal(p.say.dataset.mic, undefined);
   assert.equal(loads, 0);
+});
+
+function practicePage(adoptionId, dataset = {}, learnObjectWord) {
+  const p = page({words: {concepts: [
+    {concept: 21, entries: [{talk: [], words: [[0, "a"]]}]},
+    {concept: 88, entries: [{talk: [[1, [0]]], words: [[1, "ball"]]}, {talk: [[2, [1]]], words: [[2, "ballie"]]}]},
+    {concept: 3, entries: [{talk: [], words: [[3, "yes"]]}]},
+    {concept: 4, entries: [{talk: [], words: [[4, "no"]]}]},
+  ]}, books: true});
+  const menu = node({matches: selector => selector === ":popover-open" && !menu.hidden});
+  const hint = node(), audience = node({value: "", children: []});
+  Object.assign(p.ids, {"baby-voice": node({dataset: {babble: "27,28"}}), "babyz-say-to": audience,
+    "house-speech": menu, "babyz-say-progress": hint, "babyz-storage": node({dataset: {adoptionId, ...dataset}, learnObjectWord})});
+  p.select.value = "1";
+  const state = createBabyState(p.doc, () => 0, () => null);
+  return {...p, hint, audience, state, toggle() { menu.hidden = !menu.hidden; menu.dispatchEvent(new Event("toggle")); }};
+}
+
+test("the selected word follows practice, a new speech stage and correction while the Say panel is open", async () => {
+  const p = practicePage("primary");
+  await bindBabyzVoice(p.doc, {view: {}});
+  assert.equal(p.hint.textContent, "");
+  p.toggle();
+  assert.match(p.hint.textContent, /babbling/i);
+  const {voice, development} = p.state;
+  const advance = stage => {
+    development[1] = stage;
+    sendBabyEvent(p.doc, "development", {stages: [...development]});
+  };
+  const phrase = voice.words.heard.get(1);
+  const practice = () => sendBabyEvent(p.doc, "word-strength", {changes: practiceWord(phrase, development[1])});
+  advance(1);
+  practice();
+  assert.match(p.hint.textContent, /still learning/i);
+  practice();
+  assert.match(p.hint.textContent, /syllable/i);
+  advance(4);
+  assert.match(p.hint.textContent, /still learning/i);
+  practice();
+  practice();
+  assert.match(p.hint.textContent, /ready to use/i);
+  const reply = teachWord(phrase, phrase.alternatives[0], {concept: 4}, 4, [], () => 0);
+  sendBabyEvent(p.doc, "word-strength", reply);
+  assert.match(p.hint.textContent, /still learning/i);
+  p.toggle();
+  practice();
+  assert.doesNotMatch(p.hint.textContent, /ready to use/i);
+  p.toggle();
+  assert.match(p.hint.textContent, /ready to use/i);
+  p.select.value = "0";
+  p.select.dispatchEvent(new Event("change"));
+  assert.match(p.hint.textContent, /picture book/i);
+  assert.deepEqual(p.events, []);
+});
+
+test("word practice shows each present listener's own memory and preferred word", async () => {
+  const host = practicePage("primary", {development: "0,7,0,0", wordStrengths: "[[1,[0],90]]"},
+                            concept => concept === 88 && [[2, [1], 0]]);
+  const guest = practicePage("guest", {development: "0,7,0,0", wordStrengths: "[[1,[0],20],[2,[1],90]]"});
+  await bindBabyzVoice(host.doc, {view: {}});
+  host.doc.dispatchEvent(new CustomEvent("babyz-bind-playmate", {detail: {doc: guest.doc}}));
+  const {audience, hint} = host;
+  audience.hidden = false;
+  audience.children = [{value: ""}, {value: "primary", textContent: BABY_NAMES.kept},
+                       {value: "guest", textContent: BABY_NAMES.other}];
+  host.toggle();
+  const [first, second] = hint.textContent.split("\n");
+  assert.ok(first.includes(BABY_NAMES.kept));
+  assert.match(first, /missing/i);
+  assert.ok(second.includes(BABY_NAMES.other));
+  assert.match(second, /ballie/);
+  audience.value = "guest";
+  audience.dispatchEvent(new Event("change"));
+  assert.ok(!hint.textContent.includes(BABY_NAMES.kept));
+  host.select.value = "2";
+  host.select.dispatchEvent(new Event("change"));
+  assert.match(hint.textContent, /ready to use/i);
+  audience.children[2].disabled = true;
+  audience.value = "";
+  audience.dispatchEvent(new Event("change"));
+  assert.equal(hint.textContent, first);
+  host.select.value = "1";
+  assert.equal(host.state.voice.words.objectWord(88), true);
+  sendBabyEvent(host.doc, "new-word");
+  assert.match(hint.textContent, /ready to use/i);
+});
+
+test("Say gates toy feedback for the addressed learner and reports the accepted reply", async () => {
+  const host = practicePage("primary"), guest = practicePage("guest");
+  await bindBabyzVoice(host.doc, {view: {}});
+  host.doc.dispatchEvent(new CustomEvent("babyz-bind-playmate", {detail: {doc: guest.doc}}));
+  const {audience, hint, yes, no} = host;
+  audience.hidden = false;
+  audience.children = [{value: ""}, {value: "primary", textContent: BABY_NAMES.kept},
+                       {value: "guest", textContent: BABY_NAMES.other}];
+  const turn = state => sendBabyEvent(guest.doc, "lesson-turn", {turn: state, word: "ball"});
+  const choose = id => {
+    audience.value = id;
+    audience.dispatchEvent(new Event("change"));
+  };
+  const feedback = enabled => assert.deepEqual([yes.disabled, no.disabled], [!enabled, !enabled]);
+  host.toggle();
+  choose("guest");
+  turn("wait");
+  assert.match(hint.textContent, /wait.*ball/i);
+  feedback(false);
+  choose("primary");
+  feedback(true);
+  assert.doesNotMatch(hint.textContent, /wait/i);
+  choose("");
+  feedback(true); // Ordinary praise is still possible with another listener.
+  assert.ok(hint.textContent.includes(BABY_NAMES.other));
+  choose("guest");
+  feedback(false);
+  host.toggle();
+  turn("ready");
+  assert.doesNotMatch(hint.textContent, /Yes or No/);
+  host.toggle();
+  assert.match(hint.textContent, /Yes or No/);
+  feedback(true);
+  yes.dispatchEvent(new Event("click"));
+  assert.deepEqual(host.events.map(([, detail]) => detail.concept), [3]);
+  turn("yes");
+  assert.match(hint.textContent, /heard Yes/i);
+  feedback(false);
+  turn("no");
+  assert.match(hint.textContent, /heard No/i);
+  turn("");
+  feedback(true);
+  assert.doesNotMatch(hint.textContent, /heard|wait|Yes or No/i);
+});
+
+test("picture words include letters and numbers with no pronunciation and keep their microphone indexes", async () => {
+  const words = {concepts: [
+    {concept: 3, entries: [{talk: [], words: [[0, "yes"]]}]},
+    {concept: 17, name: "two", entries: [{talk: [], words: [[1, "two"]]}]},
+    {concept: 21, name: "a", entries: [{talk: [], words: [[2, "a"]]}]},
+    {concept: 30, name: "yellow", entries: [{talk: [[0, [1]]], words: [[3, "yellow"]]}]},
+    {concept: 88, name: "ball", entries: [{talk: [[1, [0]]], words: [[4, "ball"]]}]},
+  ]};
+  const p = page({words, books: true});
+  await bindBabyzVoice(p.doc, {view: {location: {protocol: "file:"}}});
+  assert.deepEqual(p.select.options.map(o => [o.value, o.textContent]),
+    [["4", "ball"], ["1", "two"], ["2", "a"], ["3", "yellow"]]);
+  p.select.value = p.select.options[1].value;
+  p.go.dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events, [["babyz-voice-word", {word: 1, text: "two", concept: 17, name: "two"}]]);
 });
 
 test("without the engine, or without the shared files, the button and the voice line stay hidden", async () => {
@@ -486,6 +643,20 @@ function wanted(memory, concept, vary, stage, ...draws) {
                                                  teachingTones, 50, random).actions);
 }
 
+test("talking about a toy needs a positive strength and uses the first strongest pronunciation without training", () => {
+  const saved = rows => topicWord(speechMemory(wants, {wordStrengths: JSON.stringify(rows)}), 88);
+  const word = strength => saved([[1, [7, 5], 0], [2, [3], strength], [3, [5], strength]]);
+  assert.equal(saved([[1, [7, 5], 50]]), null);
+  assert.equal(word(0), null);
+  const attempt = (strength, ...words) => drawnSound(words, random =>
+    adjustVocalization(word(strength), teachingTones, random, 2));
+  assert.deepEqual(attempt(1, 196), {action: 87});
+  assert.deepEqual(attempt(30, 200), {syllables: [3], tone: 1});
+  assert.deepEqual(attempt(50), {syllables: [3], tone: 2});
+  assert.deepEqual(attempt(75, 196), {syllables: [3], tone: 4});
+  assert.deepEqual(attempt(75, 200), {syllables: [3], tone: 2});
+});
+
 test("a wanted word keeps the first pronunciation in a tie and follows practice across entries", () => {
   const memory = speechMemory(wants);
   assert.deepEqual(wanted(memory, 88, false, 7, 0), [142, 133]);
@@ -506,6 +677,22 @@ test("a single talk-only word skips the variation draw and still follows the bab
   assert.deepEqual(wanted(memory, 32, true, 7, 0), [84, 139]);
 });
 
+test("a search can change the tone of a full word but cannot recover syllables from an attempt", () => {
+  const memory = speechMemory(wants);
+  const request = (stage, ...draws) => drawnSound(draws, random =>
+    wantedToken(memory, 32, false, stage, [27, 120, 28, 33], teachingTones, 50, random));
+  assert.deepEqual(request(1, 356, 0), {actions: [33]});
+  assert.deepEqual(request(4, 276, 200, 0), {actions: [84]});
+  assert.deepEqual(request(4, 280, 0), {actions: [84, 139], word: true, syllables: [3, 7]});
+});
+
+test("hearing no gives a one-syllable player word tone 3 before stage 4 shortens it", () => {
+  const memory = speechMemory({concepts: [{concept: 31, entries: [{words: [], talk: [[0, [3]]]}]}]});
+  const token = drawnSound([276, 200, 0], random =>
+    wantedToken(memory, 31, false, 4, [27, 120, 28, 33], teachingTones, 50, random, 3));
+  assert.deepEqual(token, {actions: [88]});
+});
+
 test("a missing wanted pronunciation gives a generic sound even when stage 1 can babble for concept zero", () => {
   const memory = speechMemory(wants, {wordStrengths: "[[1,[7,5],50],[3,[5],40]]"});
   assert.deepEqual(wanted(memory, 88, true, 1, 16, 0), [22]);
@@ -513,6 +700,44 @@ test("a missing wanted pronunciation gives a generic sound even when stage 1 can
   assert.deepEqual(wanted(memory, 36, true, 1, 12, 0), [24]);
   assert.deepEqual(wanted(undefined, 33, true, 7, 12, 0), [24]);
   assert.deepEqual(wanted(memory, 0, false, 1, 200, 4, 0), [28]);
+});
+
+function nameFood({strength = 75, stage = 2, disliked = false, favorite = 75, token = -1} = {}, ...draws) {
+  const foods = {concepts: [
+    {concept: 109, entries: [{words: [], talk: [[0, [7, 5]], [1, [3]]]}]},
+    {concept: 111, entries: [{words: [], talk: [[2, [3]]]}]},
+  ]};
+  const wordStrengths = JSON.stringify([[0, [7, 5], strength], [1, [3], 10], [2, [3], favorite]]);
+  const voice = {words: speechMemory(foods, {wordStrengths}), tones: teachingTones, babble: [], token};
+  voice.babble[7] = 120;
+  return drawnSound(draws, random => feedingWord(voice, 109, 111, disliked, stage, 50, random));
+}
+
+test("a baby names a learned food only at the current speech threshold", () => {
+  assert.equal(nameFood({stage: 0, strength: 100}), null);
+  assert.equal(nameFood({stage: 1, strength: 39}), null);
+  assert.equal(nameFood({strength: 74, disliked: true}), null);
+  assert.deepEqual(nameFood({stage: 1, strength: 40}, 0, 0, 0, 0), {lookAtUser: false, actions: [120]});
+  assert.deepEqual(nameFood({}, 0, 0, 200), {lookAtUser: false, actions: [142, 133]});
+  assert.deepEqual(nameFood({}, 4, 0, 200), {lookAtUser: false, actions: [142, 223]});
+  assert.deepEqual(nameFood({}, 4, 0, 196), {lookAtUser: false, actions: [142, 133]});
+});
+
+test("a disliked food can prompt a refusal sound, a complaint or a request for a favorite", () => {
+  const dislike = {disliked: true};
+  assert.equal(nameFood(dislike, 196), null);
+  assert.deepEqual(nameFood(dislike, 200, 200, 0, 0), {lookAtUser: false, actions: [142, 131]});
+  assert.deepEqual(nameFood({...dislike, favorite: 74}, 200, 196, 0, 0), {lookAtUser: false, actions: [142, 131]});
+  assert.deepEqual(nameFood(dislike, 200, 196, 0, 0), {lookAtUser: true, actions: [88]});
+});
+
+test("a request for a favorite adjusts speech on creation and once more if the voice is free", () => {
+  const dislike = {disliked: true, stage: 4};
+  // A stage four attempt on either pass. The second pass keeps an earlier attempt.
+  assert.deepEqual(nameFood(dislike, 200, 0, 276, 200, 0, 0), {lookAtUser: true, actions: [88]});
+  assert.deepEqual(nameFood(dislike, 200, 0, 280, 0, 276, 0, 0), {lookAtUser: true, actions: [31]});
+  assert.deepEqual(nameFood({...dislike, token: 22}, 200, 0, 280, 0), {lookAtUser: true});
+  assert.deepEqual(nameFood({token: 22}, 4, 0), {lookAtUser: false});
 });
 
 test("naming a target uses the whole word at strength 40 for stage one or 75 later, with tone two for dislikes", () => {

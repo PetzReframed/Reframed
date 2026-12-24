@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Black Glasses.clo",
+  "origin": "installation",
+  "size": 98715,
+  "sha256": "e27db2b8eae943ccba995b6e260b7a676d31dc5c31d0e2dca2ec66e11b0a0c47",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 7312
+    },
+    "sha256": {
+      "pe/headers.bin": "8eb68c6696e08b80afa7f043a4dfb17ee5770e304164990f462bd9b07073c265",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "b867dabfbf3c85bff0851fd848bbcea9874503eaad45ea23fe5abb7c2225eba5",
+      "pe/.data.bin": "6d8b372eaf3691895342ba6b24f4517a24b15fec8e196bbb126b9b49cf877d54",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "92eae58264ed47021c67347eca6d230db5fce5b19f2d651ee6f233652919e5c3"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_GLASSESBLACK", "language": 1033, "codepage": 0, "rva": 33616, "size": 3343, "sha256": "75487b0c1caceb7d16aedb6f8515052c7267b693b6dc09e9cdb5b7ccda589fe9", "kind": "lnz", "file": "lnz/CLOT_GLASSESBLACK.clz"},
+    {"type": "FLH", "name": "CLOT_GLASSESBLACK_AWAY", "language": 1033, "codepage": 0, "rva": 36960, "size": 132, "sha256": "6fc08164a0df9d6d36d552989e8040e63587b10d81997d11c470004c5ba44e03", "kind": "filmstrips", "file": "filmstrips/CLOT_GLASSESBLACK_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_GLASSESBLACK_AWAY", "language": 1033, "codepage": 0, "rva": 37096, "size": 2652, "sha256": "878d70cf7911520d88474e4b89233b2b72ed8dcc9dc3e41065aab89923e39054", "kind": "filmstrips", "file": "filmstrips/CLOT_GLASSESBLACK_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_GLASSESBLACK_AWAY.flh", "palette": "game"}, "picture": {"sha256": "6d92978358f84f1c37890d3bc2f94da63f1d8c98bb95dc274d2e3b0687f4fe1e", "size": 3730, "width": 52, "height": 51, "bits": 8, "head": "424d920e0000000000003604000028000000340000003300000001000800000000005c0a000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_GLASSESBLACK", "language": 1033, "codepage": 0, "rva": 39752, "size": 52, "sha256": "2d8213eb30b236f55e19ee433d3953ec3a5d5ad6729168b5df70289d267a2908", "kind": "text", "file": "text/BEVENT_CLOT_GLASSESBLACK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_GLASSESBLACK", "language": 1033, "codepage": 0, "rva": 39808, "size": 66, "sha256": "ae36219adaa73cbb375d9fc2ca84c0be314191e884bb6403d83e06ee8ecbde88", "kind": "text", "file": "text/SOUNDS_CLOT_GLASSESBLACK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 39880, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 39960, "size": 118, "sha256": "57f8e86e81fee3c62bdf54c9ff95f3855ab8ce0bbdf64344533b7447f4a8fa55", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33536, "size": 76, "sha256": "1a1867b5eac63a8dc2e106fc6a3206e9336f5af1d17a9283b55ab0f5550ff81d", "kind": "load info", "file": "load info.json"}
+  ]
+}

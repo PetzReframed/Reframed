@@ -99,7 +99,7 @@ export function createNativeWorldFrameActorDrawing(world) {
     const memory = nativeRuntimeMemoryFor(rows); if (!memory) fail('actual heap storage');
     return nativePlainHeapRecord(memory, rows, Math.imul(index, 16), 16);
   }
-  function draw(_renderer, actor, destination, region) {
+  function draw(_renderer, actor, destination, region, shadeWeather) {
     const memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual actor backing');
     // state and dirty are read here only: the fresh projections' records,
     // reused while they still match one. bounds is passed on to +74.
@@ -113,7 +113,9 @@ export function createNativeWorldFrameActorDrawing(world) {
     let snapshot;
     const paint = clip => {
       snapshot?.();snapshot=null;
-      return virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
+      const finishFixture=shadeWeather?.beforeFixture(state.field0,clip);
+      virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
+      finishFixture?.();
     };
     try {
       combined.field0 = combined.field4 = combined.field8 = combined.fieldc = 0;

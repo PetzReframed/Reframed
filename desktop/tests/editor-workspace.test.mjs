@@ -4,6 +4,7 @@ import {editorConnection} from '../src/editor-connection.js';
 import {createWorkspace} from '../src/editor-workspace.js';
 import {editorInstaller} from '../src/editor-install.js';
 import {createTrial,trialConfiguration} from '../src/editor-trial.js';
+import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
@@ -42,6 +43,76 @@ test('the client can test and request installation without writing a file',async
  assert.equal(layers.size,0);
  assert.deepEqual(await call('list_drafts'),[]);
  await assert.rejects(call('request_install',{assetId}),/existing/);
+});
+
+test('pen_run applies the requested life stage only to the temporary pet',async()=>{
+ const seen=[];
+ const {workspace,call}=fixture({async run(pet){
+  seen.push((await trialConfiguration(pet,null,{})).assetTrial.pet.bytes);
+  return {ready:true};
+ }});
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ for(const stage of ['juvenile','adult','saved'])await call('pen_run',{assetId,stage});
+ const [young,grown]=seen.map(bytes=>inspectPetAppearance(bytes));
+ assert.equal(young.biorhythms[8].value,12);
+ assert.equal(grown.biorhythms[8].value,100);
+ assert.equal(young.appearance.adult.text,young.appearance.juvenile.text);
+ for(const file of seen)readLocalSavedPet(file);
+ assert.deepEqual(seen[2],bytes);
+ assert.deepEqual(workspace.get(assetId).bytes,bytes);
+ await assert.rejects(call('pen_run',{assetId,stage:'unknown'}),/stage/);
+});
+
+test('pet render tools accept native angles, independent eyelids and gaze, and reject malformed poses',async()=>{
+ const {workspace,call}=fixture();
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const pose={actorRotation:{yaw:-58,pitch:0,roll:-7,tilt:0},headRotation:[50,0,0],gaze:{mode:2},
+  eyelids:{leftClosure:45,rightClosure:45,leftSlant:40,rightSlant:40}};
+ const request={assetId,animation:143,frame:6,globalFrame:4730,angleUnits:'1/256 turn',pose};
+ for(const name of ['pen_play','pen_place','pet_measure','pet_views','pet_portrait','pet_scale']){
+  const extra=name==='pet_portrait'?{regenerate:true}:name==='pet_scale'?{height:150}:{};
+  for(const enabled of [true,false]){
+   await assert.rejects(call(name,{...request,...extra,depthOrder:enabled,shading:enabled}),/Start Petz/);
+  }
+ }
+ for(const invalid of [{headRotation:[1,2]},{headRotation:[129,0,0]},{actorRotation:{...pose.actorRotation,tilt:-129}},
+  {gaze:{mode:1,x:25}},{gaze:{mode:9}},{eyelids:{...pose.eyelids,rightClosure:101}},{extra:0}]){
+  await assert.rejects(call('pen_play',{...request,pose:invalid}),/pose|gaze/i);
+ }
+ for(const invalid of [{angleUnits:'degrees'},{depthOrder:1},{shading:'yes'},{globalFrame:-1}]){
+  await assert.rejects(call('pen_place',{...request,...invalid}),/angleUnits|depthOrder|shading|globalFrame/);
+ }
+});
+
+test('the preview stage is available for every game and only accepts pet drafts',async()=>{
+ const {workspace,call,layers}=fixture();
+ const {assetId}=await call(...create);
+ for(const game of ['reframed','petz4','petz5']){
+  workspace.setTarget(game);
+  const tool=workspace.tools.find(tool=>tool.name==='pen_stage');
+  assert.deepEqual(tool.inputSchema.properties.stage.enum,['juvenile','adult','saved']);
+  await assert.rejects(call('pen_stage',{assetId,stage:'adult'}),/pet draft/);
+  await assert.rejects(call('pen_stage',{assetId,stage:'invalid'}),/Unsupported stage/);
+  await assert.rejects(call('pen_stage',{assetId}),/Missing stage/);
+ }
+ assert.equal(layers.size,0);
+});
+
+test('MCP filters open drafts by File Manager folder without changing the workspace',async()=>{
+ const {workspace,call,events}=fixture();
+ const {assetId}=await call(...create);
+ await call('create_palette',{name:'Sea',colors:Array(256).fill('#80abcd')});
+ const all=await call('list_drafts');
+ assert.deepEqual(all.map(row=>row.folder),['textures','palettes']);
+ assert.equal(all[0].assetId,assetId);
+ assert.deepEqual(await call('list_drafts',{folder:'textures'}),[all[0]]);
+ for(const folder of ['breeds','catz','dogz','pigz','bunnyz']){
+  assert.deepEqual(await call('list_drafts',{folder}),[]);
+ }
+ for(const folder of ['recycle','editor','../saves'])await assert.rejects(call('list_drafts',{folder}),/Unsupported folder/);
+ assert.deepEqual(await call('list_drafts'),all);
+ assert.equal(events.length,2);
+ assert.equal(workspace.list().length,2);
 });
 
 test('a trial can share one palette across garments and choose separate Addballz colors without recoloring the pet',async()=>{

@@ -96,9 +96,9 @@ export function tryZeroNativeBallzDwords(allocation, start, end) {
   return true;
 }
 
-export function nativeBallzDwords(allocation) {
+function dwordStorage(allocation) {
   const memory = nativeRuntimeMemoryFor(allocation);
-  if (!memory) return allocation;
+  if (!memory) return null;
   // Kept as an attachment of the allocation when it has them: as a WeakMap
   // entry, a vector's element closures were marked in each mark-compact's
   // serial ephemeron fixpoint.
@@ -108,11 +108,34 @@ export function nativeBallzDwords(allocation) {
   const bytes = memory.bytes(allocation);
   if (bytes.length % 4) throw new Error("Native Ballz storage requires DWORD vector backing.");
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), live = lifetimeCheck(memory, allocation);
-  const result = createNativeWordArray(memory, bytes.length / 4,
-    offset => { live(); return data.getInt32(offset, true); },
-    (offset, value) => { live(); data.setInt32(offset, value, true); });
+  const result = {
+    memory, length: bytes.length / 4, array: null,
+    read(offset) { live(); return data.getInt32(offset, true); },
+    write(offset, value) { live(); data.setInt32(offset, value, true); },
+  };
   if (slot) slot[WORDS] = result; else words.set(allocation, result);
   return result;
+}
+
+export function nativeBallzDwords(allocation) {
+  const view = dwordStorage(allocation);
+  if (!view) return allocation;
+  return view.array ??= createNativeWordArray(view.memory, view.length, view.read, view.write);
+}
+
+// Loading and validating an SCP pool only touches its signed words. Playback
+// builds its own stack view. Publish the Ballz array only when requested,
+// retaining any extended slots a callback added before validation.
+export function nativeBallzDwordAccessor(allocation, word) {
+  const view = dwordStorage(allocation);
+  if (!view) return (index, value) => word(allocation, index, value);
+  return (index, value) => {
+    if (view.array || !Number.isInteger(index) || index < 0 || index >= view.length) {
+      return word(nativeBallzDwords(allocation), index, value);
+    }
+    if (value === undefined) return view.read(index * 4);
+    view.write(index * 4, value);
+  };
 }
 
 export function nativeBallzFrameStorage(allocation) {
@@ -137,7 +160,7 @@ export function nativeBallzRetainedStorage(allocation) {
 export function nativeBallzCartesianStorage(allocation) {
   const memory = nativeRuntimeMemoryFor(allocation);
   if (!memory || prepared.has(allocation)) return allocation;
-  const value = createNativeCartesianRecordStorage(memory.bytes(allocation));
+  const value = createNativeCartesianRecordStorage(memory.bytes(allocation), true);
   decorate(allocation, value, ["bytes", "points", "rotations", "trailingBytes"]);
   prepared.add(allocation); return allocation;
 }

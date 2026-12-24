@@ -795,11 +795,23 @@ function thickBody(K,surface,pen,P,S,O,raw,scratch){
 const FIELDS={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};
 function prepareTexture(K,surface,pen,P,size,O,outAt,scratch,window=false){
  const {world,memory}=K,C=TEXTURE;
- const raw=callIn1(C,world,'getNativeCircleTextureStackBytes',0x24);if(!(raw instanceof Uint8Array)||raw.length!==0x24)C.fail('actual36-byte automatic storage');
- const Out=frameSpan(K,raw),S=recordSpan(K,surface,0x20),stack=raw;
+ if(typeof world.getNativeCircleTextureStackBytes!=='function')C.fail('getNativeCircleTextureStackBytes');
+ const provide=world.getNativeCircleTextureStackBytes,ordinary=provide===allocateNativeAutomaticBytes;
+ let raw,released;
+ if(ordinary&&K.releasedCircleTexture){
+  released=K.releasedCircleTexture;K.releasedCircleTexture=undefined;raw=released.bytes;raw.fill(0);
+ }else raw=Function.prototype.call.call(provide,world,0x24);
+ if(raw?.then)C.fail('synchronous getNativeCircleTextureStackBytes');
+ if(!(raw instanceof Uint8Array)||raw.length!==0x24)C.fail('actual36-byte automatic storage');
+ const Out=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0x20),stack=raw;
  if(S===null||P.life.freed||!intact(K)||Out===null){escape(K,Out,stack);return (K.texture??=createNativeCircleTexture(world)).registered(surface,recordOf(pen),size,createNativeHeapRecordViews(memory,escape(K,O,scratch)).record(outAt,4),memory,stack);}
- try{const result=prepareSpans(K,surface,P,size,O,outAt,S,stack,Out,window);frameRelease(K,Out,stack);return result;}
- catch(error){frameError(K,Out,stack,error,true);throw error;}
+ try{
+  const result=prepareSpans(K,surface,P,size,O,outAt,S,stack,Out,window);
+  frameRelease(K,Out,stack);
+  // A texture virtual can retain the output rectangle through prepOut.
+  if(ordinary&&Out.access===FRAME&&Out.life===FRAME_FREED)K.releasedCircleTexture=Out;
+  return result;
+ }catch(error){frameError(K,Out,stack,error,true);throw error;}
 }
 // prepareSpans' helpers over its call state t: the heap context K, the
 // automatic frame and its span Out, the texture virtuals and the module's 0x14
@@ -1196,10 +1208,22 @@ function paintDraw(K,bytes,R,destination,pointGet,parentPen){
 
 // 466920 for a base pen or paint row whose XColor span is P.
 const CLIPPED=checked('Native clipped circle',p=>nativeRuntimeMemoryFor(p)?.bytes(p)??(p instanceof Uint8Array?p:CLIPPED.fail('explicit bytes')));
+function finishClipped(K,Q,stack,ordinary,drawn){
+ frameRelease(K,Q,stack);
+ if(ordinary&&Q.access===FRAME&&Q.life===FRAME_FREED)K.releasedClippedCircle=Q;
+ return drawn;
+}
 function clipped(K,surface,pen,P){
  const {world,memory:heap}=K,C=CLIPPED;
- const raw=callIn1(C,world,'getNativeClippedCircleStackBytes',0x60);if(!(raw instanceof Uint8Array)||raw.length!==0x60)C.fail('actual96-byte automatic storage');
- const Q=frameSpan(K,raw),S=recordSpan(K,surface,0xac),stack=raw;
+ if(typeof world.getNativeClippedCircleStackBytes!=='function')C.fail('getNativeClippedCircleStackBytes');
+ const provide=world.getNativeClippedCircleStackBytes,ordinary=provide===allocateNativeAutomaticBytes;
+ let raw,released;
+ if(ordinary&&K.releasedClippedCircle){
+  released=K.releasedClippedCircle;K.releasedClippedCircle=undefined;raw=released.bytes;raw.fill(0);
+ }else raw=Function.prototype.call.call(provide,world,0x60);
+ if(raw?.then)C.fail('synchronous getNativeClippedCircleStackBytes');
+ if(!(raw instanceof Uint8Array)||raw.length!==0x60)C.fail('actual96-byte automatic storage');
+ const Q=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),stack=raw;
  // The captured parent: the pen's +3c XColor, read before any write.
  let parentValue,PP;
  try{parentValue=S!==null&&!P.life.freed&&intact(K)&&Q!==null?spanPointer(P,0x3c):null;PP=parentValue===null?null:recordSpan(K,parentValue,64);}catch(error){frameError(K,Q,stack,error,false);throw error;}
@@ -1225,7 +1249,7 @@ function clipped(K,surface,pen,P){
   let parentIndex=triangle(parentSize);const parent=wordOffsets(captured(0xc),parentSize),live=parentReader(spanPointer(P,0x3c)),inset=Math.max(0,(live(0x1c)-1)|0);
   const left=(live(0x20)+inset)|0,top=(live(0x24)+inset)|0,right=(live(0x28)-inset)|0,bottom=(live(0x2c)-inset)|0;
   const skip=Math.max(0,(top-pi(0x24))|0),end=(size-Math.max(0,(pi(0x2c)-bottom)|0))|0;
-  if(end<=skip||pi(0x20)>=right||pi(0x24)>=bottom||pi(0x28)<=left||pi(0x2c)<=top){frameRelease(K,Q,stack);return false;}
+  if(end<=skip||pi(0x20)>=right||pi(0x24)>=bottom||pi(0x28)<=left||pi(0x2c)<=top)return finishClipped(K,Q,stack,ordinary,false);
   const advance=(live(0x2c)-pi(0x2c)-end+size)|0;
   for(let i=0;i<advance;i++){parentDestination=(parentDestination+Math.imul(parent.data.getInt16(parent.at,true),3))|0;parent.at+=2;parentIndex++;}
   const palette=palettes(K,C),fill=(at,count,index)=>fillNativePaletteSpan(pixelBytes,palette(),at,count,index);
@@ -1276,7 +1300,7 @@ function clipped(K,surface,pen,P){
     if(outlined&&innerRow){innerIndex++;innerOffset++;}outerOffset++;
    }
   }
-  frameRelease(K,Q,stack);return true;
+  return finishClipped(K,Q,stack,ordinary,true);
  }catch(error){frameError(K,Q,stack,error,true);throw error;}
 }
 

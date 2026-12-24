@@ -1,0 +1,14 @@
+Sounds root path=Art\Sprites\Toyz\HighChair_X1\Sounds
+highchairdrop01.wav
+highchairdrop02.wav
+highchairdrop03.wav
+highchairpickup01.wav
+highchairpickup02.wav
+highchairpickup03.wav
+highchairpickup04.wav
+highchairtray01.wav
+highchairtray02.wav
+highchairtray03.wav
+highchairtray04.wav
+highchairtray05.wav
+highchairtray06.wav

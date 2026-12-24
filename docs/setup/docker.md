@@ -338,8 +338,16 @@ unchanged. A local packet measurement reduced 420,218,400 bytes to 237,616,300
 bytes (43.45%) with exact decompressed hashes; this is a transfer measurement,
 not an image-size or gameplay-speed benchmark.
 
-The optional Babyz page (`BABYZ_NURSERY_DIR`) is not in the image, and it brings its own gzip and brotli: the
-directory its preparer writes holds them in `http-compression/`, readable by every user. The server checks them at
+To enable the [Babyz house](../babyz/assets.md#offer-the-house-in-the-game-chooser)
+included in the production image, set `BABYZ_ENABLED=true` and `PETZ_GAME_CHOOSER=true`.
+The runtime export contains only the stock house and its referenced files. Its compressed
+copies live under `/app/asset-compression/babyz`. The [stock house cache](../babyz/assets.md#offer-the-house-in-the-game-chooser)
+under `/data/engine-releases/babyz` keeps shared resources once across the last three distinct page builds.
+An old tab can finish loading the files from its own build after an update.
+
+For a separate read-only mount, leave `BABYZ_ENABLED=false`.
+Set `BABYZ_HOUSE_DIR` for a mounted stock house in the chooser or `BABYZ_NURSERY_DIR` for a private prepared page.
+Both keep gzip and brotli files in `http-compression/`, readable by every user. The server checks them at
 startup as above, sends the page and its text files the same way and its pictures and recordings plain
 ([Compression](../babyz/README.md#compression)). A directory without them is served plain; a damaged set stops the
 start.
@@ -536,7 +544,8 @@ attachment and rate limits. Reports are not served by HTTP; keep volume backups
 private because reports may contain explicitly attached player data.
 Compose also sets `PETZ_REHOMING_DIR=/data/rehoming` on the same private volume:
 with `PETZ_REHOMING_ENABLED=true`, pets players offer to each other wait there
-until adopted (see [Rehoming between players](deployment-settings.md#rehoming-between-players)).
+until adopted. The server then keeps a [private recovery copy](deployment-settings.md#recovering-an-adopted-pet)
+for the number of hours set by `PETZ_REHOMING_ADOPTED_RETENTION_HOURS`.
 They are not served by HTTP and contain pet names typed by players.
 
 The separate `logs` volume mounts at `/var/log/petz`. The server writes
