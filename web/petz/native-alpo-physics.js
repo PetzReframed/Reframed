@@ -18,7 +18,7 @@ import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.j
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeFixedLink,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields,nativeActorRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
-import {createNativeAlpoPhysicsMotion} from './native-alpo-physics-motion.js';
+import {createNativeAlpoPhysicsMotion,stepNativeAlpo2D} from './native-alpo-physics-motion.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {createNativeReferenceLink,nativeReferenceRow} from './native-reference-link.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
@@ -146,28 +146,8 @@ export function createNativeAlpoPhysics(world){
   const drag=(100-v(0x18c,10))*0.01;
   if(v(0x1d4)&255){write(0x3be0,0);write(0x3be8,0);}
   const pi=world.global66a078??Math.PI,tau=world.global66a0a8??2*Math.PI;
-  let angle=read(0x3bd8),speed=read(0x3bd0);
-  if(angle>pi||angle< -pi){
-   angle%=tau;
-   if(angle>pi)angle-=tau;
-   if(angle< -pi)angle+=tau;
-  }
-  let vx=Math.cos(angle)*speed,vy=Math.sin(angle)*speed;
-  const hit=()=>{if(speed>0)v(0x2a8,4,-1);};
-  if(left<screen.left&&(angle<=-pi/2||angle>=pi/2)){vx=-vx;hit();}
-  if(right>screen.right&&angle>=-pi/2&&angle<pi/2){vx=-vx;hit();}
-  if(top<screen.top&&angle<=0){vy=-vy;hit();}
-  if(bottom>screen.bottom&&angle>=0){vy=-vy;hit();}
-  angle=Math.atan2(vy,vx);speed=Math.sqrt(vx*vx+vy*vy)*drag;
-  if(speed<1)speed=0;
-  write(0x3bd8,angle);write(0x3bd0,speed);
-  function delta(component,offset){
-   let steps=integer(component),rest=component-steps+read(offset);
-   if(rest>=1){steps++;rest--;}else if(rest<=-1){steps--;rest++;}
-   write(offset,rest);return steps;
-  }
-  const dx=delta(Math.cos(angle)*speed,0x3be0),dy=delta(Math.sin(angle)*speed,0x3be8);
-  if(dx||dy)v(0x2c,{field0:(left+dx)|0,field4:(top+dy)|0,field8:(right+dx)|0,fieldc:(bottom+dy)|0});
+  const next=stepNativeAlpo2D({field0:left,field4:top,field8:right,fieldc:bottom},screen,drag,read,write,integer,()=>v(0x2a8,4,-1),pi,tau);
+  if(next)v(0x2c,next);
  }
  function run(actor,force){
   if(isNativeBackyardAntCarried(actor))return;

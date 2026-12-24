@@ -241,8 +241,11 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('test -s "payload/$GAME/index.html"', workflow)
         self.assertNotIn('docker cp ', prepare)
         self.assertIn('game: [petz, oddballz]', workflow)
-        self.assertIn('os: [windows-2022, macos-15, ubuntu-24.04]', workflow)
+        self.assertIn('os: [windows-2022, macos-15-intel, ubuntu-24.04]', workflow)
         package, release = workflow.split('  package:\n', 1)[1].split('  release:\n', 1)
+        self.assertIn('- os: macos-15-intel\n            bundle: app,dmg\n            platform: macos-universal', package)
+        self.assertIn('rustup target add aarch64-apple-darwin x86_64-apple-darwin', package)
+        self.assertIn('target=(--target universal-apple-darwin)', package)
         cargo = re.search(r'uses: actions/cache@[0-9a-f]{40}[^\n]*\n        with:\n'
                          r'          path: \|\n((?:            [^\n]+\n)+)          key: ([^\n]+)', package)
         self.assertIsNotNone(cargo)
@@ -485,7 +488,9 @@ class ImageInputsTests(unittest.TestCase):
               else printf '%s@sha256:%064d\n' "${5%:*}" 1; fi ;;
             push)
               echo "$2" >> pushes
-              if [[ "$2" == registry/picture:sha-* ]]; then
+              if [[ "$failure" == late && "$2" == registry/game:sha-* ]]; then
+                if (( $(wc -l < pushes) < 5 )); then echo 'blob unknown' >&2; return 7; fi
+              elif [[ "$failure" != late && "$2" == registry/picture:sha-* ]]; then
                 if [[ "$failure" == once && -e retry ]]; then return 0; fi
                 : > retry
                 if [[ "$failure" == denied ]]; then echo 'denied' >&2
@@ -498,17 +503,18 @@ class ImageInputsTests(unittest.TestCase):
         """
         tag = 'sha-source-assets-0123456789ab'
         game, picture = 'registry/game:' + tag, 'registry/picture:' + tag
-        for failure, attempts in [('once', 2), ('permanent', 3), ('denied', 1)]:
+        for failure, attempts in [('once', 2), ('late', 5), ('permanent', 5), ('denied', 1)]:
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
                 result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', commands + script],
                                         env={**os.environ, 'failure': failure}, cwd=folder, text=True,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
-                success = failure == 'once'
+                success = failure in ('once', 'late')
                 self.assertEqual(result.returncode, 0 if success else 7, result.stdout)
                 channels = ['registry/picture:main', 'registry/game:main'] if success else []
-                self.assertEqual((Path(folder) / 'pushes').read_text().splitlines(), [game] + [picture] * attempts + channels)
+                tags = [game] * attempts + [picture] if failure == 'late' else [game] + [picture] * attempts
+                self.assertEqual((Path(folder) / 'pushes').read_text().splitlines(), tags + channels)
                 waits = Path(folder) / 'waits'
-                self.assertEqual(waits.read_text().splitlines() if waits.exists() else [], ['5', '15'][:attempts - 1])
+                self.assertEqual(waits.read_text().splitlines() if waits.exists() else [], ['5', '15', '30', '60'][:attempts - 1])
                 self.assertEqual((Path(folder) / 'output').exists(), success)
 
     def test_the_pet_picture_renderer_is_checked_before_either_package_is_published(self):

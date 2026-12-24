@@ -326,32 +326,31 @@ The game chooser is available at `/games/` when
 [`PETZ_GAME_CHOOSER`](../setup/deployment-settings.md#game-chooser) is on, as it is by default.
 Petz Reframed is at `/petz/` even with the chooser turned off.
 
-The chooser (`web/games/index.html`, `chooser.css`, `chooser.js`) shows the heading
-"Choose a game" and one tile per game on a dark teal page: a cream square with
-rounded corners and a soft shadow, the game's icon in its middle and the game's
-name under it. There are three, and their icons are one family, each in the
-yellow frame of the site icon: **Petz Reframed** (the paw), **Oddballz Reframed**
-(the icon of the original program, a blue egg with a yellow exclamation mark) and
-**Babyz Reframed** (the icon of `Babyz.exe`, a rattle). The Oddballz and Babyz
-icons keep their own pixels, enlarged by whole factors.
+The [chooser](../../web/games/index.html) and Petz Player share a
+[Windows XP window style](../../web/shared/xp-window.css). Under **Choose a game**,
+each game has a yellow-framed icon above its name. **Petz Reframed** has a paw,
+**Oddballz Reframed** has the original program's blue egg and yellow exclamation
+mark, and **Babyz Reframed** has the rattle from `Babyz.exe`.
 
 - Petz and Oddballz each have **Download** links to their Windows x64 installer, universal macOS disk image and Linux x64 Debian package on GitHub Releases.
-- Each playable game's tile is a plain link, so the page works without its script and with the
-  keyboard: Tab reaches the tiles in order with a yellow focus ring, Enter opens
-  one. The tiles are a list inside a navigation region named by the heading.
+- Each playable game's tile is a plain link and works with JavaScript off.
+  Tab moves the blue focus outline through the games, downloads and tools.
+  Enter opens the selected link.
 - Babyz Reframed defaults to a grey **Coming soon** card marked `aria-disabled="true"`.
   With a [stock house](../babyz/assets.md#offer-the-house-in-the-game-chooser) mounted
   through `BABYZ_HOUSE_DIR`, the server gives it a **Play in browser** link to `/babyz/`.
   The preview has no desktop downloads.
-- On a wide screen the three cards stand in one row; at a phone's width (640
-  pixels or less) they are stacked, with nothing to scroll sideways. A longer
-  name such as Oddballz Reframed wraps inside its card.
+- The [layout](../../web/games/chooser.css) shows three games in a row on wide
+  screens and stacks them at 640 pixels or less.
 - The page loads nothing from outside the site and has no inline script or
   style (the server's Content-Security-Policy allows none). It is
   cross-origin isolated like the game page.
 - The game names are part of the page. The [catalog](../formats/localization.md) supplies the heading, play, download and Coming soon labels.
 - The Petz Reframed tile leads to `/petz/` and carries the chooser's query.
   `/games/?runtime=main` leads to `/petz/?runtime=main`.
+
+Below the game cards, **Tools** links to [Petz Player](../petz/interface/petz-player.md).
+The generator is also available at `/tools/petz-player/` when the chooser is disabled.
 
 Petz Reframed links to the chooser in one place: the **Games** button of its
 [Welcome page](../petz/interface/intro-pages.md), which exists only with the setting on. The

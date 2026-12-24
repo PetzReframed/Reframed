@@ -33,7 +33,7 @@ export const appearanceSchema = {
       "Join two distinct balls. Supply start and end when appending. Color -1/-2 inherits start/end. Widths are percentages, default 100."),
     paint: array(object({ ...row, ball: index, size: integer(1, 100), x: direction, y: direction, z: direction,
       ...material, project: integer(0, 1) }),
-      "Supply ball, size (%), color and a nonzero direction x/y/z to append a surface marking. Use outlineWidth -1 (off) or at least 2."),
+      "Supply ball, size (%), color and a nonzero direction x/y/z to append a surface marking. Use outlineWidth -1 for no outline, 0 or 1 for the original thin edge, or 2 and up for a thicker edge."),
     hide: array(index, "Add existing or newly attached ball IDs to Omissions."),
     show: array(index, "Restore omitted ball IDs."),
   }),
@@ -239,7 +239,6 @@ function reviseRows(text, table, source, edits, baseCount) {
     }
     if (values.includes(null)) throw new Error("Missing " + section + " field " + fields[values.indexOf(null)] + ".");
     if (section === "Move" && values.length === 4) values.push(values[0]);
-    if (section === "Paint Ballz" && (edit.outlineWidth === 0 || edit.outlineWidth === 1)) throw new Error("Use paint outlineWidth -1 or 2 and up.");
     if (previous) {
       const tail = previous.sourceText.slice(previous.tokens.at(-1).end - previous.start);
       replacements.set(index, values.join(" ") + tail);

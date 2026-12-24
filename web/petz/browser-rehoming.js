@@ -205,13 +205,13 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
   finally{p.busy=false;p.dialog.setAttribute('aria-busy','false');if(active===p){p.buttons.forEach((b,i)=>{if(b.isConnected)b.disabled=states[i];});if(p.status.textContent===t('rehome.working'))p.status.textContent='';}}}
  // A classic list box of pets. A click or an arrow key shows a row (onShow(index)); a row that can be chosen is then the
  // chosen one (onPick(index)), one that cannot (its reason is in its text) leaves nothing chosen (onPick(-1)).
- function list(parent,rows,label,onPick,onShow=()=>{}){
-  const box=node('div');box.className='nd-list nd-sunken nd-scroll';box.setAttribute('role','listbox');box.setAttribute('aria-label',label);box.dataset.windowGrow='true';Object.assign(box.style,{height:'150px',overflowY:'auto',margin:'6px 0'});
+ function list(box,rows,onPick,onShow){
+  box.replaceChildren();
+  box.setAttribute('aria-busy','false');
   const options=rows.map((row,i)=>{const o=node('div',row.text);o.setAttribute('role','option');o.setAttribute('aria-selected','false');o.tabIndex=i===0?0:-1;o.dataset.rehomingPet=row.id;if(row.disabled){o.setAttribute('aria-disabled','true');o.className='nd-disabled';}
    o.addEventListener('click',()=>select(i));o.addEventListener('keydown',e=>{const step=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;if(step){e.preventDefault();const next=Math.max(0,Math.min(rows.length-1,i+step));select(next);options[next].focus();}});box.appendChild(o);return o;});
   let at=0; // the row shown last (the first row holds the tab stop until one is shown); only it and the new row change
   function select(i){const ok=!rows[i].disabled;for(const k of at===i?[i]:[at,i]){const o=options[k];o.setAttribute('aria-selected',String(ok&&k===i));o.dataset.rehomingShown=String(k===i);o.tabIndex=k===i?0:-1;}at=i;onShow(i);onPick(ok?i:-1);}
-  parent.appendChild(box);return box;
  }
  // The pet's picture as the Petz Profile frames it (its control 1182, 116x88): 108x80 inside a black frame line three pixels off it;
  // a file without a usable picture gives the empty frame.
@@ -229,44 +229,89 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
   info.className='nd-sunken nd-scroll';info.dataset.rehomingInfo='true';info.tabIndex=-1;Object.assign(info.style,{flex:'none',height:'106px',overflow:'auto',background:'#fff',padding:'2px 4px',boxSizing:'border-box'});
   reason.dataset.rehomingReason='true';reason.className='nd-disabled';Object.assign(reason.style,{flex:'none',margin:'0',height:'2.4em',overflow:'hidden'});box.append(top,label,info,reason);
   const text=value=>{const e=node('p',value);e.style.margin='0';info.replaceChildren(e);};
-  return{box,hint(){top.replaceChildren(portrait(null,''));text(t('rehome.panelHint'));reason.textContent='';box.dataset.rehomingShown='';},
+  return{box,hint(hint=t('rehome.panelHint')){top.replaceChildren(portrait(null,''));text(hint);reason.textContent='';box.dataset.rehomingShown='';},
    show(id,title,pet,why=''){top.replaceChildren(portrait(pet?.rgba??null,title));reason.textContent=why;box.dataset.rehomingShown=id;box.dataset.rehomingLoaded=String(pet!==null);
     if(pet===null)text(t('rehome.loading'));else if(!pet.rows.length)text(pet.error??t('rehome.infoNone'));
     else{const grid=node('div');Object.assign(grid.style,{display:'grid',gridTemplateColumns:'auto minmax(0,1fr)',gap:'1px 8px'});for(const [name,value]of pet.rows)grid.append(node('span',name),node('span',value));info.replaceChildren(grid);}}};
+ }
+ // Build the full window before the roster or server request can yield a frame.
+ function browseFrame(parent,label){
+  const both=node('div'),box=node('div'),view=side();
+  both.dataset.rehomingBrowse='true';Object.assign(both.style,{display:'flex',gap:'10px',alignItems:'stretch',margin:'6px 0'});
+  box.className='nd-list nd-sunken nd-scroll';box.dataset.windowGrow='true';
+  Object.assign(box.style,{flex:'1 1 auto',contain:'size',minHeight:'214px',minWidth:'0',overflowY:'auto'});
+  box.setAttribute('role','listbox');box.setAttribute('aria-label',label);box.setAttribute('aria-busy','true');
+  box.appendChild(node('p',t('rehome.loading')));view.hint();both.append(box,view.box);parent.appendChild(both);
+  return{box,view,unavailable(text){
+   view.hint('');box.setAttribute('role','status');box.replaceChildren(node('p',text));box.setAttribute('aria-busy','false');
+  }};
  }
  // A list with its side panel. load(row) gives {rgba, rows} for a row. It runs when the row is first shown, after `wait`
  // milliseconds and only if the player is still on that row (so running down the list with the arrow keys asks for the pet
  // the player stops on, not for every pet passed); its answer is kept for this dialog, and a load that failed shows why and
  // is tried again the next time the row is shown.
- function browse(p,rows,label,onPick,load,wait=0,parent=p.body){
-  const both=node('div'),view=side(),loaded=new Map();let shown=-1;both.dataset.rehomingBrowse='true';Object.assign(both.style,{display:'flex',gap:'10px',alignItems:'stretch',margin:'6px 0'});
+ function browse(p,{box,view},rows,onPick,load,wait=0){
+  const loaded=new Map();let shown=-1;
   const pause=()=>wait>0?new Promise(resolve=>setTimeout(resolve,wait)):Promise.resolve();
-  const box=list(both,rows,label,onPick,i=>{shown=i;const row=rows[i],why=row.disabled?row.text:'';
+  list(box,rows,onPick,i=>{shown=i;const row=rows[i],why=row.disabled?row.text:'';
    if(!loaded.has(i))loaded.set(i,pause().then(async()=>{if(active!==p||shown!==i){loaded.delete(i);return;}let pet;
     try{const got=await load(row);pet={rgba:got?.rgba??null,rows:Array.isArray(got?.rows)?got.rows:[]};loaded.set(i,pet);}catch(error){pet={rgba:null,rows:[],error:message(error)};loaded.delete(i);}
     if(active===p&&shown===i)view.show(row.id,row.title,pet,why);}));
    const pet=loaded.get(i);view.show(row.id,row.title,typeof pet?.then==='function'?null:pet,why);});
-  Object.assign(box.style,{flex:'1 1 auto',height:'auto',minHeight:'214px',minWidth:'0',margin:'0'});both.appendChild(view.box);view.hint();parent.appendChild(both);return box;
  }
  function lines(p,texts,image=null){const row=node('div');Object.assign(row.style,{display:'flex',gap:'12px',alignItems:'center'});if(image)row.appendChild(image);const text=node('div');for(const line of texts)if(line){const e=node('p',line);e.style.margin='0 0 6px';text.appendChild(e);}row.appendChild(text);p.body.appendChild(row);}
  function done(title,text){const p=panel(title,'done');lines(p,[text]);const [ok]=footer(p,[[t('rehome.ok'),close,{primary:true}]]);ok.focus();}
+ // The screens have different instructions and only one has a sharing checkbox.
+ // Keep the opposite switch under the pointer, within the visible game area.
+ function switchList(from,kind){
+  // On small screens both switches occupy the same row in the sticky footer.
+  const before=active.overlay.style.transform?null:from.getBoundingClientRect?.();
+  void open(kind);
+  const target=active?.buttons[0];
+  if(!before||!target?.dataset.rehomingChoice)return;
+  const {body,overlay,dialog}=active,area=overlay.getBoundingClientRect(),bounds=dialog.getBoundingClientRect();
+  if(!area.width)return;
+  const scale=overlay.offsetWidth/area.width;
+  if(body.scrollHeight>body.clientHeight)body.scrollTop=(target.getBoundingClientRect().top-before.top)*scale;
+  const after=target.getBoundingClientRect();
+  const dx=Math.max(area.left-bounds.left,Math.min(area.right-bounds.right,before.left-after.left));
+  const dy=Math.max(area.top-bounds.top,Math.min(area.bottom-bounds.bottom,before.top-after.top));
+  dialog.style.translate=`${dx*scale}px ${dy*scale}px`;
+ }
+ function browseFooter(p,other,label,action){
+  const rows=[[label,action,{primary:true}],[t('rehome.cancel'),close]];
+  if(other)rows.unshift([t(other==='adopt'?'rehome.lookingTitle':'rehome.chooseReturn'),()=>switchList(swap,other)]);
+  const buttons=footer(p,rows),swap=other?buttons[0]:null,next=buttons.at(-2),cancel=buttons.at(-1);
+  if(swap){p.dialog.dataset.rehomingLists='true';swap.dataset.rehomingChoice=other;swap.style.marginRight='auto';}
+  next.disabled=true;
+  return{next,cancel,swap};
+ }
  // "choose" is the Adoption Center button event in both runtimes.
  function openChooser(){return lookingAllowed()?openLooking():openReturn();}
  // Return a Pet to the Adoption Center.
  async function openReturn(){
   const rt=runtime();if(!playerEnabled()||!rt||!policy.allowed(BROWSER_REHOMING_CONTROLS.button))return;
-  const p=panel(t('rehome.title'),'rehome',BROWSE_WIDTH);p.body.appendChild(node('p',t('rehome.loading')));
-  let state;try{state=await rt.snapshot();}catch(error){if(active===p){p.body.replaceChildren(node('p',message(error)));footer(p,[[t('rehome.ok'),close,{primary:true}]]);}return;}
-  if(active!==p)return;p.body.replaceChildren();
-  if(!state.available){p.body.appendChild(node('p',t('rehome.away')));footer(p,[[t('rehome.ok'),close,{primary:true}]]);return;}
-  if(!state.pets.length){p.body.appendChild(node('p',t('rehome.none')));footer(p,[[t('rehome.ok'),close,{primary:true}]]);return;}
-  p.body.appendChild(node('p',t('rehome.intro')));let chosen=-1,next=null;
+  const p=panel(t('rehome.title'),'rehome',BROWSE_WIDTH);
+  p.body.appendChild(node('p',t('rehome.intro')));
+  const frame=browseFrame(p.body,t('rehome.title'));
+  let state,chosen=-1;
+  let share=null;if(shareShown()){const line=node('label'),box=node('input');box.type='checkbox';box.dataset.rehomingShare='true';box.disabled=true;box.checked=shareChoice.initial(policy.allowed(BROWSER_REHOMING_CONTROLS.share));Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});line.append(box,node('span',t('rehome.share')));p.body.appendChild(line);share=box;}
+  const {next,cancel}=browseFooter(p,lookingAllowed()?'adopt':null,t('rehome.next'),
+   ()=>confirmReturn(state.pets[chosen],share?.checked===true&&!share.disabled,!!share&&!share.disabled));
+  function unavailable(text){
+   frame.unavailable(text);
+   if(share){share.disabled=true;share.parentElement.style.visibility='hidden';}
+   next.remove();cancel.textContent=t('rehome.ok');cancel.classList.add('nd-default');
+   if(doc().activeElement===p.dialog)cancel.focus({preventScroll:true});
+  }
+  try{state=await rt.snapshot();}catch(error){if(active===p)unavailable(message(error));return;}
+  if(active!==p)return;
+  if(!state.available||!state.pets.length){unavailable(t(state.available?'rehome.none':'rehome.away'));return;}
+  if(share)share.disabled=!policy.allowed(BROWSER_REHOMING_CONTROLS.share);
   const rows=state.pets.map(pet=>({id:pet.id,disabled:pet.reason!==null,title:t('rehome.pet',{name:pet.name,breed:pet.breed}),text:pet.reason?t('rehome.reason.'+pet.reason,{name:pet.name,breed:pet.breed}):t('rehome.pet',{name:pet.name,breed:pet.breed})}));
   // A pet of the player's: its saved picture (the file's, as the confirmation shows) and the game's own words for it.
-  browse(p,rows,t('rehome.title'),i=>{chosen=i;next.disabled=i<0;},async row=>{const live=runtime();if(!live)throw failure('away');const [file,words]=await Promise.all([Promise.resolve(live.file(row.id)).catch(()=>null),Promise.resolve(live.describe({id:row.id})).catch(()=>null)]);
+  browse(p,frame,rows,i=>{chosen=i;next.disabled=i<0;},async row=>{const live=runtime();if(!live)throw failure('away');const [file,words]=await Promise.all([Promise.resolve(live.file(row.id)).catch(()=>null),Promise.resolve(live.describe({id:row.id})).catch(()=>null)]);
    const bytes=file&&decode(file.data);return{rgba:bytes?browserRehomingPicture(bytes,await storedCoverage(bytes)):null,rows:words?.rows};});
-  let share=null;if(shareShown()){const line=node('label'),box=node('input');box.type='checkbox';box.dataset.rehomingShare='true';box.disabled=!policy.allowed(BROWSER_REHOMING_CONTROLS.share);box.checked=shareChoice.initial(!box.disabled);Object.assign(line.style,{display:'flex',alignItems:'center',gap:'4px',margin:'6px 0'});line.append(box,node('span',t('rehome.share')));p.body.appendChild(line);share=box;}
-  [next]=footer(p,[[t('rehome.next'),()=>confirmReturn(state.pets[chosen],share?.checked===true&&!share.disabled,!!share&&!share.disabled),{primary:true}],[t('rehome.cancel'),close]]);next.disabled=true;
   // With the box ticked, a pet whose name the server's name check would refuse cannot go on: the dialog says why and what to do
   // (rename it, or return it without sharing). Read after the list's and the box's own handlers, and when the rules arrive.
   if(share&&!share.disabled){const names=namesFor(endpoint());const named=()=>{const pet=state.pets[chosen],no=!!pet&&share.checked&&names.blocked(pet.name);if(pet)next.disabled=no;p.status.textContent=no?t('rehome.nameBlocked',{name:pet.name}):'';p.status.dataset.rehomingNameBlocked=String(no);};
@@ -314,26 +359,19 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
  async function openLooking(){
   const rt=runtime();if(!playerEnabled()||!rt||!lookingAllowed())return;
   const p=panel(t('rehome.lookingTitle'),'looking',BROWSE_WIDTH);
-  const intro=node('p',t('rehome.loading')),results=node('div');
-  p.body.append(intro,results);
+  const results=node('div');
+  p.body.append(node('p',t('rehome.lookingIntro',{time:duration()})),results);
+  const frame=browseFrame(results,t('rehome.lookingTitle'));
   let pets,state,chosen=-1;
-  const rows=[
-   [t('rehome.meet'),()=>pets[chosen]?.files===true?review(p,pets[chosen],state.breeds):meet(p,pets[chosen],state.breeds),{primary:true}],
-   [t('rehome.cancel'),close]
-  ];
-  if(returnShown())rows.unshift([t('rehome.chooseReturn'),()=>open('rehome')]);
-  const buttons=footer(p,rows),next=buttons.at(-2),cancel=buttons.at(-1),giveBack=returnShown()?buttons[0]:null;
-  next.disabled=true;
-  if(giveBack){
-   giveBack.dataset.rehomingChoice='rehome';giveBack.style.marginRight='auto';
-   if(!policy.allowed(BROWSER_REHOMING_CONTROLS.button)){
-    const why=node('p',t('rehome.chooseUnavailable'));why.id='rehoming-return-why';why.className='nd-disabled';
-    results.appendChild(why);giveBack.disabled=true;giveBack.setAttribute('aria-describedby',why.id);
-   }
+  const {next,cancel,swap:giveBack}=browseFooter(p,returnShown()?'rehome':null,t('rehome.meet'),
+   ()=>pets[chosen]?.files===true?review(p,pets[chosen],state.breeds):meet(p,pets[chosen],state.breeds));
+  if(giveBack&&!policy.allowed(BROWSER_REHOMING_CONTROLS.button)){
+   const why=node('p',t('rehome.chooseUnavailable'));why.id='rehoming-return-why';why.className='nd-disabled';
+   results.appendChild(why);giveBack.disabled=true;giveBack.setAttribute('aria-describedby',why.id);
   }
   function unavailable(text){
-   intro.textContent=text;next.remove();cancel.textContent=t('rehome.ok');cancel.classList.add('nd-default');
-   if(doc().activeElement===p.dialog)(giveBack&&!giveBack.disabled?giveBack:cancel).focus();
+   frame.unavailable(text);next.remove();cancel.textContent=t('rehome.ok');cancel.classList.add('nd-default');
+   if(doc().activeElement===p.dialog)(giveBack&&!giveBack.disabled?giveBack:cancel).focus({preventScroll:true});
   }
   if(visit){unavailable(t('rehome.error.visitor'));return;}
   try{
@@ -343,13 +381,12 @@ export function createBrowserRehoming({container,runtime,attachments=null,uiConf
    pets=pets.filter(pet=>pet.files===true?attachments:installed.has(pet.breed.toLowerCase()));
   }catch(error){if(active===p)unavailable(message(error));return;}
   if(!state.available||!state.room||!pets.length){unavailable(t(!state.available?'rehome.away':!state.room?'rehome.error.slots':'rehome.lookingNone'));return;}
-  intro.textContent=t('rehome.lookingIntro',{time:duration()});
   // A listed pet: the server's preview of it (never its file, which only a claim hands over); the game words its facts.
-  const box=browse(p,pets.map(pet=>({id:pet.id,title:t('rehome.pet',{name:pet.name,breed:pet.breed}),text:t('rehome.pet',{name:pet.name,breed:pet.breed})})),t('rehome.lookingTitle'),i=>{chosen=i;next.disabled=i<0;next.textContent=t(pets[i]?.files===true?'rehome.review':'rehome.meet');},async row=>{
+  browse(p,frame,pets.map(pet=>({id:pet.id,title:t('rehome.pet',{name:pet.name,breed:pet.breed}),text:t('rehome.pet',{name:pet.name,breed:pet.breed})})),i=>{chosen=i;next.disabled=i<0;next.textContent=t(pets[i]?.files===true?'rehome.review':'rehome.meet');},async row=>{
    const shown=await api(`/api/rehoming/pets/${row.id}/preview`),live=runtime();let rgba=null;try{if(typeof shown?.picture==='string'&&shown.picture.length<=PICTURE_TEXT)rgba=browserRehomingPicture(decode(shown.picture),shown.portraitMask===undefined?null:decodePetPortraitMask(shown.portraitMask));}catch{}
    const words=live?await Promise.resolve(live.describe({species:shown?.species,breed:shown?.breed,facts:shown?.facts})).catch(()=>null):null,rows=Array.isArray(words?.rows)?[...words.rows]:[];
-   if(rows.length&&Number.isInteger(shown?.since)&&shown.since>0)rows.push([t('rehome.waitingSince'),new Date(shown.since*1000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})]);return{rgba,rows};},LISTED_WAIT,results);
-  if(doc().activeElement===p.dialog)box.children[0].focus({preventScroll:true});
+   if(rows.length&&Number.isInteger(shown?.since)&&shown.since>0)rows.push([t('rehome.waitingSince'),new Date(shown.since*1000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})]);return{rgba,rows};},LISTED_WAIT);
+  if(doc().activeElement===p.dialog)frame.box.children[0].focus({preventScroll:true});
  }
  const duration=()=>visitSeconds===60?t('rehome.minute'):visitSeconds>60&&visitSeconds%60===0?t('rehome.minutes',{count:visitSeconds/60}):t('rehome.seconds',{count:visitSeconds});
  function review(p,pet,breeds){
@@ -426,5 +463,9 @@ const BROWSE_WIDTH='620px';
 const LISTED_WAIT=150;
 const styled=new WeakSet();
 function installPhoneStyle(doc){if(styled.has(doc)||typeof doc.defaultView?.CSSStyleSheet!=='function')return;const sheet=new doc.defaultView.CSSStyleSheet();sheet.replaceSync('[data-rehoming] [role=option][aria-disabled=true][data-rehoming-shown=true]{outline:1px dotted #000;outline-offset:-1px}[data-rehoming-info] span:first-child,[data-rehoming-info] span:nth-child(odd){white-space:nowrap}'+
-  smallGameControlsMedia(doc.defaultView)+'{[data-rehoming] [role=listbox]{height:auto!important;max-height:40vh}[data-rehoming] [role=option]{min-height:44px;line-height:44px;font-size:16px;white-space:normal}[data-rehoming] p{font-size:16px;line-height:22px}[data-rehoming-browse] [role=listbox]{min-height:132px!important;max-height:none}[data-rehoming-side]{width:230px!important}[data-rehoming-top]{min-height:116px!important}[data-rehoming-info]{height:118px!important;font-size:16px;line-height:22px}}'+
-  '@media (max-width:640px){[data-rehoming-browse]{flex-direction:column}[data-rehoming-browse] [role=listbox]{min-height:132px!important;max-height:30vh!important}[data-rehoming-side]{width:auto!important}[data-rehoming-info]{height:164px!important}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);}
+  smallGameControlsMedia(doc.defaultView)+'{[data-rehoming-choice]{flex-basis:100%}'+
+  '[data-rehoming-lists]{height:100%}[data-rehoming-lists]>.nd-scroll{display:flex;flex-direction:column;padding-bottom:0!important}'+
+  '[data-rehoming-lists]>.nd-scroll>*{flex:none}[data-rehoming-lists] [role=alert]{margin-top:auto!important}'+
+  '[data-rehoming-lists] [data-window-footer]{bottom:0!important}'+
+  '[data-rehoming] [role=listbox]{height:auto!important;max-height:40vh}[data-rehoming] [role=option]{min-height:44px;line-height:44px;font-size:16px;white-space:normal}[data-rehoming] p{font-size:16px;line-height:22px}[data-rehoming-browse] .nd-list{min-height:132px!important;max-height:none}[data-rehoming-side]{width:230px!important}[data-rehoming-top]{min-height:116px!important}[data-rehoming-info]{height:118px!important;font-size:16px;line-height:22px}}'+
+  '@media (max-width:640px){[data-rehoming-browse]{flex-direction:column}[data-rehoming-browse] .nd-list{min-height:132px!important;max-height:30vh!important}[data-rehoming-side]{width:auto!important}[data-rehoming=looking] [data-rehoming-info]{height:164px!important}}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);}

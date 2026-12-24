@@ -49,14 +49,18 @@ export function createNativeToyMouthDistance(world) {
     requireSprite(pet, "pet");
     const universal = integer("getSnapToUBall", toy);
     const petPoint = ballPoint(pet, integer("convertUBallToBall", pet, universal));
-    const dx = (petPoint.x - toyPoint.x) | 0, dy = (petPoint.y - toyPoint.y) | 0;
-    // x87 retains exact integer squares here; binary64 sqrt alone can round up
-    // just below an integer. Correct that boundary before the _ftol low-EAX return.
-    const squared = BigInt(dx) ** 2n + BigInt(dy) ** 2n;
-    let distance = BigInt(Math.floor(Math.sqrt(Number(squared))));
-    if (distance * distance > squared) distance--;
-    else if ((distance + 1n) ** 2n <= squared) distance++;
-    return Number(distance) | 0;
+    return nativeMouthDistance(petPoint, toyPoint);
   }
   return { getToyDistFromPetMouth };
+}
+
+export function nativeMouthDistance(petPoint, toyPoint) {
+  const dx = (petPoint.x - toyPoint.x) | 0, dy = (petPoint.y - toyPoint.y) | 0;
+  // x87 retains exact integer squares here; binary64 sqrt alone can round up
+  // just below an integer. Correct that boundary before the _ftol low-EAX return.
+  const squared = BigInt(dx) ** 2n + BigInt(dy) ** 2n;
+  let distance = BigInt(Math.floor(Math.sqrt(Number(squared))));
+  if (distance * distance > squared) distance--;
+  else if ((distance + 1n) ** 2n <= squared) distance++;
+  return Number(distance) | 0;
 }

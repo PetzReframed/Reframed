@@ -42,8 +42,8 @@ test('each game has a playable tile and three static installer links',()=>{
   }
  }
  assert.equal(tags(html).filter(e=>['button','input','select','form','iframe'].includes(e.tag)).length,0);
- assert.doesNotMatch(html,/<header\b/);
- assert.match(html,/<h1 hidden id="chooser-title"/);
+ assert.match(html,/<header>Reframed<\/header>/);
+ assert.match(html,/<h1 id="chooser-title" data-i18n="chooser.title">Choose a game<\/h1>/);
  assert.match(html,/<nav aria-labelledby="chooser-title">/);
  assert.doesNotMatch(html,/tabindex/);
 });
@@ -67,10 +67,10 @@ test('the chooser loads only local resources and has no inline scripts or styles
  const elements=tags(html);
  assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  assert.deepEqual(elements.filter(e=>e.tag!=='a').flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean),
-  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png']);
+  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/shared/xp-window.css','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png','/petz/player/icon.png']);
  assert.doesNotMatch(html,/<style|style=|\son\w+=/);
  assert.deepEqual(elements.filter(e=>e.tag==='script').map(e=>e.attributes),[{type:'module',src:'/games/chooser.js'}]);
- const css=read('games/chooser.css');
+ const css=read('shared/xp-window.css')+read('games/chooser.css');
  assert.doesNotMatch(css,/url\(|@import|https?:/);
  assert.match(css,/a:focus-visible\s*\{\s*outline:\s*3px solid/);assert.match(css,/image-rendering:\s*pixelated/);
 });
@@ -113,6 +113,6 @@ test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{
  const hrefs=doc=>doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href);
  for(const search of [undefined,'','?runtime=main&assets=all']){
   const doc=page();mountGameChooser(doc,{t:key=>key,search});
-  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3])]);
+  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/']);
  }
 });
