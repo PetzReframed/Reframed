@@ -905,8 +905,8 @@ for suppressed candidates. Hidden parents do not produce candidates. This
 read-only preparation helper accepts actor yaw from -128 through 128 and does
 not execute a renderer or consume random samples. Its optional second argument
 is the preview-camera angle in degrees: a separate floating-point XZ transform
-with rounded pixel offsets, not a native camera-parity claim. The adapter accepts at most 512 markings,
-512 parent balls, 256 frames and integer percentages 0..100. Malformed, sparse,
+with rounded pixel offsets, not a native camera-parity claim. The adapter accepts at most 4096 markings,
+512 parent balls, 256 frames and signed 32-bit integer percentages, clamping drawn extents to `128 - fuzz` around the candidate midpoint before parent clipping. Malformed, sparse,
 out-of-range and unsupported data fails explicitly.
 
 Native drawing requires more than stamping the existing ball raster:
@@ -1224,7 +1224,7 @@ Uncheck it and load the skeleton to restore the unshaded preview exactly.
   Body/line/paint outlines remain unchanged. Inherited line coats follow the
   selected endpoint's original texture and the line's averaged color.
 - Remap requests cover every prepared frame, retain original texture
-  dimensions and the **64-source limit**, and reject missing sources explicitly.
+  dimensions and the **1024-source limit** (64 in the strict static catalog), and reject missing sources explicitly.
   Geometry, persistent texture offsets and fur lookup tables do not change.
   Nonsequential scrubbing and texture toggles replay the same pixels.
 

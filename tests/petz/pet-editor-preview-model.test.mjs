@@ -433,6 +433,60 @@ test('hex options keep iris coats separate from lids and key palette index 253 e
  }
 });
 
+test('Paint Ballz accepts signed 32-bit percentages and loose models normalize hexed LNZ conventions',async()=>{
+ const bred=assembled(ADULT.replace('[Paint Ballz]\r\n',
+  '[Paint Ballz]\r\n6 165 0 0 -1 30 -1 0 -1 0 -1 1\r\n6 -20 0 0 -1 30 -1 0 -1 0 -1 1\r\n'));
+ assert.deepEqual(bred.paintballs.map(mark=>mark.sizePercent),[165,-20,50]);
+ const rgb24=bmp(1,1,[0]);new DataView(rgb24.buffer).setUint16(14+14,24,true);
+ const library={BHD:bhd(),BDT:bdt(CLIPS[0]),LNZ:encodeLnzText(MASTER),BMP:COAT};
+ const source=({resources})=>({ready:true,module:breedModule(rgb24),
+  resources:resources.map(item=>({...item,bytes:[null,library[item.type]]}))});
+ const breed={id:'cat',species:'cat',container:'Catz/Testcat.cat'};
+ const hexedAdult=[
+  '[Default Linez File]','CATMASTER.LNZ','[Species]','1 // cat','#1','999','##',
+  '[Default Scales]','100','110','[Default Linez Thickness]','80',
+  '[Texture List]','coat.bmp, 244, 0, 0','coat.bmp -1','END',
+  '[Ballz Info]',...SIZES.map((_,ball)=>row(10+(ball%14)*10,-1,0,0,ball===1?-4:ball===2?-5:-1,0,-1,ball===3?99:0)),
+  '[Add Ball]',
+  row(24,0,-6,4,20,-1,-1,0,0,-1,10,-1,-1),
+  row(67,2,3,-2,25,-1,-1,0,0,-4,-5,8,0,0,-2,99),
+  '[Linez]',
+  '24 68',
+  row(0,1,0,-3,-2,-2,100,-1,0),
+  row(1,2,0,-1,-1,-1,-1,-1,0),
+  row(2,3,0,-1,-1,-1,100,100,2),
+  row(0,66,0,-1,-1,-1,100,100),
+  row(0,120,0,-1,-1,-1,100,100),
+  '[Omissions]','66','140',
+  '[Move]',row(2,1,2,3),row(90,1,2,3),
+  '[Project Ball]',row(24,67,50),row(24,140,50),
+  '[Thin/Fat]',row(5,-2,3),row(140,-2,3),
+  '[Ball Size Override]',row(7,12),row(140,12),
+  '[Whiskers]','24 25 244 0','24 140',
+  '[Key Balls]','24','6','99',
+  '[Paint Ballz]',
+  ...Array.from({length:520},(_,i)=>row(6,130,0,0,-1,20+(i%5),0,0,-5,20,i%3,1)),
+  row(140,120,0,0,-1,30,-1,0,-1,0,-1,1),
+  row(6,80,0,0,0,30,-1,0,-1,0,-1,1),
+ ].join('\r\n');
+ const hexedJuvenile=JUVENILE.replace('[Add Ball]\r\n',
+  `[Add Ball]\r\n${row(3,0,-4,2,20,-1,-1,0,0,-1,8,0,0,-1,-1)}\r\n${row(3,0,-8,4,20,-1,-1,0,0,-1,8,0,0,-1,-1)}\r\n`)
+  .replace('[Project Ball]\r\n',`[Project Ball]\r\n${row(1,69,50)}\r\n`)
+  .replace('[Thin/Fat]\r\n',`[Thin/Fat]\r\n${row(69,-2,4)}\r\n`);
+ const models=createPreviewModels(source,{missingTextures:'undrawn',looseTextures:true,loose:true,defaultPalette:PALETTE});
+ const loaded=await models.load({breed,adult:hexedAdult,juvenile:hexedJuvenile,animation:0});
+ const passes=loaded.nativePasses();
+ assert.equal(passes.headRotation.pivot,null,'an out-of-base neck key ball disables neck turns instead of failing');
+ assert.ok(passes.headRotation.balls.includes(68)&&!passes.headRotation.balls.includes(67));
+ assert.equal(loaded.base.paintballs.length,520);
+ const renderer=individualRenderer({...loaded.base,...passes},loaded.pixels,56,65,null,{eyelids:null,allowInactiveProjections:true});
+ try{
+  assert.equal(renderer.model.balls.length,BALLS+2);
+  assert.equal(renderer.model.balls[67].visible,false);
+  assert.equal(renderer.model.balls[68].visible,true);
+ }finally{renderer.dispose();}
+});
+
 // A check of a definition's preview model is a refusal of the catalog (pet-editor-refusal.js:
 // petEditor.refusal.model.*): its code and values, the server's English sentence as its message and the editor's words
 // in its error line, English for an entry the window's catalog leaves out. A row of the file stays as written. A word
