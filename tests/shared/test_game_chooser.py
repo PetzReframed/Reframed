@@ -339,6 +339,7 @@ class RouteTableTests(unittest.TestCase):
         for code in (*range(32), 127):
             with self.subTest(code=code):
                 self.assertIsNone(redirect_location('/petz/', 'name=A' + chr(code) + 'B'))
+                self.assertIsNone(redirect_location('/petz' + chr(code) + '/', ''))
 
     def test_bundle_lookup_uses_direct_entries_and_refreshes_when_files_change(self):
         with tempfile.TemporaryDirectory() as directory:
