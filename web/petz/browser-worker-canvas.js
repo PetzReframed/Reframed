@@ -16,8 +16,41 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
  // sendPoses(canvas, poses) delivers that frame's in-between poses, and sendPose(canvas, pose) one
  // pose that follows its frame's poses (a pet drawn here while the pose drawing worker draws the others).
  function wrap(mirror){
-  const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null,recordable:false,record:null,rgba:null,rgbaValid:false};
-  let sequence=0,delivered=0;
+  const offscreen=new OffscreenCanvas(300,150),state={offscreen,attached:false,scheduled:false,context:null,canvas:null,recordable:false,record:null,rgba:null,rgbaValid:true,offscreenDirty:false};
+  let sequence=0,delivered=0,nativeCtx=null,nativePut=null;
+  let dirtyX0=Infinity,dirtyY0=Infinity,dirtyX1=0,dirtyY1=0;
+  function flushOffscreen(){
+   if(!state.offscreenDirty)return;
+   state.offscreenDirty=false;
+   const x0=dirtyX0,y0=dirtyY0,x1=dirtyX1,y1=dirtyY1;
+   dirtyX0=Infinity;dirtyY0=Infinity;dirtyX1=0;dirtyY1=0;
+   if(nativeCtx&&nativePut&&typeof ImageData==='function'&&state.rgbaValid&&offscreen.width>0&&offscreen.height>0){
+    const cw=offscreen.width,ch=offscreen.height,len=cw*ch*4;
+    const buf=state.rgba&&state.rgba.length===len?state.rgba:new Uint8ClampedArray(len);
+    const fx=Math.max(0,x0),fy=Math.max(0,y0),fw=Math.min(cw,x1)-fx,fh=Math.min(ch,y1)-fy;
+    if(fw>0&&fh>0)nativePut.call(nativeCtx,new ImageData(buf,cw,ch),0,0,fx,fy,fw,fh);
+   }
+  }
+  const isNativeOffscreen=typeof OffscreenCanvas==='function'&&Function.prototype.toString.call(OffscreenCanvas).endsWith('{ [native code] }')&&typeof ImageData==='function';
+  function canDeferShadowPut(image,dx,dy){
+   if(!isNativeOffscreen||!state.recordable||state.attached||!state.rgbaValid)return false;
+   const data=image?.data,iw=image?.width,ih=image?.height,cw=offscreen.width,ch=offscreen.height;
+   return data instanceof Uint8ClampedArray&&(image.colorSpace??'srgb')==='srgb'&&
+    Number.isInteger(dx)&&Number.isInteger(dy)&&Number.isInteger(iw)&&Number.isInteger(ih)&&
+    iw>0&&ih>0&&data.length===iw*ih*4&&cw>0&&ch>0&&cw*ch<=4096*2048;
+  }
+  function deferShadowPut(image,dx,dy){
+   if(!canDeferShadowPut(image,dx,dy))return false;
+   syncShadowPut(image,dx,dy,0,0,image.width,image.height);
+   if(state.record)state.record.wrote(image,dx,dy);
+   const x0=Math.max(0,dx),y0=Math.max(0,dy),x1=Math.min(offscreen.width,dx+image.width),y1=Math.min(offscreen.height,dy+image.height);
+   if(x0<x1&&y0<y1){
+    if(x0<dirtyX0)dirtyX0=x0;if(y0<dirtyY0)dirtyY0=y0;
+    if(x1>dirtyX1)dirtyX1=x1;if(y1>dirtyY1)dirtyY1=y1;
+    state.offscreenDirty=true;
+   }
+   return true;
+  }
   function syncShadowPut(image,dx,dy,sx=0,sy=0,sw=image?.width,sh=image?.height){
    if(!state.recordable){state.rgbaValid=false;return;}
    const data=image?.data,iw=image?.width,ih=image?.height,cw=offscreen.width,ch=offscreen.height;
@@ -50,10 +83,15 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
    }
    state.rgbaValid=true;
   }
-  function fastShadowRead(x,y,sw,sh){
+  function fastShadowBytes(x,y,sw,sh){
    const cw=offscreen.width,ch=offscreen.height;
-   if(!state.recordable||!state.rgbaValid||!state.rgba||state.rgba.length!==cw*ch*4||typeof ImageData!=='function'||
-      ![x,y,sw,sh].every(Number.isInteger)||sw<=0||sh<=0||x<0||y<0||x+sw>cw||y+sh>ch)return null;
+   if(!state.recordable||!state.rgbaValid||cw<=0||ch<=0||cw*ch>4096*2048||
+      ![x,y,sw,sh].every(Number.isInteger)||sw<=0||sh<=0||x<0||y<0||x+sw>cw||y+sh>ch){
+    flushOffscreen();
+    return null;
+   }
+   if(!state.rgba)return new Uint8ClampedArray(sw*sh*4);
+   if(state.rgba.length!==cw*ch*4){flushOffscreen();return null;}
    const out=new Uint8ClampedArray(sw*sh*4),src=state.rgba,rowBytes=sw*4;
    if(sw===cw&&x===0){
     out.set(src.subarray(y*cw*4,(y+sh)*cw*4),0);
@@ -63,10 +101,18 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
      out.set(src.subarray(from,from+rowBytes),r*rowBytes);
     }
    }
-   return new ImageData(out,sw,sh);
+   return out;
   }
+  function fastShadowRead(x,y,sw,sh){
+   if(typeof ImageData!=='function')return null;
+   const out=fastShadowBytes(x,y,sw,sh);
+   return out?new ImageData(out,sw,sh):null;
+  }
+  state.readRgba=fastShadowBytes;
+  state.flushOffscreen=flushOffscreen;
   function publishAttached(){
    state.scheduled=false;const order=++sequence;
+   flushOffscreen();
    void createImageBitmap(offscreen).then(image=>{
     if(order<delivered){image.close();return;}
     const result=send(canvas,image,null,0,null,false);delivered=order;return result;
@@ -75,7 +121,8 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
    });
   }
   // With an image and its place: a putImageData call. Without: any other change of the canvas.
-  function dirty(image,x,y,sx,sy,sw,sh){
+  function dirty(image,x,y,sx,sy,sw,sh,cleared=false){
+   if(image)syncShadowPut(image,x,y,sx,sy,sw,sh);else if(!cleared)state.rgbaValid=false;
    if(state.record){if(image)state.record.wrote(image,x,y,sx,sy,sw,sh);else state.record.drew();}
    if(!state.attached||state.scheduled)return;
    state.scheduled=true;
@@ -88,6 +135,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
    // (browser-frame-producer.js). With willReadFrequently the browser keeps the canvas in memory, so that read is a
    // copy and not a transfer back from the graphics card, which held the game thread between two updates.
    const native=offscreen.getContext('2d',{...options,willReadFrequently:true});if(!native)return null;
+   nativeCtx=native;nativePut=native.putImageData;
    const methods=new Map();
    state.context=new Proxy(native,{
     get(target,k){
@@ -95,14 +143,20 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
      const value=Reflect.get(target,k,target);if(typeof value!=='function')return value;
      let method=methods.get(k);
      if(!method){
-      method=k==='getImageData'?(...args)=>fastShadowRead(...args)??value.apply(target,args):NO_DRAW.has(k)?value.bind(target):k==='putImageData'?(...args)=>{
+      method=k==='getImageData'?(...args)=>{
+       const hit=fastShadowRead(...args);
+       if(hit)return hit;
+       flushOffscreen();
+       return value.apply(target,args);
+      }:NO_DRAW.has(k)?value.bind(target):k==='putImageData'?(...args)=>{
+       if(args.length===3&&target.putImageData===nativePut&&deferShadowPut(args[0],args[1],args[2]))return undefined;
+       flushOffscreen();
        const result=value.apply(target,args);
-       syncShadowPut(...args);
        dirty(...args);
        return result;
       }:(...args)=>{
+       flushOffscreen();
        const result=value.apply(target,args);
-       state.rgbaValid=false;
        dirty();
        return result;
       };
@@ -113,7 +167,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     set(target,k,value){return Reflect.set(target,k,value,target);},
    });
    // Only a canvas whose writes are the browser's own putImageData is sent as its writes.
-   state.recordable=registerBrowserWorkerDisplayContext(state.context,native,dirty)===true;
+   state.recordable=registerBrowserWorkerDisplayContext(state.context,native,dirty,deferShadowPut)===true;
    return state.context;
   }
   // The proxy's target is a local object and every other trap forwards to the
@@ -132,8 +186,9 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
    set(_target,k,value,receiver){
     if(k==='width'||k==='height'){
      offscreen[k]=value;
-     state.rgba=null;state.rgbaValid=false;
-     dirty();return true;
+     state.rgba=null;state.rgbaValid=true;state.offscreenDirty=false;
+     dirtyX0=Infinity;dirtyY0=Infinity;dirtyX1=0;dirtyY1=0;
+     dirty(null,0,0,0,0,0,0,true);return true;
     }
     return Reflect.set(mirror,k,value,receiver);
    },
@@ -150,6 +205,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
   let latestSnapshot=0;
   function canDeliver(backing,current,frame){return current()&&frame>=(delivered.get(backing)??-1);}
   const producer=createBrowserFrameProducer({...options,canvasFor:backing=>backing[WORKER_CANVAS].offscreen,
+   readRgba:(backing,x,y,w,h)=>backing[WORKER_CANVAS]?.readRgba?.(x,y,w,h)??null,
    snapshot(backing,visible,motion,frame,overlays,current,expectsPoses){
     latestSnapshot=frame;
     // Carry unshown style changes before this frame's latest position/styles.
@@ -168,6 +224,7 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
     };
     if(writes){deliver(null);return;}
     if(kept)record.snapshot();
+    state.flushOffscreen?.();
     return createImageBitmap(state.offscreen).then(image=>{
      if(kept)record.settled();
      if(!canDeliver(backing,current,frame)){image.close();return;}

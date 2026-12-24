@@ -396,7 +396,8 @@ export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUni
     if(furShelfX+w>atlasW){furShelfY+=furRowH;furShelfX=0;furRowH=0;}
     if(furShelfY+h>limit){resetFurAtlas();}
     const slot=furSlots.size;
-    const entry={slot,x:furShelfX,y:furShelfY,w,h,stride:fur.stride,pixels:v.pixels};
+    const uploadPixels=typeof SharedArrayBuffer==='function'&&v.pixels.buffer instanceof SharedArrayBuffer?v.pixels.slice():v.pixels;
+    const entry={slot,x:furShelfX,y:furShelfY,w,h,stride:fur.stride,pixels:uploadPixels};
     furSlots.set(v.id,entry);
     furMetaWords[slot*4]=entry.x;
     furMetaWords[slot*4+1]=entry.y;

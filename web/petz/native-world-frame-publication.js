@@ -4,8 +4,8 @@ import {isWideBeachWave,wideBeachWaveBounds} from './native-wide-beach-wave.js';
 import {forWideWeatherCopies,outdoorWeatherField} from './native-wide-weather.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
-import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from '../shared/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots, nativeRuntimeSpan } from '../shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 import { createNativeRegionAdd } from './native-region-add.js';
 import { createNativeWorldFrameDrawing } from './native-world-frame-drawing.js';
 import { createNativeWorldFrameActorDrawing } from './native-world-frame-actor-drawing.js';
@@ -98,6 +98,29 @@ export function createNativeWorldFramePublication(world) {
     return memory.pointerWords(allocation)[index];
   }
   const actorRecord = actor => record(actor, 0, 0x1c8);
+  const ACTOR_PUB_FIELDS = Object.freeze(['flag136', 'flag137', 'field138', 'flag13c', 'flag13d', 'field140', 'field144', 'field148', 'field14c', 'field150', 'field154', 'field158', 'field15c']);
+  const ACTOR_REG_FIELDS = Object.freeze(['field4', 'field2c']);
+  function directActorSpan(actor) {
+    if (!actor || (typeof actor === 'object' && 'backing' in actor)) return null;
+    const span = nativeRuntimeSpan(actor);
+    if (!span || span.life.freed || (span.backed && span.held !== undefined) || span.offset !== 0 || span.length < 0x1c8 || !span.direct()) return null;
+    const views = recordCache.get(actor);
+    if (views) {
+      const rec = views.record(0, 0x1c8);
+      if (!nativeHeapRecordHasDirectFields(rec, ACTOR_PUB_FIELDS, true)) return null;
+    }
+    return span;
+  }
+  function emptyDirectActorRegion(actor, span, offset) {
+    if (!span || span.life.freed || !span.direct()) return false;
+    const views = recordCache.get(actor);
+    if (views) {
+      const reg = region(actor, offset);
+      if (!nativeHeapRecordHasDirectFields(reg, ACTOR_REG_FIELDS)) return false;
+      return nil(reg.field2c) && span.data.getInt32(offset + 4, true) === 0;
+    }
+    return span.data.getInt32(offset + 0x2c, true) === 0 && span.data.getInt32(offset + 4, true) === 0;
+  }
   function publish(renderer, vector) {
     const memory = nativeRuntimeMemoryFor(renderer); if (!memory) fail('renderer storage');
     const state = record(renderer, 0, 0xbc, rendererPointers, rendererBit);
@@ -107,7 +130,22 @@ export function createNativeWorldFramePublication(world) {
       const mode = world.global668e20, surface = state.fieldc;
       virtual(surface, 0x20, mode+(world.wideRoomActive?.()?WIDE_ROOM_WING:0), mode);
       for (let i = 0; i < vector.field4; i++) {
-        let actor = entry(vector, i), s = actorRecord(actor);
+        let actor = entry(vector, i);
+        const span = directActorSpan(actor);
+        if (span) {
+          const d = span.data;
+          if (d.getInt32(0x140, true) !== d.getInt32(0x150, true) || d.getInt32(0x144, true) !== d.getInt32(0x154, true) ||
+              d.getInt32(0x148, true) !== d.getInt32(0x158, true) || d.getInt32(0x14c, true) !== d.getInt32(0x15c, true)) {
+            add(region(actor, 0x194), rectangle(actor, 0x150));
+            actor = entry(vector, i);
+          }
+          const span2 = directActorSpan(actor);
+          if (span2) {
+            if (span2.data.getInt32(0x138, true) !== 0 || span2.bytes[0x13c] !== 0) add(region(actor, 0x160), rectangle(actor, 0x140));
+            continue;
+          }
+        }
+        let s = actorRecord(actor);
         if (s.field140 !== s.field150 || s.field144 !== s.field154 || s.field148 !== s.field158 || s.field14c !== s.field15c)
           add(region(actor, 0x194), rectangle(actor, 0x150));
         actor = entry(vector, i); s = actorRecord(actor);
@@ -132,14 +170,24 @@ export function createNativeWorldFramePublication(world) {
       } else {
         clear(background);
         for (let i = 0; i < vector.field4; i++) {
-          let actor = entry(vector, i), s = actorRecord(actor);
-          if (s.flag137 === 0 || s.flag136 === 0) continue;
-          appendActor(current, actor, 0x194);
-          actor = entry(vector, i); appendActor(current, actor, 0x160);
-          actor = entry(vector, i); s = actorRecord(actor);
-          if (s.flag13d !== 0) {
-            appendActor(background, actor, 0x194);
-            appendActor(background, entry(vector, i), 0x160);
+          let actor = entry(vector, i);
+          const span = directActorSpan(actor);
+          if (span) {
+            if (span.bytes[0x137] === 0 || span.bytes[0x136] === 0) continue;
+          } else {
+            const s = actorRecord(actor);
+            if (s.flag137 === 0 || s.flag136 === 0) continue;
+          }
+          if (!emptyDirectActorRegion(actor, span, 0x194)) appendActor(current, actor, 0x194);
+          actor = entry(vector, i);
+          const span2 = directActorSpan(actor);
+          if (!emptyDirectActorRegion(actor, span2, 0x160)) appendActor(current, actor, 0x160);
+          actor = entry(vector, i);
+          const span3 = directActorSpan(actor);
+          if (span3 ? span3.bytes[0x13d] !== 0 : actorRecord(actor).flag13d !== 0) {
+            if (!emptyDirectActorRegion(actor, span3, 0x194)) appendActor(background, actor, 0x194);
+            const actor4 = entry(vector, i), span4 = directActorSpan(actor4);
+            if (!emptyDirectActorRegion(actor4, span4, 0x160)) appendActor(background, actor4, 0x160);
           }
         }
       }
@@ -167,13 +215,17 @@ export function createNativeWorldFramePublication(world) {
         clear(background); append(background, pending);
         for (let i = 0; i < vector.field4; i++) {
           let actor = entry(vector, i);
-          if (actorRecord(actor).flag137 === 0) continue;
-          appendActor(pending, actor, 0x194);
-          appendActor(pending, entry(vector, i), 0x160);
+          const span = directActorSpan(actor);
+          if (span ? span.bytes[0x137] === 0 : actorRecord(actor).flag137 === 0) continue;
+          if (!emptyDirectActorRegion(actor, span, 0x194)) appendActor(pending, actor, 0x194);
+          const actor2 = entry(vector, i), span2 = directActorSpan(actor2);
+          if (!emptyDirectActorRegion(actor2, span2, 0x160)) appendActor(pending, actor2, 0x160);
           actor = entry(vector, i);
-          if (actorRecord(actor).flag13d !== 0) {
-            appendActor(background, actor, 0x194);
-            appendActor(background, entry(vector, i), 0x160);
+          const span3 = directActorSpan(actor);
+          if (span3 ? span3.bytes[0x13d] !== 0 : actorRecord(actor).flag13d !== 0) {
+            if (!emptyDirectActorRegion(actor, span3, 0x194)) appendActor(background, actor, 0x194);
+            const actor4 = entry(vector, i), span4 = directActorSpan(actor4);
+            if (!emptyDirectActorRegion(actor4, span4, 0x160)) appendActor(background, actor4, 0x160);
           }
         }
       }
@@ -198,8 +250,8 @@ export function createNativeWorldFramePublication(world) {
         world.nativeSandstorm?.draw(state.fieldc);
         const tumbleweeds=world.nativeSandstorm?.beginDraw(state.fieldc);
         for (let i = 0; i < vector.field4; i++) {
-          const actor = entry(vector, i);
-          if (actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending, shadeWeather);}
+          const actor = entry(vector, i), span = directActorSpan(actor);
+          if (span ? span.bytes[0x136] === 0 : actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending, shadeWeather);}
         }
         ants?.finish();tumbleweeds?.finish();
         // Port addition (Fast weather): the AfterDraw each parked weather particle missed here.

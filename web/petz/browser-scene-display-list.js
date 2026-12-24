@@ -13,7 +13,8 @@ import {normalizePetzAngle} from './motion.js';
 import {NativeRandom} from './goal-selection.js';
 import {nativeWhiskerChoice} from './native-ballz-whiskers.js';
 import {writeNativePaintOffsets} from './native-ballz-paint.js';
-import {transparentNativeColor,nativeColorTableByte} from './native-palette-spans.js';
+import {nativeColorTableByte} from './native-palette-spans.js';
+import {NATIVE_TEXTURE_REMAP,NATIVE_TEXTURE_BAND_REMAP} from './native-texture-images.js';
 import {BALLZ_POSE_SIZES,interpolateBallzPose} from './browser-ballz-pose-interpolation.js';
 
 const {FRAME_BYTES,STATE_BYTES,POINT_BYTES,MAX_BALLS}=BALLZ_POSE_SIZES;
@@ -69,6 +70,13 @@ function sharedCopy(ViewType,source){
  const out=new ViewType(sab);
  out.set(src);
  return out;
+}
+function resolveBytes(heap,value){
+ if(!value)return null;
+ const ownerHeap=nativeRuntimeMemoryFor(value);
+ if(ownerHeap)return ownerHeap.bytes(value);
+ if(value instanceof Uint8Array)return value;
+ return heap?heap.bytes(value):null;
 }
 
 export function canCaptureBallzScenePose(world,heap,ballz,destination,stateBytes){
@@ -171,7 +179,7 @@ export function snapshotBallzSceneBeforeDraw(world,heap,ballz,destination,state)
   for(let i=0;i<=maxOverride;i++)colorOverrides[i]=bd.getInt32(0x7aec+i*4,true);
  }
  const fuzzCountsBefore=new Int32Array(8);
- const fuzzStorage=heap.bytes(world.global6634a0),fd=nativeByteDataView(fuzzStorage);
+ const fuzzStorage=resolveBytes(heap,world.global6634a0),fd=nativeByteDataView(fuzzStorage);
  for(let f=1;f<8;f++)fuzzCountsBefore[f]=fd.getInt32(f*12+4,true);
  return {
   count,baseCount,addCount,sortTolerance,omitLines,
@@ -183,18 +191,20 @@ export function snapshotBallzSceneBeforeDraw(world,heap,ballz,destination,state)
 }
 
 function extractCircleLuts(world,heap){
- const widthsSrc=heap.bytes(world.global663530);
+ const widthsSrc=resolveBytes(heap,world.global663530);
+ if(!(widthsSrc instanceof Uint8Array)||widthsSrc.length<8385)return null;
  let cached=lutCache.get(widthsSrc);
- const offsetsStorage=heap.bytes(world.global663328);
- const v0=heap.readPointer(world.global663328,0);
- const v0Bytes=v0?heap.bytes(v0):null;
+ const offsetsMem=nativeRuntimeMemoryFor(world.global663328)??heap;
+ const offsetsStorage=resolveBytes(heap,world.global663328);
+ const v0=offsetsMem.readPointer(world.global663328,0);
+ const v0Bytes=v0?resolveBytes(offsetsMem,v0):null;
  if(cached&&cached.v0Bytes===v0Bytes&&cached.offsetsStorage===offsetsStorage)return cached.luts;
  const widths=sharedCopy(Uint8Array,widthsSrc.subarray(0,8385));
  const offsetsTmp=new Int8Array(8*8385);
  for(let f=0;f<8;f++){
-  const vecPtr=heap.readPointer(world.global663328,f*12);
+  const vecPtr=offsetsMem.readPointer(world.global663328,f*12);
   if(!vecPtr)return null;
-  const b=heap.bytes(vecPtr);
+  const b=resolveBytes(offsetsMem,vecPtr);
   if(!(b instanceof Uint8Array)||b.length<8385)return null;
   offsetsTmp.set(new Int8Array(b.buffer,b.byteOffset,8385),f*8385);
  }
@@ -336,6 +346,7 @@ function extractModelTopology(heap,model,baseCount,addCount){
 }
 
 const furPixelIds=new WeakMap();
+const synthesizedFurVariants=new WeakMap();
 function getSharedFurVariant(pix,byteLen){
  let entry=furPixelIds.get(pix);
  if(!entry||entry.byteLen!==byteLen){
@@ -343,6 +354,39 @@ function getSharedFurVariant(pix,byteLen){
   furPixelIds.set(pix,entry);
  }
  return {id:entry.id,pixels:entry.pixels};
+}
+function getSynthesizedFurVariant(rawPix,needBytes,collapseFlag,ownBand,row){
+ let byShape=synthesizedFurVariants.get(rawPix);
+ if(!byShape){byShape=new Map();synthesizedFurVariants.set(rawPix,byShape);}
+ const key=`${needBytes}:${collapseFlag?1:0}:${ownBand}:${row}`;
+ let cached=byShape.get(key);
+ if(cached)return cached;
+ const collapsed=collapseFlag!==0&&ownBand<0;
+ const rowTable=(collapsed?NATIVE_TEXTURE_REMAP:NATIVE_TEXTURE_BAND_REMAP)[row];
+ const out=new Uint8Array(needBytes);
+ for(let i=0;i<needBytes;i++){
+  let value=rawPix[i];
+  if(value>=10&&value<150){
+   const shade=(value-10)%10;
+   const remapped=rowTable[shade];
+   if(collapsed)value=remapped+10;
+   else{
+    const band=Math.trunc((value-10)/10);
+    value=band===ownBand?remapped:remapped+(band+1)*10;
+   }
+  }
+  out[i]=value;
+ }
+ cached={id:nextFurId++,pixels:sharedCopy(Uint8Array,out)};
+ byShape.set(key,cached);
+ return cached;
+}
+function readMemoryPixels(heap,mem){
+ if(nil(mem))return null;
+ const mHeap=nativeRuntimeMemoryFor(mem);
+ if(mHeap)return resolveBytes(mHeap,mHeap.readPointer(mem,4));
+ if(mem instanceof Uint8Array)return heap?resolveBytes(heap,heap.readPointer(mem,4)):null;
+ return mem?.field4 instanceof Uint8Array?mem.field4:null;
 }
 function extractTextureRecord(heap,texturePtr,furMap){
  if(nil(texturePtr))return -1;
@@ -366,28 +410,29 @@ function extractTextureRecord(heap,texturePtr,furMap){
  let texMeta=furPixelIds.get(tb);
  if(!texMeta){texMeta={id:nextFurId++};furPixelIds.set(tb,texMeta);}
  const texMetaId=texMeta.id,needBytes=stride*height;
+ // XTextureData embeds its raw source XMemory at +0x134..0x154 (pixels pointer at +0x138),
+ // while +0x154..0x17c holds 10 pointers to heap-allocated variant XMemory structs.
+ const rawPix=heap.readPointer(dataPtr,0x138)??dataPtr.field134?.field4;
+ const validRaw=rawPix instanceof Uint8Array&&rawPix.length>=needBytes?rawPix:null;
  if(!furMap.has(texMetaId)){
   const variants=new Array(11).fill(null);
-  const rawMem=heap.readPointer(dataPtr,0x134);
-  if(!nil(rawMem)){
-   const pix=heap.readPointer(rawMem,4);
-   if(pix instanceof Uint8Array&&pix.length>=needBytes)variants[10]=getSharedFurVariant(pix,needBytes);
-  }
+  if(validRaw)variants[10]=getSharedFurVariant(validRaw,needBytes);
   for(let v=0;v<10;v++){
    const mem=heap.readPointer(dataPtr,0x154+v*4);
-   if(nil(mem))continue;
-   const pix=heap.readPointer(mem,4);
+   const pix=readMemoryPixels(heap,mem);
    if(pix instanceof Uint8Array&&pix.length>=needBytes)variants[v]=getSharedFurVariant(pix,needBytes);
+   else if(validRaw)variants[v]=getSynthesizedFurVariant(validRaw,needBytes,collapseFlag,ownBand,v);
   }
   furMap.set(texMetaId,{id:texMetaId,width,height,stride,periodX,periodY,collapseFlag,ownBand,variants});
  }else{
   const entry=furMap.get(texMetaId);
+  if(!entry.variants[10]&&validRaw)entry.variants[10]=getSharedFurVariant(validRaw,needBytes);
   for(let v=0;v<10;v++){
    if(entry.variants[v])continue;
    const mem=heap.readPointer(dataPtr,0x154+v*4);
-   if(nil(mem))continue;
-   const pix=heap.readPointer(mem,4);
+   const pix=readMemoryPixels(heap,mem);
    if(pix instanceof Uint8Array&&pix.length>=needBytes)entry.variants[v]=getSharedFurVariant(pix,needBytes);
+   else if(validRaw)entry.variants[v]=getSynthesizedFurVariant(validRaw,needBytes,collapseFlag,ownBand,v);
   }
  }
  return texMetaId;
@@ -435,20 +480,29 @@ export function finalizeBallzScenePose(world,heap,actor,ballz,previous,current,b
   }
 
   const lineFuzz=new Array(8).fill(null);
+  const fuzzMem=nativeRuntimeMemoryFor(world.global6634a0)??heap;
+  const fuzzBytes=resolveBytes(heap,world.global6634a0);
+  if(!fuzzBytes)return null;
   for(let f=1;f<8;f++){
-   const ptr=heap.readPointer(world.global6634a0,f*12);
-   const cnt=nativeByteDataView(heap.bytes(world.global6634a0)).getInt32(f*12+4,true);
+   const ptr=fuzzMem.readPointer(world.global6634a0,f*12);
+   const cnt=nativeByteDataView(fuzzBytes).getInt32(f*12+4,true);
    if(!nil(ptr)&&cnt>0){
-    const b=heap.bytes(ptr);
-    lineFuzz[f]=new Int32Array(b.buffer,b.byteOffset,Math.min(cnt,b.byteLength>>2)).slice();
+    const b=resolveBytes(fuzzMem,ptr),n=Math.min(cnt,b.byteLength>>2),arr=new Int32Array(n),dv=nativeByteDataView(b);
+    for(let k=0;k<n;k++)arr[k]=dv.getInt32(k*4,true);
+    lineFuzz[f]=arr;
    }
   }
 
-  const shellBytes=typeof world.getShell==='function'?heap.bytes(world.getShell()):null;
-  const palette=heap.bytes(world.global662cd8).slice(0,1024);
-  const colorMap=heap.bytes(world.global663388).slice(0,256);
+  const shellObj=typeof world.getShlGlobals==='function'?world.getShlGlobals():(typeof world.getShell==='function'?world.getShell():null);
+  const shellHeap=shellObj?nativeRuntimeMemoryFor(shellObj):null;
+  const shellBytes=shellHeap?shellHeap.bytes(shellObj):null;
+  const paletteSrc=resolveBytes(heap,world.global662cd8);
+  const colorMapSrc=resolveBytes(heap,world.global663388);
+  if(!paletteSrc||paletteSrc.length<1024||!colorMapSrc||colorMapSrc.length<256)return null;
+  const palette=paletteSrc.slice(0,1024);
+  const colorMap=colorMapSrc.slice(0,256);
   const hex=world.nativeHexForPet?.(actor)??world.nativeHexOptions;
-  const transparent253=Boolean(hex?.enableTransparency)&&transparentNativeColor(palette,253);
+  const transparent253=Boolean(hex?.enableTransparency);
   const destView=new DataView(current.surfaceBefore.buffer,current.surfaceBefore.byteOffset,current.surfaceBefore.byteLength);
   const surfWidth=destView.getInt32(0x14,true),surfHeight=destView.getInt32(0x18,true),surfStride=destView.getInt32(0x1c,true);
 
@@ -499,7 +553,8 @@ export function createBallzScenePoseSender(){
     variantIds[v]=slot.id;
     if(!sentVariants.has(slot.id)){
      sentVariants.add(slot.id);
-     ((teach??={}).variants??=[]).push({id:slot.id,pixels:slot.pixels.slice()});
+     const shared=typeof SharedArrayBuffer==='function'&&slot.pixels.buffer instanceof SharedArrayBuffer;
+     ((teach??={}).variants??=[]).push({id:slot.id,pixels:shared?slot.pixels:slot.pixels.slice()});
     }
    }
    furRefs.push({id:fur.id,width:fur.width,height:fur.height,stride:fur.stride,periodX:fur.periodX,periodY:fur.periodY,collapseFlag:fur.collapseFlag,ownBand:fur.ownBand,variantIds});

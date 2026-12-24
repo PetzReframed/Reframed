@@ -3,7 +3,8 @@ import {fitOutdoorWeatherParticle} from './native-wide-weather.js';
 import {NATIVE_WEATHER_PARTICLE_TABLES,nativeWeatherParticleKind,createNativeWeatherParticles} from './native-weather-particles.js';
 import {NATIVE_WEATHER_SPRITE_TABLES,nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
+import {castNativeStartupAlpoSprite} from './native-pet-startup-world-references.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
 import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
 import {createNativePetUpdate} from './native-pet-update.js';
@@ -67,10 +68,49 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
  }
  // The output point's record is projected only for a falling particle (+3c75), the one path that passes it.
 // Port addition (Fast weather, native-weather-dormancy.js): an idle particle is offered for parking.
- function runParticle(actor){const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));particleBase(actor);const s=actor.execution;if(!s.flag3c75){heap.releaseStackStorage(raw);world.nativeWeatherDormancy?.observe(actor);return;}world.nativeWeatherDormancy?.active(actor);const output=createNativeHeapRecordViews(heap,raw).record(0,8);
+ const fastParticlePoint={field0:0,field4:0};
+ const PARTICLE_DRAW_FIELDS=Object.freeze([
+  'flag137','flag13c','field140','field144','field148','field14c','flag3665','field3b64',
+  'field3bb0','field3bb4','field3bb8','field3bbc','flag3bcc',
+ ]);
+ const midpoint=(a,b)=>{const sum=(a+b)|0;return ((sum-(sum>>31))|0)>>1;};
+ function fastParticleSetDrawPoint(actor,s,x,y){
+  if(!world.nativeWeatherDormancy?.enabled||world.dispatchNativeAlpoDrawPoint!==undefined||!nativeWeatherParticleKind(s.field0))return false;
+  if(!nativeHeapRecordHasDirectFields(s,PARTICLE_DRAW_FIELDS))return false;
+  const heap=nativeRuntimeMemoryFor(actor);if(!heap)return false;
+  const b=heap.bytes(actor);if(b.length<0x3c84||b[0x3665]!==0)return false;
+  const host=s.field3b64;
+  if(!nil(host)&&!nil(castNativeStartupAlpoSprite(host,()=>1)))return false;
+  const d=nativeByteDataView(b);
+  b[0x3bcc]=1;
+  d.setInt32(0x3bb0,0,true);d.setInt32(0x3bb4,0,true);d.setInt32(0x3bb8,0,true);d.setInt32(0x3bbc,0,true);
+  const left=d.getInt32(0x140,true),top=d.getInt32(0x144,true),right=d.getInt32(0x148,true),bottom=d.getInt32(0x14c,true);
+  const mx=midpoint(right,left),my=midpoint(bottom,top);
+  const dx=(x-mx)|0,dy=(y-my)|0;
+  const nl=(left+dx)|0,nt=(top+dy)|0,nr=(right+dx)|0,nb=(bottom+dy)|0;
+  d.setInt32(0x144,nt,true);d.setInt32(0x140,nl,true);d.setInt32(0x148,nr,true);d.setInt32(0x14c,nb,true);
+  b[0x137]=1;b[0x13c]=1;
+  const rx=midpoint(nr,nl),ry=midpoint(nb,nt);
+  world.noteWideRoomMove?.(actor,mx,my,rx,ry);
+  fastParticlePoint.field0=rx;fastParticlePoint.field4=ry;
+  return true;
+ }
+ function runParticle(actor){
+  particleBase(actor);const s=actor.execution;
+  if(!s.flag3c75){world.nativeWeatherDormancy?.observe(actor);return;}
+  world.nativeWeatherDormancy?.active(actor);
+  const fastPoint=Boolean(world.nativeWeatherDormancy?.enabled&&world.dispatchNativeAlpoDrawPoint===undefined&&nativeWeatherParticleKind(s.field0));
+  const heap=fastPoint?null:nativeRuntimeMemoryFor(actor);
+  const raw=fastPoint?null:heap.registerStackStorage(new Uint8Array(8));
+  const output=fastPoint?fastParticlePoint:createNativeHeapRecordViews(heap,raw).record(0,8);
   fitOutdoorWeatherParticle(actor,world);
-  if(s.field3c70<((s.field3c68+10)|0)){s.field3c70=(s.field3c70+s.field3c60)|0;if(Number(virtual(actor,s.field0,0x2b8,5))&255){const choice=(call('nextRandom')>>2)%2;s.field3c6c=(s.field3c6c+(choice?1:-1))|0;}virtual(actor,s.field0,0x38,output,s.field3c6c,s.field3c70);}
-  if(s.field3c70>=((s.field3c68+10)|0)){virtual(actor,s.field0,0x2e8);if(!s.flag3c74)s.flag3c75=0;}virtual(actor,s.field0,0x1f8);heap.releaseStackStorage(raw);
+  if(s.field3c70<((s.field3c68+10)|0)){
+   s.field3c70=(s.field3c70+s.field3c60)|0;
+   if(Number(virtual(actor,s.field0,0x2b8,5))&255){const choice=(call('nextRandom')>>2)%2;s.field3c6c=(s.field3c6c+(choice?1:-1))|0;}
+   if(!fastPoint||!fastParticleSetDrawPoint(actor,s,s.field3c6c,s.field3c70))virtual(actor,s.field0,0x38,output,s.field3c6c,s.field3c70);
+  }
+  if(s.field3c70>=((s.field3c68+10)|0)){virtual(actor,s.field0,0x2e8);if(!s.flag3c74)s.flag3c75=0;}virtual(actor,s.field0,0x1f8);
+  if(raw!==null)heap.releaseStackStorage(raw);
  }
  function runMaker(actor){base(actor);const s=actor.execution;if(s.flag3c6c&&!s.flag3c7c){s.field3c70=(s.field3c70+1)|0;if(s.field3c70>s.field3c74&&(Number(virtual(actor,s.field0,0x2e8))&255)){s.field3c70=0;virtual(actor,s.field0,0x2e0);}}}
  // Port addition (Fast weather): a particle with no input flag (+3667), no holder,

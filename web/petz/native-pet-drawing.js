@@ -1,7 +1,7 @@
 import {createNativeBallzDrawing} from './native-ballz-drawing.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
 
 //Pet Draw4d3400 -> ScriptSprite481bb0 -> Ballz459140. The clip and final
@@ -12,6 +12,14 @@ import {createNativeFrameReference} from './native-frame-reference.js';
 const RECT_ORDER=[0,8,4,12];
 // Frozen, so nativePlainHeapRecord keeps their layout keys.
 const AFTER_DRAW_POINTERS=Object.freeze([0x160,0x16c,0x18c,0x190,0x194,0x1a0,0x1c0,0x1c4]),VECTOR_POINTERS=Object.freeze([0]);
+const AFTER_DRAW_DIRECT_FIELDS=Object.freeze([
+ 'flag137','flag13c','field140','field144','field148','field14c','field150','field154','field158','field15c',
+ 'field160','field164','field16c','field170','field178','field17c','field180','field184','field188','field18c','field190',
+ 'field194','field198','field19c','field1a0','field1a4','field1a8','field1ac','field1b0','field1b4','field1b8','field1bc','field1c0','field1c4',
+]);
+const AFTER_DRAW_BOUNDS=[0x140,0x148,0x144,0x14c];
+const AFTER_DRAW_REGIONS=[[0x1ac,0x178],[0x1b0,0x17c],[0x1b8,0x184],[0x1b4,0x180],[0x1bc,0x188]];
+const AFTER_DRAW_RETIRED=[0x164,0x170,0x17c,0x180,0x184,0x188];
 // One DataView per checked byte array: a base allocation's bytes() is the
 // same array on every call, and a view over the same bytes reads and writes
 // the same DWORDs. bytes() itself still runs on every access.
@@ -66,8 +74,42 @@ export function createNativePetDrawing(world){
   if(wanted>count)bytes(vector.field0).fill(0,Math.imul(count,width)>>>0,Math.imul(wanted,width)>>>0);
   vector.field4=wanted;return vector;
  }
+ function fastAfterDrawRegions(memory,actor){
+  if(!actor||(typeof actor==='object'&&'backing' in actor))return false;
+  const exec=Object.getOwnPropertyDescriptor(actor,'execution')?.value;
+  if(!exec||!nativeHeapRecordHasDirectFields(exec,AFTER_DRAW_DIRECT_FIELDS))return false;
+  const span=nativeRuntimeSpan(actor);
+  if(!span||span.life.freed||span.memory!==memory||(span.backed&&span.held!==undefined)||span.offset!==0||span.length<0x1c8||span.bytes.length<0x1c8||!span.direct())return false;
+  const b=span.bytes,d=span.data;
+  if(d.getInt32(0x1c0,true)!==d.getInt32(0x18c,true)||d.getInt32(0x1c4,true)!==d.getInt32(0x190,true))return false;
+  const rects=d.getInt32(0x164,true),areas=d.getInt32(0x170,true);
+  if(rects<0||areas<0||rects>d.getInt32(0x19c,true)||areas>d.getInt32(0x1a8,true))return false;
+  let rectSrcBytes=null,rectDstBytes=null,areaSrcBytes=null,areaDstBytes=null;
+  if(rects>0){
+   const rs=memory.readPointer(actor,0x160),rd=memory.readPointer(actor,0x194);
+   if(!rs||!rd||nativeRuntimeMemoryFor(rs)!==memory||nativeRuntimeMemoryFor(rd)!==memory)return false;
+   rectSrcBytes=memory.bytes(rs);rectDstBytes=memory.bytes(rd);
+   if(rectSrcBytes.length<rects*16||rectDstBytes.length<rects*16||rectSrcBytes.buffer===rectDstBytes.buffer)return false;
+  }
+  if(areas>0){
+   const as=memory.readPointer(actor,0x16c),ad=memory.readPointer(actor,0x1a0);
+   if(!as||!ad||nativeRuntimeMemoryFor(as)!==memory||nativeRuntimeMemoryFor(ad)!==memory)return false;
+   areaSrcBytes=memory.bytes(as);areaDstBytes=memory.bytes(ad);
+   if(areaSrcBytes.length<areas*4||areaDstBytes.length<areas*4||areaSrcBytes.buffer===areaDstBytes.buffer)return false;
+  }
+  b[0x137]=0;b[0x13c]=0;
+  for(const o of AFTER_DRAW_BOUNDS)d.setInt32(o+0x10,d.getInt32(o,true),true);
+  if(rects>0)setBytes.call(rectDstBytes,rectSrcBytes.subarray(0,rects*16),0);
+  d.setInt32(0x198,rects,true);
+  if(areas>0)setBytes.call(areaDstBytes,areaSrcBytes.subarray(0,areas*4),0);
+  d.setInt32(0x1a4,areas,true);
+  for(const [to,from] of AFTER_DRAW_REGIONS)d.setInt32(to,d.getInt32(from,true),true);
+  for(const o of AFTER_DRAW_RETIRED)d.setInt32(o,0,true);
+  return true;
+ }
  function afterDrawRegions(actor){
   const memory=nativeRuntimeMemoryFor(actor);if(!memory)fail('actual actor bytes');
+  if(fastAfterDrawRegions(memory,actor))return;
   // The fresh projections' records, reused while they still match one
   // (nativePlainHeapRecord). The two vectors' ranges hold one pointer slot each.
   const s=nativePlainHeapRecord(memory,actor,0,0x1c8,AFTER_DRAW_POINTERS),rectangles=nativePlainHeapRecord(memory,actor,0x194,12,VECTOR_POINTERS),areas=nativePlainHeapRecord(memory,actor,0x1a0,12,VECTOR_POINTERS);

@@ -30,7 +30,7 @@ import {nativeAdoptionBackgroundKind} from './native-adoption-background-constru
 import {createNativeAdoptionBackgroundDrawing} from './native-adoption-background-drawing.js';
 import { createNativePetDrawing } from './native-pet-drawing.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
-import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews, nativePlainHeapRecord, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
@@ -69,6 +69,33 @@ export function createNativeWorldFrameActorDrawing(world) {
     for (const n of pointers) views.pointers.add(offset + n);
     return views.record(offset, length);
   }
+  const boundsRecords = new WeakMap();
+  function actorBounds(memory, actor) {
+    const span = !actor || (typeof actor === 'object' && 'backing' in actor) ? null : nativeRuntimeSpan(actor);
+    if (!span || span.life.freed || span.memory !== memory || (span.backed && span.held !== undefined) || span.offset !== 0 || span.length < 0x150 || !span.direct()) {
+      return record(actor, 0x140, 16);
+    }
+    let cached = boundsRecords.get(actor);
+    if (!cached || cached.memory !== memory) {
+      cached = { memory, rect: record(actor, 0x140, 16) };
+      boundsRecords.set(actor, cached);
+    }
+    return cached.rect;
+  }
+  function directRegionRows(memory, region) {
+    if (!nativeHeapRecordHasDirectFields(region, REGION_FIELDS)) return null;
+    const regSpan = nativeRuntimeSpan(region);
+    if (!regSpan || regSpan.life.freed || regSpan.memory !== memory || !regSpan.direct() || regSpan.length < 0x30 || regSpan.offset + 0x30 > regSpan.bytes.length) return null;
+    if (!nil(region.field2c)) return null;
+    const n = regSpan.data.getInt32(regSpan.offset + 4, true);
+    if (n <= 0) return { count: 0, data: null, offset: 0 };
+    const rows = region.field0;
+    if (!ArrayBuffer.isView(rows) || 'backing' in rows) return null;
+    const rowsSpan = nativeRuntimeSpan(rows);
+    const need = Math.imul(n, 16);
+    if (!rowsSpan || rowsSpan.life.freed || rowsSpan.memory !== memory || !rowsSpan.direct() || rowsSpan.length < need || rowsSpan.offset + need > rowsSpan.bytes.length) return null;
+    return { count: n, data: rowsSpan.data, offset: rowsSpan.offset };
+  }
   let petDrawing;
   const drawings = new Map();
   function virtual(receiver, table, slot, ...args) {
@@ -101,60 +128,160 @@ export function createNativeWorldFrameActorDrawing(world) {
   }
   function draw(_renderer, actor, destination, region, shadeWeather) {
     const memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual actor backing');
-    // state and dirty are read here only: the fresh projections' records,
-    // reused while they still match one. bounds is passed on to +74.
-    const state = nativePlainHeapRecord(memory, actor, 0, 0x18c, STATE_POINTERS), bounds = wideBeachWaveBounds(world,actor,wideDoorBounds(world,actor,record(actor, 0x140, 16))), dirty = wideBeachWaveBounds(world,actor,nativePlainHeapRecord(memory, actor, 0x17c, 16));
+    const span = !actor || (typeof actor === 'object' && 'backing' in actor) ? null : nativeRuntimeSpan(actor);
+    const directSpan = span && !span.life.freed && span.memory === memory && (!span.backed || span.held === undefined) && span.offset === 0 && span.length >= 0x18c && span.bytes.length >= 0x18c && span.direct() ? span : null;
+    const state = directSpan ? null : nativePlainHeapRecord(memory, actor, 0, 0x18c, STATE_POINTERS);
+    const bounds = wideBeachWaveBounds(world,actor,wideDoorBounds(world,actor,actorBounds(memory, actor)));
+    const rawDirty = directSpan
+      ? { field0: directSpan.data.getInt32(0x17c, true), field4: directSpan.data.getInt32(0x180, true), field8: directSpan.data.getInt32(0x184, true), fieldc: directSpan.data.getInt32(0x188, true) }
+      : nativePlainHeapRecord(memory, actor, 0x17c, 16);
+    const dirty = wideBeachWaveBounds(world,actor,rawDirty);
+    const getTable = directSpan ? () => memory.readPointer(actor, 0) : () => state.field0;
+    const getFlag13c = directSpan ? () => directSpan.bytes[0x13c] : () => state.flag13c;
+    const getField138 = directSpan ? () => directSpan.data.getInt32(0x138, true) : () => state.field138;
+    const getFlag137 = directSpan ? () => directSpan.bytes[0x137] : () => state.flag137;
     const scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
     if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
-    // Both frame rectangles are records over the one fresh frame: one set of
-    // views serves them (record() would build a second for the same frame).
-    const stack = memory.registerStackStorage(scratch), frameMemory = nativeRuntimeMemoryFor(stack); if (!frameMemory) fail('actual heap storage');
-    const frame = createNativeHeapRecordViews(frameMemory, stack), combined = frame.record(0, 16), clipped = frame.record(16, 16);
+    const fastWeatherClip = Boolean(world.nativeWeatherDormancy?.enabled && world.invokeNativeFramePublicationVirtual === undefined &&
+      world.drawNativeBitmap === undefined && world.drawNativeBitmapSpriteClipped === undefined && world.blitNativeBitmapSpriteFrame === undefined);
+    let stack = null, combined = null, clipped = null;
+    let c0 = 0, c4 = 0, c8 = 0, cc = 0;
+    const plainCombined = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+    const plainClipped = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+    function ensureStackFrame() {
+      if (stack !== null) return;
+      stack = memory.registerStackStorage(scratch);
+      const frameMemory = nativeRuntimeMemoryFor(stack); if (!frameMemory) fail('actual heap storage');
+      const frame = createNativeHeapRecordViews(frameMemory, stack);
+      combined = frame.record(0, 16); clipped = frame.record(16, 16);
+      combined.field0 = c0; combined.field4 = c4; combined.field8 = c8; combined.fieldc = cc;
+    }
     let snapshot;
-    const paint = clip => {
-      snapshot?.();snapshot=null;
-      const finishFixture=shadeWeather?.beforeFixture(state.field0,clip);
-      virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
+    const paintRect = (rect, isCombined) => {
+      snapshot?.(); snapshot = null;
+      const table = getTable();
+      let clipArg;
+      if (fastWeatherClip && nativeWeatherParticleKind(table)) {
+        clipArg = rect;
+      } else {
+        ensureStackFrame();
+        if (isCombined) clipArg = combined;
+        else {
+          clipped.field0 = rect.field0; clipped.field4 = rect.field4;
+          clipped.field8 = rect.field8; clipped.fieldc = rect.fieldc;
+          clipArg = clipped;
+        }
+      }
+      const finishFixture = shadeWeather?.beforeFixture(table, clipArg, bounds);
+      virtual(actor, table, 0x74, clipArg, bounds, destination, 0);
       finishFixture?.();
     };
     try {
-      combined.field0 = combined.field4 = combined.field8 = combined.fieldc = 0;
-      if (!empty(bounds)) copy(combined, bounds);
-      if (!empty(dirty)) {
-        if (empty(combined)) copy(combined, dirty);
+      const b0 = bounds.field0, b4 = bounds.field4, b8 = bounds.field8, bc = bounds.fieldc;
+      const d0 = dirty.field0, d4 = dirty.field4, d8 = dirty.field8, dc = dirty.fieldc;
+      const bEmpty = b0 === 0 && b8 === 0 && b4 === 0 && bc === 0;
+      const dEmpty = d0 === 0 && d8 === 0 && d4 === 0 && dc === 0;
+      if (!bEmpty) { c0 = b0; c4 = b4; c8 = b8; cc = bc; }
+      if (!dEmpty) {
+        if (bEmpty) { c0 = d0; c4 = d4; c8 = d8; cc = dc; }
         else {
-          combined.field0 = Math.min(combined.field0, dirty.field0); combined.field4 = Math.min(combined.field4, dirty.field4);
-          combined.field8 = Math.max(combined.field8, dirty.field8); combined.fieldc = Math.max(combined.fieldc, dirty.fieldc);
+          c0 = Math.min(c0, d0); c4 = Math.min(c4, d4);
+          c8 = Math.max(c8, d8); cc = Math.max(cc, dc);
         }
       }
+      plainCombined.field0 = c0; plainCombined.field4 = c4; plainCombined.field8 = c8; plainCombined.fieldc = cc;
       // Presentation-only observer (in-between frames): reads pixels and bounds.
       const motion = world.nativeFrameMotion;
       if (motion) {
         const beforeClip = motion.beforeClip;
         if (beforeClip && beforeClip===motion.before && nativeHeapRecordHasDirectFields(region,REGION_FIELDS)) {
-          snapshot=beforeClip.call(motion,actor,destination,combined,scratch);
-        } else motion.before(actor,destination,combined);
+          snapshot=beforeClip.call(motion,actor,destination,plainCombined,scratch);
+        } else {
+          ensureStackFrame();
+          motion.before(actor,destination,combined);
+        }
       }
-      if (state.flag13c !== 0) paint(combined);
-      else for (let i = 0; i < count(region,snapshot); i++) {
-        const r = at(region, i,snapshot);
-        if (combined.field0 < r.field8 && combined.field4 < r.fieldc && combined.field8 > r.field0 && combined.fieldc > r.field4) {
-          clipped.field0 = Math.max(combined.field0, r.field0); clipped.field4 = Math.max(combined.field4, r.field4);
-          clipped.field8 = Math.min(combined.field8, r.field8); clipped.fieldc = Math.min(combined.fieldc, r.fieldc);
-        } else clipped.field0 = clipped.field4 = clipped.field8 = clipped.fieldc = 0;
-        if (empty(clipped)) continue;
-        if (state.field138 !== 0 || equal(clipped, combined)) { paint(combined); break; }
-        paint(clipped);
+      if (getFlag13c() !== 0) paintRect(plainCombined, true);
+      else {
+        let fast = directRegionRows(memory, region);
+        if (fast !== null) {
+          if (!(c0 === 0 && c8 === 0 && c4 === 0 && cc === 0)) {
+            for (let i = 0; i < fast.count; i++) {
+              const off = fast.offset + (i << 4);
+              const r0 = fast.data.getInt32(off, true), r4 = fast.data.getInt32(off + 4, true), r8 = fast.data.getInt32(off + 8, true), rc = fast.data.getInt32(off + 12, true);
+              if (!(c0 < r8 && c4 < rc && c8 > r0 && cc > r4)) continue;
+              const l0 = c0 > r0 ? c0 : r0, l4 = c4 > r4 ? c4 : r4, l8 = c8 < r8 ? c8 : r8, lc = cc < rc ? cc : rc;
+              if (l0 === 0 && l8 === 0 && l4 === 0 && lc === 0) continue;
+              if (getField138() !== 0 || (l0 === c0 && l4 === c4 && l8 === c8 && lc === cc)) { paintRect(plainCombined, true); break; }
+              plainClipped.field0 = l0; plainClipped.field4 = l4; plainClipped.field8 = l8; plainClipped.fieldc = lc;
+              paintRect(plainClipped, false);
+              fast = directRegionRows(memory, region);
+              if (fast === null) {
+                ensureStackFrame();
+                for (let j = i + 1; j < count(region, snapshot); j++) {
+                  const r = at(region, j, snapshot);
+                  if (combined.field0 < r.field8 && combined.field4 < r.fieldc && combined.field8 > r.field0 && combined.fieldc > r.field4) {
+                    clipped.field0 = Math.max(combined.field0, r.field0); clipped.field4 = Math.max(combined.field4, r.field4);
+                    clipped.field8 = Math.min(combined.field8, r.field8); clipped.fieldc = Math.min(combined.fieldc, r.fieldc);
+                  } else clipped.field0 = clipped.field4 = clipped.field8 = clipped.fieldc = 0;
+                  if (empty(clipped)) continue;
+                  if (getField138() !== 0 || equal(clipped, combined)) { paintRect(plainCombined, true); break; }
+                  paintRect(clipped, false);
+                }
+                break;
+              }
+            }
+          }
+        } else {
+          ensureStackFrame();
+          for (let i = 0; i < count(region,snapshot); i++) {
+            const r = at(region, i,snapshot);
+            if (combined.field0 < r.field8 && combined.field4 < r.fieldc && combined.field8 > r.field0 && combined.fieldc > r.field4) {
+              clipped.field0 = Math.max(combined.field0, r.field0); clipped.field4 = Math.max(combined.field4, r.field4);
+              clipped.field8 = Math.min(combined.field8, r.field8); clipped.fieldc = Math.min(combined.fieldc, r.fieldc);
+            } else clipped.field0 = clipped.field4 = clipped.field8 = clipped.fieldc = 0;
+            if (empty(clipped)) continue;
+            if (getField138() !== 0 || equal(clipped, combined)) { paintRect(plainCombined, true); break; }
+            paintRect(clipped, false);
+          }
+        }
       }
-      motion?.after(actor, destination, combined, bounds);
+      motion?.after(actor, destination, combined ?? plainCombined, bounds);
       const field=outdoorWeatherField(actor);
       if(field?.wide&&field.actor.execution.flag3c75&&world.wideRoomActive?.()){
         const top=bounds.field4,bottom=bounds.fieldc;
         forWideWeatherCopies(actor,bounds,dx=>{
           const copy={field0:bounds.field0+dx,field4:top,field8:bounds.field8+dx,fieldc:bottom};
           // Publication has already added this moving actor's translated footprint.
-          if(state.flag137&&(state.field138||state.flag13c)){
+          if(getFlag137()&&(getField138()||getFlag13c())){
             drawProjectedWeatherSprite(world,actor,copy,copy,destination);return;
+          }
+          let fast=directRegionRows(memory,region);
+          if(fast!==null){
+            for(let i=0;i<fast.count;i++){
+              const off=fast.offset+(i<<4);
+              const r0=fast.data.getInt32(off,true),r4=fast.data.getInt32(off+4,true),r8=fast.data.getInt32(off+8,true),rc=fast.data.getInt32(off+12,true);
+              const l=copy.field0>r0?copy.field0:r0,t=top>r4?top:r4;
+              const right=copy.field8<r8?copy.field8:r8,b=bottom<rc?bottom:rc;
+              if(right<=l||b<=t)continue;
+              if(getField138()||getFlag13c()){
+                drawProjectedWeatherSprite(world,actor,copy,copy,destination);break;
+              }
+              drawProjectedWeatherSprite(world,actor,{field0:l,field4:t,field8:right,fieldc:b},copy,destination);
+              fast=directRegionRows(memory,region);
+              if(fast===null){
+                for(let j=i+1;j<count(region);j++){
+                  const r=at(region,j);
+                  const l2=Math.max(copy.field0,r.field0),t2=Math.max(top,r.field4);
+                  const r2=Math.min(copy.field8,r.field8),b2=Math.min(bottom,r.fieldc);
+                  if(r2<=l2||b2<=t2)continue;
+                  if(getField138()||getFlag13c()){drawProjectedWeatherSprite(world,actor,copy,copy,destination);break;}
+                  drawProjectedWeatherSprite(world,actor,{field0:l2,field4:t2,field8:r2,fieldc:b2},copy,destination);
+                }
+                break;
+              }
+            }
+            return;
           }
           for(let i=0;i<count(region);i++){
             const r=at(region,i);
@@ -163,17 +290,19 @@ export function createNativeWorldFrameActorDrawing(world) {
             if(right<=l||b<=t)continue;
             // Like the native actor, moving drops repaint their whole footprint.
             // Each projection has no simulation or motion-history owner of its own.
-            if(state.field138||state.flag13c){
+            if(getField138()||getFlag13c()){
               drawProjectedWeatherSprite(world,actor,copy,copy,destination);break;
             }
             drawProjectedWeatherSprite(world,actor,{field0:l,field4:t,field8:right,fieldc:b},copy,destination);
           }
         });
       }
-      virtual(actor, state.field0, 0x50);
-      memory.releaseStackStorage(stack);
+      if (world.invokeNativeFramePublicationVirtual !== undefined) ensureStackFrame();
+      virtual(actor, getTable(), 0x50);
+      if (stack !== null) memory.releaseStackStorage(stack);
     } catch (error) {
-      if (Number.isInteger(error?.nativeCode)) memory.releaseStackStorage(stack);
+      if (Number.isInteger(error?.nativeCode)) { if (stack !== null) memory.releaseStackStorage(stack); }
+      else if (stack === null) { stack = memory.registerStackStorage(scratch); }
       throw error;
     }
   }

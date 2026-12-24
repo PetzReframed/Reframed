@@ -22,8 +22,8 @@ The kernels are written in AssemblyScript (`wasm/native-wasm-kernels.ts`). `npm 
 [browser dependencies](../../setup/browser-dependencies.md#build-tools-development-only)) compiles two committed
 modules:
 
-- `web/petz/native-wasm-kernels.wasm`, with SIMD (3,469 bytes);
-- `web/petz/native-wasm-kernels-scalar.wasm`, without SIMD (1,199 bytes).
+- `web/petz/native-wasm-kernels.wasm`, with SIMD (5,200 bytes)
+- `web/petz/native-wasm-kernels-scalar.wasm`, without SIMD (2,055 bytes)
 
 Serving the game needs no build step. The build is reproducible: a rebuild gives the same bytes.
 `server/shared/server.py` serves both modules as `application/wasm`. `web/petz/native-wasm-kernels.js` fetches each
@@ -76,6 +76,12 @@ Each module exports its kernels and its own non-shared scratch memory, starting 
   vector test and rotates moving groups across four lanes. Verified against the JavaScript loops across seeded
   differential cases in [perf-phase4-arena-wasm.test.mjs](../../../tests/petz/perf-phase4-arena-wasm.test.mjs) and
   [native-pose-raw-paths.test.mjs](../../../tests/petz/native-pose-raw-paths.test.mjs).
+- `shadeWeatherStormRect` and `shadeWeatherFogRect`: the outdoor thunderstorm and drifting-fog rectangle shaders in
+  [native-rare-weather-drawing.js](../../../web/petz/native-rare-weather-drawing.js). The host precomputes per-row
+  storm weights or 32-pixel fog grid opacities once per tick and runs four-pixel `i32x4` SIMD (or scalar) fixed-point
+  blends across clipped or strided BGR spans, including pre-fixture background comparison for transparent scenery
+  holes. Verified byte-for-byte against the JavaScript reference across top-down and bottom-up surfaces in
+  [perf-phase5-weather-and-publication.test.mjs](../../../tests/petz/perf-phase5-weather-and-publication.test.mjs).
 
 Both kernels have a SIMD body and a scalar tail. The SIMD body does four pixels per step: one 16-byte load, then
 swizzles. A host without SIMD gets the scalar module. A host without WebAssembly gets `null` and the original JS

@@ -5,9 +5,10 @@ import {runSavedPetWorldOriginal,createNativeShellMessageWindow} from './native-
 import {BUILT_PETS} from './native-built-pet-fixture.js';
 import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
 import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/browser-system-time.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-frames.js';
-import {compileBallzScenePrimitives,evaluateBallzScenePoseCpu,createBallzScenePoseSender,createBallzScenePoseReceiver} from '../../web/petz/browser-scene-display-list.js';
+import {snapshotBallzSceneBeforeDraw,finalizeBallzScenePose,compileBallzScenePrimitives,evaluateBallzScenePoseCpu,createBallzScenePoseSender,createBallzScenePoseReceiver} from '../../web/petz/browser-scene-display-list.js';
 import {composeBrowserFramePoses,higherBrowserPoseErases} from '../../web/petz/browser-frame-motion.js';
 import {browserFrameGpuPoseDraws} from '../../web/petz/browser-frame-gpu.js';
 
@@ -192,5 +193,89 @@ test('Ballz display-list compiler and integer rasterizer match native Petz 5 Bal
  if(checkedPoses===0)return; // Asset-free environment skipped runSavedPetWorldOriginal cleanly.
  assert.ok(zeroHeapSnapshots>0,'captured display-list poses without heap cloning');
  assert.ok(checkedPhases>=15,`verified ${checkedPhases} real Petz 5 pose phases byte-for-byte`);
+});
+
+test('finalizeBallzScenePose supports unowned browser global byte views and embedded XTextureData source XMemory',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const offsetsStorage=heap.registerStaticStorage(new Uint8Array(8*12));
+ for(let f=0;f<8;f++){
+  const vec=heap.registerStaticStorage(new Uint8Array(8385));
+  heap.writePointer(offsetsStorage,f*12,vec);
+ }
+ const fuzzStorage=heap.registerStaticStorage(new Uint8Array(8*12));
+ const world={
+  ...heap.hostServices,
+  // Browser worker leaves these globals as plain unowned Uint8Array views.
+  global663530:new Uint8Array(8385).fill(4),
+  global663328:offsetsStorage,
+  global6634a0:fuzzStorage,
+  global662cd8:new Uint8Array(1024).fill(80),
+  global663388:Uint8Array.from({length:256},(_,i)=>i),
+  nativeHexOptions:{enableTransparency:true,texturedIrises:true},
+ };
+ const dest=heap.registerStaticStorage(new Uint8Array(0xa4));
+ const destDv=new DataView(dest.buffer);
+ heap.writePointer(dest,0,{address:0x5aa34c});
+ destDv.setInt32(8,24,true);destDv.setInt32(0x14,64,true);destDv.setInt32(0x18,64,true);destDv.setInt32(0x1c,192,true);
+
+ const model=heap.registerStaticStorage(new Uint8Array(0x1ea70));
+ const md=new DataView(model.buffer);
+ md.setInt32(0x74,0,true); // valid category 0
+ md.setInt32(0x8a0,-1,true);md.setInt32(0x8a4,-1,true);
+ md.setInt32(0x8a8,-1,true);md.setInt32(0x8ac,-1,true);
+ md.setInt32(0xd7d4,25,true);
+ md.setInt32(0xefd4,-1,true);
+
+ // XTexture (0x144 bytes) -> XTextureData (0x184 bytes) with embedded XMemory at +0x134 (vtable) and raw pixels at +0x138,
+ // while +0x154..0x17c remain unbuilt (null) until synthesized.
+ const rawFurPixels=heap.registerStaticStorage(new Uint8Array(64));
+ for(let i=0;i<64;i++)rawFurPixels[i]=10+(i%20);
+ const texData=heap.registerStaticStorage(new Uint8Array(0x184));
+ const tdd=new DataView(texData.buffer);
+ heap.writePointer(texData,0,{address:0x5ab52c});
+ heap.writePointer(texData,0x134,{address:0x5aa328});
+ heap.writePointer(texData,0x138,rawFurPixels);
+ tdd.setInt32(0x17c,8,true);tdd.setInt32(0x180,8,true);
+
+ const tex=heap.registerStaticStorage(new Uint8Array(0x144));
+ const td=new DataView(tex.buffer);
+ heap.writePointer(tex,0,{address:0x5ab550});
+ td.setInt32(12,8,true);td.setInt32(16,8,true);td.setInt32(20,8,true);
+ td.setInt32(0x120,-1,true);
+ heap.writePointer(tex,0x134,texData);
+
+ const texList=heap.registerStaticStorage(new Uint8Array(4));
+ heap.writePointer(texList,0,tex);
+
+ const ballzBytes=heap.registerStaticStorage(new Uint8Array(0xb220));
+ const ballz=Object.assign(ballzBytes,{field184:model,field150:1,field10c0:0,field10dc:texList,field9cc:new Int32Array(0)});
+ const state=heap.registerStaticStorage(new Uint8Array(0x134));
+ const stateDv=new DataView(state.buffer);
+ stateDv.setInt32(0xf8,64,true);stateDv.setInt32(0xfc,64,true);
+
+ const before=snapshotBallzSceneBeforeDraw(world,heap,ballz,dest,state);
+ assert.ok(before,'snapshotBallzSceneBeforeDraw succeeds with unowned globals');
+ const snap={
+  bounds:{field0:10,field4:10,field8:26,fieldc:26},
+  frame:new Uint8Array(0x550),
+  points:new Uint8Array(10),
+  state:state.slice(),
+  count:1,
+  draws:[1],
+  surfaceBefore:dest.slice(),
+  ox:0,oy:0,
+ };
+ new DataView(snap.frame.buffer).setInt16(0x144,3,true);
+ const pose=finalizeBallzScenePose(world,heap, {execution:{}},ballz,snap,snap,before);
+ assert.ok(pose,'finalizeBallzScenePose succeeds and synthesizes unbuilt fur shade variants');
+ assert.equal(pose.transparent253,true);
+ assert.equal(pose.furs.length,1);
+ assert.equal(pose.furs[0].variants.filter(Boolean).length,11);
+
+ const packed=createBallzScenePoseSender()(pose);
+ const unpacked=createBallzScenePoseReceiver()(packed);
+ assert.equal(unpacked.furs[0].variants.filter(Boolean).length,11);
+ const compiled=compileBallzScenePrimitives(unpacked,0.5);
+ assert.ok(compiled&&compiled.primCount>0);
 });
 

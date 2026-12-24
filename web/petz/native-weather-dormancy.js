@@ -50,9 +50,20 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   const parked = new Map(), idle = new WeakMap(), falling = new WeakMap();
   const view = actor => parked.get(actor)?.data ?? falling.get(actor);
   const screen = () => {
-    const shell = world.getShlGlobals?.(), r = shell?.field2ac;
-    if (!r) return null;
-    return {left: r.field0 ?? r.left, top: r.field4 ?? r.top, right: r.field8 ?? r.right, bottom: r.fieldc ?? r.bottom};
+    const shell = world.getShlGlobals?.();
+    if (!shell) return null;
+    const heap = nativeRuntimeMemoryFor(shell);
+    if (heap) {
+      const b = heap.bytes(shell);
+      if (b.length >= 0x2bc) {
+        const d = nativeByteDataView(b);
+        return {left: d.getInt32(0x2ac, true), top: d.getInt32(0x2b0, true), right: d.getInt32(0x2b4, true), bottom: d.getInt32(0x2b8, true)};
+      }
+    }
+    const r = shell.field2ac;
+    if (r && typeof r === 'object') return {left: r.field0 ?? r.left, top: r.field4 ?? r.top, right: r.field8 ?? r.right, bottom: r.fieldc ?? r.bottom};
+    if (Number.isInteger(r)) return {left: r, top: shell.field2b0, right: shell.field2b4, bottom: shell.field2b8};
+    return null;
   };
   // The fixed point of the skipped passes, read from the particle's bytes.
   function settled(actor) {
@@ -86,8 +97,8 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     // DWORD 57 is each state's own reference list: both empty, nothing to copy.
     for (let i = 0; i < BALL_STATE_DWORDS; i++) if (i !== 1 && i !== 57 && I(BALL_STATE + i * 4) !== I(NEXT_BALL_STATE + i * 4)) return 'ball state';
     for (const list of [memory.readPointer(actor, BALL_STATE + 0xe4), memory.readPointer(actor, NEXT_BALL_STATE + 0xe4)]) if (list?.field4 !== 0) return 'ball state';
-    // Nothing to draw: an empty rectangle, or one off the screen.
-    if (left < right && top < bottom) {
+    // Nothing to draw: an empty rectangle, one off the screen, or an idle widescreen particle (+74 skips !+3c75).
+    if (left < right && top < bottom && !world.wideRoomActive?.()) {
       const r = screen(); if (!r) return 'visible';
       if (left < r.right && top < r.bottom && right > r.left && bottom > r.top) return 'visible';
     }

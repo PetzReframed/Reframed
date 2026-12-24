@@ -489,7 +489,8 @@ export function createNativeCaseConnectedGrid(world){
   if(width<9||height<7)return;
   const spritePaletteFn=world.getNativeTextureSpritePaletteEntries===undefined?world.getPaletteEntries:world.getNativeTextureSpritePaletteEntries;
   const spritePaletteHandle=world.nativeTextureSpritePalette===undefined?world.global6626a8:world.nativeTextureSpritePalette;
-  const canCache=world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined&&world.blitNativeBitmapDib===undefined&&typeof spritePaletteFn==='function'&&spritePaletteHandle!==undefined&&typeof spritePaletteHandle!=='boolean';
+  const pitch=(width+1)*3,scratchBytes=pitch*(height+1);
+  const canCache=scratchBytes<=GRID_SCRATCH_LIMIT&&world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined&&world.blitNativeBitmapDib===undefined&&typeof spritePaletteFn==='function'&&spritePaletteHandle!==undefined&&typeof spritePaletteHandle!=='boolean';
   const spriteEntry=canCache?findCaseSpriteEntry(film,frame):null,encoded=spriteEntry?.field8,descriptors=spriteEntry?.field18,paletteHash=canCache?optionalDibPaletteHash(world):-1;
   if(canCache&&spriteEntry&&encoded instanceof Uint8Array&&descriptors instanceof Uint8Array&&paletteHash>=0){
    const cached=caseButtDCache.get(film);
@@ -497,7 +498,7 @@ export function createNativeCaseConnectedGrid(world){
     return {fill:[...cached.fill],edge:[...cached.edge],glyph:[255,255,255],shadow:[13,47,63]};
    }
   }
-  const pitch=(width+1)*3,spares=casePixelSpares(world),data=takeCasePixels(spares,GRID_SCRATCH,pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
+  const spares=casePixelSpares(world),data=takeCasePixels(spares,GRID_SCRATCH,scratchBytes),area={field0:0,field4:0,field8:width,fieldc:height};
   try{
    drawCaseScratchFrame(world,film,frame,width,height,pitch,data,area);
    const sample=(x,y)=>Array.from(data.subarray((height-y)*pitch+x*3,(height-y)*pitch+x*3+3));

@@ -49,7 +49,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  // can supply continuity across the header and both intermediate phases.
  // Diagnostics can keep an entry (and its previous/current snapshots) and
  // change coordinates even after the next capture. These sets retain neither.
- const continuousPairs=new WeakSet(),privateLocalSnapshots=new WeakSet(),exposed=new WeakSet();
+ const continuousPairs=new WeakSet(),privateLocalSnapshots=new WeakSet(),exposed=new WeakSet(),sceneUnsupportedActors=new WeakSet(),sceneFailures=new WeakMap();
  let hasExposedSnapshots=false,inspectedActors;
  let privateWorkerCoordinates,reusableCoordinates;
  const nativeSlice=Uint8Array.prototype.slice,nativeSet=Uint8Array.prototype.set,nativeSubarray=Uint8Array.prototype.subarray;
@@ -224,7 +224,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;
   if(count<=0||count>MAX_BALLS||!points)return;
   const surfaceBefore=heap.bytes(destination).slice(),m=mapping(destination,surfaceBefore);if(!m)return;
-  const sceneBefore=scenePosesActive&&!hasExposedSnapshots&&!inspectedActors?.has(actor)
+  const sceneBefore=scenePosesActive&&!hasExposedSnapshots&&!inspectedActors?.has(actor)&&!sceneUnsupportedActors.has(actor)
    ?snapshotBallzSceneBeforeDraw(world,heap,ballz,destination,state):null;
   // The replica has one palette. Repaint multi-palette outfits with the local pose renderer.
   const away=!sceneBefore&&!world.nativePetPalettes?.parts&&remote?.wants(actor,ballz)===true;
@@ -280,6 +280,12 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
     const entry=poses.get(actor);
     if(entry?.previous&&continuous(entry.previous,snapshot)){
      snapshot.scenePose=finalizeBallzScenePose(world,heap,actor,snapshot.ballz,entry.previous,snapshot,snapshot.sceneBefore);
+     if(snapshot.scenePose)sceneFailures.delete(actor);
+     else{
+      const fails=(sceneFailures.get(actor)??0)+1;
+      sceneFailures.set(actor,fails);
+      if(fails>=3)sceneUnsupportedActors.add(actor);
+     }
     }
    }
    snapshot.sceneBefore=null;

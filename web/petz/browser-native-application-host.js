@@ -4,10 +4,11 @@
 // remote calls. Canvas pixels arrive as bitmaps and are shown by the frame
 // presenter at the next animation frame. snapshot() returns the worker's most
 // recent published snapshot (at most about one update old).
-import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD,BROWSER_REMOTE_STATE_WORD,BROWSER_REMOTE_TICK_WORD,BROWSER_REMOTE_CAR_WORD} from './browser-remote-channel.js';
+import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserRemoteChannelAvailable,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD} from './browser-remote-channel.js';
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFrameDisplay} from './browser-frame-display.js';
 import {applyBrowserFrameWrites} from './browser-frame-writes.js';
+import {createBallzScenePoseReceiver} from './browser-scene-display-list.js';
 import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
 import {createBrowserBallzPoseWorker} from './browser-ballz-pose-link.js';
 import {browserPictureKeepSlots} from '../shared/browser-picture-codec-slots.js';
@@ -40,7 +41,7 @@ export function mirrorBrowserFocus(document,word){
 // started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
 // port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map(),copies=new Map();let channel=null,refreshAudioState=null,refreshFocus=null;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map(),copies=new Map(),unpackScenePose=createBallzScenePoseReceiver();let channel=null,refreshAudioState=null,refreshFocus=null;
  let poseWorker=null,poseAsked=false,disposed=false;
  function endPoseWorker(){const owned=poseWorker;poseWorker=null;owned?.terminate();}
  function dispose(){
@@ -96,7 +97,13 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
   if(data.k==='frame'){const visible=publication(data.i);presenter.submit(visible,frameSource(visible,data),data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);}
-  else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p,true);
+  else if(data.k==='poses'){
+   let hdr=data.p;
+   if(Array.isArray(hdr?.pets)&&hdr.pets.some(pet=>pet?.scenePose&&!pet.scenePose.luts)){
+    hdr={...hdr,pets:hdr.pets.map(pet=>pet?.scenePose&&!pet.scenePose.luts?{...pet,scenePose:unpackScenePose(pet.scenePose)}:pet)};
+   }
+   presenter.submitPoses(publication(data.i),hdr,true);
+  }
   else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible){copies.delete(visible);presenter.retire(visible);}}
   else if(data.k==='pose')presenter.submitPose(data.p);
   else if(data.k==='poseWorker')startPoseWorker();
@@ -198,12 +205,10 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  unsubscribeRehome=rehome?.subscribe(value=>{if(!terminated)void command('setRehomeEnabled',value).catch(fail);});
  unsubscribeRehomeServer=rehome?.subscribeServer(value=>{if(!terminated)void command('setRehomeServer',value).catch(fail);});
  if(rehome){await command('setRehomeEnabled',rehome.enabled);await command('setRehomeServer',rehome.serverUrl);}
- const stateWord=createBrowserRemoteSharedWord(bridge.buffer,BROWSER_REMOTE_STATE_WORD);
- const tickWord=createBrowserRemoteSharedWord(bridge.buffer,BROWSER_REMOTE_TICK_WORD);
- const carWord=createBrowserRemoteSharedWord(bridge.buffer,BROWSER_REMOTE_CAR_WORD);
+ const sharedControl=typeof SharedArrayBuffer==='function'&&bridge.buffer instanceof SharedArrayBuffer&&bridge.buffer.byteLength>=64?new Int32Array(bridge.buffer,0,16):null;
  const liveSnapshot=()=>{
-  if(terminated||stateWord.read()!==1||latest?.state!=='initialized')return latest;
-  const tick=tickWord.read(),redToyCar=carWord.read()===1;
+  if(terminated||!sharedControl||Atomics.load(sharedControl,7)!==1||latest?.state!=='initialized')return latest;
+  const tick=Atomics.load(sharedControl,8),redToyCar=Atomics.load(sharedControl,9)===1;
   return latest.tick===tick&&latest.redToyCar===redToyCar?latest:(latest={...latest,tick,redToyCar});
  };
  return Object.freeze({
@@ -249,12 +254,12 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText','setGeometry'].map(name=>[name,(...args)=>command('debug',name,...args)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
-  currentTick:()=>!terminated&&(stateWord.read()===1?tickWord.read():latest?.state==='initialized'?(latest.tick??null):null),
-  redToyCarOut:()=>!terminated&&(stateWord.read()===1?carWord.read()===1:latest?.state==='initialized'&&latest.redToyCar===true),
+  currentTick:()=>!terminated&&(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):latest?.state==='initialized'?(latest.tick??null):null),
+  redToyCarOut:()=>!terminated&&(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,9)===1:latest?.state==='initialized'&&latest.redToyCar===true),
   snapshot:liveSnapshot,
   presentation:diagnostics=>bridge.presenter.stats(diagnostics),
   // FPS / TPS overlay: presented frames here, native updates from the atomic tick word.
-  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:!terminated&&stateWord.read()===1?tickWord.read():(latest.tick??null),drawing:bridge.presenter.drawing()}),
+  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:!terminated&&sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):(latest.tick??null),drawing:bridge.presenter.drawing()}),
  });
  }catch(reason){try{release(reason);}catch{}throw reason;}
 }

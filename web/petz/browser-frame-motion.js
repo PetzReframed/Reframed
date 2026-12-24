@@ -114,8 +114,8 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   const copy=loan??new Uint8Array(size);
   const packed=packedBgr(info,pixels,left,top,width,bottom-top);
   if(packed){copy.set(packed);return copy;}
-  // Rain streaks and other narrow clips otherwise allocate a typed-array view for every row.
-  if(rowBytes<=24&&bottom-top>=3&&Number.isSafeInteger(info.stride)&&info.stride>=right*3&&
+  // Rain streaks, snowflakes and other narrow clips otherwise allocate a typed-array view for every row.
+  if(rowBytes<=72&&size<=1536&&bottom-top>=2&&Number.isSafeInteger(info.stride)&&info.stride>=right*3&&
      Number.isSafeInteger(info.height)&&isPlainBgr(pixels)&&isPlainBgr(copy)&&
      !Object.hasOwn(copy,'set')&&copy.set===nativeBgrSet&&copy.length===size&&copy.buffer!==pixels.buffer){
    const lastRow=info.topDown?bottom-1:info.height-top-1;
@@ -218,7 +218,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   // A rain streak often has five pixels spread over five separate scanlines.
   // Comparing it in place avoids a separate scratch upload for each scanline.
   const ready=p.copy&&wasm?.ready;
-  const tiny=ready&&width===1&&height>=3&&height<=8&&wasm===nativeWasmKernels&&p.right<=info.width&&p.bottom<=info.height&&
+  const tiny=ready&&width<=24&&height>=2&&width*height<=512&&wasm===nativeWasmKernels&&p.right<=info.width&&p.bottom<=info.height&&
    Number.isSafeInteger(info.stride)&&info.stride>=p.right*3&&isPlainBgr(pixels)&&
    (info.topDown?p.bottom-1:info.height-1-p.top)*info.stride+p.right*3<=pixels.length&&nativeMotionInput(wasm,pixels);
   if(ready&&!tiny){
@@ -348,10 +348,10 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
    const packed=packedBgr(info,pixels,p.left,p.top,width,height);
    if(packed)color.set(packed);
    else if(tiny){
-    const step=info.topDown?info.stride:-info.stride;
-    let s=row(info,p.top)+p.left*3;
-    for(let d=0;d<color.length;d+=3,s+=step){
-     color[d]=pixels[s];color[d+1]=pixels[s+1];color[d+2]=pixels[s+2];
+    const step=info.topDown?info.stride:-info.stride,rowBytes=width*3;
+    let s=row(info,p.top)+p.left*3,d=0;
+    for(let y=0;y<height;y++,s+=step){
+     for(let k=0;k<rowBytes;k++)color[d++]=pixels[s+k];
     }
    }else for(let y=0;y<height;y++){
     const at=row(info,p.top+y)+p.left*3;

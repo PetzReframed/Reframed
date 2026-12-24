@@ -16,7 +16,7 @@ const emptyPosePlan=Object.freeze([]);
 const nativeRandomWord=value=>Number.isInteger(value)&&value>=0&&value<=32767&&!Object.is(value,-0);
 export {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 
-export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true,clipMotionToBitmap=false,packMotionLayers=null,managedIdle=false,gpuDrawing=null}){
+export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true,clipMotionToBitmap=false,packMotionLayers=null,managedIdle=false,gpuDrawing=null}){
   const bindings=new Map(),visibles=new Map(),overlays=new Map(),UPDATE=50,SAFETY=6;
   let pending=new Set(),publishing=new Set();
   // phases: in-between frames per update for the selected frame rate (none at 20).
@@ -221,13 +221,19 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    if(was&&spent>0&&usual)captureCost=captureCost===null?spent:captureCost*0.8+spent*0.2;else if(!was&&captureCost!==null)captureCost=Math.max(0.5,captureCost*0.95);
    const on=phases.length>0&&roomFor(busy,was,spent)>=(was?STAY:ENTER);poses.setCapturing(on);counts[on?'captureOn':'captureOff']++;
   }
-  function sendPoseReadback(state,visible,binding,frame,framePhases,x,y,width,height,pets,ownedPlanes){
-   const context=state.getContext('2d'),read=context.getImageData;
-   const base=read.call(context,x,y,width,height).data;
-   // Native OffscreenCanvas readback creates fresh ImageData. Adapters can
-   // return retained storage, so they continue to publish without a transfer.
-   const Offscreen2D=globalThis.OffscreenCanvasRenderingContext2D;
-   const owned=typeof Offscreen2D==='function'&&context instanceof Offscreen2D&&read===Offscreen2D.prototype.getImageData;
+  function sendPoseReadback(backing,state,visible,binding,frame,framePhases,x,y,width,height,pets,ownedPlanes){
+   const shadow=readRgba?.(backing,x,y,width,height);
+   let base,owned;
+   if(shadow){
+    base=shadow;owned=true;
+   }else{
+    const context=state.getContext('2d'),read=context.getImageData;
+    base=read.call(context,x,y,width,height).data;
+    // Native OffscreenCanvas readback creates fresh ImageData. Adapters can
+    // return retained storage, so they continue to publish without a transfer.
+    const Offscreen2D=globalThis.OffscreenCanvasRenderingContext2D;
+    owned=typeof Offscreen2D==='function'&&context instanceof Offscreen2D&&read===Offscreen2D.prototype.getImageData;
+   }
    if(phases!==framePhases||!binding()||binding.poseFrame!==frame)return;
    sendPoses(visible,{frame,x,y,width,height,base,pets},owned?base.buffer:undefined,ownedPlanes);
   }
@@ -304,7 +310,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
    }
    const {x0,y0,x1,y1}=bounds;
    if(x0>=x1||y0>=y1)return;
-   sendPoseReadback(state,visible,binding,id,framePhases,x0,y0,x1-x0,y1-y0,pets,ownedPlanes);
+   sendPoseReadback(backing,state,visible,binding,id,framePhases,x0,y0,x1-x0,y1-y0,pets,ownedPlanes);
   }
   // With the worker: the frame's pets and the region their poses can touch, sent with the frame. Each pet has a
   // key its poses carry; the poses of a pet drawn here are made afterwards, within the deadline.
@@ -328,7 +334,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
     erase:{x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native,...(underBackground?{underBackground}:{})},
     poses:[]
    }));
-   sendPoseReadback(state,visible,binding,id,framePhases,x0,y0,x1-x0,y1-y0,pets);
+   sendPoseReadback(backing,state,visible,binding,id,framePhases,x0,y0,x1-x0,y1-y0,pets);
    if(phases!==framePhases||!binding()||binding.poseFrame!==id)return;
    let here=null;for(let i=0;i<planned.length;i++){const p=planned[i];if(!p.job&&!p.offscreen&&!p.current.scenePose)(here??=[]).push({actor:p.actor,current:p.current,key:pets[i].key});}if(!here)return;
    setTimeout(()=>{
@@ -374,7 +380,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
       // An entirely hidden sweep still supplies the overlay controls' displacement.
       const hidden=clipMotionToBitmap&&patch.x===(patch.x|0)&&patch.y===(patch.y|0)&&canvas.width>0&&canvas.height>0&&
        (patch.x+patch.width<=0||patch.y+patch.height<=0||patch.x>=canvas.width||patch.y>=canvas.height);
-      if(!hidden)motion={patch,base:canvas.getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
+      if(!hidden)motion={patch,base:readRgba?.(backing,patch.x,patch.y,patch.width,patch.height)??canvas.getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
      }
      // Readback can replace the window. Its successor owns any newly queued overlays.
      if(!binding())continue;

@@ -260,14 +260,14 @@ const byteAccessor = (property, relative) => ({ configurable: true, enumerable: 
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    if (relative + 1 > s.length) fail(`allocated ${property} backing`);
     return s.data.getUint8(s.offset + relative);
   },
   set(value) {
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    if (relative + 1 > s.length) fail(`allocated ${property} backing`);
     s.data.setUint8(s.offset + relative, value);
   },
 });
@@ -288,8 +288,8 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    const layout = s.layout, kind = layout.kinds ? (relative < layout.length ? layout.kinds[relative] : BYTE) : kindOf(layout, relative, false);
-    if (relative + (kind & 7) > layout.length) fail(`allocated ${property} backing`);
+    const kinds = s.kinds, kind = kinds !== null ? (relative < s.length ? kinds[relative] : BYTE) : kindOf(s.layout, relative, false);
+    if (relative + (kind & 7) > s.length) fail(`allocated ${property} backing`);
     const absolute = s.offset + relative;
     if (kind === BYTE) s.data.setUint8(absolute, value);
     else if (kind === WORD) s.data.setInt16(absolute, value, true);
@@ -515,15 +515,45 @@ export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
   // The direct-name test for each name, with the prototype read once.
   const prototype = prototypeOf(value), plain = prototype === recordPrototype;
   if (!plain && prototype !== fudgerAliasPrototype) { for (const name of names) return false; return true; }
-  // A names array tryWriteNativeHeapRecordScalars has stored through keeps
-  // the parse of each name, reused while the same name is at the same step.
-  const list = parsedNameLists.get(names);
-  let step = 0;
+  // Fast typed path for frozen constant name lists.
+  let list = parsedNameLists.get(names);
+  const kinds = info.kinds, length = info.length;
+  if (list?.frozen) {
+    if (!plain && list.hasFudgerAlias) return false;
+    const listNames = list.names, offsets = list.offsets, flags = list.flags, count = listNames.length;
+    const cleanFallback = prototypeOf(fallbackTarget) === Object.prototype;
+    for (let i = 0; i < count; i++) {
+      const name = listNames[i];
+      if (ownProperty(value, name) || (!cleanFallback && name in fallbackTarget)) return false;
+      const relative = offsets[i];
+      const kind = flags[i] ? BYTE : (kinds !== null ? (relative < length ? kinds[relative] : BYTE) : kindOf(info.layout, relative, false));
+      if (relative + (kind & 7) > length || (scalar && pointerMember(info.pointers, info.offset + relative))) return false;
+    }
+    return true;
+  }
+  const isPlainArray = Array.isArray(names) && prototypeOf(names) === Array.prototype && !ownProperty(names, Symbol.iterator);
+  const canCache = list === undefined && isPlainArray;
+  const newNames = canCache ? [] : null, newFields = canCache ? [] : null;
+  let step = 0, hasFudgerAlias = false;
   for (const name of names) {
     const parsed = list !== undefined ? parsedField(list, step++, name) : field(name);
     if (!parsed || ownProperty(value, name) || name in fallbackTarget || (!plain && fudgerAliasNames.has(name))) return false;
+    if (canCache) {
+      newNames.push(name); newFields.push(parsed);
+      if (fudgerAliasNames.has(name)) hasFudgerAlias = true;
+    }
     const [relative, flag] = parsed;
-    if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && pointerMember(info.pointers, info.offset + relative))) return false;
+    const kind = flag ? BYTE : (kinds !== null ? (relative < length ? kinds[relative] : BYTE) : kindOf(info.layout, relative, false));
+    if (relative + (kind & 7) > length || (scalar && pointerMember(info.pointers, info.offset + relative))) return false;
+  }
+  if (canCache) {
+    if (Object.isFrozen(names) && prototypeOf(fallbackTarget) === Object.prototype) {
+      const offsets = new Int32Array(newFields.length), flags = new Uint8Array(newFields.length);
+      for (let i = 0; i < newFields.length; i++) { offsets[i] = newFields[i][0]; flags[i] = newFields[i][1] ? 1 : 0; }
+      parsedNameLists.set(names, { frozen: true, names: newNames, fields: newFields, offsets, flags, hasFudgerAlias });
+    } else {
+      parsedNameLists.set(names, { frozen: false, names: newNames, fields: newFields });
+    }
   }
   return true;
 }
@@ -695,8 +725,13 @@ function copyRange(start,count){
     const names=Array.from({length:count},(_,i)=>key(start+i*4));
     let fudger=false;
     for(let i=0;i<count;i++)if(fudgerAliasNames.has(names[i]))fudger=true;
-    range={names,fudger};
+    range={names,fudger,allDefined:false};
     if(copyRanges.size<32)copyRanges.set(id,range);
+  }
+  if(!range.allDefined){
+    let all=true;
+    for(let i=0;i<range.names.length;i++)if(!definedNames.has(range.names[i])){all=false;break;}
+    if(all)range.allDefined=true;
   }
   return range;
 }
@@ -733,11 +768,15 @@ function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   // only for an own property of one of the two. With no own name of either
   // starting with field or flag, it is false for every name; otherwise each
   // is tested. No other code runs between this and the tests below.
-  const inherited=prototypeOf(fallbackTarget)!==Object.prototype||fieldNamed(Reflect.ownKeys(fallbackTarget))||fieldNamed(Reflect.ownKeys(Object.prototype));
   const size=count*4;
   if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return null;
+  const srcRange=copyRange(sourceOffset,count);
+  const sameRange=source===destination&&sourceOffset===destinationOffset;
+  const dstRange=sameRange?srcRange:copyRange(destinationOffset,count);
+  const allDefined=srcRange.allDefined&&dstRange.allDefined&&prototypeOf(fallbackTarget)===Object.prototype;
+  const inherited=!allDefined&&(prototypeOf(fallbackTarget)!==Object.prototype||fieldNamed(Reflect.ownKeys(fallbackTarget))||fieldNamed(Reflect.ownKeys(Object.prototype)));
   if(!plainDwordRange(s,source,sourceOffset,count,size,inherited))return null;
-  if((source!==destination||sourceOffset!==destinationOffset)&&!plainDwordRange(d,destination,destinationOffset,count,size,inherited))return null;
+  if(!sameRange&&!plainDwordRange(d,destination,destinationOffset,count,size,inherited))return null;
   const from=s.offset+sourceOffset,to=d.offset+destinationOffset;
   try{
     const sourceAddress=dataViewOffset.call(s.data)+from,destinationAddress=dataViewOffset.call(d.data)+to;
