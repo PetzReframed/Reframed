@@ -88,14 +88,18 @@ export function createNativePetDrawing(world){
   if(rects>0){
    const rs=memory.readPointer(actor,0x160),rd=memory.readPointer(actor,0x194);
    if(!rs||!rd||nativeRuntimeMemoryFor(rs)!==memory||nativeRuntimeMemoryFor(rd)!==memory)return false;
-   rectSrcBytes=memory.bytes(rs);rectDstBytes=memory.bytes(rd);
-   if(rectSrcBytes.length<rects*16||rectDstBytes.length<rects*16||rectSrcBytes.buffer===rectDstBytes.buffer)return false;
+   const sd=data(rs),dd=data(rd);
+   if(!sd[directPlane]||!dd[directPlane]||sd.buffer===dd.buffer)return false;
+   rectSrcBytes=sd[directPlane];rectDstBytes=dd[directPlane];
+   if(byteLength.call(rectSrcBytes)<rects*16||byteLength.call(rectDstBytes)<rects*16)return false;
   }
   if(areas>0){
    const as=memory.readPointer(actor,0x16c),ad=memory.readPointer(actor,0x1a0);
    if(!as||!ad||nativeRuntimeMemoryFor(as)!==memory||nativeRuntimeMemoryFor(ad)!==memory)return false;
-   areaSrcBytes=memory.bytes(as);areaDstBytes=memory.bytes(ad);
-   if(areaSrcBytes.length<areas*4||areaDstBytes.length<areas*4||areaSrcBytes.buffer===areaDstBytes.buffer)return false;
+   const sad=data(as),dad=data(ad);
+   if(!sad[directPlane]||!dad[directPlane]||sad.buffer===dad.buffer)return false;
+   areaSrcBytes=sad[directPlane];areaDstBytes=dad[directPlane];
+   if(byteLength.call(areaSrcBytes)<areas*4||byteLength.call(areaDstBytes)<areas*4)return false;
   }
   b[0x137]=0;b[0x13c]=0;
   for(const o of AFTER_DRAW_BOUNDS)d.setInt32(o+0x10,d.getInt32(o,true),true);

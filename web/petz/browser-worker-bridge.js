@@ -107,7 +107,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  // outside this readback, even a later crossing pose can't sample either
  // plane. Keep its ordered slot and an uploadable BGR rectangle on the wire.
  let emptyBgr;
- const packScenePose=createBallzScenePoseSender();
+ const packScenePose=typeof createBallzScenePoseSender==='function'?createBallzScenePoseSender():p=>p;
  // WebGL's vertex shader converts its integer pixel coordinates to float32.
  const pixel=value=>Number.isInteger(value)&&Math.abs(value)<=0x1000000;
  const validRect=r=>r&&pixel(r.x)&&pixel(r.y)&&pixel(r.width)&&pixel(r.height)&&r.width>0&&r.height>0;

@@ -41,7 +41,7 @@ export function mirrorBrowserFocus(document,word){
 // started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
 // port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map(),copies=new Map(),unpackScenePose=createBallzScenePoseReceiver();let channel=null,refreshAudioState=null,refreshFocus=null;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map(),copies=new Map(),unpackScenePose=typeof createBallzScenePoseReceiver==='function'?createBallzScenePoseReceiver():p=>p;let channel=null,refreshAudioState=null,refreshFocus=null;
  let poseWorker=null,poseAsked=false,disposed=false;
  function endPoseWorker(){const owned=poseWorker;poseWorker=null;owned?.terminate();}
  function dispose(){
@@ -254,7 +254,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText','setGeometry'].map(name=>[name,(...args)=>command('debug',name,...args)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
-  currentTick:()=>!terminated&&(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):latest?.state==='initialized'?(latest.tick??null):null),
+  currentTick:()=>terminated?null:(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):latest?.state==='initialized'?(latest.tick??null):null),
   redToyCarOut:()=>!terminated&&(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,9)===1:latest?.state==='initialized'&&latest.redToyCar===true),
   snapshot:liveSnapshot,
   presentation:diagnostics=>bridge.presenter.stats(diagnostics),

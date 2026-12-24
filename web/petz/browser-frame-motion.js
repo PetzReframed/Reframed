@@ -115,7 +115,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   const packed=packedBgr(info,pixels,left,top,width,bottom-top);
   if(packed){copy.set(packed);return copy;}
   // Rain streaks, snowflakes and other narrow clips otherwise allocate a typed-array view for every row.
-  if(rowBytes<=72&&size<=1536&&bottom-top>=2&&Number.isSafeInteger(info.stride)&&info.stride>=right*3&&
+  if(rowBytes<=24&&size<=384&&bottom-top>=2&&Number.isSafeInteger(info.stride)&&info.stride>=right*3&&
      Number.isSafeInteger(info.height)&&isPlainBgr(pixels)&&isPlainBgr(copy)&&
      !Object.hasOwn(copy,'set')&&copy.set===nativeBgrSet&&copy.length===size&&copy.buffer!==pixels.buffer){
    const lastRow=info.topDown?bottom-1:info.height-top-1;
@@ -218,7 +218,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   // A rain streak often has five pixels spread over five separate scanlines.
   // Comparing it in place avoids a separate scratch upload for each scanline.
   const ready=p.copy&&wasm?.ready;
-  const tiny=ready&&width<=24&&height>=2&&width*height<=512&&wasm===nativeWasmKernels&&p.right<=info.width&&p.bottom<=info.height&&
+  const tiny=ready&&width<=8&&height>=2&&width*height<=128&&wasm===nativeWasmKernels&&p.right<=info.width&&p.bottom<=info.height&&
    Number.isSafeInteger(info.stride)&&info.stride>=p.right*3&&isPlainBgr(pixels)&&
    (info.topDown?p.bottom-1:info.height-1-p.top)*info.stride+p.right*3<=pixels.length&&nativeMotionInput(wasm,pixels);
   if(ready&&!tiny){
