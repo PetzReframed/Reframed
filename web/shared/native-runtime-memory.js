@@ -754,6 +754,34 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   // scratchTokens rewinds only past empty slots and clears their release bits.
   // Only an explicit address can occupy or reserve a number ahead of the counter.
   let nextToken = firstToken, highestAddress = 0, memory, internal;
+  const STACK_ARENA_BYTES = 262144, STACK_ARENA_MAX_FRAME = 32768;
+  let stackArenaBuffer = null, stackArenaBytes = null, stackArenaTop = 0, stackArenaAllocations = null;
+  const stackArenaLive = [];
+  function initStackArena() {
+    stackArenaBuffer = new ArrayBuffer(STACK_ARENA_BYTES);
+    stackArenaBytes = new Uint8Array(stackArenaBuffer);
+    stackArenaTop = 0;
+    const sentinel = { raw: stackArenaBytes, kind: 'stack', fixed: true, freed: true, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
+      view: undefined, slots: undefined, nonemptySlots: false, dataView: undefined, life: undefined, access: undefined, accessPublished: undefined, temporarySlots: undefined, handle: undefined, movable: undefined };
+    stackArenaAllocations = [sentinel];
+    BufferAllocations.set(stackArenaBuffer, stackArenaAllocations);
+  }
+  function borrowStackBytes(size) {
+    uint(size);
+    if (size === 0 || size > STACK_ARENA_MAX_FRAME) return new Uint8Array(size);
+    if (stackArenaBuffer === null) initStackArena();
+    let start = (stackArenaTop + 7) & ~7;
+    let end = start + size;
+    if (end > STACK_ARENA_BYTES) {
+      if (stackArenaLive.length > 0) return new Uint8Array(size);
+      initStackArena();
+      start = 0;
+      end = size;
+    }
+    fillBytes.call(stackArenaBytes, 0, start, end);
+    stackArenaTop = (end + 7) & ~7;
+    return new Uint8Array(stackArenaBuffer, start, size);
+  }
   function checked(value) {
     const record = locate(value);
     if (!record || record.memory !== memory) fail('owned allocation');
@@ -770,15 +798,21 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     if (drawGuard && kind !== 'stack') drawGuard.storage();
     if (!(raw instanceof Uint8Array)) fail('actual byte storage');
     if (registered.has(raw)) fail('distinct allocation identity, without overlapping live storage');
-    const buffer = typedBuffer.call(raw), known = BufferAllocations.get(buffer);
+    const buffer = typedBuffer.call(raw), onStackArena = kind === 'stack' && stackArenaBuffer !== null && buffer === stackArenaBuffer;
+    const known = onStackArena ? stackArenaAllocations : BufferAllocations.get(buffer);
     if (known) checkBufferOverlap(known, raw);
     // internal is this heap's viewBases entry, so lookups need not repeat it.
     // Every record declares the slots later code fills, so all share one hidden class.
-    const fixed = fixedBuffer(buffer);
+    const fixed = onStackArena ? true : fixedBuffer(buffer);
     const record = { raw, kind, fixed, freed: false, memory, locks: 0, pointerTokens: null, token0: undefined, internal,
       view: undefined, slots: undefined, nonemptySlots: false, dataView: undefined, life: undefined, access: undefined, accessPublished: undefined, temporarySlots: undefined, handle: undefined, movable: undefined };
     registered.set(raw, record, fixed && !(typedOffset.call(raw) & 3) ? 0 : undefined);
-    rememberBufferAllocation(buffer, known, record);
+    if (onStackArena) {
+      stackArenaAllocations.push(record);
+      stackArenaLive.push(record);
+    } else {
+      rememberBufferAllocation(buffer, known, record);
+    }
     if (kind !== 'static') {
       if (!fixed) variable.add(record);
       else if (kind === 'stack') { totals.frames++; totals.frameBytes += typedBytes.call(raw); }
@@ -825,6 +859,34 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       const held = record.temporarySlots;
       record.temporarySlots = null;
       for (const value of held.values()) dropTemporary(value);
+    }
+    if (record.kind === 'stack' && stackArenaBuffer !== null && typedBuffer.call(record.raw) === stackArenaBuffer) {
+      const last = stackArenaAllocations.length - 1;
+      if (stackArenaAllocations[last] === record) stackArenaAllocations.pop();
+      else {
+        const at = stackArenaAllocations.indexOf(record);
+        if (at > 0) stackArenaAllocations.splice(at, 1);
+      }
+      let endAligned = (typedOffset.call(record.raw) + typedBytes.call(record.raw) + 7) & ~7;
+      if (endAligned === stackArenaTop) {
+        let rewind = typedOffset.call(record.raw);
+        while (stackArenaLive.length > 0 && stackArenaLive[stackArenaLive.length - 1].freed) {
+          const topRaw = stackArenaLive[stackArenaLive.length - 1].raw;
+          const topEnd = (typedOffset.call(topRaw) + typedBytes.call(topRaw) + 7) & ~7;
+          if (topEnd === endAligned) {
+            rewind = typedOffset.call(topRaw);
+            endAligned = rewind;
+            stackArenaLive.pop();
+          } else if (topEnd > endAligned) {
+            stackArenaLive.pop();
+          } else {
+            break;
+          }
+        }
+        stackArenaTop = rewind;
+      } else {
+        while (stackArenaLive.length > 0 && stackArenaLive[stackArenaLive.length - 1].freed) stackArenaLive.pop();
+      }
     }
   }
   function releaseToken(value) {
@@ -1211,7 +1273,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     };
   }
   memory = { peekMovableBlock, heldPointerTokens, createDrawStorageGuard, hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, scratchTokens, resolvePointer, diagnostics,
-    registerStackStorage, releaseStackStorage,
+    borrowStackBytes, registerStackStorage, releaseStackStorage,
     stackDiagnostics: () => {
       let frames = totals.frames, bytes = totals.frameBytes;
       for (const record of variable) if (record.kind === 'stack') { frames++; bytes += record.raw.length; }
