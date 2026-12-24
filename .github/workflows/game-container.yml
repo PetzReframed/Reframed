@@ -390,7 +390,7 @@ jobs:
           # from the checked local image. Other failures keep their original exit status.
           push_checked_tag() {
             local ref=$1 delay log status
-            for delay in 0 5 15; do
+            for delay in 0 5 15 30 60; do
               if (( delay )); then
                 echo "::warning::Registry reported a missing blob for $ref. Retrying in ${delay}s."
                 sleep "$delay"
