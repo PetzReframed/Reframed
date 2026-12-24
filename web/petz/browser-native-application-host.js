@@ -198,6 +198,12 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  unsubscribeRehome=rehome?.subscribe(value=>{if(!terminated)void command('setRehomeEnabled',value).catch(fail);});
  unsubscribeRehomeServer=rehome?.subscribeServer(value=>{if(!terminated)void command('setRehomeServer',value).catch(fail);});
  if(rehome){await command('setRehomeEnabled',rehome.enabled);await command('setRehomeServer',rehome.serverUrl);}
+ const sharedControl=typeof SharedArrayBuffer==='function'&&bridge.buffer instanceof SharedArrayBuffer&&bridge.buffer.byteLength>=64?new Int32Array(bridge.buffer,0,16):null;
+ const liveSnapshot=()=>{
+  if(terminated||!sharedControl||Atomics.load(sharedControl,7)!==1||latest?.state!=='initialized')return latest;
+  const tick=Atomics.load(sharedControl,8),redToyCar=Atomics.load(sharedControl,9)===1;
+  return latest.tick===tick&&latest.redToyCar===redToyCar?latest:(latest={...latest,tick,redToyCar});
+ };
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
@@ -241,12 +247,12 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText','setGeometry'].map(name=>[name,(...args)=>command('debug',name,...args)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
-  currentTick:()=>!terminated&&latest?.state==='initialized'?(latest.tick??null):null,
-  redToyCarOut:()=>!terminated&&latest?.state==='initialized'&&latest.redToyCar===true,
-  snapshot:()=>latest,
+  currentTick:()=>terminated?null:(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):latest?.state==='initialized'?(latest.tick??null):null),
+  redToyCarOut:()=>!terminated&&(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,9)===1:latest?.state==='initialized'&&latest.redToyCar===true),
+  snapshot:liveSnapshot,
   presentation:diagnostics=>bridge.presenter.stats(diagnostics),
-  // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.
-  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:latest.tick??null,drawing:bridge.presenter.drawing()}),
+  // FPS / TPS overlay: presented frames here, native updates from the atomic tick word.
+  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:!terminated&&sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):(latest.tick??null),drawing:bridge.presenter.drawing()}),
  });
  }catch(reason){try{release(reason);}catch{}throw reason;}
 }

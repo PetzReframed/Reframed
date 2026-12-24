@@ -1,8 +1,10 @@
-import { allocateNativeAutomaticBytes, nativeRuntimeMemoryFor, nativeByteDataView, nativeRuntimeAttachments } from '../shared/native-runtime-memory.js';
+import { allocateNativeAutomaticBytes, nativeRuntimeMemoryFor, nativeByteDataView, nativeRuntimeAttachments, nativeRuntimeSpan } from '../shared/native-runtime-memory.js';
+import { nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 
 // Complete47b240..47b61e, with rectangle/vector children47b620/47b6b0,
 // 47b740/47b960/47bac0 and4b9240/4efa00. Signed x86 arithmetic is intentional.
 const nil = value => value === null || value === 0;
+const SHELL_SCREEN_FIELDS = Object.freeze(['field288', 'field28c', 'field290', 'field294']);
 
 export function createNativeRegionAdd(world) {
   const fail = name => { throw new Error(`Native region add requires ${name}.`); };
@@ -71,6 +73,13 @@ export function createNativeRegionAdd(world) {
     if (typeof world.getShell !== 'function') fail('getShell');
     const shell = world.getShell.call(world);
     if (shell?.then) fail('synchronous getShell');
+    if (nativeHeapRecordHasDirectFields(shell, SHELL_SCREEN_FIELDS, true)) {
+      const span = nativeRuntimeSpan(shell);
+      if (span && !span.life.freed && span.direct() && 0x298 <= span.length && span.offset + 0x298 <= span.bytes.length) {
+        const d = span.data, o = span.offset;
+        return Math.imul((d.getInt32(o + 0x294, true) - d.getInt32(o + 0x28c, true)) | 0, (d.getInt32(o + 0x290, true) - d.getInt32(o + 0x288, true)) | 0);
+      }
+    }
     return Math.imul((shell.field294 - shell.field28c) | 0, (shell.field290 - shell.field288) | 0);
   }
   // The 84-byte frame (rectangle +24, overlap +34) is the scan's own scratch;
