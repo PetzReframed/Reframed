@@ -526,3 +526,4 @@ the larger backdrop loads.
 - [Blue speck beside the widescreen Family Room curtain](bugs/port/widescreen-family-room-curtain-speck.md)
 - [Bright block beside the nighttime Family Room window latch](bugs/port/widescreen-family-room-night-window-glare.md)
 - [Mixed lighting and a Classic-size flash during widescreen room changes](bugs/port/widescreen-room-transitions.md)
+- [Widescreen rooms stayed in Classic size after a server update](bugs/port/widescreen-rooms-after-server-update.md)

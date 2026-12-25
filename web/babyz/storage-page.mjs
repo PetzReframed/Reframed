@@ -48,6 +48,7 @@ import {bindHousePlaymates, selectPlaymates} from "./house-playmates.mjs";
 import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength, knowsWord, topicWord} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
+import {watchServerUpdate, showFloatingUpdateNotice} from "../shared/browser-server-update.js";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
   babyzEntries, babyzToyKey, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, playmateIds, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings, uniqueImportIdentity}
   from "./storage.mjs";
@@ -2459,4 +2460,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
 if (typeof document !== "undefined") {
   bindBabyzStorage(document, {getStorage: () => window.localStorage, getSession: () => window.sessionStorage,
     getIndexedDB: () => window.indexedDB});
+  watchServerUpdate({
+    view: window,
+    game: "babyz",
+    onUpdate: () => showFloatingUpdateNotice(document, "A new update is available. Reload the page when you are ready."),
+  });
 }

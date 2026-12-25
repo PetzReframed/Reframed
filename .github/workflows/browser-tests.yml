@@ -1,7 +1,7 @@
 name: 'Check: Browser tests'
 # Runs Playwright browser acceptance checks across Petz, Oddballz, Babyz and Mods:
-# asset-free authored fixtures on every relevant PR, plus per-game asset jobs selected
-# from the PR diff and manual suites for stock Babyz house and Mods rooms (docs/setup/ci.md).
+# asset-free authored fixture slices and per-game asset jobs selected from the PR diff,
+# plus manual suites for stock Babyz house and Mods rooms (docs/setup/ci.md).
 
 on:
   workflow_dispatch:
@@ -24,14 +24,28 @@ on:
       - '.github/workflows/browser-tests.yml'
       - '.gitattributes'
       - 'deploy/**'
-      - 'desktop/src/**'
+      - 'desktop/src/asset-editor.js'
+      - 'desktop/src/editor-*.js'
       - 'package*.json'
-      - 'resources/**'
+      - 'resources/oddballz/**'
+      - 'resources/petz/**'
+      - 'resources/restored-rooms/**'
+      - 'resources/shared/**'
       - 'server/**'
       - 'tests/**'
-      - 'tools/**'
+      - 'tools/babyz/**'
+      - 'tools/oddballz/**'
+      - 'tools/petz/**'
+      - 'tools/shared/browser_test_scope.py'
+      - 'tools/shared/build_desktop_editor.mjs'
+      - 'tools/shared/ci_unittest.py'
+      - 'tools/shared/http_brotli.mjs'
+      - 'tools/shared/pr_image_scope.py'
+      - 'tools/shared/prepare_http_compression.py'
+      - 'tools/shared/required-node-test.mjs'
       - 'wasm/**'
       - 'web/**'
+      - '!web/content/changelog/**'
 
 permissions:
   contents: read
@@ -40,13 +54,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # --- 1. Select game asset jobs from the PR diff ---
+  # --- 1. Select fixture slices and game asset jobs from the PR diff ---
   scope:
-    name: Select game assets
+    name: Select browser suites
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      fixtures: ${{ steps.changes.outputs.fixtures }}
+      fixtures_petz: ${{ steps.changes.outputs.fixtures_petz }}
+      fixtures_shared: ${{ steps.changes.outputs.fixtures_shared }}
+      fixtures_babyz: ${{ steps.changes.outputs.fixtures_babyz }}
+      fixtures_oddballz: ${{ steps.changes.outputs.fixtures_oddballz }}
       petz: ${{ steps.changes.outputs.petz }}
       oddballz: ${{ steps.changes.outputs.oddballz }}
     steps:
@@ -57,18 +76,24 @@ jobs:
           fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /.github/workflows/browser-tests.yml
+            /deploy/
+            /tests/
             /tools/shared/browser_test_scope.py
+            /tools/shared/ci_unittest.py
             /tools/shared/pr_image_scope.py
       - id: changes
         run: python3 -m tools.shared.browser_test_scope "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
 
-  # --- 2. Asset-free browser checks for all games ---
+  # --- 2. Asset-free browser checks for affected games ---
   fixtures:
     name: All games
+    needs: scope
     if: >-
-      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      !cancelled() &&
+      ((github.event_name == 'pull_request' && needs.scope.outputs.fixtures == 'true') ||
       (github.event_name == 'workflow_dispatch' &&
-       (inputs.suite == 'all' || inputs.suite == 'fixtures' || inputs.suite == 'oddballz-egg-aging'))
+       (inputs.suite == 'all' || inputs.suite == 'fixtures' || inputs.suite == 'oddballz-egg-aging')))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -99,99 +124,112 @@ jobs:
 
       # Petz and shared storage, transfers and startup checks
       - name: Verify file library and backup transactions in Chromium
-        if: &browser_checks >-
-          !cancelled() && steps.setup.outcome == 'success' &&
-          (github.event_name != 'workflow_dispatch' || inputs.suite != 'oddballz-egg-aging')
+        if: &petz_fixtures >-
+          steps.setup.outcome == 'success' && !cancelled() &&
+          ((github.event_name == 'pull_request' && needs.scope.outputs.fixtures_petz == 'true') ||
+          (github.event_name == 'workflow_dispatch' && inputs.suite != 'oddballz-egg-aging'))
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_file_backup
       - name: Verify native pet storage rollback, moves and concurrent saves
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_native_pet_storage --browser chromium
       - name: Verify queued Petz imports, backup download and restore reload
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_idle_file_transfer_menu --browser chromium --out "$RUNNER_TEMP/petz-idle-transfer"
       - name: Verify startup refusals and diagnostics in Chromium
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 3
         run: python -m tests.petz.check_browser_capabilities --browser chromium --source-only --out "$RUNNER_TEMP/petz-capabilities"
       - name: Verify Petz Player custom link warnings in Chromium
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_petz_player
       - name: Verify chooser bookmark redirects and cross-game reset isolation
-        if: *browser_checks
+        if: >-
+          steps.setup.outcome == 'success' && !cancelled() &&
+          ((github.event_name == 'pull_request' && needs.scope.outputs.fixtures_shared == 'true') ||
+          (github.event_name == 'workflow_dispatch' && inputs.suite != 'oddballz-egg-aging'))
         timeout-minutes: 2
         run: python -m tests.shared.check_browser_cross_game_storage
       - name: Verify Editor playscene saves, restores and deletion
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_native_playscene_storage --browser chromium
       - name: Verify game reset scope and cancellation
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_game_reset_storage --browser chromium
       - name: Verify picture picking, JPEG XL storage and recovery in Chromium
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_picture_storage --browser chromium
 
       # Petz audio, shortcuts, touch controls and diagnostics
       - name: Verify master and category gain with rendered audio samples
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_sound_options --browser chromium
       - name: Verify PCM decoding, playback and buffer release in Chromium
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_audio_platform --browser chromium
       - name: Verify camera shortcuts while dialog controls have keyboard focus
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_photo_shortcut --browser chromium
       - name: Verify audio suspension, resumption and buffer cleanup
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_audio_suspension --browser chromium
       - name: Verify trusted touch gestures on dialog controls
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_control_touch --browser chromium
       - name: Verify worker error reports and the mobile Profile portrait
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_worker_error_report --browser chromium
 
       # Mods recovery
       - name: Check recovery after a game update
-        if: *browser_checks
+        if: *petz_fixtures
         timeout-minutes: 3
         run: python -m tests.petz.check_browser_mods --engine-recovery-only --browser chromium --out "$RUNNER_TEMP/mods-upgrade"
 
       # Babyz authored Nursery and saves
       - name: Install the reference FLAC encoder
-        if: *browser_checks
+        if: &babyz_fixtures >-
+          steps.setup.outcome == 'success' && !cancelled() &&
+          ((github.event_name == 'pull_request' && needs.scope.outputs.fixtures_babyz == 'true') ||
+          (github.event_name == 'workflow_dispatch' && inputs.suite != 'oddballz-egg-aging'))
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends flac
           flac --version
           echo "PETZ_FLAC_TOOLS=$(dirname "$(command -v flac)")" >> "$GITHUB_ENV"
       - name: Check the hosted Nursery and exported save
-        if: *browser_checks
+        if: *babyz_fixtures
         run: python -m unittest tests.babyz.test_hosted_nursery
       - name: Check Babyz gameplay, touch controls and saved files
-        if: *browser_checks
+        if: *babyz_fixtures
         timeout-minutes: 4
         run: python -m tests.babyz.check_browser_authored_nursery
 
       # Oddballz authored Playpen and egg aging
       - name: Check authored mouse and touch hatching in Chromium
-        if: *browser_checks
+        if: >-
+          steps.setup.outcome == 'success' && !cancelled() &&
+          ((github.event_name == 'pull_request' && needs.scope.outputs.fixtures_oddballz == 'true') ||
+          (github.event_name == 'workflow_dispatch' && inputs.suite != 'oddballz-egg-aging'))
         timeout-minutes: 3
         run: python -m tests.oddballz.check_browser_authored_playpen
       - name: Check authored egg age and visit records in browser IndexedDB
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        if: >-
+          steps.setup.outcome == 'success' && !cancelled() &&
+          ((github.event_name == 'pull_request' && needs.scope.outputs.fixtures_oddballz == 'true') ||
+          github.event_name == 'workflow_dispatch')
         timeout-minutes: 3
         run: python -m tests.oddballz.check_browser_authored_playpen --egg-aging
 

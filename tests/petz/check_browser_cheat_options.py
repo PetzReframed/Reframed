@@ -70,19 +70,28 @@ def run(browser,origin,runtime):
         def apply(node,label):
             node.get_by_role('button',name=label,exact=True).click();tool_ready(node)
 
-        initial=native(page,CHEATS);before_case=native(page,CASE);assert initial['ready'] and initial['pets']==[],initial
+        initial_all=native(page,CHEATS);assert initial_all['ready'] and initial_all['pets']==[],initial_all
         cheat=open_toy_case(page)
         assert cheat.locator('.nd-caption').inner_text()=='Toy Case'
         assert cheat.get_by_role('tab',include_hidden=True).count()==0
         assert cheat.get_by_role('group',name='Toy Case',exact=True).is_visible()
+        always=cheat.get_by_role('checkbox',name='Always unlock all Toyz',exact=True)
         keep=cheat.get_by_role('checkbox',name='Always keep default Toyz unlocked',exact=True)
-        assert keep.is_checked() and initial['inventory']['keepDefaults']
+        toy=cheat.get_by_label('Toy',exact=True)
+        assert always.is_checked() and initial_all['inventory']['unlockAll']
+        assert initial_all['inventory']['toys']['available']==initial_all['inventory']['toys']['total']
+        assert keep.is_checked() and initial_all['inventory']['keepDefaults']
+        assert toy.is_disabled() and keep.is_disabled()
+        for label in ('Unlock','Unlock All','Lock All'):
+            assert cheat.get_by_role('button',name=label,exact=True).is_disabled()
         for label in ('Neglect...','Restore'):
             assert cheat.get_by_role('button',name=label,exact=True,include_hidden=True).count()==0
         for label in ('Hosts','Room Items','Room Access','Pregnancy','Pet','Pets Out','Cannot Be Undone','Pets That Left'):
             assert cheat.get_by_role('group',name=label,exact=True,include_hidden=True).count()==0
+        always.uncheck();tool_ready(cheat)
+        assert not always.is_checked() and not toy.is_disabled() and not keep.is_disabled()
+        initial=native(page,CHEATS);before_case=native(page,CASE)
         # Choose by the visible lock state so catalog additions and ordering do not matter.
-        toy=cheat.get_by_label('Toy',exact=True)
         locked=toy.locator('option').filter(has_text='(Locked)').first
         toy_id=locked.get_attribute('value')
         assert toy_id and not toy.input_value()

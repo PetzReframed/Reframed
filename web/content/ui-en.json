@@ -178,6 +178,10 @@
   "cheats.refresh": "Refresh",
   "cheats.unlockToys": "Unlock All",
   "cheats.lockToys": "Lock All",
+  "cheats.unlockAllToys": "Always unlock all Toyz",
+  "cheats.refusal.unlockAllOn": "Clear Always unlock all Toyz before changing individual Case toy settings.",
+  "cheats.result.unlockAllOn": "All enabled Case toys are now unlocked. Your saved toy list and locks are kept for later.",
+  "cheats.result.unlockAllOff": "Always unlock all Toyz is off. Your saved Case toys and locks are restored.",
   "cheats.keepDefaults": "Always keep default Toyz unlocked",
   "cheats.refusal.defaultToy": "Clear Always keep default Toyz unlocked before locking a starter toy.",
   "cheats.result.defaultsOn": "Default Toyz are unlocked and will stay available after Lock All.",
@@ -3569,5 +3573,6 @@
   "petEditor.refusal.preview.breeds": "The game did not list its breeds for the preview.",
   "petEditor.refusal.preview.assets": "Choose installed preview assets for this definition in Preview settings.",
   "petEditor.refusal.preview.palette": "The preview requires a valid breed palette (1-256 entries).",
-  "petEditor.refusal.preview.thumbnails": "Canvas 2D is required for asset thumbnails."
+  "petEditor.refusal.preview.thumbnails": "Canvas 2D is required for asset thumbnails.",
+  "update.available": "A new update is available. Reload the page when you are ready."
 }

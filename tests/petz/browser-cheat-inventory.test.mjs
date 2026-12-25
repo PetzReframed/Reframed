@@ -15,11 +15,16 @@ const ansi=s=>new TextEncoder().encode(s+'\0');
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const namespace='cheat-test';
 function durable(){const values=new Map();return{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};}
-function setup(storage=durable(),mode=0,customIds=[]){
- const checkpoint=createBrowserOptionCheckpoint({storage,namespace}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field278:mode,flag2c4:0,field38:'C:\\Petz',flag2c:1,field30:1},loads=[];
+function setup(storage=durable(),mode=0,customIds=[],{unlockAll=false}={}){
+ const checkpoint=createBrowserOptionCheckpoint({storage,namespace}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={field278:mode,flag2c4:0,field38:'C:\\Petz',flag2c:1,field30:1},loads=[],destroyed=[];
  const registry=createBrowserOptionPlatform({storage:checkpoint.storage,namespace}),files=createBrowserOptionFilePlatform({storage:checkpoint.storage,namespace:namespace+'-files',keysDirectory:'C:\\Petz\\Resource\\Keys'});
- const world={...heap.hostServices,...registry.hostServices,...files.hostServices,nextRandom:()=>0,mapNativeLoadInfoId:n=>n,getNativeCaseOptionsStackBytes:n=>new Uint8Array(n),getShlGlobals:()=>shell,getNativeModulePathBuffer:()=>new Uint8Array(260),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),loadNativeCaseFilmstripDownload:(type,path,selector)=>{assert.equal(type,3);const strip={path:text(path),selector};loads.push(strip);return strip;},castNativeCaseFilmstripDownload:value=>value};
+ const world={...heap.hostServices,...registry.hostServices,...files.hostServices,nextRandom:()=>0,mapNativeLoadInfoId:n=>n,getNativeCaseOptionsStackBytes:n=>new Uint8Array(n),getShlGlobals:()=>shell,getNativeModulePathBuffer:()=>new Uint8Array(260),getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),loadNativeCaseFilmstripDownload:(type,path,selector)=>{assert.equal(type,3);const strip={path:text(path),selector};loads.push(strip);return strip;},castNativeCaseFilmstripDownload:value=>value,destroyNativeCaseHistoryFilmstrip:strip=>{destroyed.push(strip);}};
  world.global6658d0=createNativeOptionStorage(world).initialize(heap.registerStaticStorage(new Uint8Array(0x3000)));
+ if(unlockAll===false){
+  const check=Uint8Array.of(9);
+  if(!createNativeOptionStorage(world).read(world.global6658d0,'Always Unlock All Toyz',check,1,3,1))
+   createNativeOptionWriting(world).write(world.global6658d0,'Always Unlock All Toyz',Uint8Array.of(0),1,3);
+ }
  const actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc));world.global66ab54=actor;
  const names=[...NATIVE_CASE_DEFAULT_TOYS[0],'\\Resource\\Toyz\\Blue Dog Brush.toy','\\Resource\\Toyz\\White Pillow.toy','\\Resource\\Toyz\\Not Implemented.toy','\\Resource\\Toyz\\Flowers.toy','\\Resource\\Toyz\\Sponge.toy','\\Resource\\Toyz\\Towel.toy'];
  if(mode!==0)names.push('\\Resource\\Toyz\\Tennis Ball.toy');
@@ -31,10 +36,82 @@ function setup(storage=durable(),mode=0,customIds=[]){
   const row=rows[names.length-customIds.length+i];row.field0=id;return row.field0;
  }));
  const frame=new Uint8Array(24),d=new DataView(frame.buffer);d.setUint16(10,200,true);d.setUint16(8,100,true);actor.execution.field3c24={fieldc:1,field112:0,field148:{field88:1,field84:[{field10:'ToyzA',field14:0,field1c:1,field18:frame}]}};
+ const api=createBrowserCheatInventory(world);
  createNativeCaseOptions(world).load(actor);checkpoint.commit();
- world.nextRandom=()=>{throw Error('Unlock must not use RNG');};const api=createBrowserCheatInventory(world);return{storage,checkpoint,heap,world,actor,rows,loads,api};
+ world.nextRandom=()=>{throw Error('Unlock must not use RNG');};return{storage,checkpoint,heap,world,actor,rows,loads,destroyed,api};
 }
 function persisted(f){const read=createNativeOptionStorage(f.world),size=new Uint8Array(4);assert.equal(read.read(f.world.global6658d0,'Case ListSize',size,4,3,0),true);const count=new DataView(size.buffer).getInt32(0,true),names=new Uint8Array(count*260);assert.equal(read.read(f.world.global6658d0,'Case NameInfo',names,names.length,3,0),true);return Array.from({length:count},(_,i)=>text(names.subarray(i*260,(i+1)*260)));}
+test('Always unlock all Toyz defaults on without overwriting saved Case rows or locks, refuses Case mutations, and restores saved state when cleared',()=>{
+ const f=setup(durable(),0,[],{unlockAll:true}),s=f.actor.execution;
+ assert.equal(f.api.snapshot().unlockAll,true);
+ assert.deepEqual(f.api.snapshot().toys,{available:9,total:9});
+ assert.equal(s.field3dcc,9);assert.equal(s.field3dd8,9);
+ assert.equal(persisted(f).length,7,'Case NameInfo stays at the saved starter list while Always unlock all Toyz is on');
+ const brush=f.api.snapshot().items.find(item=>item.name==='Blue Dog Brush');
+ for(const command of [{action:'unlock-toys'},{action:'lock-toys'},{action:'set-default-toys',enabled:false},{action:'set-toy-lock',toyId:brush.id,locked:true}])
+  assert.throws(()=>f.api.apply(command),e=>e.said.message.key==='cheats.refusal.unlockAllOn');
+ assert.equal(f.checkpoint.dirty,false);
+ const noop=f.api.apply({action:'set-unlock-all',enabled:true});
+ assert.equal(noop.said.message.key,'cheats.result.unlockAllOn');
+ assert.equal(f.destroyed.length,0);assert.equal(f.checkpoint.dirty,false);
+ let redraws=0;f.world.nativeCaseSearch={invalidate(){redraws++;}};
+ const off=f.api.apply({action:'set-unlock-all',enabled:false});
+ assert.equal(off.unlockAll,false);
+ assert.equal(off.said.message.key,'cheats.result.unlockAllOff');
+ assert.deepEqual(off.toys,{available:7,total:9});
+ assert.equal(s.field3dcc,7);assert.equal(s.field3dd8,7);
+ assert.equal(f.destroyed.length,9,'prior strips are retired before reloading');
+ assert.equal(redraws,1);
+ // Unlock one extra toy and lock a starter toy (with default protection off), then turn Always unlock all Toyz back on.
+ f.api.apply({action:'set-default-toys',enabled:false});
+ f.api.apply({action:'set-toy-lock',toyId:brush.id,locked:false});
+ const starter=f.api.snapshot().items.find(item=>item.starter);
+ f.api.apply({action:'set-toy-lock',toyId:starter.id,locked:true});
+ assert.deepEqual(f.api.snapshot().toys,{available:7,total:9});
+ const savedNames=persisted(f);assert.equal(savedNames.length,8);
+ f.checkpoint.commit();
+ // Reloading remembers Always unlock all Toyz = off and the saved locks.
+ const reloadedOff=setup(f.storage,0,[],{unlockAll:true});
+ assert.equal(reloadedOff.api.snapshot().unlockAll,false);
+ assert.equal(reloadedOff.api.snapshot().keepDefaults,false);
+ assert.deepEqual(reloadedOff.api.snapshot().toys,{available:7,total:9});
+ assert.equal(reloadedOff.api.snapshot().items.find(item=>item.id===starter.id).unlocked,false);
+ // Re-enabling Always unlock all Toyz unlocks every toy without erasing saved locks or Case NameInfo.
+ const backOn=reloadedOff.api.apply({action:'set-unlock-all',enabled:true});
+ assert.equal(backOn.unlockAll,true);
+ assert.deepEqual(backOn.toys,{available:9,total:9});
+ assert.deepEqual(persisted(reloadedOff),savedNames);
+ reloadedOff.checkpoint.commit();
+ // Reloading with Always unlock all Toyz = on shows every toy, ignores saved locks, and respects File Manager off switches.
+ const reloadedOn=setup(reloadedOff.storage,0,[],{unlockAll:true});
+ const search=reloadedOn.world.nativeCaseSearch=createNativeCaseSearch(reloadedOn.world);
+ assert.equal(reloadedOn.api.snapshot().unlockAll,true);
+ assert.equal(search.view(reloadedOn.actor),null,'saved locks are bypassed while Always unlock all Toyz is on');
+ reloadedOn.world.nativeContentSwitch={version:1,count:()=>1,pathOff:path=>text(path).endsWith('White Pillow.toy')};
+ assert.deepEqual(reloadedOn.api.snapshot().toys,{available:8,total:9});
+ assert.equal(search.view(reloadedOn.actor).count,8);
+ delete reloadedOn.world.nativeContentSwitch;
+ // Clearing Always unlock all Toyz again restores both the saved toys and the saved starter lock.
+ const restoredOff=reloadedOn.api.apply({action:'set-unlock-all',enabled:false});
+ assert.equal(restoredOff.unlockAll,false);
+ assert.equal(restoredOff.keepDefaults,false);
+ assert.deepEqual(restoredOff.toys,{available:7,total:9});
+ assert.equal(restoredOff.items.find(item=>item.id===starter.id).unlocked,false);
+ assert.equal(restoredOff.items.find(item=>item.id===brush.id).unlocked,true);
+ assert.equal(reloadedOn.heap.stackDiagnostics().frames,0);
+});
+
+test('Always unlock all Toyz never loads Hermit Crab, unpublished paths, secondary actors or clothing IDs',()=>{
+ const storage=durable(),f=setup(storage,0,[],{unlockAll:true});
+ f.rows[7].field202.fill(0);f.rows[7].field202.set(ansi('\\Resource\\Toyz\\Hermit Crab.toy'));
+ f.api.apply({action:'set-unlock-all',enabled:false});
+ const on=f.api.apply({action:'set-unlock-all',enabled:true});
+ assert.deepEqual(on.toys,{available:8,total:8});
+ assert.equal(f.actor.execution.field3dcc,8);
+ const livePaths=nativeLoadInfoRows(f.actor.execution.field3dc8).slice(0,f.actor.execution.field3dcc).map(r=>text(r.field202));
+ assert.ok(!livePaths.some(n=>/Hermit Crab|Not Implemented|Flowers|Sponge|Towel/.test(n)));
+});
+
 test('unlocks implemented eligible primary toys through real Case rows, icons and native large-option persistence',()=>{
  const f=setup(),s=f.actor.execution,old=f.api.snapshot();assert.deepEqual(old.toys,{available:7,total:9});const before=f.loads.length,ids=s.field43a0;
  const result=f.checkpoint.transaction(()=>{const r=f.api.apply({action:'unlock-toys'});f.checkpoint.commit();return r;});
@@ -47,18 +124,20 @@ test('default Toyz start protected, including old saves with explicit locks, and
  const f=setup(),bytes=new Uint8Array(15000/8);
  bytes[100>>3]|=1<<(100&7);
  createNativeOptionWriting(f.world).write(f.world.global6658d0,'Case Toy Locks',bytes,bytes.length,3);
- const search=f.world.nativeCaseSearch=createNativeCaseSearch(f.world);
- assert.equal(search.view(f.actor),null,'saved starter locks are ignored before opening Toy Case');
- const all=f.api.apply({action:'unlock-toys'}),starter=all.items.find(item=>item.starter);
+ f.checkpoint.commit();
+ const loaded=setup(f.storage);
+ const search=loaded.world.nativeCaseSearch=createNativeCaseSearch(loaded.world);
+ assert.equal(search.view(loaded.actor),null,'saved starter locks are ignored before opening Toy Case');
+ const all=loaded.api.apply({action:'unlock-toys'}),starter=all.items.find(item=>item.starter);
  assert.equal(all.keepDefaults,true);
  assert.deepEqual(all.items.filter(item=>item.starter).map(item=>item.id).sort(),NATIVE_CASE_DEFAULT_TOYS[0].map(path=>path.toLowerCase()).sort());
- assert.throws(()=>f.api.apply({action:'set-toy-lock',toyId:starter.id,locked:true}),e=>e.said.message.key==='cheats.refusal.defaultToy');
- const locked=f.api.apply({action:'lock-toys'});
+ assert.throws(()=>loaded.api.apply({action:'set-toy-lock',toyId:starter.id,locked:true}),e=>e.said.message.key==='cheats.refusal.defaultToy');
+ const locked=loaded.api.apply({action:'lock-toys'});
  assert.equal(locked.toys.available,7);assert.ok(locked.items.every(item=>item.unlocked===item.starter));
- assert.equal(f.api.apply({action:'set-default-toys',enabled:false}).toys.available,7);
- assert.equal(f.api.apply({action:'lock-toys'}).toys.available,0);
- f.checkpoint.commit();
- const next=setup(f.storage);
+ assert.equal(loaded.api.apply({action:'set-default-toys',enabled:false}).toys.available,7);
+ assert.equal(loaded.api.apply({action:'lock-toys'}).toys.available,0);
+ loaded.checkpoint.commit();
+ const next=setup(loaded.storage);
  assert.equal(next.api.snapshot().keepDefaults,false);
  assert.equal(next.api.snapshot().toys.available,0);
  const protectedToys=next.api.apply({action:'set-default-toys',enabled:true});

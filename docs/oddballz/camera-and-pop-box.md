@@ -93,16 +93,14 @@ picture items, each the tracked JPEG XL stream with its recipe, as every picture
 demand (`ON_DEMAND` has `photo/`), never in a start packet. The served bundle went from 835 items in 134 files to 841
 in 140 (still 14 packets).
 
-- `python -m tools.oddballz.assets bundle --include-food` of the project's own tree (what both workflows run) takes the
+- `python -m tools.oddballz.assets bundle --include-food` of the project's own tree (what the container workflow runs) takes the
   pictures from `resources/shared/photo` and is refused without it (`NOT DONE: ... is not the folder the Photo
   window's pictures come from`), so a published bundle cannot lack them silently. Any other bundle (another `--tree`,
   or one without `--include-food`: the unit tests' and the earlier milestones') has none unless `--photo-tree` names
   the folder.
 - `deploy/check_oddballz_image.py` requires the six rows in the image's manifest. The rows' `source` still names the
   program resource and its module path (`bitmaps/<number>.jxl`), which did not change with the move.
-- `.github/workflows/game-runtime-private.yml` checks `resources/shared` out beside `resources/oddballz` for this and
-  nothing of `resources/petz` (its Petz 5 game comes from the approved asset directory). `game-container.yml` and the
-  `petz` and `pack-room` jobs of the [browser tests](../../.github/workflows/browser-tests.yml) check out
+- `game-container.yml` and the `petz` and `pack-room` jobs of the [browser tests](../../.github/workflows/browser-tests.yml) check out
   `resources/shared` with `resources/petz`. Changes to `resources/shared` in a ready pull request select both
   `petz` and `oddballz`, so the Oddballz browser check builds its bundle with the shared pictures.
 - The runtime export (`server/petz/runtime_assets.py`) copies whatever the bundle's manifest lists; it needed no change.
