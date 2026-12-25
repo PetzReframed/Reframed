@@ -82,13 +82,13 @@ class DesktopReleaseTests(unittest.TestCase):
     def test_only_current_game_names_are_published(self):
         publisher.publish(self.directory, TAG, SHA)
         self.assertEqual(set(self.assets), {
-            f'{game}-Reframed-{suffix}' for game in ('Petz', 'Oddballz')
+            f'{game}-Reframed-{suffix}' for game in ('Petz', 'Oddballz', 'Babyz')
             for suffix in ('windows-x64.exe', 'macos-universal.dmg', 'linux-x64.deb')})
         self.assertEqual({path.name for path in self.directory.iterdir()}, set(self.assets))
 
     def test_legacy_named_extra_installer_blocks_publication(self):
         (self.directory / 'Petz-5-Reframed-windows-x64.exe').write_bytes(b'old installer')
-        with self.assertRaisesRegex(ValueError, 'exactly six'):
+        with self.assertRaisesRegex(ValueError, 'exactly nine'):
             publisher.publish(self.directory, TAG, SHA)
         self.assertFalse(self.uploads)
 
@@ -131,7 +131,7 @@ class DesktopReleaseTests(unittest.TestCase):
             publisher.publish(self.directory, TAG, SHA)
         self.assertIsNone(self.release)
         (self.directory / 'debug.log').touch()
-        with self.assertRaisesRegex(ValueError, 'exactly six'):
+        with self.assertRaisesRegex(ValueError, 'exactly nine'):
             publisher.publish(self.directory, TAG, SHA)
         self.assertFalse(self.uploads)
 
@@ -164,8 +164,21 @@ class DesktopReleaseTests(unittest.TestCase):
         env = {'GITHUB_REPOSITORY': publisher.REPOSITORY, 'GITHUB_EVENT_NAME': 'push',
                'GITHUB_REF': 'refs/heads/main', 'GITHUB_SHA': SHA}
         self.assertEqual(publisher.release_tag(env, event), TAG)
+        self.assertEqual(publisher.release_tag({**env, 'GITHUB_EVENT_NAME': 'workflow_dispatch'}, event), TAG)
+        self.assertEqual(publisher.release_tag({**env, 'GITHUB_EVENT_NAME': 'schedule'}, {'schedule': '0 */8 * * *'}), TAG)
+        self.assertEqual(publisher.release_tag({**env, 'GITHUB_EVENT_NAME': 'schedule'}, event), TAG)
         self.assertEqual(publisher.release_tag({**env, 'GITHUB_REF': 'refs/tags/v1.2.3-beta.1'}, event), 'v1.2.3-beta.1')
-        for overrides in [{'GITHUB_EVENT_NAME': 'pull_request'}, {'GITHUB_REF': 'refs/heads/test'},
-                          {'GITHUB_REPOSITORY': 'fork/Reframed'}, {'GITHUB_SHA': 'main'}]:
-            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
-                publisher.release_tag({**env, **overrides}, event)
+        for overrides, payload in [
+            ({'GITHUB_EVENT_NAME': 'pull_request'}, event),
+            ({'GITHUB_REF': 'refs/heads/test'}, event),
+            ({'GITHUB_REPOSITORY': 'fork/Reframed'}, event),
+            ({'GITHUB_SHA': 'main'}, event),
+            ({'GITHUB_EVENT_NAME': 'push'}, {}),
+            ({'GITHUB_EVENT_NAME': 'workflow_dispatch'}, {}),
+            ({'GITHUB_EVENT_NAME': 'schedule', 'GITHUB_REF': 'refs/heads/test'}, {'schedule': '0 */8 * * *'}),
+            ({'GITHUB_EVENT_NAME': 'schedule', 'GITHUB_REF': 'refs/tags/v1.2.3'}, {'schedule': '0 */8 * * *'}),
+            ({'GITHUB_EVENT_NAME': 'schedule', 'GITHUB_REPOSITORY': 'fork/Reframed'}, {'schedule': '0 */8 * * *'}),
+            ({'GITHUB_EVENT_NAME': 'schedule'}, {'repository': {'full_name': 'fork/Reframed', 'default_branch': 'main'}}),
+        ]:
+            with self.subTest(overrides=overrides, payload=payload), self.assertRaises(ValueError):
+                publisher.release_tag({**env, **overrides}, payload)

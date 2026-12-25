@@ -38,11 +38,7 @@
     },
     {
       "type": "add",
-      "message": "Open browser tabs in Petz, Oddballz and Babyz now show a brief notice when a server update changes the game you are playing, letting you reload when you are ready without interrupting play."
-    },
-    {
-      "type": "fix",
-      "message": "Widescreen playrooms in the browser now retry during brief server restarts and recover automatically instead of staying in Classic size until Widescreen playrooms is toggled off and back on."
+      "message": "Babyz Reframed desktop installers are now published for Windows, macOS and Linux alongside Petz and Oddballz, with built-in Voice Rec support, automatic update checks and Online Options."
     }
   ]
 }
