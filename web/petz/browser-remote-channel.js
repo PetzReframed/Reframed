@@ -98,18 +98,24 @@ export function createBrowserRemotePageChannel(buffer,{handle,lingerMilliseconds
  const {control,write,read}=slot(buffer);let depth=0;
  function serveOne(){
   const message=read();
-  if(message.a!==undefined){try{handle(message.a,true);}finally{Atomics.store(control,TURN,IDLE);Atomics.notify(control,TURN);}return;}
+  if(message.a!==undefined){try{handle(message.a,true);}finally{Atomics.store(control,TURN,IDLE);Atomics.notify(control,TURN);}return false;}
   depth++;let response;
   try{response={r:'v',v:handle(message)};}catch(error){response={r:'x',m:String(error?.message??error),n:error?.name??'Error'};}
   finally{depth--;}
   write(response,WORKER);
+  return true;
  }
  function serve(){
   Atomics.store(control,PAGE_ACTIVE,1);
   try{
-   for(let until=now()+lingerMilliseconds;;){
-    if(Atomics.load(control,TURN)===PAGE){serveOne();until=now()+lingerMilliseconds;continue;}
-    if(now()>=until)break;
+   let shouldLinger=false,until=0;
+   for(;;){
+    if(Atomics.load(control,TURN)===PAGE){
+     if(serveOne()){shouldLinger=true;until=now()+lingerMilliseconds;}
+     else if(shouldLinger){until=now()+lingerMilliseconds;}
+     continue;
+    }
+    if(!shouldLinger||now()>=until)break;
    }
   }finally{Atomics.store(control,PAGE_ACTIVE,0);}
   if(Atomics.load(control,TURN)===PAGE)serve();

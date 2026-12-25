@@ -46,6 +46,11 @@ const REGION_FIELDS = Object.freeze(['field0','field4','field2c']);
 const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
 const copy = (a, b) => { a.field0 = b.field0; a.field8 = b.field8; a.field4 = b.field4; a.fieldc = b.fieldc; };
 const equal = (a, b) => a.field0 === b.field0 && a.field4 === b.field4 && a.field8 === b.field8 && a.fieldc === b.fieldc;
+function isStrictlyClippedTextureProp(table) {
+  const kitchen = nativeKitchenPropKind(table);
+  if (kitchen) return kitchen !== 'sink' && kitchen !== 'salonclosetcase';
+  return Boolean(nativeFamilyRoomBackgroundKind(table) || nativeAdoptionBackgroundKind(table) || isNativeAdoptionSpriteTable(table) || isNativeLairTable(table));
+}
 // The +74/+50 drawing owner of each verified sprite table; Pet drawing takes the rest.
 export const nativeFrameActorDrawingFactory = table => nativeEditorOutlineKind(table)?createNativeEditorObjects:isNativeFootprintTable(table)?createNativeFootprint:table===NATIVE_HART_TABLES.root?createNativeHartDrawing:table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing:isNativeCaseTable(table)?createNativeCaseDrawing:isNativeLairTable(table)?createNativeLairPhases:nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases:nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases:nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing:isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing:table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing:table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing:nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing:isNativeKitchenCabinetTable(table)?createNativeKitchenCabinet:nativeKitchenPropKind(table)?createNativeKitchenPropPhases:isNativeToyDrawingTable(table)?createNativeToyDrawing:null;
 // A verified sprite table (one drawn here, or a pet's), cached per table. Every AlpoSprite class holds
@@ -70,15 +75,19 @@ export function createNativeWorldFrameActorDrawing(world) {
     return views.record(offset, length);
   }
   const boundsRecords = new WeakMap();
-  function actorBounds(memory, actor) {
-    const span = !actor || (typeof actor === 'object' && 'backing' in actor) ? null : nativeRuntimeSpan(actor);
-    if (!span || span.life.freed || span.memory !== memory || (span.backed && span.held !== undefined) || span.offset !== 0 || span.length < 0x150 || !span.direct()) {
-      return record(actor, 0x140, 16);
+  function actorBounds(memory, actor, span) {
+    if (!span) {
+      const s = !actor || (typeof actor === 'object' && 'backing' in actor) ? null : nativeRuntimeSpan(actor);
+      if (!s || s.life.freed || s.memory !== memory || (s.backed && s.held !== undefined) || s.offset !== 0 || s.length < 0x150 || !s.direct()) {
+        return record(actor, 0x140, 16);
+      }
+      span = s;
     }
-    let cached = boundsRecords.get(actor);
+    const raw = span.bytes;
+    let cached = boundsRecords.get(raw);
     if (!cached || cached.memory !== memory) {
-      cached = { memory, rect: record(actor, 0x140, 16) };
-      boundsRecords.set(actor, cached);
+      cached = { memory, rect: record(raw, 0x140, 16) };
+      boundsRecords.set(raw, cached);
     }
     return cached.rect;
   }
@@ -131,12 +140,15 @@ export function createNativeWorldFrameActorDrawing(world) {
     const span = !actor || (typeof actor === 'object' && 'backing' in actor) ? null : nativeRuntimeSpan(actor);
     const directSpan = span && !span.life.freed && span.memory === memory && (!span.backed || span.held === undefined) && span.offset === 0 && span.length >= 0x18c && span.bytes.length >= 0x18c && span.direct() ? span : null;
     const state = directSpan ? null : nativePlainHeapRecord(memory, actor, 0, 0x18c, STATE_POINTERS);
-    const bounds = wideBeachWaveBounds(world,actor,wideDoorBounds(world,actor,actorBounds(memory, actor)));
+    const bounds = wideBeachWaveBounds(world,actor,wideDoorBounds(world,actor,actorBounds(memory, actor, directSpan)));
     const rawDirty = directSpan
       ? { field0: directSpan.data.getInt32(0x17c, true), field4: directSpan.data.getInt32(0x180, true), field8: directSpan.data.getInt32(0x184, true), fieldc: directSpan.data.getInt32(0x188, true) }
       : nativePlainHeapRecord(memory, actor, 0x17c, 16);
     const dirty = wideBeachWaveBounds(world,actor,rawDirty);
-    const getTable = directSpan ? () => memory.readPointer(actor, 0) : () => state.field0;
+    const directTableAligned = directSpan !== null && (directSpan.bytes.byteOffset & 3) === 0;
+    const getTable = directTableAligned
+      ? () => (!directSpan.life.freed && directSpan.direct() ? directSpan.resolvePointer(directSpan.data.getUint32(0, true)) : memory.readPointer(actor, 0))
+      : (directSpan ? () => memory.readPointer(actor, 0) : () => state.field0);
     const getFlag13c = directSpan ? () => directSpan.bytes[0x13c] : () => state.flag13c;
     const getField138 = directSpan ? () => directSpan.data.getInt32(0x138, true) : () => state.field138;
     const getFlag137 = directSpan ? () => directSpan.bytes[0x137] : () => state.flag137;
@@ -156,7 +168,7 @@ export function createNativeWorldFrameActorDrawing(world) {
       combined = frame.record(0, 16); clipped = frame.record(16, 16);
       combined.field0 = c0; combined.field4 = c4; combined.field8 = c8; combined.fieldc = cc;
     }
-    let snapshot;
+    let snapshot, poseFrames = null, priorPoseNative = undefined, firstPose = null, posePaints = 0;
     const paintRect = (rect, isCombined) => {
       snapshot?.(); snapshot = null;
       const table = getTable();
@@ -172,9 +184,17 @@ export function createNativeWorldFrameActorDrawing(world) {
           clipArg = clipped;
         }
       }
+      if (poseFrames && posePaints === 0) priorPoseNative = poseFrames.current(actor)?.native;
       const finishFixture = shadeWeather?.beforeFixture(table, clipArg, bounds);
       virtual(actor, table, 0x74, clipArg, bounds, destination, 0);
       finishFixture?.();
+      if (poseFrames) {
+        if (posePaints === 0) {
+          const p = poseFrames.current(actor);
+          if (p && p.native && p.native !== priorPoseNative) firstPose = p;
+        }
+        posePaints++;
+      }
     };
     try {
       const b0 = bounds.field0, b4 = bounds.field4, b8 = bounds.field8, bc = bounds.fieldc;
@@ -192,18 +212,45 @@ export function createNativeWorldFrameActorDrawing(world) {
       plainCombined.field0 = c0; plainCombined.field4 = c4; plainCombined.field8 = c8; plainCombined.fieldc = cc;
       // Presentation-only observer (in-between frames): reads pixels and bounds.
       const motion = world.nativeFrameMotion;
-      if (motion) {
-        const beforeClip = motion.beforeClip;
-        if (beforeClip && beforeClip===motion.before && nativeHeapRecordHasDirectFields(region,REGION_FIELDS)) {
-          snapshot=beforeClip.call(motion,actor,destination,plainCombined,scratch);
+      const beforeClip = motion?.beforeClip;
+      const stockMotion = Boolean(beforeClip && beforeClip === motion.before && world.invokeNativeFramePublicationVirtual === undefined);
+      const table0 = stockMotion ? getTable() : null;
+      const skipWeatherMotion = stockMotion && nativeWeatherParticleKind(table0) !== null;
+      if (stockMotion && !skipWeatherMotion && world.drawNativeBallz459140 === undefined &&
+          typeof motion.deferPose === 'function' && world.nativeBallzPoseFrames?.capturing &&
+          isNativeBreedVtable(table0) && !motion.hasBackground?.(destination)) {
+        poseFrames = world.nativeBallzPoseFrames;
+      }
+      let fast = undefined;
+      let motionRect = plainCombined;
+      if (motion && !skipWeatherMotion && !poseFrames) {
+        if (beforeClip && beforeClip === motion.before && nativeHeapRecordHasDirectFields(region, REGION_FIELDS)) {
+          if (stockMotion && getFlag13c() === 0 && getField138() === 0 && isStrictlyClippedTextureProp(table0)) {
+            fast = directRegionRows(memory, region);
+            if (fast !== null && !(c0 === 0 && c8 === 0 && c4 === 0 && cc === 0)) {
+              let u0 = 0x7fffffff, u4 = 0x7fffffff, u8 = -0x80000000, uc = -0x80000000;
+              for (let i = 0; i < fast.count; i++) {
+                const off = fast.offset + (i << 4);
+                const r0 = fast.data.getInt32(off, true), r4 = fast.data.getInt32(off + 4, true);
+                const r8 = fast.data.getInt32(off + 8, true), rc = fast.data.getInt32(off + 12, true);
+                if (!(c0 < r8 && c4 < rc && c8 > r0 && cc > r4)) continue;
+                const l0 = c0 > r0 ? c0 : r0, l4 = c4 > r4 ? c4 : r4, l8 = c8 < r8 ? c8 : r8, lc = cc < rc ? cc : rc;
+                if (l0 === 0 && l8 === 0 && l4 === 0 && lc === 0) continue;
+                if (l0 < u0) u0 = l0; if (l4 < u4) u4 = l4;
+                if (l8 > u8) u8 = l8; if (lc > uc) uc = lc;
+              }
+              if (u0 < u8 && u4 < uc) motionRect = { field0: u0, field4: u4, field8: u8, fieldc: uc };
+            }
+          }
+          snapshot = beforeClip.call(motion, actor, destination, motionRect, scratch);
         } else {
           ensureStackFrame();
-          motion.before(actor,destination,combined);
+          motion.before(actor, destination, combined);
         }
       }
       if (getFlag13c() !== 0) paintRect(plainCombined, true);
       else {
-        let fast = directRegionRows(memory, region);
+        if (fast === undefined) fast = directRegionRows(memory, region);
         if (fast !== null) {
           if (!(c0 === 0 && c8 === 0 && c4 === 0 && cc === 0)) {
             for (let i = 0; i < fast.count; i++) {
@@ -246,7 +293,21 @@ export function createNativeWorldFrameActorDrawing(world) {
           }
         }
       }
-      motion?.after(actor, destination, combined ?? plainCombined, bounds);
+      if (poseFrames) {
+        motion.deferPose(actor, destination, bounds, () => {
+          if (posePaints === 0) return null;
+          if (posePaints === 1) return firstPose;
+          const cur = poseFrames.current(actor);
+          if (!cur || !cur.native || cur.native === priorPoseNative) return null;
+          if (firstPose && firstPose.under && firstPose.left === cur.left && firstPose.top === cur.top &&
+              firstPose.width === cur.width && firstPose.height === cur.height) {
+            return { ...cur, under: firstPose.under };
+          }
+          return cur;
+        });
+      } else if (motion && !skipWeatherMotion) {
+        motion.after(actor, destination, motionRect !== plainCombined ? motionRect : (combined ?? plainCombined), bounds);
+      }
       const field=outdoorWeatherField(actor);
       if(field?.wide&&field.actor.execution.flag3c75&&world.wideRoomActive?.()){
         const top=bounds.field4,bottom=bounds.fieldc;

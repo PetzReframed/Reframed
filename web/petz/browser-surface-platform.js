@@ -45,7 +45,7 @@ const mainDisplayUploadPixels=1024*1024; // Retain at most 4 MiB per bound displ
 // putImageData copies the supplied bytes before returning.
 // dirty(image, x, y) reports a write made past the wrapper. Returns true when the context's writes are the
 // browser's own putImageData, which the worker's frame transport requires (browser-frame-writes.js).
-export function registerBrowserWorkerDisplayContext(wrapper,native,dirty,deferShadow=null){
+export function registerBrowserWorkerDisplayContext(wrapper,native,dirty,deferShadow=null,blitBgrShadow=null){
  const prototype=globalThis.OffscreenCanvasRenderingContext2D?.prototype;
  if(!prototype||Object.getPrototypeOf(native)!==prototype||
     native.createImageData!==prototype.createImageData||native.putImageData!==prototype.putImageData)return;
@@ -53,7 +53,7 @@ export function registerBrowserWorkerDisplayContext(wrapper,native,dirty,deferSh
  if(typeof wrapper.createImageData!=='function'||typeof wrapper.putImageData!=='function')return;
  workerDisplayContexts.add(wrapper);
  if(dirty&&workerWriter&&native.createImageData===workerWriter.create&&native.putImageData===workerWriter.put)
-  workerNativeUploads.set(wrapper,{native,dirty,deferShadow,forward:wrapper.putImageData});
+  workerNativeUploads.set(wrapper,{native,dirty,deferShadow,blitBgrShadow,forward:wrapper.putImageData});
  if(typeof native.getImageData==='function'&&native.getImageData===prototype.getImageData)
   workerReadbacks.set(wrapper,{native,read:native.getImageData,forward:wrapper.getImageData});
  return workerNativeUploads.has(wrapper);
@@ -501,13 +501,13 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  }
  // Repeated dirty rectangles such as the Case read the same rows each
  // tick. Keep views of the live bytes only after a rectangle repeats.
- // Four height bands per source let a tall copy survive smaller blits.
+ // Five height bands per source let a tall copy survive smaller blits.
  const rowCopies=new WeakMap();
  function repeatedRows(source,out,first,pitch,width,count){
-  if(count<32||count>512)return null;
+  if(count<32||count>1024)return null;
   let bands=rowCopies.get(source);
-  if(!bands)rowCopies.set(source,bands=new Array(4));
-  const index=Math.min(3,count>>>6),r=bands[index];
+  if(!bands)rowCopies.set(source,bands=new Array(5));
+  const index=count>=512?4:Math.min(3,count>>>6),r=bands[index];
   if(!r){bands[index]={first,pitch,width,count,views:null};return null;}
   if(r.first!==first||r.pitch!==pitch||r.width!==width||r.count!==count){
    r.first=first;r.pitch=pitch;r.width=width;r.count=count;r.views=null;return null;
@@ -523,7 +523,8 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  function stretchBlt(destinationDC,x,y,width,height,sourceDC,sourceX,sourceY,sourceWidth,sourceHeight,operation,clipSource=false){
   const o=contexts.get(destinationDC)?.origin;if(o){x-=o.x;y-=o.y;}
   if(operation!==0xcc0020)unsupported('raster operations other than SRCCOPY');
-  if(![x,y,width,height,sourceX,sourceY,sourceWidth,sourceHeight].every(Number.isInteger))throw new TypeError('Bitmap copy requires integer coordinates.');
+  if(!(Number.isInteger(x)&&Number.isInteger(y)&&Number.isInteger(width)&&Number.isInteger(height)&&
+       Number.isInteger(sourceX)&&Number.isInteger(sourceY)&&Number.isInteger(sourceWidth)&&Number.isInteger(sourceHeight)))throw new TypeError('Bitmap copy requires integer coordinates.');
   const scaled=width!==sourceWidth||height!==sourceHeight;
   if(width<0||height<0||scaled&&(clipSource||width===0||height===0||sourceWidth<=0||sourceHeight<=0))unsupported('scaled or mirrored bitmap copies');
   let source;
@@ -614,12 +615,28 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
     const width=endX-startX,height=endY-startY,rgbaLen=width*height*4;
     const upload=displayUpload(display,width,height);
     const workerUpload=workerNativeUploads.get(display.context);
+    if(wasm===nativeWasmKernels&&workerUpload?.blitBgrShadow&&!display.desktopTransparency&&
+       width*height<16384&&upload&&!upload.copyOnly&&
+       workerWriter&&Object.getPrototypeOf(workerUpload.native)===workerWriter.prototype&&
+       !Object.hasOwn(workerUpload.native,'putImageData')&&!Object.hasOwn(workerUpload.native,'createImageData')&&
+       Object.getOwnPropertyDescriptor(workerWriter.prototype,'putImageData')?.value===workerWriter.put&&
+       Object.getOwnPropertyDescriptor(workerWriter.prototype,'createImageData')?.value===workerWriter.create&&
+       display.context.putImageData===workerUpload.forward&&
+       packedBlitView(sourcePixels)&&sourcePixels.buffer instanceof ArrayBuffer){
+     const first=rowAt(startY),step=source.topDown?source.stride:-source.stride;
+     if(workerUpload.blitBgrShadow(sourcePixels,first,step,width,height,x+startX,y+startY)){
+      onDisplayWrite(display.context.canvas,contexts.get(sourceDC)?.display?undefined:{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width,height});
+      return true;
+     }
+    }
     if(wasm?.ready&&wasm===nativeWasmKernels&&workerUpload&&canWrapOutput&&upload&&!upload.copyOnly&&
        !Object.hasOwn(Uint8ClampedArray.prototype,'set')&&
        Object.getOwnPropertyDescriptor(typedArrayPrototype,'set')?.value===clampedSet){
      const first=rowAt(startY),last=rowAt(endY-1),low=Math.min(first,last),span=Math.abs(first-last)+rowLength;
      const capacity=wasm.aliasedCapacity?wasm.aliasedCapacity(sourcePixels.buffer,sourcePixels.buffer):(wasm.reserve(0).u8.buffer===sourcePixels.buffer?wasm.reserve(0).u8.byteLength:null);
-     const packedBytes=rowLength*height,pack=capacity===null&&span>=2*packedBytes&&span-packedBytes>=1024&&
+     const packedBytes=rowLength*height;
+     const singleSpan=span<=4*packedBytes&&span<=4*1024*1024&&height>1&&Boolean(nativeDisplayRows(wasm));
+     const pack=capacity===null&&!singleSpan&&span>=2*packedBytes&&span-packedBytes>=1024&&
       !sourcePixels.buffer.resizable&&Object.getPrototypeOf(sourcePixels)===Uint8Array.prototype&&!Object.hasOwn(sourcePixels,'subarray');
      const at=((pack?packedBytes:span)+19)&~3,size=at+rgbaLen;
      if(capacity===null){
@@ -734,6 +751,18 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
      }
     }
     const views=repeatedRows(sourcePixels,destinationPixels,rowAt(startY),source.topDown?source.stride:-source.stride,rowLength,endY-startY);
+    if(!views&&rowLength<=96&&independentDibCopy(sourcePixels,destinationPixels)){
+     const srcStep=source.topDown?source.stride:-source.stride,dstStep=destination.topDown?destination.stride:-destination.stride;
+     const dy0=y+startY;
+     let src=rowAt(startY),dst=(destination.topDown?dy0:destination.height-1-dy0)*destination.stride+(x+startX)*channels;
+     const lastDst=dst+(endY-startY-1)*dstStep;
+     if(dst>=0&&dst+rowLength<=destinationPixels.length&&lastDst>=0&&lastDst+rowLength<=destinationPixels.length){
+      for(let row=startY;row<endY;row++,src+=srcStep,dst+=dstStep){
+       for(let k=0;k<rowLength;k++)destinationPixels[dst+k]=sourcePixels[src+k];
+      }
+      return true;
+     }
+    }
     for(let row=startY;row<endY;row++){
      const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels,input=rowAt(row);
      destinationPixels.set(views?views[row-startY]:sourcePixels.subarray(input,input+rowLength),offset);

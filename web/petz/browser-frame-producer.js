@@ -14,6 +14,22 @@ import {createBrowserBallzPoseFrames,ballzPoseStepArea} from './browser-ballz-po
 import {createBrowserBallzPoseSource} from './browser-ballz-pose-source.js';
 const emptyPosePlan=Object.freeze([]);
 const nativeRandomWord=value=>Number.isInteger(value)&&value>=0&&value<=32767&&!Object.is(value,-0);
+function stationaryScenePose(scenePose){
+ const a=scenePose?.a,b=scenePose?.b;
+ if(!a||!b||a.count!==b.count)return false;
+ const ab=a.bounds,bb=b.bounds;
+ if(!ab||!bb||ab.field0!==bb.field0||ab.field4!==bb.field4||ab.field8!==bb.field8||ab.fieldc!==bb.fieldc)return false;
+ const af=a.frame,bf=b.frame,ap=a.points,bp=b.points,count=b.count;
+ if(!(af instanceof Uint8Array)||!(bf instanceof Uint8Array)||!(ap instanceof Uint8Array)||!(bp instanceof Uint8Array))return false;
+ const radiiEnd=0x144+count*2,pointsEnd=count*10;
+ if(af.length<radiiEnd||bf.length<radiiEnd||ap.length<pointsEnd||bp.length<pointsEnd)return false;
+ for(let o=0;o<12;o++)if(af[o]!==bf[o])return false;
+ for(let o=0x144;o<radiiEnd;o++)if(af[o]!==bf[o])return false;
+ for(let at=0;at<pointsEnd;at+=10){
+  if(ap[at]!==bp[at]||ap[at+1]!==bp[at+1]||ap[at+2]!==bp[at+2]||ap[at+3]!==bp[at+3]||ap[at+4]!==bp[at+4]||ap[at+5]!==bp[at+5])return false;
+ }
+ return true;
+}
 export {carryBrowserFrameOverlays} from './browser-frame-overlays.js';
 
 export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sendPoses,sendPose=()=>{},transferLocalPoses=false,poseWorker=null,interpolation='pose',now=()=>performance.now(),publishOnBind=true,clipMotionToBitmap=false,packMotionLayers=null,managedIdle=false,gpuDrawing=null}){
@@ -138,16 +154,24 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
     poses.setCapturing(true);
     if(!actors.length)return emptyPosePlan;
     const offset=capture?.offset(backing);if(!offset)return emptyPosePlan;
-    let planned,canvas;
+    const renders=phases.length*(poses.drawCost()??20);
+    const localLimit=budget>=renders?Math.floor(budget/renders)-(batch?.localCount??0):0;
+    let planned,canvas,localUsed=0;
     for(let i=0;i<actors.length;i++){
      const actor=actors[i];if(!actor||!poses.continuous(actor))continue;
      const current=poses.current(actor);
      if(!current?.native||!poses.sameBitmap(current.destination,offset.source))continue;
-     if(!current.scenePose&&!current.local)continue;
+     if(!current.scenePose){
+      if(!current.local||localUsed>=localLimit)continue;
+     }else if(stationaryScenePose(current.scenePose))continue;
      const dx=offset.dx+current.ox,dy=offset.dy+current.oy;
      const item={actor,current,dx,dy,displayDx:offset.dx,displayDy:offset.dy,x:current.left+dx-24,y:current.top+dy-24,width:current.width+48,height:current.height+48};
      (planned??=[]).push(item);
-     if(batch&&visibleLocalPose(canvas??=canvasFor(backing),item))actors[i]=null;
+     if(!current.scenePose){
+      if((batch||localLimit-localUsed<actors.length-i)&&!visibleLocalPose(canvas??=canvasFor(backing),item))continue;
+      localUsed++;
+      if(batch){actors[i]=null;batch.localCount++;}
+     }else if(batch&&visibleLocalPose(canvas??=canvasFor(backing),item))actors[i]=null;
     }
     return planned??emptyPosePlan;
    }
@@ -273,7 +297,8 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
      const step=poses.stepArea(actor);
      pets.push({erase,poses:[],scenePose:paint?current.scenePose:null,displayDx,displayDy});
      includePoseRect(bounds,erase.x,erase.y,erase.width,erase.height);
-     if(paint&&step)includePoseRect(bounds,step.left+dx-24,step.top+dy-24,step.width+48,step.height+48);
+     const pad=current.scenePose.topology?.whiskers?.length>0?16:4;
+     if(paint&&step)includePoseRect(bounds,step.left+dx-pad,step.top+dy-pad,step.width+pad*2,step.height+pad*2);
      continue;
     }
     const rendered=[],firstPlane=ownedPlanes?.length;

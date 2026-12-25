@@ -69,6 +69,116 @@ class LiveSpriteRect {
   get right() { return this.integer(this.raw.field148, "right"); }
   get bottom() { return this.integer(this.raw.field14c, "bottom"); }
 }
+const phaseFail = name => { throw new Error(`Native pet update phases require ${name}.`); };
+const phaseObject = (value, name) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) phaseFail(name);
+  return value;
+};
+const phaseInteger = (value, name, low = -0x80000000, high = 0x7fffffff) => {
+  if (!Number.isInteger(value) || value < low || value > high) phaseFail(name);
+  return value;
+};
+const phaseItem = (array, index, name) => {
+  if ((!Array.isArray(array) && !ArrayBuffer.isView(array)) ||
+      !Number.isInteger(array.length) || index < 0 || index >= array.length) phaseFail(`${name}[${index}]`);
+  return array[index];
+};
+const historyView = (storage, index) => {
+  const memory = nativeRuntimeMemoryFor(storage);
+  if (!memory) return null;
+  const bytes = memory.bytes(storage, index * 4, 4);
+  return new DataView(bytes.buffer, bytes.byteOffset, 4);
+};
+// memory.bytes(storage, index * 4, 4) on a live base allocation of a heap
+// whose methods are its own is its freed check and these four bytes; other
+// storage, indexes and heaps take historyView.
+const historySpan = (storage, index, prior) => {
+  const span = prior && prior.bytes === storage && !prior.life.freed ? prior : nativeRuntimeSpan(storage);
+  return span !== null && span.bytes === storage && span.direct() && Number.isInteger(index) && index >= 0 && index * 4 + 4 <= storage.length ? span : null;
+};
+const historyItem = (storage, index) => {
+  const span = historySpan(storage, index);
+  if (span) { span.access(); return span.data.getInt32(index * 4, true); }
+  const view = historyView(storage, index);
+  return view ? view.getInt32(0, true) : phaseInteger(phaseItem(storage, index, "rectangle history"), "history DWORD");
+};
+function historyWrite(storage, index, value, prior) {
+  const span = historySpan(storage, index, prior);
+  if (span) { span.access(); span.data.setInt32(index * 4, value, true); return span; }
+  const view = historyView(storage, index);
+  if (view) { view.setInt32(0, value, true); return; }
+  phaseItem(storage, index, "rectangle history");
+  storage[index] = value;
+}
+function historyCallWorld(world, actor, name, ...args) {
+  if (typeof world?.[name] !== "function") phaseFail(name);
+  const result = world[name](actor, ...args);
+  if (result && typeof result.then === "function") phaseFail(`synchronous ${name}`);
+  return result;
+}
+function growActorHistory(actor, world, capacity) {
+  const s = phaseObject(actor?.execution, "actor.execution");
+  const old = s.field3ba0;
+  s.field3ba8 = capacity;
+  const storage = historyCallWorld(world, actor, "allocatePetUpdateRectHistory", (capacity << 4) >>> 0);
+  const count = phaseInteger(phaseObject(actor?.execution, "actor.execution").field3ba4, "field3ba4");
+  phaseObject(actor?.execution, "actor.execution").field3ba0 = storage;
+  for (let i = 0; i < count * 4; i++) historyWrite(storage, i, 0);
+  for (let i = 0; i < count; i++) {
+    for (const j of [0, 2, 1, 3]) historyWrite(storage, i * 4 + j, historyItem(old, i * 4 + j));
+  }
+  if (old !== null) historyCallWorld(world, actor, "freePetUpdateRectHistory", old);
+}
+// Stateless Alpo history phase 4a7500 without per-actor factory closures.
+export function runNativeAlpoHistoryPhase(actor, world, updateScenePhase) {
+  if (typeof updateScenePhase !== "function") phaseFail("native child updateScenePhase");
+  const baseResult = updateScenePhase(phaseObject(phaseObject(actor?.execution, "actor.execution").field3430, "update interface"), 4);
+  if (baseResult && typeof baseResult.then === "function") phaseFail("synchronous child updateScenePhase");
+  const s = phaseObject(actor?.execution, "actor.execution");
+  s.flag3666 = 1;
+  s.flag3690 = 1;
+  s.flag3b9c = 0;
+  if (phaseInteger(s.field3ba4, "field3ba4") >= 8) s.field3ba4 = (phaseInteger(s.field3ba4, "field3ba4") - 1) | 0;
+  const bounds = phaseObject(
+    world?.getPettingSpriteRect === undefined
+      ? new LiveSpriteRect(phaseObject(actor.execution, "rectangle execution"), phaseInteger)
+      : historyCallWorld(world, actor, "getPettingSpriteRect", actor),
+    "rectangle");
+  const needed = (phaseInteger(phaseObject(actor?.execution, "actor.execution").field3ba4, "field3ba4") + 1) | 0;
+  const cap = phaseInteger(phaseObject(actor?.execution, "actor.execution").field3ba8, "field3ba8");
+  if (needed > cap) {
+    growActorHistory(actor, world, Math.max(needed, 1, (phaseInteger(phaseObject(actor?.execution, "actor.execution").field3ba8, "field3ba8") * 2) | 0));
+  }
+  const liveState = phaseObject(actor?.execution, "actor.execution");
+  const count = (phaseInteger(liveState.field3ba4, "field3ba4") + 1) | 0;
+  liveState.field3ba4 = count;
+  const storage = liveState.field3ba0;
+  if (((count - 1) | 0) > 0) {
+    const bytes = ((count + 0xfffffff) << 4) >>> 0;
+    // memmove must snapshot the overlapping source before ANY destination write.
+    const memory = nativeRuntimeMemoryFor(storage);
+    const raw = memory && storage instanceof Uint8Array && memory.owner(storage) === storage ? memory.bytes(storage) : null;
+    if (raw && raw.length >= bytes + 16) {
+      //The native memmove has no callbacks. Copying the checked shared bytes
+      //preserves overlap without thousands of temporary DWORD views.
+      Uint8Array.prototype.copyWithin.call(raw, 16, 0, bytes);
+    } else {
+      //Keep observable nonshared access and diagnostic partial-write order.
+      const source = Array.from({ length: bytes / 4 }, (_, i) => historyItem(storage, i));
+      source.forEach((value, i) => historyWrite(storage, i + 4, value));
+    }
+  }
+  // The fixed base can serve all eight stores in this insertion. Each
+  // edge getter can replace the heap methods or release the storage.
+  const head = historyWrite(storage, 0, 0);
+  const prior = head && !head.data.buffer.resizable && !head.data.buffer.growable ? head : null;
+  for (let i = 1; i < 4; i++) historyWrite(storage, i, 0, prior);
+  const destination = phaseObject(actor?.execution, "actor.execution").field3ba0;
+  historyWrite(destination, 0, phaseInteger(bounds.left, "rectangle.left"), prior);
+  historyWrite(destination, 2, phaseInteger(bounds.right, "rectangle.right"), prior);
+  historyWrite(destination, 1, phaseInteger(bounds.top, "rectangle.top"), prior);
+  historyWrite(destination, 3, phaseInteger(bounds.bottom, "rectangle.bottom"), prior);
+}
 export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   const fail = name => { throw new Error(`Native pet update phases require ${name}.`); };
   const object = (value, name) => {
@@ -321,85 +431,8 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     // a missing reached service propagates without running subsequent writes.
     if ((directTail || resource(state(), "field3ed8") !== null) && machineState() !== 9) newState();
   }
-  const historyView = (storage, index) => {
-    const memory = nativeRuntimeMemoryFor(storage);
-    if (!memory) return null;
-    const bytes = memory.bytes(storage, index * 4, 4);
-    return new DataView(bytes.buffer, bytes.byteOffset, 4);
-  };
-  // memory.bytes(storage, index * 4, 4) on a live base allocation of a heap
-  // whose methods are its own is its freed check and these four bytes; other
-  // storage, indexes and heaps take historyView.
-  const historySpan = (storage, index, prior) => {
-    const span = prior && prior.bytes === storage && !prior.life.freed ? prior : nativeRuntimeSpan(storage);
-    return span !== null && span.bytes === storage && span.direct() && Number.isInteger(index) && index >= 0 && index * 4 + 4 <= storage.length ? span : null;
-  };
-  const historyItem = (storage, index) => {
-    const span = historySpan(storage, index);
-    if (span) { span.access(); return span.data.getInt32(index * 4, true); }
-    const view = historyView(storage, index);
-    return view ? view.getInt32(0, true) : integer(item(storage, index, "rectangle history"), "history DWORD");
-  };
-  function historyWrite(storage, index, value, prior) {
-    const span = historySpan(storage, index, prior);
-    if (span) { span.access(); span.data.setInt32(index * 4, value, true); return span; }
-    const view = historyView(storage, index);
-    if (view) { view.setInt32(0, value, true); return; }
-    item(storage, index, "rectangle history");
-    storage[index] = value;
-  }
-  function growHistory(capacity) {
-    const old = state().field3ba0;
-    state().field3ba8 = capacity;
-    const storage = call("allocatePetUpdateRectHistory", (capacity << 4) >>> 0);
-    const count = read("field3ba4");
-    state().field3ba0 = storage;
-    for (let i = 0; i < count * 4; i++) historyWrite(storage, i, 0);
-    for (let i = 0; i < count; i++) {
-      for (const j of [0, 2, 1, 3]) historyWrite(storage, i * 4 + j, historyItem(old, i * 4 + j));
-    }
-    if (old !== null) call("freePetUpdateRectHistory", old);
-  }
   function runHistoryPhase() {
-    base(4);
-    state().flag3666 = 1;
-    state().flag3690 = 1;
-    state().flag3b9c = 0;
-    // read(name) and edge(bounds, name) with each name spelled at its access.
-    if (integer(state().field3ba4, "field3ba4") >= 8) state().field3ba4 = (integer(state().field3ba4, "field3ba4") - 1) | 0;
-    const bounds = rect(actor);
-    const needed = (integer(state().field3ba4, "field3ba4") + 1) | 0;
-    if (needed > integer(state().field3ba8, "field3ba8")) {
-      growHistory(Math.max(needed, 1, (integer(state().field3ba8, "field3ba8") * 2) | 0));
-    }
-    const count = (integer(state().field3ba4, "field3ba4") + 1) | 0;
-    state().field3ba4 = count;
-    const storage = state().field3ba0;
-    if (((count - 1) | 0) > 0) {
-      const bytes = ((count + 0xfffffff) << 4) >>> 0;
-      // memmove must snapshot the overlapping source before ANY destination write.
-      const memory = nativeRuntimeMemoryFor(storage);
-      const raw = memory && storage instanceof Uint8Array && memory.owner(storage) === storage ? memory.bytes(storage) : null;
-      if (raw && raw.length >= bytes + 16) {
-        //The native memmove has no callbacks. Copying the checked shared bytes
-        //preserves overlap without thousands of temporary DWORD views.
-        Uint8Array.prototype.copyWithin.call(raw, 16, 0, bytes);
-      } else {
-        //Keep observable nonshared access and diagnostic partial-write order.
-        const source = Array.from({ length: bytes / 4 }, (_, i) => historyItem(storage, i));
-        source.forEach((value, i) => historyWrite(storage, i + 4, value));
-      }
-    }
-    // The fixed base can serve all eight stores in this insertion. Each
-    // edge getter can replace the heap methods or release the storage.
-    const head = historyWrite(storage, 0, 0);
-    const prior = head && !head.data.buffer.resizable && !head.data.buffer.growable ? head : null;
-    for (let i = 1; i < 4; i++) historyWrite(storage, i, 0, prior);
-    const destination = state().field3ba0;
-    historyWrite(destination, 0, integer(bounds.left, "rectangle.left"), prior);
-    historyWrite(destination, 2, integer(bounds.right, "rectangle.right"), prior);
-    historyWrite(destination, 1, integer(bounds.top, "rectangle.top"), prior);
-    historyWrite(destination, 3, integer(bounds.bottom, "rectangle.bottom"), prior);
+    return runNativeAlpoHistoryPhase(actor, world, updateScenePhase);
   }
   return { runInputPhase, runHistoryPhase, liftsAt };
 }

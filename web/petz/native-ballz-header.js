@@ -2,7 +2,7 @@ import { createNativeMemoryDestruction } from "./native-memory-destruction.js";
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 import { createNativeScriptStorage } from "./native-script-storage.js";
 import { createNativeMemoryLoading } from "./native-memory-loading.js";
-import { nativeBallzDwords, tryZeroNativeBallzDwords } from "./native-ballz-storage.js";
+import { nativeBallzDwords, tryZeroNativeBallzDwords, writeNativeBallzDword } from "./native-ballz-storage.js";
 
 // _LoadBallzHeader 4519b0..451eed, including its ErrorType catch at451e9c.
 // The packed BHD is live writable memory, not decodeRawFrameDirectory output.
@@ -59,6 +59,9 @@ function wordSlot(array, index) {
   }
   return index;
 }
+function writeWord(array, index, value) {
+  array[wordSlot(array, index)] = value;
+}
 
 export function createNativeBallzHeader(actor, world) {
   const call = (name, ...args) => {
@@ -109,8 +112,10 @@ export function createNativeBallzHeader(actor, world) {
     if (previous < requested) {
       const allocation = node[pointer];
       if (!tryZeroNativeBallzDwords(allocation, previous, requested)) {
-        const backing = nativeBallzDwords(allocation);
-        for (let i = previous; i < requested; i++) backing[wordSlot(backing, i)] = 0;
+        for (let i = previous; i < requested; i++) {
+          if (i < 0 || i >= 1048576) fail("bounded allocated DWORD backing");
+          writeNativeBallzDword(allocation, i, 0, writeWord);
+        }
       }
     }
     node[count] = requested;
@@ -178,14 +183,15 @@ export function createNativeBallzHeader(actor, world) {
     let frame = 0;
     for (let group = 0; group < signed(node.field15c); group++) {
       while (frame < data.getInt16(0xae + group * 2, true)) {
-        const backing = nativeBallzDwords(node.field138);
-        backing[wordSlot(backing, frame++)] = group;
+        const index = frame++;
+        if (index < 0 || index >= 1048576) fail("bounded allocated DWORD backing");
+        writeNativeBallzDword(node.field138, index, group, writeWord);
       }
     }
     resize(node, "field144", "field148", "field14c", signed(node.field154));
     for (let i = 0; i < signed(node.field154); i++) {
-      const backing = nativeBallzDwords(node.field144);
-      backing[wordSlot(backing, i)] = 9998;
+      if (i >= 1048576) fail("bounded allocated DWORD backing");
+      writeNativeBallzDword(node.field144, i, 9998, writeWord);
     }
     unlock(node.field164);
   }

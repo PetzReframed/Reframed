@@ -46,6 +46,7 @@ function tuggingFor(world){
 
 const petUpdateServicesByWorld=new WeakMap();
 function petServicesFor(world){
+ if(!world||(typeof world!=='object'&&typeof world!=='function'))return{links:createNativeReferenceLink(world),socialAwareness:null,biorhythm:null,caseZSort:null,shiftSprite:null,alpoGrabbed:null,alpoPhysics:null,notices:null,lifecycleServices:null,socialObjects:null,carryBaby:null,catnipped:null,discipline:null};
  let s=petUpdateServicesByWorld.get(world);
  if(!s){
   s={
@@ -89,10 +90,66 @@ function actorServicesFor(actor, world) {
   if (!actors) actorServicesByWorld.set(world, actors = new WeakMap());
   let services = actors.get(actor);
   if (!services) {
-    services = { lifecycle: null, emotions: null };
+    services = { lifecycle: null, emotions: null, state: null };
     actors.set(actor, services);
   }
   return services;
+}
+
+function petFail(name) { throw new Error(`Native pet update requires ${name}.`); }
+function petRecord(value, name) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) petFail(name);
+  return value;
+}
+function petByte(value, name) {
+  if (typeof value === "boolean") return Number(value);
+  if (!Number.isInteger(value) || value < 0 || value > 255) petFail(`byte ${name}`);
+  return value;
+}
+function petCallWorld(world, actor, name, ...args) {
+  if (typeof world?.[name] !== "function") petFail(name);
+  const result = world[name](actor, ...args);
+  if (result && typeof result.then === "function") petFail(`synchronous ${name}`);
+  return result;
+}
+
+// World-cached synchronous Alpo base update 4a7670 without per-actor closures.
+export function runNativeAlpoUpdate(actor, world, updateScenePhase) {
+  if (typeof updateScenePhase !== "function") petFail("native child updateScenePhase");
+  const result = updateScenePhase(petRecord(petRecord(actor?.execution, "actor.execution").field3430, "update interface"), 8);
+  if (result && typeof result.then === "function") petFail("synchronous child updateScenePhase");
+  if (result !== undefined && (isNativeTaskContinuation(result) || (typeof result?.next === "function" && typeof result?.throw === "function"))) {
+    const settled = isNativeTaskContinuation(result) ? result : runNativeTask(result);
+    if (isNativeTaskContinuation(settled)) {
+      const error = Error("Native synchronous task reached an asynchronous platform intent.");
+      error.continuation = settled;
+      throw error;
+    }
+  }
+  const cursor = petCallWorld(world, actor, "getCursorSprite");
+  if (cursor !== null) petRecord(cursor, "cursor singleton");
+  const holder = petRecord(actor?.execution, "actor.execution").field3c38;
+  if (holder !== null) petRecord(holder, "holder");
+  const svc = petServicesFor(world);
+  if (holder === cursor) {
+    if (world?.runUpdateGrabbed === undefined) (svc.alpoGrabbed ??= createNativeAlpoGrabbed(world)).invoke(actor, petRecord(actor?.execution, "actor.execution").field0, 0x1a0);
+    else petCallWorld(world, actor, "runUpdateGrabbed");
+  }
+  const s = petRecord(actor?.execution, "actor.execution");
+  if (s.field3c38 === null && petByte(s.flag3669, "physical flag") !== 0) {
+    const attachment = s.field3b64;
+    if (attachment !== null) {
+      petRecord(attachment, "attachment");
+      const cast = world?.castPetUpdateAttachment === undefined
+        ? castNativePetUpdateAttachment(actor, attachment, world)
+        : petCallWorld(world, actor, "castPetUpdateAttachment", attachment);
+      if (cast !== null) {
+        petRecord(cast, "attachment cast");
+        if (world?.emptyPetSoundQueue !== undefined) petCallWorld(world, actor, "emptyPetSoundQueue");
+        else (svc.alpoPhysics ??= createNativeAlpoPhysics(world)).invoke(actor, petRecord(actor?.execution, "actor.execution").field0, 0x2bc);
+      }
+    }
+  }
 }
 
 export function getNativePetUpdateSceneName(world) {
@@ -218,7 +275,26 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   const shell = () => record(call("getScriptCallbackGlobals"), "shell");
   const links = svc.links;
   const sceneIs = expected => {
-    const value = world.getPetUpdateSceneName === undefined ? getNativePetUpdateSceneName(world) : call("getPetUpdateSceneName");
+    if (world.getPetUpdateSceneName === undefined) {
+      const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
+      const bytes = memory ? memory.bytes(scene, 0x32a, 256) : scene?.field32a;
+      if (!(bytes instanceof Uint8Array)) throw new Error('Native pet update requires current Area name bytes.');
+      const len = expected.length;
+      let match = true;
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        if (b === 0) return match && i === len;
+        if (match) {
+          if (i >= len) match = false;
+          else {
+            const lower = b >= 65 && b <= 90 ? b + 32 : b;
+            if (lower !== expected.charCodeAt(i)) match = false;
+          }
+        }
+      }
+      throw new Error('Native pet update requires terminated current Area name.');
+    }
+    const value = call("getPetUpdateSceneName");
     if (typeof value !== "string") fail("ANSI scene name");
     const name = value.split("\0", 1)[0];
     if ([...name].some(character => character.charCodeAt(0) > 255)) fail("ANSI scene name");
@@ -337,9 +413,9 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     {const r=stepVirtual("updatePetEmotions", manager => (actorServicesFor(actor, world).emotions??=createNativePetEmotions(actor, world)).updateEmotionsTask(manager),
       record(state().field3d54, "emotion manager"));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
     {const r=stepVirtual("updatePetGoals", manager => interactionsFor(actor, world).goals.updateGoalsTask(manager), record(state().field3d50, "goal manager"));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
-    {const r=stepVirtual("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalStateTask(machine),
+    {const r=stepVirtual("updatePetGlobalState", machine => (actorServicesFor(actor, world).state??=createNativePetState(actor, world)).updateGlobalStateTask(machine),
       record(state().field3d48, "global state machine"));if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
-    {const r=stepVirtual("updatePetState", () => createNativePetState(actor, world).updateStateTask());if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
+    {const r=stepVirtual("updatePetState", () => (actorServicesFor(actor, world).state??=createNativePetState(actor, world)).updateStateTask());if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);}
     world.nativeBallzDraws?.ahead(actor);
     virtual('handleCaseZSort', () => (svc.caseZSort??=createNativePetCaseZSort(world)).handleCaseZSort(actor));
     const sliders = state().field3d4c;

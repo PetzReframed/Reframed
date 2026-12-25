@@ -2,270 +2,13 @@
 // packets (browser-scene-display-list.js). Shares the presenter's single
 // WebGL2RenderingContext so context-loss, error checks and frame compositing
 // operate on one framebuffer with zero extra WebGL contexts.
-//
-// Evaluates Petz 5's exact integer scanline circle widths (global663530),
-// circle fuzz row offsets (global663328 0..7), thick inner-circle outlines,
-// parent-clipped paintball/iris spans (466920), tapered line & whisker spans
-// (4684a0/467bf0), 8-bit indexed fur textures with selective/full palette
-// shifts, and 256-color BGRA palettes in pure GLSL ES 3.00 integer arithmetic.
 
-import {SCENE_PRIM_SPAN,SCENE_INSTANCE_STRIDE,compileBallzScenePrimitives} from './browser-scene-display-list.js';
+import {SCENE_INSTANCE_STRIDE,createBallzCompileScratch,compileBallzScenePrimitivesInto} from './browser-scene-display-list-compiler.js';
+import {SCENE_VERTEX,SCENE_FRAGMENT} from './browser-webgl2-scene-shaders.js';
 
-const MAX_HIGHER_POSE_RECTS=8;
 const LUT_ROW_STRIDE=1024;
 const SPAN_TEX_WIDTH=1024;
 const FUR_ATLAS_WIDTH=1024;
-
-const SCENE_VERTEX=`#version 300 es
-precision highp float;
-precision highp int;
-layout(location=0) in ivec4 aBox;
-layout(location=1) in ivec4 aStyle;
-layout(location=2) in ivec4 aFuzzTex;
-layout(location=3) in ivec4 aParent;
-layout(location=4) in ivec4 aExtra;
-uniform ivec2 uView;
-uniform ivec2 uOrigin;
-flat out ivec4 vBox;
-flat out ivec4 vStyle;
-flat out ivec4 vFuzzTex;
-flat out ivec4 vParent;
-flat out ivec4 vExtra;
-void main(){
- ivec2 localBox=aBox.xy-uOrigin;
- vec2 p=vec2(localBox)+vec2(gl_VertexID&1,gl_VertexID>>1)*vec2(aBox.zw);
- gl_Position=vec4(p.x/float(uView.x)*2.0-1.0,1.0-p.y/float(uView.y)*2.0,0.0,1.0);
- vBox=aBox;vStyle=aStyle;vFuzzTex=aFuzzTex;vParent=aParent;vExtra=aExtra;
-}`;
-
-const SCENE_FRAGMENT=`#version 300 es
-precision highp float;
-precision highp int;
-precision highp usampler2D;
-precision highp isampler2D;
-
-flat in ivec4 vBox;
-flat in ivec4 vStyle;
-flat in ivec4 vFuzzTex;
-flat in ivec4 vParent;
-flat in ivec4 vExtra;
-
-uniform ivec2 uView;
-uniform ivec2 uOrigin;
-uniform bool uDesktop;
-uniform bool uTransparent253;
-uniform int uPaletteRow;
-
-uniform usampler2D uBase;
-uniform usampler2D uPoseRgb;
-uniform ivec4 uErase;
-uniform ivec4 uEraseAt;
-uniform int uPeelCount;
-uniform ivec4 uPeelRect[${MAX_HIGHER_POSE_RECTS}];
-uniform ivec4 uPeelAt[${MAX_HIGHER_POSE_RECTS}];
-
-uniform usampler2D uCircleWidths;
-uniform isampler2D uCircleOffsets;
-uniform usampler2D uPalettes;
-uniform usampler2D uFurAtlas;
-uniform isampler2D uFurMeta;
-uniform isampler2D uLineSpans;
-
-out vec4 o;
-
-int tri(int n){
- int prod=(n-1)*n;
- return (prod-(prod>>31))>>1;
-}
-int fetchWidth(int idx){
- return int(texelFetch(uCircleWidths,ivec2(idx&1023,idx>>10),0).r);
-}
-int fetchOffset(int fuzz,int idx){
- int linear=fuzz*8385+idx;
- return texelFetch(uCircleOffsets,ivec2(linear&1023,linear>>10),0).r;
-}
-ivec2 fetchSpan(int idx){
- return texelFetch(uLineSpans,ivec2(idx&1023,idx>>10),0).rg;
-}
-int sampleFur(int furSlot,int linearOffset,int selective,int shift){
- ivec4 meta=texelFetch(uFurMeta,ivec2(furSlot&255,furSlot>>8),0);
- int stride=meta.z;
- int row=linearOffset/stride;
- int col=linearOffset-row*stride;
- if(col<0){row-=1;col+=stride;}
- int raw=int(texelFetch(uFurAtlas,ivec2(meta.x+col,meta.y+row),0).r);
- return (selective==0||raw<10)?((raw+shift)&255):raw;
-}
-void writeColor(int palIdx){
- int idx=palIdx&255;
- if(uTransparent253&&idx==253)discard;
- uvec4 bgr0=texelFetch(uPalettes,ivec2(idx,uPaletteRow),0);
- uvec3 c=bgr0.rgb;
- o=uDesktop&&all(equal(c,uvec3(3u,254u,1u)))?vec4(0.0):vec4(vec3(c.bgr)/255.0,1.0);
-}
-
-void main(){
- ivec2 viewPos=ivec2(int(gl_FragCoord.x),uView.y-1-int(gl_FragCoord.y));
- ivec2 screenPos=viewPos+uOrigin;
-
- // Foreground static/higher-pet occlusion check inside native erase box.
- ivec2 e=viewPos-uErase.xy;
- if(all(greaterThanEqual(e,ivec2(0)))&&all(lessThan(e,uErase.zw))){
-  uvec4 base=texelFetch(uBase,viewPos,0);
-  uvec3 b=uDesktop&&base.a==0u?uvec3(1u,254u,3u):base.rgb;
-  for(int i=0;i<uPeelCount;i++){
-   ivec4 rect=uPeelRect[i];
-   ivec2 xy=viewPos-rect.xy;
-   if(any(lessThan(xy,ivec2(0)))||any(greaterThanEqual(xy,rect.zw)))continue;
-   ivec4 offsets=uPeelAt[i];
-   if(b==texelFetch(uPoseRgb,offsets.xy+xy,0).bgr)b=texelFetch(uPoseRgb,offsets.zw+xy,0).bgr;
-  }
-  if(b!=texelFetch(uPoseRgb,uEraseAt.xy+e,0).bgr&&b!=texelFetch(uPoseRgb,uEraseAt.zw+e,0).bgr)discard;
- }
-
- int primType=vStyle.x&255;
- int mode=vStyle.x>>8;
- int colorIdx=vStyle.y;
- int edgeIdx=vStyle.z;
- int rightOrThick=vStyle.w;
- int fuzzOrSpan=vFuzzTex.x;
- int furSlot=vFuzzTex.y;
- int shiftFlags=vFuzzTex.z;
- int texOrigin=vFuzzTex.w;
- int shift=(shiftFlags<<16)>>16;
- int selective=(shiftFlags>>16)&1;
-
- if(primType==${SCENE_PRIM_SPAN}){
-  int r=screenPos.y-vBox.y;
-  if(r<0||r>=vBox.w)discard;
-  ivec2 sp=fetchSpan(fuzzOrSpan+r);
-  int s0=sp.x,s1=sp.y;
-  if(s0>s1)discard;
-  int baseScreenX=vParent.x;
-  int polyH=vParent.y;
-  int k=screenPos.x-baseScreenX;
-  if(k<s0||k>s1)discard;
-  int lineMode=((shiftFlags>>20)&7)-2;
-  int cnt=s1-s0+1;
-  if(lineMode==0){
-   if(cnt<=2){writeColor(edgeIdx);return;}
-   if(k==s0){writeColor(edgeIdx);return;}
-   if(k==s1){writeColor(rightOrThick);return;}
-  }
-  if(furSlot>=0){
-   int furStride=vExtra.x;
-   int texRow=polyH-1-r;
-   writeColor(sampleFur(furSlot,texOrigin+texRow*furStride+k,selective,shift));
-  }else{
-   writeColor(colorIdx);
-  }
-  return;
- }
-
- // SCENE_PRIM_CIRCLE
- int screenRow=screenPos.y-vBox.y;
- int size=vBox.w;
- if(screenRow<0||screenRow>=size)discard;
- int fuzz=fuzzOrSpan&255;
- int x0=fuzzOrSpan>>8;
- int dibRow=size-1-screenRow;
- int tIdx=tri(size);
- int xOff=fetchOffset(fuzz,tIdx+dibRow);
- int spanW=fetchWidth(tIdx+dibRow);
- int spanX0=x0+xOff;
- int k=screenPos.x-spanX0;
- int furStride=vExtra.x;
-
- if(vParent.x==1){
-  int pX0=vParent.y,pY0=vParent.z,pPacked=vParent.w;
-  int pSize=pPacked&255,pFuzz=(pPacked>>8)&7,pInset=(pPacked>>16)&255;
-  if(screenPos.y<pY0+pInset||screenPos.y>=pY0+pSize-pInset)discard;
-  int pDibRow=pY0+pSize-1-screenPos.y;
-  int pTIdx=tri(pSize);
-  int pXOff=fetchOffset(pFuzz,pTIdx+pDibRow);
-  int pSpanX0=pX0+pXOff;
-  int pWidth=fetchWidth(pTIdx+pDibRow)-pInset*2;
-  int off=pSpanX0-spanX0+pInset;
-  int clipStart=off>0?off:0;
-  int clipCount=off>0?min(spanW-off,pWidth):min(spanW,pWidth+off);
-  if(clipCount<=0||k<clipStart||k>=clipStart+clipCount)discard;
-  if(furSlot>=0){
-   writeColor(sampleFur(furSlot,texOrigin+dibRow*furStride+xOff+k,selective,shift));
-   return;
-  }
-  bool outlined=size>rightOrThick*2&&mode!=-1;
-  bool innerRow=dibRow>=rightOrThick&&dibRow<(size-rightOrThick);
-  if(!outlined){writeColor(mode==-1?colorIdx:edgeIdx);return;}
-  if(!innerRow){writeColor(edgeIdx);return;}
-  int inIdx=tri(size-rightOrThick*2)+(dibRow-rightOrThick);
-  int inW=fetchWidth(inIdx),diff=spanW-inW;
-  int cand=fetchOffset(fuzz,inIdx)-xOff+rightOrThick;
-  int lEdge=cand<1?1:(cand>diff?diff:cand);
-  int rEdge=diff-lEdge;
-  writeColor((k<lEdge||k>=spanW-rEdge)?edgeIdx:colorIdx);
-  return;
- }
-
- int rowSrc=furSlot>=0?(texOrigin+dibRow*furStride+xOff):0;
- if(mode==-1){
-  if(k<0||k>=spanW)discard;
-  if(furSlot>=0)writeColor(sampleFur(furSlot,rowSrc+k,selective,shift));
-  else writeColor(colorIdx);
-  return;
- }
- if(mode==0||mode==-2){
-  bool isLeft=mode==0;
-  int cnt=spanW-1;
-  if(furSlot>=0){
-   int rightEdgeAt=isLeft?-1:max(cnt,0);
-   int maxK=isLeft?max(0,spanW-1):rightEdgeAt;
-   if(k<0||k>maxK)discard;
-   if(isLeft&&k==0){writeColor(edgeIdx);return;}
-   if(!isLeft&&k==rightEdgeAt){writeColor(edgeIdx);return;}
-   int texK=isLeft?(k-1):k;
-   if(texK<0||texK>=cnt)discard;
-   writeColor(sampleFur(furSlot,rowSrc+texK,selective,shift));
-  }else{
-   if(k<0||k>=spanW)discard;
-   if(isLeft&&k==0){writeColor(edgeIdx);return;}
-   if(!isLeft&&k==spanW-1){writeColor(edgeIdx);return;}
-   writeColor(colorIdx);
-  }
-  return;
- }
-
- // Thick circle (mode >= 1): rightOrThick = mode - 1.
- int thick=rightOrThick;
- if(size<=thick*2){
-  if(k<0||k>=spanW)discard;
-  writeColor(edgeIdx);
-  return;
- }
- if(thick<=0){
-  int cnt=max(0,spanW-2);
-  if(furSlot>=0){
-   // Native textured outline-1 writes two edge pixels even when spanW == 1.
-   if(k<0||k>1+cnt)discard;
-   if(k==0||k==1+cnt){writeColor(edgeIdx);return;}
-   writeColor(sampleFur(furSlot,rowSrc+k,selective,shift));
-  }else{
-   if(k<0||k>=spanW)discard;
-   if(k==0||k==spanW-1){writeColor(edgeIdx);return;}
-   writeColor(colorIdx);
-  }
-  return;
- }
- if(k<0||k>=spanW)discard;
- if(dibRow<thick||dibRow>=size-thick){writeColor(edgeIdx);return;}
- int inIdx=tri(size-thick*2)+(dibRow-thick);
- int inW=fetchWidth(inIdx),diff=spanW-inW;
- int cand=fetchOffset(fuzz,inIdx)-xOff+thick;
- int lEdge=cand<1?1:(cand>diff?diff:cand);
- int rEdge=diff-lEdge;
- if(k<lEdge||k>=spanW-rEdge){writeColor(edgeIdx);return;}
- if(furSlot>=0)writeColor(sampleFur(furSlot,rowSrc+k,selective,shift));
- else writeColor(colorIdx);
-}`;
 
 export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUnit=6,firstUnit=8,onUpload=()=>{},onDraw=()=>{}}={}){
  const units={
@@ -287,14 +30,14 @@ export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUni
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   return t;
  }
- const grown=(have,need)=>have>=need?have:Math.min(limit,(need+63)&~63);
+ const grown=(have,need,minSize=0)=>have>=need?have:Math.min(limit,Math.max(minSize,have*2,need));
  let grew=false;
- function fit(t,w,h,exactW=false){
+ function fit(t,w,h,exactW=false,minH=0){
   gl.activeTexture(gl.TEXTURE0+t.unit);
   gl.bindTexture(gl.TEXTURE_2D,t.tex);
   if(w<=t.width&&h<=t.height)return false;
   t.width=exactW?Math.max(t.width,w):grown(t.width,w);
-  t.height=grown(t.height,h);
+  t.height=grown(t.height,h,minH);
   gl.texImage2D(gl.TEXTURE_2D,0,t.internal,t.width,t.height,0,t.format,t.type,null);
   grew=true;
   return true;
@@ -342,9 +85,9 @@ export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUni
 
  const vao=gl.createVertexArray();
  const instanceBuf=gl.createBuffer();
+ let instanceBufBytes=0;
  gl.bindVertexArray(vao);
  gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuf);
- let instanceCapBytes=0;
  const byteStride=SCENE_INSTANCE_STRIDE*4;
  for(let loc=0;loc<5;loc++){
   gl.enableVertexAttribArray(loc);
@@ -361,12 +104,12 @@ export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUni
   if(loadedLutId===luts.id)return true;
   widthPadded.fill(0);
   widthPadded.set(luts.widths.subarray(0,8385),0);
-  fit(T.widths,LUT_ROW_STRIDE,9,true);
+  fit(T.widths,LUT_ROW_STRIDE,9,true,9);
   put(T.widths,0,0,LUT_ROW_STRIDE,9,widthPadded);
 
   offsetPadded.fill(0);
   offsetPadded.set(luts.offsets.subarray(0,8*8385),0);
-  fit(T.offsets,LUT_ROW_STRIDE,66,true);
+  fit(T.offsets,LUT_ROW_STRIDE,66,true,66);
   put(T.offsets,0,0,LUT_ROW_STRIDE,66,offsetPadded);
   loadedLutId=luts.id;
   return true;
@@ -374,99 +117,179 @@ export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUni
 
  // Persistent fur variant shelf atlas on the GPU: variants stay resident across ticks.
  let furShelfX=0,furShelfY=0,furRowH=0,furMetaDirty=false;
- const furSlots=new Map(); // variant.id -> {slot, x, y, w, h, stride}
+ const furSlots=new Map(); // variant.id -> {slot, x, y, w, h, stride, pixels}
+ let variantIdToSlot=new Int32Array(256).fill(-1);
  const furMetaWords=new Int16Array(256*4*4); // up to 1024 fur variants before reset
+
+ function setVariantSlot(vid,slot){
+  if(vid>=variantIdToSlot.length){
+   let cap=variantIdToSlot.length;
+   while(cap<=vid)cap*=2;
+   const grownTable=new Int32Array(cap).fill(-1);
+   grownTable.set(variantIdToSlot);
+   variantIdToSlot=grownTable;
+  }
+  variantIdToSlot[vid]=slot;
+ }
 
  function resetFurAtlas(){
   furShelfX=0;furShelfY=0;furRowH=0;
   furSlots.clear();
+  variantIdToSlot.fill(-1);
   furMetaWords.fill(0);
   furMetaDirty=true;
  }
 
+ const pendingFurUploads=[];
  function ensureFurVariants(furs){
   const atlasW=Math.min(limit,FUR_ATLAS_WIDTH);
-  const pendingUploads=[];
-  for(const fur of furs){
-   const w=fur.stride,h=fur.height;
-   if(w>atlasW||h>limit)return false;
-   for(const v of fur.variants){
-    if(!v||furSlots.has(v.id))continue;
-    if(furSlots.size>=1024)resetFurAtlas();
-    if(furShelfX+w>atlasW){furShelfY+=furRowH;furShelfX=0;furRowH=0;}
-    if(furShelfY+h>limit){resetFurAtlas();}
-    const slot=furSlots.size;
-    const uploadPixels=typeof SharedArrayBuffer==='function'&&v.pixels.buffer instanceof SharedArrayBuffer?v.pixels.slice():v.pixels;
-    const entry={slot,x:furShelfX,y:furShelfY,w,h,stride:fur.stride,pixels:uploadPixels};
-    furSlots.set(v.id,entry);
-    furMetaWords[slot*4]=entry.x;
-    furMetaWords[slot*4+1]=entry.y;
-    furMetaWords[slot*4+2]=entry.stride;
-    furMetaWords[slot*4+3]=0;
-    furShelfX+=w;
-    if(h>furRowH)furRowH=h;
-    furMetaDirty=true;
-    pendingUploads.push(entry);
+  pendingFurUploads.length=0;
+  let retried=false;
+  for(let pass=0;pass<2;pass++){
+   let restarted=false;
+   for(let fi=0;fi<furs.length;fi++){
+    const fur=furs[fi];
+    const w=fur.stride,h=fur.height;
+    if(w>atlasW||h>limit){pendingFurUploads.length=0;return false;}
+    const variants=fur.variants;
+    for(let vi=0;vi<variants.length;vi++){
+     const v=variants[vi];
+     if(!v)continue;
+     if(v.id<variantIdToSlot.length&&variantIdToSlot[v.id]>=0)continue;
+     if(furSlots.size>=1024){
+      if(retried){pendingFurUploads.length=0;return false;}
+      resetFurAtlas();pendingFurUploads.length=0;retried=true;restarted=true;break;
+     }
+     if(furShelfX+w>atlasW){furShelfY+=furRowH;furShelfX=0;furRowH=0;}
+     if(furShelfY+h>limit){
+      if(retried){pendingFurUploads.length=0;return false;}
+      resetFurAtlas();pendingFurUploads.length=0;retried=true;restarted=true;break;
+     }
+     const slot=furSlots.size;
+     const uploadPixels=typeof SharedArrayBuffer==='function'&&v.pixels.buffer instanceof SharedArrayBuffer?v.pixels.slice():v.pixels;
+     const entry={slot,x:furShelfX,y:furShelfY,w,h,stride:fur.stride,pixels:uploadPixels};
+     furSlots.set(v.id,entry);
+     setVariantSlot(v.id,slot);
+     furMetaWords[slot*4]=entry.x;
+     furMetaWords[slot*4+1]=entry.y;
+     furMetaWords[slot*4+2]=entry.stride;
+     furMetaWords[slot*4+3]=0;
+     furShelfX+=w;
+     if(h>furRowH)furRowH=h;
+     furMetaDirty=true;
+     pendingFurUploads.push(entry);
+    }
+    if(restarted)break;
    }
+   if(!restarted)break;
   }
   const neededH=Math.max(1,furShelfY+furRowH);
-  const atlasGrew=fit(T.furAtlas,atlasW,neededH,true);
+  const atlasGrew=fit(T.furAtlas,atlasW,neededH,true,512);
   if(atlasGrew){
    // Re-upload all resident fur variants into the grown texture allocation.
    for(const entry of furSlots.values()){
     put(T.furAtlas,entry.x,entry.y,entry.w,entry.h,entry.pixels);
    }
   }else{
-   for(const entry of pendingUploads){
+   for(let i=0;i<pendingFurUploads.length;i++){
+    const entry=pendingFurUploads[i];
     put(T.furAtlas,entry.x,entry.y,entry.w,entry.h,entry.pixels);
    }
   }
+  pendingFurUploads.length=0;
   if(furMetaDirty){
-   fit(T.furMeta,256,4,true);
+   fit(T.furMeta,256,4,true,4);
    put(T.furMeta,0,0,256,4,furMetaWords);
    furMetaDirty=false;
   }
   return true;
  }
 
- let spanScratch=new Int16Array(SPAN_TEX_WIDTH*8*2);
+ const paletteRowRefs=[];
+ const paletteRowCopies=[];
+
+ function ensurePaletteRow(paletteRow,pal){
+  const palGrew=fit(T.palettes,256,Math.max(4,paletteRow+1),true,4);
+  if(palGrew){paletteRowRefs.length=0;paletteRowCopies.length=0;}
+  if(!palGrew){
+   if(paletteRowRefs[paletteRow]===pal)return;
+   const cached=paletteRowCopies[paletteRow];
+   if(cached){
+    let same=true;
+    if((pal.byteOffset&3)===0&&pal.byteLength>=1024){
+     const curU32=new Uint32Array(pal.buffer,pal.byteOffset,256);
+     const prevU32=cached.u32;
+     for(let i=0;i<256;i++)if(prevU32[i]!==curU32[i]){same=false;break;}
+    }else{
+     const prevU8=cached.u8;
+     for(let i=0;i<1024;i++)if(prevU8[i]!==pal[i]){same=false;break;}
+    }
+    if(same){
+     paletteRowRefs[paletteRow]=pal;
+     return;
+    }
+   }
+  }
+  put(T.palettes,0,paletteRow,256,1,pal);
+  paletteRowRefs[paletteRow]=pal;
+  let cached=paletteRowCopies[paletteRow];
+  if(!cached){
+   const buf=new ArrayBuffer(1024);
+   cached=paletteRowCopies[paletteRow]={u8:new Uint8Array(buf),u32:new Uint32Array(buf)};
+  }
+  cached.u8.set(pal.subarray(0,1024));
+ }
+
+ const compileScratch=createBallzCompileScratch();
  let instanceScratch=new Int32Array(1024*SCENE_INSTANCE_STRIDE);
 
- function drawCompiledPet(compiled,{viewX,viewY,viewW,viewH,eraseRect,eraseAt,peelStack,paletteRow=0,desktop=false}){
+ function drawCompiledPetInternal(compiled,{viewX,viewY,viewW,viewH,eraseRect,eraseAt,peelStack,paletteRow=0,desktop=false},inPlace){
   if(!compiled||compiled.primCount<=0)return true;
   if(!ensureLuts(compiled.luts))return false;
   if(!ensureFurVariants(compiled.furs))return false;
 
   // Remap variant IDs in instance data to resident GPU furSlot indices.
   const totalWords=compiled.primCount*SCENE_INSTANCE_STRIDE;
-  if(instanceScratch.length<totalWords)instanceScratch=new Int32Array(Math.max(totalWords,instanceScratch.length*2));
-  instanceScratch.set(compiled.instances.subarray(0,totalWords),0);
+  let buf;
+  if(inPlace){
+   buf=compiled.instances;
+  }else{
+   if(instanceScratch.length<totalWords)instanceScratch=new Int32Array(Math.max(totalWords,instanceScratch.length*2));
+   instanceScratch.set(compiled.instances.subarray(0,totalWords),0);
+   buf=instanceScratch;
+  }
+  const slotLen=variantIdToSlot.length;
   for(let i=0;i<totalWords;i+=SCENE_INSTANCE_STRIDE){
-   const vid=instanceScratch[i+9];
+   const vid=buf[i+9];
    if(vid>=0){
-    const entry=furSlots.get(vid);
-    if(!entry)return false;
-    instanceScratch[i+9]=entry.slot;
+    const slot=vid<slotLen?variantIdToSlot[vid]:-1;
+    if(slot<0)return false;
+    buf[i+9]=slot;
    }
   }
 
-  // Upload palette row.
-  fit(T.palettes,256,Math.max(4,paletteRow+1),true);
-  put(T.palettes,0,paletteRow,256,1,compiled.palette);
+  ensurePaletteRow(paletteRow,compiled.palette);
 
-  // Upload line/eyelid/whisker scanline spans if any.
-  const spanPairsCount=compiled.spans.length>>1;
+  // Upload exact line/eyelid/whisker scanline spans needed without zero-padding.
+  const spanPairsCount=compiled.spanCount??(compiled.spans.length>>1);
   if(spanPairsCount>0){
-   const spanRows=Math.ceil(spanPairsCount/SPAN_TEX_WIDTH);
+   const fullRows=spanPairsCount>>10;
+   const rem=spanPairsCount&1023;
+   const spanRows=fullRows+(rem>0?1:0);
    if(spanRows>limit)return false;
-   const neededWords=spanRows*SPAN_TEX_WIDTH*2;
-   if(spanScratch.length<neededWords)spanScratch=new Int16Array(neededWords);
-   spanScratch.set(compiled.spans,0);
-   fit(T.lineSpans,SPAN_TEX_WIDTH,spanRows,true);
-   put(T.lineSpans,0,0,SPAN_TEX_WIDTH,spanRows,spanScratch.subarray(0,neededWords));
+   fit(T.lineSpans,SPAN_TEX_WIDTH,spanRows,true,16);
+   const rawSpans=compiled.spans;
+   const spans=typeof SharedArrayBuffer==='function'&&rawSpans.buffer instanceof SharedArrayBuffer
+    ?rawSpans.slice(0,spanPairsCount*2):rawSpans;
+   if(fullRows>0){
+    put(T.lineSpans,0,0,SPAN_TEX_WIDTH,fullRows,spans.subarray(0,fullRows*SPAN_TEX_WIDTH*2));
+   }
+   if(rem>0){
+    put(T.lineSpans,0,fullRows,rem,1,spans.subarray(fullRows*SPAN_TEX_WIDTH*2,spanPairsCount*2));
+   }
   }
 
-  // Upload instance attributes and execute single instanced draw call.
+  // Orphan the instance VBO with STREAM_DRAW to avoid multi-pet stalls.
   gl.useProgram(prog);
   gl.uniform2i(U.uView,viewW,viewH);
   gl.uniform2i(U.uOrigin,viewX,viewY);
@@ -483,10 +306,10 @@ export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUni
 
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuf);
-  const uploadView=instanceScratch.subarray(0,totalWords);
-  if(uploadView.byteLength>instanceCapBytes){
-   instanceCapBytes=Math.max(uploadView.byteLength,4096);
-   gl.bufferData(gl.ARRAY_BUFFER,instanceCapBytes,gl.DYNAMIC_DRAW);
+  const uploadView=buf.subarray(0,totalWords);
+  if(uploadView.byteLength>instanceBufBytes){
+   instanceBufBytes=Math.max(uploadView.byteLength,instanceBufBytes*2,65536);
+   gl.bufferData(gl.ARRAY_BUFFER,instanceBufBytes,gl.STREAM_DRAW);
   }
   gl.bufferSubData(gl.ARRAY_BUFFER,0,uploadView);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,compiled.primCount);
@@ -495,10 +318,18 @@ export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUni
   return true;
  }
 
+ function drawCompiledPet(compiled,options){
+  return drawCompiledPetInternal(compiled,options,false);
+ }
+
  function drawScenePose(scenePose,phase,options){
-  const compiled=compileBallzScenePrimitives(scenePose,phase);
+  const compiled=compileBallzScenePrimitivesInto(scenePose,phase,compileScratch);
   if(!compiled)return true;
-  return drawCompiledPet(compiled,options);
+  try{
+   return drawCompiledPetInternal(compiled,options,true);
+  }finally{
+   compiled.palette=compiled.luts=compiled.furs=null;
+  }
  }
 
  function takeGrew(){
@@ -507,4 +338,3 @@ export function createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit=5,poseRgbUni
 
  return {drawCompiledPet,drawScenePose,takeGrew};
 }
-

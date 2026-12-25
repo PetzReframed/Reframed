@@ -82,7 +82,7 @@ export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bo
    const lowOff=Math.min(firstOff,lastOff),highEnd=Math.max(firstOff,lastOff)+rowBytes,spanBytes=highEnd-lowOff;
    const pixelBytes=rows*rowBytes;
    const contiguous=(copy!==null||rowBytes===info.stride)&&lowOff>=0&&highEnd<=pixels.length&&spanBytes===pixelBytes;
-   const spanInPlace=!contiguous&&!copy&&!before&&lowOff>=0&&highEnd<=pixels.length&&spanBytes<=pixelBytes*4&&spanBytes<=1048576;
+   const spanInPlace=!contiguous&&!copy&&!before&&lowOff>=0&&highEnd<=pixels.length&&spanBytes<=pixelBytes*4&&spanBytes<=8388608;
    const bufBytes=spanInPlace?spanBytes:pixelBytes;
    const beforeAt=(bufBytes+15)&~15;
    const metaAt=(beforeAt+(before?before.length:0)+15)&~15,metaWord=metaAt>>2;

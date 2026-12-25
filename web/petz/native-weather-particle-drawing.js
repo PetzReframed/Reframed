@@ -21,9 +21,9 @@ function fastAfterDraw(heap,actor){
  const b=heap.bytes(actor);if(b.length<0x3c84)return false;const d=nativeByteDataView(b),I=o=>d.getInt32(o,true);
  if(I(0x1c0)!==I(0x18c)||I(0x1c4)!==I(0x190))return false;
  const rects=I(0x164),areas=I(0x170);if(rects>I(0x19c)||areas>I(0x1a8)||rects<0||areas<0)return false;
- const currentList=heap.readPointer(actor,BALL_STATE+0xe4),nextList=heap.readPointer(actor,NEXT_BALL_STATE+0xe4);
+ const currentList=heap.readPointer(b,BALL_STATE+0xe4),nextList=heap.readPointer(b,NEXT_BALL_STATE+0xe4);
  if(currentList?.field4!==0||nextList?.field4!==0)return false;
- const rectSource=rects?heap.readPointer(actor,0x160):null,rectTarget=rects?heap.readPointer(actor,0x194):null,areaSource=areas?heap.readPointer(actor,0x16c):null,areaTarget=areas?heap.readPointer(actor,0x1a0):null;
+ const rectSource=rects?heap.readPointer(b,0x160):null,rectTarget=rects?heap.readPointer(b,0x194):null,areaSource=areas?heap.readPointer(b,0x16c):null,areaTarget=areas?heap.readPointer(b,0x1a0):null;
  if(rects&&(!rectSource||!rectTarget||heap.bytes(rectSource).length<rects*16||heap.bytes(rectTarget).length<rects*16))return false;
  if(areas&&(!areaSource||!areaTarget||heap.bytes(areaSource).length<areas*4||heap.bytes(areaTarget).length<areas*4))return false;
  // 48d000

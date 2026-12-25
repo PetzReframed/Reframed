@@ -7,43 +7,90 @@ import { createNativeCartesianRecordStorage } from "./native-cartesian-buffers.j
 // Projections of453920/4542e0 storage only. Decorating the original allocation
 // preserves the constructor's SAME receiver, intrusive links and free identity.
 // Untouched bytes stay supplied allocator bytes; pointers use the shared heap.
-const prepared = new WeakSet(), words = new WeakMap(), decorations = new WeakMap(), WORDS = Symbol("Ballz DWORD view");
+const prepared = new WeakSet(), words = new WeakMap(), decorations = new WeakMap();
+const WORDS = Symbol("Ballz DWORD view"), DECORATIONS = Symbol("Ballz decorations");
+const BALLZ_BYTES = new Set([0x9c8, 0x78e8]);
 const field = offset => `field${offset.toString(16)}`;
-// memory.bytes(allocation) where only its lifetime check matters. For a base
-// allocation, while the heap's bytes() is the one its span was made under,
-// that is the span's freed check (the same failure); otherwise bytes() itself.
-function lifetimeCheck(memory, allocation) {
-  const span = nativeRuntimeSpan(allocation), own = span !== null && span.bytes === allocation ? memory.bytes : null;
-  if (own === null) return () => { memory.bytes(allocation); };
-  const life = span.life, access = span.access;
-  return () => { if (memory.bytes !== own) memory.bytes(allocation); else if (life.freed) access(); };
-}
-function decorate(raw, view, names, pointers = null) {
-  const memory = nativeRuntimeMemoryFor(raw), getters = new Map(), live = lifetimeCheck(memory, raw);
+function decorate(raw, view, names, pointers = null, byteOffsets = null) {
+  const memory = nativeRuntimeMemoryFor(raw), getters = Object.create(null);
+  const span = nativeRuntimeSpan(raw), own = span !== null && span.bytes === raw ? memory.bytes : null;
+  const life = own !== null ? span.life : null, access = own !== null ? span.access : null;
+  const data = own !== null ? span.data : null, length = own !== null ? span.length : 0;
+  const basePointerCount = pointers ? pointers.size : 0;
   Object.defineProperty(raw, "backing", { value: view.backing ?? raw, configurable: true });
   for (const name of names) {
-    // A declared pointer in the Ballz record stays a pointer. Embedded
-    // records such as +168 have their own property over the same offset.
-    const offset = pointers && parseInt(name.slice(5), 16);
-    const read = pointers && pointers.has(offset) && !Object.hasOwn(view, name)
-      ? nativeRuntimePointerGetter(memory, raw, offset) : null;
-    Object.defineProperty(raw, name, {
-      configurable: true, enumerable: true,
-      get: read ? () => { live(); return read(); } : () => { live(); return view[name]; },
-      set(value) { live(); view[name] = value; },
-    });
-    getters.set(name, Object.getOwnPropertyDescriptor(raw, name).get);
+    const desc = Object.getOwnPropertyDescriptor(view, name);
+    let get, set;
+    if (own !== null) {
+      if (desc && "value" in desc) {
+        let fixed = desc.value;
+        get = () => { if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access(); return fixed; };
+        set = desc.writable
+          ? value => { if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access(); view[name] = value; fixed = value; }
+          : value => { if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access(); view[name] = value; };
+      } else if (pointers && !desc) {
+        // A declared pointer in the Ballz record stays a pointer. Embedded
+        // records such as +168 have their own property over the same offset.
+        const offset = parseInt(name.slice(5), 16);
+        if (pointers.has(offset)) {
+          const read = nativeRuntimePointerGetter(memory, raw, offset);
+          get = () => { if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access(); return read(); };
+          set = value => { if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access(); view[name] = value; };
+        } else if (byteOffsets && byteOffsets.has(offset) && offset + 1 <= length) {
+          get = () => {
+            if (memory.bytes !== own) { memory.bytes(raw); return view[name]; }
+            if (life.freed) access();
+            return data.getUint8(offset);
+          };
+          set = value => {
+            if (memory.bytes !== own) { memory.bytes(raw); view[name] = value; return; }
+            if (life.freed) access();
+            data.setUint8(offset, value);
+          };
+        } else if (offset + 4 <= length) {
+          get = () => {
+            if (memory.bytes !== own || pointers.size !== basePointerCount) {
+              if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access();
+              return view[name];
+            }
+            if (life.freed) access();
+            return data.getInt32(offset, true);
+          };
+          set = value => {
+            if (memory.bytes !== own || pointers.size !== basePointerCount || value === null || typeof value === "object") {
+              if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access();
+              view[name] = value;
+              return;
+            }
+            if (life.freed) access();
+            data.setInt32(offset, value, true);
+          };
+        }
+      }
+      if (!get) {
+        get = () => { if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access(); return view[name]; };
+        set = value => { if (memory.bytes !== own) memory.bytes(raw); else if (life.freed) access(); view[name] = value; };
+      }
+    } else {
+      const offset = pointers && !desc ? parseInt(name.slice(5), 16) : -1;
+      const read = pointers && !desc && pointers.has(offset) ? nativeRuntimePointerGetter(memory, raw, offset) : null;
+      get = read ? () => { memory.bytes(raw); return read(); } : () => { memory.bytes(raw); return view[name]; };
+      set = value => { memory.bytes(raw); view[name] = value; };
+    }
+    Object.defineProperty(raw, name, { configurable: true, enumerable: true, get, set });
+    getters[name] = get;
   }
-  decorations.set(raw, getters);
+  const slot = nativeRuntimeAttachments(raw);
+  if (slot) slot[DECORATIONS] = getters; else decorations.set(raw, getters);
 }
 // True while each named property of a decorated allocation is still the
 // decorating accessor, so reading it is a pure lifetime-checked projection
 // read. Validated raw-byte paths use this before hoisting such reads.
 export function nativeBallzAccessorsIntact(allocation, names) {
-  const getters = decorations.get(allocation);
+  const getters = nativeRuntimeAttachments(allocation)?.[DECORATIONS] ?? decorations.get(allocation);
   if (!getters) return false;
-  for (const name of names) {
-    const get = getters.get(name);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i], get = getters[name];
     if (!get || Object.getOwnPropertyDescriptor(allocation, name)?.get !== get) return false;
   }
   return true;
@@ -76,7 +123,7 @@ export function prepareNativeBallzStorage(memory, allocation) {
     return row;
   }));
   member(0x7b38, Array.from({ length: 445 }, (_, index) => ints(0x7b38 + index * 12, 3)));
-  decorate(allocation, node, names, backing === allocation && nativeRuntimeSpan(allocation)?.memory === memory ? pointers : null);
+  decorate(allocation, node, names, backing === allocation && nativeRuntimeSpan(allocation)?.memory === memory ? pointers : null, BALLZ_BYTES);
   prepared.add(allocation); return allocation;
 }
 
@@ -97,22 +144,32 @@ export function tryZeroNativeBallzDwords(allocation, start, end) {
 }
 
 function dwordStorage(allocation) {
-  const memory = nativeRuntimeMemoryFor(allocation);
-  if (!memory) return null;
-  // Kept as an attachment of the allocation when it has them: as a WeakMap
-  // entry, a vector's element closures were marked in each mark-compact's
-  // serial ephemeron fixpoint.
+  // Kept as an attachment of the allocation when it has them. Check the
+  // attachment before resolving memory so warm accesses skip owner lookup.
   const slot = nativeRuntimeAttachments(allocation), known = slot?.[WORDS];
   if (known !== undefined) return known;
   if (words.has(allocation)) return words.get(allocation);
+  const memory = nativeRuntimeMemoryFor(allocation);
+  if (!memory) return null;
   const bytes = memory.bytes(allocation);
   if (bytes.length % 4) throw new Error("Native Ballz storage requires DWORD vector backing.");
-  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), live = lifetimeCheck(memory, allocation);
-  const result = {
-    memory, length: bytes.length / 4, array: null,
-    read(offset) { live(); return data.getInt32(offset, true); },
-    write(offset, value) { live(); data.setInt32(offset, value, true); },
-  };
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const span = nativeRuntimeSpan(allocation), own = span !== null && span.bytes === allocation ? memory.bytes : null;
+  let result;
+  if (own !== null) {
+    const life = span.life, access = span.access;
+    result = {
+      memory, length: bytes.length / 4, array: null,
+      read(offset) { if (memory.bytes !== own) memory.bytes(allocation); else if (life.freed) access(); return data.getInt32(offset, true); },
+      write(offset, value) { if (memory.bytes !== own) memory.bytes(allocation); else if (life.freed) access(); data.setInt32(offset, value, true); },
+    };
+  } else {
+    result = {
+      memory, length: bytes.length / 4, array: null,
+      read(offset) { memory.bytes(allocation); return data.getInt32(offset, true); },
+      write(offset, value) { memory.bytes(allocation); data.setInt32(offset, value, true); },
+    };
+  }
   if (slot) slot[WORDS] = result; else words.set(allocation, result);
   return result;
 }
@@ -121,6 +178,33 @@ export function nativeBallzDwords(allocation) {
   const view = dwordStorage(allocation);
   if (!view) return allocation;
   return view.array ??= createNativeWordArray(view.memory, view.length, view.read, view.write);
+}
+
+export function readNativeBallzDword(allocation, index, fallback) {
+  if (Array.isArray(allocation)) return fallback ? fallback(allocation, index) : allocation[index];
+  const view = dwordStorage(allocation);
+  if (view && !view.array && Number.isInteger(index) && index >= 0 && index < view.length) {
+    return view.read(index * 4);
+  }
+  const values = view ? nativeBallzDwords(allocation) : allocation;
+  return fallback ? fallback(values, index) : values[index];
+}
+
+export function writeNativeBallzDword(allocation, index, value, fallback) {
+  if (Array.isArray(allocation)) {
+    if (fallback) return fallback(allocation, index, value);
+    allocation[index] = value;
+    return value;
+  }
+  const view = dwordStorage(allocation);
+  if (view && !view.array && Number.isInteger(index) && index >= 0 && index < view.length) {
+    view.write(index * 4, value);
+    return value;
+  }
+  const values = view ? nativeBallzDwords(allocation) : allocation;
+  if (fallback) return fallback(values, index, value);
+  values[index] = value;
+  return value;
 }
 
 // Loading and validating an SCP pool only touches its signed words. Playback

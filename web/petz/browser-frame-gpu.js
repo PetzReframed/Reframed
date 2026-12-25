@@ -233,11 +233,12 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   return t;
  }
  const grown=(have,need)=>have>=need?have:Math.min(limit,need+63&~63);
+ const grownTex=(have,need)=>have>=need?have:Math.min(limit,Math.max(have*2,(need+63)&~63));
  function fit(t,width,height){
   gl.activeTexture(gl.TEXTURE0+t.unit);if(width<=t.width&&height<=t.height)return false;
-  t.width=grown(t.width,width);
+  t.width=t===T.lut?grown(t.width,width):grownTex(t.width,width);
   // The depth lookup uses the high byte as its row. Most rooms use only row zero.
-  t.height=t===T.lut?Math.min(limit,256,Math.max(height,2*t.height)):grown(t.height,height);
+  t.height=t===T.lut?Math.min(limit,256,Math.max(height,2*t.height)):grownTex(t.height,height);
   gl.texImage2D(gl.TEXTURE_2D,0,t.internal,t.width,t.height,0,t.format,t.type,null);grew=true;return true;
  }
  // After fit(t): t's unit is the active one.

@@ -5,9 +5,9 @@ import {NATIVE_WEATHER_SPRITE_TABLES,nativeWeatherSpriteKind} from './native-wea
 import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 import {castNativeStartupAlpoSprite} from './native-pet-startup-world-references.js';
-import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
-import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
-import {createNativePetUpdate} from './native-pet-update.js';
+import {runNativeAlpoInputPhase} from './native-alpo-update-phases.js';
+import {runNativeAlpoHistoryPhase} from './native-pet-update-phases.js';
+import {runNativeAlpoUpdate} from './native-pet-update.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 const nil=x=>x===null||x===0;
@@ -16,14 +16,14 @@ const nil=x=>x===null||x===0;
 export const nativeWeatherUpdateHostKind=t=>t===NATIVE_WEATHER_PARTICLE_TABLES.rain.host||t===NATIVE_WEATHER_PARTICLE_TABLES.snow.host?'particle':t===NATIVE_WEATHER_SPRITE_TABLES.rain.host||t===NATIVE_WEATHER_SPRITE_TABLES.snow.host?'maker':null;
 // WeatherParticle4f02b0 and WeatherMaker4f0bc0 retain live virtual/flag reloads.
 export function createNativeWeatherUpdate(world,updateScenePhase){
- let sceneMembership;
+ let sceneMembership,spawning,particles;
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native weather update requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native weather update requires synchronous ${n}.`);return r;};
  function virtual(actor,table,slot,...args){if(nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)){
   // The record views are built for the two slots that project a record
   // (rain pass): every caller dispatches a live actor whose execution record
   // it has read, so building them for the other slots changed nothing.
   const s=actor.execution,views=()=>createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor);
-  if(slot===0x2e0&&nativeWeatherSpriteKind(table))return createNativeWeatherSpawning(world).spawn(actor);
+  if(slot===0x2e0&&nativeWeatherSpriteKind(table))return (spawning??=createNativeWeatherSpawning(world)).spawn(actor);
   if(slot===0x28)return views().record(0x140,16);
   if(slot===0x21c)return s.field3c38;
   if(slot===0x228){const r=views().record(0x3bb0,16);return r.field0||r.field4||r.field8||r.fieldc?r:virtual(actor,s.field0,0x28);}
@@ -36,10 +36,10 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
   }
   if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x2b8)return ((call('nextRandom')>>2)%100)<args[0]?1:0;
-  if(slot===0x2e8&&nativeWeatherParticleKind(table))return createNativeWeatherParticles(world).reset(actor);
+  if(slot===0x2e8&&nativeWeatherParticleKind(table))return (particles??=createNativeWeatherParticles(world)).reset(actor);
   if(slot===0x2e8&&nativeWeatherSpriteKind(table)){const count=s.field3c78,backing=s.field3c60,heap=nativeRuntimeMemoryFor(actor);for(let i=0;i<count;i++){const particle=heap.readPointer(backing,i*4);if(!particle.execution.flag3c74)return 1;}return 0;}
  }return call('invokeUnknownNativeWeatherUpdateVirtual',actor,table,slot,...args);}
- function base(actor){if(world.runNativeWeatherAlpoUpdate===undefined)return createNativePetUpdate(actor,world,updateScenePhase).runAlpoUpdate();return call('runNativeWeatherAlpoUpdate',actor);}
+ function base(actor){if(world.runNativeWeatherAlpoUpdate===undefined)return runNativeAlpoUpdate(actor,world,updateScenePhase);return call('runNativeWeatherAlpoUpdate',actor);}
  // Port addition (Fast weather, on): AlpoSprite::RunUpdate 4a7670 for a particle
  // with no child Host (+3438), no holder (+3c38) and not physical (+3669) is the
  // empty child phase, the cursor read and nothing else (the cursor is never the
@@ -59,7 +59,7 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
   const heap=nativeRuntimeMemoryFor(actor),b=heap.bytes(actor);if(b.length<0x3c84||b[0x3438]!==0)return false;
   const d=nativeByteDataView(b),I=o=>d.getInt32(o,true);let held=I(0x3ba4);if(held>=8)held=(held-1)|0;
   const count=(held+1)|0;if(count>I(0x3ba8)||count<1)return false;
-  const storage=heap.readPointer(actor,0x3ba0);if(storage===null||!(storage instanceof Uint8Array)||heap.owner(storage)!==storage)return false;
+  const storage=heap.readPointer(b,0x3ba0);if(storage===null||!(storage instanceof Uint8Array)||heap.owner(storage)!==storage)return false;
   const ring=heap.bytes(storage);if(ring.length<count*16)return false;
   b[0x3666]=1;b[0x3690]=1;b[0x3b9c]=0;d.setInt32(0x3ba4,count,true);
   if(count>1)ring.copyWithin(16,0,(count-1)*16);
@@ -118,6 +118,6 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
  // gets nothing from Alpo input 4a7070 but its temporary vector, so the phase
  // is skipped while the setting is on (native-weather-dormancy.js).
  function inputless(actor){const heap=nativeRuntimeMemoryFor(actor),b=heap.bytes(actor),d=nativeByteDataView(b);return b.length>=0x3c84&&b[0x3667]===0&&b[0x3438]===0&&d.getInt32(0x3c38,true)===0&&d.getInt32(0x3c48,true)===0&&d.getInt32(0x3c58,true)===0;}
- function invoke(actor,capturedHost,slot){const kind=nativeWeatherUpdateHostKind(capturedHost);if(!kind)throw Error('Native weather update requires canonical captured Host.');if(slot===0&&kind==='particle'&&world.nativeWeatherDormancy?.enabled&&inputless(actor))return;if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();if(slot===4&&kind==='particle'&&particleHistory(actor))return;if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();if(slot===8)return kind==='particle'?runParticle(actor):runMaker(actor);throw Error('Native weather update requires Host phase0/4/8.');}
+ function invoke(actor,capturedHost,slot){const kind=nativeWeatherUpdateHostKind(capturedHost);if(!kind)throw Error('Native weather update requires canonical captured Host.');if(slot===0&&kind==='particle'&&world.nativeWeatherDormancy?.enabled&&inputless(actor))return;if(slot===0)return runNativeAlpoInputPhase(actor,world,updateScenePhase,virtual);if(slot===4&&kind==='particle'&&particleHistory(actor))return;if(slot===4)return runNativeAlpoHistoryPhase(actor,world,updateScenePhase);if(slot===8)return kind==='particle'?runParticle(actor):runMaker(actor);throw Error('Native weather update requires Host phase0/4/8.');}
  return{invoke,virtual,runParticle,runMaker};
 }

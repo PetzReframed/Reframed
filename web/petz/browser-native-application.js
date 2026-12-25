@@ -445,7 +445,7 @@ createNativeAlpoEventSound(world).initialize(alpoSoundGlobals);createNativeMiniG
 installNativePaletteServices(world,createNativePaletteState(world,world));
 Object.assign(world,createNativeBannerCrt({locale:'C'}).hostServices,{getNativeBannerLoadScratch:n=>automaticBytes(n),getNativeBannerParseScratch:n=>automaticBytes(n)});
 for(const name of ['HostSave','PetCandidateSelection','WorldFrameOutput','AreaWindow','AreaCaseMovement','AreaCaseDoor','AreaCaseRecenter'])world['getNative'+name+'StackBytes']=n=>stackBytes(n);
-world.getNativeWorldSceneOrderScratch=n=>automaticBytes(n);
+world.getNativeWorldSceneOrderScratch=n=>stackBytes(n);
 world.getNativeAreaSystemMetric=windows.hostServices.getSystemMetrics;world.loadNativeAreaSavedRectangle=(...args)=>createNativeOptionStorage(world).read(...args);
 for(const name of ['WeatherParticleLoadInfo','Lair','FamilyRoomBackground','PictureFrame','PictureFrameBitmap','ClockProperty','ClockGeometry','AlpoEventSound'])world['getNative'+name+'StackBytes']=(_actor,n)=>stackBytes(n);
 Object.assign(world,createNativeOptionStorage(world).hostServices);reserveInactiveRoomObjects(world);
@@ -486,7 +486,7 @@ if(automaticBytes===allocateNativeAutomaticBytes){
  world.getNativeThinCircleStackBytes=automaticBytes;
  world.getNativeThickCircleStackBytes=automaticBytes;
  world.getNativeCircleTextureStackBytes=automaticBytes;
- world.getNativeClippedCircleStackBytes=automaticBytes;
+ world.getNativeClippedCircleStackBytes=automaticBytes;world.getNativeSurfaceBlitStackBytes=automaticBytes;
 }
 world.assignWorldSceneReference=(reference,scene)=>createNativeAreaRegistration(world).assign(reference,scene);
 

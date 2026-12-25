@@ -30,7 +30,7 @@ import { createNativeAlpoIdAllocation } from "./native-alpo-id-allocation.js";
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 import { createNativeBallzInitialization } from "./native-ballz-initialization.js";
 import { nativeActorPointers } from "./native-actor-storage.js";
-import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from "../shared/native-runtime-memory.js";
 import { nativeStackStorage, nativeStackWords, resolveNativeStack, NATIVE_STACK_VTABLE } from "./native-stack-storage.js";
 
 // Original executable SHA256:
@@ -116,6 +116,17 @@ const bytes = (value, name) => {
 const stackVtable = NATIVE_STACK_VTABLE;
 // Exported ??_7CharacterSprite@@6BXSound@@@, its primary/root receiver table.
 export const NATIVE_CHARACTER_INITIALIZATION_VTABLE = Object.freeze({ address: 0x5b7648 });
+const ownPointerArrays = new WeakSet();
+const fastSlots = value => {
+  if (!Array.isArray(value)) return nativeRuntimePointerSlots(value);
+  const storage = value.backing, slots = nativeRuntimePointerSlots(storage);
+  if (!slots || value.length !== slots.count) return null;
+  if (!ownPointerArrays.has(value)) {
+    if (slots.memory.pointerWords(storage) !== value) return null;
+    ownPointerArrays.add(value);
+  }
+  return slots;
+};
 
 export function createNativeAlpoInitialization(actor, world) {
   const state = () => record(actor?.execution, "actor.execution");
@@ -134,13 +145,14 @@ export function createNativeAlpoInitialization(actor, world) {
     if (result !== null && (!result || typeof result !== "object")) fail("allocation or null");
     return result;
   };
-  const controls = createNativeFudgerControls(actor, world);
-  const setup = createNativeFudgerSetup(actor, world);
-  const steps = createNativeFudgerStep(actor, world);
-  const links = createNativeReferenceLink(world);
-  const ids = createNativeAlpoIdAllocation(actor, world);
-  const memory = createNativeRawMemory(world);
-  const ballz = createNativeBallzInitialization(actor, world);
+  let controls, setup, steps, links, ids, memory, ballz;
+  const getControls = () => controls ??= createNativeFudgerControls(actor, world);
+  const getSetup = () => setup ??= createNativeFudgerSetup(actor, world);
+  const getSteps = () => steps ??= createNativeFudgerStep(actor, world);
+  const getLinks = () => links ??= createNativeReferenceLink(world);
+  const getIds = () => ids ??= createNativeAlpoIdAllocation(actor, world);
+  const getMemory = () => memory ??= createNativeRawMemory(world);
+  const getBallz = () => ballz ??= createNativeBallzInitialization(actor, world);
   const fudger = offset => record(actor.fudgers?.[`0x${offset.toString(16)}`], "constructed Fudger");
   const isPet = () => {
     const result = use("isAlpoInitializationPet", () => {
@@ -179,7 +191,8 @@ export function createNativeAlpoInitialization(actor, world) {
     let collision = false;
     for (let i = 0; i < count; i++) {
       if (i >= 1048576) fail("bounded Alpo registry");
-      const other = record(array(nativeActorPointers(registry.actors), "Alpo registry actors")[i], "registered actor");
+      const actors = registry.actors, slots = fastSlots(actors);
+      const other = record(slots && i < slots.count ? slots.read(i * 4) : array(nativeActorPointers(actors), "Alpo registry actors")[i], "registered actor");
       if (other !== actor && word(state().field3694) ===
           word(record(other.execution, "registered execution").field3694)) {
         collision = true;
@@ -188,7 +201,7 @@ export function createNativeAlpoInitialization(actor, world) {
     }
     if (collision || word(state().field3694) < 100 || world.nativeInactiveRoomIds?.has(state().field3694&65535)) {
       const start = Math.max(word(state().field3694), word(registry.minimumId));
-      state().field3694 = word(use("getUniqueAlpoInitializationId", ids.getUniqueId, start));
+      state().field3694 = word(use("getUniqueAlpoInitializationId", value => getIds().getUniqueId(value), start));
     }
     return word(state().field3694);
   }
@@ -220,7 +233,7 @@ export function createNativeAlpoInitialization(actor, world) {
       const shell = record(call("getScriptCallbackGlobals"), "shell");
       const flag = shell.flag2b;
       if ((typeof flag === "boolean" ? flag : integer(flag, "shell.flag2b", 0, 255) !== 0) && isPet()) {
-        state().field3694 = word(use("getUniqueAlpoInitializationId", ids.getUniqueId, 4000));
+        state().field3694 = word(use("getUniqueAlpoInitializationId", value => getIds().getUniqueId(value), 4000));
       }
     }
     state().field3692 = word(use("getAlpoInitializationId", () =>
@@ -298,35 +311,36 @@ export function createNativeAlpoInitialization(actor, world) {
       [0x1b08, 0, 1000, 3, 0], [0x1bc0, 0, 1000, 3, 0],
       [0x1c78, 0, 1000, 3, 0], [0x1d30, 0, 1000, 3, 0],
     ];
+    const fudgerControls = getControls(), fudgerSetup = getSetup();
     for (const [offset, kind, rate, acceleration, target] of entries) {
       fudger(offset).field0 = kind;
-      controls.setDefaultAimRate(offset, rate, acceleration, 90, 0);
+      fudgerControls.setDefaultAimRate(offset, rate, acceleration, 90, 0);
       if (target !== null) fudger(offset).field30 = target;
       else fudger(offset).field34 = 1;
     }
     fudger(0x2b90).field0 = 0;
     for (const [offset, limit] of [[0x298, 70], [0x350, 70], [0x408, 80], [0x4c0, 75], [0x578, 70]]) {
-      controls.setLowerLim(offset, -limit);
-      controls.setUpperLim(offset, limit);
+      fudgerControls.setLowerLim(offset, -limit);
+      fudgerControls.setUpperLim(offset, limit);
     }
     for (let index = 14; index < 21; index++) {
       const offset = 0x1e0 + index * 0xb8;
       fudger(offset).field0 = 0;
-      controls.setDefaultAimRate(offset, 1000, 3, 90, 0);
+      fudgerControls.setDefaultAimRate(offset, 1000, 3, 90, 0);
       fudger(offset).field30 = 0;
     }
     for (let index = 42; index < 58; index++) {
       const offset = 0x1e0 + index * 0xb8, value = fudger(offset);
       value.field0 = 0;
-      controls.setDefaultAimRate(offset, 1000, 3, 90, 0);
+      fudgerControls.setDefaultAimRate(offset, 1000, 3, 90, 0);
       value.field30 = 0;
       const mode = integer(value.field8, "Fudger mode");
       value.field20 = 0;
       if (mode !== 0 || integer(value.field4, "Fudger forced flag", 0, 255) !== 0) {
-        steps.internalUpdate(offset, 0);
+        getSteps().internalUpdate(offset, 0);
       }
     }
-    for (let i = 0; i < 59; i++) setup.resetStackFudger(0x1e0 + i * 0xb8);
+    for (let i = 0; i < 59; i++) fudgerSetup.resetStackFudger(0x1e0 + i * 0xb8);
   }
   function resetScriptInitialization() {
     const s = state();
@@ -344,7 +358,8 @@ export function createNativeAlpoInitialization(actor, world) {
     s.field3240 = 1; s.field3230 = 0; s.flag3034 = 0;
     use("setEyesTarget", point => createNativeGazeTargets(actor, world).setEyesTarget(point), null);
     s.flag2dc4 = 0; s.flag2dc5 = 0;
-    for (let i = 0; i < 59; i++) setup.resetStackFudger(0x1e0 + i * 0xb8);
+    const fudgerSetup = getSetup();
+    for (let i = 0; i < 59; i++) fudgerSetup.resetStackFudger(0x1e0 + i * 0xb8);
     s.field3064 = 4; s.flag3014 = 1;
     s.field3244 = -1; s.field3248 = 0; s.field2df0 = 0; s.field2df4 = 0;
     s.field2f88 = -1; s.field2f8c = -1; s.field2f90 = 0; s.field1d8 = 0;
@@ -359,16 +374,16 @@ export function createNativeAlpoInitialization(actor, world) {
     const allocation = allocate(0x20);
     let buffer = null;
     if (allocation !== null) {
-      buffer = use("constructScriptSelectorBuffer", memory.construct, allocation, state().field4);
+      buffer = use("constructScriptSelectorBuffer", (target, library) => getMemory().construct(target, library), allocation, state().field4);
       if (buffer !== allocation) fail("selector constructor returning its receiver");
     }
     state().field33f8 = buffer;
     record(buffer, "nonnull selector buffer");
     use("initScriptSelectorBuffer", (target, size, flags) => {
       if (target.field0 !== NATIVE_RAW_MEMORY_VTABLE) fail("initScriptSelectorBuffer for unknown vtable");
-      memory.allocate(target, size, flags);
+      getMemory().allocate(target, size, flags);
     }, buffer, 600, 0);
-    const words = use("lockScriptSelectorBuffer", memory.lock, state().field33f8, 0, 1);
+    const words = use("lockScriptSelectorBuffer", (target, first, second) => getMemory().lock(target, first, second), state().field33f8, 0, 1);
     state().field33f4 = words;
     for (let i = 0; i < 150; i++) {
       const sample = integer(invoke("nextRandom"), "CRT rand", 0, 32767);
@@ -387,7 +402,7 @@ export function createNativeAlpoInitialization(actor, world) {
     const allocation = allocate(0xb220);
     let resource = null;
     if (allocation !== null) {
-      resource = use("constructScriptInitializationBallz", ballz.construct, allocation, state().field4);
+      resource = use("constructScriptInitializationBallz", (target, library) => getBallz().construct(target, library), allocation, state().field4);
       if (resource !== allocation) fail("Ballz constructor returning its receiver");
     }
     const reference = record(state().field3074, "Ballz reference");
@@ -395,12 +410,12 @@ export function createNativeAlpoInitialization(actor, world) {
     if (resource !== old) {
       if (reference.field4 !== reference) {
         record(old, "old Ballz").field174 = (integer(old.field174, "Ballz reference count") - 1) | 0;
-        links.detach(reference);
+        getLinks().detach(reference);
       }
       reference.fieldc = resource;
       if (resource !== null) {
         if (reference.field0 === NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES.ballzReference) {
-          links.link(reference, record(resource.field168, "Ballz reference head"));
+          getLinks().link(reference, record(resource.field168, "Ballz reference head"));
         } else {
           invoke("linkBallStateResource", reference, reference.field0, resource, 0x168);
         }
@@ -410,7 +425,7 @@ export function createNativeAlpoInitialization(actor, world) {
         invoke("destroyNativeScriptBallz", old, 1);
       }
     }
-    use("initScriptInitializationBallz", ballz.init, state().field3080, path, lnz, name);
+    use("initScriptInitializationBallz", (target, p, l, n) => getBallz().init(target, p, l, n), state().field3080, path, lnz, name);
     state().field2d5c = mode;
     if (mode === 0 || mode === 1 || mode === 2) {
       state().field2d4c = mode === 2 ? 1000 : 5000;

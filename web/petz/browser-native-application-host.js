@@ -69,19 +69,24 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // without a record, and the frames of a canvas whose updates rewrite most of it.
  function frameSource(visible,data){
   if(data.w===undefined)return data.b;
-  let copy=copies.get(visible);
+  let entry=copies.get(visible);
   if(data.b){
    const bitmap=data.b;
    try{
-    if(!copy)copies.set(visible,copy=view.document.createElement('canvas'));
-    if(copy.width!==bitmap.width)copy.width=bitmap.width;if(copy.height!==bitmap.height)copy.height=bitmap.height;
-    const context=copy.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(bitmap,0,0);context.globalCompositeOperation='source-over';
+    if(!entry){
+     const canvas=view.document.createElement('canvas');
+     entry={canvas,context:canvas.getContext('2d')};
+     copies.set(visible,entry);
+    }
+    const {canvas,context}=entry;
+    if(canvas.width!==bitmap.width)canvas.width=bitmap.width;if(canvas.height!==bitmap.height)canvas.height=bitmap.height;
+    context.globalCompositeOperation='copy';context.drawImage(bitmap,0,0);context.globalCompositeOperation='source-over';
    }finally{bitmap.close();}
   }else{
-   if(!copy)throw Error('A frame came as its writes before a snapshot of its canvas.');
-   applyBrowserFrameWrites(copy.getContext('2d'),data.w,view.ImageData);
+   if(!entry)throw Error('A frame came as its writes before a snapshot of its canvas.');
+   applyBrowserFrameWrites(entry.context,data.w,view.ImageData);
   }
-  return copy;
+  return entry.canvas;
  }
  function overlay(record){
   const element=objects.object(record.element),styles=record.styles;
@@ -99,8 +104,20 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   if(data.k==='frame'){const visible=publication(data.i);presenter.submit(visible,frameSource(visible,data),data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);}
   else if(data.k==='poses'){
    let hdr=data.p;
-   if(Array.isArray(hdr?.pets)&&hdr.pets.some(pet=>pet?.scenePose&&!pet.scenePose.luts)){
-    hdr={...hdr,pets:hdr.pets.map(pet=>pet?.scenePose&&!pet.scenePose.luts?{...pet,scenePose:unpackScenePose(pet.scenePose)}:pet)};
+   const pets=hdr?.pets;
+   if(Array.isArray(pets)){
+    for(let i=0;i<pets.length;i++){
+     const pet=pets[i];
+     if(pet?.scenePose&&!pet.scenePose.luts){
+      const unpacked=unpackScenePose(pet.scenePose);
+      if(Object.isFrozen(pet)){
+       if(hdr===data.p)hdr={...hdr,pets:pets.slice()};
+       hdr.pets[i]={...pet,scenePose:unpacked};
+      }else{
+       pet.scenePose=unpacked;
+      }
+     }
+    }
    }
    presenter.submitPoses(publication(data.i),hdr,true);
   }

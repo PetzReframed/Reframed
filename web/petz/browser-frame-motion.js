@@ -200,7 +200,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   const ownerSize=info.width*info.height;
   if(!state||state.ownerSize!==ownerSize){
    const previous=state;
-   state={owner:null,ownerSize,layers:[],depth:0,dirtyStart:Infinity,dirtyEnd:0,dirtyStride:0,dirtyLeft:0,dirtyRight:0};
+   state={owner:null,ownerSize,layers:[],deferredPoses:[],depth:0,dirtyStart:Infinity,dirtyEnd:0,dirtyStride:0,dirtyLeft:0,dirtyRight:0};
    surfaces.set(p.handle,state);
    if(previous)releasePixels(previous.layers);
   }
@@ -364,13 +364,45 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
  }
  // Records the back surface and offset each display shows (from its blits).
  let privateBlit=null;
+ function hasBackground(destination){
+  if(!active)return false;
+  const handle=surface.bitmapForSurface(destination);
+  return Boolean(surfaces.get(handle)?.background);
+ }
+ function deferPose(actor,destination,bounds,readPose){
+  releasePending();if(!active)return;
+  const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
+  if(info.bitsPerPixel!==24)return;
+  const origin=surface.bitmapOriginForSurface(destination);
+  const b0=bounds.field0,b4=bounds.field4,b8=bounds.field8,bc=bounds.fieldc;
+  const left=Math.max(0,(Math.min(b0,b8)+origin.x)|0),top=Math.max(0,(Math.min(b4,bc)+origin.y)|0);
+  const right=Math.min(info.width,(Math.max(b0,b8)+origin.x)|0),bottom=Math.min(info.height,(Math.max(b4,bc)+origin.y)|0);
+  if(left>=right||top>=bottom)return;
+  let state=surfaces.get(handle);
+  const ownerSize=info.width*info.height;
+  if(!state||state.ownerSize!==ownerSize){
+   const previous=state;
+   state={owner:null,ownerSize,layers:[],deferredPoses:[],depth:0,dirtyStart:Infinity,dirtyEnd:0,dirtyStride:0,dirtyLeft:0,dirtyRight:0};
+   surfaces.set(handle,state);
+   if(previous)releasePixels(previous.layers);
+  }
+  const x=(b0+b8)>>1,y=bc;
+  const previous=anchors.get(actor),compatible=previous?.kind==='bounds';
+  const dx=compatible?previous.x-x:0,dy=compatible?previous.y-y:0;
+  const anchor=compatible&&Object.is(previous.x,x)&&Object.is(previous.y,y)?previous:{kind:'bounds',x,y};
+  const moving=(dx!==0||dy!==0)&&Math.abs(dx)<=MAX_STEP&&Math.abs(dy)<=MAX_STEP;
+  anchors.set(actor,anchor);
+  const z=++state.depth;
+  if(!moving)layerOf.delete(actor);
+  state.deferredPoses.push({actor,z,left,top,width:right-left,height:bottom-top,ox:origin.x,oy:origin.y,dx,dy,moving,readPose});
+ }
  function background(destination,rect,previous,current){
   if(!active)return;
   const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle),origin=surface.bitmapOriginForSurface(destination);
   let state=surfaces.get(handle);
   if(!state||state.ownerSize!==info.width*info.height){
    if(state)releasePixels(state.layers);
-   state={owner:null,ownerSize:info.width*info.height,layers:[],depth:0,dirtyStart:Infinity,dirtyEnd:0,dirtyStride:0,dirtyLeft:0,dirtyRight:0};
+   state={owner:null,ownerSize:info.width*info.height,layers:[],deferredPoses:[],depth:0,dirtyStart:Infinity,dirtyEnd:0,dirtyStride:0,dirtyLeft:0,dirtyRight:0};
    surfaces.set(handle,state);
   }
   state.background={token:{},left:rect.field0+origin.x,top:rect.field4+origin.y,width:rect.field8-rect.field0,height:rect.fieldc-rect.field4,previous,current};
@@ -417,31 +449,77 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
  // overlap them do not slide.
  function take(canvas,exclude=[],areaOf){
   const blit=blits.get(canvas),state=blit&&surfaces.get(blit.source);if(!state)return null;
-  const frame=state.layers,map=state.owner,handle=blit.source,background=state.background;state.background=null;state.depth=0;taken++;
+  const frame=state.layers,deferred=state.deferredPoses,map=state.owner,handle=blit.source,background=state.background;
+  state.background=null;state.depth=0;taken++;
+  const hasDeferred=deferred.length>0;
   // Static paint can have depth owners even when it queued no sliding layers.
-  if(!frame.length&&!background){clearDepth(state);return null;}
-  state.layers=[];
+  if(!frame.length&&!background&&!hasDeferred){clearDepth(state);return null;}
   const {dx,dy}=blit;
+  const excludeCount=exclude.length;
+  const isExcluded=(lLeft,lTop,lW,lH)=>{
+   if(!excludeCount)return false;
+   const left=lLeft+dx,right=lLeft+lW+dx,top=lTop+dy,bottom=lTop+lH+dy;
+   for(let i=0;i<excludeCount;i++){
+    if(!(i in exclude))continue;
+    const entry=exclude[i],r=areaOf?areaOf(entry):entry;
+    if(left<r.x+r.width&&right>r.x&&top<r.y+r.height&&bottom>r.y)return true;
+   }
+   return false;
+  };
+  let deferredExcludeChecked=false;
+  if(!frame.length&&!background&&hasDeferred){
+   deferredExcludeChecked=true;
+   let anyMovingDeferred=false;
+   for(let i=0;i<deferred.length;i++){
+    const d=deferred[i];
+    if(!d.moving)continue;
+    if(isExcluded(d.left,d.top,d.width,d.height)){d.moving=false;layerOf.delete(d.actor);continue;}
+    anyMovingDeferred=true;
+   }
+   if(!anyMovingDeferred){
+    deferred.length=0;clearDepth(state);return null;
+   }
+  }
+  state.layers=[];
+  if(hasDeferred)state.deferredPoses=[];
   let x0=background?.left??Infinity,y0=background?.top??Infinity,x1=background?background.left+background.width:-Infinity,y1=background?background.top+background.height:-Infinity;
   for(const l of frame){
    if(!l.moving)continue;
-   const count=exclude.length;
-   if(count){
-    const left=l.left+dx,right=l.left+l.width+dx,top=l.top+dy,bottom=l.top+l.height+dy;
-    for(let i=0;i<count;i++){
-     if(!(i in exclude))continue;
-     const entry=exclude[i],r=areaOf?areaOf(entry):entry;
-     if(left<r.x+r.width&&right>r.x&&top<r.y+r.height&&bottom>r.y){
-      l.moving=false;break;
-     }
-    }
-    if(!l.moving)continue;
-   }
+   if(isExcluded(l.left,l.top,l.width,l.height)){l.moving=false;continue;}
    x0=Math.min(x0,l.left,l.left+l.dx);y0=Math.min(y0,l.top,l.top+l.dy);
    x1=Math.max(x1,l.left+l.width,l.left+l.width+l.dx);y1=Math.max(y1,l.top+l.height,l.top+l.height+l.dy);
   }
+  let deferredAdded=0,info=null;
+  if(hasDeferred){
+   for(let i=0;i<deferred.length;i++){
+    const d=deferred[i];
+    if(!d.moving)continue;
+    if(!deferredExcludeChecked&&isExcluded(d.left,d.top,d.width,d.height)){d.moving=false;layerOf.delete(d.actor);continue;}
+    const pose=typeof d.readPose==='function'?d.readPose():d.readPose;
+    d.pose=pose??null;d.readDone=true;
+    if(!pose||!pose.under||!pose.native){d.moving=false;layerOf.delete(d.actor);continue;}
+    const area=pose.area??pose,ox=pose.ox??d.ox,oy=pose.oy??d.oy;
+    const pLeft=(area.left+ox)|0,pTop=(area.top+oy)|0,pW=area.width|0,pH=area.height|0;
+    info??=surface.describeBitmap(handle);
+    if(pW<=0||pH<=0||pLeft<0||pTop<0||pLeft+pW>info.width||pTop+pH>info.height||pose.under.length<pW*pH*3||pose.native.length<pW*pH*3){
+     d.moving=false;layerOf.delete(d.actor);continue;
+    }
+    const n=pW*pH,under=pose.under,native=pose.native,mask=new Uint8Array(n);
+    let any=false;
+    for(let k=0,c=0;k<n;k++,c+=3){
+     if(native[c]!==under[c]||native[c+1]!==under[c+1]||native[c+2]!==under[c+2]){mask[k]=1;any=true;}
+    }
+    if(!any){d.moving=false;layerOf.delete(d.actor);continue;}
+    const layer={z:d.z,left:pLeft,top:pTop,width:pW,height:pH,mask,color:native.slice(0,n*3),under:under.slice(0,n*3),dx:d.dx,dy:d.dy,moving:true,taken:0};
+    frame.push(layer);layerOf.set(d.actor,layer);deferredAdded++;
+    d.mask=mask;d.pLeft=pLeft;d.pTop=pTop;d.pW=pW;d.pH=pH;d.materialized=true;
+    x0=Math.min(x0,pLeft,pLeft+d.dx);y0=Math.min(y0,pTop,pTop+d.dy);
+    x1=Math.max(x1,pLeft+pW,pLeft+pW+d.dx);y1=Math.max(y1,pTop+pH,pTop+pH+d.dy);
+   }
+   if(deferredAdded>0&&frame.length>1)frame.sort((a,b)=>a.z-b.z);
+  }
   if(x0===Infinity){clearDepth(state);releasePixels(frame);return null;}
-  const info=surface.describeBitmap(handle);
+  info??=surface.describeBitmap(handle);
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(info.width,x1);y1=Math.min(info.height,y1);
   if(x0>=x1||y0>=y1){clearDepth(state);releasePixels(frame);return null;}
   const sourceLeft=x0,sourceTop=y0,sourceRight=x1,sourceBottom=y1;
@@ -499,6 +577,38 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
    }
   }
   clearDepth(state);
+  if(hasDeferred){
+   for(let i=0;i<deferred.length;i++){
+    const d=deferred[i];
+    if(d.materialized){
+     const ix0=Math.max(x0,d.pLeft),iy0=Math.max(y0,d.pTop),ix1=Math.min(x1,d.pLeft+d.pW),iy1=Math.min(y1,d.pTop+d.pH);
+     if(ix0>=ix1||iy0>=iy1)continue;
+     const m=d.mask,z=d.z,pW=d.pW,pLeft=d.pLeft,pTop=d.pTop;
+     for(let y=iy0;y<iy1;y++){
+      let src=(y-pTop)*pW+(ix0-pLeft),dst=(y-y0)*width+(ix0-x0);
+      for(let x=ix0;x<ix1;x++,src++,dst++){
+       if(m[src]&&patchOwner[dst]<z)patchOwner[dst]=z;
+      }
+     }
+     continue;
+    }
+    if(d.left>=x1||d.left+d.width<=x0||d.top>=y1||d.top+d.height<=y0)continue;
+    const pose=d.readDone?d.pose:(typeof d.readPose==='function'?d.readPose():d.readPose);
+    if(!pose||!pose.under||!pose.native)continue;
+    const area=pose.area??pose,ox=pose.ox??d.ox,oy=pose.oy??d.oy;
+    const pLeft=(area.left+ox)|0,pTop=(area.top+oy)|0,pW=area.width|0,pH=area.height|0;
+    if(pW<=0||pH<=0||pose.under.length<pW*pH*3||pose.native.length<pW*pH*3)continue;
+    const ix0=Math.max(x0,pLeft),iy0=Math.max(y0,pTop),ix1=Math.min(x1,pLeft+pW),iy1=Math.min(y1,pTop+pH);
+    if(ix0>=ix1||iy0>=iy1)continue;
+    const under=pose.under,native=pose.native,z=d.z;
+    for(let y=iy0;y<iy1;y++){
+     let src=((y-pTop)*pW+(ix0-pLeft))*3,dst=(y-y0)*width+(ix0-x0);
+     for(let x=ix0;x<ix1;x++,src+=3,dst++){
+      if((native[src]!==under[src]||native[src+1]!==under[src+1]||native[src+2]!==under[src+2])&&patchOwner[dst]<z)patchOwner[dst]=z;
+     }
+    }
+   }
+  }
   // The frame was detached from capture above. Reuse its list for transport.
   // Actor slide records keep their anchors; the published records own the pixels.
   let count=0;
@@ -530,10 +640,10 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
    // No display needs the depth map while interpolation is off. The next
    // changed paint starts with zero depth and keeps the actor's logical anchor.
    state.owner=null;state.background=null;state.dirtyStart=Infinity;state.dirtyEnd=0;
-   releasePixels(state.layers);state.layers=[];state.depth=0;
+   releasePixels(state.layers);state.layers=[];state.deferredPoses.length=0;state.depth=0;
   }
  }
- return {before,get beforeClip(){return active?before:null;},get background(){return active?background:null;},backgroundUnder,sprite,after,display,unbind,retireBitmap,take,offset,slide,setActive};
+ return {before,get beforeClip(){return active?before:null;},get background(){return active?background:null;},hasBackground,deferPose,backgroundUnder,sprite,after,display,unbind,retireBitmap,take,offset,slide,setActive};
 }
 
 const nativeLayerFilter=Array.prototype.filter;

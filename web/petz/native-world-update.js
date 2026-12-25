@@ -97,12 +97,15 @@ export const NATIVE_WORLD_UPDATE_SCOPE = Object.freeze({
   phases: Object.freeze([0x4c0b50, 0x4c0bc0, 0x4c0c20]),
 });
 
+const UPDATE_SLOTS = [0, 4, 8];
+const UNSET_ALLOCATION = {};
 const worldUpdateServices=new WeakMap();
 function servicesForWorld(world){
  let s=worldUpdateServices.get(world);
  if(!s){
   s={
    links:createNativeReferenceLink(world),
+   pettingCursors:new WeakMap(),
    sceneChanges:null,
    sceneAreaVirtuals:null,
    nurseryLifecycle:null,
@@ -144,10 +147,15 @@ export function createNativeWorldUpdate(shell, world) {
   const resource = (owner, name) => pointer(reference(owner, name).fieldc, `${name}.fieldc`);
   const manager = () => object(world.global66a810, "global66a810");
   const currentScene = value => object(resource(value, "field4"), "current scene");
-  const svc = world && (typeof world === "object" || typeof world === "function") ? servicesForWorld(world) : { links: createNativeReferenceLink(world) };
+  const svc = world && (typeof world === "object" || typeof world === "function") ? servicesForWorld(world) : { links: createNativeReferenceLink(world), pettingCursors: new WeakMap() };
   const links = svc.links;
   let editorUpdate, adoptionAreaUpdate, areaUpdate;
   const petUpdates = new WeakMap(), petPhases = new WeakMap();
+  function pettingCursorFor(cursor) {
+    let p = svc.pettingCursors.get(cursor);
+    if (!p) { p = createNativePettingCursor(cursor, world); svc.pettingCursors.set(cursor, p); }
+    return p;
+  }
   function petUpdaterFor(sprite) {
     let u = petUpdates.get(sprite);
     if (!u) { u = createNativePetUpdate(sprite, world, updateScenePhaseTask); petUpdates.set(sprite, u); }
@@ -195,14 +203,21 @@ export function createNativeWorldUpdate(shell, world) {
       }
     } else if (sprite !== null) {
       const res = call(world.dispatchWorldSpriteUpdateTask===undefined?"dispatchWorldSpriteUpdate":"dispatchWorldSpriteUpdateTask", sprite, receiver, slot);
-      if (res !== undefined) yield* resolveNativeTaskResultTask(res);
+      if (res !== undefined && res !== null && typeof res === "object") {
+        if (res.then) yield* resolveNativeTaskResultTask(res);
+        else if (isNativeTaskContinuation(res)) yield* claimNativeTaskContinuation(res);
+        else if (typeof res.next === "function" && typeof res.throw === "function") {
+          const r = runNativeTask(res);
+          if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+        }
+      }
     }
     else yield* resolveNativeTaskResultTask(call(world.dispatchWorldSceneUpdateTask===undefined?"dispatchWorldSceneUpdate":"dispatchWorldSceneUpdateTask", receiver, slot));
   }
 
   function* updateScenePhaseTask(receiver, slot) {
     object(receiver, "scene receiver");
-    if (![0, 4, 8].includes(slot)) fail("scene slot 0, 4 or 8");
+    if (slot !== 0 && slot !== 4 && slot !== 8) fail("scene slot 0, 4 or 8");
     // read/byte with each name spelled at its access (one property cache per
     // name instead of a computed name across every record shape).
     if (integer(receiver.flag8, "flag8", 0, 255) === 0) return;
@@ -213,13 +228,16 @@ export function createNativeWorldUpdate(shell, world) {
     // Port addition (Fast weather, native-weather-dormancy.js): a parked idle
     // weather particle's three phases change nothing, so they are skipped.
     const dormancy = world.nativeWeatherDormancy;
+    let lastAlloc = UNSET_ALLOCATION, lastSlots = null;
     // Native reloads the array every iteration, but captures the initial index.
     // There is no finally/depth restoration when a child throws.
     for (let index = (integer(receiver.field114, "field114") - 1) | 0; index >= 0; index--) {
       const allocation = receiver.field110;
       // An in-range slot of a live base allocation reads through the heap's
       // pointer slots: pointerWords(allocation)[index] is readPointer(allocation, index * 4).
-      const slots = nativeRuntimePointerSlots(allocation);
+      let slots;
+      if (allocation === lastAlloc) slots = lastSlots;
+      else { slots = nativeRuntimePointerSlots(allocation); lastAlloc = allocation; lastSlots = slots; }
       let child;
       if (slots !== null && index < slots.count) child = slots.read(index * 4);
       else {
@@ -229,7 +247,8 @@ export function createNativeWorldUpdate(shell, world) {
       }
       const sprite = pointer(child, `scene child ${index}`);
       if (sprite !== null) {
-        if (!hiddenWallDecoration(sprite) && (dormancy === undefined || !dormancy.parked(sprite))) {
+        if ((dormancy === undefined || !dormancy.parked(sprite)) && !hiddenWallDecoration(sprite)) {
+          lastAlloc = UNSET_ALLOCATION; lastSlots = null;
           const childReceiver = object(object(sprite.execution, "sprite.execution").field3430,
             "sprite.execution.field3430");
           // Synchronous fast dispatch for child actors avoids per-actor generator allocations.
@@ -244,7 +263,14 @@ export function createNativeWorldUpdate(shell, world) {
             else petPhasesFor(sprite).runHistoryPhase();
           } else {
             const res = call(world.dispatchWorldSpriteUpdateTask===undefined?"dispatchWorldSpriteUpdate":"dispatchWorldSpriteUpdateTask", sprite, childReceiver, slot);
-            if (res !== undefined) yield* resolveNativeTaskResultTask(res);
+            if (res !== undefined && res !== null && typeof res === "object") {
+              if (res.then) yield* resolveNativeTaskResultTask(res);
+              else if (isNativeTaskContinuation(res)) yield* claimNativeTaskContinuation(res);
+              else if (typeof res.next === "function" && typeof res.throw === "function") {
+                const r = runNativeTask(res);
+                if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+              }
+            }
           }
         }
         if (slot === 0 && integer(receiver.field10c, "field10c") === 1) break;
@@ -334,7 +360,7 @@ export function createNativeWorldUpdate(shell, world) {
     try {
       if (world.collectWorldSpriteOrdinals === undefined) (svc.membership??=createNativeSceneMembership(world)).collectOrdinals(value);
       else call("collectWorldSpriteOrdinals", value);
-      for (const slot of [0, 4, 8]) {
+      for (const slot of UPDATE_SLOTS) {
         const r = runNativeTask(dispatchSceneTask(currentScene(value), slot));
         if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
       }
@@ -381,7 +407,7 @@ export function createNativeWorldUpdate(shell, world) {
     }
     shell.field368 = (read(shell, "field368") + 1) | 0;
     updateAdmission();
-    createNativePettingCursor(cursor, world).tickPettingCursor(
+    pettingCursorFor(cursor).tickPettingCursor(
       object(call("getPettingCursorManager", cursor), "global663238"));
     // Port addition (voice option only): Petz 4 DoDrawFrame 4ed2bd..4ed32f.
     const voice = world.nativeVoiceRecognition;
@@ -412,7 +438,7 @@ export function createNativeWorldUpdate(shell, world) {
       cursorManager.field128 = -1;
       cursorManager.field128 = 0;
       cursorManager.field11c = 0;
-      createNativePettingCursor(cursor, world).applyPettingCursorFrame(cursorManager, 0);
+      pettingCursorFor(cursor).applyPettingCursorFrame(cursorManager, 0);
     }
   }
 

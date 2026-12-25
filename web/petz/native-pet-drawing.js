@@ -11,7 +11,7 @@ import {createNativeFrameReference} from './native-frame-reference.js';
 //must implement actual drawing; this coordinator supplies no successful stub.
 const RECT_ORDER=[0,8,4,12];
 // Frozen, so nativePlainHeapRecord keeps their layout keys.
-const AFTER_DRAW_POINTERS=Object.freeze([0x160,0x16c,0x18c,0x190,0x194,0x1a0,0x1c0,0x1c4]),VECTOR_POINTERS=Object.freeze([0]);
+const AFTER_DRAW_POINTERS=Object.freeze([0x160,0x16c,0x18c,0x190,0x194,0x1a0,0x1c0,0x1c4]),VECTOR_POINTERS=Object.freeze([0]),BALL_STATE_POINTERS=Object.freeze([0xe4]);
 const AFTER_DRAW_DIRECT_FIELDS=Object.freeze([
  'flag137','flag13c','field140','field144','field148','field14c','field150','field154','field158','field15c',
  'field160','field164','field16c','field170','field178','field17c','field180','field184','field188','field18c','field190',
@@ -79,14 +79,14 @@ export function createNativePetDrawing(world){
   const exec=Object.getOwnPropertyDescriptor(actor,'execution')?.value;
   if(!exec||!nativeHeapRecordHasDirectFields(exec,AFTER_DRAW_DIRECT_FIELDS))return false;
   const span=nativeRuntimeSpan(actor);
-  if(!span||span.life.freed||span.memory!==memory||(span.backed&&span.held!==undefined)||span.offset!==0||span.length<0x1c8||span.bytes.length<0x1c8||!span.direct())return false;
+  if(!span||span.life.freed||span.memory!==memory||(span.backed&&span.held!==undefined)||span.offset!==0||span.length<0x1c8||span.bytes.length<0x1c8||!span.direct()||(span.bytes.byteOffset&3)!==0)return false;
   const b=span.bytes,d=span.data;
   if(d.getInt32(0x1c0,true)!==d.getInt32(0x18c,true)||d.getInt32(0x1c4,true)!==d.getInt32(0x190,true))return false;
   const rects=d.getInt32(0x164,true),areas=d.getInt32(0x170,true);
   if(rects<0||areas<0||rects>d.getInt32(0x19c,true)||areas>d.getInt32(0x1a8,true))return false;
   let rectSrcBytes=null,rectDstBytes=null,areaSrcBytes=null,areaDstBytes=null;
   if(rects>0){
-   const rs=memory.readPointer(actor,0x160),rd=memory.readPointer(actor,0x194);
+   const rs=span.resolvePointer(d.getUint32(0x160,true)),rd=span.resolvePointer(d.getUint32(0x194,true));
    if(!rs||!rd||nativeRuntimeMemoryFor(rs)!==memory||nativeRuntimeMemoryFor(rd)!==memory)return false;
    const sd=data(rs),dd=data(rd);
    if(!sd[directPlane]||!dd[directPlane]||sd.buffer===dd.buffer)return false;
@@ -94,7 +94,7 @@ export function createNativePetDrawing(world){
    if(byteLength.call(rectSrcBytes)<rects*16||byteLength.call(rectDstBytes)<rects*16)return false;
   }
   if(areas>0){
-   const as=memory.readPointer(actor,0x16c),ad=memory.readPointer(actor,0x1a0);
+   const as=span.resolvePointer(d.getUint32(0x16c,true)),ad=span.resolvePointer(d.getUint32(0x1a0,true));
    if(!as||!ad||nativeRuntimeMemoryFor(as)!==memory||nativeRuntimeMemoryFor(ad)!==memory)return false;
    const sad=data(as),dad=data(ad);
    if(!sad[directPlane]||!dad[directPlane]||sad.buffer===dad.buffer)return false;
@@ -129,11 +129,16 @@ export function createNativePetDrawing(world){
   s.field164=0;s.field170=0;s.field17c=0;s.field180=0;s.field184=0;s.field188=0;
  }
  let ballzDrawing;
+ const frameRefs=new WeakMap();
  function drawScript(actor,_clip,bounds,destination,_flags){
   const s=actor.execution,memory=nativeRuntimeMemoryFor(actor);if(!memory)fail('actual actor BallState');
+  if(world.drawNativeBallz459140===undefined){
+   const state=nativePlainHeapRecord(memory,actor,0x31b8,0x134,BALL_STATE_POINTERS),ballz=s.field3080;
+   return (ballzDrawing??=createNativeBallzDrawing(world)).draw(actor,ballz,destination,bounds,state);
+  }
   const views=createNativeHeapRecordViews(memory,actor);views.pointers.add(0x329c);
   const state=views.record(0x31b8,0x134),ballz=s.field3080;
-  return world.drawNativeBallz459140===undefined ? (ballzDrawing??=createNativeBallzDrawing(world)).draw(actor,ballz,destination,bounds,state) : call('drawNativeBallz459140',actor,ballz,destination,bounds,state);
+  return call('drawNativeBallz459140',actor,ballz,destination,bounds,state);
  }
  function invoke(actor,table,slot,...args){
   if(!known(table))return call('invokeUnknownNativePetDrawingVirtual',actor,table,slot,...args);
@@ -144,7 +149,7 @@ export function createNativePetDrawing(world){
    return drawScript(actor,...args);
   }
   if(slot===0x50){afterDrawRegions(actor);return invoke(actor,s.field0,0x120,1);}
-  if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState((Number(args[0])&255)!==0);
+  if(slot===0x120){let ref=frameRefs.get(actor);if(!ref){ref=createNativeFrameReference(actor,world);frameRefs.set(actor,ref);}return ref.advanceToNextBallState((Number(args[0])&255)!==0);}
   return call('invokeUnknownNativePetDrawingVirtual',actor,table,slot,...args);
  }
  return {invoke,drawScript,afterDrawRegions,resize};
