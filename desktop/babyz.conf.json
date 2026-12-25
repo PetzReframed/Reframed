@@ -1,0 +1,15 @@
+{
+  "identifier": "org.reframed.babyz",
+  "productName": "Babyz Reframed",
+  "mainBinaryName": "babyz-reframed",
+  "build": {
+    "frontendDist": "http://127.0.0.1:47553"
+  },
+  "bundle": {
+    "icon": [
+      "icons/babyz.png",
+      "icons/babyz.ico",
+      "icons/babyz.icns"
+    ]
+  }
+}

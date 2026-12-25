@@ -125,6 +125,7 @@ tests/babyz/babyz-voice.test.mjs
 tests/babyz/babyz-book.test.mjs
 tests/babyz/babyz-book-window.test.mjs
 tests/babyz/babyz-local-files.test.mjs
+tests/babyz/babyz-desktop.test.mjs
 tests/babyz/doll-drawing.test.mjs
 tests/babyz/doll.test.mjs
 tests/babyz/baby-drawing.test.mjs

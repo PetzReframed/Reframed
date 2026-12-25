@@ -14,6 +14,7 @@ from server.petz.runtime_assets import load_runtime_assets
 from tools.petz.desktop_voice import write_desktop_voice
 from server.shared.changelog import WEB_ROOT, game_root, read_changelog
 from server.shared.runtime_config import load_runtime_config
+from tools.babyz.desktop_payload import write_babyz_payload
 from tools.oddballz.desktop_payload import write_oddballz_payload
 
 
@@ -81,50 +82,63 @@ def write_petz_payload(root, assets):
     shutil.copyfile(WEB_ROOT / 'icons/favicon.ico', root / 'favicon.ico')
 
 
-def write_game(root, releases, game, runtime, oddballz_bundle):
-    build = write_release(root, releases, game)
+def write_game(root, releases, game, runtime, oddballz_bundle, babyz_house=None):
     # The installer is independent of the packager's .env, process environment and online services.
     config = load_runtime_config(Path(os.devnull), environ={})
     config['desktopStorage'] = True
-    config['buildId'] = build
-    if game == 'petz':
-        write_petz_payload(root, runtime)
-        config['roomSet'] = 'restored' if runtime.restored_rooms_root is not None else 'classic'
-        # The desktop server forwards player-initiated Rehome requests. Keep startup
-        # configuration local even if the hosted service is unavailable.
-        rehoming = RehomingConfig(enabled=True)
-        config['rehoming'] = {'enabled': rehoming.enabled, 'maxPetBytes': rehoming.max_pet_bytes,
-                              'visitSeconds': rehoming.visit_seconds, 'nameFilter': rehoming.name_filter}
+    if game == 'babyz':
+        house = runtime.babyz_house_root if runtime else Path(babyz_house)
+        if house is None:
+            raise ValueError('Prepared runtime has no Babyz house')
+        digest = write_babyz_payload(root, house)
+        config['buildId'] = releases.current.identifier if releases is not None else digest
     else:
-        bundle = runtime.oddballz_bundle_root if runtime else Path(oddballz_bundle)
-        if bundle is None:
-            raise ValueError('Prepared runtime has no Oddballz bundle')
-        write_oddballz_payload(root, bundle)
-        config['oddballzMaxCreatures'] = 100
+        build = write_release(root, releases, game)
+        config['buildId'] = build
+        if game == 'petz':
+            write_petz_payload(root, runtime)
+            config['roomSet'] = 'restored' if runtime.restored_rooms_root is not None else 'classic'
+            # The desktop server forwards player-initiated Rehome requests. Keep startup
+            # configuration local even if the hosted service is unavailable.
+            rehoming = RehomingConfig(enabled=True)
+            config['rehoming'] = {'enabled': rehoming.enabled, 'maxPetBytes': rehoming.max_pet_bytes,
+                                  'visitSeconds': rehoming.visit_seconds, 'nameFilter': rehoming.name_filter}
+        else:
+            bundle = runtime.oddballz_bundle_root if runtime else Path(oddballz_bundle)
+            if bundle is None:
+                raise ValueError('Prepared runtime has no Oddballz bundle')
+            write_oddballz_payload(root, bundle)
+            config['oddballzMaxCreatures'] = 100
     write_json(root / 'api/runtime-config', config)
     write_json(root / 'api/health', {'status': 'ok', 'mode': 'native-browser'})
 
 
-def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None):
-    if game not in ('petz', 'oddballz', 'both') or (assets is None) == (oddballz_bundle is None):
+def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None, babyz_house=None):
+    sources = sum(source is not None for source in (assets, oddballz_bundle, babyz_house))
+    if game not in ('petz', 'oddballz', 'babyz', 'both', 'all') or sources != 1:
         raise ValueError('Invalid desktop game or runtime asset selection')
-    if game != 'oddballz' and assets is None:
-        raise ValueError('Petz requires a prepared runtime assets directory')
+    if oddballz_bundle is not None and game != 'oddballz':
+        raise ValueError('Standalone Oddballz bundle requires --game oddballz')
+    if babyz_house is not None and game != 'babyz':
+        raise ValueError('Standalone Babyz house requires --game babyz')
+    if game != 'babyz' and web_release is None:
+        raise ValueError('Petz and Oddballz require a compiled web release directory')
     out = Path(out).absolute()
     if out.is_symlink() or (out.exists() and (not out.is_dir() or any(out.iterdir()))):
         raise ValueError('Desktop payload output must be a new or empty directory')
     runtime = load_runtime_assets(Path(assets)) if assets is not None else None
-    releases = WebReleases(web_release)
+    releases = WebReleases(web_release) if web_release is not None else None
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as temp:
         root = Path(temp) / 'payload'
         root.mkdir()
-        if game == 'both':
-            for name in ('petz', 'oddballz'):
+        if game in ('both', 'all'):
+            names = ('petz', 'oddballz', 'babyz') if game == 'all' else ('petz', 'oddballz')
+            for name in names:
                 (root / name).mkdir()
-                write_game(root / name, releases, name, runtime, None)
+                write_game(root / name, releases, name, runtime, None, None)
         else:
-            write_game(root, releases, game, runtime, oddballz_bundle)
+            write_game(root, releases, game, runtime, oddballz_bundle, babyz_house)
         if out.exists():
             out.rmdir()
         root.rename(out)
@@ -132,11 +146,12 @@ def prepare_desktop(game, web_release, out, assets=None, oddballz_bundle=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--game', choices=('petz', 'oddballz', 'both'), required=True)
-    parser.add_argument('--web-release', type=Path, required=True)
+    parser.add_argument('--game', choices=('petz', 'oddballz', 'babyz', 'both', 'all'), required=True)
+    parser.add_argument('--web-release', type=Path)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--assets', type=Path, help='Validated production runtime assets directory')
     source.add_argument('--oddballz-bundle', type=Path, help='Standalone Oddballz bundle directory')
+    source.add_argument('--babyz-house', type=Path, help='Standalone rebuilt stock Babyz house directory')
     parser.add_argument('--out', type=Path, required=True, help='New or empty static HTTP root')
     args = parser.parse_args()
     prepare_desktop(**vars(args))

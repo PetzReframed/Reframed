@@ -49,6 +49,7 @@ jobs:
             /web/
             ${{ !inputs.publish_release && '/server/' || '' }}
             ${{ !inputs.publish_release && '/deploy/' || '' }}
+            /tools/babyz/
             /tools/oddballz/
             /tools/petz/
             /resources/petz/voice/notices/
@@ -84,7 +85,7 @@ jobs:
           PETZ_BUILD_COMMIT: ${{ github.sha }}
         run: |
           npm run build:web -- --out "$RUNNER_TEMP/desktop-web-release"
-      - name: Export the two games from the verified image
+      - name: Export the three games from the verified image
         env:
           IMAGE: ${{ inputs.image }}
           GH_TOKEN: ${{ github.token }}
@@ -107,7 +108,7 @@ jobs:
             --mount "type=bind,src=$GITHUB_WORKSPACE/resources/petz/voice,dst=/app/resources/petz/voice,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/tools,dst=/app/tools,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/desktop-export,dst=/out" \
-            --entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game both \
+            --entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game all \
             --web-release /app/web-release --assets /app/assets --out /out/game-payloads
       - name: Add desktop tools to the Petz payload
         run: node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/desktop-export/game-payloads/petz"
@@ -129,6 +130,15 @@ jobs:
           compression-level: 1
           include-hidden-files: true
           overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-game-data-babyz
+          path: ${{ runner.temp }}/desktop-export/game-payloads/babyz/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 1
+          include-hidden-files: true
+          overwrite: true
 
   package:
     needs: prepare
@@ -139,7 +149,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [petz, oddballz]
+        game: [petz, oddballz, babyz]
         os: [windows-2022, macos-15-intel, ubuntu-24.04]
         include:
           - os: windows-2022
@@ -169,7 +179,8 @@ jobs:
             /web/shared/browser-name-tags.js
             /web/icons/
             /web/oddballz/icons/
-      - name: Cache locked Cargo downloads for both games
+            /web/babyz/icons/
+      - name: Cache locked Cargo downloads for the games
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -296,7 +307,7 @@ jobs:
           pattern: desktop-installer-*
           path: dist
           merge-multiple: true
-      - name: Publish the six verified installers to GitHub Releases
+      - name: Publish the nine verified installers to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -m tools.shared.publish_desktop_release --assets dist/installers --updates dist/updates

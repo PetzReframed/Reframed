@@ -121,19 +121,6 @@ function bindDialogOpeners(doc, view) {
 
   doc.getElementById("house-help-guide")?.addEventListener("click", () => openExternal(view, GUIDE_URL));
 
-  if (view.__REFRAMED_DESKTOP__ === true) {
-    const webDialog = doc.getElementById("house-web");
-    if (webDialog) {
-      for (const anchor of webDialog.querySelectorAll('a[href^="https://"]')) anchor.removeAttribute("target");
-      webDialog.addEventListener("click", event => {
-        const link = event.target?.closest?.('a[href^="https://"]');
-        if (!link) return;
-        event.preventDefault();
-        openExternal(view, link.href);
-      });
-    }
-  }
-
   // Cancel / Close push buttons on forms that do not use method="dialog".
   for (const button of doc.querySelectorAll("button[data-close-dialog]")) {
     button.addEventListener("click", () => button.closest("dialog")?.close());

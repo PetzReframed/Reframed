@@ -230,17 +230,17 @@ class ImageInputsTests(unittest.TestCase):
         self.assertRegex(reusable, r'publish_release:\n[^\n]*\n\s+type: boolean\n\s+default: false')
         self.assertIn('docker pull "$IMAGE"', workflow)
         prepare = workflow.split('  package:\n', 1)[0]
-        self.assertIn('--entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game both', prepare)
+        self.assertIn('--entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game all', prepare)
         self.assertIn('--web-release /app/web-release --assets /app/assets --out /out/game-payloads', prepare)
         self.assertIn('src=$GITHUB_WORKSPACE/tools,dst=/app/tools,readonly', prepare)
         self.assertIn('src=$RUNNER_TEMP/desktop-export,dst=/out', prepare)
-        for game in ('petz', 'oddballz'):
+        for game in ('petz', 'oddballz', 'babyz'):
             self.assertIn('name: desktop-game-data-' + game + '\n          path: ${{ runner.temp }}/desktop-export/game-payloads/' + game + '/', prepare)
         self.assertNotIn('tar -czf', prepare)
         self.assertIn('name: desktop-game-data-${{ matrix.game }}\n          path: desktop/payload', workflow)
         self.assertIn('test -s "payload/$GAME/index.html"', workflow)
         self.assertNotIn('docker cp ', prepare)
-        self.assertIn('game: [petz, oddballz]', workflow)
+        self.assertIn('game: [petz, oddballz, babyz]', workflow)
         self.assertIn('os: [windows-2022, macos-15-intel, ubuntu-24.04]', workflow)
         package, release = workflow.split('  package:\n', 1)[1].split('  release:\n', 1)
         self.assertIn('- os: macos-15-intel\n            bundle: app,dmg\n            platform: macos-universal', package)
@@ -268,7 +268,7 @@ class ImageInputsTests(unittest.TestCase):
         patterns = re.search(r'sparse-checkout: \|\n((?:            [^\n]+\n)+)', package)[1].split()
         needed = {'desktop/Cargo.lock', 'desktop/src/main.rs', 'tools/shared/check_desktop_installer.py',
                   'tools/shared/desktop_updates.py'}
-        for game in ('tauri', 'petz', 'oddballz'):
+        for game in ('tauri', 'petz', 'oddballz', 'babyz'):
             config = ROOT / 'desktop' / f'{game}.conf.json'
             needed.add(config.relative_to(ROOT).as_posix())
             for icon in json.loads(config.read_text())['bundle']['icon']:
@@ -303,9 +303,16 @@ class ImageInputsTests(unittest.TestCase):
         for word in ('permissions:', 'packages:', 'secrets.', 'concurrency:', 'upload-artifact'):
             self.assertNotIn(word, container)
         self.assertRegex(container, r'workflow_call:\n    inputs:\n      publish:\n(?:        .*\n)*?        type: boolean\n        default: false\n')
+        # Main-branch publication runs on an eight-hour schedule or manual dispatch, not immediately on PR merge.
+        triggers = build.split('\npermissions:\n', 1)[0]
+        self.assertRegex(triggers, r"(?m)^  push:\n    tags: \['v\*'\]$")
+        self.assertNotIn('branches:', triggers)
+        self.assertRegex(triggers, r"(?m)^  schedule:\n    - cron: '0 \*/8 \* \* \*'$")
+        self.assertIn('\n  workflow_dispatch:', triggers)
+        self.assertEqual(source.count('fetch-tags: true'), 2)
         # It decides again by itself, and every step that reaches the registry or the package API waits for that.
         decided = next(line.strip() for line in container.splitlines() if line.strip().startswith('PUBLISH:'))
-        self.assertEqual(decided, "PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.ref == "
+        self.assertEqual(decided, "PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == "
                          "format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}")
         guarded = []
         for step in container.split('\n      - ')[1:]:
@@ -337,14 +344,17 @@ class ImageInputsTests(unittest.TestCase):
             self.assertNotIn(word, image)
         requires_image = "needs.source.outputs.image == 'true'"
         trusted_ref = ("github.event_name != 'pull_request' && "
-                       "(github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || "
+                       "(github.event_name == 'schedule' || "
+                       "github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || "
                        "startsWith(github.ref, 'refs/tags/v'))")
         self.assertEqual(condition(image), f'{requires_image} && !({trusted_ref})')
         self.assertEqual(condition(publish), f'{requires_image} && {trusted_ref}')
         self.assertIn('    outputs:\n      image: ${{ steps.scope.outputs.image }}\n', source)
         self.assertIn('        id: scope\n        run: python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH"\n', source)
-        # Prose-only pushes still supply the commit-specific engine artifact to Mods.
-        package_condition = "github.event_name != 'pull_request' || steps.scope.outputs.docs_only != 'true'"
+        # Manual runs and tag pushes still supply the commit-specific engine artifact to Mods;
+        # scheduled runs without unpublished image changes skip tests and artifact upload.
+        schedule_guard = "(github.event_name != 'schedule' || steps.scope.outputs.image == 'true')"
+        package_condition = f"(github.event_name != 'pull_request' || steps.scope.outputs.docs_only != 'true') && {schedule_guard}"
         package = self.step_running(source, 'python tools/shared/build_game_artifact.py')
         self.assertIn(f'\n        if: {package_condition}\n', package)
         before_scope, after_scope = source.split('        id: scope\n', 1)
@@ -353,10 +363,12 @@ class ImageInputsTests(unittest.TestCase):
             condition_line = re.search(r'^        if: (.+)$', step, re.M)
             self.assertIsNotNone(condition_line, step.splitlines()[0])
             self.assertIn(condition_line[1], (
-                "&game_checks steps.scope.outputs.docs_only != 'true'", '*game_checks',
+                f"&game_checks steps.scope.outputs.docs_only != 'true' && {schedule_guard}", '*game_checks',
                 "&unit_checks steps.test_dependencies.outcome == 'success' && !cancelled()", '*unit_checks',
-                "always() && !cancelled() && steps.scope.outputs.docs_only != 'true'",
-                "steps.scope.outputs.image == 'true'", "github.event_name != 'pull_request'", package_condition,
+                f"always() && !cancelled() && steps.scope.outputs.docs_only != 'true' && {schedule_guard}",
+                "steps.scope.outputs.image == 'true'",
+                f"github.event_name != 'pull_request' && {schedule_guard}",
+                package_condition,
             ))
         docker_steps = [step for step in source.split('\n      - ')[1:]
                         if re.search(r'\bdocker (?:compose|buildx?|run)\b', step)]
@@ -718,7 +730,7 @@ class ImageInputsTests(unittest.TestCase):
         job = workflow.split('  source:\n', 1)[1].split('      - uses: actions/setup-node', 1)[0]
         patterns = re.findall(r'sparse-checkout: \|\n((?:            [^\n]+\n)+)', job)
         self.assertEqual(len(patterns), 2)
-        self.assertIn("if: github.event_name != 'pull_request' || steps.checkout_scope.outputs.docs_only != 'true'", job)
+        self.assertIn("if: (github.event_name != 'pull_request' && github.event_name != 'schedule') || steps.checkout_scope.outputs.skip_checkout != 'true'", job)
         selection = [
             'tools/shared/check_changelog.py', 'tools/shared/pr_image_scope.py',
             'server/__init__.py', 'server/shared/__init__.py', 'server/shared/changelog.py',
@@ -789,6 +801,75 @@ class ImageInputsTests(unittest.TestCase):
         self.assertCountEqual(mixed_paths, [doc, runtime])
         self.assertEqual(pr_image_scope.affects_image(mixed_paths, set()), runtime)
         self.assertEqual(paths(tip, empty), [])
+
+    def test_schedule_scope_compares_against_the_newest_published_desktop_tag(self):
+        root, git, commit = self.git_history()
+        doc, runtime, unrelated_test = 'docs/project.md', 'web/petz/app.js', 'tests/shared/test_changelog.py'
+        first = commit('Initial commit', {doc: 'v1\n', runtime: 'r1\n', unrelated_test: 't1\n',
+                                          'tools/shared/pr_image_scope.py': (ROOT / 'tools/shared/pr_image_scope.py').read_text(encoding='utf-8')})
+        schedule = {'schedule': '0 */8 * * *'}
+        event = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'schedule-event.json'
+        event.write_text(json.dumps(schedule), encoding='utf-8')
+
+        def checkout_only():
+            result = subprocess.run([sys.executable, '-B', 'tools/shared/pr_image_scope.py', '--event', str(event), '--checkout-only'],
+                                    cwd=root, capture_output=True, text=True, check=True, timeout=10)
+            return result.stdout.strip()
+
+        # Without any desktop-<sha> release tag, a scheduled run fails closed and publishes.
+        self.assertIsNone(pr_image_scope.changed_paths(schedule, root=root))
+        self.assertEqual(checkout_only(), 'false')
+        # A mismatched tag name does not count as a published release for this commit.
+        git('tag', 'desktop-' + '0' * 40, first)
+        self.assertIsNone(pr_image_scope.changed_paths(schedule, root=root))
+        git('tag', 'desktop-' + first, first)
+        self.assertEqual(pr_image_scope.changed_paths(schedule, root=root), [])
+        self.assertEqual(checkout_only(), 'true')
+        # Docs-only change after publication still skips checkout and image publication.
+        docs_commit = commit('Update docs', {doc: 'v2\n'})
+        self.assertEqual(pr_image_scope.changed_paths(schedule, root=root), [doc])
+        self.assertEqual(checkout_only(), 'true')
+        # Unrelated test file forces engine checkout so image_tests() can inspect it, then skips publication.
+        commit('Update unrelated test', {unrelated_test: 't2\n'})
+        self.assertCountEqual(pr_image_scope.changed_paths(schedule, root=root), [doc, unrelated_test])
+        self.assertEqual(checkout_only(), 'false')
+        # Image-affecting change after the last published release triggers a full build and publish.
+        code_commit = commit('Update runtime', {runtime: 'r2\n'})
+        self.assertCountEqual(pr_image_scope.changed_paths(schedule, root=root), [doc, unrelated_test, runtime])
+        self.assertEqual(pr_image_scope.affects_image(pr_image_scope.changed_paths(schedule, root=root), set()), runtime)
+        self.assertEqual(checkout_only(), 'false')
+        # Once published, the newer desktop-<sha> tag becomes the baseline (annotated tags also peel cleanly).
+        git('tag', '-a', '-m', 'release', 'desktop-' + code_commit, code_commit)
+        self.assertEqual(pr_image_scope.changed_paths(schedule, root=root), [])
+        self.assertEqual(checkout_only(), 'true')
+        # A subsequent docs-only commit compares only against code_commit, not the older first tag.
+        commit('Docs after second publish', {doc: 'v3\n'})
+        self.assertEqual(pr_image_scope.changed_paths(schedule, root=root), [doc])
+        self.assertEqual(checkout_only(), 'true')
+        self.assertNotEqual(docs_commit, code_commit)
+
+    @unittest.skipUnless(shutil.which('bash'), 'The channel selection step runs in Bash')
+    def test_container_channel_selection_accepts_schedule_without_repository_default_branch(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        script = self.step_running(workflow, 'PRODUCTION_CHANNEL=').split('        run: |\n', 1)[1]
+        sha = 'a' * 40
+        cases = [
+            ({'GITHUB_EVENT_NAME': 'schedule', 'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': ''}, 0, 'main'),
+            ({'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': 'main'}, 0, 'main'),
+            ({'GITHUB_EVENT_NAME': 'push', 'GITHUB_REF': 'refs/tags/v1.2.3-rc.1', 'DEFAULT_BRANCH': 'main'}, 0, 'v1.2.3-rc.1'),
+            ({'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/feature', 'DEFAULT_BRANCH': 'main'}, 1, None),
+            ({'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': ''}, 1, None),
+        ]
+        for extra, code, expected in cases:
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as folder:
+                out = Path(folder) / 'github_env'
+                env = {**os.environ, 'GITHUB_REPOSITORY_OWNER': 'PetzReframed', 'GITHUB_SHA': sha,
+                       'GITHUB_ENV': str(out), **extra}
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-c', script],
+                                        env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                self.assertEqual(result.returncode, code, result.stdout)
+                if expected is not None:
+                    self.assertIn(f'PRODUCTION_CHANNEL={expected}\n', out.read_text(encoding='utf-8'))
 
     def test_python_version_is_the_same_in_the_image_and_in_every_workflow(self):
         found = {'Dockerfile': re.findall(r'(?m)^FROM python:(\d+\.\d+)', (ROOT / 'Dockerfile').read_text(encoding='utf-8'))}

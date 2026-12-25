@@ -1285,7 +1285,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (editing) editing.textContent = !kept ? "" : preview ?
       "Switch Baby to change appearance. The fields below are for " + adoptionName + "." : "Editing " + adoptionName + ".";
   }
+  let activeTransfer = false;
   const busy = value => {
+    activeTransfer = Boolean(value);
     backUp.disabled = restore.disabled = value || !storage;
     if (downloadBaby) {
       downloadBaby.hidden = !original;
@@ -2437,6 +2439,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       savesDuringRestore = undefined;
     }
   }
+  doc.addEventListener("babyz-desktop-flush", event => {
+    const detail = event.detail;
+    if (!detail || typeof detail !== "object") return;
+    detail.handled = true;
+    if (detail.checkBusy && activeTransfer) {
+      detail.busy = true;
+      return;
+    }
+    try {
+      flushProgress(true);
+    } catch (error) {
+      show(error.message);
+      detail.error = error;
+    }
+  });
 }
 
 if (typeof document !== "undefined") {

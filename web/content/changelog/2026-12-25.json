@@ -37,8 +37,8 @@
       "message": "Don't Show The Happy Pet Certificate in General Options is now ticked by default. Your Petz still earn the Happy Pet Certificate and keep it in their Petz Profile, without its window and music stopping your game. Untick the box in Options > General Options > Gameplay to show it again."
     },
     {
-      "type": "tweak",
-      "message": "Babyz Reframed now opens with the same start screen, Run button and loading progress as Petz Reframed and Oddballz Reframed, uses classic Windows dropdown menus and dialogs throughout the house, adds Back up now and Full screen toolbar buttons, and hides developer inspection controls."
+      "type": "add",
+      "message": "Babyz Reframed desktop installers are now published for Windows, macOS and Linux alongside Petz and Oddballz, with built-in Voice Rec support, automatic update checks and Online Options."
     }
   ]
 }
