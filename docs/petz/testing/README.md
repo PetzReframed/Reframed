@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Petz 5](../README.md)
 
-Find the tests for a Petz 5 feature, what they exercised and where their coverage ends. The [testing guide](../../testing/README.md) describes the environment and the checks shared with Oddballz.
+Find the tests for a Petz 5 feature, what they exercised and where their coverage ends. The [testing guide](../../testing/README.md) describes the environment and the checks shared across games.
 
 | Page | Contents |
 | --- | --- |

@@ -811,7 +811,7 @@ checks and pass on both runtimes since:
   largest files.
 
 **Found while verifying**, each in the port and none in the reader: four stops,
-now described on their bug pages (listed under [Bugs](#bugs)), and this:
+now described on their bug pages (listed under [Bugs](../world/playscene-editor.md#bugs)), and this:
 
 - *Measured.* A playscene with a one-pixel tiled backdrop kept the page from
   answering for 12.4 s when it was entered (main thread); the reader now refuses
@@ -827,10 +827,3 @@ Not covered: a playscene saved by the original game's Editor; the menu icon in t
 browser check (the icon is covered by the unit tests and by the media check's
 playscene); a playscene near the 32 MiB bound; two tabs; the browser's storage
 running out while a playscene is added.
-
-## Bugs
-
-- [Saving over a playscene empties the place of the game window](../world/bugs/original/saving-over-a-playscene-empties-the-window-place.md) (original game): Saving over a playscene leaves the game window's saved place empty.
-- [Go To after deleting a playscene stopped the game](../interface/bugs/port/go-to-after-deleting-a-playscene-stopped-the-game.md) (port): The window place that the deleted room empties was not kept.
-- [Releasing a toy in a custom playscene stopped the game](../world/bugs/port/releasing-a-toy-in-a-custom-playscene-stopped-the-game.md) (port): The custom room's event-sound slot was not routed.
-- [The Editor opening a playscene with missing pictures stopped the game](../world/bugs/port/editor-opening-a-playscene-with-missing-pictures-stopped-the-game.md) (port): A synchronous task reached an asynchronous platform intent.

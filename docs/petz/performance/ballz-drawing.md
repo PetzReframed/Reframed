@@ -1120,3 +1120,11 @@ Scene, inclusive ms per update:
 ### Fuzzy surface lines
 
 The span-backed surface-line path avoids three function allocations per line. Fuzzy lines share a frozen pointer-layout descriptor across draws, so the native record cache can reuse its key. The focused scanline checks passed for row publication, backing changes during fuzz generation, exact raster output and random-number consumption. The allocation reduction is established from the draw path. Its effect on frame time has not been measured.
+
+## Drawing whiskers into a 24-bit bitmap
+
+For a complete bitmap with a separate palette, the whisker rasterizer reads the selected colour once and advances the destination byte address along the line. On a 14-pixel diagonal this removes the per-pixel row multiplications. Pixel comparisons cover all eight directions. When the palette shares the destination buffer or the bitmap ends partway through a pixel, the original byte-write order is preserved. The two Family Room clock hands use the same raster. Across two draws with a hand override installed between the minute and hour hands, the regression observes one raster construction instead of three and checks the hand pixels. Game FPS has not been measured for these changes.
+
+## Draw-order scratch during gameplay
+
+Each nonempty native Ballz body draw orders the model's balls before painting. Successive draws using the standard runtime reuse the inverse-index view and four foot-order slots along with their 2,088-byte work buffer. Four draws previously made four views and four mapped foot lists. The comparison observes one view and zero mapped lists, with the same order as the checked implementation. Nested draws acquire separate storage. The tests also cover an absent foot, randomized depths and the point where invalid input raises an error. Gameplay frame-time impact remains unmeasured.

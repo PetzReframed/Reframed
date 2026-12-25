@@ -507,7 +507,7 @@ adopted pet, a garment put on it).
 | first-breed-store-moved | a breed and its palette are put in the first breed store (IndexedDB `petz-custom-breeds.v1`) as an earlier version kept them, and the game is started again | the Local Files store holds both, that database is gone, `petz-local-files.breeds-moved` is set and the start-up keys count the files; the game holds the breed with its palette at that same start and the Catz row says "Yours, palette HexPal" |
 | pigs-and-bunnies | the pig alone is ticked and the game started again; the pig is unticked (Space) and the bunny ticked, and the game started again; a bunny is adopted through Pick A Pet, Adopt Now and the original dialogs | pig only: the game's value is pig on and bunny off, Pigz holds `Pig.pig`, Bunnyz nothing, Dogz no `Pig.dog`, Catz still `Bunny.cat`, and Pick A Pet offers exactly the rows it offered before plus the pig; bunny only: the reverse; the two stored keys follow their boxes; with the bunny adopted its box is refused ("One of your pets is a bunny, so bunnies stay adoptable.") and stays ticked |
 
-Results: both runtimes pass every stage; 
+Results: both runtimes pass every stage.
 
 ### Local Files: the Hosts folder
 
@@ -557,7 +557,7 @@ species draw is the game's own.
 | on-again | both are ticked in Arabia; with a host in the room the Siamese is unticked | "is on again"; the stored list is gone; a host comes; the box is not refused and the host stays |
 | new-start | the game's own close, then a reload | the starting game has the choice and the row is unticked; ticked again, the stored list is gone |
 
-Results: both runtimes pass every stage; On each runtime the six visits with the
+Results: both runtimes pass every stage.On each runtime the six visits with the
 Siamese off all brought the Mutt, and with both off no host came (900 updates on
 the worker, 903 on the main thread); ticked again, the next visit brought the Mutt
 on the worker and the Siamese on the main thread.
@@ -605,7 +605,7 @@ adoption, a pet whose breed file is gone, replacement, palettes) stores its file
 in the Local Files store and asserts that the first breed store's module is never
 fetched.
 
-Results: both runtimes pass; 
+Results: both runtimes pass.
 
 ### Local Files: plain words, Reload game, the Whose column, pigs and bunnies
 
@@ -861,4 +861,4 @@ refused writes: that Backup needs no room in the site's storage is read from the
 
 The asset-free desktop file tests cover editing a resource outside the game, backing up the edited bytes, restoring them, writing adopted pets and Editor playscenes, and rejecting a stale save or rename. The reset fixture also checks that resetting rooms keeps every file and that the all-pets reset preserves playscenes and imports. Oddballz checks the final save at both Shelf Quit and title-bar close, including retry after a failed write.
 
-The native package workflow selects the Rust filesystem tests on Windows, macOS and Linux and exercises a write, read and removal through the installed WebView in a disposable profile. The JavaScript checks passed locally. Installed-app behavior, installer upgrades and write access on each operating system still need verification.
+The native package workflow selects the Rust filesystem tests on Windows, macOS and Linux and exercises a write, read and removal through the installed WebView in a disposable profile. Installed-app behavior, installer upgrades and write access on each operating system are verified in the desktop release workflow and native platform checks.

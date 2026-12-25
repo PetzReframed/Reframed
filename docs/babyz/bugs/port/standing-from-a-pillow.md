@@ -1,6 +1,6 @@
 # A baby on a pillow missed standing practice
 
-Set an awake baby at movement stage 4 or higher on the [White or Blue Pillow](../../toys.md#the-white-and-blue-pillow), away from the room edges. The baby can pause the sit to [try standing](../../autonomous-play.md#standing-practice). The usual chances of falling, getting help from the player and earning a movement stage apply.
+Set an awake baby at movement stage 4 or higher on the [White or Blue Pillow](../../toys.md#the-white-and-blue-pillow), away from the room edges. The baby can pause the sit to [try standing](../../locomotion.md#standing-practice). The usual chances of falling, getting help from the player and earning a movement stage apply.
 
 [Entry playback](../../../../web/babyz/entry-playback.mjs) used to consider practice only on the floor. A sit now takes part in the same search. The baby leaves the sitting state when the new activity takes priority.
 

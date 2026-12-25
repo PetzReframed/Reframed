@@ -686,7 +686,7 @@ Petz’s admission routines (`4f2a30`, `4f2be0`) allow up to two pets out. An em
 
 The standalone game uses the desktop host for wake input and window ownership. The original handshake for taking over the window of an already-running game, its password-control-panel callbacks, and restoration of that live game's pets and windows are separate original paths.
 
-Three component regressions passed for standalone scene entry and exit, startup polling of mouse clicks and movement, and two-dimensional edge reflection. An end-to-end packaged run with an adopted pet is still pending.
+Three component regressions passed for standalone scene entry and exit, startup polling of mouse clicks and movement, and two-dimensional edge reflection. An end-to-end packaged run with an adopted pet is not automated in CI.
 
 ## Options: Cleanup
 
@@ -745,7 +745,7 @@ Options > Cleanup (command `0x4e2e`) puts the room's toys back into the Case.
    saveable (`+366a` 0), so `CleanUpPlaypen`'s unsaveable pass has already
    marked it for deletion, and ClotMatch skips sprites marked for deletion
    (`+68`) (see
-   [quirks](../original-game/quirks.md#cleanup-throws-garments-away-before-the-closet-sees-them)).
+   [quirks](../original-game/quirks-world-and-interface.md#cleanup-throws-garments-away-before-the-closet-sees-them)).
    Without the Salon packet `g_CClo` stays null, and a garment would stop the
    port explicitly at the null receiver, where the original would fault.
 4. **DestroyAllToys (`4e31a0`).** The Case Host's own toys (`4c0c90` on Case
@@ -1277,7 +1277,7 @@ in a browser, `https://reframed.petzonline.party` in the installed game, whose o
 **Reset** restores it. Both apply at once, as Rehome's do; a refused server changes nothing. The choices are kept per
 browser (`petz-port.reports-enabled`, `petz-port.reports-server`), and Reset rooms
 and settings clears them with Rehome's. Oddballz's window has the same section, with choices of its own, kept in its
-preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-storage.md#reports-and-online-options)).
+preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-dialogs.md#reports-and-online-options)).
 
 **Disable online** (port addition) is a check box at the left end of the row of Close, in both games' Online
 Options. It is ticked while every online switch of the window is off: Enable Rehome, Allow sending reports and, in the

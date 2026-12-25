@@ -2,7 +2,7 @@
 
 [Documentation](../README.md)
 
-Petz 5 and Oddballz share the game chooser, browser windows and tools for managing files, backups, pictures and music. [Petz 5 menus and windows](../petz/interface/README.md) covers controls specific to that game.
+Petz 5, Oddballz and Babyz share the game chooser, browser windows and tools for managing files, backups and pictures, while Petz 5 and Oddballz also share the Music Box Jukebox and error/bug reports. [Petz 5 menus and windows](../petz/interface/README.md) covers controls specific to Petz 5.
 
 | Page | Contents |
 | --- | --- |
@@ -10,7 +10,7 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 | [File > File Manager](local-files.md) | Files players import and files the game saves. |
 | [The Music Box Jukebox](music-box-jukebox.md) | Playback controls, track selection and limits of the Music Box Jukebox. |
 | [The page around the game and its windows](page-and-windows.md) | The browser page, shared window controls and how the port draws game dialogs. |
-| [File > Picture Gallery](picture-gallery.md) | How both games display pictures saved in the current browser. |
+| [File > Picture Gallery](picture-gallery.md) | How the games display pictures saved in the current browser. |
 
 ## Bugs
 
@@ -38,3 +38,8 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 | [Error reports hid the browser's version numbers](bugs/port/error-reports-hid-the-browser-version.md) | Error reports replaced version numbers in the browser’s user agent with `[path]`. |
 | [Confirmation dialogs stopped the desktop game with an ACL error](bugs/port/desktop-confirmation-dialogs-stopped-the-game.md) | `tauri-plugin-dialog` replaced `window.alert` and `window.confirm` with blocked async IPC calls. |
 | [The notice that a picture is in a frame never went away](bugs/port/frame-notice-never-went-away.md) | The notice after Put in a frame... stayed over the game. |
+| [The desktop loading screen overflowed small windows](bugs/port/desktop-loading-overflow.md) | Reapplying page layout before the first room left extra padding and vertical overflow. |
+| [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md) | The desktop resource table lacked a dedicated `Textures` folder beside `Palettes`. |
+| [File Manager rejected every toy and clothing download](bugs/port/file-manager-closet-imports.md) | The upload handler stopped at the Windows module header for supported toy and clothing files. |
+| [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md) | Unticking a folder saved its checkboxes without removing active pets from the running roster. |
+| [Drawing toys and clothing with palette swaps](bugs/port/item-palette-drawing.md) | Loose toys and garments could stop the game when the palette renderer looked for pet clothing records. |

@@ -2,7 +2,7 @@
 
 Leave a Milk Bottle or a Spoon on the floor where a baby can [investigate it](../../autonomous-play.md#investigating-an-unfamiliar-toy). A baby that knows the toy may ask for it or choose another copy with the same word. Choosing it for play does not start a meal. A favorite can also comfort a crying baby.
 
-The house remembered the classes of both tools but skipped their separate layer when looking for a [favorite](../../autonomous-play.md#walking-toward-a-toy). The next search for copies also missed the words these tools use for feeding.
+The house remembered the classes of both tools but skipped their separate layer when looking for a [favorite](../../locomotion.md#walking-toward-a-toy). The next search for copies also missed the words these tools use for feeding.
 
 The original compares the first live sprite in each known class (`0x5b5193`). A Milk Bottle is type 36 and a Spoon is type 50. Both have size 55 to 65 (module offsets `0x1147` and `0x1177` for the bottle, `0x115f` and `0x118f` for the Spoon). They pass the type and size tests for the winning copy in `GetAllToys` (`0x5d70e7–0x5d7218`).
 

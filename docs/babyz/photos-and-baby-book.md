@@ -1,5 +1,7 @@
 # Photos and the Baby Book
 
+[Documentation](../README.md) | [Babyz](README.md)
+
 The camera button of the button bar takes a picture of a baby, which the player can save as a bitmap, hang in a new picture frame or put in a Baby Book, a small album that each baby keeps beside its photos. This page traces both in `Babyz.exe` and the files they write, then describes the house page's camera and photo store and what remains to build. Neither needs a device beyond the screen and the disk.
 
 ## The camera button
@@ -104,7 +106,7 @@ Each button lights under the pointer and acts when it is pressed down, not when 
 | Add Page to End | 20061 | Asks for a Windows bitmap with "Please select file to add to end of babybook" (string 7874), starting in the `BabyPix` folder (`get_baby_photo_directory_name`, VA `0x4fccbf–0x4fccef`). It adds the bitmap as the last page with the caption "FILL THIS IN!" (string 7868) and shows that page (`on_add_baby_book_page_to_end`, VA `0x500ee1–0x50100c`). |
 | Insert Page | 20051 | Asks for a bitmap the same way with "Please select file to insert into babybook" (string 7873) and inserts it before the page shown, or as the first page from the cover, with the caption "FILL THIS IN!" (`on_insert_baby_book_page`, VA `0x500d22`). From a page it means to show the new page, but the cover shows ([the bug](bugs/original/insert-page-and-move-page-turn-the-book-back-to-its-cover.md)). |
 | Delete this Page | 20052 | Asks "Are you sure you want to delete this page from the baby book?" and deletes the page (`on_delete_current_page`, VA `0x5010f5`). For a photo in the book's folder, it also asks whether to delete the file (`delete_page`, VA `0x4fee7b`). |
-| Move Page | 20053 | Asks for the new place in dialog 204, `Where do you want to move page to?` (`on_move_baby_book_page`, VA `0x500adc`). Its list is not sorted. It holds the page numbers before which the page can go, every number but the page's own and the next one, then "Last Page" (string 7877) unless the page is the last (`ChooseBabyBookPageToMoveToDialog::initialize_list_box`, VA `0x502446`; OK, VA `0x502620`). The book inserts a copy at the new place and deletes the page, then means to show the moved page, but the cover shows ([the bug](bugs/original/insert-page-and-move-page-turn-the-book-back-to-its-cover.md)). A book of 100 pages refuses with warning 0x66: "This Baby Book already has a maximum of 100 pages in it. Pages cannot be moved when the Baby Book is full. Please delete a page from the Baby Book before moving any of its pages." |
+| Move Page | 20053 | Asks for the new place in dialog 204, `Where do you want to move page to?` (`on_move_baby_book_page`, VA `0x500adc`). Its list is not sorted. It holds the page numbers before which the page can go, every number but the page's own and the next one, then "Last Page" (string 7877) unless the page is the last (`ChooseBabyBookPageToMoveToDialog::initialize_list_box`, VA `0x502446`, and OK, VA `0x502620`). The book inserts a copy at the new place and deletes the page, then means to show the moved page, but the cover shows ([the bug](bugs/original/insert-page-and-move-page-turn-the-book-back-to-its-cover.md)). A book of 100 pages refuses with warning 0x66: "This Baby Book already has a maximum of 100 pages in it. Pages cannot be moved when the Baby Book is full. Please delete a page from the Baby Book before moving any of its pages." |
 | Change Photo | 20062 | Asks for another bitmap with "Please select file to use instead of current photo" (string 7876) and puts it on the page, and asks whether to delete a replaced photo of the book's folder (`on_change_photo`, VA `0x501146`). |
 | Export Photo to Disk | 20054 | Copies the page's photo to a file the player names, asked with "Please specify file to export the photo to" (string 7875, `on_export_photo`, VA `0x50100d`). |
 | Navigation | 20056 to 20059 | Goes to the previous, next, first or last page. |
@@ -133,7 +135,7 @@ Babyz keeps its photos as Oddballz keeps its own, in a gallery of its own that u
 - Back Up and Restore carry the photos, and the reset removes them ([Storage](storage.md#back-up)).
 - If the Picture Gallery marks a local photo as damaged, Restore keeps that entry and recovers the backup photo under another number. Restored book pages and frames use the recovered copy. If the damaged entry blocks a later Back Up, check the recovered photo before deleting the damaged entry in the gallery.
 
-The gallery's modules and the JPEG XL codec are loaded from the game's server, at `/shared/`, when they are first needed. The codec finds its worker and its WebAssembly beside its own module, and a module of a prepared page's import map is a `data:` URL or a file among the page's assets, so the codec cannot run from the map. A page the game's server serves therefore shows the button and keeps photos. A page opened from disk does not show the button, keeps no photo and refuses to restore a backup with photos.
+The gallery's modules and the JPEG XL codec are loaded from the game's server, at `/shared/`, when they are first needed. The codec finds its worker and its WebAssembly beside its own module, and a module of a prepared page's import map is a `data:` URL or a file among the page's assets, so the codec cannot run from the map. A page served over HTTP by the game's server (including the desktop app's loopback server) therefore shows the button and keeps photos. A standalone HTML file opened from disk does not show the button, keeps no photo and refuses to restore a backup with photos.
 
 The house page's camera takes the photos ([below](#the-camera-on-the-house-page)). The gallery also holds the photos a backup brought.
 
@@ -169,7 +171,7 @@ Toys merged into the room's picture are part of the background. A photo without 
 
 [`book-plan.mjs`](../../web/babyz/book-plan.mjs) keeps the books and holds the rules of the book's window apart from the page, and [`book.mjs`](../../web/babyz/book.mjs) shows the window on the house page. [`baby_book.py`](../../tools/babyz/baby_book.py) takes the window's bitmaps from the installation.
 
-- **Where.** The book needs the photo store, so it exists only where the Picture Gallery does, on a page the game's server serves. The storage module binds it there. A **Baby Book** button beside the Picture Gallery button opens it, and so does Ctrl+Z, the original's key, outside a box the player types in. On a page opened from disk neither does anything.
+- **Where.** The book needs the photo store, so it exists only where the Picture Gallery does, on a page served over HTTP (including the desktop app). The storage module binds it there. A **Baby Book** button beside the Picture Gallery button opens it, and so does Ctrl+Z, the original's key, outside a box the player types in. On a page opened from disk neither does anything.
 - **Choosing a book.** The alphabetical list includes every saved baby, even an inactive adoption with no pages, and other saved books. The chooser, the camera and the book window match names without regard to case. Renaming a baby in the stock house moves its pages and updates an open book's title. One book opens at once. Several are listed in a box after dialog 203, with its wording, size and places, and OK or a double click opens the chosen one. The book opens at its last page, or at its cover when it has no page.
 - **On a phone.** The book and its dialogs fit the screen in portrait or landscape. Turn the phone while reading or choosing books to keep the same page, caption and selection. Tap **File → Navigation** to jump to a page. Drag the top strip to move the book within the screen.
 - **The window.** The window is a dialog of the page that does not pause the game, 479 by 471 pixels, with each part at its place of [the window](#the-baby-book) and drawn with the executable's bitmaps, in the original's order: the background, the four buttons, the cover or the page, the photo, the page line's background, then the caption, the page line and the title. The page lies over the top of Previous and Next, as in the original. The title and the page line are drawn in black, bold and semi-bold, in the middle of their places, and the caption box is white with black text and no border. The caption box takes at most 4,095 characters, and the book tries to keep each change at once. On the cover the caption box is hidden.
@@ -211,7 +213,7 @@ The record and the rules that both use:
 
 [`local-files-plan.mjs`](../../web/babyz/local-files-plan.mjs) holds the forms of the files apart from the page, and [`local-files.mjs`](../../web/babyz/local-files.mjs) binds the window on the house page.
 
-- **Where.** Open **File → File Manager** on a house page served by the game server. The [File Manager](../interface/local-files.md) leaves the game running. Use the Picture Gallery to rename or delete photos and the Baby Book to change pages.
+- **Where.** Open **File → File Manager** on a house page served over HTTP (including the desktop app). The [File Manager](../interface/local-files.md) leaves the game running. Use the Picture Gallery to rename or delete photos and the Baby Book to change pages.
 - **Babyz.** Upload an original `.baby` save or a Reframed `.babyz.json` adoption to the stock house. You can add several at once and decide about each. Your current baby stays out. New arrivals appear under **Play Together**. Choose **Switch Baby** to play with another baby.
 - **Bring the book too.** Upload the baby with its `.babybook` and the book's bitmaps. If the baby takes a [numbered name](bugs/port/numbered-import-book.md), confirm that the book goes to the new arrival. Cancel the book to keep just the baby. If several babies or books share a name, upload each pair separately.
 - **Upload several ZIPs.** Keep each book and its photos together. You can upload a loose `.baby` file with its Baby Book ZIP. A baby in one ZIP cannot take the book from another. When books or photos come from [different archives](bugs/port/mixed-book-archives.md), or from both an archive and loose files, each book uses only photos supplied with it. A missing picture keeps its caption. Use **Find** to select a gallery photo for that page.
@@ -275,14 +277,19 @@ The [camera tests](../../tests/babyz/babyz-camera.test.mjs) cover named download
 
 ## Bugs
 
-- [A newer bitmap could leave a blank page in the original game](bugs/port/extended-book-bitmaps.md)
+### Original
+
+| Bug | Summary |
+| --- | --- |
+| [The photo limit warning names one photo too many](bugs/original/the-photo-limit-warning-names-one-photo-too-many.md) | Auto Save keeps 256 photos by default, and its warning says that no more than 257 can be saved. |
+| [Insert Page and Move Page turn the book back to its cover](bugs/original/insert-page-and-move-page-turn-the-book-back-to-its-cover.md) | After inserting or moving a page, the book shows its cover instead of that page. |
+| [An empty caption reads back an older caption](bugs/original/an-empty-caption-reads-back-an-older-caption.md) | A page whose caption was emptied shows the caption that the same page of another book held when that book was opened before. |
 
 ### Port
 
+- [A newer bitmap could leave a blank page in the original game](bugs/port/extended-book-bitmaps.md)
 - [A baby disappeared from the mirror in photos](bugs/port/mirror-mixed-photo.md)
-
 - [A retake could leave the camera stuck](bugs/port/retake-auto-save.md)
-
 - [Space in the room could not take a photo](bugs/port/spacebar-camera.md)
 - [Touch players could miss a photo while holding a baby or toy](bugs/port/second-touch-camera.md)
 - [A camera photo could be lost when the gallery was unavailable](bugs/port/blocked-camera-save.md)
@@ -303,11 +310,3 @@ The [camera tests](../../tests/babyz/babyz-camera.test.mjs) cover named download
 - [An open Baby Book could overwrite newer pages and captions](bugs/port/open-book-edits.md)
 - [Removing a Baby Book page could erase a photo still in use](bugs/port/book-snapshot-deletion.md)
 - [Replacing a photo could leave books and frames without their picture](bugs/port/gallery-replacement.md)
-
-### Original
-
-| Bug | Summary |
-| --- | --- |
-| [The photo limit warning names one photo too many](bugs/original/the-photo-limit-warning-names-one-photo-too-many.md) | Auto Save keeps 256 photos by default, and its warning says that no more than 257 can be saved. |
-| [Insert Page and Move Page turn the book back to its cover](bugs/original/insert-page-and-move-page-turn-the-book-back-to-its-cover.md) | After inserting or moving a page, the book shows its cover instead of that page. |
-| [An empty caption reads back an older caption](bugs/original/an-empty-caption-reads-back-an-older-caption.md) | A page whose caption was emptied shows the caption that the same page of another book held when that book was opened before. |

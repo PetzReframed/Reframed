@@ -1,6 +1,6 @@
 # Compact Shelf buttons could not open Help or Egg Info
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 At `1150:142b`, releasing the Help button inside its rectangle sends event 10 and opens the Help index. At `1150:1499`, the Info button sends event 11 and selects the first egg outside its tray. With all eggs home it selects the All Oddballz page.
 

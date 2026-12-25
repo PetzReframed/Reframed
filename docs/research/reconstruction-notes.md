@@ -118,7 +118,8 @@ verified. A reference being useful does not mean its features work in this port.
 - Rebuild the game itself for Microsoft Edge, not stream or embed the Windows
   executable. The goal includes the original behavior and its quirks, not just
   an animation viewer.
-- Develop and run locally without Docker. Home-server packaging comes later.
+- Develop and run locally without Docker; Docker packaging serves the built
+  static runtime for self-hosting.
 - Keep all reconstructed game menu popups and dialogs inside the game context,
   rather than reproduce the original detached windows. Use contained in-game
   overlays with bounded positioning/scrolling and appropriate keyboard focus.
@@ -883,11 +884,12 @@ support and the playroom loop remains unchanged.
 
 A reference pass adds repeatable local-asset checks in
 [`InstalledAssetTests`](../../tests/petz/test_assets.py) for species eye/key-ball IDs,
-Great Dane attachment parents, and selected palette entries. Run these against
-your private imported bundle from the project root:
+Great Dane attachment parents, and selected palette entries. Point `PETZ_GAME_DIR`
+to an original Petz 5 installation (see [environment names](../setup/environment.md))
+and run from the project root:
 
 ```powershell
-$env:PETZ_GAME_DIR = (Resolve-Path .\assets\source).Path
+$env:PETZ_GAME_DIR = '<the original Petz 5 installation>'
 python -m unittest tests.petz.test_assets.InstalledAssetTests.test_reference_anatomy_and_great_dane_attachments tests.petz.test_assets.InstalledAssetTests.test_reference_palette_entries
 ```
 

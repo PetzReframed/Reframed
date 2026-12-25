@@ -612,7 +612,7 @@ runtime, each watched for 900 updates with its goals, `+4b8a`, biorhythm 7 and
 position read at the end of each of its updates): four hosts (Circus cat and
 dog, South Seas dog, Wild West dog) were gone 53 to 60 updates after appearing,
 each with the room's walk-through goal 42 from its arrival
-([quirks](../original-game/quirks.md#some-hosts-only-walk-through)); the other twenty stayed the
+([quirks](../original-game/quirks-world-and-interface.md#some-hosts-only-walk-through)); the other twenty stayed the
 900 updates, and no host left by any other path. The check now calls a host that has gone again wherever both are
 needed and keeps the departure, with the hosts' goals as they changed (a
 sampler where the game runs), in the evidence; no departure happened in the

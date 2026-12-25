@@ -2,10 +2,11 @@
 
 [Documentation](../../README.md) | [Testing](README.md)
 
-What is verified about the game chooser and about the Oddballz page as a page: its routes, its storage beside
+What is verified about the Oddballz page as a page: its storage beside
 Petz 5's, its layout at several window sizes, and the drawing of the playpen compared pixel for pixel with a second
-composition. The creatures' behaviour and the toys are in [Oddballz components](components.md) and
-[several creatures out](several-creatures.md).
+composition. Shared game-chooser routing, card and cross-game storage checks are in
+[Game chooser tests](../../testing/game-chooser.md); the creatures' behaviour and the toys are in
+[Oddballz components](components.md) and [several creatures out](several-creatures.md).
 
 ## Interrupted pen input
 
@@ -13,11 +14,11 @@ The mounted playpen input check presses each native hand button using a primary 
 
 ## Game chooser and the Oddballz page
 
-The [game chooser](../../setup/deployment-settings.md#game-chooser) is a server setting (`PETZ_GAME_CHOOSER`; the
+The [game chooser](../../setup/deployment-menus-and-routes.md#game-chooser) is a server setting (`PETZ_GAME_CHOOSER`; the
 server's default is on). These tests establish three things: with it off, the servers and
 the Welcome page answer exactly as a site without it; with it on, the chooser at `/games/`, the Welcome page's
 Games button, Petz 5 and the
-[Oddballz page](../page-and-storage.md#the-chooser-and-the-oddballz-page) with its
+[Oddballz page](../page-and-dialogs.md#the-chooser-and-the-oddballz-page) with its
 [playpen](../playpen-and-creature-drawing.md#the-playpen-milestone-3) work; and the two games' saved data
 stay apart.
 
@@ -31,7 +32,6 @@ only `web/`, the servers, the tools and the test files, nothing fails.
 | `python -m unittest tests.shared.test_game_chooser` | `web/` only |
 | `python -m unittest tests.oddballz.test_oddballz_bundle` | `resources/oddballz/` for all but the refusal case |
 | `python -m unittest tests.oddballz.test_oddballz_site_icons` | `resources/oddballz/` for the comparison with the game's icon |
-| `python -m unittest tests.babyz.test_babyz_site_icons` | `BABYZ_GAME_DIR` for the comparison with the icon of `Babyz.exe` |
 | `node --test tests/shared/game-chooser.test.mjs tests/oddballz/oddballz-shell.test.mjs` | `web/` only |
 | `node --test tests/oddballz/oddballz-playpen.test.mjs` | `resources/oddballz/` and the project's Python for the cases on the tree's bundle |
 | `node --test tests/oddballz/oddballz-ballz.test.mjs` | `resources/oddballz/` for the cases on the tree (one of them also the project's Python) |
@@ -41,9 +41,9 @@ only `web/`, the servers, the tools and the test files, nothing fails.
 | `node --test tests/oddballz/oddballz-script.test.mjs` | `resources/oddballz/` for the cases on the tree; the unpacked original program, in a git-ignored folder, for one |
 | `node --test tests/oddballz/oddballz-creature.test.mjs` | `resources/oddballz/` for the cases on the tree (one of them also the project's Python) |
 | `node --test tests/petz/browser-intro-pages.test.mjs` | `web/` only |
-| `node --test tests/oddballz/oddballz-help.test.mjs tests/shared/browser-help-viewer.test.mjs` | `web/` only ([Help](../page-and-storage.md#help): the requests, the book, the bundle's item, the viewer's tables, hotspots and popups) |
+| `node --test tests/oddballz/oddballz-help.test.mjs tests/shared/browser-help-viewer.test.mjs` | `web/` only ([Help](../page-and-dialogs.md#help): the requests, the book, the bundle's item, the viewer's tables, hotspots and popups) |
 | `python -m unittest tests.shared.test_help_resources` | `resources/oddballz/help/ODDZHELP.HLP` (and `resources/petz/help/` for the Petz 5 case) |
-| `node --test tests/shared/browser-report-games.test.mjs tests/oddballz/oddballz-reports.test.mjs`, `python -m unittest tests.oddballz.test_oddballz_reports` | `web/` and the servers only ([reports and Online Options](../page-and-storage.md#reports-and-online-options); what they check: [Oddballz reports](../../testing/crash-and-bug-reports.md#oddballz-reports)) |
+| `node --test tests/shared/browser-report-games.test.mjs tests/oddballz/oddballz-reports.test.mjs`, `python -m unittest tests.oddballz.test_oddballz_reports` | `web/` and the servers only ([reports and Online Options](../page-and-dialogs.md#reports-and-online-options); what they check: [Oddballz reports](../../testing/crash-and-bug-reports.md#oddballz-reports)) |
 
 `tests/shared/game-chooser.test.mjs`, `tests/oddballz/oddballz-shell.test.mjs` and
 `tests/petz/browser-intro-pages.test.mjs` run in the asset-free build alongside the route-table tests in
@@ -101,19 +101,7 @@ The files have grown with the game since; the later cases are described with the
   clear pixel, at its own size and enlarged; checks that the committed large files
   are the small one in the frame, with the small PNG inside the `.ico`; and, with
   the tree, makes the files again from the game's icon and compares the pixels.
-  **`tests.babyz.test_babyz_site_icons`** does the same for `web/babyz/icons/`
-  with an icon of 256 colours made in the test, and compares with the icon of
-  `Babyz.exe` when `BABYZ_GAME_DIR` names an installation.
-- **`tests/shared/game-chooser.test.mjs`** reads the chooser's files: two links in
-  order with icon and name, the greyed Babyz card after them (a group marked
-  `aria-disabled`, its icon, name and Coming soon label, no link, no download and
-  no play label), three columns in the style sheet, a named navigation list, no control with a tab
-  index, no address outside the site, nothing inline, the focus ring and the
-  wrapping rule in the style sheet, the same link-preview tags as Petz 5's
-  page, the texts equal to the catalog's, the performance notice shown only for
-  desktop Firefox and Safari (excluding Chromium-based browsers, iOS/iPadOS and
-  mobile/tablet browsers), and a query going on to the Petz 5
-  link only.
+- **`tests/shared/game-chooser.test.mjs`** (see [Game chooser tests](../../testing/game-chooser.md)) reads the chooser's static files and verifies the tiles, layout, accessibility, CSP cleanliness, catalog-backed texts and query forwarding.
 - **`tests/oddballz/oddballz-shell.test.mjs`** uses a model of one origin's storage
   (`tests/oddballz/oddballz-origin-storage-model.mjs`: `localStorage`, named IndexedDB
   databases, named caches) holding both games' data. Petz 5's own
@@ -412,7 +400,7 @@ of its own) and Node.js, not the Petz 5 assets: its server has the chooser on an
 - **Resizes.** With the clock paused the desktop window is made 900 by 600, 1500 by 950 and 420 by 330: the stage
   follows the box, and the shelf is not placed again but kept inside by its top strip.
 - **Window grips.** On a desktop page with the real clock, Options > General Options... and Help > About... are
-  dragged by their size grip 120 pixels right and 90 down: General Options' Cancel and Help (it has no OK) keep their
+  dragged by their size grip 120 pixels right and 90 down: General Options' OK, Cancel and Help keep their
   distance from the bottom edge and their places across while its rows (the Name Tags and Backups ones too) and
   background picker stay; About's credits list takes
   the added height and its Version line and OK keep their distance from the bottom edge; the caption then moves the
@@ -488,7 +476,7 @@ real phone; the pace of the animation on a real display (the playpen check drive
 
 ## The Shelf's gear
 
-What was built is described in [The Shelf's gear](../page-and-storage.md#the-shelfs-gear).
+What was built is described in [The Shelf's gear](../page-and-dialogs.md#the-shelfs-gear).
 
 ```text
 node --test tests/oddballz/oddballz-shelf-gear.test.mjs tests/oddballz/oddballz-kept-settings.test.mjs tests/oddballz/oddballz-shell.test.mjs
@@ -529,15 +517,14 @@ python tests/oddballz/check_browser_oddballz_shelf_gear.py --browser chromium --
 - `tests/oddballz/check_browser_oddballz_shelf_gear.py` (Chromium or Edge, its own development server, the served
   bundle with food written from the tree): on a desktop with the mouse and on a phone upright with one finger, the
   finger coming after the playpen's first update (a press that update samples is the Shelf's:
-  [The Shelf's gear](../page-and-storage.md#the-shelfs-gear)), resting on the gear at the first start and tapping it
+  [The Shelf's gear](../page-and-dialogs.md#the-shelfs-gear)), resting on the gear at the first start and tapping it
   at the next. The gear's pixels in the canvas are the gear's colours up and pressed, a press hides the bar and the
   stage takes its 22 rows with the Shelf where it was, the key is `false`, the next start (a new context with the kept
   storage) has no bar from its mounted page on and its Shelf placed for the taller stage, and a press there shows the
   bar again with `true`. `--out` keeps a screenshot of each moment.
 
-These checks were written with the change, and their results are recorded here once they have run. Not covered: the
-installed game and a physical phone, and Popup Help's text as the browser draws it.
+Not covered: the installed game and a physical phone, and Popup Help's text as the browser draws it.
 
 ## Recorded hatch and page-input runs
 
-The Alder replay follows a hatchling through emergence, right-button pickup, carry and release. The reflow checks use a stationary hand while the canvas moves and verify that the egg stays held. The Walret container check follows release, visible hatch, pickup and a saved visit with both chooser settings. The record identifies which checks ran locally and which ran in a hosted job. [Recorded runs](https://github.com/PetzReframed/Reframed/blob/db7251a7ccc4f9acec5b5dd025ba5185dff0386b/docs/project/implementation-status.md#recorded-verification-runs)
+The Alder replay follows a hatchling through emergence, right-button pickup, carry and release. The reflow checks use a stationary hand while the canvas moves and verify that the egg stays held. The Walret container check follows release, visible hatch, pickup and a saved visit with both chooser settings. See [Oddballz milestones and limits](../milestones-and-limits.md) for verification boundaries.

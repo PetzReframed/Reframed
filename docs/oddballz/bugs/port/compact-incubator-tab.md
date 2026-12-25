@@ -1,6 +1,6 @@
 # The compact Incubator tab could not close the tray
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 The Shelf’s button handler at `1150:0e3c` folds the Incubator on tab 9. Closing queues `ShlfB` and sends event 5. Reopening queues `ShlfA` and sends event 6. The Shelf draw at `1150:4b86` omits eggs, shadows, tray number and funnel while the crate is closed. The hatch-capable compact playpen previously showed the open tray at all times, including when its filmstrip contained both Shelf poses and the four tab frames.
 
