@@ -643,8 +643,7 @@ has no build record of the current format yet (a fresh clone, or a directory an 
 unchanged tree only compares that signature. A code change to a packet or bundle layout needs an explicit build,
 as the packager did before.
 
-CI builds the tree the same way before exporting the runtime files (`game-container.yml`); the approved-assets
-smoke check (`game-runtime-private.yml`) takes a directory built with `--out DIR`.
+CI builds the tree the same way before exporting the runtime files (`game-container.yml`).
 
 ### The source tree read in memory
 

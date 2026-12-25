@@ -7,8 +7,9 @@ production container build. **Build: Game build and release** runs source gates.
 When the image is needed, it calls `game-container.yml` to build and validate a
 private image with approved prepared runtime assets. Trusted runs publish that
 image, build desktop installers, and [post unannounced changelog entries to Discord](#changelog-on-discord).
-**Manual: Private original-assets smoke**
-remains an optional independent manual deployment check. None deploys a public site.
+Run **Build: Game build and release** manually on `main` (or a `v*` tag) to build
+and publish the container images, all nine desktop installers, and unannounced
+Discord changelog entries together. None deploys a public site.
 
 ## Workflow catalog
 
@@ -25,7 +26,6 @@ Workflows are grouped by role in Actions:
 | Check | **Check: Wiki** | [wiki.yml](../../.github/workflows/wiki.yml) | PR, `main` push, manual | Documentation link validation and GitHub Wiki publication |
 | Manual | **Manual: Performance benchmarks** | [performance.yml](../../.github/workflows/performance.yml) | Manual, `verify/petz-room-performance` push | Petz room performance/ABBA/fixed-replay benchmarks and Oddballz Toy Shelf zoom/moving benchmarks |
 | Manual | **Manual: Reviewed mod room** | [reviewed-mod-room.yml](../../.github/workflows/reviewed-mod-room.yml) | Manual (default branch) | Cross-repository check against a pinned `Reframed-Mods` commit |
-| Manual | **Manual: Private original-assets smoke** | [game-runtime-private.yml](../../.github/workflows/game-runtime-private.yml) | Manual (default branch) | Optional self-hosted runner smoke check with local approved assets |
 
 The source job first checks out the changelogs and the scripts that classify changes. Documentation-only PRs and scheduled runs with no unpublished image changes finish at that point. Other PRs expand the checkout for game checks. Tag pushes, manual runs, and scheduled runs with unpublished image changes also expand it so the engine artifact and release can be produced for the exact commit.
 
@@ -66,7 +66,7 @@ the Tauri payload directory and check for its entry page and runtime configurati
 before compiling. The release job collects the installers after their launch checks. It submits missing files in one upload command, checks each remote digest, and publishes the draft only after all files match.
 All three games share a Cargo registry download cache keyed by operating system, architecture and `desktop/Cargo.lock`. Each package job compiles against its own payload and verifies its installer.
 
-Game Build runs the Babyz inventory, pose, resting prop, sound, save-reader, care-field and page-module tests with generated fixtures, alongside the JavaScript component suites, which include the Babyz storage and backup suites. Its installation comparisons of the resting props and of the feeding rules record a skip because the workflow has no `BABYZ_GAME_DIR`. The Babyz browser workflow prepares an authored Nursery and mounts it through the production HTTP handler. Its sparse checkout includes `web/shared/`, `web/vendor/` and the English language catalog, which the page's Back Up and Restore import, the tool that makes the page's gzip and brotli ([Compression](../babyz/README.md#compression)) and the FLAC choice with its Node bridge, and changes to them trigger it. It installs Ubuntu's `flac` package and sets `PETZ_FLAC_TOOLS` to its folder, so a page made from recordings carries them as FLAC ([the pages' sounds](../babyz/README.md#sounds-of-the-prepared-pages)). Before browser installation, it fetches the page, its hashed resources and the module files it lists and reopens a JavaScript-renamed save with the Python format reader. Chromium then exercises pickup and release, downloads a renamed copy through the Nursery form and opens that copy again under the production content security policy. It keeps the baby and a window across a reload, backs them up, restores the backup and refuses another game's backup ([Babyz browser storage](../babyz/storage.md#checks)). It also throws the Back Yard's balls, carries the Sponge and a food out of an authored food closet and follows the baby's voice ([authored browser checks](../babyz/README.md#authored-browser-checks)).
+Game Build runs the Babyz inventory, pose, resting prop, sound, save-reader, care-field and page-module tests with generated fixtures, alongside the JavaScript component suites, which include the Babyz storage and backup suites. Its installation comparisons of the resting props and of the feeding rules record a skip because the workflow has no `BABYZ_GAME_DIR`. The `fixtures` job in **Check: Browser tests** prepares an authored Nursery and mounts it through the production HTTP handler. Its checkout includes `web/`, `tools/`, `server/` and `deploy/`, covering the Back Up and Restore modules, the English language catalog, the gzip and brotli tools ([Compression](../babyz/README.md#compression)) and the FLAC choice with its Node bridge. It installs Ubuntu's `flac` package and sets `PETZ_FLAC_TOOLS` to its folder, so a page made from recordings carries them as FLAC ([the pages' sounds](../babyz/README.md#sounds-of-the-prepared-pages)). It fetches the page, its hashed resources and the module files it lists and reopens a JavaScript-renamed save with the Python format reader. Chromium then exercises pickup and release, downloads a renamed copy through the Nursery form and opens that copy again under the production content security policy. It keeps the baby and a window across a reload, backs them up, restores the backup and refuses another game's backup ([Babyz browser storage](../babyz/storage.md#checks)). It also throws the Back Yard's balls, carries the Sponge and a food out of an authored food closet and follows the baby's voice ([authored browser checks](../babyz/README.md#authored-browser-checks)).
 
 The source job checks additional Petz toy and clothing-texture imports with temporary asset trees. A generated toy exercises the PE resource reader, load identity records, whole-file checksum and malformed record counts. Import-plan tests cover duplicate data and reviewed identity collisions. Retail compatibility still needs the original asset.
 
@@ -254,7 +254,7 @@ The announcement job's sparse checkout gained `web/oddballz/content` for Oddball
 **Oddballz: the egg packs went and Firefox came (written without being run; no hosted run yet).**
 
 - Every Oddballz bundle the workflows build holds all thirteen eggs: `python -m tools.oddballz.assets bundle --include-food`
-  has no `--install-egg` any more (`game-container.yml`, `game-runtime-private.yml`), and
+  has no `--install-egg` any more (`game-container.yml`), and
   `deploy.check_oddballz_image` has no `--expect-optional-eggs`: it requires all thirteen eggs, each in its tray slot,
   hatchable and with its voice, and refuses a manifest that still has a `downloads` list.
 - The Oddballz browser test hatches all six added eggs with `--include-food`. The retail checks run
@@ -484,7 +484,7 @@ at least one changed path falls outside these exceptions.
 - `.github/dependabot.yml`, `.gitignore`, `.env.example`, `AGENTS.md`, `README.md`, `start.ps1`.
 - A file under `docs/` or `.github/wiki/`. Both are outside the image's build context.
 - The offline Babyz Nursery preview and its pose, materials, inventory, picture frame and page-module helpers under `tools/babyz/`. Their Python and Node tests run on PRs. The image scope names the individual files, so adding a Babyz runtime or packaging tool triggers image checks.
-- `browser-tests.yml`, `desktop-tests.yml`, `game-runtime-private.yml`, `performance.yml`,
+- `browser-tests.yml`, `desktop-tests.yml`, `performance.yml`,
   `reviewed-mod-room.yml`, `wiki.yml` and `windows-tests.yml` under `.github/workflows/`.
 
 Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`, `tools/`, `resources/`, `wasm/`,
@@ -668,22 +668,6 @@ same-size archive tamper rejection and release-ID binding. This uses an authored
 synthetic PCM fixture and explicitly trusted local metadata; it is not a hosted
 workflow, publication, remote-origin trust or native music playback result.
 See [the storage verification scope](../petz/testing/music-box-and-mods.md#music-pack-storage-component).
-
-## Approved-assets deployment check
-
-[game-runtime-private.yml](../../.github/workflows/game-runtime-private.yml) is an optional independent smoke check, not a prerequisite for normal production publication. It is manual-only and restricted to the repository's default branch. It uses the `original-assets-validation` environment and a dedicated runner labelled `self-hosted`, `linux`, and `petz-original-assets`. The Oddballz bundle needs Node.js when it is built (it packs its PCM sounds through `tools/petz/bundle_formats.mjs`; [Oddballz, the bundle](../oddballz/formats-and-bundle.md#the-bundle)), so this workflow sets up Node 26 before its export step instead of only for the packed-breed check; `game-container.yml` and `browser-tests.yml` already set Node up before they build the bundle. No hosted run has built the bundle this way yet.
-
-Configure required reviewers for that environment, keep this runner isolated from untrusted pull requests, and set `PETZ_APPROVED_ASSETS_DIR` to an absolute path containing an asset directory built with `python -m tools.petz.assets build --out DIR`. The workflow rejects empty or newline-containing paths and requires both the build record (`build.json`) and native application directory; a directory built by an older build (with `source/`, without `voice-vocabulary.json`) must be built again, since the export now copies the vocabulary and the bunny sounds' notice from it. The job exports runtime-only assets, prepares packet gzip, and builds the default production image through Compose `additional_contexts` with the same `runtime_assets` named context. Compose does not bind-mount the original asset directory.
-
-The workflow serializes approved-assets runs with the `approved-original-assets-runtime` concurrency group and does not cancel a running check. Each run uses an isolated Compose project and port 18080. The HTTP check verifies readiness, isolation headers, both WASM endpoints, a content-addressed resource payload, and rejection of private/research routes.
-
-A test-only override enables synthetic text reports in a dedicated `reports_ci` volume with attachments disabled. `deploy/check_report_persistence.py` verifies the exact project and volume before uploading, checks the app runs as UID 10001, recreates only that app, and requires the saved report's bytes to remain unchanged. Distinct later submissions must hit both byte and file quotas. Existing report data is rejected; the check does not use a production report volume.
-
-The `browser_acceptance` input defaults to true. A fresh environment installs Playwright 1.65.2 and Chromium, then `deploy/check_browser.py` checks WORKER and MAIN against one captured build ID. Each must start, continue for 60 ordinary updates, open Licence and exit through the public menu with zero native owners. Page errors, failed resource responses, test-route requests and cleanup failures fail the check. Setting this input false retains the HTTP and report-storage gates but skips browser acceptance. These bounded checks do not establish complete gameplay or Mods compatibility.
-
-Prepare the trusted Linux runner with Python's `venv` support, Docker Compose 2.24 or newer, Buildx with named-context and Linux AMD64 support, and Chromium's operating-system dependencies. Install those dependencies during runner provisioning with the pinned Playwright environment's `python -m playwright install-deps chromium`; the workflow does not invoke sudo or install system packages. The test override makes startup and Exit controls available without modifying a deployment's `.env`.
-
-Cleanup removes this run's containers and named volumes; the approved source bundle is untouched. No asset bundle, player data, container export, screenshot or runtime log is uploaded.
 
 ## Code scanning
 

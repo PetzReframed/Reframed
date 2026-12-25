@@ -444,9 +444,6 @@ image its own job checked. Pull requests whose changed paths cannot reach the im
 is `pr-gate`. See [Image checks on pull requests](ci.md#image-checks-on-pull-requests-not-yet-run-on-github)
 (no hosted run yet).
 
-The optional independent [approved-assets smoke check](ci.md#approved-assets-deployment-check)
-uses a protected environment, self-hosted Linux runner and external
-`PETZ_APPROVED_ASSETS_DIR`. Those prerequisites apply only to that manual check.
 Docker build, publication and deployment results remain unverified until the
 corresponding Actions and deployment runs execute.
 
@@ -717,6 +714,5 @@ also pass. These results are separate from Docker and hosted deployment.
 Docker is not installed in the current development environment. Image builds,
 GHCR publication, Linux volume permissions and the app-only container topology
 must be verified by their Actions/deployment runs; they are not recorded as
-executed locally. The private runtime workflow additionally checks approved
-assets, report persistence and both browser runtimes. Your Nginx/TLS deployment
-is a separate integration boundary; see [CI prerequisites](ci.md#approved-assets-deployment-check).
+executed locally. Your Nginx/TLS deployment is a separate integration boundary.
+See [publishing the app image](ci.md#publishing-the-app-image).

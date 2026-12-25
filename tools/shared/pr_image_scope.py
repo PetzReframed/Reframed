@@ -20,9 +20,8 @@ UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md'
 # Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/browser-tests.yml', '.github/workflows/desktop-tests.yml',
-                       '.github/workflows/game-runtime-private.yml', '.github/workflows/performance.yml',
-                       '.github/workflows/reviewed-mod-room.yml', '.github/workflows/wiki.yml',
-                       '.github/workflows/windows-tests.yml')
+                       '.github/workflows/performance.yml', '.github/workflows/reviewed-mod-room.yml',
+                       '.github/workflows/wiki.yml', '.github/workflows/windows-tests.yml')
 
 
 def imported(path, root, changed_tests):
