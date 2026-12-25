@@ -389,3 +389,33 @@ test('storage-page babyz-desktop-flush saves active baby progress and reports bu
   doc.dispatchEvent(new CustomEvent('babyz-desktop-flush', {detail: afterDetail}));
   assert.equal(afterDetail.busy, false);
 });
+
+test('desktop controls and Babyz on the Web links bind when the lazy house mounts on babyz-house-ready', () => {
+  const f = makeHouseFixture({updateReady: true});
+  // Simulate the lightweight start shell before the house markup is mounted.
+  f.web.remove();
+  f.toolbar.remove();
+  f.files.remove();
+  f.settings.remove();
+  bindBabyzDesktop(f.doc, {win: f.win});
+  assert.equal(f.doc.getElementById('babyz-desktop-exit'), null);
+
+  // Mount the house DOM and notify desktop bindings via babyz-house-ready.
+  f.body.append(f.toolbar, f.files, f.settings, f.web);
+  f.doc.dispatchEvent(new CustomEvent('babyz-house-ready'));
+  assert.ok(f.doc.getElementById('babyz-desktop-exit'));
+  assert.ok(f.doc.getElementById('babyz-desktop-online'));
+  assert.ok(f.doc.getElementById('babyz-desktop-updates'));
+  assert.ok(f.doc.getElementById('babyz-desktop-restart'));
+  assert.equal(f.games.hidden, true);
+  assert.equal(f.externalNote.textContent, 'External links open in your browser.');
+  assert.equal(f.guideLink.getAttribute('target'), null);
+
+  // Firing babyz-house-ready again stays idempotent and clicks navigate only once.
+  f.doc.dispatchEvent(new CustomEvent('babyz-house-ready'));
+  const click = new Event('click', {bubbles: true, cancelable: true});
+  Object.defineProperty(click, 'target', {value: f.guideLink});
+  f.web.dispatchEvent(click);
+  assert.equal(click.defaultPrevented, true);
+  assert.deepEqual(f.navigations, ['https://github.com/PetzReframed/Reframed/tree/main/docs/babyz']);
+});

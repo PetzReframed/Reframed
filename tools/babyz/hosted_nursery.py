@@ -95,21 +95,73 @@ def _page_modules(imports, asset):
     return files
 
 
-def write_hosted_nursery(page: str, output: Path) -> None:
-    """Accept the Nursery renderer's markup and publish it to a fresh directory."""
+START_PAGE_STYLE = """
+body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
+#babyz-start-host[data-mounting=true] { position:fixed; inset:0; z-index:9999; background:#f7f5ef }
+#babyz-start-host > main { max-width:min(1056px, 100vw) !important; box-sizing:border-box; padding:16px !important; margin:0 auto !important }
+#babyz-start-host [data-game-view] { overflow:hidden !important; position:relative;
+  width:min(1024px, 100%, calc((100dvh - 32px) * var(--room-aspect, 1024 / 768))) !important;
+  aspect-ratio:var(--room-aspect, 1024 / 768); margin:0 auto !important;
+  border:2px solid #808080; box-sizing:border-box }
+#babyz-start-host [data-game-view] > div:first-child { width:100% !important; height:calc(100% + 26px) !important }
+#babyz-start-host #house-toolbar { position:absolute; left:0; top:0; right:0; z-index:25;
+  display:flex; align-items:center; height:var(--bar-height, 22px); padding:0 2px; box-sizing:border-box;
+  background:#d4d0c8; color:#000; border-bottom:1px solid #808080;
+  font:12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; user-select:none }
+#babyz-start-host #house-toolbar nav { display:flex; align-items:stretch; height:100%; min-width:0 }
+#babyz-start-host #house-toolbar nav button { padding:0 7px; margin:0; height:100%; background:transparent; color:#000;
+  border:0; border-radius:0; font:inherit; text-align:left; white-space:nowrap; cursor:default }
+#babyz-start-host #house-toolbar nav button:hover:not(:disabled) { box-shadow:inset -1px -1px #808080, inset 1px 1px #fff }
+#babyz-start-host #house-toolbar nav button[aria-expanded=true], #babyz-start-host #house-toolbar nav button:focus-visible {
+  background:#0a246a; color:#fff; box-shadow:none; outline:none }
+#babyz-start-host #house-toolbar > button[data-port-command] { height:20px; align-self:center }
+#babyz-start-host .house-menu { box-sizing:border-box; position:fixed; margin:0; padding:3px; min-width:176px;
+  max-width:calc(100vw - 8px); max-height:calc(100dvh - var(--bar-height, 22px) - 8px); overflow:auto;
+  background:#d4d0c8; color:#000; border:0; border-radius:0;
+  font:12px/18px Tahoma,"Microsoft Sans Serif",Arial,sans-serif;
+  box-shadow:inset -1px -1px #404040, inset 1px 1px #d4d0c8, inset -2px -2px #808080, inset 2px 2px #fff, 2px 2px 3px #0005 }
+#babyz-start-host .house-menu > button { display:block; position:relative; width:100%; margin:0; padding:2px 20px 2px 22px;
+  min-height:20px; background:transparent; color:#000; border:0; border-radius:0; font:inherit;
+  text-align:left; white-space:nowrap; cursor:default }
+#babyz-start-host .house-menu > button[hidden], #babyz-start-host .house-menu > hr[hidden] { display:none }
+#babyz-start-host .house-menu > button:enabled:is(:hover, :focus-visible) { background:#0a246a; color:#fff; outline:none }
+#babyz-start-host .house-menu > button:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default }
+#babyz-start-host .house-menu > hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
+#babyz-start-host #babyz-photos { color-scheme:light; position:fixed; inset:0; width:100%; height:100%;
+  max-width:none; max-height:none; margin:0; padding:.75rem; border:0; background:transparent;
+  pointer-events:none; z-index:30 }
+#babyz-start-host #babyz-photos > p, #babyz-start-host #babyz-photos > button { pointer-events:auto }
+@media (max-width:1055px) {
+  #babyz-start-host > main { padding:8px !important }
+  #babyz-start-host [data-game-view] {
+    width:min(100%, calc((100dvh - 16px) * var(--room-aspect, 1024 / 768))) !important }
+}
+@media (pointer:coarse) {
+  #babyz-start-host { --bar-height:32px }
+  #babyz-start-host .house-menu > button { min-height:44px; font-size:14px; line-height:20px; padding:4px 20px 4px 26px }
+}
+"""
+
+
+def write_hosted_nursery(page: str, output: Path, *, start_page: bool = False) -> None:
+    """Accept the Nursery renderer's markup and publish it to a fresh directory. With start_page, keep index.html as
+    a lightweight Petz/Oddballz-style start screen and serve the full house markup and scripts as a hashed JSON payload."""
     if output.exists():
         raise FileExistsError(f"Nursery output already exists: {output}")
     with TemporaryDirectory(dir=output.parent) as temp:
         stage = Path(temp) / "site"
         assets = stage / "assets"
         assets.mkdir(parents=True)
+        created = set()
 
         def asset(content, extension):
             filename = f"{sha256(content).hexdigest()}.{extension}"
             target = assets / filename
             if not target.exists():
                 target.write_bytes(content)
-            return f"./assets/{filename}"
+            url = f"./assets/{filename}"
+            created.add(url)
+            return url
 
         # The renderer emits quoted image src values, JSON strings for its audio bank and the Family Room's songs as
         # quoted attribute values, which a page fetches only when it plays one.
@@ -130,36 +182,100 @@ def write_hosted_nursery(page: str, output: Path) -> None:
         # files and the page's inline modules name those files instead.
         maps = [_page_modules(json.loads(body)['imports'], asset) for kind, body in fragments if kind == 'importmap']
         modules = {name: file for files in maps for name, file in files.items()}
-        stock = 'id="babyz-stock-form"' in page
-        parts = []
-        styles = []
-        for kind, body in fragments:
-            if kind == 'importmap':
-                # The production mount serves only the files the page names (deploy/server.py load_babyz_nursery).
-                files = maps.pop(0)
-                parts.append(f'<script type="application/json" data-page-modules>{json.dumps(sorted(files.values()))}</script>')
-                # An open house can outlive its release on the server. Load Back Up and its imports in this
-                # tab before the first click, independently of the modules that start the game.
-                if stock and (backup := files.get(NAMESPACE + 'babyz/backup.mjs')):
-                    parts.append(f'<script async type="module" src="{backup}"></script>')
-                continue
-            if kind in ('js', 'mjs'):
-                url = asset(_renamed(body, modules).encode(), kind)
-                module = ' type="module"' if kind == 'mjs' else ''
-                parts.append(f'<script{module} src="{url}"></script>')
-                continue
-            body = re.sub(r'"data:(image/png|audio/wav|audio/flac);base64,([A-Za-z0-9+/=]+)"', media, body)
-            body = re.sub(r' style="([^"]+)"', placement, body)
-            if kind == 'css':
-                styles.append(len(parts))
-            parts.append(body)
+        stock = 'id="babyz-stock-form"' in page and 'id="babyz-saved-baby"' not in page
+        saved_baby = 'id="babyz-saved-baby"' in page
+        if not start_page:
+            parts = []
+            styles = []
+            for kind, body in fragments:
+                if kind == 'importmap':
+                    # The production mount serves only the files the page names (deploy/server.py load_babyz_nursery).
+                    files = maps.pop(0)
+                    parts.append(f'<script type="application/json" data-page-modules>{json.dumps(sorted(files.values()))}</script>')
+                    # An open house can outlive its release on the server. Load Back Up and its imports in this
+                    # tab before the first click, independently of the modules that start the game.
+                    if stock and (backup := files.get(NAMESPACE + 'babyz/backup.mjs')):
+                        parts.append(f'<script async type="module" src="{backup}"></script>')
+                    continue
+                if kind in ('js', 'mjs'):
+                    url = asset(_renamed(body, modules).encode(), kind)
+                    module = ' type="module"' if kind == 'mjs' else ''
+                    parts.append(f'<script{module} src="{url}"></script>')
+                    continue
+                body = re.sub(r'"data:(image/png|audio/wav|audio/flac);base64,([A-Za-z0-9+/=]+)"', media, body)
+                body = re.sub(r' style="([^"]+)"', placement, body)
+                if kind == 'css':
+                    styles.append(len(parts))
+                parts.append(body)
 
-        for index in styles:
-            rules = [parts[index], *(f'[data-nursery-style="{i}"] {{ {rule} }}'
+            for index in styles:
+                rules = [parts[index], *(f'[data-nursery-style="{i}"] {{ {rule} }}'
+                                         for rule, i in placements.items())]
+                url = asset("\n".join(rules).encode(), "css")
+                parts[index] = f'<link rel="stylesheet" href="{url}">'
+            (stage / "index.html").write_text("".join(parts), encoding="utf-8")
+        else:
+            start_module = modules.get(NAMESPACE + 'babyz/start-page.mjs')
+            if not start_module:
+                raise ValueError('Start page requires babyz/start-page.mjs in the page import map')
+            head_parts, body_parts, raw_styles, classic_scripts, module_scripts = [], [], [], [], []
+            seen_style = False
+            for kind, body in fragments:
+                if kind == 'importmap':
+                    maps.pop(0)
+                    continue
+                if kind in ('js', 'mjs'):
+                    url = asset(_renamed(body, modules).encode(), kind)
+                    (classic_scripts if kind == 'js' else module_scripts).append(url)
+                    continue
+                body = re.sub(r'"data:(image/png|audio/wav|audio/flac);base64,([A-Za-z0-9+/=]+)"', media, body)
+                body = re.sub(r' style="([^"]+)"', placement, body)
+                if kind == 'css':
+                    seen_style = True
+                    raw_styles.append(body)
+                elif not seen_style:
+                    head_parts.append(body)
+                else:
+                    body_parts.append(body)
+            style_urls = []
+            for css_body in raw_styles:
+                rules = [css_body, *(f'[data-nursery-style="{i}"] {{ {rule} }}'
                                      for rule, i in placements.items())]
-            url = asset("\n".join(rules).encode(), "css")
-            parts[index] = f'<link rel="stylesheet" href="{url}">'
-        (stage / "index.html").write_text("".join(parts), encoding="utf-8")
+                style_urls.append(asset("\n".join(rules).encode(), "css"))
+            head_html = "".join(head_parts)
+            payload_html = re.sub(r'\s*</html>\s*$', '', "".join(body_parts), flags=re.I)
+            payload_bytes = json.dumps({
+                "format": "babyz-house-payload-v1",
+                "styles": style_urls,
+                "html": payload_html,
+                "scripts": [
+                    *({"type": "classic", "src": url} for url in classic_scripts),
+                    *({"type": "module", "src": url} for url in module_scripts),
+                ],
+            }, separators=(",", ":")).encode("utf-8")
+            payload_url = asset(payload_bytes, "json")
+            start_css = asset(START_PAGE_STYLE.encode("utf-8"), "css")
+            start_loader = asset(f'import "./{start_module.removeprefix("./assets/")}";'.encode("utf-8"), "mjs")
+            size_match = re.search(r'id="house-controls"[^>]*data-size="(\d+,\d+)"', payload_html)
+            room_size = size_match[1] if size_match else "1024,768"
+            first_match = re.search(r'data-house-first="([0-9a-f]{64})"', payload_html)
+            first_attr = f' data-house-first="{first_match[1]}"' if first_match else ""
+            icon_match = re.search(r'<link rel="apple-touch-icon" href="(\./assets/[0-9a-f]{64}\.png)"', head_html)
+            icon_attr = f' data-icon="{icon_match[1]}"' if icon_match else ""
+            stock_attr = ' data-babyz-stock-house="true"' if stock else ""
+            saved_marker = '<span id="babyz-saved-baby" hidden></span>' if saved_baby else ""
+            backup_preload = ""
+            if stock and (backup := modules.get(NAMESPACE + 'babyz/backup.mjs')):
+                backup_preload = f'<script async type="module" src="{backup}"></script>\n'
+            shell = (
+                f'{head_html}<link rel="stylesheet" href="{start_css}">\n'
+                f'<div id="babyz-start" data-payload="{payload_url}" data-payload-bytes="{len(payload_bytes)}" '
+                f'data-room-size="{room_size}"{icon_attr}{first_attr}{stock_attr}>{saved_marker}</div>\n'
+                f'<script type="application/json" data-page-modules>{json.dumps(sorted(created))}</script>\n'
+                f'{backup_preload}<script type="module" src="{start_loader}"></script>\n'
+                '</html>\n'
+            )
+            (stage / "index.html").write_text(shell, encoding="utf-8")
         # The page's and its text files' gzip and brotli, which the production server sends (deploy/server.py
         # babyz_compression). Made beside the page, which the tool keeps apart from what it compresses, then moved into
         # it; the server serves only the files the page names, never this folder. Brotli needs Node.js.

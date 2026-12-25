@@ -256,7 +256,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                                 books=crib or bool(books), blocks=crib or has_blocks, slide=crib, couch=crib, pillow=crib,
                                 speech=speech, standing=crib, worn=worn,
                                 adoption=adoption.code if adoption else None,
-                                stock_house=stock_house)
+                                stock_house=stock_house, inspect=house is None)
     live = 'id="baby-live"' in pose_view
     bottle = bottle_view(game_dir, colors, width, height, bottle_point, live=live)
     feeding = scene_attribute(chair, pose_view) if bottle else ""

@@ -414,7 +414,10 @@ function showDevelopment(panel, name, progress, section) {
 
 // getIndexedDB answers the browser's IndexedDB; loadShared(name), a module of the game's server's /shared/ (photos.mjs).
 export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = () => null, loadShared,
-  loadBackup = () => import("./backup.mjs"), reload = () => doc.location.reload(), download = file => downloadFile(doc, file),
+  loadBackup = () => import("./backup.mjs"), reload = () => {
+    try { getSession?.().setItem("babyz:auto-start", "1"); } catch {}
+    doc.location.reload();
+  }, download = file => downloadFile(doc, file),
   confirm = message => doc.defaultView.confirm(message), bindPlaymates = bindHousePlaymates, bindFiles = bindBabyzLocalFiles,
   playmateId, houseFirst, trackWrite, liveVisits = new Map(), continuing, partnerIds,
   now = () => Math.floor(Date.now() / 1000), random = () => crypto.getRandomValues(new Uint16Array(1))[0] & 0x7fff}) {
@@ -1334,6 +1337,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     }
     const menu = doc.getElementById("house-babies"), portrait = doc.getElementById("babyz-stock-portrait");
+    const panelOpen = node => Boolean(node && (node.open || node.matches?.(":popover-open")));
+    const closePanel = node => {
+      if (!node) return;
+      if (node.open && typeof node.close === "function") node.close();
+      else if (node.matches?.(":popover-open")) node.hidePopover();
+    };
     function preview() {
       portrait.hidden = true;
       try {
@@ -1367,7 +1376,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         // A damaged record or unavailable canvas must not prevent switching babies.
       }
     }
-    if (portrait) menu.addEventListener("beforetoggle", event => { if (event.newState === "open") preview(); });
+    if (portrait && menu) {
+      menu.addEventListener("beforetoggle", event => { if (event.newState === "open") preview(); });
+      menu.addEventListener("babyz-dialog-open", preview);
+    }
     list.addEventListener("change", () => {
       updateEditor();
       if (portrait) preview();
@@ -1380,7 +1392,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       fill(away, visiting);
       if (!recovery) home.value = list.value = baby.id;
       updateEditor();
-      if (portrait && menu.matches(":popover-open")) preview();
+      if (portrait && panelOpen(menu)) preview();
       updateSend();
       return babies;
     }
@@ -1570,7 +1582,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const actor = departing === baby.id ? doc : guest;
         const event = new CustomEvent("babyz-grandma-depart", {cancelable: true, detail: {done: () => continueHouse(id)}});
         if (actor?.dispatchEvent?.(event) === false) {
-          if (menu?.matches(":popover-open")) menu.hidePopover();
+          closePanel(menu);
+          closePanel(doc.getElementById("house-grandma-dialog"));
           return;
         }
       }

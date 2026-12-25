@@ -13,6 +13,8 @@
 // using. A photo without the background draws only the baby and what joined it, on white.
 // The camera's choices are the shared photo options (../shared/browser-photo-options.js) under Babyz's names:
 // babyz:petz-port.photo-background and babyz:petz-port.photo-auto-save.
+import {classicFlowDialog} from "../shared/browser-classic-dialog-layout.js";
+import {browserCaptionMove, installClassicDialogStyle} from "../shared/browser-classic-dialog-style.js";
 import {AUTO_SAVE_HINT, autoSaveFull, clipShapes, covered, dialogPixels, drawingText, framePlace, keepPlace, keptKind, multiply,
   NO_BABY, paintItems, paintRuns, PHOTO_DIALOG, PHOTO_FILL, PHOTO_KINDS, photoLayers, photoMatrix, photoNote, photoRect,
   photoSubjects, previewPlace, referencedIds, RESOURCES, rgbOf, roomBox, saveFull, snapped,
@@ -257,35 +259,66 @@ async function drawShot(doc, {rect, steps}, size) {
 // Dialog 135 as a dialog of the page, laid out from the original's resource in pixels of its font. Put in Babybook
 // works where the page has the Baby Book.
 function photoDialog(doc, book, download, canSave) {
+  const classic = Boolean(doc.defaultView?.CSSStyleSheet && Array.isArray(doc.adoptedStyleSheets));
+  if (classic) installClassicDialogStyle(doc);
   const dialog = doc.createElement("dialog");
   dialog.id = "babyz-camera";
   dialog.setAttribute("aria-label", PHOTO_DIALOG.caption);
-  Object.assign(dialog.style, {position: "fixed", top: "1rem", left: "0", right: "0", margin: "0 auto", padding: "0",
-    zIndex: "3", maxWidth: "calc(100vw - 1rem)", maxHeight: "calc(100dvh - 2rem)", overflow: "auto",
-    font: "8pt 'MS Sans Serif', Tahoma, sans-serif", color: "#000", background: "#c0c0c0", border: "2px outset #fff"});
+  if (classic) dialog.className = "nd-window nd-frame3";
+  Object.assign(dialog.style, classic ?
+    {position: "fixed", top: "1rem", left: "0", right: "0", margin: "0 auto", padding: "3px",
+      zIndex: "3", maxWidth: "calc(100vw - 1rem)", maxHeight: "calc(100dvh - 2rem)", overflow: "hidden",
+      font: "400 11px 'MS Sans Serif','Microsoft Sans Serif',Tahoma,Arial,sans-serif", letterSpacing: "-0.25px",
+      color: "#000", background: "#d4d0c8", border: "0"} :
+    {position: "fixed", top: "1rem", left: "0", right: "0", margin: "0 auto", padding: "0",
+      zIndex: "3", maxWidth: "calc(100vw - 1rem)", maxHeight: "calc(100dvh - 2rem)", overflow: "auto",
+      font: "8pt 'MS Sans Serif', Tahoma, sans-serif", color: "#000", background: "#c0c0c0", border: "2px outset #fff"});
   const title = doc.createElement("p");
   title.textContent = PHOTO_DIALOG.caption;
-  Object.assign(title.style, {margin: "0", padding: "2px 4px", background: "#000080", color: "#fff",
-    fontWeight: "bold"});
+  let closeButton = null;
+  if (classic) {
+    title.className = "nd-caption nd-has-close";
+    Object.assign(title.style, {position: "relative", marginBottom: "1px"});
+    closeButton = doc.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "nd-close";
+    closeButton.tabIndex = -1;
+    closeButton.setAttribute("aria-label", "Close window");
+    title.append(closeButton);
+    browserCaptionMove(title, dialog, {area: () => doc.documentElement, buttons: [closeButton]});
+  } else {
+    Object.assign(title.style, {margin: "0", padding: "2px 4px", background: "#000080", color: "#fff",
+      fontWeight: "bold"});
+  }
   const client = doc.createElement("div");
   const [, , width, height] = dialogPixels([0, 0, PHOTO_DIALOG.width, PHOTO_DIALOG.height]);
-  dialog.style.width = `${width}px`;
+  dialog.style.width = `${width + (classic ? 6 : 0)}px`;
   Object.assign(client.style, {position: "relative", width: `${width}px`, height: `${height}px`});
   // Fit the original layout on a phone without shrinking the captured pixels.
   const fit = () => {
-    if (dialog.clientWidth) client.style.zoom = String(Math.min(1, dialog.clientWidth / width));
+    if (dialog.clientWidth) client.style.zoom = String(Math.min(1, (dialog.clientWidth - (classic ? 6 : 0)) / width));
   };
   doc.defaultView?.addEventListener?.("resize", fit);
   dialog.append(title, client);
   const parts = {};
+  if (closeButton) parts.closeBox = closeButton;
   if (download) {
-    // Leave dialog 135's controls in place. Keep the download within reach on narrow screens.
-    Object.assign(title.style, {display: "flex", alignItems: "center", justifyContent: "space-between"});
     const button = parts.bitmap = doc.createElement("button");
     button.type = "button";
     button.textContent = "Save Bitmap...";
-    Object.assign(button.style, {font: "inherit", minHeight: "1.75rem"});
-    title.append(button);
+    if (classic) {
+      button.className = "nd-push";
+      Object.assign(button.style, {height: "23px", minWidth: "90px", padding: "0 8px"});
+      const bar = doc.createElement("div");
+      Object.assign(bar.style, {display: "flex", justifyContent: "flex-end", padding: "4px 8px 6px",
+        borderTop: "1px solid #808080", boxShadow: "inset 0 1px #fff"});
+      bar.append(button);
+      dialog.append(bar);
+    } else {
+      Object.assign(title.style, {display: "flex", alignItems: "center", justifyContent: "space-between"});
+      Object.assign(button.style, {font: "inherit", minHeight: "1.75rem"});
+      title.append(button);
+    }
   }
   const general = doc.getElementById("house-options-form");
   for (const {name, text, rect} of PHOTO_DIALOG.controls) {
@@ -301,6 +334,7 @@ function photoDialog(doc, book, download, canSave) {
       node.height = Math.round(h);
       node.setAttribute("role", "img");
       node.setAttribute("aria-label", "The photo");
+      if (classic) node.className = "nd-sunken";
     } else if (name === "background" || name === "autoSave") {
       node = doc.createElement("label");
       const box = doc.createElement("input");
@@ -314,6 +348,7 @@ function photoDialog(doc, book, download, canSave) {
       node = doc.createElement("button");
       node.type = "button";
       node.textContent = text;
+      if (classic) node.className = name === "another" ? "nd-push nd-default" : "nd-push";
       if (name === "another") node.autofocus = true;
       Object.assign(node.style, {font: "inherit", padding: "0", whiteSpace: name === "frame" ? "normal" : "nowrap"});
       if (name === "book") node.disabled = !book;
@@ -360,7 +395,16 @@ function photoDialog(doc, book, download, canSave) {
   back.type = "button";
   back.textContent = "Back to photo";
   back.addEventListener("click", () => help.close());
-  help.append(back);
+  if (classic) {
+    const footer = doc.createElement("div");
+    footer.className = "house-dialog-footer";
+    footer.append(back);
+    help.append(footer);
+    classicFlowDialog(help, {heading, closeLabel: "Close window", buttons: [back], width: 400});
+    back.classList.add("nd-default");
+  } else {
+    help.append(back);
+  }
   doc.body.append(dialog, help);
   return {dialog, ...parts, topic: help, fit};
 }
@@ -369,13 +413,17 @@ function photoDialog(doc, book, download, canSave) {
 // Keep the filename usable by File Manager and start the download on submit.
 export function saveBitmapAs(doc, bytes, download, {caption, suggested, updated}) {
   if (doc.getElementById("babyz-save-bitmap")) throw new Error("Finish naming the other photo first.");
+  const classic = Boolean(doc.defaultView?.CSSStyleSheet && Array.isArray(doc.adoptedStyleSheets));
   const dialog = doc.createElement("dialog"), title = doc.createElement("h2"), form = doc.createElement("form");
   dialog.id = "babyz-save-bitmap";
   dialog.className = "house-panel";
   title.textContent = caption;
   dialog.setAttribute("aria-label", title.textContent);
   const label = doc.createElement("label"), input = doc.createElement("input");
-  label.append("File name", input);
+  label.className = "house-field";
+  const labelText = doc.createElement("span");
+  labelText.textContent = "File name";
+  label.append(labelText, input);
   input.autofocus = true;
   input.maxLength = PHOTO_NAME_LIMIT;
   let edited = false;
@@ -391,8 +439,18 @@ export function saveBitmapAs(doc, bytes, download, {caption, suggested, updated}
   save.textContent = "Download";
   cancel.type = "button";
   cancel.textContent = "Cancel";
-  form.append(label, note, status, save, cancel);
-  dialog.append(title, form);
+  if (classic) {
+    const footer = doc.createElement("div");
+    footer.className = "house-dialog-footer";
+    footer.append(save, cancel);
+    form.append(label, note, status, footer);
+    dialog.append(title, form);
+    classicFlowDialog(dialog, {heading: title, closeLabel: "Close window", buttons: [save, cancel], edits: [input], width: 360});
+    save.classList.add("nd-default");
+  } else {
+    form.append(label, note, status, save, cancel);
+    dialog.append(title, form);
+  }
   doc.body.append(dialog);
   const File = doc.defaultView?.File ?? globalThis.File;
   return new Promise(resolve => {
@@ -691,6 +749,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
       }
     });
     made.cancel.addEventListener("click", () => { if (!busy) close(); });
+    made.closeBox?.addEventListener("click", () => { if (!busy) close(); });
     made.dialog.addEventListener("keydown", event => {
       if (!busy && event.key === "Escape") close();
     });
