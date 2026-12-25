@@ -535,6 +535,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   try{return await resetBrowserGame({scope,storage:optionStorage,offlineDefault:uiConfiguration.preventOfflineNeglect!==false,desktopFetch:view.__REFRAMED_DESKTOP_RESOURCES__===true?view.fetch.bind(view):null,indexedDB:view.indexedDB,close:()=>closeGame(null,{reset:true}),reload:()=>view.location.reload()});}
   catch(reason){gameStatus.show(t('reset.failed',{message:reason.message}),'alert');throw reason;}
  }
+ let desktopUpdate=null;
  function syncFileControls(){
   for(const node of page.querySelectorAll('[data-port-command]')){
    const kind=node.dataset.portCommand;if(!['save','backup','restore'].includes(kind))continue;
@@ -542,6 +543,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    node.disabled=!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||(kind==='save'?phase!=='playing':!BACKUP_PHASES.includes(phase));
   }
   syncFileIcons();
+  desktopUpdate?.sync();
  }
  // Native menus may be constructed in the worker and mounted after controls().
  // Update their real command nodes; there is no hidden external Save button.
@@ -551,8 +553,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // A port window open before Run (Local Files, the Picture Gallery) covers the Run button, as it does on a desktop, where
  // it lies above it; on a phone the game area is a layer of its own under the button, so the button steps aside.
  const coverStart=()=>{start.style.visibility=workspace.querySelector(':scope > [data-browser-options]')?'hidden':'';};
- let desktopUpdate=null;
- const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncFileControls();syncProgress();coverStart();desktopUpdate?.sync();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
+ const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncFileControls();syncProgress();coverStart();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
  function controls(){
   if(phase!=='playing'){mobileControls.releaseArrows();mobileControls.setArrows(false);}
   idleMenu.hidden=!['idle','closed'].includes(phase);idleMenu.style.display=idleMenu.hidden?'none':'flex';
@@ -560,7 +561,6 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   // The touch bar shows or hides before its file icons are synced: moving them refits the page, which measures the bar.
   touchControls.hidden=phase!=='playing';
   syncFileControls();
-  desktopUpdate?.sync();
   overlay.style.display=start.hidden&&progress.hidden?'none':'flex';syncRateOverlay();
  }
  // Startup phases sit at the bottom of the game area so the original splash
