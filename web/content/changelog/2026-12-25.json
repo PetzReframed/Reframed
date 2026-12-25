@@ -33,8 +33,12 @@
       "message": "The AI Asset Editor now saves workbench sessions automatically so closing the editor or restarting MCP keeps your last session's drafts intact. Use the collapsible Sessions list to create, switch, rename or delete sessions, each with its own Recycle Bin. Multi-select drafts and Recycle Bin items with Ctrl/Shift-click, Ctrl+A or Select All to Save, Discard, Restore, Delete or Empty Bin, or manage sessions and the Recycle Bin over MCP."
     },
     {
+      "type": "tweak",
+      "message": "Don't Show The Happy Pet Certificate in General Options is now ticked by default. Your Petz still earn the Happy Pet Certificate and keep it in their Petz Profile, without its window and music stopping your game. Untick the box in Options > General Options > Gameplay to show it again."
+    },
+    {
       "type": "add",
-      "message": "Tools > Toy Case now has Always unlock all Toyz, checked by default so every enabled toy is ready in the Carrying Case right away. While checked, the individual Case toy settings are greyed out. Clear the box at any time to restore your saved Case toys and locks and manage them manually."
+      "message": "Babyz Reframed desktop installers are now published for Windows, macOS and Linux alongside Petz and Oddballz, with built-in Voice Rec support, automatic update checks and Online Options."
     }
   ]
 }

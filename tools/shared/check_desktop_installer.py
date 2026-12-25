@@ -18,6 +18,7 @@ else:
 GAMES = {
     'petz': 'petz-reframed',
     'oddballz': 'oddballz-reframed',
+    'babyz': 'babyz-reframed',
 }
 
 
@@ -113,14 +114,18 @@ def verify_windows_uninstall(game, exe, directory, release):
     verify_nsis_controls(script)
     identifier = f'org.reframed.{game}'
     profile = local / identifier
-    folder = Path('Adopted Petz/retention.pet' if game == 'petz' else 'Eggz/retention.egg')
-    resource = Path('resources') / game / folder
     retained = {
-        exe.parent / resource: b'installation resource',
-        profile / resource: b'per-user resource',
         profile / 'EBWebView' / 'retention-check': b'webview profile',
         Path(os.environ['APPDATA']) / identifier / 'retention-check': b'roaming profile',
     }
+    resource_folder = {
+        'petz': Path('Adopted Petz/retention.pet'),
+        'oddballz': Path('Eggz/retention.egg'),
+    }.get(game)
+    if resource_folder is not None:
+        resource = Path('resources') / game / resource_folder
+        retained[exe.parent / resource] = b'installation resource'
+        retained[profile / resource] = b'per-user resource'
     for path, content in retained.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open('xb') as stream:
@@ -161,7 +166,7 @@ def verify(game, platform, target, output, updater_config=None, *, check_windows
                 if saver.parent != exe.parent or not filecmp.cmp(exe, saver, shallow=False):
                     raise ValueError('The Petz screen saver must use the installed desktop executable beside its payload')
             elif list(installed.rglob('*.scr')):
-                raise ValueError('Unexpected screen saver in the Oddballz installer')
+                raise ValueError(f'Unexpected screen saver in the {game} installer')
             run(exe, *smoke)
             if game == 'petz':
                 run(Path(sys.executable), Path(__file__).with_name('check_windows_overlay.py'), exe, timeout=120)

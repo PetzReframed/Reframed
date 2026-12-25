@@ -181,7 +181,10 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     label.append(box, name);
     options.append(label);
     choices.push(box);
-    form.closest("details").hidden = false;
+    const details = form.closest?.("details");
+    if (details) details.hidden = false;
+    const opener = doc.getElementById?.("house-playmates-open");
+    if (opener) opener.disabled = false;
     refresh();
   }
   const checked = () => choices.filter(box => box.checked).map(box => box.value);

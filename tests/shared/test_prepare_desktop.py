@@ -9,6 +9,7 @@ from server.petz import voice_engine
 from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
 from server.petz.runtime_assets import WIDESCREEN_FILES, export_runtime_assets
+from tests.babyz.test_desktop_payload import make_stock_house
 from tests.petz import test_runtime_assets
 from tools.shared.prepare_desktop import prepare_desktop
 
@@ -74,6 +75,7 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertTrue(config['desktopStorage'])
             self.assertEqual(config['roomSet'], 'restored')
             self.assertEqual((config['maxPets'], config['maxPetsCap']), (50, 100))
+            self.assertTrue(config['hideHappyPetCertificate'])
             self.assertEqual(config['rehoming'], {'enabled': True, 'maxPetBytes': 262144,
                                                   'visitSeconds': 60, 'nameFilter': True})
             self.assertFalse((out / 'api/rehoming').exists(), 'listings are served live by the desktop application')
@@ -140,3 +142,62 @@ class PrepareDesktopTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'integrity mismatch'):
                 prepare_desktop('oddballz', root / 'web', root / 'invalid', oddballz_bundle=bundle)
             self.assertFalse((root / 'invalid').exists())
+
+    def test_babyz_from_combined_and_standalone_house_and_all_games_export(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            build, _, _ = make_image(root / 'web', revision='new URL("./worker.js",import.meta.url)', oddballz=True)
+            fixtures = test_runtime_assets.RuntimeAssetsTests()
+            fixtures.fixture(root / 'source')
+            fixtures.oddballz_fixture(root / 'oddballz')
+            house = root / 'house'
+            make_stock_house(house)
+            export_runtime_assets(root / 'source', root / 'assets', root / 'oddballz', babyz_house=house)
+
+            def contents(folder):
+                return {p.relative_to(folder): p.read_bytes() for p in folder.rglob('*') if p.is_file()}
+
+            out = root / 'babyz'
+            prepare_desktop('babyz', root / 'web', out, assets=root / 'assets')
+            self.assertTrue((out / 'babyz/index.html').is_file())
+            self.assertTrue((out / 'shared/browser-babyz-desktop.js').is_file())
+            self.assertTrue((out / 'shared/browser-i18n.js').read_text(encoding='utf-8').startswith('const english=JSON.parse('))
+            self.assertTrue((out / 'api/voice-engine').is_file())
+            self.assertFalse((out / 'releases').exists())
+            self.assertFalse((out / 'api/native-application').exists())
+            self.assertFalse((out / 'api/oddballz').exists())
+            config = json.loads((out / 'api/runtime-config').read_bytes())
+            self.assertEqual(config['buildId'], build)
+            self.assertTrue(config['desktopStorage'])
+            self.assertNotIn('rehoming', config)
+            self.assertNotIn('oddballzMaxCreatures', config)
+
+            standalone = root / 'babyz-standalone'
+            prepare_desktop('babyz', None, standalone, babyz_house=house)
+            standalone_config = json.loads((standalone / 'api/runtime-config').read_bytes())
+            self.assertEqual(len(standalone_config['buildId']), 64)
+            self.assertTrue(standalone_config['desktopStorage'])
+            self.assertEqual(
+                {k: v for k, v in contents(standalone).items() if k != Path('api/runtime-config')},
+                {k: v for k, v in contents(out).items() if k != Path('api/runtime-config')},
+            )
+
+            combined = root / 'all'
+            with patch('tools.shared.prepare_desktop.WebReleases', wraps=WebReleases) as validation:
+                prepare_desktop('all', root / 'web', combined, assets=root / 'assets')
+            validation.assert_called_once_with(root / 'web')
+            petz = root / 'petz'
+            oddballz = root / 'oddballz-only'
+            prepare_desktop('petz', root / 'web', petz, assets=root / 'assets')
+            prepare_desktop('oddballz', root / 'web', oddballz, assets=root / 'assets')
+            self.assertEqual(contents(combined / 'petz'), contents(petz))
+            self.assertEqual(contents(combined / 'oddballz'), contents(oddballz))
+            self.assertEqual(contents(combined / 'babyz'), contents(out))
+
+            with self.assertRaisesRegex(ValueError, 'Standalone Babyz house'):
+                prepare_desktop('petz', root / 'web', root / 'bad-source', babyz_house=house)
+
+            export_runtime_assets(root / 'source', root / 'assets-no-babyz', root / 'oddballz')
+            with self.assertRaisesRegex(ValueError, 'no Babyz house'):
+                prepare_desktop('all', root / 'web', root / 'missing-babyz', assets=root / 'assets-no-babyz')
+            self.assertFalse((root / 'missing-babyz').exists())

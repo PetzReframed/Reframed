@@ -85,11 +85,15 @@ def image_tests(root=ROOT, changed_tests=frozenset()):
     return found
 
 
+def is_test_path(path):
+    return path.startswith('tests/') or bool(re.fullmatch(r'deploy/test_[^/]+\.py', path))
+
+
 def affects_image(paths, needed_tests=None):
     """Return a changed image input, checking test dependencies only if no other path requires the job."""
     tests = []
     for path in paths:
-        if path.startswith('tests/') or re.fullmatch(r'deploy/test_[^/]+\.py', path):
+        if is_test_path(path):
             tests.append(path)
         elif path not in UNRELATED and path not in UNRELATED_WORKFLOWS and not path.startswith(UNRELATED_FOLDERS):
             return path
@@ -100,6 +104,31 @@ def affects_image(paths, needed_tests=None):
     return next((path for path in tests if path in needed_tests), None)
 
 
+def latest_published_commit(root=ROOT):
+    """Return (published_sha, head_sha) for the newest desktop-<sha> ancestor of HEAD, or None."""
+    head = subprocess.check_output(['git', 'rev-parse', '--verify', 'HEAD^{commit}'], cwd=root).decode('utf-8').strip()
+    if not re.fullmatch(r'[0-9a-f]{40}', head):
+        return None
+    listing = subprocess.check_output(
+        ['git', 'for-each-ref', '--merged', head,
+         '--format=%(refname:short)%00%(*objectname)%00%(objectname)', 'refs/tags/desktop-*'],
+        cwd=root,
+    ).decode('utf-8')
+    published = set()
+    for line in listing.splitlines():
+        name, peeled, target = line.split('\0', 2)
+        sha = peeled or target
+        if name == 'desktop-' + sha and re.fullmatch(r'[0-9a-f]{40}', sha):
+            published.add(sha)
+    if not published:
+        return None
+    if head in published:
+        return head, head
+    history = subprocess.check_output(['git', 'rev-list', '--topo-order', head], cwd=root).decode('utf-8').splitlines()
+    base = next((sha for sha in history if sha in published), None)
+    return (base, head) if base else None
+
+
 def changed_paths(event, root=ROOT):
     """List changed paths, or return None when a complete image build is required."""
     request = event.get('pull_request')
@@ -108,6 +137,12 @@ def changed_paths(event, root=ROOT):
         comparison = '...'
     elif event.get('ref', '').startswith('refs/heads/') and 'before' in event and 'after' in event:
         base, head = event['before'], event['after']
+        comparison = '..'
+    elif 'schedule' in event:
+        commits = latest_published_commit(root)
+        if commits is None:
+            return None
+        base, head = commits
         comparison = '..'
     else:
         # Manual builds and release tags must work even when their commit already has an image.
@@ -136,7 +171,11 @@ def main(argv=None):
             for name in paths
         )
         if args.checkout_only:
-            print('true' if docs_only else 'false')
+            if 'schedule' in event:
+                skip = paths is not None and not any(is_test_path(name) for name in paths) and affects_image(paths) is None
+            else:
+                skip = docs_only
+            print('true' if skip else 'false')
             return 0
         if paths is None:
             reason = 'no comparable change range for this event'

@@ -39,9 +39,40 @@ fn digest_hex(digest: &[u8]) -> String {
     text
 }
 
+fn game_identity(identifier: &str) -> Option<(u16, &'static str, &'static str, &'static str)> {
+    match identifier {
+        "org.reframed.petz" => Some((47551, "/petz/", "petz", "Petz-Reframed")),
+        "org.reframed.oddballz" => Some((47552, "/oddballz/", "oddballz", "Oddballz-Reframed")),
+        "org.reframed.babyz" => Some((47553, "/babyz/", "babyz", "Babyz-Reframed")),
+        _ => None,
+    }
+}
+
 #[test]
 fn digest_hex_preserves_leading_zeroes_and_lowercase() {
     assert_eq!(digest_hex(&[0, 10, 16, 255]), "000a10ff");
+}
+
+#[test]
+fn game_identity_maps_each_desktop_bundle_to_its_origin_port_and_label() {
+    assert_eq!(game_identity("org.reframed.petz"), Some((47551, "/petz/", "petz", "Petz-Reframed")));
+    assert_eq!(game_identity("org.reframed.oddballz"), Some((47552, "/oddballz/", "oddballz", "Oddballz-Reframed")));
+    assert_eq!(game_identity("org.reframed.babyz"), Some((47553, "/babyz/", "babyz", "Babyz-Reframed")));
+    assert_eq!(game_identity("org.reframed.other"), None);
+}
+
+#[test]
+fn server_headers_set_json_module_and_flac_content_types() {
+    for (path, expected) in [
+        ("/content/ui-en.json", "application/json"),
+        ("/babyz/assets/song.flac", "audio/flac"),
+        ("/shared/browser-babyz-desktop.js", "text/javascript"),
+        ("/babyz/assets/storage.mjs", "text/javascript"),
+    ] {
+        let mut response = Response::new(Body::empty());
+        server_headers(&mut response, path);
+        assert_eq!(response.headers().get(header::CONTENT_TYPE).unwrap(), expected, "{path}");
+    }
 }
 
 fn server_headers(response: &mut Response, path: &str) {
@@ -56,9 +87,11 @@ fn server_headers(response: &mut Response, path: &str) {
     let content_type = match path {
         "/api/health" | "/api/runtime-config" | "/api/native-help" |
         "/api/voice-engine" | "/api/voice-vocabulary" | "/api/rehoming/pets" => "application/json",
+        p if p.ends_with(".json") => "application/json",
         p if p.ends_with(".wasm") => "application/wasm",
         p if p.ends_with(".js") || p.ends_with(".mjs") => "text/javascript",
         p if p.ends_with(".jxl") => "image/jxl",
+        p if p.ends_with(".flac") => "audio/flac",
         _ => return,
     };
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
@@ -87,11 +120,8 @@ fn main() {
                     .map_err(|error| io::Error::other(error.to_string()))?;
             }
         }
-        let (port, entry, game, label) = match app.config().identifier.as_str() {
-            "org.reframed.petz" => (47551, "/petz/", "petz", "Petz-Reframed"),
-            "org.reframed.oddballz" => (47552, "/oddballz/", "oddballz", "Oddballz-Reframed"),
-            other => return Err(io::Error::other(format!("Unknown game identifier {other}")).into()),
-        };
+        let (port, entry, game, label) = game_identity(app.config().identifier.as_str())
+            .ok_or_else(|| io::Error::other(format!("Unknown game identifier {}", app.config().identifier)))?;
         let probe_profile = if saver_probe || (cfg!(windows) && overlay_smoke) {
             let path = std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").map(std::path::PathBuf::from)
                 .filter(|path| path.is_absolute());
@@ -156,9 +186,13 @@ fn main() {
                 (StatusCode::NO_CONTENT, String::new())
             }));
         }
-        let scratch = if let Some(profile) = &probe_profile { Some(profile.join("test-resources")) }
-            else if smoke { Some(app.path().app_cache_dir()?.join("installer-smoke")) } else { None };
-        let routes = resources::serve(routes, app.handle(), game, &origin, scratch.as_deref())?;
+        let routes = if game == "babyz" {
+            routes
+        } else {
+            let scratch = if let Some(profile) = &probe_profile { Some(profile.join("test-resources")) }
+                else if smoke { Some(app.path().app_cache_dir()?.join("installer-smoke")) } else { None };
+            resources::serve(routes, app.handle(), game, &origin, scratch.as_deref())?
+        };
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
         let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
         let editor_enabled = game == "petz" && !overlay_smoke && !saver_probe;
@@ -166,9 +200,9 @@ fn main() {
         let editor_enabled = editor_enabled && saver.is_none();
         let routes = if editor_enabled { asset_editor::serve(routes, &origin) } else { routes };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
-        // Send report goes to the server chosen in Online Options, in both games.
-        let routes = if !smoke { reports::serve(routes, &origin) } else { routes };
-        let routes = if game == "petz" {
+        // Send report goes to the server chosen in Online Options in Petz and Oddballz.
+        let routes = if !smoke && game != "babyz" { reports::serve(routes, &origin) } else { routes };
+        let routes = if matches!(game, "petz" | "babyz") {
             let cache = probe_profile.clone().unwrap_or(app.path().app_cache_dir()?);
             voice::serve(routes, &root, cache.join("voice-packages"), &origin)?
         } else { routes };
@@ -228,13 +262,13 @@ fn main() {
         let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
             .initialization_script("window.__REFRAMED_DESKTOP__ = true;")
-            .initialization_script("window.__REFRAMED_DESKTOP_RESOURCES__ = true;")
             .incognito(smoke && probe_profile.is_none())
             .on_navigation(move |url| {
-                // The Web menu's links, which both games' menu bars have (web/shared/browser-application-menu-platform.js).
+                // External project links shown in the Web menus and Babyz on the Web.
                 if matches!(url.as_str(),
                     "https://reframed.petzonline.party/" |
                     "https://github.com/PetzReframed/Reframed" |
+                    "https://github.com/PetzReframed/Reframed/tree/main/docs/babyz" |
                     "https://discord.com/invite/6YS8SAqZsV"
                 ) {
                     if let Err(error) = open::that_detached(url.as_str()) {
@@ -347,6 +381,9 @@ fn main() {
                     }
                 }
             });
+        if game != "babyz" {
+            window = window.initialization_script("window.__REFRAMED_DESKTOP_RESOURCES__ = true;");
+        }
         #[cfg(target_os = "macos")]
         { window = window.initialization_script(dialog::webview_script(&origin)); }
         if game == "petz" {
@@ -366,6 +403,17 @@ fn main() {
                 .initialization_script("window.__REFRAMED_DESKTOP_PETZ__ = true; window.__REFRAMED_PETZ_MENU_RESIZE__ = true; window.__REFRAMED_PETZ_ROOM_RESIZE__ = true; window.__REFRAMED_PETZ_PLAYPEN_WINDOW__ = true;");
         } else {
             window = window.inner_size(1280.0, 800.0);
+            if game == "babyz" {
+                window = window.initialization_script(
+                    "if (window === window.top && location.pathname === '/babyz/') {\
+                     window.addEventListener('DOMContentLoaded', () => {\
+                     void import(location.origin + '/shared/browser-babyz-desktop.js')\
+                     .then(({bindBabyzDesktop}) => bindBabyzDesktop(document, {win: window}))\
+                     .catch(error => console.error('Babyz desktop controls could not be bound:', error));\
+                     }, {once: true});\
+                     }",
+                );
+            }
         }
         if smoke && !overlay_smoke && !saver_probe {
             window = window.initialization_script(include_str!("smoke.js"));
@@ -393,16 +441,16 @@ fn main() {
         }
         #[cfg(target_os = "macos")]
         if game == "petz" { desktop_fullscreen::watch_space_transition(&main_window, mac_overlay); }
-        if game == "oddballz" && !smoke {
+        if matches!(game, "oddballz" | "babyz") && !smoke {
             let game_app = app.handle().clone();
             let close_request = format!("if (window.dispatchEvent(new Event('reframed-close-request', {{cancelable:true}}))) location.assign('{origin}/__desktop/close')");
             main_window.on_window_event(move |event| {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     if let Some(window) = game_app.get_webview_window("main") {
-                        // Before the menu binds there is no live playpen to save.
+                        // Before the page binds there is no active visit to save.
                         api.prevent_close();
                         if let Err(error) = window.eval(&close_request) {
-                            eprintln!("Could not request the final Oddballz checkpoint: {error}");
+                            eprintln!("Could not request the final {game} checkpoint: {error}");
                         }
                     }
                 }

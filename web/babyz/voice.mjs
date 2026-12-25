@@ -9,8 +9,16 @@
 // its text and its concept's number and name, and the start and end of a loud sound without a word the event
 // babyz-voice-sound. The baby's entry playback reacts to both (web/babyz/entry-playback.mjs).
 // The engine runs only from the game server, so the button stays hidden on a page opened from disk or another server.
+import {classicFlowDialog} from "../shared/browser-classic-dialog-layout.js";
 import {BABYZ_VOICE_KEY} from "./storage.mjs";
 import {knowsWord, topicWord} from "./speech.mjs";
+
+const panelOpen = node => Boolean(node && (node.open || node.matches?.(":popover-open")));
+const closePanel = node => {
+  if (!node) return;
+  if (node.open && typeof node.close === "function") node.close();
+  else if (node.matches?.(":popover-open")) node.hidePopover();
+};
 
 // The player's lines of the page.
 const HEARD = text => `Heard “${text}”.`;
@@ -120,7 +128,7 @@ function bindCalls(doc, voiceOptions) {
   const panel = doc.getElementById("house-speech");
   if (!calls || !panel) return;
   function show() {
-    if (!panel.matches(":popover-open")) return;
+    if (!panelOpen(panel)) return;
     const listeners = voiceListeners(doc);
     calls.hidden = !listeners.length;
     calls.replaceChildren(...listeners.map(({id, text}) => {
@@ -184,6 +192,14 @@ function microphonePractice(doc, words, state) {
   done.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => dialog.remove());
   dialog.append(title, prompt, result, another, done);
+  if (doc.defaultView?.CSSStyleSheet && Array.isArray(doc.adoptedStyleSheets)) {
+    const footer = doc.createElement("div");
+    footer.className = "house-dialog-footer";
+    footer.append(another, done);
+    dialog.append(footer);
+    classicFlowDialog(dialog, {heading: title, closeLabel: "Close window", buttons: [another, done], width: 340});
+    done.classList.add("nd-default");
+  }
   doc.body.append(dialog);
   dialog.showModal();
   function hear(ids) {
@@ -220,7 +236,7 @@ function bindPractice(doc, select) {
   const audience = doc.getElementById("babyz-say-to"), babies = new Map();
   const yes = doc.getElementById("babyz-say-yes"), no = doc.getElementById("babyz-say-no");
   function update() {
-    if (!panel.matches(":popover-open")) return;
+    if (!panelOpen(panel)) return;
     const index = Number(select.value);
     const lines = [];
     let waiting = 0;
@@ -407,9 +423,8 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
     if (event.detail === 0 && handFree()) void press();
   });
   doc.getElementById("babyz-voice-options").addEventListener("click", () => {
-    // The menu is in the browser's top layer, above the settings panel.
-    const menu = doc.getElementById("house-speech");
-    if (menu?.matches(":popover-open")) menu.hidePopover();
+    // Close the Speak to Baby panel so the Voice Commands window stands clearly on top.
+    closePanel(doc.getElementById("house-speech"));
     panel.open();
   });
   doc.addEventListener("babyz-voice-word", event => {
@@ -418,6 +433,8 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
   voice.subscribe(render);
   button.hidden = false;
   line.hidden = false;
+  const menuCommand = doc.getElementById("house-voice-commands-open");
+  if (menuCommand) menuCommand.hidden = false;
   render();
   return voice;
 }
