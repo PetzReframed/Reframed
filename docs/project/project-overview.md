@@ -10,7 +10,7 @@ Reframed brings PF.Magic’s virtual pet games to modern browsers and desktops.
 
 [Oddballz](../oddballz/README.md) covers the seven retail creatures and six downloadable eggs. Its [scope and assets](../oddballz/scope-and-assets.md#scope) explain which editions and features the port covers.
 
-[Babyz](../babyz/README.md) is in development. The [optional stock house](../babyz/assets.md#offer-the-house-in-the-game-chooser) has seven playable rooms and keeps adopted babies in the browser.
+[Babyz](../babyz/README.md) offers all seven rooms of the house in the browser, with single, twin and imported `.baby` adoptions, group play for up to three babies, voice controls, records and Baby Books.
 
 ## Petz compatibility
 
@@ -18,7 +18,7 @@ Simulation, drawing and saves run on the player’s device. The compatibility ta
 
 ## Run locally
 
-See [local setup](../setup/assets-and-running.md) for the server and game resources. The [game chooser](https://reframed.petzonline.party/games) offers browser play and desktop downloads for Petz 5 and Oddballz.
+See [local setup](../setup/assets-and-running.md) for the server and game resources. The [game chooser](https://reframed.petzonline.party/games) offers browser play for Petz 5, Oddballz and Babyz, along with desktop downloads for Petz 5 and Oddballz.
 
 ## Project structure
 

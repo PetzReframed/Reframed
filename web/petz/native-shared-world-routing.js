@@ -157,6 +157,7 @@ const DONE_TASK = Object.freeze({
   return(value) { return { value, done: true }; },
   [Symbol.iterator]() { return this; },
 });
+export function isNativeDoneTask(value) { return value === DONE_TASK; }
 function toSyncTask(value) {
   if (value === undefined) return DONE_TASK;
   if (value !== null && typeof value === 'object' && typeof value.next === 'function' && typeof value.throw === 'function') return value;
@@ -175,7 +176,7 @@ const signed = value => {
 };
 
 export function createNativeSharedWorldRouting(world, memory, { moduleRegistry = createNativeResourceModuleRegistry() } = {}) {
-  const factories = new WeakMap(), roots = new WeakMap(), hosts = new WeakMap(), actors = new WeakMap(), hostOwners = new WeakMap();
+  const factories = new WeakMap(), roots = new WeakMap(), hosts = new WeakMap(), actors = new WeakMap(), hostOwners = new WeakMap(), spriteUpdateDispatch = new WeakMap();
   const sharedOperations=new Map();
   // One world update serves the hosts below: building it reads and changes
   // nothing, and it keeps no state between calls.
@@ -253,92 +254,97 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
   }
   function dispatchWorldSpriteUpdateBody(actor, host, slot, capturedTable) {
       own(actor); own(host);
-      // Sprite_Util Host5bbdec and Snow GoalUtil Host8944 retain Alpo input/history/update.
-      if(capturedTable===NATIVE_UTILITY_SPRITE_VTABLES.update||isNativeSnowSceneGoalUtilityHostTable(capturedTable)){
-        embeddedOwner(actor,host);
-        if(slot===0)return runNativeAlpoInputPhase(actor,world,syncPhase(),toyUpdateVirtuals());
-        if(slot===4)return runNativeAlpoHistoryPhase(actor,world,syncPhase());
-        if(slot===8)return createNativePetUpdate(actor,world,taskPhase()).runAlpoUpdateTask();
-        return fail('Utility update phase0/4/8');
+      const cached = capturedTable && typeof capturedTable === 'object' ? spriteUpdateDispatch.get(capturedTable) : undefined;
+      if (cached !== undefined) return cached(actor, host, slot, capturedTable);
+      return dispatchWorldSpriteUpdateSlow(actor, host, slot, capturedTable);
+  }
+  function dispatchWorldSpriteUpdateSlow(actor, host, slot, capturedTable) {
+      let handler;
+      if (nativeWeatherUpdateHostKind(capturedTable)) {
+        handler = (a, h, s, t) => { embeddedOwner(a, h); return (weatherUpdateModule??=createNativeWeatherUpdate(world,syncPhase())).invoke(a, t, s); };
+      } else if (capturedTable===NATIVE_UTILITY_SPRITE_VTABLES.update||isNativeSnowSceneGoalUtilityHostTable(capturedTable)) {
+        // Sprite_Util Host5bbdec and Snow GoalUtil Host8944 retain Alpo input/history/update.
+        handler = (a, h, s) => {
+          embeddedOwner(a, h);
+          if(s===0)return runNativeAlpoInputPhase(a,world,syncPhase(),toyUpdateVirtuals());
+          if(s===4)return runNativeAlpoHistoryPhase(a,world,syncPhase());
+          if(s===8)return createNativePetUpdate(a,world,taskPhase()).runAlpoUpdateTask();
+          return fail('Utility update phase0/4/8');
+        };
+      } else if (capturedTable===NATIVE_MOUSE_SPRITE_TABLES.host) {
+        handler = (a, h, s) => {
+          embeddedOwner(a, h);
+          if(s===0)return (mouseInput??=createNativeMouseInput(world,syncPhase())).run(a);
+          if(s===4)return runNativeAlpoHistoryPhase(a,world,syncPhase());
+          if(s===8)return (mouseUpdate??=createNativeMouseUpdate(world,syncPhase())).run(a);
+          return fail('Mouse update phase0/4/8');
+        };
+      } else if (capturedTable===NATIVE_FOOTPRINT_TABLES.host) {
+        handler = (a, h, s, t) => { embeddedOwner(a, h); return (footprint??=createNativeFootprint(world,syncPhase())).phase(a, t, s); };
+      } else if (capturedTable===NATIVE_BANNER_SPRITE_TABLES.host) {
+        handler = (a, h, s, t) => { embeddedOwner(a, h); return (bannerPhases??=createNativeBannerPhases(world,syncPhase())).invoke(a, t, s); };
+      } else if (capturedTable===NATIVE_CURSOR_TABLES.update) {
+        handler = (a, h, s, t) => { embeddedOwner(a, h); return (cursorUpdate??=createNativeCursorUpdate(world,syncPhase())).invoke(a, t, s); };
+      } else if (capturedTable===NATIVE_DOOR_TABLES.update) {
+        handler = (a, h, s, t) => { embeddedOwner(a, h); return (doorUpdate??=createNativeDoorUpdate(world,syncPhase())).invoke(a, t, s); };
+      } else if (capturedTable===NATIVE_HART_TABLES.host) {
+        // Sprite_Hart Host 5bb3a4: RunClicks 4e8740, RunAlways 4a7500, RunUpdate 4e8a80.
+        handler = (a, h, s, t) => { embeddedOwner(a, h); return (hartUpdate??=createNativeHartUpdate(world,syncPhase())).invoke(a, t, s); };
+      } else if (capturedTable===NATIVE_ADOPTION_SPRITE_TABLES.update) {
+        handler = (a, h, s, t) => { embeddedOwner(a, h); return (adoptionSpriteUpdate??=createNativeAdoptionSpriteUpdate(world,syncPhase())).invoke(a, t, s); };
+      } else {
+        const edibleKind = nativeStarterToyHostKind(capturedTable);
+        if (edibleKind) {
+          handler = (a, h, s) => {
+            embeddedOwner(a, h);
+            if(s===8&&edibleKind==='autoroll')return (autoRollingBall??=createNativeAutoRollingBall(world,toyUpdateVirtuals())).runUpdate(a,syncPhase()); //module Host +8 100014f0
+            if(s===8&&edibleKind==='dirt')return (spriteDirt??=createNativeSpriteDirt(world)).runUpdate(a);
+            if(s===8){const update=milkUpdate??=createNativeMilkUpdate(world,syncPhase());return edibleKind==='milk'?update.run(a):update.runEdible(a);}
+            if(s!==0&&s!==4)fail('Host phase0/4/8');
+            return s===0?runNativeAlpoInputPhase(a,world,syncPhase(),toyUpdateVirtuals()):runNativeAlpoHistoryPhase(a,world,syncPhase());
+          };
+        } else {
+          const ballKind = nativeAdoptionBallHostKind(capturedTable);
+          if (ballKind) {
+            handler = ballKind === 'snwb'
+              ? (a, h, s, t) => { embeddedOwner(a, h); return (adoptionBallTaskUpdate??=createNativeAdoptionBallUpdate(world,taskPhase())).invokeTask(a, t, s); }
+              : (a, h, s, t) => { embeddedOwner(a, h); return (adoptionBallUpdate??=createNativeAdoptionBallUpdate(world,syncPhase())).invoke(a, t, s); };
+          } else if (capturedTable===NATIVE_CASE_TABLES.host) {
+            handler = (a, h, s, t) => { embeddedOwner(a, h); return (casePhases??=createNativeCasePhases(world,syncPhase())).invokeHost(a, t, s); };
+          } else if (capturedTable===NATIVE_LAIR_TABLES.host) {
+            handler = (a, h, s, t) => { embeddedOwner(a, h); return (lairPhases??=createNativeLairPhases(world,syncPhase())).invokeHost(a, t, s); };
+          } else if (isNativeEnchantedBoxHostTable(capturedTable)) {
+            handler = (a, h, s) => {
+              embeddedOwner(a, h);
+              if(s===0)return (enchantedBoxInput??=createNativeEnchantedBoxInput(world,taskPhase())).runClicksTask(a);
+              if(s===4)return runNativeAlpoHistoryPhase(a,world,syncPhase());
+              if(s===8)return (enchantedBoxPhases??=createNativeEnchantedBoxPhases(world,taskPhase())).updateTask(a);
+              return fail('Enchanted Box unrecovered Host phase');
+            };
+          } else if (isNativeKitchenCabinetHostTable(capturedTable)) {
+            handler = (a, h, s, t) => { embeddedOwner(a, h); return (kitchenCabinet??=createNativeKitchenCabinet(world)).hostTask(a, t, s, taskPhase()); }; //Sprite_Cabn Host 5ba1f0: 4df870/4a7500/4dfa60
+          } else if (nativeKitchenPropHostKind(capturedTable)) {
+            handler = (a, h, s, t) => { embeddedOwner(a, h); return (kitchenPropPhases??=createNativeKitchenPropPhases(world,taskPhase())).invokeHostTask(a, t, s); };
+          } else if (nativeNurseryPropHostKind(capturedTable)) {
+            handler = (a, h, s, t) => { embeddedOwner(a, h); return (nurseryPropPhases??=createNativeNurseryPropPhases(world,taskPhase())).invokeHostTask(a, t, s); };
+          } else {
+            const toyKind = nativeFamilyRoomToyHostKind(capturedTable); //a registry lookup: the same kind at each use below
+            if (toyKind||isNativePictureFrameHostTable(capturedTable)) {
+              const isTaskToy = TASK_TOY_HOST_KINDS.has(toyKind)||(toyKind==='clock'&&capturedTable.module.container==='Toyz/Bird Feeder.toy');
+              handler = isTaskToy
+                ? (a, h, s, t) => { embeddedOwner(a, h); return (familyRoomToyTaskPhases??=createNativeFamilyRoomToyPhases(world,taskPhase())).invokeHostTask(a, t, s); }
+                : (a, h, s, t) => { embeddedOwner(a, h); return (familyRoomToyPhases??=createNativeFamilyRoomToyPhases(world,syncPhase())).invokeHost(a, t, s); };
+            } else if (isNativeFamilyRoomBackgroundHostTable(capturedTable)) {
+              handler = (a, h, s, t) => { embeddedOwner(a, h); return (familyRoomBackgroundPhases??=createNativeFamilyRoomBackgroundPhases(world,syncPhase())).invokeHost(a, t, s); };
+            } else if (nativeAdoptionBackgroundHostKind(capturedTable)) {
+              handler = (a, h, s, t) => { embeddedOwner(a, h); return (adoptionBackgroundUpdate??=createNativeAdoptionBackgroundUpdate(world,syncPhase())).invoke(a, t, s); };
+            }
+          }
+        }
       }
-      if(capturedTable===NATIVE_MOUSE_SPRITE_TABLES.host){
-        embeddedOwner(actor,host);
-        if(slot===0)return (mouseInput??=createNativeMouseInput(world,syncPhase())).run(actor);
-        if(slot===4)return runNativeAlpoHistoryPhase(actor,world,syncPhase());
-        if(slot===8)return (mouseUpdate??=createNativeMouseUpdate(world,syncPhase())).run(actor);
-        return fail('Mouse update phase0/4/8');
-      }
-      if(capturedTable===NATIVE_FOOTPRINT_TABLES.host){embeddedOwner(actor,host);return (footprint??=createNativeFootprint(world,syncPhase())).phase(actor,capturedTable,slot);}
-      if(capturedTable===NATIVE_BANNER_SPRITE_TABLES.host){
-        embeddedOwner(actor,host);
-        return (bannerPhases??=createNativeBannerPhases(world,syncPhase())).invoke(actor,capturedTable,slot);
-      }
-      if(nativeWeatherUpdateHostKind(capturedTable)){
-        embeddedOwner(actor,host);
-        return (weatherUpdateModule??=createNativeWeatherUpdate(world,syncPhase())).invoke(actor,capturedTable,slot);
-      }
-      if(capturedTable===NATIVE_CURSOR_TABLES.update){
-        embeddedOwner(actor,host);
-        return (cursorUpdate??=createNativeCursorUpdate(world,syncPhase())).invoke(actor,capturedTable,slot);
-      }
-      if(capturedTable===NATIVE_DOOR_TABLES.update){
-        embeddedOwner(actor,host);
-        return (doorUpdate??=createNativeDoorUpdate(world,syncPhase())).invoke(actor,capturedTable,slot);
-      }
-      if(capturedTable===NATIVE_HART_TABLES.host){ //Sprite_Hart Host 5bb3a4: RunClicks 4e8740, RunAlways 4a7500, RunUpdate 4e8a80
-        embeddedOwner(actor,host);
-        return (hartUpdate??=createNativeHartUpdate(world,syncPhase())).invoke(actor,capturedTable,slot);
-      }
-      if(capturedTable===NATIVE_ADOPTION_SPRITE_TABLES.update){
-        embeddedOwner(actor,host);
-        return (adoptionSpriteUpdate??=createNativeAdoptionSpriteUpdate(world,syncPhase())).invoke(actor,capturedTable,slot);
-      }
-      const edibleKind=nativeStarterToyHostKind(capturedTable);
-      if(edibleKind){
-        embeddedOwner(actor,host);
-        if(slot===8&&edibleKind==='autoroll')return (autoRollingBall??=createNativeAutoRollingBall(world,toyUpdateVirtuals())).runUpdate(actor,syncPhase()); //module Host +8 100014f0
-        if(slot===8&&edibleKind==='dirt')return (spriteDirt??=createNativeSpriteDirt(world)).runUpdate(actor);
-        if(slot===8){const update=milkUpdate??=createNativeMilkUpdate(world,syncPhase());return edibleKind==='milk'?update.run(actor):update.runEdible(actor);}
-        if(slot!==0&&slot!==4)fail('Host phase0/4/8');
-        return slot===0?runNativeAlpoInputPhase(actor,world,syncPhase(),toyUpdateVirtuals()):runNativeAlpoHistoryPhase(actor,world,syncPhase());
-      }
-      const ballKind=nativeAdoptionBallHostKind(capturedTable);
-      if(ballKind){
-        embeddedOwner(actor,host);
-        if(ballKind==='snwb')return (adoptionBallTaskUpdate??=createNativeAdoptionBallUpdate(world,taskPhase())).invokeTask(actor,capturedTable,slot);
-        return (adoptionBallUpdate??=createNativeAdoptionBallUpdate(world,syncPhase())).invoke(actor,capturedTable,slot);
-      }
-      if(capturedTable===NATIVE_CASE_TABLES.host){
-        embeddedOwner(actor,host);
-        return (casePhases??=createNativeCasePhases(world,syncPhase())).invokeHost(actor,capturedTable,slot);
-      }
-      if(capturedTable===NATIVE_LAIR_TABLES.host){
-        embeddedOwner(actor,host);
-        return (lairPhases??=createNativeLairPhases(world,syncPhase())).invokeHost(actor,capturedTable,slot);
-      }
-      if(isNativeEnchantedBoxHostTable(capturedTable)){
-        embeddedOwner(actor,host);
-        if(slot===0)return (enchantedBoxInput??=createNativeEnchantedBoxInput(world,taskPhase())).runClicksTask(actor);
-        if(slot===4)return runNativeAlpoHistoryPhase(actor,world,syncPhase());
-        if(slot===8)return (enchantedBoxPhases??=createNativeEnchantedBoxPhases(world,taskPhase())).updateTask(actor);
-        return fail('Enchanted Box unrecovered Host phase');
-      }
-      if(isNativeKitchenCabinetHostTable(capturedTable)){embeddedOwner(actor,host);return (kitchenCabinet??=createNativeKitchenCabinet(world)).hostTask(actor,capturedTable,slot,taskPhase());} //Sprite_Cabn Host 5ba1f0: 4df870/4a7500/4dfa60
-      if(nativeKitchenPropHostKind(capturedTable)){embeddedOwner(actor,host);return (kitchenPropPhases??=createNativeKitchenPropPhases(world,taskPhase())).invokeHostTask(actor,capturedTable,slot);}
-      if(nativeNurseryPropHostKind(capturedTable)){embeddedOwner(actor,host);return (nurseryPropPhases??=createNativeNurseryPropPhases(world,taskPhase())).invokeHostTask(actor,capturedTable,slot);}
-      const toyKind=nativeFamilyRoomToyHostKind(capturedTable); //a registry lookup: the same kind at each use below
-      if(toyKind||isNativePictureFrameHostTable(capturedTable)){
-        embeddedOwner(actor,host);
-        if(TASK_TOY_HOST_KINDS.has(toyKind)||(toyKind==='clock'&&capturedTable.module.container==='Toyz/Bird Feeder.toy'))return (familyRoomToyTaskPhases??=createNativeFamilyRoomToyPhases(world,taskPhase())).invokeHostTask(actor,capturedTable,slot);
-        return (familyRoomToyPhases??=createNativeFamilyRoomToyPhases(world,syncPhase())).invokeHost(actor,capturedTable,slot);
-      }
-      if(isNativeFamilyRoomBackgroundHostTable(capturedTable)){
-        embeddedOwner(actor,host);
-        return (familyRoomBackgroundPhases??=createNativeFamilyRoomBackgroundPhases(world,syncPhase())).invokeHost(actor,capturedTable,slot);
-      }
-      if(nativeAdoptionBackgroundHostKind(capturedTable)){
-        embeddedOwner(actor,host);
-        return (adoptionBackgroundUpdate??=createNativeAdoptionBackgroundUpdate(world,syncPhase())).invoke(actor,capturedTable,slot);
+      if (handler !== undefined) {
+        spriteUpdateDispatch.set(capturedTable, handler);
+        return handler(actor, host, slot, capturedTable);
       }
       // Editor outlines' Host 1d91c/1dcac/1e3ac: RunClicks 100025a0,
       // AlpoSprite::RunAlways, RunUpdate 10003210 (RET).
@@ -365,7 +371,12 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       if (!factory) fail('canonical captured update table');
       // The secondary table selects the imported body even if callbacks have
       // changed the actor root or the live secondary table after capture.
-      return invoke(factory, 'dispatchWorldSpriteUpdateTask', actor, host, slot, capturedTable);
+      handler = (a, h, s, t) => {
+        if (hostOwners.get(h) !== a || a.execution.field3430 !== h) fail(`registered native update owner (root ${a.execution.field0?.module?.container??'EXE'}:${(a.execution.field0?.rva??a.execution.field0?.address??0).toString(16)}, host ${(t?.rva??t?.address??0).toString(16)}, phase ${s}, id ${a.execution.field3694})`);
+        return invoke(factory, 'dispatchWorldSpriteUpdateTask', a, h, s, t);
+      };
+      spriteUpdateDispatch.set(capturedTable, handler);
+      return handler(actor, host, slot, capturedTable);
   }
   const hostServices = {
     // Factory proxies borrow these exact world-owned registries. A proxy is
@@ -552,7 +563,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
         factory = await createNativeBreedConstruction(module, provider.breedModuleBytes, memory, scopedWorld);
         for (const name of Object.keys(factory.hostServices)) if (!knownServices.has(name)) fail(`explicit ABI classification for ${name}`);
         for(const [name,callback]of Object.entries(factory.sharedHostServices)){if(!actorServices.includes(name)&&!sharedKernelServices.includes(name))fail(`explicit shared actor ABI for ${name}`);if(!sharedOperations.has(name)){onRollback?.(()=>sharedOperations.delete(name));sharedOperations.set(name,callback);}}
-        onRollback?.(()=>{roots.delete(factory.tables.root);hosts.delete(factory.tables.update);});
+        onRollback?.(()=>{roots.delete(factory.tables.root);hosts.delete(factory.tables.update);spriteUpdateDispatch.delete(factory.tables.update);});
         roots.set(factory.tables.root, factory); hosts.set(factory.tables.update, factory);
         return Object.freeze({ ...factory,
           construct: () => registerActor(factory.construct(), factory),

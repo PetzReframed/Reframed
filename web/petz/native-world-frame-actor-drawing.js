@@ -26,6 +26,8 @@ import {createNativeAdoptionDoorDrawing} from './native-adoption-door-drawing.js
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {createNativeAdoptionSpriteDrawing} from './native-adoption-sprite-drawing.js';
 import {isNativeToyDrawingTable,createNativeToyDrawing,drawProjectedWeatherSprite} from './native-toy-drawing.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
 import {createNativeAdoptionBackgroundDrawing} from './native-adoption-background-drawing.js';
 import { createNativePetDrawing } from './native-pet-drawing.js';
@@ -43,9 +45,97 @@ const nil = value => value === null || value === 0;
 // Frozen, so nativePlainHeapRecord keeps its layout key.
 const STATE_POINTERS = Object.freeze([0]);
 const REGION_FIELDS = Object.freeze(['field0','field4','field2c']);
+const LAZY_SCRATCH = new Uint8Array(0);
+const STATIC_ALPO_KITCHEN_PROPS = new Set(['circusprop','circusart','window','yardleaf','yardprop','atcloudy','bhcloud','bhplane','ssship','fcbook','salonweather','salondoor','saloncloudy','salontub','salonhandle','salonbubbles','salonsuds','salonhead','vaselid','atmonkey','atweather','fcarm','fcknight']);
+const SNOW_ALPO_KITCHEN_PROPS = new Set(['snowlights','snowsmoke','snowtree','snowgeesens','snowgeeseew']);
 const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
 const copy = (a, b) => { a.field0 = b.field0; a.field8 = b.field8; a.field4 = b.field4; a.fieldc = b.fieldc; };
 const equal = (a, b) => a.field0 === b.field0 && a.field4 === b.field4 && a.field8 === b.field8 && a.fieldc === b.fieldc;
+function readActorTable(memory, actor, directSpan, directTableAligned, state) {
+  if (directTableAligned) {
+    if (!directSpan.life.freed && directSpan.direct()) {
+      const w = directSpan.data.getUint32(0, true);
+      return directSpan.resolveWord ? directSpan.resolveWord(w) : directSpan.resolvePointer(w);
+    }
+    return memory.readPointer(actor, 0);
+  }
+  return directSpan ? memory.readPointer(actor, 0) : state.field0;
+}
+function isGuaranteedNoOpDraw(world, table, span) {
+  const kitchen = nativeKitchenPropKind(table);
+  if (kitchen) {
+    if (kitchen === 'snowground' || kitchen === 'fcarmor') return true;
+    if (kitchen === 'ocslalom') return world.invokeNativeObstacleCourseChildVirtual === undefined;
+    if (kitchen === 'snowlights') {
+      return world.invokeNativeSnowScenePropVirtual === undefined && span !== null && span.length > 0x3c60 && span.bytes[0x3c60] === 0;
+    }
+    return false;
+  }
+  const familyBg = nativeFamilyRoomBackgroundKind(table);
+  if (familyBg === 'foreground') {
+    return Boolean(world.wideFamilyWindowActive?.()) || (world.restoredFamilyRoom === true && span !== null && span.length > 0x3c60 && span.bytes[0x3c60] === 0);
+  }
+  if (familyBg === 'weather') {
+    return span !== null && span.length > 0x3c60 && span.bytes[0x3c60] === 0;
+  }
+  return false;
+}
+function isNoOpMotionActor(world, table, span) {
+  return nativeWeatherParticleKind(table) !== null || isGuaranteedNoOpDraw(world, table, span);
+}
+const staticMotionTableClass = new WeakMap();
+function classifyStaticMotionTable(table) {
+  if (!table || typeof table !== 'object') return 0;
+  let kind = staticMotionTableClass.get(table);
+  if (kind !== undefined) return kind;
+  if (isNativeCaseTable(table) || nativeAdoptionBackgroundKind(table) !== null || table === NATIVE_DOOR_TABLES.root) kind = 1;
+  else if (isNativeBreedVtable(table) || table === NATIVE_MOUSE_SPRITE_TABLES.root || nativeStarterToyKind(table) !== null) kind = 2;
+  else {
+    const familyBg = nativeFamilyRoomBackgroundKind(table);
+    if (familyBg === 'weather') kind = 3;
+    else if (familyBg) kind = 4;
+    else if (isNativeAdoptionSpriteTable(table) || isNativeLairTable(table)) kind = 5;
+    else if (isNativeKitchenCabinetTable(table)) kind = 6;
+    else {
+      const familyToy = nativeFamilyRoomToyKind(table);
+      if (familyToy) kind = familyToy === 'menorah' ? 0 : 5;
+      else {
+        const kitchen = nativeKitchenPropKind(table);
+        if (kitchen && STATIC_ALPO_KITCHEN_PROPS.has(kitchen)) kind = 5;
+        else if (kitchen && SNOW_ALPO_KITCHEN_PROPS.has(kitchen)) kind = 7;
+        else kind = 0;
+      }
+    }
+  }
+  staticMotionTableClass.set(table, kind);
+  return kind;
+}
+function fillStaticMotionHint(world, actor, table, bounds, target, directSpan) {
+  const kind = classifyStaticMotionTable(table);
+  if (kind === 0) return null;
+  if (kind === 1) { target.bounds = bounds; target.film = null; target.originalPaint = false; return target; }
+  if (kind === 2) {
+    if (world.drawNativeBallz459140 !== undefined) return null;
+    target.bounds = bounds; target.film = null; target.originalPaint = false; return target;
+  }
+  if (kind === 3 || kind === 4) {
+    if (world.drawNativeFamilyRoomAlpo !== undefined) return null;
+    if (kind === 3 && (world.restoredFamilyRoom === true || world.wideFamilyWindowActive?.())) {
+      target.bounds = bounds; target.film = null; target.originalPaint = false; return target;
+    }
+  } else if (kind === 6 && world.wideKitchenDoorFor?.(actor)) return null;
+  else if (kind === 7 && world.invokeNativeSnowScenePropVirtual !== undefined) return null;
+  let rawFilm;
+  if (directSpan && directSpan.length >= 0x3c28 && !(directSpan.bytes.byteOffset & 3) && !directSpan.life.freed && directSpan.direct()) {
+    const w = directSpan.data.getUint32(0x3c24, true);
+    rawFilm = w === 0 ? null : (directSpan.resolveWord ? directSpan.resolveWord(w) : directSpan.resolvePointer(w));
+  } else {
+    rawFilm = actor && actor.execution ? actor.execution.field3c24 : null;
+  }
+  const validFilm = rawFilm !== null && typeof rawFilm === 'object' && !(rawFilm instanceof Uint8Array) ? rawFilm : null;
+  if (!validFilm) return null;
+  target.bounds = bounds; target.film = validFilm; target.originalPaint = true; return target;
+}
 function isStrictlyClippedTextureProp(table) {
   const kitchen = nativeKitchenPropKind(table);
   if (kitchen) return kitchen !== 'sink' && kitchen !== 'salonclosetcase';
@@ -91,22 +181,43 @@ export function createNativeWorldFrameActorDrawing(world) {
     }
     return cached.rect;
   }
+  let lastReg = null, lastRegSpan = null, lastRows = null, lastRowsSpan = null;
   function directRegionRows(memory, region) {
     if (!nativeHeapRecordHasDirectFields(region, REGION_FIELDS)) return null;
-    const regSpan = nativeRuntimeSpan(region);
-    if (!regSpan || regSpan.life.freed || regSpan.memory !== memory || !regSpan.direct() || regSpan.length < 0x30 || regSpan.offset + 0x30 > regSpan.bytes.length) return null;
-    if (!nil(region.field2c)) return null;
+    let regSpan;
+    if (region === lastReg && lastRegSpan !== null && !lastRegSpan.life.freed && lastRegSpan.memory === memory && lastRegSpan.direct()) {
+      regSpan = lastRegSpan;
+    } else {
+      regSpan = nativeRuntimeSpan(region);
+      if (!regSpan || regSpan.life.freed || regSpan.memory !== memory || !regSpan.direct() || ((regSpan.bytes.byteOffset + regSpan.offset) & 3) || regSpan.length < 0x30 || regSpan.offset + 0x30 > regSpan.bytes.length) return null;
+      lastReg = region; lastRegSpan = regSpan;
+    }
+    if (regSpan.data.getUint32(regSpan.offset + 0x2c, true) !== 0) return null;
     const n = regSpan.data.getInt32(regSpan.offset + 4, true);
     if (n <= 0) return { count: 0, data: null, offset: 0 };
-    const rows = region.field0;
+    const rows = (regSpan.resolveWord ?? regSpan.resolvePointer)(regSpan.data.getUint32(regSpan.offset, true));
     if (!ArrayBuffer.isView(rows) || 'backing' in rows) return null;
-    const rowsSpan = nativeRuntimeSpan(rows);
+    let rowsSpan;
     const need = Math.imul(n, 16);
-    if (!rowsSpan || rowsSpan.life.freed || rowsSpan.memory !== memory || !rowsSpan.direct() || rowsSpan.length < need || rowsSpan.offset + need > rowsSpan.bytes.length) return null;
+    if (rows === lastRows && lastRowsSpan !== null && !lastRowsSpan.life.freed && lastRowsSpan.memory === memory && lastRowsSpan.direct() && lastRowsSpan.length >= need && lastRowsSpan.offset + need <= lastRowsSpan.bytes.length) {
+      rowsSpan = lastRowsSpan;
+    } else {
+      rowsSpan = nativeRuntimeSpan(rows);
+      if (!rowsSpan || rowsSpan.life.freed || rowsSpan.memory !== memory || !rowsSpan.direct() || rowsSpan.length < need || rowsSpan.offset + need > rowsSpan.bytes.length) return null;
+      lastRows = rows; lastRowsSpan = rowsSpan;
+    }
     return { count: n, data: rowsSpan.data, offset: rowsSpan.offset };
   }
   let petDrawing;
   const drawings = new Map();
+  const scratchRawDirty = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+  const scratchPlainCombined = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+  const scratchPlainClipped = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+  const scratchMotionRect = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+  const scratchStaticHint = { bounds: null, film: null, originalPaint: false };
+  const scratchWideCopy = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+  const scratchWideClip = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+  let drawScratchBusy = false;
   function virtual(receiver, table, slot, ...args) {
     if (world.invokeNativeFramePublicationVirtual !== undefined || (slot !== 0x74 && slot !== 0x50))
       return call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
@@ -136,32 +247,41 @@ export function createNativeWorldFrameActorDrawing(world) {
     return nativePlainHeapRecord(memory, rows, Math.imul(index, 16), 16);
   }
   function draw(_renderer, actor, destination, region, shadeWeather) {
+    const ownScratch = !drawScratchBusy;
+    if (ownScratch) drawScratchBusy = true;
+    try {
     const memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual actor backing');
     const span = !actor || (typeof actor === 'object' && 'backing' in actor) ? null : nativeRuntimeSpan(actor);
     const directSpan = span && !span.life.freed && span.memory === memory && (!span.backed || span.held === undefined) && span.offset === 0 && span.length >= 0x18c && span.bytes.length >= 0x18c && span.direct() ? span : null;
     const state = directSpan ? null : nativePlainHeapRecord(memory, actor, 0, 0x18c, STATE_POINTERS);
     const bounds = wideBeachWaveBounds(world,actor,wideDoorBounds(world,actor,actorBounds(memory, actor, directSpan)));
-    const rawDirty = directSpan
-      ? { field0: directSpan.data.getInt32(0x17c, true), field4: directSpan.data.getInt32(0x180, true), field8: directSpan.data.getInt32(0x184, true), fieldc: directSpan.data.getInt32(0x188, true) }
-      : nativePlainHeapRecord(memory, actor, 0x17c, 16);
+    const hasVirtualHook = world.invokeNativeFramePublicationVirtual !== undefined;
+    let rawDirty;
+    if (!hasVirtualHook && directSpan) {
+      rawDirty = ownScratch ? scratchRawDirty : { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+      rawDirty.field0 = directSpan.data.getInt32(0x17c, true);
+      rawDirty.field4 = directSpan.data.getInt32(0x180, true);
+      rawDirty.field8 = directSpan.data.getInt32(0x184, true);
+      rawDirty.fieldc = directSpan.data.getInt32(0x188, true);
+    } else {
+      rawDirty = nativePlainHeapRecord(memory, actor, 0x17c, 16);
+    }
     const dirty = wideBeachWaveBounds(world,actor,rawDirty);
     const directTableAligned = directSpan !== null && (directSpan.bytes.byteOffset & 3) === 0;
-    const getTable = directTableAligned
-      ? () => (!directSpan.life.freed && directSpan.direct() ? directSpan.resolvePointer(directSpan.data.getUint32(0, true)) : memory.readPointer(actor, 0))
-      : (directSpan ? () => memory.readPointer(actor, 0) : () => state.field0);
-    const getFlag13c = directSpan ? () => directSpan.bytes[0x13c] : () => state.flag13c;
-    const getField138 = directSpan ? () => directSpan.data.getInt32(0x138, true) : () => state.field138;
-    const getFlag137 = directSpan ? () => directSpan.bytes[0x137] : () => state.flag137;
-    const scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
-    if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
-    const fastWeatherClip = Boolean(world.nativeWeatherDormancy?.enabled && world.invokeNativeFramePublicationVirtual === undefined &&
-      world.drawNativeBitmap === undefined && world.drawNativeBitmapSpriteClipped === undefined && world.blitNativeBitmapSpriteFrame === undefined);
+    let scratch = hasVirtualHook ? call('getNativeFrameActorDrawingStackBytes', 0x20) : null;
+    if (hasVirtualHook && (!(scratch instanceof Uint8Array) || scratch.length !== 0x20)) fail('actual32-byte scratch');
+    const stockBitmapDraw = world.drawNativeBitmap === undefined && world.drawNativeBitmapSpriteClipped === undefined && world.blitNativeBitmapSpriteFrame === undefined;
+    const fastWeatherClip = Boolean(world.nativeWeatherDormancy?.enabled && !hasVirtualHook && stockBitmapDraw);
     let stack = null, combined = null, clipped = null;
     let c0 = 0, c4 = 0, c8 = 0, cc = 0;
-    const plainCombined = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
-    const plainClipped = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+    const plainCombined = ownScratch ? scratchPlainCombined : { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+    const plainClipped = ownScratch ? scratchPlainClipped : { field0: 0, field4: 0, field8: 0, fieldc: 0 };
     function ensureStackFrame() {
       if (stack !== null) return;
+      if (scratch === null) {
+        scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
+        if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
+      }
       stack = memory.registerStackStorage(scratch);
       const frameMemory = nativeRuntimeMemoryFor(stack); if (!frameMemory) fail('actual heap storage');
       const frame = createNativeHeapRecordViews(frameMemory, stack);
@@ -171,9 +291,14 @@ export function createNativeWorldFrameActorDrawing(world) {
     let snapshot, poseFrames = null, priorPoseNative = undefined, firstPose = null, posePaints = 0;
     const paintRect = (rect, isCombined) => {
       snapshot?.(); snapshot = null;
-      const table = getTable();
+      const table = readActorTable(memory, actor, directSpan, directTableAligned, state);
       let clipArg;
-      if (fastWeatherClip && nativeWeatherParticleKind(table)) {
+      const noStackClip = (fastWeatherClip && nativeWeatherParticleKind(table)) ||
+        (!hasVirtualHook && (
+          (world.drawNativeBallz459140 === undefined && (isNativeBreedVtable(table) || table === NATIVE_MOUSE_SPRITE_TABLES.root || nativeStarterToyKind(table) !== null)) ||
+          isGuaranteedNoOpDraw(world, table, directSpan)
+        ));
+      if (noStackClip) {
         clipArg = rect;
       } else {
         ensureStackFrame();
@@ -210,12 +335,13 @@ export function createNativeWorldFrameActorDrawing(world) {
         }
       }
       plainCombined.field0 = c0; plainCombined.field4 = c4; plainCombined.field8 = c8; plainCombined.fieldc = cc;
+      if (hasVirtualHook) ensureStackFrame();
       // Presentation-only observer (in-between frames): reads pixels and bounds.
       const motion = world.nativeFrameMotion;
       const beforeClip = motion?.beforeClip;
-      const stockMotion = Boolean(beforeClip && beforeClip === motion.before && world.invokeNativeFramePublicationVirtual === undefined);
-      const table0 = stockMotion ? getTable() : null;
-      const skipWeatherMotion = stockMotion && nativeWeatherParticleKind(table0) !== null;
+      const stockMotion = Boolean(beforeClip && beforeClip === motion.before && !hasVirtualHook);
+      const table0 = stockMotion ? readActorTable(memory, actor, directSpan, directTableAligned, state) : null;
+      const skipWeatherMotion = stockMotion && isNoOpMotionActor(world, table0, directSpan);
       if (stockMotion && !skipWeatherMotion && world.drawNativeBallz459140 === undefined &&
           typeof motion.deferPose === 'function' && world.nativeBallzPoseFrames?.capturing &&
           isNativeBreedVtable(table0) && !motion.hasBackground?.(destination)) {
@@ -225,7 +351,7 @@ export function createNativeWorldFrameActorDrawing(world) {
       let motionRect = plainCombined;
       if (motion && !skipWeatherMotion && !poseFrames) {
         if (beforeClip && beforeClip === motion.before && nativeHeapRecordHasDirectFields(region, REGION_FIELDS)) {
-          if (stockMotion && getFlag13c() === 0 && getField138() === 0 && isStrictlyClippedTextureProp(table0)) {
+          if (stockMotion && (directSpan ? directSpan.bytes[0x13c] : state.flag13c) === 0 && (directSpan ? directSpan.data.getInt32(0x138, true) : state.field138) === 0 && isStrictlyClippedTextureProp(table0)) {
             fast = directRegionRows(memory, region);
             if (fast !== null && !(c0 === 0 && c8 === 0 && c4 === 0 && cc === 0)) {
               let u0 = 0x7fffffff, u4 = 0x7fffffff, u8 = -0x80000000, uc = -0x80000000;
@@ -239,18 +365,24 @@ export function createNativeWorldFrameActorDrawing(world) {
                 if (l0 < u0) u0 = l0; if (l4 < u4) u4 = l4;
                 if (l8 > u8) u8 = l8; if (lc > uc) uc = lc;
               }
-              if (u0 < u8 && u4 < uc) motionRect = { field0: u0, field4: u4, field8: u8, fieldc: uc };
+              if (u0 < u8 && u4 < uc) {
+                motionRect = ownScratch ? scratchMotionRect : { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+                motionRect.field0 = u0; motionRect.field4 = u4; motionRect.field8 = u8; motionRect.fieldc = uc;
+              }
             }
           }
-          snapshot = beforeClip.call(motion, actor, destination, motionRect, scratch);
+          const staticHint = stockMotion && stockBitmapDraw
+            ? fillStaticMotionHint(world, actor, table0, bounds, ownScratch ? scratchStaticHint : { bounds: null, film: null, originalPaint: false }, directSpan)
+            : null;
+          snapshot = beforeClip.call(motion, actor, destination, motionRect, scratch ?? LAZY_SCRATCH, staticHint);
         } else {
           ensureStackFrame();
           motion.before(actor, destination, combined);
         }
       }
-      if (getFlag13c() !== 0) paintRect(plainCombined, true);
+      if ((directSpan ? directSpan.bytes[0x13c] : state.flag13c) !== 0) paintRect(plainCombined, true);
       else {
-        if (fast === undefined) fast = directRegionRows(memory, region);
+        if (fast === undefined) fast = hasVirtualHook ? null : directRegionRows(memory, region);
         if (fast !== null) {
           if (!(c0 === 0 && c8 === 0 && c4 === 0 && cc === 0)) {
             for (let i = 0; i < fast.count; i++) {
@@ -259,7 +391,7 @@ export function createNativeWorldFrameActorDrawing(world) {
               if (!(c0 < r8 && c4 < rc && c8 > r0 && cc > r4)) continue;
               const l0 = c0 > r0 ? c0 : r0, l4 = c4 > r4 ? c4 : r4, l8 = c8 < r8 ? c8 : r8, lc = cc < rc ? cc : rc;
               if (l0 === 0 && l8 === 0 && l4 === 0 && lc === 0) continue;
-              if (getField138() !== 0 || (l0 === c0 && l4 === c4 && l8 === c8 && lc === cc)) { paintRect(plainCombined, true); break; }
+              if ((directSpan ? directSpan.data.getInt32(0x138, true) : state.field138) !== 0 || (l0 === c0 && l4 === c4 && l8 === c8 && lc === cc)) { paintRect(plainCombined, true); break; }
               plainClipped.field0 = l0; plainClipped.field4 = l4; plainClipped.field8 = l8; plainClipped.fieldc = lc;
               paintRect(plainClipped, false);
               fast = directRegionRows(memory, region);
@@ -272,7 +404,7 @@ export function createNativeWorldFrameActorDrawing(world) {
                     clipped.field8 = Math.min(combined.field8, r.field8); clipped.fieldc = Math.min(combined.fieldc, r.fieldc);
                   } else clipped.field0 = clipped.field4 = clipped.field8 = clipped.fieldc = 0;
                   if (empty(clipped)) continue;
-                  if (getField138() !== 0 || equal(clipped, combined)) { paintRect(plainCombined, true); break; }
+                  if ((directSpan ? directSpan.data.getInt32(0x138, true) : state.field138) !== 0 || equal(clipped, combined)) { paintRect(plainCombined, true); break; }
                   paintRect(clipped, false);
                 }
                 break;
@@ -288,7 +420,7 @@ export function createNativeWorldFrameActorDrawing(world) {
               clipped.field8 = Math.min(combined.field8, r.field8); clipped.fieldc = Math.min(combined.fieldc, r.fieldc);
             } else clipped.field0 = clipped.field4 = clipped.field8 = clipped.fieldc = 0;
             if (empty(clipped)) continue;
-            if (getField138() !== 0 || equal(clipped, combined)) { paintRect(plainCombined, true); break; }
+            if ((directSpan ? directSpan.data.getInt32(0x138, true) : state.field138) !== 0 || equal(clipped, combined)) { paintRect(plainCombined, true); break; }
             paintRect(clipped, false);
           }
         }
@@ -311,33 +443,39 @@ export function createNativeWorldFrameActorDrawing(world) {
       const field=outdoorWeatherField(actor);
       if(field?.wide&&field.actor.execution.flag3c75&&world.wideRoomActive?.()){
         const top=bounds.field4,bottom=bounds.fieldc;
+        const reuseWide=ownScratch&&stockBitmapDraw;
         forWideWeatherCopies(actor,bounds,dx=>{
-          const copy={field0:bounds.field0+dx,field4:top,field8:bounds.field8+dx,fieldc:bottom};
+          const copyRect=reuseWide?scratchWideCopy:{field0:0,field4:0,field8:0,fieldc:0};
+          copyRect.field0=bounds.field0+dx;copyRect.field4=top;copyRect.field8=bounds.field8+dx;copyRect.fieldc=bottom;
           // Publication has already added this moving actor's translated footprint.
-          if(getFlag137()&&(getField138()||getFlag13c())){
-            drawProjectedWeatherSprite(world,actor,copy,copy,destination);return;
+          if((directSpan?directSpan.bytes[0x137]:state.flag137)&&((directSpan?directSpan.data.getInt32(0x138,true):state.field138)||(directSpan?directSpan.bytes[0x13c]:state.flag13c))){
+            drawProjectedWeatherSprite(world,actor,copyRect,copyRect,destination);return;
           }
           let fast=directRegionRows(memory,region);
           if(fast!==null){
             for(let i=0;i<fast.count;i++){
               const off=fast.offset+(i<<4);
               const r0=fast.data.getInt32(off,true),r4=fast.data.getInt32(off+4,true),r8=fast.data.getInt32(off+8,true),rc=fast.data.getInt32(off+12,true);
-              const l=copy.field0>r0?copy.field0:r0,t=top>r4?top:r4;
-              const right=copy.field8<r8?copy.field8:r8,b=bottom<rc?bottom:rc;
+              const l=copyRect.field0>r0?copyRect.field0:r0,t=top>r4?top:r4;
+              const right=copyRect.field8<r8?copyRect.field8:r8,b=bottom<rc?bottom:rc;
               if(right<=l||b<=t)continue;
-              if(getField138()||getFlag13c()){
-                drawProjectedWeatherSprite(world,actor,copy,copy,destination);break;
+              if((directSpan?directSpan.data.getInt32(0x138,true):state.field138)||(directSpan?directSpan.bytes[0x13c]:state.flag13c)){
+                drawProjectedWeatherSprite(world,actor,copyRect,copyRect,destination);break;
               }
-              drawProjectedWeatherSprite(world,actor,{field0:l,field4:t,field8:right,fieldc:b},copy,destination);
+              const clipRect=reuseWide?scratchWideClip:{field0:0,field4:0,field8:0,fieldc:0};
+              clipRect.field0=l;clipRect.field4=t;clipRect.field8=right;clipRect.fieldc=b;
+              drawProjectedWeatherSprite(world,actor,clipRect,copyRect,destination);
               fast=directRegionRows(memory,region);
               if(fast===null){
                 for(let j=i+1;j<count(region);j++){
                   const r=at(region,j);
-                  const l2=Math.max(copy.field0,r.field0),t2=Math.max(top,r.field4);
-                  const r2=Math.min(copy.field8,r.field8),b2=Math.min(bottom,r.fieldc);
+                  const l2=Math.max(copyRect.field0,r.field0),t2=Math.max(top,r.field4);
+                  const r2=Math.min(copyRect.field8,r.field8),b2=Math.min(bottom,r.fieldc);
                   if(r2<=l2||b2<=t2)continue;
-                  if(getField138()||getFlag13c()){drawProjectedWeatherSprite(world,actor,copy,copy,destination);break;}
-                  drawProjectedWeatherSprite(world,actor,{field0:l2,field4:t2,field8:r2,fieldc:b2},copy,destination);
+                  if((directSpan?directSpan.data.getInt32(0x138,true):state.field138)||(directSpan?directSpan.bytes[0x13c]:state.flag13c)){drawProjectedWeatherSprite(world,actor,copyRect,copyRect,destination);break;}
+                  const clipRect2=reuseWide?scratchWideClip:{field0:0,field4:0,field8:0,fieldc:0};
+                  clipRect2.field0=l2;clipRect2.field4=t2;clipRect2.field8=r2;clipRect2.fieldc=b2;
+                  drawProjectedWeatherSprite(world,actor,clipRect2,copyRect,destination);
                 }
                 break;
               }
@@ -346,25 +484,40 @@ export function createNativeWorldFrameActorDrawing(world) {
           }
           for(let i=0;i<count(region);i++){
             const r=at(region,i);
-            const l=Math.max(copy.field0,r.field0),t=Math.max(top,r.field4);
-            const right=Math.min(copy.field8,r.field8),b=Math.min(bottom,r.fieldc);
+            const l=Math.max(copyRect.field0,r.field0),t=Math.max(top,r.field4);
+            const right=Math.min(copyRect.field8,r.field8),b=Math.min(bottom,r.fieldc);
             if(right<=l||b<=t)continue;
             // Like the native actor, moving drops repaint their whole footprint.
             // Each projection has no simulation or motion-history owner of its own.
-            if(getField138()||getFlag13c()){
-              drawProjectedWeatherSprite(world,actor,copy,copy,destination);break;
+            if((directSpan?directSpan.data.getInt32(0x138,true):state.field138)||(directSpan?directSpan.bytes[0x13c]:state.flag13c)){
+              drawProjectedWeatherSprite(world,actor,copyRect,copyRect,destination);break;
             }
-            drawProjectedWeatherSprite(world,actor,{field0:l,field4:t,field8:right,fieldc:b},copy,destination);
+            const clipRect=reuseWide?scratchWideClip:{field0:0,field4:0,field8:0,fieldc:0};
+            clipRect.field0=l;clipRect.field4=t;clipRect.field8=right;clipRect.fieldc=b;
+            drawProjectedWeatherSprite(world,actor,clipRect,copyRect,destination);
           }
         });
       }
-      if (world.invokeNativeFramePublicationVirtual !== undefined) ensureStackFrame();
-      virtual(actor, getTable(), 0x50);
+      if (hasVirtualHook) ensureStackFrame();
+      virtual(actor, readActorTable(memory, actor, directSpan, directTableAligned, state), 0x50);
       if (stack !== null) memory.releaseStackStorage(stack);
     } catch (error) {
       if (Number.isInteger(error?.nativeCode)) { if (stack !== null) memory.releaseStackStorage(stack); }
-      else if (stack === null) { stack = memory.registerStackStorage(scratch); }
+      else if (stack === null) {
+        if (scratch === null) {
+          scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
+          if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
+        }
+        stack = memory.registerStackStorage(scratch);
+      }
       throw error;
+    }
+    } finally {
+      if (ownScratch) {
+        scratchStaticHint.bounds = null;
+        scratchStaticHint.film = null;
+        drawScratchBusy = false;
+      }
     }
   }
   // 48d230: +70 draws through +74 with the live +140 rectangle as clip and bounds

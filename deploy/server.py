@@ -24,9 +24,11 @@ from deploy.compression import CompressionIndex, negotiate_encoding
 from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases, cached_house_asset, retain_house_assets
 from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
-from server.shared.babyz_house import ASSET_TYPES, HOUSE_MARKER, referenced_assets, stock_page_digest
+from server.shared.babyz_house import (ASSET_TYPES, HOUSE_MARKER, load_babyz_nursery, load_stock_house,
+                                       referenced_assets, requested_part, stock_page_digest, with_babyz_card)
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
-from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
+from server.shared.game_chooser import (PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
+                                        ODDBALLZ_PAGE, load_game_chooser, raw_babyz_enabled)
 from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_PLAYER_PAGE, PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
@@ -199,28 +201,6 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
     return str(ipaddress.ip_address(values[0]))
 
 
-def load_babyz_nursery(directory):
-    """Load only files referenced by the privately prepared Nursery page."""
-    root = directory.resolve(strict=True)
-    index = root / 'index.html'
-    if index.resolve(strict=True) != index:
-        raise ValueError('Linked Nursery index')
-    page = index.read_bytes()
-    # Each route: the body, its media type, its ETag and the file, by which the server finds its prepared gzip and
-    # brotli (babyz_compression).
-    routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"', index)}
-    for name in referenced_assets(page):
-        path = root / 'assets' / name
-        if path.resolve(strict=True) != path:
-            raise ValueError(f'Linked Nursery resource: {name}')
-        body = path.read_bytes()
-        digest, extension = name.split('.')
-        if hashlib.sha256(body).hexdigest() != digest:
-            raise ValueError(f'Nursery resource hash mismatch: {name}')
-        routes[f'/babyz/assets/{name}'] = (body, ASSET_TYPES[extension], f'"{digest}"', path)
-    return routes
-
-
 def babyz_compression(directory):
     """The prepared gzip and brotli of the page and its text files, when the prepared directory has them in
     http-compression/ (tools/babyz/hosted_nursery.py writes them there); () without them. Damaged ones stop the start,
@@ -231,31 +211,10 @@ def babyz_compression(directory):
     return (CompressionIndex(directory, sidecars, 'babyz'),)
 
 
-def requested_part(header, size):
-    """The first and last byte a Range header asks for of a body of this size, or None for no header, several
-    ranges or one that cannot be met. The whole body is then the answer, which a server may always give."""
-    match = re.fullmatch(r'bytes=(\d*)-(\d*)', header or '')
-    if not match or not (match[1] or match[2]):
-        return None
-    if not match[1]:
-        start, end = max(0, size - int(match[2])), size - 1
-    else:
-        start, end = int(match[1]), min(int(match[2]), size - 1) if match[2] else size - 1
-    return (start, end) if start <= end else None
-
-
-def load_stock_house(directory):
-    """Only the stock build marks its finished page. Private Nursery and saved-baby pages stay separate."""
-    routes = load_babyz_nursery(directory)
-    marker = directory / HOUSE_MARKER
-    if not marker.is_file() or marker.resolve() != directory.resolve() / HOUSE_MARKER:
-        raise ValueError('Expected the stock house from the Babyz asset build')
-    stock_page_digest(routes['/babyz/'][0], marker.read_bytes())
-    return routes
-
-
-def packaged_babyz_house(prepared, chooser, setting):
-    """The image can carry the stock house while still serving a two-game site."""
+def packaged_babyz_house(prepared, chooser, setting=None):
+    """Offer the packaged stock house by default while allowing BABYZ_ENABLED=false to keep a two-game site."""
+    if setting is None:
+        return prepared.babyz_house_root if chooser and prepared is not None else None
     value = setting.strip().lower()
     if value not in ('true', 'false'):
         raise ValueError('BABYZ_ENABLED must be true or false')
@@ -288,20 +247,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             page = super().entry_page(raw)
             if not babyz_house_dir or not self.game_chooser or urlsplit(self.path).path != GAMES_PAGE:
                 return page
-            opening, closing = b'<!-- babyz-card -->', b'<!-- /babyz-card -->'
-            if page.count(opening) != 1 or page.count(closing) != 1:
-                return page
-            before, _, rest = page.partition(opening)
-            _, end, after = rest.partition(closing)
-            if not end:
-                return page
-            # Keep the chooser a plain link even before the language catalogue loads.
-            card = (b'<li><a href="/babyz/" data-game="babyz"><span class="tile">'
-                    b'<img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span>'
-                    b'<span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span>'
-                    b'<span class="play"><span data-i18n="chooser.play">Play in browser</span>'
-                    b'<span aria-hidden="true">&#8599;</span></span></span></a></li>')
-            return before + card + after
+            return with_babyz_card(page)
 
         def is_voice_worker_response(self):
             return (super().is_voice_worker_response() or
@@ -642,9 +588,11 @@ def main():
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))
-        packaged = packaged_babyz_house(prepared, load_game_chooser(), os.environ.get('BABYZ_ENABLED', 'false'))
+        raw_babyz = raw_babyz_enabled()
+        mounted_babyz = bool(args.babyz_house_dir or args.babyz_nursery_dir)
+        packaged = None if raw_babyz is None and mounted_babyz else packaged_babyz_house(prepared, load_game_chooser(), raw_babyz)
         if packaged:
-            if args.babyz_house_dir or args.babyz_nursery_dir:
+            if mounted_babyz:
                 raise ValueError('Choose BABYZ_ENABLED or a mounted Babyz directory')
             if args.asset_compression_dir:
                 compression.append(CompressionIndex(packaged, args.asset_compression_dir / 'babyz', 'babyz'))

@@ -1,6 +1,6 @@
 # Documentation guidance
 
-This folder documents Reframed, which rebuilds classic virtual pet games for the browser: Petz 5 and Oddballz so far.
+This folder documents Reframed, which rebuilds classic virtual pet games for the browser: Petz 5, Oddballz and Babyz.
 The implementation is in the rest of this repository; mod catalog tooling is in the sibling `Reframed-Mods`.
 Track planned work in [GitHub Projects](https://github.com/orgs/PetzReframed/projects/1) and bug investigations in [GitHub Issues](https://github.com/PetzReframed/Reframed/issues).
 The rules of the repository's root `AGENTS.md` for a public repository and against machine paths apply to every line
@@ -18,7 +18,7 @@ here.
 | `petz/performance/` | Petz 5: cost of an update, of drawing and of start-up; presentation; memory. |
 | `petz/original-game/` | Quirks of the original Petz 5 that the port keeps, the PetzA review, and an index of every Petz 5 original-game bug page. |
 | `petz/testing/` | What is verified in each Petz 5 area. |
-| `babyz/` | The Nursery, character poses and saved babies. |
+| `babyz/` | Babyz: the seven-room house, character poses, care and saved babies. |
 | `oddballz/` | The second game; `oddballz/testing/` for what is verified about it. |
 | `interface/` | Shared by both games: the page and its windows, the game chooser, Local Files, backup and restore, the Picture Gallery, the Music Box Jukebox. |
 | `formats/` | Shared by both games: the asset tree, converted forms, JPEG XL pictures, the localization catalog. |

@@ -616,6 +616,7 @@
   "restore.reload": "Reload this page to make them available.",
   "restore.failed": "This backup could not be restored: {message} Stored pets, playscenes and photos were not replaced.",
   "restore.reason.otherGame": "This is an Oddballz backup. Open File > Restore... in Oddballz.",
+  "restore.reason.babyzBackup": "This is a Babyz Reframed backup. Open File > Restore in Babyz Reframed.",
   "restore.reason.noRoom": "This browser has no room for the local files of this backup. Delete some in File > File Manager..., then restore again.",
   "restore.reason.localFileCount": "It has {count} local files, and this game keeps at most {limit} of them.",
   "restore.reason.localFileSize": "Its local files take {size} MB together, and this game keeps at most {limit} MB of them.",

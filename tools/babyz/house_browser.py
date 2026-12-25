@@ -81,6 +81,26 @@ MIC_METER = {"TL": (23, 180), "LL": (179, 52), "TR": (52, 180), "LR": (61, 52)}
 # the others (VA 0x65729b and the eight cases of the table at VA 0x657fe1).
 METER_FRAMES = {"TL": "Horz", "LL": "Vert", "TR": "Horz", "LR": "Vert"}
 VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
+SITE_ICONS = Path(__file__).resolve().parents[2] / "web/babyz/icons"
+BABYZ_DESCRIPTION = "Babyz, rebuilt to play in your browser. Adopt up to three babies, explore the seven-room house and watch them grow."
+
+
+def stock_house_head() -> str:
+    icon32 = image_source((SITE_ICONS / "icon-32.png").read_bytes())
+    icon192 = image_source((SITE_ICONS / "icon-192.png").read_bytes())
+    return (f'\n<meta name="description" content="{BABYZ_DESCRIPTION}">'
+            f'\n<meta property="og:type" content="website">'
+            f'\n<meta property="og:site_name" content="Reframed">'
+            f'\n<meta property="og:title" content="Babyz Reframed">'
+            f'\n<meta property="og:description" content="{BABYZ_DESCRIPTION}">'
+            f'\n<meta property="og:image" content="/babyz/icons/icon-512.png">'
+            f'\n<meta property="og:image:type" content="image/png">'
+            f'\n<meta property="og:image:width" content="512">'
+            f'\n<meta property="og:image:height" content="512">'
+            f'\n<meta property="og:image:alt" content="The Babyz rattle in a yellow frame">'
+            f'\n<meta name="twitter:card" content="summary">'
+            f'\n<link rel="icon" type="image/png" sizes="32x32" href="{icon32}">'
+            f'\n<link rel="apple-touch-icon" href="{icon192}">')
 HOUSE_STYLE = """
 body { padding:0 }
 #babyz-house { --bar-height:2.25rem; max-width:var(--room-width) }
@@ -658,9 +678,11 @@ You can get toys back from the supply closets.</p>
 </dialog>
 <dialog id="house-web" class="house-panel" aria-labelledby="house-web-title">
 <h2 id="house-web-title">Babyz on the Web</h2>
-<p>These links open GitHub in a new tab.</p>
+<p id="house-web-games" hidden><a href="/games/">Choose another game</a></p>
+<p>External links open in a new tab.</p>
 <p><a href="https://github.com/PetzReframed/Reframed/tree/main/docs/babyz" target="_blank" rel="noreferrer">Babyz guide</a></p>
 <p><a href="https://github.com/PetzReframed/Reframed" target="_blank" rel="noreferrer">Reframed project</a></p>
+<p><a href="https://discord.com/invite/6YS8SAqZsV" target="_blank" rel="noreferrer">Discord</a></p>
 <form method="dialog"><button autofocus>Close</button></form></dialog>"""
     babies = '<button type="button" popovertarget="house-babies">Babyz</button>' if stock_house else ""
     speak = '<button type="button" popovertarget="house-speech">Voice Rec</button>' if voice else ""
@@ -727,7 +749,7 @@ document.addEventListener("babyz-petting-sound", event =>
     if voice:
         tail += module_script(VOICE_MODULE)
     page = room_page("Babyz House", width, main, tail, (*HOUSE_MODULES, VOICE_MODULE) if voice else HOUSE_MODULES,
-                     extra_style=HOUSE_STYLE)
+                     extra_head=stock_house_head() if stock_house else "", extra_style=HOUSE_STYLE)
     if hosted:
         write_hosted_nursery(page, output)
     else:

@@ -18,6 +18,10 @@
     },
     {
       "type": "add",
+      "message": "Babyz Reframed is now open in the game chooser. Adopt a baby or twins or bring back an original .baby save, invite up to three babies with Play Together across all seven rooms, feed them in the Kitchen, dress them from the closets, play records in the Family Room, practice words with Voice Rec and keep snapshots in each Baby Book."
+    },
+    {
+      "type": "add",
       "message": "The AI Asset Editor now saves workbench sessions automatically so closing the editor or restarting MCP keeps your last session's drafts intact. Use the collapsible Sessions list to create, switch, rename or delete sessions, each with its own Recycle Bin. Multi-select drafts and Recycle Bin items with Ctrl/Shift-click, Ctrl+A or Select All to Save, Discard, Restore, Delete or Empty Bin, or manage sessions and the Recycle Bin over MCP."
     }
   ]
