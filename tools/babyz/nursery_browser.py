@@ -1853,7 +1853,7 @@ class HouseRoom(NamedTuple):
     held_sounds: dict
 
 
-def room_page(title: str, width: int, main: str, tail: str, modules=(), *, extra_style: str = "") -> str:
+def room_page(title: str, width: int, main: str, tail: str, modules=(), *, extra_head: str = "", extra_style: str = "") -> str:
     """A prepared room's page: the import map of its modules that import others, the shared style, the room's main
     element, then its data blocks and scripts. The map comes first: a browser can refuse one added after a module."""
     # The first room's movable-toy module binds toys throughout a house. Register the live doll drawing
@@ -1861,7 +1861,7 @@ def room_page(title: str, width: int, main: str, tail: str, modules=(), *, extra
     dolls = inline_module(DOLL_MODULE) if 'id="movable-dolls"' in tail else ""
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{import_map(modules) if modules else ""}<title>{title}</title>
+{import_map(modules) if modules else ""}<title>{title}</title>{extra_head}
 <style>
 body {{ margin:0; padding:1rem; background:#f6f2e9; color:#332c24; font:1rem system-ui,sans-serif }}
 main {{ max-width:{width}px; margin:auto }}

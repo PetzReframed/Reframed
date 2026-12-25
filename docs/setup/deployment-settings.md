@@ -1756,15 +1756,16 @@ Petz 5 opens at `/petz/` in either setting. Browser saves, settings and photos s
 | `/oddballz/` and the files under it | 404 | The page of [Oddballz](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page), the second game |
 | `/api/oddballz/bundle/manifest.json`, `/api/oddballz/bundle/<SHA-256>.bin` | 404 | The [Oddballz bundle](../oddballz/formats-and-bundle.md#the-bundle), where the server has one |
 | `/api/runtime-config` | as before | the same answer with two more keys, `"gameChooser": true` and `"oddballzMaxCreatures"` (below) |
-| `/babyz/` with [`BABYZ_ENABLED=true`](../babyz/assets.md#offer-the-house-in-the-game-chooser) | 404 | The house packaged in the production image |
+| `/babyz/` with [`BABYZ_ENABLED=true`](../babyz/assets.md#offer-the-house-in-the-game-chooser) (default) | 404 | The house packaged in the production image (or built locally in `build/resources/babyz/house`) |
 | `/babyz/` with [`BABYZ_HOUSE_DIR`](../babyz/assets.md#offer-the-house-in-the-game-chooser) | 404 | The mounted stock house |
 | every other address | as before | as before |
 
 ### Babyz in the chooser
 
-`BABYZ_ENABLED` defaults to `false`. Set it to `true` in the container environment to
-offer the seven-room game. Leave it off when using a mounted house or a private Nursery.
-The server refuses an enabled game whose image lacks the stock house.
+`BABYZ_ENABLED` defaults to `true`, offering the seven-room game whenever the image (or local build)
+contains the stock house. Set `BABYZ_ENABLED=false` to keep the card marked **Coming soon**, or when
+mounting a separate house or private Nursery alongside an explicit `BABYZ_ENABLED` setting.
+The server refuses an explicit `BABYZ_ENABLED=true` when the image lacks the stock house.
 
 ### Oddballz: creatures out at once
 
