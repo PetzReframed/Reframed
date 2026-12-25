@@ -24,10 +24,10 @@ from deploy.compression import CompressionIndex, negotiate_encoding
 from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases, cached_house_asset, retain_house_assets
 from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
-from server.shared.babyz_house import (ASSET_TYPES, HOUSE_MARKER, load_babyz_nursery, load_stock_house,
-                                       referenced_assets, requested_part, stock_page_digest, with_babyz_card)
+from server.shared.babyz_house import (ASSET_TYPES, BABYZ_HOUSE_PAGE, HOUSE_MARKER, load_babyz_nursery, load_stock_house,
+                                       referenced_assets, requested_part, stock_house_web_routes, stock_page_digest, with_babyz_card)
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
-from server.shared.game_chooser import (PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
+from server.shared.game_chooser import (BABYZ_PAGE, PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
                                         ODDBALLZ_PAGE, load_game_chooser, raw_babyz_enabled)
 from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_PLAYER_PAGE, PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
@@ -229,12 +229,13 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                        babyz_house_dir=None, babyz_cache=None):
     if babyz_house_dir and babyz_nursery is not None:
         raise ValueError('Choose one Babyz directory, either the stock house or a prepared Nursery')
-    if babyz_house_dir and base.game_chooser:
-        babyz_nursery = load_stock_house(babyz_house_dir)
+    stock_babyz = bool(babyz_house_dir and base.game_chooser)
+    if stock_babyz:
+        babyz_nursery = stock_house_web_routes(babyz_house_dir)
         compression = (*compression, *babyz_compression(babyz_house_dir))
         if babyz_cache is not None:
-            current = {file.name: body for route, (body, _, _, file) in babyz_nursery.items() if route != '/babyz/'}
-            previous = retain_house_assets(babyz_cache, babyz_nursery['/babyz/'][2].strip('"'), current)
+            current = {file.name: body for route, (body, _, _, file) in babyz_nursery.items() if route != BABYZ_HOUSE_PAGE}
+            previous = retain_house_assets(babyz_cache, babyz_nursery[BABYZ_HOUSE_PAGE][2].strip('"'), current)
             for name, file in previous.items():
                 digest, suffix = name.split('.')
                 babyz_nursery['/babyz/assets/' + name] = (None, ASSET_TYPES[suffix], f'"{digest}"', file)
@@ -308,7 +309,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 return self.send_prepared_file(path, raw, 'text/html; charset=utf-8')
             self.send_revalidated(page, 'text/html; charset=utf-8')
 
-        def send_verified_file(self, path, content_type, *, snapshot=None):
+        def send_verified_file(self, path, content_type, *, snapshot=None, extra_headers=None):
             """A file whose bytes and representations were hashed when the server started (the content-addressed
             bundle files, the help packet): served from that verification, without hashing it on every request."""
             index, accepted, encoding = self.negotiate(path)
@@ -319,12 +320,13 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                     # index can already name files the running server does not have.
                     if negotiate_encoding(accepted, False) is None:
                         return self.send_data(406, b'{"error":"No acceptable content encoding"}', 'application/json', vary='Accept-Encoding')
-                    return self.send_data(200, snapshot, content_type, vary='Accept-Encoding')
+                    return self.send_data(200, snapshot, content_type, vary='Accept-Encoding', extra_headers=extra_headers)
                 return self.send_prepared_file(path, path.read_bytes(), content_type)
             self.prepared_etag = '"' + prepared[1] + '"'
             try:
                 self.send_data(200, prepared[0], content_type,
-                               content_encoding=None if encoding == 'identity' else encoding, vary='Accept-Encoding')
+                               content_encoding=None if encoding == 'identity' else encoding, vary='Accept-Encoding',
+                               extra_headers=extra_headers)
             finally:
                 self.prepared_etag = None
 
@@ -352,8 +354,10 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
 
         def response_cache(self, status, body, content_type):
             parsed = urlsplit(self.path)
+            if stock_babyz and self.command == 'GET' and status == 200 and parsed.path == BABYZ_PAGE:
+                return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             if babyz_nursery and self.command == 'GET' and status in (200, 206) and parsed.path in babyz_nursery:
-                cache = 'no-cache' if parsed.path == '/babyz/' else 'public, max-age=31536000, immutable'
+                cache = 'no-cache' if parsed.path in (BABYZ_PAGE, BABYZ_HOUSE_PAGE) else 'public, max-age=31536000, immutable'
                 # A prepared representation has its own validator (send_verified_file).
                 return cache, self.prepared_etag or babyz_nursery[parsed.path][2]
             release_file = releases is not None and releases.resolve(parsed.path) is not None
@@ -371,7 +375,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
             if parsed.path in (PETZ_PAGE, PETZ_PLAYER_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
-                    parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png'))):
+                    parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png', '.webp'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None
 
@@ -409,8 +413,13 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 if path == '/babyz':
                     self.send_page_redirect(308, '/babyz/')
                     return
+                if stock_babyz and path == BABYZ_PAGE:
+                    loader_index = WEB_ROOT / 'babyz' / 'loader' / 'index.html'
+                    self.send_revalidated(self.entry_page(loader_index.read_bytes()), 'text/html; charset=utf-8')
+                    return
                 if path in babyz_nursery:
                     body, content_type, _, file = babyz_nursery[path]
+                    extra = {'X-Babyz-House-Bytes': str(len(body))} if path == BABYZ_HOUSE_PAGE and body is not None else None
                     # The page and its text files go as the bundle files do: brotli or gzip from the startup check
                     # of the prepared directory's http-compression/, else plain.
                     if body is None:
@@ -419,12 +428,12 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                             self.send_json(404, {'error': 'Not found'})
                             return
                     elif any(index.codings(file) for index in compression):
-                        self.send_verified_file(file, content_type, snapshot=body)
+                        self.send_verified_file(file, content_type, snapshot=body, extra_headers=extra)
                         return
                     # Safari plays a song from an audio element only when the server answers its byte ranges.
                     part = requested_part(self.headers.get('Range'), len(body)) if content_type.startswith('audio/') else None
                     if part is None:
-                        self.send_data(200, body, content_type)
+                        self.send_data(200, body, content_type, extra_headers=extra)
                     else:
                         start, end = part
                         self.send_data(206, body[start:end + 1], content_type,

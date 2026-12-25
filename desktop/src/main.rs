@@ -68,6 +68,7 @@ fn server_headers_set_json_module_and_flac_content_types() {
         ("/babyz/assets/song.flac", "audio/flac"),
         ("/shared/browser-babyz-desktop.js", "text/javascript"),
         ("/babyz/assets/storage.mjs", "text/javascript"),
+        ("/petz/loading.webp", "image/webp"),
     ] {
         let mut response = Response::new(Body::empty());
         server_headers(&mut response, path);
@@ -91,6 +92,7 @@ fn server_headers(response: &mut Response, path: &str) {
         p if p.ends_with(".wasm") => "application/wasm",
         p if p.ends_with(".js") || p.ends_with(".mjs") => "text/javascript",
         p if p.ends_with(".jxl") => "image/jxl",
+        p if p.ends_with(".webp") => "image/webp",
         p if p.ends_with(".flac") => "audio/flac",
         _ => return,
     };

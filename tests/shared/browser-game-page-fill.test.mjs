@@ -3,7 +3,21 @@ import assert from 'node:assert/strict';
 import {createBrowserGameFrame,browserOptionsKept} from '../../web/shared/browser-game-page.js';
 
 function documentModel(){
- const node=tag=>({tag,style:{setProperty(){}},dataset:{},children:[],setAttribute(){},append(...nodes){this.children.push(...nodes);}});
+ const node=tag=>{
+  const props=new Map();
+  return{
+   tag,
+   style:{
+    setProperty(k,v){props.set(k,v);},
+    removeProperty(k){props.delete(k);},
+    getPropertyValue(k){return props.get(k)??'';},
+   },
+   dataset:{},
+   children:[],
+   setAttribute(k,v){this[k]=v;},
+   append(...nodes){this.children.push(...nodes);},
+  };
+ };
  return{defaultView:{},createElement:node};
 }
 const t=key=>key;
@@ -51,4 +65,32 @@ test('a game\'s options are kept where the site\'s storage takes a write, and th
  assert.equal(browserOptionsKept(()=>({...storage,setItem(){throw Object.assign(Error('full'),{name:'QuotaExceededError'});}}),'k'),false);
  // A storage that took the write keeps options, whatever becomes of the probe's removal.
  assert.equal(browserOptionsKept(()=>({...storage,removeItem(){throw Error('no');}}),'k'),true);
+});
+
+test('a game frame with a loading picture keeps spinner and label first and switches between splash and compact modes',()=>{
+ const doc=documentModel();
+ doc.adoptedStyleSheets=[];
+ doc.defaultView.CSSStyleSheet=class{replaceSync(css){this.css=css;}};
+ const frame=createBrowserGameFrame(doc,{t,gameLabel:'Game',loadingPicture:'/petz/loading.webp',loadingBarBottom:'5.8%',loadingBarInset:'6.5%'});
+ const [spinner,label,picture,bar]=frame.progress.children;
+ assert.equal(spinner,frame.spinner);
+ assert.equal(label,frame.label);
+ assert.equal(picture.tag,'img');
+ assert.equal(picture.src,'/petz/loading.webp');
+ assert.equal(bar.className,'petz-loading-bar');
+ assert.equal(frame.progress.style.getPropertyValue('--loading-bar-bottom'),'5.8%');
+ assert.equal(frame.progress.style.getPropertyValue('--loading-bar-inset'),'6.5%');
+ frame.setLoading('Loading…',{splash:true,fraction:0.42});
+ assert.equal(frame.progress.hidden,false);
+ assert.equal(frame.label.textContent,'Loading…');
+ assert.equal(frame.progress.dataset.loadingMode,'splash');
+ assert.equal(frame.progress.dataset.loadingProgress,'determinate');
+ assert.equal(frame.progress.style.getPropertyValue('--loading-progress'),'0.42');
+ assert.equal(frame.overlay.style.justifyContent,'center');
+ frame.setLoading('Starting…',{splash:true,fraction:null});
+ assert.equal(frame.progress.dataset.loadingProgress,'indeterminate');
+ assert.equal(frame.progress.style.getPropertyValue('--loading-progress'),'');
+ frame.setLoading('Building Family Room…',{splash:false,bottom:true});
+ assert.equal(frame.progress.dataset.loadingMode,'compact');
+ assert.equal(frame.overlay.style.justifyContent,'flex-end');
 });

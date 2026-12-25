@@ -30,6 +30,7 @@ def apply_guests(page, names, playing, room="Playroom"):
         option.set_checked(playing)
     with page.expect_navigation(timeout=60000):
         form.locator("button[type=submit]").click()
+    expect(page.locator('[data-babyz-loader="true"]')).to_have_count(0, timeout=60000)
     expect(page.locator("#house-room")).to_have_text(room)
 
 
@@ -124,6 +125,10 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
     try:
         page.clock.install()
         page.goto(house, timeout=60000)
+        run = page.locator('[data-babyz-loader="true"] button.run-button')
+        if run.count():
+            run.click()
+        expect(page.locator('[data-babyz-loader="true"]')).to_have_count(0, timeout=60000)
         expect(page.locator("#house-room")).to_have_text("Playroom")
         first = name_baby(page, "playroom")
         active, twin = baby_name("leader"), baby_name("sibling")
@@ -148,14 +153,17 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         page.add_init_script("""document.addEventListener("babyz-bind-playmate", ({detail}) => {
             window.guestDocument = detail.doc;
         }, {once: true});
-        window.addEventListener("DOMContentLoaded", () => {
+        function recordGuestEntries() {
+            if (!document.getElementById("babyz-house")) return;
+            window.removeEventListener("DOMContentLoaded", recordGuestEntries);
             window.guestEntries = [1, 2].map(index => {
                 const selector = '.scene[data-room="Playroom"] use[data-playmate="playmate' + index + '-"]';
                 const href = document.querySelector(selector)?.getAttribute("href");
                 const frame = href && document.getElementById(href.slice(1));
                 return frame && [href, frame.dataset.states, !!frame.dataset.liveFrame, !!frame.dataset.pickupSequence];
             });
-        }, {once: true})""")
+        }
+        window.addEventListener("DOMContentLoaded", recordGuestEntries)""")
         apply_guests(page, (first,), True)
         entries = page.evaluate("window.guestEntries")
         assert entries == [["#playmate1-idle-2-0", "2,2", True, True],

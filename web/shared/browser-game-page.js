@@ -55,14 +55,14 @@ export function fillBrowserGamePage(page,viewport,set=(node,styles)=>Object.assi
  set(page,{maxWidth:'none',padding:'0',margin:'0',height:'100vh'});set(page,{height:'100dvh'});
  set(viewport,{overflow:'hidden',height:'100%',marginBottom:'0'});
 }
-export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,fill=false}){
+export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,fill=false}){
  const view=doc.defaultView;
  const page=doc.createElement('main'),start=doc.createElement('button'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
  // The start button shows the game icon (web/icons, drawn by tools/petz/make_site_icons.py) in place of the word: the
  // page's sheet below (.run-icon) paints the icon as the button's background, hides the text and gives the button its
  // raised, pressable look. The word stays the button's text, so it keeps its name for screen readers, and is its tooltip.
  const runFace=()=>{start.className='run-button run-icon';start.title=t('action.run');start.textContent=t('action.run');};
- start.type='button';runFace();if(icon)start.style.setProperty('--run-icon',`url(${icon})`);
+ start.type='button';runFace();if(icon)start.style.setProperty?.('--run-icon',`url(${icon})`);
  progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');progress.hidden=true;
  // Native scene maps and backdrop coordinates cover1024x768. Keep that logical
  // desktop fixed; the outer viewport scrolls when the browser is narrower.
@@ -74,18 +74,53 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,fill=false}){
  Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
- // Loading indicator (port addition, key toolbar.loading_indicator): a 16 px ring before the loading text, shown and
- // hidden with it. A CSS transform animation on its own layer turns it on the compositor, so it keeps turning while
- // the main-thread runtime runs a long step; reduced motion pulses its opacity instead. No script drives it.
- const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');progress.append(spinner,label);
+ // Loading indicator (port addition, key toolbar.loading_indicator): in compact mode (scene travel) a 16 px ring sits
+ // before the loading text; in splash mode the game's 406 by 396 loading picture frames a classic bottom progress bar
+ // filled in yellow behind centered black status text. Both keep compositor-only animations and keep spinner and label
+ // as progress's first two children.
+ const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');label.className='petz-loading-label';progress.append(spinner,label);
+ if(loadingPicture){
+  const picture=doc.createElement('img'),bar=doc.createElement('span'),barFill=doc.createElement('span');
+  picture.className='petz-loading-picture';picture.alt='';picture.setAttribute('aria-hidden','true');picture.src=loadingPicture;
+  bar.className='petz-loading-bar';bar.setAttribute('aria-hidden','true');
+  barFill.className='petz-loading-fill';
+  bar.append(barFill);progress.append(picture,bar);
+  if(loadingBarBottom)progress.style.setProperty?.('--loading-bar-bottom',loadingBarBottom);
+  if(loadingBarInset)progress.style.setProperty?.('--loading-bar-inset',loadingBarInset);
+ }
+ function setLoading(text,{splash=Boolean(loadingPicture),fraction=null,bottom=false}={}){
+  const useSplash=Boolean(splash&&loadingPicture);
+  label.textContent=text;
+  progress.dataset.loadingMode=useSplash?'splash':'compact';
+  if(typeof fraction==='number'&&Number.isFinite(fraction)){
+   progress.dataset.loadingProgress='determinate';
+   progress.style.setProperty?.('--loading-progress',String(Math.max(0,Math.min(1,fraction))));
+  }else{
+   progress.dataset.loadingProgress='indeterminate';
+   progress.style.removeProperty?.('--loading-progress');
+  }
+  overlay.style.justifyContent=!useSplash&&bottom?'flex-end':'center';
+  progress.hidden=false;
+ }
  // The page's CSP blocks <style> elements, so the rules are a constructed sheet adopted by the document.
  // On a small screen the rows of the File, Options, Web and Help menus are 44-pixel touch targets (the bar itself keeps its height).
  // The start button: the game icon on a raised key that lifts under the pointer and goes down when pressed.
  // A menu bar's buttons (shared/browser-application-menu-platform.js gives them their look) have the pointer, the
  // disabled look and the focus outline of the page's plain buttons, at no weight (:where) so a page's own rules stand.
- if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'+(view.__REFRAMED_DESKTOP__===true?'':'@media(max-width:1055px){[role=menubar] [role=menu] [role^=menuitem]{min-height:44px}}')
+ if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@keyframes petz-loading-sweep{from{transform:translateX(-15%)}to{transform:translateX(210%)}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'
+  +'.petz-loading-picture,.petz-loading-bar{display:none}'
+  +'[data-loading-mode="splash"]{box-sizing:border-box;position:relative;width:min(406px,100%,calc((100dvh - 32px) * 406 / 396));max-width:100%!important;aspect-ratio:406/396;padding:0!important;border:1px solid #000;border-radius:0!important;background:#000!important;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.45)}'
+  +'[data-loading-mode="splash"] .petz-loading-indicator{display:none}'
+  +'[data-loading-mode="splash"] .petz-loading-picture{display:block;width:100%;height:100%;object-fit:fill;user-select:none;pointer-events:none}'
+  +'[data-loading-mode="splash"] .petz-loading-bar{display:block;position:absolute;left:var(--loading-bar-inset,4.9%);right:var(--loading-bar-inset,4.9%);bottom:var(--loading-bar-bottom,1.5%);height:17px;box-sizing:border-box;background:#fff;border:1px solid #000;border-radius:3px;overflow:hidden;z-index:1;pointer-events:none}'
+  +'[data-loading-mode="splash"] .petz-loading-fill{display:block;width:100%;height:100%;background:#ff0;transform-origin:left center;transform:scaleX(var(--loading-progress,0));transition:transform .12s linear}'
+  +'[data-loading-mode="splash"][data-loading-progress="indeterminate"] .petz-loading-fill{width:34%;transform:none;transition:none;will-change:transform;animation:petz-loading-sweep 1.2s ease-in-out infinite alternate}'
+  +'[data-loading-mode="splash"] .petz-loading-indicator[hidden] ~ .petz-loading-bar .petz-loading-fill{animation:none}'
+  +'[data-loading-mode="splash"] .petz-loading-label{position:absolute;left:calc(var(--loading-bar-inset,4.9%) + 6px);right:calc(var(--loading-bar-inset,4.9%) + 6px);bottom:var(--loading-bar-bottom,1.5%);height:17px;line-height:17px;display:block;color:#000;font:11px/17px Tahoma,"MS Sans Serif",sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2;pointer-events:none}'
+  +'@media (prefers-reduced-motion:reduce){[data-loading-mode="splash"] .petz-loading-fill{transition:none}[data-loading-mode="splash"][data-loading-progress="indeterminate"] .petz-loading-fill{width:100%;transform:none;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'
+  +(view.__REFRAMED_DESKTOP__===true?'':'@media(max-width:1055px){[role=menubar] [role=menu] [role^=menuitem]{min-height:44px}}')
   +'.run-button.run-icon{width:140px;height:128px;padding:0!important;font-size:0!important;color:transparent;background:var(--run-icon,url(/icons/icon-96.png)) center/96px 96px no-repeat,linear-gradient(#fffef4,#efe9cf)!important;image-rendering:pixelated;border:2px solid #1b1b1b;border-radius:16px;box-shadow:0 6px 0 #173b3d,0 12px 20px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s,filter .08s}.run-button.run-icon:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 0 #173b3d,0 16px 24px rgba(0,0,0,.32);filter:brightness(1.05)}.run-button.run-icon:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #173b3d,0 3px 6px rgba(0,0,0,.3)}.run-button.run-icon:focus-visible{outline:3px solid #ff0;outline-offset:4px}.run-button.run-icon:disabled{filter:grayscale(.7);opacity:.75;cursor:default}@media(prefers-reduced-motion:reduce){.run-button.run-icon{transition:none}}'
   +':where([role=menubar]) button{cursor:pointer;border-radius:8px}:where([role=menubar]) button:disabled{opacity:.5;cursor:wait}:where([role=menubar]) button:focus-visible{outline:3px solid #c99257;outline-offset:3px}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
  overlay.append(start,progress);viewport.append(workspace,overlay);
- return{page,viewport,workspace,overlay,start,progress,spinner,label,runFace};
+ return{page,viewport,workspace,overlay,start,progress,spinner,label,runFace,setLoading};
 }

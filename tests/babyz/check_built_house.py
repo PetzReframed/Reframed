@@ -23,6 +23,18 @@ from tools.babyz.save_layout import save_layout
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
 
+def launch_house(page, *, tap=False):
+    """Press Run on the lightweight /babyz/ loader when present and wait for the house to mount."""
+    run = page.locator('[data-babyz-loader="true"] button.run-button')
+    if run.count():
+        expect(run).to_be_visible()
+        if tap:
+            run.tap()
+        else:
+            run.click()
+    expect(page.locator('[data-babyz-loader="true"]')).to_have_count(0, timeout=60000)
+
+
 def visit(page, room):
     page.locator("#house-nav-button").press("Enter")
     page.locator(f'#house-nav button[data-room="{room}"]').press("Enter")
@@ -1138,6 +1150,7 @@ def check_gallery_restore(browser, house, archive):
     try:
         page.clock.install()
         page.goto(house, timeout=60000)
+        launch_house(page)
         others = {"petz-port.language": "en", "petz-native.application.v1:registry": "{}", "oddballz.sound-output": "{}"}
         page.evaluate("data => Object.assign(localStorage, data)", others)
         for room in ("Playroom", "Family Room"):
@@ -1671,6 +1684,7 @@ def check_touch(browser, house, adoption):
     page.clock.pause_at(now + timedelta(seconds=1))
     with page.expect_navigation(url=house, timeout=60000):
         page.locator('a[data-game="babyz"]').tap()
+    launch_house(page, tap=True)
     expect(page.locator("#house-room")).to_have_text("Playroom")
     check_menu_bar(page)
     scene = page.locator('.scene[data-room="Playroom"]')
@@ -1934,10 +1948,12 @@ def check(url):
               const regular = Math.random;
               let word = 0;
               Math.random = () => ((word++ * 37) % 8192) / 8192;
-              window.addEventListener("load", () => { Math.random = regular; }, {once: true});
+              window.addEventListener("babyz-house-loaded", () => { Math.random = regular; }, {once: true});
+              window.addEventListener("load", () => { if (document.getElementById("babyz-house")) Math.random = regular; }, {once: true});
             }''')
             with page.expect_navigation(url=house, timeout=60000):
                 tile.click()
+            launch_house(page)
             expect(page.locator("#house-room")).to_have_text("Playroom")
             hands = page.locator("#babyz-support-hand").evaluate("el => JSON.parse(el.textContent)")
             assert [(f["x"], f["y"]) for f in hands] == [(14, 20), (14, 20), (12, 18), (12, 18)]

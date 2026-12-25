@@ -2137,7 +2137,7 @@ export function manageOddballzDialogs(doc){
 // it). Options > Online Options... and Help > Report a Bug... are bound here; playing() says the playpen is up, which
 // offers Report a Bug.... phase(): the page's phase, for a failure the one it failed in.
 function createOddballzPageFrame(doc,t,win,{fetch,phase}={}){
- const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',fill:true}),game=doc.getElementById('oddballz-window');
+ const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',loadingPicture:'/oddballz/loading.webp',loadingBarBottom:'5.8%',loadingBarInset:'6.5%',fill:true}),game=doc.getElementById('oddballz-window');
  frame.workspace.append(game);game.hidden=false;frame.page.append(frame.viewport);doc.body.prepend(frame.page);
  const phoneView=createOddballzPhoneView({doc,win,game,box:doc.getElementById('oddballz-stage'),canvas:doc.getElementById('oddballz-playpen'),storage:oddballzPreferenceStorage(win),t});
  const notices=createBrowserGameStatus({status:doc.createElement('p'),viewport:frame.viewport});notices.hide();
@@ -2205,7 +2205,7 @@ export async function mountOddballzPage(doc,options={}){
   win.addEventListener('unhandledrejection',event=>{if(phase!=='failed')frame.recovered?.(event.reason,'unhandled rejection');});
  }
  const controls=()=>{start.hidden=start.disabled=phase!=='idle';overlay.style.display=start.hidden&&progress.hidden?'none':'flex';};
- const showProgress=text=>{label.textContent=text;progress.hidden=false;controls();};
+ const showProgress=(text,fraction=null)=>{if(frame.setLoading)frame.setLoading(text,{splash:true,fraction});else{label.textContent=text;progress.hidden=false;}controls();};
  async function launch(event){
   if(phase!=='idle'||desktopUpdate.pending)return;
   phase='loading';showProgress(t('progress.files'));
@@ -2226,7 +2226,7 @@ export async function mountOddballzPage(doc,options={}){
   try{
    // toyCopies (toy-copies.js): the page's Shelf hands a toy out again while that toy is out.
    await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,recovered:frame.recovered,phoneView:frame.phoneView,
-    onProgress:({files,bytes})=>{if(phase==='loading')showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}));},
+    onProgress:({files,bytes})=>{if(phase==='loading'){const fraction=bytes?.total>0?bytes.loaded/bytes.total:files.count>0?files.done/files.count:null;showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}),fraction);}},
     onFailure});
   }catch(error){
    globalThis.console?.error(error);

@@ -1,0 +1,8 @@
+body[data-babyz-loader-page]{margin:0;background:#285b60}
+body[data-babyz-loading="true"]>:not([data-babyz-loader]){visibility:hidden}
+[data-babyz-loader="true"]{position:fixed;inset:0;z-index:9999}
+.babyz-loader-error{pointer-events:auto;max-width:min(420px,calc(100% - 32px));padding:16px 20px;background:#ece9d8;color:#000;border:2px outset #fff;box-shadow:2px 2px 0 rgba(0,0,0,.45);font:14px/1.4 Tahoma,"MS Sans Serif",sans-serif;text-align:center}
+.babyz-loader-error[hidden]{display:none}
+.babyz-loader-error p{margin:0 0 12px;overflow-wrap:anywhere}
+.babyz-loader-error button{font:13px Tahoma,"MS Sans Serif",sans-serif;padding:6px 18px;border:2px outset #fff;background:#d4d0c8;color:#000;cursor:pointer}
+.babyz-loader-error button:active{border-style:inset}

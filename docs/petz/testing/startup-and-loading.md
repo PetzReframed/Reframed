@@ -21,13 +21,13 @@ python -m tests.petz.check_browser_loading_indicator --runtime main --scenario p
 python -m tests.petz.check_browser_travel_paint_determinism --updates 60 --at 20
 ```
 
-`tests/petz/check_browser_loading_indicator.py` checks the indicator on the production page:
+`tests/petz/check_browser_loading_indicator.py` checks the startup loading picture and travel indicator on the production page:
 
-- the ring with every start-up text and with "Building Family Room…" during Go To travel, both gone afterwards;
+- the framed Reframed loading picture and progress bar through every start-up text, switching to the compact turning ring for "Building Family Room…" during Go To travel, both gone afterwards;
 - never shown when the deployment hides `toolbar.loading_indicator` (`tests/petz/test_runtime_config.py` checks the
   key's syntax);
 - gone when a page error stops the game while "Building …" shows, and when an aborted resource file stops loading;
-- the reduced-motion pulse.
+- the reduced-motion pulse on the indeterminate loading bar.
 
 With `--runtime main` the browser is traced (categories `viz` and `blink.user_timing`): the compositor keeps
 drawing frames during each long start-up step while the ring is shown and draws none during the same steps with the

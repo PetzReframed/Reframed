@@ -260,7 +260,8 @@ class RouteTableTests(unittest.TestCase):
         self.assertIn('immutable', headers['Cache-Control'])
         self.assertEqual(headers['ETag'], '"' + song.split('.')[0] + '"')
         page = activate(3)
-        self.assertIn(modules[3].encode(), page('/babyz/')[2])
+        self.assertIn(b'/babyz/loader/app.js', page('/babyz/')[2])
+        self.assertIn(modules[3].encode(), page('/babyz/house.html')[2])
         self.assertEqual([page(path + name)[0] for name in modules], [200, 404, 200, 200])
         self.assertEqual(page(path + song)[0], 404)
         self.assertEqual(page(path + shared)[2], b'shared')
@@ -320,11 +321,14 @@ class RouteTableTests(unittest.TestCase):
                 self.assertEqual(get('/babyz?visit=1')[0], 308 if active else 404)
                 if active:
                     self.assertEqual(get('/babyz?visit=1')[1]['Location'], '/babyz/?visit=1')
-                    self.assertEqual(get('/babyz/')[2], html)
+                    self.assertEqual(get('/babyz/')[2], (WEB_ROOT / 'babyz' / 'loader' / 'index.html').read_bytes())
+                    house_status, house_headers, house_body = get('/babyz/house.html')
+                    self.assertEqual((house_status, house_body, house_headers['X-Babyz-House-Bytes']), (200, html, str(len(html))))
                     status, headers, part = get(f'/babyz/assets/{clip}', Range='bytes=4-7')
                     self.assertEqual((status, headers['Content-Range'], part), (206, f'bytes 4-7/{len(audio)}', b'test'))
                 else:
                     self.assertEqual(get('/babyz/')[0], 404)
+                    self.assertEqual(get('/babyz/house.html')[0], 404)
 
     @patch('server.shared.server.report_build_id', return_value='test-build')
     def test_only_the_opted_in_stock_house_gets_a_playable_card(self, _build):
@@ -359,6 +363,7 @@ class RouteTableTests(unittest.TestCase):
                 enabled = (chooser and stock) or nursery
                 self.assertEqual(get('/babyz')[0], 308 if enabled else 404)
                 self.assertEqual(get('/babyz/')[0], 200 if enabled else 404)
+                self.assertEqual(get('/babyz/house.html')[0], 200 if (chooser and stock) else 404)
                 self.assertEqual(get('/babyz/stock-house.sha256')[0], 404)
         get = start(production_handler(base(True), babyz_house_dir=house), GameServer)
         opening, closing = b'<!-- babyz-card -->', b'<!-- /babyz-card -->'
@@ -400,8 +405,10 @@ class RouteTableTests(unittest.TestCase):
             self.assertIsNone(listed_file(root, 'manifest.json'))
 
     def test_every_chooser_and_oddballz_file_has_its_route(self):
-        # The Babyz card's icon is the one file of web/babyz the chooser serves.
-        files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz', 'babyz/icons') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
+        # The Babyz card's icon and the lightweight Babyz loader files are the web/babyz files served with the chooser.
+        files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz', 'babyz/icons', 'babyz/loader') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
+        # The loader entry page is served at /babyz/ only when a stock Babyz house is active.
+        files.discard('babyz/loader/index.html')
         # Oddballz's dated changelog files are not served one by one: the server combines them at one address
         # (server/shared/changelog.py), which is answered only with the chooser on, as the page is.
         notes = {path.relative_to(WEB_ROOT).as_posix() for path in game_root('oddballz').iterdir()}

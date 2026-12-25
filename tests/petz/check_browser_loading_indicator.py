@@ -50,10 +50,12 @@ from tests.petz.native_application_context import native, goto_row
 OUT = Path('local/loading-spinner')
 RECORDER = """(()=>{window.loadingStates=[];window.longTasks=[];
  try{new PerformanceObserver(l=>{for(const e of l.getEntries())longTasks.push([performance.timeOrigin+e.startTime,e.duration,e.startTime]);}).observe({type:'longtask',buffered:true});}catch{}
- const read=()=>{const p=document.querySelector('[aria-label="Petz game"]+div [role=status]');if(!p)return null;if(p.hidden)return{text:null,ring:false};
+ const read=()=>{const p=document.querySelector('[aria-label="Petz game"]+div [role=status]');if(!p)return null;if(p.hidden)return{text:null,mode:null,ring:false,splash:false};
   const ring=p.querySelector('.petz-loading-indicator'),cs=ring&&getComputedStyle(ring),r=ring?.getBoundingClientRect(),w=document.querySelector('[aria-label="Petz game"]').getBoundingClientRect();
-  return{text:p.textContent,ring:!!ring&&!ring.hidden&&cs.display!=='none'&&r.width>0,animation:cs?.animationName??null,willChange:cs?.willChange??null,size:ring?[ring.offsetWidth,ring.offsetHeight]:null,center:r?[r.left+r.width/2,r.top+r.height/2]:null,bounds:r?r.width:0,area:[w.left,w.top],control:ring?.dataset.uiControl??null};};
- let last='';const observe=()=>{const s=read();if(!s)return;const key=JSON.stringify([s.text,s.ring]);if(key===last)return;last=key;loadingStates.push({...s,at:performance.timeOrigin+performance.now()});
+  const pic=p.querySelector('.petz-loading-picture'),fill=p.querySelector('.petz-loading-fill'),fcs=fill&&getComputedStyle(fill);
+  const mode=p.dataset.loadingMode??'compact';
+  return{text:p.textContent,mode,splash:mode==='splash'&&!!pic&&getComputedStyle(pic).display!=='none'&&p.getBoundingClientRect().width>=200,ring:!!ring&&!ring.hidden&&cs.display!=='none'&&r.width>0,animation:cs?.animationName??null,fillAnimation:fcs?.animationName??null,willChange:cs?.willChange??null,size:ring?[ring.offsetWidth,ring.offsetHeight]:null,center:r?[r.left+r.width/2,r.top+r.height/2]:null,bounds:r?r.width:0,area:[w.left,w.top],control:ring?.dataset.uiControl??null};};
+ let last='';const observe=()=>{const s=read();if(!s)return;const key=JSON.stringify([s.text,s.mode,s.ring,s.splash]);if(key===last)return;last=key;loadingStates.push({...s,at:performance.timeOrigin+performance.now()});
   if(window.failOnBuilding&&s.text?.startsWith('Building ')){window.failOnBuilding=false;window.dispatchEvent(new ErrorEvent('error',{error:Error('loading indicator check failure'),message:'loading indicator check failure'}));}};
  new MutationObserver(observe).observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']});})();"""
 PAGE = "()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,tick:s.application?.tick??null,loading:s.loading,error:s.error?String(s.error.message??s.error):null};}"
@@ -233,19 +235,15 @@ def phases(browser, origin, runtime):
         kinds = [text for index, text in enumerate(kinds) if index == 0 or text != kinds[index - 1]]
         assert texts[0] == 'Loading game engine and files…' and any(t.startswith('Loading ') and ' MB (' in t for t in texts), texts
         assert kinds == ['Preparing game resources…', 'Starting native application…', 'Building Adoption Center…'], kinds
-        assert all(s['ring'] and s['animation'] == 'petz-loading-turn' and s['willChange'] == 'transform' and s['size'] == [16, 16] and s['control'] == 'toolbar.loading_indicator' for s in shown), shown
+        startup_shown = [s for s in startup if s['text'] is not None]
+        assert startup_shown and all(s['splash'] and not s['ring'] and s['control'] == 'toolbar.loading_indicator' for s in startup_shown), startup_shown
         assert startup[-1]['text'] is None, startup[-1]
-        assert [s['text'] for s in trip] == ['Building Family Room…', None] and trip[0]['ring'], trip
+        assert [s['text'] for s in trip] == ['Building Family Room…', None] and trip[0]['ring'] and not trip[0]['splash'] and trip[0]['animation'] == 'petz-loading-turn' and trip[0]['willChange'] == 'transform' and trip[0]['size'] == [16, 16], trip
         assert moved['area'] == 'Family Room', moved
         if building is not None:
             # The travel build: its timer waited one frame, so the ring was painted and turns on the
             # compositor while the build blocks the page's thread.
             assert building and all(b['draws'] >= max(1, 0.02 * (b['ms'] - 200)) for b in building), {'building': building, 'blocked': blocked}
-        if blocked is not None:
-            # The page paints the text (and ring) before each startup step; the compositor must keep drawing
-            # frames while that step blocks the page's thread, which only the turning ring causes.
-            steps = [b for b in blocked if b['text'] in ('Preparing game resources…', 'Starting native application…', 'Building Adoption Center…')]
-            assert steps and all(b['draws'] >= 0.02 * (b['ms'] - 200) for b in steps), blocked
         out = {'runtime': runtime, 'texts': len(texts), 'turnedWhenRecorded': out_turned, 'phases': kinds, 'travel': [s['text'] for s in trip],
                'travelShownMs': round(trip[1]['at'] - trip[0]['at']), 'travelTick': moved['tick']}
         # Long main-thread tasks while the ring was shown, with the text shown when each began.
@@ -322,7 +320,7 @@ def error_building(browser, origin, runtime):
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         page.wait_for_function("()=>entryModule.applicationSession.snapshot().phase==='failed'", timeout=400000)
         states = page.evaluate('loadingStates'); at = next(i for i, s in enumerate(states) if (s['text'] or '').startswith('Building '))
-        assert states[at]['ring'] and len(states) == at + 2 and states[at + 1]['text'] is None, states[at:]
+        assert states[at]['splash'] and len(states) == at + 2 and states[at + 1]['text'] is None, states[at:]
         assert page.evaluate("()=>{const p=document.querySelector('[aria-label=\"Petz game\"]+div [role=status]');return p.hidden&&!document.querySelector('[aria-label=\"Game error report\"]').hidden;}")
         page.screenshot(path=str(OUT / f'{runtime}-error.png'))
         return {'failedAt': states[at]['text'], 'after': states[at + 1:]}
@@ -344,9 +342,9 @@ def error_loading(browser, origin, runtime):
         page.wait_for_function("()=>entryModule.applicationSession.snapshot().phase==='failed'", timeout=200000)
         states = page.evaluate('loadingStates')
         shown = [s for s in states if s['text'] is not None]
-        assert shown and all(s['ring'] and s['animation'] == 'petz-loading-pulse' for s in shown), shown
+        assert shown and all(s['splash'] for s in shown) and shown[0]['fillAnimation'] == 'petz-loading-pulse', shown
         assert states[-1]['text'] is None and page.evaluate("()=>entryModule.applicationSession.snapshot().loading") is None, states[-1]
-        return {'aborted': aborted[0].rsplit('/', 1)[-1] if aborted else None, 'reducedMotionAnimation': shown[0]['animation'], 'texts': [s['text'] for s in shown][-2:], 'error': page.evaluate(PAGE)['error']}
+        return {'aborted': aborted[0].rsplit('/', 1)[-1] if aborted else None, 'reducedMotionAnimation': shown[0]['fillAnimation'], 'texts': [s['text'] for s in shown][-2:], 'error': page.evaluate(PAGE)['error']}
     finally:
         context.close()
 

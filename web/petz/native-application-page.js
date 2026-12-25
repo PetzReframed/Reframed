@@ -98,8 +98,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  let petLimit=readPetLimit();
  const launchConfiguration=()=>({...uiConfiguration,caseButtonColors:caseButtonColors.value,maxPets:petLimit.current,...(new URLSearchParams(view.location?.search??'').get('assets')==='all'?{assetDelivery:'all'}:{})});
  // The page's frame (shared/browser-game-page.js): the column, the game view and area, the start button with the game
- // icon and the loading line with its indicator (key toolbar.loading_indicator).
- const {page,viewport,workspace,overlay,start,progress,spinner,label,runFace}=createBrowserGameFrame(doc,{t,gameLabel:t('aria.game'),fill:showcase}),fileInput=doc.createElement('input'),status=doc.createElement('p');
+ // icon and the loading picture with its progress bar (compact ring indicator key toolbar.loading_indicator for travel).
+ const {page,viewport,workspace,overlay,start,progress,spinner,label,runFace,setLoading}=createBrowserGameFrame(doc,{t,gameLabel:t('aria.game'),loadingPicture:'/petz/loading.webp',fill:showcase}),fileInput=doc.createElement('input'),status=doc.createElement('p');
  if(showcase){
   page.dataset.petzShowcase='true';
   Object.assign(page.style,{position:'fixed',inset:'0',background:'black',overflow:'hidden',cursor:'none'});
@@ -563,32 +563,36 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   syncFileControls();
   overlay.style.display=start.hidden&&progress.hidden?'none':'flex';syncRateOverlay();
  }
- // Startup phases sit at the bottom of the game area so the original splash
- // and Intro pages stay visible; resource loading is shown centred.
- function showProgress(text,bottom=false){
+ // Startup keeps the Reframed loading picture centred over the game area until the first scene finishes (hidden while
+ // native Intro dialogs are open); in-game scene travel and audio prompts use the compact loading line instead.
+ let firstSceneLoaded=false;
+ function showProgress(text,bottom=false,{splash=!firstSceneLoaded&&phase!=='awaiting-audio',fraction=null}={}){
   loadingStage=phase==='loading'?(loadingStage??'files'):phase==='playing'?'scene-build':phase;
   if(loadingStage==='scene-build')workspace.dataset.sceneLoading='true';else delete workspace.dataset.sceneLoading;
-  label.textContent=text;progress.hidden=false;overlay.style.justifyContent=bottom?'flex-end':'center';controls();syncProgress();
+  setLoading(text,{splash,fraction,bottom});controls();syncProgress();
  }
  function hideProgress(){loadingStage=null;delete workspace.dataset.sceneLoading;progress.hidden=true;controls();}
  const prepared=new Map(),megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
+ let loadingFraction=null;
  function loaderProgress(event){
-  if(phase!=='loading')return;loadingStage=event.stage;if(event.stage==='prepare'){noteStartStep('prepare');showProgress(t('progress.prepare'));return;}
-  if(event.stage==='retry'){showProgress(t('progress.retry',{attempt:event.attempt,count:event.attempts}));return;}
+  if(phase!=='loading')return;loadingStage=event.stage;if(event.stage==='prepare'){noteStartStep('prepare');loadingFraction=0.88;showProgress(t('progress.prepare'),false,{fraction:loadingFraction});return;}
+  if(event.stage==='retry'){showProgress(t('progress.retry',{attempt:event.attempt,count:event.attempts}),false,{fraction:loadingFraction});return;}
   const {files,bytes,images}=event,done=Math.min(files.done+(event.completed?0:1),files.count),count=`${done}/${files.count}`;
   noteStartStep(`${event.stage} ${event.resource??event.file} ${done} of ${files.count}${images?` image ${images.done} of ${images.count}`:''}`);
   // Several byte files are prepared at once, each with a count of its own parts (pictures, sprites, sounds, animations):
   // the line counts the parts of all of them together, so it only goes up.
-  if(event.stage==='rebuild'){prepared.set(event.resource??event.file,images);let made=0,total=0;for(const row of prepared.values()){made+=row.done;total+=row.count;}showProgress(t('progress.images',{count,done:made,total}));return;}
-  showProgress(event.stage==='verify'?t('progress.verify',{file:fileLabel(event.file),count}):t('progress.load',{file:fileLabel(event.file),count,loaded:megabytes(bytes.loaded),total:megabytes(bytes.total),percent:Math.floor(bytes.loaded*100/bytes.total)}));
+  if(event.stage==='rebuild'){prepared.set(event.resource??event.file,images);let made=0,total=0;for(const row of prepared.values()){made+=row.done;total+=row.count;}loadingFraction=0.72+0.14*(total>0?made/total:0);showProgress(t('progress.images',{count,done:made,total}),false,{fraction:loadingFraction});return;}
+  const transfer=bytes?.total>0?bytes.loaded/bytes.total:done/Math.max(1,files.count);
+  loadingFraction=Math.max(loadingFraction??0,0.72*transfer);
+  showProgress(event.stage==='verify'?t('progress.verify',{file:fileLabel(event.file),count}):t('progress.load',{file:fileLabel(event.file),count,loaded:megabytes(bytes.loaded),total:megabytes(bytes.total),percent:Math.floor(bytes.loaded*100/bytes.total)}),false,{fraction:loadingFraction});
  }
  // The first update builds the scene the original chose; progress stays until it has run.
  // A scene queued while playing (Go To, Adopt Now, the Case; SetArea 4ceb10) is built by the next timer: progress
  // stays from the request until an update after it has run, the new scene's first frame. Nothing is watched otherwise.
  let building=0,watching=false,roomWait=false; // roomWait: a room's files are being fetched (assetStatus below)
  function awaitUpdate(scene,tick){
-  const own=++building;watching=true;showProgress(scene?t('progress.buildScene',{scene}):t('progress.buildFirst'),true);
-  const watch=()=>{if(own!==building)return;if(phase!=='playing'||typeof tick!=='number'||application.currentTick()!==tick){watching=false;if(!roomWait)hideProgress();}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
+  const own=++building;watching=true;showProgress(scene?t('progress.buildScene',{scene}):t('progress.buildFirst'),true,{fraction:firstSceneLoaded?null:0.96});
+  const watch=()=>{if(own!==building)return;if(phase!=='playing'||typeof tick!=='number'||application.currentTick()!==tick){watching=false;if(!roomWait){if(phase==='playing')firstSceneLoaded=true;hideProgress();}}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
  }
  function awaitFirstUpdate(){const first=application.snapshot();awaitUpdate(first?.scene,first?.tick);}
  let desktopSceneActive=false;const presentDesktop=createDesktopScenePresentation(workspace,view);
@@ -599,9 +603,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function assetStatus({state,room,percent}={}){
   if((phase!=='playing'&&phase!=='initializing')||!room)return;
   // 'ready' can arrive after the scene watch has seen the new room's first update: the line goes with whichever comes last.
-  if(state==='ready'){roomWait=false;if(phase==='playing'&&!watching)hideProgress();else showProgress(phase==='playing'?t('progress.buildScene',{scene:room}):t('progress.start'),true);return;}
+  if(state==='ready'){roomWait=false;if(phase==='playing'&&!watching){firstSceneLoaded=true;hideProgress();}else showProgress(phase==='playing'?t('progress.buildScene',{scene:room}):t('progress.start'),true,{fraction:firstSceneLoaded?null:phase==='playing'?0.96:0.92});return;}
   if(state!=='loading'&&state!=='waiting'&&state!=='updated')return;
-  roomWait=true;showProgress(state==='loading'?t('progress.loadRoom',{scene:room,percent:percent??0}):state==='waiting'?t('progress.waitRoom',{scene:room}):t('progress.updatedRoom'),true);
+  roomWait=true;const roomFraction=firstSceneLoaded?null:state==='loading'?0.92+0.05*Math.max(0,Math.min(1,(percent??0)/100)):0.92;
+  showProgress(state==='loading'?t('progress.loadRoom',{scene:room,percent:percent??0}):state==='waiting'?t('progress.waitRoom',{scene:room}):t('progress.updatedRoom'),true,{fraction:roomFraction});
  }
  // The start has reached the game once an update has run: its record is cleared and the note about an earlier start goes.
  function startReached(first){
@@ -640,7 +645,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   const runtimeConfiguration=launchConfiguration();activeRoomConfiguration=runtimeConfiguration;
   let constructing=false,creationError=null,abandoned=false,roomNotice=null;
   if(restarting){runtimeConfiguration.skipPregame=true;runtimeConfiguration.introAlways=false;}
-  gameStatus.hide();breadcrumb('run');phase='loading';start.disabled=true;showProgress(t('progress.files'));
+  gameStatus.hide();breadcrumb('run');phase='loading';firstSceneLoaded=false;loadingFraction=null;start.disabled=true;showProgress(t('progress.files'));
   try{
    // A browser that lacks something every runtime needs is told what, before anything large is loaded.
    const capabilities=capabilityApi?.probe(view)??null;
@@ -710,7 +715,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     }
    });
    if(creationError)throw creationError;
-   if(phase==='failed')return;phase='initializing';if(initialRoomFrame){wideRooms?.frame(initialRoomFrame);initialRoomFrame=null;}noteStartStep('initialize');showProgress(t('progress.start'),true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
+   if(phase==='failed')return;phase='initializing';if(initialRoomFrame){wideRooms?.frame(initialRoomFrame);initialRoomFrame=null;}noteStartStep('initialize');loadingFraction=0.92;showProgress(t('progress.start'),true,{fraction:0.92});if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
    application.start();if(phase==='failed')return;phase='playing';backupReminder.begin();noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}else if(!optionsNoticeSaid&&!browserOptionsKept(()=>optionStorage,'petz-port.storage-probe')){optionsNoticeSaid=true;gameStatus.show(t('storage.optionsNotKept'),'status',{duration:12000});} /*port addition: a browser whose site storage takes no write (full, or not saving) is said once, at the first start; one that gives no storage at all never gets here (browser-capabilities.js: Run is refused with what is missing)*/if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;reopenLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.currentTick());modBoot.confirm(()=>application.currentTick(),()=>phase);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>recovered(reason,'File Manager at the start'));void startVoice().catch(reason=>view.console.error(reason));
    if(roomNotice)gameStatus.show(roomNotice,'alert');
   }catch(reason){
