@@ -3,36 +3,15 @@ import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
 import {restoredRoomInventory} from './native-restored-room-inventory.js';
 import {verifyRestoredRoomBytes} from './native-restored-room-set.js';
 
-const DEFAULT_RETRY_DELAYS = [250, 750, 2000, 5000];
-
-function retryableStatus(status) {
-  return status === 408 || status === 429 || (typeof status === 'number' && status >= 500 && status < 600);
-}
-
-function retryableError(error) {
-  return Boolean(error) && (retryableStatus(error.status) || error instanceof TypeError);
-}
-
-export async function loadRestoredRoomSet(fetchResource = globalThis.fetch, {retryDelays = DEFAULT_RETRY_DELAYS} = {}) {
+export async function loadRestoredRoomSet(fetchResource = globalThis.fetch) {
   const rooms = {};
   for (const [name, inventory] of Object.entries(restoredRoomInventory)) {
     async function file(filename,pin) {
-      const url = '/petz/restored-rooms/' + encodeURIComponent(name) + '/' + filename;
-      for (let attempt = 0;; attempt++) {
-        try {
-          const response = await fetchResource(url);
-          if (!response.ok) {
-            throw Object.assign(Error('Restored room art unavailable: ' + name + '/' + filename + ' (HTTP ' + response.status + ')'), {status: response.status});
-          }
-          const bytes = new Uint8Array(await response.arrayBuffer());
-          await verifyRestoredRoomBytes(bytes,pin,name + '/' + filename);
-          return bytes;
-        } catch (error) {
-          if (!retryableError(error) || attempt >= retryDelays.length) throw error;
-          const delay = retryDelays[attempt];
-          if (delay > 0) await new Promise(resolve => { const timer = setTimeout(resolve, delay); timer?.unref?.(); });
-        }
-      }
+      const response = await fetchResource('/petz/restored-rooms/' + encodeURIComponent(name) + '/' + filename);
+      if (!response.ok) throw Error('Restored room art unavailable: ' + name + '/' + filename + ' (HTTP ' + response.status + ')');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      await verifyRestoredRoomBytes(bytes,pin,name + '/' + filename);
+      return bytes;
     }
     const [image,recipeBytes] = await Promise.all([
       file(inventory.day + '.jxl',inventory.image), file(inventory.day + '.json',inventory.recipe)
