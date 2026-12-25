@@ -1,6 +1,8 @@
 # Sleep and the Nursery's crib
 
-The player puts the baby to bed by letting it go above the Nursery's crib, and lifts it out again with the hand. This page traces how `Babyz.exe` takes a baby into the crib, how a baby in its crib falls asleep and wakes, what sleep changes in its energy, how the hand holds a sleeping baby and rocks a tired one to sleep, how a baby sleeps on the floor, and how a baby in its crib stays behind when the player leaves the Nursery. It then describes how the prepared Nursery and house pages play it and what they leave out. Addresses are virtual addresses in the fingerprinted `Babyz.exe`, or RVAs in the named room or toy module. These findings come from reading the installed files.
+[Documentation](../README.md) | [Babyz](README.md)
+
+The player puts the baby to bed by letting it go above the Nursery's crib, and lifts it out again with the hand. This page traces how `Babyz.exe` takes a baby into the crib, how sleep changes energy, how the hand holds or rocks a sleeping baby, how a baby sleeps on the floor, and how a baby in its crib stays behind when leaving the Nursery. It ends with how the house and prepared pages play sleep and what they leave out (virtual addresses refer to `Babyz.exe`, or RVAs in the named module).
 
 ## Putting the baby to bed
 
@@ -129,9 +131,9 @@ A tired baby can sit down, yawn and fall asleep without being picked up. On the 
 
 **On a pillow.** An awake baby [sitting on the White or Blue Pillow](toys.md#the-white-and-blue-pillow) can start the same nap. Below 10 energy the nap can interrupt the sit at priority 99. At 10 through 29 it waits for the sit to end. A baby already asleep when put down skips the sit and goes straight to sleep on the pillow (`0x5ca763`, `0x5ca8a9`).
 
-**Seeing a soft toy.** A baby [looking around](autonomous-play.md#lookaroundattoys) or [finding a wanted toy](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can send itself event 21 with that toy first and the empty sprite second. Sleep can join the draw with ordinary play. The baby settles where it is. A glance that names the cursor second cannot start sleep. A [pillow landing](toys.md#the-white-and-blue-pillow) has its own goals.
+**Seeing a soft toy.** A baby [looking around](autonomous-play.md#lookaroundattoys) or [finding a wanted toy](locomotion.md#asking-for-the-player-or-looking-for-a-toy) can send itself event 21 with that toy first and the empty sprite second. Sleep can join the draw with ordinary play. The baby settles where it is. A glance that names the cursor second cannot start sleep. A [pillow landing](toys.md#the-white-and-blue-pillow) has its own goals.
 
-After the container check, a baby whose saved trait 5 exceeds 50 can [pass up the toy](autonomous-play.md#finicky-toy-choices). This check comes before the filter requires Soft (adjective 23) of at least 75 and an empty second sprite (`0x54d093–0x54d384`). A third of the [match to that toy](autonomous-play.md#how-the-baby-weighs-play) adds to the weight before the energy multiplier (`0x54d1f0–0x54d24f`, `0x54d6c6–0x54d6f7`). At a neutral attitude the match of 51 adds 17, giving 420 below energy 10 and 42 from 10 to 29.
+After the container check, a baby whose saved trait 5 exceeds 50 can [pass up the toy](autonomous-play.md#finicky-toy-choices). This check comes before the filter requires Soft (adjective 23) of at least 75 and an empty second sprite (`0x54d093–0x54d384`). A third of the [match to that toy](locomotion.md#how-the-baby-weighs-play) adds to the weight before the energy multiplier (`0x54d1f0–0x54d24f`, `0x54d6c6–0x54d6f7`). At a neutral attitude the match of 51 adds 17, giving 420 below energy 10 and 42 from 10 to 29.
 
 - The White and Blue Pillows set Soft to 90–100 (toy module RVA `0x1378`). So do the Teddy Bear, Panda Bear, Clown Doll and both Rag Dolls (`0x1258`). The Big Teddy Bear leaves Soft unset.
 - The Sponge, Rag and Towel set it to 80–90 (RVAs `0x12f8`, `0x13b7`, `0x13b8`). The Dogz and Catz Plush only reach 55–65.
@@ -179,7 +181,7 @@ When both are present, each successful check of the crib list plays one recordin
 
 ## The prepared pages
 
-The playable [Nursery page](README.md#put-the-baby-to-bed) and the Nursery of the [house page](travel.md#the-prepared-house-page) play the crib and sleep. A standalone Kitchen page and the single room pages do not hold their frames.
+The playable [Nursery page](prepared-pages.md#put-the-baby-to-bed) and the Nursery of the [house page](travel.md#the-prepared-house-page) play the crib and sleep. A standalone Kitchen page and the single room pages do not hold their frames.
 
 **Preparing.** The [preparer](../../tools/babyz/entry_animation.py) adds these groups to the baby's held frames when every one of them plays to its end and the landing does (`CRIB_GROUPS`). Each group's first frame carries its states, and every frame carries the lift its end state takes, `crib-lift-back-`, `crib-lift-tummy-` or `crib-lift-sit-`, or the landing's pickup otherwise.
 
@@ -209,12 +211,12 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 - In the house a baby can gesture before sitting and cry aloud when it wants out. The crib plays the same six scripts of 577 and five of 628 as the couch. It keeps its own sitting frames and places ball 70 at the ledge's sit point even as the baby raises its arms.
 - A baby that just cried to get out of the high chair, bath, changing table, couch or crib can want out again at the end of the first awake action in the crib. Each baby remembers its own cry for fewer than 420 updates. Time in the hand, during a drop, entering a room and in the crib while the player is away all count. The [crying stage](autonomous-play.md#the-crying-stage) for other needs is separate.
 - The [care timer](feeding.md#the-feeding-loop-in-the-browser) lowers energy and fullness during play, including sleep. Every energy change updates the Nursery's energy line and sends `babyz-care-fields` with `energy`. [Browser storage](storage.md#saving-what-a-meal-changes) keeps it in the save and restores it on reload.
-- On pages with the biorhythm check and the sleep actions, [sleep on the floor](#sleeping-on-the-floor) competes with the cry and the diaper goal. As for [toy play](autonomous-play.md#walking-toward-a-toy), the page takes shell field `+0x30` as set.
+- On pages with the biorhythm check and the sleep actions, [sleep on the floor](#sleeping-on-the-floor) competes with the cry and the diaper goal. As for [toy play](locomotion.md#walking-toward-a-toy), the page takes shell field `+0x30` as set.
 - The hand plays the held sleep level, the rocking, the shake count, the held actions with their transitions and the energy gained in the hand wherever the pose view holds the frames of a baby held asleep, on the house page in every room. A baby put down asleep over a [White or Blue Pillow](toys.md#the-white-and-blue-pillow) lands on its tummy with action 431. An ordinary release asleep near the floor plays action 641. Both lead to the floor sleep of state 43, which ends with a goal drawn as after a landing.
 - **Calming a crying baby.** Pick the baby up for two immediate soothing steps. Move the hand gently back and forth. When the next held action starts, movement gives a 75 percent chance of one more step. Ten steps give the cry an extra chance to end. Keeping still gives no extra step. You can hear the baby [cry and ask for what it wants](autonomous-play.md#the-voice-off-the-floor) while holding it. The sleep level can rise again once it settles.
 - With the baby's voice available, a sleeping baby can snore in the crib, on the floor or in the player's arms. A sharp movement can wake it with a surprised sound or make an awake baby say “whee”. These requests share a single place in the voice queue. An earlier request keeps its place and plays from the next update with a free layer. The held and sleep actions continue meanwhile.
 - The eyes close when the baby falls asleep, stay closed while it sleeps in its crib, on the floor or in the hand, and open when it wakes. In the hand the lids come down with the sleep level, and a yawn shuts them ([the lids on the pages](live-drawing.md#the-lids-on-the-pages)).
-- The baby turns to the ledge's turn as it falls and while it is awake, to the turn it draws as it lies down, and back as it wakes ([the turn in the hand](autonomous-play.md#the-turn-in-the-hand)). Awake it looks where its scripts look, and asleep ahead ([the looks on the pages](live-drawing.md#the-looks-on-the-pages)).
+- The baby turns to the ledge's turn as it falls and while it is awake, to the turn it draws as it lies down, and back as it wakes ([the turn in the hand](locomotion.md#the-turn-in-the-hand)). Awake it looks where its scripts look, and asleep ahead ([the looks on the pages](live-drawing.md#the-looks-on-the-pages)).
 - The crib checks the sleeping baby's position every 14th update of that baby's running frame count. It includes the time in the hand before the drop and the cursor's updates while the player is away. The cursor uses the same count for the interval between looks and elapsed minutes for the [status changes](#the-crib-and-travel).
 - Wait for the baby to settle in the crib before leaving the Nursery. The baby can stay behind from state 26, after the glide. Each baby in [Play Together](../../web/babyz/house-playmates.mjs) can stay independently. The [travel module](../../web/babyz/house-travel.mjs) checks the selected baby with `babyz-baby-leave` and signals its return with `babyz-baby-return`. Guests use their own `staysBehind` and `resume` calls.
 - Away from the Nursery, one timer checks each entry in the crib list (`watchCrib`). Each baby keeps its own status, time and next check. The [house page](../../tools/babyz/house_browser.py) plays `babyz-crib-intercom` when both Intercoms are out. A hidden model of a cabinet toy does not count. On return the next Nursery update applies each change to that baby's pose and energy. Changing the group keeps settled babies in their places. [Starting a fresh visit](#the-crib-and-travel) clears the list.
@@ -248,6 +250,14 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 
 ## Bugs
 
+### Original
+
+| Bug | Summary |
+| --- | --- |
+| [A sleeping baby never takes its third sleep pose](bugs/original/a-sleeping-baby-never-takes-its-third-sleep-pose.md) | Both draws that choose the sleep of action 576 test a percentage below 0, so a baby never sleeps in that pose. |
+
+### Port
+
 - [A press could lift the baby behind a playmate](bugs/port/overlapping-crib-drops.md)
 - [Changing playmates woke a baby on the floor](bugs/port/floor-nap-playmates.md)
 - [Changing the group could wake a baby in the crib](bugs/port/keeping-the-crib-on-group-changes.md)
@@ -256,9 +266,3 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 - [A baby waking on its tummy skipped a gesture and always crawled the same way](bugs/port/tummy-wake-up.md)
 - [Stroking a baby could never wake it from a floor nap](bugs/port/waking-a-baby-on-the-floor.md)
 - [A baby on a pillow could miss a nap, a cry or a dirty diaper](bugs/port/care-on-a-pillow.md)
-
-### Original
-
-| Bug | Summary |
-| --- | --- |
-| [A sleeping baby never takes its third sleep pose](bugs/original/a-sleeping-baby-never-takes-its-third-sleep-pose.md) | Both draws that choose the sleep of action 576 test a percentage below 0, so a baby never sleeps in that pose. |

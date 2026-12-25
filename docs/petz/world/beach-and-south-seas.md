@@ -12,7 +12,7 @@ linked theme at `+c6c` needs the original same-Area/non-Alpo Host casts; direct
 Host Match(0) candidates with adjective 2 equal to 26 are omitted after `+68`
 unavailable checks. Enumeration is nonrecursive and its temporary vector is
 released on success or failure. Other toys retain native save eligibility;
-no live flags or owners change. The original [shell/Diamond cleanup quirk](../original-game/quirks.md#leaving-the-beach-clears-away-its-shells)
+no live flags or owners change. The original [shell/Diamond cleanup quirk](../original-game/quirks-world-and-interface.md#leaving-the-beach-clears-away-its-shells)
 is preserved. This is a port-only live-checkpoint repair.
 
 Main/worker unforced entry/refresh checks preserve Green Flying Disk 114's ID,
@@ -144,7 +144,7 @@ The geometry debug overlay labels this interaction rectangle **Wave water**.
   XTSmartPtr `+3cac`, table `6624`), and nudges every other toy inside it with a
   random-walk velocity (and a 20% SetUsed). A caught toy sinks, speeding up to
   4 a tick, until its top passes the bottom of the screen, and is then
-  deleted (see [quirks](../original-game/quirks.md#the-beachs-wave-takes-toys)).
+  deleted (see [quirks](../original-game/quirks-world-and-interface.md#the-beachs-wave-takes-toys)).
 
 The four shells are `Sprite_Shel` modules like the gems (see
 [Arabia](arabia.md#arabia-1)): InitToy `10001110` sets adjectives 2 = `0x1a`, 6 = 0, 7 = 15
@@ -190,7 +190,7 @@ and the landed byte `+3c80`. Own bodies:
 - **PlayFoleySound `+2a8` `10001a30`** (jump table `10001bac`): 0 sound 0..1,
   1 the surface sound and, on area surface type 3, 2..5, 5 sound 12..13, 6 sound
   6..7, 7 sound 8..9; 2 to 4 go to `4a8ce0` (see
-  [quirks](../original-game/quirks.md#two-of-the-boomerangs-flying-sounds-never-play)).
+  [quirks](../original-game/quirks-world-and-interface.md#two-of-the-boomerangs-flying-sounds-never-play)).
 
 **The Hermit Crab** (`Hermit Crab.toy`, RTTI `Sprite_Crab_H1`) is the EXE
 `Sprite_Crab`. GetSprite (`10001230`) allocates `0x3c8c` bytes (head `+3c80`,
@@ -269,7 +269,7 @@ its shell when a cat walked into it, twice in 2,600 updates (once for each cat).
 A Red Boomerang thrown with a 153-pixel release step circled four times, came
 back within about 45 pixels of the throw point at each crossing, wrapped at the
 screen edges 16 times, landed at the fourth crossing and slid to rest at the
-left edge (see [quirks](../original-game/quirks.md#a-landed-boomerang-can-stop-past-the-screen-edge)).
+left edge (see [quirks](../original-game/quirks-world-and-interface.md#a-landed-boomerang-can-stop-past-the-screen-edge)).
 The throw drew the cat at once (goal 47 at 98 on the boomerang).
 Remaining for the Beach: a wave washing a toy up or carrying one off, the
 clouds and the plane, and event 14 reaching a pet have not been observed on
@@ -450,7 +450,7 @@ scene has no RunClicks of its own, so no mini-game rectangle) and `+134`
   draw (always true) starts the ship (`+2dc`, which does nothing while the
   ship is in the scene) and plays `0xf0 + r%2` through `PlaySoundIndexMaybe`.
   Nothing ever sets the countdown, so both happen on every tick (see
-  [quirks](../original-game/quirks.md#the-south-seas-asks-for-surf-on-every-tick)). On every
+  [quirks](../original-game/quirks-world-and-interface.md#the-south-seas-asks-for-surf-on-every-tick)). On every
   twentieth tick past 50 with no host it calls `+138`. Last the ambient sounds
   (`10001720`): on every twentieth tick a 25% draw, then 20% one of
   `0xf2..0xf9`; otherwise rungs of two draws (6% and 10%, 6% and 7%, 6% and 5%)
@@ -553,7 +553,7 @@ Family Room toy packet (see [Arabia](arabia.md#arabia-1) for the class):
   no RNG or physics change; held and script paths and a put-down at speed 3
   or less remain native. The
   activation policy is intentional, not recovered original behavior; see
-  [unused shell artwork](../original-game/quirks.md#unused-skull-and-coconut-animation).
+  [unused shell artwork](../original-game/quirks-world-and-interface.md#unused-skull-and-coconut-animation).
 
 The three **message bottles** (`Sprite_Bttl_G1`, `_C1`, `_B1`;
 `native-sprite-bttl.js`, kind `bttl` in the adoption-toy packet) build the EXE
@@ -607,7 +607,7 @@ weight is Plan 96: he walks up and swats it, and a swat that connects sends
 it sliding at 50 (see
 [a swat needs the paw within 50](toy-interactions.md#a-swat-needs-the-paw-within-50)). It stays
 closed (see
-[quirks](../original-game/quirks.md#pets-play-with-the-treasure-chest-but-never-open-it)). In the Circus (production page, worker runtime) a Dachshund host
+[quirks](../original-game/quirks-world-and-interface.md#pets-play-with-the-treasure-chest-but-never-open-it)). In the Circus (production page, worker runtime) a Dachshund host
 arrived naturally about 530 updates after entry, left, and arrived again; neither
 visit took the 30% goal branch, so no gift came (a gift needs that branch and
 then a 20% draw: 6% of hosts).

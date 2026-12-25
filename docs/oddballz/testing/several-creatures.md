@@ -205,7 +205,7 @@ player takes no second toy. That comparison and the browser check below still ne
 on the page as it starts (the option on): a Seismo-Ball taken, its slot empty at once and offering again after the
 wait (`data-toy-slots`); a second ball from the offering slot (`data-toys`); one put back and taken again; two Pop
 Boxes, the window opened by a click on one and moved by a click on the other (`data-pop-box`); after 61 seconds
-row `toy/201` holding two balls and two boxes, and a reload standing all four again. Not run when written.
+row `toy/201` holding two balls and two boxes, and a reload standing all four again.
 
 It also prints the time of an update in Node, without drawing, as a diagnostic: 0.428 ms with one creature out,
 0.603 ms with two and 1.177 ms with five on the development machine; the game has 30 ms for an update.
@@ -226,7 +226,7 @@ Drawing, memory and phones were not measured.
 
 `tests/oddballz/oddballz-checkpoint-one-transaction.test.mjs` (no assets) covers the checkpoint as one transaction
 ("One checkpoint, one transaction" under
-[what Oddballz keeps between visits](../page-and-storage.md#what-oddballz-keeps-between-visits)). The
+[what Oddballz keeps between visits](../storage.md#what-oddballz-keeps-between-visits)). The
 playpen is bound by the page's own `bindOddballzCreatureProfiles` to the real `storage.js` on a model of IndexedDB
 made for it in the file: a transaction's puts are staged and reach the rows only when it commits, a store's
 transactions run one after another in the order they were made, a put can be refused (which aborts the
@@ -263,8 +263,7 @@ The files that covered the checkpoint before are unchanged and must pass as they
 `oddballz-creature-storage.test.mjs`, `oddballz-leave-checkpoint-storage.test.mjs`, `oddballz-shell.test.mjs`,
 `oddballz-page-input.test.mjs`, `oddballz-kept-settings.test.mjs`, `oddballz-kept-playpen.test.mjs`,
 `oddballz-grubz-kept.test.mjs`, `oddballz-load-hardening.test.mjs`, `oddballz-backup.test.mjs`,
-`oddballz-egg-copies.test.mjs` and the storage cases of `oddballz-world-native-startup.test.mjs`. Not run when
-written; a close with many creatures out was not tried in a browser.
+`oddballz-egg-copies.test.mjs` and the storage cases of `oddballz-world-native-startup.test.mjs`. A close with many creatures out was not tried in a browser.
 
 `tests/oddballz/oddballz-photo-page.test.mjs`: with one out the page keeps the Take Next and Take All buttons
 disabled; with two out, Take Next goes round the creatures, Take All takes all, Take Another repeats what is shown,
@@ -383,14 +382,14 @@ use, the Take All photo, the Snow and the ray among the eyes).
   Snow laid over it meets, counts and throws it, and the ray fired along the top of the stage meets and throws it,
   the other creature's eye lying untouched. The earlier code met one of the two eyes only.
 
-Not run when written. Not established: the sound of two kinds of creature through speakers, the look of a Take All
+Not established: the sound of two kinds of creature through speakers, the look of a Take All
 photo with a creature past an edge, and the Snow or the ray on a loose eye in a browser. A copy of a toy made
-during play still clears the count of rows in use (not corrected, no test).
+during play still clears the count of rows in use.
 
 ## The number of creatures
 
 The setting is described in
-[deployment settings](../../setup/deployment-settings.md#oddballz-creatures-out-at-once).
+[deployment settings](../../setup/deployment-menus-and-routes.md#oddballz-creatures-out-at-once).
 
 - `tests/shared/test_game_chooser.py`: `ODDBALLZ_MAX_CREATURES` read from a file and from the environment, its
   default, its bounds and each refused value; `/api/runtime-config` names the number with the chooser on and not
@@ -413,6 +412,4 @@ Not established:
 - name tags, voices and noticing with several out on a real display, a phone, or over a long session in a browser;
 - drawing cost and memory with many creatures out.
 
-## Bugs
-
-- [Idle's scan stopped the game when sprite type 33 answered nothing](../bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md) (port): The scan read the holder of an empty answer.
+Related bug fixed during this work: [Idle's scan stopped the game when sprite type 33 answered nothing](../bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md).

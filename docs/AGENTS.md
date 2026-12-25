@@ -18,11 +18,11 @@ here.
 | `petz/performance/` | Petz 5: cost of an update, of drawing and of start-up; presentation; memory. |
 | `petz/original-game/` | Quirks of the original Petz 5 that the port keeps, the PetzA review, and an index of every Petz 5 original-game bug page. |
 | `petz/testing/` | What is verified in each Petz 5 area. |
-| `babyz/` | Babyz: the seven-room house, character poses, care and saved babies. |
-| `oddballz/` | The second game; `oddballz/testing/` for what is verified about it. |
-| `interface/` | Shared by both games: the page and its windows, the game chooser, Local Files, backup and restore, the Picture Gallery, the Music Box Jukebox. |
-| `formats/` | Shared by both games: the asset tree, converted forms, JPEG XL pictures, the localization catalog. |
-| `testing/` | How testing is organised (`README.md`), the test environment, and the checks of what both games share. |
+| `babyz/` | Babyz: the seven-room house, character poses, care and saved babies; `babyz/testing/` for what is verified about it. |
+| `oddballz/` | Oddballz: the playpen, creatures and toys; `oddballz/testing/` for what is verified about it. |
+| `interface/` | Shared across the games: the page and its windows, the game chooser, File Manager, backup and restore, the Picture Gallery, the Music Box Jukebox. |
+| `formats/` | Shared across the games: the asset tree, converted forms, JPEG XL pictures, the localization catalog. |
+| `testing/` | How testing is organised (`README.md`), the test environment, and the checks shared across the games. |
 | `project/` | Project overview, compatibility targets and architecture. |
 | `setup/` | Running locally, environment names, deployment settings, Docker, CI, browser dependencies. |
 | `research/` | Outside research as attributed written findings with verification limits. |
@@ -33,9 +33,7 @@ here.
   what it covers.
 - When adding, renaming or removing a page, update the folder's `README.md` index and the page list in this folder's
   `README.md`.
-- Pages are split by game: `petz/` holds what only Petz 5 has and `oddballz/` what only Oddballz has, each organised
-  by category. What both games share, and the project-wide pages, sit in top-level folders named for their subject. A
-  page that mixes a game-specific part with a shared part is split along that line.
+- Pages are split by game: `petz/` holds what only Petz 5 has, `oddballz/` what only Oddballz has, and `babyz/` what only Babyz has, organised by category where helpful. What the games share, and the project-wide pages, sit in top-level folders named for their subject. A page that mixes a game-specific part with a shared part is split along that line.
 - Game knowledge and bugs are kept in separate files, so a reader finds how the game works without reading defect
   records. Each category folder keeps its bugs in two sub-folders: `bugs/original/` for defects of the original game
   and `bugs/port/` for defects of this port. One bug per file, named for the bug. The knowledge page of the subject

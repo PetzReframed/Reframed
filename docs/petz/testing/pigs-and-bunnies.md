@@ -508,7 +508,3 @@ checks above. A visiting bunny with a coat has not been seen in the Back Yard
 in either runtime. To see one in the game, go to the Back Yard, open Options >
 Hosts Options, choose Cotton (Bunny) from Host and press Call.
 Send back and Call again bring another bunny with a look of its own.
-
-## Bugs
-
-- [Portraits were drawn without the native full depth sort](../interface/bugs/port/portraits-drawn-without-the-full-depth-sort.md) (port): The renderer read +78e8 as zero during portrait capture.

@@ -1,6 +1,6 @@
 # A narrower playpen stranded an idle hatchling
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 The playpen keeps the creature's position when the player narrows the window. The original idle handler at `10e8:1925` checks the creature's position before advancing the animation. If the entire creature is beyond the playable margin, Cat virtual `+3fc` picks a point back on the floor and starts navigation. For a creature outside the right edge, the target is the new width minus 25 pixels and the creature's captured body width.
 

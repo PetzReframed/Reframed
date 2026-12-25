@@ -14,8 +14,8 @@ button is **Download**, an ordinary classic push button.
 
 **The backup is made when Download is pressed.** Opening the
 window makes nothing, and neither does changing the game it is made for: the
-status line is empty and Download can be pressed. Until that date the window
-made the backup as it opened ("Preparing backup…") and again at every change of
+status line is empty and Download can be pressed. Earlier builds
+made the backup as the window opened ("Preparing backup…") and again at every change of
 the choice, and Download was a link drawn as a button, without an address until
 the file was ready.
 
@@ -39,7 +39,7 @@ the file was ready.
   way: the window opens saying it is ready, and the first press downloads it.
 
 Established by the Node tests of the window and by reading the code; no browser
-or phone was used by the writer. On a phone the same code runs; whether a phone
+or phone run is recorded here. On a phone the same code runs; whether a phone
 browser reports its activation as desktop browsers do was not measured.
 
 **Moved and placed like the other windows.** Backup, Restore and
@@ -70,7 +70,7 @@ The download icon at the right end of the menu bar, left of the save icon, makes
 this same backup in one press and downloads it at once
 ([download and save icons](../petz/interface/menus.md#download-and-save-icons)).
 Oddballz's menu bar has the same icon, which makes its own File > Back Up... backup, and no save icon
-([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)).
+([the Oddballz menu bar](../oddballz/page-and-dialogs.md#the-chooser-and-the-oddballz-page)).
 Babyz Reframed makes a backup of its own in the same container through **File > Back Up** and **File > Restore**
 (or the Back Up and Restore buttons on single-room pages), and each game identifies and refuses the others' backups
 ([Babyz browser storage, Back Up and Restore](../babyz/storage.md)).
@@ -83,7 +83,7 @@ Reframed, the default, is the backup this page describes, the one download Resto
 reads. The others make a set of files for an original game, laid out as its folders
 and in its forms, with no `backup.json`, and list under the status line what they
 left out and why: [the choice in Petz 5 and its files](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for),
-[the files for the original Oddballz](../oddballz/page-and-storage.md#files-for-the-original-oddballz).
+[the files for the original Oddballz](../oddballz/storage.md#files-for-the-original-oddballz).
 The download icon and the backup reminder always make the Reframed backup,
 whatever the window was last set to.
 
@@ -91,7 +91,7 @@ whatever the window was last set to.
 
 The reminder is a window with a choice of when to show it again, a box to stop
 it, a Download button and a title-bar X. No browser run of it is recorded here.
-Both games show it; the code is one module,
+Petz 5 and Oddballz show it; the code is one module,
 `web/shared/browser-backup-reminder.js`. It replaces a dark-blue notice that
 Petz 5 showed over the game about once an hour, which sent the player to the
 File menu; that notice, its colours and its clock are removed. Oddballz had no
@@ -112,7 +112,7 @@ reminder.
   making the backup outlasted the press's user activation the file is kept, the
   line says to press Download and the window stays; that press downloads the
   kept file. A failure, or nothing to back up, leaves its reason in the line and
-  Download enabled. In both games it is always the Reframed backup, whatever game
+  Download enabled. In Petz 5 and Oddballz it is always the Reframed backup, whatever game
   the Backup window was last set to.
 - **The time** is an hour unless the player chose another. The choice is written
   the moment it is made and is the one chosen in the window next time.
@@ -138,7 +138,7 @@ reminder.
   browser keeps nothing, the countdown lasts for the visit, as it did before.
 - **Due at the start.** A reminder that came due while the game was closed does
   not open with the game. It opens once the game has played for a minute
-  (`BACKUP_REMINDER_SETTLE_MS`, 60 seconds; chosen by the writer), at the page's
+  (`BACKUP_REMINDER_SETTLE_MS`, 60 seconds), at the page's
   next look, which is every five seconds. A game closed while a reminder was
   open and unanswered finds it due again at the next start.
 - **Waiting.** A reminder that is due waits, and opens when it can, while the
@@ -412,7 +412,7 @@ still made in one piece, under its own byte limit.
 
 No browser run of it is recorded here. What it does, its settings and its clock are in
 [The backup reminder](#the-backup-reminder); this is how the window
-is built. Both games show the same one, `web/shared/browser-backup-reminder.js`.
+is built. Petz 5 and Oddballz show the same one, `web/shared/browser-backup-reminder.js`.
 
 - **Frame.** A port panel (`classicPortPanel`): the classic caption with its
   close box, the dialog font, the classic drop-down (`select.nd-combo`), check
