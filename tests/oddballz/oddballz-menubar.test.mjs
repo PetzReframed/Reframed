@@ -193,6 +193,25 @@ test('desktop update drains Oddballz option writes and leaves a failed checkpoin
  releaseWrite();assert.equal(await saving,true);assert.equal(closes,1);
 });
 
+test('a deferred desktop update adds a Restart button to the Oddballz menu bar and triggers restart on click',()=>{
+ const destinations=[],win=Object.assign(listeners(),{__REFRAMED_DESKTOP__:true,location:{assign:url=>destinations.push(url)}});
+ const f=fixture({win});
+ const update=bindOddballzDesktopUpdate(f.doc,win,()=>'playing',assert.fail,t);
+ assert.deepEqual(f.bar.children.slice(4).map(node=>node.dataset.portCommand),['full-screen']);
+ win.__REFRAMED_DESKTOP_UPDATE_READY__=true;
+ win.fire('reframed-update-ready',{detail:{ready:true}});
+ assert.equal(update.ready,true);
+ assert.deepEqual(f.bar.children.slice(4).map(node=>node.dataset.portCommand),['restart-update','full-screen']);
+ const restart=f.bar.children[4];
+ assert.equal(restart.textContent,t('desktopUpdate.restart'));
+ assert.equal(restart.title,t('desktopUpdate.restartTitle'));
+ restart.click();
+ assert.deepEqual(destinations,['/__desktop/restart-for-update']);
+ win.__REFRAMED_DESKTOP_UPDATE_READY__=false;
+ win.fire('reframed-update-ready',{detail:{ready:false}});
+ assert.deepEqual(f.bar.children.slice(4).map(node=>node.dataset.portCommand),['full-screen']);
+});
+
 test('a row is its command button: shown, greyed, chosen and its heading with it',()=>{
  const f=fixture({hidden:['oddballz-sound','oddballz-toys','odd-restore-colors','oddballz-help-topics','oddballz-order','oddballz-startup','oddballz-get-info','oddballz-about']});
  assert.deepEqual(['menu.file','menu.options','menu.help'].map(key=>f.heading(key).hidden),[false,false,true]);

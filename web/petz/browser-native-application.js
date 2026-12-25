@@ -629,8 +629,8 @@ function requestPausedExit(hwnd){
  catch(error){pausedExitRequested=false;throw error;}
  return true;
 }
-function close(request=null){if(assetTrial?.active)return assetTrial.close().then(()=>close(request));try{return afterAutosave(()=>debugPause.run(()=>closeReady(request))).finally(()=>{pausedExitRequested=false;});}catch(error){pausedExitRequested=false;throw error;}}
-function closeReady(request=null){
+function close(request=null,options=null){if(assetTrial?.active)return assetTrial.close().then(()=>close(request,options));try{return afterAutosave(()=>debugPause.run(()=>closeReady(request,options))).finally(()=>{pausedExitRequested=false;});}catch(error){pausedExitRequested=false;throw error;}}
+function closeReady(request=null,options=null){
  request??=messages.pendingCloseContinuation();
  if(closingOperation){if(request&&request!==closingRequest)throw Error('Native application close requires its active command continuation.');return closingOperation;}
  if(state!=='initialized'||!persistence)throw Error('Native application close requires initialized durable storage.');
@@ -638,7 +638,8 @@ function closeReady(request=null){
  const operation=saveBoundary.run(async()=>{
   state='closing';
   try{
-   const confirmed=await runBrowserNativeCloseConfirmation({world,application:app,request,resolveMessageBox:errorDialog.messageBox,runContinuation:callback=>messages.runCloseContinuation(request,callback)});
+   const resolveMessageBox=options?.skipConfirmation===true&&!request?async()=>6:errorDialog.messageBox;
+   const confirmed=await runBrowserNativeCloseConfirmation({world,application:app,request,resolveMessageBox,runContinuation:callback=>messages.runCloseContinuation(request,callback)});
    if(!confirmed){state='initialized';return false;}
    world.nativeRareWeather.reset();world.nativeSandstorm.dispose();world.nativeBackyardAnts.dispose();
    wideRoom?.dispose();

@@ -2182,9 +2182,10 @@ function showOddballzPlainFailure(doc,error,win){
 // a server without the Oddballz art says so in the game window and is no failure.
 // When the loading line is done the Welcome page opens (welcome-page.js: Petz 5's Welcome page with Oddballz's changelog),
 // over the playpen, which is running: no dialog of this page stops it.
-export function bindOddballzDesktopUpdate(doc,win,phase,onError){
+export function bindOddballzDesktopUpdate(doc,win,phase,onError,t=null){
  return bindDesktopUpdate(win,{phase,busy:()=>Boolean(oddballzBackupOf(doc)?.busy),
-  finish:()=>finishOddballzDesktopVisit(doc),onError});
+  finish:()=>finishOddballzDesktopVisit(doc),onError,
+  menuBar:()=>doc.getElementById('oddballz-menubar'),t});
 }
 export async function mountOddballzPage(doc,options={}){
  const t=options.t??createBrowserI18n().t,win=options.win===undefined?globalThis.window??null:options.win;
@@ -2237,8 +2238,9 @@ export async function mountOddballzPage(doc,options={}){
  // File > Back Up... and Restore... are there from the first picture, as Petz 5's are before Run.
  bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});
  const desktopUpdate=bindOddballzDesktopUpdate(doc,win,()=>phase,
-  error=>frame.notice(t('oddballz.profileSaveFailed',{reason:String(error?.message??error)}),'alert'));
+  error=>frame.notice(t('oddballz.profileSaveFailed',{reason:String(error?.message??error)}),'alert'),t);
  bindOddballzMenubar(doc,t,win);
+ desktopUpdate.sync();
  start.addEventListener('click',launch);controls();
  if(win?.__REFRAMED_DESKTOP__===true)void launch();
  await mountOddballzShell(doc,{...options,t});

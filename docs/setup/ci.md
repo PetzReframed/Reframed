@@ -126,7 +126,12 @@ even with **Skip The Intro** selected. Turning off automatic checks stops that s
 Both paths use the same verification and save steps. Only one check or installation can run at a time.
 The default server is GitHub Releases. An offline game
 starts normally. A newer native package version offers **Update** or **Later**. Choosing **Update** downloads the
-package, waits for the game to save the session, then installs the update and restarts. A failed save cancels installation.
+package in the background and then offers **Restart** or **Later**. Choosing **Later** keeps the game running and
+adds a **Restart** button to the menu bar so the player can install the update when ready. Choosing **Help > Check for Updates**
+while a downloaded update is waiting offers **Restart** or **Later** again without downloading it again unless update settings
+changed. Exiting the game normally does not install a deferred update. Choosing **Restart** saves the session directly without
+opening the game's quit confirmation, installs the update, and restarts. A failed save keeps the downloaded update available
+for another **Restart** attempt.
 Windows runs the NSIS installer in quiet mode. macOS installs the universal application from the
 update archive. Debian and Ubuntu use the Debian package installer. Approve an operating-system permission prompt
 if one appears. Players on an older build that offers **Open release** must install the newer build manually once.

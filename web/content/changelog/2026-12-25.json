@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "After downloading a desktop update, the game now asks whether to Restart or wait until Later instead of closing right away. Choosing Later keeps playing with a Restart button in the menu bar, and choosing Restart saves and installs the update without showing the quit confirmation dialog."
+    }
+  ]
+}
