@@ -208,8 +208,8 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
   name=readLocalSavedPet(bytes).name+'.pet';
   if(pet.name!==name&&pet.name!==browserStorageName(name))throw Error('The staged filename does not match the pet.');
  }
- const background=caseTextRgb(assetTrial.background);
- if(assetTrial.background!==undefined&&!background)throw Error('Expected a six-digit Test Pen background color.');
+ const background=assetTrial.background==='transparent'?'transparent':caseTextRgb(assetTrial.background);
+ if(assetTrial.background!==undefined&&!background)throw Error('Expected "transparent" or a six-digit Test Pen background color.');
  let {toy}=assetTrial;
  const {toyFile,petPalette}=assetTrial;
  // Only the worker's item reader may supply resized resources. Ordinary

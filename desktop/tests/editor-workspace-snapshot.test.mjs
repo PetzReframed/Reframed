@@ -80,18 +80,15 @@ test('discard keeps a private copy with its links and recovery adds just those f
  await assert.rejects(call('recover',copy),/Unknown tool/);
 });
 
-test('connected discards share the save limit and leave the player in control of the last draft',async()=>{
+test('connected discards continue past 32 drafts without hitting a save limit',async()=>{
  let archived=0;
  const {workspace,call}=editor(async()=>{archived++;});
- for(let i=0;i<32;i++){
+ for(let i=0;i<33;i++){
   const {assetId}=await call(...texture);
   await call('discard_draft',{assetId});
  }
- const {assetId}=await call(...texture);
- await assert.rejects(call('discard_draft',{assetId}),/save limit/);
- assert.equal(archived,32);
- await workspace.drop(assetId);
  assert.equal(archived,33);
+ assert.deepEqual(workspace.list(),[]);
 });
 
 test('a failed bin write keeps the draft active and prevents duplicate discards and new dependencies while pending',async()=>{

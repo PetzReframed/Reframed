@@ -162,6 +162,7 @@ const commands={
  assetTrialRun:value=>application.assetTrial.run(value),
  assetTrialStop:()=>application.assetTrial.stop(),
  assetTrialPaused:value=>application.assetTrial.setPaused(value),
+ assetTrialCapture:()=>application.assetTrial.capture(),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),
@@ -274,6 +275,10 @@ self.onmessage=async({data})=>{
     resources:value.resources.map(({type,name,bytes})=>({type,name,bytes:bytes.map(own)}))};
    for(const bytes of [answer.module,...answer.resources.flatMap(row=>row.bytes)])if(bytes)buffers.add(bytes.buffer);
    post({k:'result',i:data.i,v:answer},[...buffers]);
+  }else if(data.name==='assetTrialCapture'&&value?.rgba instanceof Uint8ClampedArray){
+   const {rgba,...rest}=value,buffer=rgba.buffer;
+   const pixels=buffer instanceof ArrayBuffer&&!buffer.resizable&&rgba.byteOffset===0&&rgba.byteLength===buffer.byteLength?rgba:new Uint8ClampedArray(rgba);
+   post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),rgba:pixels}},[pixels.buffer]);
   }else post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});
  }
  catch(error){bridge?.flush();publishSnapshot();post({k:'result',i:data.i,e:failure(error)});}

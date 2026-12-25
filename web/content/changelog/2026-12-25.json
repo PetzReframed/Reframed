@@ -7,6 +7,14 @@
     {
       "type": "tweak",
       "message": "After downloading a desktop update, the game now asks whether to Restart or wait until Later instead of closing right away. Choosing Later keeps playing with a Restart button in the menu bar, and choosing Restart saves and installs the update without showing the quit confirmation dialog."
+    },
+    {
+      "type": "add",
+      "message": "The AI Asset Editor's Test Pen now supports a Transparent background and uses it by default, showing a checkerboard on screen and giving pictures taken over MCP a transparent background in both still previews and live trials. Choose Background... to pick a solid color or return to Transparent."
+    },
+    {
+      "type": "tweak",
+      "message": "Connected AI Asset Editor apps are no longer limited to 32 saved or discarded drafts per workbench."
     }
   ]
 }

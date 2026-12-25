@@ -235,6 +235,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   assetTrial:uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor?{
    open:background=>command('assetTrialOpen',background),close:()=>command('assetTrialClose'),
    frameSource:bridge.presenter.frameSource,
+   capture:()=>command('assetTrialCapture'),
    setPaused:value=>command('assetTrialPaused',value),
    run:value=>command('assetTrialRun',value),stop:()=>command('assetTrialStop')
   }:null,

@@ -44,6 +44,7 @@ Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows e
 - Ask your AI app to turn the head independently, aim the eyes, adjust each eyelid or apply the game's depth order and shading to a still or moving pet.
 - Ask for a pet’s size in game pixels, then resize a copy by percentage or target height. Check the same pose again at **100%**. Rounding and the game’s size limits can affect the final height.
 - Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
+- Click **Background…** to pick a solid backdrop color or switch back to **Transparent** (the default). Transparent shows a checkerboard on screen and gives pictures taken over MCP a transparent background.
 - **End Trial** stops play and keeps the draft.
 
 ## Try custom colors and textures

@@ -265,6 +265,71 @@ test('the live pen fits the game client only on request and waits for the room t
  await call('pen_end');
 });
 
+test('a transparent live trial captures RGBA frames and auto-zooms by alpha without a solid fill',async()=>{
+ const visible={width:300,height:150},frames=[],clears=[],capturedFrames=[];
+ const ctx={
+  drawImage(...args){frames.push(args);},
+  clearRect(...args){clears.push(args);},
+  fillRect(){assert.fail('transparent live captures must not fill a solid background');}
+ };
+ const page={requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
+ const canvas={
+  dataset:{},getContext:()=>ctx,toDataURL:()=>'data:image/png;base64,/w==',
+  ownerDocument:{
+   defaultView:page,visibilityState:'hidden',querySelector:()=>visible,
+   createElement(tag){
+    assert.equal(tag,'canvas');
+    const created={width:0,height:0};
+    created.getContext=()=>({
+     createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),
+     putImageData(image,x,y){capturedFrames.push({canvas:created,image,x,y});}
+    });
+    return created;
+   }
+  }
+ };
+ let configuration,ready=false,captureCount=0;
+ const rgba=new Uint8ClampedArray(1200*600*4);
+ rgba.set([10,20,30,255],0);
+ const game={
+  snapshot:()=>({assetTrial:ready}),currentTick:()=>99,
+  assetTrial:{
+   frameSource(){return visible;},
+   async capture(){captureCount++;return {tick:42,width:1200,height:600,rgba};},
+   async run(value){configuration=value;ready=true;},
+   async stop(){ready=false;}
+  }
+ };
+ const trial=createTrial({container:canvas,application:()=>game,templates:{},report(){},
+  active(){},ready(){},getBackground:()=>'transparent'});
+ const {workspace,call}=fixture(trial);
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ assert.deepEqual(await call('pen_run',{assetId}),{ready:true,pet:assetId});
+ assert.equal(configuration.assetTrial.background,'transparent');
+ assert.equal(captureCount,0);
+ assert.deepEqual(await call('pen_watch'),{tick:42});
+ assert.equal(captureCount,1);
+ assert.equal(capturedFrames.length,1);
+ assert.equal(frames[0][0],capturedFrames[0].canvas);
+ assert.deepEqual(frames[0].slice(1),[0,40,640,320]);
+ assert.deepEqual(clears.at(-1),[0,0,640,400]);
+ // Transparent auto-zoom locates subjects strictly by non-zero alpha.
+ ctx.getImageData=(left,top,w,h)=>{
+  assert.deepEqual([left,top,w,h],[0,40,640,320]);
+  const pixels=new Uint8ClampedArray(w*h*4);
+  for(let y=60;y<80;y++)for(let x=80;x<100;x++){
+   const at=(y*w+x)*4;
+   pixels[at]=0;pixels[at+1]=0;pixels[at+2]=0;pixels[at+3]=255;
+  }
+  return {data:pixels};
+ };
+ await call('pen_watch',{zoom:0});
+ assert.deepEqual(frames.slice(-1)[0].slice(1),[320-90*15,200-70*15,640*15,320*15]);
+ await call('pen_watch',{zoom:4,x:240,y:160});
+ assert.deepEqual(frames.slice(-1)[0].slice(1),[-640,-280,2560,1280]);
+ await call('pen_end');
+});
+
 test('only the player installer submits checked copies to the running game',async()=>{
  const {workspace,call}=fixture();
  const seen=[];
