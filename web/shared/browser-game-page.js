@@ -55,6 +55,41 @@ export function fillBrowserGamePage(page,viewport,set=(node,styles)=>Object.assi
  set(page,{maxWidth:'none',padding:'0',margin:'0',height:'100vh'});set(page,{height:'100dvh'});
  set(viewport,{overflow:'hidden',height:'100%',marginBottom:'0'});
 }
+const decodedLoadingPictures=new Map();
+
+// Decodes a JPEG XL loading picture once per URL via the shared picture codec worker and paints it onto a canvas.
+// Failures leave the framed card and progress bar working without blocking game startup.
+function loadJxlPicture(url,fetchImpl){
+ let pending=decodedLoadingPictures.get(url);
+ if(!pending){
+  pending=(async()=>{
+   const response=await fetchImpl(url);
+   if(!response.ok)throw Error(`HTTP ${response.status}`);
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   const {browserPictureKeeper}=await import('./browser-picture-keep.js');
+   return browserPictureKeeper().chosen(bytes);
+  })();
+  decodedLoadingPictures.set(url,pending);
+  pending.catch(()=>{if(decodedLoadingPictures.get(url)===pending)decodedLoadingPictures.delete(url);});
+ }
+ return pending;
+}
+
+function paintLoadingPicture(canvas,url,view){
+ const fetchImpl=typeof view?.fetch==='function'?view.fetch.bind(view):globalThis.fetch?.bind(globalThis);
+ if(typeof fetchImpl!=='function'||typeof canvas?.getContext!=='function')return;
+ const ImageDataCtor=view?.ImageData??globalThis.ImageData;
+ if(typeof ImageDataCtor!=='function')return;
+ void loadJxlPicture(url,fetchImpl).then(image=>{
+  if(!image?.rgba)return;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  canvas.width=image.width;canvas.height=image.height;
+  ctx.putImageData(new ImageDataCtor(new Uint8ClampedArray(image.rgba.buffer,image.rgba.byteOffset,image.rgba.byteLength),image.width,image.height),0,0);
+  canvas.dataset.loaded='true';
+ }).catch(()=>{});
+}
+
 export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,fill=false}){
  const view=doc.defaultView;
  const page=doc.createElement('main'),start=doc.createElement('button'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
@@ -75,18 +110,19 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
  // Loading indicator (port addition, key toolbar.loading_indicator): in compact mode (scene travel) a 16 px ring sits
- // before the loading text; in splash mode the game's 406 by 396 loading picture frames a classic bottom progress bar
- // filled in yellow behind centered black status text. Both keep compositor-only animations and keep spinner and label
- // as progress's first two children.
+ // before the loading text; in splash mode the game's 406 by 396 JPEG XL loading picture frames a classic bottom
+ // progress bar filled in yellow behind centered black status text. Both keep compositor-only animations and keep
+ // spinner and label as progress's first two children.
  const spinner=doc.createElement('span'),label=doc.createElement('span');spinner.className='petz-loading-indicator';spinner.setAttribute('aria-hidden','true');label.className='petz-loading-label';progress.append(spinner,label);
  if(loadingPicture){
-  const picture=doc.createElement('img'),bar=doc.createElement('span'),barFill=doc.createElement('span');
-  picture.className='petz-loading-picture';picture.alt='';picture.setAttribute('aria-hidden','true');picture.src=loadingPicture;
+  const picture=doc.createElement('canvas'),bar=doc.createElement('span'),barFill=doc.createElement('span');
+  picture.className='petz-loading-picture';picture.width=812;picture.height=792;picture.setAttribute('aria-hidden','true');picture.dataset.loadingSrc=loadingPicture;
   bar.className='petz-loading-bar';bar.setAttribute('aria-hidden','true');
   barFill.className='petz-loading-fill';
   bar.append(barFill);progress.append(picture,bar);
   if(loadingBarBottom)progress.style.setProperty?.('--loading-bar-bottom',loadingBarBottom);
   if(loadingBarInset)progress.style.setProperty?.('--loading-bar-inset',loadingBarInset);
+  paintLoadingPicture(picture,loadingPicture,view);
  }
  function setLoading(text,{splash=Boolean(loadingPicture),fraction=null,bottom=false}={}){
   const useSplash=Boolean(splash&&loadingPicture);
@@ -109,15 +145,16 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
  // disabled look and the focus outline of the page's plain buttons, at no weight (:where) so a page's own rules stand.
  if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@keyframes petz-loading-sweep{from{transform:translateX(-15%)}to{transform:translateX(210%)}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'
   +'.petz-loading-picture,.petz-loading-bar{display:none}'
-  +'[data-loading-mode="splash"]{box-sizing:border-box;position:relative;width:min(406px,100%,calc((100dvh - 32px) * 406 / 396));max-width:100%!important;aspect-ratio:406/396;padding:0!important;border:1px solid #000;border-radius:0!important;background:#000!important;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.45)}'
+  +'[data-loading-mode="splash"]{box-sizing:border-box;position:relative;width:min(406px,100%,calc((100dvh - 32px) * 406 / 396));max-width:100%!important;aspect-ratio:406/396;padding:0!important;border:1px solid #000;border-radius:0!important;background:#285b60!important;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.45)}'
   +'[data-loading-mode="splash"] .petz-loading-indicator{display:none}'
-  +'[data-loading-mode="splash"] .petz-loading-picture{display:block;width:100%;height:100%;object-fit:fill;user-select:none;pointer-events:none}'
+  +'[data-loading-mode="splash"] .petz-loading-picture{display:block;width:100%;height:100%;opacity:0;transition:opacity .12s ease-out;user-select:none;pointer-events:none}'
+  +'[data-loading-mode="splash"] .petz-loading-picture[data-loaded="true"]{opacity:1}'
   +'[data-loading-mode="splash"] .petz-loading-bar{display:block;position:absolute;left:var(--loading-bar-inset,4.9%);right:var(--loading-bar-inset,4.9%);bottom:var(--loading-bar-bottom,1.5%);height:17px;box-sizing:border-box;background:#fff;border:1px solid #000;border-radius:3px;overflow:hidden;z-index:1;pointer-events:none}'
   +'[data-loading-mode="splash"] .petz-loading-fill{display:block;width:100%;height:100%;background:#ff0;transform-origin:left center;transform:scaleX(var(--loading-progress,0));transition:transform .12s linear}'
   +'[data-loading-mode="splash"][data-loading-progress="indeterminate"] .petz-loading-fill{width:34%;transform:none;transition:none;will-change:transform;animation:petz-loading-sweep 1.2s ease-in-out infinite alternate}'
   +'[data-loading-mode="splash"] .petz-loading-indicator[hidden] ~ .petz-loading-bar .petz-loading-fill{animation:none}'
   +'[data-loading-mode="splash"] .petz-loading-label{position:absolute;left:calc(var(--loading-bar-inset,4.9%) + 6px);right:calc(var(--loading-bar-inset,4.9%) + 6px);bottom:var(--loading-bar-bottom,1.5%);height:17px;line-height:17px;display:block;color:#000;font:11px/17px Tahoma,"MS Sans Serif",sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2;pointer-events:none}'
-  +'@media (prefers-reduced-motion:reduce){[data-loading-mode="splash"] .petz-loading-fill{transition:none}[data-loading-mode="splash"][data-loading-progress="indeterminate"] .petz-loading-fill{width:100%;transform:none;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'
+  +'@media (prefers-reduced-motion:reduce){[data-loading-mode="splash"] .petz-loading-picture,[data-loading-mode="splash"] .petz-loading-fill{transition:none}[data-loading-mode="splash"][data-loading-progress="indeterminate"] .petz-loading-fill{width:100%;transform:none;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'
   +(view.__REFRAMED_DESKTOP__===true?'':'@media(max-width:1055px){[role=menubar] [role=menu] [role^=menuitem]{min-height:44px}}')
   +'.run-button.run-icon{width:140px;height:128px;padding:0!important;font-size:0!important;color:transparent;background:var(--run-icon,url(/icons/icon-96.png)) center/96px 96px no-repeat,linear-gradient(#fffef4,#efe9cf)!important;image-rendering:pixelated;border:2px solid #1b1b1b;border-radius:16px;box-shadow:0 6px 0 #173b3d,0 12px 20px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s,filter .08s}.run-button.run-icon:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 0 #173b3d,0 16px 24px rgba(0,0,0,.32);filter:brightness(1.05)}.run-button.run-icon:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #173b3d,0 3px 6px rgba(0,0,0,.3)}.run-button.run-icon:focus-visible{outline:3px solid #ff0;outline-offset:4px}.run-button.run-icon:disabled{filter:grayscale(.7);opacity:.75;cursor:default}@media(prefers-reduced-motion:reduce){.run-button.run-icon{transition:none}}'
   +':where([role=menubar]) button{cursor:pointer;border-radius:8px}:where([role=menubar]) button:disabled{opacity:.5;cursor:wait}:where([role=menubar]) button:focus-visible{outline:3px solid #c99257;outline-offset:3px}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}

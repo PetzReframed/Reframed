@@ -2137,7 +2137,7 @@ export function manageOddballzDialogs(doc){
 // it). Options > Online Options... and Help > Report a Bug... are bound here; playing() says the playpen is up, which
 // offers Report a Bug.... phase(): the page's phase, for a failure the one it failed in.
 function createOddballzPageFrame(doc,t,win,{fetch,phase}={}){
- const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',loadingPicture:'/oddballz/loading.webp',loadingBarBottom:'5.8%',loadingBarInset:'6.5%',fill:true}),game=doc.getElementById('oddballz-window');
+ const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',loadingPicture:'/oddballz/loading.jxl',loadingBarBottom:'5.8%',loadingBarInset:'6.5%',fill:true}),game=doc.getElementById('oddballz-window');
  frame.workspace.append(game);game.hidden=false;frame.page.append(frame.viewport);doc.body.prepend(frame.page);
  const phoneView=createOddballzPhoneView({doc,win,game,box:doc.getElementById('oddballz-stage'),canvas:doc.getElementById('oddballz-playpen'),storage:oddballzPreferenceStorage(win),t});
  const notices=createBrowserGameStatus({status:doc.createElement('p'),viewport:frame.viewport});notices.hide();

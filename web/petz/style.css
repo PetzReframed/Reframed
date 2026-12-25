@@ -174,24 +174,13 @@ body.game-window{background:#202020;color:#222}
 [data-browser-options] button:hover:not(:disabled){background:#d4d0c8}
 [data-browser-options] button:active:not(:disabled){border-color:#666 #fff #fff #666}
 [data-browser-options] textarea{border:2px inset #d4d0c8;border-radius:0;background:#fff;color:#000}
-/* The first loading picture (web/petz/index.html), and any alert that replaces it before the game page is shown,
-   stands where the game window will appear: the middle of the 1024 by 742 game area at the top of a wide page, or of
-   the fitted game on a page narrower than 1056 pixels (browserMobilePlacement in browser-mobile-layout.js: an 8-pixel
+/* The first loading line (web/petz/index.html), and any message that takes its place before the game page is shown, stands
+   where the game window will appear: the middle of the 1024 by 742 game area at the top of a wide page, or of the
+   fitted game on a page narrower than 1056 pixels (browserMobilePlacement in browser-mobile-layout.js: an 8-pixel
    margin, 64 pixels kept below for the touch bar, or a 148-pixel column beside it on a touch screen held sideways). */
-.bootstrap-splash,body>#bootstrap-status,#bootstrap-status[role=alert]{position:fixed;left:50%;top:min(387px,calc(100vh - 40px));transform:translate(-50%,-50%);margin:0}
-.bootstrap-splash{box-sizing:border-box;width:min(406px,calc(100vw - 32px),calc((100dvh - 32px) * 406 / 396));aspect-ratio:406/396;border:1px solid #000;background:#000;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.45)}
-.bootstrap-splash-picture{display:block;width:100%;height:100%;object-fit:fill;user-select:none;pointer-events:none}
-.bootstrap-splash-bar{display:block;position:absolute;left:4.9%;right:4.9%;bottom:1.5%;height:17px;box-sizing:border-box;background:#fff;border:1px solid #000;border-radius:3px;overflow:hidden;z-index:1;pointer-events:none}
-.bootstrap-splash-fill{display:block;width:34%;height:100%;background:#ff0;will-change:transform;animation:bootstrap-splash-sweep 1.2s ease-in-out infinite alternate}
-@keyframes bootstrap-splash-sweep{from{transform:translateX(-15%)}to{transform:translateX(210%)}}
-@keyframes bootstrap-splash-pulse{to{opacity:.3}}
-.bootstrap-splash #bootstrap-status{position:absolute;left:calc(4.9% + 6px);right:calc(4.9% + 6px);bottom:1.5%;height:17px;margin:0;color:#000;font:11px/17px Tahoma,"MS Sans Serif",sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2;pointer-events:none}
-body>#bootstrap-status,#bootstrap-status[role=alert]{width:max-content;max-width:min(560px,calc(100vw - 32px));text-align:center;padding:12px 16px;background:var(--cream);color:var(--ink);font:14px/1.5 "Segoe UI",sans-serif;white-space:normal;overflow:visible;height:auto;z-index:30;pointer-events:auto}
-.bootstrap-splash:has(#bootstrap-status[role=alert]){overflow:visible;border:0;background:transparent;box-shadow:none;width:auto;height:auto;aspect-ratio:auto}
-.bootstrap-splash:has(#bootstrap-status[role=alert]) .bootstrap-splash-picture,.bootstrap-splash:has(#bootstrap-status[role=alert]) .bootstrap-splash-bar{display:none}
-@media (prefers-reduced-motion:reduce){.bootstrap-splash-fill{width:100%;will-change:opacity;animation:bootstrap-splash-pulse 1.2s ease-in-out infinite alternate}}
-@media (max-width:1055.98px){.bootstrap-splash,body>#bootstrap-status,#bootstrap-status[role=alert]{left:calc(8px + min(512px,(100vw - 16px) / 2,(100vh - 72px) * 0.6900));top:calc(8px + min(371px,(100vw - 16px) * 0.3623,(100vh - 72px) / 2))}}
-@media (max-width:1055.98px) and (any-pointer:coarse) and (orientation:landscape){.bootstrap-splash,body>#bootstrap-status,#bootstrap-status[role=alert]{left:calc(8px + min(512px,(100vw - 172px) / 2,(100vh - 16px) * 0.6900));top:calc(8px + min(371px,(100vw - 172px) * 0.3623,(100vh - 16px) / 2))}}
+#bootstrap-status{position:fixed;left:50%;top:min(387px,calc(100vh - 40px));transform:translate(-50%,-50%);margin:0;width:max-content;max-width:min(560px,calc(100vw - 32px));text-align:center}
+@media (max-width:1055.98px){#bootstrap-status{left:calc(8px + min(512px,(100vw - 16px) / 2,(100vh - 72px) * 0.6900));top:calc(8px + min(371px,(100vw - 16px) * 0.3623,(100vh - 72px) / 2))}}
+@media (max-width:1055.98px) and (any-pointer:coarse) and (orientation:landscape){#bootstrap-status{left:calc(8px + min(512px,(100vw - 172px) / 2,(100vh - 16px) * 0.6900));top:calc(8px + min(371px,(100vw - 172px) * 0.3623,(100vh - 16px) / 2))}}
 /* Port: the Reframed loading picture stays up through startup in place of the original splash dialog. */
 [data-native-splash-dialog="true"]{visibility:hidden!important;pointer-events:none!important}
 /* Port: the start-up Intro pages minimize the main window, as the original does; its taskbar-style restore button (window.restore_minimized) is not shown while an Intro page is open. */

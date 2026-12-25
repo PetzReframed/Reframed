@@ -72,7 +72,7 @@ PET_SAMPLES = {"dog": "Dog.pet", "cat": "Cat.pet"}
 # not below stops the import with its name, so that a new kind of file is given its type here and a stray file is seen.
 CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
                  ".json": "application/json; charset=utf-8", ".wasm": "application/wasm", ".png": "image/png",
-                 ".webp": "image/webp", ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
+                 ".jxl": "image/jxl", ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
 HTML, JAVASCRIPT, JSON_TEXT = "text/html; charset=utf-8", CONTENT_TYPES[".js"], CONTENT_TYPES[".json"]
 PETZ_PLAYER_PAGE = '/tools/petz-player/'
 PUBLIC_PAGES = (PETZ_PAGE, '/petz/diagnostics.html', PETZ_PLAYER_PAGE, GAMES_PAGE, ODDBALLZ_PAGE)

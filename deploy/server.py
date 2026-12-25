@@ -375,7 +375,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
             if parsed.path in (PETZ_PAGE, PETZ_PLAYER_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
-                    parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png', '.webp'))):
+                    parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png', '.jxl'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None
 

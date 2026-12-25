@@ -60,7 +60,7 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertEqual((release / 'app.js').read_bytes(), files['app.js'])
             self.assertFalse((release / 'oddballz-app.js').exists())
             self.assertIn(f'/releases/{build}/app.js', (out / 'petz/index.html').read_text())
-            self.assertTrue((out / 'petz/loading.webp').is_file())
+            self.assertTrue((out / 'petz/loading.jxl').is_file())
             self.assertEqual((out / 'content/images/wide-fantasycastle.jxl').read_bytes(), b'wide-fantasycastle.jxl')
             self.assertEqual((out / 'content/images/wide-p4-toycloset.jxl').read_bytes(), b'wide-p4-toycloset.jxl')
             window = out / 'content/images/wide-p4-familyroomn-window.jxl'
@@ -114,7 +114,7 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertEqual((out / 'releases' / build / 'oddballz-app.js').read_bytes(), files['oddballz-app.js'])
             self.assertEqual((out / 'releases' / build / 'worker.js').read_bytes(), files['worker.js'])
             self.assertTrue((out / 'oddballz/index.html').is_file())
-            self.assertTrue((out / 'oddballz/loading.webp').is_file())
+            self.assertTrue((out / 'oddballz/loading.jxl').is_file())
             self.assertTrue((out / 'api/oddballz/bundle/manifest.json').is_file())
             self.assertFalse((out / 'api/native-application').exists())
             config = json.loads((out / 'api/runtime-config').read_bytes())

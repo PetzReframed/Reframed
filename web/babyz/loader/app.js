@@ -78,7 +78,7 @@ export function mountBabyzLoader(doc,{
  const sheetsBefore=Array.isArray(doc.adoptedStyleSheets)?doc.adoptedStyleSheets.slice():null;
  const frame=createBrowserGameFrame(doc,{
   t,gameLabel:t('babyz.windowTitle'),icon:'/babyz/icons/icon-192.png',
-  loadingPicture:'/babyz/loader/loading.webp',fill:true,
+  loadingPicture:'/babyz/loader/loading.jxl',fill:true,
  });
  const loaderSheets=sheetsBefore&&Array.isArray(doc.adoptedStyleSheets)
   ?doc.adoptedStyleSheets.filter(sheet=>!sheetsBefore.includes(sheet))

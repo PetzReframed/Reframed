@@ -31,7 +31,7 @@ def write_oddballz_payload(root: Path, bundle: Path) -> None:
     source = WEB_ROOT / 'oddballz'
     game = root / 'oddballz'
     shutil.copytree(source / 'icons', game / 'icons', dirs_exist_ok=True)
-    shutil.copyfile(source / 'loading.webp', game / 'loading.webp')
+    shutil.copyfile(source / 'loading.jxl', game / 'loading.jxl')
     content = game / 'content'
     shutil.copytree(source / 'content' / 'help', content / 'help', dirs_exist_ok=True)
     shutil.copyfile(source / 'content' / 'status.json', content / 'status.json')

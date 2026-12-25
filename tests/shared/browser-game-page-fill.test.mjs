@@ -71,12 +71,12 @@ test('a game frame with a loading picture keeps spinner and label first and swit
  const doc=documentModel();
  doc.adoptedStyleSheets=[];
  doc.defaultView.CSSStyleSheet=class{replaceSync(css){this.css=css;}};
- const frame=createBrowserGameFrame(doc,{t,gameLabel:'Game',loadingPicture:'/petz/loading.webp',loadingBarBottom:'5.8%',loadingBarInset:'6.5%'});
+ const frame=createBrowserGameFrame(doc,{t,gameLabel:'Game',loadingPicture:'/petz/loading.jxl',loadingBarBottom:'5.8%',loadingBarInset:'6.5%'});
  const [spinner,label,picture,bar]=frame.progress.children;
  assert.equal(spinner,frame.spinner);
  assert.equal(label,frame.label);
- assert.equal(picture.tag,'img');
- assert.equal(picture.src,'/petz/loading.webp');
+ assert.equal(picture.tag,'canvas');
+ assert.equal(picture.dataset.loadingSrc,'/petz/loading.jxl');
  assert.equal(bar.className,'petz-loading-bar');
  assert.equal(frame.progress.style.getPropertyValue('--loading-bar-bottom'),'5.8%');
  assert.equal(frame.progress.style.getPropertyValue('--loading-bar-inset'),'6.5%');

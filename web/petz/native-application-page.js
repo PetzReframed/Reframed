@@ -99,7 +99,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const launchConfiguration=()=>({...uiConfiguration,caseButtonColors:caseButtonColors.value,maxPets:petLimit.current,...(new URLSearchParams(view.location?.search??'').get('assets')==='all'?{assetDelivery:'all'}:{})});
  // The page's frame (shared/browser-game-page.js): the column, the game view and area, the start button with the game
  // icon and the loading picture with its progress bar (compact ring indicator key toolbar.loading_indicator for travel).
- const {page,viewport,workspace,overlay,start,progress,spinner,label,runFace,setLoading}=createBrowserGameFrame(doc,{t,gameLabel:t('aria.game'),loadingPicture:'/petz/loading.webp',fill:showcase}),fileInput=doc.createElement('input'),status=doc.createElement('p');
+ const {page,viewport,workspace,overlay,start,progress,spinner,label,runFace,setLoading}=createBrowserGameFrame(doc,{t,gameLabel:t('aria.game'),loadingPicture:'/petz/loading.jxl',fill:showcase}),fileInput=doc.createElement('input'),status=doc.createElement('p');
  if(showcase){
   page.dataset.petzShowcase='true';
   Object.assign(page.style,{position:'fixed',inset:'0',background:'black',overflow:'hidden',cursor:'none'});
@@ -563,15 +563,15 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   syncFileControls();
   overlay.style.display=start.hidden&&progress.hidden?'none':'flex';syncRateOverlay();
  }
- // Startup keeps the Reframed loading picture centred over the game area until the first scene finishes (hidden while
- // native Intro dialogs are open); in-game scene travel and audio prompts use the compact loading line instead.
+ // Startup phases keep the Reframed loading picture centred over the game area until the first scene finishes (hidden
+ // while native Intro dialogs are open); in-game scene travel and audio prompts use the compact loading line instead.
  let firstSceneLoaded=false;
  function showProgress(text,bottom=false,{splash=!firstSceneLoaded&&phase!=='awaiting-audio',fraction=null}={}){
   loadingStage=phase==='loading'?(loadingStage??'files'):phase==='playing'?'scene-build':phase;
   if(loadingStage==='scene-build')workspace.dataset.sceneLoading='true';else delete workspace.dataset.sceneLoading;
-  setLoading(text,{splash,fraction,bottom});controls();syncProgress();
+  setLoading(text,{splash,fraction:splash?fraction:null,bottom});controls();syncProgress();
  }
- function hideProgress(){loadingStage=null;delete workspace.dataset.sceneLoading;progress.hidden=true;controls();}
+ function hideProgress(){if(phase==='playing')firstSceneLoaded=true;loadingStage=null;delete workspace.dataset.sceneLoading;progress.hidden=true;controls();}
  const prepared=new Map(),megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  let loadingFraction=null;
  function loaderProgress(event){
@@ -591,8 +591,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // stays from the request until an update after it has run, the new scene's first frame. Nothing is watched otherwise.
  let building=0,watching=false,roomWait=false; // roomWait: a room's files are being fetched (assetStatus below)
  function awaitUpdate(scene,tick){
-  const own=++building;watching=true;showProgress(scene?t('progress.buildScene',{scene}):t('progress.buildFirst'),true,{fraction:firstSceneLoaded?null:0.96});
-  const watch=()=>{if(own!==building)return;if(phase!=='playing'||typeof tick!=='number'||application.currentTick()!==tick){watching=false;if(!roomWait){if(phase==='playing')firstSceneLoaded=true;hideProgress();}}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
+  const own=++building;watching=true;showProgress(scene?t('progress.buildScene',{scene}):t('progress.buildFirst'),true,{fraction:0.96});
+  const watch=()=>{if(own!==building)return;if(phase!=='playing'||typeof tick!=='number'||application.currentTick()!==tick){watching=false;if(!roomWait)hideProgress();}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
  }
  function awaitFirstUpdate(){const first=application.snapshot();awaitUpdate(first?.scene,first?.tick);}
  let desktopSceneActive=false;const presentDesktop=createDesktopScenePresentation(workspace,view);
@@ -603,9 +603,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function assetStatus({state,room,percent}={}){
   if((phase!=='playing'&&phase!=='initializing')||!room)return;
   // 'ready' can arrive after the scene watch has seen the new room's first update: the line goes with whichever comes last.
-  if(state==='ready'){roomWait=false;if(phase==='playing'&&!watching){firstSceneLoaded=true;hideProgress();}else showProgress(phase==='playing'?t('progress.buildScene',{scene:room}):t('progress.start'),true,{fraction:firstSceneLoaded?null:phase==='playing'?0.96:0.92});return;}
+  if(state==='ready'){roomWait=false;if(phase==='playing'&&!watching)hideProgress();else showProgress(phase==='playing'?t('progress.buildScene',{scene:room}):t('progress.start'),true,{fraction:phase==='playing'?0.96:0.92});return;}
   if(state!=='loading'&&state!=='waiting'&&state!=='updated')return;
-  roomWait=true;const roomFraction=firstSceneLoaded?null:state==='loading'?0.92+0.05*Math.max(0,Math.min(1,(percent??0)/100)):0.92;
+  roomWait=true;const roomFraction=state==='loading'?0.92+0.05*Math.max(0,Math.min(1,(percent??0)/100)):0.92;
   showProgress(state==='loading'?t('progress.loadRoom',{scene:room,percent:percent??0}):state==='waiting'?t('progress.waitRoom',{scene:room}):t('progress.updatedRoom'),true,{fraction:roomFraction});
  }
  // The start has reached the game once an update has run: its record is cleared and the note about an earlier start goes.
