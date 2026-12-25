@@ -98,6 +98,14 @@ function bindDialogOpeners(doc, view) {
       onOpen: () => speechDialog.dispatchEvent(new Event("toggle")),
     });
   });
+  if (speechDialog) {
+    doc.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !speechDialog.open) return;
+      if (doc.querySelector?.("dialog:modal")) return;
+      event.preventDefault();
+      speechDialog.close?.();
+    });
+  }
 
   const voiceCommandsOpen = doc.getElementById("house-voice-commands-open");
   const voiceOptionsSource = doc.getElementById("babyz-voice-options");
@@ -172,14 +180,6 @@ function dressHouseDialogs(doc, view) {
       resizable: spec.resizable === true,
     });
     if (spec.primary) dialog.querySelector(spec.primary)?.classList.add("nd-default");
-    if (spec.nonModal) {
-      dialog.addEventListener("keydown", event => {
-        if (event.key === "Escape" && dialog.open) {
-          event.preventDefault();
-          dialog.close();
-        }
-      });
-    }
   }
 
   // Keep dynamically added call buttons inside Speak to Baby styled as classic push buttons.

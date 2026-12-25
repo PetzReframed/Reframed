@@ -16,6 +16,12 @@ DIALOG_OPENERS = {
 }
 
 
+def wait_house_ready(page):
+    """Wait until the lazy house payload has mounted, run its modules and fired babyz-house-ready."""
+    expect(page.locator("#babyz-start-host")).to_have_count(0, timeout=60000)
+    expect(page.locator("html")).to_have_attribute("data-babyz-house-ready", "true", timeout=60000)
+
+
 def start_babyz(page, *, touch=False):
     """Verify the Petz/Oddballz-style start screen and launch Babyz Reframed."""
     host = page.locator("#babyz-start-host")
@@ -28,8 +34,7 @@ def start_babyz(page, *, touch=False):
         run.tap()
     else:
         run.click()
-    expect(host).to_be_hidden(timeout=60000)
-    expect(page.locator("#house-room")).to_be_attached(timeout=60000)
+    wait_house_ready(page)
 
 
 def open_menu(page, name):
@@ -62,6 +67,7 @@ def apply_guests(page, names, playing, room="Playroom"):
         option.set_checked(playing)
     with page.expect_navigation(timeout=60000):
         form.locator("button[type=submit]").click()
+    wait_house_ready(page)
     expect(page.locator("#house-room")).to_have_text(room)
 
 
@@ -168,6 +174,7 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         expect(page.locator("#adoption-names")).to_have_text(active + " and " + twin)
         with page.expect_navigation(timeout=60000):
             page.locator("#adoption-confirm").click()
+        wait_house_ready(page)
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         guests = (first, twin)
         pair = page.locator('.scene[data-room="Playroom"]')
@@ -336,6 +343,7 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         assert left < x and up < y, (x, y, left, up)
         with page.expect_navigation(timeout=60000):
             page.clock.resume()
+        wait_house_ready(page)
         expect(page.locator("#babyz-grandma-list option:checked")).to_have_text(active)
         expect(page.locator("#babyz-stock-list option")).to_have_count(2)
         assert not errors, errors[:5]

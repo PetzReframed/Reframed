@@ -289,6 +289,15 @@ test("classic menubar organizes File groups, hides empty separators and supports
   page.headings["house-settings"].dispatchEvent({type: "pointerenter", pointerType: "mouse"});
   assert.equal(page.fileMenu.matches(":popover-open"), false);
   assert.equal(page.settingsMenu.matches(":popover-open"), true);
+  // A click right after hover-switching cancels the native popover toggle so Options stays open.
+  const firstClick = {type: "click", target: page.headings["house-settings"], defaultPrevented: false,
+                      preventDefault() { this.defaultPrevented = true; }};
+  page.headings["house-settings"].dispatchEvent(firstClick);
+  assert.equal(firstClick.defaultPrevented, true);
+  const secondClick = {type: "click", target: page.headings["house-settings"], defaultPrevented: false,
+                       preventDefault() { this.defaultPrevented = true; }};
+  page.headings["house-settings"].dispatchEvent(secondClick);
+  assert.equal(secondClick.defaultPrevented, false);
   // ArrowRight switches to Go To and focuses its first enabled item; Escape restores focus to Go To.
   page.settingsMenu.dispatchEvent({type: "keydown", key: "ArrowRight"});
   assert.equal(page.gotoMenu.matches(":popover-open"), true);
@@ -348,10 +357,16 @@ test("Babyz and Voice Rec menu commands open classic dialogs and respect availab
   assert.equal(page.doc.getElementById("house-playmates-open").disabled, true);
   page.doc.getElementById("house-playmates-open").click();
   assert.equal(page.playmatesDialog.open, false);
-  // Speak to Baby opens non-modally and triggers toggle so Voice Rec updates call buttons and practice hints.
+  // Speak to Baby opens non-modally, triggers toggle, and closes on document Escape when no modal dialog is open.
   page.doc.getElementById("house-speech-open").click();
   assert.equal(page.speechDialog.open, true);
   assert.equal(toggled, 1);
+  page.doc.querySelector = sel => sel === "dialog:modal" ? page.babiesDialog : null;
+  page.doc.dispatchEvent({type: "keydown", key: "Escape", preventDefault() {}});
+  assert.equal(page.speechDialog.open, true);
+  page.doc.querySelector = () => null;
+  page.doc.dispatchEvent({type: "keydown", key: "Escape", preventDefault() {}});
+  assert.equal(page.speechDialog.open, false);
 });
 
 test("floating status notices suppress routine storage messages and surface real feedback and errors", () => {

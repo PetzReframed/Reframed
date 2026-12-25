@@ -254,6 +254,7 @@ export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, 
 
   const openEntry = () => entries.find(({menu}) => menuOpen(menu)) ?? null;
   const visibleEntries = () => entries.filter(({heading}) => !heading.hidden);
+  let hoverOpened = null;
 
   function focusSibling(current, step, open = false) {
     const list = visibleEntries();
@@ -305,6 +306,13 @@ export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, 
     menu.setAttribute("role", "menu");
     syncSeparators(menu);
 
+    menu.addEventListener("beforetoggle", event => {
+      if (event.newState !== "open") return;
+      if (menu === fileMenu) syncFileMenu(doc, fileMenu);
+      else syncSeparators(menu);
+      positionMenu(view, heading, menu);
+    });
+
     menu.addEventListener("toggle", event => {
       const open = event.newState ? event.newState === "open" : menuOpen(menu);
       heading.setAttribute("aria-expanded", String(open));
@@ -312,13 +320,25 @@ export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, 
         if (menu === fileMenu) syncFileMenu(doc, fileMenu);
         else syncSeparators(menu);
         positionMenu(view, heading, menu);
+      } else if (hoverOpened === menu) {
+        hoverOpened = null;
       }
     });
 
     heading.addEventListener("pointerenter", event => {
       if (event.pointerType !== "mouse") return;
       const current = openEntry();
-      if (current && current !== entry) showMenu(menu);
+      if (current && current !== entry) {
+        hoverOpened = menu;
+        showMenu(menu);
+      }
+    });
+
+    heading.addEventListener("click", event => {
+      if (hoverOpened === menu && menuOpen(menu)) {
+        hoverOpened = null;
+        event.preventDefault();
+      }
     });
 
     heading.addEventListener("keydown", event => {

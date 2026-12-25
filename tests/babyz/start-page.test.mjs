@@ -390,6 +390,7 @@ test("start page stays idle until Run is clicked, then streams payload and mount
     "babyz-house-ready",
   ]);
   assert.equal(h.doc.getElementById("babyz-start-host"), null);
+  assert.equal(h.doc.documentElement.dataset.babyzHouseReady, "true");
   assert.ok(h.doc.getElementById("babyz-house"));
 });
 

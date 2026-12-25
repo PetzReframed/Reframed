@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
-from tests.babyz.check_playmates import apply_guests, check_playmates, open_menu, start_babyz
+from tests.babyz.check_playmates import apply_guests, check_playmates, open_menu, start_babyz, wait_house_ready
 from tests.babyz.check_stains import check_stains
 from tests.babyz.test_room_inventory import saved
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
@@ -246,6 +246,7 @@ def restore(page, archive):
     except PlaywrightTimeoutError as error:
         messages = page.evaluate("window.restoreMessages?.slice(0, 6)")
         raise RuntimeError(f"Restore did not reload the house. Storage messages {messages!r}") from error
+    wait_house_ready(page)
 
 
 def check_voices(page):
@@ -355,6 +356,7 @@ def check_progress(page):
     page.locator("#babyz-stock-name").fill(new_name)
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-stock-form button[type=submit]").click()
+    wait_house_ready(page)
     check_kept("Nursery", new_name, first_stamp, selected)
     visit(page, "Kitchen")
     stamp = feed(page)
@@ -459,6 +461,7 @@ def check_progress(page):
     review.click()
     with page.expect_navigation(timeout=60000):
         page.locator("#adoption-confirm").click()
+    wait_house_ready(page)
     other_id = panel.get_attribute("data-adoption-id")
     assert other_id and other_id != identity
     dislike = page.evaluate("""id => JSON.parse(localStorage.getItem("babyz:adoption:" + id)).dislikedFood ?? null""",
@@ -514,6 +517,7 @@ def check_progress(page):
         expect(roster.locator("option:checked")).to_contain_text(new_name)
         with page.expect_navigation(timeout=60000):
             page.locator("#babyz-stock-switch").click()
+        wait_house_ready(page)
         check_kept("Kitchen", new_name, stamp, selected)
         assert panel.get_attribute("data-disliked-foods") is None
 
@@ -548,6 +552,7 @@ def check_progress(page):
     page.once("dialog", lambda dialog: dialog.accept())
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-grandma-send").click()
+    wait_house_ready(page)
     expect(roster).to_have_value(other_id)
     expect(roster.locator("option")).to_have_count(1)
     open_menu(page, "grandma")
@@ -580,6 +585,7 @@ def check_progress(page):
     }""")
     with page.expect_navigation(timeout=60000):
         manager.get_by_role("button", name="Bring Home", exact=True).click()
+    wait_house_ready(page)
     check_kept("Kitchen", new_name, stamp, selected)
     page.wait_for_function("() => window.returnFrames.includes('#landing-0')", timeout=10000)
     assert page.evaluate("window.returnFrames") == ["#held-reference-0", "#landing-0"]
@@ -694,6 +700,7 @@ def check_import(page):
         page.locator("#babyz-stock-import").click()
     with page.expect_navigation(timeout=60000):
         picker.value.set_files({"name": name + ".baby", "mimeType": "application/octet-stream", "buffer": source})
+    wait_house_ready(page)
     assert len(questions) == 1 and name in questions[0] and "BRB" in questions[0]
     assert "basic care" not in questions[0]
     expect(roster.locator("option")).to_have_count(3)
@@ -722,6 +729,7 @@ def check_import(page):
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-stock-switch").click()
+    wait_house_ready(page)
     expect(download).to_have_js_property("hidden", True)
     restore(page, saved)
     expect(roster).to_have_value(imported)
@@ -835,6 +843,7 @@ def check_code_adoption(page):
     assert page.evaluate('sessionStorage.getItem("babyz:playmates")') is None
     with page.expect_navigation(timeout=60000):
         confirm.click()
+    wait_house_ready(page)
     expect(roster.locator("option")).to_have_count(count + 2)
     identity = roster.input_value()
     for name in (first, other):
@@ -843,6 +852,7 @@ def check_code_adoption(page):
             roster.select_option(label=other)
             with page.expect_navigation(timeout=60000):
                 page.locator("#babyz-stock-switch").click()
+            wait_house_ready(page)
             assert roster.input_value() != identity
         expect(page.locator("#babyz-stock-name")).to_have_value(name)
         expect(page.locator("#babyz-stock-appearance")).to_have_value("WGX")
@@ -1845,6 +1855,7 @@ def import_twin(page, file, source, stamp):
         page.locator("#babyz-stock-import").tap()
     with page.expect_navigation(timeout=60000):
         picker.value.set_files(file)
+    wait_house_ready(page)
     assert name in questions[0] and proposed in questions[0]
     expect(roster.locator("option")).to_have_count(2)
     assert set(roster.locator("option").all_text_contents()) == {name, proposed}

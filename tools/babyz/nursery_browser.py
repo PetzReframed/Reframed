@@ -1949,7 +1949,7 @@ p {{ margin:.4em 0 1em }}
 }}
 #house-adopt-portrait:not([hidden]) {{ display:block; margin:auto; max-width:100%; height:auto }}
 #house-adopt-variation {{ display:block; margin:0 auto .6rem }}
-#house-adopt div {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem }}
+#house-adopt:not(.nd-window) div {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem }}
 #house-bar-grip {{ cursor:grab; touch-action:none }}
 #house-bar-grip:active {{ cursor:grabbing }}
 .scene:has([data-held="true"]) {{ cursor:grabbing }}
@@ -1957,7 +1957,7 @@ p {{ margin:.4em 0 1em }}
 .scene input[type=checkbox]:checked + img, .scene input[type=checkbox]:not(:checked) + img + img {{ display:none }}
 #babyz-photos {{ color-scheme:light; position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:.75rem; border:0; background:transparent; pointer-events:none; z-index:2 }}
 #babyz-photos > p, #babyz-photos > button {{ pointer-events:auto }}
-#babyz-book-open, #babyz-local-files-open {{ margin-left:.25em }}
+#babyz-storage > #babyz-book-open, #babyz-storage > #babyz-local-files-open {{ margin-left:.25em }}
 {extra_style}</style>
 {dolls}{main}
 {tail}</html>

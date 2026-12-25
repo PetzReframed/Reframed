@@ -235,6 +235,13 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   #house-toolbar #house-right-tap { margin-left:2px; padding:0 4px; font-size:11px }
   .nd-window .house-field { grid-template-columns:minmax(0,1fr); gap:3px }
 }
+@media (max-width:440px) {
+  #house-toolbar { padding:0 1px }
+  #house-toolbar nav button { padding:0 2px; font-size:10px; letter-spacing:-.03em }
+  #house-toolbar > button[data-port-command] { width:18px; min-width:18px }
+  #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:1px }
+  #house-toolbar #house-right-tap { margin-left:2px; padding:0 3px; font-size:10px }
+}
 @media (pointer:coarse) {
   #babyz-house { --bar-height:32px }
   .house-menu > button { min-height:44px; font-size:14px; line-height:20px; padding:4px 20px 4px 26px }

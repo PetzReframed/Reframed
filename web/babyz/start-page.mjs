@@ -441,6 +441,7 @@ export function mountBabyzStartPage(doc, {
       progress.hidden = true;
       host.remove();
       doc.dispatchEvent(new CustomEventCtor("babyz-house-ready"));
+      if (doc.documentElement?.dataset) doc.documentElement.dataset.babyzHouseReady = "true";
       return true;
     } catch (error) {
       phase = "failed";

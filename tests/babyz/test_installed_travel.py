@@ -646,9 +646,8 @@ class RebuiltTravelTests(unittest.TestCase):
         self.assertEqual(sections, [(room, room != FIRST_ROOM) for room, *_ in HOUSE_BUTTONS])
         # No room repeats the line of its own page on how that page was prepared, and developer pose controls are absent.
         self.assertNotIn("window layout", html)
-        self.assertNotIn("baby-pose-view", html)
-        self.assertNotIn("baby-save-copy", html)
-        self.assertNotIn("pose-play", html)
+        for removed in ("baby-pose-view", "baby-save-copy", "pose-play", "pose-frame", "pose-number"):
+            self.assertEqual(page.having("id", removed), [], removed)
         (_, pose_svg), = page.having("id", "baby-pose")
         self.assertEqual((pose_svg["width"], pose_svg["height"]), ("0", "0"))
         controls = page.having("id", "house-controls")[0][1]
