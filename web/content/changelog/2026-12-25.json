@@ -7,6 +7,10 @@
     {
       "type": "tweak",
       "message": "After downloading a desktop update, the game now asks whether to Restart or wait until Later instead of closing right away. Choosing Later keeps playing with a Restart button in the menu bar, and choosing Restart saves and installs the update without showing the quit confirmation dialog."
+    },
+    {
+      "type": "add",
+      "message": "Added Petz GIF Maker to the Tools list below the game cards. Drop a Petz 4, Petz 5 or Reframed .pet file (with optional Hex breed, palette and texture files) to preview animations, browse all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, choose a transparent or solid background with optional ground shadow, and download an animated GIF locally."
     }
   ]
 }

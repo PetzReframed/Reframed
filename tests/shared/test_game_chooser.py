@@ -499,6 +499,7 @@ class OnTests(unittest.TestCase):
                     self.assertEqual((status, body, headers['Content-Type']), (200, chooser, 'text/html; charset=utf-8'), route)
                     self.assertIn(b'href="/petz/" data-game="petz5"', body)
                     self.assertIn(b'href="/tools/petz-player/"', body)
+                    self.assertIn(b'href="/tools/petz-gif/"', body)
                     self.assert_isolated(headers)
 
     def test_petz_player_is_public_with_or_without_the_chooser(self):
@@ -523,6 +524,29 @@ class OnTests(unittest.TestCase):
                     status, headers, body = get('/shared/xp-window.css')
                     self.assertEqual((status, headers['Content-Type']), (200, 'text/css; charset=utf-8'))
                     self.assertEqual(body, (WEB_ROOT / 'shared/xp-window.css').read_bytes())
+
+    def test_petz_gif_is_public_with_or_without_the_chooser(self):
+        page = '/tools/petz-gif/'
+        index = (WEB_ROOT / 'petz/gif/index.html').read_bytes()
+        for variant in VARIANTS:
+            for chooser in (True, False):
+                with self.subTest(variant=variant, chooser=chooser):
+                    get, _ = served(variant, chooser)
+                    status, headers, body = get(page)
+                    self.assertEqual((status, body, headers['Content-Type']), (200, index, 'text/html; charset=utf-8'))
+                    self.assert_isolated(headers)
+                    if variant.startswith('production'):
+                        self.assertEqual(headers['Cache-Control'], 'no-cache')
+                        self.assertEqual(get(page, If_None_Match=headers['ETag'])[0], 304)
+                    status, headers, _ = get(page[:-1] + '?a=1')
+                    self.assertEqual((status, headers['Location']), (308, page + '?a=1'))
+                    self.assertEqual(get('/petz/gif/index.html')[0], 404)
+                    status, headers, body = get('/petz/gif/icon.png')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'image/png'))
+                    self.assertEqual(body, (WEB_ROOT / 'petz/gif/icon.png').read_bytes())
+                    status, headers, body = get('/shared/animated-gif.js')
+                    self.assertEqual((status, headers['Content-Type']), (200, 'text/javascript; charset=utf-8'))
+                    self.assertEqual(body, (WEB_ROOT / 'shared/animated-gif.js').read_bytes())
 
     def test_the_petz_page_is_served_with_isolation_and_revalidation(self):
         index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()

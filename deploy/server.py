@@ -27,7 +27,7 @@ from server.petz.runtime_assets import load_runtime_assets
 from server.shared.babyz_house import ASSET_TYPES, HOUSE_MARKER, referenced_assets, stock_page_digest
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
 from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_PLAYER_PAGE, PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
+from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_GIF_PAGE, PETZ_PLAYER_PAGE, PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers. /api/crash-reports: the report settings a game
@@ -41,7 +41,7 @@ def allowed_get(path):
     # CHANGELOG_GAMES: each game's combined changelog; the base handler answers Oddballz's only with the game chooser on.
     # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
     if (path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES
-            or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE, PETZ_PLAYER_PAGE)):
+            or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE, PETZ_PLAYER_PAGE, PETZ_GIF_PAGE)):
         return True
     if path.startswith(RESTORED_ROOM_PREFIX):
         room, _, filename = path[len(RESTORED_ROOM_PREFIX):].partition('/')
@@ -424,7 +424,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
-            if parsed.path in (PETZ_PAGE, PETZ_PLAYER_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
+            if parsed.path in (PETZ_PAGE, PETZ_PLAYER_PAGE, PETZ_GIF_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
                     parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None

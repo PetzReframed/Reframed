@@ -110,6 +110,7 @@ Commands in these guides run from the root of the repository.
 - [Mods catalog and resource packs](petz/interface/mods.md)
 - [Options windows](petz/interface/options-windows.md)
 - [The pet editor (Tools > Basic Petz Editor)](petz/interface/pet-editor.md)
+- [Petz GIF Maker](petz/interface/petz-gif.md)
 - [Petz Photo, postcards and pictures](petz/interface/petz-photo.md)
 - [Petz Player for websites](petz/interface/petz-player.md)
 - [The pet picture renderer](petz/interface/pet-picture-renderer.md)

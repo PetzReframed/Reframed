@@ -67,7 +67,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
  const elements=tags(html);
  assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  assert.deepEqual(elements.filter(e=>e.tag!=='a').flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean),
-  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/shared/xp-window.css','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png','/petz/player/icon.png']);
+  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/shared/xp-window.css','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png','/petz/player/icon.png','/petz/gif/icon.png']);
  assert.doesNotMatch(html,/<style|style=|\son\w+=/);
  assert.deepEqual(elements.filter(e=>e.tag==='script').map(e=>e.attributes),[{type:'module',src:'/games/chooser.js'}]);
  const css=read('shared/xp-window.css')+read('games/chooser.css');
@@ -113,6 +113,6 @@ test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{
  const hrefs=doc=>doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href);
  for(const search of [undefined,'','?runtime=main&assets=all']){
   const doc=page();mountGameChooser(doc,{t:key=>key,search});
-  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/']);
+  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/','/tools/petz-gif/']);
  }
 });

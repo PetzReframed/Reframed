@@ -2494,6 +2494,7 @@
   "customBreeds.refused.palette-format": "A palette file must be an uncompressed 256-colour (8-bit) Windows bitmap.",
   "customBreeds.refused.palette-colours": "A palette file must carry all 256 colours.",
   "chooser.download": "Download",
+  "chooser.gifDescription": "Turn your pet into an animated GIF.",
   "chooser.openTool": "Open tool",
   "chooser.play": "Play in browser",
   "chooser.playerDescription": "Let visitors play with your pet on your website.",
