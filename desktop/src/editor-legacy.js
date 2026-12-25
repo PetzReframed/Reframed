@@ -1,5 +1,4 @@
 import {CUSTOM_BREED_LIMITS,customBreedSha256} from '../../web/petz/custom-breed-file.js';
-import {inspectFilmstrip} from './editor-filmstrip.js';
 import {itemTemplates} from './editor-item-templates.js';
 import {NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code-evidence.js';
 
@@ -36,13 +35,9 @@ export function importLegacyTemplate(bytes,item){
  return asset;
 }
 
-// A local custom item can supply a picture, never a verified program for export.
-export function openLegacyItem(kind,name,bytes){
- const original=findTemplate(bytes,true);
- if(original)return original;
- const asset={kind,name,bytes,petz4:true,previewOnly:true};
- inspectFilmstrip(asset,{});
- return asset;
+export function matchLegacyTemplate(bytes,item){
+ if(!(bytes instanceof Uint8Array)||bytes.length<512||bytes.length>CUSTOM_BREED_LIMITS.fileBytes)return null;
+ return findTemplate(bytes,item);
 }
 
 export function verifyLegacyTemplate(asset){

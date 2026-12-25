@@ -136,14 +136,15 @@ function identify(filename,bytes,stored=false){
  // Some families share their program. An original ID or an internal resource
  // key disambiguates them, even when the displayed filename has changed.
  const internal=String.fromCharCode(...slice(bytes,record).subarray(4,36)).split('\0',1)[0];
- const byResource=matches.filter(row=>row.key&&rows.has((toy?'LNZ:':'CLZ:')+row.key.toUpperCase()));
+ const hasResource=key=>toy?rows.has('LNZ:'+key)||rows.has('SPR:'+key)||rows.has('FLH:'+key):rows.has('CLZ:'+key);
+ const byResource=matches.filter(row=>row.key&&hasResource(row.key.toUpperCase()));
  let parent=matches.find(row=>row.id===id&&same(row.templateId,container))??
   matches.find(row=>row.key&&same(row.key,sourceKey))??matches.find(row=>row.id===id)??
   matches.find(row=>same(row.templateId,container))??matches.find(row=>row.key&&same('Sprite_'+row.key,internal))??
   (byResource.length===1?byResource[0]:matches.length===1?matches[0]:null);
- if(!parent&&!toy&&!stockItemById(id)&&sourceKey&&rows.has('CLZ:'+sourceKey.toUpperCase())){
+ if(!parent&&!stockItemById(id)&&sourceKey&&hasResource(sourceKey.toUpperCase())){
   const name=exportName(bytes,sections);
-  const named=matches.filter(row=>row.petz4&&same(row.templateId,'Clothes/'+name));
+  const named=matches.filter(row=>same(row.templateId,directory+'/'+name));
   if(named.length===1)parent=named[0];
  }
  check(parent,'program','The original item template is ambiguous.');
