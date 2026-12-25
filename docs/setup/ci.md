@@ -291,28 +291,28 @@ Pull-request jobs have no private assets or secrets and do not publish a trusted
 
 ## Dated player changelog
 
-`web/content/changelog/YYYY-MM-DD.json` files are the only changelog source of Petz 5.
-The date is in the filename; each file holds a summary and typed player-facing
+Dated JSON files under `web/content/changelog/` (`YYYY-MM-DD-pr-<number>.json` for pull requests and existing `YYYY-MM-DD.json` history) are the only changelog source of Petz 5.
+The date is in the filename, and each file holds typed player-facing
 changes. See [the format](deployment-settings.md#changelog-on-the-welcome-page).
-The server combines the files newest first at `/content/changelog.json`, without
+The server groups files by calendar date (existing `YYYY-MM-DD.json` entries first, then pull request files in ascending numeric PR order) and serves the combined list newest date first at `/content/changelog.json`, without
 writing a combined file.
 
-**Each game has its own changelog.** Oddballz's dated files are
-`web/oddballz/content/changelog/YYYY-MM-DD.json`, in the same form, combined at
+**Each game has its own changelog.** Oddballz's dated files live in
+`web/oddballz/content/changelog/` (`YYYY-MM-DD.json` and `YYYY-MM-DD-pr-<number>.json`), in the same form, combined at
 `/oddballz/content/changelog.json` (answered only with the game chooser on, as the
 Oddballz page is). `server/shared/changelog.py` names both folders and addresses
-(`GAME_FOLDERS`, `GAME_ROUTES`); Petz 5's files and address did not move. Each game's
+(`GAME_FOLDERS`, `GAME_ROUTES`). Petz 5's files and address did not move. Each game's
 Welcome page shows its own history only. Oddballz's dated files are the one part of
 `web/oddballz/` without a route of their own: they are served combined. The engine artifact and production image contain the
 same committed dated files. Workflows never rewrite notes, clear a pending file,
 or push changelog commits. No write access to repository contents is required.
 
 `python -m tools.shared.check_changelog` validates both games' folders (`--directory`
-validates one folder only): all dates, JSON structure, required
-messages, allowed types, duplicate keys and duplicate lines. Messages and summaries
+validates one folder only): all dates, pull request numbers, JSON structure, required
+messages, allowed types, duplicate keys, duplicate pull request numbers and duplicate lines within the same date. Messages
 are limited to 1,000 characters. Missing or malformed sources fail the build.
-The source workflow also passes `--event "$GITHUB_EVENT_PATH"`: push and pull-request
-diffs that change Petz or shared player-facing files under `web/` or `resources/` produce a notice if a dated Petz entry is missing. Oddballz changes are exempt while its release notes are deferred. The source checkout fetches commit history with blob filtering, so this
+The source workflow also passes `--event "$GITHUB_EVENT_PATH"`: on pull requests, any newly added changelog file must include that pull request's number (`YYYY-MM-DD-pr-<number>.json`), or the check fails. Push and pull-request
+diffs that change Petz or shared player-facing files under `web/` or `resources/` produce a notice if a dated Petz entry (matching the pull request's number on pull requests) is missing. Oddballz changes are exempt while its release notes are deferred. The source checkout fetches commit history with blob filtering, so this
 check can compare the event's base and head without downloading the asset blobs.
 The changelog check compares only `web/` and `resources/`. A pull request uses its merge base, so player changes made independently on main cannot trigger a notice on a documentation PR. A push compares its before and after commits. Changed paths use `git diff --name-status --no-renames`; the message comes directly
 from `git cat-file commit HEAD_SHA`, after the commit headers. `git show -s` is not

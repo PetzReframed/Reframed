@@ -37,21 +37,45 @@ class ChangelogTests(unittest.TestCase):
     def test_combines_dates_newest_first_without_changing_source_files(self):
         first = self.write('2026-11-15.json', day('First.'))
         second = self.write('2026-11-16.json', day('Second.'))
+        pr_ten = self.write('2026-11-16-pr-10.json', day('PR ten.'))
+        pr_nine = self.write('2026-11-16-pr-9.json', day('PR nine.'))
+        pr_only_day = self.write('2026-11-17-pr-12.json', day('PR twelve.'))
         before = {p.name: p.read_bytes() for p in self.directory.iterdir()}
         entries = changelog.read_changelog(self.directory)
-        self.assertEqual([e['date'] for e in entries], ['2026-11-16', '2026-11-15'])
-        self.assertEqual(entries[0]['changes'], day('Second.')['changes'])
+        self.assertEqual([e['date'] for e in entries], ['2026-11-17', '2026-11-16', '2026-11-15'])
+        self.assertEqual(entries[0]['changes'], day('PR twelve.')['changes'])
+        self.assertEqual(
+            [c['message'] for c in entries[1]['changes']],
+            ['Second.', 'PR nine.', 'PR ten.'],
+        )
         self.assertTrue(all(set(e) == {'date', 'changes'} for e in entries))
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.directory.iterdir()})
-        second.write_text(json.dumps(day('Updated.')), encoding='utf-8')
+        pr_only_day.write_text(json.dumps(day('Updated.')), encoding='utf-8')
         self.assertEqual(changelog.read_changelog(self.directory)[0]['changes'], day('Updated.')['changes'])
+        self.assertTrue(first.is_file() and second.is_file() and pr_nine.is_file() and pr_ten.is_file())
 
     def test_invalid_names_and_calendar_dates(self):
         for name in ['notes.json', '2026-2-01.json', '2026-02-30.json', '0000-01-01.json',
-                     '2026-13-01.json', '2026-11-16.txt', '../2026-11-16.json']:
+                     '2026-13-01.json', '2026-11-16.txt', '../2026-11-16.json',
+                     '2026-11-16-pr-0.json', '2026-11-16-pr-01.json', '2026-11-16-pr-.json',
+                     '2026-11-16-pr-abc.json', '2026-11-16-PR-12.json', '2026-11-16-12.json',
+                     '2026-02-30-pr-12.json']:
             with self.subTest(name=name), self.assertRaises(changelog.ChangelogError):
                 changelog.parse_day(name, json.dumps(day()))
         self.assertEqual(changelog.parse_day('2024-02-29.json', json.dumps(day()))['date'], '2024-02-29')
+        self.assertEqual(changelog.parse_day('2024-02-29-pr-167.json', json.dumps(day()))['date'], '2024-02-29')
+        self.assertEqual(changelog.parse_filename('2024-02-29.json'), ('2024-02-29', None))
+        self.assertEqual(changelog.parse_filename('2024-02-29-pr-167.json'), ('2024-02-29', 167))
+
+    def test_duplicate_pr_numbers_or_same_day_changes_across_files_fail(self):
+        self.write('2026-11-16-pr-42.json', day('One.'))
+        self.write('2026-11-17-pr-42.json', day('Two.'))
+        with self.assertRaisesRegex(changelog.ChangelogError, r'duplicate pull request number 42'):
+            changelog.read_changelog(self.directory)
+        (self.directory / '2026-11-17-pr-42.json').unlink()
+        self.write('2026-11-16.json', day('One.'))
+        with self.assertRaisesRegex(changelog.ChangelogError, r'duplicate change for 2026-11-16'):
+            changelog.read_changelog(self.directory)
 
     def test_production_route_combines_live_files_and_rejects_invalid_history(self):
         from deploy.server import GameServer, production_handler
@@ -80,6 +104,13 @@ class ChangelogTests(unittest.TestCase):
                     self.assertEqual(response.status, 200)
                     self.assertEqual(response.headers['Cache-Control'], 'no-store')
                     self.assertEqual(json.load(response), {'entries': [{'date':'2026-11-16', **day(message)}]})
+            (notes/'2026-11-16-pr-167.json').write_text(json.dumps(day('PR note.')), encoding='utf-8')
+            with urlopen(url, timeout=5) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), {'entries': [{'date': '2026-11-16', 'changes': [
+                    {'type': 'fix', 'message': 'Edited without restarting.'},
+                    {'type': 'fix', 'message': 'PR note.'},
+                ]}]})
             note.write_text('{}', encoding='utf-8')
             with self.assertLogs('petz', level='ERROR'), self.assertRaises(HTTPError) as failed:
                 urlopen(url, timeout=5)
@@ -127,6 +158,9 @@ class ChangelogTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(changelog.ChangelogError):
                 check_changelog.check_changes([path], 'Fix behavior')
             check_changelog.check_changes([path, 'web/content/changelog/2026-11-16.json'], 'Fix behavior')
+            check_changelog.check_changes([path, 'web/content/changelog/2026-11-16-pr-167.json'], 'Fix behavior', pr_number=167)
+            with self.assertRaisesRegex(changelog.ChangelogError, r'web/content/changelog/YYYY-MM-DD-pr-167\.json \(Petz 5\)'):
+                check_changelog.check_changes([path, 'web/content/changelog/2026-11-16.json'], 'Fix behavior', pr_number=167)
         check_changelog.check_changes(['deploy/server.py', '.github/workflows/game-build.yml', 'tests/test_x.py'], 'CI fix')
         check_changelog.check_changes(['web/native-toy.js'], 'Refactor\n\nChangelog: none - Internal refactor; gameplay is unchanged.')
         for message in ['Changelog: none', 'Changelog: none - no', 'mention Changelog: none - not a trailer']:
@@ -144,13 +178,13 @@ class ChangelogTests(unittest.TestCase):
                      'web/native-toy.js', 'resources/petz/toy.json', 'web/oddballz-tools.js',
                      'web/oddballz', 'resources/oddballz-extra/egg.json']:
             with self.subTest(path=path):
-                with self.assertRaisesRegex(changelog.ChangelogError, r'web/content/changelog/YYYY-MM-DD\.json \(Petz 5\)') as missing:
+                with self.assertRaisesRegex(changelog.ChangelogError, r'web/content/changelog/YYYY-MM-DD-pr-<number>\.json \(Petz 5\)') as missing:
                     check_changelog.check_changes([*oddballz, path, odd_note], 'Mixed player changes')
                 self.assertNotIn('(Oddballz)', str(missing.exception))
                 with self.assertRaisesRegex(changelog.ChangelogError, r'\(Petz 5\)'):
                     check_changelog.check_changes([*oddballz, path], 'Mixed player changes')
         check_changelog.check_changes([*oddballz, 'web/games/chooser.js'], 'Mixed player changes',
-                                      ['web/content/changelog/2026-11-17.json'])
+                                      ['web/content/changelog/2026-11-17-pr-167.json'], pr_number=167)
 
     def test_each_game_has_its_own_folder_route_and_default_validation(self):
         self.assertEqual(changelog.GAME_FOLDERS, {'petz': 'content/changelog', 'oddballz': 'oddballz/content/changelog'})
@@ -234,6 +268,46 @@ class ChangelogTests(unittest.TestCase):
                 self.assertEqual(check_changelog.main(['--directory',str(self.directory),'--event',str(event_path)]),0)
                 self.assertEqual(git.call_count,1)
                 self.assertEqual(git.call_args.args[-3:],('--','web','resources'))
+
+    def test_pr_event_enforces_pr_numbered_added_changelog_files(self):
+        self.write('2026-11-16-pr-167.json', day())
+        commit = 'tree ' + 'c'*40 + '\n\nAdd feature\n'
+        event_path = self.directory.parent / (self.directory.name + '-pr-event.json')
+        self.addCleanup(event_path.unlink, missing_ok=True)
+        event_path.write_text(json.dumps({
+            'pull_request': {'number': 167, 'base': {'sha': 'a'*40}, 'head': {'sha': 'b'*40}},
+        }), encoding='utf-8')
+        # Adding the PR's own numbered file passes without a notice.
+        said, err = io.StringIO(), io.StringIO()
+        with patch.object(check_changelog, 'git', side_effect=['M\0web/a.js\0A\0web/content/changelog/2026-11-16-pr-167.json\0', commit]), \
+             contextlib.redirect_stdout(said), contextlib.redirect_stderr(err):
+            self.assertEqual(check_changelog.main(['--directory', str(self.directory), '--event', str(event_path)]), 0, err.getvalue())
+        self.assertNotIn('No changelog note', said.getvalue())
+        # Adding a plain daily file or another PR's number fails the check.
+        for bad_path, pattern in [
+            ('web/content/changelog/2026-11-16.json', r'must include the PR number.*YYYY-MM-DD-pr-167\.json'),
+            ('web/oddballz/content/changelog/2026-11-16.json', r'must include the PR number.*oddballz/content/changelog/YYYY-MM-DD-pr-167\.json'),
+            ('web/content/changelog/2026-11-16-pr-166.json', r'PR number 166 does not match pull request #167'),
+        ]:
+            err = io.StringIO()
+            with self.subTest(bad_path=bad_path), \
+                 patch.object(check_changelog, 'git', side_effect=[f'M\0web/a.js\0A\0{bad_path}\0', commit]), \
+                 contextlib.redirect_stderr(err):
+                self.assertEqual(check_changelog.main(['--directory', str(self.directory), '--event', str(event_path)]), 1)
+            self.assertRegex(err.getvalue(), pattern)
+        # Editing an older archived daily file alone (e.g. a typo fix) is allowed without a notice.
+        said, err = io.StringIO(), io.StringIO()
+        with patch.object(check_changelog, 'git', side_effect=['M\0web/content/changelog/2026-11-15.json\0', commit]), \
+             contextlib.redirect_stdout(said), contextlib.redirect_stderr(err):
+            self.assertEqual(check_changelog.main(['--directory', str(self.directory), '--event', str(event_path)]), 0, err.getvalue())
+        self.assertNotIn('No changelog note', said.getvalue())
+        # Modifying an existing daily file alongside player changes does not satisfy the PR note check.
+        said, err = io.StringIO(), io.StringIO()
+        with patch.object(check_changelog, 'git', side_effect=['M\0web/a.js\0M\0web/content/changelog/2026-11-16.json\0', commit]), \
+             contextlib.redirect_stdout(said), contextlib.redirect_stderr(err):
+            self.assertEqual(check_changelog.main(['--directory', str(self.directory), '--event', str(event_path)]), 0, err.getvalue())
+        self.assertIn('::notice title=No changelog note::', said.getvalue())
+        self.assertIn('web/content/changelog/YYYY-MM-DD-pr-167.json', said.getvalue())
 
     def test_gate_reads_commit_message_with_blobs_missing_and_remote_unavailable(self):
         # A tiny real blobless clone, not a mock of Git and not a copy of the game.
